@@ -1,4 +1,4 @@
-/* No-zoom guard (test only): keep the whole math demonstration visible.
+/* No-zoom guard: keep the whole math demonstration visible.
  * Pinch-to-zoom and double-tap zoom are off on every game page.
  * The viewport tag alone is not enough — iPhone Safari has ignored
  * user-scalable=no since iOS 10 — so this is the layer that actually

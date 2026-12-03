@@ -36,10 +36,20 @@ byType.gesturestart(fakeEvent());
 byType.dblclick(fakeEvent());
 assert.equal(prevented, 3);
 
-// Production is untouched by this change.
+// Production carries the same three layers (promoted 2026-12-02), with
+// its own mermaid, titles and css/js versions untouched.
 const prodRoot = path.join(root, '..');
 for (const page of pages) {
   const html = fs.readFileSync(path.join(prodRoot, page), 'utf8');
-  assert.doesNotMatch(html, /maximum-scale=1|user-scalable=no|no-zoom\.js/, `${page}: prod unchanged`);
+  assert.match(html, /maximum-scale=1/, `${page}: prod viewport blocks scaling`);
+  assert.match(html, /user-scalable=no/, `${page}: prod viewport blocks user scaling`);
+  assert.match(html, /<script src="no-zoom\.js\?v=1"/, `${page}: prod loads the guard`);
+  assert.match(html, /storybook\.css\?v=30/, `${page}: prod uses the new stylesheet`);
+  assert.match(html, /classic-e-mermaid\.png/, `${page}: prod keeps Classic E`);
 }
-console.log('no-zoom checks passed: 4 test pages, 3 layers, prod untouched.');
+const prodCss = fs.readFileSync(path.join(prodRoot, 'storybook.css'), 'utf8');
+assert.match(prodCss, /html, body \{ touch-action: manipulation; \}/, 'prod stylesheet drops double-tap zoom');
+assert.equal(prodCss, css, 'prod stylesheet is the same file as test');
+const prodGuard = fs.readFileSync(path.join(prodRoot, 'no-zoom.js'), 'utf8');
+assert.equal(prodGuard, fs.readFileSync(path.join(root, 'no-zoom.js'), 'utf8'), 'prod guard is the same file as test');
+console.log('no-zoom checks passed: 4 test pages + 4 prod pages, 3 layers each.');
