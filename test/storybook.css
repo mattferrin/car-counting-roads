@@ -158,3 +158,10 @@ body:is([data-phase="narrating"],[data-phase="celebrating"]) .landmark-strip{vis
 
 /* Nonselected destinations keep their slots while the chosen target is in use. */
 body[data-phase="moving"] .landmark:not([data-flight-target]){visibility:hidden;pointer-events:none}
+
+/* No-zoom (test): pinch and double-tap zoom stay off so the whole
+ * demonstration stays visible. `manipulation` keeps panning and
+ * scrolling but drops double-tap zoom; the pinch itself is stopped by
+ * no-zoom.js, since iPhone Safari ignores user-scalable=no in the
+ * viewport tag. Drag controls keep their own touch-action rules. */
+html, body { touch-action: manipulation; }
