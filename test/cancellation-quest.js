@@ -89,6 +89,15 @@
   // a wrong guess locks the "?" until one ordinary move is done.
   var prediction = null;      // {answer, proportion, stepsRemaining, totalMoves} or null
   var predictionLocked = false;
+  // Super Mystery: the same problem, but the objects hide until the
+  // child guesses in their head or peeks. superMode is on for the
+  // whole problem once it starts super; superHidden is on only while
+  // the objects are still hidden. Peeking turns it into an ordinary
+  // quest (superMode off); a correct guess while hidden keeps
+  // superMode on so the final celebration is the super one.
+  var superMode = false;
+  var superHidden = false;
+  var superWrong = 0; // wrong super guesses in a row — peek nudges after 2, never locks
   var keypadOpen = false;
   var autoCompleting = false; // the remaining moves are playing themselves
   var evaluatingGuess = false;
@@ -104,7 +113,8 @@
   var eqA, eqB, eqQ, leftNum, rightNum, leftCap, rightCap, leftGrid, rightGrid,
       leftSide, rightSide, captionBar, nextChip, newMysteryBtn, cheerEl, celebrateBanner,
       pageEl, aboveEl, belowEl, cancelledTally,
-      keypadSheet, keypadDisplay, keypadEquation, keypadOk, guessInvite, guessCheerEl;
+      keypadSheet, keypadDisplay, keypadEquation, keypadOk, guessInvite, guessCheerEl,
+      superMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadTitle, keypadCloseBtn, keypadFeedback;
 
   /* ---------- voices: pre-recorded clips, two distinct voices ---------- */
   /* Counts are spoken from short recorded clips — one male voice for the
@@ -907,7 +917,7 @@
 
   function updateLandmarkState() {
     $all('.landmark').forEach(function (b) {
-      b.disabled = animating || solved || !clipsReady || keypadOpen || autoCompleting;
+      b.disabled = animating || solved || !clipsReady || keypadOpen || autoCompleting || superHidden;
       b.classList.toggle('nudge', clipsReady && !animating && !solved && stepIndex === 0);
     });
     $all('.level-pill, .test-problem').forEach(function (b) { b.disabled = animating || !clipsReady || keypadOpen; });
@@ -1083,6 +1093,7 @@
   async function onLandmark(btn, lm, opts) {
     var auto = !!(opts && opts.auto);
     if ((!btn && !auto) || !clipsReady || animating || solved || stepIndex >= solution.moves.length) return;
+    if (superHidden && !auto) return; // nothing visible to cancel — peek or guess first
     if (autoCompleting && !auto) return;
     cancelSpokenLine(); // a wrong-guess line must not talk over the count
     if (unlockRefused) resetUnlock(); // a fresh tap retries the unlock
@@ -1154,7 +1165,8 @@
       { cls: 'left-voice', tag: 'Answer', text: 'The answer is ' + phrase + '!' }
     ]);
     cheerEl.textContent = '🎉 ' + solution.a + ' − ' + solution.b + ' = ' + answer + ' — you did it!' +
-      (prediction ? ' ' + P.cheerSuffix(prediction.proportion, prediction.stepsRemaining) : '') + ' 🎉';
+      (prediction ? ' ' + P.cheerSuffix(prediction.proportion, prediction.stepsRemaining) : '') +
+      (prediction && prediction.super ? ' Super star — you solved it in your head! 🌟💰' : '') + ' 🎉';
     cheerEl.hidden = false;
 
     // The surviving number flies from its panel into the "?" spot.
@@ -1180,7 +1192,8 @@
       // A predicted answer earns MORE stars than a normal finish —
       // disproportionately more the earlier the guess was. The normal
       // celebration is never reduced: 26 stars is the floor.
-      starBurst(26 + (prediction ? P.extraStars(prediction.proportion) : 0));
+      starBurst(26 + (prediction ? P.extraStars(prediction.proportion) : 0) + (prediction && prediction.super ? 26 : 0),
+        prediction && prediction.super ? TREASURE_CHARS : undefined);
     }
     hideGuessCheer(); // the instant cheer hands over to the final banner
     if (silentAuto) {
@@ -1193,6 +1206,7 @@
     // The earliest guesses get the cheer twice — the sound scales
     // with the stars.
     if (prediction && prediction.proportion >= 0.75) setTimeout(cheerSound, 550);
+    if (prediction && prediction.super) setTimeout(cheerSound, 1100);
     // The banner sits right under the sticky equation bar, in their
     // face: big cheer plus a big pulsing New Mystery button — the same
     // treatment Addition Quest has.
@@ -1200,11 +1214,19 @@
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
+    // Super Mystery is offered after every solved problem — except a
+    // zero-move one, which never had anything to hide.
+    if (superMysteryBtn) {
+      var canSuper = solution.moves.length > 0;
+      superMysteryBtn.hidden = !canSuper;
+      superMysteryBtn.disabled = !canSuper;
+      superMysteryBtn.classList.toggle('show', canSuper);
+    }
   }
 
-  function starBurst(count) {
+  function starBurst(count, chars) {
     var host = el('div', 'stars');
-    var chars = ['⭐', '✨', '🎉', '💛'];
+    chars = chars || ['⭐', '✨', '🎉', '💛'];
     var n = count || 26;
     for (var i = 0; i < n; i++) {
       var s = el('span', null, chars[i % chars.length]);
@@ -1260,7 +1282,7 @@
   function updateGuessInvite() {
     if (!guessInvite) return;
     var show = !!solution && !solved && !prediction && !predictionLocked &&
-      stepIndex === 0 && clipsReady;
+      stepIndex === 0 && clipsReady && !superHidden;
     guessInvite.classList.toggle('invite-hidden', !show);
   }
 
@@ -1281,6 +1303,7 @@
       return;
     }
     keypadValue = '';
+    if (keypadFeedback) keypadFeedback.textContent = '';
     if (keypadEquation) keypadEquation.textContent = solution.a + ' − ' + solution.b + ' = ?';
     renderKeypad();
     keypadOpen = true;
@@ -1352,10 +1375,19 @@
    * words (the caption bar is hidden, so the cheer lives on
    * screen, not in it), a double burst of stars and the big
    * fanfare, all at once. */
-  function celebratePrediction(proportion, remaining) {
-    showGuessCheer(proportion, remaining);
-    starBurst(26 + P.extraStars(proportion));
-    setTimeout(function () { starBurst(14); }, 250);
+  function celebratePrediction(proportion, remaining, isSuper) {
+    showGuessCheer(proportion, remaining, isSuper);
+    if (isSuper) {
+      // The super win is visibly bigger than any ordinary guess:
+      // treasure instead of stars, twice as many, in three waves.
+      starBurst(52, TREASURE_CHARS);
+      setTimeout(function () { starBurst(26, TREASURE_CHARS); }, 250);
+      setTimeout(function () { starBurst(26, TREASURE_CHARS); }, 500);
+      setTimeout(cheerSound, 780);
+    } else {
+      starBurst(26 + P.extraStars(proportion));
+      setTimeout(function () { starBurst(14); }, 250);
+    }
     bigCheerSound(proportion);
     setCaption([
       { cls: 'note', text: 'You guessed it! Now watch the rest cancel to check!' },
@@ -1367,11 +1399,14 @@
    * sits over the game (pointer-events none, so it can never block
    * a tap) and stays up while the moves check the guess. Hidden by
    * the final celebration, which carries the banner instead. */
-  function showGuessCheer(proportion, remaining) {
+  function showGuessCheer(proportion, remaining, isSuper) {
     if (!guessCheerEl) return;
-    var sub = P.cheerSuffix(proportion, remaining).replace(/^You guessed it\s*/, '');
+    var sub = isSuper ? 'You worked it out in your head — treasure time!' :
+      P.cheerSuffix(proportion, remaining).replace(/^You guessed it\s*/, '');
     sub = sub.charAt(0).toUpperCase() + sub.slice(1);
-    guessCheerEl.innerHTML = '<span class="guess-cheer-big">🎉 You guessed it! 🎉</span><span class="guess-cheer-sub"></span>';
+    guessCheerEl.innerHTML = isSuper ?
+      '<span class="guess-cheer-big">🌟 SUPER! You guessed it! 🌟</span><span class="guess-cheer-sub"></span>' :
+      '<span class="guess-cheer-big">🎉 You guessed it! 🎉</span><span class="guess-cheer-sub"></span>';
     guessCheerEl.querySelector('.guess-cheer-sub').textContent = sub;
     guessCheerEl.hidden = false;
     guessCheerEl.classList.remove('show');
@@ -1397,7 +1432,7 @@
     var totalMoves = solution.moves.length;
     var remaining = P.stepsRemaining(totalMoves, stepIndex);
     var proportion = P.remainingProportion(totalMoves, stepIndex);
-    prediction = { answer: value, proportion: proportion, stepsRemaining: remaining, totalMoves: totalMoves };
+    prediction = { answer: value, proportion: proportion, stepsRemaining: remaining, totalMoves: totalMoves, super: superHidden };
     predictionLocked = false;
     // v2: celebrate FIRST, the instant ✓ is tapped — cut any voice
     // still talking, put the cheer on screen, fire the stars and
@@ -1406,11 +1441,19 @@
     // the check, not the reward.
     stopSpeech();
     cancelSpokenLine();
-    celebratePrediction(proportion, remaining);
+    celebratePrediction(proportion, remaining, superHidden);
     // Start the flight while the keypad is still visible, then hide
     // it — the flyer reads its start position synchronously.
     var flight = flyGuessIntoEquation(value);
     closeKeypad();
+    if (superHidden) {
+      // The guess was right without ever seeing them: the objects
+      // appear NOW, so the child watches the maths check the guess
+      // with the real objects in view. superMode stays on so the
+      // final celebration is the super one.
+      superHidden = false;
+      updateSuperUI();
+    }
     try {
       await flight;
       await autoCompleteRemaining();
@@ -1420,6 +1463,24 @@
   }
 
   function onWrongGuess(value) {
+    if (superHidden) {
+      // A wrong super guess never locks the "?" — locking it would
+      // demand a move, and there is nothing visible to move. The
+      // keypad stays open, the typed digits clear (each try is a
+      // fresh think, not tap-tap-tapping), and after two wrong
+      // guesses in a row the Peek button nudges — a hint, never a
+      // trap. The child can always retry or peek.
+      superWrong++;
+      keypadValue = '';
+      renderKeypad();
+      var fb = superWrong >= 2 ? 'Not quite — try again! 👀 Peek if you need a look.' : 'Not quite — try again!';
+      if (keypadFeedback) keypadFeedback.textContent = fb;
+      setCaption([{ cls: 'note', text: fb }]);
+      speakLine(fb, 'girl');
+      blip(196, 0.25, 'sine', 0.05);
+      if (keypadCloseBtn) keypadCloseBtn.classList.toggle('peek-nudge', superWrong >= 2);
+      return;
+    }
     // Gentle and brief: one line, one soft low note, no animation,
     // and the answer is never named. The "?" reopens after one move.
     // The line is SPOKEN as well as captioned: the caption bar is
@@ -1458,6 +1519,70 @@
     }
   }
 
+
+  /* ---------- Super Mystery ----------
+   * One extra button in the celebration banner starts a problem of
+   * the SAME difficulty (same level, same random draw) with the
+   * objects hidden: the keypad opens by itself, the panels show no
+   * countable objects, numbers or tens/ones captions (body
+   * .super-hidden hides them in CSS, keeping the layout), and the
+   * landmarks stay disabled. A correct guess without peeking earns
+   * the treasure celebration, the objects appear, and the existing
+   * auto-completion demonstrates the solution. Peeking — the banner
+   * button or the keypad's close button — reveals the objects and
+   * turns it into an ordinary quest, with every normal reward still
+   * available. A wrong guess in super mode never locks the "?":
+   * the keypad stays open for another try, and after two wrong
+   * guesses the Peek button nudges. */
+  var TREASURE_CHARS = ['💰', '⭐', '🎉', '✨', '💎'];
+
+  function updateSuperUI() {
+    var T = THEMES[theme];
+    if (superPeekEl) superPeekEl.hidden = !superHidden;
+    if (superPeekLine) superPeekLine.textContent = '🙈 The ' + T.things + ' are hiding!';
+    if (superPeekBtn) superPeekBtn.textContent = '👀 Peek at the ' + T.things;
+    if (keypadTitle) keypadTitle.textContent = superHidden ? 'Guess it in your head! 🌟' : 'What do you think the answer is?';
+    if (keypadCloseBtn) keypadCloseBtn.textContent = superHidden ? '👀 Peek at the ' + T.things : 'Not yet — keep moving';
+    document.body.classList.toggle('super-hidden', superHidden);
+    updateLandmarkState();
+    updatePredictionControl();
+  }
+
+  function startSuperMystery() {
+    if (!solved || animating) return;
+    var p = E.randomProblem(level);
+    newProblem(p.a, p.b, { announce: false });
+    // newProblem cleared every super flag, so set them now: the same
+    // difficulty as a normal quest — only the objects hide. The
+    // keypad opens by itself, so guessing needs no extra tap.
+    superMode = true;
+    superHidden = true;
+    superWrong = 0;
+    updateSuperUI();
+    setIntroCaption();
+    openKeypad();
+  }
+
+  function revealSuperObjects() {
+    if (!superHidden) return;
+    // Peeking turns this into an ordinary quest from here on: the
+    // normal rewards, the normal "?" and normal play by hand. Nothing
+    // is lost for asking for help — the super prize was only for
+    // solving without a peek.
+    superHidden = false;
+    superMode = false;
+    superWrong = 0;
+    closeKeypad();
+    updateSuperUI();
+    var st = solution.states[stepIndex];
+    renderSide('left', st.left, false);
+    renderSide('right', st.right, false);
+    layoutPools(false);
+    renderNextMove();
+    setCaption([{ cls: 'note', text: 'There they are! Tap a place to cancel — or tap ? to guess!' }]);
+    updatePredictionControl();
+  }
+
   /* ---------- problem lifecycle ---------- */
   function syncUrl() {
     var q = '?theme=' + theme + '&a=' + solution.a + '&b=' + solution.b + '&level=' + level;
@@ -1467,6 +1592,10 @@
   /* The instruction caption for a fresh problem — also restored by
    * onClipsReady, which replaces the loading caption set at boot. */
   function setIntroCaption() {
+    if (superHidden) {
+      setCaption([{ cls: 'note', text: 'Super Mystery! The ' + THEMES[theme].things + ' are hiding — guess it in your head!' }]);
+      return;
+    }
     setCaption([
       { cls: 'note', text: 'Tap a place below to cancel ' + E.describeMove(solution.moves[0]) + ' from each side. Or tap ? to guess!' },
       { cls: 'note', text: 'The two voices will count the place that just changed — tens first, then ones.' }
@@ -1476,6 +1605,10 @@
   function newProblem(a, b, opts) {
     if (animating) return;
     opts = opts || {};
+    // A new problem is a clean slate for Super Mystery too.
+    superMode = false;
+    superHidden = false;
+    superWrong = 0;
     stopSpeech();
     // A new problem is a clean slate for prediction too: no remembered
     // guess, no lock, no open keypad, nothing auto-playing.
@@ -1496,6 +1629,14 @@
     newMysteryBtn.classList.remove('show');
     newMysteryBtn.hidden = true;
     newMysteryBtn.disabled = true;
+    if (superMysteryBtn) {
+      superMysteryBtn.classList.remove('show');
+      superMysteryBtn.hidden = true;
+      superMysteryBtn.disabled = true;
+    }
+    if (keypadFeedback) keypadFeedback.textContent = '';
+    if (keypadCloseBtn) keypadCloseBtn.classList.remove('peek-nudge');
+    updateSuperUI();
     if (celebrateBanner) { celebrateBanner.classList.remove('show'); celebrateBanner.hidden = true; }
     cheerEl.hidden = true;
     hideGuessCheer();
@@ -1549,6 +1690,7 @@
       });
       layoutPools(false);
     }
+    updateSuperUI();
     store('theme', theme);
     if (solution) syncUrl();
   }
@@ -1590,6 +1732,10 @@
     captionBar = $('#captions');
     nextChip = $('#next-chip');
     newMysteryBtn = $('#new-mystery');
+    superMysteryBtn = $('#super-mystery');
+    superPeekEl = $('#super-peek');
+    superPeekLine = $('#super-peek-line');
+    superPeekBtn = $('#super-peek-btn');
     cheerEl = $('#cheer');
     celebrateBanner = $('#celebrate-banner');
     pageEl = $('.page');
@@ -1600,6 +1746,8 @@
     keypadDisplay = $('#keypad-display');
     keypadEquation = $('#keypad-equation');
     keypadOk = $('#keypad-ok');
+    keypadTitle = $('#keypad-title');
+    keypadFeedback = $('#keypad-feedback');
     guessInvite = $('#guess-invite');
     guessCheerEl = $('#guess-cheer');
 
@@ -1645,6 +1793,8 @@
       });
     });
     newMysteryBtn.addEventListener('click', function () { if (!animating && solved) newRandomProblem(false); });
+    if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () { if (!animating && solved) startSuperMystery(); });
+    if (superPeekBtn) superPeekBtn.addEventListener('click', function () { revealSuperObjects(); });
     // Answer prediction: the "?" opens the keypad (tap, Enter or
     // Space); the keypad's own buttons type, confirm and dismiss.
     eqQ.addEventListener('click', openKeypad);
@@ -1657,7 +1807,8 @@
       if (b && b.dataset.digit) keypadPress(b.dataset.digit);
     });
     var keypadClose = $('#keypad-close');
-    if (keypadClose) keypadClose.addEventListener('click', closeKeypad);
+    keypadCloseBtn = keypadClose;
+    if (keypadClose) keypadClose.addEventListener('click', function () { if (superHidden) revealSuperObjects(); else closeKeypad(); });
     if (keypadSheet) keypadSheet.addEventListener('click', function (e) {
       if (e.target === keypadSheet) closeKeypad();
     });

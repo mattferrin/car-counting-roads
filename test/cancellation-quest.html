@@ -14,7 +14,7 @@
      never mix a cached old file with a new one. Audio files are
      intentionally unversioned (63 shared clips; re-downloading them
      every deploy would be wasteful). -->
-<link rel="stylesheet" href="cancellation-quest.css?v=24">
+<link rel="stylesheet" href="cancellation-quest.css?v=25">
 <link rel="stylesheet" href="storybook.css?v=30">
 <link rel="stylesheet" href="holiday-effects.css?v=3">
 </head>
@@ -50,6 +50,7 @@
   <div class="celebrate-banner" id="celebrate-banner" hidden>
     <p class="cheer" id="cheer" hidden></p>
     <button type="button" class="new-mystery" id="new-mystery" hidden disabled>✨ New Mystery</button>
+    <button type="button" class="super-mystery" id="super-mystery" hidden disabled>🌟 Super Mystery</button>
   </div>
   <!-- v2: the instant cheer for a correct guess — a fixed pop, filled in by JS. -->
   <p class="guess-cheer" id="guess-cheer" hidden aria-live="polite"></p>
@@ -62,6 +63,7 @@
       <p class="keypad-title" id="keypad-title">What do you think the answer is?</p>
       <p class="keypad-equation" id="keypad-equation"></p>
       <p class="keypad-display" id="keypad-display" aria-live="polite">?</p>
+      <p class="keypad-feedback" id="keypad-feedback" aria-live="polite"></p>
       <div class="keypad-grid" id="keypad-grid">
         <button type="button" class="keypad-key" data-digit="1">1</button>
         <button type="button" class="keypad-key" data-digit="2">2</button>
@@ -81,6 +83,13 @@
   </div>
 
   <main>
+    <!-- Super Mystery: while the objects hide, this is the visible
+         help — the cars are hiding, guess in your head, or peek. -->
+    <div class="super-peek" id="super-peek" hidden>
+      <p class="super-peek-line" id="super-peek-line">🙈 The cars are hiding!</p>
+      <p class="super-peek-sub">Guess the answer in your head — a super surprise waits!</p>
+      <button type="button" class="super-peek-btn" id="super-peek-btn">👀 Peek at the cars</button>
+    </div>
     <!-- Two compact landmark strips hugging the panels: four above,
          four below. The back-home link lives in the footer now, so
          nothing crowds the equation and the top strip. -->
@@ -130,7 +139,7 @@
 <script src="cancellation-layout.js?v=16"></script>
 <script src="theme-switch.js?v=1"></script>
 <script src="prediction-engine.js?v=2"></script>
-<script src="cancellation-quest.js?v=24"></script>
+<script src="cancellation-quest.js?v=25"></script>
 <script src="holiday-effects.js?v=2"></script>
 </body>
 </html>
