@@ -14,7 +14,10 @@
  * the start of a problem, gone after the first move or guess, back on a
  * new problem), a correct guess celebrates INSTANTLY on screen before
  * the moves start, and the auto-completion that follows is voice-free
- * and fast while ordinary landmark play still counts out loud. */
+ * and fast while ordinary landmark play still counts out loud.
+ * v3 (Matt's polish): the "?" bounce is calmer (2s, peak 1.07, no
+ * tilt) and the finger sits inside the box, low on its right side —
+ * right of the dot, under the hook, pointing at the button centre. */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -344,6 +347,34 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     assert(speaks > 0, `ordinary landmark play still speaks (heard ${speaks})`);
     checks++;
     t.close();
+  }
+
+  // --- v3: calmer "?" bounce, finger inside the box by the dot ---
+  for (const game of ['addition', 'cancellation']) {
+    const css = read(game + '-quest.css');
+    // Bounce: gentle 2s swell to 1.07, no rock/tilt, no 1.18 peak.
+    assert(css.includes('animation: q-bounce 2s ease-in-out infinite'), game + ': "?" bounce is a slow 2s loop');
+    const bounce = css.split('\n').find(l => l.startsWith('@keyframes q-bounce'));
+    assert(bounce, game + ': q-bounce keyframes exist');
+    assert(bounce.includes('scale(1.07)'), game + ': bounce peaks at 1.07, not 1.18');
+    assert(!bounce.includes('rotate'), game + ': bounce has no rock/tilt');
+    assert(!bounce.includes('scale(1.18)'), game + ': old aggressive 1.18 peak is gone');
+    // Finger: inside the box, low on the right — right of the dot,
+    // under the hook — not up in the top-right corner above the "?".
+    // Note: the reduced-motion block also has a ::after rule (animation:
+    // none) — take the one that actually draws the finger.
+    const finger = (css.match(/\.equation \.q\.predictable::after \{[^}]*\}/g) || [])
+      .find(r => r.includes("content: '👆'"));
+    assert(finger, game + ': finger rule exists');
+    assert(finger.includes('right: 2px'), game + ': finger sits at the right side of the "?" box');
+    assert(finger.includes('bottom: 0'), game + ': finger sits low in the box, under the hook');
+    assert(finger.includes('font-size: 18px'), game + ': finger is small enough not to cover the dot');
+    assert(!finger.includes('left: calc(100%'), game + ': finger is no longer hanging off the top-right corner');
+    assert(!finger.includes('top: -16px'), game + ': finger is no longer above the "?"');
+    assert(css.includes('animation: q-point 2s ease-in-out infinite'), game + ': finger bob matches the calmer 2s loop');
+    const point = css.split('\n').find(l => l.startsWith('@keyframes q-point'));
+    assert(point && point.includes('translateY(2px)'), game + ': finger bob is a subtle 2px, not 4px');
+    checks++;
   }
 
   console.log(`${checks} quest-prediction scenarios passed.`);

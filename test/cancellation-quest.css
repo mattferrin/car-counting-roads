@@ -443,17 +443,24 @@ button:disabled { cursor: default; }
   cursor: pointer; position: relative; min-width: 1.5em; padding: 2px .18em;
   border: 3px solid #f2b705; background: #ffe066; color: #7a5200;
   box-shadow: 0 0 0 3px #fff, 0 0 16px 5px rgba(242, 183, 5, .8);
-  animation: q-bounce 1.1s ease-in-out infinite;
+  animation: q-bounce 2s ease-in-out infinite;
 }
-/* A pointing finger on the "?" itself — the invite lives where the
- * tap is, so a tired child does not have to connect two places. */
+/* v3 — a pointing finger INSIDE the "?" box, low on its right side:
+ * to the right of the "?" dot and underneath the hook, pointing up
+ * toward the centre of the button — so the tap target reads as the
+ * centre of the square, not a corner above it. It sits in the empty
+ * lower-right corner of the box, overlapping neither the dot nor the
+ * hook. The invite lives where the tap is, so a tired child does not
+ * have to connect two places. */
 .equation .q.predictable::after {
-  content: '👆'; position: absolute; left: calc(100% - 4px); top: -16px;
-  font-size: 22px; line-height: 1; pointer-events: none;
-  animation: q-point 1.1s ease-in-out infinite;
+  content: '👆'; position: absolute; right: 2px; bottom: 0;
+  font-size: 18px; line-height: 1; pointer-events: none;
+  animation: q-point 2s ease-in-out infinite;
 }
-@keyframes q-bounce { 0%, 100% { transform: scale(1) rotate(0deg); } 30% { transform: scale(1.18) rotate(-3deg); } 60% { transform: scale(1.1) rotate(3deg); } }
-@keyframes q-point { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+/* v3 — calmer bounce: a gentle 2s swell to 1.07, no rock/tilt, so it
+ * stays inviting at bedtime without moving aggressively. */
+@keyframes q-bounce { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.07); } 60% { transform: scale(1.03); } }
+@keyframes q-point { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
 .equation .q.predicted { background: #e3f2e8; border-color: var(--good); border-style: solid; color: var(--good); }
 /* Locked after a wrong guess: unmistakably off — greyed out with a
  * plain border, not just dimmed — until one ordinary move is done. */
