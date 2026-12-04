@@ -9,7 +9,12 @@
  * after one ordinary move, zero-move problems offer no guess, zero is
  * a guessable answer, three-digit sums work, landmarks still work
  * after a prediction, and nothing on the page leaks the answer before
- * it is established (badge, captions, next-move chip). */
+ * it is established (badge, captions, next-move chip).
+ * v2 (Matt's play-test): the "?" is unmissable (visible invite pill at
+ * the start of a problem, gone after the first move or guess, back on a
+ * new problem), a correct guess celebrates INSTANTLY on screen before
+ * the moves start, and the auto-completion that follows is voice-free
+ * and fast while ordinary landmark play still counts out loud. */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -245,6 +250,98 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'subtraction retry completes');
     assert.equal(eq(t).textContent, '18', 'the right difference lands after the retry');
+    checks++;
+    t.close();
+  }
+
+
+  // --- v2: the "?" is unmissable — invite pill, then gone, then back ---
+  {
+    const t = boot('addition', 'cars', 47, 26), d = t.d;
+    await drive(t);
+    const invite = d.querySelector('#guess-invite');
+    assert(invite, 'visible guess invite exists');
+    assert(invite.textContent.includes('Tap the'), 'invite says to tap in plain words');
+    assert(!invite.classList.contains('invite-hidden'), 'invite shows at the start of a problem');
+    assert(read('addition-quest.css').includes('q-bounce'), '"?" has the bounce animation');
+    assert(read('addition-quest.css').includes('.guess-invite'), 'invite pill is styled');
+    assert(read('addition-quest.css').includes('guess-cheer-pop'), 'instant cheer pop is styled');
+    // One ordinary move and the invite is done — no nagging.
+    d.querySelector('.landmark').click();
+    await drive(t);
+    assert(invite.classList.contains('invite-hidden'), 'invite goes away after the first move');
+    // Finish by hand, then a new problem brings the invite back.
+    while (t.d.body.dataset.phase !== 'complete') { d.querySelector('.landmark').click(); await drive(t); }
+    d.querySelector('#new-mystery').click();
+    await drive(t);
+    assert(!invite.classList.contains('invite-hidden'), 'invite is back on a new problem');
+    checks++;
+    t.close();
+  }
+  {
+    // A wrong guess hides the invite too (the "?" is locked, not inviting).
+    const t = boot('cancellation', 'mermaids', 84, 27), d = t.d;
+    await drive(t);
+    const invite = d.querySelector('#guess-invite');
+    assert(!invite.classList.contains('invite-hidden'), 'mermaid invite shows at the start');
+    guess(t, '56');
+    assert(invite.classList.contains('invite-hidden'), 'invite hides after a wrong guess');
+    assert(eq(t).classList.contains('locked'), 'locked "?" stays visibly locked');
+    checks++;
+    t.close();
+  }
+
+  // --- v2: a correct guess celebrates INSTANTLY, on screen, before the moves ---
+  {
+    const t = boot('addition', 'cars', 47, 26), d = t.d;
+    await drive(t);
+    // Count every spoken utterance from here on: the auto-play that
+    // follows a correct guess must not speak at all.
+    let speaks = 0;
+    const origSpeak = t.w.speechSynthesis.speak;
+    t.w.speechSynthesis.speak = u => { speaks++; origSpeak(u); };
+    guess(t, '73');
+    await tick();
+    const cheer = d.querySelector('#guess-cheer');
+    assert.equal(cheer.hidden, false, 'big cheer is on screen the moment ✓ is tapped');
+    assert(cheer.textContent.includes('You guessed it!'), 'cheer says the win at once');
+    assert(cheer.textContent.includes('Before moving anything'), 'early-guess cheer names how much was left');
+    assert(starCount(t) > 26, `instant celebration already has more than 26 stars (got ${starCount(t)})`);
+    assert.equal(t.d.body.dataset.phase === 'complete', false, 'the moves have not finished yet — the cheer came first');
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'voice-free auto-play still finishes');
+    assert.equal(speaks, 0, `auto-play after a correct guess speaks nothing (heard ${speaks} utterances)`);
+    assert.equal(cheer.hidden, true, 'instant cheer hands over to the final banner');
+    assert.equal(eq(t).textContent, '73', 'answer still lands after the fast finish');
+    // Source-level: the fast flights really are fast.
+    assert(read('addition-quest.js').includes('reducedMotion() ? 100 : 150'), 'addition auto flights are 150ms');
+    assert(read('addition-quest.js').includes('if (silentAuto)'), 'addition auto-play has the voice-free guard');
+    assert(read('addition-quest.js').includes('setTimeout(hideGuessCheer, 1800)'), 'cheer steps aside by itself so the moves stay visible');
+    checks++;
+    t.close();
+  }
+  {
+    // Same for subtraction, and ordinary landmark play still speaks.
+    const t = boot('cancellation', 'cars', 84, 27), d = t.d;
+    await drive(t);
+    let speaks = 0;
+    const origSpeak = t.w.speechSynthesis.speak;
+    t.w.speechSynthesis.speak = u => { speaks++; origSpeak(u); };
+    guess(t, '57');
+    await tick();
+    assert.equal(d.querySelector('#guess-cheer').hidden, false, 'subtraction cheer is instant too');
+    await drive(t, 30000, 'complete');
+    assert.equal(speaks, 0, `subtraction auto-play speaks nothing (heard ${speaks})`);
+    assert(read('cancellation-quest.js').includes('auto ? 160 : undefined'), 'subtraction auto flights are 160ms');
+    assert(read('cancellation-quest.js').includes('if (silentAuto)'), 'subtraction auto-play has the voice-free guard');
+    assert(read('cancellation-quest.js').includes('setTimeout(hideGuessCheer, 1800)'), 'subtraction cheer steps aside by itself too');
+    // A fresh problem, played by hand, still counts out loud.
+    d.querySelector('#new-mystery').click();
+    await drive(t);
+    speaks = 0;
+    d.querySelector('.landmark').click();
+    await drive(t);
+    assert(speaks > 0, `ordinary landmark play still speaks (heard ${speaks})`);
     checks++;
     t.close();
   }

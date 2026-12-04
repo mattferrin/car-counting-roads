@@ -98,6 +98,9 @@
   var keypadOpen = false;
   var autoCompleting = false; // the remaining moves are playing themselves
   var evaluatingGuess = false;
+  var silentAuto = false; // v2: during post-prediction auto-play no voice counts — the maths is seen, not heard
+  var fastSettle = false; // v2: during auto-play the survivors settle quickly, not in a slow FLIP
+  var guessCheerTimer = null; // v2: the instant cheer steps aside on its own
   var keypadValue = '';
   var speechToken = 0;      // invalidates in-flight speech
   var audioCtx = null;
@@ -107,7 +110,7 @@
   var eqA, eqB, eqQ, leftNum, rightNum, leftCap, rightCap, leftGrid, rightGrid,
       leftSide, rightSide, captionBar, newMysteryBtn, cheerEl, celebrateBanner, pageEl,
       aboveEl, belowEl, movedTally, totalBadge, leftSize, rightSize,
-      keypadSheet, keypadDisplay, keypadEquation, keypadOk;
+      keypadSheet, keypadDisplay, keypadEquation, keypadOk, guessInvite, guessCheerEl;
   var flightToken = 0;  // each move takes a token; a stale burst (from a
   // previous move's timer) checks it and stands down.
 
@@ -571,6 +574,14 @@
   /* Play phrases in order: [{kind, frags, text}]. Captions are set by
    * the caller at the same time, so words and screen agree. */
   async function playPhrases(list) {
+    if (silentAuto) {
+      // v2: auto-play after a correct guess is voice-free — no clips,
+      // no speech, no waiting on either. The count is still SEEN:
+      // the changing digits flash in their side's colour, then clear.
+      list.forEach(function (p) { p.frags.forEach(function (f) { emphasize(p, f); }); });
+      setTimeout(clearEmphasis, 220);
+      return;
+    }
     audioDegraded = false; // each narration gets one honest attempt;
     // a fragment that never starts degrades only the rest of this move
     var token = speechToken;
@@ -657,6 +668,14 @@
     } catch (e) {}
   }
   function cheerSound() { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { blip(f, 0.25, 'sine', 0.1); }, i * 130); }); }
+  /* v2: the instant fanfare for a correct guess — the cheer twice
+   * (three times for the earliest guesses), so the moment the ✓ is
+   * tapped the room hears the win before anything has moved. */
+  function bigCheerSound(proportion) {
+    cheerSound();
+    setTimeout(cheerSound, 260);
+    if (proportion >= 0.75) setTimeout(cheerSound, 520);
+  }
 
   /* ---------- rendering ---------- */
   function digitSpans(n) {
@@ -740,7 +759,7 @@
         n.style.transform = target;
         if (animate && old && old !== target && n.animate) {
           jobs.push(n.animate([{ transform: old }, { transform: target }], {
-            duration: reducedMotion() ? 100 : 620, easing: 'cubic-bezier(.25,.7,.3,1)'
+            duration: reducedMotion() ? 100 : (fastSettle ? 120 : 620), easing: 'cubic-bezier(.25,.7,.3,1)'
           }).finished.catch(function () {}));
         }
       });
@@ -1139,11 +1158,11 @@
 
   /* A straight flight for auto moves: one short arc from the source
    * slots to the destination slots, no landmark loop, no telegraph
-   * delay — quick (520ms, 180ms reduced motion) but still a visible
+   * delay — quick (200ms, 120ms reduced motion) but still a visible
    * journey at full size and full opacity, landing exactly on the
    * slots like the spline does. */
   function flyDirect(wrapper, start, dest, amount) {
-    var dur = reducedMotion() ? 180 : 520;
+    var dur = reducedMotion() ? 100 : 150;
     if (!wrapper || !wrapper.animate) {
       if (wrapper) wrapper.remove();
       return { finished: Promise.resolve() };
@@ -1365,7 +1384,7 @@
     document.body.appendChild(flyer);
     var dx = to.left + to.width / 2 - (from.left + from.width / 2);
     var dy = to.top + to.height / 2 - (from.top + from.height / 2);
-    var dur = reducedMotion() ? 200 : 900;
+    var dur = reducedMotion() ? (silentAuto ? 120 : 200) : (silentAuto ? 450 : 900);
     var anim = flyer.animate([
       { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
       { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 80) + 'px) scale(1.25)', opacity: 1, offset: 0.6 },
@@ -1380,7 +1399,13 @@
       // celebration is never reduced: 26 stars is the floor.
       starBurst(26 + (prediction ? P.extraStars(prediction.proportion) : 0));
     }
-    await speakAnswer(answer);
+    hideGuessCheer(); // the instant cheer hands over to the final banner
+    if (silentAuto) {
+      // v2: the guessed answer was already celebrated the moment it
+      // was typed — no voice now, so the fast finish stays fast.
+    } else {
+      await speakAnswer(answer);
+    }
     cheerSound();
     // The earliest guesses get the cheer twice — the sound scales
     // with the stars.
@@ -1438,6 +1463,21 @@
       predictionLocked ? 'Guess again after one more move' :
       ok ? 'Tap to guess the answer' : 'The answer goes here');
     eqQ.setAttribute('aria-disabled', String(!ok));
+    updateGuessInvite();
+  }
+
+  /* v2: the visible invite — a pill under the equation that says,
+   * in words a tired child can read at a glance, to tap the "?".
+   * It shows only at the start of a problem (before anything has
+   * moved or been guessed); afterwards it stays in place but
+   * invisible, so the page never shifts when it goes away. The
+   * caption bar is visually hidden, so this pill — not a caption
+   * — is the invite a sighted child sees. */
+  function updateGuessInvite() {
+    if (!guessInvite) return;
+    var show = !!solution && !solved && !prediction && !predictionLocked &&
+      stepIndex === 0 && clipsReady;
+    guessInvite.classList.toggle('invite-hidden', !show);
   }
 
   function renderKeypad() {
@@ -1510,10 +1550,10 @@
     document.body.appendChild(flyer);
     var dx = to.left + to.width / 2 - (from.left + from.width / 2);
     var dy = to.top + to.height / 2 - (from.top + from.height / 2);
-    var dur = reducedMotion() ? 200 : 700;
+    var dur = reducedMotion() ? 120 : 350;
     var anim = flyer.animate([
       { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
-      { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 80) + 'px) scale(1.25)', opacity: 1, offset: 0.6 },
+      { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 80) + 'px) scale(1.45)', opacity: 1, offset: 0.6 },
       { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)', opacity: 1 }
     ], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
     await anim.finished.catch(function () {});
@@ -1523,17 +1563,48 @@
     updatePredictionControl();
   }
 
-  /* The immediate celebration for a correct guess: stars and cheer
-   * now, scaled by how much maths was still left — the banner and
-   * New Mystery still wait until the moves have checked the guess. */
+  /* v2: the INSTANT celebration — called the moment ✓ is tapped,
+   * before the number has even finished flying in. Big visible
+   * words (the caption bar is hidden, so the cheer lives on
+   * screen, not in it), a double burst of stars and the big
+   * fanfare, all at once. */
   function celebratePrediction(proportion, remaining) {
+    showGuessCheer(proportion, remaining);
     starBurst(26 + P.extraStars(proportion));
-    cheerSound();
-    if (proportion >= 0.75) setTimeout(cheerSound, 550);
+    setTimeout(function () { starBurst(14); }, 250);
+    bigCheerSound(proportion);
     setCaption([
       { cls: 'note', text: 'You guessed it! Now watch the rest move over to check!' },
       { cls: 'note', text: P.cheerSuffix(proportion, remaining) }
     ]);
+  }
+
+  /* The big on-screen cheer for a correct guess: a fixed pop that
+   * sits over the game (pointer-events none, so it can never block
+   * a tap) and stays up while the moves check the guess. Hidden by
+   * the final celebration, which carries the banner instead. */
+  function showGuessCheer(proportion, remaining) {
+    if (!guessCheerEl) return;
+    var sub = P.cheerSuffix(proportion, remaining).replace(/^You guessed it\s*/, '');
+    sub = sub.charAt(0).toUpperCase() + sub.slice(1);
+    guessCheerEl.innerHTML = '<span class="guess-cheer-big">🎉 You guessed it! 🎉</span><span class="guess-cheer-sub"></span>';
+    guessCheerEl.querySelector('.guess-cheer-sub').textContent = sub;
+    guessCheerEl.hidden = false;
+    guessCheerEl.classList.remove('show');
+    void guessCheerEl.offsetWidth; // restart the pop animation
+    guessCheerEl.classList.add('show');
+    if (guessCheerTimer) clearTimeout(guessCheerTimer);
+    // The cheer is the instant win — it steps aside after a beat so
+    // the child can watch the moves check the guess, instead of
+    // covering them. The final celebration hides it sooner if the
+    // checking finishes first.
+    guessCheerTimer = setTimeout(hideGuessCheer, 1800);
+  }
+  function hideGuessCheer() {
+    if (guessCheerTimer) { clearTimeout(guessCheerTimer); guessCheerTimer = null; }
+    if (!guessCheerEl) return;
+    guessCheerEl.hidden = true;
+    guessCheerEl.classList.remove('show');
   }
 
   async function onCorrectGuess(value) {
@@ -1544,13 +1615,20 @@
     var proportion = P.remainingProportion(totalMoves, stepIndex);
     prediction = { answer: value, proportion: proportion, stepsRemaining: remaining, totalMoves: totalMoves };
     predictionLocked = false;
+    // v2: celebrate FIRST, the instant ✓ is tapped — cut any voice
+    // still talking, put the cheer on screen, fire the stars and
+    // the fanfare — and only then fly the number in. The child
+    // hears and sees the win at once; the moves afterwards are
+    // the check, not the reward.
+    stopSpeech();
+    cancelSpokenLine();
+    celebratePrediction(proportion, remaining);
     // Start the flight while the keypad is still visible, then hide
     // it — the flyer reads its start position synchronously.
     var flight = flyGuessIntoEquation(value);
     closeKeypad();
     try {
       await flight;
-      celebratePrediction(proportion, remaining);
       await autoCompleteRemaining();
     } finally {
       evaluatingGuess = false;
@@ -1578,13 +1656,19 @@
    * celebration is actually seen before the moving starts. */
   async function autoCompleteRemaining() {
     autoCompleting = true;
+    silentAuto = true; // v2: no spoken counting while the moves check the guess
+    fastSettle = true; // v2: survivors settle quickly between the fast flights
     updateControls();
     try {
-      await sleep(reducedMotion() ? 250 : 900);
+      // The celebration has already been seen — only a short beat
+      // before the checking starts, so the finish feels exciting.
+      await sleep(reducedMotion() ? 80 : 150);
       while (solution && stepIndex < solution.moves.length && !solved) {
         await doMove(null, { auto: true });
       }
     } finally {
+      silentAuto = false;
+      fastSettle = false;
       autoCompleting = false;
       updateControls();
     }
@@ -1640,6 +1724,7 @@
     newMysteryBtn.disabled = true;
     if (celebrateBanner) { celebrateBanner.classList.remove('show'); celebrateBanner.hidden = true; }
     cheerEl.hidden = true;
+    hideGuessCheer();
     cheerEl.textContent = '';
     renderEquation();
     renderSide('left', solution.a, false);
@@ -1733,6 +1818,8 @@
     keypadDisplay = $('#keypad-display');
     keypadEquation = $('#keypad-equation');
     keypadOk = $('#keypad-ok');
+    guessInvite = $('#guess-invite');
+    guessCheerEl = $('#guess-cheer');
 
     var specific = parseParams();
     soundOn = read('sound', 'on') !== 'off';
