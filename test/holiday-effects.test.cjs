@@ -33,14 +33,14 @@ function boot(reducedMotion) {
   return { w, d };
 }
 
-function bootQuest() {
-  const dom = new JSDOM(read('addition-quest.html'), {
+function bootQuest(htmlFile, jsFile) {
+  const dom = new JSDOM(read(htmlFile || 'addition-quest.html'), {
     url: 'https://example.test/test/addition-quest.html?a=3&b=9',
     runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document;
   w.matchMedia = q => ({ matches: false });
-  w.eval(read('holiday-effects.js'));
+  w.eval(read(jsFile || 'holiday-effects.js'));
   return { w, d };
 }
 
@@ -261,5 +261,46 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert.equal(d.querySelector('.holiday-topper'), null, 'a new problem never brings the old tree back');
   }
 
-  console.log('14 holiday-effects cases passed: switch, reduced motion, solve, move-burst, round-number, off-inert, vocabulary, explosion, tree-topper anchor, orbit-then-park, pop-in survival, banner-shift survival.');
+  /* 15. One continuous motion: the orbit is a single line, not a
+   * loop plus a jump to park. It runs at a constant speed (linear —
+   * ease-in-out would stall at every corner) and its last legs
+   * follow the top edge to the top-right corner before stepping
+   * down to the parking spot — never a long diagonal across the
+   * answer in a few milliseconds, which was the Dec 3 teleport. */
+  {
+    const css = read('holiday-effects.css');
+    assert.ok(css.includes('holiday-topper-orbit .8s linear forwards'), 'the orbit runs at a constant speed');
+    const orbit = css.slice(css.indexOf('@keyframes holiday-topper-orbit'));
+    const lastSteps = orbit.slice(orbit.indexOf('83%'));
+    assert.ok(lastSteps.includes('90% { left: 50%; top: 0%;'), 'the loop closes along the top edge');
+    assert.ok(lastSteps.includes('95% { left: 100%; top: 0%;'), 'the tree passes the top-right corner on its way to park');
+    const parkStep = orbit.slice(orbit.indexOf('100%'));
+    assert.ok(parkStep.includes('calc(100% + 8px)'), 'the final step is the short glide to the parking spot');
+    /* The last leg is a short step (5% of the orbit), not a
+     * cross-answer dash: from the top-right corner, not the far side. */
+    assert.ok(!orbit.includes('92% { left: 0%; top: 0%;'), 'no long diagonal from the far corner to park');
+  }
+
+  /* 16. Production parity: the promoted root files are byte-identical
+   * to test, the root Quest page wires the new versions, and the fix
+   * behaves the same there. (Same rule as every promotion: everything
+   * except the mermaid — the holiday files carry no art, so identical
+   * is the whole check.) */
+  {
+    assert.equal(read('../holiday-effects.js'), read('holiday-effects.js'), 'root holiday JS is byte-identical to test');
+    assert.equal(read('../holiday-effects.css'), read('holiday-effects.css'), 'root holiday CSS is byte-identical to test');
+    const prodHtml = read('../addition-quest.html');
+    assert.ok(prodHtml.includes('holiday-effects.css?v=3'), 'root Quest page loads the new holiday CSS');
+    assert.ok(prodHtml.includes('holiday-effects.js?v=2'), 'root Quest page loads the new holiday JS');
+    const { d } = bootQuest('../addition-quest.html', '../holiday-effects.js');
+    d.body.setAttribute('data-phase', 'celebrating');
+    await tick();
+    const topper = d.querySelector('.holiday-topper');
+    assert.ok(topper, 'the tree tops the answer on the production page too');
+    assert.equal(topper.parentNode.id, 'eq-q', 'anchored inside the answer on the production page too');
+    await sleep(950);
+    assert.ok(topper.classList.contains('parked'), 'parked on the production page too');
+  }
+
+  console.log('16 holiday-effects cases passed: switch, reduced motion, solve, move-burst, round-number, off-inert, vocabulary, explosion, tree-topper anchor, orbit-then-park, pop-in survival, banner-shift survival, continuous orbit, production parity.');
 })().catch(e => { console.error(e); process.exit(1); });

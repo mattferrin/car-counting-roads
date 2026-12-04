@@ -49,14 +49,18 @@ page load; `HolidayFX.init('christmas')` turns it back on.)
   (sound-on only). Single moves stay small; only the big maths
   moments explode.
 - **Solved (Quests):** a 36-flake snowfall from the Christmas list,
-  a little Christmas tree circles the answer once (0.8s, matching the
-  answer-flyer flight) and then parks beside it while the banner
-  shows, a festive glow on the answer bar and celebration banner, and
-  a short synthesized Jingle Bells chime — only when the page says
-  sound is on. No audio files were added. The tree is a child of
-  #eq-q, so it stays glued to the answer when the banner showing
-  moves it — it is never measured once from the viewport (that was
-  the Dec 3 bug: a fixed tree stranded where the answer used to be).
+  a little Christmas tree circles the answer once in one continuous
+  motion (0.8s, matching the answer-flyer flight) and then parks
+  beside it while the banner shows, a festive glow on the answer bar
+  and celebration banner, and a short synthesized Jingle Bells chime
+  — only when the page says sound is on. No audio files were added.
+  The tree is a child of #eq-q, so it stays glued to the answer when
+  the banner showing moves it — it is never measured once from the
+  viewport (that was the Dec 3 bug: a fixed tree stranded where the
+  answer used to be). The orbit itself is one line at a constant
+  speed: it closes the loop along the top edge and glides from the
+  top-right corner down to its parking spot, never a jump across
+  the answer.
 - **Play games:** no solve moment exists, so landing on a multiple of
   10 (a real ±1/±10 move) gets a 16-flake snowfall + chime if sound
   is on. In the Subtraction garage, reaching exactly 0 (both sides
