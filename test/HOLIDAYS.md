@@ -49,10 +49,14 @@ page load; `HolidayFX.init('christmas')` turns it back on.)
   (sound-on only). Single moves stay small; only the big maths
   moments explode.
 - **Solved (Quests):** a 36-flake snowfall from the Christmas list,
-  a little Christmas tree pops up beside the answer while the banner
+  a little Christmas tree circles the answer once (0.8s, matching the
+  answer-flyer flight) and then parks beside it while the banner
   shows, a festive glow on the answer bar and celebration banner, and
   a short synthesized Jingle Bells chime — only when the page says
-  sound is on. No audio files were added.
+  sound is on. No audio files were added. The tree is a child of
+  #eq-q, so it stays glued to the answer when the banner showing
+  moves it — it is never measured once from the viewport (that was
+  the Dec 3 bug: a fixed tree stranded where the answer used to be).
 - **Play games:** no solve moment exists, so landing on a multiple of
   10 (a real ±1/±10 move) gets a 16-flake snowfall + chime if sound
   is on. In the Subtraction garage, reaching exactly 0 (both sides
@@ -121,6 +125,12 @@ no game file was edited:
 - `body[data-phase]` → `celebrating` means solved (the only place
   the Quests set that phase). The tree topper appears then and leaves
   when the phase returns to `ready` for the next problem.
+- `#eq-q` children changing while the phase is `celebrating` or
+  `complete` means the game rewrote the answer (the flyer lands,
+  then "?" becomes the digits) — that wipes a topper living inside
+  #eq-q, so the layer puts it back, already parked if its orbit
+  finished. A new problem's own rewrite never resurrects it: the
+  phase is already `ready` by then.
 - A `.burst` / `.arrival-burst` span appearing means a move landed;
   the holiday sparkle copies its position and `--dx`/`--dy`. A
   second batch at the same host within 300ms means a whole row

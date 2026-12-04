@@ -9,9 +9,10 @@
  * the Christmas vocabulary (only Matt's list, no generic stars),
  * the Christmas explosion (a double burst at one host explodes;
  * a single burst only sparkles), the tree topper (a Christmas tree
- * pops up beside the answer on solve and leaves on the next
- * problem), and that an off layer stays inert when the game keeps
- * playing.
+ * circles the answer once and parks beside it, anchored inside
+ * #eq-q so it rides the banner shift, and survives the game
+ * rewriting #eq-q when the answer pops in), and that an off layer
+ * stays inert when the game keeps playing.
  * The game files are NOT loaded here: the layer only watches DOM
  * signals, so index.html alone supplies every hook it needs, except
  * the topper case, which boots addition-quest.html for its #eq-q. */
@@ -31,6 +32,19 @@ function boot(reducedMotion) {
   w.eval(read('holiday-effects.js'));
   return { w, d };
 }
+
+function bootQuest() {
+  const dom = new JSDOM(read('addition-quest.html'), {
+    url: 'https://example.test/test/addition-quest.html?a=3&b=9',
+    runScripts: 'outside-only', pretendToBeVisual: true
+  });
+  const w = dom.window, d = w.document;
+  w.matchMedia = q => ({ matches: false });
+  w.eval(read('holiday-effects.js'));
+  return { w, d };
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
   /* 1. Christmas on: flag set, snow + lights appear. */
@@ -165,25 +179,87 @@ function boot(reducedMotion) {
     assert.ok(d.querySelector('.holiday-stars'), 'the double burst explodes');
   }
 
-  /* 11. Tree topper: a Christmas tree pops up beside the answer on
-   * solve, and leaves on the next problem. */
+  /* 11. Tree topper: a Christmas tree circles the answer on solve,
+   * anchored INSIDE #eq-q (not fixed to the viewport), and leaves
+   * on the next problem. */
   {
-    const dom = new JSDOM(read('addition-quest.html'), {
-      url: 'https://example.test/test/addition-quest.html?a=3&b=9',
-      runScripts: 'outside-only', pretendToBeVisual: true
-    });
-    const w = dom.window, d = w.document;
-    w.matchMedia = q => ({ matches: false });
-    w.eval(read('holiday-effects.js'));
+    const { d } = bootQuest();
     d.body.setAttribute('data-phase', 'celebrating');
     await tick();
     const topper = d.querySelector('.holiday-topper');
     assert.ok(topper, 'a tree tops the answer on solve');
     assert.equal(topper.textContent, '\uD83C\uDF84', 'the topper is a Christmas tree, not a star');
+    assert.equal(topper.parentNode.id, 'eq-q', 'the tree is a child of the answer, so it moves with it');
+    assert.ok(topper.querySelector('.holiday-topper-tree'), 'the tree glyph rides an inner span (twinkle lives there)');
+    assert.equal(topper.style.left, '', 'no measured viewport position: the old fixed-position bug is gone');
+    assert.equal(topper.style.top, '', 'no measured viewport position: the old fixed-position bug is gone');
     d.body.setAttribute('data-phase', 'ready');
     await tick();
     assert.equal(d.querySelector('.holiday-topper'), null, 'the tree leaves on the next problem');
   }
 
-  console.log('11 holiday-effects cases passed: switch, reduced motion, solve, move-burst, round-number, off-inert, vocabulary, explosion, tree-topper.');
+  /* 12. Orbit then park: after the 0.8s orbit the tree is parked,
+   * and the stylesheet defines that orbit ending at the answer's
+   * right edge (adapting to any answer width). */
+  {
+    const { d } = bootQuest();
+    d.body.setAttribute('data-phase', 'celebrating');
+    await tick();
+    const topper = d.querySelector('.holiday-topper');
+    assert.ok(topper && !topper.classList.contains('parked'), 'the tree orbits first, it does not start parked');
+    await sleep(950);
+    assert.ok(topper.classList.contains('parked'), 'the tree parks after its orbit');
+    const css = read('holiday-effects.css');
+    assert.ok(css.includes('@keyframes holiday-topper-orbit'), 'the orbit keyframes exist');
+    assert.ok(css.includes('calc(100% + 8px)'), 'the parked spot is just right of the answer, whatever its width');
+    assert.ok(css.includes('#eq-q { position: relative; }') || css.includes('#eq-q{position:relative'), 'the answer is the positioning context');
+    assert.ok(!css.includes('holiday-topper-drop'), 'the old drop-in animation is gone');
+  }
+
+  /* 13. Survives the answer pop-in: the game rewrites #eq-q when
+   * the flyer lands (swapping "?" for the digits), which wipes a
+   * child topper — the layer puts it back, parked once its orbit
+   * already finished. */
+  {
+    const { d } = bootQuest();
+    const eqQ = d.getElementById('eq-q');
+    d.body.setAttribute('data-phase', 'celebrating');
+    await tick();
+    eqQ.innerHTML = '73'; /* the game swapping "?" for the answer */
+    await tick();
+    let topper = d.querySelector('.holiday-topper');
+    assert.ok(topper, 'the tree comes back after #eq-q is rewritten');
+    assert.equal(topper.parentNode, eqQ, 'the replacement is anchored inside the answer again');
+    await sleep(950); /* let the re-run orbit finish and park */
+    eqQ.innerHTML = '73'; /* a second rewrite, after parking */
+    await tick();
+    topper = d.querySelector('.holiday-topper');
+    assert.ok(topper, 'the tree comes back after a rewrite while parked');
+    assert.ok(topper.classList.contains('parked'), 'the replacement comes back already parked');
+  }
+
+  /* 14. Survives the banner shift: showing the celebration banner
+   * (which hides the world-line and shrinks the equation bar, moving
+   * the answer) leaves the tree parked beside the answer — and a new
+   * problem's own rewrite never resurrects it. */
+  {
+    const { d } = bootQuest();
+    const eqQ = d.getElementById('eq-q');
+    d.body.setAttribute('data-phase', 'celebrating');
+    await tick();
+    await sleep(950);
+    d.getElementById('celebrate-banner').classList.add('show');
+    eqQ.textContent = '73'; /* the answer, revealed */
+    await tick();
+    const topper = d.querySelector('.holiday-topper');
+    assert.ok(topper, 'the tree is still there after the banner shows');
+    assert.equal(topper.parentNode, eqQ, 'still anchored to the answer, not stranded at old viewport coordinates');
+    assert.ok(topper.classList.contains('parked'), 'still parked beside the answer');
+    d.body.setAttribute('data-phase', 'ready');
+    eqQ.textContent = '?'; /* the new problem's own rewrite */
+    await tick();
+    assert.equal(d.querySelector('.holiday-topper'), null, 'a new problem never brings the old tree back');
+  }
+
+  console.log('14 holiday-effects cases passed: switch, reduced motion, solve, move-burst, round-number, off-inert, vocabulary, explosion, tree-topper anchor, orbit-then-park, pop-in survival, banner-shift survival.');
 })().catch(e => { console.error(e); process.exit(1); });

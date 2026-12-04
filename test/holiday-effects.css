@@ -102,14 +102,43 @@ body[data-holiday="christmas"][data-phase="ready"] #eq-q {
   outline: 2px dashed rgba(201, 138, 4, .75); outline-offset: 2px; border-radius: 6px;
 }
 
-/* ---- tree topper: a little Christmas tree beside the answer ---- */
+/* ---- tree topper: a little Christmas tree circles the answer, then parks beside it ----
+ * The tree lives INSIDE #eq-q, so it is anchored to the answer itself
+ * and rides every shift with it — the banner showing, the "?" becoming
+ * the digits, scrolling, resizing. #eq-q is the positioning context
+ * (relative, no layout change). The orbit loops the answer box once
+ * (0.8s, matching the game's answer-flyer flight), then the tree
+ * glides to its parking spot just right of the answer — calc(100% + ...)
+ * so it adapts to 1-, 2- and 3-digit answers. The parked state is also
+ * the animation's fill state, and the .parked class (set by JS after
+ * the orbit, or on re-append after the game rewrites #eq-q) holds it
+ * there with no animation to fight. The twinkle lives on the inner
+ * tree span, so it never fights the orbit's transform. */
+body[data-holiday] #eq-q { position: relative; }
 body[data-holiday] .holiday-topper {
-  position: fixed; z-index: 80; pointer-events: none; font-size: 28px; line-height: 1;
-  animation: holiday-topper-drop .55s ease-in, holiday-topper-twinkle 1.6s ease-in-out .55s infinite;
+  position: absolute; left: 50%; top: 50%; z-index: 80; pointer-events: none;
+  font-size: 28px; line-height: 1;
+  animation: holiday-topper-orbit .8s ease-in-out forwards;
 }
-@keyframes holiday-topper-drop {
-  from { transform: translateY(-18px) scale(.6); opacity: 0; }
-  to { transform: translateY(0) scale(1); opacity: 1; }
+body[data-holiday] .holiday-topper.parked {
+  left: calc(100% + 8px); top: 50%;
+  transform: translate(0, -50%);
+  animation: none;
+}
+body[data-holiday] .holiday-topper-tree {
+  display: inline-block;
+  animation: holiday-topper-twinkle 1.6s ease-in-out .8s infinite;
+}
+@keyframes holiday-topper-orbit {
+  0% { left: 50%; top: 0%; transform: translate(-50%, -50%) scale(.5); opacity: 0; }
+  15% { left: 100%; top: 0%; transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  30% { left: 100%; top: 50%; transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  45% { left: 100%; top: 100%; transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  60% { left: 50%; top: 100%; transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  75% { left: 0%; top: 100%; transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  85% { left: 0%; top: 50%; transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  92% { left: 0%; top: 0%; transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { left: calc(100% + 8px); top: 50%; transform: translate(0, -50%) scale(1); opacity: 1; }
 }
 @keyframes holiday-topper-twinkle {
   0%, 100% { transform: scale(1); opacity: 1; }
