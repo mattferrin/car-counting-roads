@@ -571,6 +571,7 @@ main { text-align: center; }
 .guess-cheer[hidden] { display: none; }
 .guess-cheer.show { animation: guess-cheer-pop .45s ease; }
 .guess-cheer-big { display: block; font-size: 24px; white-space: nowrap; }
+.guess-cheer.super .guess-cheer-big { font-size: 34px; }
 .guess-cheer-sub { display: block; font-size: 15px; margin-top: 2px; }
 @keyframes guess-cheer-pop { 0% { transform: translateX(-50%) scale(.4); opacity: 0; } 60% { transform: translateX(-50%) scale(1.12); opacity: 1; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
 
@@ -598,6 +599,39 @@ main { text-align: center; }
   width: 100%; font-size: 20px; padding: 8px 20px; margin-top: 8px;
   animation: super-pulse 1.2s ease-in-out infinite;
 }
+/* The way back: after a super solve, the banner offers the ordinary
+ * game again — same size and shape as New Mystery, but calm white
+ * and blue, so the two choices read apart at a glance. */
+.normal-mystery {
+  display: none; font-size: 22px; font-weight: 800; cursor: pointer;
+  background: #fff; color: #1668d6; border: 3px solid #1668d6; border-radius: 999px;
+  padding: 14px 26px; box-shadow: 0 8px 22px rgba(22, 104, 214, .3);
+  animation: answer-pop .6s ease;
+}
+.normal-mystery.show { display: inline-block; }
+.celebrate-banner .normal-mystery {
+  width: 100%; font-size: 20px; padding: 8px 20px; margin-top: 8px;
+}
+/* ---- Mode picker: the first screen of a visit ----
+ * A full-screen, opaque choice — the problem underneath stays hidden
+ * until the child picks, so picking Treasure Chest never leaks a
+ * peek at the numbers. Two big cards, no small print, no close X:
+ * the choice IS the start. Once picked, the mode sticks for the
+ * visit; the banner switch is the way back. */
+.mode-picker { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: linear-gradient(180deg, #fff8e1, #f3e8ff); }
+.mode-picker[hidden] { display: none; }
+.mode-picker-card { width: min(420px, 94vw); text-align: center; }
+.mode-picker-title { font-size: 28px; font-weight: 800; color: #4a2c00; margin: 0 0 16px; }
+.mode-choice { display: block; width: 100%; cursor: pointer; border-radius: 22px; padding: 16px 18px; margin-top: 14px; font-family: inherit; }
+.mode-choice-normal { background: #fff; border: 3px solid #1668d6; box-shadow: 0 8px 22px rgba(22, 104, 214, .25); color: #123f6d; }
+.mode-choice-super { background: linear-gradient(135deg, #7b2fbe, #c98a04); border: 3px solid #f2b705; color: #fff;
+  box-shadow: 0 8px 26px rgba(123, 47, 190, .5); animation: super-pulse 1.2s ease-in-out infinite; }
+.mode-choice-art, .mode-choice-name { display: block; font-size: 24px; font-weight: 800; }
+.mode-choice-sub { display: block; font-size: 16px; font-weight: 700; margin-top: 2px; opacity: .9; }
+.mode-choice-chest { display: block; }
+.mode-choice-chest svg { width: 96px; height: auto; display: block; margin: 0 auto 2px;
+  filter: drop-shadow(0 0 8px rgba(242, 183, 5, .9)); animation: chest-bob 2.2s ease-in-out infinite; }
 @keyframes super-pulse {
   0%, 100% { box-shadow: 0 8px 22px rgba(123, 47, 190, .45); }
   50% { box-shadow: 0 8px 34px rgba(123, 47, 190, .85), 0 0 0 6px rgba(242, 183, 5, .55); }
@@ -639,7 +673,7 @@ body.super-hidden .guess-invite { visibility: hidden; }
 @keyframes chest-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 .super-chest-overlay {
   position: fixed; left: 50%; top: 36%; transform: translateX(-50%);
-  z-index: 95; pointer-events: none; width: min(250px, 62vw);
+  z-index: 95; pointer-events: none; width: min(320px, 80vw);
   transition: opacity .35s ease;
 }
 .super-chest-overlay[hidden] { display: none; }
@@ -651,13 +685,32 @@ body.super-hidden .guess-invite { visibility: hidden; }
 .super-chest-overlay.open .chest-glow { opacity: .95; }
 .super-chest-overlay .chest-lid {
   transform-box: fill-box; transform-origin: 50% 100%;
-  transition: transform .6s ease-in .05s;
+  transition: transform .6s ease-in .3s;
 }
 /* The lid swings off to the side on its hinge, so the open chest is
  * unmistakable at a glance. (rotateX was tried: tipped back, the lid
  * reads as a closed flat lid from the front and hides the glow.) */
 .super-chest-overlay.open .chest-lid { transform: rotate(-108deg); }
+.super-chest-overlay.open svg { animation: chest-glow-pulse 1s ease-in-out infinite; }
+@keyframes chest-glow-pulse {
+  0%, 100% { filter: drop-shadow(0 0 10px rgba(242, 183, 5, .55)) drop-shadow(0 6px 18px rgba(0, 0, 0, .3)); }
+  50% { filter: drop-shadow(0 0 30px rgba(242, 183, 5, .95)) drop-shadow(0 6px 18px rgba(0, 0, 0, .3)); }
+}
+/* Treasure spilled at the chest's feet — the beat that STAYS after
+ * the flying pieces are gone, so the win is still visible at the
+ * end of the moment, not just at its start. */
+.super-chest-overlay .chest-pile { display: none; text-align: center; font-size: 30px; letter-spacing: 4px; margin-top: -8px; }
+.super-chest-overlay.spill .chest-pile { display: block; animation: guess-cheer-pop .4s ease; }
 /* Treasure bursting OUT of the chest: each piece starts at the
  * chest's centre and flies off on its own --dx/--dy (burst-fly). */
 .chest-burst { position: fixed; inset: 0; pointer-events: none; z-index: 96; overflow: hidden; }
 .chest-burst span { position: absolute; font-size: 30px; animation: burst-fly .9s ease-out forwards; }
+/* The gold wash: the whole screen flashes gold the instant the chest
+ * opens, so the win reads as a big deal even before any piece flies.
+ * Skipped in reduced motion (JS gates it), and the global
+ * reduced-motion rule neuters the animation anyway. */
+.super-flash { position: fixed; inset: 0; pointer-events: none; z-index: 94; opacity: 0;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 222, 89, .6), rgba(255, 183, 0, .28) 45%, rgba(255, 183, 0, 0) 75%); }
+.super-flash[hidden] { display: none; }
+.super-flash.go { animation: super-flash-fade .9s ease-out forwards; }
+@keyframes super-flash-fade { 0% { opacity: 1; } 100% { opacity: 0; } }

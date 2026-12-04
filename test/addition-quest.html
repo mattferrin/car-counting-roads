@@ -14,7 +14,7 @@
      never mix a cached old file with a new one. Audio files are
      intentionally unversioned (63 shared clips; re-downloading them
      every deploy would be wasteful). -->
-<link rel="stylesheet" href="addition-quest.css?v=26">
+<link rel="stylesheet" href="addition-quest.css?v=27">
 <link rel="stylesheet" href="storybook.css?v=30">
 <link rel="stylesheet" href="holiday-effects.css?v=3">
 </head>
@@ -50,6 +50,7 @@
     <p class="cheer" id="cheer" hidden></p>
     <button type="button" class="new-mystery" id="new-mystery" hidden disabled>✨ New Mystery</button>
     <button type="button" class="super-mystery" id="super-mystery" hidden disabled>🌟 Super Mystery</button>
+    <button type="button" class="normal-mystery" id="normal-mystery" hidden disabled>👀 See the cars</button>
   </div>
   <!-- v2: the instant cheer for a correct guess — a fixed pop, filled in by JS. -->
   <p class="guess-cheer" id="guess-cheer" hidden aria-live="polite"></p>
@@ -58,6 +59,27 @@
        ever appears on a correct guess WITHOUT peeking, opens once,
        and fades before the maths checks the guess. -->
   <div class="super-chest-overlay" id="super-chest" hidden aria-hidden="true"></div>
+  <!-- The gold wash for a super win: the whole screen flashes gold the
+       instant the chest opens. CSS only, filled by JS. -->
+  <div class="super-flash" id="super-flash" hidden aria-hidden="true"></div>
+  <!-- Mode picker: the first screen of a visit — See them or Treasure
+       Chest, picked before the problem is playable. Opaque, so the
+       hidden numbers never leak through while choosing. -->
+  <div class="mode-picker" id="mode-picker" hidden>
+    <div class="mode-picker-card" role="dialog" aria-modal="true" aria-labelledby="mode-picker-title">
+      <p class="mode-picker-title" id="mode-picker-title">How do you want to play?</p>
+      <button type="button" class="mode-choice mode-choice-normal" id="mode-normal">
+        <span class="mode-choice-art" id="mode-normal-art">🚗</span>
+        <span class="mode-choice-name" id="mode-normal-name">See the cars</span>
+        <span class="mode-choice-sub">Move them yourself</span>
+      </button>
+      <button type="button" class="mode-choice mode-choice-super" id="mode-super">
+        <span class="mode-choice-chest" id="mode-chest-mini" aria-hidden="true"></span>
+        <span class="mode-choice-name">Treasure Chest</span>
+        <span class="mode-choice-sub">Hide them — guess in your head!</span>
+      </button>
+    </div>
+  </div>
 
   <!-- Answer prediction: the "?" in the equation opens this keypad.
        A bottom sheet, so the equation stays visible above it while
@@ -147,7 +169,7 @@
 <script src="addition-layout.js?v=16"></script>
 <script src="theme-switch.js?v=1"></script>
 <script src="prediction-engine.js?v=2"></script>
-<script src="addition-quest.js?v=26"></script>
+<script src="addition-quest.js?v=27"></script>
 <script src="holiday-effects.js?v=2"></script>
 </body>
 </html>

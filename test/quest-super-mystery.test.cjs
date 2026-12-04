@@ -17,7 +17,13 @@
  * still available and no chest at all; an ordinary (non-super)
  * correct guess never opens the chest; theme switching while
  * hidden keeps the objects hidden; zero-move problems offer no
- * Super Mystery; and the Play games are untouched. */
+ * Super Mystery; and the Play games are untouched. v27 adds the
+ * first-visit mode picker (See them / Treasure Chest, before the
+ * problem is playable), a picked mode that sticks across New Mystery
+ * with the banner offering the OTHER mode as the switch, and a staged
+ * super win — gold wash, bigger chest, second burst, spilled pile —
+ * with the extra beats skipped in reduced motion, where the win stays
+ * exactly the old 30-piece burst + 26-piece wave. */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -118,6 +124,7 @@ async function startSuper(t, game) {
     const sm = d.querySelector('#super-mystery');
     assert(!nm.hidden && !nm.disabled, 'New Mystery is still there');
     assert(!sm.hidden && !sm.disabled, 'Super Mystery is offered too');
+    assert(d.querySelector('#normal-mystery').hidden, 'the Normal switch hides after a normal solve — there is nothing to switch back from');
     assert(sm.textContent.includes('Super Mystery'), 'super button names itself');
     assert.notEqual(sm.className, nm.className, 'super button is a different control');
     assert(read('addition-quest.css').includes('.super-mystery'), 'super button is styled');
@@ -162,12 +169,21 @@ async function startSuper(t, game) {
     const cheer = d.querySelector('#guess-cheer');
     assert.equal(cheer.hidden, false, 'super cheer is instant');
     assert(cheer.textContent.includes('SUPER'), 'cheer says SUPER');
+    assert(cheer.classList.contains('super'), 'super cheer is the big one');
+    assert(cheer.querySelector('.guess-cheer-big').textContent.includes('🌟 SUPER! 🌟'), 'super headline is short and big');
     assert(cheer.textContent.includes('in your head'), 'cheer names thinking, not counting');
     assert(cheer.textContent.includes('treasure chest is open'), 'cheer names the chest opening');
     assert.equal(chestEl(t).hidden, false, 'the big chest opens on a super guess');
     assert(chestEl(t).classList.contains('open'), 'the chest lid opens');
     assert(chestEl(t).querySelector('svg .chest-lid'), 'the chest has a lid to open');
     assert.equal(chestCount(t), 30, 'treasure bursts out of the chest (30 pieces)');
+    // The staged beats are skipped in reduced motion (this suite runs
+    // reduced): no second burst, no spill, no gold wash — the win is
+    // exactly the old 30 + 26. The pile still rides inside the overlay.
+    assert.equal(d.querySelectorAll('.chest-burst span').length, 30, 'no second burst in reduced motion');
+    assert(!chestEl(t).classList.contains('spill'), 'no spill in reduced motion');
+    assert.equal(d.querySelector('#super-flash').hidden, true, 'no gold wash in reduced motion');
+    assert(chestEl(t).querySelector('.chest-pile'), 'the spilled pile rides inside the chest overlay');
     assert([...d.querySelectorAll('.chest-burst span')].every(s => s.style.getPropertyValue('--dx') && s.style.getPropertyValue('--dy')), 'every burst piece flies its own way from the chest');
     assert(starCount(t) >= 26, `the falling treasure wave is still there (got ${starCount(t)})`);
     assert(starCount(t) + chestCount(t) >= 52, 'the super win is still at least 52 pieces in total');
@@ -184,8 +200,13 @@ async function startSuper(t, game) {
     assert.equal(eq(t).textContent, String(answer), 'the guessed answer lands');
     assert(d.querySelector('#cheer').textContent.includes('opened the treasure chest'), 'final cheer remembers the chest');
     assert.equal(d.querySelectorAll('#left-grid .obj').length + d.querySelectorAll('#right-grid .obj').length, answer, 'objects conserved through the super finish');
-    assert(!d.querySelector('#super-mystery').hidden, 'Super Mystery is offered again after a super solve');
+    // New Mystery IS the super-again button now (the mode sticks), so
+    // the Super button hides and the Normal switch takes its place.
+    assert(d.querySelector('#super-mystery').hidden, 'Super Mystery hides after a super solve — New Mystery is the super-again button');
     assert(!d.querySelector('#new-mystery').hidden, 'New Mystery is offered again too');
+    const nm2 = d.querySelector('#normal-mystery');
+    assert(!nm2.hidden && !nm2.disabled, 'the Normal switch is offered after a super solve');
+    assert(nm2.textContent.includes('cars'), 'the Normal switch names what you will see');
     checks++;
     t.close();
   }
@@ -311,6 +332,7 @@ async function startSuper(t, game) {
     const t = boot('addition', 'cars', 47, 0), d = t.d;
     await drive(t);
     assert.equal(t.d.body.dataset.phase, 'complete', '47+0 solves itself');
+    assert.equal(d.querySelector('#mode-picker').hidden, true, 'no mode picker when the problem solved itself');
     assert.equal(d.querySelector('#super-mystery').hidden, true, 'no Super Mystery when there was nothing to hide');
     assert(!d.querySelector('#new-mystery').hidden, 'New Mystery is still offered');
     checks++;
@@ -321,6 +343,104 @@ async function startSuper(t, game) {
     await drive(t);
     assert.equal(t.d.body.dataset.phase, 'complete', '7-0 solves itself');
     assert.equal(d.querySelector('#super-mystery').hidden, true, 'no Super Mystery for a zero-move subtraction');
+    checks++;
+    t.close();
+  }
+
+  // --- The mode picker: first screen of the visit, both choices ---
+  {
+    const t = boot('addition', 'cars', 47, 26), d = t.d;
+    await drive(t);
+    const picker = d.querySelector('#mode-picker');
+    assert.equal(picker.hidden, false, 'the picker is the first screen');
+    assert(d.querySelector('#mode-picker-title').textContent.includes('How do you want to play'), 'picker asks how to play');
+    assert(d.querySelector('#mode-normal-name').textContent.includes('See the cars'), 'normal choice names the cars');
+    assert(d.querySelector('#mode-super').textContent.includes('Treasure Chest'), 'super choice names the chest');
+    assert(d.querySelector('#mode-chest-mini svg'), 'the chest is the draw on the picker');
+    // Normal: an ordinary problem, no keypad popping up.
+    d.querySelector('#mode-normal').click();
+    await tick();
+    assert.equal(picker.hidden, true, 'picking closes the picker');
+    assert(!d.body.classList.contains('super-hidden'), 'normal choice is an ordinary problem');
+    assert.equal(sheet(t).hidden, true, 'no keypad pops up on a normal choice');
+    assert(!d.querySelector('#guess-invite').classList.contains('invite-hidden'), 'ordinary invite shows');
+    checks++;
+    t.close();
+  }
+  {
+    const t = boot('addition', 'mermaids', 47, 26), d = t.d;
+    await drive(t);
+    // The picker follows the theme: mermaids, not cars.
+    assert(d.querySelector('#mode-normal-name').textContent.includes('See the mermaids'), 'picker follows the theme');
+    d.querySelector('#mode-super').click();
+    await tick();
+    assert.equal(d.querySelector('#mode-picker').hidden, true, 'picking super closes the picker');
+    assert(d.body.classList.contains('super-hidden'), 'super choice hides the objects from the start');
+    assert.equal(sheet(t).hidden, false, 'super choice opens the keypad by itself');
+    assert(d.querySelector('#super-peek-sub').textContent.includes('open the treasure'), 'super choice promises the treasure');
+    assert(d.querySelector('#super-chest-mini svg'), 'locked chest waits while thinking');
+    // A wrong guess from the picker path is gentle and never opens it.
+    const p = problem(t), answer = answerFor('addition', p);
+    guess(t, String(answer === 0 ? 1 : answer - 1));
+    await tick();
+    assert.equal(sheet(t).hidden, false, 'keypad stays open after a wrong picker-super guess');
+    assert.equal(chestEl(t).hidden, true, 'a wrong guess does not open the chest');
+    guess(t, String(answer));
+    await tick();
+    assert.equal(chestEl(t).hidden, false, 'the right guess opens the chest');
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'picker-super problem completes');
+    checks++;
+    t.close();
+  }
+
+  // --- The picked mode sticks across New Mystery; the banner switches it ---
+  {
+    const t = boot('addition', 'cars', 47, 26), d = t.d;
+    await drive(t);
+    d.querySelector('#mode-super').click();
+    await tick();
+    let p = problem(t);
+    guess(t, String(answerFor('addition', p)));
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'picker-super solve completes');
+    // New Mystery keeps the mode: the next problem is super again.
+    d.querySelector('#new-mystery').click();
+    await drive(t);
+    assert(d.body.classList.contains('super-hidden'), 'New Mystery keeps super mode');
+    assert.equal(sheet(t).hidden, false, 'keypad opens by itself on the kept mode');
+    p = problem(t);
+    guess(t, String(answerFor('addition', p)));
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'kept-mode super solve completes');
+    // The Normal switch is the way back: one tap, ordinary problem.
+    assert(!d.querySelector('#normal-mystery').hidden, 'Normal switch is offered after a kept-mode super solve');
+    d.querySelector('#normal-mystery').click();
+    await drive(t);
+    assert(!d.body.classList.contains('super-hidden'), 'Normal switch gives an ordinary problem');
+    assert.equal(sheet(t).hidden, true, 'no keypad pops up after switching back');
+    await solveByHand(t);
+    assert.equal(t.d.body.dataset.phase, 'complete', 'switched-back problem solves by hand');
+    assert(d.querySelector('#super-mystery') && !d.querySelector('#super-mystery').hidden, 'Super Mystery is offered again after switching back');
+    checks++;
+    t.close();
+  }
+
+  // --- A peeked super solve offers the Normal switch, not Super again ---
+  {
+    const t = boot('addition', 'cars', 47, 26), d = t.d;
+    const { answer } = await startSuper(t, 'addition');
+    d.querySelector('#keypad-close').click(); // peek
+    await tick();
+    assert(!d.body.classList.contains('super-hidden'), 'peeking reveals the objects');
+    guess(t, String(answer));
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'peeked problem completes');
+    assert(!d.querySelector('#cheer').textContent.includes('in your head'), 'peeked finish is ordinary');
+    // The visit mode is still super (peeking is per-problem help), so
+    // the banner offers the way back, not another Super button.
+    assert(d.querySelector('#super-mystery').hidden, 'no Super button after a peeked super solve');
+    assert(!d.querySelector('#normal-mystery').hidden, 'Normal switch is offered after a peeked super solve');
     checks++;
     t.close();
   }
