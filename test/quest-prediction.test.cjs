@@ -17,7 +17,11 @@
  * and fast while ordinary landmark play still counts out loud.
  * v3 (Matt's polish): the "?" bounce is calmer (2s, peak 1.07, no
  * tilt) and the finger sits inside the box, low on its right side —
- * right of the dot, under the hook, pointing at the button centre. */
+ * right of the dot, under the hook, pointing at the button centre.
+ * v4 (Matt's polish): the invite is plain instruction text, not a
+ * button-like pill — the "?" is the only tappable guess control —
+ * and the finger is nudged a few px further right (right: 0, 16px)
+ * so its thumb sits clear of the "?" with a small gap. */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -366,14 +370,38 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     const finger = (css.match(/\.equation \.q\.predictable::after \{[^}]*\}/g) || [])
       .find(r => r.includes("content: '👆'"));
     assert(finger, game + ': finger rule exists');
-    assert(finger.includes('right: 2px'), game + ': finger sits at the right side of the "?" box');
-    assert(finger.includes('bottom: 0'), game + ': finger sits low in the box, under the hook');
-    assert(finger.includes('font-size: 18px'), game + ': finger is small enough not to cover the dot');
+    assert(finger.includes('right: 0'), game + ': finger sits at the right edge of the "?" box, clear of the dot');
+    assert(finger.includes('bottom: 1px'), game + ': finger sits low in the box, under the hook');
+    assert(finger.includes('font-size: 16px'), game + ': finger is small enough not to cover the dot');
     assert(!finger.includes('left: calc(100%'), game + ': finger is no longer hanging off the top-right corner');
     assert(!finger.includes('top: -16px'), game + ': finger is no longer above the "?"');
     assert(css.includes('animation: q-point 2s ease-in-out infinite'), game + ': finger bob matches the calmer 2s loop');
     const point = css.split('\n').find(l => l.startsWith('@keyframes q-point'));
     assert(point && point.includes('translateY(2px)'), game + ': finger bob is a subtle 2px, not 4px');
+    checks++;
+  }
+
+  // --- v4: invite is plain text (not a button), finger clear of "?" ---
+  for (const game of ['addition', 'cancellation']) {
+    const css = read(game + '-quest.css');
+    // Pill: no yellow background, no border, no shadow, no radius —
+    // it must not look tappable. The "?" is the only guess control.
+    const invite = (css.match(/\.guess-invite \{[^}]*\}/g) || [])
+      .find(r => r.includes('font-size'));
+    assert(invite, game + ': invite rule exists');
+    assert(invite.includes('background: none'), game + ': invite has no yellow background');
+    assert(invite.includes('border: none'), game + ': invite has no button border');
+    assert(invite.includes('box-shadow: none'), game + ': invite has no button shadow');
+    assert(!invite.includes('#ffe066'), game + ': invite yellow is gone');
+    assert(!invite.includes('#f2b705'), game + ': invite gold border is gone');
+    assert(invite.includes('pointer-events: none'), game + ': invite cannot be tapped');
+    assert(invite.includes('color: var(--soft-ink)'), game + ': invite is calm dark text');
+    // Finger (v4 nudge): right edge of the box, smaller, clear of the dot.
+    const finger = (css.match(/\.equation \.q\.predictable::after \{[^}]*\}/g) || [])
+      .find(r => r.includes("content: '👆'"));
+    assert(finger, game + ': finger rule exists');
+    assert(!finger.includes('right: 2px'), game + ': old finger offset (right: 2px) is gone');
+    assert(!finger.includes('font-size: 18px'), game + ': old finger size (18px) is gone');
     checks++;
   }
 
