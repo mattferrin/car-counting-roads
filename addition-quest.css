@@ -322,6 +322,7 @@ body[data-theme="mermaids"] .below-strip {
 
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .equation .q.predictable::after { animation: none; }
 }
 @media (min-width: 520px) {
   /* Landmark widths are flex-driven now; only the art grows. */
@@ -467,3 +468,108 @@ main { text-align: center; }
  * movable object to the grid origin — the live defect of 2026-11-06). */
 /* Arrival burst particles inside a quantity panel */
 .arrival-burst { position: absolute; z-index: 6; pointer-events: none; font-size: 20px; animation: burst-fly .9s ease-out forwards; }
+
+/* ---- Answer prediction: tappable "?" + number keypad ----
+ * The "?" is a control, not decoration: it pulses already (q-pulse),
+ * and .predictable gives it the pointer cursor. A correct guess turns
+ * it green (.predicted) while the rest of the problem plays out; after
+ * a wrong guess it dims (.locked) until one ordinary move is done.
+ * The keypad is a fixed bottom sheet, so the equation stays visible
+ * above it while the child types — nothing in the game shifts, the
+ * sheet simply covers the lower half while the game is paused. */
+.equation .q.predictable {
+  cursor: pointer; position: relative; min-width: 1.5em; padding: 2px .18em;
+  border: 3px solid #f2b705; background: #ffe066; color: #7a5200;
+  box-shadow: 0 0 0 3px #fff, 0 0 16px 5px rgba(242, 183, 5, .8);
+  animation: q-bounce 2s ease-in-out infinite;
+}
+/* v3/v4 — a pointing finger INSIDE the "?" box, low on its right side:
+ * to the right of the "?" dot and underneath the hook, pointing up
+ * toward the centre of the button — so the tap target reads as the
+ * centre of the square, not a corner above it. v4: nudged a few px
+ * further right (right: 0, 16px) so the thumb sits clear of the "?"
+ * with a small gap — it hints toward the circle without touching
+ * the dot, the hook, or the border. */
+.equation .q.predictable::after {
+  content: '👆'; position: absolute; right: 0; bottom: 1px;
+  font-size: 16px; line-height: 1; pointer-events: none;
+  animation: q-point 2s ease-in-out infinite;
+}
+/* v3 — calmer bounce: a gentle 2s swell to 1.07, no rock/tilt, so it
+ * stays inviting at bedtime without moving aggressively. */
+@keyframes q-bounce { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.07); } 60% { transform: scale(1.03); } }
+@keyframes q-point { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+.equation .q.predicted { background: #e3f2e8; border-color: var(--good); border-style: solid; color: var(--good); }
+/* Locked after a wrong guess: unmistakably off — greyed out with a
+ * plain border, not just dimmed — until one ordinary move is done. */
+.equation .q.locked { opacity: 1; cursor: default; background: #f2f7fc; border-color: #d7e3ef; border-style: solid; color: #9aa7b0; box-shadow: none; animation: none; }
+.equation .q.locked::after { display: none; }
+.keypad-sheet {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(20, 40, 70, .45);
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+}
+.keypad-sheet[hidden] { display: none; }
+.keypad-card {
+  background: #fff; border-radius: 22px; box-shadow: 0 10px 26px rgba(20, 40, 70, .3);
+  width: 100%; max-width: 340px; padding: 14px 16px 16px; text-align: center;
+}
+.keypad-title { font-size: 17px; font-weight: 800; margin: 0 0 2px; }
+.keypad-equation { font-size: 15px; font-weight: 700; color: var(--soft-ink); margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.keypad-display {
+  font-size: 36px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums;
+  background: #f2f7fc; border-radius: 12px; min-height: 52px;
+  display: flex; align-items: center; justify-content: center; margin: 0 0 10px;
+}
+.keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.keypad-key {
+  min-height: 56px; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums;
+  border: 2px solid #d7e3ef; background: #f2f7fc; color: var(--ink);
+  border-radius: 14px; cursor: pointer; padding: 0;
+}
+.keypad-key:active { transform: scale(.95); }
+.keypad-key.confirm { background: var(--good); border-color: var(--good); color: #fff; font-size: 30px; }
+.keypad-key:disabled { opacity: .4; cursor: default; }
+.keypad-close {
+  margin-top: 10px; background: none; border: none; cursor: pointer;
+  font-size: 15px; font-weight: 700; color: var(--soft-ink); padding: 8px 12px;
+}
+/* The guessed number flies into the equation exactly like the
+ * answer does at the normal celebration — same size, same arc. */
+.guess-flyer {
+  position: fixed; z-index: 80; font-weight: 800; pointer-events: none;
+  font-size: clamp(38px, 11vw, 56px); font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 #fff, 0 6px 18px rgba(0,0,0,.25);
+}
+/* v2/v4 — the visible guess invite: plain instruction text under the
+ * equation, NOT a button. v4: the bright yellow pill (background,
+ * border, shadow) made it look tappable although it never was — a
+ * false affordance next to the "?", the one real guess control. Now
+ * it is small, calm, dark text with no background, border, shadow
+ * or radius, so only the "?" reads as tappable.
+ * .invite-hidden keeps its space (visibility, not display), so the
+ * page never shifts when the invite goes away after the first
+ * move or guess. */
+.guess-invite {
+  display: inline-block; margin: 2px auto 4px; padding: 0;
+  font-size: 14px; font-weight: 700; color: var(--soft-ink);
+  background: none; border: none; border-radius: 0; box-shadow: none;
+  cursor: default; pointer-events: none;
+}
+.guess-invite.invite-hidden { visibility: hidden; }
+/* v2 — the instant cheer: a fixed pop over the game, never in the
+ * flow, so showing it shifts nothing. Pointer-events none, so it
+ * can never block a tap. */
+.guess-cheer {
+  position: fixed; left: 50%; top: 18%; transform: translateX(-50%);
+  z-index: 85; pointer-events: none; text-align: center; margin: 0;
+  max-width: 92vw; background: #fff7d6; border: 3px solid #f2b705;
+  border-radius: 18px; box-shadow: 0 8px 30px rgba(0, 0, 0, .25);
+  padding: 10px 16px; font-weight: 800; color: #7a5200;
+}
+.guess-cheer[hidden] { display: none; }
+.guess-cheer.show { animation: guess-cheer-pop .45s ease; }
+.guess-cheer-big { display: block; font-size: 24px; white-space: nowrap; }
+.guess-cheer-sub { display: block; font-size: 15px; margin-top: 2px; }
+@keyframes guess-cheer-pop { 0% { transform: translateX(-50%) scale(.4); opacity: 0; } 60% { transform: translateX(-50%) scale(1.12); opacity: 1; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }

@@ -14,7 +14,7 @@
      never mix a cached old file with a new one. Audio files are
      intentionally unversioned (63 shared clips; re-downloading them
      every deploy would be wasteful). -->
-<link rel="stylesheet" href="addition-quest.css?v=17">
+<link rel="stylesheet" href="addition-quest.css?v=24">
 <link rel="stylesheet" href="storybook.css?v=30">
 <link rel="stylesheet" href="holiday-effects.css?v=3">
 </head>
@@ -34,8 +34,9 @@
   <header class="eqbar">
     <p class="world-line">Ayan's Car World · Addition Quest</p>
     <div class="equation" role="heading" aria-label="Addition problem">
-      <span id="eq-a">47</span><span class="op">+</span><span id="eq-b">26</span><span class="op">=</span><span class="q" id="eq-q">?</span>
+      <span id="eq-a">47</span><span class="op">+</span><span id="eq-b">26</span><span class="op">=</span><span class="q" id="eq-q" role="button" tabindex="0" aria-label="Tap to guess the answer">?</span>
     </div>
+    <p class="guess-invite" id="guess-invite" aria-hidden="true">👆 Tap the <b>?</b> to guess!</p>
     <div class="toggles">
       <div class="theme-switch" role="group" aria-label="Choose a world"><span class="theme-highlight" aria-hidden="true"></span><button type="button" class="pill theme-pill" data-theme="cars" aria-pressed="true"><svg viewBox="0 0 44 26" width="22" height="13" style="vertical-align:-2px" aria-hidden="true"><use href="#car-gold"/></svg> Ayan</button>
       <button type="button" class="pill theme-pill" data-theme="mermaids" aria-pressed="false"><img src="art/classic-e-mermaid.png?v=1" width="20" height="14" style="width:20px;height:14px;vertical-align:-2px;object-fit:contain" alt="" aria-hidden="true"> Aliya</button></div>
@@ -48,6 +49,34 @@
   <div class="celebrate-banner" id="celebrate-banner" hidden>
     <p class="cheer" id="cheer" hidden></p>
     <button type="button" class="new-mystery" id="new-mystery" hidden disabled>✨ New Mystery</button>
+  </div>
+  <!-- v2: the instant cheer for a correct guess — a fixed pop, filled in by JS. -->
+  <p class="guess-cheer" id="guess-cheer" hidden aria-live="polite"></p>
+
+  <!-- Answer prediction: the "?" in the equation opens this keypad.
+       A bottom sheet, so the equation stays visible above it while
+       the child types. -->
+  <div class="keypad-sheet" id="keypad-sheet" hidden>
+    <div class="keypad-card" role="dialog" aria-modal="true" aria-labelledby="keypad-title">
+      <p class="keypad-title" id="keypad-title">What do you think the answer is?</p>
+      <p class="keypad-equation" id="keypad-equation"></p>
+      <p class="keypad-display" id="keypad-display" aria-live="polite">?</p>
+      <div class="keypad-grid" id="keypad-grid">
+        <button type="button" class="keypad-key" data-digit="1">1</button>
+        <button type="button" class="keypad-key" data-digit="2">2</button>
+        <button type="button" class="keypad-key" data-digit="3">3</button>
+        <button type="button" class="keypad-key" data-digit="4">4</button>
+        <button type="button" class="keypad-key" data-digit="5">5</button>
+        <button type="button" class="keypad-key" data-digit="6">6</button>
+        <button type="button" class="keypad-key" data-digit="7">7</button>
+        <button type="button" class="keypad-key" data-digit="8">8</button>
+        <button type="button" class="keypad-key" data-digit="9">9</button>
+        <button type="button" class="keypad-key" data-digit="back" aria-label="Delete last digit">⌫</button>
+        <button type="button" class="keypad-key" data-digit="0">0</button>
+        <button type="button" class="keypad-key confirm" data-digit="ok" id="keypad-ok" disabled aria-label="Guess this answer">✓</button>
+      </div>
+      <button type="button" class="keypad-close" id="keypad-close">Not yet — keep moving</button>
+    </div>
   </div>
 
   <main>
@@ -75,7 +104,7 @@
 
     <!-- Keep narration and move announcements available to assistive technology. -->
     <div class="game-announcements">
-      <p class="total-badge" id="total-badge">Total stays 73</p>
+      <p class="total-badge" id="total-badge">Total stays the same</p>
     <p class="moved" id="moved-tally" hidden></p>
     <p id="progress-status" role="status"></p>
 
@@ -99,7 +128,8 @@
 <script src="no-zoom.js?v=1"></script><script src="addition-engine.js?v=16"></script>
 <script src="addition-layout.js?v=16"></script>
 <script src="theme-switch.js?v=1"></script>
-<script src="addition-quest.js?v=19"></script>
+<script src="prediction-engine.js?v=2"></script>
+<script src="addition-quest.js?v=24"></script>
 <script src="holiday-effects.js?v=2"></script>
 </body>
 </html>
