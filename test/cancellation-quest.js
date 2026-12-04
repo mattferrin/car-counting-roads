@@ -104,6 +104,7 @@
   var silentAuto = false; // v2: during post-prediction auto-play no voice counts — the maths is seen, not heard
   var fastSettle = false; // v2: during auto-play the survivors settle quickly, not in a slow FLIP
   var guessCheerTimer = null; // v2: the instant cheer steps aside on its own
+  var chestTimer = null, chestFadeTimer = null; // the treasure chest opens once, then fades
   var keypadValue = '';
   var speechToken = 0;      // invalidates in-flight speech
   var audioCtx = null;
@@ -114,7 +115,8 @@
       leftSide, rightSide, captionBar, nextChip, newMysteryBtn, cheerEl, celebrateBanner,
       pageEl, aboveEl, belowEl, cancelledTally,
       keypadSheet, keypadDisplay, keypadEquation, keypadOk, guessInvite, guessCheerEl,
-      superMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadTitle, keypadCloseBtn, keypadFeedback;
+      superMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadTitle, keypadCloseBtn, keypadFeedback,
+      superChestEl, superChestMiniEl;
 
   /* ---------- voices: pre-recorded clips, two distinct voices ---------- */
   /* Counts are spoken from short recorded clips — one male voice for the
@@ -1166,7 +1168,7 @@
     ]);
     cheerEl.textContent = '🎉 ' + solution.a + ' − ' + solution.b + ' = ' + answer + ' — you did it!' +
       (prediction ? ' ' + P.cheerSuffix(prediction.proportion, prediction.stepsRemaining) : '') +
-      (prediction && prediction.super ? ' Super star — you solved it in your head! 🌟💰' : '') + ' 🎉';
+      (prediction && prediction.super ? ' You solved it in your head and opened the treasure chest! 🌟💰' : '') + ' 🎉';
     cheerEl.hidden = false;
 
     // The surviving number flies from its panel into the "?" spot.
@@ -1196,6 +1198,7 @@
         prediction && prediction.super ? TREASURE_CHARS : undefined);
     }
     hideGuessCheer(); // the instant cheer hands over to the final banner
+    hideTreasureChest(true); // the chest hands over too — it never outlives the finish, whatever the timers did
     if (silentAuto) {
       // v2: the guessed answer was already celebrated the moment it
       // was typed — no voice now, so the fast finish stays fast.
@@ -1378,17 +1381,18 @@
   function celebratePrediction(proportion, remaining, isSuper) {
     showGuessCheer(proportion, remaining, isSuper);
     if (isSuper) {
-      // The super win is visibly bigger than any ordinary guess:
-      // treasure instead of stars, twice as many, in three waves.
-      starBurst(52, TREASURE_CHARS);
-      setTimeout(function () { starBurst(26, TREASURE_CHARS); }, 250);
-      setTimeout(function () { starBurst(26, TREASURE_CHARS); }, 500);
-      setTimeout(cheerSound, 780);
+      // The super win is a different KIND of win, not a bigger pile
+      // of the same one: the chest opens, treasure bursts out of it,
+      // and it sounds like nothing else in the game. The ordinary
+      // cheer is deliberately not repeated here — one distinct tune,
+      // once, for one distinct win.
+      openTreasureChest();
+      treasureSound();
     } else {
       starBurst(26 + P.extraStars(proportion));
       setTimeout(function () { starBurst(14); }, 250);
+      bigCheerSound(proportion);
     }
-    bigCheerSound(proportion);
     setCaption([
       { cls: 'note', text: 'You guessed it! Now watch the rest cancel to check!' },
       { cls: 'note', text: P.cheerSuffix(proportion, remaining) }
@@ -1401,7 +1405,7 @@
    * the final celebration, which carries the banner instead. */
   function showGuessCheer(proportion, remaining, isSuper) {
     if (!guessCheerEl) return;
-    var sub = isSuper ? 'You worked it out in your head — treasure time!' :
+    var sub = isSuper ? 'You worked it out in your head — the treasure chest is open!' :
       P.cheerSuffix(proportion, remaining).replace(/^You guessed it\s*/, '');
     sub = sub.charAt(0).toUpperCase() + sub.slice(1);
     guessCheerEl.innerHTML = isSuper ?
@@ -1456,6 +1460,13 @@
     }
     try {
       await flight;
+      if (prediction && prediction.super) {
+        // The chest gets its own beat: the auto-demo waits until the
+        // lid is open and the treasure has burst, so the reward is
+        // watched on its own instead of competing with moving cars.
+        // Ordinary guesses keep the old fast handover.
+        await sleep(reducedMotion() ? 150 : 1150);
+      }
       await autoCompleteRemaining();
     } finally {
       evaluatingGuess = false;
@@ -1526,15 +1537,120 @@
    * objects hidden: the keypad opens by itself, the panels show no
    * countable objects, numbers or tens/ones captions (body
    * .super-hidden hides them in CSS, keeping the layout), and the
-   * landmarks stay disabled. A correct guess without peeking earns
-   * the treasure celebration, the objects appear, and the existing
-   * auto-completion demonstrates the solution. Peeking — the banner
-   * button or the keypad's close button — reveals the objects and
-   * turns it into an ordinary quest, with every normal reward still
-   * available. A wrong guess in super mode never locks the "?":
+   * landmarks stay disabled. A locked treasure chest sits in the
+   * peek banner while the child thinks; a correct guess without
+   * peeking opens the big chest on screen (its own look and its own
+   * sound), the objects appear, and — after a beat for the chest —
+   * the existing auto-completion demonstrates the solution. Peeking
+   * — the banner button or the keypad's close button — reveals the
+   * objects and turns it into an ordinary quest, with every normal
+   * reward still available. A wrong guess in super mode never locks
+   * the "?":
    * the keypad stays open for another try, and after two wrong
    * guesses the Peek button nudges. */
   var TREASURE_CHARS = ['💰', '⭐', '🎉', '✨', '💎'];
+
+  /* The treasure chest — one SVG string, used small and locked in the
+   * peek banner while the child thinks, and big in the overlay when
+   * the guess opens it. No treasure-chest emoji exists, so this is
+   * drawn: wood body, gold bands and lock, domed lid on a hinge, and
+   * gold light that only shows once the lid is open. The coins at
+   * the rim sit half under the closed lid, so a little treasure
+   * already peeks out while the chest is locked. */
+  var CHEST_SVG =
+    '<svg viewBox="0 0 200 150" aria-hidden="true">' +
+    '<defs><radialGradient id="chestGlow" cx="50%" cy="50%" r="50%">' +
+    '<stop offset="0%" stop-color="#fff3b0" stop-opacity=".95"/>' +
+    '<stop offset="55%" stop-color="#ffd94d" stop-opacity=".55"/>' +
+    '<stop offset="100%" stop-color="#ffd94d" stop-opacity="0"/></radialGradient></defs>' +
+    '<rect x="24" y="66" width="152" height="64" rx="10" fill="#7a4a21" stroke="#5d3413" stroke-width="3"/>' +
+    '<rect x="54" y="66" width="10" height="64" fill="#f2b705"/>' +
+    '<rect x="136" y="66" width="10" height="64" fill="#f2b705"/>' +
+    '<rect x="86" y="80" width="28" height="30" rx="7" fill="#f2b705" stroke="#b8860b" stroke-width="2"/>' +
+    '<circle cx="100" cy="90" r="5.5" fill="#5d3413"/><rect x="97.5" y="92" width="5" height="11" fill="#5d3413"/>' +
+    '<circle cx="82" cy="64" r="7" fill="#ffd94d" stroke="#c98a04" stroke-width="2"/>' +
+    '<circle cx="118" cy="64" r="7" fill="#ffd94d" stroke="#c98a04" stroke-width="2"/>' +
+    '<ellipse class="chest-glow" cx="100" cy="58" rx="44" ry="16" fill="url(#chestGlow)" opacity="0"/>' +
+    '<g class="chest-lid"><path d="M24,66 Q24,16 100,16 Q176,16 176,66 Z" fill="#a06a2c" stroke="#5d3413" stroke-width="3" stroke-linejoin="round"/>' +
+    '<rect x="94" y="18" width="12" height="48" fill="#f2b705"/>' +
+    '<rect x="24" y="60" width="152" height="8" fill="#7a4a21"/></g>' +
+    '</svg>';
+
+  function mountChest() {
+    if (superChestMiniEl) superChestMiniEl.innerHTML = CHEST_SVG;
+    if (superChestEl) superChestEl.innerHTML = CHEST_SVG;
+  }
+
+  /* The payoff, and the one moment in the game that looks and sounds
+   * like nothing else: the big chest pops in, its lid swings open,
+   * gold light spills out, and treasure bursts OUT of the chest.
+   * One falling wave follows, so the old treasure rain is still
+   * there — the burst is added, not swapped in for it. The chest
+   * fades on its own before the maths checks the guess, so the
+   * reward and the verification get separate beats. */
+  function openTreasureChest() {
+    if (!superChestEl) return;
+    hideTreasureChest(true);
+    superChestEl.hidden = false;
+    superChestEl.classList.remove('show');
+    void superChestEl.offsetWidth; // restart the pop animation
+    superChestEl.classList.add('show');
+    superChestEl.classList.add('open');
+    chestBurst();
+    starBurst(26, TREASURE_CHARS);
+    if (chestTimer) clearTimeout(chestTimer);
+    chestTimer = setTimeout(function () { hideTreasureChest(); }, reducedMotion() ? 300 : 1400);
+  }
+
+  function hideTreasureChest(now) {
+    if (chestTimer) { clearTimeout(chestTimer); chestTimer = null; }
+    if (chestFadeTimer) { clearTimeout(chestFadeTimer); chestFadeTimer = null; }
+    if (!superChestEl || superChestEl.hidden) return;
+    if (now) {
+      superChestEl.hidden = true;
+      superChestEl.classList.remove('open', 'show', 'fade');
+      return;
+    }
+    superChestEl.classList.add('fade');
+    chestFadeTimer = setTimeout(function () {
+      superChestEl.hidden = true;
+      superChestEl.classList.remove('open', 'show', 'fade');
+    }, 350);
+  }
+
+  /* Treasure pieces start at the chest's centre and fly outwards on
+   * their own --dx/--dy (the burst-fly keyframe), so the reward
+   * visibly comes FROM the chest instead of raining from nowhere. */
+  function chestBurst() {
+    if (!superChestEl) return;
+    var r = superChestEl.getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height * 0.45;
+    var host = el('div', 'chest-burst');
+    for (var i = 0; i < 30; i++) {
+      var s = el('span', null, TREASURE_CHARS[i % TREASURE_CHARS.length]);
+      s.style.left = cx + 'px';
+      s.style.top = cy + 'px';
+      s.style.setProperty('--dx', (Math.random() * 280 - 140) + 'px');
+      s.style.setProperty('--dy', (-40 - Math.random() * 130) + 'px');
+      s.style.animationDelay = (Math.random() * 0.15) + 's';
+      host.appendChild(s);
+    }
+    document.body.appendChild(host);
+    setTimeout(function () { host.remove(); }, 1400);
+  }
+
+  /* The super win sounds like nothing else in the game: a low unlock
+   * click, then a rising run that climbs PAST the ordinary cheer
+   * (which tops out at 1047) to a sparkle at the top. The ordinary
+   * cheer arpeggio is deliberately not repeated here — one distinct
+   * tune for one distinct win, instead of the same tune four times. */
+  function treasureSound() {
+    blip(220, 0.12, 'triangle', 0.12);
+    [330, 392, 523, 659, 784, 1047, 1319].forEach(function (f, i) {
+      setTimeout(function () { blip(f, 0.22, 'sine', 0.1); }, 120 + i * 90);
+    });
+    setTimeout(function () { blip(1568, 0.3, 'sine', 0.06); }, 120 + 7 * 90);
+  }
 
   function updateSuperUI() {
     var T = THEMES[theme];
@@ -1558,6 +1674,7 @@
     superMode = true;
     superHidden = true;
     superWrong = 0;
+    hideTreasureChest(true);
     updateSuperUI();
     setIntroCaption();
     openKeypad();
@@ -1572,6 +1689,7 @@
     superHidden = false;
     superMode = false;
     superWrong = 0;
+    hideTreasureChest(true);
     closeKeypad();
     updateSuperUI();
     var st = solution.states[stepIndex];
@@ -1593,7 +1711,7 @@
    * onClipsReady, which replaces the loading caption set at boot. */
   function setIntroCaption() {
     if (superHidden) {
-      setCaption([{ cls: 'note', text: 'Super Mystery! The ' + THEMES[theme].things + ' are hiding — guess it in your head!' }]);
+      setCaption([{ cls: 'note', text: 'Super Mystery! The ' + THEMES[theme].things + ' are hiding — guess it in your head and open the treasure chest!' }]);
       return;
     }
     setCaption([
@@ -1609,6 +1727,7 @@
     superMode = false;
     superHidden = false;
     superWrong = 0;
+    hideTreasureChest(true);
     stopSpeech();
     // A new problem is a clean slate for prediction too: no remembered
     // guess, no lock, no open keypad, nothing auto-playing.
@@ -1750,6 +1869,9 @@
     keypadFeedback = $('#keypad-feedback');
     guessInvite = $('#guess-invite');
     guessCheerEl = $('#guess-cheer');
+    superChestEl = $('#super-chest');
+    superChestMiniEl = $('#super-chest-mini');
+    mountChest();
 
     var specific = parseParams();
     soundOn = read('sound', 'on') !== 'off';

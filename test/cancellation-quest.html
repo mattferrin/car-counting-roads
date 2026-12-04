@@ -14,7 +14,7 @@
      never mix a cached old file with a new one. Audio files are
      intentionally unversioned (63 shared clips; re-downloading them
      every deploy would be wasteful). -->
-<link rel="stylesheet" href="cancellation-quest.css?v=25">
+<link rel="stylesheet" href="cancellation-quest.css?v=26">
 <link rel="stylesheet" href="storybook.css?v=30">
 <link rel="stylesheet" href="holiday-effects.css?v=3">
 </head>
@@ -54,6 +54,11 @@
   </div>
   <!-- v2: the instant cheer for a correct guess — a fixed pop, filled in by JS. -->
   <p class="guess-cheer" id="guess-cheer" hidden aria-live="polite"></p>
+  <!-- Super Mystery treasure chest: the big reward overlay, filled
+       in by JS with the same chest art as the peek banner. It only
+       ever appears on a correct guess WITHOUT peeking, opens once,
+       and fades before the maths checks the guess. -->
+  <div class="super-chest-overlay" id="super-chest" hidden aria-hidden="true"></div>
 
   <!-- Answer prediction: the "?" in the equation opens this keypad.
        A bottom sheet, so the equation stays visible above it while
@@ -86,8 +91,12 @@
     <!-- Super Mystery: while the objects hide, this is the visible
          help — the cars are hiding, guess in your head, or peek. -->
     <div class="super-peek" id="super-peek" hidden>
+      <!-- The locked chest the guess will open — the promise, visible
+           while the child thinks. Filled in by JS; hidden with the
+           whole banner when the child peeks or a new problem starts. -->
+      <div class="super-chest-mini" id="super-chest-mini" aria-hidden="true"></div>
       <p class="super-peek-line" id="super-peek-line">🙈 The cars are hiding!</p>
-      <p class="super-peek-sub">Guess the answer in your head — a super surprise waits!</p>
+      <p class="super-peek-sub" id="super-peek-sub">Guess it right to open the treasure!</p>
       <button type="button" class="super-peek-btn" id="super-peek-btn">👀 Peek at the cars</button>
     </div>
     <!-- Two compact landmark strips hugging the panels: four above,
@@ -139,7 +148,7 @@
 <script src="cancellation-layout.js?v=16"></script>
 <script src="theme-switch.js?v=1"></script>
 <script src="prediction-engine.js?v=2"></script>
-<script src="cancellation-quest.js?v=25"></script>
+<script src="cancellation-quest.js?v=26"></script>
 <script src="holiday-effects.js?v=2"></script>
 </body>
 </html>

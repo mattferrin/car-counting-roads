@@ -622,3 +622,42 @@ body.super-hidden .bignum, body.super-hidden .caption { visibility: hidden; }
 body.super-hidden .side .who .size-badge { visibility: hidden; }
 body.super-hidden .landmark-strip { visibility: hidden; }
 body.super-hidden .guess-invite { visibility: hidden; }
+/* ---- Super Mystery treasure chest ----
+ * The chest gives the "treasure" the game already talks about a body
+ * a child can see and remember. Small and locked in the peek banner
+ * while the child thinks (the promise); big and centre-stage on a
+ * correct guess WITHOUT peeking (the payoff): the lid swings open,
+ * gold light spills out, and treasure bursts out of the chest itself
+ * instead of raining from nowhere. The overlay is pointer-events
+ * none and sits above the keypad (z 95 > 90), so it is visible the
+ * instant ✓ is tapped; it fades before the maths checks the guess.
+ * The lid is part of this new overlay, never a positioned .obj, so
+ * its transform is fine. No chest emoji exists, so the chest is a
+ * small inline SVG (one string in JS, used for both sizes). */
+.super-chest-mini svg { width: 80px; height: auto; display: block; margin: 0 auto 4px;
+  filter: drop-shadow(0 0 6px rgba(242, 183, 5, .8)); animation: chest-bob 2.2s ease-in-out infinite; }
+@keyframes chest-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.super-chest-overlay {
+  position: fixed; left: 50%; top: 36%; transform: translateX(-50%);
+  z-index: 95; pointer-events: none; width: min(250px, 62vw);
+  transition: opacity .35s ease;
+}
+.super-chest-overlay[hidden] { display: none; }
+.super-chest-overlay.show { animation: guess-cheer-pop .45s ease; }
+.super-chest-overlay.fade { opacity: 0; }
+.super-chest-overlay svg { width: 100%; height: auto; display: block;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .3)); }
+.super-chest-overlay .chest-glow { opacity: 0; transition: opacity .4s ease .25s; }
+.super-chest-overlay.open .chest-glow { opacity: .95; }
+.super-chest-overlay .chest-lid {
+  transform-box: fill-box; transform-origin: 50% 100%;
+  transition: transform .6s ease-in .05s;
+}
+/* The lid swings off to the side on its hinge, so the open chest is
+ * unmistakable at a glance. (rotateX was tried: tipped back, the lid
+ * reads as a closed flat lid from the front and hides the glow.) */
+.super-chest-overlay.open .chest-lid { transform: rotate(-108deg); }
+/* Treasure bursting OUT of the chest: each piece starts at the
+ * chest's centre and flies off on its own --dx/--dy (burst-fly). */
+.chest-burst { position: fixed; inset: 0; pointer-events: none; z-index: 96; overflow: hidden; }
+.chest-burst span { position: absolute; font-size: 30px; animation: burst-fly .9s ease-out forwards; }
