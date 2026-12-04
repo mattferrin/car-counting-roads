@@ -71,6 +71,8 @@
   var lastBurstHost = null;
   var lastExplosionAt = 0;
   var lastTotal = null;
+  var topperParked = false;
+  var topperTimer = null;
 
   function $(sel) { return document.querySelector(sel); }
 
@@ -200,19 +202,46 @@
     showTopper();
   }
 
-  /* A little Christmas tree pops up beside the answer while the
-   * celebration banner shows — the tree, not a star, marks the goal.
-   * It leaves when the next problem starts (phase -> ready). */
-  function showTopper() {
+  /* A little Christmas tree circles the answer once, then parks
+   * beside it while the celebration banner shows — the tree, not a
+   * star, marks the goal. It leaves when the next problem starts
+   * (phase -> ready).
+   *
+   * The tree is a CHILD of #eq-q, never a fixed box measured once
+   * from the viewport: that was the old bug — the tree was placed
+   * from getBoundingClientRect() at solve time, then the banner
+   * showing hid the world-line, shrank the equation bar and moved
+   * the answer up, leaving the tree stranded where the answer used
+   * to be. Anchored inside the answer, it rides every shift with
+   * it: the banner, the "?" becoming the digits, a scroll, a
+   * resize. Its parked spot is calc(100% + ...) in CSS, so it sits
+   * just right of a 1-, 2- or 3-digit answer alike.
+   *
+   * One wrinkle: the game rewrites #eq-q when the answer pops in
+   * (the flyer lands, then renderEquation swaps "?" for the digits),
+   * which wipes a child topper. The #eq-q observer below puts it
+   * back; `parked` says whether it comes back already parked (its
+   * orbit finished) or orbits again. */
+  function showTopper(parked) {
     if (!activePack || reducedMotion) return;
     var q = document.getElementById('eq-q');
     if (!q) return;
     removeAll('.holiday-topper');
-    var r = q.getBoundingClientRect();
-    var t = el('span', 'holiday-topper', '\uD83C\uDF84');
-    t.style.left = (r.right + 8) + 'px';
-    t.style.top = (r.top - 4) + 'px';
-    document.body.appendChild(t);
+    var t = el('span', 'holiday-topper');
+    t.setAttribute('aria-hidden', 'true');
+    t.appendChild(el('span', 'holiday-topper-tree', '\uD83C\uDF84'));
+    if (parked) {
+      t.classList.add('parked');
+    } else {
+      topperParked = false;
+      if (topperTimer) clearTimeout(topperTimer);
+      topperTimer = setTimeout(function () {
+        topperParked = true;
+        var cur = document.querySelector('.holiday-topper');
+        if (cur) cur.classList.add('parked');
+      }, 800);
+    }
+    q.appendChild(t);
   }
 
   function onMoveBurst(host, origin, count, chars) {
@@ -270,12 +299,17 @@
     observersInstalled = true;
 
     /* Solved? body[data-phase] -> "celebrating" only ever means solved.
-     * A new problem starts at "ready": the tree topper leaves with it. */
+     * A new problem starts at "ready": the tree topper leaves with it,
+     * and the next solve orbits fresh. */
     new MutationObserver(function (mutations) {
       if (!activePack) return;
       for (var i = 0; i < mutations.length; i++) {
         if (document.body.dataset.phase === 'celebrating') onSolved();
-        else if (document.body.dataset.phase === 'ready') removeAll('.holiday-topper');
+        else if (document.body.dataset.phase === 'ready') {
+          removeAll('.holiday-topper');
+          topperParked = false;
+          if (topperTimer) { clearTimeout(topperTimer); topperTimer = null; }
+        }
       }
     }).observe(document.body, { attributes: true, attributeFilter: ['data-phase'] });
 
@@ -323,6 +357,23 @@
         if (!activePack) return;
         onTotalChanged(totalEl.textContent);
       }).observe(totalEl, { childList: true, characterData: true, subtree: true });
+    }
+
+    /* Quests: #eq-q is rewritten when the answer pops in (see
+     * showTopper), which wipes a topper living inside it. If the
+     * tree disappears while the celebration is still showing, put
+     * it back — already parked if its orbit finished, or orbiting
+     * again if it had not. Guards on the phase, so a new problem's
+     * own rewrite (phase already "ready") never resurrects it. */
+    var eqQ = document.getElementById('eq-q');
+    if (eqQ) {
+      new MutationObserver(function () {
+        if (!activePack || reducedMotion) return;
+        var phase = document.body.dataset.phase;
+        if (phase !== 'celebrating' && phase !== 'complete') return;
+        if (eqQ.querySelector('.holiday-topper')) return;
+        showTopper(topperParked);
+      }).observe(eqQ, { childList: true });
     }
   }
 
