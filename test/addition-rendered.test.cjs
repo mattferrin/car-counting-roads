@@ -122,7 +122,7 @@ function boot(a, b, theme, reduced = true) {
   for (const id of ['left-grid', 'right-grid']) {
     Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
-  for (const name of ['addition-engine.js','addition-layout.js','theme-switch.js','addition-quest.js']) {
+  for (const name of ['addition-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-quest.js']) {
     w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
   }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
@@ -458,8 +458,8 @@ function flyingAnims(t) {
         .map(n => n.id);
       assert.deepEqual(statusOrder, ['landmarks-below', 'total-badge', 'moved-tally', 'progress-status', 'captions'],
         `${theme}: total badge, moved tally and progress status live below the below strip`);
-      assert.equal(dd.querySelector('#total-badge').textContent, 'Total stays 73',
-        `${theme}: total badge still shows the conserved total`);
+      assert.equal(dd.querySelector('#total-badge').textContent, 'Total stays the same',
+        `${theme}: total badge states conservation without naming the total`);
       const stripMargin = /\.landmark-strip\s*\{[^}]*?margin-top:\s*([\d.]+)px/.exec(CSS);
       assert(stripMargin && +stripMargin[1] <= 12,
         `below strip hugs the panels: margin-top ${stripMargin && stripMargin[1]}px`);

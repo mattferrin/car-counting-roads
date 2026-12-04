@@ -467,3 +467,55 @@ main { text-align: center; }
  * movable object to the grid origin — the live defect of 2026-11-06). */
 /* Arrival burst particles inside a quantity panel */
 .arrival-burst { position: absolute; z-index: 6; pointer-events: none; font-size: 20px; animation: burst-fly .9s ease-out forwards; }
+
+/* ---- Answer prediction: tappable "?" + number keypad ----
+ * The "?" is a control, not decoration: it pulses already (q-pulse),
+ * and .predictable gives it the pointer cursor. A correct guess turns
+ * it green (.predicted) while the rest of the problem plays out; after
+ * a wrong guess it dims (.locked) until one ordinary move is done.
+ * The keypad is a fixed bottom sheet, so the equation stays visible
+ * above it while the child types — nothing in the game shifts, the
+ * sheet simply covers the lower half while the game is paused. */
+.equation .q.predictable { cursor: pointer; }
+.equation .q.predicted { background: #e3f2e8; border-color: var(--good); border-style: solid; color: var(--good); }
+/* Locked after a wrong guess: unmistakably off — greyed out with a
+ * plain border, not just dimmed — until one ordinary move is done. */
+.equation .q.locked { opacity: 1; cursor: default; background: #f2f7fc; border-color: #d7e3ef; border-style: solid; color: #9aa7b0; animation: none; }
+.keypad-sheet {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(20, 40, 70, .45);
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+}
+.keypad-sheet[hidden] { display: none; }
+.keypad-card {
+  background: #fff; border-radius: 22px; box-shadow: 0 10px 26px rgba(20, 40, 70, .3);
+  width: 100%; max-width: 340px; padding: 14px 16px 16px; text-align: center;
+}
+.keypad-title { font-size: 17px; font-weight: 800; margin: 0 0 2px; }
+.keypad-equation { font-size: 15px; font-weight: 700; color: var(--soft-ink); margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.keypad-display {
+  font-size: 36px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums;
+  background: #f2f7fc; border-radius: 12px; min-height: 52px;
+  display: flex; align-items: center; justify-content: center; margin: 0 0 10px;
+}
+.keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.keypad-key {
+  min-height: 56px; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums;
+  border: 2px solid #d7e3ef; background: #f2f7fc; color: var(--ink);
+  border-radius: 14px; cursor: pointer; padding: 0;
+}
+.keypad-key:active { transform: scale(.95); }
+.keypad-key.confirm { background: var(--good); border-color: var(--good); color: #fff; font-size: 30px; }
+.keypad-key:disabled { opacity: .4; cursor: default; }
+.keypad-close {
+  margin-top: 10px; background: none; border: none; cursor: pointer;
+  font-size: 15px; font-weight: 700; color: var(--soft-ink); padding: 8px 12px;
+}
+/* The guessed number flies into the equation exactly like the
+ * answer does at the normal celebration — same size, same arc. */
+.guess-flyer {
+  position: fixed; z-index: 80; font-weight: 800; pointer-events: none;
+  font-size: clamp(38px, 11vw, 56px); font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 #fff, 0 6px 18px rgba(0,0,0,.25);
+}

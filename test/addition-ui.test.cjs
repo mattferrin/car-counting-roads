@@ -30,7 +30,7 @@ function boot(a,b,mode='speech') {
   w.SpeechSynthesisUtterance=function(text){this.text=text};
   w.speechSynthesis={getVoices:()=>[],cancel:()=>{pending.length=0},speak:u=>{pending.push(u);u.onstart?.()}};
  }
- for(const name of ['addition-engine.js','addition-layout.js','theme-switch.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
+ for(const name of ['addition-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
  return {w,pending,watchdogs,close:()=>dom.window.close()};
 }
 async function settle(t, errors=false){
@@ -47,7 +47,7 @@ const E=require('./addition-engine');
   const t=boot(47,26),d=t.w.document;
   await settle(t);
   const sol=E.solve(47,26);
-  assert.equal(d.querySelector('#total-badge').textContent,'Total stays 73');
+  assert.equal(d.querySelector('#total-badge').textContent,'Total stays the same');
   // No Move button anywhere: landmarks are the only move trigger.
   assert(!d.querySelector('#move-btn'), 'Move button removed from the DOM');
   assert(!d.querySelector('.move-row'), 'move row removed');
@@ -103,7 +103,7 @@ const E=require('./addition-engine');
    assert.equal(+d.querySelector('#right-num').textContent,sol.states[i+1].right);
    assert.equal(d.querySelectorAll('#left-grid .obj').length,sol.states[i+1].left);
    assert.equal(d.querySelectorAll('#right-grid .obj').length,sol.states[i+1].right);
-   assert.equal(d.querySelector('#total-badge').textContent,'Total stays 73');
+   assert.equal(d.querySelector('#total-badge').textContent,'Total stays the same');
    assert.equal(d.querySelectorAll('#left-grid .obj').length+d.querySelectorAll('#right-grid .obj').length,73);
    // Captions are tens/ones words only — no fused number names.
    const cap=d.querySelector('#captions').textContent;

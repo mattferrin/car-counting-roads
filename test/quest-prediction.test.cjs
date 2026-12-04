@@ -1,0 +1,253 @@
+/* Answer prediction — DOM integration tests for both quests.
+ * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node quest-prediction.test.cjs
+ * Covers, in both games and both themes: the "?" opens a keypad, the
+ * keypad builds a number (digits, backspace, three-digit cap, empty
+ * confirm does nothing, dismiss closes it), a correct guess flies into
+ * the equation and auto-completes with a SCALED celebration (more stars
+ * and warmer words than a normal finish, most of all for an early
+ * guess), a wrong guess is gentle, names no answer and reopens only
+ * after one ordinary move, zero-move problems offer no guess, zero is
+ * a guessable answer, three-digit sums work, landmarks still work
+ * after a prediction, and nothing on the page leaks the answer before
+ * it is established (badge, captions, next-move chip). */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { JSDOM } = require('jsdom');
+const path = require('node:path');
+const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const tick = () => new Promise(setImmediate);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function boot(game, theme, a, b) {
+  const dom = new JSDOM(read(game + '-quest.html'), {
+    url: `https://example.test/${game}-quest.html?theme=${theme}&a=${a}&b=${b}`,
+    runScripts: 'outside-only'
+  });
+  const w = dom.window, d = w.document, pending = [];
+  Object.defineProperty(d, 'readyState', { value: 'complete' });
+  w.matchMedia = () => ({ matches: true }); // reduced motion in tests
+  w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
+  const style = d.createElement('style');
+  style.textContent = read(game + '-quest.css') + '\n' + read('storybook.css');
+  d.head.append(style);
+  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  w.speechSynthesis = {
+    getVoices: () => [], cancel() { pending.length = 0; },
+    speak: u => { pending.push(u); u.onstart && u.onstart(); }
+  };
+  for (const f of [game + '-engine.js', game + '-layout.js', 'theme-switch.js', 'prediction-engine.js', game + '-quest.js']) w.eval(read(f));
+  return { w, d, pending, close: () => w.close() };
+}
+
+// Pump speech and real time until the game rests at ready/complete.
+// want='complete' waits past the resting-ready beat between a correct
+// guess and its auto-completion (the game sits at 'ready' for ~250ms
+// while the guess celebration shows, before the moves start).
+async function drive(t, maxMs, want) {
+  const start = Date.now(), limit = maxMs || 30000;
+  while (Date.now() - start < limit) {
+    await sleep(30);
+    const u = t.pending.shift();
+    if (u) u.onend();
+    await tick();
+    const phase = t.d.body.dataset.phase;
+    if (want) { if (phase === want && !t.pending.length) return phase; }
+    else if ((phase === 'ready' || phase === 'complete') && !t.pending.length) return phase;
+  }
+  throw Error('Quest failed to settle: ' + t.d.body.dataset.phase);
+}
+function eq(t) { return t.d.querySelector('#eq-q'); }
+function sheet(t) { return t.d.querySelector('#keypad-sheet'); }
+function display(t) { return t.d.querySelector('#keypad-display'); }
+function key(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
+function type(t, str) { for (const ch of str) key(t, ch).click(); }
+function guess(t, str) { eq(t).click(); type(t, str); key(t, 'ok').click(); }
+function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
+
+(async () => {
+  let checks = 0;
+
+  // --- Addition 47+26, cars: no leak, keypad, early correct guess ---
+  {
+    const t = boot('addition', 'cars', 47, 26), d = t.d;
+    await drive(t);
+    const answer = 73;
+    assert(!d.body.textContent.includes(String(answer)), 'nothing on the page leaks 73 before it is established');
+    assert.equal(d.querySelector('#total-badge').textContent, 'Total stays the same', 'badge keeps conservation, drops the number');
+    assert(eq(t).getAttribute('role') === 'button', '"?" is a control');
+    assert(eq(t).classList.contains('predictable'), '"?" is tappable at the start');
+    assert.equal(eq(t).textContent, '?', 'equation still asks');
+    // Dismiss: the keypad opens and closes without disturbing the game.
+    eq(t).click();
+    assert.equal(sheet(t).hidden, false, 'keypad opens from the "?"');
+    assert.equal(display(t).textContent, '?', 'display starts empty');
+    assert.equal(key(t, 'ok').disabled, true, 'empty guess cannot be confirmed');
+    assert.equal(d.querySelector('#keypad-equation').textContent, '47 + 26 = ?', 'keypad shows the problem, not the answer');
+    type(t, '7'); type(t, '3');
+    assert.equal(display(t).textContent, '73', 'digits build the number');
+    key(t, 'back').click();
+    assert.equal(display(t).textContent, '7', 'backspace deletes');
+    key(t, '3').click();
+    t.d.querySelector('#keypad-close').click();
+    assert.equal(sheet(t).hidden, true, 'dismiss closes the keypad');
+    assert.equal(t.d.body.dataset.phase, 'ready', 'game is still ready after dismissing');
+    assert.equal(eq(t).textContent, '?', 'dismissing guesses nothing');
+    // The real guess: correct, before any move.
+    guess(t, '73');
+    assert.equal(sheet(t).hidden, true, 'keypad closes on a guess');
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'auto-completion finishes the problem');
+    assert.equal(eq(t).textContent, '73', 'the guessed answer ends up in the equation');
+    assert(d.querySelector('#cheer').textContent.includes('47 + 26 = 73'), 'cheer names the solved equation');
+    assert(d.querySelector('#cheer').textContent.includes('before moving anything'), 'earliest guess gets the earliest cheer');
+    assert(starCount(t) > 26, `early guess earns more than the normal 26 stars (got ${starCount(t)})`);
+    assert.equal(d.querySelector('#celebrate-banner').hidden, false, 'banner shows only at the end');
+    assert.equal(d.querySelectorAll('#left-grid .obj').length + d.querySelectorAll('#right-grid .obj').length, 73, 'objects conserved through auto-completion');
+    assert.equal(d.querySelector('#left-num').textContent, '73', 'the bigger panel holds the answer');
+    // Landmarks still work on the next problem.
+    d.querySelector('#new-mystery').click();
+    await drive(t);
+    assert.equal(t.d.body.dataset.phase, 'ready', 'a new problem starts after a predicted one');
+    assert.equal(eq(t).textContent, '?', 'the new problem asks again');
+    d.querySelector('.landmark').click();
+    assert.equal(t.d.body.dataset.phase, 'moving', 'landmarks still move after a prediction');
+    await drive(t);
+    assert.equal(t.d.body.dataset.phase, 'ready', 'the landmark move completes');
+    checks++;
+    t.close();
+  }
+
+  // --- Addition 47+26: wrong guess, locked until one move, then right ---
+  {
+    const t = boot('addition', 'cars', 47, 26), d = t.d;
+    await drive(t);
+    guess(t, '72');
+    assert(d.querySelector('#captions').textContent.includes('Not quite'), 'wrong guess is gentle');
+    assert(!d.querySelector('#captions').textContent.includes('73'), 'wrong guess never names the answer');
+    assert(t.pending.some(u => u.text.includes('Not quite')), 'wrong guess is SPOKEN, not just captioned — the caption bar is visually hidden');
+    assert.equal(eq(t).textContent, '?', 'a wrong guess does not enter the equation');
+    assert.equal(t.d.body.dataset.phase, 'ready', 'game stays ready after a wrong guess');
+    assert(eq(t).classList.contains('locked'), '"?" dims after a wrong guess');
+    eq(t).click();
+    assert.equal(sheet(t).hidden, true, '"?" does not reopen until a move is done');
+    assert(d.querySelector('#captions').textContent.includes('Move one more'), 'tapping a locked "?" says what to do');
+    d.querySelector('.landmark').click();
+    assert.equal(t.pending.length, 0, 'the next move cancels the spoken line instead of talking over the count');
+    await drive(t);
+    assert(!eq(t).classList.contains('locked'), 'one ordinary move reopens guessing');
+    assert(eq(t).classList.contains('predictable'), '"?" is tappable again');
+    guess(t, '73');
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'the second guess completes the problem');
+    assert.equal(eq(t).textContent, '73', 'the right answer lands after the retry');
+    checks++;
+    t.close();
+  }
+
+  // --- Addition 12+3: late guess still feels rewarding; keypad cap ---
+  {
+    const t = boot('addition', 'cars', 12, 3), d = t.d;
+    await drive(t);
+    // Three-digit cap: four typed digits keep only the first three.
+    eq(t).click();
+    type(t, '1234');
+    assert.equal(display(t).textContent, '123', 'keypad caps at three digits');
+    t.d.querySelector('#keypad-close').click();
+    // Two of the three moves by hand, then guess on the last one.
+    d.querySelector('.landmark').click(); await drive(t);
+    d.querySelector('.landmark').click(); await drive(t);
+    guess(t, '15');
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'late guess still auto-completes');
+    assert(d.querySelector('#cheer').textContent.includes('just in time'), 'late guess still gets warm words');
+    assert(starCount(t) > 26, `even the last-move guess earns more than 26 stars (got ${starCount(t)})`);
+    checks++;
+    t.close();
+  }
+
+  // --- Addition 99+99: three-digit sum, zero-move problems offer no guess ---
+  {
+    const t = boot('addition', 'cars', 99, 99), d = t.d;
+    await drive(t);
+    guess(t, '198');
+    await drive(t, 60000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', '99+99 auto-completes');
+    assert.equal(eq(t).textContent, '198', 'three-digit answer lands in the equation');
+    checks++;
+    t.close();
+  }
+  {
+    const t = boot('addition', 'cars', 47, 0), d = t.d;
+    await drive(t);
+    assert.equal(t.d.body.dataset.phase, 'complete', '47+0 solves itself');
+    assert.equal(eq(t).textContent, '47', 'zero-move answer is already there');
+    eq(t).click();
+    assert.equal(sheet(t).hidden, true, 'no keypad on a solved problem');
+    checks++;
+    t.close();
+  }
+
+  // --- Subtraction 84-27, mermaids: no leak, early correct guess ---
+  {
+    const t = boot('cancellation', 'mermaids', 84, 27), d = t.d;
+    await drive(t);
+    assert(!d.body.textContent.includes('57'), 'nothing on the page leaks 57 before it is established');
+    assert(d.querySelector('#next-chip').textContent.includes('one ten'), 'next-move chip names the step, not the answer');
+    assert(eq(t).classList.contains('predictable'), 'mermaid "?" is tappable too');
+    guess(t, '57');
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'subtraction auto-completes');
+    assert.equal(eq(t).textContent, '57', 'the guessed difference lands in the equation');
+    assert(d.querySelector('#cheer').textContent.includes('84 − 27 = 57'), 'cheer names the solved subtraction');
+    assert(d.querySelector('#cheer').textContent.includes('before moving anything'), 'early subtraction guess gets the early cheer');
+    assert(starCount(t) > 26, `early subtraction guess earns more than 26 stars (got ${starCount(t)})`);
+    assert.equal(d.querySelector('#left-num').textContent, '57', 'the surviving panel holds the answer');
+    checks++;
+    t.close();
+  }
+
+  // --- Subtraction 5-5: zero is a guessable answer; 7-0 offers no guess ---
+  {
+    const t = boot('cancellation', 'cars', 5, 5), d = t.d;
+    await drive(t);
+    guess(t, '0');
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', '5-5 auto-completes on a zero guess');
+    assert.equal(eq(t).textContent, '0', 'zero lands in the equation');
+    checks++;
+    t.close();
+  }
+  {
+    const t = boot('cancellation', 'cars', 7, 0), d = t.d;
+    await drive(t);
+    assert.equal(t.d.body.dataset.phase, 'complete', '7-0 solves itself');
+    eq(t).click();
+    assert.equal(sheet(t).hidden, true, 'no keypad on a zero-move subtraction');
+    checks++;
+    t.close();
+  }
+
+  // --- Subtraction 30-12, cars: wrong guess, then a move, then right ---
+  {
+    const t = boot('cancellation', 'cars', 30, 12), d = t.d;
+    await drive(t);
+    guess(t, '19');
+    assert(d.querySelector('#captions').textContent.includes('Not quite'), 'subtraction wrong guess is gentle');
+    assert(!d.querySelector('#captions').textContent.includes('18'), 'subtraction wrong guess never names the answer');
+    assert(t.pending.some(u => u.text.includes('Not quite')), 'subtraction wrong guess is spoken too');
+    assert(eq(t).classList.contains('locked'), 'subtraction "?" locks after a wrong guess');
+    d.querySelector('.landmark').click();
+    assert.equal(t.pending.length, 0, 'the next cancel silences the spoken line');
+    await drive(t);
+    assert(eq(t).classList.contains('predictable'), 'subtraction "?" reopens after one cancel');
+    guess(t, '18');
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'subtraction retry completes');
+    assert.equal(eq(t).textContent, '18', 'the right difference lands after the retry');
+    checks++;
+    t.close();
+  }
+
+  console.log(`${checks} quest-prediction scenarios passed.`);
+})();

@@ -8,6 +8,7 @@
 (function () {
   'use strict';
   var E = window.CancellationEngine;
+  var P = window.PredictionEngine;
 
   /* ---------- tiny helpers ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -83,6 +84,15 @@
   var phase = 'ready';
   var cancelPlayback = null;
   var solved = false;
+  // Answer prediction: a correct guess is remembered (with how much
+  // maths was still left) so the final celebration can scale to it;
+  // a wrong guess locks the "?" until one ordinary move is done.
+  var prediction = null;      // {answer, proportion, stepsRemaining, totalMoves} or null
+  var predictionLocked = false;
+  var keypadOpen = false;
+  var autoCompleting = false; // the remaining moves are playing themselves
+  var evaluatingGuess = false;
+  var keypadValue = '';
   var speechToken = 0;      // invalidates in-flight speech
   var audioCtx = null;
   var leftZeroTensSaid = false, rightZeroTensSaid = false;
@@ -90,7 +100,8 @@
 
   var eqA, eqB, eqQ, leftNum, rightNum, leftCap, rightCap, leftGrid, rightGrid,
       leftSide, rightSide, captionBar, nextChip, newMysteryBtn, cheerEl, celebrateBanner,
-      pageEl, aboveEl, belowEl, cancelledTally;
+      pageEl, aboveEl, belowEl, cancelledTally,
+      keypadSheet, keypadDisplay, keypadEquation, keypadOk;
 
   /* ---------- voices: pre-recorded clips, two distinct voices ---------- */
   /* Counts are spoken from short recorded clips — one male voice for the
@@ -564,6 +575,36 @@
     }
   }
 
+  /* One short line of plain words, spoken aloud (not a recorded
+   * fragment): the wrong-guess feedback. The caption bar is visually
+   * hidden by design — narration is this game's feedback channel —
+   * so a line that only ever appeared as caption text would never
+   * reach the child. Device speech, the same fallback the fragments
+   * use; it resolves on end or after a short bound, so a hung
+   * utterance never blocks the game. A move cancels any line still
+   * in flight, so the counting is never talked over. */
+  var spokenLine = null;
+  function speakLine(text, kind) {
+    if (!soundOn || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') return;
+    try {
+      var u = new window.SpeechSynthesisUtterance(text);
+      var vs = pickVoices();
+      u.lang = 'en-US'; u.rate = 0.88; u.pitch = kind === 'boy' ? 0.85 : 1.3;
+      if (vs[kind || 'girl']) u.voice = vs[kind || 'girl'];
+      spokenLine = u;
+      u.onend = u.onerror = function () { if (spokenLine === u) spokenLine = null; };
+      window.speechSynthesis.speak(u);
+      // Never let a line that never ends linger: drop the handle so a
+      // later move does not try to cancel a ghost.
+      setTimeout(function () { if (spokenLine === u) spokenLine = null; }, 5000);
+    } catch (e) { spokenLine = null; }
+  }
+  function cancelSpokenLine() {
+    if (!spokenLine) return;
+    spokenLine = null;
+    if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+  }
+
   /* Whether this side gets the one-time "zero tens" transition phrase:
    * its tens have just run out and this is the first time. */
   function zeroTensFlag(n, side) {
@@ -733,9 +774,16 @@
     if (solved) {
       eqQ.innerHTML = digitSpans(solution.answer);
       eqQ.classList.add('revealed');
+      eqQ.classList.remove('predicted');
+    } else if (prediction) {
+      // A correct guess already flew in: the equation shows it while
+      // the remaining moves play out and check it.
+      eqQ.innerHTML = digitSpans(prediction.answer);
+      eqQ.classList.add('predicted');
     } else {
       eqQ.textContent = '?';
       eqQ.classList.remove('revealed');
+      eqQ.classList.remove('predicted');
     }
   }
 
@@ -840,22 +888,32 @@
 
   function updateLandmarkState() {
     $all('.landmark').forEach(function (b) {
-      b.disabled = animating || solved || !clipsReady;
+      b.disabled = animating || solved || !clipsReady || keypadOpen || autoCompleting;
       b.classList.toggle('nudge', clipsReady && !animating && !solved && stepIndex === 0);
     });
-    $all('.level-pill, .test-problem').forEach(function (b) { b.disabled = animating || !clipsReady; });
+    $all('.level-pill, .test-problem').forEach(function (b) { b.disabled = animating || !clipsReady || keypadOpen; });
     if (themeControl) themeControl.refresh();
     newMysteryBtn.disabled = animating || !solved;
+    updatePredictionControl();
   }
 
   function burst(landmarkEl, chars) {
     // Collision bursts are hosted by the page (landmarks live in two
     // different strips now), so they are positioned against the page.
-    var host = pageEl;
     var r = landmarkEl.getBoundingClientRect();
+    burstAtPoint(r.left + r.width / 2, r.top + r.height / 2, chars);
+  }
+
+  /* One burst at a viewport point — the collision, drawn. Used by
+   * burst() for a landmark, and by auto moves, where the two groups
+   * meet each other in the gap between the panels instead of at a
+   * landmark. (Coordinates are viewport-relative; burstAtPoint
+   * converts them against the page host, as burst() used to.) */
+  function burstAtPoint(clientX, clientY, chars) {
+    var host = pageEl;
     var hr = host.getBoundingClientRect();
-    var cx = r.left - hr.left + r.width / 2;
-    var cy = r.top - hr.top + r.height / 2;
+    var cx = clientX - hr.left;
+    var cy = clientY - hr.top;
     for (var i = 0; i < 14; i++) {
       var s = el('span', 'burst', chars[i % chars.length]);
       s.style.left = cx + 'px'; s.style.top = cy + 'px';
@@ -866,6 +924,16 @@
       host.appendChild(s);
       setTimeout(function (n) { n.remove(); }.bind(null, s), 950);
     }
+  }
+
+  /* Where two auto-flying groups meet: the middle of the gap between
+   * the two panels, at the panels' mid-height. */
+  function autoTargetRect() {
+    var lr = leftGrid.getBoundingClientRect();
+    var rr = rightGrid.getBoundingClientRect();
+    var cx = (lr.right + rr.left) / 2;
+    var cy = (lr.top + lr.bottom) / 2;
+    return { left: cx - 20, top: cy - 20, width: 40, height: 40 };
   }
 
   /* The collision: two whole rows meeting at the landmark explode into a
@@ -953,12 +1021,14 @@
   /* Fly one whole group to the pressed landmark. Both sides start at the
    * same moment with the same timing, so they arrive together and smash
    * into each other — never one after the other. */
-  function flyTo(wrapper, targetRect, delay) {
+  function flyTo(wrapper, targetRect, delay, durMs) {
     if (!wrapper) return Promise.resolve();
     var r = wrapper.getBoundingClientRect();
     var dx = targetRect.left + targetRect.width / 2 - (r.left + r.width / 2);
     var dy = targetRect.top + targetRect.height / 2 - (r.top + r.height / 2);
-    var dur = reducedMotion() ? 180 : 620;
+    // Auto moves fly a little quicker (520ms); a tapped move keeps 620ms.
+    // Reduced motion always wins over both.
+    var dur = reducedMotion() ? 180 : (durMs || 620);
     if (!wrapper.animate) { wrapper.remove(); return Promise.resolve(); }
     var anim = wrapper.animate([
       { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
@@ -987,29 +1057,43 @@
   }
 
   /* ---------- one cancellation tap ---------- */
-  async function onLandmark(btn, lm) {
-    if (!clipsReady || animating || solved || stepIndex >= solution.moves.length) return;
+  // opts.auto: the move plays itself (after a correct prediction) —
+  // no landmark is tapped, so the two groups fly to meet each other
+  // in the gap between the panels and collide there, quickly but
+  // still visibly, and the counting afterwards is unchanged.
+  async function onLandmark(btn, lm, opts) {
+    var auto = !!(opts && opts.auto);
+    if ((!btn && !auto) || !clipsReady || animating || solved || stepIndex >= solution.moves.length) return;
+    if (autoCompleting && !auto) return;
+    cancelSpokenLine(); // a wrong-guess line must not talk over the count
     if (unlockRefused) resetUnlock(); // a fresh tap retries the unlock
     unlockAudio(); // start the gesture unlock now; narration awaits it
     warmClips();
-    btn.setAttribute('data-flight-target','');
+    if (btn) btn.setAttribute('data-flight-target','');
     setPhase('moving');
     var amount = solution.moves[stepIndex];
     // No announcement of the amount: the matching objects just light up in
     // place for a beat (the telegraph), then fly to the button. The counting
     // afterwards still names the new totals, tens then ones.
-    var TELEGRAPH = 260;
+    var TELEGRAPH = auto ? 0 : 260;
     try {
       selectedObjects(amount).forEach(function (n) { n.classList.add('speaking'); });
       nextChip.classList.add('speaking');
-      var target = btn.getBoundingClientRect();
+      var target = auto ? autoTargetRect() : btn.getBoundingClientRect();
       var leftWrap = liftObjects(leftGrid, amount);
       var rightWrap = liftObjects(rightGrid, amount);
-      var flights = [flyTo(leftWrap, target, TELEGRAPH), flyTo(rightWrap, target, TELEGRAPH)];
+      var flights = [flyTo(leftWrap, target, TELEGRAPH, auto ? 520 : undefined),
+        flyTo(rightWrap, target, TELEGRAPH, auto ? 520 : undefined)];
       whooshSound();
       if (amount >= 10) trailSparkles([leftWrap, rightWrap]);
       await Promise.all(flights);
-      if (amount >= 10) { bigBurst(btn, lm, amount); boomSound(); }
+      if (auto) {
+        // One burst where the groups met — the collision, without the
+        // landmark's double burst and shake. The maths is the point.
+        var cx = target.left + target.width / 2, cy = target.top + target.height / 2;
+        burstAtPoint(cx, cy, amount >= 10 ? ['💥', '✨', '⭐', '💥'] : ['✨', '⭐']);
+        if (amount >= 10) boomSound(); else popSound();
+      } else if (amount >= 10) { bigBurst(btn, lm, amount); boomSound(); }
       else { burst(btn, lm.fx); popSound(); }
       vibrate(amount);
       stepIndex++;
@@ -1029,9 +1113,12 @@
         // Regrouping changes two digits; name the full value in that case.
         var prev = solution.states[stepIndex - 1];
         await sayCounts(amount === 1 && Math.floor(prev.left / 10) !== Math.floor(st.left / 10) ? undefined : amount);
+        // A wrong guess locked the "?" until one ordinary move was
+        // done — this was that move, so guessing opens up again.
+        if (predictionLocked) { predictionLocked = false; updatePredictionControl(); }
       }
     } finally {
-      btn.removeAttribute('data-flight-target');
+      if (btn) btn.removeAttribute('data-flight-target');
       clearEmphasis();
       setPhase(solved ? 'complete' : 'ready');
     }
@@ -1047,7 +1134,8 @@
       { cls: 'note', text: 'Nothing is left to cancel — what stayed is the answer!' },
       { cls: 'left-voice', tag: 'Answer', text: 'The answer is ' + phrase + '!' }
     ]);
-    cheerEl.textContent = '🎉 ' + solution.a + ' − ' + solution.b + ' = ' + answer + ' — you did it! 🎉';
+    cheerEl.textContent = '🎉 ' + solution.a + ' − ' + solution.b + ' = ' + answer + ' — you did it!' +
+      (prediction ? ' ' + P.cheerSuffix(prediction.proportion, prediction.stepsRemaining) : '') + ' 🎉';
     cheerEl.hidden = false;
 
     // The surviving number flies from its panel into the "?" spot.
@@ -1070,10 +1158,16 @@
     {
       flyer.remove();
       renderEquation(); // swaps "?" for the answer with a pop
-      starBurst();
+      // A predicted answer earns MORE stars than a normal finish —
+      // disproportionately more the earlier the guess was. The normal
+      // celebration is never reduced: 26 stars is the floor.
+      starBurst(26 + (prediction ? P.extraStars(prediction.proportion) : 0));
     }
     await speakAnswer(answer);
     cheerSound();
+    // The earliest guesses get the cheer twice — the sound scales
+    // with the stars.
+    if (prediction && prediction.proportion >= 0.75) setTimeout(cheerSound, 550);
     // The banner sits right under the sticky equation bar, in their
     // face: big cheer plus a big pulsing New Mystery button — the same
     // treatment Addition Quest has.
@@ -1083,10 +1177,11 @@
     newMysteryBtn.classList.add('show');
   }
 
-  function starBurst() {
+  function starBurst(count) {
     var host = el('div', 'stars');
     var chars = ['⭐', '✨', '🎉', '💛'];
-    for (var i = 0; i < 26; i++) {
+    var n = count || 26;
+    for (var i = 0; i < n; i++) {
       var s = el('span', null, chars[i % chars.length]);
       s.style.left = (4 + Math.random() * 92) + 'vw';
       s.style.top = (-4 - Math.random() * 10) + 'vh';
@@ -1095,6 +1190,188 @@
     }
     document.body.appendChild(host);
     setTimeout(function () { host.remove(); }, 2600);
+  }
+
+  /* ---------- answer prediction ----------
+   * The "?" in the equation is a control: tap it and a small number
+   * keypad opens (a bottom sheet, so the equation stays visible).
+   * The child builds the answer digit by digit — no multiple choice,
+   * so a lucky tap cannot pass for knowing. A correct guess flies
+   * into the equation, earns an immediate scaled celebration, and the
+   * remaining moves then play themselves, quickly but with the full
+   * counting, so the child watches the maths check the guess. A wrong
+   * guess gets one gentle line and no fanfare, and the "?" stays shut
+   * until one ordinary move is done — the next guess is earned by
+   * doing a step, never by tapping again at once. */
+  function sleep(ms) {
+    return new Promise(function (res) { setTimeout(res, ms); });
+  }
+
+  function canPredict() {
+    return !!solution && !solved && !animating && clipsReady && !keypadOpen &&
+      !autoCompleting && !prediction && !predictionLocked &&
+      stepIndex < solution.moves.length;
+  }
+
+  function updatePredictionControl() {
+    if (!eqQ) return;
+    var ok = canPredict();
+    eqQ.classList.toggle('predictable', ok);
+    eqQ.classList.toggle('locked', predictionLocked && !solved);
+    eqQ.setAttribute('aria-label', solved ? 'Answer' :
+      predictionLocked ? 'Guess again after one more move' :
+      ok ? 'Tap to guess the answer' : 'The answer goes here');
+    eqQ.setAttribute('aria-disabled', String(!ok));
+  }
+
+  function renderKeypad() {
+    if (!keypadDisplay) return;
+    keypadDisplay.textContent = keypadValue === '' ? '?' : keypadValue;
+    if (keypadOk) keypadOk.disabled = keypadValue === '';
+  }
+
+  function openKeypad() {
+    if (!canPredict()) {
+      if (predictionLocked && !solved) {
+        setCaption([{ cls: 'note', text: 'Move one more, then guess again!' }]);
+        speakLine('Move one more, then guess again!', 'girl');
+      } else if (!clipsReady && soundOn) {
+        setCaption([{ cls: 'note', text: 'Getting the voices ready…' }]);
+      }
+      return;
+    }
+    keypadValue = '';
+    if (keypadEquation) keypadEquation.textContent = solution.a + ' − ' + solution.b + ' = ?';
+    renderKeypad();
+    keypadOpen = true;
+    if (keypadSheet) keypadSheet.hidden = false;
+    updateLandmarkState();
+    updatePredictionControl();
+  }
+
+  function closeKeypad() {
+    if (!keypadOpen) return;
+    keypadOpen = false;
+    keypadValue = '';
+    if (keypadSheet) keypadSheet.hidden = true;
+    updateLandmarkState();
+    updatePredictionControl();
+  }
+
+  function keypadPress(d) {
+    if (!keypadOpen || evaluatingGuess) return;
+    if (d === 'back') {
+      keypadValue = keypadValue.slice(0, -1);
+    } else if (d === 'ok') {
+      submitGuess();
+      return;
+    } else {
+      if (keypadValue.length >= P.MAX_DIGITS) return;
+      // A leading zero is replaced, not kept: "0" then "5" is 5.
+      keypadValue = keypadValue === '0' ? d : keypadValue + d;
+    }
+    renderKeypad();
+  }
+
+  function submitGuess() {
+    if (evaluatingGuess || !keypadOpen) return;
+    var guess = P.parseGuess(keypadValue);
+    if (guess == null) return;
+    if (P.isCorrect(guess, solution.answer)) onCorrectGuess(guess);
+    else onWrongGuess(guess);
+  }
+
+  /* The typed number flies from the keypad into the equation — the
+   * same arc the answer flies at the normal celebration — and only
+   * then does the equation show it. */
+  async function flyGuessIntoEquation(value) {
+    var from = keypadDisplay ? keypadDisplay.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+    var to = eqQ.getBoundingClientRect();
+    var flyer = el('div', 'guess-flyer');
+    flyer.innerHTML = digitSpans(value);
+    flyer.style.left = from.left + 'px';
+    flyer.style.top = from.top + 'px';
+    document.body.appendChild(flyer);
+    var dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    var dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    var dur = reducedMotion() ? 200 : 700;
+    var anim = flyer.animate([
+      { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+      { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 80) + 'px) scale(1.25)', opacity: 1, offset: 0.6 },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)', opacity: 1 }
+    ], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
+    await anim.finished.catch(function () {});
+    flyer.remove();
+    eqQ.innerHTML = digitSpans(value);
+    eqQ.classList.add('predicted');
+    updatePredictionControl();
+  }
+
+  /* The immediate celebration for a correct guess: stars and cheer
+   * now, scaled by how much maths was still left — the banner and
+   * New Mystery still wait until the moves have checked the guess. */
+  function celebratePrediction(proportion, remaining) {
+    starBurst(26 + P.extraStars(proportion));
+    cheerSound();
+    if (proportion >= 0.75) setTimeout(cheerSound, 550);
+    setCaption([
+      { cls: 'note', text: 'You guessed it! Now watch the rest cancel to check!' },
+      { cls: 'note', text: P.cheerSuffix(proportion, remaining) }
+    ]);
+  }
+
+  async function onCorrectGuess(value) {
+    if (evaluatingGuess) return;
+    evaluatingGuess = true;
+    var totalMoves = solution.moves.length;
+    var remaining = P.stepsRemaining(totalMoves, stepIndex);
+    var proportion = P.remainingProportion(totalMoves, stepIndex);
+    prediction = { answer: value, proportion: proportion, stepsRemaining: remaining, totalMoves: totalMoves };
+    predictionLocked = false;
+    // Start the flight while the keypad is still visible, then hide
+    // it — the flyer reads its start position synchronously.
+    var flight = flyGuessIntoEquation(value);
+    closeKeypad();
+    try {
+      await flight;
+      celebratePrediction(proportion, remaining);
+      await autoCompleteRemaining();
+    } finally {
+      evaluatingGuess = false;
+    }
+  }
+
+  function onWrongGuess(value) {
+    // Gentle and brief: one line, one soft low note, no animation,
+    // and the answer is never named. The "?" reopens after one move.
+    // The line is SPOKEN as well as captioned: the caption bar is
+    // visually hidden, so the words on screen alone would not reach
+    // the child — the voice is the feedback they actually get.
+    predictionLocked = true;
+    closeKeypad();
+    setCaption([{ cls: 'note', text: P.WRONG_GUESS_TEXT }]);
+    speakLine(P.WRONG_GUESS_TEXT, 'girl');
+    blip(196, 0.25, 'sine', 0.05);
+    updatePredictionControl();
+  }
+
+  /* Play the remaining moves, one after another, each with its usual
+   * counting — but with quick flights that meet in the gap instead of
+   * at a landmark. The final move ends in the ordinary celebration,
+   * scaled by the remembered prediction. A short beat first, so the
+   * guess celebration is actually seen before the moving starts. */
+  async function autoCompleteRemaining() {
+    autoCompleting = true;
+    updateLandmarkState();
+    try {
+      await sleep(reducedMotion() ? 250 : 900);
+      while (solution && stepIndex < solution.moves.length && !solved) {
+        await onLandmark(null, null, { auto: true });
+      }
+    } finally {
+      autoCompleting = false;
+      updateLandmarkState();
+    }
   }
 
   /* ---------- problem lifecycle ---------- */
@@ -1107,7 +1384,7 @@
    * onClipsReady, which replaces the loading caption set at boot. */
   function setIntroCaption() {
     setCaption([
-      { cls: 'note', text: 'Tap a place below to cancel ' + E.describeMove(solution.moves[0]) + ' from each side.' },
+      { cls: 'note', text: 'Tap a place below to cancel ' + E.describeMove(solution.moves[0]) + ' from each side. Or tap ? to guess!' },
       { cls: 'note', text: 'The two voices will count the place that just changed — tens first, then ones.' }
     ]);
   }
@@ -1116,6 +1393,13 @@
     if (animating) return;
     opts = opts || {};
     stopSpeech();
+    // A new problem is a clean slate for prediction too: no remembered
+    // guess, no lock, no open keypad, nothing auto-playing.
+    prediction = null;
+    predictionLocked = false;
+    autoCompleting = false;
+    evaluatingGuess = false;
+    closeKeypad();
     solution = E.solve(a, b);
     stepIndex = 0;
     animating = false;
@@ -1138,6 +1422,7 @@
     setPhase('ready');
     renderNextMove();
     updateLandmarkState();
+    updatePredictionControl();
     syncUrl();
     if (solution.moves.length === 0) {
       // e.g. 7 − 0: nothing to cancel; the answer is already there.
@@ -1226,6 +1511,10 @@
     aboveEl = $('#landmarks-above');
     belowEl = $('#landmarks-below');
     cancelledTally = $('#cancelled-tally');
+    keypadSheet = $('#keypad-sheet');
+    keypadDisplay = $('#keypad-display');
+    keypadEquation = $('#keypad-equation');
+    keypadOk = $('#keypad-ok');
 
     var specific = parseParams();
     soundOn = read('sound', 'on') !== 'off';
@@ -1269,6 +1558,25 @@
       });
     });
     newMysteryBtn.addEventListener('click', function () { if (!animating && solved) newRandomProblem(false); });
+    // Answer prediction: the "?" opens the keypad (tap, Enter or
+    // Space); the keypad's own buttons type, confirm and dismiss.
+    eqQ.addEventListener('click', openKeypad);
+    eqQ.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKeypad(); }
+    });
+    var keypadGrid = $('#keypad-grid');
+    if (keypadGrid) keypadGrid.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.keypad-key') : null;
+      if (b && b.dataset.digit) keypadPress(b.dataset.digit);
+    });
+    var keypadClose = $('#keypad-close');
+    if (keypadClose) keypadClose.addEventListener('click', closeKeypad);
+    if (keypadSheet) keypadSheet.addEventListener('click', function (e) {
+      if (e.target === keypadSheet) closeKeypad();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && keypadOpen) closeKeypad();
+    });
     window.addEventListener('resize', function () { if (!animating) layoutPools(false); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) stopSpeech(); });
     // Warm audio on the first tap anywhere, so the landmark tap that
