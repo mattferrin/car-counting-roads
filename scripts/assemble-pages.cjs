@@ -1,31 +1,33 @@
 'use strict';
 /**
- * Assemble the GitHub Pages artifact from two snapshots.
+ * Assemble the GitHub Pages artifact from three snapshots.
  *
- *   node scripts/assemble-pages.cjs --prod <dir> --test <dir> --out <dir> \
- *     --prod-sha <40-hex> --test-sha <40-hex>
+ *   node scripts/assemble-pages.cjs --prod <dir> --test <dir> --aliya <dir> \
+ *     --out <dir> --prod-sha <40-hex> --test-sha <40-hex> --aliya-sha <40-hex>
  *
  * Layout of the artifact:
  *   /          production slice, from the --prod checkout's root
- *   /test/     staging slice, from the --test checkout
- *   /aliya/    Aliya's slice, from the --test checkout (byte-identical to
- *              /test/; the mermaid difference is a runtime branch on the
- *              serving path, so the slices do not differ on disk)
+ *   /test/     staging slice, from the --test checkout (this run's HEAD)
+ *   /aliya/    Aliya's slice, from the --aliya checkout (the ALIYA_SHA
+ *              pointer commit). The mermaid difference is a runtime branch
+ *              on the serving path, so slices from the same snapshot are
+ *              byte-identical on disk; test and Aliya usually differ,
+ *              because Aliya is pinned while test follows HEAD.
  *
- * The test tree is the --test checkout's `test/` subdirectory while the
- * transitional root+test/ layout is still in the repo, and the checkout's
- * root once the canonical refactor lands (the root is then the single
- * canonical source). The production tree is always the --prod checkout's
- * root, ignoring any `test/` it contains.
+ * The test and Aliya trees are the checkout's `test/` subdirectory while
+ * the transitional root+test/ layout is still in the repo, and the
+ * checkout's root once the canonical refactor lands (the root is then the
+ * single canonical source). The production tree is always the --prod
+ * checkout's root, ignoring any `test/` it contains.
  *
- * Excluded from every slice: .git, .github, PRODUCTION_SHA, scripts/
- * (deployment tooling, not part of the app).
+ * Excluded from every slice: .git, .github, PRODUCTION_SHA, ALIYA_SHA,
+ * scripts/ (deployment tooling, not part of the app).
  *
  * After copying, the script verifies that every artifact file (except the
  * generated release.json files) is byte-identical to its source file, and
  * that the release.json files name the pinned SHAs. Any mismatch fails.
  * This is what makes a deployment deterministic: the deployed bytes are
- * exactly the committed bytes of the two pinned snapshots.
+ * exactly the committed bytes of the three pinned snapshots.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -42,10 +44,10 @@ function parseArgs(argv) {
       i++;
     }
   }
-  for (const key of ['prod', 'test', 'out', 'prod-sha', 'test-sha']) {
+  for (const key of ['prod', 'test', 'aliya', 'out', 'prod-sha', 'test-sha', 'aliya-sha']) {
     if (!out[key]) throw new Error(`missing required --${key}`);
   }
-  for (const key of ['prod-sha', 'test-sha']) {
+  for (const key of ['prod-sha', 'test-sha', 'aliya-sha']) {
     if (!/^[0-9a-f]{40}$/.test(out[key])) throw new Error(`--${key} is not a full commit SHA: ${out[key]}`);
   }
   return out;
@@ -67,7 +69,7 @@ function listFiles(dir, base = dir) {
   return found.sort();
 }
 
-const EXCLUDE_TOP = new Set(['.git', '.github', 'PRODUCTION_SHA', 'scripts']);
+const EXCLUDE_TOP = new Set(['.git', '.github', 'PRODUCTION_SHA', 'ALIYA_SHA', 'scripts']);
 
 // Copy src into dest, skipping deployment-only top-level entries. When
 // isProd is true, a top-level `test/` in the source is also skipped: a
@@ -132,7 +134,7 @@ function verifySlice(artifactDir, sourceDir, label, isProd) {
   // are exactly the production checkout's root files: a file smuggled in
   // from the production checkout's own test/ folder would have no source
   // at the production root and fail the check.)
-  for (const bad of ['.github', 'PRODUCTION_SHA', 'scripts']) {
+  for (const bad of ['.github', 'PRODUCTION_SHA', 'ALIYA_SHA', 'scripts']) {
     if (fs.existsSync(path.join(artifactDir, bad))) {
       throw new Error(`${label}: artifact must not contain ${bad}`);
     }
@@ -146,15 +148,23 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   const prodDir = path.resolve(args.prod);
   const testCheckout = path.resolve(args.test);
+  const aliyaCheckout = path.resolve(args.aliya);
   const outDir = path.resolve(args.out);
   const prodSha = args['prod-sha'];
   const testSha = args['test-sha'];
+  const aliyaSha = args['aliya-sha'];
 
-  const transitionalTestDir = path.join(testCheckout, 'test');
-  const testDir = fs.existsSync(transitionalTestDir) && fs.statSync(transitionalTestDir).isDirectory()
-    ? transitionalTestDir
-    : testCheckout;
-  console.log(`test tree: ${testDir} (${testDir === transitionalTestDir ? 'transitional test/ layout' : 'canonical root layout'})`);
+  // The app tree is the checkout's `test/` subdirectory while the
+  // transitional root+test/ layout is still in the repo, and the
+  // checkout's root once the canonical refactor lands.
+  function appTree(checkout) {
+    const transitional = path.join(checkout, 'test');
+    return fs.existsSync(transitional) && fs.statSync(transitional).isDirectory() ? transitional : checkout;
+  }
+  const testDir = appTree(testCheckout);
+  const aliyaDir = appTree(aliyaCheckout);
+  console.log(`test tree: ${testDir}`);
+  console.log(`aliya tree: ${aliyaDir}`);
   console.log(`prod tree: ${prodDir}`);
 
   fs.rmSync(outDir, { recursive: true, force: true });
@@ -162,31 +172,18 @@ function main() {
 
   copyTree(prodDir, outDir, true);
   copyTree(testDir, path.join(outDir, 'test'), false);
-  copyTree(testDir, path.join(outDir, 'aliya'), false);
+  copyTree(aliyaDir, path.join(outDir, 'aliya'), false);
 
   writeRelease(path.join(outDir, 'release.json'), 'production', prodSha, testSha);
   writeRelease(path.join(outDir, 'test', 'release.json'), 'test', testSha, testSha);
-  writeRelease(path.join(outDir, 'aliya', 'release.json'), 'aliya', testSha, testSha);
+  writeRelease(path.join(outDir, 'aliya', 'release.json'), 'aliya', aliyaSha, testSha);
 
   const prodChecked = verifySlice(outDir, prodDir, 'production', true);
   const testChecked = verifySlice(path.join(outDir, 'test'), testDir, 'test', false);
-  const aliyaChecked = verifySlice(path.join(outDir, 'aliya'), testDir, 'aliya', false);
-
-  // The test and Aliya slices must be byte-identical (same source tree).
-  const testFiles = listFiles(path.join(outDir, 'test'));
-  const aliyaFiles = listFiles(path.join(outDir, 'aliya'));
-  if (JSON.stringify(testFiles) !== JSON.stringify(aliyaFiles)) {
-    throw new Error('test and aliya slices list different files');
-  }
-  for (const rel of testFiles) {
-    if (rel === 'release.json') continue;
-    if (sha256File(path.join(outDir, 'test', rel)) !== sha256File(path.join(outDir, 'aliya', rel))) {
-      throw new Error(`test and aliya slices differ: ${rel}`);
-    }
-  }
+  const aliyaChecked = verifySlice(path.join(outDir, 'aliya'), aliyaDir, 'aliya', false);
 
   console.log(`verified: production ${prodChecked} files, test ${testChecked} files, aliya ${aliyaChecked} files`);
-  console.log(`production sha ${prodSha}, test/aliya sha ${testSha}`);
+  console.log(`production sha ${prodSha}, test sha ${testSha}, aliya sha ${aliyaSha}`);
 }
 
 main();
