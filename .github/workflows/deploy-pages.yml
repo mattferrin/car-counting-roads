@@ -109,7 +109,7 @@ jobs:
 
       - name: Assemble the three slices and verify bytes
         if: steps.fresh.outputs.deploy == 'true'
-        run: node scripts/assemble-pages.cjs --prod prod-src --test test-src --aliya aliya-src --out site --prod-sha "${{ steps.pointer.outputs.prod_sha }}" --test-sha "$GITHUB_SHA" --aliya-sha "${{ steps.pointer.outputs.aliya_sha }}"
+        run: node test-src/scripts/assemble-pages.cjs --prod prod-src --test test-src --aliya aliya-src --out site --prod-sha "${{ steps.pointer.outputs.prod_sha }}" --test-sha "$GITHUB_SHA" --aliya-sha "${{ steps.pointer.outputs.aliya_sha }}"
 
       - name: Upload Pages artifact
         if: steps.fresh.outputs.deploy == 'true'
