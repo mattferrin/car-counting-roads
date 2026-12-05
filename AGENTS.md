@@ -1,28 +1,42 @@
 # Release safety
 
-Deployment is GitHub Pages via Actions (`.github/workflows/deploy-pages.yml`),
-not branch deploy. The workflow assembles three slices from two snapshots:
+One canonical source: the repo root. The site deploys it as three
+environments from two snapshots, via `.github/workflows/deploy-pages.yml`
+(GitHub Actions; the Pages source is Actions, not branch deploy):
 
-- `/` production, from the `PRODUCTION_SHA` pointer commit
-- `/test/` staging, from the workflow run's HEAD commit
-- `/aliya/` Aliya's environment, from the same HEAD commit (byte-identical to
-  `/test/`; the mermaid difference is a runtime branch on the serving path)
+- `/` production, from the `PRODUCTION_SHA` pointer commit — Classic E mermaid.
+- `/test/` staging, from the workflow run's HEAD commit — Classic E.
+- `/aliya/` Aliya's environment, from the `ALIYA_SHA` pointer commit — Berry Star.
 
-Promotion is updating `PRODUCTION_SHA` to a verified HEAD commit; rollback is
-pointing it back. Never edit production by hand — change the pointer or the
-source and let the workflow deploy. A workflow run whose pointer or HEAD is
-no longer current when it reaches the deploy step skips the deploy, so a stale
-run can never overwrite a newer release.
+The test and Aliya slices are byte-identical copies of the HEAD tree; the
+only difference is the serving path. The mermaid is a small runtime branch
+in each HTML page (`index.html`, `addition-quest.html`,
+`cancellation-quest.html`, `cancellation-garage.html`): when the serving
+path contains `/aliya/`, Classic E references (the SVG symbols and the
+theme button) are swapped to Berry Star before any game script runs. In the
+Quest pages the branch lives inside the first-paint inline script; in
+Addition Play and Subtraction Play it is a standalone inline script just
+before the game scripts. Titles carry no environment marker anywhere.
+Keep the branch in the pages, not in the build: the deployed bytes must
+stay identical to the committed bytes so the workflow's byte verification
+holds. If a future environment needs a different rendering, extend this
+same path branch; do not fork the files or add a build-time transform.
 
-TRANSITION (Dec 2026): the repo still has a `test/` folder. Until the
-canonical refactor lands, the workflow takes the test/Aliya slices from HEAD's
-`test/` subdirectory and the production slice from the pointer commit's root.
-New game development still belongs in `test/` until then; after the refactor
-the canonical source is the repo root, `test/` is gone, and the slices come
-from the canonical root at their respective SHAs.
+Promotion is updating a pointer (`PRODUCTION_SHA` or `ALIYA_SHA`) to a
+verified HEAD commit; rollback is pointing it back. `/test/` follows
+HEAD, so iterating there is free; Aliya and production only move when
+their pointer moves. Both are ordinary commits to `main`. Never edit
+production by hand — change the pointer or the source and let the workflow
+deploy. A workflow run whose pointers or HEAD are no longer current when
+it reaches the deploy step skips the deploy, so a stale run can never
+overwrite a newer release. The deploy gate runs the full suite once, on
+that run's HEAD source; a pinned snapshot was suite-verified when it was
+promoted, and the assembler byte-verifies it again at deploy time.
 
-Run the full suite in each folder that will be deployed (root and `test/` for
-now): `node test.cjs` and `node test-themes.cjs`, then
-`for f in *.test.cjs; do node "$f"; done` — with `NODE_PATH` pointing at a
-jsdom install for the jsdom suites. After a deploy, verify the live
-`release.json` files at `/`, `/test/` and `/aliya/` name the expected SHAs.
+Run the full suite from the repo root: `node test.cjs` and
+`node test-themes.cjs`, then `for f in *.test.cjs; do node "$f"; done` —
+with `NODE_PATH` pointing at a jsdom install for the jsdom suites.
+`environment.test.cjs` covers the three environments (Classic E at `/` and
+`/test/`, Berry Star at `/aliya/`, no "(Test)" titles). After a deploy,
+verify the live `release.json` files at `/`, `/test/` and `/aliya/` name
+the expected SHAs.

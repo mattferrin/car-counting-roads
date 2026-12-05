@@ -24,7 +24,7 @@ From the repository root:
 - `node counting-layout.test.cjs` and `node counting-voice.test.cjs`
 - `node addition-quest.test.cjs` and `node addition-layout.test.cjs`
 - `node cancellation-quest.test.cjs` and `node cancellation-layout.test.cjs`
-- `NODE_PATH=<jsdom install>/node_modules node addition-ui.test.cjs addition-rendered.test.cjs cancellation-ui.test.cjs cancellation-highlight.test.cjs cancellation-map.test.cjs cancellation-flight.test.cjs`
+- `NODE_PATH=<jsdom install>/node_modules node addition-ui.test.cjs addition-rendered.test.cjs cancellation-ui.test.cjs cancellation-highlight.test.cjs cancellation-map.test.cjs cancellation-flight.test.cjs quest-super-mystery.test.cjs quest-audio-recovery.test.cjs cancellation-garage-ui.test.cjs holiday-effects.test.cjs no-zoom.test.cjs environment.test.cjs`
 
 ## Subtraction Play and live limits
 
@@ -43,7 +43,7 @@ Addition limits the total; subtraction limits each garage independently.
 Reduced motion skips the effect. Addition retains narration for normal moves.
 
 Current release status, verification, shared consumers and remaining work:
-[test/HANDOFF.md](test/HANDOFF.md). The test environment remains under `test/`.
+[HANDOFF.md](HANDOFF.md). The canonical source is the repo root; the site deploys it as production, test and Aliya environments (see AGENTS.md).
 
 Additional checks: `node cancellation-garage.test.cjs`,
 `NODE_PATH=<jsdom install>/node_modules node cancellation-garage-ui.test.cjs`,

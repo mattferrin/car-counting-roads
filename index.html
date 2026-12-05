@@ -54,4 +54,19 @@
     </nav>
   </footer>
 </main>
-<noscript><p>Turn on JavaScript to choose a world and play.</p></noscript><script src="no-zoom.js?v=1" defer></script><script src="counting-voice.js?v=22" defer></script><script src="play-controls.js?v=1" defer></script><script src="play-capacity.js?v=2" defer></script><script src="theme-switch.js?v=1" defer></script><script src="game.js?v=28" defer></script><script src="holiday-effects.js?v=2" defer></script></body></html>
+<noscript><p>Turn on JavaScript to choose a world and play.</p></noscript><script>
+  // Environment: under /aliya/ Aliya's mermaid (Berry Star) replaces
+  // Classic E everywhere it appears - the SVG symbols and the theme
+  // button. Everywhere else Classic E stays. The branch is runtime so
+  // the deployed bytes are the committed bytes; see AGENTS.md.
+  try {
+    if (location.pathname.indexOf('/aliya/') !== -1) {
+      var _envEls = document.querySelectorAll('image[href*="classic-e-mermaid.png"], img[src*="classic-e-mermaid.png"]');
+      for (var _i = 0; _i < _envEls.length; _i++) {
+        var _el = _envEls[_i];
+        if (_el.hasAttribute('href')) _el.setAttribute('href', _el.getAttribute('href').replace('classic-e-mermaid.png', 'berry-star.png'));
+        else _el.setAttribute('src', _el.getAttribute('src').replace('classic-e-mermaid.png', 'berry-star.png'));
+      }
+    }
+  } catch (e) {}
+</script><script src="no-zoom.js?v=1" defer></script><script src="counting-voice.js?v=22" defer></script><script src="play-controls.js?v=1" defer></script><script src="play-capacity.js?v=2" defer></script><script src="theme-switch.js?v=1" defer></script><script src="game.js?v=28" defer></script><script src="holiday-effects.js?v=2" defer></script></body></html>

@@ -117,15 +117,22 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     assert.equal(d.querySelector('#celebrate-banner').hidden, false, 'banner shows only at the end');
     assert.equal(d.querySelectorAll('#left-grid .obj').length + d.querySelectorAll('#right-grid .obj').length, 73, 'objects conserved through auto-completion');
     assert.equal(d.querySelector('#left-num').textContent, '73', 'the bigger panel holds the answer');
-    // Landmarks still work on the next problem.
-    d.querySelector('#new-mystery').click();
-    await drive(t);
-    assert.equal(t.d.body.dataset.phase, 'ready', 'a new problem starts after a predicted one');
-    assert.equal(eq(t).textContent, '?', 'the new problem asks again');
-    d.querySelector('.landmark').click();
-    assert.equal(t.d.body.dataset.phase, 'moving', 'landmarks still move after a prediction');
-    await drive(t);
-    assert.equal(t.d.body.dataset.phase, 'ready', 'the landmark move completes');
+    // Landmarks still work on the next problem. A fresh problem is
+    // random, and a landmark move may legitimately solve it (then the
+    // phase is 'complete', not 'ready'), so retry with a new problem
+    // until a landmark move leaves the game ready.
+    let landmarkReady = false;
+    for (let attempt = 0; attempt < 5 && !landmarkReady; attempt++) {
+      d.querySelector('#new-mystery').click();
+      await drive(t);
+      assert.equal(t.d.body.dataset.phase, 'ready', 'a new problem starts after a predicted one');
+      assert.equal(eq(t).textContent, '?', 'the new problem asks again');
+      d.querySelector('.landmark').click();
+      assert.equal(t.d.body.dataset.phase, 'moving', 'landmarks still move after a prediction');
+      await drive(t);
+      landmarkReady = t.d.body.dataset.phase === 'ready';
+    }
+    assert.equal(landmarkReady, true, 'the landmark move completes');
     checks++;
     t.close();
   }

@@ -1,0 +1,77 @@
+# Counting Worlds reliability handoff — 2026-12-05
+
+## Deployment model (since Dec 2026)
+
+One canonical source: the repo root. The site deploys it as three
+environments from three snapshots, via `.github/workflows/deploy-pages.yml`
+(GitHub Actions; the Pages source is Actions, not branch deploy):
+
+- `/` production, from the `PRODUCTION_SHA` pointer commit — Classic E mermaid.
+- `/test/` staging, from the workflow run's HEAD commit — Classic E.
+- `/aliya/` Aliya's environment, from the `ALIYA_SHA` pointer commit — Berry Star.
+
+`/test/` follows HEAD, so iterating there is free: every push to main
+redeploys it. Aliya and production only move when their pointer moves.
+The mermaid is a small runtime branch in each HTML page (path contains
+`/aliya/` → swap Classic E refs to Berry Star), placed with the first-paint
+inline script so it runs before any game script builds objects. Titles
+carry no environment marker anywhere. The workflow assembles the slices
+with `scripts/assemble-pages.cjs`, verifies every deployed byte against
+its snapshot blob, writes `release.json` per slice, and runs the full
+suite once, on that run's HEAD source. A pinned snapshot was
+suite-verified when it was promoted, so a deploy never re-runs an old
+snapshot's own tests. A run whose pointers or HEAD are no longer current
+skips the deploy, so a stale run can never overwrite a newer release.
+
+Promotion is updating a pointer (`PRODUCTION_SHA` or `ALIYA_SHA`) to a
+verified HEAD commit; rollback is pointing it back. Both are ordinary
+commits to `main`. Never edit production by hand.
+
+## Current release status
+
+- Production is v27 (`7402082` is the pointer): Super Mystery first-visit
+  mode picker, staged treasure win, Classic E.
+- Aliya is v28 (`b45eb8a` is the pointer): the same content Aliya had via
+  the old `test/` folder, Berry Star.
+- HEAD is `b45eb8a` plus the deployment files; the v28 feature (mode picker
+  as first paint) is the only unpromoted change, and it is test-only until
+  Matt play-tests it.
+- Baseline at `7402082` (before the migration): all 48 suites green, root
+  and old `test/` folders both exit 0.
+- First Actions deploy (run #1, Dec 5) FAILED in the production-slice
+  suite on a flaky `quest-prediction` test: the fresh problem after
+  `#new-mystery` is random, and a landmark click can legitimately solve it
+  (~1 run in 8). Reproduced locally; fixed in the canonical draft by
+  retrying with a new problem until a landmark move leaves the game ready
+  (8/8 passes after the fix). The game code was never broken. The deploy
+  gate now runs the suite once, on HEAD, so an old snapshot's own flaky
+  tests can never fail a deploy.
+- The canonical refactor (Dec 2026) deleted the old `test/` folder, unified
+  the suites at the root (26 suites), and added `environment.test.cjs`
+  (Classic E at `/` and `/test/`, Berry Star at `/aliya/`, no "(Test)"
+  titles). The old per-folder promotion process is retired; see
+  `workspace/counting-worlds/promotion-architecture-review.md` for the
+  verified repo facts and the decision record.
+
+## Next action
+
+1. Verify the live three environments after the first Actions deploy:
+   `/release.json`, `/test/release.json`, `/aliya/release.json` name the
+   expected SHAs; prod quest serves `?v=27` with Classic E, test and Aliya
+   serve `?v=28` (Aliya with Berry Star, test with Classic E).
+2. Matt play-tests the test links (v28 first paint).
+3. Only on his explicit yes: promote v28 by updating `PRODUCTION_SHA` to
+   the verified HEAD commit, then verify production the same way. Rollback
+   is the pointer back to `7402082`.
+
+## Writing and pushing
+
+Browser publication is authorized by the user and works through GitHub's
+normal Upload files interface in the authenticated session. The GitHub
+connector's write API returns 403 (the App lacks write access) and
+ordinary `git push` lacks credentials; these are access-method limitations,
+not missing user permission. Public Git fetch works. Web upload does NOT
+preserve subdirectories (it flat-stages at the upload folder), so a
+multi-file landing takes one commit per folder; "Delete directory" in the
+web UI removes a whole folder in one commit. Do not start a new auth flow
+(`gh auth login`, PATs, tokens in chat or in Git commands).
