@@ -323,7 +323,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     // Source-level: the fast flights really are fast.
     assert(read('addition-quest.js').includes('reducedMotion() ? 100 : 150'), 'addition auto flights are 150ms');
     assert(read('addition-quest.js').includes('if (silentAuto)'), 'addition auto-play has the voice-free guard');
-    assert(read('addition-quest.js').includes('setTimeout(hideGuessCheer, 1800)'), 'cheer steps aside by itself so the moves stay visible');
+    assert(read('addition-quest.js').includes('setTimeout(hideGuessCheer, isSuper ? 2400 : 1800)'), 'cheer steps aside by itself so the moves stay visible');
     checks++;
     t.close();
   }
@@ -341,7 +341,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     assert.equal(speaks, 0, `subtraction auto-play speaks nothing (heard ${speaks})`);
     assert(read('cancellation-quest.js').includes('auto ? 160 : undefined'), 'subtraction auto flights are 160ms');
     assert(read('cancellation-quest.js').includes('if (silentAuto)'), 'subtraction auto-play has the voice-free guard');
-    assert(read('cancellation-quest.js').includes('setTimeout(hideGuessCheer, 1800)'), 'subtraction cheer steps aside by itself too');
+    assert(read('cancellation-quest.js').includes('setTimeout(hideGuessCheer, isSuper ? 2400 : 1800)'), 'subtraction cheer steps aside by itself too');
     // A fresh problem, played by hand, still counts out loud.
     d.querySelector('#new-mystery').click();
     await drive(t);

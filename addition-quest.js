@@ -95,12 +95,24 @@
   // a wrong guess locks the "?" until one ordinary move is done.
   var prediction = null;      // {answer, proportion, stepsRemaining, totalMoves} or null
   var predictionLocked = false;
+  // Super Mystery: the same problem, but the objects hide until the
+  // child guesses in their head or peeks. superMode is on for the
+  // whole problem once it starts super; superHidden is on only while
+  // the objects are still hidden. Peeking turns it into an ordinary
+  // quest (superMode off); a correct guess while hidden keeps
+  // superMode on so the final celebration is the super one.
+  var superMode = false;
+  var superHidden = false;
+  var superWrong = 0; // wrong super guesses in a row — peek nudges after 2, never locks
+  var chosenMode = null; // 'normal' | 'super' — the visit's mode, picked once on the mode picker; New Mystery keeps it, the banner switch changes it
   var keypadOpen = false;
   var autoCompleting = false; // the remaining moves are playing themselves
   var evaluatingGuess = false;
   var silentAuto = false; // v2: during post-prediction auto-play no voice counts — the maths is seen, not heard
   var fastSettle = false; // v2: during auto-play the survivors settle quickly, not in a slow FLIP
   var guessCheerTimer = null; // v2: the instant cheer steps aside on its own
+  var chestTimer = null, chestFadeTimer = null; // the treasure chest opens once, then fades
+  var chestBurstTimer = null, chestSpillTimer = null, flashTimer = null; // the staged beats of the super win
   var keypadValue = '';
   var speechToken = 0;      // invalidates in-flight speech
   var audioCtx = null;
@@ -110,7 +122,9 @@
   var eqA, eqB, eqQ, leftNum, rightNum, leftCap, rightCap, leftGrid, rightGrid,
       leftSide, rightSide, captionBar, newMysteryBtn, cheerEl, celebrateBanner, pageEl,
       aboveEl, belowEl, movedTally, totalBadge, leftSize, rightSize,
-      keypadSheet, keypadDisplay, keypadEquation, keypadOk, guessInvite, guessCheerEl;
+      keypadSheet, keypadDisplay, keypadEquation, keypadOk, guessInvite, guessCheerEl,
+      superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadTitle, keypadCloseBtn, keypadFeedback,
+      superChestEl, superChestMiniEl, superFlashEl, modePickerEl, modeNormalBtn, modeSuperBtn, modeChestMiniEl;
   var flightToken = 0;  // each move takes a token; a stale burst (from a
   // previous move's timer) checks it and stands down.
 
@@ -351,6 +365,9 @@
     updateControls();
     paintStatus();
     if (!solved && solution && solution.moves.length > 0 && stepIndex === 0) setIntroCaption();
+    // A super problem picked on the mode picker before the voices were
+    // ready waits for them: open its keypad now that guessing works.
+    if (superHidden && !keypadOpen && !solved) openKeypad();
   }
   function startPreloadGate() {
     if (preloadGateArmed) return;
@@ -805,7 +822,7 @@
     // move only. They also stay locked while the keypad is open or
     // the remaining moves are playing themselves.
     $all('.landmark').forEach(function (b) {
-      b.disabled = animating || solved || !clipsReady || keypadOpen || autoCompleting;
+      b.disabled = animating || solved || !clipsReady || keypadOpen || autoCompleting || superHidden;
       b.classList.toggle('nudge', clipsReady && !animating && !solved && stepIndex === 0);
     });
     updatePredictionControl();
@@ -1231,6 +1248,7 @@
     // Landmarks are the only trigger: no button, no source tap.
     // (An auto move has no waypoint at all.)
     if ((!waypoint && !auto) || !clipsReady || animating || solved || stepIndex >= solution.moves.length) return;
+    if (superHidden && !auto) return; // nothing visible to move — peek or guess first
     if (autoCompleting && !auto) return;
     cancelSpokenLine(); // a wrong-guess line must not talk over the count
     if (unlockRefused) resetUnlock(); // a fresh tap retries the unlock
@@ -1371,7 +1389,8 @@
       { cls: (solution.destSide === 'left' ? 'left-voice' : 'right-voice') + ' dest-voice', tag: 'Answer', text: 'The answer is ' + phrase + '!' }
     ]);
     cheerEl.textContent = '🎉 ' + solution.a + ' + ' + solution.b + ' = ' + answer + ' — you did it!' +
-      (prediction ? ' ' + P.cheerSuffix(prediction.proportion, prediction.stepsRemaining) : '') + ' 🎉';
+      (prediction ? ' ' + P.cheerSuffix(prediction.proportion, prediction.stepsRemaining) : '') +
+      (prediction && prediction.super ? ' You solved it in your head and opened the treasure chest! 🌟💰' : '') + ' 🎉';
     cheerEl.hidden = false;
 
     // The surviving number flies from its panel into the "?" spot.
@@ -1397,9 +1416,11 @@
       // A predicted answer earns MORE stars than a normal finish —
       // disproportionately more the earlier the guess was. The normal
       // celebration is never reduced: 26 stars is the floor.
-      starBurst(26 + (prediction ? P.extraStars(prediction.proportion) : 0));
+      starBurst(26 + (prediction ? P.extraStars(prediction.proportion) : 0) + (prediction && prediction.super ? 26 : 0),
+        prediction && prediction.super ? TREASURE_CHARS : undefined);
     }
     hideGuessCheer(); // the instant cheer hands over to the final banner
+    hideTreasureChest(true); // the chest hands over too — it never outlives the finish, whatever the timers did
     if (silentAuto) {
       // v2: the guessed answer was already celebrated the moment it
       // was typed — no voice now, so the fast finish stays fast.
@@ -1410,17 +1431,35 @@
     // The earliest guesses get the cheer twice — the sound scales
     // with the stars.
     if (prediction && prediction.proportion >= 0.75) setTimeout(cheerSound, 550);
+    if (prediction && prediction.super) setTimeout(cheerSound, 1100);
     // The banner sits right under the sticky equation bar, in their
     // face: big cheer plus a big pulsing New Mystery button.
     if (celebrateBanner) { celebrateBanner.hidden = false; celebrateBanner.classList.add('show'); }
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
+    // The banner offers the OTHER mode as the switch: New Mystery keeps
+    // the visit's mode (picked on the picker, or the mode just played),
+    // so the switch is the only way back. Either switch stays hidden
+    // for a zero-move problem, which never had anything to hide.
+    var canSwitch = solution.moves.length > 0;
+    var superChosen = chosenMode === 'super';
+    if (superMysteryBtn) {
+      superMysteryBtn.hidden = superChosen || !canSwitch;
+      superMysteryBtn.disabled = superChosen || !canSwitch;
+      superMysteryBtn.classList.toggle('show', !superChosen && canSwitch);
+    }
+    if (normalMysteryBtn) {
+      normalMysteryBtn.hidden = !superChosen || !canSwitch;
+      normalMysteryBtn.disabled = !superChosen || !canSwitch;
+      normalMysteryBtn.classList.toggle('show', superChosen && canSwitch);
+      if (superChosen) normalMysteryBtn.textContent = '👀 See the ' + THEMES[theme].things;
+    }
   }
 
-  function starBurst(count) {
+  function starBurst(count, chars) {
     var host = el('div', 'stars');
-    var chars = ['⭐', '✨', '🎉', '💛'];
+    chars = chars || ['⭐', '✨', '🎉', '💛'];
     var n = count || 26;
     for (var i = 0; i < n; i++) {
       var s = el('span', null, chars[i % chars.length]);
@@ -1476,7 +1515,7 @@
   function updateGuessInvite() {
     if (!guessInvite) return;
     var show = !!solution && !solved && !prediction && !predictionLocked &&
-      stepIndex === 0 && clipsReady;
+      stepIndex === 0 && clipsReady && !superHidden;
     guessInvite.classList.toggle('invite-hidden', !show);
   }
 
@@ -1497,6 +1536,7 @@
       return;
     }
     keypadValue = '';
+    if (keypadFeedback) keypadFeedback.textContent = '';
     if (keypadEquation) keypadEquation.textContent = solution.a + ' + ' + solution.b + ' = ?';
     renderKeypad();
     keypadOpen = true;
@@ -1568,11 +1608,21 @@
    * words (the caption bar is hidden, so the cheer lives on
    * screen, not in it), a double burst of stars and the big
    * fanfare, all at once. */
-  function celebratePrediction(proportion, remaining) {
-    showGuessCheer(proportion, remaining);
-    starBurst(26 + P.extraStars(proportion));
-    setTimeout(function () { starBurst(14); }, 250);
-    bigCheerSound(proportion);
+  function celebratePrediction(proportion, remaining, isSuper) {
+    showGuessCheer(proportion, remaining, isSuper);
+    if (isSuper) {
+      // The super win is a different KIND of win, not a bigger pile
+      // of the same one: the chest opens, treasure bursts out of it,
+      // and it sounds like nothing else in the game. The ordinary
+      // cheer is deliberately not repeated here — one distinct tune,
+      // once, for one distinct win.
+      openTreasureChest();
+      treasureSound();
+    } else {
+      starBurst(26 + P.extraStars(proportion));
+      setTimeout(function () { starBurst(14); }, 250);
+      bigCheerSound(proportion);
+    }
     setCaption([
       { cls: 'note', text: 'You guessed it! Now watch the rest move over to check!' },
       { cls: 'note', text: P.cheerSuffix(proportion, remaining) }
@@ -1583,13 +1633,17 @@
    * sits over the game (pointer-events none, so it can never block
    * a tap) and stays up while the moves check the guess. Hidden by
    * the final celebration, which carries the banner instead. */
-  function showGuessCheer(proportion, remaining) {
+  function showGuessCheer(proportion, remaining, isSuper) {
     if (!guessCheerEl) return;
-    var sub = P.cheerSuffix(proportion, remaining).replace(/^You guessed it\s*/, '');
+    var sub = isSuper ? 'You worked it out in your head — the treasure chest is open!' :
+      P.cheerSuffix(proportion, remaining).replace(/^You guessed it\s*/, '');
     sub = sub.charAt(0).toUpperCase() + sub.slice(1);
-    guessCheerEl.innerHTML = '<span class="guess-cheer-big">🎉 You guessed it! 🎉</span><span class="guess-cheer-sub"></span>';
+    guessCheerEl.innerHTML = isSuper ?
+      '<span class="guess-cheer-big">🌟 SUPER! 🌟</span><span class="guess-cheer-sub"></span>' :
+      '<span class="guess-cheer-big">🎉 You guessed it! 🎉</span><span class="guess-cheer-sub"></span>';
     guessCheerEl.querySelector('.guess-cheer-sub').textContent = sub;
     guessCheerEl.hidden = false;
+    guessCheerEl.classList.toggle('super', !!isSuper);
     guessCheerEl.classList.remove('show');
     void guessCheerEl.offsetWidth; // restart the pop animation
     guessCheerEl.classList.add('show');
@@ -1598,7 +1652,9 @@
     // the child can watch the moves check the guess, instead of
     // covering them. The final celebration hides it sooner if the
     // checking finishes first.
-    guessCheerTimer = setTimeout(hideGuessCheer, 1800);
+    // The super cheer stays up through the chest's whole beat, so the
+    // "I did it!" headline is still there while the treasure spills.
+    guessCheerTimer = setTimeout(hideGuessCheer, isSuper ? 2400 : 1800);
   }
   function hideGuessCheer() {
     if (guessCheerTimer) { clearTimeout(guessCheerTimer); guessCheerTimer = null; }
@@ -1613,7 +1669,7 @@
     var totalMoves = solution.moves.length;
     var remaining = P.stepsRemaining(totalMoves, stepIndex);
     var proportion = P.remainingProportion(totalMoves, stepIndex);
-    prediction = { answer: value, proportion: proportion, stepsRemaining: remaining, totalMoves: totalMoves };
+    prediction = { answer: value, proportion: proportion, stepsRemaining: remaining, totalMoves: totalMoves, super: superHidden };
     predictionLocked = false;
     // v2: celebrate FIRST, the instant ✓ is tapped — cut any voice
     // still talking, put the cheer on screen, fire the stars and
@@ -1622,13 +1678,29 @@
     // the check, not the reward.
     stopSpeech();
     cancelSpokenLine();
-    celebratePrediction(proportion, remaining);
+    celebratePrediction(proportion, remaining, superHidden);
     // Start the flight while the keypad is still visible, then hide
     // it — the flyer reads its start position synchronously.
     var flight = flyGuessIntoEquation(value);
     closeKeypad();
+    if (superHidden) {
+      // The guess was right without ever seeing them: the objects
+      // appear NOW, so the child watches the maths check the guess
+      // with the real objects in view. superMode stays on so the
+      // final celebration is the super one.
+      superHidden = false;
+      updateSuperUI();
+    }
     try {
       await flight;
+      if (prediction && prediction.super) {
+        // The chest gets its own beat: the auto-demo waits until the
+        // lid is open, the second burst has flown and the treasure has
+        // spilled — about two seconds — so the reward is watched on
+        // its own instead of competing with moving cars. Ordinary
+        // guesses keep the old fast handover.
+        await sleep(reducedMotion() ? 150 : 2000);
+      }
       await autoCompleteRemaining();
     } finally {
       evaluatingGuess = false;
@@ -1636,6 +1708,24 @@
   }
 
   function onWrongGuess(value) {
+    if (superHidden) {
+      // A wrong super guess never locks the "?" — locking it would
+      // demand a move, and there is nothing visible to move. The
+      // keypad stays open, the typed digits clear (each try is a
+      // fresh think, not tap-tap-tapping), and after two wrong
+      // guesses in a row the Peek button nudges — a hint, never a
+      // trap. The child can always retry or peek.
+      superWrong++;
+      keypadValue = '';
+      renderKeypad();
+      var fb = superWrong >= 2 ? 'Not quite — try again! 👀 Peek if you need a look.' : 'Not quite — try again!';
+      if (keypadFeedback) keypadFeedback.textContent = fb;
+      setCaption([{ cls: 'note', text: fb }]);
+      speakLine(fb, 'girl');
+      blip(196, 0.25, 'sine', 0.05);
+      if (keypadCloseBtn) keypadCloseBtn.classList.toggle('peek-nudge', superWrong >= 2);
+      return;
+    }
     // Gentle and brief: one line, one soft low note, no animation,
     // and the answer is never named. The "?" reopens after one move.
     // The line is SPOKEN as well as captioned: the caption bar is
@@ -1674,6 +1764,259 @@
     }
   }
 
+
+  /* ---------- Super Mystery ----------
+   * One extra button in the celebration banner starts a problem of
+   * the SAME difficulty (same level, same random draw) with the
+   * objects hidden: the keypad opens by itself, the panels show no
+   * countable objects, numbers or tens/ones captions (body
+   * .super-hidden hides them in CSS, keeping the layout), and the
+   * landmarks stay disabled. A locked treasure chest sits in the
+   * peek banner while the child thinks; a correct guess without
+   * peeking opens the big chest on screen (its own look and its own
+   * sound), the objects appear, and — after a beat for the chest —
+   * the existing auto-completion demonstrates the solution. Peeking
+   * — the banner button or the keypad's close button — reveals the
+   * objects and turns it into an ordinary quest, with every normal
+   * reward still available. A wrong guess in super mode never locks
+   * the "?":
+   * the keypad stays open for another try, and after two wrong
+   * guesses the Peek button nudges.
+   * Entry: a first-visit picker offers the choice up front (See them /
+   * Treasure Chest), the banner switch offers the other mode after a
+   * solve, and the picked mode sticks for the visit — New Mystery
+   * keeps it. Peeking is per-problem help, never a mode change. */
+  var TREASURE_CHARS = ['💰', '⭐', '🎉', '✨', '💎'];
+
+  /* The treasure chest — one SVG string, used small and locked in the
+   * peek banner while the child thinks, and big in the overlay when
+   * the guess opens it. No treasure-chest emoji exists, so this is
+   * drawn: wood body, gold bands and lock, domed lid on a hinge, and
+   * gold light that only shows once the lid is open. The coins at
+   * the rim sit half under the closed lid, so a little treasure
+   * already peeks out while the chest is locked. */
+  var CHEST_SVG =
+    '<svg viewBox="0 0 200 150" aria-hidden="true">' +
+    '<defs><radialGradient id="chestGlow" cx="50%" cy="50%" r="50%">' +
+    '<stop offset="0%" stop-color="#fff3b0" stop-opacity=".95"/>' +
+    '<stop offset="55%" stop-color="#ffd94d" stop-opacity=".55"/>' +
+    '<stop offset="100%" stop-color="#ffd94d" stop-opacity="0"/></radialGradient></defs>' +
+    '<rect x="24" y="66" width="152" height="64" rx="10" fill="#7a4a21" stroke="#5d3413" stroke-width="3"/>' +
+    '<rect x="54" y="66" width="10" height="64" fill="#f2b705"/>' +
+    '<rect x="136" y="66" width="10" height="64" fill="#f2b705"/>' +
+    '<rect x="86" y="80" width="28" height="30" rx="7" fill="#f2b705" stroke="#b8860b" stroke-width="2"/>' +
+    '<circle cx="100" cy="90" r="5.5" fill="#5d3413"/><rect x="97.5" y="92" width="5" height="11" fill="#5d3413"/>' +
+    '<circle cx="82" cy="64" r="7" fill="#ffd94d" stroke="#c98a04" stroke-width="2"/>' +
+    '<circle cx="118" cy="64" r="7" fill="#ffd94d" stroke="#c98a04" stroke-width="2"/>' +
+    '<ellipse class="chest-glow" cx="100" cy="58" rx="44" ry="16" fill="url(#chestGlow)" opacity="0"/>' +
+    '<g class="chest-lid"><path d="M24,66 Q24,16 100,16 Q176,16 176,66 Z" fill="#a06a2c" stroke="#5d3413" stroke-width="3" stroke-linejoin="round"/>' +
+    '<rect x="94" y="18" width="12" height="48" fill="#f2b705"/>' +
+    '<rect x="24" y="60" width="152" height="8" fill="#7a4a21"/></g>' +
+    '</svg>';
+
+  function mountChest() {
+    if (superChestMiniEl) superChestMiniEl.innerHTML = CHEST_SVG;
+    if (modeChestMiniEl) modeChestMiniEl.innerHTML = CHEST_SVG;
+    // The big chest carries its spilled pile with it: hidden until the
+    // 'spill' beat, and it fades with the chest because it lives inside
+    // the overlay.
+    if (superChestEl) superChestEl.innerHTML = CHEST_SVG + '<div class="chest-pile" aria-hidden="true">💰⭐💎🪙💰⭐💎</div>';
+  }
+
+  /* The payoff, and the one moment in the game that looks and sounds
+   * like nothing else — now a staged moment, not a single pop. Beat 1:
+   * the whole screen flashes gold and the chest pops in big. Beat 2
+   * (lid, delayed so the pop settles first): the lid swings open,
+   * gold light spills out, and treasure bursts OUT of the chest.
+   * Beat 3: a second, bigger burst, then treasure spilling at the
+   * chest's feet — something that STAYS while the flying pieces are
+   * gone. One falling wave still follows. The first burst and the wave
+   * are exactly as they were, so reduced motion still sees the same
+   * 30 + 26; the extra beats are skipped there. The chest fades on
+   * its own before the maths checks the guess, so the reward and the
+   * verification get separate beats. */
+  function showSuperFlash() {
+    if (!superFlashEl) return;
+    superFlashEl.hidden = false;
+    superFlashEl.classList.remove('go');
+    void superFlashEl.offsetWidth; // restart the wash animation
+    superFlashEl.classList.add('go');
+    if (flashTimer) clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () {
+      if (superFlashEl) { superFlashEl.hidden = true; superFlashEl.classList.remove('go'); }
+    }, 900);
+  }
+
+  function openTreasureChest() {
+    if (!superChestEl) return;
+    hideTreasureChest(true);
+    superChestEl.hidden = false;
+    superChestEl.classList.remove('show', 'spill');
+    void superChestEl.offsetWidth; // restart the pop animation
+    superChestEl.classList.add('show');
+    superChestEl.classList.add('open');
+    chestBurst(30);
+    starBurst(26, TREASURE_CHARS);
+    if (!reducedMotion()) {
+      showSuperFlash();
+      chestBurstTimer = setTimeout(function () { chestBurst(24, 38); }, 450);
+      chestSpillTimer = setTimeout(function () { superChestEl.classList.add('spill'); }, 750);
+    }
+    if (chestTimer) clearTimeout(chestTimer);
+    chestTimer = setTimeout(function () { hideTreasureChest(); }, reducedMotion() ? 300 : 2100);
+  }
+
+  function hideTreasureChest(now) {
+    if (chestTimer) { clearTimeout(chestTimer); chestTimer = null; }
+    if (chestFadeTimer) { clearTimeout(chestFadeTimer); chestFadeTimer = null; }
+    if (chestBurstTimer) { clearTimeout(chestBurstTimer); chestBurstTimer = null; }
+    if (chestSpillTimer) { clearTimeout(chestSpillTimer); chestSpillTimer = null; }
+    if (flashTimer) { clearTimeout(flashTimer); flashTimer = null; }
+    if (superFlashEl) { superFlashEl.hidden = true; superFlashEl.classList.remove('go'); }
+    if (!superChestEl || superChestEl.hidden) return;
+    if (now) {
+      superChestEl.hidden = true;
+      superChestEl.classList.remove('open', 'show', 'fade', 'spill');
+      return;
+    }
+    superChestEl.classList.add('fade');
+    chestFadeTimer = setTimeout(function () {
+      superChestEl.hidden = true;
+      superChestEl.classList.remove('open', 'show', 'fade', 'spill');
+    }, 350);
+  }
+
+  /* Treasure pieces start at the chest's centre and fly outwards on
+   * their own --dx/--dy (the burst-fly keyframe), so the reward
+   * visibly comes FROM the chest instead of raining from nowhere. */
+  function chestBurst(count, size) {
+    if (!superChestEl) return;
+    var r = superChestEl.getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height * 0.45;
+    var host = el('div', 'chest-burst');
+    var n = count || 30;
+    for (var i = 0; i < n; i++) {
+      var s = el('span', null, TREASURE_CHARS[i % TREASURE_CHARS.length]);
+      s.style.left = cx + 'px';
+      s.style.top = cy + 'px';
+      if (size) s.style.fontSize = size + 'px';
+      s.style.setProperty('--dx', (Math.random() * 280 - 140) + 'px');
+      s.style.setProperty('--dy', (-40 - Math.random() * 130) + 'px');
+      s.style.animationDelay = (Math.random() * 0.15) + 's';
+      host.appendChild(s);
+    }
+    document.body.appendChild(host);
+    setTimeout(function () { host.remove(); }, 1400);
+  }
+
+  /* The super win sounds like nothing else in the game: a low unlock
+   * click, then a rising run that climbs PAST the ordinary cheer
+   * (which tops out at 1047) to a sparkle at the top. The ordinary
+   * cheer arpeggio is deliberately not repeated here — one distinct
+   * tune for one distinct win, instead of the same tune four times. */
+  function treasureSound() {
+    blip(220, 0.12, 'triangle', 0.12);
+    [330, 392, 523, 659, 784, 1047, 1319].forEach(function (f, i) {
+      setTimeout(function () { blip(f, 0.22, 'sine', 0.1); }, 120 + i * 90);
+    });
+    setTimeout(function () { blip(1568, 0.3, 'sine', 0.06); }, 120 + 7 * 90);
+    // Second phrase, after the lid is open: a bright chord together,
+    // then one last high sparkle — the sound builds instead of stopping.
+    setTimeout(function () { blip(523, 0.3, 'sine', 0.1); blip(659, 0.3, 'sine', 0.1); blip(784, 0.3, 'sine', 0.1); blip(1047, 0.35, 'sine', 0.08); }, 900);
+    setTimeout(function () { blip(1760, 0.35, 'sine', 0.06); }, 1250);
+  }
+
+  function updateSuperUI() {
+    var T = THEMES[theme];
+    if (superPeekEl) superPeekEl.hidden = !superHidden;
+    if (superPeekLine) superPeekLine.textContent = '🙈 The ' + T.things + ' are hiding!';
+    if (superPeekBtn) superPeekBtn.textContent = '👀 Peek at the ' + T.things;
+    if (keypadTitle) keypadTitle.textContent = superHidden ? 'Guess it in your head! 🌟' : 'What do you think the answer is?';
+    if (keypadCloseBtn) keypadCloseBtn.textContent = superHidden ? '👀 Peek at the ' + T.things : 'Not yet — keep moving';
+    document.body.classList.toggle('super-hidden', superHidden);
+    updateControls();
+    updatePredictionControl();
+  }
+
+  function startSuperMystery() {
+    if (!solved || animating) return;
+    chosenMode = 'super';
+    var p = E.randomProblem(level);
+    newProblem(p.a, p.b);
+    // newProblem's tail already turned the new problem super (the mode
+    // is 'super' now); this is the backstop if the draw had nothing
+    // to hide. Same difficulty as a normal quest — only the objects
+    // hide, and the keypad opens by itself, so guessing needs no
+    // extra tap.
+    applySuperToCurrentProblem();
+  }
+
+  /* Turn the CURRENT problem super — same numbers, objects hidden,
+   * keypad open. Idempotent: the mode picker's choice, the banner
+   * switch and newProblem's tail all funnel through here, so a visit's
+   * mode sticks across New Mystery without ever re-drawing. */
+  function applySuperToCurrentProblem() {
+    if (!solution || solved || superHidden) return;
+    if (solution.moves.length === 0) return;
+    superMode = true;
+    superHidden = true;
+    superWrong = 0;
+    hideTreasureChest(true);
+    updateSuperUI();
+    setIntroCaption();
+    openKeypad();
+  }
+
+  /* The first screen of a visit: two big choices, no small print.
+   * The picker is opaque, so the problem underneath stays hidden
+   * until the child picks — choosing Treasure Chest never leaks a
+   * peek at the numbers. There is no close X: the choice IS the
+   * start, and once picked the mode sticks for the visit. */
+  function updateModePickerCopy() {
+    if (!modeNormalBtn) return;
+    var T = THEMES[theme];
+    var art = modeNormalBtn.querySelector('.mode-choice-art');
+    var name = modeNormalBtn.querySelector('.mode-choice-name');
+    if (art) art.textContent = T.things === 'mermaids' ? '🧜‍♀️' : '🚗';
+    if (name) name.textContent = 'See the ' + T.things;
+  }
+
+  function showModePicker() {
+    if (!modePickerEl || chosenMode || solved) return;
+    if (!solution || solution.moves.length === 0) return;
+    updateModePickerCopy();
+    modePickerEl.hidden = false;
+  }
+
+  function chooseMode(mode) {
+    if (!modePickerEl || chosenMode) return;
+    chosenMode = mode;
+    modePickerEl.hidden = true;
+    if (mode === 'super') applySuperToCurrentProblem();
+  }
+
+  function revealSuperObjects() {
+    if (!superHidden) return;
+    // Peeking turns this into an ordinary quest from here on: the
+    // normal rewards, the normal "?" and normal play by hand. Nothing
+    // is lost for asking for help — the super prize was only for
+    // solving without a peek.
+    superHidden = false;
+    superMode = false;
+    superWrong = 0;
+    hideTreasureChest(true);
+    closeKeypad();
+    updateSuperUI();
+    var st = solution.states[stepIndex];
+    renderSide('left', st.left, false);
+    renderSide('right', st.right, false);
+    layoutPools(false);
+    renderTotal();
+    renderMoved();
+    setCaption([{ cls: 'note', text: 'There they are! Tap a place to move — or tap ? to guess!' }]);
+    updatePredictionControl();
+  }
+
   /* ---------- problem lifecycle ---------- */
   function syncUrl() {
     var q = '?theme=' + theme + '&a=' + solution.a + '&b=' + solution.b + '&level=' + level;
@@ -1683,6 +2026,10 @@
   /* The instruction caption for a fresh problem — also restored by
    * onClipsReady, which replaces the loading caption set at boot. */
   function setIntroCaption() {
+    if (superHidden) {
+      setCaption([{ cls: 'note', text: 'Super Mystery! The ' + THEMES[theme].things + ' are hiding — guess it in your head and open the treasure chest!' }]);
+      return;
+    }
     /* Load caption is ONE line (Phase 5): the second sentence repeated
      * the conservation message the "Total stays the same" badge already
      * shows one glance up — and the two sentences together made the bar
@@ -1701,6 +2048,11 @@
 
   function newProblem(a, b) {
     if (animating) return;
+    // A new problem is a clean slate for Super Mystery too.
+    superMode = false;
+    superHidden = false;
+    superWrong = 0;
+    hideTreasureChest(true);
     stopSpeech();
     // A new problem is a clean slate for prediction too: no remembered
     // guess, no lock, no open keypad, nothing auto-playing.
@@ -1722,6 +2074,19 @@
     newMysteryBtn.classList.remove('show');
     newMysteryBtn.hidden = true;
     newMysteryBtn.disabled = true;
+    if (superMysteryBtn) {
+      superMysteryBtn.classList.remove('show');
+      superMysteryBtn.hidden = true;
+      superMysteryBtn.disabled = true;
+    }
+    if (normalMysteryBtn) {
+      normalMysteryBtn.classList.remove('show');
+      normalMysteryBtn.hidden = true;
+      normalMysteryBtn.disabled = true;
+    }
+    if (keypadFeedback) keypadFeedback.textContent = '';
+    if (keypadCloseBtn) keypadCloseBtn.classList.remove('peek-nudge');
+    updateSuperUI();
     if (celebrateBanner) { celebrateBanner.classList.remove('show'); celebrateBanner.hidden = true; }
     cheerEl.hidden = true;
     hideGuessCheer();
@@ -1745,6 +2110,9 @@
       return;
     }
     setIntroCaption();
+    // The visit's mode sticks: a New Mystery after a super problem is
+    // a super problem again (the banner's switch is the way back).
+    if (chosenMode === 'super') applySuperToCurrentProblem();
   }
 
   function newRandomProblem() {
@@ -1766,6 +2134,8 @@
       renderSide('right', st.right, false);
       layoutPools(false);
     }
+    updateSuperUI();
+    updateModePickerCopy();
     store('theme', theme);
     if (solution) syncUrl();
   }
@@ -1806,6 +2176,16 @@
     leftSide = $('#side-left'); rightSide = $('#side-right');
     captionBar = $('#captions');
     newMysteryBtn = $('#new-mystery');
+    superMysteryBtn = $('#super-mystery');
+    normalMysteryBtn = $('#normal-mystery');
+    superFlashEl = $('#super-flash');
+    modePickerEl = $('#mode-picker');
+    modeNormalBtn = $('#mode-normal');
+    modeSuperBtn = $('#mode-super');
+    modeChestMiniEl = $('#mode-chest-mini');
+    superPeekEl = $('#super-peek');
+    superPeekLine = $('#super-peek-line');
+    superPeekBtn = $('#super-peek-btn');
     celebrateBanner = $('#celebrate-banner');
     cheerEl = $('#cheer');
     pageEl = $('.page');
@@ -1818,8 +2198,13 @@
     keypadDisplay = $('#keypad-display');
     keypadEquation = $('#keypad-equation');
     keypadOk = $('#keypad-ok');
+    keypadTitle = $('#keypad-title');
+    keypadFeedback = $('#keypad-feedback');
     guessInvite = $('#guess-invite');
     guessCheerEl = $('#guess-cheer');
+    superChestEl = $('#super-chest');
+    superChestMiniEl = $('#super-chest-mini');
+    mountChest();
 
     var specific = parseParams();
     soundOn = read('sound', 'on') !== 'off';
@@ -1863,6 +2248,11 @@
       });
     });
     newMysteryBtn.addEventListener('click', function () { if (!animating && solved) newRandomProblem(); });
+    if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () { if (!animating && solved) startSuperMystery(); });
+    if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () { if (!animating && solved) { chosenMode = 'normal'; newRandomProblem(); } });
+    if (modeNormalBtn) modeNormalBtn.addEventListener('click', function () { chooseMode('normal'); });
+    if (modeSuperBtn) modeSuperBtn.addEventListener('click', function () { chooseMode('super'); });
+    if (superPeekBtn) superPeekBtn.addEventListener('click', function () { revealSuperObjects(); });
     // Answer prediction: the "?" opens the keypad (tap, Enter or
     // Space); the keypad's own buttons type, confirm and dismiss.
     eqQ.addEventListener('click', openKeypad);
@@ -1875,7 +2265,8 @@
       if (b && b.dataset.digit) keypadPress(b.dataset.digit);
     });
     var keypadClose = $('#keypad-close');
-    if (keypadClose) keypadClose.addEventListener('click', closeKeypad);
+    keypadCloseBtn = keypadClose;
+    if (keypadClose) keypadClose.addEventListener('click', function () { if (superHidden) revealSuperObjects(); else closeKeypad(); });
     if (keypadSheet) keypadSheet.addEventListener('click', function (e) {
       if (e.target === keypadSheet) closeKeypad();
     });
@@ -1899,6 +2290,11 @@
     renderWho();
     if (specific) newProblem(specific.a, specific.b);
     else newRandomProblem();
+
+    // First screen of the visit: pick how to play, before anything
+    // is countable — the chest is the draw, and the choice is the
+    // game. Once picked, the mode sticks for the visit.
+    showModePicker();
 
     // Warm up the voice list (some browsers load it late).
     if ('speechSynthesis' in window) {
