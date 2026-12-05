@@ -1766,8 +1766,15 @@
   }
 
   function showModePicker() {
-    if (!modePickerEl || chosenMode || solved) return;
-    if (!solution || solution.moves.length === 0) return;
+    if (!modePickerEl) return;
+    // The picker is visible in the static HTML, so it is already the
+    // first paint. Hide it here when there is no choice to make —
+    // the problem already solved itself (zero moves) or a mode was
+    // already picked — instead of leaving it covering the game.
+    if (chosenMode || solved || !solution || solution.moves.length === 0) {
+      modePickerEl.hidden = true;
+      return;
+    }
     updateModePickerCopy();
     modePickerEl.hidden = false;
   }

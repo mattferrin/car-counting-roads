@@ -23,7 +23,12 @@
  * with the banner offering the OTHER mode as the switch, and a staged
  * super win — gold wash, bigger chest, second burst, spilled pile —
  * with the extra beats skipped in reduced motion, where the win stays
- * exactly the old 30-piece burst + 26-piece wave. */
+ * exactly the old 30-piece burst + 26-piece wave. v28 makes the picker
+ * the first paint: it is visible in the static HTML (no `hidden`) so
+ * the game shell underneath never flashes first while the quest scripts
+ * are still loading, and a tiny inline script applies the visit's theme
+ * to it before first paint; the main script hides it on a pick, or when
+ * a zero-move problem solved itself. */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -328,6 +333,9 @@ async function startSuper(t, game) {
   }
 
   // --- Zero-move problems offer no Super Mystery ---
+  // The picker starts VISIBLE in the static HTML (v28 first paint), so
+  // the hidden assertion below proves init hides it when the problem
+  // solved itself — it used to pass trivially, when it started hidden.
   {
     const t = boot('addition', 'cars', 47, 0), d = t.d;
     await drive(t);
@@ -445,6 +453,46 @@ async function startSuper(t, game) {
     t.close();
   }
 
+  // --- First paint: the picker is up before any quest script runs ---
+  // Only the inline first-paint script runs here (jsdom never loads
+  // the external scripts without resources:'usable'), so this is the
+  // page exactly as it first paints: picker visible, theme applied,
+  // and no countable objects in the DOM yet.
+  for (const game of ['addition', 'cancellation']) {
+    const key = game === 'addition' ? 'aq-theme' : 'cq-theme';
+    const firstPaint = (url, storedTheme) => new JSDOM(read(game + '-quest.html'), {
+      url,
+      runScripts: 'dangerously',
+      beforeParse(window) { if (storedTheme) window.localStorage.setItem(key, storedTheme); },
+    });
+    {
+      const dom = firstPaint(`https://example.test/${game}-quest.html?theme=mermaids&a=47&b=26`);
+      const d = dom.window.document;
+      assert.equal(d.querySelector('#mode-picker').hidden, false, game + ': picker visible before quest scripts load');
+      assert.equal(d.body.dataset.theme, 'mermaids', game + ': first-paint theme follows ?theme=');
+      assert(d.querySelector('#mode-normal-name').textContent.includes('See the mermaids'), game + ': first-paint picker names the mermaids');
+      assert.equal(d.querySelector('#left-grid').children.length, 0, game + ': no objects exist before the quest script runs');
+      dom.window.close();
+      checks++;
+    }
+    {
+      const dom = firstPaint(`https://example.test/${game}-quest.html?a=47&b=26`, 'mermaids');
+      const d = dom.window.document;
+      assert.equal(d.body.dataset.theme, 'mermaids', game + ': first-paint theme follows the stored theme');
+      assert(d.querySelector('#mode-normal-name').textContent.includes('See the mermaids'), game + ': stored-theme picker names the mermaids');
+      dom.window.close();
+      checks++;
+    }
+    {
+      const dom = firstPaint(`https://example.test/${game}-quest.html?theme=bogus&a=47&b=26`, 'bogus');
+      const d = dom.window.document;
+      assert.equal(d.body.dataset.theme, 'cars', game + ': unknown theme falls back to cars on first paint');
+      assert(d.querySelector('#mode-normal-name').textContent.includes('See the cars'), game + ': fallback picker names the cars');
+      dom.window.close();
+      checks++;
+    }
+  }
+
   // --- Play games are untouched by Super Mystery ---
   for (const f of ['game.js', 'cancellation-garage.js']) {
     assert(!read(f).includes('super-hidden'), f + ' has no super-hidden');
@@ -467,6 +515,12 @@ async function startSuper(t, game) {
     assert(html.includes('id="super-chest"'), game + ': chest overlay exists');
     assert(html.includes('id="super-chest-mini"'), game + ': mini chest exists');
     assert(html.includes('open the treasure'), game + ': peek banner promises the treasure');
+    // First paint (v28): the picker carries no `hidden` in the static
+    // HTML, and the inline script applies the visit's stored theme.
+    assert(html.includes('<div class="mode-picker" id="mode-picker">'), game + ': picker is visible in the static HTML');
+    assert(!html.includes('id="mode-picker" hidden'), game + ': picker is not hidden in the static HTML');
+    assert(html.includes('First-paint theme'), game + ': first-paint theme script present');
+    assert(html.includes(game === 'addition' ? 'aq-theme' : 'cq-theme'), game + ': first-paint script reads the stored theme');
     const js = read(game + '-quest.js');
     assert(js.includes('CHEST_SVG'), game + ': chest art is defined');
     assert(js.includes('treasureSound'), game + ': super win has its own sound');

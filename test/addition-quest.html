@@ -14,7 +14,7 @@
      never mix a cached old file with a new one. Audio files are
      intentionally unversioned (63 shared clips; re-downloading them
      every deploy would be wasteful). -->
-<link rel="stylesheet" href="addition-quest.css?v=27">
+<link rel="stylesheet" href="addition-quest.css?v=28">
 <link rel="stylesheet" href="storybook.css?v=30">
 <link rel="stylesheet" href="holiday-effects.css?v=3">
 </head>
@@ -64,8 +64,13 @@
   <div class="super-flash" id="super-flash" hidden aria-hidden="true"></div>
   <!-- Mode picker: the first screen of a visit — See them or Treasure
        Chest, picked before the problem is playable. Opaque, so the
-       hidden numbers never leak through while choosing. -->
-  <div class="mode-picker" id="mode-picker" hidden>
+       hidden numbers never leak through while choosing. It is
+       visible in the static HTML on purpose (no `hidden`): it is the
+       first paint, before any quest script loads — the game shell
+       underneath must never be the first thing a child sees. The
+       main script hides it once a mode is picked, or when the
+       problem solved itself (zero moves). -->
+  <div class="mode-picker" id="mode-picker">
     <div class="mode-picker-card" role="dialog" aria-modal="true" aria-labelledby="mode-picker-title">
       <p class="mode-picker-title" id="mode-picker-title">How do you want to play?</p>
       <button type="button" class="mode-choice mode-choice-normal" id="mode-normal">
@@ -80,6 +85,24 @@
       </button>
     </div>
   </div>
+  <!-- First-paint theme: the picker above is already visible, so this
+       tiny inline script (no dependencies) applies the visit's theme
+       to it now — ?theme=, else the stored theme — instead of leaving
+       the cars copy up until the main script runs. The main script
+       re-applies the same choice via updateModePickerCopy() and
+       remains the source of truth; keep the two in sync. -->
+  <script>
+  try {
+    var _t = new URLSearchParams(location.search).get('theme');
+    if (_t !== 'cars' && _t !== 'mermaids') { try { _t = localStorage.getItem('aq-theme'); } catch (e) { _t = null; } }
+    if (_t !== 'cars' && _t !== 'mermaids') _t = 'cars';
+    document.body.dataset.theme = _t;
+    var _art = document.getElementById('mode-normal-art');
+    var _name = document.getElementById('mode-normal-name');
+    if (_art) _art.textContent = _t === 'mermaids' ? '🧜‍♀️' : '🚗';
+    if (_name) _name.textContent = 'See the ' + (_t === 'mermaids' ? 'mermaids' : 'cars');
+  } catch (e) {}
+  </script>
 
   <!-- Answer prediction: the "?" in the equation opens this keypad.
        A bottom sheet, so the equation stays visible above it while
@@ -169,7 +192,7 @@
 <script src="addition-layout.js?v=16"></script>
 <script src="theme-switch.js?v=1"></script>
 <script src="prediction-engine.js?v=2"></script>
-<script src="addition-quest.js?v=27"></script>
+<script src="addition-quest.js?v=28"></script>
 <script src="holiday-effects.js?v=2"></script>
 </body>
 </html>
