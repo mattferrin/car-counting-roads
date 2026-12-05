@@ -1,0 +1,106 @@
+name: Deploy Pages (production, test, Aliya)
+
+# GitHub Pages deployment. Assembles three slices from two snapshots:
+#   /        production, from the PRODUCTION_SHA pointer commit
+#   /test/   staging, from this run's HEAD
+#   /aliya/  Aliya's environment, from this run's HEAD (same bytes as /test/;
+#            the mermaid difference is a runtime branch on the serving path)
+# Promotion is updating PRODUCTION_SHA to a verified HEAD commit; rollback is
+# pointing it back. A run whose pointer or HEAD is no longer current when it
+# reaches the deploy step skips the deploy, so a stale or re-run workflow can
+# never overwrite a newer release.
+#
+# Triggers: workflow_dispatch only, until the Pages source is switched from
+# branch deploy to GitHub Actions. The canonical refactor adds the push
+# trigger. Until that refactor lands, the test/Aliya slices come from HEAD's
+# test/ subdirectory (transitional layout); afterwards they come from HEAD's
+# root, which is the canonical source.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out this ref (test source)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: test-src
+
+      - name: Read production pointer
+        id: pointer
+        run: |
+          PROD_SHA="$(tr -d '[:space:]' < test-src/PRODUCTION_SHA)"
+          if ! printf '%s' "$PROD_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "PRODUCTION_SHA is not a full commit SHA: '$PROD_SHA'" >&2
+            exit 1
+          fi
+          echo "prod_sha=$PROD_SHA" >> "$GITHUB_OUTPUT"
+          echo "Production SHA: $PROD_SHA"
+
+      - name: Check out production snapshot
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pointer.outputs.prod_sha }}
+          path: prod-src
+
+      - name: Skip if a newer run supersedes this one
+        id: fresh
+        run: |
+          git -C test-src fetch --quiet origin main
+          CURRENT_HEAD="$(git -C test-src rev-parse origin/main)"
+          CURRENT_POINTER="$(git -C test-src show "origin/main:PRODUCTION_SHA" | tr -d '[:space:]')"
+          if [ "$CURRENT_HEAD" != "$GITHUB_SHA" ] || [ "$CURRENT_POINTER" != "${{ steps.pointer.outputs.prod_sha }}" ]; then
+            echo "A newer push landed after this run started; skipping deploy (a newer run will deploy)."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install jsdom for the test suites
+        if: steps.fresh.outputs.deploy == 'true'
+        run: npm install --no-save --prefix /tmp/jsdom-deps jsdom@31.0.0
+
+      - name: Run the full test suite (test slice source)
+        if: steps.fresh.outputs.deploy == 'true'
+        env:
+          NODE_PATH: /tmp/jsdom-deps/node_modules
+        run: |
+          if [ -d test-src/test ]; then TEST_DIR=test-src/test; else TEST_DIR=test-src; fi
+          echo "Test slice source: $TEST_DIR"
+          (cd "$TEST_DIR" && node test.cjs && node test-themes.cjs && for f in *.test.cjs; do node "$f" || exit 1; done)
+
+      - name: Run the full test suite (production slice source)
+        if: steps.fresh.outputs.deploy == 'true'
+        env:
+          NODE_PATH: /tmp/jsdom-deps/node_modules
+        run: (cd prod-src && node test.cjs && node test-themes.cjs && for f in *.test.cjs; do node "$f" || exit 1; done)
+
+      - name: Assemble the three slices and verify bytes
+        if: steps.fresh.outputs.deploy == 'true'
+        run: node scripts/assemble-pages.cjs --prod prod-src --test test-src --out site --prod-sha "${{ steps.pointer.outputs.prod_sha }}" --test-sha "$GITHUB_SHA"
+
+      - name: Upload Pages artifact
+        if: steps.fresh.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        if: steps.fresh.outputs.deploy == 'true'
+        uses: actions/deploy-pages@v4
