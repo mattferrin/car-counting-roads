@@ -676,3 +676,66 @@ body.super-hidden .guess-invite { visibility: hidden; }
 .super-flash[hidden] { display: none; }
 .super-flash.go { animation: super-flash-fade .9s ease-out forwards; }
 @keyframes super-flash-fade { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---- Strategic Arithmetic (Phase 2 prototype, test-only) ----
+ * Choice buttons carry a badge: a big numeral plus the same cars /
+ * mermaids grouped in the easiest-to-read form (groupRows in the
+ * quest JS: rows as equal as possible, bigger row(s) on top; ten
+ * blocks past 30). Unused landmarks are scenery spans, not buttons.
+ * The equation history lives below the caption bar, collapsed to the
+ * newest line, expandable into its own scroll box. In Super Mystery
+ * the choice badges and history numbers hide in place with everything
+ * else (tags stay visible, so the line count shows but no value leaks). */
+.landmark.choice {
+  border-color: #f2b705;
+  box-shadow: 0 0 0 3px #fff, 0 0 16px 5px rgba(242, 183, 5, .8);
+  animation: choice-pulse 1.6s ease-in-out infinite;
+}
+@keyframes choice-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+.landmark.scenery { opacity: .55; filter: saturate(.55); cursor: default; justify-content: center; }
+.choice-badge { display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 48px; margin-top: 1px; }
+.choice-num {
+  font-size: 15px; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums;
+  color: #7a5200; background: #fff7d6; border: 1.5px solid #e8c53a; border-radius: 8px; padding: 0 6px;
+}
+/* QA fix (2026-12-05): on the 88px choice slots the badge (numeral +
+ * up to 3 icon rows) ran 6–9px past the circle's bottom edge — the
+ * spilled row was visible but outside the tap target (k=70's third
+ * chip row, k=35's ones row). Shrink the choice art and the badge
+ * numeral, and drop the badge's inter-row gaps, just enough to pull
+ * the badge inside the circle on every slot. */
+.page .landmark-strip .landmark.choice .art { width: 24px; height: 24px; }
+.landmark.choice .choice-num { font-size: 14px; line-height: 1.15; }
+.landmark.choice .choice-badge { gap: 0; }
+.badge-row { display: flex; gap: 3px; justify-content: center; align-items: center; }
+.badge-row svg { display: block; }
+.ten-block {
+  display: inline-grid; grid-template-columns: repeat(5, 1fr); gap: 0;
+  border: 1.5px solid #d7e3ef; border-radius: 4px; padding: 1px;
+  background: rgba(22, 104, 214, .08);
+}
+.ten-block.solid { background: rgba(22, 104, 214, .35); border-color: rgba(22, 104, 214, .5); }
+.history { margin-top: 8px; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 8px 12px; }
+.history-toggle {
+  width: 100%; font-size: 14px; font-weight: 800; color: var(--ink);
+  background: #f2f7fc; border: 2px solid #d7e3ef; border-radius: 999px;
+  padding: 6px 12px; cursor: pointer;
+}
+.history-toggle[hidden] { display: none; }
+.history-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.history.expanded .history-list { max-height: 136px; overflow-y: auto; }
+.history:not(.expanded) .history-line:not(:last-child) { display: none; }
+.history-line { display: flex; gap: 8px; align-items: baseline; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 2px 0; }
+.history-tag { flex: none; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #fff; background: var(--soft-ink); border-radius: 6px; padding: 1px 6px; }
+.history-tag.now { background: var(--good); }
+.history-eq { flex: 1; }
+.history-eq .h-num, .history-eq .h-ans { display: inline-block; border-radius: 6px; }
+.history-eq .h-num.chg { animation: digit-flash .8s ease; }
+.history-eq .h-ans.pop { animation: answer-pop .5s ease; }
+.history-note { font-size: 12px; font-weight: 700; color: var(--soft-ink); white-space: nowrap; }
+.history-star { color: #c98a04; font-size: 14px; }
+body.super-hidden .choice-badge { visibility: hidden; }
+body.super-hidden .history .h-num, body.super-hidden .history .h-ans, body.super-hidden .history .history-note { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .landmark.choice { animation: none; }
+}

@@ -408,8 +408,11 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     assert(rm && rm.includes('.voice-wave i') && rm.includes('animation: none'), game + ': reduced-motion waveform static');
     assert(rm && rm.includes('speak-left') && rm.includes('animation: none'), game + ': reduced-motion outline steady');
     const html = fs.readFileSync(path.join(__dirname, game + '-quest.html'), 'utf8');
-    assert(html.includes(game + '-quest.css?v=28'), game + ': stylesheet cache-busted');
-    assert(html.includes(game + '-quest.js?v=28'), game + ': script cache-busted');
+    // Cancellation Quest bumped to v29 for the Strategic Arithmetic
+    // prototype (new CSS/JS); Addition Quest is still v28.
+    const v = game === 'cancellation' ? 29 : 28;
+    assert(html.includes(game + '-quest.css?v=' + v), game + ': stylesheet cache-busted');
+    assert(html.includes(game + '-quest.js?v=' + v), game + ': script cache-busted');
     checks++;
   }
 

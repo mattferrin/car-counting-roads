@@ -14,7 +14,7 @@
      never mix a cached old file with a new one. Audio files are
      intentionally unversioned (63 shared clips; re-downloading them
      every deploy would be wasteful). -->
-<link rel="stylesheet" href="cancellation-quest.css?v=28">
+<link rel="stylesheet" href="cancellation-quest.css?v=29">
 <link rel="stylesheet" href="storybook.css?v=30">
 <link rel="stylesheet" href="holiday-effects.css?v=3">
 </head>
@@ -188,6 +188,15 @@
       <p class="line note">Tap a place above or below to cancel from each side.</p>
     </div>
     </div>
+
+    <!-- Strategic Arithmetic: the equation history — the exact states
+         visited, in order. Collapsed to the newest line; the toggle
+         expands it into its own scroll box without moving anything
+         above it. -->
+    <section class="history" id="history" aria-label="Steps so far">
+      <button type="button" class="history-toggle" id="history-toggle" aria-expanded="false">See all 1 step</button>
+      <ol class="history-list" id="history-list"></ol>
+    </section>
   </main>
 
   <footer class="quest-footer">
@@ -205,7 +214,8 @@
 <script src="cancellation-layout.js?v=16"></script>
 <script src="theme-switch.js?v=1"></script>
 <script src="prediction-engine.js?v=2"></script>
-<script src="cancellation-quest.js?v=28"></script>
+<script src="strategic-moves.js?v=1"></script>
+<script src="cancellation-quest.js?v=29"></script>
 <script src="holiday-effects.js?v=2"></script>
 </body>
 </html>
