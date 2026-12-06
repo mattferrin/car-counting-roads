@@ -169,16 +169,18 @@ body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 1
 .dest-ring { position: fixed; z-index: 59; pointer-events: none; border: 3px dashed #ffbf47; border-radius: 12px; box-shadow: 0 0 18px rgba(255, 191, 71, .65), inset 0 0 12px rgba(255, 191, 71, .35); }
 .dest-ring.static { border-style: solid; border-color: var(--tens); box-shadow: 0 0 0 2px rgba(22, 104, 214, .25); }
 /* Bonds between the paired groups at the meeting point — the
- * tracks-and-garages visual language, reused verbatim: the garage's
- * .pair-link (one short vertical dashed line per column of the facing
- * rows) with its .pair-spark (a small gold plus at the midpoint).
- * Static SVG, never animated; the overlay spans exactly the gap
- * between the two held groups for the paired hold only, and in
- * reduced motion it is the static hold alongside the static ring. */
+ * tracks-and-garages visual language, deliberately DARKER and
+ * heavier than the garage's .pair-link values: the bonds are the
+ * pairing cue at hold speed (200 ms), so they must read at a glance,
+ * not as faint decoration. One short vertical dashed line per column
+ * of the facing rows, with a gold dot at the midpoint. Static SVG,
+ * never animated; the overlay spans exactly the gap between the two
+ * held groups for the paired hold only, and in reduced motion it is
+ * the static hold alongside the static ring. */
 .cq-bonds { position: fixed; z-index: 62; pointer-events: none; }
 .cq-bonds-svg { display: block; overflow: visible; }
-.cq-bond-link { stroke: #7c929d; stroke-width: 1; stroke-dasharray: 2 3; opacity: .32; fill: none; }
-.cq-bond-spark { fill: #fff6bb; stroke: #d4ae40; stroke-width: 1; }
+.cq-bond-link { stroke: #4a6a78; stroke-width: 2; stroke-dasharray: 4 2; opacity: .8; fill: none; }
+.cq-bond-spark { fill: #fff6bb; stroke: #d4ae40; stroke-width: 1.5; }
 
 /* ---- One centered choice row, directly under the equation card ----
  * One row, 1–4 identical rectangular buttons on one baseline, above
@@ -364,6 +366,12 @@ body[data-audio="loading"] .choice-row { display: none; }
  * empty rows are unpainted, so the scene shows through. */
 .grid .scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 .grid .rowband { position: absolute; left: -3px; right: -3px; z-index: 1; pointer-events: none; }
+/* A complete hundred's enclosing outline: prominent but quiet — the
+ * hundred purple (same as the hundreds digit and flight glow), no
+ * fill, so the ten-bands and objects inside stay countable. Same
+ * layer as the rowbands, behind the objects, set a little wider so
+ * its sides sit outside the ten-band borders. */
+.grid .hundred-band { position: absolute; left: -6px; right: -6px; z-index: 1; pointer-events: none; border: 3px solid rgba(124,77,255,.75); border-radius: 14px; }
 .side .rowband.ten { background: rgba(22,104,214,.13); border: 2px solid rgba(22,104,214,.45); border-radius: 12px; left: -4px; right: -4px; }
 .side.right .rowband.ten { background: rgba(201,138,4,.14); border-color: rgba(201,138,4,.5); }
 body[data-theme="mermaids"] .side.right .rowband.ten { background: rgba(214,51,132,.12); border-color: rgba(214,51,132,.5); }

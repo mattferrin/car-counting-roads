@@ -149,6 +149,14 @@ async function playOneMove(t, a, b, moveIndex) {
   assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'one bond overlay at the hold');
   assert.equal(d.querySelectorAll('.cq-bond-link').length, cols, `${cols} bond links at the hold`);
   assert.equal(d.querySelectorAll('.cq-bond-spark').length, cols, `${cols} bond sparks at the hold`);
+  // The hold frame is bonds-only: the destination ring leaves at
+  // landing, so nothing sits over the central bonds while they are
+  // the pairing cue. The sparks are solid 8px gold dots (r=4), not
+  // pluses — a plus is the addition sign.
+  assert(!d.querySelector('.dest-ring'), 'destination ring leaves at landing; the hold frame is bonds-only');
+  const spark = d.querySelector('.cq-bond-spark');
+  assert.equal(spark.tagName, 'circle', 'bond spark is a dot, not a plus');
+  assert.equal(spark.getAttribute('r'), '4', 'bond spark is an 8px dot');
   resolveAnims(t, r => r.el.classList.contains('flying'));
   await flush();
   assert.equal(flying(t).length, 0, 'wrappers removed together after the hold');
@@ -415,6 +423,25 @@ async function playOneMove(t, a, b, moveIndex) {
     }
     checks++;
     t.close();
+  }
+
+  // Bonds are unmistakable, not faint decoration (P3): the links are
+  // 2px dark slate, mostly opaque, with longer dashes; the sparks are
+  // 8px gold dots with a heavier outline. The quest's bond CSS
+  // deliberately diverges from the garage's .pair-link values, and
+  // the dot deliberately diverges from the garage's plus spark.
+  {
+    const cqCss = fs.readFileSync(path.join(__dirname, 'cancellation-quest.css'), 'utf8');
+    const linkRule = /\.cq-bond-link\s*\{[^}]*\}/.exec(cqCss);
+    assert(linkRule, '.cq-bond-link rule exists');
+    assert(/stroke:\s*#4a6a78/.test(linkRule[0]), 'bond link is dark slate, not pale grey');
+    assert(/stroke-width:\s*2/.test(linkRule[0]), 'bond link is 2px, not 1px');
+    assert(/stroke-dasharray:\s*4 2/.test(linkRule[0]), 'bond link dashes read as a connector');
+    assert(/opacity:\s*\.8/.test(linkRule[0]), 'bond link is mostly opaque');
+    const sparkRule = /\.cq-bond-spark\s*\{[^}]*\}/.exec(cqCss);
+    assert(sparkRule, '.cq-bond-spark rule exists');
+    assert(/stroke-width:\s*1\.5/.test(sparkRule[0]), 'bond spark outline is 1.5px');
+    checks++;
   }
 
   console.log(`Flight: ${checks} moves passed; whole groups fly together to the gap midpoint full-size, hold as a pair, cancel into the burst there, survivors keep identity.`);

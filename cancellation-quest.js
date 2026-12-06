@@ -449,9 +449,11 @@
     for (var i = 0; i < 7; i++) wave.appendChild(document.createElement('i'));
     numEl.appendChild(wave);
   }
-  /* Which objects a fragment names: N tens are the first N rows of ten in
-   * that side's pool, N ones are the last N single objects, N hundreds
-   * are the first N hundreds. A "zero tens" names no objects. */
+  /* Which objects a fragment names: N hundreds are the first N*100
+   * objects; N tens are the N rows of ten AFTER any complete
+   * hundreds — a hundred already holds ten tens of its own, so the
+   * "additional tens" start past it; N ones are the last N single
+   * objects. A "zero tens" names no objects. */
   function objectsForFrag(grid, frag) {
     var m = frag.match(/^(hundreds|tens|ones)-(\d)$/);
     if (!m) return [];
@@ -459,7 +461,9 @@
     if (n === 0) return [];
     var nodes = $all('.obj', grid);
     if (m[1] === 'ones') return nodes.slice(-n);
-    return nodes.slice(0, n * (m[1] === 'hundreds' ? 100 : 10));
+    if (m[1] === 'hundreds') return nodes.slice(0, n * 100);
+    var hundreds = Math.floor(nodes.length / 100);
+    return nodes.slice(hundreds * 100, hundreds * 100 + n * 10);
   }
 
   function emphasize(p, frag) {
@@ -623,13 +627,13 @@
   }
 
   /* One short line of plain words, spoken aloud (not a recorded
-   * fragment): the wrong-guess feedback. The caption bar is visually
-   * hidden by design — narration is this game's feedback channel —
-   * so a line that only ever appeared as caption text would never
-   * reach the child. Device speech, the same fallback the fragments
-   * use; it resolves on end or after a short bound, so a hung
-   * utterance never blocks the game. A move cancels any line still
-   * in flight, so the counting is never talked over. */
+   * fragment): the wrong-guess feedback. The line is captioned as
+   * well as spoken — the voice is the feedback a child gets without
+   * reading, and the caption is the record that stays on screen.
+   * Device speech, the same fallback the fragments use; it resolves
+   * on end or after a short bound, so a hung utterance never blocks
+   * the game. A move cancels any line still in flight, so the
+   * counting is never talked over. */
   var spokenLine = null;
   function speakLine(text, kind) {
     if (!soundOn || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') return;
@@ -757,7 +761,8 @@
       // an empty row is unpainted so the scene shows through. Rebuilt
       // on every layout so the bands track the rows and counts at
       // every step. These are <div>/<svg> decoration, never .obj.
-      var deco = grid.querySelectorAll('.scene, .rowband');
+      // A complete hundred also gets one enclosing outline (below).
+      var deco = grid.querySelectorAll('.scene, .rowband, .hundred-band');
       for (var di = 0; di < deco.length; di++) deco[di].remove();
       var perRow = {};
       positions.forEach(function (p) { perRow[p.y] = (perRow[p.y] || 0) + 1; });
@@ -765,6 +770,16 @@
       for (var ry = 0; ry < layout.rows; ry++) {
         var bandCls = perRow[ry] === 10 ? 'ten' : perRow[ry] ? 'one' : 'empty';
         decoHtml += '<div class="rowband ' + bandCls + '" style="top:' + (ry * rowHeight) + 'px;height:' + rowHeight + 'px"></div>';
+      }
+      // One enclosing outline per complete hundred: the first hundred
+      // is rows 0-9, the second rows 10-19, and so on — tens stack
+      // from the top in plan order, so a count-derived band always
+      // encloses exactly the hundred's objects. Rebuilt on every
+      // layout, so the boundary tracks a hundred forming, moving or
+      // breaking apart; the ten-bands stay visible inside it, so the
+      // constituent rows stay countable.
+      for (var hb = 0; hb * 100 + 100 <= positions.length; hb++) {
+        decoHtml += '<div class="hundred-band" style="top:' + (hb * 10 * rowHeight - 1) + 'px;height:' + (10 * rowHeight + 2) + 'px"></div>';
       }
       grid.insertAdjacentHTML('afterbegin', decoHtml);
 
@@ -1070,11 +1085,14 @@
       { kind: 'boy', frags: leftFrags, text: leftText },
       { kind: 'girl', frags: rightFrags, text: rightText }
     ]).then(function () {
-      /* Spoken, not just captioned: the caption bar is visually
-       * hidden by design, so the regroup note is spoken after the
-       * counts via the same device-speech line the wrong-guess
-       * feedback uses. Skipped during silent auto-play. */
-      if (regroupNote && !silentAuto) speakLine(regroupNote, 'girl');
+      /* The regroup note is captioned, never spoken in full: the
+       * "40 is 4 tens, 0 ones" explanation stays on screen — the
+       * caption bar is visible by design (aria-live) — and the
+       * unsolicited spoken explanation was disliked. Only the
+       * forward instruction is spoken, because the next ones must
+       * come out of a ten and that move is the hard part. Skipped
+       * during silent auto-play, like the rest of the note. */
+      if (regroupLanding && !silentAuto) speakLine('Now take ones from a ten.', 'girl');
     });
   }
 
@@ -1638,12 +1656,15 @@
   }
 
   /* Bonds between the paired groups at the meeting point — the
-   * tracks-and-garages visual language, reused: the garage's
-   * .pair-link (one short vertical dashed line per column of the
-   * facing rows) with its .pair-spark (a small gold plus at the
-   * midpoint). One bond per column (up to 10): the columns line up,
-   * so the bonds show the two groups are aligned while they hold.
-   * They appear for the hold only, then the pair cancels together.
+   * tracks-and-garages visual language, deliberately darker and
+   * heavier than the garage's .pair-link values (see
+   * cancellation-quest.css): the bonds are the pairing cue at hold
+   * speed, so they must read at a glance, not as faint decoration.
+   * One bond per column (up to 10): the columns line up, so the
+   * bonds show the two groups are aligned while they hold. They
+   * appear for the hold only, then the pair cancels together. The
+   * midpoint is a dot, not a plus: a plus is the addition sign, and
+   * in a subtraction quest the bond must not read as "add these".
    * Static SVG, never animated — the reduced-motion variant shows
    * the same bonds as a static hold. `buildBonds` takes the two
    * groups' boxes at the meeting point; the overlay spans exactly
@@ -1673,9 +1694,11 @@
       link.setAttribute('class', 'cq-bond-link');
       link.setAttribute('d', 'M' + x.toFixed(1) + ' 0 V' + h.toFixed(1));
       svg.appendChild(link);
-      var spark = document.createElementNS(SVGNS, 'path');
+      var spark = document.createElementNS(SVGNS, 'circle');
       spark.setAttribute('class', 'cq-bond-spark');
-      spark.setAttribute('d', 'M' + (x - 3).toFixed(1) + ' ' + midY.toFixed(1) + ' h6 M' + x.toFixed(1) + ' ' + (midY - 3).toFixed(1) + ' v6');
+      spark.setAttribute('cx', x.toFixed(1));
+      spark.setAttribute('cy', midY.toFixed(1));
+      spark.setAttribute('r', '4');
       svg.appendChild(spark);
     }
     host.appendChild(svg);
@@ -1843,8 +1866,13 @@
         await Promise.all([flights[0].landed, flights[1].landed]);
         // Both groups have landed and are holding as two distinct
         // groups: link them, one bond per column of the facing rows,
-        // so the pairing reads before they cancel together.
+        // so the pairing reads before they cancel together. The
+        // destination ring's job (marking where the groups are
+        // headed) ends at landing, so it leaves now — the hold frame
+        // is bonds-only, and the ring must not sit over the central
+        // bonds while they are the pairing cue.
         bonds = showBonds(leftWrap, rightWrap, amount);
+        removeDestRing(ring, token); ring = null;
         await Promise.all([flights[0].finished, flights[1].finished]);
         // Paired hold done: both groups arrived full-size and waited
         // as two distinct groups, linked by the bonds. Now they leave
@@ -2063,9 +2091,9 @@
    * in words a tired child can read at a glance, to tap the "?".
    * It shows only at the start of a problem (before anything has
    * moved or been guessed); afterwards it stays in place but
-   * invisible, so the page never shifts when it goes away. The
-   * caption bar is visually hidden, so this pill — not a caption
-   * — is the invite a sighted child sees. */
+   * invisible, so the page never shifts when it goes away. The pill
+   * is the invite a sighted child sees at a glance — a tap target
+   * under the equation, not a caption line. */
   function updateGuessInvite() {
     if (!guessInvite) return;
     var show = profile.mentalAnswer && !!solution && !solved && !prediction && !predictionLocked &&
@@ -2343,9 +2371,9 @@
     }
     // Gentle and brief: one line, one soft low note, no animation,
     // and the answer is never named. The "?" reopens after one move.
-    // The line is SPOKEN as well as captioned: the caption bar is
-    // visually hidden, so the words on screen alone would not reach
-    // the child — the voice is the feedback they actually get.
+    // The line is SPOKEN as well as captioned: the voice is the
+    // feedback a child gets without reading, and the caption is the
+    // record that stays on screen.
     predictionLocked = true;
     closeKeypad();
     setCaption([{ cls: 'note', text: P.WRONG_GUESS_TEXT }]);

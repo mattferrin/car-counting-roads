@@ -1,0 +1,180 @@
+/* NODE_PATH=/home/hatch/workspace/cancellation-quest/node_modules node regrouping-speech.test.cjs
+ * P2: the regrouping explanation is captioned, never spoken (Addition),
+ * and only its forward instruction is spoken (Subtraction). The child
+ * disliked the unsolicited spoken explanation of forming a ten; the
+ * visuals + the visible caption carry it instead. Preserved: ordinary
+ * counting narration, the celebration's spoken zero-ones, wrong-guess
+ * feedback, and the captions themselves (profiles-quest asserts the
+ * caption text; this file asserts what is — and is not — spoken).
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {JSDOM} = require('jsdom');
+const path = require('node:path');
+const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
+
+/* ---------- Addition Quest harness (from place-value-highlight.test.cjs) ---------- */
+function aqBoot(a, b, theme, reduced = true) {
+  const q = `?a=${a}&b=${b}` + (theme ? `&theme=${theme}` : '');
+  const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'addition-quest.html'), 'utf8'),
+    { url: `https://example.org/${q}`, runScripts: 'outside-only' });
+  const w = dom.window, pending = [], watchdogs = [], anims = [];
+  Object.defineProperty(w.document, 'readyState', { value: 'complete' });
+  Object.defineProperty(w, 'innerWidth', { value: 390, configurable: true });
+  Object.defineProperty(w, 'innerHeight', { value: 844, configurable: true });
+  w.matchMedia = () => ({ matches: reduced });
+  w.HTMLElement.prototype.animate = function (kf, opts) {
+    anims.push({ el: this, kf, opts });
+    return { finished: Promise.resolve() };
+  };
+  const timer = w.setTimeout.bind(w);
+  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
+    speak: u => { pending.push(u); u.onstart && u.onstart(); } };
+  for (const id of ['left-grid', 'right-grid']) {
+    Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
+  }
+  for (const name of ['addition-engine.js', 'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'addition-quest.js']) {
+    w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+  }
+  return { w, pending, watchdogs, anims, close: () => dom.window.close() };
+}
+async function aqSettle(t) {
+  for (let i = 0; i < 40 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+    await flush(); const u = t.pending.shift(); if (u) u.onend();
+  }
+  await flush();
+  assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
+}
+function aqClick(t, k) {
+  const d = t.w.document;
+  const btn = Array.from(d.querySelectorAll('.choice-btn')).find(b => b.dataset.choiceK === String(k));
+  assert(btn, `choice button for ${k} renders`);
+  btn.click();
+}
+/* Click a move, then record every utterance spoken until the game rests. */
+async function aqCollect(t, k) {
+  aqClick(t, k);
+  const heard = [];
+  for (let i = 0; i < 200; i++) {
+    await flush();
+    const u = t.pending.shift();
+    if (u) { heard.push(u.text); if (u.onend) u.onend(); continue; }
+    if (['ready', 'complete'].includes(t.w.document.body.dataset.phase)) {
+      await flush();
+      if (!t.pending[0]) return heard;
+    }
+  }
+  throw new Error('AQ speech collection did not settle: ' + JSON.stringify(heard));
+}
+async function aqDrainMove(t, k) {
+  await aqCollect(t, k);
+}
+
+/* ---------- Cancellation Quest harness (from place-value-highlight.test.cjs) ---------- */
+function cqBoot(query, reduced) {
+  const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'cancellation-quest.html'), 'utf8'),
+    { url: `https://example.org/?${query}`, runScripts: 'outside-only' });
+  const w = dom.window, pending = [], watchdogs = [], anims = [];
+  Object.defineProperty(w.document, 'readyState', { value: 'complete' });
+  w.matchMedia = () => ({ matches: !!reduced });
+  w.HTMLElement.prototype.animate = function () {
+    const rec = { el: this };
+    rec.finished = new Promise(function (res) { rec.resolve = res; });
+    anims.push(rec);
+    return rec;
+  };
+  const timer = w.setTimeout.bind(w);
+  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
+  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'theme-switch.js', 'prediction-engine.js', 'cancellation-quest.js'])
+    w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+  return { w, pending, watchdogs, anims, close: () => dom.window.close() };
+}
+function cqResolveAnims(t, pred) {
+  for (let i = t.anims.length - 1; i >= 0; i--) {
+    if (!pred || pred(t.anims[i])) { t.anims[i].resolve(); t.anims.splice(i, 1); }
+  }
+}
+async function cqCollect(t) {
+  t.w.document.querySelector('.choice-btn').click();
+  const heard = [];
+  for (let i = 0; i < 200; i++) {
+    await flush();
+    const u = t.pending.shift();
+    if (u) { heard.push(u.text); if (u.onend) u.onend(); }
+    cqResolveAnims(t);
+    if (['ready', 'complete'].includes(t.w.document.body.dataset.phase)) {
+      await flush();
+      if (!t.pending[0]) return heard;
+    }
+  }
+  throw new Error('CQ speech collection did not settle: ' + JSON.stringify(heard));
+}
+async function cqSettle(t) {
+  for (let i = 0; i < 80 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+    await flush();
+    const u = t.pending.shift(); if (u && u.onend) u.onend();
+    cqResolveAnims(t);
+  }
+  await flush();
+  assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
+}
+const captions = (t) => t.w.document.querySelector('#captions').textContent;
+
+(async () => {
+  let checks = 0;
+
+  // 1. AQ regroup landing, non-solving (26+5, 4th one-move lands 30):
+  //    the counts are spoken, the note is captioned but never spoken.
+  {
+    const t = aqBoot(26, 5), d = t.w.document;
+    await aqSettle(t);
+    for (let i = 0; i < 3; i++) await aqDrainMove(t, 1);
+    const heard = await aqCollect(t, 1);
+    assert.deepEqual(heard, ['three tens', 'one one'],
+      'AQ regroup landing speaks only the counts, no explanation');
+    assert(!heard.some((x) => /became/.test(x)), 'AQ regroup note is never spoken');
+    assert(captions(t).includes('10 ones became 1 ten — 30 is 3 tens, 0 ones.'),
+      'AQ regroup note stays in the visible caption');
+    assert.equal(+d.querySelector('#left-num').textContent, 30);
+    checks++;
+    t.close();
+  }
+
+  // 2. AQ solving regroup (69+1 = 70): the celebration's spoken
+  //    zero-ones is preserved — only the mid-move explanation is gone.
+  {
+    const t = aqBoot(69, 1), d = t.w.document;
+    await aqSettle(t);
+    const heard = await aqCollect(t, 1);
+    assert.deepEqual(heard, ['The answer is', 'seven tens', '70 is 7 tens, 0 ones.'],
+      'AQ answer still speaks its zero ones at the celebration');
+    assert(!heard.some((x) => /became/.test(x)), 'AQ regroup note is never spoken, even at the answer');
+    assert.equal(d.body.dataset.phase, 'complete');
+    checks++;
+    t.close();
+  }
+
+  // 3. CQ regroup landing, non-solving (42-5, 2nd one-move lands 40):
+  //    the explanation clause stays caption-only; only the forward
+  //    instruction ("what to do next") is spoken.
+  {
+    const t = cqBoot('a=42&b=5'), d = t.w.document;
+    await cqSettle(t);
+    await cqCollect(t); // 42 -> 41
+    const heard = await cqCollect(t); // 41 -> 40, regroup landing
+    assert.deepEqual(heard, ['zero ones', 'three ones', 'Now take ones from a ten.'],
+      'CQ regroup landing speaks the counts plus the forward instruction only');
+    assert(!heard.some((x) => /4 tens, 0 ones/.test(x)), 'CQ zero-ones explanation is never spoken');
+    assert(captions(t).includes('40 is 4 tens, 0 ones. Now take ones from a ten.'),
+      'CQ regroup note stays in the visible caption, in full');
+    assert.equal(d.querySelector('#left-num').textContent, '40');
+    checks++;
+    t.close();
+  }
+
+  console.log(`Regrouping speech: ${checks} cases passed; explanations are captioned, not spoken (CQ keeps its forward instruction).`);
+})().catch(e => { console.error(e); process.exitCode = 1; });
