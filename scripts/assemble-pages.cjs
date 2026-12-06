@@ -1,26 +1,28 @@
 'use strict';
 /**
- * Assemble the GitHub Pages artifact from three snapshots.
+ * Assemble the GitHub Pages artifact from four snapshots.
  *
- *   node scripts/assemble-pages.cjs --prod <dir> --test <dir> --aliya <dir> \
- *     --out <dir> --prod-sha <40-hex> --test-sha <40-hex> --aliya-sha <40-hex>
+ *   node scripts/assemble-pages.cjs --prod <dir> --test <dir> --ayan <dir> --aliya <dir> \
+ *     --out <dir> --prod-sha <40-hex> --test-sha <40-hex> --ayan-sha <40-hex> --aliya-sha <40-hex>
  *
  * Layout of the artifact:
  *   /          production slice, from the --prod checkout's root
  *   /test/     staging slice, from the --test checkout (this run's HEAD)
+ *   /ayan/     Ayan's slice, from the --ayan checkout (the AYAN_SHA
+ *              pointer commit). Classic E, like production and test.
  *   /aliya/    Aliya's slice, from the --aliya checkout (the ALIYA_SHA
  *              pointer commit). The mermaid difference is a runtime branch
  *              on the serving path, so slices from the same snapshot are
- *              byte-identical on disk; test and Aliya usually differ,
- *              because Aliya is pinned while test follows HEAD.
+ *              byte-identical on disk; test and the pinned slices usually
+ *              differ, because the pointers lag while test follows HEAD.
  *
- * The test and Aliya trees are the checkout's `test/` subdirectory while
+ * The test, Ayan and Aliya trees are the checkout's `test/` subdirectory while
  * the transitional root+test/ layout is still in the repo, and the
  * checkout's root once the canonical refactor lands (the root is then the
  * single canonical source). The production tree is always the --prod
  * checkout's root, ignoring any `test/` it contains.
  *
- * Excluded from every slice: .git, .github, PRODUCTION_SHA, ALIYA_SHA,
+ * Excluded from every slice: .git, .github, PRODUCTION_SHA, AYAN_SHA, ALIYA_SHA,
  * scripts/ (deployment tooling, not part of the app).
  *
  * Deterministic content-based asset versioning (assemble time only — the
@@ -105,10 +107,10 @@ function parseArgs(argv) {
       i++;
     }
   }
-  for (const key of ['prod', 'test', 'aliya', 'out', 'prod-sha', 'test-sha', 'aliya-sha']) {
+  for (const key of ['prod', 'test', 'ayan', 'aliya', 'out', 'prod-sha', 'test-sha', 'ayan-sha', 'aliya-sha']) {
     if (!out[key]) throw new Error(`missing required --${key}`);
   }
-  for (const key of ['prod-sha', 'test-sha', 'aliya-sha']) {
+  for (const key of ['prod-sha', 'test-sha', 'ayan-sha', 'aliya-sha']) {
     if (!/^[0-9a-f]{40}$/.test(out[key])) throw new Error(`--${key} is not a full commit SHA: ${out[key]}`);
   }
   return out;
@@ -420,7 +422,7 @@ function listFiles(dir, base = dir) {
   return found.sort();
 }
 
-const EXCLUDE_TOP = new Set(['.git', '.github', 'PRODUCTION_SHA', 'ALIYA_SHA', 'scripts']);
+const EXCLUDE_TOP = new Set(['.git', '.github', 'PRODUCTION_SHA', 'AYAN_SHA', 'ALIYA_SHA', 'scripts']);
 
 // Copy src into dest, skipping deployment-only top-level entries. When
 // isProd is true, a top-level `test/` in the source is also skipped: a
@@ -467,11 +469,11 @@ function writeRelease(file, environment, sha, testSha) {
 }
 
 function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha) {
-  // The production artifact directory also holds the test/ and aliya/
-  // subdirectories; they belong to their own slices, not this one.
+  // The production artifact directory also holds the test/, ayan/ and
+  // aliya/ subdirectories; they belong to their own slices, not this one.
   const artifactFiles = listFiles(artifactDir)
     .filter((f) => f !== 'release.json')
-    .filter((f) => !isProd || (!f.startsWith('test/') && !f.startsWith('aliya/')));
+    .filter((f) => !isProd || (!f.startsWith('test/') && !f.startsWith('ayan/') && !f.startsWith('aliya/')));
   let checked = 0;
   let transformed = 0;
   let refs = 0;
@@ -516,13 +518,14 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha) {
   for (const rel of expectedSourceFiles(sourceDir, isProd)) {
     if (!artifactFiles.includes(rel)) throw new Error(`${label}: source file missing from artifact: ${rel}`);
   }
-  // (The artifact root also holds the test/ and aliya/ subdirectories;
-  // those are the other slices, verified separately below, not production
-  // files. The byte comparison above already proves the production files
-  // are exactly the production checkout's root files: a file smuggled in
-  // from the production checkout's own test/ folder would have no source
-  // at the production root and fail the check.)
-  for (const bad of ['.github', 'PRODUCTION_SHA', 'ALIYA_SHA', 'scripts']) {
+  // (The artifact root also holds the test/, ayan/ and aliya/
+  // subdirectories; those are the other slices, verified separately
+  // below, not production files. The byte comparison above already
+  // proves the production files are exactly the production checkout's
+  // root files: a file smuggled in from the production checkout's own
+  // test/ folder would have no source at the production root and fail
+  // the check.)
+  for (const bad of ['.github', 'PRODUCTION_SHA', 'AYAN_SHA', 'ALIYA_SHA', 'scripts']) {
     if (fs.existsSync(path.join(artifactDir, bad))) {
       throw new Error(`${label}: artifact must not contain ${bad}`);
     }
@@ -532,13 +535,14 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha) {
   return { checked, transformed, refs };
 }
 
-// Verify an already-assembled artifact directory against its three
+// Verify an already-assembled artifact directory against its four
 // sources. Exported for tests: assemble once, tamper, re-verify, expect a
 // loud failure.
 function verifyArtifact(outDir, sources, shas) {
   return {
     production: verifySlice(outDir, sources.prod, 'production', true, shas.prod),
     test: verifySlice(path.join(outDir, 'test'), sources.test, 'test', false, shas.test),
+    ayan: verifySlice(path.join(outDir, 'ayan'), sources.ayan, 'ayan', false, shas.ayan),
     aliya: verifySlice(path.join(outDir, 'aliya'), sources.aliya, 'aliya', false, shas.aliya),
   };
 }
@@ -547,10 +551,12 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   const prodDir = path.resolve(args.prod);
   const testCheckout = path.resolve(args.test);
+  const ayanCheckout = path.resolve(args.ayan);
   const aliyaCheckout = path.resolve(args.aliya);
   const outDir = path.resolve(args.out);
   const prodSha = args['prod-sha'];
   const testSha = args['test-sha'];
+  const ayanSha = args['ayan-sha'];
   const aliyaSha = args['aliya-sha'];
 
   // The app tree is the checkout's `test/` subdirectory while the
@@ -561,8 +567,10 @@ function main() {
     return fs.existsSync(transitional) && fs.statSync(transitional).isDirectory() ? transitional : checkout;
   }
   const testDir = appTree(testCheckout);
+  const ayanDir = appTree(ayanCheckout);
   const aliyaDir = appTree(aliyaCheckout);
   console.log(`test tree: ${testDir}`);
+  console.log(`ayan tree: ${ayanDir}`);
   console.log(`aliya tree: ${aliyaDir}`);
   console.log(`prod tree: ${prodDir}`);
 
@@ -571,19 +579,21 @@ function main() {
 
   copyTree(prodDir, outDir, true, prodSha);
   copyTree(testDir, path.join(outDir, 'test'), false, testSha);
+  copyTree(ayanDir, path.join(outDir, 'ayan'), false, ayanSha);
   copyTree(aliyaDir, path.join(outDir, 'aliya'), false, aliyaSha);
 
   writeRelease(path.join(outDir, 'release.json'), 'production', prodSha, testSha);
   writeRelease(path.join(outDir, 'test', 'release.json'), 'test', testSha, testSha);
+  writeRelease(path.join(outDir, 'ayan', 'release.json'), 'ayan', ayanSha, testSha);
   writeRelease(path.join(outDir, 'aliya', 'release.json'), 'aliya', aliyaSha, testSha);
 
-  const result = verifyArtifact(outDir, { prod: prodDir, test: testDir, aliya: aliyaDir },
-    { prod: prodSha, test: testSha, aliya: aliyaSha });
+  const result = verifyArtifact(outDir, { prod: prodDir, test: testDir, ayan: ayanDir, aliya: aliyaDir },
+    { prod: prodSha, test: testSha, ayan: ayanSha, aliya: aliyaSha });
 
   for (const [label, r] of Object.entries(result)) {
     console.log(`verified: ${label} ${r.checked} files (${r.transformed} transformed, ${r.refs} asset refs hash-checked)`);
   }
-  console.log(`production sha ${prodSha}, test sha ${testSha}, aliya sha ${aliyaSha}`);
+  console.log(`production sha ${prodSha}, test sha ${testSha}, ayan sha ${ayanSha}, aliya sha ${aliyaSha}`);
 }
 
 if (require.main === module) main();
