@@ -10,14 +10,16 @@
  * problem drawn at the resolved level stays inside that level's band.
  * The boot sets window.__questProfile before the quest script runs,
  * exactly as the first-paint inline script does; the path -> name
- * resolution itself is covered by profiles.test.cjs, and the index
- * picker that writes the stored choice is covered by
- * environment.test.cjs.
+ * resolution itself is covered by profiles.test.cjs, and the gate that
+ * writes the stored choice (level tap stores + moves forward to
+ * games.html at once; a kid-profile tap on /test/ does the same) is
+ * covered by environment.test.cjs and by the gate-forwarding section
+ * below.
  */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { JSDOM } = require('jsdom');
+const { JSDOM, VirtualConsole } = require('jsdom');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const tick = () => new Promise(setImmediate);
@@ -131,5 +133,37 @@ function operands(t) {
     checks++;
   }
 
-  console.log(`Level picker: ${checks} checks passed — quest boot follows profile > stored > ?level= > Medium, and the resolved level reaches problem generation.`);
+  // The gate forwards: a level tap stores the level and moves on to
+  // games.html at once (recorded as window.__gateForward — jsdom
+  // cannot perform the location.replace itself), and a kid-profile
+  // tap on /test/ stores the profile and moves on the same way.
+  // ?level= still never overrides a kid level (covered above).
+  {
+    const vc = new VirtualConsole();
+    vc.on('jsdomError', () => {});
+    const gate = (envPath, storedProfile) => new JSDOM(read('index.html'), {
+      url: `https://example.test${envPath}/index.html`,
+      runScripts: 'dangerously',
+      virtualConsole: vc,
+      beforeParse(window) {
+        if (storedProfile !== undefined) window.localStorage.setItem('quest-profile:/test/', storedProfile);
+      },
+    });
+    const dom = gate('');
+    const d = dom.window.document;
+    d.querySelector('#level-picker button[data-level="easy"]').click();
+    assert.equal(dom.window.localStorage.getItem('quest-level:/'), 'easy',
+      'gate: tapping Easy stores the level under the production key');
+    assert.equal(dom.window.__gateForward, 'games.html', 'gate: tapping Easy moves forward to games.html');
+    dom.window.close();
+    const testDom = gate('/test');
+    testDom.window.document.querySelector('#profile-picker button[data-profile="aliya"]').click();
+    assert.equal(testDom.window.localStorage.getItem('quest-profile:/test/'), 'aliya',
+      'gate: tapping Aliya stores the profile under the test key');
+    assert.equal(testDom.window.__gateForward, 'games.html', 'gate: tapping Aliya moves forward to games.html');
+    testDom.window.close();
+    checks++;
+  }
+
+  console.log(`Level picker: ${checks} checks passed — quest boot follows profile > stored > ?level= > Medium, the resolved level reaches problem generation, and the gate stores + forwards on a tap.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

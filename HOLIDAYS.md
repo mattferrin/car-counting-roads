@@ -7,7 +7,8 @@ its own sparkle alongside. Two files do all the work:
 - `holiday-effects.js` — the switch, the holiday packs, and the hooks.
 - `holiday-effects.css` — all visuals, scoped under `body[data-holiday]`.
 
-Every game page (home + Addition Play in `index.html`, both Quests,
+Every game page (landing gate in `index.html`, game list in `games.html`,
+Addition Play in `addition-play.html`, both Quests,
 Subtraction Play in `cancellation-garage.html`) loads both files.
 The test suite is `holiday-effects.test.cjs` (8 cases, same jsdom
 pattern as the other suites).

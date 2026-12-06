@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 function assertNavigation(d){
  const nav=d.querySelector('footer nav[aria-label="Game navigation"]');
  assert(nav,'game navigation is available in the footer');
- const home=nav.querySelector('a[href="index.html"]');
+ const home=nav.querySelector('a[href="games.html"]');
  assert(home&&home.textContent.trim()==='All games','home link returns to the local chooser');
  assert.equal(d.querySelectorAll('a.footer-home').length,1);
  assert.equal(d.querySelector('.game-nav'),null);

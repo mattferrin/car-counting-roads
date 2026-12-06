@@ -1,4 +1,7 @@
-/* Addition Play: connected ten- and one-unit roads, shared Quest presentation. */
+/* Addition Play: connected ten- and one-unit roads, shared Quest presentation.
+ * This file is the board only: the chooser (game cards + capacity pickers)
+ * lives on games.html and its wiring in games.js. A bare visit shows the
+ * board at the default theme and capacity. */
 (function(root){
   'use strict';
   const params=new URLSearchParams(root.location?.search),rawMax=params.get('max'),requested=Number(rawMax);
@@ -27,13 +30,6 @@
   if(!root.document)return;
   const doc=root.document,$=id=>doc.getElementById(id),NS='http://www.w3.org/2000/svg';
   LIMIT=[20,50,100].find(n=>n>=LIMIT)||100;
-  doc.querySelectorAll('.home-capacity').forEach(element=>root.PlayCapacity.create(element,{value:20,onChange:value=>{
-    const card=element.closest('.choose-game');
-    card.querySelectorAll('[data-counting="true"],[data-garage="true"]').forEach(a=>{
-      a.href=(a.dataset.garage==='true'?'cancellation-garage.html':'index.html')+'?theme='+(a.classList.contains('mermaids')?'mermaids':'cars')+'&max='+value;
-    });
-  }}));
-  if(!params.has('theme')&&!params.has('max')){$('home').hidden=false;return;}
   $('game').hidden=false;
   let theme=params.get('theme')==='mermaids'?'mermaids':'cars',state=initial(),busy=false,generation=0,serial=0,animation=0,capacityControl=null,themeControl=null;
   /* Spoken narration (CountingVoice): the digit being counted glows

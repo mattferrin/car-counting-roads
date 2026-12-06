@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require
 const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
 const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
- const dom=new JSDOM(read('index.html'),{url:'https://example.test/test/index.html?theme=mermaids&max=20',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
+ const dom=new JSDOM(read('addition-play.html'),{url:'https://example.test/test/addition-play.html?theme=mermaids&max=20',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
  let clock=0,spoken=0;w.requestAnimationFrame=cb=>{queueMicrotask(()=>cb(clock+=100));return clock;};
  w.matchMedia=()=>({matches:true});w.CountingVoice={createNarrator:()=>({isOn:()=>false,preload(){},stop(){},speakMove(){spoken++;return Promise.resolve();}})};
  w.eval(read('play-controls.js'));w.eval(read('play-capacity.js'));w.eval(read('theme-switch.js'));w.eval(read('game.js'));

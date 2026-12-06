@@ -4,7 +4,7 @@ const path = require('node:path');
 const { install } = require('./no-zoom.js');
 
 const root = __dirname;
-const pages = ['index.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html'];
+const pages = ['addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html'];
 
 // All three no-zoom layers are present on every test game page.
 for (const page of pages) {
@@ -36,4 +36,11 @@ byType.gesturestart(fakeEvent());
 byType.dblclick(fakeEvent());
 assert.equal(prevented, 3);
 
-console.log('no-zoom checks passed: 4 canonical pages, 3 layers each.');
+// The gate and the game list are not game pages: no pinch guard there.
+for (const page of ['index.html', 'games.html']) {
+  const html = fs.readFileSync(path.join(root, page), 'utf8');
+  assert(!html.includes('no-zoom.js'), `${page}: no pinch guard on a non-game page`);
+  assert(!html.includes('maximum-scale=1'), `${page}: viewport leaves scaling alone on a non-game page`);
+}
+
+console.log('no-zoom checks passed: 4 canonical pages, 3 layers each; gate and game list carry no guard.');

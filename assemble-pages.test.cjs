@@ -272,14 +272,14 @@ function assembleFour(srcDir, outDir, shas) {
     // (6) Real repo end to end: assemble the canonical root as all four
     // slices with distinct SHAs, verify, and prove the source is untouched.
     const before = {};
-    for (const f of ['index.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'site.webmanifest', 'strategic-moves.js', 'profiles.js']) {
+    for (const f of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'site.webmanifest', 'strategic-moves.js', 'profiles.js', 'games.js']) {
       before[f] = sha12(fs.readFileSync(path.join(root, f)));
     }
     const outReal = path.join(tmp, 'outReal');
     const realShas = { prod: SHA_A, test: SHA_B, ayan: SHA_D, aliya: SHA_C };
     const rReal = assembleFour(root, outReal, realShas);
     assert(rReal.production.checked > 100, 'real repo assembles over 100 files per slice');
-    assert.equal(rReal.production.transformed, 6, '6 transformed files per slice (5 HTML + manifest)');
+    assert.equal(rReal.production.transformed, 8, '8 transformed files per slice (7 HTML + manifest)');
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
     // The four slices all verify, each naming its own SHA.
     assert.equal(rReal.ayan.checked, rReal.production.checked, 'ayan slice assembles the same file count as production');
@@ -289,7 +289,7 @@ function assembleFour(srcDir, outDir, shas) {
     }
     for (const [sub, sha] of [['', SHA_A], ['test', SHA_B], ['ayan', SHA_D], ['aliya', SHA_C]]) {
       const dir = path.join(outReal, sub);
-      for (const page of ['index.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html']) {
+      for (const page of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html']) {
         const pageHtml = fs.readFileSync(path.join(dir, page), 'utf8');
         const metas = [...pageHtml.matchAll(/<meta name="release-sha" content="([0-9a-f]{40})">/g)];
         assert.equal(metas.length, 1, `${sub || 'prod'}/${page}: exactly one release-sha meta`);
@@ -304,8 +304,19 @@ function assembleFour(srcDir, outDir, shas) {
             assert(url.includes('?h=') || url.includes('&h='), `${sub || 'prod'}/${page}: asset URL carries ?h: ${url}`);
           }
         }
-        // Page links keep their meaningful query params.
-        if (page === 'index.html') assert(pageHtml.includes('addition-quest.html?theme=cars'), 'page link query preserved');
+        // Page links keep their meaningful query params, and the
+        // split holds after assembly: the gate is the level choice
+        // with no game list, the game list links at the board page
+        // with no way back to the gate.
+        if (page === 'index.html') {
+          assert(pageHtml.includes('Choose a level'), `${sub || 'prod'}/index.html: the gate carries the level choice`);
+          assert(!pageHtml.includes('Choose an adventure'), `${sub || 'prod'}/index.html: the gate carries no game list`);
+        }
+        if (page === 'games.html') {
+          assert(pageHtml.includes('addition-quest.html?theme=cars'), 'page link query preserved');
+          assert(pageHtml.includes('addition-play.html?theme=cars'), 'board page link preserved');
+          assert(!pageHtml.includes('index.html'), `${sub || 'prod'}/games.html: no link back to the gate`);
+        }
       }
       // Non-HTML, non-manifest files are byte-identical to source.
       assert.equal(sha12(fs.readFileSync(path.join(dir, 'strategic-moves.js'))), before['strategic-moves.js'],
@@ -333,6 +344,33 @@ function assembleFour(srcDir, outDir, shas) {
       assert.equal(dom.window.__questProfile, sub === 'aliya' ? 'aliya' : sub === 'ayan' ? 'ayan' : 'default',
         `${url}: first-paint profile resolves after assembly`);
       dom.window.close();
+    }
+    // The assembled test slice renders the split, too: the gate shows
+    // the level cards with Medium marked and no game cards, and the
+    // kid slices show the splash with no picker.
+    {
+      const testGate = new JSDOM(fs.readFileSync(path.join(outReal, 'test', 'index.html'), 'utf8'),
+        { url: 'https://example.test/test/index.html', runScripts: 'dangerously' });
+      const gd = testGate.window.document;
+      assert.equal(gd.querySelector('#level-picker').hidden, false, 'assembled test gate: level picker shows');
+      assert.equal(gd.querySelector('#level-picker button[data-level="medium"]').getAttribute('aria-pressed'), 'true',
+        'assembled test gate: Medium is marked');
+      assert.equal(gd.querySelector('article.choose-game'), null, 'assembled test gate: no game cards');
+      testGate.window.close();
+      const testGames = new JSDOM(fs.readFileSync(path.join(outReal, 'test', 'games.html'), 'utf8'),
+        { url: 'https://example.test/test/games.html', runScripts: 'dangerously' });
+      const td = testGames.window.document;
+      assert.equal(td.querySelectorAll('article.choose-game').length, 4, 'assembled test games: four game cards');
+      assert.equal(td.querySelectorAll('a[href*="index.html"]').length, 0, 'assembled test games: no link to index.html');
+      testGames.window.close();
+      for (const sub of ['ayan', 'aliya']) {
+        const kidGate = new JSDOM(fs.readFileSync(path.join(outReal, sub, 'index.html'), 'utf8'),
+          { url: `https://example.test/${sub}/index.html`, runScripts: 'dangerously' });
+        const kd = kidGate.window.document;
+        assert.equal(kd.querySelector('#gate-splash').hidden, false, `assembled ${sub} gate: the splash shows`);
+        assert.equal(kd.querySelector('#level-picker').hidden, true, `assembled ${sub} gate: no level picker`);
+        kidGate.window.close();
+      }
     }
     checks++;
 

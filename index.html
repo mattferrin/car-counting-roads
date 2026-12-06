@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Connected roads and underwater tunnels carry groups of ten or one between two counting garages.">
 <title>Count Ones</title>
 <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
@@ -7,7 +7,7 @@
 <link rel="manifest" href="./site.webmanifest?v=2">
 <meta name="apple-mobile-web-app-title" content="Count Ones">
 <link rel="stylesheet" href="addition-quest.css?v=21"><link rel="stylesheet" href="storybook.css?v=32"><link rel="stylesheet" href="counting-worlds.css?v=23">
-<link rel="stylesheet" href="play-capacity.css?v=2"><link rel="stylesheet" href="holiday-effects.css?v=3"></head><body data-theme="cars">
+<link rel="stylesheet" href="holiday-effects.css?v=3"></head><body data-theme="cars">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="car-blue" viewBox="0 0 44 26"><path d="M3 10Q3 6 8 6H32L38 11Q41 12 41 15V19H3Z" fill="#2f7fe0"/><path d="M7 9H18V13H7Z M21 9H29V13H21Z M32 10H35L37 13H32Z" fill="#cfeaff"/><rect x="10" y="14" width="23" height="2" rx="0.5" fill="#65b8ff"/><path d="M8 5V2H33V5" fill="none" stroke="#354957" stroke-width="1.5"/><rect x="18" y="2" width="7" height="1.5" rx="0.3" fill="#e6a756"/><path d="M4 17H40" stroke="#1556a0" stroke-width=".65" opacity=".6"/><circle cx="12" cy="20" r="3.8" fill="#22303c"/><circle cx="12" cy="20" r="1.55" fill="#d7e3ef"/><circle cx="33" cy="20" r="3.8" fill="#22303c"/><circle cx="33" cy="20" r="1.55" fill="#d7e3ef"/><rect x="39" y="15" width="2" height="2.2" rx=".7" fill="#fff4c1"/></symbol>
@@ -15,51 +15,62 @@
     <symbol id="mermaid-teal" viewBox="0 0 460 266"><image href="art/classic-e-mermaid.png?v=1" width="460" height="266"/></symbol>
     <symbol id="mermaid-pink" viewBox="0 0 460 266"><image href="art/classic-e-mermaid.png?v=1" width="460" height="266"/></symbol>
   </defs>
-</svg><section id="home" hidden><header class="home-welcome"><p>Ayan &amp; Aliya’s Counting Worlds</p><h1>Choose an adventure</h1><span>Quests follow steps. Play lets you explore.</span></header><div class="level-picker" id="level-picker" hidden style="margin:12px 0 2px;text-align:center;font-size:13px;color:#5a6b7a"><span>Choose a level</span><br><button type="button" data-level="easy" aria-pressed="false" style="background:#fff;border:1px solid #b9c6d2;border-radius:10px;color:inherit;font:inherit;cursor:pointer;padding:8px 12px;margin:6px 4px 0;text-align:center"><b style="display:block;font-size:14px">Easy</b><span style="display:block;font-size:12px">Numbers 2–20 · Preschool</span></button><button type="button" data-level="medium" aria-pressed="false" style="background:#fff;border:1px solid #b9c6d2;border-radius:10px;color:inherit;font:inherit;cursor:pointer;padding:8px 12px;margin:6px 4px 0;text-align:center"><b style="display:block;font-size:14px">Medium</b><span style="display:block;font-size:12px">Numbers 10–50 · 1st grade</span></button><button type="button" data-level="big" aria-pressed="false" style="background:#fff;border:1px solid #b9c6d2;border-radius:10px;color:inherit;font:inherit;cursor:pointer;padding:8px 12px;margin:6px 4px 0;text-align:center"><b style="display:block;font-size:14px">Big</b><span style="display:block;font-size:12px">Numbers 20–100 · 2nd grade and up</span></button></div><div class="level-locked" id="level-locked" hidden style="margin:12px 0 2px;text-align:center;font-size:13px;color:#5a6b7a"></div><div class="choose-games"><article class="choose-game"><svg class="card-art" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="100" cy="110" r="100" fill="#eff3f9" stroke="#ffffff" stroke-width="5"/><circle cx="260" cy="110" r="100" fill="#faf0e9" stroke="#ffffff" stroke-width="5"/></svg><h2>Addition Quest</h2><p>Bring the groups together, tens then ones. Follow the steps to find the total.</p><div class="choose-worlds"><a class="choose-world cars" data-counting="false" href="addition-quest.html?theme=cars"><svg viewBox="0 0 44 26" width="28" height="18" aria-hidden="true"><use href="#car-gold"/></svg><span>Ayan</span></a><a class="choose-world mermaids" data-counting="false" href="addition-quest.html?theme=mermaids"><img src="art/classic-e-mermaid.png?v=1" width="28" height="20" style="width:28px;height:20px;object-fit:contain" alt=""><span>Aliya</span></a></div></article><article class="choose-game"><svg class="card-art" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><ellipse cx="180" cy="58" rx="155" ry="72" transform="rotate(-16 180 58)" fill="#faf0e9" stroke="#ffffff" stroke-width="5"/><ellipse cx="180" cy="162" rx="155" ry="72" transform="rotate(16 180 162)" fill="#eff3f9" stroke="#ffffff" stroke-width="5"/></svg><h2>Addition Play</h2><p>Explore adding, moving, and taking away tens and ones.</p><div class="choose-worlds"><a class="choose-world cars" data-counting="true" href="index.html?theme=cars&amp;max=20"><svg viewBox="0 0 44 26" width="28" height="18" aria-hidden="true"><use href="#car-gold"/></svg><span>Ayan</span></a><a class="choose-world mermaids" data-counting="true" href="index.html?theme=mermaids&amp;max=20"><img src="art/classic-e-mermaid.png?v=1" width="28" height="20" style="width:28px;height:20px;object-fit:contain" alt=""><span>Aliya</span></a></div><div class="capacity-picker home-capacity" role="radiogroup" aria-label="Count up to"><span class="capacity-highlight" aria-hidden="true"></span><button type="button" data-max="20" role="radio" aria-checked="true">20</button><button type="button" data-max="50" role="radio" aria-checked="false">50</button><button type="button" data-max="100" role="radio" aria-checked="false">100</button></div></article><article class="choose-game"><svg class="card-art" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="110" cy="110" r="105" fill="#eff3f9" stroke="#ffffff" stroke-width="5"/><circle cx="238" cy="92" r="56" fill="#faf0e9" stroke="#ffffff" stroke-width="5"/></svg><h2>Subtraction Quest</h2><p>Count down together, tens then ones. What stays is the answer.</p><div class="choose-worlds"><a class="choose-world cars" data-counting="false" href="cancellation-quest.html?theme=cars"><svg viewBox="0 0 44 26" width="28" height="18" aria-hidden="true"><use href="#car-gold"/></svg><span>Ayan</span></a><a class="choose-world mermaids" data-counting="false" href="cancellation-quest.html?theme=mermaids"><img src="art/classic-e-mermaid.png?v=1" width="28" height="20" style="width:28px;height:20px;object-fit:contain" alt=""><span>Aliya</span></a></div></article><article class="choose-game"><svg class="card-art" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="295" cy="55" r="58" fill="#eff3f9" stroke="#ffffff" stroke-width="5"/><circle cx="65" cy="165" r="42" fill="#faf0e9" stroke="#ffffff" stroke-width="5"/><path d="M370,-10 C260,60 140,160 -10,230" fill="none" stroke="#ffffff" stroke-width="5"/></svg><h2>Subtraction Play</h2><p>Explore matching and moving tens and ones. See positive and negative differences.</p><div class="choose-worlds"><a class="choose-world cars" data-counting="false" data-garage="true" href="cancellation-garage.html?theme=cars&amp;max=20"><svg viewBox="0 0 44 26" width="28" height="18" aria-hidden="true"><use href="#car-gold"/></svg><span>Ayan</span></a><a class="choose-world mermaids" data-counting="false" data-garage="true" href="cancellation-garage.html?theme=mermaids&amp;max=20"><img src="art/classic-e-mermaid.png?v=1" width="28" height="20" style="width:28px;height:20px;object-fit:contain" alt=""><span>Aliya</span></a></div><div class="capacity-picker home-capacity" role="radiogroup" aria-label="Count up to"><span class="capacity-highlight" aria-hidden="true"></span><button type="button" data-max="20" role="radio" aria-checked="true">20</button><button type="button" data-max="50" role="radio" aria-checked="false">50</button><button type="button" data-max="100" role="radio" aria-checked="false">100</button></div></article></div><div class="profile-picker" id="profile-picker" hidden style="margin-top:14px;text-align:center;font-size:13px;color:#5a6b7a"><span>Whose quest?</span> <button type="button" data-profile="ayan" aria-pressed="false" style="background:none;border:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:2px 6px">Ayan</button><button type="button" data-profile="aliya" aria-pressed="false" style="background:none;border:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:2px 6px">Aliya</button><button type="button" data-profile="default" aria-pressed="false" style="background:none;border:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:2px 6px">Everyone</button></div><script>
-  // Profile picker: /test/ only. Persists the choice under the
-  // namespaced key 'quest-profile:/test/' (see profiles.js) so the
-  // quest pages under /test/ play that profile; the choice never
-  // leaves /test/. Elsewhere the picker stays hidden. Self-contained
-  // (no dependency on profiles.js) so it works at first paint.
+</svg><section id="gate"><header class="home-welcome" id="gate-header"><p>Ayan &amp; Aliya’s Counting Worlds</p><h1 id="gate-title">Choose a level</h1><span id="gate-sub">Pick the numbers to play with.</span><div class="gate-art" aria-hidden="true"><svg id="gate-art-cars" viewBox="0 0 44 26" width="72" height="44" aria-hidden="true"><use href="#car-gold"/></svg><img id="gate-art-mermaids" src="art/classic-e-mermaid.png?v=1" width="72" height="44" style="width:72px;height:44px;object-fit:contain" alt="" hidden></div></header><div class="level-picker" id="level-picker" hidden><div class="choose-games"><button type="button" class="choose-game level-card" data-level="easy" aria-pressed="false"><svg class="card-art" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="100" cy="110" r="100" fill="#eff3f9" stroke="#ffffff" stroke-width="5"/><circle cx="260" cy="110" r="100" fill="#faf0e9" stroke="#ffffff" stroke-width="5"/></svg><b>Easy</b><span>Numbers 2–20 · Preschool</span></button><button type="button" class="choose-game level-card" data-level="medium" aria-pressed="false"><svg class="card-art" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><ellipse cx="180" cy="58" rx="155" ry="72" transform="rotate(-16 180 58)" fill="#faf0e9" stroke="#ffffff" stroke-width="5"/><ellipse cx="180" cy="162" rx="155" ry="72" transform="rotate(16 180 162)" fill="#eff3f9" stroke="#ffffff" stroke-width="5"/></svg><b>Medium</b><span>Numbers 10–50 · 1st grade</span></button><button type="button" class="choose-game level-card" data-level="big" aria-pressed="false"><svg class="card-art" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="110" cy="110" r="105" fill="#eff3f9" stroke="#ffffff" stroke-width="5"/><circle cx="238" cy="92" r="56" fill="#faf0e9" stroke="#ffffff" stroke-width="5"/></svg><b>Big</b><span>Numbers 20–100 · 2nd grade and up</span></button></div></div><div class="level-locked" id="level-locked" hidden style="margin:12px 0 2px;text-align:center;font-size:13px;color:#5a6b7a"></div><div class="gate-splash" id="gate-splash" hidden><div class="splash-art" id="splash-art-cars" hidden><svg viewBox="0 0 44 26" width="110" height="65" aria-hidden="true"><use href="#car-blue"/></svg><svg viewBox="0 0 44 26" width="110" height="65" aria-hidden="true"><use href="#car-gold"/></svg></div><div class="splash-art" id="splash-art-mermaids" hidden><img src="art/classic-e-mermaid.png?v=1" width="220" height="128" style="width:220px;height:128px;object-fit:contain" alt=""></div><h1 id="splash-title">Let’s play!</h1><p>Let’s play!</p></div><div class="profile-picker" id="profile-picker" hidden style="margin-top:14px;text-align:center;font-size:13px;color:#5a6b7a"><span>Whose quest?</span> <button type="button" data-profile="ayan" aria-pressed="false" style="background:none;border:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:2px 6px">Ayan</button><button type="button" data-profile="aliya" aria-pressed="false" style="background:none;border:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:2px 6px">Aliya</button><button type="button" data-profile="default" aria-pressed="false" style="background:none;border:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:2px 6px">Everyone</button></div></section>
+<noscript><p>Turn on JavaScript to choose a level and play.</p></noscript><script>
+  // Environment: under /aliya/ Aliya's mermaid (Berry Star) replaces
+  // Classic E everywhere it appears - the SVG symbols and the theme
+  // button. Everywhere else Classic E stays. The branch is runtime so
+  // the deployed bytes are the committed bytes; see AGENTS.md.
   try {
-    if (location.pathname.indexOf('/test/') !== -1) {
-      var _picker = document.getElementById('profile-picker');
-      if (_picker) {
-        _picker.hidden = false;
-        var _current = null;
-        try { _current = localStorage.getItem('quest-profile:/test/'); } catch (e) {}
-        if (_current !== 'ayan' && _current !== 'aliya' && _current !== 'default') _current = 'default';
-        var _btns = _picker.querySelectorAll('button[data-profile]');
-        for (var _i = 0; _i < _btns.length; _i++) {
-          var _btn = _btns[_i];
-          _btn.setAttribute('aria-pressed', _btn.getAttribute('data-profile') === _current ? 'true' : 'false');
-          _btn.addEventListener('click', function () {
-            var _choice = this.getAttribute('data-profile');
-            try { localStorage.setItem('quest-profile:/test/', _choice); } catch (e) {}
-            var _all = _picker.querySelectorAll('button[data-profile]');
-            for (var _j = 0; _j < _all.length; _j++) {
-              _all[_j].setAttribute('aria-pressed', _all[_j] === this ? 'true' : 'false');
-            }
-          });
-        }
+    if (location.pathname.indexOf('/aliya/') !== -1) {
+      var _envEls = document.querySelectorAll('image[href*="classic-e-mermaid.png"], img[src*="classic-e-mermaid.png"]');
+      for (var _i = 0; _i < _envEls.length; _i++) {
+        var _el = _envEls[_i];
+        if (_el.hasAttribute('href')) _el.setAttribute('href', _el.getAttribute('href').replace('classic-e-mermaid.png', 'berry-star.png'));
+        else _el.setAttribute('src', _el.getAttribute('src').replace('classic-e-mermaid.png', 'berry-star.png'));
       }
     }
   } catch (e) {}
 </script><script>
-  // Level picker: parent landing gate on / and /test/, General setup
-  // only. One tap stores the level under the namespaced key
-  // (quest-level:/ or quest-level:/test/ — see profiles.js) so the
-  // quest pages play it without re-asking; returning to this index
-  // shows the picker again with the current level marked. On /test/
-  // a kid profile shows its level as fixed text instead (no picker);
-  // on /ayan/ and /aliya/ there is nothing at all — the level is
-  // hardcoded from the profile. Self-contained (no dependency on
-  // profiles.js) so it works at first paint, and it re-renders when
-  // the test profile picker above changes the profile.
+  // Landing gate: / and /test/ show big level cards for the General
+  // setup; /ayan/ and /aliya/ show a themed splash that moves on by
+  // itself. One tap on a level stores it under the namespaced key
+  // (quest-level:/ or quest-level:/test/ — see profiles.js) and moves
+  // forward to games.html at once; the gate shows again on every
+  // fresh arrival, with the current level marked. On /test/ the
+  // profile picker lives here too: tapping Ayan or Aliya stores that
+  // profile and moves forward at once (there is no level to pick —
+  // the fixed level shows as text), tapping Everyone brings the level
+  // cards back. On /ayan/ and /aliya/ there is no selection at all:
+  // the level is hardcoded from the profile. The gate is themed from
+  // the profile (cars for General and Ayan, mermaids for Aliya) so it
+  // feels like the same world as the games page, reusing the
+  // game-card styles and the body[data-theme] backgrounds.
+  // Forwarding uses location.replace so Back from games.html does not
+  // return the child to the gate; the decision is also recorded as
+  // window.__gateForward (the same first-paint-state convention as
+  // window.__questProfile) so it can be observed without navigating.
   (function () {
     var picker = document.getElementById('level-picker');
     var locked = document.getElementById('level-locked');
-    if (!picker || !locked) return;
+    var splash = document.getElementById('gate-splash');
+    var profilePicker = document.getElementById('profile-picker');
+    var header = document.getElementById('gate-header');
+    var title = document.getElementById('gate-title');
+    var sub = document.getElementById('gate-sub');
+    var artCars = document.getElementById('gate-art-cars');
+    var artMermaids = document.getElementById('gate-art-mermaids');
+    var splashTitle = document.getElementById('splash-title');
+    var splashCars = document.getElementById('splash-art-cars');
+    var splashMermaids = document.getElementById('splash-art-mermaids');
+    if (!picker || !locked || !splash) return;
+    var forwarded = false;
+    function forward() {
+      if (forwarded) return;
+      forwarded = true;
+      try { window.__gateForward = 'games.html'; } catch (e) {}
+      try { location.replace('games.html'); } catch (e) {}
+    }
     function levelKey() {
       return location.pathname.indexOf('/test/') !== -1 ? 'quest-level:/test/' : 'quest-level:/';
     }
@@ -77,30 +88,51 @@
       try { l = localStorage.getItem(levelKey()); } catch (e) {}
       return (l === 'easy' || l === 'medium' || l === 'big') ? l : 'medium';
     }
+    function themeFor(profile) {
+      return profile === 'aliya' ? 'mermaids' : 'cars';
+    }
     function mark() {
       var cur = currentLevel();
       var btns = picker.querySelectorAll('button[data-level]');
       for (var i = 0; i < btns.length; i++) {
-        var on = btns[i].getAttribute('data-level') === cur;
-        btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
-        btns[i].style.borderColor = on ? '#1668d6' : '#b9c6d2';
-        btns[i].style.background = on ? '#eaf3fd' : '#ffffff';
+        btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-level') === cur ? 'true' : 'false');
       }
     }
     function render() {
       var profile = currentProfile();
+      var mermaids = themeFor(profile) === 'mermaids';
+      document.body.dataset.theme = themeFor(profile);
+      if (artCars) artCars.hidden = mermaids;
+      if (artMermaids) artMermaids.hidden = !mermaids;
       if (profile === 'ayan' || profile === 'aliya') {
-        picker.hidden = true;
-        if (location.pathname.indexOf('/test/') !== -1) {
-          locked.hidden = false;
-          locked.textContent = profile === 'ayan' ? 'Level: Medium — set for Ayan' : 'Level: Easy — set for Aliya';
-        } else {
+        if (location.pathname.indexOf('/test/') === -1) {
+          // Kid route: themed splash only; it moves on by itself.
+          if (header) header.hidden = true;
+          picker.hidden = true;
           locked.hidden = true;
+          if (profilePicker) profilePicker.hidden = true;
+          splash.hidden = false;
+          if (splashTitle) splashTitle.textContent = profile === 'ayan' ? "Ayan's Car World" : "Aliya's Mermaid World";
+          if (splashCars) splashCars.hidden = mermaids;
+          if (splashMermaids) splashMermaids.hidden = !mermaids;
+          return;
         }
+        // /test/ kid profile: fixed level text + profile picker, no cards.
+        if (header) header.hidden = false;
+        picker.hidden = true;
+        locked.hidden = false;
+        locked.textContent = profile === 'ayan' ? 'Level: Medium — set for Ayan' : 'Level: Easy — set for Aliya';
+        if (title) title.textContent = profile === 'ayan' ? 'Level set for Ayan' : 'Level set for Aliya';
+        if (sub) sub.textContent = 'Tap your name below to start playing.';
+        splash.hidden = true;
         return;
       }
+      if (header) header.hidden = false;
       locked.hidden = true;
+      splash.hidden = true;
       picker.hidden = false;
+      if (title) title.textContent = 'Choose a level';
+      if (sub) sub.textContent = 'Pick the numbers to play with.';
       mark();
     }
     var btns = picker.querySelectorAll('button[data-level]');
@@ -108,65 +140,41 @@
       btns[i].addEventListener('click', function () {
         try { localStorage.setItem(levelKey(), this.getAttribute('data-level')); } catch (e) {}
         render();
+        forward();
       });
     }
-    var pp = document.getElementById('profile-picker');
-    if (pp) pp.addEventListener('click', function () { render(); });
-    render();
-  })();
-</script></section>
-<main id="game" class="page free-play" hidden>
-  <header class="eqbar">
-    <p class="world-line" id="world-line">Ayan's Car World · Addition Play</p>
-    <div class="equation" role="heading" aria-label="Blue plus Gold equals total">
-      <span id="left">10</span><span class="op">+</span><span id="right">0</span><span class="op">=</span><span id="total" class="free-total">10</span>
-    </div>
-    <div class="toggles">
-      <div class="theme-switch" role="group" aria-label="Choose a world"><span class="theme-highlight" aria-hidden="true"></span><button type="button" class="pill theme-pill" data-theme="cars" aria-pressed="true"><svg viewBox="0 0 44 26" width="22" height="13" style="vertical-align:-2px" aria-hidden="true"><use href="#car-gold"/></svg> Ayan</button>
-      <button type="button" class="pill theme-pill" data-theme="mermaids" aria-pressed="false"><img src="art/classic-e-mermaid.png?v=1" width="20" height="14" style="vertical-align:-2px;object-fit:contain" alt=""> Aliya</button></div>
-      <button type="button" class="pill sound" id="sound-toggle" aria-pressed="true">🔊 Sound on</button>
-    </div>
-  </header>
-  <div class="track-board">
-    <svg id="map" viewBox="0 0 420 552" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Eight connected roads: add, move, and take away ten or one">
-      <defs>
-        <linearGradient id="garage-left" x2="0" y2="1"><stop stop-color="#fffdf2"/><stop offset="1" stop-color="#eaf2da"/></linearGradient>
-        <linearGradient id="garage-right" x2="0" y2="1"><stop stop-color="#fffdf2"/><stop offset="1" stop-color="#fff1cb"/></linearGradient>
-        <linearGradient id="pool-left" x2="0" y2="1"><stop stop-color="#effdf9"/><stop offset=".8" stop-color="#daf2f1"/><stop offset="1" stop-color="#ead59e"/></linearGradient>
-        <linearGradient id="pool-right" x2="0" y2="1"><stop stop-color="#fff7fb"/><stop offset=".8" stop-color="#e6f5f6"/><stop offset="1" stop-color="#ead59e"/></linearGradient>
-      </defs>
-      <g id="track-scenery" aria-hidden="true"></g>
-      <g id="tracks"></g>
-      <g id="garages"></g>
-      <g id="traffic" pointer-events="none" aria-hidden="true"></g>
-      <g id="motion-paths" visibility="hidden" pointer-events="none" aria-hidden="true"></g>
-    </svg>
-  </div>
-  <div class="play-limit"><div id="play-capacity" class="capacity-picker" role="radiogroup" aria-label="Count up to"><span class="capacity-highlight" aria-hidden="true"></span><button type="button" data-max="20" role="radio" aria-checked="true">20</button><button type="button" data-max="50" role="radio" aria-checked="false">50</button><button type="button" data-max="100" role="radio" aria-checked="false">100</button></div></div>
-  <p class="game-announcements" id="feedback" role="status" aria-live="polite"></p>
-  <footer class="quest-footer">
-    <nav class="footer-nav" aria-label="Game navigation">
-      <a class="footer-home" href="index.html">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
-        <span>All games</span>
-      </a>
-      <span class="version-tag" hidden></span>
-    </nav>
-  </footer>
-</main>
-<noscript><p>Turn on JavaScript to choose a world and play.</p></noscript><script>
-  // Environment: under /aliya/ Aliya's mermaid (Berry Star) replaces
-  // Classic E everywhere it appears - the SVG symbols and the theme
-  // button. Everywhere else Classic E stays. The branch is runtime so
-  // the deployed bytes are the committed bytes; see AGENTS.md.
-  try {
-    if (location.pathname.indexOf('/aliya/') !== -1) {
-      var _envEls = document.querySelectorAll('image[href*="classic-e-mermaid.png"], img[src*="classic-e-mermaid.png"]');
-      for (var _i = 0; _i < _envEls.length; _i++) {
-        var _el = _envEls[_i];
-        if (_el.hasAttribute('href')) _el.setAttribute('href', _el.getAttribute('href').replace('classic-e-mermaid.png', 'berry-star.png'));
-        else _el.setAttribute('src', _el.getAttribute('src').replace('classic-e-mermaid.png', 'berry-star.png'));
+    // Profile picker: /test/ only. Persists the choice under the
+    // namespaced key 'quest-profile:/test/' (see profiles.js) so the
+    // quest pages under /test/ play that profile; the choice never
+    // leaves /test/. Elsewhere the picker stays hidden.
+    if (profilePicker && location.pathname.indexOf('/test/') !== -1) {
+      profilePicker.hidden = false;
+      var current = null;
+      try { current = localStorage.getItem('quest-profile:/test/'); } catch (e) {}
+      if (current !== 'ayan' && current !== 'aliya' && current !== 'default') current = 'default';
+      var pBtns = profilePicker.querySelectorAll('button[data-profile]');
+      for (var j = 0; j < pBtns.length; j++) {
+        var pBtn = pBtns[j];
+        pBtn.setAttribute('aria-pressed', pBtn.getAttribute('data-profile') === current ? 'true' : 'false');
+        pBtn.addEventListener('click', function () {
+          var choice = this.getAttribute('data-profile');
+          try { localStorage.setItem('quest-profile:/test/', choice); } catch (e) {}
+          var all = profilePicker.querySelectorAll('button[data-profile]');
+          for (var k = 0; k < all.length; k++) {
+            all[k].setAttribute('aria-pressed', all[k] === this ? 'true' : 'false');
+          }
+          render();
+          if (choice === 'ayan' || choice === 'aliya') forward();
+        });
       }
     }
-  } catch (e) {}
-</script><script src="release-check.js?v=1" defer></script><script src="no-zoom.js?v=1" defer></script><script src="counting-voice.js?v=22" defer></script><script src="play-controls.js?v=1" defer></script><script src="play-capacity.js?v=2" defer></script><script src="theme-switch.js?v=1" defer></script><script src="profiles.js?v=1" defer></script><script src="game.js?v=28" defer></script><script src="holiday-effects.js?v=2" defer></script></body></html>
+    // Kid-route splash: forward after about 1.5 seconds, or sooner on
+    // any tap anywhere.
+    if (location.pathname.indexOf('/test/') === -1
+        && (currentProfile() === 'ayan' || currentProfile() === 'aliya')) {
+      setTimeout(forward, 1500);
+      document.addEventListener('click', forward, { once: true });
+    }
+    render();
+  })();
+</script><script src="holiday-effects.js?v=2" defer></script></body></html>

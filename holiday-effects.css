@@ -18,7 +18,7 @@ body[data-holiday] .holiday-snow {
   position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
 }
 body[data-holiday] .page { position: relative; z-index: 2; }
-body[data-holiday]:has(#home:not([hidden])) .holiday-snow { z-index: 65; }
+body[data-holiday]:has(#gate:not([hidden]), #games:not([hidden])) .holiday-snow { z-index: 65; }
 body[data-holiday] .holiday-flake {
   position: absolute; top: -6vh; color: #fff;
   text-shadow: 0 0 4px rgba(255, 255, 255, .9);

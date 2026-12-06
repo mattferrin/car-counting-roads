@@ -1,4 +1,4 @@
-/* Counting Play voice — spoken place-value narration for test/index.html.
+/* Counting Play voice — spoken place-value narration for addition-play.html.
  * Reuses the recorded clips in test/audio/boy|girl/, the same clips
  * Addition Quest and Cancellation Quest speak from. No new recordings.
  *

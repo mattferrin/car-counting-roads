@@ -28,7 +28,7 @@ const PAGES = [
   { page: 'cancellation-quest.html', mainScript: 'cancellation-quest.js' },
   { page: 'addition-quest.html', mainScript: 'addition-quest.js' },
   { page: 'cancellation-garage.html', mainScript: 'cancellation-garage.js' },
-  { page: 'index.html', mainScript: 'game.js' },
+  { page: 'addition-play.html', mainScript: 'game.js' },
 ];
 
 function fakeStorage(initial) {
@@ -425,6 +425,16 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     assert(!html.includes('release-sha'), `${page}: no release-sha meta in the repo HTML (the assembler stamps it in at deploy time)`);
     assert(html.includes('storybook.css?v=32'), `${page}: storybook.css pinned at v32`);
     assert(!html.includes('storybook.css?v=31'), `${page}: no stale storybook v31 pin`);
+    checks++;
+  }
+  // The gate and the game list carry no game state to heal, so they
+  // do not load the checker at all — the contract covers the four game
+  // pages above, and a stale chooser still links at the self-healing
+  // game pages by relative name.
+  for (const page of ['index.html', 'games.html']) {
+    const html = fs.readFileSync(path.join(root, page), 'utf8');
+    assert(!html.includes('release-check.js'), `${page}: no release checker on a navigation page`);
+    assert(!html.includes('version-tag'), `${page}: no version tag on a navigation page`);
     checks++;
   }
   const storybook = fs.readFileSync(path.join(root, 'storybook.css'), 'utf8');

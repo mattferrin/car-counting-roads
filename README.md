@@ -6,7 +6,7 @@ Live: https://mattferrin.github.io/car-counting-roads/
 
 ## Games
 
-- **Addition Play** (`index.html`): the home chooser and the free-play map. Drive cars/mermaids between the Blue and Gold sides over connected roads and tunnels, up to 20 by default (`?max=50` or `?max=100`).
+- **Addition Play** (`addition-play.html`): the free-play map. Drive cars/mermaids between the Blue and Gold sides over connected roads and tunnels, up to 20 by default (`?max=50` or `?max=100`). The landing gate (`index.html`) picks the level first; the game list (`games.html`) links here.
 - **Addition Quest** (`addition-quest.html`): move the smaller pile into the bigger one, tens first then ones, until one side is empty. The total never changes.
 - **Subtraction Quest** (`cancellation-quest.html`): cancel the same amount from both sides until one side is empty. What is left is the answer.
 
@@ -29,8 +29,10 @@ From the repository root:
 
 ## Subtraction Play and live limits
 
-The home page now offers Addition Quest, Addition Play, Subtraction Quest and
-Subtraction Play. Quests follow steps; Play lets children explore.
+The landing gate (`index.html`) now offers the level choice first (big
+level cards for the General setup; a themed splash on the kid routes),
+and the game list (`games.html`) offers Addition Quest, Addition Play,
+Subtraction Quest and Subtraction Play. Quests follow steps; Play lets children explore.
 
 Subtraction Play (`cancellation-garage.html?theme=cars|mermaids&max=20|50|100`)
 uses stacked garages and mirrored matching pairs to show positive, zero and
@@ -48,7 +50,7 @@ Current release status, verification, shared consumers and remaining work:
 
 Quest profiles (`profiles.js`): the quest a visit plays is decided by the
 serving path — `/ayan/` plays Ayan's profile, `/aliya/` plays Aliya's,
-`/test/` plays the choice picked on the home page (picker shows only under
+`/test/` plays the choice picked on the landing gate (picker shows only under
 `/test/`), everywhere else plays the default. Aliya never sees the mode
 picker: it is hidden at first paint and her theme is forced to mermaids.
 

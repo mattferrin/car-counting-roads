@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require
 const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
 const tick=()=>new Promise(setImmediate);
 function app(sub,query){
- const dom=new JSDOM(read(sub?'cancellation-garage.html':'index.html'),{url:'https://example.test/'+(sub?'cancellation-garage.html':'index.html')+query,runScripts:'outside-only'}),w=dom.window,d=w.document,frames=[];
+ const dom=new JSDOM(read(sub?'cancellation-garage.html':'addition-play.html'),{url:'https://example.test/'+(sub?'cancellation-garage.html':'addition-play.html')+query,runScripts:'outside-only'}),w=dom.window,d=w.document,frames=[];
  let time=0,release,unlocks=0;
  w.matchMedia=()=>({matches:true});w.requestAnimationFrame=cb=>{frames.push(()=>cb(time+=3000));return frames.length;};
  w.SVGElement.prototype.getTotalLength=()=>300;w.SVGElement.prototype.getPointAtLength=n=>({x:n,y:n});

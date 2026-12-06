@@ -14,8 +14,8 @@
  * rewriting #eq-q when the answer pops in), and that an off layer
  * stays inert when the game keeps playing.
  * The game files are NOT loaded here: the layer only watches DOM
- * signals, so index.html alone supplies every hook it needs, except
- * the topper case, which boots addition-quest.html for its #eq-q. */
+ * signals, so addition-play.html alone supplies every hook it needs,
+ * except the topper case, which boots addition-quest.html for its #eq-q. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
@@ -23,8 +23,8 @@ const read = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
 const tick = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
 
 function boot(reducedMotion) {
-  const dom = new JSDOM(read('index.html'), {
-    url: 'https://example.test/test/index.html?theme=cars&max=20',
+  const dom = new JSDOM(read('addition-play.html'), {
+    url: 'https://example.test/test/addition-play.html?theme=cars&max=20',
     runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document;
@@ -285,11 +285,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    * fix behaves the same there. (There is no separate test copy to compare
    * against any more — the canonical root is the single source, and the
    * assembler's verification proves the deployed HTML is the deterministic
-   * content-hash transform of these files, other files byte-identical.) */
+   * content-hash transform of these files, other files byte-identical.)
+   * The gate, the game list and the board page load the layer too, so
+   * the snow and lights cover the whole visit, not just the games. */
   {
     const questHtml = read('addition-quest.html');
     assert.ok(questHtml.includes('holiday-effects.css?v=3'), 'Quest page loads the new holiday CSS');
     assert.ok(questHtml.includes('holiday-effects.js?v=2'), 'Quest page loads the new holiday JS');
+    for (const page of ['index.html', 'games.html', 'addition-play.html']) {
+      const html = read(page);
+      assert.ok(html.includes('holiday-effects.css?v=3'), `${page} loads the holiday CSS`);
+      assert.ok(html.includes('holiday-effects.js?v=2'), `${page} loads the holiday JS`);
+    }
     const { d } = bootQuest('addition-quest.html', 'holiday-effects.js');
     d.body.setAttribute('data-phase', 'celebrating');
     await tick();
