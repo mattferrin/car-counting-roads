@@ -145,6 +145,22 @@ async function settle(t, errors) {
   assert(['ready','complete'].includes(t.w.document.body.dataset.phase));
 }
 
+/* The counting path: move 1 (always offered) until the source is
+ * empty. Addition has no guided mode left — every known level offers
+ * the strategic choices — so playthroughs that used to follow the
+ * guided engine moves now follow this path, and the layout plan is
+ * checked against its states. */
+function countingSol(sol) {
+  const states = [{ left: sol.a, right: sol.b, moved: 0 }];
+  let left = sol.a, right = sol.b;
+  for (let i = 0; i < sol.small; i++) {
+    if (sol.sourceSide === 'left') { left -= 1; right += 1; }
+    else { right -= 1; left += 1; }
+    states.push({ left, right, moved: 1 });
+  }
+  return Object.assign({}, sol, { moves: Array(sol.small).fill(1), states });
+}
+
 /* ---------- rendered counts + slots + bottom-anchored ones ---------- */
 function assertRendered(t, sol, step) {
   const d = t.w.document;
@@ -253,26 +269,29 @@ function flyingAnims(t) {
 (async () => {
   let checks = 0;
   // Rendered counts at every state, both directions, both themes.
-  // The boot URL carries no level, so these all play guided (Easy):
-  // one choice button showing the next engine move.
+  // The boot URL carries no level, so these all play at the default
+  // (Medium) level: strategic choices, driven here by tapping the
+  // always-offered 1 until the source is empty, so every
+  // intermediate state is checked.
   for (const [a, b, theme] of [[47,26,'cars'],[47,26,'mermaids'],[26,47,'cars'],[30,30,'cars'],[69,4,'cars'],[4,69,'cars'],[100,47,'cars']]) {
     const t = boot(a, b, theme), d = t.w.document;
     await settle(t);
     const sol = E.solve(a, b);
-    assertRendered(t, sol, 0); checks++;
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, 'guided: exactly one choice button');
-    assert.equal(Number(d.querySelector('.choice-btn').dataset.choiceK), sol.moves[0], 'guided button shows the first engine move');
+    const counting = countingSol(sol);
+    assertRendered(t, counting, 0); checks++;
+    assert.equal(Number(d.querySelector('.choice-btn').dataset.choiceK), 1, 'strategic: the first button is the always-offered 1');
+    assert(d.querySelectorAll('button.choice-btn').length >= 1, 'strategic: choice buttons are offered');
     assert.equal(d.querySelectorAll('.landmark').length, 0, 'no landmark elements anywhere');
     // New Mystery banner: hidden until solved, in both directions and
     // both themes.
     assert(d.querySelector('#celebrate-banner').hidden, 'banner hidden before completion');
     assert(d.querySelector('#new-mystery').hidden, 'New Mystery hidden before completion');
-    for (let i = 0; i < sol.moves.length; i++) {
+    for (let i = 0; i < sol.small; i++) {
       d.querySelector('.choice-btn').click();
       await settle(t);
-      assertRendered(t, sol, i + 1); checks++;
-      assert.equal(+d.querySelector('#left-num').textContent, sol.states[i + 1].left);
-      assert.equal(+d.querySelector('#right-num').textContent, sol.states[i + 1].right);
+      assertRendered(t, counting, i + 1); checks++;
+      assert.equal(+d.querySelector('#left-num').textContent, counting.states[i + 1].left);
+      assert.equal(+d.querySelector('#right-num').textContent, counting.states[i + 1].right);
     }
     assert.equal(d.querySelector('#eq-q').textContent, String(sol.answer));
     assert.equal(d.querySelector('#celebrate-banner').hidden, false, 'banner shown after completion');
@@ -280,16 +299,18 @@ function flyingAnims(t) {
     assert.equal(d.querySelector('#new-mystery').hidden, false);
     t.close();
   }
-  // One-move starts and ends on the same bottom row (47+26, step 2->3).
+  // One-move starts and ends on the same bottom row (47+26, first
+  // one-move of the counting path: the last source object, id 72,
+  // moves from the right ones row to the next free ones square).
   {
     const t = boot(47, 26), d = t.w.document;
     await settle(t);
     const sol = E.solve(47, 26), L = t.w.AdditionLayout;
+    const counting = countingSol(sol);
     const R = Math.floor(sol.total / 10) + 1;
-    for (let i = 0; i < 2; i++) { d.querySelector('.choice-btn').click(); await settle(t); }
-    const moving = Array.from(L.movingIds(sol, 2));
+    const moving = Array.from(L.movingIds(counting, 0));
     assert.deepEqual(moving, [72]);
-    const before = L.plan(sol, 2), after = L.plan(sol, 3);
+    const before = L.plan(counting, 0), after = L.plan(counting, 1);
     const from = before.right.find(o => o.id === 72), to = after.left.find(o => o.id === 72);
     assert.equal(from.y, R - 1, 'one-move starts on the bottom row');
     assert.equal(to.y, R - 1, 'one-move ends on the bottom row');
@@ -341,22 +362,23 @@ function flyingAnims(t) {
   }
   // Flight: ONE continuous spline — a single animation, no jumps, a
   // genuine loop around the tapped choice button, landing full-size in
-  // the destination slots. Ten-move via the guided button. The button
-  // is the loop waypoint only: the flight ends in the destination
-  // panel, and the burst at the loop is the one neutral set.
+  // the destination slots. Ten-move via the 10 choice button (35+45,
+  // where 10 is offered first; the source is the left side).
+  // The button is the loop waypoint only: the flight ends in the
+  // destination panel, and the burst at the loop is the one neutral set.
   {
-    const t = boot(47, 26, undefined, false), d = t.w.document;
+    const t = boot(35, 45, undefined, false), d = t.w.document;
     await settle(t);
-    const sol = E.solve(47, 26);
-    const btn = d.querySelector('.choice-btn');
-    assert(btn, 'guided choice button renders');
-    assert.equal(Number(btn.dataset.choiceK), 10, 'guided button shows the ten move');
+    const sol = E.solve(35, 45);
+    const btn = Array.from(d.querySelectorAll('.choice-btn')).find(b => b.dataset.choiceK === '10');
+    assert(btn, 'choice button for 10 renders');
+    assert.equal(Number(btn.dataset.choiceK), 10, 'choice button shows the ten move');
     btn.getBoundingClientRect = () => ({
       left: 40, top: 500, width: 95, height: 104,
       right: 135, bottom: 604, x: 40, y: 500, toJSON: () => ({}),
     });
     const tenIds = Array.from(t.w.AdditionLayout.movingIds(sol, 0));
-    const tenNodes = Array.from(d.querySelectorAll('#right-grid .obj'))
+    const tenNodes = Array.from(d.querySelectorAll('#left-grid .obj'))
       .filter(n => tenIds.includes(Number(n.dataset.id)));
     assert.equal(tenNodes.length, 10, 'ten moving nodes before the first move');
     t.anims.length = 0;
@@ -375,7 +397,7 @@ function flyingAnims(t) {
     assert.equal(flyAnims[0].opts.easing, 'linear', 'steady speed along the spline');
     // The button's centre is (87, 552) in the mocked iPhone-portrait
     // rect; the spline must loop it and end in the destination slots.
-    assertSpline(flyAnims[0].kf, 87, 552, destCentre(t, sol, 0, 'left'), 'button ten-move spline');
+    assertSpline(flyAnims[0].kf, 87, 552, destCentre(t, sol, 0, 'right'), 'button ten-move spline');
     // The burst fires as the group reaches the loop, mid-flight.
     assert(await waitForBurst(t), 'button waypoint bursts mid-flight');
     const bursts = Array.from(d.querySelectorAll('.page .burst'));
@@ -384,26 +406,28 @@ function flyingAnims(t) {
     assert(d.querySelector('.page .shockwave'), 'button waypoint has a shockwave ring');
     assert(btn.classList.contains('boom'), 'button booms at the waypoint');
     await settle(t);
-    tenNodes.forEach(n => assert.equal(n.parentElement.id, 'left-grid',
+    tenNodes.forEach(n => assert.equal(n.parentElement.id, 'right-grid',
       'button ten-move arrivals kept their identity'));
-    assert.equal(+d.querySelector('#left-num').textContent, 57);
-    assert.equal(+d.querySelector('#right-num').textContent, 16);
+    assert.equal(+d.querySelector('#left-num').textContent, 25);
+    assert.equal(+d.querySelector('#right-num').textContent, 55);
     checks++; t.close();
   }
-  // One-move via the guided button: the same single spline, and the
-  // one still lands in the next free ones square.
+  // One-move via the 1 choice button (always offered): the same
+  // single spline, and the one still lands in the next free ones
+  // square. The first one-move of the counting path moves the last
+  // source object, id 72.
   {
     const t = boot(47, 26, undefined, false), d = t.w.document;
     await settle(t);
     const sol = E.solve(47, 26);
-    for (let i = 0; i < 2; i++) { d.querySelector('.choice-btn').click(); await settle(t); }
+    const counting = countingSol(sol);
     const btn = d.querySelector('.choice-btn');
-    assert.equal(Number(btn.dataset.choiceK), 1, 'third guided button shows the one move');
+    assert.equal(Number(btn.dataset.choiceK), 1, 'first choice button shows the one move (1 is always offered)');
     btn.getBoundingClientRect = () => ({
       left: 250, top: 600, width: 80, height: 100,
       right: 330, bottom: 700, x: 250, y: 600, toJSON: () => ({}),
     });
-    const oneIds = Array.from(t.w.AdditionLayout.movingIds(sol, 2));
+    const oneIds = Array.from(t.w.AdditionLayout.movingIds(counting, 0));
     assert.deepEqual(oneIds, [72]);
     const oneNode = Array.from(d.querySelectorAll('#right-grid .obj'))
       .find(n => Number(n.dataset.id) === 72);
@@ -416,14 +440,15 @@ function flyingAnims(t) {
     assert.equal(flyAnims[0].opts.duration, 1300, 'one-move spline runs 1300ms');
     // The button centre is (290, 650); the spline loops it and ends
     // in the next free ones square.
-    assertSpline(flyAnims[0].kf, 290, 650, destCentre(t, sol, 2, 'left'), 'button one-move spline');
+    assertSpline(flyAnims[0].kf, 290, 650, destCentre(t, counting, 0, 'left'), 'button one-move spline');
     assert(await waitForBurst(t), 'button waypoint bursts mid-flight');
     const bursts = Array.from(d.querySelectorAll('.page .burst'));
     assert(bursts.some(s => s.textContent === '✨'), 'one-move loop burst is the small neutral set');
     assert(!bursts.some(s => s.textContent === '💥'), 'one-move loop burst has no big smash');
     await settle(t);
     assert.equal(oneNode.parentElement.id, 'left-grid', 'button one-move arrival kept its identity');
-    assert.equal(+d.querySelector('#left-num').textContent, 68);
+    assert.equal(+d.querySelector('#left-num').textContent, 48);
+    assert.equal(+d.querySelector('#right-num').textContent, 25);
     checks++; t.close();
   }
   // Choice-row layout: one centered row of identical rectangular

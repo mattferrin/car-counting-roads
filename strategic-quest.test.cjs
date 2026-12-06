@@ -1,8 +1,8 @@
 /* Strategic Arithmetic (Phase 2) — DOM integration tests for
  * Subtraction Quest only, test-only.
  * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node strategic-quest.test.cjs
- * Covers: strategic gating (Medium/Big strategic, Easy guided,
- * close-number 91-89 Big guided); choice play on 32-27 (offers
+ * Covers: strategic gating (every known level strategic, Easy
+ * included; close-number 91-89 Big guided); choice play on 32-27 (offers
  * {1,2,7,20} under the V5 offer rule, then {1,5,10,20} at 30-25,
  * full path 2→20→5 solves with history
  * [32-27, 30-25, 10-5, 5-0] and every line back-filled =5 bottom-up);
@@ -19,7 +19,8 @@
  * via TOP with history intact, wrong guess locks ? until one move,
  * value-remaining tiers); Super Mystery (numbers/badges/history hidden
  * in place while hidden, peek restores, super solve auto-demos the TOP
- * path); guided Easy regression (old unit path); groupRows unit cases.
+ * path); guided close-number regression (25-23 unit path, button
+ * rebuilds to the next engine move); groupRows unit cases.
  * Offer range is 1–4 (cap 4, no 3-cap, per Matt's correction). */
 'use strict';
 const assert = require('node:assert/strict');
@@ -169,7 +170,7 @@ function groupRows(t, k) {
     checks++;
   }
 
-  // --- Gating: Medium/Big strategic, Easy guided, close-number guided ---
+  // --- Gating: every known level strategic, close-number guided ---
   {
     const t = boot('cars', 32, 27, 'medium'), d = t.d;
     await drive(t);
@@ -192,10 +193,10 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 32, 27, 'easy'), d = t.d;
     await drive(t);
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, 'Easy: exactly one guided button, not eight places');
-    assert.deepEqual(choiceKs(t), [10], 'Easy 32-27: the guided button shows the first engine move (10)');
-    assert(d.querySelector('.choice-btn .choice-badge'), 'guided button carries a badge');
-    assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '10', 'guided badge numeral is the move amount');
+    assert.deepEqual(choiceKs(t), [1, 2, 7, 20], 'Easy 32-27 offers the same {1,2,7,20} as Medium — Easy offers choices too');
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 4, 'Easy: 4 offers render exactly 4 buttons');
+    assert(d.querySelector('.choice-btn .choice-badge'), 'Easy first button carries a badge');
+    assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '1', 'Easy first badge numeral is 1 (the always-offered safe step)');
     noLandmarks(t);
     checks++;
     t.close();
@@ -557,23 +558,34 @@ function groupRows(t, k) {
     t.close();
   }
 
-  // --- Regression: guided Easy plays exactly the old unit path ---
+  // --- Regression: guided close-number plays exactly the old unit path ---
+  // Easy is strategic now, so the guided regression runs on 25-23,
+  // which stays guided through the close-number gate (diff 2,
+  // subtrahend 23). Engine moves [10,10,1,1,1]. This also
+  // regression-tests the guided button rebuild: the single button
+  // must follow the next engine move (10 → 10 → 1), never stick.
   {
-    const t = boot('cars', 17, 12, 'easy'), d = t.d;
+    const t = boot('cars', 25, 23, 'easy'), d = t.d;
     await drive(t);
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, 'Easy keeps exactly one guided button');
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, 'close-number keeps exactly one guided button');
+    assert.deepEqual(choiceKs(t), [10], 'guided button shows the first engine move (10)');
     d.querySelector('.choice-btn').click(); await drive(t);
-    assert.equal(d.querySelector('#left-num').textContent, '7', 'first guided move takes one ten: 17-12 → 7-2');
-    assert.equal(d.querySelector('#right-num').textContent, '2', 'first guided move takes one ten: 17-12 → 7-2');
-    assert.deepEqual(historyEqs(t), ['17 − 12 = ?', '7 − 2 = ?'], 'guided history records the unit move');
-    assert.deepEqual(choiceKs(t), [1], 'guided button rebuilds to the NEXT engine move after a move (was stuck on 10 while the game moved 1)');
+    assert.equal(d.querySelector('#left-num').textContent, '15', 'first guided move takes one ten: 25-23 → 15-13');
+    assert.equal(d.querySelector('#right-num').textContent, '13', 'first guided move takes one ten: 25-23 → 15-13');
+    assert.deepEqual(historyEqs(t), ['25 − 23 = ?', '15 − 13 = ?'], 'guided history records the unit move');
+    assert.deepEqual(choiceKs(t), [10], 'guided button rebuilds to the second ten');
+    d.querySelector('.choice-btn').click(); await drive(t);
+    assert.equal(d.querySelector('#left-num').textContent, '5', 'second guided move takes the last ten: 15-13 → 5-3');
+    assert.equal(d.querySelector('#right-num').textContent, '3', 'second guided move takes the last ten: 15-13 → 5-3');
+    assert.deepEqual(choiceKs(t), [1], 'guided button rebuilds to 1 once the tens are gone (was stuck on 10 while the game moved 1)');
     assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '1', 'guided badge numeral follows the next move');
+    d.querySelector('.choice-btn').click(); await drive(t);
     d.querySelector('.choice-btn').click(); await drive(t);
     d.querySelector('.choice-btn').click();
     await drive(t, 30000, 'complete');
-    assert.equal(t.d.body.dataset.phase, 'complete', 'guided Easy solves by unit moves');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'guided close-number solves by unit moves');
     await sleep(1500);
-    assert.deepEqual(historyEqs(t), ['17 − 12 = 5', '7 − 2 = 5', '6 − 1 = 5', '5 − 0 = 5'], 'guided history is the old unit path');
+    assert.deepEqual(historyEqs(t), ['25 − 23 = 2', '15 − 13 = 2', '5 − 3 = 2', '4 − 2 = 2', '3 − 1 = 2', '2 − 0 = 2'], 'guided history is the old unit path');
     checks++;
     t.close();
   }

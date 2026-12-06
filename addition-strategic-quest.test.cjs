@@ -1,8 +1,8 @@
 /* Strategic Arithmetic (Phase 4) — DOM integration tests for
  * Addition Quest only, test-only.
  * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node addition-strategic-quest.test.cjs
- * Covers: strategic gating (Medium/Big strategic, Easy guided, NO
- * close-number gate — 91+89 Big is strategic); choice play on 35+45
+ * Covers: strategic gating (every known level strategic, Easy
+ * included; NO close-number gate — 91+89 Big is strategic); choice play on 35+45
  * (offers {1,5,10,30} under the V5 offer rule, then {1,5} at 5+75,
  * full path 30→5 solves with history
  * [35+45, 5+75, 0+80] and every line back-filled =80 bottom-up);
@@ -19,7 +19,7 @@
  * via TOP with history intact, wrong guess locks ? until one move,
  * value-remaining tiers); Super Mystery (numbers/badges/history hidden
  * in place while hidden, peek restores, super solve auto-demos the TOP
- * path); guided Easy regression (old unit path); groupRows unit cases.
+ * path); strategic Easy play (47+26, TOP path 3→20→3); groupRows unit cases.
  * Offer range is 1–4 (cap 4). The source is the SMALLER side and the
  * destination the bigger side; the sum is conserved, not a difference. */
 'use strict';
@@ -171,7 +171,7 @@ function groupRows(t, k) {
     checks++;
   }
 
-  // --- Gating: Medium/Big strategic, Easy guided, no close-number gate ---
+  // --- Gating: every known level strategic, no close-number gate ---
   {
     const t = boot('cars', 35, 45, 'medium'), d = t.d;
     await drive(t);
@@ -194,10 +194,10 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 35, 45, 'easy'), d = t.d;
     await drive(t);
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, 'Easy: exactly one guided button, not eight places');
-    assert.deepEqual(choiceKs(t), [10], 'Easy 35+45: the guided button shows the first engine move (10)');
-    assert(d.querySelector('.choice-btn .choice-badge'), 'guided button carries a badge');
-    assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '10', 'guided badge numeral is the move amount');
+    assert.deepEqual(choiceKs(t), [1, 5, 10, 30], 'Easy 35+45 offers the same {1,5,10,30} as Medium — Easy offers choices too');
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 4, 'Easy: 4 offers render exactly 4 buttons');
+    assert(d.querySelector('.choice-btn .choice-badge'), 'Easy first button carries a badge');
+    assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '1', 'Easy first badge numeral is 1 (the always-offered safe step)');
     noLandmarks(t);
     checks++;
     t.close();
@@ -556,20 +556,27 @@ function groupRows(t, k) {
     t.close();
   }
 
-  // --- Regression: guided Easy plays exactly the old unit path ---
+  // --- Strategic Easy play: 47+26, TOP path 3→20→3 solves ---
+  // Easy is strategic now, so the old guided-Easy regression is
+  // replaced by playing the TOP path on Easy.
   {
     const t = boot('cars', 47, 26, 'easy'), d = t.d;
     await drive(t);
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, 'Easy keeps exactly one guided button');
-    d.querySelector('.choice-btn').click(); await drive(t);
-    assert.equal(d.querySelector('#left-num').textContent, '57', 'first guided move takes one ten: 47+26 → 57+16');
-    assert.equal(d.querySelector('#right-num').textContent, '16', 'first guided move takes one ten: 47+26 → 57+16');
-    assert.deepEqual(historyEqs(t), ['47 + 26 = ?', '57 + 16 = ?'], 'guided history records the unit move');
-    for (let i = 0; i < 7; i++) { d.querySelector('.choice-btn').click(); await drive(t); }
+    assert.deepEqual(choiceKs(t), [1, 3, 6, 20], 'Easy 47+26 offers {1,3,6,20}');
+    clickChoice(t, 3); await drive(t);
+    assert.equal(d.querySelector('#left-num').textContent, '50', 'after moving 3, the destination holds 50');
+    assert.equal(d.querySelector('#right-num').textContent, '23', 'after moving 3, the source holds 23');
+    assert.deepEqual(choiceKs(t), [1, 3, 10, 20], 'at 50+23 the offers are {1,3,10,20}');
+    assert.deepEqual(historyEqs(t), ['47 + 26 = ?', '50 + 23 = ?'], 'history is the exact states visited');
+    clickChoice(t, 20); await drive(t);
+    assert.equal(d.querySelector('#left-num').textContent, '70', 'after moving 20, the destination holds 70');
+    assert.equal(d.querySelector('#right-num').textContent, '3', 'after moving 20, the source holds 3');
+    assert.deepEqual(choiceKs(t), [1, 3], 'at 70+3 the offers are {1,3}');
+    clickChoice(t, 3);
     await drive(t, 30000, 'complete');
-    assert.equal(t.d.body.dataset.phase, 'complete', 'guided Easy solves by unit moves');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'Easy 3→20→3 solves');
     await sleep(1500);
-    assert.deepEqual(historyEqs(t), ['47 + 26 = 73', '57 + 16 = 73', '67 + 6 = 73', '68 + 5 = 73', '69 + 4 = 73', '70 + 3 = 73', '71 + 2 = 73', '72 + 1 = 73', '73 + 0 = 73'], 'guided history is the old unit path');
+    assert.deepEqual(historyEqs(t), ['47 + 26 = 73', '50 + 23 = 73', '70 + 3 = 73', '73 + 0 = 73'], 'Easy history back-fills =73');
     checks++;
     t.close();
   }

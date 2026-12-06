@@ -154,10 +154,10 @@ assert.throws(function () { A.selectMoves({ left: 150, right: 150 }); }, /200/, 
 check(A.selectMoves({ left: 180, right: 7 }).offered.length >= 1, true, '180+7 is a valid mid-problem state (destination may hold up to the total)');
 /* No close-number gate for addition: deliberately no isCloseNumberProblem. */
 check(typeof A.isCloseNumberProblem, 'undefined', 'addition exports no isCloseNumberProblem — there is no close-number gate');
-/* --- Level eligibility: Medium/Big only, never gated on the numbers --- */
+/* --- Level eligibility: every known level, never gated on the numbers --- */
 check(A.isStrategicEligible(35, 45, 'medium'), true, '35+45 medium is strategic-eligible');
 check(A.isStrategicEligible(35, 45, 'big'), true, '35+45 big is strategic-eligible');
-check(A.isStrategicEligible(35, 45, 'easy'), false, 'easy is never strategic');
+check(A.isStrategicEligible(35, 45, 'easy'), true, '35+45 easy is strategic-eligible (Easy offers choices too)');
 check(A.isStrategicEligible(89, 91, 'medium'), true, '89+91 medium is strategic-eligible — close numbers are NOT gated in addition');
 check(A.isStrategicEligible(91, 89, 'big'), true, '91+89 big is strategic-eligible — close numbers are NOT gated in addition');
 check(A.isStrategicEligible(2, 3, 'medium'), true, 'tiny problems are eligible on Medium (no number gate)');

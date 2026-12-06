@@ -12,8 +12,8 @@ const {assertNavigation}=require('./ui-contracts.cjs');
  * numbers, the celebration banner sits directly under the equation bar
  * with the only New Mystery button, and the nav (test banner, footer
  * back-home link) is the same as on every other test page — no top
- * game-nav row. Guided mode (the default boot level, Easy) shows
- * exactly one button with the next engine move; a short strategic
+ * game-nav row. Every known level offers the strategic choices (Easy
+ * included — the boot level is easy and plays strategic); a short
  * smoke check at the end boots Medium and checks the offered set.
  */
 const assert = require('node:assert/strict');
@@ -55,7 +55,7 @@ const E=require('./addition-engine');
   assert(!d.querySelector('#move-btn'), 'Move button removed from the DOM');
   assert(!d.querySelector('.move-row'), 'move row removed');
   assert.equal(d.querySelectorAll('.obj.movable').length,0, 'objects carry no tap invite');
-  assert(d.querySelector('#captions').textContent.includes('Tap the button to send one ten'), 'step-0 caption directs the child to the button');
+  assert(d.querySelector('#captions').textContent.includes('Tap a glowing button to move'), 'step-0 caption directs the child to the glowing buttons');
   assert.equal(d.querySelector('#left-size').textContent,'bigger');
   assert.equal(d.querySelector('#right-size').textContent,'smaller');
   // The word matches what it says: "bigger" is big, "smaller" is small.
@@ -73,25 +73,27 @@ const E=require('./addition-engine');
   assertNavigation(d);
   assert.equal(d.querySelectorAll('.eqbar .theme-pill').length,2);
   assert(d.querySelector('.eqbar #sound-toggle'), 'sound toggle in the equation bar');
-  // The choice row: guided mode shows exactly one button, the next
-  // engine move, badge only — no landmark pictures, names or scenery.
+  // The choice row: strategic choices on every level — 47+26 offers
+  // {1,3,6,20}, badge only, no landmark pictures, names or scenery.
+  // The playthrough below drives the TOP path 3→20→3.
+  const played={moves:[3,20,3],states:[{left:47,right:26},{left:50,right:23},{left:70,right:3},{left:73,right:0}]};
+  const choiceBtn=(k)=>[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===k);
   const btns=[...d.querySelectorAll('.choice-btn')];
-  assert.equal(btns.length,1, 'guided: exactly one choice button');
-  assert.equal(Number(btns[0].dataset.choiceK),10, 'guided button shows the first engine move (10)');
+  assert.deepEqual(btns.map(b=>Number(b.dataset.choiceK)),[1,3,6,20], 'strategic: 47+26 offers {1,3,6,20}');
   assert(btns[0].querySelector('.choice-badge'), 'choice button carries a badge');
-  assert.equal(btns[0].querySelector('.choice-num').textContent,'10', 'badge numeral is the move amount');
+  assert.equal(btns[0].querySelector('.choice-num').textContent,'1', 'first badge numeral is 1 (the always-offered safe step)');
   assert.equal(d.querySelectorAll('.landmark').length,0, 'no landmark elements anywhere');
   assert.equal(d.querySelectorAll('#history-list .history-line').length,1, 'history starts with the start line only');
   assert(d.querySelector('#history-list .history-line').textContent.includes('47 + 26'), 'history start line names the problem');
-  for(let i=0;i<sol.moves.length;i++) {
-   const btn=d.querySelector('.choice-btn');
-   assert.equal(Number(btn.dataset.choiceK),sol.moves[i], `guided button shows move ${i} (${sol.moves[i]}) before it is played`);
+  for(let i=0;i<played.moves.length;i++) {
+   const btn=choiceBtn(played.moves[i]);
+   assert(btn, `strategic button shows move ${i} (${played.moves[i]}) before it is played`);
    btn.click(); btn.click(); btn.click(); // rapid triple-tap must equal one move
    d.querySelector('.theme-pill:not([aria-pressed="true"])').click(); d.querySelector('#new-mystery').click();
    assert.equal(d.body.dataset.phase,'moving');
    assert(btn.disabled);assert(d.querySelector('.theme-pill').disabled);
    assert(d.querySelector('.choice-btn').disabled, 'choice buttons locked while a move is in flight');
-   assert.equal(d.querySelectorAll('.obj.speaking').length,sol.moves[i]);
+   assert.equal(d.querySelectorAll('.obj.speaking').length,played.moves[i]);
    // No pre-move amount announcement: nothing is spoken at the moment of
    // the tap — the first spoken fragment comes only after the flight,
    // and it is the new count itself.
@@ -100,18 +102,18 @@ const E=require('./addition-engine');
    await flush();
    assert(t.pending.length>0);
    const WORDS=['zero','one','two','three','four','five','six','seven','eight','nine'];
-   const st1=sol.states[i+1], pv=E.placeValue(st1.left);
-   const expectedLeft = i===sol.moves.length-1 ? 'The answer is'
-     : sol.moves[i]===10 || Math.floor(sol.states[i].left/10)!==Math.floor(st1.left/10)
+   const st1=played.states[i+1], pv=E.placeValue(st1.left);
+   const expectedLeft = i===played.moves.length-1 ? 'The answer is'
+     : played.moves[i]===10 || Math.floor(played.states[i].left/10)!==Math.floor(st1.left/10)
      ? WORDS[pv.tens]+(pv.tens===1?' ten':' tens')
      : WORDS[pv.ones]+(pv.ones===1?' one':' ones');
    assert.equal(t.pending[0].text,expectedLeft);
    if(i===0) assert.equal(t.pending[0].text,'five tens');
    await settle(t);
-   assert.equal(+d.querySelector('#left-num').textContent,sol.states[i+1].left);
-   assert.equal(+d.querySelector('#right-num').textContent,sol.states[i+1].right);
-   assert.equal(d.querySelectorAll('#left-grid .obj').length,sol.states[i+1].left);
-   assert.equal(d.querySelectorAll('#right-grid .obj').length,sol.states[i+1].right);
+   assert.equal(+d.querySelector('#left-num').textContent,played.states[i+1].left);
+   assert.equal(+d.querySelector('#right-num').textContent,played.states[i+1].right);
+   assert.equal(d.querySelectorAll('#left-grid .obj').length,played.states[i+1].left);
+   assert.equal(d.querySelectorAll('#right-grid .obj').length,played.states[i+1].right);
    assert.equal(d.querySelector('#total-badge').textContent,'Total stays the same');
    assert.equal(d.querySelectorAll('#left-grid .obj').length+d.querySelectorAll('#right-grid .obj').length,73);
    // History grows one line per move, in order, with the move noted.
@@ -137,24 +139,24 @@ const E=require('./addition-engine');
  {
   const t=boot(47,26),d=t.w.document;
   await settle(t);
-  const sol=E.solve(47,26);
-  const btn=d.querySelector('.choice-btn');
-  assert(btn, 'choice button exists');
+  const btn=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===3);
+  assert(btn, 'choice button for 3 exists');
   btn.click();
   assert.equal(d.body.dataset.phase,'moving');
   assert(btn.disabled, 'tapped button locks while its move is in flight');
-  assert.equal(d.querySelectorAll('.obj.speaking').length,sol.moves[0]);
+  assert.equal(d.querySelectorAll('.obj.speaking').length,3);
   assert.equal(t.pending.length,0, 'no pre-move amount announcement via button either');
   await settle(t);
-  assert.equal(+d.querySelector('#left-num').textContent,57);
-  assert.equal(+d.querySelector('#right-num').textContent,16);
+  assert.equal(+d.querySelector('#left-num').textContent,50);
+  assert.equal(+d.querySelector('#right-num').textContent,23);
   assert(!d.querySelector('.choice-btn').disabled, 'choice buttons unlock after the move');
-  // A second move keeps the total, and the button now shows the next move.
-  assert.equal(Number(d.querySelector('.choice-btn').dataset.choiceK),10, 'button rebuilds to the next engine move');
-  d.querySelector('.choice-btn').click();
+  // A second move keeps the total, and the offers now include 10 and 20.
+  assert.deepEqual([...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK)),[1,3,10,20], 'offers rebuild to {1,3,10,20} at 50+23');
+  const btn20=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===20);
+  btn20.click();
   await settle(t);
-  assert.equal(+d.querySelector('#left-num').textContent,67);
-  assert.equal(+d.querySelector('#right-num').textContent,6);
+  assert.equal(+d.querySelector('#left-num').textContent,70);
+  assert.equal(+d.querySelector('#right-num').textContent,3);
   checks++; t.close();
  }
  // --- 26+47: the other direction — source left, dest right ---------------
@@ -166,11 +168,11 @@ const E=require('./addition-engine');
   assert.equal(d.querySelector('#right-size').textContent,'bigger');
   assert(d.querySelector('#left-size').classList.contains('smaller'));
   assert(d.querySelector('#right-size').classList.contains('bigger'));
-  for(let i=0;i<sol.moves.length;i++) {
+  for(let i=0;i<26;i++) {
    d.querySelector('.choice-btn').click();
    await settle(t);
-   assert.equal(+d.querySelector('#left-num').textContent,sol.states[i+1].left);
-   assert.equal(+d.querySelector('#right-num').textContent,sol.states[i+1].right);
+   assert.equal(+d.querySelector('#left-num').textContent,26-(i+1));
+   assert.equal(+d.querySelector('#right-num').textContent,47+(i+1));
    checks++;
   }
   assert.equal(d.querySelector('#eq-q').textContent,'73');
@@ -181,12 +183,14 @@ const E=require('./addition-engine');
  {
   const t=boot(30,30),d=t.w.document;
   await settle(t);
-  assert(d.querySelector('#captions').textContent.includes('Same size'));
+  assert(d.querySelector('#captions').textContent.includes('Tap a glowing button to move'), 'strategic intro names the glowing buttons (the Same-size caption is guided-only)');
   assert.equal(d.querySelector('#left-size').textContent,'same size');
   assert.equal(d.querySelector('#right-size').textContent,'same size');
   assert(d.querySelector('#left-size').classList.contains('same'));
   assert(d.querySelector('#right-size').classList.contains('same'));
-  for(let i=0;i<3;i++){d.querySelector('.choice-btn').click();await settle(t);}
+  const finish=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===30);
+  assert(finish, 'equal sides offer FINISH 30');
+  finish.click(); await settle(t);
   assert.equal(d.querySelector('#eq-q').textContent,'60');
   assert.equal(d.querySelectorAll('#right-grid .obj').length,0);
   assert.equal(d.querySelectorAll('#left-grid .obj').length,60);
@@ -237,25 +241,26 @@ const E=require('./addition-engine');
   plain.click(); await flush();
   assert.equal(d.querySelector('#left-num').textContent,'47');
   assert.equal(d.body.dataset.phase,'ready');
-  // Only a choice-button tap moves.
+  // Only a choice-button tap moves (the first button is the
+  // always-offered 1 in strategic mode).
   d.querySelector('.choice-btn').click(); await settle(t);
-  assert.equal(+d.querySelector('#left-num').textContent,57);
-  assert.equal(+d.querySelector('#right-num').textContent,16);
+  assert.equal(+d.querySelector('#left-num').textContent,48);
+  assert.equal(+d.querySelector('#right-num').textContent,25);
   checks++; t.close();
  }
  // --- Theme switch keeps counts ---------------------------------------------
  {
   const t=boot(47,26),d=t.w.document;
   await settle(t);
-  d.querySelector('.choice-btn').click(); await settle(t);
+  const btn3=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===3);
+  btn3.click(); await settle(t);
   d.querySelector('[data-theme="mermaids"]').click(); await flush();
-  assert.equal(+d.querySelector('#left-num').textContent,57);
-  assert.equal(+d.querySelector('#right-num').textContent,16);
-  assert.equal(d.querySelectorAll('#left-grid .obj').length,57);
-  assert.equal(d.querySelectorAll('#right-grid .obj').length,16);
-  // The next move is still a whole ten, found from the layout — the
-  // objects no longer carry a .movable marker.
-  assert.equal(t.w.AdditionLayout.movingIds(E.solve(47,26),1).length,10);
+  assert.equal(+d.querySelector('#left-num').textContent,50);
+  assert.equal(+d.querySelector('#right-num').textContent,23);
+  assert.equal(d.querySelectorAll('#left-grid .obj').length,50);
+  assert.equal(d.querySelectorAll('#right-grid .obj').length,23);
+  // The next moves survive the theme switch — the 20 is still offered.
+  assert.deepEqual([...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK)),[1,3,10,20], 'offers survive the theme switch');
   // Mermaid theme: the button badge uses the mermaid symbol.
   assert(d.querySelector('.choice-btn svg use').getAttribute('href') === '#mermaid-teal', 'mermaid badge icons are the left-side mermaid symbol');
   checks++; t.close();

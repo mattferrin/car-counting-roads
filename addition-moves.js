@@ -350,13 +350,15 @@
   }
 
   /* Level gating lives here so the UI just calls it: strategic mode
-   * only on Medium/Big levels. Easy is never strategic. There is NO
+   * on every known level (Easy included — the default level is
+   * Medium and there is no level UI, so Easy must offer choices
+   * too). There is NO
    * close-number gate for addition (see the header): transfer is the
    * addition strategy on every problem shape, so no problem is gated
    * out of strategic mode on its numbers. No child name is hardcoded
    * anywhere. */
   function isStrategicEligible(a, b, level) {
-    if (level !== 'medium' && level !== 'big') return false;
+    if (level !== 'easy' && level !== 'medium' && level !== 'big') return false;
     if (!isWhole(a) || !isWhole(b) || a < 0 || b < 0) return false;
     if (a > MAX_OPERAND || b > MAX_OPERAND) return false;
     return true;

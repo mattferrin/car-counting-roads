@@ -315,10 +315,12 @@
   }
 
   /* Level gating lives here so the UI just calls it: strategic mode
-   * only on Medium/Big levels, and never on close-number problems.
-   * Easy is never strategic. No child name is hardcoded anywhere. */
+   * on every known level (Easy included — the default level is
+   * Medium and there is no level UI, so Easy must offer choices
+   * too), and never on close-number problems.
+   * No child name is hardcoded anywhere. */
   function isStrategicEligible(a, b, level) {
-    if (level !== 'medium' && level !== 'big') return false;
+    if (level !== 'easy' && level !== 'medium' && level !== 'big') return false;
     return !isCloseNumberProblem(a, b);
   }
 

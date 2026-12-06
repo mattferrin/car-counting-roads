@@ -150,7 +150,7 @@ async function startSuper(t, game) {
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     const { p, answer } = await startSuper(t, 'addition');
-    assert(p.a >= 2 && p.a <= 20 && p.b >= 2 && p.b <= 20, `super uses the same easy difficulty (got ${p.a}+${p.b})`);
+    assert(p.a >= 10 && p.a <= 50 && p.b >= 10 && p.b <= 50, `super uses the same medium difficulty (the default level, got ${p.a}+${p.b})`);
     assert(d.body.classList.contains('super-hidden'), 'body carries super-hidden');
     assert.equal(vis(t, '#left-grid .obj'), 'hidden', 'cars are hidden');
     assert.equal(vis(t, '#left-num'), 'hidden', 'panel numbers are hidden');

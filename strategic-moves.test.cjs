@@ -164,10 +164,10 @@ check(S.isCloseNumberProblem(24, 20), false, '24-20 is NOT close-number (diff 4)
 /* --- Level eligibility --- */
 check(S.isStrategicEligible(32, 27, 'medium'), true, '32-27 medium is strategic-eligible');
 check(S.isStrategicEligible(32, 27, 'big'), true, '32-27 big is strategic-eligible');
-check(S.isStrategicEligible(32, 27, 'easy'), false, 'easy is never strategic');
+check(S.isStrategicEligible(32, 27, 'easy'), true, '32-27 easy is strategic-eligible (Easy offers choices too)');
 check(S.isStrategicEligible(91, 89, 'medium'), false, '91-89 medium is gated out (close number)');
 check(S.isStrategicEligible(91, 89, 'big'), false, '91-89 big is gated out (close number)');
-check(S.isStrategicEligible(9, 6, 'easy'), false, '9-6 easy is never strategic');
+check(S.isStrategicEligible(9, 6, 'easy'), true, '9-6 easy is strategic-eligible');
 check(S.isStrategicEligible(9, 6, 'medium'), true, '9-6 medium is strategic-eligible (small subtrahend, not gated)');
 check(S.isStrategicEligible(32, 27, 'hard'), false, 'unknown level is never strategic');
 

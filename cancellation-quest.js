@@ -60,7 +60,7 @@
   /* ---------- state ---------- */
   var theme = 'cars';
   var themeControl = null;
-  var level = 'easy';
+  var level = 'medium';
   var soundOn = true;
   var solution = null;      // engine result for the current problem
   var stepIndex = 0;        // next move to play
@@ -2155,8 +2155,10 @@
     animating = false;
     solved = false;
     // Strategic mode is decided once per problem and never flips
-    // mid-problem. Easy and close-number problems play exactly as
-    // today (guided, one-unit engine moves).
+    // mid-problem. Every known level offers the strategic choices
+    // (Easy included — there is no level UI, so the default game
+    // must show choices); only close-number problems stay guided,
+    // on the one-unit engine moves.
     strategicMode = STRATEGIC_ENABLED && !!SM && solution.moves.length > 0 &&
       SM.isStrategicEligible(a, b, level);
     originalR = b;
@@ -2265,7 +2267,7 @@
     if (THEMES[t]) theme = t; else theme = read('theme', 'cars');
     if (!THEMES[theme]) theme = 'cars';
     var l = q.get('level');
-    level = E.LEVELS[l] ? l : read('level', 'easy');
+    level = E.LEVELS[l] ? l : read('level', 'medium');
     if (!E.LEVELS[level]) level = 'easy';
     var a = q.has('a') && q.get('a').trim() !== '' ? Number(q.get('a')) : NaN;
     var b = q.has('b') && q.get('b').trim() !== '' ? Number(q.get('b')) : NaN;
