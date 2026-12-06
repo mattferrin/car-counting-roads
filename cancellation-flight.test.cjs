@@ -85,9 +85,13 @@ async function playOneMove(t, a, b, moveIndex) {
   const amount = sol.moves[moveIndex];
   const d = t.w.document;
   const preLeft = ids(t, 'left'), preRight = ids(t, 'right');
-  const expected = amount === 1
-    ? { left: preLeft.slice(-1), right: preRight.slice(-1) }
-    : { left: preLeft.slice(0, amount), right: preRight.slice(0, amount) };
+  // removingIds lives in the jsdom realm: JSON round-trips it into
+  // plain Node arrays before deep-comparing (same as the phase
+  // tables below — deepStrictEqual rejects cross-realm arrays).
+  const expected = JSON.parse(JSON.stringify(t.w.CancellationLayout.removingIds(sol, moveIndex)));
+  // removingIds is the layout's own answer for which objects the
+  // move cancels (bottom group, not the top rows): the picked/flown
+  // group must be exactly those ids, in pre-move display order.
   d.querySelector('.choice-btn').click();
   await flush(); drainSpeech(t); await flush();
   assert.equal(d.body.dataset.phase, 'moving');
@@ -198,6 +202,26 @@ async function playOneMove(t, a, b, moveIndex) {
   t = boot(9, 5);
   await settle(t);
   await playOneMove(t, 9, 5, 0); checks++;
+  t.close();
+  // Bottom-cancel picks, pinned: a 10-cancel on 41-17 flies the
+  // BOTTOM ten per side (left ids 30-39, right ids 0-9), never the
+  // top rows; the following 1-cancel in the ones phase flies the
+  // tail's right-end id per side (left 40, the original one; right
+  // 16). removingIds is the layout's own answer, so the pin is
+  // stated against it directly as well as through the flown group.
+  t = boot(41, 17);
+  await settle(t);
+  {
+    const sol = E.solve(41, 17);
+    assert.deepEqual(JSON.parse(JSON.stringify(t.w.CancellationLayout.removingIds(sol, 0))),
+      { left: [30, 31, 32, 33, 34, 35, 36, 37, 38, 39], right: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+      '41-17 first move cancels the bottom ten per side');
+    assert.deepEqual(JSON.parse(JSON.stringify(t.w.CancellationLayout.removingIds(sol, 1))),
+      { left: [40], right: [16] },
+      '41-17 ones-phase 1-cancel takes the tail right-end id per side');
+  }
+  await playOneMove(t, 41, 17, 0); checks++;
+  await playOneMove(t, 41, 17, 1); checks++;
   t.close();
   // Hundred-move: 100-100 solves in one move, 100 objects per side.
   t = boot(100, 100);

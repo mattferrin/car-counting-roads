@@ -454,7 +454,16 @@
    * objects; N tens are the N rows of ten AFTER any complete
    * hundreds — a hundred already holds ten tens of its own, so the
    * "additional tens" start past it; N ones are the last N single
-   * objects. A "zero tens" names no objects. */
+   * objects. A "zero tens" names no objects. Kept as DOM-order
+   * slicing on purpose (checked Dec 2026 against the bottom-cancel
+   * layout): DOM order is id order is display order, so the slices
+   * name by VALUE, while the rowbands name physical grouping — and
+   * the two diverge exactly once, after a ten breaks: "three tens"
+   * for 31 lights the first 30 ids, two intact tens plus the broken
+   * ten's ten ones (a row of ten), which is value-coherent with the
+   * spoken place value even though that row's band now reads as
+   * ones. The highlight answers "how much is three tens", the band
+   * answers "is this row still one ten" — different questions. */
   function objectsForFrag(grid, frag) {
     var m = frag.match(/^(hundreds|tens|ones)-(\d)$/);
     if (!m) return [];
@@ -757,19 +766,28 @@
       grid.style.height = (layout.rows * rowHeight) + 'px';
       grid.classList.toggle('empty', positions.length === 0);
       // Storybook scene (A★): repaint the backdrop + one band per row
-      // from the current plan, behind the objects. A row holding ten
-      // objects is a ten band, a row holding a few is the ones band,
-      // an empty row is unpainted so the scene shows through. Rebuilt
-      // on every layout so the bands track the rows and counts at
-      // every step. These are <div>/<svg> decoration, never .obj.
-      // A complete hundred also gets one enclosing outline (below).
+      // from the current plan, behind the objects. A row of intact
+      // ten-row members is a ten band; a row holding tail ones is the
+      // ones band even when it holds ten of them (a broken ten's row
+      // is ones now, not an intact ten); an empty row is unpainted so
+      // the scene shows through. Rebuilt on every layout so the bands
+      // track the rows and counts at every step. These are <div>/<svg>
+      // decoration, never .obj. A complete hundred also gets one
+      // enclosing outline (below).
       var deco = grid.querySelectorAll('.scene, .rowband, .hundred-band');
       for (var di = 0; di < deco.length; di++) deco[di].remove();
+      // A row's band comes from the plan's group tags, not its head
+      // count: 'ten' only when every object in the row is an intact
+      // ten-row member.
       var perRow = {};
-      positions.forEach(function (p) { perRow[p.y] = (perRow[p.y] || 0) + 1; });
+      positions.forEach(function (p) {
+        var r = perRow[p.y] || (perRow[p.y] = { count: 0, allTen: true });
+        r.count++;
+        if (p.group !== 'ten') r.allTen = false;
+      });
       var decoHtml = SCENE_SVG[theme];
       for (var ry = 0; ry < layout.rows; ry++) {
-        var bandCls = perRow[ry] === 10 ? 'ten' : perRow[ry] ? 'one' : 'empty';
+        var bandCls = !perRow[ry] ? 'empty' : perRow[ry].allTen ? 'ten' : 'one';
         // A row holding a complete group (a ten) or the ones
         // remainder (a five, complete or in progress) is a group
         // boundary (§8); an empty row is not.
@@ -805,11 +823,32 @@
     });
     return Promise.all(jobs);
   }
+  /* Which objects the current move cancels, from the layout: the
+   * bottom group — the bottom ten row, the bottom hundred, or the
+   * tail's right-end one — never the top rows. CancellationLayout
+   * .removingIds is the single source of truth, in pre-move display
+   * order, and DOM order is id order is display order (buildGrid
+   * creates ids ascending; survivors keep DOM identity), so the ids
+   * map straight onto nodes. Every call site runs inside onChoice
+   * while stepIndex is the current move, so the ids match the move
+   * being played. Falls back to the old DOM-order slicing only if
+   * the layout module is unavailable. */
+  function pickedNodes(grid, amount) {
+    var nodes = $all('.obj', grid);
+    var L = window.CancellationLayout;
+    if (L && typeof L.removingIds === 'function' && solution) {
+      var side = grid === leftGrid ? 'left' : 'right';
+      var ids = L.removingIds(solution, stepIndex)[side];
+      var byId = {};
+      nodes.forEach(function (n) { byId[n.dataset.id] = n; });
+      var picked = [];
+      ids.forEach(function (id) { if (byId[id]) picked.push(byId[id]); });
+      if (picked.length === ids.length) return picked;
+    }
+    return amount === 1 ? nodes.slice(-1) : nodes.slice(0, amount);
+  }
   function selectedObjects(amount) {
-    return [leftGrid, rightGrid].flatMap(function (grid) {
-      var nodes = $all('.obj', grid);
-      return amount === 1 ? nodes.slice(-1) : nodes.slice(0, amount);
-    });
+    return [leftGrid, rightGrid].flatMap(function (grid) { return pickedNodes(grid, amount); });
   }
   function setPhase(value) {
     phase = value; animating = value !== 'ready' && value !== 'complete';
@@ -1396,10 +1435,10 @@
   }
   function liftObjects(grid, amount) {
     var glow = glowFor(amount);
-    var nodes = $all('.obj', grid);
-    // Same picks as selectedObjects: a whole top row for a ten, the whole
-    // top ten rows for a hundred, the last single object for a one.
-    var picked = amount === 1 ? nodes.slice(-1) : nodes.slice(0, amount);
+    // Same picks as selectedObjects: the bottom group for the move —
+    // the bottom ten row, the bottom hundred, or the tail's
+    // right-end one.
+    var picked = pickedNodes(grid, amount);
     if (!picked.length) return null;
     var rects = picked.map(function (n) { return n.getBoundingClientRect(); });
     var left = Math.min.apply(null, rects.map(function (r) { return r.left; }));
@@ -1592,15 +1631,19 @@
     });
   }
   /* The band(s) a decomposition opens, in the left grid before the
-   * lift: the rowband at the picked objects' row (the ten — or the
-   * ones row holding a five — that opens), plus the hundred-band
-   * containing that row when a hundred opens. Rowbands sit in DOM
-   * order, one per row. */
+   * lift: the rowband at the picked group's bottom row — the LAST
+   * picked object, the bottom-most row of the group — (the ten, or
+   * the ones row holding a five, that opens), plus the hundred-band
+   * containing that row when a hundred opens. For a 1-move that
+   * breaks a ten the picked one sits in the bottom ten's row, so
+   * this marks the ten that opens; for a 100-open it marks the
+   * hundred's bottom ten row plus the hundred-band. Rowbands sit in
+   * DOM order, one per row. */
   function openingBandsFor(grid, picked, sizes) {
     var out = [];
     function push(n) { if (n && out.indexOf(n) < 0) out.push(n); }
     var row = null;
-    for (var i = 0; i < picked.length; i++) {
+    for (var i = picked.length - 1; i >= 0; i--) {
       var y = picked[i].dataset ? Number(picked[i].dataset.y) : NaN;
       if (isFinite(y)) { row = y; break; }
     }
@@ -1916,11 +1959,10 @@
       amount);
   }
   /* One side's picked box, before the objects leave: the same picks
-   * as selectedObjects (a whole top row for a ten, the whole top
-   * rows for a hundred, the last single object for a one). */
+   * as selectedObjects (the bottom group for the move — the bottom
+   * ten row, the bottom hundred, or the tail's right-end one). */
   function pickedBox(grid, amount) {
-    var nodes = $all('.obj', grid);
-    var picked = amount === 1 ? nodes.slice(-1) : nodes.slice(0, amount);
+    var picked = pickedNodes(grid, amount);
     if (!picked.length) return { width: 0, height: 0 };
     var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
     picked.forEach(function (n) {
