@@ -161,7 +161,7 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
   let checks = 0;
   await firstTapRace('cancellation', 78, 35, '.choice-btn', 'audio/boy/tens-6.mp3');
   checks++;
-  await firstTapRace('addition', 47, 26, '[data-landmark="volcano"]', 'audio/boy/tens-5.mp3');
+  await firstTapRace('addition', 47, 26, '.choice-btn', 'audio/boy/tens-5.mp3');
   checks++;
 
   // (b) Preload runs at page load and playback shares its fetches: all
@@ -398,7 +398,7 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     assert(css.includes('.voice-wave'), game + ': waveform rule present');
     assert(css.includes('speak-pulse'), game + ': outline pulse present');
     assert(css.includes('--speak-color'), game + ': side-coloured speaking state');
-    assert(css.includes(game === 'cancellation' ? 'body[data-audio="loading"] .choice-row { display: none; }' : 'body[data-audio="loading"] .landmark-strip { display: none; }'), game + ': loading gate hides the destinations');
+    assert(css.includes('body[data-audio="loading"] .choice-row { display: none; }'), game + ': loading gate hides the destinations');
     assert(css.includes('.voice-wave i:nth-child(7)'), game + ': seven-bar waveform');
     assert(css.includes('align-items: center'), game + ': waveform bars centre-anchored');
     assert(css.includes('.equation .q.speaking > .voice-wave'), game + ': answer wave spans the digits inside the pill');
@@ -410,8 +410,8 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     const html = fs.readFileSync(path.join(__dirname, game + '-quest.html'), 'utf8');
     // Cancellation Quest bumped to v31 for the Phase 3 polish
     // (eqbar-stability CSS fix; JS pin follows the single-version rule);
-    // Addition Quest is still v28.
-    const v = game === 'cancellation' ? 31 : 28;
+    // Addition Quest is v29 for the Phase 4 strategic build.
+    const v = game === 'cancellation' ? 31 : 29;
     assert(html.includes(game + '-quest.css?v=' + v), game + ': stylesheet cache-busted');
     assert(html.includes(game + '-quest.js?v=' + v), game + ': script cache-busted');
     checks++;

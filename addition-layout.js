@@ -25,7 +25,16 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  /* Ordered id lists after `step` moves have been played. */
+  /* Ordered id lists after `step` moves have been played. A move of k
+   * takes whole ten-rows first (from the START of the source list,
+   * like the old ten-move) and the rest as single objects from the END
+   * of the source list (like the old one-move): tensPart =
+   * 10*floor(k/10) ids off the top, onesPart = k%10 ids off the
+   * bottom. The tens land at the START of the destination's list
+   * (y = 0, top) and the ones are appended to its ones row — so
+   * k = 1 and k = 10 behave exactly as before, and every other k
+   * (5, 7, 20, 35, 100 — the strategic offers) moves exactly k ids
+   * with no duplication or loss. */
   function orderedLists(solution, step) {
     var left = [], right = [], i;
     for (i = 0; i < solution.a; i++) left.push(i);
@@ -35,31 +44,38 @@
       var amount = solution.moves[k];
       var src = lists[solution.sourceSide];
       var dst = lists[solution.destSide];
-      if (amount === 10) {
-        if (src.length < 10) throw new Error('Invalid surviving identity');
-        var row = src.splice(0, 10);
-        // Insert at the START of the destination's list: the new ten
-        // lands on top of the destination (y = 0) and the rows below
+      if (!amount || amount < 1 || amount > src.length) throw new Error('Invalid surviving identity');
+      var tensPart = 10 * Math.floor(amount / 10);
+      var onesPart = amount - tensPart;
+      if (tensPart > 0) {
+        var row = src.splice(0, tensPart);
+        // Insert at the START of the destination's list: the new tens
+        // land on top of the destination (y = 0) and the rows below
         // slide down one row to make room.
         for (var j = 0; j < row.length; j++) dst.splice(j, 0, row[j]);
-      } else if (amount === 1) {
-        if (src.length < 1) throw new Error('Invalid surviving identity');
-        dst.push(src.pop());
-      } else {
-        throw new Error('Invalid surviving identity');
+      }
+      if (onesPart > 0) {
+        // The last onesPart objects off the source, appended to the
+        // destination's ones row — the old one-move, generalised.
+        var ones = src.splice(src.length - onesPart, onesPart);
+        for (var m = 0; m < ones.length; m++) dst.push(ones[m]);
       }
     }
     return lists;
   }
 
-  /* Ids that move on move index `step` (the next move to play). */
+  /* Ids that move on move index `step` (the next move to play) —
+   * the same tens-first / ones-last split as orderedLists, so the
+   * moving ids are exactly the ids orderedLists removes. */
   function movingIds(solution, step) {
     if (step >= solution.moves.length) return [];
     var lists = orderedLists(solution, step);
     var src = lists[solution.sourceSide];
     var amount = solution.moves[step];
-    if (amount === 10) return src.slice(0, 10);
-    return src.slice(-1);
+    if (!amount || amount < 1 || amount > src.length) return [];
+    var tensPart = 10 * Math.floor(amount / 10);
+    var onesPart = amount - tensPart;
+    return src.slice(0, tensPart).concat(src.slice(src.length - onesPart));
   }
 
   function plan(solution, step) {

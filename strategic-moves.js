@@ -3,16 +3,22 @@
  * Pure deterministic move selection for the Cancellation (Subtraction)
  * Quest. No DOM, no audio, no rendering here. Given a subtraction state
  * { left: L, right: R } (L >= R >= 0, L <= 999), selectMoves() offers
- * only the moves whose resulting state ties for the most round landings
- * (multiples of 10 worth 2 per side, multiples of 5 worth 1 per side;
- * 0 counts as a multiple of 10), drawn from a fixed table of kinds
- * (landmark rounding, place-value components, halving, plain unit
- * groups). The invariant L - R never changes, so when R reaches 0 the
- * left side IS the answer.
+ * every move that is a NAMED STRATEGY (PHASE4-OFFER-RULE.md rule V5,
+ * superseding DESIGN.md §3.2 top-tier-only): a round landing (the
+ * resulting state scores >= 1 on the DESIGN.md §3.1 landmark score:
+ * multiples of 10 worth 2 per side, multiples of 5 worth 1 per side;
+ * 0 counts as a multiple of 10), a whole place-value component
+ * (TENS / HUND, whatever it scores — this is what brings TENS 20 on
+ * 32-27 into the set despite scoring 0), or the safe step of 1, which
+ * is ALWAYS offered whenever a move of 1 is valid (Matt, Dec 5:
+ * "moving 1 should ALWAYS be an option", players are 4 and 6). The
+ * invariant L - R never changes, so when R reaches 0 the left side IS
+ * the answer.
  *
- * Offer range is 1-4 choices (cap 4): offer every top-tier candidate,
- * deduplicated by amount keeping the higher-priority kind, capped at
- * maxChoices (default 4) keeping the highest-priority kinds first,
+ * Offer range is 1-4 choices (cap 4): the kept moves are deduplicated
+ * by amount keeping the higher-priority kind, capped at maxChoices
+ * (default 4) keeping the highest-priority kinds first — except 1,
+ * which takes the last slot and is NEVER the move cut by the cap —
  * then sorted ascending by amount for display.
  *
  * TOP (demo / auto-play move, DECISION.md Fix A, superseding DESIGN.md
@@ -23,8 +29,24 @@
  * the FINISH gate still forbids finishing early to save clicks.
  *
  * FINISH applies iff R <= 5, or L == 2 * R (doubles). When it applies
- * the offer is FINISH alone. A kind whose k equals the whole remainder
- * is finishing in disguise and is never offered outside FINISH.
+ * the offer is FINISH PLUS 1 (V5, overriding the Addition Map's
+ * FINISH-alone recommendation and DESIGN.md R5): a remainder <= 5 with
+ * only "take it all" leaves a 4-year-old no safe step, and the child
+ * who takes 1 just counts down one object and FINISH reappears at the
+ * next state, so nothing is lost. The two coincide only when R == 1,
+ * where the offer is the single move {1}. TOP still plays FINISH, so
+ * demos are unchanged. `finishOnly` in the return value means "FINISH
+ * applies at this state" (the offer is FINISH plus 1 when R > 1), NOT
+ * "FINISH is the only offer" — the old V0 meaning changed with V5.
+ * A kind whose k equals the whole remainder is finishing in disguise
+ * and is never offered outside FINISH.
+ *
+ * Score-0 UNIT/HALF moves stay EXCLUDED (except 1, the safe step, and
+ * FINISH): every offered move is explainable in one clause from the
+ * kind table ("round it down to a ten", "take all the tens", "take
+ * one"). TENS/HUND are the only score-0 kinds admitted, and only
+ * because they are whole place-value components, never arbitrary
+ * groups.
  *
  * Close numbers (DECISION.md Fix B, B2 for this prototype): compensation
  * (add k to both sides to reach a round number) and counting up would
@@ -38,6 +60,17 @@
  * difference <= 3 AND subtrahend >= 20 (see isCloseNumberProblem for
  * why the threshold is 3, not the literal 5 in the DECISION.md example:
  * <= 5 would have gated out the flagship 32 - 27, diff 5).
+ *
+ * NOTE ON DUPLICATION: the score function (sideScore/landmarkScore),
+ * normalizeMaxChoices, and the optimal-length/TOP machinery below are
+ * near-duplicates of the same machinery in addition-moves.js. That is
+ * deliberate, not an oversight: the shared surface is ~40 lines, the
+ * two modules' transition functions differ (subtraction cancels k from
+ * both sides; addition transfers k from a source side that varies per
+ * problem), and a shared helper module would impose a load-order
+ * dependency on both quest HTML files for a saving that small. Each
+ * policy module stays a single self-contained drop-in file. If a third
+ * operation ever needs the same machinery, extract it then.
  *
  * Works in browsers and in Node (for tests):
  *   <script src="strategic-moves.js">  -> window.StrategicMoves
@@ -125,14 +158,30 @@
    * Kept separate from selectMoves so optimalCompletionLength can use
    * it without recursing through TOP selection. Returns
    * { offered, finishOnly }. Offered entries are
-   * { k, kind, next: { left, right }, score }, sorted ascending by k. */
+   * { k, kind, next: { left, right }, score }, sorted ascending by k.
+   *
+   * V5 keep-rule (PHASE4-OFFER-RULE.md §1): keep a candidate iff its
+   * resulting state scores >= 1 (a round landing) OR its kind is a
+   * whole place-value component (TENS/HUND, whatever it scores).
+   * Deduplicate by k keeping the higher-priority kind's label
+   * (candidates are in priority order, so first wins). If no kept move
+   * has k == 1, append { k: 1, kind: UNIT1 } — the safe step, always
+   * present. Then cap at maxChoices by removing the lowest-priority
+   * move with k != 1: 1 takes the last slot and is never cut. (With
+   * maxChoices 1 the single slot is 1's — the degenerate case the UI
+   * never uses, since it always passes 4.) */
   function computeOffered(left, right, maxChoices) {
     if (finishApplies(left, right)) {
-      var next = { left: left - right, right: 0 };
-      return {
-        offered: [{ k: right, kind: 'FINISH', next: next, score: landmarkScore(next.left, next.right) }],
-        finishOnly: true
-      };
+      /* FINISH PLUS 1 (V5): FINISH alone only when R == 1, where the
+       * two coincide. TOP still plays FINISH, so demos are unchanged. */
+      var finishNext = { left: left - right, right: 0 };
+      var finishOffered = [{ k: right, kind: 'FINISH', next: finishNext, score: landmarkScore(finishNext.left, finishNext.right) }];
+      if (right > 1) {
+        var oneNext = { left: left - 1, right: right - 1 };
+        finishOffered.push({ k: 1, kind: 'UNIT1', next: oneNext, score: landmarkScore(oneNext.left, oneNext.right) });
+      }
+      finishOffered.sort(function (a, b) { return a.k - b.k; });
+      return { offered: finishOffered, finishOnly: true };
     }
     var candidates = candidateKinds(left, right);
     var scored = [];
@@ -143,22 +192,33 @@
     }
     /* UNIT1 is always valid when FINISH does not apply (then R > 5, so
      * 1 < R), so the candidate list is never empty here. */
-    var best = -1;
-    for (var m = 0; m < scored.length; m++) if (scored[m].score > best) best = scored[m].score;
-    /* Top tier only, deduplicated by k keeping the higher-priority kind
-     * (candidates are already in priority order, so first wins), capped
-     * at maxChoices keeping the highest-priority kinds first. */
     var seen = {};
-    var topTier = [];
+    var kept = [];
     for (var t = 0; t < scored.length; t++) {
-      if (scored[t].score !== best) continue;
+      if (scored[t].score < 1 && scored[t].kind !== 'TENS' && scored[t].kind !== 'HUND') continue;
       if (seen[scored[t].k]) continue;
       seen[scored[t].k] = true;
-      topTier.push(scored[t]);
-      if (topTier.length >= maxChoices) break;
+      kept.push(scored[t]);
     }
-    topTier.sort(function (a, b) { return a.k - b.k; });
-    return { offered: topTier, finishOnly: false };
+    /* kept is in kind-priority order (scored is). Append 1 if absent. */
+    if (!seen[1]) {
+      var unitNext = { left: left - 1, right: right - 1 };
+      kept.push({ k: 1, kind: 'UNIT1', next: unitNext, score: landmarkScore(unitNext.left, unitNext.right) });
+    }
+    /* Cap: remove the lowest-priority move with k != 1 until the cap
+     * is met. Lowest priority is the end of the priority-ordered list,
+     * skipping 1 (which sits last when appended, or wherever its
+     * higher-priority label put it — hence the scan, not a pop). */
+    while (kept.length > maxChoices) {
+      var cut = -1;
+      for (var u = kept.length - 1; u >= 0; u--) {
+        if (kept[u].k !== 1) { cut = u; break; }
+      }
+      if (cut === -1) break; /* only 1 left; cannot cut below the cap */
+      kept.splice(cut, 1);
+    }
+    kept.sort(function (a, b) { return a.k - b.k; });
+    return { offered: kept, finishOnly: false };
   }
 
   /* Minimum number of offered moves from this state to terminal, via

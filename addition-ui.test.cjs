@@ -4,22 +4,25 @@ const {assertNavigation}=require('./ui-contracts.cjs');
  * Covers the full playthrough in both directions, the exact 47+26 trace,
  * rapid-tap locking, New Mystery gating, theme switching, the equal and
  * zero cases, regrouping in both directions, tapping the source group
- * NOT moving (only a landmark tap moves — there is no Move button and
- * no source tap), captions in tens/ones words only, no pre-move amount
- * announcement, and speech-failure recovery. Also the map: tapping a
- * landmark performs the move, landmarks lock while a move is in flight,
- * the bigger/smaller badge size classes follow the numbers, the
- * celebration banner sits directly under the equation bar with the only
- * New Mystery button, and the nav (test banner, footer back-home link)
- * is the same as on every other test page — no top game-nav row.
+ * NOT moving (only a choice-button tap moves — there is no Move button
+ * and no source tap), captions in tens/ones words only, no pre-move
+ * amount announcement, and speech-failure recovery. Also the choice
+ * row: tapping a choice button performs the move, buttons lock while a
+ * move is in flight, the bigger/smaller badge size classes follow the
+ * numbers, the celebration banner sits directly under the equation bar
+ * with the only New Mystery button, and the nav (test banner, footer
+ * back-home link) is the same as on every other test page — no top
+ * game-nav row. Guided mode (the default boot level, Easy) shows
+ * exactly one button with the next engine move; a short strategic
+ * smoke check at the end boots Medium and checks the offered set.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
-function boot(a,b,mode='speech') {
- const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'addition-quest.html'),'utf8'),{url:`https://example.org/?a=${a}&b=${b}`,runScripts:'outside-only'});
+function boot(a,b,mode='speech',level='easy') {
+ const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'addition-quest.html'),'utf8'),{url:`https://example.org/?a=${a}&b=${b}&level=${level}`,runScripts:'outside-only'});
  const w=dom.window, pending=[],watchdogs=[];
  Object.defineProperty(w.document,'readyState',{value:'complete'});
  w.matchMedia=()=>({matches:true});
@@ -30,7 +33,7 @@ function boot(a,b,mode='speech') {
   w.SpeechSynthesisUtterance=function(text){this.text=text};
   w.speechSynthesis={getVoices:()=>[],cancel:()=>{pending.length=0},speak:u=>{pending.push(u);u.onstart?.()}};
  }
- for(const name of ['addition-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
+ for(const name of ['addition-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
  return {w,pending,watchdogs,close:()=>dom.window.close()};
 }
 async function settle(t, errors=false){
@@ -48,11 +51,11 @@ const E=require('./addition-engine');
   await settle(t);
   const sol=E.solve(47,26);
   assert.equal(d.querySelector('#total-badge').textContent,'Total stays the same');
-  // No Move button anywhere: landmarks are the only move trigger.
+  // No Move button anywhere: choice buttons are the only move trigger.
   assert(!d.querySelector('#move-btn'), 'Move button removed from the DOM');
   assert(!d.querySelector('.move-row'), 'move row removed');
   assert.equal(d.querySelectorAll('.obj.movable').length,0, 'objects carry no tap invite');
-  assert(d.querySelector('#captions').textContent.includes('Tap a place on the map'), 'step-0 caption directs the child to a landmark');
+  assert(d.querySelector('#captions').textContent.includes('Tap the button to send one ten'), 'step-0 caption directs the child to the button');
   assert.equal(d.querySelector('#left-size').textContent,'bigger');
   assert.equal(d.querySelector('#right-size').textContent,'smaller');
   // The word matches what it says: "bigger" is big, "smaller" is small.
@@ -70,18 +73,24 @@ const E=require('./addition-engine');
   assertNavigation(d);
   assert.equal(d.querySelectorAll('.eqbar .theme-pill').length,2);
   assert(d.querySelector('.eqbar #sound-toggle'), 'sound toggle in the equation bar');
-  // The map: eight landmarks, cars theme, in page order — four above
-  // the panels, four below.
-  const lms=[...d.querySelectorAll('.landmark')];
-  assert.equal(lms.length,8);
-  assert.deepEqual(lms.map(b=>b.querySelector('.name').textContent),['Castle','Magic Tree','Sunny Hill','Race Track','Volcano','Car Wash','Gas Station','Bridge']);
+  // The choice row: guided mode shows exactly one button, the next
+  // engine move, badge only — no landmark pictures, names or scenery.
+  const btns=[...d.querySelectorAll('.choice-btn')];
+  assert.equal(btns.length,1, 'guided: exactly one choice button');
+  assert.equal(Number(btns[0].dataset.choiceK),10, 'guided button shows the first engine move (10)');
+  assert(btns[0].querySelector('.choice-badge'), 'choice button carries a badge');
+  assert.equal(btns[0].querySelector('.choice-num').textContent,'10', 'badge numeral is the move amount');
+  assert.equal(d.querySelectorAll('.landmark').length,0, 'no landmark elements anywhere');
+  assert.equal(d.querySelectorAll('#history-list .history-line').length,1, 'history starts with the start line only');
+  assert(d.querySelector('#history-list .history-line').textContent.includes('47 + 26'), 'history start line names the problem');
   for(let i=0;i<sol.moves.length;i++) {
-   const lm=d.querySelector('[data-landmark="volcano"]');
-   lm.click(); lm.click(); lm.click(); // rapid triple-tap must equal one move
+   const btn=d.querySelector('.choice-btn');
+   assert.equal(Number(btn.dataset.choiceK),sol.moves[i], `guided button shows move ${i} (${sol.moves[i]}) before it is played`);
+   btn.click(); btn.click(); btn.click(); // rapid triple-tap must equal one move
    d.querySelector('.theme-pill:not([aria-pressed="true"])').click(); d.querySelector('#new-mystery').click();
    assert.equal(d.body.dataset.phase,'moving');
-   assert(lm.disabled);assert(d.querySelector('.theme-pill').disabled);
-   assert(d.querySelector('.landmark').disabled, 'landmarks locked while a move is in flight');
+   assert(btn.disabled);assert(d.querySelector('.theme-pill').disabled);
+   assert(d.querySelector('.choice-btn').disabled, 'choice buttons locked while a move is in flight');
    assert.equal(d.querySelectorAll('.obj.speaking').length,sol.moves[i]);
    // No pre-move amount announcement: nothing is spoken at the moment of
    // the tap — the first spoken fragment comes only after the flight,
@@ -105,6 +114,8 @@ const E=require('./addition-engine');
    assert.equal(d.querySelectorAll('#right-grid .obj').length,sol.states[i+1].right);
    assert.equal(d.querySelector('#total-badge').textContent,'Total stays the same');
    assert.equal(d.querySelectorAll('#left-grid .obj').length+d.querySelectorAll('#right-grid .obj').length,73);
+   // History grows one line per move, in order, with the move noted.
+   assert.equal(d.querySelectorAll('#history-list .history-line').length,i+2, 'history grows one line per move');
    // Captions are tens/ones words only — no fused number names.
    const cap=d.querySelector('#captions').textContent;
    assert(!/forty|fifty|sixty|seventy|eighty|ninety|twenty|thirty|eleven|twelve/.test(cap),`fused number word in captions: ${cap}`);
@@ -122,24 +133,25 @@ const E=require('./addition-engine');
   assert.equal(d.querySelector('#moved-tally').textContent,'Moved over: 2 tens · 6 ones');
   t.close();
  }
- // --- Tapping a landmark IS the move: 47+26 via the Volcano ------------
+ // --- Tapping a choice button IS the move: 47+26 via the button ------------
  {
   const t=boot(47,26),d=t.w.document;
   await settle(t);
   const sol=E.solve(47,26);
-  const volc=d.querySelector('[data-landmark="volcano"]');
-  assert(volc, 'Volcano landmark exists');
-  volc.click();
+  const btn=d.querySelector('.choice-btn');
+  assert(btn, 'choice button exists');
+  btn.click();
   assert.equal(d.body.dataset.phase,'moving');
-  assert(volc.disabled, 'tapped landmark locks while its move is in flight');
+  assert(btn.disabled, 'tapped button locks while its move is in flight');
   assert.equal(d.querySelectorAll('.obj.speaking').length,sol.moves[0]);
-  assert.equal(t.pending.length,0, 'no pre-move amount announcement via landmark either');
+  assert.equal(t.pending.length,0, 'no pre-move amount announcement via button either');
   await settle(t);
   assert.equal(+d.querySelector('#left-num').textContent,57);
   assert.equal(+d.querySelector('#right-num').textContent,16);
-  assert(!volc.disabled, 'landmarks unlock after the move');
-  // A second move via a different landmark keeps the total.
-  d.querySelector('[data-landmark="castle"]').click();
+  assert(!d.querySelector('.choice-btn').disabled, 'choice buttons unlock after the move');
+  // A second move keeps the total, and the button now shows the next move.
+  assert.equal(Number(d.querySelector('.choice-btn').dataset.choiceK),10, 'button rebuilds to the next engine move');
+  d.querySelector('.choice-btn').click();
   await settle(t);
   assert.equal(+d.querySelector('#left-num').textContent,67);
   assert.equal(+d.querySelector('#right-num').textContent,6);
@@ -155,7 +167,7 @@ const E=require('./addition-engine');
   assert(d.querySelector('#left-size').classList.contains('smaller'));
   assert(d.querySelector('#right-size').classList.contains('bigger'));
   for(let i=0;i<sol.moves.length;i++) {
-   d.querySelector('[data-landmark="volcano"]').click();
+   d.querySelector('.choice-btn').click();
    await settle(t);
    assert.equal(+d.querySelector('#left-num').textContent,sol.states[i+1].left);
    assert.equal(+d.querySelector('#right-num').textContent,sol.states[i+1].right);
@@ -174,7 +186,7 @@ const E=require('./addition-engine');
   assert.equal(d.querySelector('#right-size').textContent,'same size');
   assert(d.querySelector('#left-size').classList.contains('same'));
   assert(d.querySelector('#right-size').classList.contains('same'));
-  for(let i=0;i<3;i++){d.querySelector('[data-landmark="volcano"]').click();await settle(t);}
+  for(let i=0;i<3;i++){d.querySelector('.choice-btn').click();await settle(t);}
   assert.equal(d.querySelector('#eq-q').textContent,'60');
   assert.equal(d.querySelectorAll('#right-grid .obj').length,0);
   assert.equal(d.querySelectorAll('#left-grid .obj').length,60);
@@ -194,7 +206,7 @@ const E=require('./addition-engine');
   const t=boot(a,b),d=t.w.document;
   await settle(t);
   const sol=E.solve(a,b);
-  d.querySelector('[data-landmark="volcano"]').click(); await flush();
+  d.querySelector('.choice-btn').click(); await flush();
   // The regrouping move names the destination's full new value (first
   // for 69+4 where the destination is left, second for 4+69 — the second
   // phrase only queues once the first finishes, so drive it).
@@ -204,15 +216,15 @@ const E=require('./addition-engine');
   seen.push(...t.pending.map(u=>u.text));
   assert(seen.includes('seven tens'), 'regroup names seven tens, heard: '+seen.join(', '));
   await settle(t);
-  for(let i=1;i<sol.moves.length;i++){d.querySelector('[data-landmark="volcano"]').click();await settle(t);}
+  for(let i=1;i<sol.moves.length;i++){d.querySelector('.choice-btn').click();await settle(t);}
   assert.equal(d.querySelector('#eq-q').textContent,'73');
   checks++; t.close();
  }
- // --- Tapping the source group does NOT move; only a landmark moves -------
+ // --- Tapping the source group does NOT move; only a button moves -------
  {
   const t=boot(47,26),d=t.w.document;
   await settle(t);
-  // No tap invite on the objects at all — the landmarks carry it.
+  // No tap invite on the objects at all — the choice buttons carry it.
   assert.equal(d.querySelectorAll('.obj.movable').length,0);
   const srcObj=d.querySelector('#right-grid .obj');
   assert(srcObj, 'a source object exists to tap');
@@ -225,8 +237,8 @@ const E=require('./addition-engine');
   plain.click(); await flush();
   assert.equal(d.querySelector('#left-num').textContent,'47');
   assert.equal(d.body.dataset.phase,'ready');
-  // Only a landmark tap moves.
-  d.querySelector('[data-landmark="volcano"]').click(); await settle(t);
+  // Only a choice-button tap moves.
+  d.querySelector('.choice-btn').click(); await settle(t);
   assert.equal(+d.querySelector('#left-num').textContent,57);
   assert.equal(+d.querySelector('#right-num').textContent,16);
   checks++; t.close();
@@ -235,7 +247,7 @@ const E=require('./addition-engine');
  {
   const t=boot(47,26),d=t.w.document;
   await settle(t);
-  d.querySelector('[data-landmark="volcano"]').click(); await settle(t);
+  d.querySelector('.choice-btn').click(); await settle(t);
   d.querySelector('[data-theme="mermaids"]').click(); await flush();
   assert.equal(+d.querySelector('#left-num').textContent,57);
   assert.equal(+d.querySelector('#right-num').textContent,16);
@@ -244,21 +256,35 @@ const E=require('./addition-engine');
   // The next move is still a whole ten, found from the layout — the
   // objects no longer carry a .movable marker.
   assert.equal(t.w.AdditionLayout.movingIds(E.solve(47,26),1).length,10);
-  // Mermaid map: same eight places, mermaid names, same page order.
-  const mlms=[...d.querySelectorAll('.landmark')];
-  assert.equal(mlms.length,8);
-  assert.deepEqual(mlms.map(b=>b.querySelector('.name').textContent),['Palace','Whirlpool','Turtle Rock','Dolphin Cove','Coral Reef','Giant Shell','Shipwreck','Treasure Chest']);
+  // Mermaid theme: the button badge uses the mermaid symbol.
+  assert(d.querySelector('.choice-btn svg use').getAttribute('href') === '#mermaid-teal', 'mermaid badge icons are the left-side mermaid symbol');
   checks++; t.close();
  }
  // --- Speech-failure recovery (mirror of Cancellation Quest) -----------------
  for(const failure of ['error','mute','timeout','unsupported']) {
   const t=boot(9,5,failure),d=t.w.document;
-  d.querySelector('.landmark').click();await flush();
+  d.querySelector('.choice-btn').click();await flush();
   if(failure==='mute')d.querySelector('#sound-toggle').click();
   if(failure==='timeout') { t.watchdogs[0](); await flush(); }
   await settle(t,failure==='error');
-  assert.equal(d.querySelector('#left-num').textContent,'10');assert(!d.querySelector('.landmark').disabled);
+  assert.equal(d.querySelector('#left-num').textContent,'10');assert(!d.querySelector('.choice-btn').disabled);
   t.close(); checks++;
  }
- console.log(`UI: ${checks} move/recovery cases passed; both directions, exact traces, rapid taps, gating, theme, equal/zero/regroup cases, landmark-only moves, source-tap does nothing, captions and failures verified.`);
+ // --- Strategic smoke: Medium 35+45 offers {1,5,10,30}; 30 solves in two ---
+ {
+  const t=boot(35,45,'speech','medium'),d=t.w.document;
+  await settle(t);
+  const ks=[...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK));
+  assert.deepEqual(ks,[1,5,10,30], 'Medium 35+45 offers {1,5,10,30}');
+  assert(d.querySelector('#captions').textContent.includes('glowing button'), 'strategic intro names the glowing buttons');
+  d.querySelector('.choice-btn[data-choice-k="30"]').click(); await settle(t);
+  assert.equal(d.querySelector('#left-num').textContent,'5', 'taking 30 leaves 5 on the source');
+  assert.equal(d.querySelector('#right-num').textContent,'75', 'taking 30 reaches 75 on the destination');
+  assert.deepEqual([...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK)),[1,5], 'at 5+75 the finish offers FINISH plus 1');
+  d.querySelector('.choice-btn[data-choice-k="5"]').click(); await settle(t);
+  assert.equal(d.body.dataset.phase,'complete', '30 then 5 solves 35+45');
+  assert.equal(d.querySelector('#eq-q').textContent,'80');
+  checks++; t.close();
+ }
+ console.log(`UI: ${checks} move/recovery cases passed; both directions, exact traces, rapid taps, gating, theme, equal/zero/regroup cases, choice-button-only moves, source-tap does nothing, captions and failures verified.`);
 })().catch(e=>{console.error(e);process.exitCode=1});

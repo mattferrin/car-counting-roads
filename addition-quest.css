@@ -1,5 +1,5 @@
 /* Addition Quest — styles.
- * Mobile-first (iPhone), centred column on larger screens. Local assets only: CSS scenery, SVG characters and landmark illustrations.
+ * Mobile-first (iPhone), centred column on larger screens. Local assets only: CSS scenery and SVG characters.
  * Two worlds share the layout; body[data-theme="cars"|"mermaids"] swaps
  * the palette and scenery. The maths layout never changes.
  * Sibling of Cancellation Quest: same palette, grid and effects.
@@ -35,18 +35,16 @@ body[data-theme="mermaids"] { background: linear-gradient(180deg,#0a6d99 0%,#1a8
 button { font-family: inherit; }
 button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outline-offset: 2px; }
 
-/* The page is the burst host: waypoint bursts can fire at a landmark
- * in either of the two landmark strips, so they are positioned against
- * the page, not one strip. */
+/* The page is the burst host: waypoint bursts can fire at the tapped
+ * choice button, so they are positioned against the page. */
 .page { max-width: 600px; margin: 0 auto; padding: 6px 12px 40px; position: relative; }
 
 /* ---- Equation bar (NOT sticky — layout fix, Defect 1) ----
  * It used to stick to the top of the viewport, and at max scroll the
- * ~120px bar sat on top of the above-strip (strip at 64–121 behind
- * the 0–120 bar): only a sliver of the landmark buttons peeked out
- * and Palace/Whirlpool/Turtle Rock/Dolphin Cove were un-tappable
- * until scrolled back up. Static: the bar scrolls away with the
- * page, so the landmarks are never covered at any scroll position.
+ * ~120px bar sat on top of the choice row below it: only a sliver of
+ * the choice buttons peeked out and they were un-tappable until
+ * scrolled back up. Static: the bar scrolls away with the page, so
+ * the choices are never covered at any scroll position.
  * The bar is also slimmed (smaller equation/pills, no world-line
  * margin) to buy back vertical room for the caption below. */
 .eqbar {
@@ -58,9 +56,10 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
   text-align: center;
 }
 /* At solved the celebration banner carries the moment, so the
- * world-line hides and the equation + answer get those 14px. */
-.page:has(#celebrate-banner.show) .eqbar .world-line { display: none; }
-.page:has(#celebrate-banner.show) .eqbar { padding: 4px 12px; }
+ * world-line goes invisible — but its space is reserved, so nothing
+ * inside the card moves at solve. The padding stays constant for the
+ * same reason. */
+.page:has(#celebrate-banner.show) .eqbar .world-line { visibility: hidden; }
 .eqbar .world-line { font-size: 12px; color: var(--soft-ink); font-weight: 700; margin: 0 0 6px; }
 .equation {
   font-size: clamp(28px, 8vw, 38px);
@@ -70,9 +69,13 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
 }
 .equation .op { color: var(--soft-ink); font-weight: 700; }
 .equation .q {
-  min-width: 1.1em; display: inline-block; text-align: center;
-  color: #b98a00; background: #fff7d6; border: 2px dashed #e8c53a; border-radius: 12px;
-  padding: 0 .12em;
+  /* The box is the same size in every state — 3px border, 2px padding,
+   * 1.5em min-width — so gaining or losing .predictable (every move,
+   * while animating) changes only colours, never the layout: the
+   * equation card keeps its height and nothing below it moves. */
+  min-width: 1.5em; display: inline-block; text-align: center;
+  color: #b98a00; background: #fff7d6; border: 3px dashed #e8c53a; border-radius: 12px;
+  padding: 2px .18em;
 }
 .equation .q.revealed { border-style: solid; background: #fff1a8; animation: answer-pop .7s ease; }
 .d-hun { color: var(--huns); } .d-tens { color: var(--tens); } .d-ones { color: var(--ones); }
@@ -153,57 +156,49 @@ body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 1
 .flying.glow-one { box-shadow: 0 0 0 3px var(--ones), 0 0 22px rgba(232, 113, 10, .55); }
 .flying.glow-hun { box-shadow: 0 0 0 3px var(--huns), 0 0 22px rgba(124, 77, 255, .55); }
 
-/* ---- Two compact landmark strips, one above and one below the panels ----
- * Compactness is the point: the landmarks sit in two tight rows hugging
- * the panels — four above, four below — instead of scattered around the
- * page. Each strip is a flex row, so the four landmarks share the width
- * evenly and nothing wraps awkwardly on iPhone portrait; the cards are
- * small (34px art, 11px name) so the row stays short. The sky strip
- * above the equation bar is gone (round 4). The landmarks are the only
- * move trigger: they nudge on the first move, and the child taps one to
- * send the cars there. Above is sky, below is grass (sea floor for
- * mermaids). */
-.landmark-strip {
-  display: flex; gap: 6px; margin-top: 6px; background: transparent;
-  box-shadow: none; padding: 2px;
+/* ---- One centered choice row, directly under the equation card ----
+ * One row, 1–4 identical rectangular buttons on one baseline, above
+ * the panels. The row keeps a fixed 96px height at every count, so
+ * 1↔4 never moves it; buttons appear/disappear inside it and the
+ * group recenters symmetrically. No landmark pictures, names or
+ * scenery anywhere — the badge (numeral + grouped icons) is the
+ * whole choice. Buttons shrink to 78px at a 360px viewport
+ * (flex-basis 84px); below 340px the row wraps 2+2.
+ * Mechanics are untouched: the flight code reads each button's rect
+ * at tap time, so it is position-agnostic. */
+.choice-row {
+  display: flex; justify-content: center; gap: 8px; height: 96px; margin-top: 8px;
 }
-/* While the voices load, the places are not on the page at all: nothing
+/* While the voices load, the choices are not on the page at all: nothing
  * to tap until audio is ready (see startPreloadGate in the quest JS). */
-body[data-audio="loading"] .landmark-strip { display: none; }
-.above-strip {
-  background: transparent;
+body[data-audio="loading"] .choice-row { display: none; }
+.choice-btn {
+  flex: 0 1 84px; height: 96px; min-width: 0;
+  background: #fff; border: 3px solid #f2b705; border-radius: 16px;
+  box-shadow: 0 0 0 3px #fff, 0 0 16px 5px rgba(242, 183, 5, .8);
+  cursor: pointer; padding: 4px 2px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  animation: choice-glow 2.4s ease-in-out infinite;
 }
-body[data-theme="mermaids"] .above-strip {
-  background: transparent;
+.choice-btn:active { transform: scale(.94); }
+.choice-btn:disabled { opacity: .55; cursor: default; }
+/* The collision thump: the tapped button booms at the burst. */
+.choice-btn.boom { animation: choice-boom .5s ease; }
+/* The step-0 nudge lives on the row, not the buttons: the row is what
+ * invites the first tap, and it never moves. */
+.choice-row.nudge { animation: nudge 1.2s ease-in-out infinite; }
+/* Glow-only pulse, no transform: the buttons never change size, so
+ * they stay tappable and stable (the old scale pulse broke
+ * Playwright actionability and made four buttons jitter at once). */
+@keyframes choice-glow {
+  0%, 100% { box-shadow: 0 0 0 3px #fff, 0 0 16px 5px rgba(242, 183, 5, .8); }
+  50% { box-shadow: 0 0 0 3px #fff, 0 0 24px 9px rgba(242, 183, 5, .95); }
 }
-.below-strip {
-  background: transparent;
+@keyframes choice-boom { 0% { transform: scale(1); } 30% { transform: scale(1.22) rotate(-3deg); } 60% { transform: scale(1.1) rotate(2deg); } 100% { transform: scale(1); } }
+@media (max-width: 340px) {
+  /* Below 340px the row wraps to a centered 2+2 and grows to hold it. */
+  .choice-row { flex-wrap: wrap; height: auto; }
 }
-body[data-theme="mermaids"] .below-strip {
-  background: transparent;
-}
-.landmark {
-  flex: 1 1 0; min-width: 0; z-index: 4;
-  background: rgba(255, 255, 255, .92); border: 3px solid #fff; border-radius: 16px;
-  box-shadow: var(--shadow); cursor: pointer; padding: 2px 2px 3px;
-  display: flex; flex-direction: column; align-items: center; gap: 1px;
-  transition: transform .15s ease;
-}
-.landmark:active { transform: scale(.94); }
-.landmark:disabled { opacity: .55; cursor: default; }
-/* Defect 6: at solved every landmark sits at .55 permanently, so the
- * landmark area looks washed-out at the celebration moment. When the
- * banner is showing, the problem is solved — restore full opacity
- * there and signal "locked" only with muted colour (the buttons stay
- * disabled, cursor default). Mid-move the banner is hidden, so the
- * .55 dim still reads as "busy, wait" while a move is in flight. */
-#celebrate-banner.show ~ main .landmark:disabled { opacity: 1; filter: saturate(.7); }
-.landmark .art { font-size: 28px; line-height: 1; }
-.landmark .name { font-size: 10px; font-weight: 800; line-height: 1.15; text-align: center; }
-.landmark .hint { display: none; font-size: 10px; color: var(--soft-ink); font-weight: 600; line-height: 1.1; text-align: center; }
-.landmark.nudge { animation: nudge 1.2s ease-in-out infinite; }
-.landmark.busy { animation: landmark-joy .6s ease; }
-.landmark.boom { animation: landmark-boom .5s ease; }
 
 /* Next-move + caption */
 .nextmove { text-align: center; margin: 6px 0 0; }
@@ -314,8 +309,6 @@ body[data-theme="mermaids"] .below-strip {
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 @keyframes drift { 0%, 100% { transform: translateY(0) translateX(0); } 50% { transform: translateY(-9px) translateX(6px); } }
 @keyframes nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
-@keyframes landmark-joy { 0% { transform: scale(1); } 35% { transform: scale(1.12) rotate(-2deg); } 70% { transform: scale(1.06) rotate(2deg); } 100% { transform: scale(1); } }
-@keyframes landmark-boom { 0% { transform: scale(1); } 30% { transform: scale(1.22) rotate(-3deg); } 60% { transform: scale(1.1) rotate(2deg); } 100% { transform: scale(1); } }
 @keyframes digit-flash { 0% { background: #fff1a8; border-radius: 8px; } 100% { background: transparent; } }
 @keyframes answer-pop { 0% { transform: scale(.4); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
 @keyframes star-fall { 0% { transform: translateY(-20px) scale(.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(46vh) scale(1.15) rotate(140deg); opacity: 0; } }
@@ -324,11 +317,6 @@ body[data-theme="mermaids"] .below-strip {
   * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .equation .q.predictable::after { animation: none; }
 }
-@media (min-width: 520px) {
-  /* Landmark widths are flex-driven now; only the art grows. */
-  .landmark .art { font-size: 42px; }
-}
-
 /* Shared, unboxed ten-column pools. No reconstruction between moves. */
 .grid { display: block; position: relative; min-height: 30px; }
 .grid > .obj { position: absolute; left: 0; top: 0; padding: 0 1px; z-index: 2; }
@@ -450,7 +438,7 @@ button:disabled { cursor: default; }
  * footer now, so nothing crowds the equation and the top strip. There
  * is no .game-nav rule at all. */
 
-/* The Move button is gone (round 3): landmarks are the only move
+/* The Move button is gone (round 3): choice buttons are the only move
  * trigger, so there is no .move-row / .move-btn rule at all. */
 .total-badge {
   text-align: center; font-size: 15px; font-weight: 800; color: var(--ink);
@@ -459,9 +447,9 @@ button:disabled { cursor: default; }
 }
 .moved { text-align: center; font-size: 14px; font-weight: 700; color: var(--soft-ink); margin: 2px 0 0; }
 main { text-align: center; }
-.quantities, .landmark-strip, .caption-bar, .parents, .celebrate-banner { text-align: left; }
+.quantities, .choice-row, .caption-bar, .parents, .celebrate-banner { text-align: left; }
 /* The objects themselves are no longer a tap target (round 3): the
- * landmarks carry the only move invite, with their nudge. There is no
+ * choice buttons carry the only move invite, with their nudge. There is no
  * .movable class anywhere now — and no transform animation may ever
  * apply to a positioned .obj again (a transform animation overrides
  * the inline translate() that positions each object, collapsing every
@@ -478,8 +466,8 @@ main { text-align: center; }
  * above it while the child types — nothing in the game shifts, the
  * sheet simply covers the lower half while the game is paused. */
 .equation .q.predictable {
-  cursor: pointer; position: relative; min-width: 1.5em; padding: 2px .18em;
-  border: 3px solid #f2b705; background: #ffe066; color: #7a5200;
+  cursor: pointer; position: relative;
+  border-style: solid; border-color: #f2b705; background: #ffe066; color: #7a5200;
   box-shadow: 0 0 0 3px #fff, 0 0 16px 5px rgba(242, 183, 5, .8);
   animation: q-bounce 2s ease-in-out infinite;
 }
@@ -582,7 +570,7 @@ main { text-align: center; }
  * at a glance. While a Super Mystery runs, the body carries
  * .super-hidden and NOTHING countable may show: the objects, the big
  * panel numbers, the tens/ones captions, the bigger/smaller badges
- * and the landmark strips all go visibility:hidden — layout is kept,
+ * and the choice row all go visibility:hidden — layout is kept,
  * so revealing them shifts nothing. The peek banner is the visible
  * help while they hide; the keypad's close button becomes Peek too.
  * The keypad feedback line carries a wrong super guess in words
@@ -654,7 +642,8 @@ main { text-align: center; }
 body.super-hidden .grid .obj { visibility: hidden; }
 body.super-hidden .bignum, body.super-hidden .caption { visibility: hidden; }
 body.super-hidden .side .who .size-badge { visibility: hidden; }
-body.super-hidden .landmark-strip { visibility: hidden; }
+body.super-hidden .choice-row { visibility: hidden; }
+body.super-hidden .history .h-num, body.super-hidden .history .h-ans, body.super-hidden .history .history-note, body.super-hidden .history .history-star { visibility: hidden; }
 body.super-hidden .guess-invite { visibility: hidden; }
 /* ---- Super Mystery treasure chest ----
  * The chest gives the "treasure" the game already talks about a body
@@ -714,3 +703,56 @@ body.super-hidden .guess-invite { visibility: hidden; }
 .super-flash[hidden] { display: none; }
 .super-flash.go { animation: super-flash-fade .9s ease-out forwards; }
 @keyframes super-flash-fade { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---- Strategic Arithmetic (Phase 4) ----
+ * Choice buttons carry a badge: a big numeral plus the same cars /
+ * mermaids grouped in the easiest-to-read form (groupRows in the
+ * quest JS: rows as equal as possible, bigger row(s) on top; ten
+ * blocks past 30). The numeral is 20px — it carries the exact count
+ * and was the smallest text on the page. Icon rows fit a 62px budget
+ * (badgeIconPx in the quest JS: gap 3px, 2px at >= 8 icons).
+ * The equation history lives INSIDE the equation card, directly below
+ * the equation: one place to look. Collapsed to the newest line,
+ * expandable into its own scroll box; the toggle row is always
+ * rendered (invisible at one line, never removed), so the card never
+ * grows and the toggle never moves. In Super Mystery the choice row
+ * and history numbers hide in place with everything else (tags stay
+ * visible, so the line count shows but no value leaks); the history
+ * star hides too, so a guessed-here star can never leak a guess. */
+.choice-badge { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.choice-num {
+  font-size: 20px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums;
+  color: #7a5200; background: #fff7d6; border: 1.5px solid #e8c53a; border-radius: 8px; padding: 0 8px;
+}
+.badge-row { display: flex; gap: 3px; justify-content: center; align-items: center; }
+.badge-row svg { display: block; }
+.ten-block {
+  display: inline-grid; grid-template-columns: repeat(5, 1fr); gap: 0;
+  border: 1.5px solid #d7e3ef; border-radius: 4px; padding: 1px;
+  background: rgba(22, 104, 214, .08);
+}
+.ten-block.solid { background: rgba(22, 104, 214, .35); border-color: rgba(22, 104, 214, .5); }
+/* History inside the equation card: no nested card of its own — a
+ * divider, the lines, the toggle. */
+.eqbar .history { margin: 6px 0 0; padding: 6px 0 0; background: none; border: none; border-radius: 0; box-shadow: none; border-top: 1px solid #eadfc8; text-align: left; }
+.history-toggle {
+  width: 100%; font-size: 14px; font-weight: 800; color: var(--ink);
+  background: #f2f7fc; border: 2px solid #d7e3ef; border-radius: 999px;
+  padding: 6px 12px; cursor: pointer;
+}
+.history-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.history.expanded .history-list { max-height: 136px; overflow-y: auto; }
+.history:not(.expanded) .history-line:not(:last-child) { display: none; }
+.history-line { display: flex; gap: 8px; align-items: baseline; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 2px 0; }
+.history-tag { flex: none; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #fff; background: var(--soft-ink); border-radius: 6px; padding: 1px 6px; }
+.history-tag.now { background: var(--good); }
+.history-eq { flex: 1; }
+.history-eq .h-num, .history-eq .h-ans { display: inline-block; border-radius: 6px; }
+.history-eq .h-num.chg { animation: digit-flash .8s ease; }
+.history-eq .h-ans.pop { animation: answer-pop .5s ease; }
+.history-note { font-size: 12px; font-weight: 700; color: var(--soft-ink); white-space: nowrap; }
+.history-star { color: #c98a04; font-size: 14px; }
+body.super-hidden .history .h-num, body.super-hidden .history .h-ans, body.super-hidden .history .history-note, body.super-hidden .history .history-star { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .choice-btn, .choice-row.nudge { animation: none; }
+}

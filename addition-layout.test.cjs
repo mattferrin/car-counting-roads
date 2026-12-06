@@ -166,4 +166,143 @@ for (let a = 0; a <= 100; a++) for (let b = 0; b <= 100; b++) {
   assert.equal(L.movingIds(bad, 99).length, 0);
 }
 
+// --- Arbitrary-k moves (strategic mode) ------------------------------------
+// The UI rewrites solution.moves/states with the child's chosen k, so the
+// layout must handle any k the offer rule can produce — not just the
+// engine's 1 and 10. Build synthetic solutions the way the UI does
+// (source = smaller side, ties to the right; each move subtracts k from
+// the source and adds it to the destination) and verify the same
+// invariants at every step: exactly k ids move, identity is conserved,
+// the tens part comes off the source's top and lands at the top of the
+// destination, the ones part comes off the source's bottom and appends
+// to the destination's ones row.
+function buildSolution(a, b, moves) {
+  const sourceSide = a < b ? 'left' : 'right';
+  const destSide = sourceSide === 'left' ? 'right' : 'left';
+  const states = [{ left: a, right: b }];
+  for (const k of moves) {
+    const prev = states[states.length - 1];
+    const next = { left: prev.left, right: prev.right };
+    next[sourceSide] -= k; next[destSide] += k;
+    states.push(next);
+  }
+  return { a, b, total: a + b, sourceSide, destSide, small: Math.min(a, b), moves, states };
+}
+function assertStrategicWalk(a, b, moves, what) {
+  const s = buildSolution(a, b, moves);
+  const R = Math.floor(s.total / 10) + 1;
+  let previous = null;
+  s.states.forEach((state, i) => {
+    const p = L.plan(s, i);
+    assert.equal(p.rows, R, `fixed rows ${R} at step ${i} of ${what}`);
+    const allIds = p.left.map(o => o.id).concat(p.right.map(o => o.id));
+    assert.equal(new Set(allIds).size, a + b, `no duplicated ids at step ${i} of ${what}`);
+    assert.equal(p.left.length + p.right.length, a + b, `total conserved at step ${i} of ${what}`);
+    for (const side of ['left', 'right']) {
+      assert.equal(p[side].length, state[side], `count ${side} at step ${i} of ${what}`);
+      assert.equal(new Set(p[side].map(o => `${o.x},${o.y}`)).size, state[side], `unique slots ${side} at step ${i} of ${what}`);
+      const tenCount = Math.floor(state[side] / 10) * 10;
+      p[side].forEach((o, j) => {
+        if (j < tenCount) assert.deepEqual([o.x, o.y], [j % 10, Math.floor(j / 10)], `tens slot ${side} at step ${i} of ${what}`);
+        else assert.deepEqual([o.x, o.y], [j - tenCount, R - 1], `ones slot ${side} at step ${i} of ${what}`);
+      });
+    }
+    if (previous) {
+      const k = s.moves[i - 1];
+      const moved = L.movingIds(s, i - 1);
+      assert.equal(moved.length, k, `moving count == ${k} at step ${i} of ${what}`);
+      const src = s.sourceSide, dst = s.destSide;
+      const prevSrcIds = previous[src].map(o => o.id);
+      const prevDstIds = previous[dst].map(o => o.id);
+      const nextSrcIds = p[src].map(o => o.id);
+      const nextDstIds = p[dst].map(o => o.id);
+      assert.deepEqual(nextSrcIds, prevSrcIds.filter(id => !moved.includes(id)), `source loses exactly the moved ids at step ${i} of ${what}`);
+      assert.equal(nextDstIds.length, prevDstIds.length + moved.length, `dest gains the moved ids at step ${i} of ${what}`);
+      moved.forEach(id => assert(nextDstIds.includes(id), `moved id ${id} is in dest at step ${i} of ${what}`));
+      // Tens-first / ones-last split: the tens part is the source's
+      // first 10*floor(k/10) ids and lands at the START of the dest
+      // list; the ones part is the source's last k%10 ids and appends.
+      const tensPart = 10 * Math.floor(k / 10), onesPart = k - tensPart;
+      assert.deepEqual(moved.slice(0, tensPart), prevSrcIds.slice(0, tensPart), `tens part off the source top at step ${i} of ${what}`);
+      assert.deepEqual(moved.slice(tensPart), prevSrcIds.slice(-onesPart || prevSrcIds.length), `ones part off the source bottom at step ${i} of ${what}`);
+      if (tensPart > 0) assert.deepEqual(nextDstIds.slice(0, tensPart), moved.slice(0, tensPart), `tens part lands at the top of dest at step ${i} of ${what}`);
+      if (onesPart > 0) assert.deepEqual(nextDstIds.slice(-onesPart), moved.slice(tensPart), `ones part appends to dest ones at step ${i} of ${what}`);
+    }
+    previous = p; states++;
+  });
+  return s;
+}
+// TOP path 35+45 = [30, 5]: a three-tens move, then a five.
+{
+  const s = assertStrategicWalk(35, 45, [30, 5], '35+45 TOP [30,5]');
+  assert.deepEqual(L.movingIds(s, 0), Array.from({ length: 30 }, (_, i) => i), '30-move takes the source top three rows');
+  assert.equal(L.plan(s, 2).left.length, 0, '35+45 solved: source empty');
+  assert.equal(L.plan(s, 2).right.length, 80, '35+45 solved: destination holds all 80');
+}
+// Always-1 long path: 35 ones on 35+45. The layout must survive a path
+// far longer than the engine's own moves list, and the destination's
+// ones regroup into tens as they fill (45 -> 50 regroups on move 5).
+{
+  const s = assertStrategicWalk(35, 45, Array(35).fill(1), '35+45 always-1 x35');
+  const at50 = L.plan(s, 5);
+  assert.equal(at50.right.length, 50, 'after five ones the destination holds 50');
+  assert.equal(at50.right.filter(o => o.y === 8).length, 0, 'no ones row left once the destination regroups to 50');
+  assert.equal(at50.right.filter(o => o.y === 4).length, 10, 'the regroup completes a new ten row (the lowest tens row)');
+  assert.equal(L.plan(s, 35).right.length, 80, 'always-1 path ends solved');
+}
+// FINISH flying 100 objects: 100+100 in a single move.
+{
+  const s = assertStrategicWalk(100, 100, [100], '100+100 FINISH 100');
+  assert.equal(L.movingIds(s, 0).length, 100, 'FINISH 100 moves exactly 100 ids');
+  assert.deepEqual(L.movingIds(s, 0), Array.from({ length: 100 }, (_, i) => 100 + i), 'FINISH 100 takes the whole source pool');
+  assert.equal(L.plan(s, 1).left.length, 200, 'destination holds all 200 after FINISH 100');
+  assert.equal(L.plan(s, 1).right.length, 0, 'source is empty after FINISH 100');
+  assert.equal(L.plan(s, 1).rows, 21, 'R = floor(200/10)+1 rows for the 200 total');
+}
+// A k that splits tens and ones with a regroup in the ones part:
+// 47+26, move 17 (one ten + seven ones) while the destination holds 47
+// (seven ones): the first one completes the ten, the rest append.
+{
+  const s = assertStrategicWalk(47, 26, [17, 9], '47+26 [17,9]');
+  const after = L.plan(s, 1);
+  // Destination 47 (7 ones) + 17 = 64 (6 tens + 4 ones): the first
+  // three moved ones join the seven existing ones to complete the new
+  // lowest tens row (y = 5), the third one completing it at x = 9.
+  const movedOnes = L.movingIds(s, 0).slice(10);
+  assert.equal(movedOnes.length, 7, 'the ones part of 17 is seven ids');
+  const completing = after.left.find(o => o.id === movedOnes[2]);
+  assert.equal(completing.y, 5, 'the regrouping one lands in the new ten row');
+  assert.equal(completing.x, 9, 'the regrouping one completes the ten row');
+  const rest = movedOnes.slice(3).map(id => after.left.find(o => o.id === id));
+  assert(rest.every(o => o.y === 7), 'the remaining ones append to the ones row');
+}
+// TOP walks from the policy module, end to end through the layout:
+// 100+87 and 47+26 (Medium) must plan cleanly at every step.
+{
+  const AM = require('./addition-moves');
+  for (const [a, b] of [[100, 87], [47, 26]]) {
+    const moves = [];
+    let st = { left: a, right: b, sourceSide: a < b ? 'left' : 'right' };
+    while (st[st.sourceSide] > 0) {
+      const k = AM.topMove(st).k;
+      moves.push(k);
+      const next = { left: st.left, right: st.right, sourceSide: st.sourceSide };
+      next[st.sourceSide] -= k;
+      next[st.sourceSide === 'left' ? 'right' : 'left'] += k;
+      st = next;
+    }
+    assert(moves.length > 0, `TOP walk exists for ${a}+${b}`);
+    assertStrategicWalk(a, b, moves, `${a}+${b} TOP ${JSON.stringify(moves)}`);
+  }
+}
+// Invalid amounts throw in plan and return [] from movingIds.
+{
+  const bad = buildSolution(35, 45, [0]);
+  assert.throws(() => L.plan(bad, 1), /Invalid surviving identity/);
+  assert.equal(L.movingIds(bad, 0).length, 0);
+  const tooBig = buildSolution(35, 45, [36]);
+  assert.throws(() => L.plan(tooBig, 1), /Invalid surviving identity/);
+  assert.equal(L.movingIds(tooBig, 0).length, 0);
+}
+
 console.log(`Layout: ${states} states verified; counts, identity, bottom-anchored ones, ten-on-top insertion, regrouping and both directions passed.`);

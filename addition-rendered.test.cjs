@@ -19,28 +19,28 @@ const {assertNavigation}=require('./ui-contracts.cjs');
  *     and stacked as one car — 26 rendered as 17, 6 as 5 — while the
  *     destination panel stayed exact. jsdom cannot run the animation,
  *     so this audit reads the stylesheet directly.) Round 3 removed the
- *     .movable invite entirely — the landmarks carry it now — so the
- *     audit also asserts no `.movable` selector survives in the CSS and
- *     the landmark nudge is still there.
+ *     .movable invite entirely — the choice buttons carry it now — so
+ *     the audit also asserts no `.movable` selector survives in the CSS
+ *     and the choice-row nudge is still there, and no `.landmark`
+ *     selector survives at all.
  *  4. Flight: ONE continuous spline — a single animation, sampled at
- *     equal arclength, from the source slots around the tapped landmark
- *     in a genuine loop and on into the destination slots at full size.
- *     No jumps between consecutive samples, the path passes all four
- *     sides of the landmark, and the arrivals keep their DOM identity
- *     in the destination grid. A ten arcs higher on the approach than
- *     a one. The landmark's fx burst / shockwave fire as the group
- *     reaches the loop, and the landmark booms.
- *  5. Map layout: eight landmarks in two compact strips hugging the
- *     panels — four above, four below — as tight as possible. The
- *     strips are flex rows, so the four cards share the width; the
- *     arithmetic is checked from the stylesheet at iPhone portrait
- *     (390px): four cards fit side by side with room to read their
- *     names, and each strip stays short. No sky strip, no top nav.
- *     Compact stack (round 5): nothing sits between the panels and
- *     the below strip — the below strip follows the panels directly,
- *     exactly as in Cancellation Quest — and the total badge, moved
- *     tally and progress status live below the below strip, before
- *     the caption bar, so the stack matches CQ's compactness.
+ *     equal arclength, from the source slots around the tapped choice
+ *     button in a genuine loop and on into the destination slots at
+ *     full size. No jumps between consecutive samples, the path passes
+ *     all four sides of the button, and the arrivals keep their DOM
+ *     identity in the destination grid. A ten arcs higher on the
+ *     approach than a one. The button's neutral burst / shockwave fire
+ *     as the group reaches the loop, and the button booms. The button
+ *     is the loop WAYPOINT only: the flight ends in the destination
+ *     panel, never at the button.
+ *  5. Choice-row layout: one centered row of identical rectangular
+ *     buttons directly under the equation card and above the panels —
+ *     badge only (numeral + grouped icons), no landmark pictures,
+ *     names or scenery. The row keeps a fixed 96px height at every
+ *     count, so 1↔4 never moves it. Compact stack: nothing sits
+ *     between the choice row and the panels, and the total badge,
+ *     moved tally and progress status live below the panels, before
+ *     the caption bar.
  *  6. New Mystery banner: hidden until solved, then the big banner
  *     directly under the sticky equation bar holds the only New Mystery
  *     button, in both directions and both themes.
@@ -91,11 +91,21 @@ function animationNames(decls) {
     }
   }
   assert(objAnimations.length === 0,
-    `no .obj rule may animate at all now — the movable invite moved to the landmarks, found: ${objAnimations.map(a => a.sel + ' ' + a.name).join(', ')}`);
+    `no .obj rule may animate at all now — the movable invite moved to the choice buttons, found: ${objAnimations.map(a => a.sel + ' ' + a.name).join(', ')}`);
   // The movable invite is gone entirely: no .movable selector survives.
-  assert(!/\.movable/.test(CSS), 'no .movable selector in the stylesheet (landmarks carry the invite now)');
-  // ...and the landmarks do carry it: the nudge still animates them.
-  assert(/\.landmark\.nudge\s*\{[^}]*animation:\s*nudge/.test(CSS), 'landmarks still nudge on the first move');
+  assert(!/\.movable/.test(CSS), 'no .movable selector in the stylesheet (choice buttons carry the invite now)');
+  // ...and the choice buttons do carry it: the row nudge still animates.
+  assert(/\.choice-row\.nudge\s*\{[^}]*animation:\s*nudge/.test(CSS), 'choice row still nudges on the first move');
+  // No landmark rules survive in the addition stylesheet at all.
+  assert(!/\.landmark/.test(CSS), 'no .landmark selector in the stylesheet');
+  // The choice row, badge and history rules are all present.
+  assert(/\.choice-row\s*\{[^}]*display:\s*flex/.test(CSS), 'choice row is a flex row');
+  assert(/\.choice-btn\s*\{[^}]*flex:\s*0 1 84px/.test(CSS), 'choice button is 84px');
+  assert(/\.choice-num\s*\{[^}]*font-size:\s*20px/.test(CSS), 'badge numeral is 20px');
+  assert(/\.history-line\s*\{/.test(CSS), 'history lines are styled');
+  assert(CSS.includes('body[data-audio="loading"] .choice-row'), 'loading gate hides the choice row');
+  assert(CSS.includes('body.super-hidden .choice-row'), 'super mode hides the choice row');
+  assert(CSS.includes('body.super-hidden .history .history-star'), 'history star hides in super mode too');
 }
 
 /* ---------- jsdom boot (stubbed clientWidth so transforms are real) ---------- */
@@ -122,7 +132,7 @@ function boot(a, b, theme, reduced = true) {
   for (const id of ['left-grid', 'right-grid']) {
     Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
-  for (const name of ['addition-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-quest.js']) {
+  for (const name of ['addition-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','addition-quest.js']) {
     w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
   }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
@@ -185,7 +195,7 @@ function stepSizes(frames) {
 }
 /* One continuous spline: many evenly spaced keyframes, full size,
  * never fading, no jump between consecutive samples, passing all four
- * sides of the landmark's centre (the loop is required for the two
+ * sides of the button's centre (the loop is required for the two
  * far sides — the source and destination sit on the near side), and
  * ending in the destination slots. In jsdom the wrapper starts at
  * (0,0) — every rect is zero — so the keyframe translates are absolute
@@ -205,7 +215,7 @@ function assertSpline(frames, cx, cy, end, what) {
   assert(max <= 2 * median, `${what}: no jump between samples (max step ${max.toFixed(1)} vs median ${median.toFixed(1)})`);
   const pts = frames.map(translateOf);
   const quads = new Set(pts.map(([x, y]) => (x >= cx ? 1 : 0) + (y >= cy ? 2 : 0)));
-  assert.equal(quads.size, 4, `${what}: path visits all four sides of the landmark centre`);
+  assert.equal(quads.size, 4, `${what}: path visits all four sides of the button centre`);
   const first = pts[0];
   assert(Math.abs(first[0]) < 1.5 && Math.abs(first[1]) < 1.5, `${what}: spline starts at the source slots`);
   const last = pts[pts.length - 1];
@@ -243,17 +253,22 @@ function flyingAnims(t) {
 (async () => {
   let checks = 0;
   // Rendered counts at every state, both directions, both themes.
+  // The boot URL carries no level, so these all play guided (Easy):
+  // one choice button showing the next engine move.
   for (const [a, b, theme] of [[47,26,'cars'],[47,26,'mermaids'],[26,47,'cars'],[30,30,'cars'],[69,4,'cars'],[4,69,'cars'],[100,47,'cars']]) {
     const t = boot(a, b, theme), d = t.w.document;
     await settle(t);
     const sol = E.solve(a, b);
     assertRendered(t, sol, 0); checks++;
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, 'guided: exactly one choice button');
+    assert.equal(Number(d.querySelector('.choice-btn').dataset.choiceK), sol.moves[0], 'guided button shows the first engine move');
+    assert.equal(d.querySelectorAll('.landmark').length, 0, 'no landmark elements anywhere');
     // New Mystery banner: hidden until solved, in both directions and
     // both themes.
     assert(d.querySelector('#celebrate-banner').hidden, 'banner hidden before completion');
     assert(d.querySelector('#new-mystery').hidden, 'New Mystery hidden before completion');
     for (let i = 0; i < sol.moves.length; i++) {
-      d.querySelector('.landmark').click();
+      d.querySelector('.choice-btn').click();
       await settle(t);
       assertRendered(t, sol, i + 1); checks++;
       assert.equal(+d.querySelector('#left-num').textContent, sol.states[i + 1].left);
@@ -271,7 +286,7 @@ function flyingAnims(t) {
     await settle(t);
     const sol = E.solve(47, 26), L = t.w.AdditionLayout;
     const R = Math.floor(sol.total / 10) + 1;
-    for (let i = 0; i < 2; i++) { d.querySelector('.landmark').click(); await settle(t); }
+    for (let i = 0; i < 2; i++) { d.querySelector('.choice-btn').click(); await settle(t); }
     const moving = Array.from(L.movingIds(sol, 2));
     assert.deepEqual(moving, [72]);
     const before = L.plan(sol, 2), after = L.plan(sol, 3);
@@ -282,7 +297,7 @@ function flyingAnims(t) {
     checks++; t.close();
   }
   // Spline builder, unit level: the same geometry for a ten and a one.
-  // Both are one continuous curve that loops the landmark once and
+  // Both are one continuous curve that loops the button once and
   // ends in the destination slots; the ten arcs higher on the approach.
   {
     const t = boot(47, 26), d = t.w.document;
@@ -292,7 +307,7 @@ function flyingAnims(t) {
     const start = [100, 400];
     const rect = { left: 250, top: 350, width: 95, height: 104 };
     const dest = [500, 400];
-    const cx = 297.5, cy = 402; // the landmark's centre
+    const cx = 297.5, cy = 402; // the button's centre
     const R = S.loopRadius(rect);
     function checkPath(path, amount) {
       const samples = Array.from(path.samples);
@@ -307,10 +322,10 @@ function flyingAnims(t) {
       const sorted = [...steps].sort((a, b) => a - b);
       assert(Math.max(...steps) <= 2 * sorted[Math.floor(sorted.length / 2)],
         `spline(${amount}): no jump between samples`);
-      // The loop region: samples near the landmark cover all four sides.
+      // The loop region: samples near the button cover all four sides.
       const loopPts = samples.filter(p => Math.hypot(p[0] - cx, p[1] - cy) <= R + 6);
       const quads = new Set(loopPts.map(([x, y]) => (x >= cx ? 1 : 0) + (y >= cy ? 2 : 0)));
-      assert.equal(quads.size, 4, `spline(${amount}): loop visits all four sides of the landmark`);
+      assert.equal(quads.size, 4, `spline(${amount}): loop visits all four sides of the button`);
       assert(path.loopFraction > 0.15 && path.loopFraction < 0.65,
         `spline(${amount}): loop starts ${path.loopFraction.toFixed(2)} of the way along`);
       // Approach lift: the highest point before the first loop sample.
@@ -325,15 +340,18 @@ function flyingAnims(t) {
     checks++; t.close();
   }
   // Flight: ONE continuous spline — a single animation, no jumps, a
-  // genuine loop around the tapped landmark, landing full-size in the
-  // destination slots. Ten-move via the Volcano.
+  // genuine loop around the tapped choice button, landing full-size in
+  // the destination slots. Ten-move via the guided button. The button
+  // is the loop waypoint only: the flight ends in the destination
+  // panel, and the burst at the loop is the one neutral set.
   {
     const t = boot(47, 26, undefined, false), d = t.w.document;
     await settle(t);
     const sol = E.solve(47, 26);
-    const volc = d.querySelector('[data-landmark="volcano"]');
-    assert(volc, 'Volcano landmark renders');
-    volc.getBoundingClientRect = () => ({
+    const btn = d.querySelector('.choice-btn');
+    assert(btn, 'guided choice button renders');
+    assert.equal(Number(btn.dataset.choiceK), 10, 'guided button shows the ten move');
+    btn.getBoundingClientRect = () => ({
       left: 40, top: 500, width: 95, height: 104,
       right: 135, bottom: 604, x: 40, y: 500, toJSON: () => ({}),
     });
@@ -342,12 +360,12 @@ function flyingAnims(t) {
       .filter(n => tenIds.includes(Number(n.dataset.id)));
     assert.equal(tenNodes.length, 10, 'ten moving nodes before the first move');
     t.anims.length = 0;
-    volc.click();
+    btn.click();
     // Checked before the flush: once the (stubbed, instantly-resolved)
     // flight ends the phase advances to narrating and the status
     // becomes 'Listen to the count…'. During the flight the status
-    // names the tapped landmark.
-    assert.equal(d.querySelector('#progress-status').textContent, 'Flying around the Volcano…',
+    // names the move, not a place.
+    assert.equal(d.querySelector('#progress-status').textContent, 'Watch them move over…',
       'progress status reports the move while it flies');
     await flush();
     const flyAnims = flyingAnims(t);
@@ -355,32 +373,33 @@ function flyingAnims(t) {
     assert.equal(flyAnims[0].opts.duration, 1300, 'spline runs 1300ms');
     assert.equal(flyAnims[0].opts.delay, 260, '260ms telegraph before the spline');
     assert.equal(flyAnims[0].opts.easing, 'linear', 'steady speed along the spline');
-    // The Volcano's centre is (87, 552) in the mocked iPhone-portrait
+    // The button's centre is (87, 552) in the mocked iPhone-portrait
     // rect; the spline must loop it and end in the destination slots.
-    assertSpline(flyAnims[0].kf, 87, 552, destCentre(t, sol, 0, 'left'), 'volcano ten-move spline');
+    assertSpline(flyAnims[0].kf, 87, 552, destCentre(t, sol, 0, 'left'), 'button ten-move spline');
     // The burst fires as the group reaches the loop, mid-flight.
-    assert(await waitForBurst(t), 'Volcano waypoint bursts mid-flight');
+    assert(await waitForBurst(t), 'button waypoint bursts mid-flight');
     const bursts = Array.from(d.querySelectorAll('.page .burst'));
-    assert(bursts.length === 14, 'Volcano waypoint bursts 14 sparks');
-    assert(bursts.some(s => s.textContent === '🔥'), 'Volcano burst carries fire');
-    assert(d.querySelector('.page .shockwave'), 'Volcano waypoint has a shockwave ring');
-    assert(volc.classList.contains('boom'), 'Volcano booms at the waypoint');
+    assert(bursts.length === 14, 'button waypoint bursts 14 sparks');
+    assert(bursts.some(s => s.textContent === '💥'), 'ten-move loop burst is the big neutral set');
+    assert(d.querySelector('.page .shockwave'), 'button waypoint has a shockwave ring');
+    assert(btn.classList.contains('boom'), 'button booms at the waypoint');
     await settle(t);
     tenNodes.forEach(n => assert.equal(n.parentElement.id, 'left-grid',
-      'landmark ten-move arrivals kept their identity'));
+      'button ten-move arrivals kept their identity'));
     assert.equal(+d.querySelector('#left-num').textContent, 57);
     assert.equal(+d.querySelector('#right-num').textContent, 16);
     checks++; t.close();
   }
-  // One-move via a tapped landmark (Car Wash): the same single spline,
-  // and the one still lands in the next free ones square.
+  // One-move via the guided button: the same single spline, and the
+  // one still lands in the next free ones square.
   {
     const t = boot(47, 26, undefined, false), d = t.w.document;
     await settle(t);
     const sol = E.solve(47, 26);
-    for (let i = 0; i < 2; i++) { d.querySelector('[data-landmark="volcano"]').click(); await settle(t); }
-    const wash = d.querySelector('[data-landmark="wash"]');
-    wash.getBoundingClientRect = () => ({
+    for (let i = 0; i < 2; i++) { d.querySelector('.choice-btn').click(); await settle(t); }
+    const btn = d.querySelector('.choice-btn');
+    assert.equal(Number(btn.dataset.choiceK), 1, 'third guided button shows the one move');
+    btn.getBoundingClientRect = () => ({
       left: 250, top: 600, width: 80, height: 100,
       right: 330, bottom: 700, x: 250, y: 600, toJSON: () => ({}),
     });
@@ -390,80 +409,67 @@ function flyingAnims(t) {
       .find(n => Number(n.dataset.id) === 72);
     assert(oneNode, 'a moving one exists');
     t.anims.length = 0;
-    wash.click();
+    btn.click();
     await flush();
     const flyAnims = flyingAnims(t);
     assert.equal(flyAnims.length, 1, 'one-move: ONE flight animation');
     assert.equal(flyAnims[0].opts.duration, 1300, 'one-move spline runs 1300ms');
-    // The Car Wash centre is (290, 650); the spline loops it and ends
+    // The button centre is (290, 650); the spline loops it and ends
     // in the next free ones square.
-    assertSpline(flyAnims[0].kf, 290, 650, destCentre(t, sol, 2, 'left'), 'car wash one-move spline');
-    assert(await waitForBurst(t), 'Car Wash waypoint bursts mid-flight');
+    assertSpline(flyAnims[0].kf, 290, 650, destCentre(t, sol, 2, 'left'), 'button one-move spline');
+    assert(await waitForBurst(t), 'button waypoint bursts mid-flight');
     const bursts = Array.from(d.querySelectorAll('.page .burst'));
-    assert(bursts.some(s => s.textContent === '🫧'), 'Car Wash burst carries bubbles');
+    assert(bursts.some(s => s.textContent === '✨'), 'one-move loop burst is the small neutral set');
+    assert(!bursts.some(s => s.textContent === '💥'), 'one-move loop burst has no big smash');
     await settle(t);
-    assert.equal(oneNode.parentElement.id, 'left-grid', 'landmark one-move arrival kept its identity');
+    assert.equal(oneNode.parentElement.id, 'left-grid', 'button one-move arrival kept its identity');
     assert.equal(+d.querySelector('#left-num').textContent, 68);
     checks++; t.close();
   }
-  // Map layout: two compact strips hugging the panels — four landmarks
-  // above, four below — 8 total per theme, as tight as possible. The
-  // strips are flex rows, so check the sizing arithmetic from the
-  // stylesheet at iPhone portrait (390px): four cards fit side by side
-  // with room to read their names, and each strip stays short. The sky
-  // strip above the equation bar and the top back-home nav are gone.
+  // Choice-row layout: one centered row of identical rectangular
+  // buttons directly under the equation card and above the panels —
+  // badge only, no landmark pictures, names or scenery. The row keeps
+  // a fixed 96px height at every count. Compact stack: the row sits
+  // directly above the panels, and the total badge, moved tally and
+  // progress status live below the panels, before the caption bar.
   {
-    const stripRe = /\.(above-strip|below-strip)\s*\{[^}]*?background:/g;
-    const strips = new Set();
-    let m;
-    while ((m = stripRe.exec(CSS))) strips.add(m[1]);
-    assert.deepEqual([...strips].sort(), ['above-strip', 'below-strip'], 'exactly two landmark strips');
-    assert(!/\.sky-strip|\.mid-strip|\.ground-strip|\.map-strip/.test(CSS), 'no sky/mid/ground/map strip rules survive');
-    assert(!/\.game-nav\s*\{/.test(CSS), 'no top game-nav rule survives');
-    const stripFlex = /\.landmark-strip\s*\{[^}]*?display:\s*flex[^}]*?gap:\s*([\d.]+)px[^}]*?padding:\s*([\d.]+)px/.exec(CSS);
-    assert(stripFlex, 'landmark strip is a flex row with a gap and padding');
-    const gap = +stripFlex[1], pad = +stripFlex[2];
-    // iPhone portrait: content width = 390 - 2*12 page padding.
-    const cardW = (390 - 24 - 2 * pad - 3 * gap) / 4;
-    assert(cardW >= 80, `four cards fit at iPhone portrait: ${cardW.toFixed(1)}px each`);
-    // Strip height bound, from the stylesheet: art + up to two lines of
-    // name + up to two lines of hint + card gaps/padding + strip padding.
-    const art = +/\.landmark \.art\s*\{[^}]*?font-size:\s*([\d.]+)px/.exec(CSS)[1];
-    const name = +/\.landmark \.name\s*\{[^}]*?font-size:\s*([\d.]+)px/.exec(CSS)[1];
-    const hint = +/\.landmark \.hint\s*\{[^}]*?font-size:\s*([\d.]+)px/.exec(CSS)[1];
-    const stripH = 2 * pad + (5 + 6) + art + 2 * 1 + 2 * (name * 1.15) + 2 * (hint * 1.1);
-    assert(stripH <= 120, `each strip stays short: ~${stripH.toFixed(0)}px tall`);
+    const row = /\.choice-row\s*\{[^}]*\}/.exec(CSS)[0];
+    assert(/display:\s*flex/.test(row), 'choice row is a flex row');
+    assert(/justify-content:\s*center/.test(row), 'choice row is centered');
+    assert(/gap:\s*8px/.test(row), 'choice row gaps are 8px');
+    assert(/height:\s*96px/.test(row), 'choice row reserves a fixed 96px');
+    const btn = /\.choice-btn\s*\{[^}]*\}/.exec(CSS)[0];
+    assert(/flex:\s*0 1 84px/.test(btn), 'choice button is 84px, shrinkable to 78px at 360px');
+    assert(/height:\s*96px/.test(btn), 'choice button is 96px tall');
+    assert(/border-radius:\s*16px/.test(btn), 'choice button is a rounded rectangle, not a circle');
+    assert(!CSS.includes('choice-pulse'), 'the infinite scale pulse is gone');
+    assert(CSS.includes('choice-glow'), 'the glow-only pulse replaces it');
+    const num = /\.choice-num\s*\{[^}]*\}/.exec(CSS)[0];
+    assert(/font-size:\s*20px/.test(num), 'badge numeral is 20px');
+    assert(!CSS.includes('.landmark-strip') && !CSS.includes('.landmark'),
+      'addition-quest.css carries no landmark rules at all');
     for (const theme of ['cars', 'mermaids']) {
       const t = boot(47, 26, theme), dd = t.w.document;
       await settle(t);
-      assert.equal(dd.querySelectorAll('.landmark').length, 8, `${theme}: eight landmarks render`);
-      assert.equal(dd.querySelectorAll('#landmarks-above .landmark').length, 4, `${theme}: four landmarks above the panels`);
-      assert.equal(dd.querySelectorAll('#landmarks-below .landmark').length, 4, `${theme}: four landmarks below the panels`);
-      assert(!dd.querySelector('#sky, #mid-map, #ground-map, .map-strip, .game-nav'),
-        `${theme}: no sky/mid/ground strip and no top game-nav`);
-      // DOM order: equation bar, banner, above strip, panels, below
-      // strip, captions — the strips hug the panels.
-      const order = Array.from(dd.querySelectorAll('.eqbar, #celebrate-banner, #landmarks-above, .quantities, #landmarks-below, .caption-bar'))
-        .map(n => n.id === 'landmarks-above' ? 'above' : n.id === 'landmarks-below' ? 'below'
-          : n.id === 'celebrate-banner' ? 'banner' : n.id === 'captions' ? 'caption-bar'
-          : n.classList.contains('eqbar') ? 'eqbar' : 'quantities');
-      assert.deepEqual(order, ['eqbar', 'banner', 'above', 'quantities', 'below', 'caption-bar'],
-        `${theme}: strips hug the panels in order`);
-      // Compact stack (round 5): the below strip follows the panels
-      // directly — nothing between them — and the status lines live
-      // below the below strip, before the caption bar.
-      assert.equal(dd.querySelector('.quantities').nextElementSibling.id, 'landmarks-below',
-        `${theme}: below strip immediately follows the panels`);
-      const statusOrder = Array.from(dd.querySelectorAll('#landmarks-below, #total-badge, #moved-tally, #progress-status, #captions'))
+      assert.equal(dd.querySelectorAll('#choice-row').length, 1, `${theme}: exactly one choice row`);
+      assert.equal(dd.querySelectorAll('.landmark, .landmark-strip').length, 0, `${theme}: no landmark elements or strips`);
+      assert.equal(dd.querySelectorAll('#landmarks-above, #landmarks-below').length, 0, `${theme}: no landmark strip ids`);
+      // DOM order: equation bar, banner, choice row, panels, captions.
+      const order = Array.from(dd.querySelectorAll('.eqbar, #celebrate-banner, #choice-row, .quantities, .caption-bar'))
+        .map(n => n.id === 'choice-row' ? 'choice-row' : n.id === 'celebrate-banner' ? 'banner'
+          : n.id === 'captions' ? 'caption-bar' : n.classList.contains('eqbar') ? 'eqbar' : 'quantities');
+      assert.deepEqual(order, ['eqbar', 'banner', 'choice-row', 'quantities', 'caption-bar'],
+        `${theme}: choice row sits above the panels in order`);
+      // Compact stack: the choice row directly precedes the panels,
+      // and the status lines live below the panels, before the caption.
+      assert.equal(dd.querySelector('.quantities').previousElementSibling.id, 'choice-row',
+        `${theme}: choice row immediately precedes the panels`);
+      const statusOrder = Array.from(dd.querySelectorAll('#total-badge, #moved-tally, #progress-status, #captions'))
         .map(n => n.id);
-      assert.deepEqual(statusOrder, ['landmarks-below', 'total-badge', 'moved-tally', 'progress-status', 'captions'],
-        `${theme}: total badge, moved tally and progress status live below the below strip`);
+      assert.deepEqual(statusOrder, ['total-badge', 'moved-tally', 'progress-status', 'captions'],
+        `${theme}: total badge, moved tally and progress status live below the panels`);
       assert.equal(dd.querySelector('#total-badge').textContent, 'Total stays the same',
         `${theme}: total badge states conservation without naming the total`);
-      const stripMargin = /\.landmark-strip\s*\{[^}]*?margin-top:\s*([\d.]+)px/.exec(CSS);
-      assert(stripMargin && +stripMargin[1] <= 12,
-        `below strip hugs the panels: margin-top ${stripMargin && stripMargin[1]}px`);
-      // The back link lives in the footer now.
       assertNavigation(dd);
       t.close();
     }
@@ -481,5 +487,5 @@ function flyingAnims(t) {
       `same ${same[1]}px sits between smaller ${smaller[1]}px and bigger ${bigger[1]}px`);
     checks++;
   }
-  console.log(`Rendered: ${checks} cases passed; rendered counts == labelled counts at every state, ones bottom-anchored in both pools, no transform animation on .obj and no .movable left, one continuous spline flight per move (no jumps, genuine loop, fx burst at the loop, flatter one-move arc), eight landmarks in two compact strips hugging the panels, below strip immediately under the panels with the status lines below it, banner placement, badge sizes.`);
+  console.log(`Rendered: ${checks} cases passed; rendered counts == labelled counts at every state, ones bottom-anchored in both pools, no transform animation on .obj and no .movable left, one continuous spline flight per move (no jumps, genuine loop, neutral burst at the loop, flatter one-move arc), one centered choice row above the panels, status lines below the panels, banner placement, badge sizes.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

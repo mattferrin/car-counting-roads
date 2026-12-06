@@ -505,7 +505,7 @@ async function startSuper(t, game) {
     const css = read(game + '-quest.css');
     assert(css.includes('body.super-hidden .grid .obj'), game + ': objects hide');
     assert(css.includes('body.super-hidden .bignum'), game + ': panel numbers hide');
-    assert(css.includes(game === 'cancellation' ? 'body.super-hidden .choice-row' : 'body.super-hidden .landmark-strip'), game + ': strips / row hide');
+    assert(css.includes('body.super-hidden .choice-row'), game + ': strips / row hide');
     assert(css.includes('.super-peek'), game + ': peek banner is styled');
     assert(css.includes('.keypad-feedback'), game + ': keypad feedback is styled');
     assert(css.includes('.super-chest-overlay'), game + ': big chest overlay is styled');

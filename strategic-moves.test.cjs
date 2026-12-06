@@ -1,12 +1,19 @@
 /* Strategic Arithmetic — strategy-selection policy tests (subtraction only).
  * Run: node strategic-moves.test.cjs
- * Covers DESIGN.md rules R1-R7 and R10 plus DECISION.md Fix A (TOP by
- * shortest completion) and Fix B (close-number gate, B2): exhaustive
- * offer-set checks over every reachable state in the random bands
- * (a in 2..100, b in 1..a — 5,049 problems), reachability and
- * shortest-path properties over the full 0..100 state grid (5,151 states), literal
- * SEQUENCES.md S1-S10 offer sets, the two TOP-path pins (32-27 in 3,
- * 91-89 in 4), the close-number gate pins, and the 1-4 offer cap. */
+ * Covers DESIGN.md rules R1-R3, R6-R7 and R10 as restated by the V5 offer
+ * rule (PHASE4-OFFER-RULE.md): offer every named strategy — round
+ * landings (score >= 1), whole place-value components (TENS/HUND,
+ * whatever they score), and the safe step of 1, always present and never
+ * cut by the cap; FINISH plus 1 (except R == 1). The V0 (top-tier-only)
+ * rule is kept as a test-side reimplementation solely to reproduce the
+ * baseline distribution and to prove zero optimal-length regressions.
+ * Exhaustive offer-set checks over every reachable state in the random
+ * bands (a in 2..100, b in 1..a — 5,049 problems), reachability and
+ * shortest-path properties over the full 0..100 state grid (5,151 states),
+ * literal SEQUENCES.md S1-S10 offer sets under V5, the TOP-path pins
+ * (32-27 in 3, 91-89 in 3 — shorter under V5, no regression), the
+ * close-number gate pins, the 1-4 offer cap, and the V5/V0 distributions
+ * over the L 10..100 sweep (n = 4,768, close-gated states excluded). */
 'use strict';
 const assert = require('node:assert/strict');
 const S = require('./strategic-moves.js');
@@ -50,76 +57,97 @@ check(S.landmarkScore(20, 20), 4, 'landmarkScore 20-20 is 2+2');
 check(S.landmarkScore(25, 20), 3, 'landmarkScore 25-20 is 1+2');
 check(S.landmarkScore(100, 0), 4, 'landmarkScore 100-0 is 2+2');
 
-/* --- SEQUENCES.md S1-S10 offer sets, literal --- */
-/* S1 flagship */
-deep(ks({ left: 32, right: 27 }), [2, 7], 'S1 32-27 offers [2,7]');
-deep(kinds({ left: 32, right: 27 }), ['L10', 'R10'], 'S1 32-27 kinds are L10, R10');
-deep(ks({ left: 30, right: 25 }), [5, 10, 20], 'S1 30-25 offers [5,10,20]');
-deep(ks({ left: 10, right: 5 }), [5], 'S1 10-5 finishes alone');
-check(S.selectMoves({ left: 10, right: 5 }).finishOnly, true, 'S1 10-5 is finish-only');
-/* S2 doubles, S3 small numbers: finish-only */
-deep(ks({ left: 14, right: 7 }), [7], 'S2 14-7 doubles finish [7]');
-deep(kinds({ left: 14, right: 7 }), ['FINISH'], 'S2 14-7 kind is FINISH');
-deep(ks({ left: 9, right: 3 }), [3], 'S3 9-3 finishes [3]');
+/* --- SEQUENCES.md S1-S10 offer sets, literal, under V5 --- */
+/* S1 flagship: TENS 20 is in now, and 1 is always present */
+deep(ks({ left: 32, right: 27 }), [1, 2, 7, 20], 'S1 32-27 offers [1,2,7,20]');
+deep(kinds({ left: 32, right: 27 }), ['UNIT1', 'L10', 'R10', 'TENS'], 'S1 32-27 kinds are UNIT1, L10, R10, TENS');
+deep(ks({ left: 30, right: 25 }), [1, 5, 10, 20], 'S1 30-25 offers [1,5,10,20]');
+deep(ks({ left: 10, right: 5 }), [1, 5], 'S1 10-5 offers FINISH plus 1');
+check(S.selectMoves({ left: 10, right: 5 }).finishOnly, true, 'S1 10-5 is a finish state');
+/* S2 doubles, S3 small numbers: FINISH plus 1 (except R == 1, where they coincide) */
+deep(ks({ left: 14, right: 7 }), [1, 7], 'S2 14-7 doubles offers [1,7]');
+deep(kinds({ left: 14, right: 7 }), ['UNIT1', 'FINISH'], 'S2 14-7 kinds are UNIT1, FINISH');
+deep(ks({ left: 9, right: 3 }), [1, 3], 'S3 9-3 offers [1,3]');
 /* S4 branching */
-deep(ks({ left: 47, right: 26 }), [6, 7], 'S4 47-26 offers [6,7]');
-deep(ks({ left: 40, right: 19 }), [9, 10], 'S4 40-19 offers [9,10]');
-deep(ks({ left: 41, right: 20 }), [1, 10], 'S4 41-20 offers [1,10]');
-deep(ks({ left: 31, right: 10 }), [1], 'S4 31-10 offers [1] only');
-deep(ks({ left: 30, right: 9 }), [4, 5], 'S4 30-9 offers [4,5]');
-deep(ks({ left: 25, right: 4 }), [4], 'S4 25-4 finishes [4]');
+deep(ks({ left: 47, right: 26 }), [1, 6, 7, 20], 'S4 47-26 offers [1,6,7,20]');
+deep(kinds({ left: 47, right: 26 }), ['R5', 'R10', 'L10', 'TENS'], 'S4 47-26: the 1 is R5');
+deep(ks({ left: 40, right: 19 }), [1, 4, 9, 10], 'S4 40-19 offers [1,4,9,10]');
+deep(ks({ left: 41, right: 20 }), [1, 5, 10], 'S4 41-20 offers [1,5,10]');
+deep(ks({ left: 31, right: 10 }), [1, 5], 'S4 31-10 offers [1,5]');
+deep(ks({ left: 30, right: 9 }), [1, 4, 5], 'S4 30-9 offers [1,4,5]');
+deep(ks({ left: 25, right: 4 }), [1, 4], 'S4 25-4 offers [1,4]');
 /* S5 near-double */
-deep(ks({ left: 27, right: 13 }), [3, 7], 'S5 27-13 offers [3,7]');
+deep(ks({ left: 27, right: 13 }), [1, 3, 7, 10], 'S5 27-13 offers [1,3,7,10]');
 deep(ks({ left: 20, right: 6 }), [1, 5], 'S5 20-6 offers [1,5]');
-deep(ks({ left: 15, right: 1 }), [1], 'S5 15-1 finishes [1]');
+deep(kinds({ left: 20, right: 6 }), ['R5', 'UNIT5'], 'S5 20-6: the 1 is R5');
+deep(ks({ left: 15, right: 1 }), [1], 'S5 15-1 finishes [1] — FINISH and 1 coincide');
 /* S6 crossing a tens boundary */
-deep(ks({ left: 43, right: 28 }), [3, 8], 'S6 43-28 offers [3,8]');
-deep(ks({ left: 40, right: 25 }), [5, 10, 20], 'S6 40-25 offers [5,10,20]');
-deep(ks({ left: 20, right: 5 }), [5], 'S6 20-5 finishes [5]');
+deep(ks({ left: 43, right: 28 }), [1, 3, 8, 20], 'S6 43-28 offers [1,3,8,20]');
+deep(ks({ left: 40, right: 25 }), [1, 5, 10, 20], 'S6 40-25 offers [1,5,10,20]');
+deep(ks({ left: 20, right: 5 }), [1, 5], 'S6 20-5 offers [1,5]');
 /* S7 multiples of 5 and 10 */
-deep(ks({ left: 60, right: 35 }), [5, 10, 30], 'S7 60-35 offers [5,10,30]');
-deep(ks({ left: 30, right: 5 }), [5], 'S7 30-5 finishes [5]');
+deep(ks({ left: 60, right: 35 }), [1, 5, 10, 30], 'S7 60-35 offers [1,5,10,30]');
+deep(ks({ left: 30, right: 5 }), [1, 5], 'S7 30-5 offers [1,5]');
 /* S8 equal operands */
-deep(ks({ left: 40, right: 40 }), [10, 20], 'S8 40-40 offers [10,20]');
-deep(ks({ left: 30, right: 30 }), [10], 'S8 30-30 offers [10] only');
-deep(ks({ left: 20, right: 20 }), [10], 'S8 20-20 offers [10] only');
-deep(ks({ left: 10, right: 10 }), [5], 'S8 10-10 offers [5] only');
-deep(ks({ left: 5, right: 5 }), [5], 'S8 5-5 finishes [5]');
+deep(ks({ left: 40, right: 40 }), [1, 5, 10, 20], 'S8 40-40 offers [1,5,10,20]');
+deep(ks({ left: 30, right: 30 }), [1, 5, 10, 15], 'S8 30-30 offers [1,5,10,15]');
+deep(ks({ left: 20, right: 20 }), [1, 5, 10], 'S8 20-20 offers [1,5,10]');
+deep(ks({ left: 10, right: 10 }), [1, 5], 'S8 10-10 offers [1,5]');
+deep(ks({ left: 5, right: 5 }), [1, 5], 'S8 5-5 offers [1,5]');
 /* S9 large quantities */
-deep(ks({ left: 845, right: 367 }), [5, 7], 'S9 845-367 offers [5,7]');
-deep(ks({ left: 838, right: 360 }), [8, 10, 180, 300], 'S9 838-360 offers [8,10,180,300] — the only 4-choice state');
-deep(ks({ left: 538, right: 60 }), [8, 10, 30], 'S9 538-60 offers [8,10,30]');
-deep(ks({ left: 528, right: 50 }), [8, 10], 'S9 528-50 offers [8,10]');
-deep(ks({ left: 520, right: 42 }), [2, 10, 40], 'S9 520-42 offers [2,10,40]');
-deep(ks({ left: 480, right: 2 }), [2], 'S9 480-2 finishes [2]');
+deep(ks({ left: 845, right: 367 }), [1, 5, 7, 300], 'S9 845-367 offers [1,5,7,300]');
+deep(ks({ left: 838, right: 360 }), [1, 3, 8, 300], 'S9 838-360 offers [1,3,8,300] — HALF 180 and UNIT10 10 displaced by 1 and the cap');
+deep(ks({ left: 538, right: 60 }), [1, 3, 8, 30], 'S9 538-60 offers [1,3,8,30]');
+deep(ks({ left: 528, right: 50 }), [1, 3, 8, 25], 'S9 528-50 offers [1,3,8,25]');
+deep(ks({ left: 520, right: 42 }), [1, 2, 10, 40], 'S9 520-42 offers [1,2,10,40]');
+deep(ks({ left: 480, right: 2 }), [1, 2], 'S9 480-2 offers [1,2]');
 /* S10 odd/even */
-deep(ks({ left: 53, right: 18 }), [3, 8], 'S10 53-18 offers [3,8]');
-deep(ks({ left: 50, right: 15 }), [5, 10], 'S10 50-15 offers [5,10]');
-deep(ks({ left: 40, right: 5 }), [5], 'S10 40-5 finishes [5]');
-/* Extra literals: equal operands at other scales, terminal at start */
-deep(ks({ left: 100, right: 100 }), [10, 50], '100-100 offers [10,50]');
-deep(ks({ left: 999, right: 999 }), [9], '999-999 offers [9] only');
-deep(ks({ left: 2, right: 2 }), [2], '2-2 finishes [2]');
+deep(ks({ left: 53, right: 18 }), [1, 3, 8, 10], 'S10 53-18 offers [1,3,8,10]');
+deep(ks({ left: 50, right: 15 }), [1, 5, 10], 'S10 50-15 offers [1,5,10]');
+deep(ks({ left: 40, right: 5 }), [1, 5], 'S10 40-5 offers [1,5]');
+/* Extra literals: equal operands at other scales, terminal at start, V5 edge cases */
+deep(ks({ left: 100, right: 100 }), [1, 5, 10, 50], '100-100 offers [1,5,10,50]');
+deep(ks({ left: 999, right: 999 }), [1, 9, 900, 990], '999-999 offers [1,9,900,990]');
+deep(ks({ left: 2, right: 2 }), [1, 2], '2-2 offers [1,2]');
+deep(ks({ left: 99, right: 99 }), [1, 4, 9, 90], '99-99 offers [1,4,9,90]');
+deep(ks({ left: 50, right: 20 }), [1, 5, 10], '50-20 offers [1,5,10]');
+deep(ks({ left: 29, right: 25 }), [1, 5, 9, 20], '29-25 offers [1,5,9,20] — five qualifiers, UNIT10 10 and L5 4 cut');
+deep(ks({ left: 71, right: 48 }), [1, 3, 8, 40], '71-48 offers [1,3,8,40]');
+deep(kinds({ left: 71, right: 48 }), ['L10', 'R5', 'R10', 'TENS'], '71-48: the 1 is L10');
+deep(ks({ left: 63, right: 29 }), [1, 3, 9, 20], '63-29 offers [1,3,9,20]');
+deep(ks({ left: 52, right: 38 }), [1, 2, 8, 30], '52-38 offers [1,2,8,30]');
+deep(ks({ left: 84, right: 27 }), [1, 4, 7, 20], '84-27 offers [1,4,7,20]');
+deep(ks({ left: 95, right: 70 }), [1, 5, 10, 35], '95-70 offers [1,5,10,35]');
+/* The remaining 1-choice states are only forced ones: 1 is itself the
+ * unique landmark move here (taking 1 rounds both sides at once). */
+deep(ks({ left: 11, right: 6 }), [1], '11-6 offers [1] only — 1 is the unique landmark move');
+deep(ks({ left: 16, right: 6 }), [1], '16-6 offers [1] only');
+deep(ks({ left: 21, right: 6 }), [1], '21-6 offers [1] only');
 deep(S.selectMoves({ left: 7, right: 0 }), { offered: [], top: null, terminal: true, finishOnly: false }, '7-0 is terminal at start');
 deep(S.selectMoves({ left: 0, right: 0 }), { offered: [], top: null, terminal: true, finishOnly: false }, '0-0 is terminal at start');
 check(S.optimalCompletionLength({ left: 7, right: 0 }), 0, 'terminal optimal length is 0');
 
-/* --- TOP-path pins (DECISION.md Fix A) --- */
+/* --- TOP-path pins (DECISION.md Fix A, under V5) --- */
 deep(topWalk(32, 27), [2, 20, 5], 'TOP path 32-27 is 2, 20, 5 (3 moves, the handoff path)');
-deep(topWalk(91, 89), [1, 80, 3, 5], 'TOP path 91-89 is 1, 80, 3, 5 (4 moves via 90-88, 10-8, 7-5, 2-0)');
+deep(topWalk(91, 89), [80, 4, 5], 'TOP path 91-89 is 80, 4, 5 (3 moves — shorter than V0 [1,80,3,5], no regression)');
+deep(topWalk(47, 26), [20, 2, 4], 'TOP path 47-26 is 20, 2, 4 (3 moves, leads with the place-value move)');
+deep(topWalk(838, 360), [8, 350, 2], 'TOP path 838-360 is 8, 350, 2');
+deep(topWalk(52, 38), [30, 3, 5], 'TOP path 52-38 is 30, 3, 5');
+deep(topWalk(27, 13), [10, 3], 'TOP path 27-13 is 10, 3');
 check(S.optimalCompletionLength({ left: 32, right: 27 }), 3, 'optimal length 32-27 is 3');
-check(S.optimalCompletionLength({ left: 91, right: 89 }), 4, 'optimal length 91-89 is 4');
+check(S.optimalCompletionLength({ left: 91, right: 89 }), 3, 'optimal length 91-89 is 3 under V5 (was 4 under V0)');
 check(S.topMove({ left: 32, right: 27 }).k, 2, 'TOP first move 32-27 is 2 (L10, not 7)');
 check(S.topMove({ left: 30, right: 25 }).k, 20, 'TOP move 30-25 is 20 (TENS), not the 5');
+check(S.topMove({ left: 10, right: 5 }).k, 5, 'TOP move 10-5 is still FINISH (5), not the safe 1');
 
-/* --- Offer cap: 1-4, maxChoices respected (cap is 4, not 3) --- */
-deep(ks({ left: 838, right: 360 }), [8, 10, 180, 300], 'default cap is 4: 838-360 offers all four');
-deep(ks({ left: 838, right: 360 }, { maxChoices: 3 }), [8, 180, 300], 'maxChoices 3 keeps the three highest-priority kinds');
-deep(ks({ left: 838, right: 360 }, { maxChoices: 2 }), [8, 300], 'maxChoices 2 keeps L10 and HUND');
-deep(ks({ left: 838, right: 360 }, { maxChoices: 1 }), [8], 'maxChoices 1 keeps only the highest-priority kind');
-deep(ks({ left: 838, right: 360 }, { maxChoices: 99 }), [8, 10, 180, 300], 'maxChoices above 4 clamps to 4');
+/* --- Offer cap: 1-4, maxChoices respected, 1 never cut (cap is 4, not 3) --- */
+deep(ks({ left: 838, right: 360 }), [1, 3, 8, 300], 'default cap is 4: 838-360 offers all four');
+deep(ks({ left: 838, right: 360 }, { maxChoices: 3 }), [1, 8, 300], 'maxChoices 3 keeps 1 plus the two highest-priority kinds (L5 3 is cut, not 1)');
+deep(ks({ left: 838, right: 360 }, { maxChoices: 2 }), [1, 8], 'maxChoices 2 keeps 1 plus L10');
+deep(ks({ left: 838, right: 360 }, { maxChoices: 1 }), [1], 'maxChoices 1 keeps only 1 — 1 takes the last slot');
+deep(ks({ left: 838, right: 360 }, { maxChoices: 99 }), [1, 3, 8, 300], 'maxChoices above 4 clamps to 4');
 check(S.selectMoves({ left: 838, right: 360 }, { maxChoices: 0 }).offered.length, 1, 'maxChoices below 1 clamps to 1');
-check(S.topMove({ left: 838, right: 360 }, { maxChoices: 2 }).k, 8, 'TOP under maxChoices 2 is 8 (both offered moves complete in 3, L10 outranks HUND on the tie)');
+check(S.topMove({ left: 838, right: 360 }, { maxChoices: 2 }).k, 8, 'TOP under maxChoices 2 is 8 (both offered moves complete in 3, L10 outranks UNIT1 on the tie)');
 
 /* --- Close-number gate pins (threshold <= 3 with subtrahend >= 20) --- */
 check(S.isCloseNumberProblem(91, 89), true, '91-89 is close-number (diff 2, subtrahend 89)');
@@ -161,7 +189,52 @@ function tableKindK(kind, L, R) {
     default: throw new Error('unknown kind ' + kind);
   }
 }
-function expectedOffered(L, R, maxChoices) {
+/* V5 offer set, reimplemented from PHASE4-OFFER-RULE.md §1: keep score >= 1
+ * or TENS/HUND, dedup by k keeping higher priority, append 1 if absent,
+ * cap by removing the lowest-priority non-1 move. */
+function expectedOfferedV5(L, R, maxChoices) {
+  if (R === 0) return [];
+  if (R <= 5 || L === 2 * R) {
+    var out = [{ k: R, kind: 'FINISH', next: { left: L - R, right: 0 }, score: S.landmarkScore(L - R, 0) }];
+    if (R > 1) {
+      out.push({ k: 1, kind: 'UNIT1', next: { left: L - 1, right: R - 1 }, score: S.landmarkScore(L - 1, R - 1) });
+    }
+    out.sort(function (a, b) { return a.k - b.k; });
+    return out;
+  }
+  var order = ['L10', 'R10', 'HUND', 'TENS', 'L5', 'R5', 'HALF', 'UNIT10', 'UNIT5', 'UNIT1'];
+  var scored = [];
+  for (var j = 0; j < order.length; j++) {
+    var k = tableKindK(order[j], L, R);
+    if (k < 1 || k >= R) continue;
+    var n = { left: L - k, right: R - k };
+    scored.push({ k: k, kind: order[j], next: n, score: S.landmarkScore(n.left, n.right) });
+  }
+  var seen = {};
+  var kept = [];
+  for (var t = 0; t < scored.length; t++) {
+    if (scored[t].score < 1 && scored[t].kind !== 'TENS' && scored[t].kind !== 'HUND') continue;
+    if (seen[scored[t].k]) continue;
+    seen[scored[t].k] = true;
+    kept.push(scored[t]);
+  }
+  if (!seen[1]) {
+    kept.push({ k: 1, kind: 'UNIT1', next: { left: L - 1, right: R - 1 }, score: S.landmarkScore(L - 1, R - 1) });
+  }
+  while (kept.length > maxChoices) {
+    var cut = -1;
+    for (var u = kept.length - 1; u >= 0; u--) {
+      if (kept[u].k !== 1) { cut = u; break; }
+    }
+    if (cut === -1) break;
+    kept.splice(cut, 1);
+  }
+  kept.sort(function (a, b) { return a.k - b.k; });
+  return kept;
+}
+/* V0 offer set (DESIGN.md §3.2 top-tier-only), kept only to reproduce the
+ * baseline distribution and to prove zero optimal-length regressions. */
+function expectedOfferedV0(L, R, maxChoices) {
   if (R === 0) return [];
   if (R <= 5 || L === 2 * R) {
     return [{ k: R, kind: 'FINISH', next: { left: L - R, right: 0 }, score: S.landmarkScore(L - R, 0) }];
@@ -186,6 +259,60 @@ function expectedOffered(L, R, maxChoices) {
   topTier.sort(function (a, b) { return a.k - b.k; });
   return topTier;
 }
+/* V0 optimal completion length, memoized over the test-side V0 offers. */
+var optimalMemoV0 = {};
+function optimalLengthV0(L, R) {
+  if (R === 0) return 0;
+  var key = L * 1000 + R;
+  if (optimalMemoV0[key] !== undefined) return optimalMemoV0[key];
+  var offered = expectedOfferedV0(L, R, 4);
+  var best = Infinity;
+  for (var j = 0; j < offered.length; j++) {
+    var total = 1 + optimalLengthV0(offered[j].next.left, offered[j].next.right);
+    if (total < best) best = total;
+  }
+  optimalMemoV0[key] = best;
+  return best;
+}
+
+/* --- V5 vs V0 distributions over the ruling sweep ---
+ * L in [10,100], R in [1,L], excluding close-number-gated states
+ * (n = 4,768). V5 measured by the module; V0 reproduced by the
+ * test-side reimplementation above. */
+(function distributions() {
+  var distV5 = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  var distV0 = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  var sumV5 = 0, sumV0 = 0, n = 0;
+  for (var L = 10; L <= 100; L++) {
+    for (var R = 1; R <= L; R++) {
+      if (S.isCloseNumberProblem(L, R)) continue;
+      n++;
+      var lenV5 = S.selectMoves({ left: L, right: R }).offered.length;
+      var lenV0 = expectedOfferedV0(L, R, 4).length;
+      distV5[lenV5]++; distV0[lenV0]++;
+      sumV5 += lenV5; sumV0 += lenV0;
+    }
+  }
+  check(n, 4768, 'sweep size is 4,768 (close-gated excluded)');
+  deep(distV5, { 1: 109, 2: 634, 3: 705, 4: 3320 }, 'V5 distribution is 109 / 634 / 705 / 3320');
+  check((sumV5 / n).toFixed(2), '3.52', 'V5 mean offer count is 3.52');
+  deep(distV0, { 1: 1287, 2: 2953, 3: 528, 4: 0 }, 'V0 baseline distribution reproduces: 1287 / 2953 / 528 / 0');
+  check((sumV0 / n).toFixed(2), '1.84', 'V0 baseline mean offer count is 1.84');
+})();
+
+/* --- No optimal-length regressions vs V0, over the same sweep --- */
+(function noRegressions() {
+  var regressions = 0;
+  for (var L = 10; L <= 100; L++) {
+    for (var R = 1; R <= L; R++) {
+      if (S.isCloseNumberProblem(L, R)) continue;
+      var v5 = S.optimalCompletionLength({ left: L, right: R });
+      var v0 = optimalLengthV0(L, R);
+      if (v5 > v0) regressions++;
+    }
+  }
+  check(regressions, 0, 'zero optimal-length regressions vs V0 over the sweep');
+})();
 
 /* --- Exhaustive sweep: every reachable state in the random bands --- */
 /* 5,049 problems: a in 2..100, b in 1..a. (The brief's "5,151" is the
@@ -221,16 +348,19 @@ while (queue.length > 0) {
   check(res.terminal, false, 'non-terminal ' + L + '-' + R + ' terminal is false');
   /* R3 cap: 1-4 non-terminal */
   ok(res.offered.length >= 1 && res.offered.length <= 4, 'offer count 1-4 at ' + L + '-' + R + ' (got ' + res.offered.length + ')');
-  /* R5 finish-only, both directions */
+  /* 1 is present in 100% of non-terminal offer sets (V5 always-1). */
+  ok(res.offered.some(function (m) { return m.k === 1; }), '1 is offered at ' + L + '-' + R);
+  /* FINISH-plus-1: finishOnly means FINISH applies; the offer is
+   * FINISH plus 1, except R == 1 where they coincide. */
   var finishShouldApply = (R <= 5 || L === 2 * R);
   check(res.finishOnly, finishShouldApply, 'finishOnly flag at ' + L + '-' + R);
   if (finishShouldApply) {
-    deep(res.offered.map(function (m) { return m.k; }), [R], 'finish-only offers [R] at ' + L + '-' + R);
-    check(res.offered[0].kind, 'FINISH', 'finish-only kind at ' + L + '-' + R);
-    check(res.top.k, R, 'finish-only top at ' + L + '-' + R);
+    deep(res.offered.map(function (m) { return m.k; }), R === 1 ? [1] : [1, R], 'finish-plus-1 offers at ' + L + '-' + R);
+    ok(res.offered.some(function (m) { return m.kind === 'FINISH'; }), 'finish state offers FINISH at ' + L + '-' + R);
+    check(res.top.k, R, 'finish-state top is FINISH at ' + L + '-' + R);
   }
-  /* Offered set equals the independently computed top-tier set (R2/R4/cap/dedup). */
-  deep(res.offered, expectedOffered(L, R, 4), 'offered set matches independent table at ' + L + '-' + R);
+  /* Offered set equals the independently computed V5 set (R2/keep-rule/cap/dedup). */
+  deep(res.offered, expectedOfferedV5(L, R, 4), 'offered set matches independent V5 table at ' + L + '-' + R);
   /* R1 validity, R2 kind correctness, score correctness, sorting, no duplicates, no k==R / k==0 outside FINISH */
   var seenK = {};
   var prevK = -1;
@@ -252,18 +382,17 @@ while (queue.length > 0) {
     seenK[mv.k] = true;
     ok(mv.k > prevK, 'offered sorted ascending by k at ' + L + '-' + R);
     prevK = mv.k;
-    visit(mv.next.left, mv.next.right);
-  }
-  /* R4 top-tier only: every offered score equals the best candidate score. */
-  var allCandidates = ['L10', 'R10', 'HUND', 'TENS', 'L5', 'R5', 'HALF', 'UNIT10', 'UNIT5', 'UNIT1']
-    .map(function (kind) { return tableKindK(kind, L, R); })
-    .filter(function (k) { return k >= 1 && k < R; })
-    .map(function (k) { return S.landmarkScore(L - k, R - k); });
-  var bestScore = finishShouldApply ? null : Math.max.apply(null, allCandidates);
-  if (!finishShouldApply) {
-    for (var s = 0; s < res.offered.length; s++) {
-      check(res.offered[s].score, bestScore, 'offered move is top-tier at ' + L + '-' + R);
+    /* V5 keep-rule: every non-FINISH offered move is a round landing
+     * (score >= 1), a whole place-value component (TENS/HUND), or
+     * the safe step of 1. Score-0 UNIT/HALF moves stay excluded. */
+    if (mv.kind !== 'FINISH') {
+      ok(mv.score >= 1 || mv.kind === 'TENS' || mv.kind === 'HUND' || mv.k === 1,
+        'offered move is a named strategy at ' + L + '-' + R + ' (kind ' + mv.kind + ', score ' + mv.score + ')');
+      if (mv.kind === 'UNIT10' || mv.kind === 'UNIT5' || mv.kind === 'HALF') {
+        ok(mv.score >= 1, 'no score-0 UNIT/HALF move offered at ' + L + '-' + R + ' (kind ' + mv.kind + ')');
+      }
     }
+    visit(mv.next.left, mv.next.right);
   }
   /* R6 determinism: same state twice gives a deep-equal result. */
   deep(S.selectMoves({ left: L, right: R }), res, 'deterministic at ' + L + '-' + R);
@@ -301,6 +430,8 @@ for (var Lg = 0; Lg <= 100; Lg++) {
       ok(offeredG[h].k >= 1, 'grid k >= 1 at ' + Lg + '-' + Rg);
       if (offeredG[h].kind !== 'FINISH') ok(offeredG[h].k < Rg, 'grid non-FINISH k < R at ' + Lg + '-' + Rg);
     }
+    /* 1 is offered at every non-terminal grid state, too. */
+    ok(offeredG.some(function (m) { return m.k === 1; }), 'grid 1 is offered at ' + Lg + '-' + Rg);
   }
 }
 

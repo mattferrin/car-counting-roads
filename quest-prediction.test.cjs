@@ -127,7 +127,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
       await drive(t);
       assert.equal(t.d.body.dataset.phase, 'ready', 'a new problem starts after a predicted one');
       assert.equal(eq(t).textContent, '?', 'the new problem asks again');
-      d.querySelector('.landmark').click();
+      d.querySelector('.choice-btn').click();
       assert.equal(t.d.body.dataset.phase, 'moving', 'landmarks still move after a prediction');
       await drive(t);
       landmarkReady = t.d.body.dataset.phase === 'ready';
@@ -151,7 +151,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     eq(t).click();
     assert.equal(sheet(t).hidden, true, '"?" does not reopen until a move is done');
     assert(d.querySelector('#captions').textContent.includes('Move one more'), 'tapping a locked "?" says what to do');
-    d.querySelector('.landmark').click();
+    d.querySelector('.choice-btn').click();
     assert.equal(t.pending.length, 0, 'the next move cancels the spoken line instead of talking over the count');
     await drive(t);
     assert(!eq(t).classList.contains('locked'), 'one ordinary move reopens guessing');
@@ -174,8 +174,8 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     assert.equal(display(t).textContent, '123', 'keypad caps at three digits');
     t.d.querySelector('#keypad-close').click();
     // Two of the three moves by hand, then guess on the last one.
-    d.querySelector('.landmark').click(); await drive(t);
-    d.querySelector('.landmark').click(); await drive(t);
+    d.querySelector('.choice-btn').click(); await drive(t);
+    d.querySelector('.choice-btn').click(); await drive(t);
     guess(t, '15');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'late guess still auto-completes');
@@ -281,11 +281,11 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     assert(read('addition-quest.css').includes('.guess-invite'), 'invite pill is styled');
     assert(read('addition-quest.css').includes('guess-cheer-pop'), 'instant cheer pop is styled');
     // One ordinary move and the invite is done — no nagging.
-    d.querySelector('.landmark').click();
+    d.querySelector('.choice-btn').click();
     await drive(t);
     assert(invite.classList.contains('invite-hidden'), 'invite goes away after the first move');
     // Finish by hand, then a new problem brings the invite back.
-    while (t.d.body.dataset.phase !== 'complete') { d.querySelector('.landmark').click(); await drive(t); }
+    while (t.d.body.dataset.phase !== 'complete') { d.querySelector('.choice-btn').click(); await drive(t); }
     d.querySelector('#new-mystery').click();
     await drive(t);
     assert(!invite.classList.contains('invite-hidden'), 'invite is back on a new problem');

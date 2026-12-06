@@ -16,7 +16,7 @@
      cached page is caught by release-check.js (release.json SHA check).
      Audio files are intentionally unversioned (63 shared clips;
      re-downloading them every deploy would be wasteful). -->
-<link rel="stylesheet" href="addition-quest.css?v=28">
+<link rel="stylesheet" href="addition-quest.css?v=29">
 <link rel="stylesheet" href="storybook.css?v=32">
 <link rel="stylesheet" href="holiday-effects.css?v=3">
 </head>
@@ -44,6 +44,17 @@
       <button type="button" class="pill theme-pill" data-theme="mermaids" aria-pressed="false"><img src="art/classic-e-mermaid.png?v=1" width="20" height="14" style="width:20px;height:14px;vertical-align:-2px;object-fit:contain" alt="" aria-hidden="true"> Aliya</button></div>
       <button type="button" class="pill sound" id="sound-toggle" aria-pressed="true">⏳ Getting sound ready…</button>
     </div>
+    <!-- Strategic Arithmetic: the equation history — the exact states
+         visited, in order — lives INSIDE the equation card, directly
+         below the equation: one place to look, not two. Collapsed to
+         the newest line; the toggle expands it into its own scroll
+         box without moving anything above it. The toggle row is
+         always rendered (invisible at one line, never removed), so
+         the card never grows and the toggle never moves. -->
+    <section class="history" id="history" aria-label="Steps so far">
+      <button type="button" class="history-toggle" id="history-toggle" aria-expanded="false">See all 1 step</button>
+      <ol class="history-list" id="history-list"></ol>
+    </section>
   </header>
 
   <!-- The celebration banner: big cheer + big New Mystery button, right
@@ -157,10 +168,12 @@
       <p class="super-peek-sub" id="super-peek-sub">Guess it right to open the treasure!</p>
       <button type="button" class="super-peek-btn" id="super-peek-btn">👀 Peek at the cars</button>
     </div>
-    <!-- Two compact landmark strips hugging the panels: four above,
-         four below. The back-home link lives in the footer now, so
-         nothing crowds the equation and the top strip. -->
-    <div class="landmark-strip above-strip" id="landmarks-above" aria-label="Places above the numbers — tap one to move"></div>
+    <!-- One centered row of choice buttons, directly under the
+         equation card and above the panels: badge only (numeral +
+         grouped icons), no landmark pictures, names or scenery.
+         Non-options are hidden, not greyed out — the row holds
+         exactly the options, 1–4 of them, on one baseline. -->
+    <div class="choice-row" id="choice-row" aria-label="Choose how much to move from the smaller side to the bigger side"></div>
     <section class="quantities" aria-label="The two quantities">
       <div class="side left" id="side-left">
         <div class="who"><span class="wrow"><span class="dot"></span><span class="who-label">Blue cars</span></span><span class="size-badge" id="left-size">bigger</span></div>
@@ -177,7 +190,6 @@
       </div>
     </section>
 
-    <div class="landmark-strip below-strip" id="landmarks-below" aria-label="Places below the numbers — tap one to move"></div>
 
     <!-- Keep narration and move announcements available to assistive technology. -->
     <div class="game-announcements">
@@ -197,7 +209,7 @@
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
         <span>All games</span>
       </a>
-      <span class="version-tag" hidden>v28</span>
+      <span class="version-tag" hidden>v29</span>
     </nav>
   </footer>
 </div>
@@ -206,10 +218,11 @@
      file changes (see the cache-busting note in <head>). release-check.js
      runs first so its release.json fetch starts before the game boots. -->
 <script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1"></script><script src="addition-engine.js?v=16"></script>
-<script src="addition-layout.js?v=16"></script>
+<script src="addition-layout.js?v=17"></script>
 <script src="theme-switch.js?v=1"></script>
 <script src="prediction-engine.js?v=2"></script>
-<script src="addition-quest.js?v=28"></script>
+<script src="addition-moves.js?v=1"></script>
+<script src="addition-quest.js?v=29"></script>
 <script src="holiday-effects.js?v=2"></script>
 </body>
 </html>
