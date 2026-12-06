@@ -10,12 +10,14 @@
 <meta name="apple-mobile-web-app-title" content="Count Ones">
 <meta name="description" content="A subtraction game for kids: cancel the same amount from both sides, count in tens and ones, and watch what is left become the answer.">
 <!-- Asset cache-busting: every local CSS/JS URL below carries ?v=N.
-     Bump N on ALL of them together on every deploy, so a phone can
-     never mix a cached old file with a new one. Audio files are
-     intentionally unversioned (63 shared clips; re-downloading them
-     every deploy would be wasteful). -->
-<link rel="stylesheet" href="cancellation-quest.css?v=29">
-<link rel="stylesheet" href="storybook.css?v=30">
+     Bump the number on a file when that file changes, and only then:
+     an unchanged file's cached copy is byte-identical, so re-bumping
+     it buys nothing. The HTML itself carries no version, so a stale
+     cached page is caught by release-check.js (release.json SHA check).
+     Audio files are intentionally unversioned (63 shared clips;
+     re-downloading them every deploy would be wasteful). -->
+<link rel="stylesheet" href="cancellation-quest.css?v=31">
+<link rel="stylesheet" href="storybook.css?v=32">
 <link rel="stylesheet" href="holiday-effects.css?v=3">
 </head>
 <body data-theme="cars">
@@ -42,6 +44,17 @@
       <button type="button" class="pill theme-pill" data-theme="mermaids" aria-pressed="false"><img src="art/classic-e-mermaid.png?v=1" width="20" height="14" style="width:20px;height:14px;vertical-align:-2px;object-fit:contain" alt="" aria-hidden="true"> Aliya</button></div>
       <button type="button" class="pill sound" id="sound-toggle" aria-pressed="true">⏳ Getting sound ready…</button>
     </div>
+    <!-- Strategic Arithmetic: the equation history — the exact states
+         visited, in order — lives INSIDE the equation card, directly
+         below the equation: one place to look, not two. Collapsed to
+         the newest line; the toggle expands it into its own scroll
+         box without moving anything above it. The toggle row is
+         always rendered (invisible at one line, never removed), so
+         the card never grows and the toggle never moves. -->
+    <section class="history" id="history" aria-label="Steps so far">
+      <button type="button" class="history-toggle" id="history-toggle" aria-expanded="false">See all 1 step</button>
+      <ol class="history-list" id="history-list"></ol>
+    </section>
   </header>
 
   <!-- The celebration banner: big cheer + big New Mystery button, right
@@ -156,10 +169,12 @@
       <p class="super-peek-sub" id="super-peek-sub">Guess it right to open the treasure!</p>
       <button type="button" class="super-peek-btn" id="super-peek-btn">👀 Peek at the cars</button>
     </div>
-    <!-- Two compact landmark strips hugging the panels: four above,
-         four below. The back-home link lives in the footer now, so
-         nothing crowds the equation and the top strip. -->
-    <div class="landmark-strip above-strip" id="landmarks-above" aria-label="Places above the numbers — tap one to cancel"></div>
+    <!-- One centered row of choice buttons, directly under the
+         equation card and above the panels: badge only (numeral +
+         grouped icons), no landmark pictures, names or scenery.
+         Non-options are hidden, not greyed out — the row holds
+         exactly the options, 1–4 of them, on one baseline. -->
+    <div class="choice-row" id="choice-row" aria-label="Choose how much to cancel from both sides"></div>
     <section class="quantities" aria-label="The two quantities">
       <div class="side left" id="side-left">
         <div class="who"><span class="dot"></span><span class="who-label">Blue cars</span></div>
@@ -176,27 +191,16 @@
       </div>
     </section>
 
-    <div class="landmark-strip below-strip" id="landmarks-below" aria-label="Places below the numbers — tap one to cancel"></div>
-
     <!-- Keep narration and move announcements available to assistive technology. -->
     <div class="game-announcements">
-      <p class="nextmove"><span class="chip" id="next-chip">Next: one ten from each side — tap a place!</span></p>
+      <p class="nextmove"><span class="chip" id="next-chip">Next: one ten from each side — tap the button!</span></p>
     <p id="progress-status" role="status"></p>
     <p class="cancelled" id="cancelled-tally" hidden></p>
 
     <div class="caption-bar" id="captions" aria-live="polite">
-      <p class="line note">Tap a place above or below to cancel from each side.</p>
+      <p class="line note">Tap the button to cancel from each side.</p>
     </div>
     </div>
-
-    <!-- Strategic Arithmetic: the equation history — the exact states
-         visited, in order. Collapsed to the newest line; the toggle
-         expands it into its own scroll box without moving anything
-         above it. -->
-    <section class="history" id="history" aria-label="Steps so far">
-      <button type="button" class="history-toggle" id="history-toggle" aria-expanded="false">See all 1 step</button>
-      <ol class="history-list" id="history-list"></ol>
-    </section>
   </main>
 
   <footer class="quest-footer">
@@ -205,17 +209,20 @@
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
         <span>All games</span>
       </a>
+      <span class="version-tag" hidden>v31</span>
     </nav>
   </footer>
 </div>
 
-<!-- ?v=16 on every script — bump together with the stylesheet on every deploy (see the cache-busting note in <head>). -->
-<script src="no-zoom.js?v=1"></script><script src="cancellation-engine.js?v=16"></script>
+<!-- Each script carries its own ?v=N; bump a file's number when that
+     file changes (see the cache-busting note in <head>). release-check.js
+     runs first so its release.json fetch starts before the game boots. -->
+<script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1"></script><script src="cancellation-engine.js?v=16"></script>
 <script src="cancellation-layout.js?v=16"></script>
 <script src="theme-switch.js?v=1"></script>
 <script src="prediction-engine.js?v=2"></script>
 <script src="strategic-moves.js?v=1"></script>
-<script src="cancellation-quest.js?v=29"></script>
+<script src="cancellation-quest.js?v=31"></script>
 <script src="holiday-effects.js?v=2"></script>
 </body>
 </html>

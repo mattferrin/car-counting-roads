@@ -10,12 +10,14 @@
 <meta name="apple-mobile-web-app-title" content="Count Ones">
 <meta name="description" content="An addition game for kids: move everything from the smaller side to the bigger side, tens first then ones, and watch what is left become the answer.">
 <!-- Asset cache-busting: every local CSS/JS URL below carries ?v=N.
-     Bump N on ALL of them together on every deploy, so a phone can
-     never mix a cached old file with a new one. Audio files are
-     intentionally unversioned (63 shared clips; re-downloading them
-     every deploy would be wasteful). -->
+     Bump the number on a file when that file changes, and only then:
+     an unchanged file's cached copy is byte-identical, so re-bumping
+     it buys nothing. The HTML itself carries no version, so a stale
+     cached page is caught by release-check.js (release.json SHA check).
+     Audio files are intentionally unversioned (63 shared clips;
+     re-downloading them every deploy would be wasteful). -->
 <link rel="stylesheet" href="addition-quest.css?v=28">
-<link rel="stylesheet" href="storybook.css?v=30">
+<link rel="stylesheet" href="storybook.css?v=32">
 <link rel="stylesheet" href="holiday-effects.css?v=3">
 </head>
 <body data-theme="cars">
@@ -195,12 +197,15 @@
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
         <span>All games</span>
       </a>
+      <span class="version-tag" hidden>v28</span>
     </nav>
   </footer>
 </div>
 
-<!-- ?v=16 on every script — bump together with the stylesheet on every deploy (see the cache-busting note in <head>). -->
-<script src="no-zoom.js?v=1"></script><script src="addition-engine.js?v=16"></script>
+<!-- Each script carries its own ?v=N; bump a file's number when that
+     file changes (see the cache-busting note in <head>). release-check.js
+     runs first so its release.json fetch starts before the game boots. -->
+<script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1"></script><script src="addition-engine.js?v=16"></script>
 <script src="addition-layout.js?v=16"></script>
 <script src="theme-switch.js?v=1"></script>
 <script src="prediction-engine.js?v=2"></script>

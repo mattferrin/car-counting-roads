@@ -1,15 +1,19 @@
 const {assertNavigation}=require('./ui-contracts.cjs');
-/* Cancellation Quest — map-layout tests.
- * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node test/cancellation-map.test.cjs
+/* Cancellation Quest — choice-row layout tests.
+ * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node cancellation-map.test.cjs
  *
- * The landmarks sit in two compact strips hugging the panels — four
- * above, four below, 8 total per theme — as tight as possible, not
- * scattered around the page and not one band. And the re-layout must
- * not change the mechanics: tapping a landmark still cancels there —
- * the flight code reads each landmark's rect at tap time, so it is
- * position-agnostic. Also the nav (test banner, footer back-home link)
- * is the same as on every other test page, and the celebration banner
- * sits directly under the equation bar with the only New Mystery button.
+ * Phase 3 polish (UX-REVIEW): the eight landmarks are gone. One
+ * centered row of identical rectangular choice buttons sits directly
+ * under the equation card and above the panels — badge only (numeral
+ * + grouped icons), no landmark pictures, names or scenery, and no
+ * non-options anywhere. Guided mode gets exactly one button showing
+ * the next engine move. The equation history lives inside the
+ * equation card. The re-layout must not change the mechanics:
+ * tapping the button still cancels there — the flight code reads the
+ * button's rect at tap time, so it is position-agnostic. Also the
+ * nav (test banner, footer back-home link) is the same as on every
+ * other test page, and the celebration banner sits directly under
+ * the equation bar with the only New Mystery button.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -17,33 +21,44 @@ const {JSDOM} = require('jsdom');
 const path = require('node:path');
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
 
-/* ---------- map layout, read from the stylesheet ---------- */
+/* ---------- choice-row layout, read from the stylesheets ---------- */
 const CSS = fs.readFileSync(path.join(__dirname,'cancellation-quest.css'),'utf8')
   // Strip comments first: a comment mentioning a strip must not count.
   .replace(/\/\*[\s\S]*?\*\//g, '');
+const STORY = fs.readFileSync(path.join(__dirname,'storybook.css'),'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, '');
+const JS = fs.readFileSync(path.join(__dirname,'cancellation-quest.js'),'utf8');
 {
-  // Two flex-row strips, one above and one below the panels — four
-  // landmarks each, sharing the width. No sky/mid/ground strip rules.
-  const stripRe = /\.(above-strip|below-strip)\s*\{[^}]*?background:/g;
-  const strips = new Set();
-  let m;
-  while ((m = stripRe.exec(CSS))) strips.add(m[1]);
-  assert.deepEqual([...strips].sort(), ['above-strip', 'below-strip'], 'exactly two landmark strips');
-  assert(!/\.sky-strip|\.mid-strip|\.ground-strip|\.map-strip/.test(CSS), 'no sky/mid/ground/map strip rules survive');
+  // No landmark strips, no landmark rules, no landmark art in the
+  // quest's own files — the landmarks live on in Addition Quest only.
+  assert(!/\.landmark-strip|\.above-strip|\.below-strip/.test(CSS), 'no landmark strips in cancellation-quest.css');
+  assert(!/\.landmark\b/.test(CSS), 'no landmark rules in cancellation-quest.css');
+  assert(!/art\/landmarks/.test(JS), 'quest JS references no landmark pictures');
+  assert(!/landmarks:\s*\[/.test(JS), 'quest JS carries no landmark list');
+  // One flex row, centered, 8px gaps, fixed 96px height; buttons
+  // 84px wide (shrinkable) x 96px tall, rounded rectangles.
+  const row = /\.choice-row\s*\{[^}]*\}/.exec(CSS);
+  assert(row, 'choice row is styled');
+  assert(/display:\s*flex/.test(row[0]), 'choice row is a flex row');
+  assert(/justify-content:\s*center/.test(row[0]), 'choice row is centered');
+  assert(/gap:\s*8px/.test(row[0]), 'choice row gaps are 8px');
+  assert(/height:\s*96px/.test(row[0]), 'choice row reserves a fixed 96px');
+  const btn = /\.choice-btn\s*\{[^}]*\}/.exec(CSS);
+  assert(btn, 'choice button is styled');
+  assert(/flex:\s*0 1 84px/.test(btn[0]), 'choice button is 84px wide, shrinkable');
+  assert(/height:\s*96px/.test(btn[0]), 'choice button is 96px tall');
+  assert(/border-radius:\s*16px/.test(btn[0]), 'choice button is a rounded rectangle, not a circle');
+  // iPhone portrait: content width = 390 - 2*12 page padding; four
+  // 84px buttons + 3x8px gaps = 360px fits with room to spare.
+  assert(4 * 84 + 3 * 8 <= 390 - 24, 'four buttons fit at iPhone portrait');
+  // At 360px the buttons shrink to 78px: 4x78 + 3x8 = 336 = content width.
+  assert(4 * 78 + 3 * 8 <= 360 - 24, 'four buttons fit at 360px shrunk');
+  // Phase rules retargeted (storybook is shared with Addition Quest,
+  // so its landmark-strip rules stay alongside the choice-row ones).
+  assert(STORY.includes('body[data-phase="complete"] .choice-row{display:none}'), 'row collapses at solve');
+  assert(STORY.includes('body[data-phase="moving"] .choice-btn:not([data-flight-target])'), 'only the tapped button stays visible mid-flight');
+  assert(STORY.includes('body[data-phase="complete"] .landmark-strip{display:none}'), 'addition quest keeps its strip rules');
   assert(!/\.game-nav\s*\{/.test(CSS), 'no top game-nav rule survives');
-  const stripFlex = /\.landmark-strip\s*\{[^}]*?display:\s*flex[^}]*?gap:\s*([\d.]+)px[^}]*?padding:\s*([\d.]+)px/.exec(CSS);
-  assert(stripFlex, 'landmark strip is a flex row with a gap and padding');
-  const gap = +stripFlex[1], pad = +stripFlex[2];
-  // iPhone portrait: content width = 390 - 2*12 page padding.
-  const cardW = (390 - 24 - 2 * pad - 3 * gap) / 4;
-  assert(cardW >= 80, `four cards fit at iPhone portrait: ${cardW.toFixed(1)}px each`);
-  // Strip height bound, from the stylesheet: art + up to two lines of
-  // name + up to two lines of hint + card gaps/padding + strip padding.
-  const art = +/\.landmark \.art\s*\{[^}]*?font-size:\s*([\d.]+)px/.exec(CSS)[1];
-  const name = +/\.landmark \.name\s*\{[^}]*?font-size:\s*([\d.]+)px/.exec(CSS)[1];
-  const hint = +/\.landmark \.hint\s*\{[^}]*?font-size:\s*([\d.]+)px/.exec(CSS)[1];
-  const stripH = 2 * pad + (5 + 6) + art + 2 * 1 + 2 * (name * 1.15) + 2 * (hint * 1.1);
-  assert(stripH <= 120, `each strip stays short: ~${stripH.toFixed(0)}px tall`);
 }
 
 /* ---------- jsdom boot (same harness as the UI suite) ---------- */
@@ -75,30 +90,34 @@ async function settle(t, errors = false) {
 
 (async () => {
   let checks = 0;
-  // Eight landmarks render in both themes, with the same art/names as
-  // before for the original four plus four new ones — four above the
-  // panels, four below, in page order above, panels, below.
-  for (const [theme, names] of [
-    ['cars', ['Castle','Magic Tree','Sunny Hill','Race Track','Volcano','Car Wash','Gas Station','Bridge']],
-    ['mermaids', ['Palace','Whirlpool','Turtle Rock','Dolphin Cove','Coral Reef','Giant Shell','Shipwreck','Treasure Chest']],
-  ]) {
+  // One choice row in both themes, exactly one guided button showing
+  // the next engine move, no landmark identity anywhere — in page
+  // order: equation card (history inside it), banner, choice row,
+  // panels.
+  for (const theme of ['cars', 'mermaids']) {
     const t = boot(78, 35, theme), d = t.w.document;
     await settle(t);
-    const lms = [...d.querySelectorAll('.landmark')];
-    assert.equal(lms.length, 8, `${theme}: eight landmarks render`);
-    assert.deepEqual(lms.map(b => b.querySelector('.name').textContent), names);
-    assert.equal(d.querySelectorAll('#landmarks-above .landmark').length, 4, `${theme}: four landmarks above the panels`);
-    assert.equal(d.querySelectorAll('#landmarks-below .landmark').length, 4, `${theme}: four landmarks below the panels`);
-    assert(!d.querySelector('#sky, #mid-map, #ground-map, .map-strip, .game-nav'),
-      `${theme}: no sky/mid/ground strip and no top game-nav`);
-    // DOM order: equation bar, banner, above strip, panels, below
-    // strip, captions — the strips hug the panels.
-    const order = Array.from(d.querySelectorAll('.eqbar, #celebrate-banner, #landmarks-above, .quantities, #landmarks-below, .caption-bar'))
-      .map(n => n.id === 'landmarks-above' ? 'above' : n.id === 'landmarks-below' ? 'below'
-        : n.id === 'celebrate-banner' ? 'banner' : n.id === 'captions' ? 'caption-bar'
+    assert.equal(d.querySelectorAll('.choice-row').length, 1, `${theme}: exactly one choice row`);
+    assert(!d.querySelector('#landmarks-above, #landmarks-below, .landmark-strip, .landmark'),
+      `${theme}: no landmark strips or landmarks`);
+    assert.equal(d.querySelectorAll('img[src*="art/landmarks"]').length, 0, `${theme}: no landmark pictures`);
+    const btns = [...d.querySelectorAll('.choice-btn')];
+    assert.equal(btns.length, 1, `${theme}: guided mode has exactly one button`);
+    assert.equal(btns[0].dataset.choiceK, '10', `${theme}: guided button shows the first engine move (10)`);
+    assert(btns[0].querySelector('.choice-badge'), `${theme}: button carries a badge`);
+    assert.equal(btns[0].querySelector('.choice-num').textContent, '10', `${theme}: badge numeral is the move amount`);
+    assert(!btns[0].querySelector('.name, .art'), `${theme}: button carries no name or art`);
+    assert.equal(btns[0].getAttribute('aria-label'), 'Cancel 10 from both sides', `${theme}: button names the move, not a place`);
+    // DOM order: equation bar, banner, choice row, panels — the row
+    // sits directly under the equation card, above the panels.
+    const order = Array.from(d.querySelectorAll('.eqbar, #celebrate-banner, #choice-row, .quantities'))
+      .map(n => n.id === 'celebrate-banner' ? 'banner' : n.id === 'choice-row' ? 'row'
         : n.classList.contains('eqbar') ? 'eqbar' : 'quantities');
-    assert.deepEqual(order, ['eqbar', 'banner', 'above', 'quantities', 'below', 'caption-bar'],
-      `${theme}: strips hug the panels in order`);
+    assert.deepEqual(order, ['eqbar', 'banner', 'row', 'quantities'],
+      `${theme}: choice row sits under the equation card, above the panels`);
+    // The history is inside the equation card, not at the page bottom.
+    assert(d.querySelector('.eqbar #history'), `${theme}: history lives inside the equation card`);
+    assert(!d.querySelector('main #history'), `${theme}: history is not at the bottom of the page`);
     // Celebration banner: directly under the equation bar, the only
     // New Mystery button, hidden until solved.
     assert(d.querySelector('.eqbar + #celebrate-banner'), 'celebration banner directly under the equation bar');
@@ -110,25 +129,25 @@ async function settle(t, errors = false) {
     assert(d.querySelector('.eqbar #sound-toggle'), 'sound toggle in the equation bar');
     t.close(); checks++;
   }
-  // Mechanics untouched: tapping a landmark still cancels a ten from
-  // each side (78-35 -> 68+25), in the new map layout.
+  // Mechanics untouched: tapping the button still cancels a ten from
+  // each side (78-35 -> 68+25), in the new layout.
   {
     const t = boot(78, 35), d = t.w.document;
     await settle(t);
-    const volc = d.querySelector('[data-landmark="volcano"]');
-    assert(volc, 'Volcano landmark exists');
-    volc.click();
+    const btn = d.querySelector('.choice-btn');
+    assert(btn, 'choice button exists');
+    btn.click();
     await settle(t);
     assert.equal(+d.querySelector('#left-num').textContent, 68);
     assert.equal(+d.querySelector('#right-num').textContent, 25);
     assert.equal(d.querySelectorAll('#left-grid .obj').length, 68);
     assert.equal(d.querySelectorAll('#right-grid .obj').length, 25);
-    // A second move via a different landmark keeps cancelling.
-    d.querySelector('[data-landmark="castle"]').click();
+    // A second tap keeps cancelling.
+    d.querySelector('.choice-btn').click();
     await settle(t);
     assert.equal(+d.querySelector('#left-num').textContent, 58);
     assert.equal(+d.querySelector('#right-num').textContent, 15);
     t.close(); checks++;
   }
-  console.log(`Map: ${checks} cases passed; eight landmarks in two compact strips hugging the panels in both themes, banner sits under the equation bar, nav matches the other test pages, and tapping a landmark still cancels (mechanics untouched).`);
+  console.log(`Map: ${checks} cases passed; one centered choice row under the equation card in both themes, history inside the card, banner sits under the equation bar, nav matches the other test pages, and tapping the button still cancels (mechanics untouched).`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

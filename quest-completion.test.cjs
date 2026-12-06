@@ -16,11 +16,13 @@ async function settle(t){
  for(let i=0;i<80;i++){
   await tick();
   if(['narrating','celebrating'].includes(t.d.body.dataset.phase)){
-   for(const strip of t.d.querySelectorAll('.landmark-strip')){
+   // Addition hides its landmark strips; Subtraction hides its one
+   // choice row — same rule, different element.
+   for(const strip of t.d.querySelectorAll('.landmark-strip, .choice-row')){
     const style=t.w.getComputedStyle(strip);
-    assert.equal(style.visibility,'hidden','audio wait hides landmarks');
-    assert.notEqual(style.display,'none','audio wait preserves landmark space');
-    assert.equal(style.pointerEvents,'none','invisible landmarks cannot intercept taps');
+    assert.equal(style.visibility,'hidden','audio wait hides destinations');
+    assert.notEqual(style.display,'none','audio wait preserves destination space');
+    assert.equal(style.pointerEvents,'none','invisible destinations cannot intercept taps');
    }
   }
   const u=t.pending.shift();if(u)u.onend();
@@ -28,7 +30,7 @@ async function settle(t){
  }
  throw Error('Quest failed to settle: '+t.d.body.dataset.phase);
 }
-function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip')){const style=t.w.getComputedStyle(s);assert.equal(style.display==='none',hidden);if(!hidden)assert.equal(style.visibility,'visible','landmarks visible when ready/moving');}}
+function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, .choice-row')){const style=t.w.getComputedStyle(s);assert.equal(style.display==='none',hidden);if(!hidden)assert.equal(style.visibility,'visible','destinations visible when ready/moving');}}
 (async()=>{
  let cases=0;
  for(const game of ['addition','cancellation'])for(const theme of ['cars','mermaids'])for(const [a,b]of [[47,26],[26,47],[10,10],[0,0],[7,0],[0,7],[99,99]]){
@@ -37,7 +39,7 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip')
   for(const [moveIndex,move]of solution.moves.entries()){
    strips(t,false);
    assert.equal(d.querySelectorAll('[data-flight-target]').length,0,'ready has no stale flight target');
-   const buttons=[...d.querySelectorAll('.landmark')],target=buttons[(cases+moveIndex)%buttons.length];
+   const buttons=[...d.querySelectorAll('.landmark, .choice-btn')],target=buttons[(cases+moveIndex)%buttons.length];
    target.click();strips(t,false);
    assert.equal(d.querySelectorAll('[data-flight-target]').length,1,'exactly one selected destination');
    assert(target.hasAttribute('data-flight-target'));
@@ -48,7 +50,7 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip')
     if(button!==target)assert.equal(style.pointerEvents,'none');
    }
    assert.equal(d.body.dataset.phase,'moving','strips remain during final flight');
-   assert.ok([...d.querySelectorAll('.landmark')].every(b=>b.disabled));
+   assert.ok([...d.querySelectorAll('.landmark, .choice-btn')].every(b=>b.disabled));
    if(moveIndex===0){
     d.querySelector('#sound-toggle').click();
     assert.equal(t.w.getComputedStyle(target).visibility,'visible','muting during flight retains its destination');
@@ -63,7 +65,7 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip')
   assert.notEqual(t.w.getComputedStyle(d.querySelector('.equation')).display,'none');
   const next=d.querySelector('#new-mystery');assert.equal(next.hidden,false);assert.equal(next.disabled,false);assert.equal(d.querySelector('#celebrate-banner').hidden,false);
   d.querySelector('.theme-pill:not([aria-pressed="true"])').click();strips(t,true);assert.equal(Number(d.querySelector('#eq-q').textContent),solution.answer,'theme switch retains final answer');
-  t.w.Math.random=()=>.4;next.click();await settle(t);assert.equal(d.body.dataset.phase,'ready');strips(t,false);assert.ok([...d.querySelectorAll('.landmark')].every(b=>!b.disabled));assert.equal(next.hidden,true);assert.equal(d.querySelector('#eq-q').textContent,'?');
+  t.w.Math.random=()=>.4;next.click();await settle(t);assert.equal(d.body.dataset.phase,'ready');strips(t,false);assert.ok([...d.querySelectorAll('.landmark, .choice-btn')].every(b=>!b.disabled));assert.equal(next.hidden,true);assert.equal(d.querySelector('#eq-q').textContent,'?');
   t.close();cases++;
  }
  console.log(`Quest completion passed: ${cases} game/theme/problem cases, both directions, equal/zero/99 boundaries, final flights, surviving objects/equation/answer, theme changes and restart.`);

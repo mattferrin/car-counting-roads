@@ -35,7 +35,7 @@ async function settle(t, errors=false){
   await settle(t);
   const E=require('./cancellation-engine');const sol=E.solve(a,b);
   for(let i=0;i<sol.moves.length;i++) {
-   const button=d.querySelector('.landmark');
+   const button=d.querySelector('.choice-btn');
    const survivor=d.querySelectorAll('#left-grid .obj')[sol.moves[i]===1?0:sol.moves[i]];
    button.click(); button.click(); d.querySelector('.theme-pill:not([aria-pressed="true"])').click(); d.querySelector('#new-mystery').click();
    assert.equal(d.body.dataset.phase,'moving');
@@ -56,11 +56,11 @@ async function settle(t, errors=false){
  }
  for(const failure of ['error','mute','timeout','unsupported']) {
   const t=boot(9,5,failure),d=t.w.document;
-  d.querySelector('.landmark').click();await flush();
+  d.querySelector('.choice-btn').click();await flush();
   if(failure==='mute')d.querySelector('#sound-toggle').click();
   if(failure==='timeout') { t.watchdogs[0](); await flush(); }
   await settle(t,failure==='error');
-  assert.equal(d.querySelector('#left-num').textContent,'8');assert(!d.querySelector('.landmark').disabled);
+  assert.equal(d.querySelector('#left-num').textContent,'8');assert(!d.querySelector('.choice-btn').disabled);
   t.close(); checks++;
  }
  // --- New Mystery banner: directly under the equation bar, the only
@@ -76,7 +76,7 @@ async function settle(t, errors=false){
   assert(!d.querySelector('.celebrate'), 'old bottom celebrate div removed');
   assert(d.querySelector('#celebrate-banner').hidden);
   assert(d.querySelector('#new-mystery').hidden && d.querySelector('#new-mystery').disabled);
-  for(let i=0;i<sol.moves.length;i++){ d.querySelector('.landmark').click(); await settle(t); }
+  for(let i=0;i<sol.moves.length;i++){ d.querySelector('.choice-btn').click(); await settle(t); }
   assert.equal(d.querySelector('#eq-q').textContent,'43');
   assert.equal(d.querySelector('#celebrate-banner').hidden,false);
   assert(d.querySelector('#celebrate-banner').classList.contains('show'));
@@ -88,10 +88,10 @@ async function settle(t, errors=false){
  // (No amount is announced before the move: the rows just light up and fly,
  // so the first spoken fragment after a tap is the new count itself.)
  const t=boot(78,35),d=t.w.document;
- d.querySelector('.landmark').click(); await flush();
+ d.querySelector('.choice-btn').click(); await flush();
  assert.equal(t.pending[0].text,'six tens');assert(d.querySelector('#left-num .d-tens.speaking'));
  t.pending.shift().onend();await flush();
- assert.equal(t.pending[0].text,'two tens');assert(d.querySelector('#right-num .d-tens.speaking'));assert(d.querySelector('.landmark').disabled);
+ assert.equal(t.pending[0].text,'two tens');assert(d.querySelector('#right-num .d-tens.speaking'));assert(d.querySelector('.choice-btn').disabled);
  await settle(t);assert.equal(d.querySelectorAll('.speaking').length,0);t.close();
  console.log(`UI: ${checks} move/recovery cases passed; duplicate taps, identity, speech highlights, locks, completion, banner placement and failures verified.`);
 })().catch(e=>{console.error(e);process.exitCode=1});

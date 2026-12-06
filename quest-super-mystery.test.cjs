@@ -3,7 +3,8 @@
  * Covers, in both games and both themes: the celebration banner offers
  * a distinct Super Mystery button next to the unchanged New Mystery
  * button; starting one hides every countable thing (objects, panel
- * numbers, tens/ones captions, next-move chip, landmark strips) while
+ * numbers, tens/ones captions, next-move chip, landmark strips /
+ * choice row) while
  * keeping the layout, opens the keypad by itself at the SAME
  * difficulty, and never leaks the answer; a locked treasure chest
  * waits in the peek banner while the child thinks; a correct guess
@@ -94,7 +95,7 @@ async function solveByHand(t) {
   for (let i = 0; i < 30; i++) {
     await drive(t);
     if (t.d.body.dataset.phase === 'complete') return;
-    t.d.querySelector('.landmark').click();
+    t.d.querySelector('.landmark, .choice-btn').click();
   }
   throw Error('hand play did not finish: ' + t.d.body.dataset.phase);
 }
@@ -154,7 +155,7 @@ async function startSuper(t, game) {
     assert.equal(vis(t, '#left-grid .obj'), 'hidden', 'cars are hidden');
     assert.equal(vis(t, '#left-num'), 'hidden', 'panel numbers are hidden');
     assert.equal(vis(t, '#left-cap'), 'hidden', 'tens/ones captions are hidden');
-    assert.equal(vis(t, '.landmark-strip'), 'hidden', 'landmark strips are hidden');
+    assert.equal(vis(t, '.landmark-strip, .choice-row'), 'hidden', 'landmark strips / choice row are hidden');
     assert.equal(sheet(t).hidden, false, 'keypad opens by itself');
     assert.equal(d.querySelector('#keypad-title').textContent, 'Guess it in your head! 🌟', 'keypad says to guess in your head');
     assert(d.querySelector('#keypad-close').textContent.includes('Peek'), 'keypad close is Peek while hidden');
@@ -165,7 +166,7 @@ async function startSuper(t, game) {
     assert(d.querySelector('#super-chest-mini svg'), 'a locked chest waits in the peek banner');
     assert.equal(chestEl(t).hidden, true, 'the big chest stays shut until the guess');
     assert.equal(eq(t).textContent, '?', 'equation still asks');
-    assert(d.querySelector('.landmark').disabled, 'landmarks cannot move while hidden');
+    assert(d.querySelector('.landmark, .choice-btn').disabled, 'destinations cannot move while hidden');
     // The correct guess: instant SUPER cheer, and the chest opens —
     // lid, gold light, treasure bursting OUT of the chest, plus one
     // falling wave. The chest gets its own beat before the checking.
@@ -261,7 +262,7 @@ async function startSuper(t, game) {
     assert.equal(sheet(t).hidden, true, 'keypad closes on a peek');
     assert.equal(d.querySelector('#super-peek').hidden, true, 'peek banner goes away');
     assert.equal(vis(t, '#left-grid .obj'), 'visible', 'objects are visible after a peek');
-    assert(!d.querySelector('.landmark').disabled, 'landmarks work after a peek');
+    assert(!d.querySelector('.landmark, .choice-btn').disabled, 'destinations work after a peek');
     assert(!d.querySelector('#guess-invite').classList.contains('invite-hidden'), 'ordinary invite is back after a peek');
     // Guessing now is an ordinary prediction: warm words, stars but no treasure.
     guess(t, String(answer));
@@ -290,7 +291,7 @@ async function startSuper(t, game) {
     d.querySelector('#super-peek-btn').click();
     await tick();
     assert(!d.body.classList.contains('super-hidden'), 'banner Peek reveals the objects');
-    assert(!d.querySelector('.landmark').disabled, 'landmarks work after a banner peek');
+    assert(!d.querySelector('.landmark, .choice-btn').disabled, 'destinations work after a banner peek');
     await solveByHand(t);
     assert.equal(t.d.body.dataset.phase, 'complete', 'peeked problem solves by hand');
     assert(!d.querySelector('#cheer').textContent.includes('in your head'), 'hand-solved peek is ordinary');
@@ -504,7 +505,7 @@ async function startSuper(t, game) {
     const css = read(game + '-quest.css');
     assert(css.includes('body.super-hidden .grid .obj'), game + ': objects hide');
     assert(css.includes('body.super-hidden .bignum'), game + ': panel numbers hide');
-    assert(css.includes('body.super-hidden .landmark-strip'), game + ': strips hide');
+    assert(css.includes(game === 'cancellation' ? 'body.super-hidden .choice-row' : 'body.super-hidden .landmark-strip'), game + ': strips / row hide');
     assert(css.includes('.super-peek'), game + ': peek banner is styled');
     assert(css.includes('.keypad-feedback'), game + ': keypad feedback is styled');
     assert(css.includes('.super-chest-overlay'), game + ': big chest overlay is styled');

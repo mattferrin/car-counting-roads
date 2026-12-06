@@ -58,7 +58,7 @@ const speakingObjs = (t, side) => t.w.document.querySelectorAll('#' + side + '-g
 // Play one full move (tap through to ready/complete), without asserting
 // the fragments in between.
 async function playMove(t) {
-  t.w.document.querySelector('.landmark').click();
+  t.w.document.querySelector('.choice-btn').click();
   for (let i = 0; i < 120 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush();
     const u = t.pending.shift(); if (u && u.onend) u.onend();
@@ -75,7 +75,7 @@ async function playMove(t) {
   let t = boot('a=78&b=35');
   await settle(t);
   let d = t.w.document;
-  d.querySelector('.landmark').click();
+  d.querySelector('.choice-btn').click();
   await flush();
   assert.equal(d.body.dataset.phase, 'moving');
   resolveAnims(t, r => r.el.classList.contains('flying'));
@@ -101,7 +101,7 @@ async function playMove(t) {
   await settle(t);
   d = t.w.document;
   for (let i = 0; i < 4; i++) await playMove(t);
-  d.querySelector('.landmark').click(); // fifth one-move solves it
+  d.querySelector('.choice-btn').click(); // fifth one-move solves it
   await flush();
   resolveAnims(t, r => r.el.classList.contains('flying'));
   await flush(); resolveAnims(t); await flush(); // flyer to the "?" spot

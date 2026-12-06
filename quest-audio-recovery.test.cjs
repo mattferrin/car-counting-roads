@@ -114,11 +114,11 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
   const d = t.d;
   assert.equal(d.querySelector('#sound-toggle').textContent, READY, game + ': toggle starts in ready state');
   assert(d.querySelector('#sound-toggle').classList.contains('ready'), game + ': ready toggle looks pending');
-  assert(d.querySelector('.landmark').disabled, game + ': landmarks locked while the voices load');
+  assert(d.querySelector(landmark).disabled, game + ': destinations locked while the voices load');
   assert.equal(d.querySelector('#progress-status').textContent, 'Getting the voices ready…', game + ': status says loading');
   await flush(); // the load-time preload settles before any tap
   assert.equal(d.querySelector('#sound-toggle').textContent, '🔊 Sound on', game + ': toggle transitions once the voices load');
-  assert(!d.querySelector('.landmark').disabled, game + ': landmarks open once the voices load');
+  assert(!d.querySelector(landmark).disabled, game + ': destinations open once the voices load');
   d.querySelector(landmark).click();
   await flush();
   assert.equal(d.body.dataset.phase, 'narrating', game + ': narrating while the resume is pending');
@@ -159,7 +159,7 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
 
 (async () => {
   let checks = 0;
-  await firstTapRace('cancellation', 78, 35, '.landmark', 'audio/boy/tens-6.mp3');
+  await firstTapRace('cancellation', 78, 35, '.choice-btn', 'audio/boy/tens-6.mp3');
   checks++;
   await firstTapRace('addition', 47, 26, '[data-landmark="volcano"]', 'audio/boy/tens-5.mp3');
   checks++;
@@ -172,17 +172,17 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     const t = boot('cancellation', 78, 35, { audio: true, speech: 'speaking', holdFetch: true });
     const d = t.d;
     assert.equal(t.requests.length, 63, 'all 63 clips fetch at page load');
-    assert(d.querySelector('.landmark').disabled, 'landmarks locked while the preload is held');
+    assert(d.querySelector('.choice-btn').disabled, 'choice buttons locked while the preload is held');
     assert.equal(d.querySelector('#progress-status').textContent, 'Getting the voices ready…');
-    d.querySelector('.landmark').click();
+    d.querySelector('.choice-btn').click();
     await flush();
-    assert.equal(d.body.dataset.phase, 'ready', 'locked landmarks do not start a move');
+    assert.equal(d.body.dataset.phase, 'ready', 'locked choice buttons do not start a move');
     assert.equal(t.starts.length, 0, 'nothing plays before the voices load');
     for (const def of t.fetchDeferreds.values()) def.resolve({ ok: true, arrayBuffer: async () => ({}) });
     await flush();
     assert.equal(d.querySelector('#sound-toggle').textContent, '🔊 Sound on', 'toggle transitions once the preload settles');
-    assert(!d.querySelector('.landmark').disabled, 'landmarks open once the voices load');
-    d.querySelector('.landmark').click();
+    assert(!d.querySelector('.choice-btn').disabled, 'choice buttons open once the voices load');
+    d.querySelector('.choice-btn').click();
     await flush();
     t.resolveResume();
     await flush();
@@ -207,7 +207,7 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     const d = t.d;
     await flush();
     assert.equal(d.querySelector('#sound-toggle').textContent, RETRY, 'failed preload opens degraded with retry');
-    d.querySelector('.landmark').click();
+    d.querySelector('.choice-btn').click();
     await flush();
     t.resolveResume();
     await settle(t);
@@ -215,7 +215,7 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     assert(t.spokenAll.length > 0, 'first move fell back to speech');
     assert.equal(t.starts.length, 0, 'no clip while every fetch fails');
     t.setFailFetch(false);
-    d.querySelector('.landmark').click();
+    d.querySelector('.choice-btn').click();
     await flush();
     assert.equal(t.requests.filter((p) => p === 'audio/boy/tens-6.mp3').length, 3, 'transient failure retries on the next tap');
     assert.equal(t.starts.length, 1, 'retried clip plays');
@@ -234,7 +234,7 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     // No AudioContext at all: there are no clips to load, so the gate
     // opens at once (speech is the fallback) instead of waiting.
     assert.equal(d.querySelector('#sound-toggle').textContent, '🔊 Sound on');
-    d.querySelector('.landmark').click();
+    d.querySelector('.choice-btn').click();
     await flush();
     assert.equal(d.body.dataset.phase, 'narrating');
     assert.equal(d.querySelector('#progress-status').textContent, VOLUME_HINT);
@@ -244,7 +244,7 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     t.startTimers[0]();
     await flush();
     assert.equal(d.body.dataset.phase, 'ready', 'move completes without waiting 8s');
-    assert(!d.querySelector('.landmark').disabled, 'landmarks unlock');
+    assert(!d.querySelector('.choice-btn').disabled, 'choice buttons unlock');
     assert.equal(t.spokenAll.length, 1, 'degraded move does not queue speech for every fragment');
     assert.equal(t.cancels.length, cancelsBefore + 1, 'stuck utterance cancelled so it cannot speak late');
     assert.equal(d.querySelector('#sound-toggle').textContent, RETRY);
@@ -262,7 +262,7 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
   {
     const t = boot('cancellation', 78, 35, { audio: false, speech: 'started' });
     const d = t.d;
-    d.querySelector('.landmark').click();
+    d.querySelector('.choice-btn').click();
     await flush();
     assert.equal(d.body.dataset.phase, 'narrating');
     assert.equal(t.spokenAll.length, 1, 'speech started');
@@ -285,13 +285,13 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
   {
     const t = boot('cancellation', 78, 35, { audio: true, speech: 'speaking', holdFetch: true });
     const d = t.d;
-    assert(d.querySelector('.landmark').disabled, 'landmarks locked while the preload hangs');
+    assert(d.querySelector('.choice-btn').disabled, 'choice buttons locked while the preload hangs');
     assert.equal(t.watchdogs.length, 1, 'preload timeout armed while the load hangs');
     t.watchdogs[0](); // the 8s preload fallback opens the game degraded
     await flush();
-    assert(!d.querySelector('.landmark').disabled, 'preload timeout opens the game');
+    assert(!d.querySelector('.choice-btn').disabled, 'preload timeout opens the game');
     assert.equal(d.querySelector('#sound-toggle').textContent, RETRY, 'hung preload opens degraded with retry');
-    d.querySelector('.landmark').click();
+    d.querySelector('.choice-btn').click();
     await flush();
     t.resolveResume();
     await flush();
@@ -312,7 +312,7 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     const t = boot('cancellation', 25, 15, { audio: true, speech: 'speaking' });
     const d = t.d;
     await flush(); // the load-time preload settles before any tap
-    d.querySelector('.landmark').click();
+    d.querySelector('.choice-btn').click();
     await flush();
     t.resolveResume();
     await flush();
@@ -337,23 +337,23 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     const t = boot('cancellation', 78, 35, { audio: true, speech: 'speaking' });
     const d = t.d;
     assert.equal(d.querySelector('#sound-toggle').textContent, READY, 'toggle starts loading');
-    assert(d.querySelector('.landmark').disabled, 'landmarks locked while loading');
+    assert(d.querySelector('.choice-btn').disabled, 'choice buttons locked while loading');
     assert.equal(d.body.dataset.audio, 'loading', 'page marks itself loading');
     assert.equal(d.querySelector('#progress-status').textContent, 'Getting the voices ready…', 'status says loading');
     assert.equal(d.querySelector('#next-chip').textContent, 'Getting the voices ready…', 'next move says loading');
     assert(d.querySelector('#captions').textContent.includes('Getting the voices ready'), 'caption says loading');
     await flush();
     assert.equal(d.querySelector('#sound-toggle').textContent, '🔊 Sound on', 'toggle transitions once loaded');
-    assert(!d.querySelector('.landmark').disabled, 'landmarks open once loaded');
+    assert(!d.querySelector('.choice-btn').disabled, 'choice buttons open once loaded');
     assert.equal(d.body.dataset.audio, 'ready', 'page marks itself ready');
-    assert(d.querySelector('#next-chip').textContent.includes('tap a place'), 'next move invites a tap once loaded');
-    assert(d.querySelector('#captions').textContent.includes('Tap a place'), 'caption invites a tap once loaded');
+    assert(d.querySelector('#next-chip').textContent.includes('tap the button'), 'next move invites a tap once loaded');
+    assert(d.querySelector('#captions').textContent.includes('Tap the button'), 'caption invites a tap once loaded');
     t.close(); checks++;
     // Muted opens at once: there is no audio to wait for.
     const m = boot('cancellation', 78, 35, { audio: true, speech: 'speaking', soundOff: true });
     const md = m.d;
     assert.equal(md.querySelector('#sound-toggle').textContent, MUTED, 'muted toggle at boot');
-    assert(!md.querySelector('.landmark').disabled, 'muted landmarks open at boot');
+    assert(!md.querySelector('.choice-btn').disabled, 'muted choice buttons open at boot');
     assert.equal(md.body.dataset.audio, 'ready', 'muted page marks itself ready');
     m.close(); checks++;
   }
@@ -377,7 +377,7 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
       const s = t.starts.find((x) => x.onended && !x.ended);
       if (s) { s.ended = true; s.onended(); continue; }
       if (t.d.body.dataset.phase === 'ready') {
-        d.querySelector('.landmark').click();
+        d.querySelector('.choice-btn').click();
         t.resolveResume();
         continue;
       }
@@ -398,7 +398,7 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     assert(css.includes('.voice-wave'), game + ': waveform rule present');
     assert(css.includes('speak-pulse'), game + ': outline pulse present');
     assert(css.includes('--speak-color'), game + ': side-coloured speaking state');
-    assert(css.includes('body[data-audio="loading"] .landmark-strip { display: none; }'), game + ': loading gate hides the places');
+    assert(css.includes(game === 'cancellation' ? 'body[data-audio="loading"] .choice-row { display: none; }' : 'body[data-audio="loading"] .landmark-strip { display: none; }'), game + ': loading gate hides the destinations');
     assert(css.includes('.voice-wave i:nth-child(7)'), game + ': seven-bar waveform');
     assert(css.includes('align-items: center'), game + ': waveform bars centre-anchored');
     assert(css.includes('.equation .q.speaking > .voice-wave'), game + ': answer wave spans the digits inside the pill');
@@ -408,9 +408,10 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     assert(rm && rm.includes('.voice-wave i') && rm.includes('animation: none'), game + ': reduced-motion waveform static');
     assert(rm && rm.includes('speak-left') && rm.includes('animation: none'), game + ': reduced-motion outline steady');
     const html = fs.readFileSync(path.join(__dirname, game + '-quest.html'), 'utf8');
-    // Cancellation Quest bumped to v29 for the Strategic Arithmetic
-    // prototype (new CSS/JS); Addition Quest is still v28.
-    const v = game === 'cancellation' ? 29 : 28;
+    // Cancellation Quest bumped to v31 for the Phase 3 polish
+    // (eqbar-stability CSS fix; JS pin follows the single-version rule);
+    // Addition Quest is still v28.
+    const v = game === 'cancellation' ? 31 : 28;
     assert(html.includes(game + '-quest.css?v=' + v), game + ': stylesheet cache-busted');
     assert(html.includes(game + '-quest.js?v=' + v), game + ': script cache-busted');
     checks++;

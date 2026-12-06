@@ -7,8 +7,11 @@
  * [32-27, 30-25, 10-5, 5-0] and every line back-filled =5 bottom-up);
  * history fidelity (length = 1 + moves, exact states visited, auto
  * moves append, a different branch gives a different history);
- * landmarks (4 choice buttons + 4 scenery spans on a 4-offer state,
- * 2 + 6 on a 2-offer state, 8 buttons guided, scenery not clickable);
+ * choice row (1-4 buttons, one centered row, no landmark names or
+ * pictures, no non-options anywhere; guided gets exactly one button
+ * showing the next engine move); history placement (inside the
+ * equation card, toggle reserved from problem start, first tap works
+ * during the celebrate window and after complete);
  * prediction in strategic mode (early guess celebrates + auto-completes
  * via TOP with history intact, wrong guess locks ? until one move,
  * value-remaining tiers); Super Mystery (numbers/badges/history hidden
@@ -89,9 +92,16 @@ function historyStates(t) {
     return { left: nums[0], right: nums[1] };
   });
 }
-function choiceButtons(t) { return [...t.d.querySelectorAll('button.landmark.choice')]; }
+function choiceButtons(t) { return [...t.d.querySelectorAll('button.choice-btn')]; }
 function choiceKs(t) { return choiceButtons(t).map(b => Number(b.dataset.choiceK)); }
-function scenery(t) { return [...t.d.querySelectorAll('span.landmark.scenery')]; }
+function noLandmarks(t) {
+  // No landmark identity anywhere on the quest page: no landmark
+  // elements or strips, no landmark pictures, no landmark names.
+  const d = t.d;
+  assert.equal(d.querySelectorAll('.landmark, .landmark-strip, .scenery').length, 0, 'no landmark elements or strips');
+  assert.equal(d.querySelectorAll('img[src*="art/landmarks"]').length, 0, 'no landmark pictures');
+  assert.equal(d.querySelectorAll('.choice-btn .name, .choice-btn .art').length, 0, 'choice buttons carry no names or art');
+}
 function clickChoice(t, k) {
   const b = choiceButtons(t).find(x => Number(x.dataset.choiceK) === k);
   assert(b, `choice button for ${k} exists (offered: ${choiceKs(t)})`);
@@ -130,14 +140,14 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 32, 27, 'medium'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [2, 7], '32-27 Medium offers {2,7} ascending on two choice slots');
-    assert.equal(scenery(t).length, 6, '2 offers leave 6 scenery landmarks');
-    assert.equal(d.querySelectorAll('button.landmark').length, 2, 'only the offered slots are buttons');
-    assert(d.querySelector('#next-chip').textContent.includes('glowing place'), 'next-move chip names the choice, not one move');
+    assert.deepEqual(choiceKs(t), [2, 7], '32-27 Medium offers {2,7} ascending on two choice buttons');
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 2, '2 offers render exactly 2 buttons — no non-options');
+    noLandmarks(t);
+    assert(d.querySelector('#next-chip').textContent.includes('glowing button'), 'next-move chip names the choice, not one move');
     assert.deepEqual(historyEqs(t), ['32 − 27 = ?'], 'history starts with the start line only');
     assert.deepEqual(historyTags(t), ['Start'], 'start line is tagged Start');
     // Badge: big numeral + grouped icons, left-side symbol, no emoji.
-    const badge = d.querySelector('button.landmark.choice .choice-badge');
+    const badge = d.querySelector('button.choice-btn .choice-badge');
     assert(badge, 'choice button carries a badge');
     assert.equal(badge.querySelector('.choice-num').textContent, '2', 'first badge numeral is 2');
     assert.equal(badge.querySelectorAll('.badge-row').length, 2, 'badge for 2 has two rows');
@@ -149,18 +159,20 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 32, 27, 'easy'), d = t.d;
     await drive(t);
-    assert.equal(d.querySelectorAll('button.landmark').length, 8, 'Easy: all 8 landmarks stay buttons');
-    assert.equal(choiceButtons(t).length, 0, 'Easy: no choice buttons');
-    assert.equal(scenery(t).length, 0, 'Easy: no scenery spans');
-    assert.equal(d.querySelectorAll('.choice-badge').length, 0, 'Easy: no badges');
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, 'Easy: exactly one guided button, not eight places');
+    assert.deepEqual(choiceKs(t), [10], 'Easy 32-27: the guided button shows the first engine move (10)');
+    assert(d.querySelector('.choice-btn .choice-badge'), 'guided button carries a badge');
+    assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '10', 'guided badge numeral is the move amount');
+    noLandmarks(t);
     checks++;
     t.close();
   }
   {
     const t = boot('cars', 91, 89, 'big'), d = t.d;
     await drive(t);
-    assert.equal(d.querySelectorAll('button.landmark').length, 8, '91-89 Big (close-number) stays guided: 8 buttons');
-    assert.equal(choiceButtons(t).length, 0, 'close-number: no choice buttons');
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, '91-89 Big (close-number) stays guided: one button');
+    assert.deepEqual(choiceKs(t), [10], 'close-number guided button shows the first engine move (10)');
+    noLandmarks(t);
     checks++;
     t.close();
   }
@@ -168,7 +180,7 @@ function groupRows(t, k) {
     const t = boot('mermaids', 47, 26, 'big'), d = t.d;
     await drive(t);
     assert.deepEqual(choiceKs(t), [6, 7], '47-26 Big mermaids offers {6,7}');
-    assert(d.querySelector('button.landmark.choice svg use').getAttribute('href') === '#mermaid-teal', 'mermaid badge icons are the left-side mermaid symbol');
+    assert(d.querySelector('button.choice-btn svg use').getAttribute('href') === '#mermaid-teal', 'mermaid badge icons are the left-side mermaid symbol');
     checks++;
     t.close();
   }
@@ -178,8 +190,8 @@ function groupRows(t, k) {
     const t = boot('cars', 838, 360, 'big'), d = t.d;
     await drive(t);
     assert.deepEqual(choiceKs(t), [8, 10, 180, 300], '838-360 offers {8,10,180,300} ascending');
-    assert.equal(choiceButtons(t).length, 4, '4 offers fill all four choice slots');
-    assert.equal(scenery(t).length, 4, '4 offers leave exactly 4 scenery landmarks');
+    assert.equal(choiceButtons(t).length, 4, '4 offers fill the one row');
+    noLandmarks(t);
     checks++;
     t.close();
   }
@@ -256,17 +268,21 @@ function groupRows(t, k) {
     t.close();
   }
 
-  // --- Scenery is not clickable ---
+  // --- No non-options exist: the row holds exactly the offers ---
   {
     const t = boot('cars', 32, 27, 'medium'), d = t.d;
     await drive(t);
-    const span = scenery(t)[0];
-    assert(span, 'a scenery span exists');
-    span.click();
+    const row = d.querySelector('#choice-row');
+    assert(row, 'one choice row exists');
+    assert.equal(row.children.length, 2, 'the row holds exactly the 2 offers');
+    assert([...row.children].every(c => c.tagName === 'BUTTON' && c.classList.contains('choice-btn')), 'every row child is a choice button');
+    noLandmarks(t);
+    // Clicking the row itself (not a button) moves nothing.
+    row.click();
     await sleep(100);
-    assert.equal(t.d.body.dataset.phase, 'ready', 'clicking scenery moves nothing');
-    assert.equal(historyLines(t).length, 1, 'clicking scenery appends no history');
-    assert.equal(d.querySelector('#left-num').textContent, '32', 'clicking scenery changes no number');
+    assert.equal(t.d.body.dataset.phase, 'ready', 'clicking the row background moves nothing');
+    assert.equal(historyLines(t).length, 1, 'clicking the row background appends no history');
+    assert.equal(d.querySelector('#left-num').textContent, '32', 'clicking the row background changes no number');
     checks++;
     t.close();
   }
@@ -278,7 +294,7 @@ function groupRows(t, k) {
     clickChoice(t, 2); await drive(t);
     clickChoice(t, 20); await drive(t);
     const toggle = d.querySelector('#history-toggle');
-    assert.equal(toggle.hidden, false, 'toggle shows once there is more than one line');
+    assert.equal(t.w.getComputedStyle(toggle).visibility, 'visible', 'toggle shows once there is more than one line');
     assert.equal(toggle.textContent, 'See all 3 steps', 'toggle names the step count');
     assert.equal(disp(t, '#history-list .history-line:first-child'), 'none', 'collapsed: older lines are hidden');
     toggle.click();
@@ -289,6 +305,97 @@ function groupRows(t, k) {
     assert(!d.querySelector('#history').classList.contains('expanded'), 'history collapses again');
     checks++;
     t.close();
+  }
+
+  // --- History placement: inside the equation card, toggle reserved ---
+  {
+    const t = boot('cars', 32, 27, 'medium'), d = t.d;
+    await drive(t);
+    // One place to look: the history is inside the equation card,
+    // directly below the equation — not at the bottom of the page.
+    assert(d.querySelector('.eqbar #history'), 'history lives inside the equation card');
+    assert(!d.querySelector('main #history'), 'history is not at the bottom of the page');
+    const order = [...d.querySelectorAll('.eqbar > *')].map(n => n.id || n.className.split(' ')[0]);
+    assert(order.indexOf('history') > order.indexOf('toggles'), 'history sits below the toggles in the card');
+    // The toggle row is always rendered: invisible at one line, never
+    // removed — the card never grows when the second line arrives.
+    const toggle = d.querySelector('#history-toggle');
+    assert(toggle, 'toggle exists from problem start');
+    assert.equal(t.w.getComputedStyle(toggle).visibility, 'hidden', 'toggle is reserved-but-invisible at one line');
+    clickChoice(t, 2); await drive(t);
+    assert.equal(t.w.getComputedStyle(toggle).visibility, 'visible', 'toggle appears without moving anything when the second line arrives');
+    checks++;
+    t.close();
+  }
+
+  // --- Toggle first-tap: during the celebrate window and after complete ---
+  {
+    const t = boot('cars', 32, 27, 'medium'), d = t.d;
+    await drive(t);
+    clickChoice(t, 2); await drive(t);
+    clickChoice(t, 20); await drive(t);
+    clickChoice(t, 5);
+    // No drive() yet: wait until the final move lands and the
+    // celebration starts, without pumping speech — the phase stalls
+    // at 'celebrating' while the answer waits to be spoken.
+    for (let i = 0; i < 200 && t.d.body.dataset.phase !== 'celebrating'; i++) await sleep(20);
+    assert.equal(t.d.body.dataset.phase, 'celebrating', 'final move reaches celebrating');
+    const toggle = d.querySelector('#history-toggle');
+    toggle.click();
+    assert(d.querySelector('#history').classList.contains('expanded'), 'toggle expands on the FIRST tap during the celebrate window');
+    toggle.click();
+    assert(!d.querySelector('#history').classList.contains('expanded'), 'toggle collapses again');
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'problem completes');
+    toggle.click();
+    assert(d.querySelector('#history').classList.contains('expanded'), 'toggle expands on the FIRST tap after complete');
+    checks++;
+    t.close();
+  }
+
+  // --- Choice-row geometry, read from the stylesheets (real pixels
+  // are measured in the headless screenshot pass) ---
+  {
+    const css = read('cancellation-quest.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const story = read('storybook.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const row = /\.choice-row\s*\{[^}]*\}/.exec(css)[0];
+    assert(/display:\s*flex/.test(row), 'choice row is a flex row');
+    assert(/justify-content:\s*center/.test(row), 'choice row is centered');
+    assert(/gap:\s*8px/.test(row), 'choice row gaps are 8px');
+    assert(/height:\s*96px/.test(row), 'choice row reserves a fixed 96px');
+    const btn = /\.choice-btn\s*\{[^}]*\}/.exec(css)[0];
+    assert(/flex:\s*0 1 84px/.test(btn), 'choice button is 84px, shrinkable to 78px at 360px');
+    assert(/height:\s*96px/.test(btn), 'choice button is 96px tall');
+    assert(/border-radius:\s*16px/.test(btn), 'choice button is a rounded rectangle, not a circle');
+    assert(!css.includes('choice-pulse'), 'the infinite scale pulse is gone');
+    assert(css.includes('choice-glow'), 'the glow-only pulse replaces it');
+    const num = /\.choice-num\s*\{[^}]*\}/.exec(css)[0];
+    assert(/font-size:\s*20px/.test(num), 'badge numeral is 20px');
+    assert(!css.includes('.landmark-strip') && !css.includes('.landmark'),
+      'cancellation-quest.css carries no landmark rules at all');
+    // Phase rules retargeted to the new names (storybook is shared
+    // with Addition Quest, so its landmark rules stay alongside).
+    assert(story.includes('body[data-phase="complete"] .choice-row{display:none}'), 'row collapses at solve');
+    assert(story.includes('body[data-phase="moving"] .choice-btn:not([data-flight-target])'), 'only the tapped button stays visible mid-flight');
+    assert(story.includes('body[data-phase="complete"] .landmark-strip{display:none}'), 'addition quest keeps its strip rules');
+    // The loading gate and super-hide follow the new names too.
+    assert(css.includes('body[data-audio="loading"] .choice-row'), 'loading gate hides the choice row');
+    assert(css.includes('body.super-hidden .choice-row'), 'super mode hides the choice row');
+    // The equation card never changes height mid-problem: the "?"
+    // box carries the same border-width, padding and min-width in
+    // every state, so gaining/losing .predictable (every move, while
+    // animating) changes only colours. Before this, the box was 43px
+    // predictable and 37px plain, and the eqbar oscillated 254↔248px,
+    // shifting the row and the history toggle 6px on every move.
+    const q = /\.equation \.q \{[^}]*\}/.exec(css)[0];
+    assert(/border:\s*3px/.test(q), '"?" box border is 3px in every state');
+    assert(/padding:\s*2px/.test(q), '"?" box padding is 2px in every state');
+    assert(/min-width:\s*1\.5em/.test(q), '"?" box min-width is 1.5em in every state');
+    const qp = /\.equation \.q\.predictable\s*\{[^}]*\}/.exec(css)[0];
+    assert(!/min-width:/.test(qp), 'predictable sets no min-width');
+    assert(!/padding:/.test(qp), 'predictable sets no padding');
+    assert(!/(^|[;\s])border:/.test(qp), 'predictable sets no border shorthand (style/colour only)');
+    checks++;
   }
 
   // --- Prediction in strategic mode: early guess, TOP auto-complete, star ---
@@ -361,7 +468,8 @@ function groupRows(t, k) {
     assert(d.body.classList.contains('super-hidden'), 'super mode hides the objects');
     assert.equal(vis(t, '#history-list .history-line .h-num'), 'hidden', 'history numbers hide in place while hidden');
     assert.equal(vis(t, '#history-list .history-line .history-tag'), 'visible', 'history tags stay visible so the line count shows');
-    assert.equal(vis(t, 'button.landmark.choice .choice-badge'), 'hidden', 'choice badges hide in place while hidden');
+    assert.equal(vis(t, '.choice-row'), 'hidden', 'choice row hides in place while hidden');
+    assert(read('cancellation-quest.css').includes('body.super-hidden .history .history-star'), 'history star hides in super mode too');
     assert.equal(sheet(t).hidden, false, 'super keypad opens by itself');
     guess(t, '5');
     await drive(t, 60000, 'complete');
@@ -394,13 +502,13 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 17, 12, 'easy'), d = t.d;
     await drive(t);
-    assert.equal(d.querySelectorAll('button.landmark').length, 8, 'Easy keeps 8 buttons');
-    d.querySelector('.landmark').click(); await drive(t);
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, 'Easy keeps exactly one guided button');
+    d.querySelector('.choice-btn').click(); await drive(t);
     assert.equal(d.querySelector('#left-num').textContent, '7', 'first guided move takes one ten: 17-12 → 7-2');
     assert.equal(d.querySelector('#right-num').textContent, '2', 'first guided move takes one ten: 17-12 → 7-2');
     assert.deepEqual(historyEqs(t), ['17 − 12 = ?', '7 − 2 = ?'], 'guided history records the unit move');
-    d.querySelector('.landmark').click(); await drive(t);
-    d.querySelector('.landmark').click();
+    d.querySelector('.choice-btn').click(); await drive(t);
+    d.querySelector('.choice-btn').click();
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'guided Easy solves by unit moves');
     await sleep(1500);

@@ -256,7 +256,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     assert(!d.querySelector('#captions').textContent.includes('18'), 'subtraction wrong guess never names the answer');
     assert(t.pending.some(u => u.text.includes('Not quite')), 'subtraction wrong guess is spoken too');
     assert(eq(t).classList.contains('locked'), 'subtraction "?" locks after a wrong guess');
-    d.querySelector('.landmark').click();
+    d.querySelector('.choice-btn').click();
     assert.equal(t.pending.length, 0, 'the next cancel silences the spoken line');
     await drive(t);
     assert(eq(t).classList.contains('predictable'), 'subtraction "?" reopens after one cancel');
@@ -335,7 +335,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     t.close();
   }
   {
-    // Same for subtraction, and ordinary landmark play still speaks.
+    // Same for subtraction, and ordinary choice-button play still speaks.
     const t = boot('cancellation', 'cars', 84, 27), d = t.d;
     await drive(t);
     let speaks = 0;
@@ -353,9 +353,9 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     d.querySelector('#new-mystery').click();
     await drive(t);
     speaks = 0;
-    d.querySelector('.landmark').click();
+    d.querySelector('.choice-btn').click();
     await drive(t);
-    assert(speaks > 0, `ordinary landmark play still speaks (heard ${speaks})`);
+    assert(speaks > 0, `ordinary choice-button play still speaks (heard ${speaks})`);
     checks++;
     t.close();
   }

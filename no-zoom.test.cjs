@@ -12,7 +12,7 @@ for (const page of pages) {
   assert.match(html, /maximum-scale=1/, `${page}: viewport blocks scaling`);
   assert.match(html, /user-scalable=no/, `${page}: viewport blocks user scaling`);
   assert.match(html, /<script src="no-zoom\.js\?v=1"/, `${page}: loads the guard`);
-  assert.match(html, /storybook\.css\?v=30/, `${page}: uses the new stylesheet`);
+  assert.match(html, /storybook\.css\?v=32/, `${page}: uses the new stylesheet`);
 }
 const css = fs.readFileSync(path.join(root, 'storybook.css'), 'utf8');
 assert.match(css, /html, body \{ touch-action: manipulation; \}/, 'stylesheet drops double-tap zoom');

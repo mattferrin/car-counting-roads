@@ -1,7 +1,7 @@
 /* NODE_PATH=/tmp/cq-test-deps/node_modules node test/cancellation-flight.test.cjs
  * Flight-to-button tests: the matching objects highlight in place, then the
- * REAL objects lift off together — one whole group per side — and fly down
- * to the landmark the kid tapped, arriving together to burst there. Only
+ * REAL objects lift off together — one whole group per side — and fly up
+ * to the choice button the kid tapped, arriving together to burst there. Only
  * then do the survivors slide up together. jsdom gives every rect as zero,
  * so this proves grouping, identity, simultaneity and counts; the real
  * geometry (rows airborne together, heading for the button) needs the live
@@ -64,7 +64,7 @@ async function playOneMove(t, a, b, moveIndex) {
   const expected = amount === 1
     ? { left: preLeft.slice(-1), right: preRight.slice(-1) }
     : { left: preLeft.slice(0, amount), right: preRight.slice(0, amount) };
-  d.querySelector('.landmark').click();
+  d.querySelector('.choice-btn').click();
   await flush(); drainSpeech(t); await flush();
   assert.equal(d.body.dataset.phase, 'moving');
   // Both groups are airborne at the same time, carrying the real nodes.
@@ -86,9 +86,9 @@ async function playOneMove(t, a, b, moveIndex) {
   await flush();
   assert.equal(flying(t).length, 0, 'wrappers removed after landing');
   // The collision fires at the pressed button: burst spans for every move,
-  // and the landmark thump for big moves (ones keep the small burst only).
+  // and the button thump for big moves (ones keep the small burst only).
   assert.equal(d.querySelectorAll('.burst').length, burstsBefore + 14, 'burst fires at the pressed button');
-  if (amount >= 10) assert(d.querySelector('.landmark.boom'), 'landmark thumps at the collision');
+  if (amount >= 10) assert(d.querySelector('.choice-btn.boom'), 'button thumps at the collision');
   resolveAnims(t); await flush(); drainSpeech(t);
   await settle(t);
   const st = sol.states[moveIndex + 1];

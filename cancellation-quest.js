@@ -1,12 +1,12 @@
 /* Subtraction Quest — game UI.
  * The maths lives in cancellation-engine.js. This file only renders the
  * engine's states, flies the objects, speaks the place-value counts and
- * plays the effects. In guided mode every tap plays exactly
+ * plays the effects. In guided mode the one choice button plays exactly
  * solution.moves[stepIndex]; in strategic mode (Medium/Big, test-only)
  * the tap plays the offered move on that choice button, written into
  * solution.moves[stepIndex] first so the state stays consistent.
  * The state only advances after the objects have visibly arrived at
- * the landmark.
+ * the tapped button.
  */
 (function () {
   'use strict';
@@ -35,34 +35,14 @@
       label: "Ayan's Car World", thing: 'car', things: 'cars',
       leftName: 'Ayan', rightName: 'Aliya',
       leftSym: 'car-blue', rightSym: 'car-gold',
-      leftColor: 'Blue', rightColor: 'Gold',
-      landmarks: [
-        { id: 'castle', art: '🏰', name: 'Castle', hint: 'magic sparkles!', fx: ['✨', '💫', '⭐'], strip: 'above' },
-        { id: 'tree', art: '🌳', name: 'Magic Tree', hint: 'swirling leaves!', fx: ['🍃', '🍂', '🌿'], strip: 'above' },
-        { id: 'hill', art: '☀️', name: 'Sunny Hill', hint: 'sunny and warm!', fx: ['☀️', '🌼', '✨'], strip: 'above' },
-        { id: 'track', art: '🏁', name: 'Race Track', hint: 'zoom around!', fx: ['🏁', '💨', '⭐'], strip: 'above' },
-        { id: 'volcano', art: '🌋', name: 'Volcano', hint: 'poof in a puff!', fx: ['🔥', '⭐', '💥'], strip: 'below' },
-        { id: 'wash', art: '🫧', name: 'Car Wash', hint: 'bubbles pop!', fx: ['🫧', '💧', '✨'], strip: 'below' },
-        { id: 'station', art: '⛽', name: 'Gas Station', hint: 'fill up and go!', fx: ['⛽', '💛', '✨'], strip: 'below' },
-        { id: 'bridge', art: '🌉', name: 'Bridge', hint: 'over the river!', fx: ['🌉', '💧', '⭐'], strip: 'below' }
-      ]
+      leftColor: 'Blue', rightColor: 'Gold'
     },
     mermaids: {
       label: "Aliya's Mermaid World", thing: 'mermaid', things: 'mermaids',
       leftName: 'Ayan', rightName: 'Aliya',
       leftSym: 'mermaid-teal', rightSym: 'mermaid-pink',
       emoji: '🧜‍♀️', // the same mermaid emoji as on Aliya's theme button
-      leftColor: 'Teal', rightColor: 'Pink',
-      landmarks: [
-        { id: 'palace', art: '🏰', name: 'Palace', hint: 'pearl sparkles!', fx: ['✨', '🤍', '💫'], strip: 'above' },
-        { id: 'whirlpool', art: '🌀', name: 'Whirlpool', hint: 'round and round!', fx: ['🌀', '💧', '🫧'], strip: 'above' },
-        { id: 'turtle', art: '🐢', name: 'Turtle Rock', hint: 'slow and steady!', fx: ['🐢', '⭐', '🫧'], strip: 'above' },
-        { id: 'cove', art: '🐬', name: 'Dolphin Cove', hint: 'dolphins jump!', fx: ['🐬', '💧', '✨'], strip: 'above' },
-        { id: 'reef', art: '🪸', name: 'Coral Reef', hint: 'bubbles bloom!', fx: ['🫧', '🪸', '✨'], strip: 'below' },
-        { id: 'shell', art: '🐚', name: 'Giant Shell', hint: 'a pearl pops out!', fx: ['🤍', '✨', '⭐'], strip: 'below' },
-        { id: 'wreck', art: '⚓', name: 'Shipwreck', hint: 'sunken treasure!', fx: ['⚓', '💰', '✨'], strip: 'below' },
-        { id: 'chest', art: '💰', name: 'Treasure Chest', hint: 'gold inside!', fx: ['💰', '✨', '⭐'], strip: 'below' }
-      ]
+      leftColor: 'Teal', rightColor: 'Pink'
     }
   };
 
@@ -130,7 +110,7 @@
 
   var eqA, eqB, eqQ, leftNum, rightNum, leftCap, rightCap, leftGrid, rightGrid,
       leftSide, rightSide, captionBar, nextChip, newMysteryBtn, cheerEl, celebrateBanner,
-      pageEl, aboveEl, belowEl, cancelledTally,
+      pageEl, choiceRowEl, cancelledTally,
       keypadSheet, keypadDisplay, keypadEquation, keypadOk, guessInvite, guessCheerEl,
       superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadTitle, keypadCloseBtn, keypadFeedback,
       superChestEl, superChestMiniEl, superFlashEl, modePickerEl, modeNormalBtn, modeSuperBtn, modeChestMiniEl,
@@ -353,7 +333,7 @@
    * first paint while nothing was loading at all (the old preload
    * needed a context no gesture had created yet), and the places were
    * tappable the whole time, so the first tap was the moment anything
-   * changed. Now the places stay off the page until the preload
+   * changed. Now the choice buttons stay off the page until the preload
    * settles, then the display transitions (toggle, status, next move
    * and caption all change at once) so it is obvious nobody is
    * waiting any more. A slow or failed load never bricks the game:
@@ -372,7 +352,7 @@
     if (!ok) markDegraded();
     document.body.dataset.audio = 'ready';
     updateSoundToggle();
-    updateLandmarkState();
+    updateChoiceState();
     renderNextMove();
     paintStatus();
     if (!solved && solution && solution.moves.length > 0 && stepIndex === 0) setIntroCaption();
@@ -786,7 +766,7 @@
   function setPhase(value) {
     phase = value; animating = value !== 'ready' && value !== 'complete';
     document.body.dataset.phase = phase;
-    updateLandmarkState();
+    updateChoiceState();
     paintStatus();
   }
 
@@ -860,12 +840,12 @@
       return;
     }
     if (strategicMode) {
-      // No single next move to name: the glowing places ARE the choice.
-      nextChip.textContent = 'Tap a glowing place — choose how much to cancel!';
+      // No single next move to name: the glowing buttons ARE the choice.
+      nextChip.textContent = 'Tap a glowing button — choose how much to cancel!';
       return;
     }
     var amt = solution.moves[stepIndex];
-    nextChip.innerHTML = 'Next: <span class="amt">' + E.describeMove(amt) + '</span> from each side — tap a place!';
+    nextChip.innerHTML = 'Next: <span class="amt">' + E.describeMove(amt) + '</span> from each side — tap the button!';
   }
 
   /* What has been cancelled so far, in place-value words — the moves
@@ -884,12 +864,16 @@
   /* ---------- equation history ----------
    * A record of the states actually visited, in order — never a
    * canonical path. One line per move played (child, auto or demo),
-   * plus the start line. Collapsed by default to exactly the newest
-   * line; the toggle expands it into its own internal scroll box
-   * (~4 lines tall) without moving anything above it. The live
-   * equation bar always carries the current equation; this is a
-   * look-back only. In guided mode it is the same record — one line
-   * per unit move, collapsed by default. */
+   * plus the start line. It lives INSIDE the equation card, directly
+   * below the equation: one place to look, not two. Collapsed by
+   * default to exactly the newest line; the toggle expands it into
+   * its own internal scroll box (~4 lines tall) without moving
+   * anything above it. The live equation bar always carries the
+   * current equation; this is a look-back only. In guided mode it
+   * is the same record — one line per unit move, collapsed by
+   * default. The toggle row is always rendered: at one line it is
+   * invisible, not removed, so the card never grows when the second
+   * line arrives and the toggle never moves under a finger. */
   function historyTag(i) {
     if (i === 0) return 'Start';
     if (i === historyLines.length - 1) return 'Now';
@@ -929,7 +913,9 @@
     });
     if (historyToggleEl) {
       var n = historyLines.length;
-      historyToggleEl.hidden = n <= 1;
+      // Always rendered: invisible at n <= 1, never removed, so the
+      // equation card keeps its height and the toggle never moves.
+      historyToggleEl.style.visibility = n <= 1 ? 'hidden' : 'visible';
       historyToggleEl.textContent = historyEl.classList.contains('expanded') ?
         'Show just the newest step' : 'See all ' + n + ' steps';
       historyToggleEl.setAttribute('aria-expanded', String(historyEl.classList.contains('expanded')));
@@ -1064,15 +1050,22 @@
    * ten-grid (5x2) while the minis stay >= 3px; past that they render
    * as solid ten-chips — still countable as tens, with the numeral
    * carrying the exact count. */
+  /* Icon size for one badge row of n icons (UX-REVIEW §d): the row
+   * budget is 62px inside the 84px button (78px shrunk), gap 3px,
+   * or 2px when the row has >= 8 icons; px is clamped to [4, cap]. */
+  function badgeIconPx(n, cap) {
+    var gap = n >= 8 ? 2 : 3;
+    return Math.max(4, Math.min(cap, Math.floor((62 - gap * (n - 1)) / n)));
+  }
   function badgeHtml(k) {
     var g = groupRows(k);
     var html = '<span class="choice-badge">';
     html += '<span class="choice-num">' + k + '</span>';
     if (!g.tens) {
       var maxRow = Math.max.apply(null, g.rows);
-      var px = Math.max(5, Math.min(16, Math.floor(62 / maxRow)));
+      var px = badgeIconPx(maxRow, 16);
       g.rows.forEach(function (n) {
-        html += '<span class="badge-row">';
+        html += '<span class="badge-row"' + (n >= 8 ? ' style="gap:2px"' : '') + '>';
         for (var i = 0; i < n; i++) html += badgeIconHtml(px);
         html += '</span>';
       });
@@ -1095,8 +1088,8 @@
         html += '</span>';
       });
       if (g.onesRow > 0) {
-        var opx = Math.max(5, Math.min(12, Math.floor(62 / g.onesRow)));
-        html += '<span class="badge-row">';
+        var opx = badgeIconPx(g.onesRow, 12);
+        html += '<span class="badge-row"' + (g.onesRow >= 8 ? ' style="gap:2px"' : '') + '>';
         for (var j = 0; j < g.onesRow; j++) html += badgeIconHtml(opx);
         html += '</span>';
       }
@@ -1109,11 +1102,16 @@
    * the pure grouping rule, so the UI test can pin it without DOM. */
   window.CancellationQuestStrategic = { groupRows: groupRows };
 
-  /* ---------- landmarks ----------
-   * Eight landmarks in two tight rows hugging the panels — four above,
-   * four below — instead of scattered around the page. Compactness is
-   * the point: the equation, the landmarks and the panels read as one
-   * tight display. */
+  /* ---------- choice row ----------
+   * One centered row of identical rectangular buttons directly under
+   * the equation card (UX-REVIEW §d): badge only — a numeral plus the
+   * same cars/mermaids grouped (groupRows) — no landmark pictures,
+   * no names, no scenery anywhere. Non-options are hidden, not
+   * greyed out: the row holds exactly the options, 1–4 of them,
+   * centered, on one baseline. In strategic mode the buttons are
+   * the offered moves, ascending by k; in guided mode there is
+   * exactly one button showing the next engine move. The row itself
+   * keeps a fixed height at every count, so 1↔4 never moves it. */
   /* The current offered moves, derived from the current state — the
    * single source for the choice buttons. Empty in guided mode. */
   function computeOffers() {
@@ -1124,80 +1122,56 @@
   }
   function refreshChoices() {
     strategicOffers = computeOffers();
-    buildLandmarks();
+    buildChoices();
   }
 
-  function buildLandmarks() {
-    var T = THEMES[theme];
-    // Choice slots are fixed positions, filled in reading order:
-    // above-1, above-2, below-1, below-2 — offered moves ascending by k.
-    // Every other slot is permanent scenery: same art and slot, a <span>
-    // not a button, desaturated, never a tap target.
-    var zones = [
-      { el: aboveEl, strip: 'above' },
-      { el: belowEl, strip: 'below' }
-    ];
-    zones.forEach(function (zone) {
-      if (!zone.el) return;
-      zone.el.innerHTML = '';
-      T.landmarks.filter(function (lm) { return lm.strip === zone.strip; }).forEach(function (lm, i) {
-        // Only the first two positions of each strip are choice slots
-        // (above-1, above-2, below-1, below-2); positions 3–4 are
-        // permanent scenery in every state.
-        var slotPos = i < 2 ? (zone.strip === 'above' ? i : 2 + i) : -1; // reading-order position 0..3, or -1
-        var offer = slotPos >= 0 && strategicMode ? strategicOffers[slotPos] : null;
-        // In guided mode every landmark is a button; in strategic mode
-        // only a slot carrying an offer is one.
-        var isChoice = !strategicMode || !!offer;
-        var artHtml = '<span class="art" aria-hidden="true">' + '<img src="art/landmarks/' + lm.id + '.png?v=5" width="28" height="28" alt="" draggable="false">' + '</span>';
-        if (!isChoice) {
-          var s = el('span', 'landmark scenery');
-          s.dataset.landmark = lm.id;
-          s.setAttribute('aria-hidden', 'true');
-          s.innerHTML = artHtml + '<span class="name">' + lm.name + '</span>';
-          zone.el.appendChild(s);
-          return;
-        }
-        var b = el('button', 'landmark' + (strategicMode ? ' choice' : ''));
-        b.type = 'button';
-        b.dataset.landmark = lm.id;
-        b.setAttribute('aria-label', lm.name + ' — tap here to cancel ' + THEMES[theme].things);
-        b.innerHTML = artHtml +
-          '<span class="name">' + lm.name + '</span>' +
-          '<span class="hint">' + lm.hint + '</span>' +
-          (offer ? badgeHtml(offer.k) : '');
-        if (offer) b.dataset.choiceK = offer.k;
-        b.addEventListener('click', function () { onLandmark(b, lm); });
-        zone.el.appendChild(b);
-      });
+  function buildChoices() {
+    if (!choiceRowEl) return;
+    choiceRowEl.innerHTML = '';
+    // The buttons, in reading order: offered moves ascending by k in
+    // strategic mode; the single next engine move in guided mode.
+    var ks = [];
+    if (strategicMode) {
+      ks = strategicOffers.map(function (o) { return o.k; });
+    } else if (solution && movesRemain()) {
+      ks = [solution.moves[stepIndex]];
+    }
+    ks.forEach(function (k) {
+      var b = el('button', 'choice-btn');
+      b.type = 'button';
+      b.dataset.choiceK = k;
+      b.setAttribute('aria-label', 'Cancel ' + k + ' from both sides');
+      b.innerHTML = badgeHtml(k);
+      b.addEventListener('click', function () { onChoice(b); });
+      choiceRowEl.appendChild(b);
     });
-    updateLandmarkState();
+    updateChoiceState();
   }
 
-  function updateLandmarkState() {
-    $all('.landmark').forEach(function (b) {
-      // Scenery spans are not controls: never disabled, never nudged.
-      if (b.tagName !== 'BUTTON') return;
+  function updateChoiceState() {
+    $all('.choice-btn').forEach(function (b) {
       b.disabled = animating || solved || !clipsReady || keypadOpen || autoCompleting || superHidden;
-      b.classList.toggle('nudge', clipsReady && !animating && !solved && stepIndex === 0);
     });
+    // The step-0 nudge lives on the row, not the buttons: the row is
+    // what invites the first tap, and it never moves.
+    if (choiceRowEl) choiceRowEl.classList.toggle('nudge', clipsReady && !animating && !solved && stepIndex === 0);
     $all('.level-pill, .test-problem').forEach(function (b) { b.disabled = animating || !clipsReady || keypadOpen; });
     if (themeControl) themeControl.refresh();
     newMysteryBtn.disabled = animating || !solved;
     updatePredictionControl();
   }
 
-  function burst(landmarkEl, chars) {
-    // Collision bursts are hosted by the page (landmarks live in two
-    // different strips now), so they are positioned against the page.
-    var r = landmarkEl.getBoundingClientRect();
+  function burst(targetEl, chars) {
+    // Collision bursts are hosted by the page, so they are positioned
+    // against the page.
+    var r = targetEl.getBoundingClientRect();
     burstAtPoint(r.left + r.width / 2, r.top + r.height / 2, chars);
   }
 
   /* One burst at a viewport point — the collision, drawn. Used by
-   * burst() for a landmark, and by auto moves, where the two groups
+   * burst() for a tapped button, and by auto moves, where the two groups
    * meet each other in the gap between the panels instead of at a
-   * landmark. (Coordinates are viewport-relative; burstAtPoint
+   * button. (Coordinates are viewport-relative; burstAtPoint
    * converts them against the page host, as burst() used to.) */
   function burstAtPoint(clientX, clientY, chars) {
     var host = pageEl;
@@ -1226,31 +1200,33 @@
     return { left: cx - 20, top: cy - 20, width: 40, height: 40 };
   }
 
-  /* The collision: two whole rows meeting at the landmark explode into a
-   * double burst of the landmark's magic plus star-bursts, and the
-   * landmark itself thumps. Single objects keep the small burst above. */
-  function bigBurst(landmarkEl, lm, amount) {
-    burst(landmarkEl, lm.fx.concat(['💥', '⭐', '💥']));
-    setTimeout(function () { burst(landmarkEl, ['💥', '✨', '⭐', '💥']); }, 130);
-    shockwave(landmarkEl);
+  /* The collision: two whole rows meeting at the tapped button explode
+   * into a double burst of stars and sparks, and the button itself
+   * thumps. Single objects keep the small burst above. One neutral
+   * set for every tap — the landmarks and their per-place magic are
+   * gone, so the collision is the same everywhere. */
+  function bigBurst(targetEl, amount) {
+    burst(targetEl, ['💥', '✨', '⭐', '💥']);
+    setTimeout(function () { burst(targetEl, ['💥', '✨', '⭐', '💥']); }, 130);
+    shockwave(targetEl);
     if (amount >= 100) {
       // A hundred is the biggest smash in the game: a third burst and a
       // little shake of the whole page.
-      setTimeout(function () { burst(landmarkEl, ['💥', '⭐', '✨', '💥']); }, 260);
+      setTimeout(function () { burst(targetEl, ['💥', '⭐', '✨', '💥']); }, 260);
       var page = document.querySelector('.page');
       if (page) {
         page.classList.add('shake');
         setTimeout(function () { page.classList.remove('shake'); }, 350);
       }
     }
-    landmarkEl.classList.add('boom');
-    setTimeout(function () { landmarkEl.classList.remove('boom'); }, 550);
+    targetEl.classList.add('boom');
+    setTimeout(function () { targetEl.classList.remove('boom'); }, 550);
   }
 
   /* An expanding ring at the collision point — the smash, drawn. */
-  function shockwave(landmarkEl) {
+  function shockwave(targetEl) {
     var host = pageEl;
-    var r = landmarkEl.getBoundingClientRect();
+    var r = targetEl.getBoundingClientRect();
     var hr = host.getBoundingClientRect();
     var s = el('span', 'shockwave');
     s.style.left = (r.left - hr.left + r.width / 2) + 'px';
@@ -1269,7 +1245,7 @@
    * highlighted in their aligned positions while the amount is narrated,
    * so it is obvious exactly which ones cancel. Then the REAL objects
    * lift off together — one whole group per side, never a partial row —
-   * and fly down to the landmark the kid just tapped, arriving together
+   * and fly up to the button the kid just tapped, arriving together
    * to collide and explode there. Only then do the survivors slide up
    * together to take their place. */
   function liftObjects(grid, amount) {
@@ -1308,7 +1284,7 @@
     return wrap;
   }
 
-  /* Fly one whole group to the pressed landmark. Both sides start at the
+  /* Fly one whole group to the pressed button. Both sides start at the
    * same moment with the same timing, so they arrive together and smash
    * into each other — never one after the other. */
   function flyTo(wrapper, targetRect, delay, durMs) {
@@ -1348,15 +1324,15 @@
 
   /* ---------- one cancellation tap ---------- */
   // opts.auto: the move plays itself (after a correct prediction) —
-  // no landmark is tapped, so the two groups fly to meet each other
+  // no button is tapped, so the two groups fly to meet each other
   // in the gap between the panels and collide there, quickly but
   // still visibly, and the counting afterwards is unchanged.
-  async function onLandmark(btn, lm, opts) {
+  async function onChoice(btn, opts) {
     var auto = !!(opts && opts.auto);
     if ((!btn && !auto) || !clipsReady || animating || solved || !movesRemain()) return;
     if (superHidden && !auto) return; // nothing visible to cancel — peek or guess first
     if (autoCompleting && !auto) return;
-    // In strategic mode the tapped landmark IS the choice: its badge
+    // In strategic mode the tapped button IS the choice: its badge
     // carries one offered move (its k), and an auto move plays TOP.
     // The chosen k is written into the current move slot — and the
     // tail state recomputed — BEFORE playing, so solution.states,
@@ -1402,12 +1378,12 @@
       await Promise.all(flights);
       if (auto) {
         // One burst where the groups met — the collision, without the
-        // landmark's double burst and shake. The maths is the point.
+        // button's double burst and shake. The maths is the point.
         var cx = target.left + target.width / 2, cy = target.top + target.height / 2;
         burstAtPoint(cx, cy, amount >= 10 ? ['💥', '✨', '⭐', '💥'] : ['✨', '⭐']);
         if (amount >= 10) boomSound(); else popSound();
-      } else if (amount >= 10) { bigBurst(btn, lm, amount); boomSound(); }
-      else { burst(btn, lm.fx); popSound(); }
+      } else if (amount >= 10) { bigBurst(btn, amount); boomSound(); }
+      else { burst(btn, ['✨', '⭐']); popSound(); }
       vibrate(amount);
       stepIndex++;
       var st = solution.states[stepIndex];
@@ -1607,7 +1583,7 @@
     renderKeypad();
     keypadOpen = true;
     if (keypadSheet) keypadSheet.hidden = false;
-    updateLandmarkState();
+    updateChoiceState();
     updatePredictionControl();
   }
 
@@ -1616,7 +1592,7 @@
     keypadOpen = false;
     keypadValue = '';
     if (keypadSheet) keypadSheet.hidden = true;
-    updateLandmarkState();
+    updateChoiceState();
     updatePredictionControl();
   }
 
@@ -1844,7 +1820,7 @@
 
   /* Play the remaining moves, one after another, each with its usual
    * counting — but with quick flights that meet in the gap instead of
-   * at a landmark. The final move ends in the ordinary celebration,
+   * at a button. The final move ends in the ordinary celebration,
    * scaled by the remembered prediction. A short beat first, so the
    * guess celebration is actually seen before the moving starts.
    * In strategic mode each auto move plays TOP (selectMoves → topMove
@@ -1854,19 +1830,19 @@
     autoCompleting = true;
     silentAuto = true; // v2: no spoken counting while the moves check the guess
     fastSettle = true; // v2: survivors settle quickly between the fast flights
-    updateLandmarkState();
+    updateChoiceState();
     try {
       // The celebration has already been seen — only a short beat
       // before the checking starts, so the finish feels exciting.
       await sleep(reducedMotion() ? 80 : 150);
       while (solution && movesRemain() && !solved) {
-        await onLandmark(null, null, { auto: true });
+        await onChoice(null, { auto: true });
       }
     } finally {
       silentAuto = false;
       fastSettle = false;
       autoCompleting = false;
-      updateLandmarkState();
+      updateChoiceState();
     }
   }
 
@@ -1877,7 +1853,7 @@
    * objects hidden: the keypad opens by itself, the panels show no
    * countable objects, numbers or tens/ones captions (body
    * .super-hidden hides them in CSS, keeping the layout), and the
-   * landmarks stay disabled. A locked treasure chest sits in the
+   * the choice buttons stay disabled. A locked treasure chest sits in the
    * peek banner while the child thinks; a correct guess without
    * peeking opens the big chest on screen (its own look and its own
    * sound), the objects appear, and — after a beat for the chest —
@@ -2040,7 +2016,7 @@
     if (keypadTitle) keypadTitle.textContent = superHidden ? 'Guess it in your head! 🌟' : 'What do you think the answer is?';
     if (keypadCloseBtn) keypadCloseBtn.textContent = superHidden ? '👀 Peek at the ' + T.things : 'Not yet — keep moving';
     document.body.classList.toggle('super-hidden', superHidden);
-    updateLandmarkState();
+    updateChoiceState();
     updatePredictionControl();
   }
 
@@ -2126,7 +2102,7 @@
     layoutPools(false);
     renderNextMove();
     refreshChoices();
-    setCaption([{ cls: 'note', text: 'There they are! Tap a place to cancel — or tap ? to guess!' }]);
+    setCaption([{ cls: 'note', text: 'There they are! Tap the button to cancel — or tap ? to guess!' }]);
     updatePredictionControl();
   }
 
@@ -2144,15 +2120,15 @@
       return;
     }
     if (strategicMode) {
-      // No single first move to name: the glowing places are the choice.
+      // No single first move to name: the glowing buttons are the choice.
       setCaption([
-        { cls: 'note', text: 'Tap a glowing place to cancel — or tap ? to guess!' },
+        { cls: 'note', text: 'Tap a glowing button to cancel — or tap ? to guess!' },
         { cls: 'note', text: 'The two voices will count the place that just changed — tens first, then ones.' }
       ]);
       return;
     }
     setCaption([
-      { cls: 'note', text: 'Tap a place below to cancel ' + E.describeMove(solution.moves[0]) + ' from each side. Or tap ? to guess!' },
+      { cls: 'note', text: 'Tap the button to cancel ' + E.describeMove(solution.moves[0]) + ' from each side. Or tap ? to guess!' },
       { cls: 'note', text: 'The two voices will count the place that just changed — tens first, then ones.' }
     ]);
   }
@@ -2218,7 +2194,7 @@
     setPhase('ready');
     renderNextMove();
     refreshChoices();
-    updateLandmarkState();
+    updateChoiceState();
     updatePredictionControl();
     syncUrl();
     if (solution.moves.length === 0) {
@@ -2252,7 +2228,7 @@
     theme = THEMES[t] ? t : 'cars';
     document.body.dataset.theme = theme;
     $('.world-line').textContent = THEMES[theme].label + ' · Subtraction Quest';
-    buildLandmarks();
+    buildChoices();
     renderWho();
     if (solution) {
       var st = solution.states[stepIndex];
@@ -2321,8 +2297,7 @@
     cheerEl = $('#cheer');
     celebrateBanner = $('#celebrate-banner');
     pageEl = $('.page');
-    aboveEl = $('#landmarks-above');
-    belowEl = $('#landmarks-below');
+    choiceRowEl = $('#choice-row');
     cancelledTally = $('#cancelled-tally');
     historyEl = $('#history');
     historyListEl = $('#history-list');
@@ -2343,7 +2318,7 @@
     soundOn = read('sound', 'on') !== 'off';
     var soundBtn = $('#sound-toggle');
     updateSoundToggle();
-    // The loading gate: the places stay off the page until the voices
+    // The loading gate: the choice buttons stay off the page until the voices
     // have loaded (see startPreloadGate). Muted opens at once — there
     // is no audio to wait for.
     document.body.dataset.audio = soundOn ? 'loading' : 'ready';
@@ -2364,7 +2339,7 @@
       if (!soundOn) {
         stopSpeech();
         // Muting ends the wait: there is no audio to load any more.
-        if (!clipsReady) { clipsReady = true; document.body.dataset.audio = 'ready'; updateLandmarkState(); renderNextMove(); paintStatus(); }
+        if (!clipsReady) { clipsReady = true; document.body.dataset.audio = 'ready'; updateChoiceState(); renderNextMove(); paintStatus(); }
       }
       else { audioDegraded = false; resetUnlock(); unlockAudio(); warmClips(); }
       updateSoundToggle();
@@ -2412,10 +2387,10 @@
     });
     window.addEventListener('resize', function () { if (!animating) layoutPools(false); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) stopSpeech(); });
-    // Warm audio on the first tap anywhere, so the landmark tap that
-    // follows is not the first gesture the context ever sees. A refused
-    // unlock gets a fresh attempt here, so it may already be running
-    // by the time the landmark is tapped.
+    // Warm audio on the first tap anywhere, so the choice-button tap
+    // that follows is not the first gesture the context ever sees. A
+    // refused unlock gets a fresh attempt here, so it may already be
+    // running by the time the button is tapped.
     document.addEventListener('pointerdown', function () { if (soundOn) { if (unlockRefused) resetUnlock(); unlockAudio(); } });
 
     document.body.dataset.theme = theme;
@@ -2423,7 +2398,7 @@
       b.setAttribute('aria-pressed', String(b.dataset.level === level));
     });
     $('.world-line').textContent = THEMES[theme].label + ' · Subtraction Quest';
-    buildLandmarks();
+    buildChoices();
     renderWho();
     if (specific) newProblem(specific.a, specific.b, { announce: false });
     else newRandomProblem(false);

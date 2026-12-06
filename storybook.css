@@ -34,10 +34,13 @@ body[data-theme="mermaids"] {
 body[data-theme="mermaids"] .landmark { background: #f6fcf5;
   box-shadow: 0 3px 0 #8cbabc, 0 5px 12px #193f4920; }
 .landmark:focus-visible { outline: 3px solid #294b58; outline-offset: 3px; }
-/* Quest games: a little more air between the header block and the landmarks
- * and panels below it. Not at solved — the world-line is hidden then and
- * the caption must stay inside the fold. */
+/* Quest games: a little more air between the header block and the
+ * choices / landmarks and panels below it. Not at solved — the
+ * world-line is hidden then and the caption must stay inside the
+ * fold. (The .landmark-strip half is Addition Quest's; the
+ * .choice-row half is Subtraction Quest's.) */
 .page:has(.landmark-strip):not(:has(#celebrate-banner.show)) .eqbar { margin-bottom: 8px; }
+.page:has(.choice-row):not(:has(#celebrate-banner.show)) .eqbar { margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .landmark.nudge { animation: none; } }
 
 /* ---- Theme toggle: one segmented control bar ----
@@ -152,12 +155,15 @@ body[data-theme="mermaids"] .footer-home { background: linear-gradient(145deg, #
 
 /* Completion hides move destinations only; the answer and counting objects stay. */
 body[data-phase="complete"] .landmark-strip{display:none}
+body[data-phase="complete"] .choice-row{display:none}
 
 /* Audio waits reserve destination geometry; flights still show their targets. */
 body:is([data-phase="narrating"],[data-phase="celebrating"]) .landmark-strip{visibility:hidden;pointer-events:none}
+body:is([data-phase="narrating"],[data-phase="celebrating"]) .choice-row{visibility:hidden;pointer-events:none}
 
 /* Nonselected destinations keep their slots while the chosen target is in use. */
 body[data-phase="moving"] .landmark:not([data-flight-target]){visibility:hidden;pointer-events:none}
+body[data-phase="moving"] .choice-btn:not([data-flight-target]){visibility:hidden;pointer-events:none}
 
 /* No-zoom: pinch and double-tap zoom stay off so the whole
  * demonstration stays visible. `manipulation` keeps panning and
@@ -165,3 +171,11 @@ body[data-phase="moving"] .landmark:not([data-flight-target]){visibility:hidden;
  * no-zoom.js, since iPhone Safari ignores user-scalable=no in the
  * viewport tag. Drag controls keep their own touch-action rules. */
 html, body { touch-action: manipulation; }
+
+/* Release check: the footer version tag. It starts `hidden` in the HTML
+ * and release-check.js unhides it on /test/ only, so a tester can see at
+ * a glance which deploy is on screen. Small and dim on purpose — a
+ * staging label, not game UI. The [hidden] rule must win over the
+ * display below (author display beats the UA's [hidden] rule). */
+.version-tag { display: block; text-align: center; font-size: 11px; font-weight: 600; color: #ffffff80; }
+.version-tag[hidden] { display: none; }
