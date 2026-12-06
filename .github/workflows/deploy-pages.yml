@@ -1,11 +1,12 @@
-name: Deploy Pages (production, test, Aliya)
+name: Deploy Pages (production, test, Ayan, Aliya)
 
-# GitHub Pages deployment. Assembles three slices from three snapshots:
+# GitHub Pages deployment. Assembles four slices from four snapshots:
 #   /        production, from the PRODUCTION_SHA pointer commit
 #   /test/   staging, from this run's HEAD (iterating here is free: every
 #            push to main redeploys it)
+#   /ayan/   Ayan's environment, from the AYAN_SHA pointer commit
 #   /aliya/  Aliya's environment, from the ALIYA_SHA pointer commit
-# Promotion is updating a pointer (PRODUCTION_SHA or ALIYA_SHA) to a
+# Promotion is updating a pointer (PRODUCTION_SHA, AYAN_SHA or ALIYA_SHA) to a
 # verified HEAD commit; rollback is pointing it back. Both are ordinary
 # commits to main, and the push that lands one deploys it. A run whose
 # pointers or HEAD are no longer current when it reaches the deploy step
@@ -63,9 +64,14 @@ jobs:
         id: pointer
         run: |
           PROD_SHA="$(tr -d '[:space:]' < test-src/PRODUCTION_SHA)"
+          AYAN_SHA="$(tr -d '[:space:]' < test-src/AYAN_SHA)"
           ALIYA_SHA="$(tr -d '[:space:]' < test-src/ALIYA_SHA)"
           if ! printf '%s' "$PROD_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
             echo "PRODUCTION_SHA is not a full commit SHA: '$PROD_SHA'" >&2
+            exit 1
+          fi
+          if ! printf '%s' "$AYAN_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "AYAN_SHA is not a full commit SHA: '$AYAN_SHA'" >&2
             exit 1
           fi
           if ! printf '%s' "$ALIYA_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
@@ -73,8 +79,10 @@ jobs:
             exit 1
           fi
           echo "prod_sha=$PROD_SHA" >> "$GITHUB_OUTPUT"
+          echo "ayan_sha=$AYAN_SHA" >> "$GITHUB_OUTPUT"
           echo "aliya_sha=$ALIYA_SHA" >> "$GITHUB_OUTPUT"
           echo "Production SHA: $PROD_SHA"
+          echo "Ayan SHA: $AYAN_SHA"
           echo "Aliya SHA: $ALIYA_SHA"
 
       - name: Check out production snapshot
@@ -82,6 +90,12 @@ jobs:
         with:
           ref: ${{ steps.pointer.outputs.prod_sha }}
           path: prod-src
+
+      - name: Check out Ayan snapshot
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pointer.outputs.ayan_sha }}
+          path: ayan-src
 
       - name: Check out Aliya snapshot
         uses: actions/checkout@v4
@@ -95,8 +109,9 @@ jobs:
           git -C test-src fetch --quiet origin main
           CURRENT_HEAD="$(git -C test-src rev-parse origin/main)"
           CURRENT_PROD="$(git -C test-src show "origin/main:PRODUCTION_SHA" | tr -d '[:space:]')"
+          CURRENT_AYAN="$(git -C test-src show "origin/main:AYAN_SHA" | tr -d '[:space:]')"
           CURRENT_ALIYA="$(git -C test-src show "origin/main:ALIYA_SHA" | tr -d '[:space:]')"
-          if [ "$CURRENT_HEAD" != "$GITHUB_SHA" ] || [ "$CURRENT_PROD" != "${{ steps.pointer.outputs.prod_sha }}" ] || [ "$CURRENT_ALIYA" != "${{ steps.pointer.outputs.aliya_sha }}" ]; then
+          if [ "$CURRENT_HEAD" != "$GITHUB_SHA" ] || [ "$CURRENT_PROD" != "${{ steps.pointer.outputs.prod_sha }}" ] || [ "$CURRENT_AYAN" != "${{ steps.pointer.outputs.ayan_sha }}" ] || [ "$CURRENT_ALIYA" != "${{ steps.pointer.outputs.aliya_sha }}" ]; then
             echo "A newer push landed after this run started; skipping deploy (a newer run will deploy)."
             echo "deploy=false" >> "$GITHUB_OUTPUT"
           else
@@ -116,9 +131,9 @@ jobs:
           echo "Test slice source: $TEST_DIR"
           (cd "$TEST_DIR" && node test.cjs && node test-themes.cjs && for f in *.test.cjs; do node "$f" || exit 1; done)
 
-      - name: Assemble the three slices and verify bytes
+      - name: Assemble the four slices and verify bytes
         if: steps.fresh.outputs.deploy == 'true'
-        run: node test-src/scripts/assemble-pages.cjs --prod prod-src --test test-src --aliya aliya-src --out site --prod-sha "${{ steps.pointer.outputs.prod_sha }}" --test-sha "$GITHUB_SHA" --aliya-sha "${{ steps.pointer.outputs.aliya_sha }}"
+        run: node test-src/scripts/assemble-pages.cjs --prod prod-src --test test-src --ayan ayan-src --aliya aliya-src --out site --prod-sha "${{ steps.pointer.outputs.prod_sha }}" --test-sha "$GITHUB_SHA" --ayan-sha "${{ steps.pointer.outputs.ayan_sha }}" --aliya-sha "${{ steps.pointer.outputs.aliya_sha }}"
 
       - name: Re-check freshness immediately before upload
         id: fresh-late
@@ -127,8 +142,9 @@ jobs:
           git -C test-src fetch --quiet origin main
           CURRENT_HEAD="$(git -C test-src rev-parse origin/main)"
           CURRENT_PROD="$(git -C test-src show "origin/main:PRODUCTION_SHA" | tr -d '[:space:]')"
+          CURRENT_AYAN="$(git -C test-src show "origin/main:AYAN_SHA" | tr -d '[:space:]')"
           CURRENT_ALIYA="$(git -C test-src show "origin/main:ALIYA_SHA" | tr -d '[:space:]')"
-          if [ "$CURRENT_HEAD" != "$GITHUB_SHA" ] || [ "$CURRENT_PROD" != "${{ steps.pointer.outputs.prod_sha }}" ] || [ "$CURRENT_ALIYA" != "${{ steps.pointer.outputs.aliya_sha }}" ]; then
+          if [ "$CURRENT_HEAD" != "$GITHUB_SHA" ] || [ "$CURRENT_PROD" != "${{ steps.pointer.outputs.prod_sha }}" ] || [ "$CURRENT_AYAN" != "${{ steps.pointer.outputs.ayan_sha }}" ] || [ "$CURRENT_ALIYA" != "${{ steps.pointer.outputs.aliya_sha }}" ]; then
             echo "A newer push landed mid-run; skipping upload+deploy (a newer run will deploy)."
             echo "deploy=false" >> "$GITHUB_OUTPUT"
           else
