@@ -23,11 +23,72 @@
  * Excluded from every slice: .git, .github, PRODUCTION_SHA, ALIYA_SHA,
  * scripts/ (deployment tooling, not part of the app).
  *
- * After copying, the script verifies that every artifact file (except the
- * generated release.json files) is byte-identical to its source file, and
- * that the release.json files name the pinned SHAs. Any mismatch fails.
- * This is what makes a deployment deterministic: the deployed bytes are
- * exactly the committed bytes of the three pinned snapshots.
+ * Deterministic content-based asset versioning (assemble time only — the
+ * source files on disk are never modified):
+ *
+ *   - Every *.html file in each slice is transformed: each local asset URL
+ *     in a src/href attribute (same-slice .js/.css/.png/.webmanifest/.ico)
+ *     has its query rewritten to ?h=<first 12 hex chars of the sha256 of
+ *     the referenced file's deployed bytes in that slice>. Any existing
+ *     ?v=N (the old manual pin) or stale ?h= is replaced; any other query
+ *     parameter is preserved in place, as is the path spelling (including
+ *     a ./ prefix) and any #fragment. A reference to a file that does not
+ *     exist in the slice, or that escapes the slice, fails the build.
+ *     Non-asset URLs are untouched: page links (addition-quest.html?
+ *     theme=cars), fragment-only hrefs (#car-gold), absolute URLs.
+ *   - Every *.html file also gets one page-identity line immediately
+ *     after its opening <head...> tag (after <html...> for a page with no
+ *     <head>): <meta name="release-sha" content="<40-hex slice SHA>">.
+ *   - site.webmanifest is transformed the same way: each icon src gains
+ *     ?h=<hash of the icon's bytes>, so a changed icon changes the
+ *     manifest bytes, which changes the manifest's own ?h= in the HTML.
+ *     The ?h= on a manifest URL therefore names the hash of the
+ *     *deployed* (transformed) manifest bytes, not the source bytes.
+ *   - No other file changes: every non-HTML, non-manifest file is copied
+ *     byte-for-byte, including all .js gameplay code.
+ *
+ * Verification stays strict: the assembler re-derives the expected
+ * transformed bytes from the source files + their hashes and compares
+ * byte-for-byte, so a transformation that silently changed gameplay bytes
+ * fails loudly. Concretely, per slice it proves (a) every non-HTML,
+ * non-manifest file is byte-identical to its source, (b) every HTML file
+ * equals exactly the deterministic transform of its source, and the
+ * transform touched nothing but asset-query params and the one meta line
+ * (a scope check that normalizes those away and requires the rest to be
+ * identical), and (c) every local asset referenced by the deployed HTML
+ * exists in the slice and its ?h matches the deployed file's actual
+ * bytes. The manifest gets the same treatment (b/c for its icon srcs).
+ *
+ * Residuals, recorded deliberately rather than silently ignored:
+ *
+ *   - Audio (audio/boy|girl/*.mp3, 63 clips) is fetched by JS through a
+ *     constructed path ('audio/' + kind + '/' + place + '-' + count +
+ *     '.mp3') with no query, and is NOT versioned: rewriting it would
+ *     mean transforming .js bytes, which would break the byte-identity
+ *     rule for gameplay code. Bound: GitHub Pages serves max-age=600,
+ *     so a re-recorded clip can play stale for at most 10 minutes in a
+ *     browser that already cached it, and only for that clip; the voice
+ *     fallback (device speech) still covers a missing clip. The clips
+ *     have never been re-recorded in repo history (only the two original
+ *     promotion commits touch audio/), and the HTML comment in the quest
+ *     pages already records the intent. If clips ever start changing
+ *     regularly, version them explicitly instead of widening this
+ *     transform silently.
+ *   - The /aliya/ runtime branch swaps 'classic-e-mermaid.png' for
+ *     'berry-star.png' inside the already-versioned attribute value, so
+ *     the deployed Aliya URL carries classic-e's ?h, not berry-star's.
+ *     That is the pre-existing behaviour (the old ?v=1 rode along the
+ *     same way) and is bounded the same way: berry-star.png can serve
+ *     stale for at most max-age=600 after a change, and it has only ever
+ *     been touched by two commits (871b32d, 5f49290). The static
+ *     verification still proves the ?h on the un-swapped URL is correct.
+ *   - The footer .version-tag spans are empty in the repo and are filled
+ *     at runtime by release-check.js from the injected release-sha meta
+ *     (Worker C's contract): the meta this assembler stamps in is the
+ *     tag's only source. The repo HTML must therefore contain no
+ *     'release-sha' string at all outside the assembler's output —
+ *     including in comments — because release-check.test.cjs asserts its
+ *     absence from the committed pages.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -53,8 +114,298 @@ function parseArgs(argv) {
   return out;
 }
 
+function sha256Hex(buf) {
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
 function sha256File(file) {
-  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  return sha256Hex(fs.readFileSync(file));
+}
+
+// First 12 hex chars of the sha256 of a file's bytes.
+function contentHash12(file) {
+  return sha256File(file).slice(0, 12);
+}
+
+const ASSET_EXTS = ['.js', '.css', '.png', '.webmanifest', '.ico'];
+// src/href attributes, either quote style. Matches the whole attribute so
+// the replacement can preserve its exact spelling.
+const ATTR_RE = /((?:src|href)\s*=\s*)(["'])([^"']*)\2/g;
+
+// Split a URL into pathname / query (without '?', null when absent) /
+// fragment (with '#', '' when absent).
+function splitUrl(url) {
+  let rest = url;
+  let fragment = '';
+  const hashAt = rest.indexOf('#');
+  if (hashAt !== -1) { fragment = rest.slice(hashAt); rest = rest.slice(0, hashAt); }
+  let query = null;
+  let pathname = rest;
+  const qAt = rest.indexOf('?');
+  if (qAt !== -1) { pathname = rest.slice(0, qAt); query = rest.slice(qAt + 1); }
+  return { pathname, query, fragment };
+}
+
+// Parse a raw query string into ordered [name, value|null] pairs, keeping
+// the separator style (& vs the HTML-escaped &amp;) for re-emission.
+function parseQuery(raw) {
+  if (!raw) return { pairs: [], amp: '&' };
+  const amp = raw.includes('&amp;') ? '&amp;' : '&';
+  const pairs = raw.split(amp).filter((p) => p !== '').map((p) => {
+    const eq = p.indexOf('=');
+    return eq === -1 ? [p, null] : [p.slice(0, eq), p.slice(eq + 1)];
+  });
+  return { pairs, amp };
+}
+
+function buildQuery(parsed) {
+  return parsed.pairs.map(([k, v]) => (v === null ? k : k + '=' + v)).join(parsed.amp);
+}
+
+function isLocalUrl(url) {
+  if (!url || url.startsWith('#') || url.startsWith('data:')) return false;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) return false; // absolute URL / scheme
+  return true;
+}
+
+// Resolver: map a URL pathname to the absolute source file it names.
+// Paths resolve relative to the referencing file's directory inside the
+// slice; a leading '/' resolves from the slice root. Throws when the path
+// escapes the slice.
+function makeResolver(sliceDir, refDirRel) {
+  const sliceRoot = path.resolve(sliceDir);
+  return (pathname) => {
+    const base = pathname.startsWith('/') ? sliceRoot : path.join(sliceRoot, refDirRel);
+    const resolved = path.normalize(path.join(base, pathname));
+    if (resolved !== sliceRoot && !resolved.startsWith(sliceRoot + path.sep)) {
+      throw new Error(`asset reference escapes the slice: ${pathname}`);
+    }
+    return resolved;
+  };
+}
+
+// Hash of the bytes that will actually be deployed for a file. For a
+// manifest that is its transformed bytes (its icon URLs gain ?h); for
+// anything else it is the source bytes, because only HTML and manifests
+// are transformed and HTML is never referenced as an asset.
+function deployHash12(absPath, sliceDir) {
+  const rel = path.relative(path.resolve(sliceDir), absPath).split(path.sep).join('/');
+  if (rel.endsWith('.webmanifest')) {
+    const { text } = transformManifest(fs.readFileSync(absPath, 'utf8'), rel, sliceDir);
+    return sha256Hex(Buffer.from(text, 'utf8')).slice(0, 12);
+  }
+  return contentHash12(absPath);
+}
+
+// Rewrite one src/href attribute value. Returns the rewritten value, or
+// null when the value is not a local asset reference (absolute URL,
+// fragment-only, non-asset path such as a page link). Throws when a local
+// asset reference names a file that does not exist in the slice.
+function rewriteAssetUrl(url, resolve, hashFor) {
+  if (!isLocalUrl(url)) return null;
+  const { pathname, query, fragment } = splitUrl(url);
+  if (!pathname) return null; // fragment-only, e.g. <use href="#car-gold">
+  if (!ASSET_EXTS.includes(path.posix.extname(pathname))) return null;
+  const target = resolve(pathname);
+  if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+    throw new Error(`asset reference has no file in this slice: ${url}`);
+  }
+  const parsed = parseQuery(query);
+  parsed.pairs = parsed.pairs.filter(([k]) => k !== 'v' && k !== 'h');
+  parsed.pairs.push(['h', hashFor(target)]);
+  return pathname + '?' + buildQuery(parsed) + fragment;
+}
+
+// Split text into [isComment, chunk] pairs so attribute rewriting never
+// touches <!-- ... --> prose.
+function splitComments(text) {
+  const parts = [];
+  let i = 0;
+  while (i < text.length) {
+    const start = text.indexOf('<!--', i);
+    if (start === -1) { parts.push([false, text.slice(i)]); break; }
+    if (start > i) parts.push([false, text.slice(i, start)]);
+    const end = text.indexOf('-->', start + 4);
+    if (end === -1) { parts.push([true, text.slice(start)]); break; }
+    parts.push([true, text.slice(start, end + 3)]);
+    i = end + 3;
+  }
+  return parts;
+}
+
+// Deterministic transform of one HTML source file. Returns { text,
+// rewritten } where rewritten counts the asset URLs rewritten. Throws on a
+// dangling asset reference or a page with neither <head> nor <html>.
+function transformHtml(sourceText, htmlRel, sliceDir, sliceSha) {
+  if (!/^[0-9a-f]{40}$/.test(sliceSha)) throw new Error(`release SHA is not 40 hex: ${sliceSha}`);
+  const refDir = path.posix.dirname(htmlRel);
+  const resolve = makeResolver(sliceDir, refDir);
+  const hashFor = (target) => deployHash12(target, sliceDir);
+  let rewritten = 0;
+  const rewrittenText = splitComments(sourceText).map(([isComment, chunk]) => {
+    if (isComment) return chunk;
+    return chunk.replace(ATTR_RE, (m, pre, quote, url) => {
+      const next = rewriteAssetUrl(url, resolve, hashFor);
+      if (next === null) return m;
+      rewritten++;
+      return pre + quote + next + quote;
+    });
+  }).join('');
+  // Page identity: one meta line immediately after the opening <head...>,
+  // or after <html...> for a page with no <head> (visual-review.html).
+  // Exactly one new line: no blank line when a newline already follows.
+  const meta = `<meta name="release-sha" content="${sliceSha}">`;
+  const headMatch = /<head(\s[^>]*)?>/i.exec(rewrittenText);
+  const anchor = headMatch || /<html(\s[^>]*)?>/i.exec(rewrittenText);
+  if (!anchor) throw new Error(`${htmlRel}: no <head> or <html> tag to carry the release-sha meta`);
+  const at = anchor.index + anchor[0].length;
+  const sep = rewrittenText[at] === '\n' ? '' : '\n';
+  return { text: rewrittenText.slice(0, at) + '\n' + meta + sep + rewrittenText.slice(at), rewritten };
+}
+
+// Deterministic transform of one webmanifest source file: each icon src
+// gains ?h=<hash of the icon's bytes>. Returns { text, rewritten }.
+function transformManifest(sourceText, manifestRel, sliceDir) {
+  let data;
+  try {
+    data = JSON.parse(sourceText);
+  } catch (e) {
+    throw new Error(`${manifestRel}: not valid JSON: ${e.message}`);
+  }
+  const refDir = path.posix.dirname(manifestRel);
+  const resolve = makeResolver(sliceDir, refDir);
+  const hashFor = (target) => contentHash12(target);
+  let rewritten = 0;
+  if (Array.isArray(data.icons)) {
+    for (const icon of data.icons) {
+      if (icon && typeof icon.src === 'string') {
+        const next = rewriteAssetUrl(icon.src, resolve, hashFor);
+        if (next === null) throw new Error(`${manifestRel}: icon src is not a local asset: ${icon.src}`);
+        if (next !== icon.src) { icon.src = next; rewritten++; }
+      }
+    }
+  }
+  return { text: JSON.stringify(data, null, 2) + '\n', rewritten };
+}
+
+// --- Verification helpers (independent of the transform where it matters) ---
+
+// Strip the v/h version params from one URL (path, other params and any
+// #fragment preserved). Used only by the scope checks.
+function stripVersionParamsFromUrl(url) {
+  const { pathname, query, fragment } = splitUrl(url);
+  if (query === null) return url;
+  const parsed = parseQuery(query);
+  const kept = parsed.pairs.filter(([k]) => k !== 'v' && k !== 'h');
+  if (kept.length === 0) return pathname + fragment;
+  return pathname + '?' + buildQuery({ pairs: kept, amp: parsed.amp }) + fragment;
+}
+
+// Normalize HTML for the scope check: strip v/h params from every
+// src/href. The release-sha meta line is removed by assertHtmlScope,
+// which knows exactly what the transform inserted (it depends on the
+// source byte after <head>). If the transform touched anything else (a
+// path, another param, a gameplay byte), the normalized source and
+// artifact differ and verification fails.
+function normalizeHtmlForScope(text) {
+  return splitComments(text).map(([isComment, chunk]) => {
+    if (isComment) return chunk;
+    return chunk.replace(ATTR_RE, (m, pre, quote, url) => pre + quote + stripVersionParamsFromUrl(url) + quote);
+  }).join('');
+}
+
+function assertHtmlScope(sourceText, artifactText, label) {
+  // The transform inserts "\n<meta name="release-sha" ...>" after the
+  // opening <head...> (or <html...>), plus a trailing "\n" when the source
+  // has no newline there already — so the meta is always its own line.
+  // Re-derive that exact inserted string from the source and remove its
+  // one occurrence from the artifact; what remains must be the source
+  // with only v/h query params changed.
+  const metaMatch = /<meta name="release-sha" content="([0-9a-f]{40})">/.exec(artifactText);
+  if (!metaMatch) throw new Error(`${label}: deployed HTML has no release-sha meta`);
+  const anchor = /<head(\s[^>]*)?>/i.exec(sourceText) || /<html(\s[^>]*)?>/i.exec(sourceText);
+  if (!anchor) throw new Error(`${label}: source has no <head> or <html> tag`);
+  const at = anchor.index + anchor[0].length;
+  const inserted = '\n<meta name="release-sha" content="' + metaMatch[1] + '">'
+    + (sourceText[at] === '\n' ? '' : '\n');
+  const stripped = artifactText.replace(inserted, '');
+  if (stripped === artifactText) {
+    throw new Error(`${label}: deployed HTML does not contain the expected release-sha meta line`);
+  }
+  if (normalizeHtmlForScope(sourceText) !== normalizeHtmlForScope(stripped)) {
+    throw new Error(`${label}: transformed HTML differs from source by more than the release-sha meta and ?v/?h params`);
+  }
+}
+
+function normalizeManifestForScope(text) {
+  const data = JSON.parse(text);
+  if (Array.isArray(data.icons)) {
+    for (const icon of data.icons) {
+      if (icon && typeof icon.src === 'string') icon.src = stripVersionParamsFromUrl(icon.src);
+    }
+  }
+  return JSON.stringify(data);
+}
+
+function assertManifestScope(sourceText, artifactText, label) {
+  if (normalizeManifestForScope(sourceText) !== normalizeManifestForScope(artifactText)) {
+    throw new Error(`${label}: transformed manifest differs from source by more than icon ?v/?h params`);
+  }
+}
+
+// Independent of the transform: read the deployed HTML, resolve every
+// local asset reference in it against the deployed slice, and prove the
+// ?h on the URL is the hash of the bytes actually deployed.
+function checkArtifactAssetRefs(artifactText, htmlRel, artifactDir, label) {
+  const refDir = path.posix.dirname(htmlRel);
+  const resolve = makeResolver(artifactDir, refDir);
+  let refs = 0;
+  for (const [isComment, chunk] of splitComments(artifactText)) {
+    if (isComment) continue;
+    for (const m of chunk.matchAll(ATTR_RE)) {
+      const url = m[3];
+      if (!isLocalUrl(url)) continue;
+      const { pathname, query } = splitUrl(url);
+      if (!pathname) continue;
+      if (!ASSET_EXTS.includes(path.posix.extname(pathname))) continue;
+      const target = resolve(pathname);
+      if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+        throw new Error(`${label}: deployed HTML references a missing file: ${url}`);
+      }
+      const actual = contentHash12(target);
+      const h = parseQuery(query).pairs.find(([k]) => k === 'h');
+      if (!h || h[1] !== actual) {
+        throw new Error(`${label}: ?h mismatch for ${url}: URL names ${h ? h[1] : '(none)'}, deployed file hashes to ${actual}`);
+      }
+      refs++;
+    }
+  }
+  return refs;
+}
+
+// Same check for a deployed manifest's icon srcs.
+function checkManifestAssetRefs(artifactText, manifestRel, artifactDir, label) {
+  const data = JSON.parse(artifactText);
+  const refDir = path.posix.dirname(manifestRel);
+  const resolve = makeResolver(artifactDir, refDir);
+  let refs = 0;
+  if (Array.isArray(data.icons)) {
+    for (const icon of data.icons) {
+      if (!icon || typeof icon.src !== 'string') continue;
+      const { pathname, query } = splitUrl(icon.src);
+      const target = resolve(pathname);
+      if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+        throw new Error(`${label}: deployed manifest references a missing file: ${icon.src}`);
+      }
+      const actual = contentHash12(target);
+      const h = parseQuery(query).pairs.find(([k]) => k === 'h');
+      if (!h || h[1] !== actual) {
+        throw new Error(`${label}: ?h mismatch for ${icon.src}: URL names ${h ? h[1] : '(none)'}, deployed file hashes to ${actual}`);
+      }
+      refs++;
+    }
+  }
+  return refs;
 }
 
 // Relative paths (forward slashes) of every regular file under dir, sorted.
@@ -75,7 +426,9 @@ const EXCLUDE_TOP = new Set(['.git', '.github', 'PRODUCTION_SHA', 'ALIYA_SHA', '
 // isProd is true, a top-level `test/` in the source is also skipped: a
 // production checkout from before the canonical refactor still contains
 // the old staging folder, and it must never reach the production slice.
-function copyTree(src, dest, isProd) {
+// HTML and manifest files are transformed deterministically (content-hash
+// URLs + release-sha meta); every other file is copied byte-for-byte.
+function copyTree(src, dest, isProd, sliceSha) {
   for (const rel of listFiles(src)) {
     const top = rel.split('/')[0];
     if (EXCLUDE_TOP.has(top)) continue;
@@ -83,7 +436,13 @@ function copyTree(src, dest, isProd) {
     const from = path.join(src, rel);
     const to = path.join(dest, rel);
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.copyFileSync(from, to);
+    if (rel.endsWith('.html')) {
+      fs.writeFileSync(to, transformHtml(fs.readFileSync(from, 'utf8'), rel, src, sliceSha).text);
+    } else if (rel.endsWith('.webmanifest')) {
+      fs.writeFileSync(to, transformManifest(fs.readFileSync(from, 'utf8'), rel, src).text);
+    } else {
+      fs.copyFileSync(from, to);
+    }
   }
 }
 
@@ -107,21 +466,50 @@ function writeRelease(file, environment, sha, testSha) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
 }
 
-function verifySlice(artifactDir, sourceDir, label, isProd) {
+function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha) {
   // The production artifact directory also holds the test/ and aliya/
   // subdirectories; they belong to their own slices, not this one.
   const artifactFiles = listFiles(artifactDir)
     .filter((f) => f !== 'release.json')
     .filter((f) => !isProd || (!f.startsWith('test/') && !f.startsWith('aliya/')));
   let checked = 0;
+  let transformed = 0;
+  let refs = 0;
   for (const rel of artifactFiles) {
     const artifactFile = path.join(artifactDir, rel);
     const sourceFile = path.join(sourceDir, rel);
     if (!fs.existsSync(sourceFile)) {
       throw new Error(`${label}: artifact file has no source: ${rel}`);
     }
-    if (sha256File(artifactFile) !== sha256File(sourceFile)) {
-      throw new Error(`${label}: byte mismatch vs source: ${rel}`);
+    if (rel.endsWith('.html')) {
+      // (b) The deployed HTML is exactly the deterministic transform of
+      // its source, and the transform touched nothing but asset-query
+      // params and the one meta line; (c) every ?h names the deployed
+      // file's actual bytes.
+      const sourceText = fs.readFileSync(sourceFile, 'utf8');
+      const artifactText = fs.readFileSync(artifactFile, 'utf8');
+      const expected = transformHtml(sourceText, rel, sourceDir, sliceSha).text;
+      if (artifactText !== expected) {
+        throw new Error(`${label}: HTML is not the deterministic transform of its source: ${rel}`);
+      }
+      assertHtmlScope(sourceText, artifactText, `${label}: ${rel}`);
+      refs += checkArtifactAssetRefs(artifactText, rel, artifactDir, `${label}: ${rel}`);
+      transformed++;
+    } else if (rel.endsWith('.webmanifest')) {
+      const sourceText = fs.readFileSync(sourceFile, 'utf8');
+      const artifactText = fs.readFileSync(artifactFile, 'utf8');
+      const expected = transformManifest(sourceText, rel, sourceDir).text;
+      if (artifactText !== expected) {
+        throw new Error(`${label}: manifest is not the deterministic transform of its source: ${rel}`);
+      }
+      assertManifestScope(sourceText, artifactText, `${label}: ${rel}`);
+      refs += checkManifestAssetRefs(artifactText, rel, artifactDir, `${label}: ${rel}`);
+      transformed++;
+    } else {
+      // (a) Every other file is byte-identical to its source.
+      if (sha256File(artifactFile) !== sha256File(sourceFile)) {
+        throw new Error(`${label}: byte mismatch vs source: ${rel}`);
+      }
     }
     checked++;
   }
@@ -141,7 +529,18 @@ function verifySlice(artifactDir, sourceDir, label, isProd) {
   }
   const release = JSON.parse(fs.readFileSync(path.join(artifactDir, 'release.json'), 'utf8'));
   if (release.environment !== label) throw new Error(`${label}: release.json environment is ${release.environment}`);
-  return checked;
+  return { checked, transformed, refs };
+}
+
+// Verify an already-assembled artifact directory against its three
+// sources. Exported for tests: assemble once, tamper, re-verify, expect a
+// loud failure.
+function verifyArtifact(outDir, sources, shas) {
+  return {
+    production: verifySlice(outDir, sources.prod, 'production', true, shas.prod),
+    test: verifySlice(path.join(outDir, 'test'), sources.test, 'test', false, shas.test),
+    aliya: verifySlice(path.join(outDir, 'aliya'), sources.aliya, 'aliya', false, shas.aliya),
+  };
 }
 
 function main() {
@@ -170,20 +569,36 @@ function main() {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
 
-  copyTree(prodDir, outDir, true);
-  copyTree(testDir, path.join(outDir, 'test'), false);
-  copyTree(aliyaDir, path.join(outDir, 'aliya'), false);
+  copyTree(prodDir, outDir, true, prodSha);
+  copyTree(testDir, path.join(outDir, 'test'), false, testSha);
+  copyTree(aliyaDir, path.join(outDir, 'aliya'), false, aliyaSha);
 
   writeRelease(path.join(outDir, 'release.json'), 'production', prodSha, testSha);
   writeRelease(path.join(outDir, 'test', 'release.json'), 'test', testSha, testSha);
   writeRelease(path.join(outDir, 'aliya', 'release.json'), 'aliya', aliyaSha, testSha);
 
-  const prodChecked = verifySlice(outDir, prodDir, 'production', true);
-  const testChecked = verifySlice(path.join(outDir, 'test'), testDir, 'test', false);
-  const aliyaChecked = verifySlice(path.join(outDir, 'aliya'), aliyaDir, 'aliya', false);
+  const result = verifyArtifact(outDir, { prod: prodDir, test: testDir, aliya: aliyaDir },
+    { prod: prodSha, test: testSha, aliya: aliyaSha });
 
-  console.log(`verified: production ${prodChecked} files, test ${testChecked} files, aliya ${aliyaChecked} files`);
+  for (const [label, r] of Object.entries(result)) {
+    console.log(`verified: ${label} ${r.checked} files (${r.transformed} transformed, ${r.refs} asset refs hash-checked)`);
+  }
   console.log(`production sha ${prodSha}, test sha ${testSha}, aliya sha ${aliyaSha}`);
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = {
+  transformHtml,
+  transformManifest,
+  rewriteAssetUrl,
+  contentHash12,
+  deployHash12,
+  normalizeHtmlForScope,
+  assertHtmlScope,
+  checkArtifactAssetRefs,
+  verifyArtifact,
+  verifySlice,
+  copyTree,
+  listFiles,
+};
