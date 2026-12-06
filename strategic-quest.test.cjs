@@ -566,6 +566,8 @@ function groupRows(t, k) {
     assert.equal(d.querySelector('#left-num').textContent, '7', 'first guided move takes one ten: 17-12 → 7-2');
     assert.equal(d.querySelector('#right-num').textContent, '2', 'first guided move takes one ten: 17-12 → 7-2');
     assert.deepEqual(historyEqs(t), ['17 − 12 = ?', '7 − 2 = ?'], 'guided history records the unit move');
+    assert.deepEqual(choiceKs(t), [1], 'guided button rebuilds to the NEXT engine move after a move (was stuck on 10 while the game moved 1)');
+    assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '1', 'guided badge numeral follows the next move');
     d.querySelector('.choice-btn').click(); await drive(t);
     d.querySelector('.choice-btn').click();
     await drive(t, 30000, 'complete');

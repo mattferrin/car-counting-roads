@@ -1398,6 +1398,7 @@
       historyLines.push({ left: st.left, right: st.right, moveK: amount, origin: auto ? 'auto' : 'child', predicted: false, revealed: false });
       renderHistory({ flash: true });
       if (strategicMode && !E.isSolved(st)) refreshChoices();
+      else if (!strategicMode && !E.isSolved(st)) buildChoices(); // guided: the single button shows the NEXT engine move (was stuck on the first move — button said 10 while the game moved 1)
       if (E.isSolved(st)) {
         solved = true;
         setPhase('celebrating');
