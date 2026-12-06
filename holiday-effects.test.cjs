@@ -284,7 +284,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   /* 16. Canonical page: the Quest page wires the new versions, and the
    * fix behaves the same there. (There is no separate test copy to compare
    * against any more — the canonical root is the single source, and the
-   * workflow's byte check proves the deployed files are these files.) */
+   * assembler's verification proves the deployed HTML is the deterministic
+   * content-hash transform of these files, other files byte-identical.) */
   {
     const questHtml = read('addition-quest.html');
     assert.ok(questHtml.includes('holiday-effects.css?v=3'), 'Quest page loads the new holiday CSS');

@@ -17,10 +17,27 @@ theme button) are swapped to Berry Star before any game script runs. In the
 Quest pages the branch lives inside the first-paint inline script; in
 Addition Play and Subtraction Play it is a standalone inline script just
 before the game scripts. Titles carry no environment marker anywhere.
-Keep the branch in the pages, not in the build: the deployed bytes must
-stay identical to the committed bytes so the workflow's byte verification
-holds. If a future environment needs a different rendering, extend this
-same path branch; do not fork the files or add a build-time transform.
+Keep the branch in the pages, not in the build: the assembler
+(`scripts/assemble-pages.cjs`) applies exactly one deterministic
+build-time transform — local asset URLs in HTML become
+`?h=<hash of that file's bytes in that slice>`, the manifest's icon
+URLs the same, and one `<meta name="release-sha">` line naming the
+slice SHA is injected after `<head>` — and its verifier re-derives
+that transform exactly from the source bytes. Non-HTML/non-manifest
+bytes stay identical to source; HTML/manifest equal the deterministic
+transform of source, nothing else. Never bump `?v=N` by hand any
+more: the pins still in the source are inert input the assembler
+replaces. If a future environment needs a different rendering, extend
+this same path branch; do not fork the files or add another transform.
+The Pages artifact is named per attempt
+(`github-pages-<run_attempt>`) so re-running a failed run cannot
+collide with an earlier attempt's artifact, and freshness (HEAD +
+both pointers) is checked twice — early and immediately before
+upload — so a stale run can never publish. `release-check.js`
+compares the running page's own embedded release SHA against fresh
+`release.json` for its own environment (storage keys are
+per-environment); it never reloads after interaction and never
+reloads when the fetch fails.
 
 Promotion is updating a pointer (`PRODUCTION_SHA` or `ALIYA_SHA`) to a
 verified HEAD commit; rollback is pointing it back. `/test/` follows

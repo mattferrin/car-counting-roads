@@ -1,0 +1,342 @@
+/* NODE_PATH=/home/hatch/workspace/cancellation-quest/node_modules node assemble-pages.test.cjs
+ * Assembler (scripts/assemble-pages.cjs): deterministic content-based
+ * asset versioning + page identity, with strict verification.
+ *
+ * Covers, on fixtures and on the real repo:
+ *   - ?v=N (and stale ?h=) replaced by ?h=<first 12 hex of sha256 of the
+ *     referenced file's deployed bytes>; other query params, path
+ *     spelling, ./ prefixes and #fragments preserved; non-asset URLs
+ *     (page links, fragments, absolute URLs) untouched; HTML comments
+ *     never rewritten; missing or escaping references fail loudly.
+ *   - <meta name="release-sha"> injected immediately after <head> (or
+ *     <html> for a page with no <head>), exactly one line, per-slice SHA.
+ *   - Changed asset gets a new URL with no manual bump; unchanged asset
+ *     keeps its URL; rollback works (an older slice's HTML names the old
+ *     bytes and those URLs still resolve to them).
+ *   - site.webmanifest icons gain ?h too, and the manifest URL in HTML
+ *     names the hash of the *deployed* (transformed) manifest bytes.
+ *   - Verification fails loudly on tampering: a flipped byte in a .js
+ *     file, a wrong ?h, or a changed gameplay byte inside HTML.
+ *   - Audio stays deliberately unversioned (see the residual note in the
+ *     assembler header): the clip-path construction has no query, and
+ *     the assembler proves every .js file byte-identical.
+ */
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+const A = require('./scripts/assemble-pages.cjs');
+
+const root = __dirname;
+const SHA_A = 'a'.repeat(40);
+const SHA_B = 'b'.repeat(40);
+const SHA_C = 'c'.repeat(40);
+
+function sha12(buf) {
+  return crypto.createHash('sha256').update(Buffer.isBuffer(buf) ? buf : Buffer.from(buf)).digest('hex').slice(0, 12);
+}
+
+function writeTree(dir, files) {
+  for (const [rel, content] of Object.entries(files)) {
+    const full = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, content);
+  }
+}
+
+function tmpdir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'assemble-test-'));
+}
+
+// Fixture slice, state 1. Asset bytes are short strings so their hashes
+// are easy to recompute by hand in the assertions below.
+function fixtureFiles(aJs = "console.log('a v1');\n", pic = 'PNG-BYTES-V1') {
+  return {
+    'index.html': '<!DOCTYPE html><html lang="en"><head>\n'
+      + '<meta charset="utf-8">\n<title>Fixture</title>\n'
+      + '<link rel="icon" href="./favicon.ico">\n'
+      + '<link rel="apple-touch-icon" href="./apple-touch-icon.png">\n'
+      + '<link rel="manifest" href="./site.webmanifest?v=2">\n'
+      + '<link rel="stylesheet" href="a.css?v=3">\n'
+      + '<link rel="stylesheet" href="sub/b.css?x=1&v=9">\n'
+      + '</head><body>\n'
+      + '<!-- a ghost.js reference in prose is not rewritten -->\n'
+      + '<img src="art/pic.png?v=1">\n'
+      + '<svg><image href="art/pic.png?v=1"/></svg>\n'
+      + '<svg><use href="#thing"/></svg>\n'
+      + '<a href="other.html?theme=cars">other</a>\n'
+      + '<a href="https://example.test/x.js?v=1">ext</a>\n'
+      + '<script src="a.js?v=7"></script>\n'
+      + '<script src="a.js?h=deadbeefcafe"></script>\n'
+      + '</body></html>\n',
+    'sub/page.html': '<!DOCTYPE html><html lang="en"><head><title>Sub</title></head><body>'
+      + '<script src="../a.js?v=7"></script><img src="../art/pic.png"></body></html>\n',
+    'nohead.html': '<!doctype html><html lang="en"><meta charset="utf-8"><title>No head</title><p>hi</p></html>\n',
+    'other.html': '<!DOCTYPE html><html lang="en"><head><title>Other</title></head><body>x</body></html>\n',
+    'a.js': aJs,
+    'a.css': 'body { color: red; }\n',
+    'sub/b.css': 'p { margin: 0; }\n',
+    'art/pic.png': pic,
+    'favicon.ico': 'ICO',
+    'apple-touch-icon.png': 'APPLE',
+    'app-icon-192.png': 'ICON192',
+    'app-icon-512.png': 'ICON512',
+    'site.webmanifest': JSON.stringify({
+      name: 'Fixture',
+      icons: [
+        { src: './app-icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: './app-icon-512.png', sizes: '512x512', type: 'image/png' },
+      ],
+    }, null, 2) + '\n',
+  };
+}
+
+function assembleThree(srcDir, outDir, shas) {
+  // Mirror main(): copy + transform each slice, write release.json files,
+  // then verify. The three slices share one fixture source here.
+  A.copyTree(srcDir, outDir, true, shas.prod);
+  A.copyTree(srcDir, path.join(outDir, 'test'), false, shas.test);
+  A.copyTree(srcDir, path.join(outDir, 'aliya'), false, shas.aliya);
+  for (const [sub, env, sha] of [['', 'production', shas.prod], ['test', 'test', shas.test], ['aliya', 'aliya', shas.aliya]]) {
+    fs.writeFileSync(path.join(outDir, sub, 'release.json'),
+      JSON.stringify({ environment: env, sha, test_sha: shas.test, built_at: '2026-01-01T00:00:00.000Z' }, null, 2) + '\n');
+  }
+  return A.verifyArtifact(outDir, { prod: srcDir, test: srcDir, aliya: srcDir }, shas);
+}
+
+(async () => {
+  let checks = 0;
+  const tmp = tmpdir();
+  try {
+    // (1) transformHtml unit rules on fixtures.
+    const srcDir = path.join(tmp, 'src1');
+    writeTree(srcDir, fixtureFiles());
+    const html = fs.readFileSync(path.join(srcDir, 'index.html'), 'utf8');
+    const { text, rewritten } = A.transformHtml(html, 'index.html', srcDir, SHA_A);
+    const hJs = sha12("console.log('a v1');\n");
+    const hCss = sha12('body { color: red; }\n');
+    const hSubCss = sha12('p { margin: 0; }\n');
+    const hPic = sha12('PNG-BYTES-V1');
+    const hIco = sha12('ICO');
+    const hApple = sha12('APPLE');
+    const hManifest = A.deployHash12(path.join(srcDir, 'site.webmanifest'), srcDir);
+    assert.equal(rewritten, 9, 'nine asset URLs rewritten (manifest, 2 css, 2 pic refs, favicon, apple icon, 2 script refs)');
+    assert(text.includes(`<link rel="manifest" href="./site.webmanifest?h=${hManifest}">`), 'manifest ?v=2 replaced by deployed-manifest ?h');
+    assert(text.includes(`<link rel="stylesheet" href="a.css?h=${hCss}">`), 'css ?v= replaced by ?h');
+    assert(text.includes(`<link rel="stylesheet" href="sub/b.css?x=1&h=${hSubCss}">`), 'other query param preserved, ?v= replaced in place');
+    assert(text.includes(`<img src="art/pic.png?h=${hPic}">`), 'png ?v= replaced by ?h');
+    assert(text.includes(`<image href="art/pic.png?h=${hPic}"/>`), 'svg image href rewritten too');
+    assert(text.includes(`<link rel="icon" href="./favicon.ico?h=${hIco}">`), './ prefix preserved, query appended');
+    assert(text.includes(`<link rel="apple-touch-icon" href="./apple-touch-icon.png?h=${hApple}">`), 'unversioned asset gains ?h');
+    assert(text.includes(`<script src="a.js?h=${hJs}"></script>`), 'js ?v= replaced by ?h');
+    assert.equal((text.match(new RegExp(`a\\.js\\?h=${hJs}`, 'g')) || []).length, 2, 'stale ?h= replaced by the true hash (both script refs)');
+    assert(text.includes('<a href="other.html?theme=cars">other</a>'), 'page link untouched');
+    assert(text.includes('<a href="https://example.test/x.js?v=1">ext</a>'), 'absolute URL untouched');
+    assert(text.includes('<use href="#thing"/>'), 'fragment-only href untouched');
+    assert(text.includes('<!-- a ghost.js reference in prose is not rewritten -->'), 'HTML comment prose never rewritten');
+    assert(!text.includes('ghost.js?h='), 'no ?h invented for a file named only in a comment');
+    for (const m of text.matchAll(/(?:src|href)="([^"]*)"/g)) {
+      const url = m[1];
+      if (url.startsWith('http') || url.startsWith('#')) continue;
+      assert(!url.includes('?v=') && !url.includes('&v='), `no stale ?v= on local URL ${url}`);
+    }
+    assert(text.includes(`<head>\n<meta name="release-sha" content="${SHA_A}">\n<meta charset="utf-8">`),
+      'release-sha meta is one line immediately after <head>');
+    assert.equal((text.match(/release-sha/g) || []).length, 1, 'exactly one release-sha meta');
+    // Deterministic: same input, same bytes.
+    assert.equal(A.transformHtml(html, 'index.html', srcDir, SHA_A).text, text, 'transform is deterministic');
+    // The transform touches nothing but queries and the meta line.
+    A.assertHtmlScope(html, text, 'fixture index.html');
+    checks++;
+
+    // Subdirectory page: ../ resolves against the page's own directory.
+    const subHtml = fs.readFileSync(path.join(srcDir, 'sub/page.html'), 'utf8');
+    const subOut = A.transformHtml(subHtml, 'sub/page.html', srcDir, SHA_A).text;
+    assert(subOut.includes(`<script src="../a.js?h=${hJs}"></script>`), 'subdir page resolves ../ asset');
+    assert(subOut.includes(`<img src="../art/pic.png?h=${hPic}">`), 'subdir page resolves ../ image');
+    assert(subOut.includes(`<head>\n<meta name="release-sha" content="${SHA_A}">\n<title>Sub</title>`),
+      'meta line inserted after mid-line <head>, own line');
+    A.assertHtmlScope(subHtml, subOut, 'fixture sub/page.html');
+    checks++;
+
+    // Page with no <head>: meta goes after <html>.
+    const noHead = fs.readFileSync(path.join(srcDir, 'nohead.html'), 'utf8');
+    const noHeadOut = A.transformHtml(noHead, 'nohead.html', srcDir, SHA_A).text;
+    assert(noHeadOut.includes(`<html lang="en">\n<meta name="release-sha" content="${SHA_A}">\n<meta charset="utf-8">`),
+      'no-<head> page gets the meta after <html>');
+    A.assertHtmlScope(noHead, noHeadOut, 'fixture nohead.html');
+    checks++;
+
+    // Missing asset and escaping reference fail loudly, before any copy.
+    assert.throws(() => A.transformHtml('<html><head></head><body><script src="missing.js"></script></body></html>',
+      'index.html', srcDir, SHA_A), /has no file in this slice: missing\.js/, 'dangling asset reference throws');
+    assert.throws(() => A.transformHtml('<html><head></head><body><script src="../escape.js"></script></body></html>',
+      'index.html', srcDir, SHA_A), /escapes the slice/, 'reference escaping the slice throws');
+    assert.throws(() => A.transformHtml('<body>x</body>', 'index.html', srcDir, SHA_A),
+      /no <head> or <html> tag/, 'page with no head or html tag throws');
+    checks++;
+
+    // (2) Changed asset gets a new URL with no manual bump; unchanged
+    // asset keeps its URL.
+    const changed = A.transformHtml(html, 'index.html', srcDir, SHA_A).text;
+    const srcDir2 = path.join(tmp, 'src2');
+    writeTree(srcDir2, fixtureFiles("console.log('a v2 — changed');\n", 'PNG-BYTES-V1'));
+    const changed2 = A.transformHtml(fs.readFileSync(path.join(srcDir2, 'index.html'), 'utf8'), 'index.html', srcDir2, SHA_A).text;
+    const hJs2 = sha12("console.log('a v2 — changed');\n");
+    assert.notEqual(hJs2, hJs, 'fixture sanity: changed bytes hash differently');
+    assert(changed2.includes(`a.js?h=${hJs2}`) && !changed2.includes(`a.js?h=${hJs}`), 'changed asset gets a new URL');
+    assert(changed2.includes(`art/pic.png?h=${hPic}`), 'unchanged asset keeps its URL');
+    assert(changed.includes(`a.js?h=${hJs}`), 'old transform still names the old bytes');
+    checks++;
+
+    // (3) Rollback: assemble two different source states; the older
+    // slice's HTML names the old bytes and those URLs still resolve.
+    const outA = path.join(tmp, 'outA');
+    const outB = path.join(tmp, 'outB');
+    const rA = assembleThree(srcDir, outA, { prod: SHA_A, test: SHA_A, aliya: SHA_A });
+    const rB = assembleThree(srcDir2, outB, { prod: SHA_B, test: SHA_B, aliya: SHA_B });
+    assert.equal(rA.production.checked, rB.production.checked, 'both states assemble the same file count');
+    const htmlA = fs.readFileSync(path.join(outA, 'index.html'), 'utf8');
+    const htmlB = fs.readFileSync(path.join(outB, 'index.html'), 'utf8');
+    assert.notEqual(htmlA, htmlB, 'new slice HTML differs from the old slice HTML');
+    assert(htmlA.includes(`a.js?h=${hJs}`), 'old HTML names the old a.js hash');
+    assert(htmlB.includes(`a.js?h=${hJs2}`), 'new HTML names the new a.js hash');
+    assert.equal(fs.readFileSync(path.join(outA, 'a.js'), 'utf8'), "console.log('a v1');\n", 'old slice still deploys the old bytes');
+    assert.equal(fs.readFileSync(path.join(outB, 'a.js'), 'utf8'), "console.log('a v2 — changed');\n", 'new slice deploys the new bytes');
+    // Every ?h in the old HTML resolves to the old slice's actual bytes.
+    assert.equal(A.checkArtifactAssetRefs(htmlA, 'index.html', outA, 'rollback'), 9, 'old HTML refs all hash-check against old bytes');
+    // Rollback is just re-pointing: the old slice still verifies clean.
+    A.verifyArtifact(outA, { prod: srcDir, test: srcDir, aliya: srcDir }, { prod: SHA_A, test: SHA_A, aliya: SHA_A });
+    checks++;
+
+    // (4) Verification fails loudly on tampering.
+    function expectVerifyThrows(outDir, sources, shas, label) {
+      assert.throws(() => A.verifyArtifact(outDir, sources, shas), Error, label);
+    }
+    const sources = { prod: srcDir, test: srcDir, aliya: srcDir };
+    const shas = { prod: SHA_A, test: SHA_A, aliya: SHA_A };
+    {
+      const tampered = path.join(tmp, 'tamper-js');
+      fs.cpSync(outA, tampered, { recursive: true });
+      fs.appendFileSync(path.join(tampered, 'a.js'), '// tampered\n');
+      expectVerifyThrows(tampered, sources, shas, 'flipped gameplay byte in a .js file must fail verification');
+    }
+    {
+      const tampered = path.join(tmp, 'tamper-hash');
+      fs.cpSync(outA, tampered, { recursive: true });
+      const f = path.join(tampered, 'index.html');
+      fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(`a.js?h=${hJs}`, `a.js?h=${'0'.repeat(12)}`));
+      expectVerifyThrows(tampered, sources, shas, 'wrong ?h in HTML must fail verification');
+    }
+    {
+      const tampered = path.join(tmp, 'tamper-html');
+      fs.cpSync(outA, tampered, { recursive: true });
+      const f = path.join(tampered, 'index.html');
+      fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('<title>Fixture</title>', '<title>Forged</title>'));
+      expectVerifyThrows(tampered, sources, shas, 'changed gameplay byte inside HTML must fail verification');
+    }
+    {
+      const tampered = path.join(tmp, 'tamper-manifest');
+      fs.cpSync(outA, tampered, { recursive: true });
+      const f = path.join(tampered, 'site.webmanifest');
+      fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(`app-icon-192.png?h=${sha12('ICON192')}`, `app-icon-192.png?h=${'0'.repeat(12)}`));
+      expectVerifyThrows(tampered, sources, shas, 'wrong ?h in the manifest must fail verification');
+    }
+    {
+      const tampered = path.join(tmp, 'tamper-meta');
+      fs.cpSync(outA, tampered, { recursive: true });
+      const f = path.join(tampered, 'index.html');
+      fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(SHA_A, SHA_B));
+      expectVerifyThrows(tampered, sources, shas, 'wrong release-sha meta must fail verification');
+    }
+    checks++;
+
+    // (5) Manifest: icons gain ?h; the manifest URL in HTML names the
+    // hash of the deployed (transformed) manifest bytes.
+    const manifestOut = A.transformManifest(
+      fs.readFileSync(path.join(srcDir, 'site.webmanifest'), 'utf8'), 'site.webmanifest', srcDir);
+    assert.equal(manifestOut.rewritten, 2, 'both manifest icons rewritten');
+    const manifestData = JSON.parse(manifestOut.text);
+    assert.equal(manifestData.icons[0].src, `./app-icon-192.png?h=${sha12('ICON192')}`, 'icon 192 ?h names its bytes');
+    assert.equal(manifestData.icons[1].src, `./app-icon-512.png?h=${sha12('ICON512')}`, 'icon 512 ?h names its bytes');
+    assert.equal(manifestData.name, 'Fixture', 'manifest content otherwise unchanged');
+    assert.equal(A.deployHash12(path.join(srcDir, 'site.webmanifest'), srcDir),
+      sha12(manifestOut.text), 'manifest deploy hash is the hash of the transformed bytes');
+    assert(text.includes(`site.webmanifest?h=${sha12(manifestOut.text)}`), 'HTML manifest URL names the deployed manifest hash');
+    checks++;
+
+    // (6) Real repo end to end: assemble the canonical root as all three
+    // slices with distinct SHAs, verify, and prove the source is untouched.
+    const before = {};
+    for (const f of ['index.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'site.webmanifest', 'strategic-moves.js']) {
+      before[f] = sha12(fs.readFileSync(path.join(root, f)));
+    }
+    const outReal = path.join(tmp, 'outReal');
+    const realShas = { prod: SHA_A, test: SHA_B, aliya: SHA_C };
+    const rReal = assembleThree(root, outReal, realShas);
+    assert(rReal.production.checked > 100, 'real repo assembles over 100 files per slice');
+    assert.equal(rReal.production.transformed, 6, '6 transformed files per slice (5 HTML + manifest)');
+    assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
+    for (const f of Object.keys(before)) {
+      assert.equal(sha12(fs.readFileSync(path.join(root, f))), before[f], `source untouched by assembly: ${f}`);
+    }
+    for (const [sub, sha] of [['', SHA_A], ['test', SHA_B], ['aliya', SHA_C]]) {
+      const dir = path.join(outReal, sub);
+      for (const page of ['index.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html']) {
+        const pageHtml = fs.readFileSync(path.join(dir, page), 'utf8');
+        const metas = [...pageHtml.matchAll(/<meta name="release-sha" content="([0-9a-f]{40})">/g)];
+        assert.equal(metas.length, 1, `${sub || 'prod'}/${page}: exactly one release-sha meta`);
+        assert.equal(metas[0][1], sha, `${sub || 'prod'}/${page}: meta names this slice's SHA`);
+        assert(pageHtml.indexOf('<meta name="release-sha"') > pageHtml.indexOf('<head') || pageHtml.indexOf('<meta name="release-sha"') > pageHtml.indexOf('<html'),
+          `${sub || 'prod'}/${page}: meta follows <head> or <html>`);
+        // No asset URL still carries the old manual ?v= pin.
+        for (const m of pageHtml.matchAll(/(?:src|href)="([^"]*)"/g)) {
+          const url = m[1];
+          if (/\.(js|css|png|webmanifest|ico)(\?|#|$)/.test(url.split('?')[0])) {
+            assert(!url.includes('?v=') && !url.includes('&v='), `${sub || 'prod'}/${page}: no stale ?v= on ${url}`);
+            assert(url.includes('?h=') || url.includes('&h='), `${sub || 'prod'}/${page}: asset URL carries ?h: ${url}`);
+          }
+        }
+        // Page links keep their meaningful query params.
+        if (page === 'index.html') assert(pageHtml.includes('addition-quest.html?theme=cars'), 'page link query preserved');
+      }
+      // Non-HTML, non-manifest files are byte-identical to source.
+      assert.equal(sha12(fs.readFileSync(path.join(dir, 'strategic-moves.js'))), before['strategic-moves.js'],
+        `${sub || 'prod'}: gameplay JS byte-identical`);
+    }
+    // The /aliya/ runtime branch still swaps the mermaid on assembled
+    // HTML: the ?h rides along with the swap, as the old ?v=1 did.
+    for (const [url, mermaid] of [
+      ['https://example.test/aliya/cancellation-quest.html', 'berry-star.png'],
+      ['https://example.test/cancellation-quest.html', 'classic-e-mermaid.png'],
+    ]) {
+      const dom = new JSDOM(fs.readFileSync(path.join(outReal, url.includes('/aliya/') ? 'aliya' : '', 'cancellation-quest.html'), 'utf8'),
+        { url, runScripts: 'dangerously' });
+      const d = dom.window.document;
+      const refs = [...d.querySelectorAll('image')].map((el) => el.getAttribute('href'))
+        .concat([...d.querySelectorAll('img')].map((el) => el.getAttribute('src')))
+        .filter((ref) => ref && ref.includes('mermaid.png') || ref && ref.includes('berry-star.png'));
+      assert(refs.length >= 3, `${url}: mermaid refs present after assembly`);
+      assert(refs.every((ref) => ref.includes(mermaid)), `${url}: every mermaid ref is ${mermaid}, got ${refs.join(', ')}`);
+      assert.equal(d.querySelector('meta[name="release-sha"]').getAttribute('content'),
+        url.includes('/aliya/') ? SHA_C : SHA_A, `${url}: release-sha meta readable in the DOM`);
+      dom.window.close();
+    }
+    checks++;
+
+    // (7) Audio stays deliberately unversioned (residual, see the
+    // assembler header): clip paths are constructed with no query, and
+    // the assembler proves the JS that builds them byte-identical.
+    const voice = fs.readFileSync(path.join(root, 'counting-voice.js'), 'utf8');
+    assert(voice.includes("return 'audio/' + item.kind + '/' + item.place + '-' + item.count + '.mp3';"),
+      'counting-voice clip paths carry no query (deliberate residual)');
+    assert(!/audio\/.*\?h=/.test(voice), 'no content hash is constructed for audio paths');
+    checks++;
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
+  console.log(`Assemble pages passed: ${checks} cases — ?h rewriting, release-sha meta, changed/unchanged URLs, rollback, tamper detection, manifest, real-repo assembly, audio residual.`);
+})().catch((e) => { console.error(e); process.exitCode = 1; });

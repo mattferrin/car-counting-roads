@@ -1,71 +1,158 @@
 /* Release freshness check: make a stale cached page heal itself.
  *
  * The problem it solves: GitHub Pages serves every file — HTML included —
- * with `Cache-Control: max-age=600` and no per-file distinction, and the
- * HTML files themselves carry no version. The `?v=N` pins on CSS/JS only
- * help when the HTML is fresh: a browser holding a stale HTML copy past
- * the 10-minute window (back-forward cache, a sticky edge cache, a phone
- * that keeps the tab) keeps requesting the old `?v=28` assets from its own
- * cache even though the server has new content. No custom headers are
- * possible on Pages, and there is no service worker (deliberately: a bad
- * one makes staleness worse).
+ * with `Cache-Control: max-age=600` and no per-file distinction. A browser
+ * holding a stale HTML copy past the 10-minute window (back-forward cache,
+ * a sticky edge cache, a phone that keeps the tab) keeps requesting the old
+ * assets from its own cache even though the server has new content. No
+ * custom headers are possible on Pages, and there is no service worker
+ * (deliberately: a bad one makes staleness worse).
  *
- * The mechanism: the deploy workflow already writes `release.json` next
- * to every page, naming the deployed commit SHA (`assemble-pages.cjs`).
- * On load this script fetches `./release.json` with a cache-busting query
- * and `cache: 'no-store'`, and compares its `sha` with the SHA this
- * browser stored from a previous visit (sessionStorage):
- *   - first visit ever: store the SHA, do nothing (nothing to compare);
- *   - same SHA: store it, do nothing;
- *   - different SHA: this page is from an older deploy — store the new
- *     SHA, record that we already reloaded for it, and reload once.
- * A normal reload revalidates the HTML against the server (ETag), so the
- * fresh page loads; the reloaded-for guard plus the stored SHA make a
- * second reload impossible, so a fresh load never loops.
+ * The mechanism: the deploy workflow writes `release.json` next to every
+ * page, naming that slice's deployed commit SHA, and stamps the same SHA
+ * into every deployed HTML file as
+ * `<meta name="release-sha" content="<40-hex SHA>">` immediately after
+ * `<head>` (the assembler inserts it at deploy time; the committed HTML
+ * carries no meta tag, so the repo bytes stay the deploy's source bytes).
+ * On load this script reads the RUNNING page's own SHA from that meta tag
+ * — the page's identity — and fetches `./release.json` with a cache-busting
+ * query and `cache: 'no-store'`. The decision is a verification of the
+ * page against fresh metadata, not merely "the server named a new SHA":
+ *   - page identity equals the fetched SHA: this page IS the current
+ *     deploy — never reload, whatever sessionStorage holds;
+ *   - page identity differs from the fetched SHA: this HTML is stale (a
+ *     first visit with a cached copy, or mixed-version assets after a
+ *     deploy) — store the new SHA, record that we already reloaded for
+ *     it, and reload once. A normal reload revalidates the HTML against
+ *     the server (ETag), so the fresh page loads.
+ *   - no meta tag (an older deployed page predating this change): fall
+ *     back to the old stored-SHA comparison — reload only if a stored SHA
+ *     exists and differs from the fetched one; with no stored SHA, do
+ *     nothing. Missing identity alone never reloads.
+ * The reloaded-for guard makes a second reload for the same fetched SHA
+ * impossible, so a fresh load never loops — even when fresh content is
+ * temporarily unavailable and the reloaded page is still stale.
  *
- * Safety rails: the fetch is best-effort — offline, file://, a 404, or a
- * bad payload silently does nothing, never blocks the game, and never
- * throws. The check re-runs when a page returns from the back-forward
+ * Storage is namespaced per environment (`cq-release-sha:<env>`,
+ * `cq-reloaded-for-sha:<env>`, env from the pathname: '' or '/' is
+ * production, '/test/' is test, '/aliya/' is aliya). The three slices
+ * share one origin, so unscoped keys let one environment poison another's
+ * comparison — a stored SHA from /test/ must never cause a reload
+ * decision on / or /aliya/ and vice versa.
+ *
+ * Safety rails: the fetch is best-effort — offline, file://, a 404, a bad
+ * payload, or a missing/invalid meta tag silently does nothing, never
+ * blocks the game, and never throws. A fetch failure never triggers a
+ * reload. The check re-runs when a page returns from the back-forward
  * cache (`pageshow` with `persisted`) or a hidden tab becomes visible.
  * It never reloads after the player has interacted (pointerdown/keydown):
  * yanking a page mid-problem would lose progress, so an in-play page
  * simply self-corrects on its next load. One check runs at a time.
  *
- * The version tag: each page carries a `.version-tag` span in its footer
- * with that page's main-script `?v=N` (the only deploy version that can
- * be embedded without breaking the workflow's byte verification — the
- * deployed bytes must equal the committed bytes, so no SHA can be baked
- * into the HTML). This script unhides the tag on /test/ only (same
- * runtime-path pattern as the /aliya/ mermaid branch); production and
- * Aliya stay clean. The tag is a staging label, not game UI.
+ * The version tag: each page carries an empty `.version-tag` span in its
+ * footer. On /test/ only, this script fills it with the short release SHA
+ * (first 7 chars of the page's embedded release-sha meta) and unhides it
+ * (same runtime-path pattern as the /aliya/ mermaid branch); production
+ * and Aliya stay clean. The tag is a staging label, not game UI. The
+ * `?v=N` pins on CSS/JS are content hashes at deploy time, so they no
+ * longer name a version — the tag shows the release SHA instead.
  */
 (function (root) {
   'use strict';
 
-  var STORED_KEY = 'cq-release-sha';
-  var RELOADED_KEY = 'cq-reloaded-for-sha';
+  var SHA_RE = /^[0-9a-f]{40}$/;
 
-  // Pure decision: reload only when this browser has seen a previous
-  // deploy (storedSha exists) and the server now names a different one,
-  // and we have not already reloaded for that SHA (the loop guard).
-  function shouldReload(storedSha, fetchedSha, reloadedForSha) {
-    if (!storedSha || !fetchedSha) return false;
-    if (storedSha === fetchedSha) return false;
-    if (reloadedForSha === fetchedSha) return false;
-    return true;
+  // Normalize a candidate SHA (meta content, release.json sha, a stored
+  // value) to lowercase 40-hex, or null when it is not a valid SHA.
+  // Invalid values are treated as absent everywhere: they can never
+  // cause a reload, only a valid identity or a valid fetched SHA can.
+  function normalizeSha(value) {
+    if (typeof value !== 'string') return null;
+    var sha = value.trim().toLowerCase();
+    return SHA_RE.test(sha) ? sha : null;
+  }
+
+  function shortSha(sha) {
+    var valid = normalizeSha(sha);
+    return valid ? valid.slice(0, 7) : null;
   }
 
   function isTestPath(pathname) {
     return (pathname || '').indexOf('/test/') !== -1;
   }
 
-  // Unhide the embedded version tag on /test/ only; everywhere else it
-  // stays hidden. Returns how many tags were shown.
-  function showVersionTags(doc, pathname) {
+  // Which slice is serving this pathname. The slices share one origin,
+  // so the environment comes from the path, not the host.
+  function environmentFromPath(pathname) {
+    pathname = pathname || '';
+    if (pathname.indexOf('/test/') !== -1) return 'test';
+    if (pathname.indexOf('/aliya/') !== -1) return 'aliya';
+    return 'production';
+  }
+
+  function storageKeys(environment) {
+    var env = environment || 'production';
+    return {
+      stored: 'cq-release-sha:' + env,
+      reloadedFor: 'cq-reloaded-for-sha:' + env,
+    };
+  }
+
+  // The running page's own identity: the release-sha meta tag the
+  // assembler stamps into deployed HTML. Null when the tag is absent
+  // (older deployed page) or its content is not a valid SHA.
+  function getPageSha(doc) {
+    try {
+      if (!doc || typeof doc.querySelector !== 'function') return null;
+      var meta = doc.querySelector('meta[name="release-sha"]');
+      if (!meta || typeof meta.getAttribute !== 'function') return null;
+      return normalizeSha(meta.getAttribute('content'));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Pure decision. `pageSha` is the running page's own identity (null
+  // when the page carries no valid meta tag); `fetchedSha` is the fresh
+  // SHA from this environment's release.json; `storedSha` /
+  // `reloadedForSha` are this environment's namespaced stored values.
+  //   - No valid fetched SHA: never reload (bad payload / fetch failure).
+  //   - Page identity known: reload exactly when the identity differs
+  //     from the fetched SHA and we have not already reloaded for that
+  //     fetched SHA. A stored SHA is not consulted — the identity itself
+  //     proves staleness, so a first visit with a cached copy heals, and
+  //     a stored SHA from an earlier deploy cannot veto the verdict.
+  //   - Page identity unknown (legacy page): fall back to the old
+  //     stored-SHA comparison — reload only when a stored SHA exists and
+  //     differs from the fetched one. Missing identity alone never
+  //     reloads.
+  function shouldReload(opts) {
+    opts = opts || {};
+    var fetched = normalizeSha(opts.fetchedSha);
+    if (!fetched) return false;
+    var reloadedFor = normalizeSha(opts.reloadedForSha);
+    if (reloadedFor === fetched) return false;
+    var pageSha = normalizeSha(opts.pageSha);
+    if (pageSha) return pageSha !== fetched;
+    var stored = normalizeSha(opts.storedSha);
+    if (!stored) return false;
+    return stored !== fetched;
+  }
+
+  // Fill the footer version tag with the short release SHA and unhide it
+  // on /test/ only; everywhere else it stays hidden. `pageSha` may be
+  // passed in (install does); otherwise it is read from the document's
+  // meta tag. With no valid page identity the tag is still unhidden on
+  // /test/ (its repo text is empty) — the tag never blocks anything.
+  // Returns how many tags were shown.
+  function showVersionTags(doc, pathname, pageSha) {
     if (!doc || !isTestPath(pathname)) return 0;
+    var identity = pageSha !== undefined ? normalizeSha(pageSha) : getPageSha(doc);
+    var short = identity ? identity.slice(0, 7) : null;
     var tags = doc.querySelectorAll ? doc.querySelectorAll('.version-tag') : [];
     var shown = 0;
     for (var i = 0; i < tags.length; i++) {
+      if (short && 'textContent' in tags[i]) tags[i].textContent = short;
       if (tags[i].removeAttribute) tags[i].removeAttribute('hidden');
       shown++;
     }
@@ -78,6 +165,11 @@
     var storage = deps.storage;
     var reloadFn = deps.reloadFn;
     var nowFn = deps.nowFn || Date.now;
+    var environment = deps.environment || environmentFromPath(deps.pathname || '');
+    var keys = storageKeys(environment);
+    var pageSha = deps.pageSha !== undefined
+      ? normalizeSha(deps.pageSha)
+      : (deps.doc ? getPageSha(deps.doc) : null);
     var inFlight = null;
 
     function getStored(key) {
@@ -103,16 +195,17 @@
           return res.json();
         })
         .then(function (data) {
-          if (!data || typeof data.sha !== 'string' || !data.sha) return false;
-          var fetched = data.sha;
-          var stored = getStored(STORED_KEY);
-          var reloadedFor = getStored(RELOADED_KEY);
-          if (!shouldReload(stored, fetched, reloadedFor)) {
-            setStored(STORED_KEY, fetched);
+          if (!data || typeof data.sha !== 'string') return false;
+          var fetched = normalizeSha(data.sha);
+          if (!fetched) return false;
+          var stored = getStored(keys.stored);
+          var reloadedFor = getStored(keys.reloadedFor);
+          if (!shouldReload({ pageSha: pageSha, fetchedSha: fetched, storedSha: stored, reloadedForSha: reloadedFor })) {
+            setStored(keys.stored, fetched);
             return false;
           }
-          setStored(STORED_KEY, fetched);
-          setStored(RELOADED_KEY, fetched);
+          setStored(keys.stored, fetched);
+          setStored(keys.reloadedFor, fetched);
           reloadFn();
           return true;
         })
@@ -126,7 +219,13 @@
       check: check,
       shouldReload: shouldReload,
       isTestPath: isTestPath,
+      environmentFromPath: environmentFromPath,
+      getPageSha: getPageSha,
+      shortSha: shortSha,
       showVersionTags: showVersionTags,
+      environment: environment,
+      pageSha: pageSha,
+      storageKeys: keys,
     };
   }
 
@@ -135,6 +234,8 @@
     var doc = win.document;
     if (!doc || doc.__countingReleaseCheck) return false;
     doc.__countingReleaseCheck = true;
+    var pathname = win.location && win.location.pathname;
+    var pageSha = getPageSha(doc);
     var storage;
     try { storage = win.sessionStorage; } catch (e) { storage = undefined; }
     var checker = createChecker({
@@ -142,11 +243,13 @@
       storage: storage,
       reloadFn: function () { win.location.reload(); },
       nowFn: Date.now,
+      pageSha: pageSha,
+      environment: environmentFromPath(pathname),
     });
     var interacted = false;
     function markInteracted() { interacted = true; }
     function maybeCheck() { if (!interacted) checker.check(); }
-    checker.showVersionTags(doc, win.location && win.location.pathname);
+    checker.showVersionTags(doc, pathname, pageSha);
     if (doc.addEventListener) {
       doc.addEventListener('pointerdown', markInteracted, { once: true, capture: true });
       doc.addEventListener('keydown', markInteracted, { once: true, capture: true });
@@ -165,6 +268,10 @@
     createChecker: createChecker,
     shouldReload: shouldReload,
     isTestPath: isTestPath,
+    environmentFromPath: environmentFromPath,
+    storageKeys: storageKeys,
+    getPageSha: getPageSha,
+    shortSha: shortSha,
     showVersionTags: showVersionTags,
     install: install,
   };

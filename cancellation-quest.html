@@ -9,11 +9,14 @@
 <link rel="manifest" href="./site.webmanifest?v=2">
 <meta name="apple-mobile-web-app-title" content="Count Ones">
 <meta name="description" content="A subtraction game for kids: cancel the same amount from both sides, count in tens and ones, and watch what is left become the answer.">
-<!-- Asset cache-busting: every local CSS/JS URL below carries ?v=N.
-     Bump the number on a file when that file changes, and only then:
-     an unchanged file's cached copy is byte-identical, so re-bumping
-     it buys nothing. The HTML itself carries no version, so a stale
-     cached page is caught by release-check.js (release.json SHA check).
+<!-- Asset cache-busting: the assembler (scripts/assemble-pages.cjs)
+     rewrites every local CSS/JS URL below to ?h=<hash of that file's
+     bytes> at deploy time, so a changed file always gets a new URL and
+     an unchanged file keeps its cached copy. Never bump ?v=N by hand
+     any more: the ?v=N pins still in this file are inert input the
+     assembler replaces. The assembler also injects one meta line naming
+     the release SHA, and a stale cached page is caught by
+     release-check.js (release.json SHA check).
      Audio files are intentionally unversioned (63 shared clips;
      re-downloading them every deploy would be wasteful). -->
 <link rel="stylesheet" href="cancellation-quest.css?v=31">
@@ -209,13 +212,13 @@
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
         <span>All games</span>
       </a>
-      <span class="version-tag" hidden>v31</span>
+      <span class="version-tag" hidden></span>
     </nav>
   </footer>
 </div>
 
-<!-- Each script carries its own ?v=N; bump a file's number when that
-     file changes (see the cache-busting note in <head>). release-check.js
+<!-- Each script's URL is versioned by content hash at deploy time (see
+     the cache-busting note in <head>). release-check.js
      runs first so its release.json fetch starts before the game boots. -->
 <script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1"></script><script src="cancellation-engine.js?v=16"></script>
 <script src="cancellation-layout.js?v=16"></script>

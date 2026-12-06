@@ -1,12 +1,18 @@
 /* NODE_PATH=/home/hatch/workspace/cancellation-quest/node_modules node release-check.test.cjs
- * Release freshness check (release-check.js): the stale-HTML self-heal.
+ * Release freshness check (release-check.js): the stale-HTML self-heal,
+ * rebuilt around page identity.
  * Pure-logic tests run against fakes (no network, no browser); wiring
  * tests read the four canonical pages and boot the quest page in jsdom
- * for the version tag. Covers: the reload decision matrix, the no-loop
- * guard, first-visit / same-SHA / fetch-failure silence, one-check-at-a-
- * time, the /test/-only version tag, and that every page loads the
- * checker before its game script with a version tag matching its main
- * script's ?v=N.
+ * for the version tag. Covers: the reload decision matrix (page identity
+ * vs fresh release.json, legacy fallback when the page has no meta tag),
+ * environment-scoped storage keys, first-visit stale HTML, environment
+ * switching, stale HTML / mixed-version assets, no reload after
+ * interaction, fetch failures never reloading, the no-loop guard, the
+ * identity-matches-fetched silence, one-check-at-a-time, the /test/-only
+ * version tag showing the short release SHA, and that every page loads
+ * the checker before its game script with an empty version tag the
+ * checker fills at runtime (the release-sha meta tag itself is stamped
+ * in by the deploy assembler, not committed in the repo HTML).
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -17,7 +23,7 @@ const ReleaseCheck = require('./release-check.js');
 const root = __dirname;
 const OLD_SHA = '1111111111111111111111111111111111111111';
 const NEW_SHA = '2222222222222222222222222222222222222222';
-// Page -> main script whose ?v=N the footer version tag must match.
+// Page -> main script the checker must load before.
 const PAGES = [
   { page: 'cancellation-quest.html', mainScript: 'cancellation-quest.js' },
   { page: 'addition-quest.html', mainScript: 'addition-quest.js' },
@@ -40,103 +46,260 @@ function okFetch(sha) {
     return Promise.resolve({ ok: true, json: () => Promise.resolve({ sha }) });
   };
 }
+// A checker for one environment, wired like install() wires it.
+function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now = 1 }) {
+  const checker = ReleaseCheck.createChecker({
+    fetchFn: okFetch(fetchedSha),
+    storage,
+    reloadFn: () => { reloaded.count++; },
+    nowFn: () => now,
+    pageSha,
+    environment: ReleaseCheck.environmentFromPath(pathname || '/'),
+  });
+  return { checker, reloaded };
+}
 
 (async () => {
   let checks = 0;
 
-  // (1) The reload decision matrix.
-  assert.equal(ReleaseCheck.shouldReload(null, NEW_SHA, null), false, 'first visit: no stored SHA, no reload');
-  assert.equal(ReleaseCheck.shouldReload('', NEW_SHA, null), false, 'empty stored SHA, no reload');
-  assert.equal(ReleaseCheck.shouldReload(OLD_SHA, null, null), false, 'no fetched SHA, no reload');
-  assert.equal(ReleaseCheck.shouldReload(OLD_SHA, OLD_SHA, null), false, 'same SHA, no reload');
-  assert.equal(ReleaseCheck.shouldReload(OLD_SHA, NEW_SHA, null), true, 'different SHA, reload');
-  assert.equal(ReleaseCheck.shouldReload(OLD_SHA, NEW_SHA, NEW_SHA), false, 'already reloaded for this SHA, no loop');
-  assert.equal(ReleaseCheck.shouldReload(NEW_SHA, NEW_SHA, NEW_SHA), false, 'stored and reloaded agree, no reload');
+  // (1) The reload decision matrix, on page identity.
+  const R = ReleaseCheck.shouldReload;
+  // Identity known: the identity itself proves staleness or freshness.
+  assert.equal(R({ pageSha: OLD_SHA, fetchedSha: NEW_SHA, storedSha: null, reloadedForSha: null }), true,
+    '(a) stale cached HTML, first visit, no stored SHA: reload');
+  assert.equal(R({ pageSha: OLD_SHA, fetchedSha: NEW_SHA, storedSha: OLD_SHA, reloadedForSha: null }), true,
+    '(c) stale HTML, stored old SHA: reload');
+  assert.equal(R({ pageSha: OLD_SHA, fetchedSha: NEW_SHA, storedSha: NEW_SHA, reloadedForSha: null }), true,
+    '(c) stale HTML even when storage already saw the new deploy: reload (mixed-version assets)');
+  assert.equal(R({ pageSha: OLD_SHA, fetchedSha: NEW_SHA, storedSha: OLD_SHA, reloadedForSha: NEW_SHA }), false,
+    '(e) already reloaded for this fetched SHA: no loop');
+  assert.equal(R({ pageSha: NEW_SHA, fetchedSha: NEW_SHA, storedSha: OLD_SHA, reloadedForSha: null }), false,
+    '(f) page identity equals fetched SHA: never reload, stale stored SHA notwithstanding');
+  assert.equal(R({ pageSha: NEW_SHA, fetchedSha: NEW_SHA, storedSha: null, reloadedForSha: null }), false,
+    '(f) identity equals fetched, no stored SHA: never reload');
+  assert.equal(R({ pageSha: NEW_SHA, fetchedSha: NEW_SHA, storedSha: NEW_SHA, reloadedForSha: NEW_SHA }), false,
+    'identity, stored and reloaded all agree: no reload');
+  // Identity unknown (legacy page): fall back to the stored comparison.
+  assert.equal(R({ pageSha: null, fetchedSha: NEW_SHA, storedSha: null, reloadedForSha: null }), false,
+    '(g) no meta tag, no stored SHA: do nothing');
+  assert.equal(R({ pageSha: null, fetchedSha: NEW_SHA, storedSha: OLD_SHA, reloadedForSha: null }), true,
+    '(g) no meta tag, stored old SHA vs new fetched: reload (legacy fallback)');
+  assert.equal(R({ pageSha: null, fetchedSha: NEW_SHA, storedSha: NEW_SHA, reloadedForSha: null }), false,
+    '(g) no meta tag, stored equals fetched: no reload');
+  assert.equal(R({ pageSha: null, fetchedSha: NEW_SHA, storedSha: OLD_SHA, reloadedForSha: NEW_SHA }), false,
+    '(g) no meta tag, already reloaded for this SHA: no loop');
+  // Invalid inputs never reload.
+  assert.equal(R({ pageSha: OLD_SHA, fetchedSha: null, storedSha: OLD_SHA, reloadedForSha: null }), false,
+    'no fetched SHA: no reload');
+  assert.equal(R({ pageSha: OLD_SHA, fetchedSha: 'not-a-sha', storedSha: OLD_SHA, reloadedForSha: null }), false,
+    'invalid fetched SHA: no reload');
+  assert.equal(R({ pageSha: 'not-a-sha', fetchedSha: NEW_SHA, storedSha: null, reloadedForSha: null }), false,
+    'invalid page identity is treated as missing identity: no reload without a stored SHA');
+  assert.equal(R({ pageSha: 'not-a-sha', fetchedSha: NEW_SHA, storedSha: OLD_SHA, reloadedForSha: null }), true,
+    'invalid page identity falls back to the stored comparison');
+  assert.equal(R({}), false, 'empty decision: no reload');
   checks++;
 
-  // (2) isTestPath: the /test/ branch, same pattern as the /aliya/ branch.
+  // (2) environmentFromPath + namespaced storage keys: the shared-key bug.
+  assert.equal(ReleaseCheck.environmentFromPath('/'), 'production');
+  assert.equal(ReleaseCheck.environmentFromPath(''), 'production');
+  assert.equal(ReleaseCheck.environmentFromPath('/cancellation-quest.html'), 'production');
+  assert.equal(ReleaseCheck.environmentFromPath('/car-counting-roads/test/cancellation-quest.html'), 'test');
+  assert.equal(ReleaseCheck.environmentFromPath('/test/cancellation-quest.html'), 'test');
+  assert.equal(ReleaseCheck.environmentFromPath('/car-counting-roads/aliya/cancellation-quest.html'), 'aliya');
+  assert.equal(ReleaseCheck.environmentFromPath('/aliya/cancellation-quest.html'), 'aliya');
+  assert.deepEqual(ReleaseCheck.storageKeys('production'), { stored: 'cq-release-sha:production', reloadedFor: 'cq-reloaded-for-sha:production' });
+  assert.deepEqual(ReleaseCheck.storageKeys('test'), { stored: 'cq-release-sha:test', reloadedFor: 'cq-reloaded-for-sha:test' });
+  assert.deepEqual(ReleaseCheck.storageKeys('aliya'), { stored: 'cq-release-sha:aliya', reloadedFor: 'cq-reloaded-for-sha:aliya' });
+  assert.notEqual(ReleaseCheck.storageKeys('test').stored, ReleaseCheck.storageKeys('production').stored,
+    'test and production stored keys differ');
+  // isTestPath keeps its old meaning (the /test/ branch for the tag).
   assert.equal(ReleaseCheck.isTestPath('/car-counting-roads/test/cancellation-quest.html'), true);
   assert.equal(ReleaseCheck.isTestPath('/car-counting-roads/cancellation-quest.html'), false);
   assert.equal(ReleaseCheck.isTestPath('/car-counting-roads/aliya/cancellation-quest.html'), false);
   assert.equal(ReleaseCheck.isTestPath(''), false);
   checks++;
 
-  // (3) showVersionTags: /test/ only, counted.
-  function fakeDoc(hidden) {
-    const tag = { hidden, removed: false, removeAttribute(n) { this.removed = n === 'hidden'; this.hidden = false; } };
-    return { querySelectorAll: () => [tag], _tag: tag };
+  // (3) getPageSha / shortSha: the meta tag is the page's identity.
+  function fakeDocWithMeta(content) {
+    const meta = content === undefined ? null : { getAttribute: (n) => (n === 'content' ? content : null) };
+    return { querySelector: (sel) => (sel === 'meta[name="release-sha"]' ? meta : null) };
   }
-  const testDoc = fakeDoc(true);
-  assert.equal(ReleaseCheck.showVersionTags(testDoc, '/test/cancellation-quest.html'), 1, 'one tag shown on /test/');
-  assert.equal(testDoc._tag.removed, true, 'hidden removed on /test/');
-  const prodDoc = fakeDoc(true);
-  assert.equal(ReleaseCheck.showVersionTags(prodDoc, '/cancellation-quest.html'), 0, 'no tag shown on production');
-  assert.equal(prodDoc._tag.removed, false, 'hidden kept on production');
+  assert.equal(ReleaseCheck.getPageSha(fakeDocWithMeta(NEW_SHA)), NEW_SHA, 'valid meta content is the identity');
+  assert.equal(ReleaseCheck.getPageSha(fakeDocWithMeta(NEW_SHA.toUpperCase())), NEW_SHA, 'meta content is normalized to lowercase');
+  assert.equal(ReleaseCheck.getPageSha(fakeDocWithMeta(undefined)), null, 'absent meta tag: no identity');
+  assert.equal(ReleaseCheck.getPageSha(fakeDocWithMeta('')), null, 'empty meta content: no identity');
+  assert.equal(ReleaseCheck.getPageSha(fakeDocWithMeta('v31')), null, 'non-SHA meta content: no identity');
+  assert.equal(ReleaseCheck.getPageSha(null), null, 'no document: no identity');
+  assert.equal(ReleaseCheck.getPageSha({}), null, 'document without querySelector: no identity');
+  assert.equal(ReleaseCheck.shortSha(NEW_SHA), '2222222', 'short SHA is the first 7 chars');
+  assert.equal(ReleaseCheck.shortSha(null), null, 'no identity: no short SHA');
+  assert.equal(ReleaseCheck.shortSha('v31'), null, 'invalid identity: no short SHA');
   checks++;
 
-  // (4) First visit: store the SHA, no reload.
+  // (4) showVersionTags: /test/ only, filled with the short release SHA.
+  function fakeTagDoc() {
+    const tag = { hidden: true, textContent: '', removed: false, removeAttribute(n) { this.removed = n === 'hidden'; this.hidden = false; } };
+    return { querySelectorAll: () => [tag], querySelector: () => null, _tag: tag };
+  }
+  {
+    const doc = fakeTagDoc();
+    assert.equal(ReleaseCheck.showVersionTags(doc, '/test/cancellation-quest.html', NEW_SHA), 1, 'one tag shown on /test/');
+    assert.equal(doc._tag.textContent, '2222222', 'tag shows the short release SHA on /test/');
+    assert.equal(doc._tag.removed, true, 'hidden removed on /test/');
+  }
+  {
+    const doc = fakeTagDoc();
+    assert.equal(ReleaseCheck.showVersionTags(doc, '/cancellation-quest.html', NEW_SHA), 0, 'no tag shown on production');
+    assert.equal(doc._tag.textContent, '', 'tag text untouched on production');
+    assert.equal(doc._tag.removed, false, 'hidden kept on production');
+  }
+  {
+    // No page identity (legacy page): the tag is still unhidden on /test/
+    // but keeps its (empty) repo text — there is no SHA to show.
+    const doc = fakeTagDoc();
+    assert.equal(ReleaseCheck.showVersionTags(doc, '/test/cancellation-quest.html', null), 1, 'tag shown on /test/ even without identity');
+    assert.equal(doc._tag.textContent, '', 'no identity: tag text stays empty');
+  }
+  {
+    // Identity read from the document's own meta tag when not passed in.
+    const tag = { hidden: true, textContent: '', removeAttribute() { tag.hidden = false; } };
+    const doc = {
+      querySelectorAll: () => [tag],
+      querySelector: () => ({ getAttribute: () => NEW_SHA }),
+    };
+    assert.equal(ReleaseCheck.showVersionTags(doc, '/test/cancellation-quest.html'), 1, 'tag shown reading meta from the document');
+    assert.equal(tag.textContent, '2222222', 'tag text comes from the document meta tag');
+  }
+  checks++;
+
+  // (5a) Scenario (a): first visit with stale cached HTML — page identity
+  // is old, fetched SHA is new, no stored SHA yet → reload once, under
+  // the test environment's namespaced keys; the next check never reloads.
   {
     const storage = fakeStorage();
-    let reloaded = 0;
-    const checker = ReleaseCheck.createChecker({
-      fetchFn: okFetch(NEW_SHA), storage, reloadFn: () => { reloaded++; }, nowFn: () => 123,
-    });
-    assert.equal(await checker.check(), false, 'first visit resolves false');
-    assert.equal(reloaded, 0, 'first visit never reloads');
-    assert.equal(storage.getItem('cq-release-sha'), NEW_SHA, 'first visit stores the SHA');
+    const reloaded = { count: 0 };
+    const { checker } = makeChecker({ pageSha: OLD_SHA, fetchedSha: NEW_SHA, storage, pathname: '/test/cancellation-quest.html', reloaded });
+    assert.equal(await checker.check(), true, '(a) stale first visit resolves true');
+    assert.equal(reloaded.count, 1, '(a) stale first visit reloads exactly once');
+    assert.equal(storage.getItem('cq-release-sha:test'), NEW_SHA, '(a) stored SHA advances under the test key');
+    assert.equal(storage.getItem('cq-reloaded-for-sha:test'), NEW_SHA, '(a) reload recorded under the test key');
+    assert.equal(storage.getItem('cq-release-sha:production'), null, '(a) production key untouched');
+    assert.equal(await checker.check(), false, '(a) post-reload load resolves false');
+    assert.equal(reloaded.count, 1, '(a) post-reload load does not reload again');
     checks++;
   }
 
-  // (5) Stale page: stored old SHA, server names new — exactly one
-  // reload, then the same checker with the same server SHA never reloads
-  // again (the loop guard, end to end across two loads).
+  // (5b) Scenario (b): switching environments — stored keys from another
+  // environment are ignored. A test slice's stale stored SHA must not
+  // reload a current production page, and vice versa.
   {
-    const storage = fakeStorage({ 'cq-release-sha': OLD_SHA });
-    let reloaded = 0;
-    const checker = ReleaseCheck.createChecker({
-      fetchFn: okFetch(NEW_SHA), storage, reloadFn: () => { reloaded++; }, nowFn: () => 456,
-    });
-    assert.equal(await checker.check(), true, 'stale page resolves true');
-    assert.equal(reloaded, 1, 'stale page reloads exactly once');
-    assert.equal(storage.getItem('cq-release-sha'), NEW_SHA, 'stored SHA advances to the new deploy');
-    assert.equal(storage.getItem('cq-reloaded-for-sha'), NEW_SHA, 'reload recorded for the new SHA');
-    assert.equal(await checker.check(), false, 'post-reload load resolves false');
-    assert.equal(reloaded, 1, 'post-reload load does not reload again');
+    const storage = fakeStorage({ 'cq-release-sha:test': OLD_SHA, 'cq-reloaded-for-sha:test': NEW_SHA });
+    const reloaded = { count: 0 };
+    const { checker } = makeChecker({ pageSha: NEW_SHA, fetchedSha: NEW_SHA, storage, pathname: '/cancellation-quest.html', reloaded });
+    assert.equal(await checker.check(), false, '(b) current production page ignores test stored SHA');
+    assert.equal(reloaded.count, 0, '(b) no reload on the environment switch');
+    assert.equal(storage.getItem('cq-release-sha:production'), NEW_SHA, '(b) production stored key set independently');
+    assert.equal(storage.getItem('cq-release-sha:test'), OLD_SHA, '(b) test stored key left alone');
     checks++;
   }
-
-  // (6) Same SHA on a return visit: no reload.
   {
-    const storage = fakeStorage({ 'cq-release-sha': NEW_SHA });
-    let reloaded = 0;
-    const checker = ReleaseCheck.createChecker({
-      fetchFn: okFetch(NEW_SHA), storage, reloadFn: () => { reloaded++; }, nowFn: () => 789,
-    });
-    assert.equal(await checker.check(), false, 'same SHA resolves false');
-    assert.equal(reloaded, 0, 'same SHA never reloads');
+    // The mirror: production stored an old SHA, but the test page's
+    // identity already matches the test deploy — no reload.
+    const storage = fakeStorage({ 'cq-release-sha:production': OLD_SHA });
+    const reloaded = { count: 0 };
+    const { checker } = makeChecker({ pageSha: NEW_SHA, fetchedSha: NEW_SHA, storage, pathname: '/test/cancellation-quest.html', reloaded });
+    assert.equal(await checker.check(), false, '(b) current test page ignores production stored SHA');
+    assert.equal(reloaded.count, 0, '(b) mirror: no reload on the environment switch');
     checks++;
   }
 
-  // (7) Every failure mode is silent: no reload, no throw, resolves false.
+  // (5c) Scenario (c): stale HTML / mixed-version assets after a deploy —
+  // the page identity differs from the fetched SHA even though storage
+  // already saw the new deploy (e.g. another tab loaded fresh) → reload
+  // once. This is what the old stored-only comparison could not catch.
+  {
+    const storage = fakeStorage({ 'cq-release-sha:test': NEW_SHA });
+    const reloaded = { count: 0 };
+    const { checker } = makeChecker({ pageSha: OLD_SHA, fetchedSha: NEW_SHA, storage, pathname: '/test/cancellation-quest.html', reloaded });
+    assert.equal(await checker.check(), true, '(c) stale identity with fresh stored SHA resolves true');
+    assert.equal(reloaded.count, 1, '(c) stale identity reloads exactly once');
+    assert.equal(await checker.check(), false, '(c) second check for the same fetched SHA never reloads again');
+    assert.equal(reloaded.count, 1, '(c) loop guard holds after the reload');
+    checks++;
+  }
+
+  // (5f) Scenario (f): page identity equals fetched SHA → never reload,
+  // even with a stale stored SHA, and the stored key advances.
+  {
+    const storage = fakeStorage({ 'cq-release-sha:test': OLD_SHA });
+    const reloaded = { count: 0 };
+    const { checker } = makeChecker({ pageSha: NEW_SHA, fetchedSha: NEW_SHA, storage, pathname: '/test/cancellation-quest.html', reloaded });
+    assert.equal(await checker.check(), false, '(f) identity equals fetched resolves false');
+    assert.equal(reloaded.count, 0, '(f) never reloads');
+    assert.equal(storage.getItem('cq-release-sha:test'), NEW_SHA, '(f) stored SHA advances to the current deploy');
+    checks++;
+  }
+
+  // (5g) Scenario (g): page has no meta tag (older deployed page) — the
+  // legacy fallback. No stored SHA: do nothing but store the fetched SHA.
+  // Stored old SHA: reload once, then never again for that SHA.
+  {
+    const storage = fakeStorage();
+    const reloaded = { count: 0 };
+    const { checker } = makeChecker({ pageSha: null, fetchedSha: NEW_SHA, storage, pathname: '/cancellation-quest.html', reloaded });
+    assert.equal(await checker.check(), false, '(g) legacy first visit resolves false');
+    assert.equal(reloaded.count, 0, '(g) legacy first visit never reloads on missing identity alone');
+    assert.equal(storage.getItem('cq-release-sha:production'), NEW_SHA, '(g) legacy first visit stores the fetched SHA');
+    checks++;
+  }
+  {
+    const storage = fakeStorage({ 'cq-release-sha:production': OLD_SHA });
+    const reloaded = { count: 0 };
+    const { checker } = makeChecker({ pageSha: null, fetchedSha: NEW_SHA, storage, pathname: '/cancellation-quest.html', reloaded });
+    assert.equal(await checker.check(), true, '(g) legacy stale page resolves true');
+    assert.equal(reloaded.count, 1, '(g) legacy stale page reloads exactly once');
+    assert.equal(await checker.check(), false, '(g) legacy post-reload load resolves false');
+    assert.equal(reloaded.count, 1, '(g) legacy loop guard holds');
+    checks++;
+  }
+
+  // (5e) Scenario (e): every failure mode is silent even with a stale
+  // page identity — no reload, no throw, resolves false, storage untouched.
+  // A fetch failure must never trigger a reload.
   for (const [label, fetchFn] of [
     ['404', () => Promise.resolve({ ok: false, status: 404 })],
     ['network error', () => Promise.reject(new Error('offline'))],
     ['bad JSON', () => Promise.resolve({ ok: true, json: () => Promise.reject(new Error('bad json')) })],
     ['missing sha', () => Promise.resolve({ ok: true, json: () => Promise.resolve({ environment: 'test' }) })],
     ['empty sha', () => Promise.resolve({ ok: true, json: () => Promise.resolve({ sha: '' }) })],
+    ['non-SHA sha', () => Promise.resolve({ ok: true, json: () => Promise.resolve({ sha: 'v31' }) })],
   ]) {
-    const storage = fakeStorage({ 'cq-release-sha': OLD_SHA });
+    const storage = fakeStorage({ 'cq-release-sha:test': OLD_SHA });
     let reloaded = 0;
     const checker = ReleaseCheck.createChecker({
       fetchFn, storage, reloadFn: () => { reloaded++; }, nowFn: () => 1,
+      pageSha: OLD_SHA, environment: 'test',
     });
-    assert.equal(await checker.check(), false, `${label}: resolves false`);
-    assert.equal(reloaded, 0, `${label}: never reloads`);
-    assert.equal(storage.getItem('cq-release-sha'), OLD_SHA, `${label}: stored SHA untouched`);
+    assert.equal(await checker.check(), false, `(e) ${label}: resolves false despite stale identity`);
+    assert.equal(reloaded, 0, `(e) ${label}: never reloads`);
+    assert.equal(storage.getItem('cq-release-sha:test'), OLD_SHA, `(e) ${label}: stored SHA untouched`);
+    checks++;
+  }
+  {
+    // Fetch failure with no page identity either: still silent.
+    const storage = fakeStorage();
+    let reloaded = 0;
+    const checker = ReleaseCheck.createChecker({
+      fetchFn: () => Promise.reject(new Error('offline')), storage,
+      reloadFn: () => { reloaded++; }, nowFn: () => 1, pageSha: null, environment: 'test',
+    });
+    assert.equal(await checker.check(), false, '(e) no identity + network error: resolves false');
+    assert.equal(reloaded, 0, '(e) no identity + network error: never reloads');
     checks++;
   }
 
-  // (8) One check at a time: a second call while the first is in flight
+  // (6) One check at a time: a second call while the first is in flight
   // reuses the same promise and the same single fetch.
   {
     let fetches = 0;
@@ -145,10 +308,11 @@ function okFetch(sha) {
       fetches++;
       return new Promise((resolve) => { resolveFetch = () => resolve({ ok: true, json: () => Promise.resolve({ sha: NEW_SHA }) }); });
     };
-    const storage = fakeStorage({ 'cq-release-sha': OLD_SHA });
+    const storage = fakeStorage();
     let reloaded = 0;
     const checker = ReleaseCheck.createChecker({
       fetchFn, storage, reloadFn: () => { reloaded++; }, nowFn: () => 2,
+      pageSha: OLD_SHA, environment: 'test',
     });
     const first = checker.check();
     const second = checker.check();
@@ -162,17 +326,21 @@ function okFetch(sha) {
     checks++;
   }
 
-  // (9) install() wiring on fakes: installs once, shows the tag on
-  // /test/, runs the check on load, never reloads after interaction.
+  // (7) install() wiring on fakes (scenario d): installs once, reads the
+  // page identity from the document meta tag, shows the short-SHA tag on
+  // /test/, runs the check on load, never reloads after interaction —
+  // and the page self-corrects on its next load (a fresh install reloads).
   {
     const listeners = {};
-    const tag = { removeAttribute() { tag.shown = true; }, shown: false };
+    const tag = { textContent: '', removeAttribute() { tag.shown = true; }, shown: false };
     const doc = {
       querySelectorAll: () => [tag],
+      querySelector: (sel) => (sel === 'meta[name="release-sha"]'
+        ? { getAttribute: () => OLD_SHA } : null),
       addEventListener: (type, fn) => { listeners[type] = fn; },
       visibilityState: 'visible',
     };
-    const storage = fakeStorage({ 'cq-release-sha': OLD_SHA });
+    const storage = fakeStorage();
     let reloaded = 0;
     const win = {
       document: doc,
@@ -183,24 +351,27 @@ function okFetch(sha) {
     };
     assert.equal(ReleaseCheck.install(win), true, 'first install runs');
     assert.equal(ReleaseCheck.install(win), false, 'second install is a no-op');
+    assert.equal(tag.textContent, '1111111', 'install fills the tag with the short page SHA');
     assert.equal(tag.shown, true, 'install shows the version tag on /test/');
     await new Promise((r) => setImmediate(r));
     assert.equal(reloaded, 1, 'install triggers the stale check on load');
     // A fresh install on a new document where the user taps first:
-    // the tap marks interaction, so a later visibilitychange must not reload.
+    // the tap marks interaction, so later visibilitychange / pageshow
+    // (persisted) must not reload — the page self-corrects on next load.
     const doc2 = {
       querySelectorAll: () => [],
+      querySelector: () => ({ getAttribute: () => OLD_SHA }),
       addEventListener: (type, fn) => { listeners['doc2:' + type] = fn; },
       visibilityState: 'visible',
     };
-    const storage2 = fakeStorage({ 'cq-release-sha': OLD_SHA });
+    const storage2 = fakeStorage();
     let reloaded2 = 0;
     const win2 = {
       document: doc2,
       location: { pathname: '/test/cancellation-quest.html', reload: () => { reloaded2++; } },
       fetch: okFetch(NEW_SHA),
       sessionStorage: storage2,
-      addEventListener: () => {},
+      addEventListener: (type, fn) => { listeners['win2:' + type] = fn; },
     };
     assert.equal(ReleaseCheck.install(win2), true, 'second document installs');
     await new Promise((r) => setImmediate(r));
@@ -208,14 +379,39 @@ function okFetch(sha) {
     listeners['doc2:pointerdown']();
     listeners['doc2:visibilitychange']();
     await new Promise((r) => setImmediate(r));
-    assert.equal(reloaded2, 1, 'no reload after the player has interacted');
+    assert.equal(reloaded2, 1, '(d) no reload after the player has interacted (visibilitychange)');
+    listeners['win2:pageshow']({ persisted: true });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(reloaded2, 1, '(d) no reload after the player has interacted (pageshow persisted)');
+    // The self-correction on next load: a fresh document (no interaction
+    // yet) with the same stale identity reloads again.
+    const doc3 = {
+      querySelectorAll: () => [],
+      querySelector: () => ({ getAttribute: () => OLD_SHA }),
+      addEventListener: () => {},
+      visibilityState: 'visible',
+    };
+    const storage3 = fakeStorage({ 'cq-release-sha:test': NEW_SHA, 'cq-reloaded-for-sha:test': NEW_SHA });
+    let reloaded3 = 0;
+    const win3 = {
+      document: doc3,
+      location: { pathname: '/test/cancellation-quest.html', reload: () => { reloaded3++; } },
+      fetch: okFetch(NEW_SHA),
+      sessionStorage: storage3,
+      addEventListener: () => {},
+    };
+    assert.equal(ReleaseCheck.install(win3), true, 'third document installs');
+    await new Promise((r) => setImmediate(r));
+    assert.equal(reloaded3, 0, '(d) a reloaded-for SHA is not reloaded again even on a fresh load');
     checks++;
   }
 
-  // (10) Page wiring: every canonical page loads the checker before its
-  // game script, carries exactly one version tag, and the tag matches
-  // that page's main script ?v=N. storybook.css carries the tag rule and
-  // is pinned at v32 everywhere (v31 is gone).
+  // (8) Page wiring: every canonical page loads the checker before its
+  // game script, carries exactly one version tag, and the tag is empty in
+  // the repo — release-check.js fills it at runtime from the deployed
+  // release-sha meta tag (stamped in by the assembler, not committed
+  // here). storybook.css carries the tag rule and is pinned at v32
+  // everywhere (v31 is gone).
   for (const { page, mainScript } of PAGES) {
     const html = fs.readFileSync(path.join(root, page), 'utf8');
     const checkerAt = html.indexOf('<script src="release-check.js?v=1"');
@@ -223,11 +419,10 @@ function okFetch(sha) {
     const mainAt = html.indexOf(mainScript + '?v=');
     assert(mainAt !== -1, `${page}: loads ${mainScript}`);
     assert(checkerAt < mainAt, `${page}: checker loads before the game script`);
-    const tagMatches = [...html.matchAll(/<span class="version-tag" hidden>(v\d+)<\/span>/g)];
+    const tagMatches = [...html.matchAll(/<span class="version-tag" hidden>(.*?)<\/span>/g)];
     assert.equal(tagMatches.length, 1, `${page}: exactly one hidden version tag`);
-    const mainVersion = html.match(new RegExp(mainScript.replace('.', '\\.') + '\\?v=(\\d+)'))[1];
-    assert.equal(tagMatches[0][1], 'v' + mainVersion,
-      `${page}: version tag v${mainVersion} matches ${mainScript}`);
+    assert.equal(tagMatches[0][1], '', `${page}: version tag is empty in the repo (filled at runtime from the release-sha meta)`);
+    assert(!html.includes('release-sha'), `${page}: no release-sha meta in the repo HTML (the assembler stamps it in at deploy time)`);
     assert(html.includes('storybook.css?v=32'), `${page}: storybook.css pinned at v32`);
     assert(!html.includes('storybook.css?v=31'), `${page}: no stale storybook v31 pin`);
     checks++;
@@ -237,8 +432,10 @@ function okFetch(sha) {
   assert(storybook.includes('.version-tag[hidden]'), 'storybook.css keeps a hidden tag hidden');
   checks++;
 
-  // (11) The real quest page in jsdom: the tag starts hidden and
-  // showVersionTags reveals it under /test/ but not under /.
+  // (9) The real quest page in jsdom: the tag starts hidden and empty;
+  // with the assembler's meta tag present (injected here to simulate a
+  // deployed page), showVersionTags fills it with the short SHA and
+  // reveals it under /test/ but not under /.
   {
     const html = fs.readFileSync(path.join(root, 'cancellation-quest.html'), 'utf8');
     const testDom = new JSDOM(html, { url: 'https://example.test/test/cancellation-quest.html', runScripts: 'dangerously' });
@@ -246,8 +443,15 @@ function okFetch(sha) {
     const tag = testDoc.querySelector('.version-tag');
     assert(tag, 'quest page has a version tag in the DOM');
     assert.equal(tag.hasAttribute('hidden'), true, 'tag starts hidden');
-    assert.equal(tag.textContent, 'v31', 'quest tag reads v31');
+    assert.equal(tag.textContent, '', 'tag starts empty in the repo HTML');
+    assert.equal(ReleaseCheck.getPageSha(testDoc), null, 'repo page carries no release-sha meta (assembler adds it)');
+    const meta = testDoc.createElement('meta');
+    meta.setAttribute('name', 'release-sha');
+    meta.setAttribute('content', NEW_SHA);
+    testDoc.head.appendChild(meta);
+    assert.equal(ReleaseCheck.getPageSha(testDoc), NEW_SHA, 'injected meta tag is read as the page identity');
     assert.equal(ReleaseCheck.showVersionTags(testDoc, '/test/cancellation-quest.html'), 1);
+    assert.equal(tag.textContent, '2222222', 'tag shows the short release SHA on /test/');
     assert.equal(tag.hasAttribute('hidden'), false, 'tag revealed on /test/');
     testDom.window.close();
     const prodDom = new JSDOM(html, { url: 'https://example.test/cancellation-quest.html', runScripts: 'dangerously' });
@@ -258,5 +462,5 @@ function okFetch(sha) {
     checks++;
   }
 
-  console.log(`Release check passed: ${checks} cases — reload decision, /test/ tag, first-visit / stale / same-SHA, silent failures, single-flight, install + no-reload-after-interaction, page wiring, jsdom tag.`);
+  console.log(`Release check passed: ${checks} cases — identity decision matrix, env-scoped keys, meta identity, short-SHA /test/ tag, stale first visit / env switch / mixed assets / identity-match / legacy fallback, silent failures, single-flight, install + no-reload-after-interaction, page wiring, jsdom tag.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });
