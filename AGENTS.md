@@ -43,9 +43,11 @@ reloads when the fetch fails.
 
 Quest profiles (`profiles.js`): each quest resolves a profile at first
 paint from the serving path — `/ayan/` plays `ayan`, `/aliya/` plays
-`aliya`, `/test/` plays the stored choice under `quest-profile:/test/`
-(picked on the landing gate, which shows the picker only under `/test/`),
-everywhere else plays `default`. The level lives in the profile:
+`aliya`, everywhere else plays `default`. (The stored-choice override
+under `quest-profile:/test/` is still honoured by the quest pages if
+one exists, but nothing writes it any more — the gate has no profile
+picker and clears any stale stored choice on load.) The level lives
+in the profile:
 `ayan` plays Medium, `aliya` plays Easy, `default` plays the parent's
 level, picked once on the landing gate and remembered per environment
 under `quest-level:<env>`. The gate (`index.html`) is a gate, not the
@@ -55,9 +57,9 @@ game-card style (range + grade hint per card), themed from the profile
 level and moves forward to the game list (`games.html`) at once via
 `location.replace`, so Back never returns the child to the gate; the
 gate shows again on every fresh arrival, with the current level marked.
-On `/test/` a kid profile shows its level as fixed text instead and
-tapping the kid's name in the picker moves forward at once, and on
-`/ayan/` / `/aliya/` there is no selection at all — a brief themed
+There is no profile picker and no text links on the gate — only the
+level cards. On `/ayan/` / `/aliya/` there is no selection at all — a
+brief themed
 splash (cars for Ayan, mermaids for Aliya) moves forward by itself
 after about 1.5 seconds, or sooner on any tap. The game list has no
 picker, no profile switcher, and no link back to the gate; the Quest

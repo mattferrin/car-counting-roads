@@ -15,16 +15,18 @@
  * even over ?theme=cars.
  *
  * The landing gate is index.html and nothing else: it holds the level
- * picker (big game-card-style level cards for the General setup), the
- * /test/-only profile picker, and the kid-route splash — never the game
- * cards. The game list lives on games.html, and the Addition Play board
- * on addition-play.html; no page the child can reach links back to the
- * gate. A level tap (or a kid-profile tap on /test/) stores the choice
- * and moves forward to games.html at once; the forward decision is
+ * picker (big game-card-style level cards for the General setup) and
+ * the kid-route splash — never the game cards, and no profile picker
+ * or text links anywhere. The game list lives on games.html, and the
+ * Addition Play board on addition-play.html; no page the child can
+ * reach links back to the gate. A level tap stores the choice and
+ * moves forward to games.html at once; the forward decision is
  * recorded as window.__gateForward, because jsdom cannot perform the
- * location.replace itself. The gate is themed from the profile (cars
- * for General and Ayan, mermaids for Aliya) using the body[data-theme]
- * backgrounds and the profile's own art.
+ * location.replace itself. A stale stored /test/ profile choice is
+ * cleared on the gate, so /test/ always plays the General setup.
+ * The gate is themed from the profile (cars for General and Ayan,
+ * mermaids for Aliya) using the body[data-theme] backgrounds and
+ * the profile's own art.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -219,42 +221,32 @@ function mermaidRefs(d) {
     checks++;
   }
 
-  // The gate profile picker lives on the gate under /test/ only,
-  // persists the choice under the namespaced key, and stays hidden
-  // elsewhere. Tapping a kid profile stores it and moves forward to
-  // games.html at once; tapping Everyone brings the level cards back.
-  {
-    const dom = boot('index.html', '/test');
-    const d = dom.window.document;
-    const picker = d.querySelector('#profile-picker');
-    assert(picker && picker.hidden === false, 'gate /test/: profile picker is shown');
-    const labels = [...picker.querySelectorAll('button[data-profile]')].map((b) => b.getAttribute('data-profile'));
-    assert.deepEqual(labels, ['ayan', 'aliya', 'default'], 'gate /test/: picker offers Ayan / Aliya / Everyone');
-    const everyone = picker.querySelector('button[data-profile="default"]');
-    assert.equal(everyone.getAttribute('aria-pressed'), 'true', 'gate /test/: Everyone is current with no stored choice');
-    assert.equal(everyone.textContent, 'Everyone', 'gate /test/: third button is labelled Everyone');
-    const ayanBtn = picker.querySelector('button[data-profile="ayan"]');
-    ayanBtn.click();
-    assert.equal(dom.window.localStorage.getItem('quest-profile:/test/'), 'ayan',
-      'gate /test/: picking Ayan persists the namespaced choice');
-    assert.equal(ayanBtn.getAttribute('aria-pressed'), 'true', 'gate /test/: picked button is pressed');
-    assert.equal(everyone.getAttribute('aria-pressed'), 'false', 'gate /test/: previous choice is unpressed');
-    assert.equal(dom.window.__gateForward, 'games.html', 'gate /test/: picking Ayan moves forward to games.html');
-    assert.equal(d.querySelector('#level-locked').textContent, 'Level: Medium — set for Ayan',
-      'gate /test/: picking Ayan shows the fixed level text');
-    everyone.click();
-    assert.equal(d.querySelector('#level-picker').hidden, false, 'gate /test/: picking Everyone brings the level cards back');
-    assert.equal(dom.window.localStorage.getItem('quest-profile:/test/'), 'default',
-      'gate /test/: picking Everyone persists the default choice');
-    checks++;
-    dom.window.close();
-  }
-  for (const envPath of ['', '/ayan', '/aliya']) {
+  // There is no profile picker on the gate anywhere: no element, no
+  // text links. A stale stored /test/ profile choice (from the
+  // removed picker) is cleared on the gate, so /test/ always shows
+  // the level cards for the General setup.
+  for (const envPath of ['', '/test', '/ayan', '/aliya']) {
     const dom = boot('index.html', envPath);
-    const picker = dom.window.document.querySelector('#profile-picker');
-    assert(picker && picker.hidden === true, `gate ${envPath || '/'}: profile picker stays hidden`);
+    const d = dom.window.document;
+    assert.equal(d.querySelector('#profile-picker'), null, `gate ${envPath || '/'}: no profile picker element`);
+    assert.equal(d.querySelector('#level-locked'), null, `gate ${envPath || '/'}: no locked level text element`);
     assert.equal(dom.window.localStorage.getItem('quest-profile:/test/'), null,
-      `gate ${envPath || '/'}: no profile choice is written outside /test/`);
+      `gate ${envPath || '/'}: no profile choice is stored`);
+    dom.window.close();
+    checks++;
+  }
+  for (const storedProfile of ['ayan', 'aliya']) {
+    // A stale stored kid profile on /test/ changes nothing: the gate
+    // clears it and still shows the level cards, themed cars.
+    const dom = boot('index.html', '/test', '', storedProfile);
+    const d = dom.window.document;
+    assert.equal(d.querySelector('#level-picker').hidden, false,
+      `gate /test/ stale ${storedProfile}: level cards still shown`);
+    assert.equal(dom.window.localStorage.getItem('quest-profile:/test/'), null,
+      `gate /test/ stale ${storedProfile}: stored profile choice is cleared`);
+    assert.equal(d.body.dataset.theme, 'cars', `gate /test/ stale ${storedProfile}: gate is themed cars`);
+    assert.equal(dom.window.__gateForward, undefined,
+      `gate /test/ stale ${storedProfile}: nothing has moved forward yet`);
     dom.window.close();
     checks++;
   }
@@ -265,9 +257,8 @@ function mermaidRefs(d) {
   // level is marked and the choice persists under the namespaced key.
   // Tapping a card stores the level and moves forward to games.html
   // at once. The gate is themed from the profile (cars here) and
-  // shows the car's art. On /test/ a kid profile hides the cards and
-  // shows its level as fixed text; on /ayan/ and /aliya/ there is
-  // a splash instead.
+  // shows the car's art. On /ayan/ and /aliya/ there is a splash
+  // instead; on /test/ the cards always show.
   {
     const dom = boot('index.html', '');
     const d = dom.window.document;
@@ -296,7 +287,7 @@ function mermaidRefs(d) {
     assert.equal(medium.getAttribute('aria-pressed'), 'false', 'gate /: previous choice is unpressed');
     assert.equal(dom.window.localStorage.getItem('quest-level:/test/'), null, 'gate /: no level choice leaks into /test/');
     assert.equal(dom.window.__gateForward, 'games.html', 'gate /: picking Big moves forward to games.html');
-    assert.equal(d.querySelector('#level-locked').hidden, true, 'gate /: no locked text for the General setup');
+    assert.equal(d.querySelector('#level-locked'), null, 'gate /: no locked text element for the General setup');
     checks++;
     dom.window.close();
   }
@@ -312,46 +303,12 @@ function mermaidRefs(d) {
     dom.window.close();
     checks++;
   }
-  for (const [storedProfile, label, levelLabel, theme] of [['ayan', 'Ayan', 'Medium', 'cars'], ['aliya', 'Aliya', 'Easy', 'mermaids']]) {
-    const dom = boot('index.html', '/test', '', storedProfile);
-    const d = dom.window.document;
-    assert.equal(d.querySelector('#level-picker').hidden, true, `gate /test/ ${label}: no level cards`);
-    const locked = d.querySelector('#level-locked');
-    assert(locked && locked.hidden === false, `gate /test/ ${label}: locked level text is shown`);
-    assert.equal(locked.textContent, `Level: ${levelLabel} — set for ${label}`, `gate /test/ ${label}: locked text names the level`);
-    assert.equal(d.body.dataset.theme, theme, `gate /test/ ${label}: gate is themed ${theme}`);
-    assert.equal(d.querySelector('#gate-splash').hidden, true, `gate /test/ ${label}: no splash on /test/`);
-    dom.window.close();
-    checks++;
-  }
-  {
-    // Switching profiles on /test/ re-renders the level area: picking
-    // Aliya hides the cards and shows the locked text; picking
-    // Everyone brings the cards back with the stored level marked.
-    const dom = boot('index.html', '/test');
-    const d = dom.window.document;
-    const picker = d.querySelector('#level-picker');
-    assert(picker.hidden === false, 'gate /test/: cards start shown for General');
-    d.querySelector('#profile-picker button[data-profile="aliya"]').click();
-    assert.equal(picker.hidden, true, 'gate /test/: picking Aliya hides the level cards');
-    assert.equal(d.querySelector('#level-locked').textContent, 'Level: Easy — set for Aliya',
-      'gate /test/: picking Aliya shows the locked Easy text');
-    assert.equal(d.body.dataset.theme, 'mermaids', 'gate /test/: picking Aliya themes the gate mermaids');
-    assert.equal(d.querySelector('#gate-art-mermaids').hidden, false, 'gate /test/: picking Aliya shows the mermaid art');
-    d.querySelector('#profile-picker button[data-profile="default"]').click();
-    assert.equal(picker.hidden, false, 'gate /test/: picking Everyone brings the cards back');
-    assert.equal(picker.querySelector('button[data-level="medium"]').getAttribute('aria-pressed'), 'true',
-      'gate /test/: cards mark Medium again after switching back');
-    assert.equal(d.body.dataset.theme, 'cars', 'gate /test/: back to General themes the gate cars again');
-    dom.window.close();
-    checks++;
-  }
   for (const envPath of ['/ayan', '/aliya']) {
     const dom = boot('index.html', envPath);
     const d = dom.window.document;
     assert.equal(d.querySelector('#level-picker').hidden, true, `gate ${envPath}: no level cards`);
-    assert.equal(d.querySelector('#level-locked').hidden, true, `gate ${envPath}: no locked level text either`);
-    assert.equal(d.querySelector('#profile-picker').hidden, true, `gate ${envPath}: no profile picker either`);
+    assert.equal(d.querySelector('#level-locked'), null, `gate ${envPath}: no locked level text element`);
+    assert.equal(d.querySelector('#profile-picker'), null, `gate ${envPath}: no profile picker element`);
     assert.equal(d.querySelector('#gate-header').hidden, true, `gate ${envPath}: no chooser header — the splash is the whole gate`);
     const splash = d.querySelector('#gate-splash');
     assert(splash && splash.hidden === false, `gate ${envPath}: the splash shows`);

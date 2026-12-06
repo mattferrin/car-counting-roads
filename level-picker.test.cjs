@@ -135,8 +135,9 @@ function operands(t) {
 
   // The gate forwards: a level tap stores the level and moves on to
   // games.html at once (recorded as window.__gateForward — jsdom
-  // cannot perform the location.replace itself), and a kid-profile
-  // tap on /test/ stores the profile and moves on the same way.
+  // cannot perform the location.replace itself). There is no profile
+  // picker on the gate: a stale stored kid profile on /test/ is
+  // cleared and the level cards still show.
   // ?level= still never overrides a kid level (covered above).
   {
     const vc = new VirtualConsole();
@@ -156,11 +157,15 @@ function operands(t) {
       'gate: tapping Easy stores the level under the production key');
     assert.equal(dom.window.__gateForward, 'games.html', 'gate: tapping Easy moves forward to games.html');
     dom.window.close();
-    const testDom = gate('/test');
-    testDom.window.document.querySelector('#profile-picker button[data-profile="aliya"]').click();
-    assert.equal(testDom.window.localStorage.getItem('quest-profile:/test/'), 'aliya',
-      'gate: tapping Aliya stores the profile under the test key');
-    assert.equal(testDom.window.__gateForward, 'games.html', 'gate: tapping Aliya moves forward to games.html');
+    const testDom = gate('/test', 'aliya');
+    assert.equal(testDom.window.document.querySelector('#level-picker').hidden, false,
+      'gate: a stale stored kid profile on /test/ still shows the level cards');
+    assert.equal(testDom.window.localStorage.getItem('quest-profile:/test/'), null,
+      'gate: a stale stored kid profile on /test/ is cleared');
+    testDom.window.document.querySelector('#level-picker button[data-level="easy"]').click();
+    assert.equal(testDom.window.localStorage.getItem('quest-level:/test/'), 'easy',
+      'gate: tapping Easy on /test/ stores the level under the test key');
+    assert.equal(testDom.window.__gateForward, 'games.html', 'gate: tapping Easy on /test/ moves forward to games.html');
     testDom.window.close();
     checks++;
   }
