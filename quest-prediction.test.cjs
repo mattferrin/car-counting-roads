@@ -355,7 +355,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     // old 160 ms strobe.
     const cqSrc = read('cancellation-quest.js');
     assert(cqSrc.includes('auto: { signal: 0, telegraph: 140, flight: 460, pairHold: 140, settle: 140 }'), 'subtraction auto flights are 460ms');
-    assert(cqSrc.includes('normal: { signal: 280, telegraph: 300, flight: 660, pairHold: 200, settle: 300 }'), 'subtraction manual flights are slower than auto');
+    assert(cqSrc.includes('normal: { signal: 280, telegraph: 300, flight: 610, pairHold: 250, settle: 300 }'), 'subtraction manual flights are slower than auto');
     assert(read('cancellation-quest.js').includes('if (silentAuto)'), 'subtraction auto-play has the voice-free guard');
     assert(read('cancellation-quest.js').includes('setTimeout(hideGuessCheer, isSuper ? 2400 : 1800)'), 'subtraction cheer steps aside by itself too');
     // A fresh problem, played by hand, still counts out loud.

@@ -177,16 +177,21 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
   assert.equal(d.querySelectorAll('.voice-wave').length, 0, game + ': no waveform left after the move');
   // Reduced motion holds the result statically until the next tap
   // (DECISION.md) — no flight, no animated ring, no waveform. The
-  // hold is per game: cancellation marks the meeting point with one
-  // static dest-ring (the cancelled objects are gone, so no glow
-  // remains); addition keeps the moved objects plus the destination
-  // number glowing.
+  // hold is per game: cancellation holds the picked groups at the
+  // meeting arrangement with one bond per row and one static
+  // dest-ring, so the pairing reads without any motion; addition
+  // keeps the moved objects plus the destination number glowing.
   let firstHeld = null;
   if (game === 'cancellation') {
     assert.equal(d.querySelectorAll('.speaking').length, 0, game + ': no glow left after the move');
     assert.equal(d.querySelectorAll('.dest-ring').length, 1, game + ': one destination marker left after the move');
     assert(d.querySelector('.dest-ring.static'), game + ': the marker is the static reduced-motion ring');
     assert.equal(d.querySelectorAll('.signal').length, 0, game + ': no signal pulse in reduced motion');
+    const holds = [...d.querySelectorAll('.flying.static-hold')];
+    assert.equal(holds.length, 2, game + ': both picked groups held at the meeting point');
+    assert(holds.every(w => w.querySelectorAll('.obj').length > 0), game + ': each held group carries its picked objects');
+    assert.equal(d.querySelectorAll('.cq-bonds').length, 1, game + ': bonds held with the groups');
+    firstHeld = holds.flatMap(w => [...w.querySelectorAll('.obj')].map(n => n.dataset.id));
   } else {
     firstHeld = assertAqRmHold(t, game);
   }
@@ -202,6 +207,11 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     assert.equal(d.querySelectorAll('.dest-ring').length, 1, game + ': one destination marker left after the second move');
     assert(d.querySelector('.dest-ring.static'), game + ': the second marker is the static reduced-motion ring');
     assert.equal(d.querySelectorAll('.signal').length, 0, game + ': no signal pulse in reduced motion on the second move');
+    const holds = [...d.querySelectorAll('.flying.static-hold')];
+    assert.equal(holds.length, 2, game + ': the second move holds its own two picked groups');
+    assert.equal(d.querySelectorAll('.cq-bonds').length, 1, game + ': bonds held with the second move\'s groups');
+    const secondHeld = holds.flatMap(w => [...w.querySelectorAll('.obj')].map(n => n.dataset.id));
+    assert(!secondHeld.some(id => firstHeld.includes(id)), game + ': the second hold keeps the new picked objects, not the first move\'s');
   } else {
     const secondHeld = assertAqRmHold(t, game);
     assert(!secondHeld.some(id => firstHeld.includes(id)), game + ': the second hold keeps the new moved objects, not the first move\'s');

@@ -127,6 +127,7 @@
   var moveToken = 0;        // guards delayed move visuals (signal/ring cleanup) against a stale move — CQ's flightToken (AQ precedent)
   var staticDestRing = null; // reduced-motion meeting-point marker, held until the next tap / new problem
   var staticBonds = null; // reduced-motion bonds, held with the static ring until the next tap / new problem
+  var staticWraps = []; // reduced-motion held groups, removed at the next tap / new problem
   var audioCtx = null;
   var leftZeroTensSaid = false, rightZeroTensSaid = false;
   var prevLeftTens = null, prevRightTens = null;
@@ -1215,6 +1216,9 @@
     rollDigits: rollDigits,
     startRoll: startRoll,
     phasesFor: phasesFor,
+    pairHoldFor: pairHoldFor,
+    rowsFor: rowsFor,
+    meetingDxOffset: meetingDxOffset,
     isBoundaryMove: isBoundaryMove,
     token: function () { return moveToken; },
     guarded: guarded
@@ -1303,12 +1307,22 @@
 
   /* Where the two flying groups meet: the middle of the gap between
    * the two panels, at the panels' mid-height. This is the flight
-   * target for tapped moves and auto moves alike. */
-  function autoTargetRect() {
+   * target for tapped moves and auto moves alike. `pickedHeight`
+   * (one side's picked box, when known) keeps a tall group fully in
+   * view: a 250-cancel's mid-height can sit near the top edge when
+   * the page is scrolled, so the meeting centre is clamped until
+   * the whole group fits. */
+  function autoTargetRect(pickedHeight) {
     var lr = leftGrid.getBoundingClientRect();
     var rr = rightGrid.getBoundingClientRect();
     var cx = (lr.right + rr.left) / 2;
     var cy = (lr.top + lr.bottom) / 2;
+    if (pickedHeight) {
+      var vh = window.innerHeight || 0;
+      var half = pickedHeight / 2 + 8;
+      if (vh > 2 * half) cy = Math.min(Math.max(cy, half), vh - half);
+      else cy = vh / 2;
+    }
     return { left: cx - 20, top: cy - 20, width: 40, height: 40 };
   }
 
@@ -1363,11 +1377,16 @@
    * and fly up to the button the kid just tapped, arriving together
    * to collide and explode there. Only then do the survivors slide up
    * together to take their place. */
+  /* The glow colour is the place that is moving: blue for tens,
+   * orange for ones, purple for hundreds — the same colours as the
+   * digits, so the flight and the numbers teach the same thing.
+   * By place, not by exact amount: a 30-cancel is tens, not ones,
+   * and a 250-cancel is hundreds. */
+  function glowFor(amount) {
+    return amount >= 100 ? 'glow-hun' : amount >= 10 ? 'glow-ten' : 'glow-one';
+  }
   function liftObjects(grid, amount) {
-    // The glow colour is the place that is moving: blue for a ten,
-    // orange for a one, purple for a hundred — the same colours as the
-    // digits, so the flight and the numbers teach the same thing.
-    var glow = amount === 100 ? 'glow-hun' : amount === 10 ? 'glow-ten' : 'glow-one';
+    var glow = glowFor(amount);
     var nodes = $all('.obj', grid);
     // Same picks as selectedObjects: a whole top row for a ten, the whole
     // top ten rows for a hundred, the last single object for a one.
@@ -1403,37 +1422,33 @@
    * same moment with the same timing, so they arrive together and meet
    * each other — never one after the other. The flight stays full-size
    * and never fades (the shrink/fade used to be the cancel; now the
-   * paired hold + joint removal is). The end keyframe carries a
-   * vertical offset (left up, right down) so the two groups stay
-   * visibly distinct at the meeting point — and the offset must clear
-   * the group: each side offsets by half its own height plus a 6px
-   * gap, so the facing edges sit 12px apart instead of overlapping.
-   * The old quarter-height rule (capped at 90px) left a 20-cancel
-   * overlapping by ~8px and a 50-cancel by ~63px. The 14px floor
-   * keeps a 1-row group exactly where it was. After landing the
-   * wrapper holds there for holdMs — a WAAPI hold, so it is a phase
-   * promise like the flight, not a bare timer — and the CALLER
-   * removes both wrappers together into the burst. Returns
-   * { finished, landed }: `landed` resolves when the flight ends
-   * and the hold begins (the caller shows the paired bonds then),
-   * `finished` when the hold ends. Reduced motion never calls this:
-   * it swaps instantly instead. */
-  function flyTo(wrapper, targetRect, delay, durMs, endDyOffset, holdMs) {
+   * paired hold + joint removal is). The groups meet SIDE BY SIDE at
+   * the panels' mid-height: each group's centre lands a half-width
+   * plus PAIR_GAP_PX from the gap centre (`endDxOffset`, one per
+   * side — see meetingDxOffset), so the facing edges sit 12px apart
+   * and every row-pair shares an exact y-centre by construction.
+   * The old vertical stacking bonded only the seam rows and left the
+   * other row-pairs with no pairing cue; side by side, one bond per
+   * row links every row-pair. After landing the wrapper holds there
+   * for holdMs — a WAAPI hold, so it is a phase promise like the
+   * flight, not a bare timer — and the CALLER removes both wrappers
+   * together into the burst. Returns { finished, landed }: `landed`
+   * resolves when the flight ends and the hold begins (the caller
+   * shows the paired bonds then), `finished` when the hold ends.
+   * Reduced motion never calls this: it places the groups with
+   * placeAtMeeting instead. */
+  function flyTo(wrapper, targetRect, delay, durMs, endDxOffset, holdMs) {
     if (!wrapper) return { finished: Promise.resolve(), landed: Promise.resolve() };
     var r = wrapper.getBoundingClientRect();
     var dx = targetRect.left + targetRect.width / 2 - (r.left + r.width / 2);
     var dy = targetRect.top + targetRect.height / 2 - (r.top + r.height / 2);
-    var dur = durMs || 660;
+    var dur = durMs || 610;
     if (!wrapper.animate) { wrapper.remove(); return { finished: Promise.resolve(), landed: Promise.resolve() }; }
-    var dyOff = 0;
-    if (endDyOffset) {
-      var scaled = Math.max(Math.abs(endDyOffset), Math.round(r.height / 2) + PAIR_GAP_PX);
-      dyOff = (endDyOffset < 0 ? -1 : 1) * scaled;
-    }
-    var endTransform = 'translate(' + dx + 'px,' + (dy + dyOff) + 'px) scale(1)';
+    var endDx = dx + (endDxOffset || 0);
+    var endTransform = 'translate(' + endDx + 'px,' + dy + 'px) scale(1)';
     var anim = wrapper.animate([
       { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
-      { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 64) + 'px) scale(1.06) rotate(-3deg)', opacity: 1, offset: 0.55 },
+      { transform: 'translate(' + endDx * 0.5 + 'px,' + (dy * 0.5 - 64) + 'px) scale(1.06) rotate(-3deg)', opacity: 1, offset: 0.55 },
       { transform: endTransform, opacity: 1 }
     ], { duration: dur, delay: delay, easing: 'ease-in-out', fill: 'forwards' });
     var landed = anim.finished.catch(function () {});
@@ -1458,18 +1473,61 @@
    * point statically marked until the next tap). Legibility floors:
    * signal >= 180 ms, highlight hold >= 100 ms, paired hold >= 120 ms,
    * roll step >= 50 ms. Time budgets (tap -> next-tappable, visual
-   * only): ones <= 1.5 s, ten <= 2.0 s, hundred <= 2.5 s. */
+   * only): ones <= 1.5 s, ten <= 2.0 s, hundred <= 2.5 s. The
+   * pairHold in the table is the 1-row value; phasesFor scales it per
+   * amount (pairHoldFor), so a 100-cancel holds longer than a
+   * 10-cancel. The 1-row 250 ms is paid for by trimming the flight
+   * 660 -> 610 ms, so ones stay inside their 1.5 s budget. */
   var MOVE_PHASES = {
-    normal: { signal: 280, telegraph: 300, flight: 660, pairHold: 200, settle: 300 },
+    normal: { signal: 280, telegraph: 300, flight: 610, pairHold: 250, settle: 300 },
     auto: { signal: 0, telegraph: 140, flight: 460, pairHold: 140, settle: 140 },
     reduced: { signal: 0, telegraph: 0, flight: 0, pairHold: 0, settle: 0 }
   };
-  /* Clear air between the two groups at the paired hold: each side
-   * offsets by half its height plus this, so the facing edges sit
-   * 2 * PAIR_GAP_PX apart. The bonds span exactly this gap. */
+  /* Clear air between the two groups at the paired hold: each side's
+   * centre sits a half-width plus this from the gap centre, so the
+   * facing edges sit 2 * PAIR_GAP_PX apart. The bonds span exactly
+   * this gap, one per row. */
   var PAIR_GAP_PX = 6;
-  function phasesFor(auto) {
-    return MOVE_PHASES[reducedMotion() ? 'reduced' : (auto ? 'auto' : 'normal')];
+  /* Rows in a picked set: ten objects per row, so a 30-cancel is
+   * three rows and a 100-cancel is ten. One bond per row (see
+   * buildBonds), so the row count is the bond count. */
+  function rowsFor(amount) {
+    return Math.max(1, Math.ceil((amount || 0) / 10));
+  }
+  /* The paired hold scales with the rows to read: one row is a
+   * glance, ten rows need a real look. Auto stays faster than normal
+   * at every size. The 4-9-row band (40-90 cancels) sits between the
+   * 2-3-row and 10+-row values. */
+  function pairHoldFor(amount, auto) {
+    var rows = rowsFor(amount);
+    if (auto) return rows <= 1 ? 140 : rows <= 3 ? 200 : rows < 10 ? 225 : 250;
+    return rows <= 1 ? 250 : rows <= 3 ? 350 : rows < 10 ? 400 : 450;
+  }
+  /* One side's meeting offset: the group's centre sits a half-width
+   * plus PAIR_GAP_PX from the gap centre, so the facing edges sit
+   * 2 * PAIR_GAP_PX apart and every row-pair shares an exact
+   * y-centre by construction. */
+  function meetingDxOffset(wrapperWidth, side) {
+    return (side === 'left' ? -1 : 1) * (wrapperWidth / 2 + PAIR_GAP_PX);
+  }
+  /* Place one lifted group at the meeting arrangement with no
+   * animation — the reduced-motion static hold. Same geometry as the
+   * animated flight's end position, so the static hold and the
+   * animated hold read identically. */
+  function placeAtMeeting(wrapper, targetRect, side) {
+    if (!wrapper) return;
+    var r = wrapper.getBoundingClientRect();
+    var cx = targetRect.left + targetRect.width / 2;
+    var cy = targetRect.top + targetRect.height / 2;
+    var dx = cx + meetingDxOffset(r.width, side) - (r.left + r.width / 2);
+    var dy = cy - (r.top + r.height / 2);
+    wrapper.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  }
+  function phasesFor(auto, amount) {
+    var base = MOVE_PHASES[reducedMotion() ? 'reduced' : (auto ? 'auto' : 'normal')];
+    if (base === MOVE_PHASES.reduced) return base;
+    return { signal: base.signal, telegraph: base.telegraph, flight: base.flight,
+      pairHold: pairHoldFor(amount, auto), settle: base.settle };
   }
   /* A delayed visual only runs if its move is still the current one. */
   function guarded(token, fn) {
@@ -1610,7 +1668,7 @@
       if (r.bottom > bottom) bottom = r.bottom;
     });
     var tx = (left + right) / 2, ty = (top + bottom) / 2;
-    var glow = amount === 100 ? 'glow-hun' : amount === 10 ? 'glow-ten' : 'glow-one';
+    var glow = glowFor(amount);
     var sig = el('div', 'signal ' + glow);
     sig.style.left = sx + 'px';
     sig.style.top = sy + 'px';
@@ -1653,6 +1711,8 @@
   function clearStaticDestRing() {
     if (staticDestRing) { staticDestRing.remove(); staticDestRing = null; }
     if (staticBonds) { staticBonds.remove(); staticBonds = null; }
+    staticWraps.forEach(function (w) { w.remove(); });
+    staticWraps = [];
   }
 
   /* Bonds between the paired groups at the meeting point — the
@@ -1660,24 +1720,27 @@
    * heavier than the garage's .pair-link values (see
    * cancellation-quest.css): the bonds are the pairing cue at hold
    * speed, so they must read at a glance, not as faint decoration.
-   * One bond per column (up to 10): the columns line up, so the
-   * bonds show the two groups are aligned while they hold. They
-   * appear for the hold only, then the pair cancels together. The
-   * midpoint is a dot, not a plus: a plus is the addition sign, and
-   * in a subtraction quest the bond must not read as "add these".
+   * One bond per ROW (up to the row count, not per column): the
+   * groups meet side by side with every row-pair sharing an exact
+   * y-centre, so a horizontal bond at each row's centre links that
+   * row-pair across the 12px gap — a 100-cancel shows 10 bonds for
+   * its 10 row-pairs, not 10 bonds for one seam row. The midpoint
+   * is a dot, not a plus: a plus is the addition sign, and in a
+   * subtraction quest the bond must not read as "add these".
    * Static SVG, never animated — the reduced-motion variant shows
    * the same bonds as a static hold. `buildBonds` takes the two
    * groups' boxes at the meeting point; the overlay spans exactly
    * the gap between their facing edges. */
   var SVGNS = 'http://www.w3.org/2000/svg';
   function buildBonds(leftRect, rightRect, amount) {
-    var cols = Math.max(1, Math.min(10, amount || 0));
-    var w = Math.max(0, leftRect.right - leftRect.left);
-    var top = leftRect.bottom, bottom = rightRect.top;
-    var h = Math.max(0, bottom - top);
-    var midY = h / 2;
+    var rows = rowsFor(amount);
+    var left = leftRect.right, right = rightRect.left;
+    var w = Math.max(0, right - left);
+    var top = Math.min(leftRect.top, rightRect.top);
+    var h = Math.max(0, leftRect.bottom - leftRect.top, rightRect.bottom - rightRect.top);
+    var midX = w / 2;
     var host = el('div', 'cq-bonds');
-    host.style.left = leftRect.left + 'px';
+    host.style.left = left + 'px';
     host.style.top = top + 'px';
     host.style.width = w + 'px';
     host.style.height = h + 'px';
@@ -1687,17 +1750,24 @@
     svg.setAttribute('height', h);
     svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
     svg.setAttribute('aria-hidden', 'true');
-    var cellW = cols ? w / cols : 0;
-    for (var i = 0; i < cols; i++) {
-      var x = (i + 0.5) * cellW;
+    // Row centres, not even divisions of the wrapper height: a row
+    // is rowH tall with its objects centred in it (SLOT_DY inset
+    // top and bottom), and the wrapper spans rows*rowH - 2*SLOT_DY
+    // (its top is the first object's top, not the first row's top),
+    // so row i's centre sits at i*rowH + (rowH - 2*SLOT_DY)/2.
+    // Even spacing is up to ~4px off at the outer rows — enough to
+    // read as pairing the wrong row.
+    var rowH = (h + 2 * SLOT_DY) / rows;
+    for (var i = 0; i < rows; i++) {
+      var y = i * rowH + (rowH - 2 * SLOT_DY) / 2;
       var link = document.createElementNS(SVGNS, 'path');
       link.setAttribute('class', 'cq-bond-link');
-      link.setAttribute('d', 'M' + x.toFixed(1) + ' 0 V' + h.toFixed(1));
+      link.setAttribute('d', 'M0 ' + y.toFixed(1) + ' H' + w.toFixed(1));
       svg.appendChild(link);
       var spark = document.createElementNS(SVGNS, 'circle');
       spark.setAttribute('class', 'cq-bond-spark');
-      spark.setAttribute('cx', x.toFixed(1));
-      spark.setAttribute('cy', midY.toFixed(1));
+      spark.setAttribute('cx', midX.toFixed(1));
+      spark.setAttribute('cy', y.toFixed(1));
       spark.setAttribute('r', '4');
       svg.appendChild(spark);
     }
@@ -1705,9 +1775,9 @@
     document.body.appendChild(host);
     return host;
   }
-  /* The paired hold: link the two held wrappers, one bond per column
-   * of the facing rows. The wrappers report their landed rects (the
-   * hold animation keeps the end transform). */
+  /* The paired hold: link the two held wrappers, one bond per row.
+   * The wrappers report their landed rects (the hold animation
+   * keeps the end transform). */
   function showBonds(leftWrap, rightWrap, amount) {
     if (!leftWrap || !rightWrap) return null;
     return buildBonds(leftWrap.getBoundingClientRect(), rightWrap.getBoundingClientRect(), amount);
@@ -1716,34 +1786,36 @@
     if (bonds) bonds.remove();
   }
   /* Reduced motion: no wrappers ever fly, so the static bonds are
-   * drawn from the picked group's width at the meeting point —
-   * same gap, same columns, held with the static ring until the
-   * next tap. `pickedWidth` is one side's picked box, captured
-   * before the objects leave. */
-  function showStaticBonds(targetRect, pickedWidth, amount) {
+   * drawn from the picked group's box at the meeting point — same
+   * gap, same rows, held with the static ring until the next tap.
+   * `picked` is one side's picked box, captured before the objects
+   * leave. */
+  function showStaticBonds(targetRect, picked, amount) {
     if (staticBonds) staticBonds.remove();
     var cx = targetRect.left + targetRect.width / 2;
     var cy = targetRect.top + targetRect.height / 2;
-    var half = pickedWidth / 2;
+    var halfH = picked.height / 2;
     staticBonds = buildBonds(
-      { left: cx - half, right: cx + half, bottom: cy - PAIR_GAP_PX },
-      { left: cx - half, right: cx + half, top: cy + PAIR_GAP_PX },
+      { left: cx - PAIR_GAP_PX - picked.width, right: cx - PAIR_GAP_PX, top: cy - halfH, bottom: cy + halfH },
+      { left: cx + PAIR_GAP_PX, right: cx + PAIR_GAP_PX + picked.width, top: cy - halfH, bottom: cy + halfH },
       amount);
   }
-  /* One side's picked box width, before the objects leave: the same
-   * picks as selectedObjects (a whole top row for a ten, the whole
-   * top rows for a hundred, the last single object for a one). */
-  function pickedBoxWidth(grid, amount) {
+  /* One side's picked box, before the objects leave: the same picks
+   * as selectedObjects (a whole top row for a ten, the whole top
+   * rows for a hundred, the last single object for a one). */
+  function pickedBox(grid, amount) {
     var nodes = $all('.obj', grid);
     var picked = amount === 1 ? nodes.slice(-1) : nodes.slice(0, amount);
-    if (!picked.length) return 0;
-    var left = Infinity, right = -Infinity;
+    if (!picked.length) return { width: 0, height: 0 };
+    var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
     picked.forEach(function (n) {
       var r = n.getBoundingClientRect();
       if (r.left < left) left = r.left;
+      if (r.top < top) top = r.top;
       if (r.right > right) right = r.right;
+      if (r.bottom > bottom) bottom = r.bottom;
     });
-    return right - left;
+    return { width: right - left, height: bottom - top };
   }
 
   /* A few sparkles trail behind a flying group, so the flight reads as
@@ -1818,7 +1890,7 @@
     // The counting afterwards still names the new totals, tens then
     // ones. Reduced motion is a distinct variant, not a speed-up.
     var token = ++moveToken;
-    var P = phasesFor(auto);
+    var P = phasesFor(auto, amount);
     var fromSt = solution.states[stepIndex];
     var toSt = solution.states[stepIndex + 1];
     var boundary = isBoundaryMove(fromSt.left, toSt.left, amount);
@@ -1828,23 +1900,31 @@
       if (P === MOVE_PHASES.reduced) {
         // Instant swap to the final state: no signal, no ring, no
         // flight, no roll, no burst/shake/sparkles. The picked
-        // objects get their static highlight, then leave; the counts
-        // are set in one write; the survivors sit instantly. The
-        // meeting point stays statically marked until the next tap.
+        // objects are lifted into their meeting arrangement at once
+        // — no animation — and HELD there with the bonds and the
+        // static ring until the next tap, so the pairing reads
+        // without any motion: the gold dots sit between the picked
+        // groups, never beside survivors that did not cancel. The
+        // counts are set in one write; the survivors sit instantly.
         // Narration and captions are unchanged (sound is not motion).
-        var target = autoTargetRect();
-        var pickedWidth = pickedBoxWidth(leftGrid, amount);
+        var picked = pickedBox(leftGrid, amount);
+        var target = autoTargetRect(picked.height);
         selectedObjects(amount).forEach(function (n) { n.classList.add('speaking'); });
         nextChip.classList.add('speaking');
-        selectedObjects(amount).forEach(function (n) { n.remove(); });
+        // The static ring first: showStaticDestRing clears the
+        // previous hold, so it must run before the new groups are
+        // placed, not after.
+        showStaticDestRing(target);
+        var leftWrap = liftObjects(leftGrid, amount);
+        var rightWrap = liftObjects(rightGrid, amount);
+        if (leftWrap) { leftWrap.classList.add('static-hold'); placeAtMeeting(leftWrap, target, 'left'); staticWraps.push(leftWrap); }
+        if (rightWrap) { rightWrap.classList.add('static-hold'); placeAtMeeting(rightWrap, target, 'right'); staticWraps.push(rightWrap); }
         stepIndex++;
         renderSide('left', solution.states[stepIndex].left, true);
         renderSide('right', solution.states[stepIndex].right, true);
         await layoutPools(false);
-        showStaticDestRing(target);
-        showStaticBonds(target, pickedWidth, amount);
+        showStaticBonds(target, picked, amount);
       } else {
-        var target = autoTargetRect(); // gap midpoint, tapped and auto alike
         var picked = selectedObjects(amount);
         picked.forEach(function (n) { n.classList.add('speaking'); });
         nextChip.classList.add('speaking');
@@ -1853,11 +1933,16 @@
         // the destination glow at the meeting point, inside the
         // telegraph window the flight delay already provides.
         if (!auto && amount > 1) signal = showSignal(btn, picked, amount, token, P.signal);
-        ring = showDestRing(target);
         var leftWrap = liftObjects(leftGrid, amount);
         var rightWrap = liftObjects(rightGrid, amount);
-        var flights = [flyTo(leftWrap, target, P.telegraph, P.flight, -14, P.pairHold),
-          flyTo(rightWrap, target, P.telegraph, P.flight, 14, P.pairHold)];
+        // The meeting point needs the picked height: a tall group
+        // is clamped into the viewport (see autoTargetRect).
+        var leftRect = leftWrap ? leftWrap.getBoundingClientRect() : null;
+        var rightRect = rightWrap ? rightWrap.getBoundingClientRect() : null;
+        var target = autoTargetRect(leftRect ? leftRect.height : 0);
+        ring = showDestRing(target);
+        var flights = [flyTo(leftWrap, target, P.telegraph, P.flight, meetingDxOffset(leftRect ? leftRect.width : 0, 'left'), P.pairHold),
+          flyTo(rightWrap, target, P.telegraph, P.flight, meetingDxOffset(rightRect ? rightRect.width : 0, 'right'), P.pairHold)];
         // The roll runs during the flight, slaved to its clock; both
         // sides roll down together, same unit, same beat.
         startRoll(fromSt.left, toSt.left, fromSt.right, toSt.right, P.telegraph, P.flight, boundary);
@@ -1865,12 +1950,12 @@
         if (amount >= 10) trailSparkles([leftWrap, rightWrap]);
         await Promise.all([flights[0].landed, flights[1].landed]);
         // Both groups have landed and are holding as two distinct
-        // groups: link them, one bond per column of the facing rows,
-        // so the pairing reads before they cancel together. The
-        // destination ring's job (marking where the groups are
-        // headed) ends at landing, so it leaves now — the hold frame
-        // is bonds-only, and the ring must not sit over the central
-        // bonds while they are the pairing cue.
+        // groups: link them, one bond per row, so every row-pair
+        // reads before they cancel together. The destination ring's
+        // job (marking where the groups are headed) ends at landing,
+        // so it leaves now — the hold frame is bonds-only, and the
+        // ring must not sit over the central bonds while they are
+        // the pairing cue.
         bonds = showBonds(leftWrap, rightWrap, amount);
         removeDestRing(ring, token); ring = null;
         await Promise.all([flights[0].finished, flights[1].finished]);
