@@ -10,7 +10,16 @@ name: Deploy Pages (production, test, Aliya)
 # commits to main, and the push that lands one deploys it. A run whose
 # pointers or HEAD are no longer current when it reaches the deploy step
 # skips the deploy, so a stale or re-run workflow can never overwrite a
-# newer release.
+# newer release. Freshness is checked twice: once early (before the
+# suite, to save time) and again immediately before the upload, so a
+# push that lands mid-run cannot let a stale run publish.
+#
+# The Pages artifact is named per attempt (github-pages-<run_attempt>),
+# so re-running a failed run uploads a fresh artifact instead of a
+# second "github-pages" artifact in the same run, which deploy-pages
+# rejects as ambiguous ("Multiple artifacts named github-pages were
+# unexpectedly found"). github.run_attempt is 1 on the first attempt
+# and increments with each re-run.
 #
 # The full test suite runs once per deploy, on this run's HEAD source.
 # The pinned snapshots were suite-verified when they were promoted (each
@@ -111,13 +120,31 @@ jobs:
         if: steps.fresh.outputs.deploy == 'true'
         run: node test-src/scripts/assemble-pages.cjs --prod prod-src --test test-src --aliya aliya-src --out site --prod-sha "${{ steps.pointer.outputs.prod_sha }}" --test-sha "$GITHUB_SHA" --aliya-sha "${{ steps.pointer.outputs.aliya_sha }}"
 
-      - name: Upload Pages artifact
+      - name: Re-check freshness immediately before upload
+        id: fresh-late
         if: steps.fresh.outputs.deploy == 'true'
+        run: |
+          git -C test-src fetch --quiet origin main
+          CURRENT_HEAD="$(git -C test-src rev-parse origin/main)"
+          CURRENT_PROD="$(git -C test-src show "origin/main:PRODUCTION_SHA" | tr -d '[:space:]')"
+          CURRENT_ALIYA="$(git -C test-src show "origin/main:ALIYA_SHA" | tr -d '[:space:]')"
+          if [ "$CURRENT_HEAD" != "$GITHUB_SHA" ] || [ "$CURRENT_PROD" != "${{ steps.pointer.outputs.prod_sha }}" ] || [ "$CURRENT_ALIYA" != "${{ steps.pointer.outputs.aliya_sha }}" ]; then
+            echo "A newer push landed mid-run; skipping upload+deploy (a newer run will deploy)."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload Pages artifact
+        if: steps.fresh.outputs.deploy == 'true' && steps.fresh-late.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
+          name: github-pages-${{ github.run_attempt }}
 
       - name: Deploy to GitHub Pages
         id: deployment
-        if: steps.fresh.outputs.deploy == 'true'
+        if: steps.fresh.outputs.deploy == 'true' && steps.fresh-late.outputs.deploy == 'true'
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
