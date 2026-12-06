@@ -78,11 +78,11 @@ deep(kinds({ left: 47, right: 26 }), ['S5', 'MAKETEN', 'TENS'], '47+26: the 1 is
 deep(ks({ left: 64, right: 28 }), [1, 3, 6, 20], '64+28 offers [1,3,6,20] — STRIPONES 8 would jump the 70 boundary (64 -> 72), so bridging blocks it');
 deep(ks({ left: 100, right: 87 }), [1, 2, 7, 80], '100+87 offers [1,2,7,80]');
 deep(ks({ left: 87, right: 100 }), [1, 2, 7, 80], '87+100 offers the same set');
-deep(ks({ left: 12, right: 21 }), [1, 4, 9, 10], '12+21 offers [1,4,9,10] — STRIPONES 2 (score 2) displaced by 1 + TENS');
+deep(ks({ left: 12, right: 21 }), [1, 2, 10], '12+21 offers [1,2,10] — MAKETEN 9 (dest lands on 30) and D5 4 are blocked: both take the source 12 -> 3 / 8, through 10; STRIPONES 2 (source lands on 10) and the intact ten 10 remain');
 deep(ks({ left: 84, right: 27 }), [1, 2, 6, 20], '84+27 offers [1,2,6,20] — STRIPONES 7 would jump the 90 boundary (84 -> 91), so bridging blocks it');
 deep(ks({ left: 95, right: 70 }), [1, 5, 10], '95+70 offers [1,5,10] — HALF 35 would jump 100, 110 and 120, so bridging blocks it');
 deep(ks({ left: 29, right: 25 }), [1, 10, 20], '29+25 offers [1,10,20] — STRIPONES 5 would jump the 30 boundary (29 -> 34), so bridging blocks it');
-deep(ks({ left: 71, right: 48 }), [1, 4, 9, 40], '71+48 offers [1,4,9,40]');
+deep(ks({ left: 71, right: 48 }), [1, 4, 8, 40], '71+48 offers [1,4,8,40] — MAKETEN 9 (dest lands on 80) is blocked: the source 48 -> 39 passes through 40; STRIPONES 8 (source lands on 40) takes its slot');
 deep(ks({ left: 63, right: 29 }), [1, 2, 7, 20], '63+29 offers [1,2,7,20]');
 deep(ks({ left: 52, right: 38 }), [1, 3, 8, 30], '52+38 offers [1,3,8,30]');
 deep(ks({ left: 30, right: 50 }), [1, 5, 10], '30+50 offers [1,5,10] — TENS 30 equals the source (finishing in disguise) and HALF 15 would jump the 60 boundary, so both are out');
@@ -132,7 +132,7 @@ deep(topWalk(47, 26), [3, 20, 3], 'TOP path 47+26 is 3, 20, 3 (3 moves)');
 deep(topWalk(27, 13), [3, 10], 'TOP path 27+13 is 3, 10 (2 moves)');
 deep(topWalk(100, 87), [80, 2, 5], 'TOP path 100+87 is 80, 2, 5 (3 moves, through 180+7)');
 deep(topWalk(64, 28), [6, 20, 2], 'TOP path 64+28 is 6, 20, 2');
-deep(topWalk(12, 21), [9, 3], 'TOP path 12+21 is 9, 3');
+deep(topWalk(12, 21), [10, 2], 'TOP path 12+21 is 10, 2 (MAKETEN 9 is source-blocked now, so TOP takes the intact ten, then FINISH 2; still 2 moves)');
 deep(topWalk(33, 17), [7, 10], 'TOP path 33+17 is 7, 10');
 check(A.optimalCompletionLength({ left: 35, right: 45 }), 2, 'optimal length 35+45 is 2');
 check(A.topMove({ left: 35, right: 45 }).k, 30, 'TOP first move 35+45 is 30 (TENS)');
@@ -188,12 +188,14 @@ function tableKindK(kind, source, dest) {
 function finishAppliesAdd(source, dest) {
   return source <= 5 || source === dest || (source <= 10 && (dest + source) % 10 === 0);
 }
-/* The bridging rule, test-side: a ones-group move must not take the
- * destination past the next multiple of 10 — a multiple strictly
- * between the start and the landing blocks the move. Landing exactly
- * on the boundary is allowed; moving 1 away from a boundary is
- * allowed (no multiple lies strictly between); whole-ten moves are
- * exempt. A FINISH whose ones-group k would cross is not offered. */
+/* The bridging rule, test-side: a ones-group move must not take either
+ * pile past a multiple of 10 strictly between its start and its
+ * landing value — in addition the same k leaves the source and enters
+ * the destination, so both sides are checked. Landing exactly on the
+ * boundary is allowed; moving 1 away from a boundary is allowed (no
+ * multiple lies strictly between); whole-ten moves are exempt. A
+ * FINISH whose ones-group k would cross on either side is not
+ * offered. */
 function crossesTenBoundaryAdd(from, to) {
   if (from === to) return false;
   var lo = Math.min(from, to), hi = Math.max(from, to);
@@ -202,7 +204,7 @@ function crossesTenBoundaryAdd(from, to) {
 function finishOfferedAdd(source, dest) {
   if (!finishAppliesAdd(source, dest)) return false;
   if (source % 10 === 0) return true; // whole-ten FINISH never crosses
-  return !crossesTenBoundaryAdd(dest, dest + source);
+  return !crossesTenBoundaryAdd(dest, dest + source) && !crossesTenBoundaryAdd(source, 0);
 }
 function applyMoveTest(left, right, sourceSide, k) {
   if (sourceSide === 'left') return { left: left - k, right: right + k, sourceSide: 'left' };
@@ -212,9 +214,9 @@ function applyMoveTest(left, right, sourceSide, k) {
  * column): keep score >= 1 or TENS, dedup by k keeping higher priority,
  * append 1 if absent, cap by removing the lowest-priority non-1 move —
  * and the bridging rule on top: a ones-group candidate that would take
- * the destination past the next multiple of 10 is skipped, and a
- * FINISH whose ones-group k would cross falls through to the ordinary
- * offers instead. */
+ * either pile past a multiple of 10 is skipped, and a FINISH whose
+ * ones-group k would cross on either side falls through to the
+ * ordinary offers instead. */
 function expectedOfferedV5(left, right, maxChoices) {
   var sourceSide = left < right ? 'left' : 'right';
   var source = sourceOf({ left: left, right: right });
@@ -234,7 +236,7 @@ function expectedOfferedV5(left, right, maxChoices) {
   for (var j = 0; j < order.length; j++) {
     var k = tableKindK(order[j], source, dest);
     if (k < 1 || k >= source) continue;
-    if (k % 10 !== 0 && crossesTenBoundaryAdd(dest, dest + k)) continue;
+    if (k % 10 !== 0 && (crossesTenBoundaryAdd(dest, dest + k) || crossesTenBoundaryAdd(source, source - k))) continue;
     var n = applyMoveTest(left, right, sourceSide, k);
     scored.push({ k: k, kind: order[j], next: n, score: A.landmarkScore(n.left, n.right) });
   }
@@ -266,8 +268,7 @@ function expectedOfferedV5(left, right, maxChoices) {
  * The baseline is bridging-aware: the same legal moves as V5, so the
  * comparison measures offer breadth, not moves V5 is no longer allowed
  * to make. Without the filter the old baseline would still offer the
- * boundary-skipping moves and V5 would "regress" on 285 problems by
- * construction. */
+ * boundary-skipping moves and V5 would "regress" by construction. */
 function expectedOfferedV0(left, right, maxChoices) {
   var sourceSide = left < right ? 'left' : 'right';
   var source = sourceOf({ left: left, right: right });
@@ -282,7 +283,7 @@ function expectedOfferedV0(left, right, maxChoices) {
   for (var j = 0; j < order.length; j++) {
     var k = tableKindK(order[j], source, dest);
     if (k < 1 || k >= source) continue;
-    if (k % 10 !== 0 && crossesTenBoundaryAdd(dest, dest + k)) continue;
+    if (k % 10 !== 0 && (crossesTenBoundaryAdd(dest, dest + k) || crossesTenBoundaryAdd(source, source - k))) continue;
     var n = applyMoveTest(left, right, sourceSide, k);
     scored.push({ k: k, kind: order[j], next: n, score: A.landmarkScore(n.left, n.right) });
   }
@@ -333,10 +334,10 @@ function optimalLengthV0(left, right) {
     }
   }
   check(n, 10000, 'sweep size is 10,000');
-  deep(distV5, { 1: 376, 2: 1907, 3: 2464, 4: 5253 }, 'V5 distribution is 376 / 1907 / 2464 / 5253');
-  check((sumV5 / n).toFixed(2), '3.26', 'V5 mean offer count is 3.26');
-  deep(distV0, { 1: 5414, 2: 3722, 3: 864, 4: 0 }, 'V0 bridging-aware baseline distribution reproduces: 5414 / 3722 / 864 / 0');
-  check((sumV0 / n).toFixed(2), '1.54', 'V0 bridging-aware baseline mean offer count is 1.54');
+  deep(distV5, { 1: 376, 2: 2564, 3: 3326, 4: 3734 }, 'V5 distribution is 376 / 2564 / 3326 / 3734 (both-sides rule: fewer 4-offer states than the dest-only 376 / 1907 / 2464 / 5253, same 376 one-offer states)');
+  check((sumV5 / n).toFixed(2), '3.04', 'V5 mean offer count is 3.04 (was 3.26 under the dest-only rule)');
+  deep(distV0, { 1: 8330, 2: 806, 3: 864, 4: 0 }, 'V0 bridging-aware baseline distribution reproduces: 8330 / 806 / 864 / 0 (both-sides rule shrinks the top tier more than the dest-only 5414 / 3722 / 864 / 0)');
+  check((sumV0 / n).toFixed(2), '1.25', 'V0 bridging-aware baseline mean offer count is 1.25 (was 1.54 under the dest-only rule)');
 })();
 
 /* --- No optimal-length regressions vs the bridging-aware V0, over the same sweep --- */

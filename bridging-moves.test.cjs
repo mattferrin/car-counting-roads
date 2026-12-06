@@ -86,6 +86,15 @@ deep(aks({ left: 36, right: 36 }), [1, 4, 30], '36+36 doubles FINISH is blocked 
 ok(A.selectMoves({ left: 36, right: 36 }).offered.every(function (m) { return m.kind !== 'FINISH'; }), '36+36 offers no FINISH');
 check(A.selectMoves({ left: 36, right: 36 }).finishOnly, false, '36+36 is not a finish state while FINISH is bridging-blocked');
 
+/* --- Both sides (addition): a move that completes the destination's
+ * ten must not blow through the source's (Matt's call, 2026-12-05:
+ * the whole-ten move stays available because a ten travels as one
+ * unit, so the child is never stranded when the ones-group moves get
+ * blocked). --- */
+deep(aks({ left: 11, right: 11 }), [1, 10], '11+11 no longer offers MAKETEN 9 (dest lands on 20, source would pass through 10 to 2), D5 4 or UNIT5 5 (same source crossing); 1 and the intact ten 10 remain');
+deep(aks({ left: 31, right: 23 }), [1, 3, 20], '31+23 no longer offers MAKETEN 9 (dest lands on 40, source would pass through 20 to 14); STRIPONES 3 (source lands on 20) and the intact ten 20 remain');
+deep(aks({ left: 17, right: 36 }), [1, 2, 4, 10], '17+36 unchanged: MAKETEN 4 takes the source 17 -> 13 without crossing 10');
+
 /* --- Named examples from the brief (subtraction) --- */
 deep(sks({ left: 43, right: 7 }), [1, 2, 3], '43-7 offers 3 (to 40) but not 7 (to 36)');
 ok(sks({ left: 43, right: 7 }).indexOf(7) === -1, '43-7 never offers 7');
@@ -284,6 +293,9 @@ function bfsTerminatesSub(a, b) {
           ok(!crossesBoundary(dest, dest + mv.k),
             'ones-group move ' + mv.k + ' (' + mv.kind + ') at ' + a + '+' + b +
             ' does not skip past a tens boundary (dest ' + dest + ' -> ' + (dest + mv.k) + ')');
+          ok(!crossesBoundary(source, source - mv.k),
+            'ones-group move ' + mv.k + ' (' + mv.kind + ') at ' + a + '+' + b +
+            ' does not skip past a tens boundary (source ' + source + ' -> ' + (source - mv.k) + ')');
           /* Crisp consequence: an open interval of length 11 or more
            * always contains a multiple of 10 strictly inside, so no
            * offered ones-group move can have k >= 10 (k == 10 is a
@@ -292,7 +304,9 @@ function bfsTerminatesSub(a, b) {
         }
         if (mv.kind === 'FINISH') {
           ok(mv.k % 10 === 0 || !crossesBoundary(dest, dest + mv.k),
-            'FINISH ' + mv.k + ' at ' + a + '+' + b + ' does not skip past a tens boundary');
+            'FINISH ' + mv.k + ' at ' + a + '+' + b + ' does not skip past a tens boundary (dest)');
+          ok(mv.k % 10 === 0 || !crossesBoundary(source, source - mv.k),
+            'FINISH ' + mv.k + ' at ' + a + '+' + b + ' does not skip past a tens boundary (source)');
         }
       }
       /* finishOnly is true exactly when FINISH is offered. */

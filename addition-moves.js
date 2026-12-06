@@ -56,15 +56,22 @@
  * P0 BRIDGING RULE: a ones-group move (k % 10 !== 0) must NOT skip
  * past a tens boundary — it may land exactly on one, and moving 1
  * away from a boundary is fine, but it must not pass THROUGH a
- * multiple of 10 strictly between the destination and the landing
- * value (crossesTenBoundary). Whole-ten moves (k % 10 === 0: TENS /
- * UNIT10) are exempt. The rule applies to FINISH too: when FINISH's k
- * is a ones-group move that would cross a boundary, FINISH is not
- * offered at that state — the boundary move (MAKETEN) plus 1 remain
- * offered, and FINISH reappears once the destination lands on the
- * boundary. Guided mode already bridges correctly (whole tens, then
- * ones one at a time); this rule stops strategic mode's grouped
- * offers from bypassing the boundary the guided path teaches.
+ * multiple of 10 strictly between a side and its landing value
+ * (crossesTenBoundary). Whole-ten moves (k % 10 === 0: TENS /
+ * UNIT10) are exempt: a ten travels as one unit, not as ones counted
+ * across a boundary. The rule applies to BOTH piles: a transfer
+ * moves k out of the source and into the destination, and a move that
+ * completes the destination's ten can still blow through the
+ * source's — e.g. 11+11 offering MAKETEN 9 lands the destination on
+ * 20 while the source drops 11 -> 2, through 10. Either side crossing
+ * blocks the move. The rule applies to FINISH too: when FINISH's k
+ * is a ones-group move that would cross a boundary on either side,
+ * FINISH is not offered at that state — the boundary move (MAKETEN)
+ * plus 1 remain offered, and FINISH reappears once a side lands on
+ * its boundary. Guided mode already bridges correctly (whole tens,
+ * then ones one at a time, on both sides); this rule stops strategic
+ * mode's grouped offers from bypassing the boundary the guided path
+ * teaches.
  *
  * Score-0 UNIT/HALF moves stay EXCLUDED (except 1, the safe step, and
  * FINISH): every offered move is explainable in one clause from the
@@ -197,8 +204,10 @@
    * boundary is the end, not strictly between), and moving 1 away
    * from a boundary is allowed (no multiple lies strictly between
    * two adjacent numbers). Either direction: addition calls it with
-   * from = dest, to = dest + k; subtraction with from = left,
-   * to = left - k. Whole-ten moves never call it — they are exempt. */
+   * from = dest, to = dest + k for the receiving pile and from =
+   * source, to = source - k for the pile being emptied; subtraction
+   * with from = left, to = left - k. Whole-ten moves never call it —
+   * they are exempt. */
   function crossesTenBoundary(from, to) {
     if (to > from) {
       return (Math.floor(from / 10) + 1) * 10 < to;
@@ -268,12 +277,12 @@
     var source = sourceValue(left, right, sourceSide);
     var dest = destValue(left, right, sourceSide);
     /* Bridging rule: a ones-group FINISH that would skip past a tens
-     * boundary is not offered at this state — fall through to the
-     * ordinary offers (the boundary move plus 1); FINISH reappears
-     * once the destination lands on the boundary. A whole-ten FINISH
-     * (k % 10 === 0, e.g. doubles 100+100) is exempt. */
+     * boundary on EITHER side is not offered at this state — fall
+     * through to the ordinary offers (the boundary move plus 1);
+     * FINISH reappears once a side lands on its boundary. A whole-ten
+     * FINISH (k % 10 === 0, e.g. doubles 100+100) is exempt. */
     var finishBlocked = finishApplies(source, dest) && source % 10 !== 0 &&
-      crossesTenBoundary(dest, dest + source);
+      (crossesTenBoundary(dest, dest + source) || crossesTenBoundary(source, 0));
     if (finishApplies(source, dest) && !finishBlocked) {
       /* FINISH PLUS 1 (V5): FINISH alone only when S == 1, where the
        * two coincide. TOP still plays FINISH, so demos are unchanged. */
@@ -291,11 +300,14 @@
     for (var j = 0; j < candidates.length; j++) {
       var c = candidates[j];
       /* Bridging rule: a ones-group move that would skip past a tens
-       * boundary is not offered. Whole-ten moves (TENS / UNIT10) are
-       * exempt; MAKETEN / D5 land exactly on a boundary or a five and
-       * never cross, so the check only ever bites STRIPONES / S5 /
-       * HALF / UNIT5. */
-      if (c.k % 10 !== 0 && crossesTenBoundary(dest, dest + c.k)) continue;
+       * boundary on EITHER side is not offered. Whole-ten moves
+       * (TENS / UNIT10) are exempt. Note MAKETEN / D5 land the
+       * destination exactly on a boundary or a five and never cross
+       * THERE — but the same k can still cross the source's boundary
+       * (11+11 offering MAKETEN 9 takes the source 11 -> 2, through
+       * 10), so the check must run on both sides; it bites MAKETEN /
+       * D5 / STRIPONES / S5 / HALF / UNIT5. */
+      if (c.k % 10 !== 0 && (crossesTenBoundary(dest, dest + c.k) || crossesTenBoundary(source, source - c.k))) continue;
       var n = applyMove(left, right, sourceSide, c.k);
       scored.push({ k: c.k, kind: c.kind, next: n, score: landmarkScore(n.left, n.right) });
     }
