@@ -139,6 +139,8 @@
       historyEl, historyListEl, historyToggleEl;
   var flightToken = 0;  // each move takes a token; a stale burst (from a
   // previous move's timer) checks it and stands down.
+  var rmHoldNodes = []; // reduced-motion static highlight: the nodes held
+  // (moved objects + destination number) until the next tap clears them.
 
   /* ---------- voices: pre-recorded clips, two distinct voices ---------- */
   /* Counts are spoken from short recorded clips — one male voice for the
@@ -725,6 +727,29 @@
     return parts.join(' · ');
   }
 
+  /* Place-digit roll (DECISION.md): the displayed value at `progress`
+   * (0..1) of a move from `from` to `to`. Steps by place-value unit,
+   * tens first then ones — never a per-integer odometer: a ten-move is
+   * one tens step, a 35-move is 3 tens steps + 5 ones steps, and ones
+   * wrap through 0 at tens boundaries (79 -> 80 ticks the tens as part
+   * of the ones steps). Steps are centred in the flight: step i
+   * completes at progress (i + 0.5) / totalSteps, so a single-step move
+   * ticks mid-flight, not at the landing snap. Pure: no DOM, no timers
+   * — the rendered suite unit-tests it at synthetic progress values. */
+  function rollDigits(from, to, progress) {
+    var k = Math.abs(to - from);
+    if (k === 0) return from;
+    var dir = to > from ? 1 : -1;
+    var tensSteps = Math.floor(k / 10);
+    var onesSteps = k % 10;
+    var total = tensSteps + onesSteps;
+    var p = Math.max(0, Math.min(1, progress));
+    var done = Math.min(total, Math.floor(p * total + 0.5));
+    var tensDone = Math.min(done, tensSteps);
+    var onesDone = done - tensDone;
+    return from + dir * (tensDone * 10 + onesDone);
+  }
+
   function buildGrid(grid, ids, sym, emoji) {
     // Created only at problem/theme initialization. Survivors retain DOM identity.
     grid.innerHTML = '';
@@ -748,7 +773,7 @@
    * survivors out from the NEXT plan, so the destination's rows slide
    * down to open the top row (or, for a regrouping one, the ones rise
    * to form the new ten) while the group is still flying. */
-  function layoutPools(animate, step) {
+  function layoutPools(animate, step, durMs) {
     var layout = window.AdditionLayout.plan(solution, step == null ? stepIndex : step);
     var jobs = [];
     ['left', 'right'].forEach(function (side) {
@@ -788,7 +813,11 @@
         n.style.transform = target;
         if (animate && old && old !== target && n.animate) {
           jobs.push(n.animate([{ transform: old }, { transform: target }], {
-            duration: reducedMotion() ? 100 : (fastSettle ? 120 : 620), easing: 'cubic-bezier(.25,.7,.3,1)'
+            // durMs is the move timeline's settle budget (the landing
+            // FLIP is compressed toward 300 ms); without it the old
+            // default stands: 100 ms reduced motion, 120 ms fast
+            // settle, 620 ms otherwise.
+            duration: durMs != null ? durMs : (reducedMotion() ? 100 : (fastSettle ? 120 : 620)), easing: 'cubic-bezier(.25,.7,.3,1)'
           }).finished.catch(function () {}));
         }
       });
@@ -894,9 +923,11 @@
     var cap = which === 'left' ? leftCap : rightCap;
     var grid = which === 'left' ? leftGrid : rightGrid;
     var sym = which === 'left' ? T.leftSym : T.rightSym;
-    var old = num.innerHTML;
     num.innerHTML = digitSpans(value);
-    if (flash && old !== num.innerHTML) {
+    if (flash) {
+      // Always flashes on a landing snap: the roll may already show
+      // the final digits mid-flight, so a changed-check would swallow
+      // the one flash that marks the arrival.
       num.classList.remove('changed');
       void num.offsetWidth; // restart the flash animation
       num.classList.add('changed');
@@ -1279,6 +1310,197 @@
     try { if (navigator.vibrate) navigator.vibrate(amount >= 10 ? 30 : 12); } catch (e) {}
   }
 
+  /* ---------- animation-redesign phase table (DECISION.md) ----------
+   * Phase durations are data, one row per variant — normal (tapped),
+   * auto (post-guess demo) and reduced-motion (no motion at all) — not
+   * scattered literals. Legibility floors: signal >= 180 ms, highlight
+   * hold >= 100 ms, regroup hold >= 120 ms, roll step >= 50 ms (auto:
+   * >= 16 ms = one frame). Budgets (tap -> next-tappable, visual
+   * only): ones-move <= 1.5 s, ten-move <= 2.0 s, hundred-move <= 2.5 s.
+   * The spline is a budget by move size now, not a fixed 1300 ms: a
+   * 1-move must never pay the loop toll, so ones fly a short direct
+   * arc; tens keep the looped spline; hundreds keep the full spline. */
+  var PHASES = {
+    normal: { signal: 220, telegraph: 260, direct: 550, splineTen: 1000, splineHundred: 1300, regroupHold: 200, settle: 300, rollStepMin: 50 },
+    auto: { signal: 0, telegraph: 120, direct: 400, splineTen: 400, splineHundred: 400, regroupHold: 120, settle: 120, rollStepMin: 16 },
+    reduced: { signal: 0, telegraph: 0, direct: 0, splineTen: 0, splineHundred: 0, regroupHold: 0, settle: 0, rollStepMin: 0 }
+  };
+  function phaseVariant(auto) {
+    if (reducedMotion()) return PHASES.reduced;
+    return auto ? PHASES.auto : PHASES.normal;
+  }
+  function flightDurationFor(amount, variant) {
+    if (amount < 10) return variant.direct;
+    if (amount < 100) return variant.splineTen;
+    return variant.splineHundred;
+  }
+
+  /* The glow colour is the place that is moving: purple for a
+   * hundred, blue for a ten or more, orange for a one — the same
+   * colours as the digits, so the flight and the numbers teach the
+   * same thing. Strategic amounts (5, 7, 20, 35…) have no single
+   * place colour, so they take the >= 10 blue. */
+  function glowClassFor(amount) {
+    return amount >= 100 ? 'glow-hun' : amount >= 10 ? 'glow-ten' : 'glow-one';
+  }
+
+  /* One non-countable glow pulse travelling button -> source objects:
+   * a single WAAPI animation on a body-level div along a straight
+   * path, concurrent with the telegraph. It says "these objects, now"
+   * — never how many. The caller skips it for 1-moves and auto-demo.
+   * Removes itself on its own finished promise, never on a bare
+   * setTimeout. */
+  function showSignal(btn, btnRect, srcRect, glow, variant) {
+    if (!variant || variant.signal <= 0 || !btn) return null;
+    var from = { x: btnRect.left + btnRect.width / 2, y: btnRect.top + btnRect.height / 2 };
+    var to = { x: srcRect.left + srcRect.width / 2, y: srcRect.top + srcRect.height / 2 };
+    var s = el('div', 'signal ' + glow);
+    s.style.left = (from.x - 9) + 'px';
+    s.style.top = (from.y - 9) + 'px';
+    document.body.appendChild(s);
+    if (!s.animate) { s.remove(); return null; }
+    var anim = s.animate([
+      { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+      { transform: 'translate(' + (to.x - from.x) + 'px,' + (to.y - from.y) + 'px) scale(1)', opacity: 1 }
+    ], { duration: variant.signal, easing: 'ease-out', fill: 'forwards' });
+    anim.finished.catch(function () {}).then(function () { s.remove(); });
+    return anim;
+  }
+
+  /* Destination ring: a transient outline over the already-computed
+   * destination slots, shown at t = 0, removed after the landing FLIP
+   * (the caller owns removal). On a regroup move the rect is the
+   * forming ten's ones-row slots, in the distinct regroup style. A
+   * body-level div, never in a grid, never touching .obj — it cannot
+   * disturb the FLIP measurements the preview relies on. */
+  function showDestRing(rect, regroup, glow) {
+    var ring = el('div', 'dest-ring ' + glow + (regroup ? ' regroup-ring' : ''));
+    ring.style.left = rect.left + 'px';
+    ring.style.top = rect.top + 'px';
+    ring.style.width = rect.width + 'px';
+    ring.style.height = rect.height + 'px';
+    document.body.appendChild(ring);
+    return ring;
+  }
+
+  /* The destination's ones row (viewport rect), and the next free ones
+   * square in it — where a regrouping one arrives AS a one, so the ten
+   * ones group in the row before composing. The ones row is
+   * bottom-anchored at y = R-1 in both pools at every state, so this
+   * is stable for the whole problem. */
+  function onesRowRect(grid) {
+    var gridRect = grid.getBoundingClientRect();
+    var cellW = grid.clientWidth / 10;
+    var rowH = rowHeightFor(grid);
+    var R = Math.floor(solution.total / 10) + 1;
+    return { left: gridRect.left, top: gridRect.top + (R - 1) * rowH, width: 10 * cellW, height: rowH - 8 };
+  }
+  function onesSlotRect(grid) {
+    var row = onesRowRect(grid);
+    var cellW = grid.clientWidth / 10;
+    return { left: row.left + 9 * cellW, top: row.top, width: cellW, height: row.height };
+  }
+
+  /* In-place roll write: mutate the existing place spans' textContent —
+   * never innerHTML per step. The span set is rebuilt (once, via
+   * digitSpans) only at a place-count boundary (9 -> 10 gains .d-tens,
+   * 99 -> 100 gains .d-hun). Captions update only at the snap, never
+   * per step (aria-live thrash). */
+  function applyRoll(which, value) {
+    var num = which === 'left' ? leftNum : rightNum;
+    if (!num) return;
+    var pv = E.placeValue(value);
+    var hun = num.querySelector('.d-hun'), tens = num.querySelector('.d-tens'), ones = num.querySelector('.d-ones');
+    var needHun = pv.hundreds > 0, needTens = pv.hundreds > 0 || pv.tens > 0;
+    if (!!hun !== needHun || !!tens !== needTens || !ones) {
+      num.innerHTML = digitSpans(value);
+      return;
+    }
+    if (hun) hun.textContent = pv.hundreds;
+    if (tens) tens.textContent = pv.tens;
+    ones.textContent = pv.ones;
+  }
+
+  /* The roll controller: one rAF loop, slaved to the flight animation's
+   * currentTime — zero added wall time. Both sides step together, same
+   * unit, same beat: the source rolls down while the destination rolls
+   * up. `holdFinal` (regroup / tens-boundary moves) keeps the final
+   * step back through the flight: the digits change together only at
+   * the composition beat. When the flight has no progressing clock
+   * (jsdom stub), the loop's first tick sees progress 0 and the
+   * caller's stop() at landing snaps via renderSide — deterministic,
+   * and the intermediate values are asserted via rollDigits, not via
+   * DOM timing. Returns { stop }. */
+  function startRoll(o) {
+    if (!o.duration || o.duration <= 0) return { stop: function () {} };
+    var stopped = false;
+    var start = nowMs();
+    function nowMs() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
+    function frameMs(fn) {
+      if (typeof window !== 'undefined' && window.requestAnimationFrame) window.requestAnimationFrame(fn);
+      else setTimeout(fn, 16);
+    }
+    function progress() {
+      var anim = o.anim;
+      if (anim && typeof anim.currentTime === 'number' && isFinite(anim.currentTime)) {
+        // WAAPI currentTime counts THROUGH the telegraph delay phase
+        // (it runs 0..delay while the group still glows in place), so
+        // subtract the delay: the roll must start when the flight
+        // starts, not when the telegraph starts. Without this the roll
+        // leads the flight by the telegraph (260 ms manual / 120 ms
+        // auto) and shows numerals the objects have not reached yet.
+        // (CQ's startRoll already subtracts it — same pattern.)
+        return Math.max(0, Math.min(1, (anim.currentTime - (o.delay || 0)) / o.duration));
+      }
+      var elapsed = nowMs() - start - (o.delay || 0);
+      return Math.max(0, Math.min(1, elapsed / o.duration));
+    }
+    function clampFinal(p) {
+      if (!o.holdFinal) return p;
+      var k = Math.max(Math.abs(o.dstTo - o.dstFrom), Math.abs(o.srcTo - o.srcFrom));
+      var total = Math.floor(k / 10) + (k % 10);
+      if (total <= 0) return p;
+      // The final step completes at (total - 0.5) / total; stay below it.
+      return Math.min(p, (total - 0.5) / total - 1e-4);
+    }
+    function tick() {
+      if (stopped) return;
+      var p = progress();
+      if (p >= 1) { stopped = true; return; } // the caller snaps at landing
+      var q = clampFinal(p);
+      applyRoll(o.srcSide, rollDigits(o.srcFrom, o.srcTo, q));
+      applyRoll(o.dstSide, rollDigits(o.dstFrom, o.dstTo, q));
+      frameMs(tick);
+    }
+    frameMs(tick);
+    return { stop: function () { stopped = true; } };
+  }
+
+  /* The tens digit emphasised at a composition beat: the tens span of
+   * the destination's number takes the speaking outline, so the 6 -> 7
+   * tick reads as the consequence of the ten forming. Cleared by the
+   * narration's next clearEmphasis, like every emphasis. */
+  function emphasizeTensDigit(side) {
+    var num = side === 'left' ? leftNum : rightNum;
+    var digit = num && num.querySelector('.d-tens');
+    if (!digit) return;
+    digit.classList.add('speaking');
+    digit.classList.add('speak-' + side);
+  }
+
+  /* Reduced motion holds the result statically: the moved objects and
+   * the destination number keep their highlight until the next tap.
+   * Held nodes are tracked so the next move can clear exactly them. */
+  function clearRmHold() {
+    rmHoldNodes.forEach(function (n) { if (n && n.classList) n.classList.remove('speaking'); });
+    rmHoldNodes = [];
+  }
+  function applyRmHold(hold) {
+    clearRmHold();
+    hold.nodes.forEach(function (n) { if (n && n.classList) { n.classList.add('speaking'); rmHoldNodes.push(n); } });
+    if (hold.num) { hold.num.classList.add('speaking'); rmHoldNodes.push(hold.num); }
+  }
+
   /* ---------- flight from the smaller pool to the bigger pool ----------
    * The move first shows in place: the moving objects sit highlighted
    * in their positions for a beat (the telegraph), then the REAL objects
@@ -1291,12 +1513,7 @@
    * so nothing shrinks, fades, or pops on arrival. Nothing ever
    * vanishes from one side and appears on the other. */
   function liftObjects(grid, amount, moving) {
-    // The glow colour is the place that is moving: purple for a
-    // hundred, blue for a ten or more, orange for a one — the same
-    // colours as the digits, so the flight and the numbers teach the
-    // same thing. Strategic amounts (5, 7, 20, 35…) have no single
-    // place colour, so they take the >= 10 blue.
-    var glow = amount >= 100 ? 'glow-hun' : amount >= 10 ? 'glow-ten' : 'glow-one';
+    var glow = glowClassFor(amount);
     var byId = new Map($all('.obj', grid).map(function (n) { return [Number(n.dataset.id), n]; }));
     var picked = moving.map(function (id) { return byId.get(id); }).filter(Boolean);
     if (!picked.length) return null;
@@ -1338,9 +1555,10 @@
    * loop: control points circle the button once (entry angle ->
    * entry angle + 360), entered from the source side and left toward
    * the destination. Tens arc higher on the approach than ones. The
-   * whole spline runs 1300ms (180ms with reduced motion), after the
-   * 260ms telegraph. The button's burst fires as the group reaches
-   * the loop, at the loop's arclength fraction of the path. */
+   * spline is a budget by move size (PHASES): tens run the looped
+   * spline, hundreds the full spline, after the telegraph delay. The
+   * button's burst fires as the group reaches the loop, at the loop's
+   * arclength fraction of the path. */
   function loopRadius(waypointRect) {
     var cx = waypointRect.left + waypointRect.width / 2;
     var cy = waypointRect.top + waypointRect.height / 2;
@@ -1409,18 +1627,19 @@
 
   /* One continuous spline flight: a single WAAPI animation along the
    * sampled path, at full size and full opacity throughout. Returns
-   * { finished, loopDelay, duration } — loopDelay is when the group
-   * reaches the loop, so the caller can fire the button's burst
-   * then. The wrapper is left in place (still holding its final
-   * transform) so the caller can land the real objects from exactly
-   * where the flight left them. */
-  function flySpline(wrapper, start, waypointRect, dest, amount) {
+   * { finished, loopDelay, duration, delay, anim } — loopDelay is when
+   * the group reaches the loop, so the caller can fire the button's
+   * burst then; anim is the flight the roll is slaved to. The wrapper
+   * is left in place (still holding its final transform) so the caller
+   * can land the real objects from exactly where the flight left them. */
+  function flySpline(wrapper, start, waypointRect, dest, amount, variant) {
     var path = buildSplinePath(start, waypointRect, dest, amount);
-    var dur = reducedMotion() ? 180 : 1300;
-    var delay = 260; // the telegraph: the group glows in place first
+    var table = variant || PHASES.normal;
+    var dur = flightDurationFor(amount, table);
+    var delay = table.telegraph; // the telegraph: the group glows in place first
     if (!wrapper || !wrapper.animate) {
       if (wrapper) wrapper.remove();
-      return { finished: Promise.resolve(), loopDelay: 0, duration: dur };
+      return { finished: Promise.resolve(), loopDelay: 0, duration: dur, delay: delay, anim: null };
     }
     var frames = path.samples.map(function (p) {
       return {
@@ -1429,27 +1648,30 @@
       };
     });
     var anim = wrapper.animate(frames, { duration: dur, delay: delay, easing: 'linear', fill: 'forwards' });
-    return { finished: anim.finished.catch(function () {}), loopDelay: delay + path.loopFraction * dur, duration: dur };
+    return { finished: anim.finished.catch(function () {}), loopDelay: delay + path.loopFraction * dur, duration: dur, delay: delay, anim: anim };
   }
 
-  /* A straight flight for auto moves: one short arc from the source
-   * slots to the destination slots, no button loop, no telegraph
-   * delay — quick (200ms, 120ms reduced motion) but still a visible
-   * journey at full size and full opacity, landing exactly on the
-   * slots like the spline does. */
-  function flyDirect(wrapper, start, dest, amount) {
-    var dur = reducedMotion() ? 100 : 150;
+  /* A straight flight: one short arc from the source slots to the
+   * destination slots, no button loop — the ones-move flight (a 1-move
+   * never pays the loop toll) and the auto-move flight alike. Still a
+   * visible journey at full size and full opacity, landing exactly on
+   * the slots like the spline does, after the telegraph delay (120 ms
+   * restored in auto, so the highlight is seen before the flight). */
+  function flyDirect(wrapper, start, dest, amount, variant) {
+    var table = variant || PHASES.normal;
+    var dur = table.direct;
+    var delay = table.telegraph;
     if (!wrapper || !wrapper.animate) {
       if (wrapper) wrapper.remove();
-      return { finished: Promise.resolve() };
+      return { finished: Promise.resolve(), duration: dur, delay: delay, anim: null };
     }
     var mid = [(start[0] + dest[0]) / 2, Math.min(start[1], dest[1]) - 48];
     var anim = wrapper.animate([
       { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
       { transform: 'translate(' + (mid[0] - start[0]) + 'px,' + (mid[1] - start[1]) + 'px) scale(1.03)', opacity: 1, offset: 0.5 },
       { transform: 'translate(' + (dest[0] - start[0]) + 'px,' + (dest[1] - start[1]) + 'px) scale(1)', opacity: 1 }
-    ], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
-    return { finished: anim.finished.catch(function () {}) };
+    ], { duration: dur, delay: delay, easing: 'ease-in-out', fill: 'forwards' });
+    return { finished: anim.finished.catch(function () {}), duration: dur, delay: delay, anim: anim };
   }
 
   /* A few sparkles trail behind a flying group, so the flight reads as
@@ -1547,14 +1769,43 @@
     if (unlockRefused) resetUnlock(); // a fresh tap retries the unlock
     unlockAudio(); // start the gesture unlock now; narration awaits it
     warmClips();
+    clearRmHold(); // a new tap ends the previous reduced-motion static highlight
     var moveToken = ++flightToken;
     if (btn) btn.setAttribute('data-flight-target','');
     setPhase('moving');
+    // One timeline per variant (DECISION.md): the reduced-motion
+    // variant is a distinct no-motion timeline, selected here at
+    // construction — not a speed-up.
+    var variant = phaseVariant(auto);
+    var rm = variant === PHASES.reduced;
     var srcSide = solution.sourceSide, dstSide = solution.destSide;
     var srcGrid = srcSide === 'left' ? leftGrid : rightGrid;
     var dstGrid = dstSide === 'left' ? leftGrid : rightGrid;
     var dstSideEl = dstSide === 'left' ? leftSide : rightSide;
     var moving = window.AdditionLayout.movingIds(solution, stepIndex);
+    var prevState = solution.states[stepIndex];
+    var nextState = solution.states[stepIndex + 1];
+    // Regroup, pre-computed pre-flight from the already-written next
+    // state — not the post-landing digit check. A ones-group move whose
+    // destination lands exactly on a multiple of 10 composes a ten at
+    // the forming location, so the flight, the ring and the preview all
+    // need to know before anything moves. This is the bridging
+    // definition (origin/main): any ones-group move (1, 4, …) landing
+    // on a multiple of 10 — not just a move of 1 — e.g. 36 -> 40.
+    // A whole-ten move never counts: it moves an intact ten, it does
+    // not form one. Equivalent to the old post-landing check, with
+    // nextState in place of the post-increment state.
+    var regroup = amount % 10 !== 0 && nextState[dstSide] % 10 === 0 && nextState[dstSide] > 0;
+    var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
+    var targetRect = destSlotsRect(dstGrid, nextPlan[dstSide], moving);
+    // On a regroup move the completing one arrives AS a one: its flight
+    // ends in the next free ones square, so the ten ones group in the
+    // ones row during the hold and compose into a ten only then.
+    var flightRect = regroup ? onesSlotRect(dstGrid) : targetRect;
+    var glow = glowClassFor(amount);
+    var ring = null;
+    var roll = null;
+    var rmHold = null;
     // No announcement of the amount: the moving objects just light up in
     // place for a beat (the telegraph), then fly over. The counting
     // afterwards still names the new totals, tens then ones.
@@ -1563,45 +1814,78 @@
       moving.forEach(function (id) { var n = srcById.get(id); if (n) n.classList.add('speaking'); });
       // The trigger lights up too — the tapped button.
       if (btn) btn.classList.add('speaking');
-      var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
-      var targetRect = destSlotsRect(dstGrid, nextPlan[dstSide], moving);
       var wrap = liftObjects(srcGrid, amount, moving);
+      if (!rm) {
+        // Destination ring at t = 0, over the already-computed slots —
+        // the forming ten's ones-row slots on a regroup move, in the
+        // distinct regroup style. Removed after the landing FLIP.
+        ring = showDestRing(regroup ? onesRowRect(dstGrid) : targetRect, regroup, glow);
+        // One non-countable pulse, button -> source objects, inside the
+        // telegraph window. Skipped for 1-moves (button glow + object
+        // glow is causality enough) and for auto-demo (no button tapped).
+        if (btn && amount !== 1) {
+          var wr0 = wrap ? wrap.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+          showSignal(btn, btn.getBoundingClientRect(), wr0, glow, variant);
+        }
+      }
       // The survivors make room while the group flies: the
-      // destination's rows slide down to open the top row (or, for a
-      // regrouping one, the ones rise to form the new ten), and the
+      // destination's rows slide down to open the top row, and the
       // source's survivors close up. The moving objects are in the
-      // wrapper, so the preview lays out only the survivors.
-      layoutPools(true, stepIndex + 1);
-      // One continuous spline: source slots -> loop around the tapped
-      // button -> destination slots, a single animation at full size.
-      // The button is the loop WAYPOINT only: the flight ends in the
-      // destination panel, never at the button.
+      // wrapper, so the preview lays out only the survivors. On a
+      // regroup move the preview is SKIPPED: it would pre-form the ten
+      // while the completing one is still flying — the ten does not
+      // close until the one arrives. In reduced motion the preview is
+      // an instant layout, never a FLIP.
+      if (!regroup) layoutPools(!rm, stepIndex + 1);
+      // One continuous spline for a ten or more (the loop is the fun),
+      // a short direct arc for ones (a 1-move never pays the loop
+      // toll); auto moves always fly straight. The button is the loop
+      // WAYPOINT only: the flight ends in the destination panel, never
+      // at the button.
       var wr = wrap ? wrap.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
       var start = [wr.left + wr.width / 2, wr.top + wr.height / 2];
-      var dest = [targetRect.left + targetRect.width / 2, targetRect.top + targetRect.height / 2];
-      // An auto move skips the button loop and flies straight to its
-      // slots instead — the loop is the fun, the straight flight is
-      // the maths, and the auto-completion is about the maths. An
-      // auto-played move flies to the panel gap's midpoint as its
-      // burst point, not to a button.
-      var flight = auto ? flyDirect(wrap, start, dest, amount)
-        : flySpline(wrap, start, btn.getBoundingClientRect(), dest, amount);
-      whooshSound();
-      if (amount >= 10) trailSparkles([wrap]);
+      var dest = [flightRect.left + flightRect.width / 2, flightRect.top + flightRect.height / 2];
+      var useSpline = !rm && !auto && amount >= 10;
+      var flight;
+      if (rm) {
+        // Reduced motion: no flight at all — the objects swap straight
+        // to their end state at landing, and the counts are set in one
+        // write. Bursts, sparkles and shake are suppressed below.
+        flight = { finished: Promise.resolve(), loopDelay: 0, duration: 0, delay: 0, anim: null };
+      } else if (useSpline) {
+        flight = flySpline(wrap, start, btn.getBoundingClientRect(), dest, amount, variant);
+      } else {
+        flight = flyDirect(wrap, start, dest, amount, variant);
+      }
+      if (!rm) whooshSound();
+      if (!rm && amount >= 10) trailSparkles([wrap]);
       var status = $('#progress-status');
       if (status) status.textContent = auto ? 'Finishing the rest — watch!' : 'Watch them move over…';
+      // The roll runs during the flight, slaved to the flight clock:
+      // the source rolls down while the destination rolls up, same
+      // unit, same beat. On a regroup move it holds the final step
+      // back — the digits change together only at the composition beat.
+      if (!rm) {
+        roll = startRoll({
+          srcSide: srcSide, srcFrom: prevState[srcSide], srcTo: nextState[srcSide],
+          dstSide: dstSide, dstFrom: prevState[dstSide], dstTo: nextState[dstSide],
+          anim: flight.anim, delay: flight.delay || 0, duration: flight.duration,
+          holdFinal: regroup
+        });
+      }
       // The burst fires as the group reaches the loop — mid-flight, not
       // before it and not after it. Guarded by the move token: a newer
-      // move cancels a stale burst. (Auto moves have no button loop,
-      // so there is no burst to time — the arrival burst below is the
-      // only one.)
-      if (!auto) setTimeout(function () {
+      // move cancels a stale burst. The loop's companion only: a direct
+      // arc (or auto) has no loop, so no waypoint burst — one burst per
+      // focal event, at arrival.
+      if (useSpline) setTimeout(function () {
         if (moveToken !== flightToken) return;
         waypointBurst(btn, amount);
         if (amount >= 10) boomSound(); else popSound();
         vibrate(amount);
       }, flight.loopDelay);
       await flight.finished;
+      if (roll) roll.stop();
       // The real objects arrive: move them into the destination pool.
       // Read their flight-end positions first — the wrapper still holds
       // its final transform — so the reflow below animates each object
@@ -1629,36 +1913,61 @@
       if (wrap) wrap.remove();
       stepIndex++;
       var st = solution.states[stepIndex];
-      /* A new ten has just completed when a ones-group move lands the
-       * destination exactly on a multiple of 10 — the same landing
-       * the regrouping caption names in sayCounts. (For a move of 1
-       * this is exactly the old tens-digit-change test; for a
-       * strategic group of 4 it is 36 -> 40.) A whole-ten move never
-       * counts: it moves an intact ten, it does not form one. */
-      var regroup = amount % 10 !== 0 && st[dstSide] % 10 === 0 && st[dstSide] > 0;
+      // regroup was pre-computed pre-flight (bridging definition) —
+      // no post-landing recomputation here.
+      // The reduced-motion static highlight is the moved objects plus
+      // the destination number, held until the next tap (applied in
+      // the finally, after the narration's clearEmphasis).
+      rmHold = { nodes: arrived, num: dstSide === 'left' ? leftNum : rightNum };
       var cx = targetRect.left + targetRect.width / 2;
       var cy = targetRect.top + targetRect.height / 2;
-      if (regroup || amount >= 100) {
-        // A new ten has just completed, or a hundred has just moved:
-        // a double burst, a boom, and a little shake of the whole
-        // page — the biggest arrival in the game, celebrated.
-        burstAt(dstSideEl, cx, cy, ['💥', '✨', '⭐', '💥']);
-        setTimeout(function () { burstAt(dstSideEl, cx, cy, ['💥', '✨', '⭐']); }, 130);
-        var page = document.querySelector('.page');
-        if (page) { page.classList.add('shake'); setTimeout(function () { page.classList.remove('shake'); }, 350); }
-        boomSound();
-      } else if (amount >= 10) {
-        burstAt(dstSideEl, cx, cy, ['✨', '⭐', '💛']);
-        popSound();
+      if (regroup) {
+        // Composition beat: the ten ones are grouped in the ones row —
+        // hold, then the digits tick together with the composition and
+        // the ten consolidates into its row. No second motion pass on
+        // the regrouped objects after this FLIP. (A zero hold — the
+        // reduced-motion variant — skips the sleep entirely, so the
+        // swap stays synchronous.)
+        if (variant.regroupHold > 0) await sleep(variant.regroupHold);
+        renderSide('left', st.left, true); renderSide('right', st.right, true);
+        emphasizeTensDigit(dstSide);
+        await layoutPools(!rm, undefined, variant.settle);
+        if (!rm) {
+          // A new ten has just completed: a double burst, a boom, and
+          // a little shake of the whole page — the biggest arrival in
+          // the game, celebrated at the new ten's row.
+          burstAt(dstSideEl, cx, cy, ['💥', '✨', '⭐', '💥']);
+          setTimeout(function () { burstAt(dstSideEl, cx, cy, ['💥', '✨', '⭐']); }, 130);
+          var page = document.querySelector('.page');
+          if (page) { page.classList.add('shake'); setTimeout(function () { page.classList.remove('shake'); }, 350); }
+          boomSound();
+        }
       } else {
-        burstAt(dstSideEl, cx, cy, ['✨', '💛']);
-        popSound();
+        if (!rm) {
+          if (amount >= 100) {
+            // A hundred has just moved: a double burst, a boom, and a
+            // little shake of the whole page — the biggest arrival in
+            // the game, celebrated.
+            burstAt(dstSideEl, cx, cy, ['💥', '✨', '⭐', '💥']);
+            setTimeout(function () { burstAt(dstSideEl, cx, cy, ['💥', '✨', '⭐']); }, 130);
+            var page2 = document.querySelector('.page');
+            if (page2) { page2.classList.add('shake'); setTimeout(function () { page2.classList.remove('shake'); }, 350); }
+            boomSound();
+          } else if (amount >= 10) {
+            burstAt(dstSideEl, cx, cy, ['✨', '⭐', '💛']);
+            popSound();
+          } else {
+            burstAt(dstSideEl, cx, cy, ['✨', '💛']);
+            popSound();
+          }
+        }
+        renderSide('left', st.left, true); renderSide('right', st.right, true);
+        // Settle everything into its final slots: the arrivals animate
+        // the last short step from where the flight left them, and any
+        // survivors the preview did not already move reflow now.
+        await layoutPools(!rm, undefined, variant.settle);
       }
-      renderSide('left', st.left, true); renderSide('right', st.right, true);
-      // Settle everything into its final slots: the arrivals animate
-      // the last short step from where the flight left them, and any
-      // survivors the preview did not already move reflow now.
-      await layoutPools(true);
+      if (ring) { ring.remove(); ring = null; }
       renderMoved();
       // The history records the exact sequence played, in order —
       // child, auto and demo moves alike, never a canonical path.
@@ -1678,8 +1987,11 @@
         if (predictionLocked) { predictionLocked = false; updatePredictionControl(); }
       }
     } finally {
+      if (roll) roll.stop();
+      if (ring) { ring.remove(); ring = null; }
       if (btn) btn.removeAttribute('data-flight-target');
       clearEmphasis();
+      if (rm && rmHold) applyRmHold(rmHold);
       setPhase(solved ? 'complete' : 'ready');
     }
   }
@@ -2460,6 +2772,7 @@
     superMode = false;
     superHidden = false;
     superWrong = 0;
+    clearRmHold(); // a new problem drops the reduced-motion static highlight
     hideTreasureChest(true);
     stopSpeech();
     // A new problem is a clean slate for prediction too: no remembered
@@ -2758,9 +3071,14 @@
 
   /* Test hook: the rendered suite unit-tests the spline builder
    * directly (same geometry for a ten and a one, arc and loop), and
-   * reads the recorded flight animations for the live path. */
+   * reads the recorded flight animations for the live path. It also
+   * unit-tests the pure place-digit roll (rollDigits), reads the
+   * per-variant phase table (phases) and checks the destination ring
+   * against the same rect the game computes (destSlotsRect). startRoll
+   * is exposed so the suite can drive the roll's rAF loop against a
+   * fake flight clock and pin the telegraph subtraction. */
   if (typeof window !== 'undefined') {
-    window.AdditionQuestSpline = { buildSplinePath: buildSplinePath, loopRadius: loopRadius };
+    window.AdditionQuestSpline = { buildSplinePath: buildSplinePath, loopRadius: loopRadius, rollDigits: rollDigits, startRoll: startRoll, phases: PHASES, destSlotsRect: destSlotsRect };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

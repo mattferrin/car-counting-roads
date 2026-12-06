@@ -228,10 +228,13 @@
       <p class="total-badge" id="total-badge">Total stays the same</p>
     <p class="moved" id="moved-tally" hidden></p>
     <p id="progress-status" role="status"></p>
+    </div>
 
+    <!-- Captions are visible by design (sound-off carries the words):
+         they must NOT live inside .game-announcements, which is clipped
+         to 1px for screen readers only. -->
     <div class="caption-bar" id="captions" aria-live="polite">
       <p class="line note">Tap a place on the map to move!</p>
-    </div>
     </div>
   </main>
 

@@ -153,6 +153,22 @@ body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 1
 .flying.glow-one { box-shadow: 0 0 0 3px var(--ones), 0 0 22px rgba(232, 113, 10, .55); }
 .flying.glow-hun { box-shadow: 0 0 0 3px var(--huns), 0 0 22px rgba(124, 77, 255, .55); }
 
+/* Animation redesign (DECISION.md 2026-12-06): the anticipation signal
+ * and the destination ring. Both are body-level divs, disjoint from
+ * FLIP DOM and from .obj, so they can never disturb counts or settles.
+ * The signal is ONE non-countable glow pulse travelling button ->
+ * picked objects (a single WAAPI transform on this div, never one
+ * animation per object); its colour is the moving place, same mapping
+ * as the flight glow. The dest-ring marks the meeting point — the gap
+ * midpoint between the panels — with a brief glow; .static is the
+ * reduced-motion variant, a steady outline held until the next tap. */
+.signal { position: fixed; z-index: 61; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff 0%, #ffe9a8 45%, rgba(255, 191, 71, 0) 75%); box-shadow: 0 0 16px rgba(255, 191, 71, .9); }
+.signal.glow-ten { background: radial-gradient(circle, #fff 0%, #bcd8ff 45%, rgba(22, 104, 214, 0) 75%); box-shadow: 0 0 16px rgba(22, 104, 214, .8); }
+.signal.glow-one { background: radial-gradient(circle, #fff 0%, #ffd2a8 45%, rgba(232, 113, 10, 0) 75%); box-shadow: 0 0 16px rgba(232, 113, 10, .8); }
+.signal.glow-hun { background: radial-gradient(circle, #fff 0%, #d9c8ff 45%, rgba(124, 77, 255, 0) 75%); box-shadow: 0 0 16px rgba(124, 77, 255, .8); }
+.dest-ring { position: fixed; z-index: 59; pointer-events: none; border: 3px dashed #ffbf47; border-radius: 12px; box-shadow: 0 0 18px rgba(255, 191, 71, .65), inset 0 0 12px rgba(255, 191, 71, .35); }
+.dest-ring.static { border-style: solid; border-color: var(--tens); box-shadow: 0 0 0 2px rgba(22, 104, 214, .25); }
+
 /* ---- One centered choice row, directly under the equation card ----
  * One row, 1–4 identical rectangular buttons on one baseline, above
  * the panels (UX-REVIEW §d). The row keeps a fixed 96px height at
@@ -309,12 +325,21 @@ body[data-audio="loading"] .choice-row { display: none; }
 @keyframes drift { 0%, 100% { transform: translateY(0) translateX(0); } 50% { transform: translateY(-9px) translateX(6px); } }
 @keyframes nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 @keyframes digit-flash { 0% { background: #fff1a8; border-radius: 8px; } 100% { background: transparent; } }
+/* Tens-boundary snap: the tens digit changes together with the ones,
+ * so it gets its own flash on top of the whole-number one. */
+.bignum .d-tens.changed { animation: digit-flash .8s ease; }
 @keyframes answer-pop { 0% { transform: scale(.4); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
 @keyframes star-fall { 0% { transform: translateY(-20px) scale(.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(46vh) scale(1.15) rotate(140deg); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .equation .q.predictable::after { animation: none; }
+  /* Belt and braces: the redesign's overlays never animate in the
+   * reduced-motion variant (the JS variant never creates them
+   * animated), and the static meeting-point marker stays a steady
+   * outline with no pulse. */
+  .signal, .dest-ring { animation: none !important; }
+  .dest-ring.static { animation: none !important; }
 }
 /* Shared, unboxed ten-column pools. No reconstruction between moves. */
 .grid { display: block; position: relative; min-height: 30px; }

@@ -12,12 +12,12 @@ const {JSDOM} = require('jsdom');
 const path = require('node:path');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
-function boot(query) {
+function boot(query, reduced) {
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'cancellation-quest.html'), 'utf8'),
     { url: `https://example.org/?${query}`, runScripts: 'outside-only' });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
   Object.defineProperty(w.document, 'readyState', { value: 'complete' });
-  w.matchMedia = () => ({ matches: true });
+  w.matchMedia = () => ({ matches: !!reduced });
   w.HTMLElement.prototype.animate = function () {
     const rec = { el: this };
     rec.finished = new Promise(function (res) { rec.resolve = res; });
@@ -45,6 +45,18 @@ async function settle(t) {
   }
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
+}
+// Advance a move until its narration starts speaking: resolve the
+// flight, the paired hold and the settle in turn (each is a recorded
+// animation the test resolves), then the first spoken fragment is
+// pending. Returns it.
+async function advanceUntilSpeech(t) {
+  for (let i = 0; i < 30; i++) {
+    await flush();
+    if (t.pending[0]) return t.pending[0];
+    resolveAnims(t);
+  }
+  return t.pending[0];
 }
 // Fire the next spoken fragment and return its words.
 function fireNext(t) {
@@ -76,10 +88,7 @@ async function playMove(t) {
   await settle(t);
   let d = t.w.document;
   d.querySelector('.choice-btn').click();
-  await flush();
-  assert.equal(d.body.dataset.phase, 'moving');
-  resolveAnims(t, r => r.el.classList.contains('flying'));
-  await flush(); resolveAnims(t); await flush(); // survivors slide up, counts start
+  await advanceUntilSpeech(t);
   assert.equal(t.pending[0] && t.pending[0].text, 'six tens');
   assert(d.querySelector('#left-num .d-tens.speaking'), 'six-tens digit glows');
   assert.equal(speakingObjs(t, 'left'), 60, '"six tens" glows 60 blue cars');
@@ -102,10 +111,7 @@ async function playMove(t) {
   d = t.w.document;
   for (let i = 0; i < 4; i++) await playMove(t);
   d.querySelector('.choice-btn').click(); // fifth one-move solves it
-  await flush();
-  resolveAnims(t, r => r.el.classList.contains('flying'));
-  await flush(); resolveAnims(t); await flush(); // flyer to the "?" spot
-  resolveAnims(t); await flush();
+  await advanceUntilSpeech(t);
   assert.equal(t.pending[0] && t.pending[0].text, 'The answer is');
   assert(d.querySelector('#eq-q.speaking'), 'whole answer glows first');
   assert.equal(d.querySelectorAll('#eq-q .speaking').length, 0, 'no single digit glows yet');
@@ -118,6 +124,77 @@ async function playMove(t) {
   fireNext(t); await settle(t);
   assert.equal(d.querySelector('#eq-q').textContent, '4');
   assert.equal(d.body.dataset.phase, 'complete');
+  checks++;
+  t.close();
+
+  // 2b. Place-digit roll (pure function): a ten-move steps the tens
+  // digit once with ones frozen; a hundred-move steps hundreds once;
+  // a tens boundary holds for the decomposition beat, then both
+  // digits change together; both sides roll together, same unit,
+  // same beat.
+  t = boot('a=78&b=35');
+  await settle(t);
+  const hook = t.w.CancellationQuestAnimation;
+  assert(hook, 'animation test hook is exposed');
+  const roll = (from, to, p) => {
+    const r = hook.rollDigits(from, to, p);
+    return [r.hundreds, r.tens, r.ones]; // plain Node array, not a jsdom-realm object
+  };
+  assert.deepEqual(roll(78, 68, 0.25), [0, 7, 8], 'ten-move: tens not yet stepped');
+  assert.deepEqual(roll(78, 68, 0.5), [0, 6, 8], 'ten-move: tens steps once, ones frozen');
+  assert.deepEqual(roll(78, 68, 0.9), [0, 6, 8]);
+  assert.deepEqual(roll(100, 0, 0.25), [1, 0, 0], 'hundred-move: hundreds not yet stepped');
+  assert.deepEqual(roll(100, 0, 0.5), [0, 0, 0], 'hundred-move: hundreds steps once');
+  assert.deepEqual(roll(70, 69, 0.5), [0, 7, 0], '70->69: roll stops for the decomposition beat');
+  assert.deepEqual(roll(70, 69, 0.99), [0, 7, 0]);
+  assert.deepEqual(roll(70, 69, 1), [0, 6, 9], '70->69: tens and ones change together at the snap');
+  assert.equal(hook.isBoundaryMove(70, 69, 1), true, '70->69 is a boundary move');
+  assert.equal(hook.isBoundaryMove(78, 68, 10), false, 'a pure ten-move is not a boundary');
+  assert.deepEqual(roll(100, 99, 0.5), [1, 0, 0], '100->99: boundary holds at 100');
+  assert.deepEqual(roll(100, 99, 1), [0, 9, 9]);
+  assert.deepEqual(roll(52, 47, 0.2), [0, 5, 1], 'ones roll down before the wrap');
+  assert.deepEqual(roll(52, 47, 0.5), [0, 4, 9], 'ones wrap through 0, tens ticks at the wrap');
+  assert.deepEqual(roll(52, 47, 0.9), [0, 4, 7]);
+  assert.deepEqual(roll(84, 57, 0.15), [0, 7, 4], 'multi-unit: tens step first');
+  assert.deepEqual(roll(84, 57, 0.5), [0, 6, 1], 'multi-unit: then ones step');
+  assert.deepEqual(roll(78, 68, 0.5), [0, 6, 8], 'both sides: left steps at 0.5');
+  assert.deepEqual(roll(35, 25, 0.5), [0, 2, 5], 'both sides: right steps at the same progress');
+  assert.deepEqual(roll(78, 68, 0.25), [0, 7, 8], 'both sides: neither steps at 0.25');
+  assert.deepEqual(roll(35, 25, 0.25), [0, 3, 5]);
+  checks++;
+  t.close();
+
+  // 2c. The boundary roll holds at `from` through the flight's last
+  //     tick: on a boundary move (70 -> 69) the rAF loop must NOT
+  //     write the final digits when the flight ends — they change
+  //     together only at the snap after the decomposition beat
+  //     (settle FLIP). Drive startRoll with synthetic timestamps.
+  t = boot('a=70&b=1');
+  await settle(t);
+  d = t.w.document;
+  const hookB = t.w.CancellationQuestAnimation;
+  assert(hookB.startRoll, 'startRoll exposed for tests');
+  const cbs = [];
+  t.w.requestAnimationFrame = fn => { cbs.push(fn); return cbs.length; };
+  t.w.cancelAnimationFrame = () => {};
+  const nums = () => [d.querySelector('#left-num').textContent, d.querySelector('#right-num').textContent];
+  const step = ts => { const fn = cbs.shift(); assert(fn, 'roll schedules a frame'); fn(ts); };
+  hookB.startRoll(70, 69, 1, 0, 260, 620, true);
+  step(1000); // first tick sets t0: progress 0
+  assert.deepEqual(nums(), ['70', '1'], 'boundary roll starts at from');
+  step(1000 + 260 + 310); // progress 0.5, mid-flight: the LEFT side holds
+  // (70 -> 69 is the boundary); the right side's plain 1 -> 0 ones
+  // step rolls as usual, so only the left value discriminates here.
+  assert.deepEqual(nums(), ['70', '0'], 'boundary roll holds the left side at from mid-flight');
+  step(1000 + 260 + 620); // progress 1: flight end — must NOT write 69
+  assert.deepEqual(nums(), ['70', '0'], 'boundary roll still holds the left side at from at flight end');
+  assert.equal(cbs.length, 0, 'boundary roll loop stops at flight end without writing final');
+  // Non-boundary control: the same last tick DOES land the final digits.
+  hookB.startRoll(78, 68, 35, 25, 260, 620, false);
+  step(2000);
+  assert.deepEqual(nums(), ['78', '35'], 'ordinary roll starts at from');
+  step(2000 + 260 + 620);
+  assert.deepEqual(nums(), ['68', '25'], 'ordinary roll lands the final digits at flight end');
   checks++;
   t.close();
 

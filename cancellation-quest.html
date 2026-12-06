@@ -228,10 +228,13 @@
       <p class="nextmove"><span class="chip" id="next-chip">Next: one ten from each side — tap the button!</span></p>
     <p id="progress-status" role="status"></p>
     <p class="cancelled" id="cancelled-tally" hidden></p>
+    </div>
 
+    <!-- Captions are visible by design (sound-off carries the words):
+         they must NOT live inside .game-announcements, which is clipped
+         to 1px for screen readers only. -->
     <div class="caption-bar" id="captions" aria-live="polite">
       <p class="line note">Tap the button to cancel from each side.</p>
-    </div>
     </div>
   </main>
 

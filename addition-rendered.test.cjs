@@ -23,16 +23,28 @@ const {assertNavigation}=require('./ui-contracts.cjs');
  *     the audit also asserts no `.movable` selector survives in the CSS
  *     and the choice-row nudge is still there, and no `.landmark`
  *     selector survives at all.
- *  4. Flight: ONE continuous spline — a single animation, sampled at
+ *  4. Flight: the spline is a budget by move size — a short direct arc
+ *     for ones (a 1-move never pays the loop toll), ONE continuous
+ *     looped spline for tens/hundreds (a single animation, sampled at
  *     equal arclength, from the source slots around the tapped choice
  *     button in a genuine loop and on into the destination slots at
- *     full size. No jumps between consecutive samples, the path passes
+ *     full size). No jumps between consecutive samples, the path passes
  *     all four sides of the button, and the arrivals keep their DOM
  *     identity in the destination grid. A ten arcs higher on the
  *     approach than a one. The button's neutral burst / shockwave fire
- *     as the group reaches the loop, and the button booms. The button
- *     is the loop WAYPOINT only: the flight ends in the destination
- *     panel, never at the button.
+ *     as the group reaches the loop, and the button booms — the loop's
+ *     companion only, so direct arcs have no waypoint burst. The
+ *     button is the loop WAYPOINT only: the flight ends in the
+ *     destination panel, never at the button. Anticipation runs
+ *     concurrently inside the telegraph: one non-countable signal pulse
+ *     from the button to the source objects (never for 1-moves or
+ *     auto-demo) and a destination ring over the already-computed
+ *     slots (regroup style over the forming ten's ones-row slots).
+ *     Counts roll by place digit during the flight (rollDigits), and a
+ *     regroup is a visible composition event after landing — the
+ *     survivor preview never pre-forms the ten. Reduced motion is a
+ *     real no-motion variant: zero flight/signal animations, instant
+ *     swap, static highlight until the next tap.
  *  5. Choice-row layout: one centered row of identical rectangular
  *     buttons directly under the equation card and above the panels —
  *     badge only (numeral + grouped icons), no landmark pictures,
@@ -144,6 +156,28 @@ async function settle(t, errors) {
   await flush();
   assert(['ready','complete'].includes(t.w.document.body.dataset.phase));
 }
+/* Pump real time + speech until the game rests at the wanted phase —
+ * the auto path and the regroup hold have real sleeps (150ms
+ * inter-move beat, 200ms/120ms regroup hold) that settle()'s
+ * setImmediate loop cannot wait out. */
+async function driveTo(t, want, maxMs = 30000) {
+  const start = Date.now();
+  while (Date.now() - start < maxMs) {
+    await new Promise(r => setTimeout(r, 30));
+    const u = t.pending.shift();
+    if (u) u.onend();
+    await flush();
+    const phase = t.w.document.body.dataset.phase;
+    if (want ? phase === want : (phase === 'ready' || phase === 'complete')) return phase;
+  }
+  throw new Error('Quest failed to settle: ' + t.w.document.body.dataset.phase);
+}
+function guess(t, str) {
+  const d = t.w.document;
+  d.querySelector('#eq-q').click();
+  for (const ch of str) d.querySelector(`.keypad-key[data-digit="${ch}"]`).click();
+  d.querySelector('.keypad-key[data-digit="ok"]').click();
+}
 
 /* The counting path: move 1 (always offered) until the source is
  * empty. Addition has no guided mode left — every known level offers
@@ -237,6 +271,25 @@ function assertSpline(frames, cx, cy, end, what) {
   const last = pts[pts.length - 1];
   assert(Math.abs(last[0] - end[0]) < 1.5 && Math.abs(last[1] - end[1]) < 1.5,
     `${what}: spline ends in the destination slots (${last.map(v => v.toFixed(1))} vs ${end})`);
+}
+/* The ones-move direct arc: three keyframes, source -> lifted mid ->
+ * destination slots, at full size and never fading. In jsdom the
+ * wrapper starts at (0,0) — every rect is zero — so the first
+ * keyframe must be (0,0), like the spline. */
+function assertDirectArc(frames, end, what) {
+  assert.equal(frames.length, 3, `${what}: direct arc is 3 keyframes`);
+  assert(frames.every(f => f.opacity === 1), `${what}: direct arc never fades`);
+  const first = translateOf(frames[0]);
+  assert(Math.abs(first[0]) < 1.5 && Math.abs(first[1]) < 1.5, `${what}: direct arc starts at the source slots`);
+  const last = translateOf(frames[frames.length - 1]);
+  assert(Math.abs(last[0] - end[0]) < 1.5 && Math.abs(last[1] - end[1]) < 1.5,
+    `${what}: direct arc ends in the destination slots (${last.map(v => v.toFixed(1))} vs ${end})`);
+  // Start and end at full size (the mid keyframe lifts slightly, 1.03).
+  const scales = frames.map(f => {
+    const m = /scale\(([\d.]+)\)/.exec(f.transform || '');
+    return m ? parseFloat(m[1]) : 1;
+  });
+  assert(scales[0] === 1 && scales[scales.length - 1] === 1, `${what}: direct arc starts and ends at full size`);
 }
 /* The centre of the destination slots for move `step` (the layout
  * plan's slots, in the stubbed 250px-wide grid), so the spline's end
@@ -389,12 +442,29 @@ function flyingAnims(t) {
     // names the move, not a place.
     assert.equal(d.querySelector('#progress-status').textContent, 'Watch them move over…',
       'progress status reports the move while it flies');
+    // Anticipation, at t = 0 (checked before the flush lands the move):
+    // the destination ring over the already-computed slots.
+    const ringEl = d.querySelector('.dest-ring');
+    assert(ringEl, 'destination ring shown at t=0');
+    assert(!ringEl.classList.contains('regroup-ring'), 'ten-move ring is the plain destination style');
+    const expectedRing = t.w.AdditionQuestSpline.destSlotsRect(
+      d.querySelector('#right-grid'), Array.from(t.w.AdditionLayout.plan(sol, 1).right), tenIds);
+    assert.equal(parseFloat(ringEl.style.left), expectedRing.left, 'ring left equals destSlotsRect');
+    assert.equal(parseFloat(ringEl.style.top), expectedRing.top, 'ring top equals destSlotsRect');
+    assert.equal(parseFloat(ringEl.style.width), expectedRing.width, 'ring width equals destSlotsRect');
+    assert.equal(parseFloat(ringEl.style.height), expectedRing.height, 'ring height equals destSlotsRect');
     await flush();
     const flyAnims = flyingAnims(t);
     assert.equal(flyAnims.length, 1, 'ten-move: ONE flight animation, not three phases');
-    assert.equal(flyAnims[0].opts.duration, 1300, 'spline runs 1300ms');
+    assert.equal(flyAnims[0].opts.duration, 1000, 'spline runs on the tens budget (1000ms)');
     assert.equal(flyAnims[0].opts.delay, 260, '260ms telegraph before the spline');
     assert.equal(flyAnims[0].opts.easing, 'linear', 'steady speed along the spline');
+    // One non-countable signal pulse, button -> source objects.
+    const signalAnims = t.anims.filter(a => a.el.classList && a.el.classList.contains('signal'));
+    assert.equal(signalAnims.length, 1, 'ten-move: ONE signal animation, button -> source objects');
+    assert.equal(signalAnims[0].opts.duration, 220, 'signal travels in ~220ms');
+    assert.equal(signalAnims[0].kf.length, 2, 'signal is one straight path, not dots');
+    assert(signalAnims[0].kf.every(f => f.opacity === 1), 'signal never fades');
     // The button's centre is (87, 552) in the mocked iPhone-portrait
     // rect; the spline must loop it and end in the destination slots.
     assertSpline(flyAnims[0].kf, 87, 552, destCentre(t, sol, 0, 'right'), 'button ten-move spline');
@@ -406,6 +476,8 @@ function flyingAnims(t) {
     assert(d.querySelector('.page .shockwave'), 'button waypoint has a shockwave ring');
     assert(btn.classList.contains('boom'), 'button booms at the waypoint');
     await settle(t);
+    assert(!d.querySelector('.dest-ring'), 'destination ring removed after the landing FLIP');
+    assert(!d.querySelector('.signal'), 'signal removed after travelling');
     tenNodes.forEach(n => assert.equal(n.parentElement.id, 'right-grid',
       'button ten-move arrivals kept their identity'));
     assert.equal(+d.querySelector('#left-num').textContent, 25);
@@ -437,18 +509,231 @@ function flyingAnims(t) {
     await flush();
     const flyAnims = flyingAnims(t);
     assert.equal(flyAnims.length, 1, 'one-move: ONE flight animation');
-    assert.equal(flyAnims[0].opts.duration, 1300, 'one-move spline runs 1300ms');
-    // The button centre is (290, 650); the spline loops it and ends
-    // in the next free ones square.
-    assertSpline(flyAnims[0].kf, 290, 650, destCentre(t, counting, 0, 'left'), 'button one-move spline');
-    assert(await waitForBurst(t), 'button waypoint bursts mid-flight');
-    const bursts = Array.from(d.querySelectorAll('.page .burst'));
-    assert(bursts.some(s => s.textContent === '✨'), 'one-move loop burst is the small neutral set');
-    assert(!bursts.some(s => s.textContent === '💥'), 'one-move loop burst has no big smash');
+    assert.equal(flyAnims[0].opts.duration, 550, 'one-move flies a short direct arc (550ms), never the loop toll');
+    assert.equal(flyAnims[0].opts.delay, 260, '260ms telegraph before the direct arc');
+    // The direct arc is three keyframes, source -> lifted mid -> the
+    // next free ones square, at full size and never fading.
+    assertDirectArc(flyAnims[0].kf, destCentre(t, counting, 0, 'left'), 'button one-move direct arc');
+    // No loop, so no waypoint burst: the arrival burst is the one
+    // burst for this move, and no signal travels for a 1-move.
+    assert.equal(d.querySelectorAll('.page .burst').length, 0, 'one-move has no waypoint burst');
+    assert(d.querySelectorAll('.arrival-burst').length > 0, 'one-move arrival burst fires at the destination');
+    assert.equal(t.anims.filter(a => a.el.classList && a.el.classList.contains('signal')).length, 0,
+      'no signal animation on a 1-move');
     await settle(t);
     assert.equal(oneNode.parentElement.id, 'left-grid', 'button one-move arrival kept its identity');
     assert.equal(+d.querySelector('#left-num').textContent, 48);
     assert.equal(+d.querySelector('#right-num').textContent, 25);
+    checks++; t.close();
+  }
+  // rollDigits (pure) + phase table: the spline budget by move size.
+  {
+    const t = boot(47, 26), d = t.w.document;
+    await settle(t);
+    const S = t.w.AdditionQuestSpline;
+    const roll = S.rollDigits;
+    assert(roll, 'rollDigits exposed for tests');
+    // Ten-move: a single tens step, ones frozen.
+    assert.equal(roll(47, 57, 0), 47, 'ten-move roll starts at 47');
+    assert.equal(roll(47, 57, 0.25), 47, 'ten-move roll holds 47 before the tick');
+    assert.equal(roll(47, 57, 0.5), 57, 'ten-move roll ticks the tens once, mid-flight');
+    assert.equal(roll(47, 57, 1), 57, 'ten-move roll ends at 57');
+    // Ones-wrap at 69 -> 70: the roll shows 69 until the final step.
+    assert.equal(roll(69, 70, 0), 69, 'boundary roll starts at 69');
+    assert.equal(roll(69, 70, 0.49), 69, 'boundary roll holds 69 before the composition');
+    assert.equal(roll(69, 70, 1), 70, 'boundary roll ends at 70');
+    // Strategic 35: 3 tens steps + 5 ones steps, tens first, ones
+    // wrapping through 0 (79 -> 80 ticks the tens as part of the ones).
+    const path = [0, 1, 2, 3, 4, 5, 6, 7].map(i => roll(47, 82, (i + 0.5) / 8));
+    assert.deepEqual(path, [57, 67, 77, 78, 79, 80, 81, 82], '35-move rolls 3 tens then 5 ones, wrapping through 0');
+    // Source rolls down by the same unit: 26 -> 21 is five ones steps.
+    assert.deepEqual([0, 1, 2, 3, 4].map(i => roll(26, 21, (i + 0.5) / 5)), [25, 24, 23, 22, 21], 'source rolls down in ones');
+    // Phase table: the spline budget by move size, per variant.
+    const P = S.phases;
+    assert(P, 'phase table exposed for tests');
+    assert.equal(P.normal.direct, 550, 'ones fly a short direct arc (550ms)');
+    assert.equal(P.normal.splineTen, 1000, 'tens keep the looped spline (1000ms)');
+    assert.equal(P.normal.splineHundred, 1300, 'hundreds keep the full spline (1300ms)');
+    assert.equal(P.auto.direct, 400, 'auto flies direct at 400ms');
+    assert.equal(P.auto.telegraph, 120, 'auto telegraph restored to 120ms');
+    assert.equal(P.reduced.direct, 0, 'reduced motion has no flight');
+    assert.equal(P.reduced.signal, 0, 'reduced motion has no signal');
+    assert(P.normal.signal >= 180 && P.normal.regroupHold >= 120 && P.normal.rollStepMin >= 50,
+      'normal variant respects the legibility floors');
+    checks++; t.close();
+  }
+  // startRoll is slaved to the FLIGHT clock, not the telegraph: the
+  // WAAPI currentTime counts through the delay phase, so the delay
+  // must be subtracted — otherwise the roll leads the flight by the
+  // telegraph (260 ms manual / 120 ms auto) and shows numerals the
+  // objects have not reached yet. Drive the rAF loop by hand against
+  // a fake flight animation whose currentTime the test controls: a
+  // 35-move (3 tens + 5 ones, 8 steps) makes the lead visible.
+  {
+    const t = boot(35, 47, undefined, false), d = t.w.document;
+    await settle(t);
+    const S = t.w.AdditionQuestSpline;
+    assert(S.startRoll, 'startRoll exposed for tests');
+    const cbs = [];
+    t.w.requestAnimationFrame = fn => { cbs.push(fn); return cbs.length; };
+    t.w.cancelAnimationFrame = () => {};
+    const nums = () => [+d.querySelector('#left-num').textContent, +d.querySelector('#right-num').textContent];
+    const tick = () => { const fn = cbs.shift(); assert(fn, 'roll schedules a frame'); fn(0); };
+    const anim = { currentTime: 0 };
+    const roll = S.startRoll({
+      srcSide: 'left', srcFrom: 35, srcTo: 0,
+      dstSide: 'right', dstFrom: 47, dstTo: 82,
+      anim, delay: 260, duration: 1000, holdFinal: false
+    });
+    anim.currentTime = 130; tick(); // mid-telegraph: the group still glows in place
+    assert.deepEqual(nums(), [35, 47], 'roll holds at from during the telegraph delay');
+    anim.currentTime = 260; tick(); // telegraph just ended, flight starting
+    assert.deepEqual(nums(), [35, 47], 'roll still holds at from as the flight starts');
+    anim.currentTime = 510; tick(); // true flight progress 0.25: 2 of 8 steps done
+    assert.deepEqual(nums(), [15, 67], 'roll steps with the flight, not the telegraph');
+    anim.currentTime = 760; tick(); // true flight progress 0.5: 4 of 8 steps done
+    assert.deepEqual(nums(), [4, 78], 'roll is halfway at halfway through the flight');
+    roll.stop();
+    checks++; t.close();
+  }
+  // Hundred-move via the 100 choice button (100+100, source right):
+  // ONE looped spline on the hundreds budget, with the loop burst.
+  {
+    const t = boot(100, 100, undefined, false), d = t.w.document;
+    await settle(t);
+    const sol = E.solve(100, 100);
+    const btn = Array.from(d.querySelectorAll('.choice-btn')).find(b => b.dataset.choiceK === '100');
+    assert(btn, 'choice button for 100 renders');
+    btn.getBoundingClientRect = () => ({
+      left: 40, top: 500, width: 95, height: 104,
+      right: 135, bottom: 604, x: 40, y: 500, toJSON: () => ({}),
+    });
+    t.anims.length = 0;
+    btn.click();
+    await flush();
+    const flyAnims = flyingAnims(t);
+    assert.equal(flyAnims.length, 1, 'hundred-move: ONE flight animation');
+    assert.equal(flyAnims[0].opts.duration, 1300, 'spline runs on the hundreds budget (1300ms)');
+    assert.equal(flyAnims[0].opts.delay, 260, '260ms telegraph before the spline');
+    // The strategic rewrite plays 100, not the engine's first 10, so
+    // the expected slots come from the rewritten move/state.
+    const played = Object.assign({}, sol, {
+      moves: [100],
+      states: [{ left: 100, right: 100, moved: 0 }, { left: 200, right: 0, moved: 100 }]
+    });
+    assertSpline(flyAnims[0].kf, 87, 552, destCentre(t, played, 0, 'left'), 'button hundred-move spline');
+    assert(await waitForBurst(t), 'hundred-move waypoint bursts mid-flight');
+    await settle(t);
+    assert.equal(+d.querySelector('#left-num').textContent, 200);
+    assert.equal(+d.querySelector('#right-num').textContent, 0);
+    checks++; t.close();
+  }
+  // Regroup (69+4): the flag is pre-computed before the flight, so the
+  // ring is already in regroup style over the forming ten's ones-row
+  // slots and the survivor preview has NOT pre-formed the ten. The
+  // completing one flies to the ones row as a one, and the ten forms
+  // only after landing (post-move state only).
+  {
+    const t = boot(69, 4, undefined, false), d = t.w.document;
+    await settle(t);
+    const sol = E.solve(69, 4), L = t.w.AdditionLayout;
+    const counting = countingSol(sol);
+    const R = Math.floor(sol.total / 10) + 1;
+    const rowH = Math.max(22, 25 * 0.65 + 10);
+    const btn = d.querySelector('.choice-btn');
+    assert.equal(Number(btn.dataset.choiceK), 1, 'first choice button is the always-offered 1');
+    t.anims.length = 0;
+    btn.click();
+    const ring = d.querySelector('.dest-ring.regroup-ring');
+    assert(ring, 'regroup move shows the destination ring in regroup style at t=0');
+    assert.equal(parseFloat(ring.style.width), 250, 'regroup ring spans the ten ones-row slots');
+    assert.equal(parseFloat(ring.style.top), (R - 1) * rowH, 'regroup ring sits on the ones row');
+    assert.equal(parseFloat(ring.style.height), rowH - 8, 'regroup ring is one row tall');
+    // The nine destination ones are still in the ones row — the ten
+    // has not been pre-formed during the flight.
+    const onesBefore = Array.from(d.querySelectorAll('#left-grid .obj')).filter(n => Number(n.dataset.id) >= 60);
+    assert.equal(onesBefore.length, 9, 'nine destination ones before the regroup move');
+    onesBefore.forEach(n => assert.equal(+n.dataset.y, R - 1, 'survivor preview does not pre-form the ten'));
+    // No signal on a 1-move.
+    assert.equal(d.querySelectorAll('.signal').length, 0, 'no signal element on a 1-move');
+    assert.equal(t.anims.filter(a => a.el.classList && a.el.classList.contains('signal')).length, 0,
+      'no signal animation on a 1-move');
+    await flush();
+    // The completing one flies to the ones row as a one — the direct
+    // arc ends in the next free ones square, not the ten row.
+    const flyAnims = flyingAnims(t);
+    assert.equal(flyAnims.length, 1, 'regroup move: ONE flight animation');
+    assertDirectArc(flyAnims[0].kf, [9 * 25 + 12.5, (R - 1) * rowH + (rowH - 8) / 2], 'regroup one-move direct arc');
+    // The composition hold is real time (200ms); wait it out, then settle.
+    await new Promise(r => setTimeout(r, 350));
+    await settle(t);
+    assert(!d.querySelector('.dest-ring'), 'regroup ring removed after the landing FLIP');
+    assert.equal(+d.querySelector('#left-num').textContent, 70);
+    assert.equal(+d.querySelector('#right-num').textContent, 3);
+    // Post-move state only after landing: the ten ones — including the
+    // completing one, id 72 — sit in a ten row just above the ones row.
+    const tenRowNodes = Array.from(d.querySelectorAll('#left-grid .obj')).filter(n => +n.dataset.y === R - 2);
+    assert.equal(tenRowNodes.length, 10, 'the new ten sits in its row after landing');
+    assert(tenRowNodes.some(n => Number(n.dataset.id) === 72), 'the completing one is part of the new ten');
+    checks++; t.close();
+  }
+  // Reduced motion is a real no-motion variant: a move records zero
+  // flight/signal animations and still reaches the final state, with
+  // the moved objects and the destination number statically highlighted
+  // until the next tap.
+  {
+    const t = boot(47, 26, undefined, true), d = t.w.document;
+    await settle(t);
+    const btn = Array.from(d.querySelectorAll('.choice-btn')).find(b => b.dataset.choiceK === '3');
+    assert(btn, 'choice button for 3 renders in reduced motion');
+    t.anims.length = 0;
+    btn.click();
+    await settle(t);
+    const motionAnims = t.anims.filter(a => a.el.classList &&
+      (a.el.classList.contains('flying') || a.el.classList.contains('signal')));
+    assert.equal(motionAnims.length, 0, 'reduced motion records zero flight/signal animations');
+    assert.equal(d.querySelectorAll('.signal').length, 0, 'reduced motion creates no signal element');
+    assert.equal(d.querySelectorAll('.dest-ring').length, 0, 'reduced motion creates no destination ring');
+    assert.equal(+d.querySelector('#left-num').textContent, 50, 'reduced motion reaches the final count');
+    assert.equal(+d.querySelector('#right-num').textContent, 23);
+    assert.equal(d.querySelectorAll('#left-grid .obj').length, 50);
+    assert.equal(d.querySelectorAll('#right-grid .obj').length, 23);
+    // Static highlight: the three moved objects and the destination
+    // number hold .speaking until the next tap.
+    assert.equal(d.querySelectorAll('#left-grid .obj.speaking').length, 3,
+      'reduced motion statically highlights the moved objects');
+    assert(d.querySelector('#left-num').classList.contains('speaking'),
+      'reduced motion statically highlights the destination number');
+    // The next tap clears the hold and highlights the new moving set
+    // (lifted into the flying wrapper at this instant, so count
+    // document-wide, like the UI suite does).
+    const btn1 = d.querySelector('.choice-btn');
+    btn1.click();
+    assert.equal(d.querySelectorAll('#left-grid .obj.speaking').length, 0, 'next tap clears the old hold');
+    assert(!d.querySelector('#left-num').classList.contains('speaking'), 'next tap clears the destination highlight');
+    assert.equal(d.querySelectorAll('.obj.speaking').length, 1, 'next tap highlights the new moving set');
+    await settle(t);
+    checks++; t.close();
+  }
+  // Auto-demo (correct guess, 47+26): same beats, collapsed — direct
+  // flights at 400ms with the 120ms telegraph restored, and no
+  // button-origin signal anywhere (no button was tapped).
+  {
+    const t = boot(47, 26, undefined, false), d = t.w.document;
+    await settle(t);
+    t.anims.length = 0;
+    guess(t, '73');
+    await driveTo(t, 'complete');
+    assert.equal(d.querySelector('#eq-q').textContent, '73', 'the guessed answer ends up in the equation');
+    assert.equal(t.anims.filter(a => a.el.classList && a.el.classList.contains('signal')).length, 0,
+      'auto-demo creates no signal (no button tapped)');
+    assert.equal(d.querySelectorAll('.signal').length, 0, 'no signal element in auto-demo');
+    const flyAnims = flyingAnims(t);
+    assert(flyAnims.length >= 3, `auto-demo flies each remaining move (${flyAnims.length} flights)`);
+    assert(flyAnims.every(a => a.opts.duration === 400), 'auto flights run at 400ms');
+    assert(flyAnims.every(a => a.opts.delay === 120), 'auto telegraph restored to 120ms');
+    assert.equal(d.querySelectorAll('#left-grid .obj').length + d.querySelectorAll('#right-grid .obj').length, 73,
+      'objects conserved through auto-completion');
     checks++; t.close();
   }
   // Choice-row layout: one centered row of identical rectangular
@@ -512,5 +797,32 @@ function flyingAnims(t) {
       `same ${same[1]}px sits between smaller ${smaller[1]}px and bigger ${bigger[1]}px`);
     checks++;
   }
-  console.log(`Rendered: ${checks} cases passed; rendered counts == labelled counts at every state, ones bottom-anchored in both pools, no transform animation on .obj and no .movable left, one continuous spline flight per move (no jumps, genuine loop, neutral burst at the loop, flatter one-move arc), one centered choice row above the panels, status lines below the panels, banner placement, badge sizes.`);
+  // Captions are visible by design — sound-off carries the words — so
+  // the caption bar must NOT live inside .game-announcements, which
+  // storybook.css clips to 1px for screen readers only (a caption
+  // nested there renders nothing, whatever its own styles say).
+  {
+    const storybook = fs.readFileSync(path.join(__dirname, 'storybook.css'), 'utf8');
+    const wrapperRule = /\.game-announcements\s*\{[^}]*\}/.exec(storybook);
+    assert(wrapperRule && /clip:\s*rect\(0,\s*0,\s*0,\s*0\)/.test(wrapperRule[0]),
+      'test sanity: .game-announcements is the clipped sr-only wrapper');
+    const capRule = /\.caption-bar\s*\{[^}]*\}/.exec(CSS);
+    assert(capRule, '.caption-bar rule exists in addition-quest.css');
+    assert(/background:/.test(capRule[0]) && /min-height:/.test(capRule[0]),
+      'caption bar is styled visibly (card background, min-height)');
+    assert(!/display\s*:\s*none/.test(capRule[0]) && !/visibility\s*:\s*hidden/.test(capRule[0]),
+      'caption bar is not hidden by its own rule');
+    const t = boot(47, 26), d = t.w.document;
+    await settle(t);
+    const cap = d.querySelector('#captions');
+    assert(cap, 'caption bar exists');
+    assert(cap.classList.contains('caption-bar'), 'caption bar carries the visible .caption-bar styles');
+    assert(!cap.closest('.game-announcements'),
+      'caption bar lives OUTSIDE the clipped .game-announcements wrapper');
+    assert.equal(cap.getAttribute('aria-live'), 'polite', 'captions keep aria-live="polite"');
+    assert(d.querySelector('.game-announcements #total-badge'), 'total badge stays in the sr-only wrapper');
+    assert(d.querySelector('.game-announcements #progress-status'), 'progress status stays in the sr-only wrapper');
+    checks++; t.close();
+  }
+  console.log(`Rendered: ${checks} cases passed; rendered counts == labelled counts at every state, ones bottom-anchored in both pools, no transform animation on .obj and no .movable left, spline budget by move size (direct arc for ones, looped spline for tens/hundreds, neutral burst at the loop only), destination ring + one-pulse signal, place-digit roll, regroup as a composition event with no pre-formed ten, reduced-motion no-motion variant, one centered choice row above the panels, status lines below the panels, banner placement, badge sizes.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

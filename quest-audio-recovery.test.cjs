@@ -105,6 +105,29 @@ const READY = '⏳ Getting sound ready…';
 const RETRY = '🔇 Sound isn\'t playing — tap to retry';
 const MUTED = '🔇 Sound off — tap to turn on';
 
+/* Reduced-motion static hold (addition): exactly the moved objects
+ * plus the destination number keep .speaking — no waveform, no ring,
+ * no signal pulse — and every held object sits in the destination
+ * grid beside the held number. Returns the held object ids so the
+ * caller can prove the next tap replaces the hold instead of adding
+ * to it. */
+function assertAqRmHold(t, game) {
+  const d = t.d;
+  const speaking = [...d.querySelectorAll('.speaking')];
+  const heldObjs = speaking.filter(n => n.classList.contains('obj'));
+  const heldNums = speaking.filter(n => !n.classList.contains('obj'));
+  assert.equal(d.querySelectorAll('.voice-wave').length, 0, game + ': no waveform in the reduced-motion hold');
+  assert.equal(d.querySelectorAll('.dest-ring').length, 0, game + ': no destination ring in the reduced-motion hold');
+  assert.equal(d.querySelectorAll('.signal').length, 0, game + ': no signal pulse in reduced motion');
+  assert.equal(heldNums.length, 1, game + ': exactly the destination number holds besides the moved objects');
+  assert(heldNums[0].id === 'left-num' || heldNums[0].id === 'right-num', game + ': the held number is a side number');
+  const gridId = heldNums[0].id === 'left-num' ? '#left-grid' : '#right-grid';
+  assert(heldObjs.length > 0, game + ': the hold includes the moved objects');
+  assert(heldObjs.every(n => n.closest(gridId)), game + ': every held object sits in the destination grid');
+  assert.equal(speaking.length, heldObjs.length + 1, game + ': the hold is exactly the moved set plus the destination number');
+  return heldObjs.map(n => n.dataset.id);
+}
+
 /* (a) The core race, both Quests: resume() resolves asynchronously
  * after the tap, and the first-tap clip still plays — no speech
  * fallback, no stuck move. The toggle and the status follow the
@@ -152,8 +175,38 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
   t.starts[1].onended();
   await settle(t);
   assert.equal(d.querySelectorAll('.voice-wave').length, 0, game + ': no waveform left after the move');
-  assert.equal(d.querySelectorAll('.speaking').length, 0, game + ': no glow left after the move');
+  // Reduced motion holds the result statically until the next tap
+  // (DECISION.md) — no flight, no animated ring, no waveform. The
+  // hold is per game: cancellation marks the meeting point with one
+  // static dest-ring (the cancelled objects are gone, so no glow
+  // remains); addition keeps the moved objects plus the destination
+  // number glowing.
+  let firstHeld = null;
+  if (game === 'cancellation') {
+    assert.equal(d.querySelectorAll('.speaking').length, 0, game + ': no glow left after the move');
+    assert.equal(d.querySelectorAll('.dest-ring').length, 1, game + ': one destination marker left after the move');
+    assert(d.querySelector('.dest-ring.static'), game + ': the marker is the static reduced-motion ring');
+    assert.equal(d.querySelectorAll('.signal').length, 0, game + ': no signal pulse in reduced motion');
+  } else {
+    firstHeld = assertAqRmHold(t, game);
+  }
   assert.equal(d.body.dataset.phase, 'ready', game + ': move completes');
+  // The next tap ends the hold: a second move leaves exactly one
+  // static marker (cancellation) or a fresh hold of the new moved
+  // set — never the old hold plus the new one.
+  d.querySelector('.choice-btn').click();
+  await settle(t);
+  assert.equal(d.querySelectorAll('.voice-wave').length, 0, game + ': no waveform left after the second move');
+  if (game === 'cancellation') {
+    assert.equal(d.querySelectorAll('.speaking').length, 0, game + ': no glow left after the second move');
+    assert.equal(d.querySelectorAll('.dest-ring').length, 1, game + ': one destination marker left after the second move');
+    assert(d.querySelector('.dest-ring.static'), game + ': the second marker is the static reduced-motion ring');
+    assert.equal(d.querySelectorAll('.signal').length, 0, game + ': no signal pulse in reduced motion on the second move');
+  } else {
+    const secondHeld = assertAqRmHold(t, game);
+    assert(!secondHeld.some(id => firstHeld.includes(id)), game + ': the second hold keeps the new moved objects, not the first move\'s');
+  }
+  assert.equal(d.body.dataset.phase, 'ready', game + ': second move completes');
   t.close();
 }
 

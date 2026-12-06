@@ -1,11 +1,14 @@
 /* NODE_PATH=/tmp/cq-test-deps/node_modules node test/cancellation-flight.test.cjs
- * Flight-to-button tests: the matching objects highlight in place, then the
- * REAL objects lift off together — one whole group per side — and fly up
- * to the choice button the kid tapped, arriving together to burst there. Only
- * then do the survivors slide up together. jsdom gives every rect as zero,
- * so this proves grouping, identity, simultaneity and counts; the real
- * geometry (rows airborne together, heading for the button) needs the live
- * browser check after deploy.
+ * Flight-to-gap-midpoint tests (DECISION.md 2026-12-06): the matching
+ * objects highlight in place, then the REAL objects lift off together
+ * — one whole group per side — and fly to the gap midpoint between the
+ * panels (NOT the tapped button — the button's role ends at the tap),
+ * arriving together, full-size and never fading, to hold there as two
+ * visibly distinct groups and cancel together into the burst. Only
+ * then do the survivors slide up together. jsdom gives every rect as
+ * zero, so the boot stubs distinct rects (grids, button, objects) to
+ * pin the target geometry; the real geometry (rows airborne together,
+ * heading for the midpoint) needs the live browser check after deploy.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,20 +16,35 @@ const {JSDOM} = require('jsdom');
 const path = require('node:path');
 const E = require('./cancellation-engine');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function boot(a, b) {
+// Distinct live geometry, so the gap midpoint (250, 200) is
+// distinguishable from the tapped button's centre (440, 30).
+// `flyingRect` (optional) is the rect the flying wrappers report:
+// jsdom gives every rect as zero, so a hundred-scale group needs an
+// explicit tall rect to pin the scaled paired-hold offset.
+function boot(a, b, reduced, flyingRect) {
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'cancellation-quest.html'), 'utf8'),
     { url: `https://example.org/?a=${a}&b=${b}`, runScripts: 'outside-only' });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
   Object.defineProperty(w.document, 'readyState', { value: 'complete' });
-  w.matchMedia = () => ({ matches: true });
-  // Controllable animations: every animate() call records its element and
-  // waits until the test resolves it, so mid-flight state is observable.
-  w.HTMLElement.prototype.animate = function (keyframes) {
-    const rec = { el: this, keyframes };
+  w.matchMedia = () => ({ matches: !!reduced });
+  // Controllable animations: every animate() call records its element,
+  // keyframes and options, and waits until the test resolves it, so
+  // mid-flight state is observable.
+  w.HTMLElement.prototype.animate = function (keyframes, options) {
+    const rec = { el: this, keyframes, options: options || {} };
     rec.finished = new Promise(function (res) { rec.resolve = res; });
     anims.push(rec);
     return rec;
+  };
+  w.Element.prototype.getBoundingClientRect = function () {
+    if (this.id === 'left-grid') return { left: 0, top: 100, right: 200, bottom: 300, width: 200, height: 200 };
+    if (this.id === 'right-grid') return { left: 300, top: 100, right: 500, bottom: 300, width: 200, height: 200 };
+    if (this.classList && this.classList.contains('choice-btn')) return { left: 400, top: 10, right: 480, bottom: 50, width: 80, height: 40 };
+    if (this.classList && this.classList.contains('obj')) return { left: 10, top: 110, right: 30, bottom: 130, width: 20, height: 20 };
+    if (flyingRect && this.classList && this.classList.contains('flying')) return flyingRect;
+    return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
   };
   const timer = w.setTimeout.bind(w);
   w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
@@ -55,6 +73,7 @@ async function settle(t) {
 }
 const ids = (t, side) => [...t.w.document.querySelectorAll('#' + side + '-grid .obj')].map(n => Number(n.dataset.id));
 const flying = t => [...t.w.document.querySelectorAll('.flying')];
+const flightAnims = t => t.anims.filter(r => r.el.classList.contains('flying'));
 
 async function playOneMove(t, a, b, moveIndex) {
   const sol = E.solve(a, b);
@@ -67,6 +86,26 @@ async function playOneMove(t, a, b, moveIndex) {
   d.querySelector('.choice-btn').click();
   await flush(); drainSpeech(t); await flush();
   assert.equal(d.body.dataset.phase, 'moving');
+  // Anticipation beat: one non-countable signal pulse (never for
+  // 1-moves) and the destination ring at the gap midpoint.
+  const signalAnims = t.anims.filter(r => r.el.classList.contains('signal'));
+  if (amount > 1) {
+    assert(d.querySelector('.signal'), 'one signal pulse travels button -> objects');
+    assert.equal(signalAnims.length, 1, 'signal is ONE animation, not one per object');
+    assert.equal(signalAnims[0].keyframes.length, 2, 'signal is a straight path');
+    assert.equal(signalAnims[0].options.duration, 240, 'signal travels in 240 ms');
+    assert.equal(signalAnims[0].keyframes[1].transform, 'translate(-420px,90px) scale(1)',
+      'signal goes from the button centre (440, 30) to the picked centroid (20, 120)');
+  } else {
+    assert(!d.querySelector('.signal'), 'no signal for a 1-move');
+    assert.equal(signalAnims.length, 0, 'no signal animation for a 1-move');
+  }
+  const ring = d.querySelector('.dest-ring');
+  assert(ring, 'destination ring marks the meeting point');
+  assert.equal(ring.style.left, '230px', 'ring rect is the gap-midpoint rect (autoTargetRect)');
+  assert.equal(ring.style.top, '180px');
+  assert.equal(ring.style.width, '40px');
+  assert.equal(ring.style.height, '40px');
   // Both groups are airborne at the same time, carrying the real nodes.
   const wraps = flying(t);
   assert.equal(wraps.length, 2, 'one flying group per side');
@@ -76,18 +115,41 @@ async function playOneMove(t, a, b, moveIndex) {
     assert.deepEqual(nodes.map(n => Number(n.dataset.id)), expected[side], side + ' group is the picked objects');
   }
   // Both flights started before either finished: simultaneity, not stagger.
-  const flightAnims = t.anims.filter(r => r.el.classList.contains('flying'));
-  assert.equal(flightAnims.length, 2, 'both flights started together');
+  // Target is the gap midpoint (250, 200) — never the button (440, 30) —
+  // and the flight stays full-size, never fading.
+  const flights = flightAnims(t);
+  assert.equal(flights.length, 2, 'both flights started together');
+  for (const [i, dy] of [[0, 186], [1, 214]]) {
+    const end = flights[i].keyframes[flights[i].keyframes.length - 1];
+    assert.equal(flights[i].options.duration, 620, 'flight is 620 ms');
+    assert.equal(flights[i].options.delay, 260, 'flight starts after the 260 ms telegraph');
+    assert.equal(end.transform, `translate(250px,${dy}px) scale(1)`,
+      'flight ends at the gap midpoint, full size, left/right offset apart');
+    assert.equal(end.opacity, 1, 'flight never fades');
+  }
   // Nothing is cancelled yet mid-flight: survivors + flyers still add up.
   assert.equal(ids(t, 'left').length + wraps[0].querySelectorAll('.obj').length, sol.states[moveIndex].left);
-  // Let both flights land together, then let the survivors slide up.
+  // Let both flights land together: the paired hold keeps both groups
+  // visible as two distinct groups before anything is removed.
   const burstsBefore = d.querySelectorAll('.burst').length;
   resolveAnims(t, r => r.el.classList.contains('flying'));
   await flush();
-  assert.equal(flying(t).length, 0, 'wrappers removed after landing');
-  // The collision fires at the pressed button: burst spans for every move,
+  assert.equal(flying(t).length, 2, 'wrappers hold at the meeting point after landing');
+  const holds = flightAnims(t);
+  assert.equal(holds.length, 2, 'one paired-hold animation per group');
+  assert.equal(holds[0].options.duration, 160, 'paired hold is 160 ms');
+  assert.equal(holds[0].keyframes[0].transform, holds[0].keyframes[1].transform,
+    'hold keeps the end position, it does not move the groups again');
+  resolveAnims(t, r => r.el.classList.contains('flying'));
+  await flush();
+  assert.equal(flying(t).length, 0, 'wrappers removed together after the hold');
+  assert(!d.querySelector('.dest-ring'), 'destination ring removed after landing');
+  // The collision fires at the gap midpoint: burst spans for every move,
   // and the button thump for big moves (ones keep the small burst only).
-  assert.equal(d.querySelectorAll('.burst').length, burstsBefore + 14, 'burst fires at the pressed button');
+  assert.equal(d.querySelectorAll('.burst').length, burstsBefore + 14, 'burst fires at the meeting point');
+  const burstSpan = d.querySelector('.burst');
+  assert.equal(burstSpan.style.left, '250px', 'burst is centred on the gap midpoint, not the button');
+  assert.equal(burstSpan.style.top, '200px');
   if (amount >= 10) assert(d.querySelector('.choice-btn.boom'), 'button thumps at the collision');
   resolveAnims(t); await flush(); drainSpeech(t);
   await settle(t);
@@ -106,7 +168,7 @@ async function playOneMove(t, a, b, moveIndex) {
   await settle(t);
   await playOneMove(t, 78, 35, 0); checks++;
   t.close();
-  // One-move: 9-5, a single object per side flies to the button.
+  // One-move: 9-5, a single object per side flies to the midpoint.
   t = boot(9, 5);
   await settle(t);
   await playOneMove(t, 9, 5, 0); checks++;
@@ -118,5 +180,154 @@ async function playOneMove(t, a, b, moveIndex) {
   assert.equal(t.w.document.querySelector('#eq-q').textContent, '0');
   assert.equal(t.w.document.body.dataset.phase, 'complete');
   t.close();
-  console.log(`Flight: ${checks} moves passed; whole groups fly together to the pressed button, burst there, survivors keep identity.`);
+
+  // Phase table as data: normal / auto / reduced-motion durations.
+  t = boot(78, 35);
+  await settle(t);
+  const hook = t.w.CancellationQuestAnimation;
+  assert(hook, 'animation test hook is exposed');
+  // Phase tables live in the jsdom realm; JSON round-trips them into
+  // plain Node objects before deep-comparing.
+  const phases = auto => JSON.parse(JSON.stringify(hook.phasesFor(auto)));
+  assert.deepEqual(phases(false), { signal: 240, telegraph: 260, flight: 620, pairHold: 160, settle: 300 },
+    'normal variant phase table');
+  assert.deepEqual(phases(true), { signal: 0, telegraph: 120, flight: 400, pairHold: 120, settle: 120 },
+    'auto variant: same beats, collapsed, no signal');
+  assert(phases(false).signal >= 180, 'signal floor 180 ms');
+  assert(phases(false).pairHold >= 120, 'paired-hold floor 120 ms');
+  // Move token: a stale callback is a no-op, a current one runs.
+  const before = hook.token();
+  await playOneMove(t, 78, 35, 0); checks++;
+  assert(hook.token() !== before, 'a move advances the token');
+  let staleRan = false, liveRan = false;
+  hook.guarded(before, () => { staleRan = true; })();
+  assert.equal(staleRan, false, 'stale token callback is a no-op');
+  hook.guarded(hook.token(), () => { liveRan = true; })();
+  assert.equal(liveRan, true, 'current token callback runs');
+  t.close();
+
+  // Reduced motion: a real no-motion variant — zero flight/signal
+  // animations, instant swap to the final state, no bursts, the
+  // meeting point statically marked until the next tap.
+  t = boot(78, 35, true);
+  await settle(t);
+  assert.equal(t.anims.length, 0, 'no animations recorded at rest');
+  assert.deepEqual(JSON.parse(JSON.stringify(t.w.CancellationQuestAnimation.phasesFor(false))),
+    { signal: 0, telegraph: 0, flight: 0, pairHold: 0, settle: 0 }, 'reduced-motion phase table is all zero');
+  let d = t.w.document;
+  d.querySelector('.choice-btn').click();
+  await settle(t);
+  assert.equal(t.anims.length, 0, 'reduced-motion move records zero flight/signal animations');
+  assert.equal(d.querySelectorAll('.flying').length, 0, 'no flight in reduced motion');
+  assert.equal(d.querySelectorAll('.signal').length, 0, 'no signal in reduced motion');
+  assert.equal(d.querySelectorAll('.burst').length, 0, 'bursts suppressed in reduced motion');
+  assert.equal(+d.querySelector('#left-num').textContent, 68, 'reduced-motion move reaches the final state');
+  assert.equal(+d.querySelector('#right-num').textContent, 25);
+  assert.equal(d.querySelectorAll('.dest-ring.static').length, 1, 'meeting point statically marked until the next tap');
+  d.querySelector('.choice-btn').click();
+  await settle(t);
+  assert.equal(d.querySelectorAll('.dest-ring.static').length, 1, 'marker replaced, not duplicated, on the next tap');
+  assert.equal(+d.querySelector('#left-num').textContent, 58);
+  assert.equal(+d.querySelector('#right-num').textContent, 15);
+  checks++;
+  t.close();
+
+  // Auto-demo: a correct guess plays the remaining moves itself —
+  // same beats, collapsed, and never a button-origin signal (no
+  // button was tapped). Drive in real time: the auto loop sleeps
+  // 150 ms before the first move and the celebration flies first.
+  t = boot(78, 35);
+  await settle(t);
+  d = t.w.document;
+  d.querySelector('#eq-q').click();
+  for (const ch of '43') d.querySelector(`.keypad-key[data-digit="${ch}"]`).click();
+  d.querySelector('.keypad-key[data-digit="ok"]').click();
+  let autoFlightsSeen = 0;
+  const start = Date.now();
+  while (Date.now() - start < 15000) {
+    await sleep(30);
+    assert(!d.querySelector('.signal'), 'no button-origin signal in auto-demo');
+    assert(!t.anims.some(r => r.el.classList && r.el.classList.contains('signal')), 'no signal animation in auto-demo');
+    if (t.anims.some(r => r.el.classList.contains('flying'))) autoFlightsSeen++;
+    drainSpeech(t);
+    resolveAnims(t);
+    if (d.body.dataset.phase === 'complete') break;
+  }
+  assert.equal(d.body.dataset.phase, 'complete', 'auto-completion finishes the problem');
+  assert(autoFlightsSeen > 0, 'auto moves flew');
+  assert.equal(d.querySelector('#eq-q').textContent, '43', 'the guessed answer ends up in the equation');
+  checks++;
+  t.close();
+
+  // Paired-hold offset scales with the group (defect 4): a fixed ±14px
+  // is invisible against a 10-row hundred block, so the end keyframe
+  // carries a quarter of the wrapper's height (capped at 90px) while
+  // a 1-row group keeps exactly ±14px. The boot's flying rect stands
+  // in for the real wrapper box liftObjects sizes from the objects.
+  // Hundred: wrapper 360px tall -> offset 90px. Target centre is the
+  // gap midpoint (250, 200); wrapper centre (100, 180) -> dx 150, dy 20.
+  t = boot(100, 100, false, { left: 0, top: 0, right: 200, bottom: 360, width: 200, height: 360 });
+  await settle(t);
+  d = t.w.document;
+  d.querySelector('.choice-btn').click();
+  await flush(); drainSpeech(t); await flush();
+  {
+    const flights = t.anims.filter(r => r.el.classList.contains('flying') && r.options.duration === 620);
+    assert.equal(flights.length, 2, 'hundred-move: two flights recorded');
+    const ends = flights.map(r => r.keyframes[r.keyframes.length - 1].transform);
+    assert.equal(ends[0], 'translate(150px,-70px) scale(1)', 'hundred left group holds 90px above the midpoint');
+    assert.equal(ends[1], 'translate(150px,110px) scale(1)', 'hundred right group holds 90px below the midpoint');
+  }
+  checks++;
+  t.close();
+  // Ten-move control: a 1-row (36px) wrapper keeps exactly ±14px.
+  t = boot(78, 35, false, { left: 0, top: 0, right: 200, bottom: 36, width: 200, height: 36 });
+  await settle(t);
+  d = t.w.document;
+  d.querySelector('.choice-btn').click();
+  await flush(); drainSpeech(t); await flush();
+  {
+    const flights = t.anims.filter(r => r.el.classList.contains('flying') && r.options.duration === 620);
+    assert.equal(flights.length, 2, 'ten-move: two flights recorded');
+    const ends = flights.map(r => r.keyframes[r.keyframes.length - 1].transform);
+    assert.equal(ends[0], 'translate(150px,168px) scale(1)', 'ten-move left group keeps the -14px offset');
+    assert.equal(ends[1], 'translate(150px,196px) scale(1)', 'ten-move right group keeps the +14px offset');
+  }
+  checks++;
+  t.close();
+
+  // Captions are visible by design — sound-off carries the words — so
+  // the caption bar must NOT live inside .game-announcements, which
+  // storybook.css clips to 1px for screen readers only (a caption
+  // nested there renders nothing, whatever its own styles say).
+  {
+    const storybook = fs.readFileSync(path.join(__dirname, 'storybook.css'), 'utf8');
+    const wrapperRule = /\.game-announcements\s*\{[^}]*\}/.exec(storybook);
+    assert(wrapperRule && /clip:\s*rect\(0,\s*0,\s*0,\s*0\)/.test(wrapperRule[0]),
+      'test sanity: .game-announcements is the clipped sr-only wrapper');
+    const cqCss = fs.readFileSync(path.join(__dirname, 'cancellation-quest.css'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '');
+    const capRule = /\.caption-bar\s*\{[^}]*\}/.exec(cqCss);
+    assert(capRule, '.caption-bar rule exists in cancellation-quest.css');
+    assert(/background:/.test(capRule[0]) && /min-height:/.test(capRule[0]),
+      'caption bar is styled visibly (card background, min-height)');
+    assert(!/display\s*:\s*none/.test(capRule[0]) && !/visibility\s*:\s*hidden/.test(capRule[0]),
+      'caption bar is not hidden by its own rule');
+    t = boot(78, 35);
+    await settle(t);
+    d = t.w.document;
+    const cap = d.querySelector('#captions');
+    assert(cap, 'caption bar exists');
+    assert(cap.classList.contains('caption-bar'), 'caption bar carries the visible .caption-bar styles');
+    assert(!cap.closest('.game-announcements'),
+      'caption bar lives OUTSIDE the clipped .game-announcements wrapper');
+    assert.equal(cap.getAttribute('aria-live'), 'polite', 'captions keep aria-live="polite"');
+    assert(d.querySelector('.game-announcements #next-chip'), 'next-move chip stays in the sr-only wrapper');
+    assert(d.querySelector('.game-announcements #progress-status'), 'progress status stays in the sr-only wrapper');
+    assert(d.querySelector('.game-announcements #cancelled-tally'), 'cancelled tally stays in the sr-only wrapper');
+    checks++;
+    t.close();
+  }
+
+  console.log(`Flight: ${checks} moves passed; whole groups fly together to the gap midpoint full-size, hold as a pair, cancel into the burst there, survivors keep identity.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

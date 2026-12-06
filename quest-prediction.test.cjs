@@ -327,8 +327,12 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     assert.equal(speaks, 0, `auto-play after a correct guess speaks nothing (heard ${speaks} utterances)`);
     assert.equal(cheer.hidden, true, 'instant cheer hands over to the final banner');
     assert.equal(eq(t).textContent, '73', 'answer still lands after the fast finish');
-    // Source-level: the fast flights really are fast.
-    assert(read('addition-quest.js').includes('reducedMotion() ? 100 : 150'), 'addition auto flights are 150ms');
+    // Source-level: the auto-demo phase table really is collapsed —
+    // 400 ms flights, faster than the 550 ms manual direct arc, never
+    // the old 150 ms strobe.
+    const aqSrc = read('addition-quest.js');
+    assert(aqSrc.includes('auto: { signal: 0, telegraph: 120, direct: 400, splineTen: 400, splineHundred: 400, regroupHold: 120, settle: 120, rollStepMin: 16 }'), 'addition auto flights are 400ms');
+    assert(aqSrc.includes('normal: { signal: 220, telegraph: 260, direct: 550, splineTen: 1000, splineHundred: 1300, regroupHold: 200, settle: 300, rollStepMin: 50 }'), 'addition manual flights are slower than auto');
     assert(read('addition-quest.js').includes('if (silentAuto)'), 'addition auto-play has the voice-free guard');
     assert(read('addition-quest.js').includes('setTimeout(hideGuessCheer, isSuper ? 2400 : 1800)'), 'cheer steps aside by itself so the moves stay visible');
     checks++;
@@ -346,7 +350,12 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     assert.equal(d.querySelector('#guess-cheer').hidden, false, 'subtraction cheer is instant too');
     await drive(t, 30000, 'complete');
     assert.equal(speaks, 0, `subtraction auto-play speaks nothing (heard ${speaks})`);
-    assert(read('cancellation-quest.js').includes('auto ? 160 : undefined'), 'subtraction auto flights are 160ms');
+    // Source-level: the auto-demo phase table really is collapsed —
+    // 400 ms flights, faster than the 620 ms manual flight, never the
+    // old 160 ms strobe.
+    const cqSrc = read('cancellation-quest.js');
+    assert(cqSrc.includes('auto: { signal: 0, telegraph: 120, flight: 400, pairHold: 120, settle: 120 }'), 'subtraction auto flights are 400ms');
+    assert(cqSrc.includes('normal: { signal: 240, telegraph: 260, flight: 620, pairHold: 160, settle: 300 }'), 'subtraction manual flights are slower than auto');
     assert(read('cancellation-quest.js').includes('if (silentAuto)'), 'subtraction auto-play has the voice-free guard');
     assert(read('cancellation-quest.js').includes('setTimeout(hideGuessCheer, isSuper ? 2400 : 1800)'), 'subtraction cheer steps aside by itself too');
     // A fresh problem, played by hand, still counts out loud.

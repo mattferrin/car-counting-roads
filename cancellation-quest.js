@@ -124,6 +124,8 @@
   var chestBurstTimer = null, chestSpillTimer = null, flashTimer = null; // the staged beats of the super win
   var keypadValue = '';
   var speechToken = 0;      // invalidates in-flight speech
+  var moveToken = 0;        // guards delayed move visuals (signal/ring cleanup) against a stale move — CQ's flightToken (AQ precedent)
+  var staticDestRing = null; // reduced-motion meeting-point marker, held until the next tap / new problem
   var audioCtx = null;
   var leftZeroTensSaid = false, rightZeroTensSaid = false;
   var prevLeftTens = null, prevRightTens = null;
@@ -732,7 +734,7 @@
       grid.appendChild(obj);
     }
   }
-  function layoutPools(animate, beforeAlignment) {
+  function layoutPools(animate, beforeAlignment, durMs) {
     var layout = window.CancellationLayout.plan(solution, stepIndex, beforeAlignment);
     var jobs = [];
     ['left', 'right'].forEach(function (side) {
@@ -770,7 +772,7 @@
         n.style.transform = target;
         if (animate && old && old !== target && n.animate) {
           jobs.push(n.animate([{ transform: old }, { transform: target }], {
-            duration: reducedMotion() ? 100 : (fastSettle ? 120 : 620), easing: 'cubic-bezier(.25,.7,.3,1)'
+            duration: reducedMotion() ? 100 : (durMs != null ? durMs : (fastSettle ? 120 : 620)), easing: 'cubic-bezier(.25,.7,.3,1)'
           }).finished.catch(function () {}));
         }
       });
@@ -1143,6 +1145,20 @@
    * the pure grouping rule, so the UI test can pin it without DOM. */
   window.CancellationQuestStrategic = { groupRows: groupRows };
 
+  /* Test hook for the animation redesign: the pieces jsdom can assert
+   * without wall-clock timing — the pure roll, the per-variant phase
+   * table, the move token and its guard, the tens-boundary rule.
+   * startRoll is exposed so the suite can drive the roll's rAF loop
+   * with synthetic timestamps and pin the boundary hold. */
+  window.CancellationQuestAnimation = {
+    rollDigits: rollDigits,
+    startRoll: startRoll,
+    phasesFor: phasesFor,
+    isBoundaryMove: isBoundaryMove,
+    token: function () { return moveToken; },
+    guarded: guarded
+  };
+
   /* ---------- choice row ----------
    * One centered row of identical rectangular buttons directly under
    * the equation card (UX-REVIEW §d): badge only — a numeral plus the
@@ -1202,18 +1218,11 @@
     updatePredictionControl();
   }
 
-  function burst(targetEl, chars) {
-    // Collision bursts are hosted by the page, so they are positioned
-    // against the page.
-    var r = targetEl.getBoundingClientRect();
-    burstAtPoint(r.left + r.width / 2, r.top + r.height / 2, chars);
-  }
-
-  /* One burst at a viewport point — the collision, drawn. Used by
-   * burst() for a tapped button, and by auto moves, where the two groups
-   * meet each other in the gap between the panels instead of at a
-   * button. (Coordinates are viewport-relative; burstAtPoint
-   * converts them against the page host, as burst() used to.) */
+  /* One burst at a viewport point — the collision, drawn. Both
+   * groups meet each other in the gap between the panels, so every
+   * collision (tapped or auto) is at that meeting point.
+   * (Coordinates are viewport-relative; burstAtPoint converts them
+   * against the page host.) */
   function burstAtPoint(clientX, clientY, chars) {
     var host = pageEl;
     var hr = host.getBoundingClientRect();
@@ -1231,8 +1240,9 @@
     }
   }
 
-  /* Where two auto-flying groups meet: the middle of the gap between
-   * the two panels, at the panels' mid-height. */
+  /* Where the two flying groups meet: the middle of the gap between
+   * the two panels, at the panels' mid-height. This is the flight
+   * target for tapped moves and auto moves alike. */
   function autoTargetRect() {
     var lr = leftGrid.getBoundingClientRect();
     var rr = rightGrid.getBoundingClientRect();
@@ -1241,37 +1251,40 @@
     return { left: cx - 20, top: cy - 20, width: 40, height: 40 };
   }
 
-  /* The collision: two whole rows meeting at the tapped button explode
-   * into a double burst of stars and sparks, and the button itself
-   * thumps. Single objects keep the small burst above. One neutral
-   * set for every tap — the landmarks and their per-place magic are
-   * gone, so the collision is the same everywhere. */
-  function bigBurst(targetEl, amount) {
-    burst(targetEl, ['💥', '✨', '⭐', '💥']);
-    setTimeout(function () { burst(targetEl, ['💥', '✨', '⭐', '💥']); }, 130);
-    shockwave(targetEl);
+  /* The collision: two whole rows meeting at the gap midpoint explode
+   * into a double burst of stars and sparks, and the tapped button
+   * thumps as tap feedback (it is not the destination any more — the
+   * button's role ends at the tap). Single objects keep the small
+   * burst above. One neutral set for every tap — the landmarks and
+   * their per-place magic are gone, so the collision is the same
+   * everywhere. */
+  function bigBurstAtPoint(cx, cy, amount, btn) {
+    burstAtPoint(cx, cy, ['💥', '✨', '⭐', '💥']);
+    setTimeout(function () { burstAtPoint(cx, cy, ['💥', '✨', '⭐', '💥']); }, 130);
+    shockwaveAtPoint(cx, cy);
     if (amount >= 100) {
       // A hundred is the biggest smash in the game: a third burst and a
       // little shake of the whole page.
-      setTimeout(function () { burst(targetEl, ['💥', '⭐', '✨', '💥']); }, 260);
+      setTimeout(function () { burstAtPoint(cx, cy, ['💥', '⭐', '✨', '💥']); }, 260);
       var page = document.querySelector('.page');
       if (page) {
         page.classList.add('shake');
         setTimeout(function () { page.classList.remove('shake'); }, 350);
       }
     }
-    targetEl.classList.add('boom');
-    setTimeout(function () { targetEl.classList.remove('boom'); }, 550);
+    if (btn) {
+      btn.classList.add('boom');
+      setTimeout(function () { btn.classList.remove('boom'); }, 550);
+    }
   }
 
   /* An expanding ring at the collision point — the smash, drawn. */
-  function shockwave(targetEl) {
+  function shockwaveAtPoint(clientX, clientY) {
     var host = pageEl;
-    var r = targetEl.getBoundingClientRect();
     var hr = host.getBoundingClientRect();
     var s = el('span', 'shockwave');
-    s.style.left = (r.left - hr.left + r.width / 2) + 'px';
-    s.style.top = (r.top - hr.top + r.height / 2) + 'px';
+    s.style.left = (clientX - hr.left) + 'px';
+    s.style.top = (clientY - hr.top) + 'px';
     host.appendChild(s);
     setTimeout(function () { s.remove(); }, 650);
   }
@@ -1325,24 +1338,249 @@
     return wrap;
   }
 
-  /* Fly one whole group to the pressed button. Both sides start at the
-   * same moment with the same timing, so they arrive together and smash
-   * into each other — never one after the other. */
-  function flyTo(wrapper, targetRect, delay, durMs) {
+  /* Fly one whole group to the gap midpoint. Both sides start at the
+   * same moment with the same timing, so they arrive together and meet
+   * each other — never one after the other. The flight stays full-size
+   * and never fades (the shrink/fade used to be the cancel; now the
+   * paired hold + joint removal is). The end keyframe carries a
+   * vertical offset (left up, right down) so the two groups stay
+   * visibly distinct at the meeting point — and the offset scales
+   * with the group: the fixed ±14px is invisible against a 10-row
+   * (hundred) block, so it grows to a quarter of the wrapper's height
+   * (capped at 90px), while a 1-row group (ones/tens) keeps exactly
+   * ±14px. After landing the wrapper holds there for holdMs — a WAAPI
+   * hold, so it is a phase promise like the flight, not a bare timer —
+   * and the CALLER removes both wrappers together into the burst.
+   * Reduced motion never calls this: it swaps instantly instead. */
+  function flyTo(wrapper, targetRect, delay, durMs, endDyOffset, holdMs) {
     if (!wrapper) return Promise.resolve();
     var r = wrapper.getBoundingClientRect();
     var dx = targetRect.left + targetRect.width / 2 - (r.left + r.width / 2);
     var dy = targetRect.top + targetRect.height / 2 - (r.top + r.height / 2);
-    // Auto moves fly a little quicker (220ms); a tapped move keeps 620ms.
-    // Reduced motion always wins over both.
-    var dur = reducedMotion() ? (durMs ? 120 : 180) : (durMs || 620);
+    var dur = durMs || 620;
     if (!wrapper.animate) { wrapper.remove(); return Promise.resolve(); }
+    var dyOff = 0;
+    if (endDyOffset) {
+      var scaled = Math.max(Math.abs(endDyOffset), Math.min(90, Math.round(r.height * 0.25)));
+      dyOff = (endDyOffset < 0 ? -1 : 1) * scaled;
+    }
+    var endTransform = 'translate(' + dx + 'px,' + (dy + dyOff) + 'px) scale(1)';
     var anim = wrapper.animate([
       { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
       { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 64) + 'px) scale(1.06) rotate(-3deg)', opacity: 1, offset: 0.55 },
-      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(0.3)', opacity: 0.85 }
+      { transform: endTransform, opacity: 1 }
     ], { duration: dur, delay: delay, easing: 'ease-in-out', fill: 'forwards' });
-    return anim.finished.catch(function () {}).then(function () { wrapper.remove(); });
+    var done = anim.finished.catch(function () {});
+    if (!holdMs) return done;
+    return done.then(function () {
+      if (!wrapper.isConnected) return;
+      var hold = wrapper.animate([
+        { transform: endTransform, opacity: 1 },
+        { transform: endTransform, opacity: 1 }
+      ], { duration: holdMs, fill: 'forwards' });
+      return hold.finished.catch(function () {});
+    });
+  }
+
+  /* ---------- animation redesign (DECISION.md, 2026-12-06) ----------
+   * One master visual timeline per move, built from a per-variant phase
+   * table — durations are data, not scattered literals. Variants:
+   * normal (tapped), auto (post-guess demo: same beats, collapsed,
+   * no button-origin signal), reduced (a real no-motion mode: no
+   * signal, no ring, no flight, no roll — instant swap, the meeting
+   * point statically marked until the next tap). Legibility floors:
+   * signal >= 180 ms, highlight hold >= 100 ms, paired hold >= 120 ms,
+   * roll step >= 50 ms. Time budgets (tap -> next-tappable, visual
+   * only): ones <= 1.5 s, ten <= 2.0 s, hundred <= 2.5 s. */
+  var MOVE_PHASES = {
+    normal: { signal: 240, telegraph: 260, flight: 620, pairHold: 160, settle: 300 },
+    auto: { signal: 0, telegraph: 120, flight: 400, pairHold: 120, settle: 120 },
+    reduced: { signal: 0, telegraph: 0, flight: 0, pairHold: 0, settle: 0 }
+  };
+  function phasesFor(auto) {
+    return MOVE_PHASES[reducedMotion() ? 'reduced' : (auto ? 'auto' : 'normal')];
+  }
+  /* A delayed visual only runs if its move is still the current one. */
+  function guarded(token, fn) {
+    return function () { if (token === moveToken) fn(); };
+  }
+
+  /* Place-digit roll (pure): the digits to display at `progress`
+   * (0..1) of a move from `from` to `to`. A ten moves as a unit —
+   * the tens digit steps once, ones frozen; a hundred steps hundreds
+   * once; a multi-unit move steps hundreds, then tens, then ones
+   * (the engine's own decomposition), ones wrapping through 0 at
+   * tens boundaries with the tens ticking at the wrap. Steps are
+   * spread evenly across the flight, the last step landing just
+   * before the flight ends so the snap at landing confirms it.
+   * Tens boundaries are a linked event, never a smooth roll: when
+   * the move starts on a round ten and its first business is a ones
+   * step that wraps (70 -> 69, 100 -> 99), the digits hold at `from`
+   * for the whole flight — the decomposition beat plays first, then
+   * both digits change together at the snap. */
+  function rollDigits(from, to, progress) {
+    if (progress == null || !(progress >= 0)) progress = 0;
+    if (progress > 1) progress = 1;
+    if (progress >= 1) return E.placeValue(to);
+    if (progress <= 0 || from === to) return E.placeValue(from);
+    var dir = to < from ? -1 : 1;
+    var diff = Math.abs(to - from);
+    var hun = Math.floor(diff / 100), ten = Math.floor((diff % 100) / 10), one = diff % 10;
+    if (from % 10 === 0 && one > 0) return E.placeValue(from); // boundary stop
+    var nSteps = hun + ten + one;
+    var idx = Math.min(nSteps, Math.floor(progress * (nSteps + 1)));
+    var value = from, remaining = idx;
+    var h = Math.min(hun, remaining); value += dir * 100 * h; remaining -= h;
+    var t = Math.min(ten, remaining); value += dir * 10 * t; remaining -= t;
+    value += dir * remaining;
+    return E.placeValue(value);
+  }
+  /* A tens boundary the roll must stop for: the tens digit changes
+   * while the move is not a pure tens/hundreds move — i.e. a ones
+   * step wraps (70 -> 69). Pure ten/hundred moves step their own
+   * place with the others frozen, so they are not boundaries. */
+  function isBoundaryMove(from, to, amount) {
+    return amount % 10 !== 0 && Math.floor(from / 10) !== Math.floor(to / 10);
+  }
+
+  var rollRaf = null;
+  /* One roll step, in place: mutate the existing place spans'
+   * textContent — never innerHTML per step (that would destroy the
+   * spans emphasize() targets and restart the flash). The span set
+   * is rebuilt only at a place-count boundary (100 -> 99 loses
+   * .d-hun, 9 -> 10 gains .d-tens). The caption is NOT touched per
+   * step — it updates only at the snap, so aria-live never thrashes. */
+  function applyRollStep(which, from, to, progress) {
+    var num = which === 'left' ? leftNum : rightNum;
+    if (!num) return;
+    var d = rollDigits(from, to, progress);
+    var displayed = d.hundreds * 100 + d.tens * 10 + d.ones;
+    var needHun = displayed >= 100, needTens = displayed >= 10;
+    var hasHun = !!num.querySelector('.d-hun'), hasTens = !!num.querySelector('.d-tens');
+    if (needHun !== hasHun || needTens !== hasTens) num.innerHTML = digitSpans(displayed);
+    var hun = num.querySelector('.d-hun'), ten = num.querySelector('.d-tens'), one = num.querySelector('.d-ones');
+    if (hun) hun.textContent = d.hundreds;
+    if (ten) ten.textContent = d.tens;
+    if (one) one.textContent = d.ones;
+  }
+  /* The roll is slaved to the flight: a rAF loop over elapsed wall
+   * time against the flight's start (delay + duration) — the flight
+   * animation's own currentTime is unreadable during its delay
+   * phase, so elapsed time is the clock (the engineering paper's
+   * sanctioned fallback). Both sides roll together, same unit, same
+   * beat. `holdFinal` (tens-boundary moves) keeps the digits at `from`
+   * through the flight's last tick: the loop must NOT write the final
+   * values at flight end, or they change before the decomposition
+   * beat — the snap after the settle FLIP writes them together.
+   * Without rAF (jsdom) there is no loop: the snap at landing
+   * does the whole job and the intermediate values are covered by
+   * the rollDigits unit tests. */
+  function startRoll(fromL, toL, fromR, toR, delayMs, durMs, holdFinal) {
+    stopRoll();
+    if (typeof window.requestAnimationFrame !== 'function' || !durMs) return;
+    var t0 = null;
+    function frame(ts) {
+      if (t0 === null) t0 = ts;
+      var progress = Math.max(0, Math.min(1, (ts - t0 - delayMs) / durMs));
+      if (holdFinal && progress >= 1) { rollRaf = null; return; } // boundary: hold at `from` until the snap
+      applyRollStep('left', fromL, toL, progress);
+      applyRollStep('right', fromR, toR, progress);
+      rollRaf = progress < 1 ? window.requestAnimationFrame(frame) : null;
+    }
+    rollRaf = window.requestAnimationFrame(frame);
+  }
+  function stopRoll() {
+    if (rollRaf !== null) {
+      if (window.cancelAnimationFrame) window.cancelAnimationFrame(rollRaf);
+      rollRaf = null;
+    }
+  }
+  /* Snap to final at landing with the existing .changed flash once.
+   * The roll may already show the final digits, in which case
+   * renderSide's old!==new guard would skip the flash — restart it
+   * unconditionally. At a tens boundary the tens digit is emphasised
+   * with its own flash, since it changes together with the ones. */
+  function snapRoll(toL, toR, boundary) {
+    stopRoll();
+    renderSide('left', toL, true);
+    renderSide('right', toR, true);
+    [leftNum, rightNum].forEach(function (num) {
+      if (!num) return;
+      num.classList.remove('changed');
+      void num.offsetWidth;
+      num.classList.add('changed');
+    });
+    if (boundary) {
+      [leftNum, rightNum].forEach(function (num) {
+        var t = num && num.querySelector('.d-tens');
+        if (t) t.classList.add('changed');
+      });
+    }
+  }
+
+  /* Anticipation: one non-countable glow pulse travelling from the
+   * tapped button to the picked objects — a single WAAPI animation
+   * on a body-level div, straight path, concurrent with the
+   * telegraph. It says "these objects, now", never how many (place
+   * colour only, same mapping as the flight glow). Skipped for
+   * 1-moves (button glow + object glow is causality enough) and for
+   * auto-demo (no button was tapped — no phantom origin). Removed on
+   * its own finish promise, token-guarded. */
+  function showSignal(btn, picked, amount, token, durationMs) {
+    if (!btn || !picked.length || !durationMs) return null;
+    var from = btn.getBoundingClientRect();
+    var sx = from.left + from.width / 2, sy = from.top + from.height / 2;
+    var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    picked.forEach(function (n) {
+      var r = n.getBoundingClientRect();
+      if (r.left < left) left = r.left;
+      if (r.top < top) top = r.top;
+      if (r.right > right) right = r.right;
+      if (r.bottom > bottom) bottom = r.bottom;
+    });
+    var tx = (left + right) / 2, ty = (top + bottom) / 2;
+    var glow = amount === 100 ? 'glow-hun' : amount === 10 ? 'glow-ten' : 'glow-one';
+    var sig = el('div', 'signal ' + glow);
+    sig.style.left = sx + 'px';
+    sig.style.top = sy + 'px';
+    document.body.appendChild(sig);
+    if (!sig.animate) { setTimeout(guarded(token, function () { sig.remove(); }), durationMs); return sig; }
+    var anim = sig.animate([
+      { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+      { transform: 'translate(' + (tx - sx) + 'px,' + (ty - sy) + 'px) scale(1)', opacity: 1 }
+    ], { duration: durationMs, easing: 'ease-out', fill: 'forwards' });
+    anim.finished.catch(function () {}).then(guarded(token, function () { sig.remove(); }));
+    return sig;
+  }
+
+  /* Destination cue, concurrent, zero added ms: a brief glow ring
+   * over the gap midpoint (the meeting point), shown at t = 0 and
+   * removed after the landing. Body-level, disjoint from FLIP DOM. */
+  function showDestRing(targetRect) {
+    var ring = el('div', 'dest-ring');
+    ring.style.left = targetRect.left + 'px';
+    ring.style.top = targetRect.top + 'px';
+    ring.style.width = targetRect.width + 'px';
+    ring.style.height = targetRect.height + 'px';
+    document.body.appendChild(ring);
+    return ring;
+  }
+  function removeDestRing(ring, token) {
+    if (ring && token === moveToken) ring.remove();
+  }
+  /* Reduced motion: no animated ring — but the meeting point is
+   * still marked, statically, until the next tap. */
+  function showStaticDestRing(targetRect) {
+    clearStaticDestRing();
+    staticDestRing = el('div', 'dest-ring static');
+    staticDestRing.style.left = targetRect.left + 'px';
+    staticDestRing.style.top = targetRect.top + 'px';
+    staticDestRing.style.width = targetRect.width + 'px';
+    staticDestRing.style.height = targetRect.height + 'px';
+    document.body.appendChild(staticDestRing);
+  }
+  function clearStaticDestRing() {
+    if (staticDestRing) { staticDestRing.remove(); staticDestRing = null; }
   }
 
   /* A few sparkles trail behind a flying group, so the flight reads as
@@ -1402,40 +1640,90 @@
     warmClips();
     if (btn) btn.setAttribute('data-flight-target','');
     setPhase('moving');
-    // No announcement of the amount: the matching objects just light up in
-    // place for a beat (the telegraph), then fly to the button. The counting
-    // afterwards still names the new totals, tens then ones.
-    var TELEGRAPH = auto ? 0 : 260;
+    // One master visual timeline, from the per-variant phase table:
+    // anticipate (signal + exact-set highlight + destination cue,
+    // concurrent) -> travel (full-size flight, counts rolling with
+    // it) -> paired hold at the meeting point -> joint cancel into
+    // the burst -> settle (two-phase FLIP) -> history line. The
+    // button's role ends at the tap: both groups fly to the gap
+    // midpoint, never to the button. No amount is announced: the
+    // matching objects just light up in place for a beat, then fly.
+    // The counting afterwards still names the new totals, tens then
+    // ones. Reduced motion is a distinct variant, not a speed-up.
+    var token = ++moveToken;
+    var P = phasesFor(auto);
+    var fromSt = solution.states[stepIndex];
+    var toSt = solution.states[stepIndex + 1];
+    var boundary = isBoundaryMove(fromSt.left, toSt.left, amount);
+    clearStaticDestRing(); // the previous reduced-motion marker ends at the next tap
+    var signal = null, ring = null;
     try {
-      selectedObjects(amount).forEach(function (n) { n.classList.add('speaking'); });
-      nextChip.classList.add('speaking');
-      var target = auto ? autoTargetRect() : btn.getBoundingClientRect();
-      var leftWrap = liftObjects(leftGrid, amount);
-      var rightWrap = liftObjects(rightGrid, amount);
-      var flights = [flyTo(leftWrap, target, TELEGRAPH, auto ? 160 : undefined),
-        flyTo(rightWrap, target, TELEGRAPH, auto ? 160 : undefined)];
-      whooshSound();
-      if (amount >= 10) trailSparkles([leftWrap, rightWrap]);
-      await Promise.all(flights);
-      if (auto) {
-        // One burst where the groups met — the collision, without the
-        // button's double burst and shake. The maths is the point.
+      if (P === MOVE_PHASES.reduced) {
+        // Instant swap to the final state: no signal, no ring, no
+        // flight, no roll, no burst/shake/sparkles. The picked
+        // objects get their static highlight, then leave; the counts
+        // are set in one write; the survivors sit instantly. The
+        // meeting point stays statically marked until the next tap.
+        // Narration and captions are unchanged (sound is not motion).
+        var target = autoTargetRect();
+        selectedObjects(amount).forEach(function (n) { n.classList.add('speaking'); });
+        nextChip.classList.add('speaking');
+        selectedObjects(amount).forEach(function (n) { n.remove(); });
+        stepIndex++;
+        renderSide('left', solution.states[stepIndex].left, true);
+        renderSide('right', solution.states[stepIndex].right, true);
+        await layoutPools(false);
+        showStaticDestRing(target);
+      } else {
+        var target = autoTargetRect(); // gap midpoint, tapped and auto alike
+        var picked = selectedObjects(amount);
+        picked.forEach(function (n) { n.classList.add('speaking'); });
+        nextChip.classList.add('speaking');
+        // Anticipation beat, concurrent: one travelling pulse (never
+        // for 1-moves, never for auto — no button was tapped) plus
+        // the destination glow at the meeting point, inside the
+        // telegraph window the flight delay already provides.
+        if (!auto && amount > 1) signal = showSignal(btn, picked, amount, token, P.signal);
+        ring = showDestRing(target);
+        var leftWrap = liftObjects(leftGrid, amount);
+        var rightWrap = liftObjects(rightGrid, amount);
+        var flights = [flyTo(leftWrap, target, P.telegraph, P.flight, -14, P.pairHold),
+          flyTo(rightWrap, target, P.telegraph, P.flight, 14, P.pairHold)];
+        // The roll runs during the flight, slaved to its clock; both
+        // sides roll down together, same unit, same beat.
+        startRoll(fromSt.left, toSt.left, fromSt.right, toSt.right, P.telegraph, P.flight, boundary);
+        whooshSound();
+        if (amount >= 10) trailSparkles([leftWrap, rightWrap]);
+        await Promise.all(flights);
+        // Paired hold done (the flight's hold phase): both groups
+        // arrived full-size and waited as two distinct groups. Now
+        // they leave together into the existing burst at the meeting
+        // point — the cancel, symmetric and simultaneous per pair.
+        if (leftWrap && leftWrap.isConnected) leftWrap.remove();
+        if (rightWrap && rightWrap.isConnected) rightWrap.remove();
+        removeDestRing(ring, token); ring = null;
         var cx = target.left + target.width / 2, cy = target.top + target.height / 2;
-        burstAtPoint(cx, cy, amount >= 10 ? ['💥', '✨', '⭐', '💥'] : ['✨', '⭐']);
-        if (amount >= 10) boomSound(); else popSound();
-      } else if (amount >= 10) { bigBurst(btn, amount); boomSound(); }
-      else { burst(btn, ['✨', '⭐']); popSound(); }
-      vibrate(amount);
-      stepIndex++;
+        if (amount >= 10) { bigBurstAtPoint(cx, cy, amount, btn); boomSound(); }
+        else { burstAtPoint(cx, cy, ['✨', '⭐']); popSound(); }
+        vibrate(amount);
+        stepIndex++;
+        var st = solution.states[stepIndex];
+        // First compact both pools upward, then let the gold ones descend.
+        var transition = amount >= 10 && st.right > 0 && st.right < 10;
+        if (!boundary) snapRoll(st.left, st.right, false); // counts land with the objects
+        await layoutPools(true, transition, P.settle);
+        if (boundary) snapRoll(st.left, st.right, true); // roll stopped for the
+        // decomposition beat (the settle just played: one ten visibly
+        // became ten ones at the location); now tens and ones change
+        // together, tens emphasised.
+        if (transition) await layoutPools(true, false, P.settle);
+      }
       var st = solution.states[stepIndex];
-      renderSide('left', st.left, true); renderSide('right', st.right, true);
-      // First compact both pools upward, then let the gold ones descend.
-      var transition = amount >= 10 && st.right > 0 && st.right < 10;
-      await layoutPools(true, transition);
-      if (transition) await layoutPools(true, false);
       renderNextMove();
       // The history records the exact sequence played, in order —
       // child, auto and demo moves alike, never a canonical path.
+      // At settle the newest line is established visibly with its
+      // existing .chg flash.
       historyLines.push({ left: st.left, right: st.right, moveK: amount, origin: auto ? 'auto' : 'child', predicted: false, revealed: false });
       renderHistory({ flash: true });
       if (strategicMode && !E.isSolved(st)) refreshChoices();
@@ -1454,6 +1742,9 @@
         if (predictionLocked) { predictionLocked = false; updatePredictionControl(); }
       }
     } finally {
+      if (signal && token === moveToken) signal.remove();
+      removeDestRing(ring, token);
+      stopRoll();
       if (btn) btn.removeAttribute('data-flight-target');
       clearEmphasis();
       setPhase(solved ? 'complete' : 'ready');
@@ -2230,6 +2521,7 @@
     superHidden = false;
     superWrong = 0;
     hideTreasureChest(true);
+    clearStaticDestRing(); // a new problem is a clean slate for the meeting-point marker too
     stopSpeech();
     // A new problem is a clean slate for prediction too: no remembered
     // guess, no lock, no open keypad, nothing auto-playing.

@@ -11,7 +11,7 @@ function boot(a,b,mode='speech') {
  const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'cancellation-quest.html'),'utf8'),{url:`https://example.org/?a=${a}&b=${b}`,runScripts:'outside-only'});
  const w=dom.window, pending=[],watchdogs=[];
  Object.defineProperty(w.document,'readyState',{value:'complete'});
- w.matchMedia=()=>({matches:true});
+ w.matchMedia=()=>({matches:false}); // normal motion: flights, signal and ring are observable mid-move
  w.HTMLElement.prototype.animate=function(){return {finished:Promise.resolve()}};
  const timer=w.setTimeout.bind(w);
  w.setTimeout=(f,ms)=>ms===8000?(watchdogs.push(f),0):timer(f,ms);
@@ -41,6 +41,14 @@ async function settle(t, errors=false){
    assert.equal(d.body.dataset.phase,'moving');
    assert(button.disabled);assert(d.querySelector('.theme-pill').disabled);
    assert.equal(d.querySelectorAll('.obj.speaking').length,sol.moves[i]*2);
+   // Anticipation beat, synchronously after the tap: the exact-set
+   // highlight plus the destination ring for every move; the
+   // travelling signal pulse only for moves bigger than 1 (a 1-move
+   // needs no pointer — button glow + object glow is causality
+   // enough). The played amount is the tapped button's badge.
+   const played = Number(button.dataset.choiceK || sol.moves[i]);
+   assert.equal(d.querySelectorAll('.dest-ring').length, 1, 'destination ring marks the meeting point');
+   assert.equal(!!d.querySelector('.signal'), played > 1, played > 1 ? 'signal pulse for a big move' : 'no signal for a 1-move');
    assert(!d.querySelector('#new-mystery').classList.contains('show'));
    await settle(t);
    assert.equal(+d.querySelector('#left-num').textContent,sol.states[i+1].left);

@@ -156,6 +156,22 @@ body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 1
 .flying.glow-one { box-shadow: 0 0 0 3px var(--ones), 0 0 22px rgba(232, 113, 10, .55); }
 .flying.glow-hun { box-shadow: 0 0 0 3px var(--huns), 0 0 22px rgba(124, 77, 255, .55); }
 
+/* Anticipation overlays (animation redesign): a single glow pulse
+ * travelling button -> source objects, and a transient outline ring
+ * over the destination slots. Both are body-level fixed divs, never
+ * .obj, never inside a grid — they cannot disturb FLIP or counts, and
+ * the signal is one pulse, never countable dots. The ring is dashed
+ * in the moving place's colour; on a regroup move it is a double
+ * outline around the forming ten's ones-row slots. */
+.signal { position: fixed; z-index: 70; pointer-events: none; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #ffd94d 45%, rgba(255, 191, 71, 0) 72%); box-shadow: 0 0 14px 4px rgba(255, 191, 71, .8); will-change: transform; }
+.signal.glow-ten { background: radial-gradient(circle, #fff 0%, #5b9bf5 45%, rgba(22, 104, 214, 0) 72%); box-shadow: 0 0 14px 4px rgba(22, 104, 214, .55); }
+.signal.glow-one { background: radial-gradient(circle, #fff 0%, #f5a623 45%, rgba(232, 113, 10, 0) 72%); box-shadow: 0 0 14px 4px rgba(232, 113, 10, .55); }
+.signal.glow-hun { background: radial-gradient(circle, #fff 0%, #b18cff 45%, rgba(124, 77, 255, 0) 72%); box-shadow: 0 0 14px 4px rgba(124, 77, 255, .55); }
+.dest-ring { position: fixed; z-index: 55; pointer-events: none; border: 3px dashed var(--tens); border-radius: 12px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .65), 0 0 16px rgba(22, 104, 214, .45); }
+.dest-ring.glow-one { border-color: var(--ones); box-shadow: 0 0 0 2px rgba(255, 255, 255, .65), 0 0 16px rgba(232, 113, 10, .45); }
+.dest-ring.glow-hun { border-color: var(--huns); box-shadow: 0 0 0 2px rgba(255, 255, 255, .65), 0 0 16px rgba(124, 77, 255, .45); }
+.dest-ring.regroup-ring { border-style: double; border-width: 4px; box-shadow: 0 0 0 2px #ffd94d, 0 0 18px rgba(255, 191, 71, .7); }
+
 /* ---- One centered choice row, directly under the equation card ----
  * One row, 1–4 identical rectangular buttons on one baseline, above
  * the panels. The row keeps a fixed 96px height at every count, so
@@ -764,4 +780,8 @@ body.super-hidden .guess-invite { visibility: hidden; }
 body.super-hidden .history .h-num, body.super-hidden .history .h-ans, body.super-hidden .history .history-note, body.super-hidden .history .history-star { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .choice-btn, .choice-row.nudge { animation: none; }
+  /* Anticipation overlays are never created in the reduced-motion
+   * variant (JS gates them); this is belt and braces so a stray
+   * element can never animate or linger. */
+  .signal, .dest-ring, .regroup-ring { animation: none !important; display: none !important; }
 }
