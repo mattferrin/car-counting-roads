@@ -10,13 +10,16 @@
  * the same height, throughout — tens stack above it from y = 0 down,
  * so the two pools share one positional grid and a one-move is a slide
  * across the bottom row into the next free square. A ten-move takes the
- * FIRST whole row (top row) off the source pool and inserts it at the
- * START of the destination pool's list, so it lands at y = 0 — the top
- * of the destination — and the rows below slide down one row to make
- * room. A one-move takes the LAST object off the source pool and
- * appends it to the destination pool's ones row; when that row reaches
- * ten it becomes a new complete ten row just above the ones row (the
- * tens above it shift up one row), which is the regrouping.
+ * FIRST whole row (top row) off the source pool and appends it AFTER
+ * the destination pool's existing complete ten-rows — it lands just
+ * above the ones row (the lowest ten row), so the destination's
+ * existing tens keep their list positions and a hundred already there
+ * (its first 100 ids) does not move. A one-move takes the LAST object
+ * off the source pool and appends it to the destination pool's ones
+ * row; when that row reaches ten it becomes a new complete ten row just
+ * above the ones row (the tens above it shift up one row), which is the
+ * regrouping. The source side is unchanged: its tens still shift up one
+ * row when the top row leaves, which is the existing stack behaviour.
  */
 (function (root, factory) {
   var api = factory();
@@ -30,11 +33,12 @@
    * like the old ten-move) and the rest as single objects from the END
    * of the source list (like the old one-move): tensPart =
    * 10*floor(k/10) ids off the top, onesPart = k%10 ids off the
-   * bottom. The tens land at the START of the destination's list
-   * (y = 0, top) and the ones are appended to its ones row — so
-   * k = 1 and k = 10 behave exactly as before, and every other k
-   * (5, 7, 20, 35, 100 — the strategic offers) moves exactly k ids
-   * with no duplication or loss. */
+   * bottom. The tens land AFTER the destination's existing complete
+   * ten-rows (insert at index floor(destCount/10)*10, computed from the
+   * destination's list length before insertion) and the ones are
+   * appended to its ones row — so k = 1 and k = 10 behave exactly as
+   * before, and every other k (5, 7, 20, 35, 100 — the strategic
+   * offers) moves exactly k ids with no duplication or loss. */
   function orderedLists(solution, step) {
     var left = [], right = [], i;
     for (i = 0; i < solution.a; i++) left.push(i);
@@ -49,10 +53,13 @@
       var onesPart = amount - tensPart;
       if (tensPart > 0) {
         var row = src.splice(0, tensPart);
-        // Insert at the START of the destination's list: the new tens
-        // land on top of the destination (y = 0) and the rows below
-        // slide down one row to make room.
-        for (var j = 0; j < row.length; j++) dst.splice(j, 0, row[j]);
+        // Append AFTER the destination's existing complete ten-rows:
+        // insert at index floor(dst.length/10)*10, so the new tens land
+        // just above the ones row (the lowest ten row) and the
+        // destination's existing tens keep their list positions — a
+        // hundred already there (its first 100 ids) does not move.
+        var insertAt = Math.floor(dst.length / 10) * 10;
+        for (var j = 0; j < row.length; j++) dst.splice(insertAt + j, 0, row[j]);
       }
       if (onesPart > 0) {
         // The last onesPart objects off the source, appended to the

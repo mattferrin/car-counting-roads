@@ -770,7 +770,11 @@
       var decoHtml = SCENE_SVG[theme];
       for (var ry = 0; ry < layout.rows; ry++) {
         var bandCls = perRow[ry] === 10 ? 'ten' : perRow[ry] ? 'one' : 'empty';
-        decoHtml += '<div class="rowband ' + bandCls + '" style="top:' + (ry * rowHeight) + 'px;height:' + rowHeight + 'px"></div>';
+        // A row holding a complete group (a ten) or the ones
+        // remainder (a five, complete or in progress) is a group
+        // boundary (§8); an empty row is not.
+        var boundaryCls = bandCls === 'empty' ? '' : ' group-boundary';
+        decoHtml += '<div class="rowband ' + bandCls + boundaryCls + '" style="top:' + (ry * rowHeight) + 'px;height:' + rowHeight + 'px"></div>';
       }
       // One enclosing outline per complete hundred: the first hundred
       // is rows 0-9, the second rows 10-19, and so on — tens stack
@@ -780,7 +784,7 @@
       // breaking apart; the ten-bands stay visible inside it, so the
       // constituent rows stay countable.
       for (var hb = 0; hb * 100 + 100 <= positions.length; hb++) {
-        decoHtml += '<div class="hundred-band" style="top:' + (hb * 10 * rowHeight - 1) + 'px;height:' + (10 * rowHeight + 2) + 'px"></div>';
+        decoHtml += '<div class="hundred-band group-boundary" style="top:' + (hb * 10 * rowHeight - 1) + 'px;height:' + (10 * rowHeight + 2) + 'px"></div>';
       }
       grid.insertAdjacentHTML('afterbegin', decoHtml);
 
@@ -1534,6 +1538,83 @@
     return { signal: base.signal, telegraph: base.telegraph, flight: base.flight,
       pairHold: pairHoldFor(amount, auto), settle: base.settle };
   }
+  /* ---------- group boundaries (Unified Reversible Mathematical
+   * UX, §8) ----------
+   * The in-grid outlines (ten rowbands, hundred-bands, the ones
+   * rowband holding a five) are the completed groups' boundaries.
+   * layoutPools rebuilds them on every layout, so the marks below
+   * are applied to the live elements before a lift and wash out
+   * with the settle rebuild — no stale state. Grouping may be
+   * absent (script failed to load): every use below falls back to
+   * the move's own boundary/hundredBreak flags, never crashing
+   * the game. */
+  function groupingDiff(before, after) {
+    if (typeof Grouping === 'undefined' || !Grouping || typeof Grouping.diff !== 'function') return null;
+    try { return Grouping.diff(before, after); } catch (e) { return null; }
+  }
+  /* A boundary size in diff().boundaries genuinely opens only when
+   * the count of whole groups at that scale changes by more than
+   * the whole groups the move itself carries: a ten leaving intact
+   * (60 -> 50) crosses no group, even when the endpoint lands on
+   * a multiple. Without this filter a whole-group transfer would
+   * show a group opening that never happened. */
+  function genuineBoundaries(d, amount) {
+    if (!d || !d.boundaries || !d.boundaries.length) return [];
+    var from = d.from, to = d.to;
+    return d.boundaries.filter(function (s) {
+      var change = d.direction === 'compose'
+        ? Math.floor(to / s) - Math.floor(from / s)
+        : Math.floor(from / s) - Math.floor(to / s);
+      return change > Math.floor(amount / s);
+    });
+  }
+  /* The decomposition beat's length: the boundary transition is
+   * ~350 ms, so the beat lets it finish; auto collapses it like
+   * every other beat. Kept out of phasesFor (its exact shape is
+   * pinned by cancellation-flight.test.cjs) — same timeline, one
+   * more named duration. Boundary moves run past the 1.5 s
+   * ones-budget by this beat alone; that is the beat's cost, paid
+   * only when a group actually opens. */
+  function decompHoldMs(auto) { return auto ? 140 : 350; }
+  /* Focal discipline for one beat: only the focal elements carry
+   * --focal; every other completed boundary on the board carries
+   * --quiet while the beat runs. */
+  function quietBoundaries(focal) {
+    $all('.group-boundary').forEach(function (b) {
+      if (focal.indexOf(b) < 0) b.classList.add('group-boundary--quiet');
+    });
+  }
+  function clearBoundaryMarks() {
+    $all('.group-boundary--opening, .group-boundary--quiet, .group-boundary--focal').forEach(function (b) {
+      b.classList.remove('group-boundary--opening');
+      b.classList.remove('group-boundary--quiet');
+      b.classList.remove('group-boundary--focal');
+    });
+  }
+  /* The band(s) a decomposition opens, in the left grid before the
+   * lift: the rowband at the picked objects' row (the ten — or the
+   * ones row holding a five — that opens), plus the hundred-band
+   * containing that row when a hundred opens. Rowbands sit in DOM
+   * order, one per row. */
+  function openingBandsFor(grid, picked, sizes) {
+    var out = [];
+    function push(n) { if (n && out.indexOf(n) < 0) out.push(n); }
+    var row = null;
+    for (var i = 0; i < picked.length; i++) {
+      var y = picked[i].dataset ? Number(picked[i].dataset.y) : NaN;
+      if (isFinite(y)) { row = y; break; }
+    }
+    if (row == null) {
+      var tens = $all('.rowband.ten', grid);
+      push(tens[tens.length - 1]);
+      if (sizes.indexOf(100) >= 0) { var hb = $all('.hundred-band', grid); push(hb[hb.length - 1]); }
+      return out;
+    }
+    var rowbands = $all('.rowband', grid);
+    if (sizes.indexOf(10) >= 0 || sizes.indexOf(50) >= 0 || sizes.indexOf(5) >= 0) push(rowbands[row]);
+    if (sizes.indexOf(100) >= 0) { var hundreds = $all('.hundred-band', grid); push(hundreds[Math.floor(row / 10)]); }
+    return out;
+  }
   /* A delayed visual only runs if its move is still the current one. */
   function guarded(token, fn) {
     return function () { if (token === moveToken) fn(); };
@@ -1552,6 +1633,28 @@
    * step that wraps (70 -> 69, 100 -> 99), the digits hold at `from`
    * for the whole flight — the decomposition beat plays first, then
    * both digits change together at the snap. */
+  /* The roll step unit (§8): an intact group steps once at its own
+   * scale — a fifty leaving steps 150 -> 100 in one step, a hundred
+   * 100 -> 0 in one — never five tens or ten tens for one intact
+   * group. Smaller or mixed moves keep the place roll (hundreds,
+   * then tens, then ones), so a 27 still rolls tens then ones and
+   * a 5 still rolls in ones. Grouping.numericSteps is the step
+   * list when the script loaded; the local list is identical when
+   * it did not. */
+  function rollUnit(k) {
+    if (k % 100 === 0) return 100;
+    if (k % 50 === 0) return 50;
+    return 0;
+  }
+  function rollSteps(from, to, unit) {
+    var G = (typeof Grouping !== 'undefined') ? Grouping : null;
+    if (G && typeof G.numericSteps === 'function') {
+      try { return G.numericSteps(from, to, unit); } catch (e) {}
+    }
+    var steps = [], dir = to > from ? 1 : -1, cur = from;
+    while (cur !== to) { var nx = cur + dir * unit; steps.push({ from: cur, to: nx, unit: unit }); cur = nx; }
+    return steps;
+  }
   function rollDigits(from, to, progress) {
     if (progress == null || !(progress >= 0)) progress = 0;
     if (progress > 1) progress = 1;
@@ -1561,6 +1664,13 @@
     var diff = Math.abs(to - from);
     var hun = Math.floor(diff / 100), ten = Math.floor((diff % 100) / 10), one = diff % 10;
     if (from % 10 === 0 && one > 0) return E.placeValue(from); // boundary stop
+    var unit = rollUnit(diff);
+    if (unit) {
+      var steps = rollSteps(from, to, unit);
+      var total = steps.length;
+      var done = Math.min(total, Math.floor(progress * total + 0.5));
+      return E.placeValue(done === 0 ? from : steps[done - 1].to);
+    }
     var nSteps = hun + ten + one;
     var idx = Math.min(nSteps, Math.floor(progress * (nSteps + 1)));
     var value = from, remaining = idx;
@@ -1970,6 +2080,33 @@
         // the destination glow at the meeting point, inside the
         // telegraph window the flight delay already provides.
         if (!auto && amount > 1) signal = showSignal(btn, picked, amount, token, P.signal);
+        // Decomposition beat (§8): when the left pool must open a
+        // group to free the cancelled objects, the opening group
+        // shows first — its boundary runs the same transition in
+        // reverse, the other completed boundaries quiet — and only
+        // then do the picked objects lift away. Grouping.diff names
+        // the opened boundaries; the genuine-opening filter drops
+        // whole-group transfers that land on a multiple without
+        // opening anything (60 -> 50); with no Grouping the
+        // existing boundary/hundredBreak flags gate the beat.
+        // Reduced motion never reaches this branch (instant swap,
+        // no wait). The beat is a real wait inside the move, so
+        // newProblem/reset stay blocked by `animating` exactly as
+        // for the existing holds; the marks wash out at the settle
+        // layoutPools, which rebuilds every band (and the finally
+        // below clears them too).
+        var decomp = groupingDiff(fromSt.left, toSt.left);
+        var decompSizes = genuineBoundaries(decomp, amount);
+        if (!decompSizes.length && (boundary || hundredBreak)) decompSizes = hundredBreak ? [100] : [10];
+        if (decompSizes.length) {
+          var leftPicked = picked.filter(function (n) { return leftGrid.contains(n); });
+          var openBands = openingBandsFor(leftGrid, leftPicked, decompSizes);
+          if (openBands.length) {
+            openBands.forEach(function (b) { b.classList.add('group-boundary--opening', 'group-boundary--focal'); });
+            quietBoundaries(openBands);
+            if (decompHoldMs(auto) > 0) await sleep(decompHoldMs(auto));
+          }
+        }
         var leftWrap = liftObjects(leftGrid, amount);
         var rightWrap = liftObjects(rightGrid, amount);
         // The meeting point needs the picked height: a tall group
@@ -2050,6 +2187,7 @@
       if (signal && token === moveToken) signal.remove();
       removeDestRing(ring, token);
       removeBonds(bonds);
+      clearBoundaryMarks(); // a decomposition beat's marks never outlive its move
       stopRoll();
       if (btn) btn.removeAttribute('data-flight-target');
       clearEmphasis();

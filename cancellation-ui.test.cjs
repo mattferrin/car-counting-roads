@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 function boot(a,b,mode='speech') {
  const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'cancellation-quest.html'),'utf8'),{url:`https://example.org/?a=${a}&b=${b}`,runScripts:'outside-only'});
  const w=dom.window, pending=[],watchdogs=[];
@@ -23,8 +24,10 @@ function boot(a,b,mode='speech') {
  return {w,pending,watchdogs,close:()=>dom.window.close()};
 }
 async function settle(t, errors=false){
- for(let i=0;i<40 && !['ready','complete'].includes(t.w.document.body.dataset.phase);i++) {
-   await flush(); const u=t.pending.shift(); if(u)(errors?u.onerror:u.onend)();
+ // Real time per iteration: a decomposition beat waits ~350 ms inside
+ // the move, and flush-only iterations would never span it.
+ for(let i=0;i<60 && !['ready','complete'].includes(t.w.document.body.dataset.phase);i++) {
+   await flush(); const u=t.pending.shift(); if(u)(errors?u.onerror:u.onend)(); await sleep(30);
  }
  await flush(); assert(['ready','complete'].includes(t.w.document.body.dataset.phase));
 }
@@ -47,7 +50,21 @@ async function settle(t, errors=false){
    // needs no pointer — button glow + object glow is causality
    // enough). The played amount is the tapped button's badge.
    const played = Number(button.dataset.choiceK || sol.moves[i]);
-   assert.equal(d.querySelectorAll('.dest-ring').length, 1, 'destination ring marks the meeting point');
+   const opening = d.querySelector('.group-boundary--opening');
+   if (opening) {
+     // §8 decomposition beat: the left pool opens a group before
+     // the lift, so the ring — created with the lift, after the
+     // beat — is not there yet, and with this harness's instant
+     // flight stub it never lingers long enough to poll for. The
+     // opening band is the beat's observable mark: a real group
+     // boundary in the left pool, in place synchronously after
+     // the tap, before anything departs.
+     assert(opening.closest('#left-grid'), 'decomposition beat opens a boundary in the left pool');
+     assert(opening.classList.contains('hundred-band') || opening.classList.contains('rowband'),
+       'decomposition beat opens a hundred-band or a rowband, not a stray element');
+   } else {
+     assert.equal(d.querySelectorAll('.dest-ring').length, 1, 'destination ring marks the meeting point');
+   }
    assert.equal(!!d.querySelector('.signal'), played > 1, played > 1 ? 'signal pulse for a big move' : 'no signal for a 1-move');
    assert(!d.querySelector('#new-mystery').classList.contains('show'));
    await settle(t);

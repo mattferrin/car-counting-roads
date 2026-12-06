@@ -497,6 +497,14 @@ function flyingAnims(t) {
     // wrapping through 0 (79 -> 80 ticks the tens as part of the ones).
     const path = [0, 1, 2, 3, 4, 5, 6, 7].map(i => roll(47, 82, (i + 0.5) / 8));
     assert.deepEqual(path, [57, 67, 77, 78, 79, 80, 81, 82], '35-move rolls 3 tens then 5 ones, wrapping through 0');
+    // §8: an intact group steps once at its own scale — a fifty
+    // arrives in one 50-step (not five tens), a hundred in one
+    // 100-step (not ten tens). Smaller/mixed moves keep the place roll.
+    assert.equal(roll(50, 100, 0.25), 50, 'fifty-move roll holds 50 before the step');
+    assert.equal(roll(50, 100, 0.5), 100, 'fifty-move rolls in one 50-step');
+    assert.equal(roll(50, 100, 1), 100, 'fifty-move roll ends at 100');
+    assert.equal(roll(100, 200, 0.25), 100, 'hundred-move roll holds 100 before the step');
+    assert.equal(roll(100, 200, 0.5), 200, 'hundred-move rolls in one 100-step');
     // Source rolls down by the same unit: 26 -> 21 is five ones steps.
     assert.deepEqual([0, 1, 2, 3, 4].map(i => roll(26, 21, (i + 0.5) / 5)), [25, 24, 23, 22, 21], 'source rolls down in ones');
     // Phase table: the direct-flight budget by move size, per variant.
@@ -632,6 +640,9 @@ function flyingAnims(t) {
     await new Promise(r => setTimeout(r, 350));
     await settle(t);
     assert(!d.querySelector('.dest-ring'), 'regroup ring removed after the landing FLIP');
+    // §8: the regroup beat fires no burst — the boundary forming is
+    // the one focal effect (the double burst + shake + boom are gone).
+    assert.equal(d.querySelectorAll('.arrival-burst').length, 0, 'regroup beat fires no arrival burst');
     assert.equal(+d.querySelector('#left-num').textContent, 70);
     assert.equal(+d.querySelector('#right-num').textContent, 3);
     // Post-move state only after landing: the ten ones — including the
@@ -639,6 +650,31 @@ function flyingAnims(t) {
     const tenRowNodes = Array.from(d.querySelectorAll('#left-grid .obj')).filter(n => +n.dataset.y === R - 2);
     assert.equal(tenRowNodes.length, 10, 'the new ten sits in its row after landing');
     assert(tenRowNodes.some(n => Number(n.dataset.id) === 72), 'the completing one is part of the new ten');
+    checks++; t.close();
+  }
+  // Solving composition (99+1): the hundred-formation focal mark
+  // must outlive the ordinary 450ms clear — the beat and the win
+  // coincide on the final move, and the old clear removed the mark
+  // 450ms into the celebration, so the child never saw the hundred
+  // form. The hold stretches to 1600ms on a solving move.
+  {
+    const t = boot(99, 1, undefined, false), d = t.w.document;
+    await settle(t);
+    const btn = d.querySelector('.choice-btn');
+    assert.equal(Number(btn.dataset.choiceK), 1, '99+1 offers the single one-move');
+    btn.click();
+    let focal = 0, waited = 0;
+    while (waited < 6000) {
+      await new Promise(r => setTimeout(r, 100)); waited += 100;
+      focal = d.querySelectorAll('.group-boundary--focal').length;
+      if (focal > 0) break;
+    }
+    assert(focal > 0, 'solving hundred-composition shows its focal boundary mark');
+    await new Promise(r => setTimeout(r, 900));
+    assert(d.querySelectorAll('.group-boundary--focal').length > 0,
+      'solving composition focal mark still present 900ms after it appeared (old 450ms clear would have removed it)');
+    await settle(t);
+    assert.equal(+d.querySelector('#left-num').textContent, 100);
     checks++; t.close();
   }
   // Reduced motion is a real no-motion variant: a move records zero

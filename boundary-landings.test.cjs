@@ -152,6 +152,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     assert.equal(leftNum(t), '100', 'destination lands on 100');
     assert.equal(rightNum(t), '30', 'source lands on 30');
     assert(captions(t).includes('10 tens became 1 hundred — 1 hundred.'), 'hundred landing is captioned: ' + captions(t));
+    assert(d.querySelector('#left-grid .hundred-band.group-boundary'), 'the formed hundred carries the group-boundary mark');
     checks++;
     t.close();
   }
@@ -199,6 +200,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     await drive(t);
     assert.equal(leftNum(t), '40', 'second 2 lands on 40');
     assert(captions(t).includes('10 ones became 1 ten — 40 is 4 tens, 0 ones.'), 'regroup landing is still captioned: ' + captions(t));
+    assert(d.querySelector('#left-grid .rowband.ten.group-boundary'), 'the formed ten carries the group-boundary mark');
     checks++;
     t.close();
   }
@@ -251,6 +253,11 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     await drive(t);
     assert.deepEqual(choiceKs(t), [1, 5, 10, 20], '100-40 offers {1,5,10,20} (HALF 20 lands the left pile on 80)');
     clickChoice(t, 10);
+    // §8 decomposition beat: the hundred-band opens before anything
+    // departs — synchronously after the tap, the ring is not there yet.
+    assert(d.querySelector('#left-grid .hundred-band.group-boundary--opening'),
+      'hundred-break beat opens the hundred-band before the lift');
+    assert(!d.querySelector('.dest-ring'), 'destination ring waits for the decomposition beat');
     await drive(t);
     assert.equal(leftNum(t), '90', 'left pile breaks from 100 to 90');
     assert.equal(rightNum(t), '30', 'right pile lands on 30');

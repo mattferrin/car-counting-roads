@@ -740,14 +740,48 @@
    * completes at progress (i + 0.5) / totalSteps, so a single-step move
    * ticks mid-flight, not at the landing snap. Pure: no DOM, no timers
    * — the rendered suite unit-tests it at synthetic progress values. */
+  /* The roll step unit (§8): an intact group steps once at its own
+   * scale — a fifty arriving steps 50 -> 100 in one step, a hundred
+   * 100 -> 200 in one — never five tens or ten tens for one intact
+   * group. Smaller or mixed moves keep the place roll (tens then
+   * ones), so a 35 still rolls 3 tens then 5 ones and a 5 still
+   * rolls in ones. Grouping.numericSteps is the step list when the
+   * script loaded; the local list is identical when it did not. */
+  function rollUnit(k) {
+    if (k % 100 === 0) return 100;
+    if (k % 50 === 0) return 50;
+    return 0;
+  }
+  function rollSteps(from, to, unit) {
+    var G = (typeof Grouping !== 'undefined') ? Grouping : null;
+    if (G && typeof G.numericSteps === 'function') {
+      try { return G.numericSteps(from, to, unit); } catch (e) {}
+    }
+    var steps = [], dir = to > from ? 1 : -1, cur = from;
+    while (cur !== to) { var nx = cur + dir * unit; steps.push({ from: cur, to: nx, unit: unit }); cur = nx; }
+    return steps;
+  }
+  function rollStepTotal(from, to) {
+    var k = Math.abs(to - from);
+    var unit = rollUnit(k);
+    if (unit) return rollSteps(from, to, unit).length;
+    return Math.floor(k / 10) + (k % 10);
+  }
   function rollDigits(from, to, progress) {
     var k = Math.abs(to - from);
     if (k === 0) return from;
     var dir = to > from ? 1 : -1;
+    var p = Math.max(0, Math.min(1, progress));
+    var unit = rollUnit(k);
+    if (unit) {
+      var steps = rollSteps(from, to, unit);
+      var total = steps.length;
+      var done = Math.min(total, Math.floor(p * total + 0.5));
+      return done === 0 ? from : steps[done - 1].to;
+    }
     var tensSteps = Math.floor(k / 10);
     var onesSteps = k % 10;
     var total = tensSteps + onesSteps;
-    var p = Math.max(0, Math.min(1, progress));
     var done = Math.min(total, Math.floor(p * total + 0.5));
     var tensDone = Math.min(done, tensSteps);
     var onesDone = done - tensDone;
@@ -777,6 +811,101 @@
    * flight-end rects below use the same offset, so a flight ends
    * exactly on the centred slots. */
   var SLOT_DY = 4;
+
+  /* ---------- group boundaries (Unified Reversible Mathematical
+   * UX, §8) ----------
+   * The in-grid outlines (ten rowbands, hundred-bands, the ones
+   * rowband holding a five) are the completed groups' boundaries.
+   * layoutPools rebuilds them on every layout, so the marks below
+   * are applied to the live elements after a layout and wash out
+   * with the next rebuild — no stale state. Grouping may be absent
+   * (script failed to load): every use below falls back to the
+   * move's own flags, never crashing the game. */
+  function groupingDiff(before, after) {
+    if (typeof Grouping === 'undefined' || !Grouping || typeof Grouping.diff !== 'function') return null;
+    try { return Grouping.diff(before, after); } catch (e) { return null; }
+  }
+  /* A boundary size in diff().boundaries genuinely completes (or
+   * opens) only when the count of whole groups at that scale
+   * changes by more than the whole groups the move itself carries:
+   * a ten arriving intact (78 -> 68) or leaving intact (60 -> 50)
+   * crosses no group, even when an endpoint lands on a multiple.
+   * Without this filter a whole-group transfer would show a group
+   * forming or opening that never happened. */
+  function genuineBoundaries(d, amount) {
+    if (!d || !d.boundaries || !d.boundaries.length) return [];
+    var from = d.from, to = d.to;
+    return d.boundaries.filter(function (s) {
+      var change = d.direction === 'compose'
+        ? Math.floor(to / s) - Math.floor(from / s)
+        : Math.floor(from / s) - Math.floor(to / s);
+      return change > Math.floor(amount / s);
+    });
+  }
+  /* Focal discipline for one beat: only the focal elements carry
+   * --focal; every other completed boundary on the board carries
+   * --quiet while the beat runs. */
+  var boundaryBeat = 0;
+  function quietBoundaries(focal) {
+    $all('.group-boundary').forEach(function (b) {
+      if (focal.indexOf(b) < 0) b.classList.add('group-boundary--quiet');
+    });
+  }
+  function clearBoundaryMarks() {
+    $all('.group-boundary--quiet, .group-boundary--focal').forEach(function (b) {
+      b.classList.remove('group-boundary--quiet');
+      b.classList.remove('group-boundary--focal');
+    });
+  }
+  /* Form boundaries: snap the focal bands to the open state (the
+   * --forming class sets the open values with no transition — setup
+   * only, not a second animation), then release them on the next
+   * frame so the one shared transition runs open -> closed. With
+   * form=false the bands take focal emphasis only: their band
+   * already stands (a five completing in the ones row). The
+   * transition is visual only and adds no wall time; focal/quiet
+   * lift ~450 ms later, after the 350 ms transition. A later beat
+   * supersedes an earlier clear (token-guarded). When the move also
+   * solves the problem, the hold stretches to 1600 ms: the final
+   * composition (e.g. 99 -> 100) would otherwise be cleared 450 ms
+   * into the celebration, so the child would never see the hundred
+   * form — the beat and the win would coincide and the win would
+   * drown it. The longer hold costs nothing on non-solving moves. */
+  function formBoundaries(focal, form, holdMs) {
+    if (!focal.length) return;
+    focal.forEach(function (b) {
+      if (form !== false) b.classList.add('group-boundary--forming');
+      b.classList.add('group-boundary--focal');
+    });
+    quietBoundaries(focal);
+    var release = function () { focal.forEach(function (b) { if (b.isConnected) b.classList.remove('group-boundary--forming'); }); };
+    if (typeof window !== 'undefined' && window.requestAnimationFrame) window.requestAnimationFrame(release);
+    else setTimeout(release, 0);
+    var token = ++boundaryBeat;
+    setTimeout(function () {
+      if (token !== boundaryBeat) return;
+      clearBoundaryMarks();
+    }, holdMs || 450);
+  }
+  /* The band(s) a composition completes, in the destination grid
+   * after the landing layout: a hundred completes its hundred-band;
+   * a ten or a fifty completes the newest ten rowband (tens stack
+   * from the top, so the newest ten is the last ten rowband); a
+   * five completes the ones rowband. A size with no rendered band
+   * (a five when the ones row is empty) maps to nothing. */
+  function focalBandsFor(grid, sizes) {
+    var out = [];
+    function push(n) { if (n && out.indexOf(n) < 0) out.push(n); }
+    var tens = $all('.rowband.ten', grid);
+    var hundreds = $all('.hundred-band', grid);
+    var ones = $('.rowband.one', grid);
+    sizes.forEach(function (s) {
+      if (s === 100) push(hundreds[hundreds.length - 1]);
+      else if (s === 10 || s === 50) push(tens[tens.length - 1]);
+      else if (s === 5) push(ones);
+    });
+    return out;
+  }
 
   /* Lay both pools out from the plan at `step` (default: the current
    * step). Survivors animate gradually (FLIP) from their previous
@@ -810,7 +939,11 @@
       var decoHtml = SCENE_SVG[theme];
       for (var ry = 0; ry < layout.rows; ry++) {
         var bandCls = perRow[ry] === 10 ? 'ten' : perRow[ry] ? 'one' : 'empty';
-        decoHtml += '<div class="rowband ' + bandCls + '" style="top:' + (ry * rowHeight) + 'px;height:' + rowHeight + 'px"></div>';
+        // A row holding a complete group (a ten) or the ones
+        // remainder (a five, complete or in progress) is a group
+        // boundary (§8); an empty row is not.
+        var boundaryCls = bandCls === 'empty' ? '' : ' group-boundary';
+        decoHtml += '<div class="rowband ' + bandCls + boundaryCls + '" style="top:' + (ry * rowHeight) + 'px;height:' + rowHeight + 'px"></div>';
       }
       // One enclosing outline per complete hundred: the first hundred
       // is rows 0-9, the second rows 10-19, and so on — tens stack
@@ -820,7 +953,7 @@
       // breaking apart; the ten-bands stay visible inside it, so the
       // constituent rows stay countable.
       for (var hb = 0; hb * 100 + 100 <= positions.length; hb++) {
-        decoHtml += '<div class="hundred-band" style="top:' + (hb * 10 * rowHeight - 1) + 'px;height:' + (10 * rowHeight + 2) + 'px"></div>';
+        decoHtml += '<div class="hundred-band group-boundary" style="top:' + (hb * 10 * rowHeight - 1) + 'px;height:' + (10 * rowHeight + 2) + 'px"></div>';
       }
       grid.insertAdjacentHTML('afterbegin', decoHtml);
 
@@ -1545,8 +1678,10 @@
     }
     function clampFinal(p) {
       if (!o.holdFinal) return p;
-      var k = Math.max(Math.abs(o.dstTo - o.dstFrom), Math.abs(o.srcTo - o.srcFrom));
-      var total = Math.floor(k / 10) + (k % 10);
+      // The step count is the roll's own (an intact fifty is one
+      // step, not five tens) — otherwise the hold lets the final
+      // value show during the flight.
+      var total = Math.max(rollStepTotal(o.dstFrom, o.dstTo), rollStepTotal(o.srcFrom, o.srcTo));
       if (total <= 0) return p;
       // The final step completes at (total - 0.5) / total; stay below it.
       return Math.min(p, (total - 0.5) / total - 1e-4);
@@ -1916,15 +2051,20 @@
         if (hundred) emphasizeHundredsDigit(dstSide); else emphasizeTensDigit(dstSide);
         await layoutPools(!rm, undefined, variant.settle);
         if (!rm) {
-          // A new ten — or a new hundred — has just completed: a double
-          // burst, a boom, and a little shake of the whole page — the
-          // biggest arrival in the game, celebrated at the new ten's
-          // (or hundred's) row.
-          burstAt(dstSideEl, cx, cy, ['💥', '✨', '⭐', '💥']);
-          setTimeout(function () { burstAt(dstSideEl, cx, cy, ['💥', '✨', '⭐']); }, 130);
-          var page = document.querySelector('.page');
-          if (page) { page.classList.add('shake'); setTimeout(function () { page.classList.remove('shake'); }, 350); }
-          boomSound();
+          // §8: one focal effect per composition — the boundary
+          // forming. The double burst, page shake and boom that
+          // used to fire here each announced the same completion
+          // independently, so they are gone at this beat (see
+          // NOTES.md, "B — visual-noise audit"); the arrival now
+          // ticks once, quietly, like any other move. The digit
+          // emphasis above stays: it narrates which place changed,
+          // a different channel from the boundary.
+          var d = groupingDiff(prevState[dstSide], nextState[dstSide]);
+          var sizes = genuineBoundaries(d, amount);
+          if (!sizes.length) sizes = hundred ? [100] : [10]; // Grouping absent or silent
+          formBoundaries(focalBandsFor(dstGrid, sizes), undefined,
+            E.isSolved(st, solution) ? 1600 : 450);
+          popSound();
         }
       } else {
         if (!rm) {
@@ -1954,6 +2094,20 @@
         // just ticked onto the five takes the speaking outline, so the
         // completed half-hundred reads as the consequence of the move.
         if (fifty) emphasizeTensDigit(dstSide);
+        // A fifty or a five landing completes a group too, so its
+        // boundary takes the focal mark: the fifty's fifth ten
+        // forms; the five completes in the ones row, which already
+        // stands, so it takes emphasis only, no forming transition.
+        // The ordinary arrival burst above stays: it is the baseline
+        // arrival tick every ten/one move gets, not a composition
+        // escalation.
+        if (!rm && (fifty || halfTen)) {
+          var d2 = groupingDiff(prevState[dstSide], nextState[dstSide]);
+          var sizes2 = genuineBoundaries(d2, amount);
+          if (!sizes2.length) sizes2 = fifty ? [50] : [5]; // Grouping absent or silent
+          formBoundaries(focalBandsFor(dstGrid, sizes2), fifty,
+            E.isSolved(st, solution) ? 1600 : 450);
+        }
       }
       if (ring) { ring.remove(); ring = null; }
       renderMoved();

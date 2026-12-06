@@ -152,6 +152,12 @@ async function playMove(t) {
   assert.equal(hook.isBoundaryMove(78, 68, 10), false, 'a pure ten-move is not a boundary');
   assert.deepEqual(roll(100, 99, 0.5), [1, 0, 0], '100->99: boundary holds at 100');
   assert.deepEqual(roll(100, 99, 1), [0, 9, 9]);
+  // §8: an intact group steps once at its own scale in reverse — a
+  // fifty leaving is one 50-step (not five tens), a hundred leaving
+  // is one 100-step. Smaller/mixed moves keep the place roll.
+  assert.deepEqual(roll(150, 100, 0.25), [1, 5, 0], 'fifty-cancel: still 150 before the step');
+  assert.deepEqual(roll(150, 100, 0.5), [1, 0, 0], 'fifty-cancel: one 50-step, not five tens');
+  assert.deepEqual(roll(200, 100, 0.5), [1, 0, 0], 'hundred-cancel from 200: first 100-step at 0.5');
   assert.deepEqual(roll(52, 47, 0.2), [0, 5, 1], 'ones roll down before the wrap');
   assert.deepEqual(roll(52, 47, 0.5), [0, 4, 9], 'ones wrap through 0, tens ticks at the wrap');
   assert.deepEqual(roll(52, 47, 0.9), [0, 4, 7]);

@@ -353,6 +353,12 @@ body[data-audio="loading"] .choice-row { display: none; }
    * outline with no pulse. */
   .signal, .dest-ring { animation: none !important; }
   .dest-ring.static { animation: none !important; }
+  /* Group boundaries appear/disappear instantly, never in flight:
+   * a forming or opening boundary is simply there, at full
+   * strength, with no transition. */
+  .grid .group-boundary, .grid .group-boundary--forming, .grid .group-boundary--opening {
+    transition: none !important; opacity: 1 !important; transform: none !important;
+  }
 }
 /* Shared, unboxed ten-column pools. No reconstruction between moves. */
 .grid { display: block; position: relative; min-height: 30px; }
@@ -377,6 +383,24 @@ body[data-audio="loading"] .choice-row { display: none; }
 body[data-theme="mermaids"] .side.right .rowband.ten { background: rgba(214,51,132,.12); border-color: rgba(214,51,132,.5); }
 .side .rowband.one { background: rgba(109,185,90,.38); border-radius: 0 0 12px 12px; }
 body[data-theme="mermaids"] .side .rowband.one { background: rgba(217,189,122,.62); }
+/* Group boundaries (Unified Reversible Mathematical UX, §8): the
+ * enclosing outline around a completed group — a ten rowband, a
+ * hundred-band, or the ones rowband holding a five. One shared
+ * transition (opacity + transform + box-shadow, ~350 ms) serves
+ * both directions: --forming starts open and releases to closed,
+ * --opening runs the same transition in reverse, closed to open
+ * (the --forming class sets the open values with no transition —
+ * setup only, not a second animation). --focal (a gold glow in the
+ * regroup-ring's language) marks only the boundary transforming
+ * on this beat; --quiet is the resting look for every other
+ * completed boundary while the beat runs. A boundary never hides
+ * its constituents: they stay visible inside, slightly
+ * subordinate at most. */
+.grid .group-boundary { transition: opacity .35s ease, transform .35s ease, box-shadow .35s ease; }
+.grid .group-boundary--forming { opacity: 0; transform: scale(1.06); transition: none; }
+.grid .group-boundary--opening { opacity: 0; transform: scale(1.06); }
+.grid .group-boundary--quiet { opacity: .55; }
+.grid .group-boundary--focal { box-shadow: 0 0 0 2px rgba(255,255,255,.65), 0 0 16px rgba(255,191,71,.7); }
 .grid > .obj svg { width: 100%; height: 100%; object-fit: contain; }
 .side .caption { min-height: 20px; }
 .side .who { min-height: 20px; }
