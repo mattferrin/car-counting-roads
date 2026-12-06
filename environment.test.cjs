@@ -13,7 +13,12 @@
  * profile the mode picker is hidden before first paint (Aliya never
  * sees the Treasure Chest choice) and the theme is forced to mermaids,
  * even over ?theme=cars. The home page
- * carries a profile picker that renders only under /test/.
+ * carries a profile picker that renders only under /test/. The home
+ * page also carries a level picker — a parent landing gate on / and
+ * /test/ for the General setup only, with the current level marked
+ * and the choice persisted per environment. On /test/ a kid profile
+ * hides the picker and shows its level as fixed text; on /ayan/ and
+ * /aliya/ there is nothing at all.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -28,7 +33,7 @@ const ENVS = [
   { path: '/aliya', mermaid: 'berry-star.png', label: 'aliya', profile: 'aliya' },
 ];
 
-function boot(page, envPath, query = '', storedProfile) {
+function boot(page, envPath, query = '', storedProfile, storedLevel) {
   const html = fs.readFileSync(path.join(__dirname, page), 'utf8');
   const dom = new JSDOM(html, {
     url: `https://example.test${envPath}/${page}${query}`,
@@ -36,6 +41,12 @@ function boot(page, envPath, query = '', storedProfile) {
     beforeParse(window) {
       if (storedProfile !== undefined) {
         window.localStorage.setItem('quest-profile:/test/', storedProfile);
+      }
+      if (storedLevel !== undefined) {
+        const levelKey = envPath === '/test' ? 'quest-level:/test/'
+          : envPath === '/ayan' ? 'quest-level:/ayan/'
+          : envPath === '/aliya' ? 'quest-level:/aliya/' : 'quest-level:/';
+        window.localStorage.setItem(levelKey, storedLevel);
       }
     },
   });
@@ -165,5 +176,87 @@ function mermaidRefs(d) {
     checks++;
   }
 
-  console.log(`Environments: ${checks} checks passed; Classic E at /, /test/ and /ayan/, Berry Star at /aliya/, no (Test) titles, profiles resolve at first paint, aliya never sees the mode picker.`);
+  // The home-page level picker: a parent landing gate on / and /test/
+  // for the General setup only. Three buttons (Easy / Medium / Big),
+  // each carrying its number range and a grade hint, so a child who
+  // knows their grade can self-select; the current level is marked
+  // and the choice persists under the namespaced key. On /test/ a kid
+  // profile hides the picker and shows its level as fixed text; on
+  // /ayan/ and /aliya/ there is nothing at all.
+  {
+    const dom = boot('index.html', '');
+    const d = dom.window.document;
+    const picker = d.querySelector('#level-picker');
+    assert(picker && picker.hidden === false, 'index /: level picker is shown');
+    const btns = [...picker.querySelectorAll('button[data-level]')];
+    assert.deepEqual(btns.map((b) => b.getAttribute('data-level')), ['easy', 'medium', 'big'],
+      'index /: picker offers Easy / Medium / Big');
+    const text = picker.textContent;
+    assert(text.includes('Numbers 2–20') && text.includes('Preschool'), 'index /: Easy carries its range and grade hint');
+    assert(text.includes('Numbers 10–50') && text.includes('1st grade'), 'index /: Medium carries its range and grade hint');
+    assert(text.includes('Numbers 20–100') && text.includes('2nd grade and up'), 'index /: Big carries its range and grade hint');
+    const medium = picker.querySelector('button[data-level="medium"]');
+    assert.equal(medium.getAttribute('aria-pressed'), 'true', 'index /: Medium is current with no stored choice');
+    const big = picker.querySelector('button[data-level="big"]');
+    big.click();
+    assert.equal(dom.window.localStorage.getItem('quest-level:/'), 'big', 'index /: picking Big persists the namespaced choice');
+    assert.equal(big.getAttribute('aria-pressed'), 'true', 'index /: picked button is pressed');
+    assert.equal(medium.getAttribute('aria-pressed'), 'false', 'index /: previous choice is unpressed');
+    assert.equal(dom.window.localStorage.getItem('quest-level:/test/'), null, 'index /: no level choice leaks into /test/');
+    assert.equal(d.querySelector('#level-locked').hidden, true, 'index /: no locked text for the General setup');
+    checks++;
+    dom.window.close();
+  }
+  {
+    // /test/ with a stored Big level marks Big; the picker still shows for General.
+    const dom = boot('index.html', '/test', '', undefined, 'big');
+    const d = dom.window.document;
+    const picker = d.querySelector('#level-picker');
+    assert(picker && picker.hidden === false, 'index /test/: level picker is shown for General');
+    assert.equal(picker.querySelector('button[data-level="big"]').getAttribute('aria-pressed'), 'true',
+      'index /test/: stored Big is marked');
+    assert.equal(dom.window.localStorage.getItem('quest-level:/test/'), 'big', 'index /test/: stored Big stays stored');
+    dom.window.close();
+    checks++;
+  }
+  for (const [storedProfile, label, levelLabel] of [['ayan', 'Ayan', 'Medium'], ['aliya', 'Aliya', 'Easy']]) {
+    const dom = boot('index.html', '/test', '', storedProfile);
+    const d = dom.window.document;
+    assert.equal(d.querySelector('#level-picker').hidden, true, `index /test/ ${label}: no level picker`);
+    const locked = d.querySelector('#level-locked');
+    assert(locked && locked.hidden === false, `index /test/ ${label}: locked level text is shown`);
+    assert.equal(locked.textContent, `Level: ${levelLabel} — set for ${label}`, `index /test/ ${label}: locked text names the level`);
+    dom.window.close();
+    checks++;
+  }
+  {
+    // Switching profiles on /test/ re-renders the level area: picking
+    // Aliya hides the picker and shows the locked text; picking
+    // Everyone brings the picker back with the stored level marked.
+    const dom = boot('index.html', '/test');
+    const d = dom.window.document;
+    const picker = d.querySelector('#level-picker');
+    assert(picker.hidden === false, 'index /test/: picker starts shown for General');
+    d.querySelector('#profile-picker button[data-profile="aliya"]').click();
+    assert.equal(picker.hidden, true, 'index /test/: picking Aliya hides the level picker');
+    assert.equal(d.querySelector('#level-locked').textContent, 'Level: Easy — set for Aliya',
+      'index /test/: picking Aliya shows the locked Easy text');
+    d.querySelector('#profile-picker button[data-profile="default"]').click();
+    assert.equal(picker.hidden, false, 'index /test/: picking Everyone brings the picker back');
+    assert.equal(picker.querySelector('button[data-level="medium"]').getAttribute('aria-pressed'), 'true',
+      'index /test/: picker marks Medium again after switching back');
+    dom.window.close();
+    checks++;
+  }
+  for (const envPath of ['/ayan', '/aliya']) {
+    const dom = boot('index.html', envPath);
+    const d = dom.window.document;
+    assert.equal(d.querySelector('#level-picker').hidden, true, `index ${envPath}: no level picker`);
+    assert.equal(d.querySelector('#level-locked').hidden, true, `index ${envPath}: no locked level text either`);
+    assert.equal(dom.window.localStorage.getItem('quest-level:/test/'), null, `index ${envPath}: no level choice is written`);
+    dom.window.close();
+    checks++;
+  }
+
+  console.log(`Environments: ${checks} checks passed; Classic E at /, /test/ and /ayan/, Berry Star at /aliya/, no (Test) titles, profiles resolve at first paint, aliya never sees the mode picker, level picker is a parent gate on / and /test/.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

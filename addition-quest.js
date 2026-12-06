@@ -2577,8 +2577,20 @@
     if (THEMES[t]) theme = t; else theme = read('theme', 'cars');
     if (!THEMES[theme]) theme = 'cars';
     var l = q.get('level');
-    level = E.LEVELS[l] ? l : read('level', 'medium');
+    if (window.QuestProfiles) {
+      // Level precedence: the profile's hardcoded level (ayan/aliya) >
+      // the stored parent choice (namespaced per environment) > the
+      // ?level= URL param > Medium. The URL param can never override
+      // a kid's level. Falls back to the old behaviour when
+      // profiles.js did not load.
+      var _storedLevel = null;
+      try { _storedLevel = localStorage.getItem(window.QuestProfiles.levelStorageKeyFor(location.pathname)); } catch (e) {}
+      level = window.QuestProfiles.resolveLevel(window.__questProfile || 'default', _storedLevel, l);
+    } else {
+      level = E.LEVELS[l] ? l : read('level', 'medium');
+    }
     if (!E.LEVELS[level]) level = 'easy';
+    window.__questLevel = level;
     var a = q.has('a') && q.get('a').trim() !== '' ? Number(q.get('a')) : NaN;
     var b = q.has('b') && q.get('b').trim() !== '' ? Number(q.get('b')) : NaN;
     var specific = null;

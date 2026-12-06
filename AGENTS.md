@@ -44,7 +44,15 @@ Quest profiles (`profiles.js`): each quest resolves a profile at first
 paint from the serving path — `/ayan/` plays `ayan`, `/aliya/` plays
 `aliya`, `/test/` plays the stored choice under `quest-profile:/test/`
 (picked on the home page, which shows the picker only under `/test/`),
-everywhere else plays `default`. The resolved NAME is exposed as
+everywhere else plays `default`. The level lives in the profile:
+`ayan` plays Medium, `aliya` plays Easy, `default` plays the parent's
+level, picked once on the home-page level picker (range + grade hint
+per button) and remembered per environment under `quest-level:<env>`;
+the home page shows the picker only for the General setup (on `/test/`
+a kid profile shows its level as fixed text instead, and on `/ayan/` /
+`/aliya/` there is nothing). Precedence at quest boot:
+profile-hardcoded level > stored parent choice > `?level=` > Medium,
+so a URL can never override a kid's level. The resolved NAME is exposed as
 `window.__questProfile`; game code reads the capabilities via
 `QuestProfiles.getProfile(window.__questProfile)`. The first-paint
 inline script in each quest page inlines the same path check (no

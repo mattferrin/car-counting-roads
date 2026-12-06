@@ -53,12 +53,14 @@ assert.equal(P.resolveProfile('/car-counting-roads/test/addition-quest.html'), '
 checks++;
 
 // (6) getProfile: the exact profile objects, unknown names -> default.
+// Level lives in the profile: ayan Medium, aliya Easy, default null
+// (the parent picks it on the landing page).
 assert.deepEqual(P.getProfile('ayan'),
-  { mentalAnswer: true, strategic: true, objectives: 'cycle', theme: 'cars' }, 'ayan profile');
+  { mentalAnswer: true, strategic: true, objectives: 'cycle', theme: 'cars', level: 'medium' }, 'ayan profile');
 assert.deepEqual(P.getProfile('aliya'),
-  { mentalAnswer: false, strategic: false, objectives: 'none', theme: 'mermaids' }, 'aliya profile');
+  { mentalAnswer: false, strategic: false, objectives: 'none', theme: 'mermaids', level: 'easy' }, 'aliya profile');
 assert.deepEqual(P.getProfile('default'),
-  { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars' }, 'default profile');
+  { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars', level: null }, 'default profile');
 for (const bad of ['unknown', 'Ayan', '', null, undefined, 0, {}]) {
   assert.deepEqual(P.getProfile(bad), P.getProfile('default'), `getProfile(${JSON.stringify(bad)}) -> default`);
 }
@@ -81,15 +83,67 @@ assert.equal(P.storageKeyFor('/car-counting-roads/test/x.html'), 'quest-profile:
 assert.equal(P.storageKeyFor('/car-counting-roads/ayan/x.html'), 'quest-profile:/ayan/', 'nested /ayan/ key');
 checks++;
 
-// (8) The profile table itself: capabilities/objectives only, no age or
-// level, and every profile names a theme the pages know.
+// (8) The profile table itself: capabilities/objectives plus the
+// level — hardcoded for the kids, null for default (the parent picks
+// it). Every profile names a theme the pages know.
 for (const [name, profile] of Object.entries(P.profiles)) {
   assert.equal(typeof profile.mentalAnswer, 'boolean', `${name}: mentalAnswer is a boolean`);
   assert.equal(typeof profile.strategic, 'boolean', `${name}: strategic is a boolean`);
   assert(['cycle', 'none'].includes(profile.objectives), `${name}: objectives is a known value`);
   assert(['cars', 'mermaids'].includes(profile.theme), `${name}: theme is a known theme`);
-  assert(!('age' in profile) && !('level' in profile), `${name}: no age or level hardcoding`);
+  assert(profile.level === null || ['easy', 'medium', 'big'].includes(profile.level),
+    `${name}: level is null or a known level`);
+  assert(!('age' in profile), `${name}: no age hardcoding`);
 }
+assert.equal(P.profiles.ayan.level, 'medium', 'ayan plays Medium');
+assert.equal(P.profiles.aliya.level, 'easy', 'aliya plays Easy');
+assert.equal(P.profiles.default.level, null, 'default has no hardcoded level');
 checks++;
 
-console.log(`Profiles passed: ${checks} cases — resolveProfile, getProfile, storageKeyFor, profile table.`);
+// (9) levelStorageKeyFor: one key per environment path, mirroring
+// storageKeyFor, so a stored level can never leak across environments.
+assert.equal(P.levelStorageKeyFor('/test/addition-quest.html'), 'quest-level:/test/', '/test/ level key');
+assert.equal(P.levelStorageKeyFor('/ayan/addition-quest.html'), 'quest-level:/ayan/', '/ayan/ level key');
+assert.equal(P.levelStorageKeyFor('/aliya/addition-quest.html'), 'quest-level:/aliya/', '/aliya/ level key');
+assert.equal(P.levelStorageKeyFor('/addition-quest.html'), 'quest-level:/', 'prod level key');
+assert.equal(P.levelStorageKeyFor('/'), 'quest-level:/', 'prod root level key');
+assert.equal(P.levelStorageKeyFor(''), 'quest-level:/', 'empty pathname level key');
+const levelKeys = new Set([
+  P.levelStorageKeyFor('/'), P.levelStorageKeyFor('/test/'), P.levelStorageKeyFor('/ayan/'), P.levelStorageKeyFor('/aliya/'),
+]);
+assert.equal(levelKeys.size, 4, 'all four environment level keys are distinct');
+assert.notEqual(P.levelStorageKeyFor('/test/'), P.storageKeyFor('/test/'), 'level key differs from profile key');
+assert.equal(P.levelStorageKeyFor('/car-counting-roads/test/x.html'), 'quest-level:/test/', 'nested /test/ level key');
+assert.equal(P.levelStorageKeyFor('/car-counting-roads/ayan/x.html'), 'quest-level:/ayan/', 'nested /ayan/ level key');
+checks++;
+
+// (10) resolveLevel precedence: profile-hardcoded > stored parent
+// choice > ?level= URL param > 'medium'. A kid's level can never be
+// overridden by a stored choice or a URL.
+assert.equal(P.resolveLevel('ayan', null, null), 'medium', 'ayan hardcoded Medium, nothing else set');
+assert.equal(P.resolveLevel('ayan', 'easy', 'big'), 'medium', 'ayan ignores a stored Easy and ?level=big');
+assert.equal(P.resolveLevel('ayan', 'big', null), 'medium', 'ayan ignores a stored Big');
+assert.equal(P.resolveLevel('aliya', null, null), 'easy', 'aliya hardcoded Easy, nothing else set');
+assert.equal(P.resolveLevel('aliya', 'medium', 'big'), 'easy', 'aliya ignores a stored Medium and ?level=big');
+assert.equal(P.resolveLevel('aliya', null, 'medium'), 'easy', 'aliya ignores ?level=medium');
+assert.equal(P.resolveLevel('default', 'big', 'easy'), 'big', 'default: stored Big beats ?level=easy');
+assert.equal(P.resolveLevel('default', 'easy', 'big'), 'easy', 'default: stored Easy beats ?level=big');
+assert.equal(P.resolveLevel('default', null, 'big'), 'big', 'default: ?level=big wins with no stored choice');
+assert.equal(P.resolveLevel('default', null, 'easy'), 'easy', 'default: ?level=easy wins with no stored choice');
+assert.equal(P.resolveLevel('default', null, null), 'medium', 'default: nothing set is Medium');
+assert.equal(P.resolveLevel('default', 'medium', null), 'medium', 'default: stored Medium');
+assert.equal(P.resolveLevel(undefined, null, null), 'medium', 'unknown profile is default: Medium');
+assert.equal(P.resolveLevel('unknown', 'big', 'easy'), 'big', 'unknown profile falls back to stored choice');
+assert.equal(P.resolveLevel('unknown', null, 'easy'), 'easy', 'unknown profile falls back to ?level=');
+for (const bad of ['Easy', 'MEDIUM', 'hard', '', ' ', 0, 1, true, {}, []]) {
+  assert.equal(P.resolveLevel('default', bad, null), 'medium', `invalid stored level ${JSON.stringify(bad)} -> Medium`);
+  assert.equal(P.resolveLevel('default', null, bad), 'medium', `invalid ?level= ${JSON.stringify(bad)} -> Medium`);
+}
+assert.equal(P.isKnownLevel('easy'), true, 'easy is a known level');
+assert.equal(P.isKnownLevel('medium'), true, 'medium is a known level');
+assert.equal(P.isKnownLevel('big'), true, 'big is a known level');
+assert.equal(P.isKnownLevel('hard'), false, 'hard is not a level name — the third level is Big');
+assert.equal(P.isKnownLevel(null), false, 'null is not a known level');
+checks++;
+
+console.log(`Profiles passed: ${checks} cases — resolveProfile, getProfile, storageKeyFor, profile table, level resolution.`);
