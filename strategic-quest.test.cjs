@@ -218,7 +218,7 @@ function groupRows(t, k) {
   {
     const t = boot('mermaids', 47, 26, 'big'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 6, 7, 20], '47-26 Big mermaids offers {1,6,7,20}');
+    assert.deepEqual(choiceKs(t), [1, 2, 6, 20], '47-26 Big mermaids offers {1,2,6,20} — L10 7 is blocked (right 26 -> 19 passes through 20), L5 2 takes its slot');
     assert(d.querySelector('button.choice-btn svg use').getAttribute('href') === '#mermaid-teal', 'mermaid badge icons are the left-side mermaid symbol');
     checks++;
     t.close();

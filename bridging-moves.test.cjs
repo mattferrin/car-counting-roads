@@ -8,8 +8,13 @@
  * whole-ten moves (k % 10 === 0) are exempt. The rule applies to
  * FINISH too: a bridging-blocked FINISH is not offered, the boundary
  * move (MAKETEN / L10) plus 1 remain offered, and FINISH reappears
- * once the state lands on the boundary. Guided mode already bridges
- * correctly, so this file only tests the two shared policy modules.
+ * once the state lands on the boundary. In subtraction the rule
+ * applies to BOTH sides — a move removes the same k from both, so a
+ * move that lands the left exactly on its boundary can still blow
+ * through the right's (12-11 offering 2 takes the right 11 -> 9,
+ * through 10), and either side crossing blocks the move. Guided mode
+ * already bridges correctly, so this file only tests the two shared
+ * policy modules.
  * Named examples from the task brief, exhaustive invariants over the
  * full 0..100 grids for both operations, targeted 100..999
  * subtraction boundary cases, and path-termination checks (TOP walks
@@ -86,9 +91,20 @@ deep(sks({ left: 43, right: 7 }), [1, 2, 3], '43-7 offers 3 (to 40) but not 7 (t
 ok(sks({ left: 43, right: 7 }).indexOf(7) === -1, '43-7 never offers 7');
 deep(sks({ left: 43, right: 17 }), [1, 2, 3, 10], '43-17 offers 10 (to 33-7) and 3 (to 40-14) but not 7 (to 36-10)');
 ok(sks({ left: 43, right: 17 }).indexOf(7) === -1, '43-17 never offers 7');
-deep(sks({ left: 46, right: 23 }), [1, 3, 6, 20], '46-23 doubles FINISH is blocked (46 -> 23 crosses 30 and 40); offers the boundary 6 and the intact ten 20');
+deep(sks({ left: 46, right: 23 }), [1, 3, 20], '46-23 doubles FINISH is blocked (46 -> 23 crosses 30 and 40); L10 6 is ALSO blocked now (right 23 -> 17 passes through 20); R10 3 (right lands on 20) and the intact ten 20 remain');
 ok(S.selectMoves({ left: 46, right: 23 }).offered.every(function (m) { return m.kind !== 'FINISH'; }), '46-23 offers no FINISH');
 check(S.selectMoves({ left: 46, right: 23 }).finishOnly, false, '46-23 is not a finish state while FINISH is bridging-blocked');
+
+/* --- Both sides (subtraction): a move that lands the left exactly on
+ * its boundary must not blow through the right's (Matt's catch,
+ * 2026-12-05: 12-11 offering 2 takes the right 11 -> 9, through 10,
+ * while the left merely lands on 10). Either side crossing blocks
+ * the move; the boundary move for the OTHER side plus 1 remain. --- */
+deep(sks({ left: 12, right: 11 }), [1, 10], '12-11 no longer offers L10 2 (left lands on 10, right would pass through 10 to 9); 1 and the intact ten 10 remain');
+deep(sks({ left: 48, right: 13 }), [1, 3, 10], '48-13 no longer offers L10 8 (left lands on 40, right would pass through 10 to 5); R10 3 lands the right on 10');
+deep(sks({ left: 45, right: 12 }), [1, 2, 10], '45-12 no longer offers L10 5 (left lands on 40, right would pass through 10 to 7)');
+deep(sks({ left: 17, right: 11 }), [1, 10], '17-11 no longer offers L10 7 or L5 2 (both cross the right boundary); 1 and the intact ten 10 remain');
+deep(sks({ left: 18, right: 11 }), [1, 10], '18-11 no longer offers L10 8 or L5 3 (both cross the right boundary)');
 
 /* --- FINISH blocked, then reappears after landing on the boundary --- */
 deep(aks({ left: 38, right: 4 }), [1, 2], '38+4 does NOT offer FINISH (would land 42, past 40)');
@@ -324,6 +340,9 @@ function bfsTerminatesSub(a, b) {
           ok(!crossesBoundary(a, a - mv.k),
             'ones-group move ' + mv.k + ' (' + mv.kind + ') at ' + a + '-' + b +
             ' does not skip past a tens boundary (left ' + a + ' -> ' + (a - mv.k) + ')');
+          ok(!crossesBoundary(b, b - mv.k),
+            'ones-group move ' + mv.k + ' (' + mv.kind + ') at ' + a + '-' + b +
+            ' does not skip past a tens boundary (right ' + b + ' -> ' + (b - mv.k) + ')');
           /* Crisp consequence (same as addition): an open interval of
            * length 11 or more always contains a multiple of 10
            * strictly inside, so no offered ones-group move can have
@@ -332,7 +351,9 @@ function bfsTerminatesSub(a, b) {
         }
         if (mv.kind === 'FINISH') {
           ok(mv.k % 10 === 0 || !crossesBoundary(a, a - mv.k),
-            'FINISH ' + mv.k + ' at ' + a + '-' + b + ' does not skip past a tens boundary');
+            'FINISH ' + mv.k + ' at ' + a + '-' + b + ' does not skip past a tens boundary (left)');
+          ok(mv.k % 10 === 0 || !crossesBoundary(b, b - mv.k),
+            'FINISH ' + mv.k + ' at ' + a + '-' + b + ' does not skip past a tens boundary (right)');
         }
       }
       check(res.finishOnly, res.offered.some(function (m) { return m.kind === 'FINISH'; }),
@@ -374,7 +395,9 @@ function bfsTerminatesSub(a, b) {
       ok(mv.next.right < b, 'offered move strictly reduces the remainder at ' + a + '-' + b);
       if (mv.k % 10 !== 0) {
         ok(!crossesBoundary(a, a - mv.k),
-          'ones-group move ' + mv.k + ' (' + mv.kind + ') at ' + a + '-' + b + ' does not skip past a tens boundary');
+          'ones-group move ' + mv.k + ' (' + mv.kind + ') at ' + a + '-' + b + ' does not skip past a tens boundary (left)');
+        ok(!crossesBoundary(b, b - mv.k),
+          'ones-group move ' + mv.k + ' (' + mv.kind + ') at ' + a + '-' + b + ' does not skip past a tens boundary (right)');
         ok(mv.k <= 9, 'offered ones-group k <= 9 at ' + a + '-' + b + ' (got ' + mv.k + ')');
       }
     }

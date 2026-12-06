@@ -44,15 +44,21 @@
  * P0 BRIDGING RULE: a ones-group move (k % 10 !== 0) must NOT skip
  * past a tens boundary — it may land exactly on one, and moving 1
  * away from a boundary is fine, but it must not pass THROUGH a
- * multiple of 10 strictly between the left side and the landing
+ * multiple of 10 strictly between the side and the landing
  * value (crossesTenBoundary). Whole-ten moves (k % 10 === 0: TENS /
- * HUND / UNIT10) are exempt. The rule applies to FINISH too: when
- * FINISH's k is a ones-group move that would cross a boundary,
- * FINISH is not offered at that state — the boundary move (L10) plus
- * 1 remain offered, and FINISH reappears once the left side lands on
- * the boundary. Guided mode already bridges correctly (whole tens,
- * then ones one at a time); this rule stops strategic mode's grouped
- * offers from bypassing the boundary the guided path teaches.
+ * HUND / UNIT10) are exempt. The rule applies to BOTH sides: a move
+ * removes the same k from the left and the right, and both piles are
+ * counted down together, so a move that lands the left exactly on
+ * its boundary (L10) can still blow through the right's — e.g. 12-11
+ * offering 2 takes the right from 11 through 10 to 9. Either side
+ * crossing blocks the move. The rule applies to FINISH too: when
+ * FINISH's k is a ones-group move that would cross a boundary on
+ * either side, FINISH is not offered at that state — the boundary
+ * move (L10 or R10) plus 1 remain offered, and FINISH reappears once
+ * a side lands on the boundary. Guided mode already bridges correctly
+ * (whole tens, then ones one at a time, on both sides); this rule
+ * stops strategic mode's grouped offers from bypassing the boundary
+ * the guided path teaches.
  *
  * Score-0 UNIT/HALF moves stay EXCLUDED (except 1, the safe step, and
  * FINISH): every offered move is explainable in one clause from the
@@ -208,12 +214,12 @@
    * skip past a tens boundary — see crossesTenBoundary. */
   function computeOffered(left, right, maxChoices) {
     /* Bridging rule: a ones-group FINISH that would skip past a tens
-     * boundary is not offered at this state — fall through to the
-     * ordinary offers (the boundary move plus 1); FINISH reappears
-     * once the left side lands on the boundary. A whole-ten FINISH
-     * (k % 10 === 0, e.g. doubles 50-25) is exempt. */
+     * boundary on EITHER side is not offered at this state — fall
+     * through to the ordinary offers (the boundary move plus 1);
+     * FINISH reappears once a side lands on the boundary. A whole-ten
+     * FINISH (k % 10 === 0, e.g. doubles 50-25) is exempt. */
     var finishBlocked = finishApplies(left, right) && right % 10 !== 0 &&
-      crossesTenBoundary(left, left - right);
+      (crossesTenBoundary(left, left - right) || crossesTenBoundary(right, 0));
     if (finishApplies(left, right) && !finishBlocked) {
       /* FINISH PLUS 1 (V5): FINISH alone only when R == 1, where the
        * two coincide. TOP still plays FINISH, so demos are unchanged. */
@@ -231,11 +237,13 @@
     for (var j = 0; j < candidates.length; j++) {
       var c = candidates[j];
       /* Bridging rule: a ones-group move that would skip past a tens
-       * boundary is not offered. Whole-ten moves (TENS / HUND /
-       * UNIT10) are exempt; L10 lands exactly on a boundary and never
-       * crosses, so the check only ever bites R10 / L5 / R5 / HALF /
-       * UNIT5. */
-      if (c.k % 10 !== 0 && crossesTenBoundary(left, left - c.k)) continue;
+       * boundary on EITHER side is not offered. Whole-ten moves
+       * (TENS / HUND / UNIT10) are exempt. Note L10 lands the left
+       * exactly on a boundary and never crosses THERE — but the same
+       * k can still cross the right's boundary (12-11 offering 2
+       * takes the right 11 -> 9, through 10), so the check must run
+       * on both sides; it bites L10 / R10 / L5 / R5 / HALF / UNIT5. */
+      if (c.k % 10 !== 0 && (crossesTenBoundary(left, left - c.k) || crossesTenBoundary(right, right - c.k))) continue;
       var n = { left: left - c.k, right: right - c.k };
       scored.push({ k: c.k, kind: c.kind, next: n, score: landmarkScore(n.left, n.right) });
     }

@@ -76,15 +76,15 @@ deep(ks({ left: 14, right: 7 }), [1, 2, 4], 'S2 14-7 doubles does NOT finish: FI
 deep(kinds({ left: 14, right: 7 }), ['UNIT1', 'R5', 'L10'], 'S2 14-7 kinds are UNIT1, R5, L10');
 deep(ks({ left: 9, right: 3 }), [1, 3], 'S3 9-3 offers [1,3]');
 /* S4 branching */
-deep(ks({ left: 47, right: 26 }), [1, 6, 7, 20], 'S4 47-26 offers [1,6,7,20]');
-deep(kinds({ left: 47, right: 26 }), ['R5', 'R10', 'L10', 'TENS'], 'S4 47-26: the 1 is R5');
+deep(ks({ left: 47, right: 26 }), [1, 2, 6, 20], 'S4 47-26 offers [1,2,6,20] — L10 7 is blocked: the left would land on 40 but the right 26 -> 19 passes through 20, so L5 2 takes its slot');
+deep(kinds({ left: 47, right: 26 }), ['R5', 'L5', 'R10', 'TENS'], 'S4 47-26: the 1 is R5, the 2 is L5');
 deep(ks({ left: 40, right: 19 }), [1, 4, 9, 10], 'S4 40-19 offers [1,4,9,10]');
 deep(ks({ left: 41, right: 20 }), [1, 10], 'S4 41-20 offers [1,10] — R5 5 would jump the 40 boundary (41 -> 36), so bridging blocks it');
 deep(ks({ left: 31, right: 10 }), [1], 'S4 31-10 offers [1] only — UNIT5 5 would jump the 30 boundary (31 -> 26), so bridging blocks it; the 1 is L10');
 deep(ks({ left: 30, right: 9 }), [1, 4, 5], 'S4 30-9 offers [1,4,5]');
 deep(ks({ left: 25, right: 4 }), [1, 4], 'S4 25-4 offers [1,4]');
 /* S5 near-double */
-deep(ks({ left: 27, right: 13 }), [1, 3, 7, 10], 'S5 27-13 offers [1,3,7,10]');
+deep(ks({ left: 27, right: 13 }), [1, 2, 3, 10], 'S5 27-13 offers [1,2,3,10] — L10 7 is blocked: the left would land on 20 but the right 13 -> 6 passes through 10, so L5 2 takes its slot');
 deep(ks({ left: 20, right: 6 }), [1, 5], 'S5 20-6 offers [1,5]');
 deep(kinds({ left: 20, right: 6 }), ['R5', 'UNIT5'], 'S5 20-6: the 1 is R5');
 deep(ks({ left: 15, right: 1 }), [1], 'S5 15-1 finishes [1] — FINISH and 1 coincide');
@@ -118,7 +118,7 @@ deep(ks({ left: 999, right: 999 }), [1, 9, 900, 990], '999-999 offers [1,9,900,9
 deep(ks({ left: 2, right: 2 }), [1, 2], '2-2 offers [1,2]');
 deep(ks({ left: 99, right: 99 }), [1, 4, 9, 90], '99-99 offers [1,4,9,90]');
 deep(ks({ left: 50, right: 20 }), [1, 5, 10], '50-20 offers [1,5,10]');
-deep(ks({ left: 29, right: 25 }), [1, 5, 9, 20], '29-25 offers [1,5,9,20] — five qualifiers, UNIT10 10 and L5 4 cut');
+deep(ks({ left: 29, right: 25 }), [1, 4, 5, 20], '29-25 offers [1,4,5,20] — L10 9 is blocked: the left would land on 20 but the right 25 -> 16 passes through 20, so L5 4 takes its slot; UNIT10 10 is cut');
 deep(ks({ left: 71, right: 48 }), [1, 40], '71-48 offers [1,40] — R5 3 and R10 8 would both jump the 70 boundary (71 -> 68 and 71 -> 63), so bridging blocks them');
 deep(kinds({ left: 71, right: 48 }), ['L10', 'TENS'], '71-48: the 1 is L10');
 deep(ks({ left: 63, right: 29 }), [1, 3, 20], '63-29 offers [1,3,20] — R10 9 would jump the 60 boundary (63 -> 54), so bridging blocks it');
@@ -154,7 +154,7 @@ deep(ks({ left: 838, right: 360 }, { maxChoices: 2 }), [1, 8], 'maxChoices 2 kee
 deep(ks({ left: 838, right: 360 }, { maxChoices: 1 }), [1], 'maxChoices 1 keeps only 1 — 1 takes the last slot');
 deep(ks({ left: 838, right: 360 }, { maxChoices: 99 }), [1, 3, 8, 300], 'maxChoices above 4 clamps to 4');
 check(S.selectMoves({ left: 838, right: 360 }, { maxChoices: 0 }).offered.length, 1, 'maxChoices below 1 clamps to 1');
-check(S.topMove({ left: 838, right: 360 }, { maxChoices: 2 }).k, 1, 'TOP under maxChoices 2 is 1 (the 8-path now runs longer under bridging, so the safe step wins)');
+check(S.topMove({ left: 838, right: 360 }, { maxChoices: 2 }).k, 8, 'TOP under maxChoices 2 is 8 (the 8-path completes in 3 total moves under the both-sides rule, versus 4 via the safe step 1)');
 
 /* --- Close-number gate pins (threshold <= 3 with subtrahend >= 20) --- */
 check(S.isCloseNumberProblem(91, 89), true, '91-89 is close-number (diff 2, subtrahend 89)');
@@ -196,11 +196,12 @@ function tableKindK(kind, L, R) {
     default: throw new Error('unknown kind ' + kind);
   }
 }
-/* The bridging rule, test-side: a ones-group move must not take the
- * left side past the next multiple of 10 below it — a multiple strictly
- * between the landing and the start blocks the move. Landing exactly on
- * the boundary is allowed; whole-ten moves are exempt. A FINISH whose
- * ones-group k would cross is not offered. */
+/* The bridging rule, test-side: a ones-group move must not take either
+ * side past a multiple of 10 strictly between its start and its
+ * landing value — in subtraction the same k leaves both piles, so
+ * both sides are checked. Landing exactly on the boundary is allowed;
+ * whole-ten moves are exempt. A FINISH whose ones-group k would cross
+ * on either side is not offered. */
 function crossesTenBoundarySub(from, to) {
   if (from === to) return false;
   var lo = Math.min(from, to), hi = Math.max(from, to);
@@ -209,7 +210,7 @@ function crossesTenBoundarySub(from, to) {
 function finishOfferedSub(L, R) {
   if (!(R <= 5 || L === 2 * R)) return false;
   if (R % 10 === 0) return true; // whole-ten FINISH never crosses
-  return !crossesTenBoundarySub(L, L - R);
+  return !crossesTenBoundarySub(L, L - R) && !crossesTenBoundarySub(R, 0);
 }
 /* V5 offer set, reimplemented from PHASE4-OFFER-RULE.md §1: keep score >= 1
  * or TENS/HUND, dedup by k keeping higher priority, append 1 if absent,
@@ -232,7 +233,7 @@ function expectedOfferedV5(L, R, maxChoices) {
   for (var j = 0; j < order.length; j++) {
     var k = tableKindK(order[j], L, R);
     if (k < 1 || k >= R) continue;
-    if (k % 10 !== 0 && crossesTenBoundarySub(L, L - k)) continue;
+    if (k % 10 !== 0 && (crossesTenBoundarySub(L, L - k) || crossesTenBoundarySub(R, R - k))) continue;
     var n = { left: L - k, right: R - k };
     scored.push({ k: k, kind: order[j], next: n, score: S.landmarkScore(n.left, n.right) });
   }
@@ -275,7 +276,7 @@ function expectedOfferedV0(L, R, maxChoices) {
   for (var j = 0; j < order.length; j++) {
     var k = tableKindK(order[j], L, R);
     if (k < 1 || k >= R) continue;
-    if (k % 10 !== 0 && crossesTenBoundarySub(L, L - k)) continue;
+    if (k % 10 !== 0 && (crossesTenBoundarySub(L, L - k) || crossesTenBoundarySub(R, R - k))) continue;
     var n = { left: L - k, right: R - k };
     scored.push({ k: k, kind: order[j], next: n, score: S.landmarkScore(n.left, n.right) });
   }
@@ -326,10 +327,10 @@ function optimalLengthV0(L, R) {
     }
   }
   check(n, 4768, 'sweep size is 4,768 (close-gated excluded)');
-  deep(distV5, { 1: 181, 2: 842, 3: 1125, 4: 2620 }, 'V5 distribution is 181 / 842 / 1125 / 2620');
-  check((sumV5 / n).toFixed(2), '3.30', 'V5 mean offer count is 3.30');
-  deep(distV0, { 1: 2526, 2: 1843, 3: 399, 4: 0 }, 'V0 bridging-aware baseline distribution reproduces: 2526 / 1843 / 399 / 0');
-  check((sumV0 / n).toFixed(2), '1.55', 'V0 bridging-aware baseline mean offer count is 1.55');
+  deep(distV5, { 1: 181, 2: 1151, 3: 1586, 4: 1850 }, 'V5 distribution is 181 / 1151 / 1586 / 1850 (both-sides rule: fewer 4-offer states than the left-only 181 / 842 / 1125 / 2620, same 181 one-offer states)');
+  check((sumV5 / n).toFixed(2), '3.07', 'V5 mean offer count is 3.07 (was 3.30 under the left-only rule)');
+  deep(distV0, { 1: 3978, 2: 391, 3: 399, 4: 0 }, 'V0 bridging-aware baseline distribution reproduces: 3978 / 391 / 399 / 0 (both-sides rule shrinks the top tier more than the left-only 2526 / 1843 / 399 / 0)');
+  check((sumV0 / n).toFixed(2), '1.25', 'V0 bridging-aware baseline mean offer count is 1.25 (was 1.55 under the left-only rule)');
 })();
 
 /* --- No optimal-length regressions vs the bridging-aware V0, over the same sweep --- */
