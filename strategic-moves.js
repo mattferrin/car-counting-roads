@@ -41,6 +41,19 @@
  * A kind whose k equals the whole remainder is finishing in disguise
  * and is never offered outside FINISH.
  *
+ * P0 BRIDGING RULE: a ones-group move (k % 10 !== 0) must NOT skip
+ * past a tens boundary — it may land exactly on one, and moving 1
+ * away from a boundary is fine, but it must not pass THROUGH a
+ * multiple of 10 strictly between the left side and the landing
+ * value (crossesTenBoundary). Whole-ten moves (k % 10 === 0: TENS /
+ * HUND / UNIT10) are exempt. The rule applies to FINISH too: when
+ * FINISH's k is a ones-group move that would cross a boundary,
+ * FINISH is not offered at that state — the boundary move (L10) plus
+ * 1 remain offered, and FINISH reappears once the left side lands on
+ * the boundary. Guided mode already bridges correctly (whole tens,
+ * then ones one at a time); this rule stops strategic mode's grouped
+ * offers from bypassing the boundary the guided path teaches.
+ *
  * Score-0 UNIT/HALF moves stay EXCLUDED (except 1, the safe step, and
  * FINISH): every offered move is explainable in one clause from the
  * kind table ("round it down to a ten", "take all the tens", "take
@@ -126,6 +139,26 @@
     return sideScore(left) + sideScore(right);
   }
 
+  /* P0 bridging rule (see the header): true iff some multiple of 10
+   * lies strictly between from and to — the move passes THROUGH a
+   * tens boundary. Landing exactly ON a boundary is allowed (the
+   * boundary is the end, not strictly between), and moving 1 away
+   * from a boundary is allowed (no multiple lies strictly between
+   * two adjacent numbers). Either direction: subtraction calls it
+   * with from = left, to = left - k; addition with from = dest,
+   * to = dest + k. Whole-ten moves never call it — they are exempt. */
+  function crossesTenBoundary(from, to) {
+    if (to > from) {
+      return (Math.floor(from / 10) + 1) * 10 < to;
+    }
+    if (to < from) {
+      var below = Math.floor(from / 10) * 10;
+      if (below === from) below -= 10;
+      return below > to;
+    }
+    return false;
+  }
+
   /* The amount each non-FINISH kind proposes at this state, or null when
    * the kind yields nothing here. Returned in priority order. A kind
    * yields nothing when its k is 0, or when k >= R: k == R outside
@@ -169,9 +202,19 @@
    * present. Then cap at maxChoices by removing the lowest-priority
    * move with k != 1: 1 takes the last slot and is never cut. (With
    * maxChoices 1 the single slot is 1's — the degenerate case the UI
-   * never uses, since it always passes 4.) */
+   * never uses, since it always passes 4.) On top of the keep-rule,
+   * the P0 bridging rule removes any ones-group candidate (and a
+   * bridging-blocked FINISH, which falls through to here) that would
+   * skip past a tens boundary — see crossesTenBoundary. */
   function computeOffered(left, right, maxChoices) {
-    if (finishApplies(left, right)) {
+    /* Bridging rule: a ones-group FINISH that would skip past a tens
+     * boundary is not offered at this state — fall through to the
+     * ordinary offers (the boundary move plus 1); FINISH reappears
+     * once the left side lands on the boundary. A whole-ten FINISH
+     * (k % 10 === 0, e.g. doubles 50-25) is exempt. */
+    var finishBlocked = finishApplies(left, right) && right % 10 !== 0 &&
+      crossesTenBoundary(left, left - right);
+    if (finishApplies(left, right) && !finishBlocked) {
       /* FINISH PLUS 1 (V5): FINISH alone only when R == 1, where the
        * two coincide. TOP still plays FINISH, so demos are unchanged. */
       var finishNext = { left: left - right, right: 0 };
@@ -187,11 +230,19 @@
     var scored = [];
     for (var j = 0; j < candidates.length; j++) {
       var c = candidates[j];
+      /* Bridging rule: a ones-group move that would skip past a tens
+       * boundary is not offered. Whole-ten moves (TENS / HUND /
+       * UNIT10) are exempt; L10 lands exactly on a boundary and never
+       * crosses, so the check only ever bites R10 / L5 / R5 / HALF /
+       * UNIT5. */
+      if (c.k % 10 !== 0 && crossesTenBoundary(left, left - c.k)) continue;
       var n = { left: left - c.k, right: right - c.k };
       scored.push({ k: c.k, kind: c.kind, next: n, score: landmarkScore(n.left, n.right) });
     }
     /* UNIT1 is always valid when FINISH does not apply (then R > 5, so
-     * 1 < R), so the candidate list is never empty here. */
+     * 1 < R) — and when FINISH applies but is blocked by the bridging
+     * rule, R >= 2 still holds (a move of 1 never crosses a boundary),
+     * so 1 < R there too — so the candidate list is never empty here. */
     var seen = {};
     var kept = [];
     for (var t = 0; t < scored.length; t++) {
@@ -302,7 +353,8 @@
    * here is difference <= 3 with subtrahend >= 20: difference <= 3 is
    * where counting up is unambiguously the taught strategy and
    * subtract-only demo paths run long, while difference 4-5 still has
-   * good subtract-only landmarks (32 - 27 offers 2 and 7). The
+   * good subtract-only landmarks (32 - 27 offers 2 and 20 — the
+   * bridging rule removes the old 7, which skipped past 30). The
    * subtrahend floor keeps small problems strategic: 9 - 6 (diff 3)
    * finishes in one move via FINISH anyway, and 20 - 17 (diff 3,
    * subtrahend 17) stays strategic. Difference 0 (equal operands,

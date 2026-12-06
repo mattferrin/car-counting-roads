@@ -62,6 +62,26 @@
 
   /* ---------- state ---------- */
   var theme = 'cars';
+  /* Learning profile (P2): resolved in init() from the first-paint
+   * window.__questProfile and profiles.js. The default preserves
+   * today's behaviour exactly; a profile without mental answers
+   * (Aliya) never offers prediction or Super Mystery, and a profile
+   * without strategic mode plays guided only. Capabilities are
+   * independent of numeric range — no age or level is hardcoded. */
+  var profileName = 'default';
+  var profile = { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars' };
+  /* Targeted objectives, cycled one per new problem while the
+   * profile asks for cycling (Ayan): make-ten, regroup, exact-ten,
+   * no-regroup. The engine draws each by bounded rejection sampling
+   * (see addition-engine.js randomProblem). */
+  var OBJECTIVE_CYCLE = ['make-ten', 'regroup', 'exact-ten', 'no-regroup'];
+  var objectiveIndex = 0;
+  function nextObjective() {
+    if (profile.objectives !== 'cycle') return null;
+    var objective = OBJECTIVE_CYCLE[objectiveIndex % OBJECTIVE_CYCLE.length];
+    objectiveIndex++;
+    return objective;
+  }
   var themeControl = null;
   var level = 'medium';
   var soundOn = true;
@@ -1052,14 +1072,32 @@
     var rightFrags = fragsFor('right', st.right);
     var leftText = fragsText(leftFrags);
     var rightText = fragsText(rightFrags);
-    setCaption([
+    var dest = st[solution.destSide];
+    /* Regrouping landing (P1): a ones-group move that lands the
+     * destination exactly on a multiple of 10 is an instructional
+     * event, not just a count — ten ones became one ten, and the
+     * ones place is now zero, not missing. Whole-ten moves never
+     * fire it (they move an intact ten, they do not form one), and
+     * it fires once per landing, never repetitively. */
+    var regroupLanding = amount % 10 !== 0 && dest % 10 === 0 && dest > 0;
+    var lines = [
       { cls: 'left-voice', text: leftText + '.' },
       { cls: 'right-voice', text: rightText + '.' }
-    ]);
+    ];
+    var regroupNote = regroupLanding ? '10 ones became 1 ten — ' + E.tensAndZeroOnes(dest) + '.' : null;
+    if (regroupLanding) lines.push({ cls: 'note', text: regroupNote });
+    setCaption(lines);
     return playPhrases([
       { kind: 'boy', frags: leftFrags, text: leftText },
       { kind: 'girl', frags: rightFrags, text: rightText }
-    ]);
+    ]).then(function () {
+      /* The caption bar is visually hidden by design — narration is
+       * the feedback channel — so the regroup note is spoken here,
+       * after the counts, via the same device-speech line the
+       * wrong-guess feedback uses. Skipped during silent auto-play
+       * (voice-free by design); a new move cancels it in flight. */
+      if (regroupNote && !silentAuto) speakLine(regroupNote, 'girl');
+    });
   }
 
   function speakAnswer(answer) {
@@ -1589,10 +1627,15 @@
         else n.style.transform = '';
       });
       if (wrap) wrap.remove();
-      var prev = solution.states[stepIndex];
       stepIndex++;
       var st = solution.states[stepIndex];
-      var regroup = amount === 1 && Math.floor(prev[dstSide] / 10) !== Math.floor(st[dstSide] / 10);
+      /* A new ten has just completed when a ones-group move lands the
+       * destination exactly on a multiple of 10 — the same landing
+       * the regrouping caption names in sayCounts. (For a move of 1
+       * this is exactly the old tens-digit-change test; for a
+       * strategic group of 4 it is 36 -> 40.) A whole-ten move never
+       * counts: it moves an intact ten, it does not form one. */
+      var regroup = amount % 10 !== 0 && st[dstSide] % 10 === 0 && st[dstSide] > 0;
       var cx = targetRect.left + targetRect.width / 2;
       var cy = targetRect.top + targetRect.height / 2;
       if (regroup || amount >= 100) {
@@ -1649,10 +1692,15 @@
     destSideEl.classList.add('done');
     var answer = solution.answer;
     var phrase = E.describeCount(answer, false);
-    setCaption([
+    var captionLines = [
       { cls: 'note', text: 'Nothing is left to move — what moved over is the answer!' },
       { cls: (solution.destSide === 'left' ? 'left-voice' : 'right-voice') + ' dest-voice', tag: 'Answer', text: 'The answer is ' + phrase + '!' }
-    ]);
+    ];
+    /* A multiple-of-ten answer names its zero ones explicitly, so the
+     * ones place reads as zero, not missing — the same words as the
+     * regrouping landing. Never for 0 itself: 0 is just "zero". */
+    if (answer !== 0 && answer % 10 === 0) captionLines.push({ cls: 'note', text: E.tensAndZeroOnes(answer) + '.' });
+    setCaption(captionLines);
     cheerEl.textContent = '🎉 ' + solution.a + ' + ' + solution.b + ' = ' + answer + ' — you did it!' +
       (prediction ? ' ' + cheerSuffixFor(prediction) : '') +
       (prediction && prediction.super ? ' You solved it in your head and opened the treasure chest! 🌟💰' : '') + ' 🎉';
@@ -1692,6 +1740,10 @@
       // was typed — no voice now, so the fast finish stays fast.
     } else {
       await speakAnswer(answer);
+      /* A multiple-of-ten answer names its zero ones aloud, matching
+       * the caption — the spoken answer alone ("four tens") never
+       * says the ones place is zero. */
+      if (answer !== 0 && answer % 10 === 0) speakLine(E.tensAndZeroOnes(answer) + '.', 'girl');
     }
     cheerSound();
     // The earliest guesses get the cheer twice — the sound scales
@@ -1710,10 +1762,14 @@
     // for a zero-move problem, which never had anything to hide.
     var canSwitch = solution.moves.length > 0;
     var superChosen = chosenMode === 'super';
+    /* The Super switch is a mental-answer feature: a profile without
+     * it (Aliya) never sees the switch — no locked or greyed option,
+     * simply no offer. */
+    var superOffered = canSwitch && profile.mentalAnswer;
     if (superMysteryBtn) {
-      superMysteryBtn.hidden = superChosen || !canSwitch;
-      superMysteryBtn.disabled = superChosen || !canSwitch;
-      superMysteryBtn.classList.toggle('show', !superChosen && canSwitch);
+      superMysteryBtn.hidden = superChosen || !superOffered;
+      superMysteryBtn.disabled = superChosen || !superOffered;
+      superMysteryBtn.classList.toggle('show', !superChosen && superOffered);
     }
     if (normalMysteryBtn) {
       normalMysteryBtn.hidden = !superChosen || !canSwitch;
@@ -1754,7 +1810,11 @@
   }
 
   function canPredict() {
-    return !!solution && !solved && !animating && clipsReady && !keypadOpen &&
+    /* Mental-answer entry is a profile capability: when it is off
+     * (Aliya) there is no guess to make — the "?" stays a plain
+     * answer placeholder, the keypad never opens, and no prediction
+     * reward path can trigger. */
+    return profile.mentalAnswer && !!solution && !solved && !animating && clipsReady && !keypadOpen &&
       !autoCompleting && !prediction && !predictionLocked &&
       movesRemain();
   }
@@ -1780,15 +1840,39 @@
    * — is the invite a sighted child sees. */
   function updateGuessInvite() {
     if (!guessInvite) return;
-    var show = !!solution && !solved && !prediction && !predictionLocked &&
+    var show = profile.mentalAnswer && !!solution && !solved && !prediction && !predictionLocked &&
       stepIndex === 0 && clipsReady && !superHidden;
     guessInvite.classList.toggle('invite-hidden', !show);
+  }
+
+  /* Place-value slots under the keypad digits (P1 scaffolding): each
+   * typed digit gets its place name — ones, tens, hundreds — assigned
+   * from the right, so a "40" shows 4 = tens, 0 = ones, and the zero
+   * ones has a visible labelled slot. The labels live in their own
+   * row (built here, so no HTML change), never inside the display:
+   * the display's text stays exactly the typed digits, so nothing
+   * about the answer is revealed and the "?" empty state just reads
+   * "ones" under its one empty slot. */
+  var keypadPlacesEl = null;
+  function renderKeypadPlaces() {
+    if (!keypadDisplay || !keypadDisplay.parentNode) return;
+    if (!keypadPlacesEl) {
+      keypadPlacesEl = el('p', 'keypad-places');
+      keypadPlacesEl.setAttribute('aria-hidden', 'true');
+      keypadDisplay.parentNode.insertBefore(keypadPlacesEl, keypadDisplay.nextSibling);
+    }
+    var places = ['ones', 'tens', 'hundreds'];
+    var n = keypadValue === '' ? 1 : keypadValue.length;
+    var html = '';
+    for (var i = 0; i < n; i++) html += '<span class="keypad-place"><i>' + places[n - 1 - i] + '</i></span>';
+    keypadPlacesEl.innerHTML = html;
   }
 
   function renderKeypad() {
     if (!keypadDisplay) return;
     keypadDisplay.textContent = keypadValue === '' ? '?' : keypadValue;
     if (keypadOk) keypadOk.disabled = keypadValue === '';
+    renderKeypadPlaces();
   }
 
   function openKeypad() {
@@ -2242,9 +2326,9 @@
   }
 
   function startSuperMystery() {
-    if (!solved || animating) return;
+    if (!solved || animating || !profile.mentalAnswer) return;
     chosenMode = 'super';
-    var p = E.randomProblem(level);
+    var p = E.randomProblem(level, undefined, nextObjective());
     newProblem(p.a, p.b);
     // newProblem's tail already turned the new problem super (the mode
     // is 'super' now); this is the backstop if the draw had nothing
@@ -2259,7 +2343,7 @@
    * switch and newProblem's tail all funnel through here, so a visit's
    * mode sticks across New Mystery without ever re-drawing. */
   function applySuperToCurrentProblem() {
-    if (!solution || solved || superHidden) return;
+    if (!solution || solved || superHidden || !profile.mentalAnswer) return;
     if (solution.moves.length === 0) return;
     superMode = true;
     superHidden = true;
@@ -2335,7 +2419,13 @@
   }
 
   /* The instruction caption for a fresh problem — also restored by
-   * onClipsReady, which replaces the loading caption set at boot. */
+   * onClipsReady, which replaces the loading caption set at boot.
+   * The "? to guess" tail is a mental-answer invite: a profile
+   * without it (Aliya) gets the plain move instruction only. */
+  function guessTail() {
+    return profile.mentalAnswer ? ' Or tap ? to guess!' : '';
+  }
+
   function setIntroCaption() {
     if (superHidden) {
       setCaption([{ cls: 'note', text: 'Super Mystery! The ' + THEMES[theme].things + ' are hiding — guess it in your head and open the treasure chest!' }]);
@@ -2349,17 +2439,17 @@
     if (strategicMode) {
       // No single first move to name: the glowing buttons are the choice.
       setCaption([
-        { cls: 'note', text: 'Tap a glowing button to move — or tap ? to guess!' }
+        { cls: 'note', text: 'Tap a glowing button to move' + (profile.mentalAnswer ? ' — or tap ? to guess!' : '!') }
       ]);
       return;
     }
     if (solution.a === solution.b) {
       setCaption([
-        { cls: 'note', text: 'Same size! Tap the button to move — tens first, then ones. Or tap ? to guess!' }
+        { cls: 'note', text: 'Same size! Tap the button to move — tens first, then ones.' + guessTail() }
       ]);
     } else {
       setCaption([
-        { cls: 'note', text: 'Tap the button to send ' + E.describeMove(solution.moves[0]) + ' from the smaller side to the bigger side! Or tap ? to guess!' }
+        { cls: 'note', text: 'Tap the button to send ' + E.describeMove(solution.moves[0]) + ' from the smaller side to the bigger side!' + guessTail() }
       ]);
     }
   }
@@ -2387,7 +2477,7 @@
     // mid-problem. Every known level offers the strategic choices
     // (Easy included — there is no level UI, so the default game
     // must show choices); there is no close-number gate in addition.
-    strategicMode = STRATEGIC_ENABLED && !!AM && solution.moves.length > 0 &&
+    strategicMode = STRATEGIC_ENABLED && profile.strategic && !!AM && solution.moves.length > 0 &&
       AM.isStrategicEligible(a, b, level);
     originalS = solution.small;
     historyLines = [{ left: a, right: b, moveK: 0, origin: 'start', predicted: false, revealed: false }];
@@ -2446,7 +2536,7 @@
   }
 
   function newRandomProblem() {
-    var p = E.randomProblem(level);
+    var p = E.randomProblem(level, undefined, nextObjective());
     newProblem(p.a, p.b);
   }
 
@@ -2539,6 +2629,19 @@
     mountChest();
 
     var specific = parseParams();
+    /* Learning profile (P2): the first-paint inline script resolved
+     * it from the serving path (and, under /test/, an adult's stored
+     * choice) into window.__questProfile before any game script ran;
+     * profiles.js turns the name into capabilities. A non-default
+     * profile's theme wins (mermaids on /aliya/, cars on /ayan/); a
+     * profile without mental answers starts in normal mode, so the
+     * mode picker never appears — there is no choice to make. With
+     * no profiles.js (old cached page) the default keeps today's
+     * behaviour exactly. */
+    profileName = (typeof window.__questProfile === 'string' && window.__questProfile) || 'default';
+    if (window.QuestProfiles && window.QuestProfiles.getProfile) profile = window.QuestProfiles.getProfile(profileName);
+    if (profileName !== 'default' && profile.theme) theme = profile.theme;
+    if (!profile.mentalAnswer) chosenMode = 'normal';
     soundOn = read('sound', 'on') !== 'off';
     var soundBtn = $('#sound-toggle');
     updateSoundToggle();

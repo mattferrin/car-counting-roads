@@ -74,12 +74,13 @@ const E=require('./addition-engine');
   assert.equal(d.querySelectorAll('.eqbar .theme-pill').length,2);
   assert(d.querySelector('.eqbar #sound-toggle'), 'sound toggle in the equation bar');
   // The choice row: strategic choices on every level — 47+26 offers
-  // {1,3,6,20}, badge only, no landmark pictures, names or scenery.
-  // The playthrough below drives the TOP path 3→20→3.
+  // {1,3,20} (STRIPONES 6 is bridging-blocked), badge only, no landmark
+  // pictures, names or scenery. The playthrough below drives the TOP
+  // path 3→20→3.
   const played={moves:[3,20,3],states:[{left:47,right:26},{left:50,right:23},{left:70,right:3},{left:73,right:0}]};
   const choiceBtn=(k)=>[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===k);
   const btns=[...d.querySelectorAll('.choice-btn')];
-  assert.deepEqual(btns.map(b=>Number(b.dataset.choiceK)),[1,3,6,20], 'strategic: 47+26 offers {1,3,6,20}');
+  assert.deepEqual(btns.map(b=>Number(b.dataset.choiceK)),[1,3,20], 'strategic: 47+26 offers {1,3,20}');
   assert(btns[0].querySelector('.choice-badge'), 'choice button carries a badge');
   assert.equal(btns[0].querySelector('.choice-num').textContent,'1', 'first badge numeral is 1 (the always-offered safe step)');
   assert.equal(d.querySelectorAll('.landmark').length,0, 'no landmark elements anywhere');

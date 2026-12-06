@@ -1,14 +1,15 @@
 # Release safety
 
-One canonical source: the repo root. The site deploys it as three
-environments from two snapshots, via `.github/workflows/deploy-pages.yml`
+One canonical source: the repo root. The site deploys it as four
+environments from four snapshots, via `.github/workflows/deploy-pages.yml`
 (GitHub Actions; the Pages source is Actions, not branch deploy):
 
 - `/` production, from the `PRODUCTION_SHA` pointer commit — Classic E mermaid.
 - `/test/` staging, from the workflow run's HEAD commit — Classic E.
+- `/ayan/` Ayan's environment, from the `AYAN_SHA` pointer commit — Classic E.
 - `/aliya/` Aliya's environment, from the `ALIYA_SHA` pointer commit — Berry Star.
 
-The test and Aliya slices are byte-identical copies of the HEAD tree; the
+The slices are byte-identical copies of their snapshot's tree; the
 only difference is the serving path. The mermaid is a small runtime branch
 in each HTML page (`index.html`, `addition-quest.html`,
 `cancellation-quest.html`, `cancellation-garage.html`): when the serving
@@ -32,17 +33,31 @@ this same path branch; do not fork the files or add another transform.
 The Pages artifact is named per attempt
 (`github-pages-<run_attempt>`) so re-running a failed run cannot
 collide with an earlier attempt's artifact, and freshness (HEAD +
-both pointers) is checked twice — early and immediately before
+all three pointers) is checked twice — early and immediately before
 upload — so a stale run can never publish. `release-check.js`
 compares the running page's own embedded release SHA against fresh
 `release.json` for its own environment (storage keys are
-per-environment); it never reloads after interaction and never
+per-environment, including `/ayan/`); it never reloads after interaction and never
 reloads when the fetch fails.
 
-Promotion is updating a pointer (`PRODUCTION_SHA` or `ALIYA_SHA`) to a
+Quest profiles (`profiles.js`): each quest resolves a profile at first
+paint from the serving path — `/ayan/` plays `ayan`, `/aliya/` plays
+`aliya`, `/test/` plays the stored choice under `quest-profile:/test/`
+(picked on the home page, which shows the picker only under `/test/`),
+everywhere else plays `default`. The resolved NAME is exposed as
+`window.__questProfile`; game code reads the capabilities via
+`QuestProfiles.getProfile(window.__questProfile)`. The first-paint
+inline script in each quest page inlines the same path check (no
+script-src dependency before first paint). For the `aliya` profile the
+picker is hidden at first paint — Aliya never sees the Treasure Chest
+choice — and the theme is forced to mermaids; Ayan keeps the picker
+and Classic E. Profile storage keys are namespaced per environment
+path, so a `/test/` choice can never leak into `/ayan/` or `/aliya/`.
+
+Promotion is updating a pointer (`PRODUCTION_SHA`, `AYAN_SHA` or `ALIYA_SHA`) to a
 verified HEAD commit; rollback is pointing it back. `/test/` follows
-HEAD, so iterating there is free; Aliya and production only move when
-their pointer moves. Both are ordinary commits to `main`. Never edit
+HEAD, so iterating there is free; Ayan, Aliya and production only move when
+their pointer moves. Each pointer update is an ordinary commit to `main`. Never edit
 production by hand — change the pointer or the source and let the workflow
 deploy. A workflow run whose pointers or HEAD are no longer current when
 it reaches the deploy step skips the deploy, so a stale run can never
@@ -53,7 +68,8 @@ promoted, and the assembler byte-verifies it again at deploy time.
 Run the full suite from the repo root: `node test.cjs` and
 `node test-themes.cjs`, then `for f in *.test.cjs; do node "$f"; done` —
 with `NODE_PATH` pointing at a jsdom install for the jsdom suites.
-`environment.test.cjs` covers the three environments (Classic E at `/` and
-`/test/`, Berry Star at `/aliya/`, no "(Test)" titles). After a deploy,
-verify the live `release.json` files at `/`, `/test/` and `/aliya/` name
-the expected SHAs.
+`environment.test.cjs` covers the four environments (Classic E at `/`,
+`/test/` and `/ayan/`, Berry Star at `/aliya/`, no "(Test)" titles;
+profiles resolve at first paint and the aliya picker stays hidden).
+After a deploy, verify the live `release.json` files at `/`, `/test/`,
+`/ayan/` and `/aliya/` name the expected SHAs.

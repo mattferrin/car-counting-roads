@@ -5,9 +5,14 @@
  * §2.2): offer every named strategy — round landings (score >= 1),
  * whole place-value components (TENS, whatever it scores), and the safe
  * step of 1, always present and never cut by the cap; FINISH plus 1
- * (except S == 1). The V0 (top-tier-only) rule is kept as a test-side
- * reimplementation solely to reproduce the baseline distribution and to
- * prove zero optimal-length regressions. NO close-number gate exists
+ * (except S == 1). Bridging (P0): a ones-group move must not take the
+ * destination past the next multiple of 10 — landing exactly on it is
+ * allowed, jumping past it is not; whole-ten moves are exempt, and a
+ * FINISH whose ones-group k would cross is not offered at that state.
+ * The V0 (top-tier-only) rule is kept as a test-side reimplementation
+ * solely to reproduce the baseline distribution and to prove zero
+ * optimal-length regressions — the baseline is bridging-aware too, so
+ * the comparison is over the same legal moves. NO close-number gate exists
  * for addition (Addition Map §0) — that absence is itself tested.
  * Exhaustive offer-set checks over every reachable state from all
  * 10,000 problems (a, b in 1..100), reachability and shortest-path
@@ -68,19 +73,19 @@ deep(kinds({ left: 35, right: 45 }), ['UNIT1', 'MAKETEN', 'UNIT10', 'TENS'], '35
 deep(ks({ left: 45, right: 35 }), [1, 5, 10, 30], '45+35 offers the same set — panels keep order, source is the smaller side');
 deep(ks({ left: 27, right: 13 }), [1, 3, 10], '27+13 offers [1,3,10]');
 deep(ks({ left: 13, right: 27 }), [1, 3, 10], '13+27 offers the same set');
-deep(ks({ left: 47, right: 26 }), [1, 3, 6, 20], '47+26 offers [1,3,6,20] — HALF 13 cut by kind priority (TENS outranks HALF)');
-deep(kinds({ left: 47, right: 26 }), ['S5', 'MAKETEN', 'STRIPONES', 'TENS'], '47+26: the 1 is S5');
-deep(ks({ left: 64, right: 28 }), [1, 6, 8, 20], '64+28 offers [1,6,8,20]');
+deep(ks({ left: 47, right: 26 }), [1, 3, 20], '47+26 offers [1,3,20] — STRIPONES 6 would jump the 50 boundary (47 -> 53), so bridging blocks it');
+deep(kinds({ left: 47, right: 26 }), ['S5', 'MAKETEN', 'TENS'], '47+26: the 1 is S5');
+deep(ks({ left: 64, right: 28 }), [1, 3, 6, 20], '64+28 offers [1,3,6,20] — STRIPONES 8 would jump the 70 boundary (64 -> 72), so bridging blocks it');
 deep(ks({ left: 100, right: 87 }), [1, 2, 7, 80], '100+87 offers [1,2,7,80]');
 deep(ks({ left: 87, right: 100 }), [1, 2, 7, 80], '87+100 offers the same set');
 deep(ks({ left: 12, right: 21 }), [1, 4, 9, 10], '12+21 offers [1,4,9,10] — STRIPONES 2 (score 2) displaced by 1 + TENS');
-deep(ks({ left: 84, right: 27 }), [1, 6, 7, 20], '84+27 offers [1,6,7,20]');
-deep(ks({ left: 95, right: 70 }), [1, 5, 10, 35], '95+70 offers [1,5,10,35]');
-deep(ks({ left: 29, right: 25 }), [1, 5, 10, 20], '29+25 offers [1,5,10,20]');
+deep(ks({ left: 84, right: 27 }), [1, 2, 6, 20], '84+27 offers [1,2,6,20] — STRIPONES 7 would jump the 90 boundary (84 -> 91), so bridging blocks it');
+deep(ks({ left: 95, right: 70 }), [1, 5, 10], '95+70 offers [1,5,10] — HALF 35 would jump 100, 110 and 120, so bridging blocks it');
+deep(ks({ left: 29, right: 25 }), [1, 10, 20], '29+25 offers [1,10,20] — STRIPONES 5 would jump the 30 boundary (29 -> 34), so bridging blocks it');
 deep(ks({ left: 71, right: 48 }), [1, 4, 9, 40], '71+48 offers [1,4,9,40]');
 deep(ks({ left: 63, right: 29 }), [1, 2, 7, 20], '63+29 offers [1,2,7,20]');
 deep(ks({ left: 52, right: 38 }), [1, 3, 8, 30], '52+38 offers [1,3,8,30]');
-deep(ks({ left: 30, right: 50 }), [1, 5, 10, 15], '30+50 offers [1,5,10,15]');
+deep(ks({ left: 30, right: 50 }), [1, 5, 10], '30+50 offers [1,5,10] — TENS 30 equals the source (finishing in disguise) and HALF 15 would jump the 60 boundary, so both are out');
 deep(ks({ left: 14, right: 7 }), [1, 2, 6], '14+7 offers [1,2,6]');
 deep(ks({ left: 19, right: 81 }), [1, 4, 9, 10], '19+81 offers [1,4,9,10]');
 deep(ks({ left: 33, right: 17 }), [1, 2, 7, 10], '33+17 offers [1,2,7,10]');
@@ -88,9 +93,9 @@ deep(ks({ left: 11, right: 6 }), [1, 4], '11+6 offers [1,4]');
 deep(ks({ left: 16, right: 6 }), [1, 4], '16+6 offers [1,4]');
 deep(ks({ left: 21, right: 6 }), [1, 4], '21+6 offers [1,4]');
 /* FINISH plus 1: doubles, S <= 5, make-ten finish */
-deep(ks({ left: 8, right: 8 }), [1, 8], '8+8 doubles offers [1,8]');
-deep(ks({ left: 99, right: 99 }), [1, 99], '99+99 doubles offers [1,99]');
-deep(ks({ left: 25, right: 25 }), [1, 25], '25+25 doubles offers [1,25]');
+deep(ks({ left: 8, right: 8 }), [1, 2], '8+8 doubles does NOT finish: FINISH 8 would jump the 10 boundary (8 -> 16), so bridging blocks it and MAKETEN 2 is offered instead');
+deep(ks({ left: 99, right: 99 }), [1, 90], '99+99 doubles does NOT finish: FINISH 99 would jump 100, 110, ..., 190, so bridging blocks it');
+deep(ks({ left: 25, right: 25 }), [1, 5, 10, 20], '25+25 doubles does NOT finish: FINISH 25 would jump the 30 and 40 boundaries (25 -> 50), so bridging blocks it');
 deep(ks({ left: 100, right: 100 }), [1, 100], '100+100 doubles offers [1,100]');
 deep(ks({ left: 50, right: 50 }), [1, 50], '50+50 doubles offers [1,50]');
 deep(ks({ left: 41, right: 9 }), [1, 9], '41+9 make-ten finish offers [1,9]');
@@ -134,11 +139,11 @@ check(A.topMove({ left: 35, right: 45 }).k, 30, 'TOP first move 35+45 is 30 (TEN
 check(A.topMove({ left: 41, right: 9 }).k, 9, 'TOP move 41+9 is still FINISH (9), not the safe 1');
 
 /* --- Offer cap: 1-4, maxChoices respected, 1 never cut --- */
-deep(ks({ left: 47, right: 26 }), [1, 3, 6, 20], 'default cap is 4: 47+26 offers all four');
-deep(ks({ left: 47, right: 26 }, { maxChoices: 3 }), [1, 3, 20], 'maxChoices 3 keeps 1 plus the two highest-priority kinds (STRIPONES 6 is cut, not 1)');
+deep(ks({ left: 47, right: 26 }), [1, 3, 20], 'default cap is 4: 47+26 offers all three (STRIPONES 6 is bridging-blocked, not cut by the cap)');
+deep(ks({ left: 47, right: 26 }, { maxChoices: 3 }), [1, 3, 20], 'maxChoices 3 keeps all three (nothing left to cut)');
 deep(ks({ left: 47, right: 26 }, { maxChoices: 2 }), [1, 3], 'maxChoices 2 keeps 1 plus MAKETEN');
 deep(ks({ left: 47, right: 26 }, { maxChoices: 1 }), [1], 'maxChoices 1 keeps only 1 — 1 takes the last slot');
-deep(ks({ left: 47, right: 26 }, { maxChoices: 99 }), [1, 3, 6, 20], 'maxChoices above 4 clamps to 4');
+deep(ks({ left: 47, right: 26 }, { maxChoices: 99 }), [1, 3, 20], 'maxChoices above 4 clamps to 4');
 check(A.selectMoves({ left: 47, right: 26 }, { maxChoices: 0 }).offered.length, 1, 'maxChoices below 1 clamps to 1');
 check(A.topMove({ left: 47, right: 26 }, { maxChoices: 2 }).k, 3, 'TOP under maxChoices 2 is 3 (MAKETEN)');
 
@@ -183,19 +188,39 @@ function tableKindK(kind, source, dest) {
 function finishAppliesAdd(source, dest) {
   return source <= 5 || source === dest || (source <= 10 && (dest + source) % 10 === 0);
 }
+/* The bridging rule, test-side: a ones-group move must not take the
+ * destination past the next multiple of 10 — a multiple strictly
+ * between the start and the landing blocks the move. Landing exactly
+ * on the boundary is allowed; moving 1 away from a boundary is
+ * allowed (no multiple lies strictly between); whole-ten moves are
+ * exempt. A FINISH whose ones-group k would cross is not offered. */
+function crossesTenBoundaryAdd(from, to) {
+  if (from === to) return false;
+  var lo = Math.min(from, to), hi = Math.max(from, to);
+  return Math.floor((hi - 1) / 10) > Math.floor(lo / 10);
+}
+function finishOfferedAdd(source, dest) {
+  if (!finishAppliesAdd(source, dest)) return false;
+  if (source % 10 === 0) return true; // whole-ten FINISH never crosses
+  return !crossesTenBoundaryAdd(dest, dest + source);
+}
 function applyMoveTest(left, right, sourceSide, k) {
   if (sourceSide === 'left') return { left: left - k, right: right + k, sourceSide: 'left' };
   return { left: left + k, right: right - k, sourceSide: 'right' };
 }
 /* V5 offer set, reimplemented from PHASE4-OFFER-RULE.md §1 (addition
  * column): keep score >= 1 or TENS, dedup by k keeping higher priority,
- * append 1 if absent, cap by removing the lowest-priority non-1 move. */
+ * append 1 if absent, cap by removing the lowest-priority non-1 move —
+ * and the bridging rule on top: a ones-group candidate that would take
+ * the destination past the next multiple of 10 is skipped, and a
+ * FINISH whose ones-group k would cross falls through to the ordinary
+ * offers instead. */
 function expectedOfferedV5(left, right, maxChoices) {
   var sourceSide = left < right ? 'left' : 'right';
   var source = sourceOf({ left: left, right: right });
   var dest = destOf({ left: left, right: right });
   if (source === 0) return [];
-  if (finishAppliesAdd(source, dest)) {
+  if (finishOfferedAdd(source, dest)) {
     var out = [{ k: source, kind: 'FINISH', next: applyMoveTest(left, right, sourceSide, source), score: A.landmarkScore(applyMoveTest(left, right, sourceSide, source).left, applyMoveTest(left, right, sourceSide, source).right) }];
     if (source > 1) {
       var oneNext = applyMoveTest(left, right, sourceSide, 1);
@@ -209,6 +234,7 @@ function expectedOfferedV5(left, right, maxChoices) {
   for (var j = 0; j < order.length; j++) {
     var k = tableKindK(order[j], source, dest);
     if (k < 1 || k >= source) continue;
+    if (k % 10 !== 0 && crossesTenBoundaryAdd(dest, dest + k)) continue;
     var n = applyMoveTest(left, right, sourceSide, k);
     scored.push({ k: k, kind: order[j], next: n, score: A.landmarkScore(n.left, n.right) });
   }
@@ -236,13 +262,18 @@ function expectedOfferedV5(left, right, maxChoices) {
   return kept;
 }
 /* V0 offer set (DESIGN.md §3.2 top-tier-only), kept only to reproduce the
- * baseline distribution and to prove zero optimal-length regressions. */
+ * baseline distribution and to prove zero optimal-length regressions.
+ * The baseline is bridging-aware: the same legal moves as V5, so the
+ * comparison measures offer breadth, not moves V5 is no longer allowed
+ * to make. Without the filter the old baseline would still offer the
+ * boundary-skipping moves and V5 would "regress" on 285 problems by
+ * construction. */
 function expectedOfferedV0(left, right, maxChoices) {
   var sourceSide = left < right ? 'left' : 'right';
   var source = sourceOf({ left: left, right: right });
   var dest = destOf({ left: left, right: right });
   if (source === 0) return [];
-  if (finishAppliesAdd(source, dest)) {
+  if (finishOfferedAdd(source, dest)) {
     var finNext = applyMoveTest(left, right, sourceSide, source);
     return [{ k: source, kind: 'FINISH', next: finNext, score: A.landmarkScore(finNext.left, finNext.right) }];
   }
@@ -251,6 +282,7 @@ function expectedOfferedV0(left, right, maxChoices) {
   for (var j = 0; j < order.length; j++) {
     var k = tableKindK(order[j], source, dest);
     if (k < 1 || k >= source) continue;
+    if (k % 10 !== 0 && crossesTenBoundaryAdd(dest, dest + k)) continue;
     var n = applyMoveTest(left, right, sourceSide, k);
     scored.push({ k: k, kind: order[j], next: n, score: A.landmarkScore(n.left, n.right) });
   }
@@ -301,13 +333,13 @@ function optimalLengthV0(left, right) {
     }
   }
   check(n, 10000, 'sweep size is 10,000');
-  deep(distV5, { 1: 219, 2: 1351, 3: 1510, 4: 6920 }, 'V5 distribution is 219 / 1351 / 1510 / 6920');
-  check((sumV5 / n).toFixed(2), '3.51', 'V5 mean offer count is 3.51');
-  deep(distV0, { 1: 2570, 2: 6278, 3: 1152, 4: 0 }, 'V0 baseline distribution reproduces: 2570 / 6278 / 1152 / 0');
-  check((sumV0 / n).toFixed(2), '1.86', 'V0 baseline mean offer count is 1.86');
+  deep(distV5, { 1: 376, 2: 1907, 3: 2464, 4: 5253 }, 'V5 distribution is 376 / 1907 / 2464 / 5253');
+  check((sumV5 / n).toFixed(2), '3.26', 'V5 mean offer count is 3.26');
+  deep(distV0, { 1: 5414, 2: 3722, 3: 864, 4: 0 }, 'V0 bridging-aware baseline distribution reproduces: 5414 / 3722 / 864 / 0');
+  check((sumV0 / n).toFixed(2), '1.54', 'V0 bridging-aware baseline mean offer count is 1.54');
 })();
 
-/* --- No optimal-length regressions vs V0, over the same sweep --- */
+/* --- No optimal-length regressions vs the bridging-aware V0, over the same sweep --- */
 (function noRegressions() {
   var regressions = 0;
   for (var a = 1; a <= 100; a++) {
@@ -361,7 +393,7 @@ while (queue.length > 0) {
   ok(res.offered.some(function (m) { return m.k === 1; }), '1 is offered at ' + L + '+' + R);
   /* FINISH-plus-1: finishOnly means FINISH applies; the offer is
    * FINISH plus 1, except S == 1 where they coincide. */
-  var finishShouldApply = finishAppliesAdd(source, dest);
+  var finishShouldApply = finishOfferedAdd(source, dest);
   check(res.finishOnly, finishShouldApply, 'finishOnly flag at ' + L + '+' + R);
   if (finishShouldApply) {
     deep(res.offered.map(function (m) { return m.k; }), source === 1 ? [1] : [1, source], 'finish-plus-1 offers at ' + L + '+' + R);

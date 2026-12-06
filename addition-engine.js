@@ -133,6 +133,49 @@
     return parts.join(' · ');
   }
 
+  /* The regrouping caption: a non-zero multiple of 10 named with its
+   * zero ones made explicit — "40 is 4 tens, 0 ones" — so a child
+   * landing on a tens boundary (or finishing on one) sees that the
+   * ones place is zero, not missing. Only called for multiples of
+   * 10; any other value would misstate the ones. */
+  function tensAndZeroOnes(n) {
+    if (!isWhole(n) || n < 0 || n % 10 !== 0) throw new Error('tensAndZeroOnes needs a multiple of 10 >= 0.');
+    var pv = placeValue(n);
+    if (pv.hundreds > 0) return n + ' is ' + pv.hundreds + ' hundred' + (pv.hundreds > 1 ? 's' : '') + ', 0 tens, 0 ones';
+    return n + ' is ' + pv.tens + ' ten' + (pv.tens !== 1 ? 's' : '') + ', 0 ones';
+  }
+
+  /* Targeted problem objectives, for practising one regrouping idea
+   * at a time. Each is a predicate on the drawn operands:
+   *   make-ten   — the ones digits combine to exactly 10 (6 + 4).
+   *   regroup    — the ones digits combine past 10 (7 + 6).
+   *   exact-ten  — the answer is a multiple of 10 (26 + 14 = 40).
+   *   no-regroup — the ones digits combine to less than 10.
+   * randomProblem draws as usual and retries a bounded number of
+   * times (40) for a matching draw, then falls back to the last draw
+   * — a targeted objective must never loop forever or change the
+   * level ranges. An unknown objective draws unguided. */
+  var OBJECTIVES = {
+    'make-ten': function (a, b) { return (a % 10) + (b % 10) === 10; },
+    'regroup': function (a, b) { return (a % 10) + (b % 10) > 10; },
+    'exact-ten': function (a, b) { return (a + b) % 10 === 0; },
+    'no-regroup': function (a, b) { return (a % 10) + (b % 10) < 10; }
+  };
+
+  function randomProblem(level, rand, objective) {
+    var cfg = LEVELS[level] || LEVELS.easy;
+    var r = rand || Math.random;
+    function draw() { return cfg.minA + Math.floor(r() * (cfg.maxA - cfg.minA + 1)); }
+    var test = objective && OBJECTIVES[objective];
+    if (!test) return { a: draw(), b: draw() };
+    var p = null;
+    for (var i = 0; i < 40; i++) {
+      p = { a: draw(), b: draw() };
+      if (test(p.a, p.b)) return p;
+    }
+    return p;
+  }
+
   /* Difficulty bands for random problems — same bands as Cancellation
    * Quest. a and b are INDEPENDENT draws in the band (b is not capped
    * by a); the smaller of the two is always >= 1, so every random
@@ -142,13 +185,6 @@
     medium: { label: 'Medium', minA: 10, maxA: 50 },
     big: { label: 'Big', minA: 20, maxA: 100 }
   };
-
-  function randomProblem(level, rand) {
-    var cfg = LEVELS[level] || LEVELS.easy;
-    var r = rand || Math.random;
-    function draw() { return cfg.minA + Math.floor(r() * (cfg.maxA - cfg.minA + 1)); }
-    return { a: draw(), b: draw() };
-  }
 
   /* A state is solved when the source (smaller) side has reached zero.
    * With no solution given, fall back to "the smaller side is zero". */
@@ -168,6 +204,7 @@
     describeMove: describeMove,
     describeCount: describeCount,
     captionCount: captionCount,
+    tensAndZeroOnes: tensAndZeroOnes,
     randomProblem: randomProblem,
     isSolved: isSolved
   };

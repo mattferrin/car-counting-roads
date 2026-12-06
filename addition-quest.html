@@ -106,17 +106,46 @@
        to it now — ?theme=, else the stored theme — instead of leaving
        the cars copy up until the main script runs. The main script
        re-applies the same choice via updateModePickerCopy() and
-       remains the source of truth; keep the two in sync. -->
+       remains the source of truth; keep the two in sync. For the
+       aliya profile the picker is hidden here instead, before first
+       paint, so the Treasure Chest choice never flashes. -->
   <script>
   try {
+    // Profile: which quest this visit plays (see profiles.js, mirrored
+    // here so it resolves at first paint with no script-src dependency).
+    // /ayan/ -> 'ayan', /aliya/ -> 'aliya', /test/ -> the stored choice
+    // under 'quest-profile:/test/' when it names a known profile,
+    // everywhere else -> 'default'. Game code reads
+    // window.__questProfile and QuestProfiles.getProfile(...) for the
+    // capabilities. When it is 'aliya' the theme below is forced to
+    // mermaids and the mode picker is hidden at first paint — Aliya
+    // never sees the Treasure Chest choice. The theme branch below is
+    // unchanged — Ayan stays cars (Classic E); there is no new theme
+    // branch for /ayan/.
+    var _p = 'default';
+    if (location.pathname.indexOf('/ayan/') !== -1) _p = 'ayan';
+    else if (location.pathname.indexOf('/aliya/') !== -1) _p = 'aliya';
+    else if (location.pathname.indexOf('/test/') !== -1) {
+      try {
+        var _stored = localStorage.getItem('quest-profile:/test/');
+        if (_stored === 'ayan' || _stored === 'aliya' || _stored === 'default') _p = _stored;
+      } catch (e) {}
+    }
+    window.__questProfile = _p;
     var _t = new URLSearchParams(location.search).get('theme');
     if (_t !== 'cars' && _t !== 'mermaids') { try { _t = localStorage.getItem('aq-theme'); } catch (e) { _t = null; } }
     if (_t !== 'cars' && _t !== 'mermaids') _t = 'cars';
+    // Aliya's profile is mermaids-only: force it over ?theme= and the
+    // stored theme, so no cars copy flashes first.
+    if (_p === 'aliya') _t = 'mermaids';
     document.body.dataset.theme = _t;
     var _art = document.getElementById('mode-normal-art');
     var _name = document.getElementById('mode-normal-name');
     if (_art) _art.textContent = _t === 'mermaids' ? '🧜‍♀️' : '🚗';
     if (_name) _name.textContent = 'See the ' + (_t === 'mermaids' ? 'mermaids' : 'cars');
+    // Aliya never sees the mode picker: her profile has no mental-answer
+    // (Treasure Chest) mode, so hide it here, before first paint.
+    if (_p === 'aliya') { var _picker = document.getElementById('mode-picker'); if (_picker) _picker.hidden = true; }
     // Environment: under /aliya/ Aliya's mermaid (Berry Star) replaces
     // Classic E everywhere it appears - the SVG symbols and the theme
     // button. Everywhere else Classic E stays. The branch is runtime so
@@ -225,6 +254,7 @@
 <script src="theme-switch.js?v=1"></script>
 <script src="prediction-engine.js?v=2"></script>
 <script src="addition-moves.js?v=1"></script>
+<script src="profiles.js?v=1"></script>
 <script src="addition-quest.js?v=29"></script>
 <script src="holiday-effects.js?v=2"></script>
 </body>

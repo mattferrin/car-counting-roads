@@ -35,10 +35,10 @@
  *
  * Storage is namespaced per environment (`cq-release-sha:<env>`,
  * `cq-reloaded-for-sha:<env>`, env from the pathname: '' or '/' is
- * production, '/test/' is test, '/aliya/' is aliya). The three slices
- * share one origin, so unscoped keys let one environment poison another's
- * comparison — a stored SHA from /test/ must never cause a reload
- * decision on / or /aliya/ and vice versa.
+ * production, '/test/' is test, '/ayan/' is ayan, '/aliya/' is aliya).
+ * The four slices share one origin, so unscoped keys let one environment
+ * poison another's comparison — a stored SHA from /test/ must never cause a reload
+ * decision on / or /ayan/ or /aliya/ and vice versa.
  *
  * Safety rails: the fetch is best-effort — offline, file://, a 404, a bad
  * payload, or a missing/invalid meta tag silently does nothing, never
@@ -86,6 +86,7 @@
   function environmentFromPath(pathname) {
     pathname = pathname || '';
     if (pathname.indexOf('/test/') !== -1) return 'test';
+    if (pathname.indexOf('/ayan/') !== -1) return 'ayan';
     if (pathname.indexOf('/aliya/') !== -1) return 'aliya';
     return 'production';
   }

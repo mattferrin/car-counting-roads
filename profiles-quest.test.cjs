@@ -1,0 +1,198 @@
+/* Learning profiles + regrouping instruction — DOM integration tests.
+ * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node profiles-quest.test.cjs
+ * Covers, in both quests: the aliya profile never offers mental-answer
+ * entry (no mode picker, no "?" invite, the keypad never opens, no
+ * Super Mystery switch after solving, ordinary 26-star celebration),
+ * plays guided only (one choice button even where strategic would offer
+ * several), and never hears a "tap ? to guess" invite; the ayan
+ * profile keeps the picker, the "?", the keypad and Super Mystery;
+ * the default (no profile resolved) keeps today's behaviour; the
+ * keypad labels each typed digit with its place (tens/ones) without
+ * revealing the answer; a ones-group move landing exactly on a tens
+ * boundary names the regroup ("10 ones became 1 ten — 40 is 4 tens,
+ * 0 ones" / "40 is 4 tens, 0 ones. Now take ones from a ten."); and a
+ * multiple-of-ten answer names its zero ones in the celebration.
+ * The boot sets window.__questProfile before the quest script runs,
+ * exactly as the first-paint inline script does; the path -> name
+ * resolution itself is covered by profiles.test.cjs. */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { JSDOM } = require('jsdom');
+const path = require('node:path');
+const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const tick = () => new Promise(setImmediate);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function boot(game, profile, a, b, level) {
+  const dom = new JSDOM(read(game + '-quest.html'), {
+    url: `https://example.test/${game}-quest.html?a=${a}&b=${b}&level=${level || 'easy'}`,
+    runScripts: 'outside-only'
+  });
+  const w = dom.window, d = w.document, pending = [];
+  Object.defineProperty(d, 'readyState', { value: 'complete' });
+  w.matchMedia = () => ({ matches: true }); // reduced motion in tests
+  w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
+  const style = d.createElement('style');
+  style.textContent = read(game + '-quest.css') + '\n' + read('storybook.css');
+  d.head.append(style);
+  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  w.speechSynthesis = {
+    getVoices: () => [], cancel() { pending.length = 0; },
+    speak: u => { pending.push(u); u.onstart && u.onstart(); }
+  };
+  // First paint resolved the profile before any game script ran.
+  if (profile) w.__questProfile = profile;
+  const moves = game === 'addition' ? 'addition-moves.js' : 'strategic-moves.js';
+  for (const f of [game + '-engine.js', game + '-layout.js', 'theme-switch.js', 'prediction-engine.js', 'profiles.js', moves, game + '-quest.js']) w.eval(read(f));
+  return { w, d, pending, close: () => w.close() };
+}
+
+async function drive(t, maxMs, want) {
+  const start = Date.now(), limit = maxMs || 30000;
+  while (Date.now() - start < limit) {
+    await sleep(30);
+    const u = t.pending.shift();
+    if (u) u.onend();
+    await tick();
+    const phase = t.d.body.dataset.phase;
+    if (want) { if (phase === want && !t.pending.length) return phase; }
+    else if ((phase === 'ready' || phase === 'complete') && !t.pending.length) return phase;
+  }
+  throw Error('Quest failed to settle: ' + t.d.body.dataset.phase);
+}
+function eq(t) { return t.d.querySelector('#eq-q'); }
+function sheet(t) { return t.d.querySelector('#keypad-sheet'); }
+function display(t) { return t.d.querySelector('#keypad-display'); }
+function key(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
+function type(t, str) { for (const ch of str) key(t, ch).click(); }
+function captions(t) { return t.d.querySelector('#captions').textContent; }
+function choiceBtns(t) { return Array.from(t.d.querySelectorAll('.choice-btn')); }
+function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
+async function playChoice(t, k) {
+  const btn = k == null ? choiceBtns(t)[0]
+    : t.d.querySelector(`.choice-btn[data-choice-k="${k}"]`);
+  assert(btn, 'choice button ' + (k == null ? '(first)' : k) + ' exists');
+  btn.click();
+  await drive(t);
+}
+
+(async () => {
+  let checks = 0;
+  function check(cond, msg) { checks++; assert(cond, msg); }
+
+  // --- Aliya, addition 36+7: no mental entry, guided only, regroup named ---
+  {
+    const t = boot('addition', 'aliya', 36, 7), d = t.d;
+    await drive(t);
+    check(d.querySelector('#mode-picker').hidden === true, 'aliya: no mode picker');
+    check(!eq(t).classList.contains('predictable'), 'aliya: "?" is not tappable');
+    check(eq(t).getAttribute('aria-label') === 'The answer goes here', 'aliya: "?" reads as a placeholder, not an invite');
+    check(d.querySelector('#guess-invite').classList.contains('invite-hidden'), 'aliya: no guess invite pill');
+    check(!captions(t).includes('guess'), 'aliya: intro caption never invites a guess');
+    check(choiceBtns(t).length === 1, 'aliya: guided only — one choice button, not strategic offers');
+    check(choiceBtns(t)[0].dataset.choiceK === '1', 'aliya: the one button is the next guided move');
+    eq(t).click();
+    await drive(t);
+    check(sheet(t).hidden === true, 'aliya: tapping "?" never opens the keypad');
+    // Four guided ones land the destination on 40 — the regroup is named.
+    await playChoice(t); await playChoice(t); await playChoice(t); await playChoice(t);
+    check(captions(t).includes('10 ones became 1 ten — 40 is 4 tens, 0 ones.'),
+      'addition regroup landing is named: ' + captions(t));
+    // Finish: ordinary celebration, no Super switch, no extra stars.
+    await playChoice(t); await playChoice(t); await playChoice(t);
+    await drive(t, 30000, 'complete');
+    check(d.querySelector('#super-mystery').hidden === true, 'aliya: no Super Mystery switch after solving');
+    check(starCount(t) === 26, 'aliya: ordinary 26-star celebration, no prediction bonus');
+    check(!captions(t).includes('treasure'), 'aliya: celebration names no treasure');
+    t.close();
+  }
+
+  // --- Ayan, addition 26+14: keypad places, zero-ones answer named ---
+  {
+    const t = boot('addition', 'ayan', 26, 14), d = t.d;
+    await drive(t);
+    check(d.querySelector('#mode-picker').hidden === false, 'ayan: mode picker offered');
+    check(eq(t).classList.contains('predictable'), 'ayan: "?" is tappable');
+    check(!d.querySelector('#guess-invite').classList.contains('invite-hidden'), 'ayan: guess invite pill shows');
+    eq(t).click();
+    await drive(t);
+    check(sheet(t).hidden === false, 'ayan: keypad opens from the "?"');
+    check(display(t).textContent === '?', 'keypad display starts empty');
+    const places = () => Array.from(d.querySelectorAll('.keypad-places .keypad-place i')).map(n => n.textContent);
+    check(JSON.stringify(places()) === JSON.stringify(['ones']), 'empty keypad shows one "ones" slot, revealing nothing');
+    type(t, '4'); type(t, '0');
+    check(display(t).textContent === '40', 'digits build the number');
+    check(JSON.stringify(places()) === JSON.stringify(['tens', 'ones']),
+      'typed 40 labels 4 = tens, 0 = ones: ' + JSON.stringify(places()));
+    key(t, 'ok').click();
+    await drive(t, 30000, 'complete');
+    check(captions(t).includes('40 is 4 tens, 0 ones.'), 'multiple-of-ten answer names its zero ones: ' + captions(t));
+    check(starCount(t) > 26, 'ayan: correct mental guess earns extra stars');
+    t.close();
+  }
+
+  // --- Ayan, addition 36+7 strategic: the boundary move lands and is named ---
+  {
+    const t = boot('addition', 'ayan', 36, 7), d = t.d;
+    await drive(t);
+    check(choiceBtns(t).length > 1, 'ayan: strategic offers several choices');
+    await playChoice(t, 4);
+    check(captions(t).includes('10 ones became 1 ten — 40 is 4 tens, 0 ones.'),
+      'strategic boundary move names the regroup: ' + captions(t));
+    t.close();
+  }
+
+  // --- Aliya, subtraction 43-7: guided only, decomposition named ---
+  {
+    const t = boot('cancellation', 'aliya', 43, 7), d = t.d;
+    await drive(t);
+    check(d.querySelector('#mode-picker').hidden === true, 'aliya subtraction: no mode picker');
+    check(!eq(t).classList.contains('predictable'), 'aliya subtraction: "?" is not tappable');
+    check(!captions(t).includes('guess'), 'aliya subtraction: intro caption never invites a guess');
+    check(choiceBtns(t).length === 1, 'aliya subtraction: guided only');
+    eq(t).click();
+    await drive(t);
+    check(sheet(t).hidden === true, 'aliya subtraction: tapping "?" never opens the keypad');
+    // Three guided ones land the left side on 40 — the decomposition is named.
+    await playChoice(t); await playChoice(t); await playChoice(t);
+    check(captions(t).includes('40 is 4 tens, 0 ones. Now take ones from a ten.'),
+      'subtraction boundary landing names the decomposition: ' + captions(t));
+    await playChoice(t); await playChoice(t); await playChoice(t); await playChoice(t);
+    await drive(t, 30000, 'complete');
+    check(d.querySelector('#super-mystery').hidden === true, 'aliya subtraction: no Super Mystery switch after solving');
+    check(starCount(t) === 26, 'aliya subtraction: ordinary 26-star celebration');
+    t.close();
+  }
+
+  // --- Ayan, subtraction 43-3: mental guess of a zero-ones answer ---
+  {
+    const t = boot('cancellation', 'ayan', 43, 3), d = t.d;
+    await drive(t);
+    check(d.querySelector('#mode-picker').hidden === false, 'ayan subtraction: mode picker offered');
+    check(eq(t).classList.contains('predictable'), 'ayan subtraction: "?" is tappable');
+    eq(t).click();
+    await drive(t);
+    type(t, '4'); type(t, '0');
+    check(display(t).textContent === '40', 'subtraction keypad builds 40');
+    const places = Array.from(d.querySelectorAll('.keypad-places .keypad-place i')).map(n => n.textContent);
+    check(JSON.stringify(places) === JSON.stringify(['tens', 'ones']), 'subtraction keypad labels tens/ones');
+    key(t, 'ok').click();
+    await drive(t, 30000, 'complete');
+    check(captions(t).includes('40 is 4 tens, 0 ones.'), 'subtraction zero-ones answer named: ' + captions(t));
+    t.close();
+  }
+
+  // --- Default (no profile resolved): today's behaviour, unchanged ---
+  {
+    const t = boot('addition', null, 36, 7), d = t.d;
+    await drive(t);
+    check(d.querySelector('#mode-picker').hidden === false, 'default: mode picker offered');
+    check(eq(t).classList.contains('predictable'), 'default: "?" is tappable');
+    check(choiceBtns(t).length > 1, 'default: strategic offers several choices');
+    check(captions(t).includes('guess'), 'default: intro caption invites a guess');
+    t.close();
+  }
+
+  console.log(`profiles-quest.test.cjs: ${checks} checks passed`);
+})().catch(e => { console.error(e); process.exit(1); });

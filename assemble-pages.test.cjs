@@ -33,6 +33,7 @@ const root = __dirname;
 const SHA_A = 'a'.repeat(40);
 const SHA_B = 'b'.repeat(40);
 const SHA_C = 'c'.repeat(40);
+const SHA_D = 'd'.repeat(40);
 
 function sha12(buf) {
   return crypto.createHash('sha256').update(Buffer.isBuffer(buf) ? buf : Buffer.from(buf)).digest('hex').slice(0, 12);
@@ -93,17 +94,18 @@ function fixtureFiles(aJs = "console.log('a v1');\n", pic = 'PNG-BYTES-V1') {
   };
 }
 
-function assembleThree(srcDir, outDir, shas) {
+function assembleFour(srcDir, outDir, shas) {
   // Mirror main(): copy + transform each slice, write release.json files,
-  // then verify. The three slices share one fixture source here.
+  // then verify. The four slices share one fixture source here.
   A.copyTree(srcDir, outDir, true, shas.prod);
   A.copyTree(srcDir, path.join(outDir, 'test'), false, shas.test);
+  A.copyTree(srcDir, path.join(outDir, 'ayan'), false, shas.ayan);
   A.copyTree(srcDir, path.join(outDir, 'aliya'), false, shas.aliya);
-  for (const [sub, env, sha] of [['', 'production', shas.prod], ['test', 'test', shas.test], ['aliya', 'aliya', shas.aliya]]) {
+  for (const [sub, env, sha] of [['', 'production', shas.prod], ['test', 'test', shas.test], ['ayan', 'ayan', shas.ayan], ['aliya', 'aliya', shas.aliya]]) {
     fs.writeFileSync(path.join(outDir, sub, 'release.json'),
       JSON.stringify({ environment: env, sha, test_sha: shas.test, built_at: '2026-01-01T00:00:00.000Z' }, null, 2) + '\n');
   }
-  return A.verifyArtifact(outDir, { prod: srcDir, test: srcDir, aliya: srcDir }, shas);
+  return A.verifyArtifact(outDir, { prod: srcDir, test: srcDir, ayan: srcDir, aliya: srcDir }, shas);
 }
 
 (async () => {
@@ -195,8 +197,8 @@ function assembleThree(srcDir, outDir, shas) {
     // slice's HTML names the old bytes and those URLs still resolve.
     const outA = path.join(tmp, 'outA');
     const outB = path.join(tmp, 'outB');
-    const rA = assembleThree(srcDir, outA, { prod: SHA_A, test: SHA_A, aliya: SHA_A });
-    const rB = assembleThree(srcDir2, outB, { prod: SHA_B, test: SHA_B, aliya: SHA_B });
+    const rA = assembleFour(srcDir, outA, { prod: SHA_A, test: SHA_A, ayan: SHA_A, aliya: SHA_A });
+    const rB = assembleFour(srcDir2, outB, { prod: SHA_B, test: SHA_B, ayan: SHA_B, aliya: SHA_B });
     assert.equal(rA.production.checked, rB.production.checked, 'both states assemble the same file count');
     const htmlA = fs.readFileSync(path.join(outA, 'index.html'), 'utf8');
     const htmlB = fs.readFileSync(path.join(outB, 'index.html'), 'utf8');
@@ -208,15 +210,15 @@ function assembleThree(srcDir, outDir, shas) {
     // Every ?h in the old HTML resolves to the old slice's actual bytes.
     assert.equal(A.checkArtifactAssetRefs(htmlA, 'index.html', outA, 'rollback'), 9, 'old HTML refs all hash-check against old bytes');
     // Rollback is just re-pointing: the old slice still verifies clean.
-    A.verifyArtifact(outA, { prod: srcDir, test: srcDir, aliya: srcDir }, { prod: SHA_A, test: SHA_A, aliya: SHA_A });
+    A.verifyArtifact(outA, { prod: srcDir, test: srcDir, ayan: srcDir, aliya: srcDir }, { prod: SHA_A, test: SHA_A, ayan: SHA_A, aliya: SHA_A });
     checks++;
 
     // (4) Verification fails loudly on tampering.
     function expectVerifyThrows(outDir, sources, shas, label) {
       assert.throws(() => A.verifyArtifact(outDir, sources, shas), Error, label);
     }
-    const sources = { prod: srcDir, test: srcDir, aliya: srcDir };
-    const shas = { prod: SHA_A, test: SHA_A, aliya: SHA_A };
+    const sources = { prod: srcDir, test: srcDir, ayan: srcDir, aliya: srcDir };
+    const shas = { prod: SHA_A, test: SHA_A, ayan: SHA_A, aliya: SHA_A };
     {
       const tampered = path.join(tmp, 'tamper-js');
       fs.cpSync(outA, tampered, { recursive: true });
@@ -267,22 +269,25 @@ function assembleThree(srcDir, outDir, shas) {
     assert(text.includes(`site.webmanifest?h=${sha12(manifestOut.text)}`), 'HTML manifest URL names the deployed manifest hash');
     checks++;
 
-    // (6) Real repo end to end: assemble the canonical root as all three
+    // (6) Real repo end to end: assemble the canonical root as all four
     // slices with distinct SHAs, verify, and prove the source is untouched.
     const before = {};
-    for (const f of ['index.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'site.webmanifest', 'strategic-moves.js']) {
+    for (const f of ['index.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'site.webmanifest', 'strategic-moves.js', 'profiles.js']) {
       before[f] = sha12(fs.readFileSync(path.join(root, f)));
     }
     const outReal = path.join(tmp, 'outReal');
-    const realShas = { prod: SHA_A, test: SHA_B, aliya: SHA_C };
-    const rReal = assembleThree(root, outReal, realShas);
+    const realShas = { prod: SHA_A, test: SHA_B, ayan: SHA_D, aliya: SHA_C };
+    const rReal = assembleFour(root, outReal, realShas);
     assert(rReal.production.checked > 100, 'real repo assembles over 100 files per slice');
     assert.equal(rReal.production.transformed, 6, '6 transformed files per slice (5 HTML + manifest)');
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
+    // The four slices all verify, each naming its own SHA.
+    assert.equal(rReal.ayan.checked, rReal.production.checked, 'ayan slice assembles the same file count as production');
+    assert.equal(rReal.aliya.checked, rReal.production.checked, 'aliya slice assembles the same file count as production');
     for (const f of Object.keys(before)) {
       assert.equal(sha12(fs.readFileSync(path.join(root, f))), before[f], `source untouched by assembly: ${f}`);
     }
-    for (const [sub, sha] of [['', SHA_A], ['test', SHA_B], ['aliya', SHA_C]]) {
+    for (const [sub, sha] of [['', SHA_A], ['test', SHA_B], ['ayan', SHA_D], ['aliya', SHA_C]]) {
       const dir = path.join(outReal, sub);
       for (const page of ['index.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html']) {
         const pageHtml = fs.readFileSync(path.join(dir, page), 'utf8');
@@ -307,12 +312,14 @@ function assembleThree(srcDir, outDir, shas) {
         `${sub || 'prod'}: gameplay JS byte-identical`);
     }
     // The /aliya/ runtime branch still swaps the mermaid on assembled
-    // HTML: the ?h rides along with the swap, as the old ?v=1 did.
-    for (const [url, mermaid] of [
-      ['https://example.test/aliya/cancellation-quest.html', 'berry-star.png'],
-      ['https://example.test/cancellation-quest.html', 'classic-e-mermaid.png'],
+    // HTML: the ?h rides along with the swap, as the old ?v=1 did. The
+    // /ayan/ slice keeps Classic E and names its own release SHA.
+    for (const [url, mermaid, sha, sub] of [
+      ['https://example.test/aliya/cancellation-quest.html', 'berry-star.png', SHA_C, 'aliya'],
+      ['https://example.test/ayan/cancellation-quest.html', 'classic-e-mermaid.png', SHA_D, 'ayan'],
+      ['https://example.test/cancellation-quest.html', 'classic-e-mermaid.png', SHA_A, ''],
     ]) {
-      const dom = new JSDOM(fs.readFileSync(path.join(outReal, url.includes('/aliya/') ? 'aliya' : '', 'cancellation-quest.html'), 'utf8'),
+      const dom = new JSDOM(fs.readFileSync(path.join(outReal, sub, 'cancellation-quest.html'), 'utf8'),
         { url, runScripts: 'dangerously' });
       const d = dom.window.document;
       const refs = [...d.querySelectorAll('image')].map((el) => el.getAttribute('href'))
@@ -321,7 +328,10 @@ function assembleThree(srcDir, outDir, shas) {
       assert(refs.length >= 3, `${url}: mermaid refs present after assembly`);
       assert(refs.every((ref) => ref.includes(mermaid)), `${url}: every mermaid ref is ${mermaid}, got ${refs.join(', ')}`);
       assert.equal(d.querySelector('meta[name="release-sha"]').getAttribute('content'),
-        url.includes('/aliya/') ? SHA_C : SHA_A, `${url}: release-sha meta readable in the DOM`);
+        sha, `${url}: release-sha meta readable in the DOM`);
+      // The assembled quest page resolves its first-paint profile too.
+      assert.equal(dom.window.__questProfile, sub === 'aliya' ? 'aliya' : sub === 'ayan' ? 'ayan' : 'default',
+        `${url}: first-paint profile resolves after assembly`);
       dom.window.close();
     }
     checks++;

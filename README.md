@@ -21,6 +21,7 @@ Static HTML, SVG, CSS, and JavaScript. No dependencies, external images, analyti
 From the repository root:
 
 - `node test.cjs` and `node test-themes.cjs` — Addition Play engine and themes
+- `node profiles.test.cjs` — quest profile resolution (pure Node, no jsdom)
 - `node counting-layout.test.cjs` and `node counting-voice.test.cjs`
 - `node addition-quest.test.cjs` and `node addition-layout.test.cjs`
 - `node cancellation-quest.test.cjs` and `node cancellation-layout.test.cjs`
@@ -43,7 +44,13 @@ Addition limits the total; subtraction limits each garage independently.
 Reduced motion skips the effect. Addition retains narration for normal moves.
 
 Current release status, verification, shared consumers and remaining work:
-[HANDOFF.md](HANDOFF.md). The canonical source is the repo root; the site deploys it as production, test and Aliya environments (see AGENTS.md).
+[HANDOFF.md](HANDOFF.md). The canonical source is the repo root; the site deploys it as production, test, Ayan and Aliya environments (see AGENTS.md).
+
+Quest profiles (`profiles.js`): the quest a visit plays is decided by the
+serving path — `/ayan/` plays Ayan's profile, `/aliya/` plays Aliya's,
+`/test/` plays the choice picked on the home page (picker shows only under
+`/test/`), everywhere else plays the default. Aliya never sees the mode
+picker: it is hidden at first paint and her theme is forced to mermaids.
 
 Additional checks: `node cancellation-garage.test.cjs`,
 `NODE_PATH=<jsdom install>/node_modules node cancellation-garage-ui.test.cjs`,

@@ -145,10 +145,13 @@ function groupRows(t, k) {
     const ks = s => AM.selectMoves(s, { maxChoices: 4 }).offered.map(o => o.k);
     // FINISH plus 1: doubles and small remainders offer FINISH and 1;
     // finishOnly means "FINISH applies at this state", not
-    // "FINISH is the only offer".
-    assert.deepEqual(ks({ left: 8, right: 8 }), [1, 8], 'doubles 8+8 offers FINISH plus 1');
-    assert.equal(AM.selectMoves({ left: 8, right: 8 }, { maxChoices: 4 }).finishOnly, true, 'FINISH applies at 8+8');
-    assert.equal(AM.topMove({ left: 8, right: 8 }, { maxChoices: 4 }).k, 8, 'TOP still plays FINISH at 8+8');
+    // "FINISH is the only offer". Bridging blocks the FINISH when its
+    // ones-group k would jump a tens boundary: 8+8 does NOT finish
+    // (FINISH 8 would jump 10), so MAKETEN 2 is offered instead and
+    // TOP plays 2, via 10+6, in 3 moves.
+    assert.deepEqual(ks({ left: 8, right: 8 }), [1, 2], 'doubles 8+8 does not finish under bridging — offers [1,2]');
+    assert.equal(AM.selectMoves({ left: 8, right: 8 }, { maxChoices: 4 }).finishOnly, false, 'FINISH does not apply at 8+8 under bridging');
+    assert.equal(AM.topMove({ left: 8, right: 8 }, { maxChoices: 4 }).k, 2, 'TOP plays MAKETEN 2 at 8+8, not FINISH');
     assert.deepEqual(ks({ left: 41, right: 9 }), [1, 9], 'make-ten finish 41+9 offers FINISH plus 1');
     assert.deepEqual(ks({ left: 5, right: 75 }), [1, 5], 'remainder 5 offers FINISH plus 1');
     // S = 1: FINISH and 1 coincide, so the single move {1} is the whole set.
@@ -214,7 +217,7 @@ function groupRows(t, k) {
   {
     const t = boot('mermaids', 47, 26, 'big'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 3, 6, 20], '47+26 Big mermaids offers {1,3,6,20}');
+    assert.deepEqual(choiceKs(t), [1, 3, 20], '47+26 Big mermaids offers {1,3,20} — STRIPONES 6 is bridging-blocked');
     assert(d.querySelector('button.choice-btn svg use').getAttribute('href') === '#mermaid-teal', 'mermaid badge icons are the left-side mermaid symbol');
     checks++;
     t.close();
@@ -483,10 +486,10 @@ function groupRows(t, k) {
     const t = boot('cars', 35, 45, 'medium'), d = t.d;
     await drive(t);
     clickChoice(t, 5); await drive(t);
-    clickChoice(t, 15); await drive(t);
+    clickChoice(t, 10); await drive(t);
     guess(t, '80');
     await drive(t, 30000, 'complete');
-    assert(d.querySelector('#cheer').textContent.includes('lots still to move'), 'at 15+65 (15/35 left) the cheer names lots still to move');
+    assert(d.querySelector('#cheer').textContent.includes('lots still to move'), 'at 60+20 (20/35 left) the cheer names lots still to move');
     checks++;
     t.close();
   }
@@ -562,7 +565,7 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 47, 26, 'easy'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 3, 6, 20], 'Easy 47+26 offers {1,3,6,20}');
+    assert.deepEqual(choiceKs(t), [1, 3, 20], 'Easy 47+26 offers {1,3,20} — STRIPONES 6 is bridging-blocked');
     clickChoice(t, 3); await drive(t);
     assert.equal(d.querySelector('#left-num').textContent, '50', 'after moving 3, the destination holds 50');
     assert.equal(d.querySelector('#right-num').textContent, '23', 'after moving 3, the source holds 23');

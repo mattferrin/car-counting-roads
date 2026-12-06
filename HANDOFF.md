@@ -2,16 +2,17 @@
 
 ## Deployment model (since Dec 2026)
 
-One canonical source: the repo root. The site deploys it as three
-environments from three snapshots, via `.github/workflows/deploy-pages.yml`
+One canonical source: the repo root. The site deploys it as four
+environments from four snapshots, via `.github/workflows/deploy-pages.yml`
 (GitHub Actions; the Pages source is Actions, not branch deploy):
 
 - `/` production, from the `PRODUCTION_SHA` pointer commit — Classic E mermaid.
 - `/test/` staging, from the workflow run's HEAD commit — Classic E.
+- `/ayan/` Ayan's environment, from the `AYAN_SHA` pointer commit — Classic E.
 - `/aliya/` Aliya's environment, from the `ALIYA_SHA` pointer commit — Berry Star.
 
 `/test/` follows HEAD, so iterating there is free: every push to main
-redeploys it. Aliya and production only move when their pointer moves.
+redeploys it. Ayan, Aliya and production only move when their pointer moves.
 The mermaid is a small runtime branch in each HTML page (path contains
 `/aliya/` → swap Classic E refs to Berry Star), placed with the first-paint
 inline script so it runs before any game script builds objects. Titles
@@ -23,9 +24,9 @@ suite-verified when it was promoted, so a deploy never re-runs an old
 snapshot's own tests. A run whose pointers or HEAD are no longer current
 skips the deploy, so a stale run can never overwrite a newer release.
 
-Promotion is updating a pointer (`PRODUCTION_SHA` or `ALIYA_SHA`) to a
-verified HEAD commit; rollback is pointing it back. Both are ordinary
-commits to `main`. Never edit production by hand.
+Promotion is updating a pointer (`PRODUCTION_SHA`, `AYAN_SHA` or `ALIYA_SHA`) to a
+verified HEAD commit; rollback is pointing it back. Each pointer update is an
+ordinary commit to `main`. Never edit production by hand.
 
 ## Current release status
 
@@ -33,6 +34,9 @@ commits to `main`. Never edit production by hand.
   mode picker, staged treasure win, Classic E.
 - Aliya is v28 (`b45eb8a` is the pointer): the same content Aliya had via
   the old `test/` folder, Berry Star.
+- Ayan is `b45eb8a` (`AYAN_SHA`, the same commit as Aliya's pointer for now):
+  `/ayan/` serves the old code, Classic E, until Matt promotes it — the new
+  quest profiles and `/ayan/` wiring live in `/test/` only until then.
 - HEAD is `b45eb8a` plus the deployment files; the v28 feature (mode picker
   as first paint) is the only unpromoted change, and it is test-only until
   Matt play-tests it.
@@ -55,9 +59,9 @@ commits to `main`. Never edit production by hand.
 
 ## Next action
 
-1. Verify the live three environments after the first Actions deploy:
-   `/release.json`, `/test/release.json`, `/aliya/release.json` name the
-   expected SHAs; prod quest serves `?v=27` with Classic E, test and Aliya
+1. Verify the live four environments after the first Actions deploy:
+   `/release.json`, `/test/release.json`, `/ayan/release.json`,
+   `/aliya/release.json` name the expected SHAs; prod quest serves `?v=27` with Classic E, test and Aliya
    serve `?v=28` (Aliya with Berry Star, test with Classic E).
 2. Matt play-tests the test links (v28 first paint).
 3. Only on his explicit yes: promote v28 by updating `PRODUCTION_SHA` to

@@ -64,16 +64,16 @@ assert(suite.body.includes("steps.fresh.outputs.deploy == 'true'"),
 checks++;
 
 // (3) The late freshness check exists, sits between assemble and
-// upload, re-reads origin/main HEAD + both pointers, and gates
+// upload, re-reads origin/main HEAD + all three pointers, and gates
 // upload+deploy.
 const late = step('Re-check freshness immediately before upload');
 assert(late.body.includes('origin/main'), 'late check re-reads origin/main');
-for (const fragment of ['CURRENT_HEAD', 'CURRENT_PROD', 'CURRENT_ALIYA', 'GITHUB_SHA']) {
+for (const fragment of ['CURRENT_HEAD', 'CURRENT_PROD', 'CURRENT_AYAN', 'CURRENT_ALIYA', 'GITHUB_SHA']) {
   assert(late.body.includes(fragment), `late check compares ${fragment}`);
 }
 assert(late.body.includes("echo \"deploy=false\" >> \"$GITHUB_OUTPUT\""),
   'late check can veto the deploy');
-const assembleIdx = steps.findIndex((s) => s.name === 'Assemble the three slices and verify bytes');
+const assembleIdx = steps.findIndex((s) => s.name === 'Assemble the four slices and verify bytes');
 const lateIdx = steps.findIndex((s) => s.name === 'Re-check freshness immediately before upload');
 const uploadIdx = steps.findIndex((s) => s.name === 'Upload Pages artifact');
 assert(assembleIdx !== -1 && lateIdx !== -1 && uploadIdx !== -1, 'assemble / late / upload steps all present');
@@ -93,9 +93,19 @@ assert(yaml.includes('cancel-in-progress: false'), 'cancel-in-progress is still 
 checks++;
 
 // (5) Pointers untouched by this change: the workflow still reads
-// PRODUCTION_SHA / ALIYA_SHA from the checked-out tree.
+// PRODUCTION_SHA / AYAN_SHA / ALIYA_SHA from the checked-out tree.
 assert(yaml.includes('test-src/PRODUCTION_SHA'), 'workflow still reads PRODUCTION_SHA');
+assert(yaml.includes('test-src/AYAN_SHA'), 'workflow still reads AYAN_SHA');
 assert(yaml.includes('test-src/ALIYA_SHA'), 'workflow still reads ALIYA_SHA');
 checks++;
 
-console.log(`Deploy workflow passed: ${checks} cases — attempt-scoped artifact on upload+deploy, early check, late check gating upload+deploy, concurrency, pointers.`);
+// (6) The assemble step builds four slices: it passes an Ayan checkout
+// and the AYAN_SHA pointer, alongside prod, test and Aliya.
+const assemble = step('Assemble the four slices and verify bytes');
+assert(assemble.body.includes('--ayan ayan-src'), 'assemble passes the Ayan checkout');
+assert(assemble.body.includes('--ayan-sha'), 'assemble passes the Ayan SHA');
+assert(assemble.body.includes('--prod prod-src'), 'assemble still passes the production checkout');
+assert(assemble.body.includes('--aliya aliya-src'), 'assemble still passes the Aliya checkout');
+checks++;
+
+console.log(`Deploy workflow passed: ${checks} cases — attempt-scoped artifact on upload+deploy, early check, late check gating upload+deploy, concurrency, pointers, four-slice assemble.`);
