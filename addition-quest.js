@@ -766,6 +766,14 @@
     return theme === 'mermaids' ? Math.max(20, width * 266 / 460 + 8) : Math.max(22, width * 0.65 + 10);
   }
 
+  /* Objects sit centred in their row, like Play's units sit on their
+   * band centre: the slot is rowHeight-8 tall inside a rowHeight row,
+   * so half the 8px slack goes above it. (Before this the slot sat at
+   * the row's top and every object read 4px high in its band.) The
+   * flight-end rects below use the same offset, so a flight ends
+   * exactly on the centred slots. */
+  var SLOT_DY = 4;
+
   /* Lay both pools out from the plan at `step` (default: the current
    * step). Survivors animate gradually (FLIP) from their previous
    * slots; objects not found in a grid — the ones mid-flight in the
@@ -806,7 +814,7 @@
         if (!n) return;
         grid.appendChild(n); // keep DOM order canonical, so slices name the right objects
         var old = n.style.transform;
-        var target = 'translate(' + (pos.x * width) + 'px,' + (pos.y * rowHeight) + 'px)';
+        var target = 'translate(' + (pos.x * width) + 'px,' + (pos.y * rowHeight + SLOT_DY) + 'px)';
         n.style.width = width + 'px'; n.style.height = (rowHeight - 8) + 'px';
         if (n.classList.contains('emoji')) n.style.fontSize = Math.max(10, Math.round(Math.min(width, rowHeight - 8) * 0.9)) + 'px';
         n.dataset.x = pos.x; n.dataset.y = pos.y;
@@ -838,11 +846,11 @@
     var maxY = Math.max.apply(null, slots.map(function (p) { return p.y; }));
     return {
       left: gridRect.left + minX * width,
-      top: gridRect.top + minY * rowHeight,
+      top: gridRect.top + minY * rowHeight + SLOT_DY,
       width: (maxX - minX + 1) * width,
       // Objects are rowHeight-8 tall, so this is the objects' box, not
       // the full row box — the flight must end with each object exactly
-      // on its slot, not a few pixels above it.
+      // on its (centred) slot, not a few pixels above it.
       height: (maxY - minY) * rowHeight + (rowHeight - 8)
     };
   }
@@ -1079,6 +1087,38 @@
     });
   }
 
+  /* The caption bar is the sound-off narration, and on a tall problem
+   * it can sit below the fold, behind the fixed footer, exactly when
+   * the child most needs the words. The page already reserves 154px
+   * below the content so it CAN scroll clear of the footer — it just
+   * never scrolls by itself. Scroll the minimum that brings the whole
+   * bar above the footer, and only while it is actually occluded:
+   * normal problems never move, and a child who already scrolled to a
+   * good spot is left alone. Instant, never smooth: this runs before
+   * the flight's geometry is captured (move start) and after it has
+   * landed (counting / settle), never while anything is flying — a
+   * mid-flight scroll would desync the fixed-position flight clones
+   * from their slots. The zero-height guard keeps the jsdom suites
+   * (all rects 0) out of this entirely. */
+  function ensureCaptionClear() {
+    if (!captionBar) return;
+    var capR = captionBar.getBoundingClientRect();
+    var footer = document.querySelector('.quest-footer');
+    if (!footer) return;
+    var footR = footer.getBoundingClientRect();
+    if (!capR.height || !footR.height) return;
+    // The footer's LIVE top is untrustworthy while .page is shaking:
+    // the regroup/hundred shake puts a transform on .page for 350 ms,
+    // which re-parents position:fixed to the page, so the footer reads
+    // ~60 px low and a check taken then under-scrolls. Derive its
+    // resting top from its height and its computed bottom offset
+    // instead — the same in the shake as out of it.
+    var footBottom = parseFloat(getComputedStyle(footer).bottom) || 0;
+    var footTop = window.innerHeight - footBottom - footR.height;
+    var need = capR.bottom - (footTop - 8);
+    if (need > 0 && typeof window.scrollTo === 'function') window.scrollTo(0, window.scrollY + need);
+  }
+
   /* After a move, only the place that just changed is counted — the
    * changing place is the counting; the rest is already on screen.
    * Regrouping (a ones move that changes the tens digit of the
@@ -1118,6 +1158,11 @@
     var regroupNote = regroupLanding ? '10 ones became 1 ten — ' + E.tensAndZeroOnes(dest) + '.' : null;
     if (regroupLanding) lines.push({ cls: 'note', text: regroupNote });
     setCaption(lines);
+    // The counting lines just replaced the instruction lines (and the
+    // regroup note can add a third) — re-check the clearance now that
+    // the narration is starting. stepIndex > 0 keeps the boot
+    // announcement (step 0) from scrolling the equation away.
+    if (stepIndex > 0) ensureCaptionClear();
     return playPhrases([
       { kind: 'boy', frags: leftFrags, text: leftText },
       { kind: 'girl', frags: rightFrags, text: rightText }
@@ -1317,13 +1362,15 @@
    * hold >= 100 ms, regroup hold >= 120 ms, roll step >= 50 ms (auto:
    * >= 16 ms = one frame). Budgets (tap -> next-tappable, visual
    * only): ones-move <= 1.5 s, ten-move <= 2.0 s, hundred-move <= 2.5 s.
-   * The spline is a budget by move size now, not a fixed 1300 ms: a
-   * 1-move must never pay the loop toll, so ones fly a short direct
-   * arc; tens keep the looped spline; hundreds keep the full spline. */
+   * The direct flight is a budget by move size now, not a fixed
+   * 550 ms: a 1-move must never pay the loop toll, so ones fly a
+   * short direct arc; tens fly the same direct arc, longer for the
+   * bigger group; hundreds the same arc longer still. One path shape
+   * for every move — no loop around the button/landmark. */
   var PHASES = {
-    normal: { signal: 220, telegraph: 260, direct: 550, splineTen: 1000, splineHundred: 1300, regroupHold: 200, settle: 300, rollStepMin: 50 },
-    auto: { signal: 0, telegraph: 120, direct: 400, splineTen: 400, splineHundred: 400, regroupHold: 120, settle: 120, rollStepMin: 16 },
-    reduced: { signal: 0, telegraph: 0, direct: 0, splineTen: 0, splineHundred: 0, regroupHold: 0, settle: 0, rollStepMin: 0 }
+    normal: { signal: 260, telegraph: 300, direct: 600, directTen: 700, directHundred: 900, regroupHold: 240, settle: 300, rollStepMin: 50 },
+    auto: { signal: 0, telegraph: 140, direct: 440, directTen: 440, directHundred: 440, regroupHold: 140, settle: 140, rollStepMin: 16 },
+    reduced: { signal: 0, telegraph: 0, direct: 0, directTen: 0, directHundred: 0, regroupHold: 0, settle: 0, rollStepMin: 0 }
   };
   function phaseVariant(auto) {
     if (reducedMotion()) return PHASES.reduced;
@@ -1331,8 +1378,8 @@
   }
   function flightDurationFor(amount, variant) {
     if (amount < 10) return variant.direct;
-    if (amount < 100) return variant.splineTen;
-    return variant.splineHundred;
+    if (amount < 100) return variant.directTen;
+    return variant.directHundred;
   }
 
   /* The glow colour is the place that is moving: purple for a
@@ -1393,7 +1440,7 @@
     var cellW = grid.clientWidth / 10;
     var rowH = rowHeightFor(grid);
     var R = Math.floor(solution.total / 10) + 1;
-    return { left: gridRect.left, top: gridRect.top + (R - 1) * rowH, width: 10 * cellW, height: rowH - 8 };
+    return { left: gridRect.left, top: gridRect.top + (R - 1) * rowH + SLOT_DY, width: 10 * cellW, height: rowH - 8 };
   }
   function onesSlotRect(grid) {
     var row = onesRowRect(grid);
@@ -1543,129 +1590,30 @@
     return wrap;
   }
 
-  /* ---------- the spline: one continuous curve, source -> button loop -> destination ----------
-   * A move is ONE curve, not three phases: a Catmull-Rom spline from
-   * the source slots, sweeping around the tapped choice button in a loop
-   * that is PART of the same curve, and flowing on into the destination
-   * slots — like one continuous interstate loop road. No stops, no
-   * jumps, no separate orbit phase, no teleporting between phases.
-   * The spline is sampled at equal arclength (~14px between keyframes)
-   * and animated with a SINGLE WAAPI animation at a steady speed, so
-   * consecutive keyframes are evenly spaced. The loop is a genuine
-   * loop: control points circle the button once (entry angle ->
-   * entry angle + 360), entered from the source side and left toward
-   * the destination. Tens arc higher on the approach than ones. The
-   * spline is a budget by move size (PHASES): tens run the looped
-   * spline, hundreds the full spline, after the telegraph delay. The
-   * button's burst fires as the group reaches the loop, at the loop's
-   * arclength fraction of the path. */
-  function loopRadius(waypointRect) {
-    var cx = waypointRect.left + waypointRect.width / 2;
-    var cy = waypointRect.top + waypointRect.height / 2;
-    var vw = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : 1024;
-    var vh = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 768;
-    // Clear the button itself, and stay on screen: the loop must
-    // never swing off the viewport edge.
-    return Math.max(44, Math.min(waypointRect.height / 2 + 22,
-      cx - 16, vw - cx - 16, cy - 16, vh - cy - 16));
-  }
-  function catmullRom(p0, p1, p2, p3, t) {
-    var t2 = t * t, t3 = t2 * t;
-    return [
-      0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
-      0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
-    ];
-  }
-  /* Returns { samples: [[x, y], ...] (absolute coords, start ->
-   * destination), loopFraction: 0..1 (arclength share at the first
-   * loop point — when the group reaches the loop). */
-  function buildSplinePath(start, waypointRect, dest, amount) {
-    var cx = waypointRect.left + waypointRect.width / 2;
-    var cy = waypointRect.top + waypointRect.height / 2;
-    var R = loopRadius(waypointRect);
-    var lift = amount === 1 ? 16 : 64;
-    // Enter the loop from the source side: the loop starts at the
-    // angle the group arrives from, and runs a full 360 from there.
-    var entry = Math.atan2(start[1] - cy, start[0] - cx);
-    var approach = [start[0] + (cx - start[0]) * 0.45, start[1] + (cy - start[1]) * 0.45 - lift];
-    var ctrl = [start, approach];
-    for (var k = 0; k <= 6; k++) {
-      var th = entry + k * Math.PI / 3;
-      ctrl.push([cx + R * Math.cos(th), cy + R * Math.sin(th)]);
-    }
-    var exit = [cx + (dest[0] - cx) * 0.5, cy + (dest[1] - cy) * 0.5 - lift * 0.5];
-    ctrl.push(exit, dest);
-    // Dense Catmull-Rom samples (16 per segment), then resample at
-    // equal arclength so the group moves at a steady speed.
-    var dense = [];
-    for (var i = 0; i < ctrl.length - 1; i++) {
-      var p0 = ctrl[Math.max(0, i - 1)], p1 = ctrl[i], p2 = ctrl[i + 1], p3 = ctrl[Math.min(ctrl.length - 1, i + 2)];
-      for (var s = 0; s < 16; s++) dense.push(catmullRom(p0, p1, p2, p3, s / 16));
-    }
-    dense.push(dest);
-    var cum = [0];
-    for (var j = 1; j < dense.length; j++) {
-      cum.push(cum[j - 1] + Math.hypot(dense[j][0] - dense[j - 1][0], dense[j][1] - dense[j - 1][1]));
-    }
-    var total = cum[cum.length - 1] || 1;
-    // The first loop point is ctrl[2]: the end of segment 1, dense
-    // index 32 (16 samples per segment).
-    var loopFraction = cum[Math.min(32, cum.length - 1)] / total;
-    var step = 14; // px between keyframes
-    var count = Math.max(2, Math.round(total / step));
-    var samples = [], idx = 0;
-    for (var n = 0; n <= count; n++) {
-      var target = total * n / count;
-      while (idx < cum.length - 2 && cum[idx + 1] < target) idx++;
-      var segLen = cum[idx + 1] - cum[idx] || 1;
-      var f = (target - cum[idx]) / segLen;
-      samples.push([dense[idx][0] + (dense[idx + 1][0] - dense[idx][0]) * f,
-        dense[idx][1] + (dense[idx + 1][1] - dense[idx][1]) * f]);
-    }
-    return { samples: samples, loopFraction: loopFraction };
-  }
-
-  /* One continuous spline flight: a single WAAPI animation along the
-   * sampled path, at full size and full opacity throughout. Returns
-   * { finished, loopDelay, duration, delay, anim } — loopDelay is when
-   * the group reaches the loop, so the caller can fire the button's
-   * burst then; anim is the flight the roll is slaved to. The wrapper
-   * is left in place (still holding its final transform) so the caller
-   * can land the real objects from exactly where the flight left them. */
-  function flySpline(wrapper, start, waypointRect, dest, amount, variant) {
-    var path = buildSplinePath(start, waypointRect, dest, amount);
-    var table = variant || PHASES.normal;
-    var dur = flightDurationFor(amount, table);
-    var delay = table.telegraph; // the telegraph: the group glows in place first
-    if (!wrapper || !wrapper.animate) {
-      if (wrapper) wrapper.remove();
-      return { finished: Promise.resolve(), loopDelay: 0, duration: dur, delay: delay, anim: null };
-    }
-    var frames = path.samples.map(function (p) {
-      return {
-        transform: 'translate(' + (p[0] - start[0]).toFixed(1) + 'px,' + (p[1] - start[1]).toFixed(1) + 'px) scale(1)',
-        opacity: 1
-      };
-    });
-    var anim = wrapper.animate(frames, { duration: dur, delay: delay, easing: 'linear', fill: 'forwards' });
-    return { finished: anim.finished.catch(function () {}), loopDelay: delay + path.loopFraction * dur, duration: dur, delay: delay, anim: anim };
-  }
-
   /* A straight flight: one short arc from the source slots to the
-   * destination slots, no button loop — the ones-move flight (a 1-move
-   * never pays the loop toll) and the auto-move flight alike. Still a
-   * visible journey at full size and full opacity, landing exactly on
-   * the slots like the spline does, after the telegraph delay (120 ms
-   * restored in auto, so the highlight is seen before the flight). */
+   * destination slots, no button loop — the flight for every move
+   * (ones, tens and hundreds alike: one path shape, scaled for
+   * distance and size). Still a visible journey at full size and
+   * full opacity, landing exactly on the slots, after the telegraph
+   * delay. The arc's lift scales with the group: a ten-row lifts
+   * like a one, a ten-row block lifts proportionally more, so the
+   * shape reads the same at every size. Returns { finished,
+   * duration, delay, anim } — anim is the flight the roll is slaved
+   * to. The wrapper is left in place (still holding its final
+   * transform) so the caller can land the real objects from exactly
+   * where the flight left them. */
   function flyDirect(wrapper, start, dest, amount, variant) {
     var table = variant || PHASES.normal;
-    var dur = table.direct;
+    var dur = flightDurationFor(amount, table);
     var delay = table.telegraph;
     if (!wrapper || !wrapper.animate) {
       if (wrapper) wrapper.remove();
       return { finished: Promise.resolve(), duration: dur, delay: delay, anim: null };
     }
-    var mid = [(start[0] + dest[0]) / 2, Math.min(start[1], dest[1]) - 48];
+    var h = 0;
+    try { h = wrapper.getBoundingClientRect().height || 0; } catch (e) {}
+    var lift = Math.min(80, Math.max(48, Math.round(h * 0.25)));
+    var mid = [(start[0] + dest[0]) / 2, Math.min(start[1], dest[1]) - lift];
     var anim = wrapper.animate([
       { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
       { transform: 'translate(' + (mid[0] - start[0]) + 'px,' + (mid[1] - start[1]) + 'px) scale(1.03)', opacity: 1, offset: 0.5 },
@@ -1676,7 +1624,7 @@
 
   /* A few sparkles trail behind a flying group, so the flight reads as
    * magic in motion — only for the big moves; ones stay quiet. The
-   * sparkles sample the wrapper's position as it travels the spline,
+   * sparkles sample the wrapper's position as it travels the arc,
    * so they fall along the whole curve, not just the start. */
   function trailSparkles(wrappers) {
     [0, 180, 360, 540, 720, 900].forEach(function (delay) {
@@ -1692,33 +1640,6 @@
         });
       }, delay);
     });
-  }
-
-  function shockwaveIn(host, clientX, clientY) {
-    var hr = host.getBoundingClientRect();
-    var s = el('span', 'shockwave');
-    s.style.left = (clientX - hr.left) + 'px';
-    s.style.top = (clientY - hr.top) + 'px';
-    host.appendChild(s);
-    setTimeout(function () { s.remove(); }, 650);
-  }
-
-  /* The burst at the waypoint: ONE neutral set for every tap — the
-   * choice buttons carry no scenery, so the loop burst is the same
-   * everywhere: a big smash for a ten or more, a small sparkle for a
-   * one. A shockwave ring, and the button itself booms. Bursts are
-   * hosted by the page, so they are positioned against the page.
-   * The button is only the loop waypoint — the objects never end
-   * there; they fly on into the destination panel. */
-  function waypointBurst(btn, amount) {
-    var rect = btn.getBoundingClientRect();
-    var cx = rect.left + rect.width / 2;
-    var cy = rect.top + rect.height / 2;
-    var host = pageEl;
-    burstAt(host, cx, cy, amount >= 10 ? ['💥', '✨', '⭐', '💥'] : ['✨', '⭐'], 'burst');
-    shockwaveIn(host, cx, cy);
-    btn.classList.add('boom');
-    setTimeout(function () { btn.classList.remove('boom'); }, 550);
   }
 
   /* ---------- one move ---------- */
@@ -1773,6 +1694,10 @@
     var moveToken = ++flightToken;
     if (btn) btn.setAttribute('data-flight-target','');
     setPhase('moving');
+    // Tall problem: the caption may be sitting behind the fixed footer
+    // — scroll it clear NOW, before any flight geometry is captured,
+    // so the words stay readable through the move.
+    ensureCaptionClear();
     // One timeline per variant (DECISION.md): the reduced-motion
     // variant is a distinct no-motion timeline, selected here at
     // construction — not a speed-up.
@@ -1837,23 +1762,20 @@
       // close until the one arrives. In reduced motion the preview is
       // an instant layout, never a FLIP.
       if (!regroup) layoutPools(!rm, stepIndex + 1);
-      // One continuous spline for a ten or more (the loop is the fun),
-      // a short direct arc for ones (a 1-move never pays the loop
-      // toll); auto moves always fly straight. The button is the loop
-      // WAYPOINT only: the flight ends in the destination panel, never
-      // at the button.
+      // One direct arc for every move: ones, tens and hundreds fly
+      // the same path shape, scaled for distance and size — no loop
+      // around the button. The button's role ends at the tap: the
+      // flight ends in the destination panel, never at the button.
+      // One burst per focal event, at arrival: no waypoint burst.
       var wr = wrap ? wrap.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
       var start = [wr.left + wr.width / 2, wr.top + wr.height / 2];
       var dest = [flightRect.left + flightRect.width / 2, flightRect.top + flightRect.height / 2];
-      var useSpline = !rm && !auto && amount >= 10;
       var flight;
       if (rm) {
         // Reduced motion: no flight at all — the objects swap straight
         // to their end state at landing, and the counts are set in one
         // write. Bursts, sparkles and shake are suppressed below.
-        flight = { finished: Promise.resolve(), loopDelay: 0, duration: 0, delay: 0, anim: null };
-      } else if (useSpline) {
-        flight = flySpline(wrap, start, btn.getBoundingClientRect(), dest, amount, variant);
+        flight = { finished: Promise.resolve(), duration: 0, delay: 0, anim: null };
       } else {
         flight = flyDirect(wrap, start, dest, amount, variant);
       }
@@ -1873,17 +1795,6 @@
           holdFinal: regroup
         });
       }
-      // The burst fires as the group reaches the loop — mid-flight, not
-      // before it and not after it. Guarded by the move token: a newer
-      // move cancels a stale burst. The loop's companion only: a direct
-      // arc (or auto) has no loop, so no waypoint burst — one burst per
-      // focal event, at arrival.
-      if (useSpline) setTimeout(function () {
-        if (moveToken !== flightToken) return;
-        waypointBurst(btn, amount);
-        if (amount >= 10) boomSound(); else popSound();
-        vibrate(amount);
-      }, flight.loopDelay);
       await flight.finished;
       if (roll) roll.stop();
       // The real objects arrive: move them into the destination pool.
@@ -1993,6 +1904,10 @@
       clearEmphasis();
       if (rm && rmHold) applyRmHold(rmHold);
       setPhase(solved ? 'complete' : 'ready');
+      // Belt and braces after settle: the counting lines or the
+      // celebration banner may have grown or pushed the caption since
+      // the move-start check.
+      ensureCaptionClear();
     }
   }
 
@@ -2089,6 +2004,11 @@
       normalMysteryBtn.classList.toggle('show', superChosen && canSwitch);
       if (superChosen) normalMysteryBtn.textContent = '👀 See the ' + THEMES[theme].things;
     }
+    // The banner just pushed the content down — the answer caption may
+    // have slid behind the footer on a tall problem. (The zero-move
+    // solve reaches here without any onChoice, so this is its only
+    // clearance check.)
+    ensureCaptionClear();
   }
 
   function starBurst(count, chars) {
@@ -3069,16 +2989,17 @@
     if (soundOn && !clipsReady) setCaption([{ cls: 'note', text: 'Getting the voices ready…' }]);
   }
 
-  /* Test hook: the rendered suite unit-tests the spline builder
-   * directly (same geometry for a ten and a one, arc and loop), and
-   * reads the recorded flight animations for the live path. It also
+  /* Test hook: the rendered suite unit-tests the direct flight
+   * directly (same arc shape for a ten, a hundred and a one, scaled
+   * for distance and size), and reads the recorded flight animations
+   * for the live path. It also
    * unit-tests the pure place-digit roll (rollDigits), reads the
    * per-variant phase table (phases) and checks the destination ring
    * against the same rect the game computes (destSlotsRect). startRoll
    * is exposed so the suite can drive the roll's rAF loop against a
    * fake flight clock and pin the telegraph subtraction. */
   if (typeof window !== 'undefined') {
-    window.AdditionQuestSpline = { buildSplinePath: buildSplinePath, loopRadius: loopRadius, rollDigits: rollDigits, startRoll: startRoll, phases: PHASES, destSlotsRect: destSlotsRect };
+    window.AdditionQuestFlight = { rollDigits: rollDigits, startRoll: startRoll, phases: PHASES, destSlotsRect: destSlotsRect, flightDurationFor: flightDurationFor };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

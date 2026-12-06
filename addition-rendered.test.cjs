@@ -23,13 +23,13 @@ const {assertNavigation}=require('./ui-contracts.cjs');
  *     the audit also asserts no `.movable` selector survives in the CSS
  *     and the choice-row nudge is still there, and no `.landmark`
  *     selector survives at all.
- *  4. Flight: the spline is a budget by move size — a short direct arc
- *     for ones (a 1-move never pays the loop toll), ONE continuous
- *     looped spline for tens/hundreds (a single animation, sampled at
- *     equal arclength, from the source slots around the tapped choice
- *     button in a genuine loop and on into the destination slots at
- *     full size). No jumps between consecutive samples, the path passes
- *     all four sides of the button, and the arrivals keep their DOM
+ *  4. Flight: the direct arc is a budget by move size — one short
+ *     arc for every move (ones, tens and hundreds alike: the same
+ *     path shape, scaled for distance and size), three keyframes,
+ *     source -> lifted mid -> destination slots at full size, never
+ *     fading, never looping around the tapped button. The burst fires
+ *     once, at arrival — no waypoint burst mid-flight. The arrivals
+ *     keep their DOM identity, and the roll is slaved to the flight.
  *     identity in the destination grid. A ten arcs higher on the
  *     approach than a one. The button's neutral burst / shockwave fire
  *     as the group reaches the loop, and the button booms — the loop's
@@ -237,45 +237,12 @@ function translateOf(frame) {
   const m = /translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px\s*\)/.exec(frame.transform || '');
   return m ? [parseFloat(m[1]), parseFloat(m[2])] : [0, 0];
 }
-function stepSizes(frames) {
-  const pts = frames.map(translateOf);
-  const steps = [];
-  for (let i = 1; i < pts.length; i++) steps.push(Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]));
-  return steps;
-}
-/* One continuous spline: many evenly spaced keyframes, full size,
- * never fading, no jump between consecutive samples, passing all four
- * sides of the button's centre (the loop is required for the two
- * far sides — the source and destination sit on the near side), and
- * ending in the destination slots. In jsdom the wrapper starts at
- * (0,0) — every rect is zero — so the keyframe translates are absolute
- * page coords and the first keyframe must be (0,0). */
-function assertSpline(frames, cx, cy, end, what) {
-  assert(frames.length >= 20, `${what}: spline sampled into ${frames.length} keyframes`);
-  const scales = frames.map(f => {
-    const m = /scale\(([\d.]+)\)/.exec(f.transform || '');
-    return m ? parseFloat(m[1]) : 1;
-  });
-  assert(scales.every(s => s === 1), `${what}: flight stays full size, got ${[...new Set(scales)]}`);
-  assert(frames.every(f => f.opacity === 1), `${what}: flight never fades`);
-  const steps = stepSizes(frames);
-  const sorted = [...steps].sort((a, b) => a - b);
-  const median = sorted[Math.floor(sorted.length / 2)];
-  const max = Math.max(...steps);
-  assert(max <= 2 * median, `${what}: no jump between samples (max step ${max.toFixed(1)} vs median ${median.toFixed(1)})`);
-  const pts = frames.map(translateOf);
-  const quads = new Set(pts.map(([x, y]) => (x >= cx ? 1 : 0) + (y >= cy ? 2 : 0)));
-  assert.equal(quads.size, 4, `${what}: path visits all four sides of the button centre`);
-  const first = pts[0];
-  assert(Math.abs(first[0]) < 1.5 && Math.abs(first[1]) < 1.5, `${what}: spline starts at the source slots`);
-  const last = pts[pts.length - 1];
-  assert(Math.abs(last[0] - end[0]) < 1.5 && Math.abs(last[1] - end[1]) < 1.5,
-    `${what}: spline ends in the destination slots (${last.map(v => v.toFixed(1))} vs ${end})`);
-}
-/* The ones-move direct arc: three keyframes, source -> lifted mid ->
+/* The direct arc: three keyframes, source -> lifted mid ->
  * destination slots, at full size and never fading. In jsdom the
  * wrapper starts at (0,0) — every rect is zero — so the first
- * keyframe must be (0,0), like the spline. */
+ * keyframe must be (0,0). Three keyframes is the whole discriminator
+ * against the old looped spline (20+ sampled keyframes circling the
+ * button): a direct arc cannot loop anything. */
 function assertDirectArc(frames, end, what) {
   assert.equal(frames.length, 3, `${what}: direct arc is 3 keyframes`);
   assert(frames.every(f => f.opacity === 1), `${what}: direct arc never fades`);
@@ -292,8 +259,10 @@ function assertDirectArc(frames, end, what) {
   assert(scales[0] === 1 && scales[scales.length - 1] === 1, `${what}: direct arc starts and ends at full size`);
 }
 /* The centre of the destination slots for move `step` (the layout
- * plan's slots, in the stubbed 250px-wide grid), so the spline's end
- * can be checked against the real slots. */
+ * plan's slots, in the stubbed 250px-wide grid), so the flight's end
+ * can be checked against the real slots. Slots sit centred in their
+ * row (SLOT_DY = 4px of the 8px slack above them), like production. */
+const SLOT_DY = 4;
 function destCentre(t, sol, step, side) {
   const L = t.w.AdditionLayout;
   const moving = Array.from(L.movingIds(sol, step));
@@ -302,18 +271,7 @@ function destCentre(t, sol, step, side) {
   const cellW = 250 / 10, rowH = Math.max(22, cellW * 0.65 + 10);
   const xs = slots.map(p => p.x), ys = slots.map(p => p.y);
   return [((Math.min(...xs) + Math.max(...xs) + 1) / 2) * cellW,
-    ((Math.min(...ys) + Math.max(...ys)) / 2) * rowH + (rowH - 8) / 2];
-}
-/* The waypoint burst fires mid-flight (on a timer at the loop's
- * arclength fraction), so poll for it in real time — then the boom
- * class must still be present (it is removed 550ms later). */
-async function waitForBurst(t, ms = 2500) {
-  const d = t.w.document;
-  for (let i = 0; i < ms / 100; i++) {
-    if (d.querySelector('.page .burst')) return true;
-    await new Promise(r => setTimeout(r, 100));
-  }
-  return !!d.querySelector('.page .burst');
+    ((Math.min(...ys) + Math.max(...ys)) / 2) * rowH + SLOT_DY + (rowH - 8) / 2];
 }
 function flyingAnims(t) {
   return t.anims.filter(a => a.el.classList && a.el.classList.contains('flying'));
@@ -370,55 +328,51 @@ function flyingAnims(t) {
     assert.equal(to.x, 7, 'one-move lands in the next free ones square');
     checks++; t.close();
   }
-  // Spline builder, unit level: the same geometry for a ten and a one.
-  // Both are one continuous curve that loops the button once and
-  // ends in the destination slots; the ten arcs higher on the approach.
+  // Slots are centred in their rows (Play parity): the object box is
+  // rowHeight-8 tall inside a rowHeight row, so its translate carries
+  // +4px — every object sits on its band centre, never 4px high.
+  for (const theme of ['cars', 'mermaids']) {
+    const t = boot(47, 26, theme), d = t.w.document;
+    await settle(t);
+    const rowH = theme === 'mermaids' ? Math.max(20, 25 * 266 / 460 + 8) : Math.max(22, 25 * 0.65 + 10);
+    for (const side of ['left', 'right']) {
+      const nodes = Array.from(d.querySelectorAll('#' + side + '-grid .obj'));
+      assert(nodes.length > 0, `${theme} ${side}: objects rendered`);
+      nodes.forEach(n => {
+        const m = /translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px\s*\)/.exec(n.style.transform || '');
+        assert(m, `${theme} ${side}: object has a translate transform`);
+        const expectY = Number(n.dataset.y) * rowH + SLOT_DY;
+        assert(Math.abs(parseFloat(m[2]) - expectY) < 0.01,
+          `${theme} ${side}: object y ${m[2]} == row ${n.dataset.y} centred (${expectY.toFixed(2)})`);
+        assert(Math.abs(parseFloat(n.style.height) - (rowH - 8)) < 0.01,
+          `${theme} ${side}: slot is rowHeight-8 tall (${n.style.height})`);
+      });
+    }
+    checks++; t.close();
+  }
+  // Direct-flight budget, unit level: one path shape for every move,
+  // with the duration scaled by move size — ones 600 ms, tens 700 ms,
+  // hundreds 900 ms (normal variant); auto collapses all three to 440.
   {
     const t = boot(47, 26), d = t.w.document;
     await settle(t);
-    const S = t.w.AdditionQuestSpline;
-    assert(S, 'spline builder exposed for tests');
-    const start = [100, 400];
-    const rect = { left: 250, top: 350, width: 95, height: 104 };
-    const dest = [500, 400];
-    const cx = 297.5, cy = 402; // the button's centre
-    const R = S.loopRadius(rect);
-    function checkPath(path, amount) {
-      const samples = Array.from(path.samples);
-      assert(samples.length >= 20, `spline(${amount}): ${samples.length} samples`);
-      assert(Math.abs(samples[0][0] - start[0]) < 0.5 && Math.abs(samples[0][1] - start[1]) < 0.5,
-        `spline(${amount}): starts at the source`);
-      const last = samples[samples.length - 1];
-      assert(Math.abs(last[0] - dest[0]) < 0.5 && Math.abs(last[1] - dest[1]) < 0.5,
-        `spline(${amount}): ends at the destination`);
-      const steps = [];
-      for (let i = 1; i < samples.length; i++) steps.push(Math.hypot(samples[i][0] - samples[i-1][0], samples[i][1] - samples[i-1][1]));
-      const sorted = [...steps].sort((a, b) => a - b);
-      assert(Math.max(...steps) <= 2 * sorted[Math.floor(sorted.length / 2)],
-        `spline(${amount}): no jump between samples`);
-      // The loop region: samples near the button cover all four sides.
-      const loopPts = samples.filter(p => Math.hypot(p[0] - cx, p[1] - cy) <= R + 6);
-      const quads = new Set(loopPts.map(([x, y]) => (x >= cx ? 1 : 0) + (y >= cy ? 2 : 0)));
-      assert.equal(quads.size, 4, `spline(${amount}): loop visits all four sides of the button`);
-      assert(path.loopFraction > 0.15 && path.loopFraction < 0.65,
-        `spline(${amount}): loop starts ${path.loopFraction.toFixed(2)} of the way along`);
-      // Approach lift: the highest point before the first loop sample.
-      const firstLoop = samples.findIndex(p => Math.hypot(p[0] - cx, p[1] - cy) <= R + 6);
-      return Math.min(...samples.slice(0, firstLoop).map(p => p[1]));
-    }
-    const tenMinY = checkPath(S.buildSplinePath(start, rect, dest, 10), 10);
-    const oneMinY = checkPath(S.buildSplinePath(start, rect, dest, 1), 1);
-    assert(tenMinY < 350, `ten approach arcs high (min y ${tenMinY.toFixed(1)})`);
-    assert(oneMinY > 370, `one approach stays flat (min y ${oneMinY.toFixed(1)})`);
-    assert(oneMinY - tenMinY > 20, `ten arcs ${Math.round(oneMinY - tenMinY)}px higher than one on the approach`);
+    const S = t.w.AdditionQuestFlight;
+    assert(S, 'flight hook exposed for tests');
+    assert.equal(S.flightDurationFor(1, S.phases.normal), 600, 'ones fly direct in 600 ms');
+    assert.equal(S.flightDurationFor(10, S.phases.normal), 700, 'tens fly the same direct arc in 700 ms');
+    assert.equal(S.flightDurationFor(100, S.phases.normal), 900, 'hundreds fly the same direct arc in 900 ms');
+    assert.equal(S.flightDurationFor(35, S.phases.normal), 700, 'a 35-move is a tens-scale direct flight');
+    assert.equal(S.flightDurationFor(1, S.phases.auto), 440, 'auto ones fly direct in 440 ms');
+    assert.equal(S.flightDurationFor(10, S.phases.auto), 440, 'auto tens fly direct in 440 ms');
+    assert.equal(S.flightDurationFor(100, S.phases.auto), 440, 'auto hundreds fly direct in 440 ms');
     checks++; t.close();
   }
-  // Flight: ONE continuous spline — a single animation, no jumps, a
-  // genuine loop around the tapped choice button, landing full-size in
-  // the destination slots. Ten-move via the 10 choice button (35+45,
-  // where 10 is offered first; the source is the left side).
-  // The button is the loop waypoint only: the flight ends in the
-  // destination panel, and the burst at the loop is the one neutral set.
+  // Flight: ONE direct arc — a single animation, three keyframes,
+  // source -> lifted mid -> destination slots, full size, never
+  // fading, no loop around the tapped choice button. Ten-move via the
+  // 10 choice button (35+45, where 10 is offered first; the source
+  // is the left side). The button's role ends at the tap: the flight
+  // ends in the destination panel, and the one burst fires at arrival.
   {
     const t = boot(35, 45, undefined, false), d = t.w.document;
     await settle(t);
@@ -447,7 +401,7 @@ function flyingAnims(t) {
     const ringEl = d.querySelector('.dest-ring');
     assert(ringEl, 'destination ring shown at t=0');
     assert(!ringEl.classList.contains('regroup-ring'), 'ten-move ring is the plain destination style');
-    const expectedRing = t.w.AdditionQuestSpline.destSlotsRect(
+    const expectedRing = t.w.AdditionQuestFlight.destSlotsRect(
       d.querySelector('#right-grid'), Array.from(t.w.AdditionLayout.plan(sol, 1).right), tenIds);
     assert.equal(parseFloat(ringEl.style.left), expectedRing.left, 'ring left equals destSlotsRect');
     assert.equal(parseFloat(ringEl.style.top), expectedRing.top, 'ring top equals destSlotsRect');
@@ -456,25 +410,22 @@ function flyingAnims(t) {
     await flush();
     const flyAnims = flyingAnims(t);
     assert.equal(flyAnims.length, 1, 'ten-move: ONE flight animation, not three phases');
-    assert.equal(flyAnims[0].opts.duration, 1000, 'spline runs on the tens budget (1000ms)');
-    assert.equal(flyAnims[0].opts.delay, 260, '260ms telegraph before the spline');
-    assert.equal(flyAnims[0].opts.easing, 'linear', 'steady speed along the spline');
+    assert.equal(flyAnims[0].opts.duration, 700, 'direct arc runs on the tens budget (700ms)');
+    assert.equal(flyAnims[0].opts.delay, 300, '300ms telegraph before the direct arc');
+    assert.equal(flyAnims[0].opts.easing, 'ease-in-out', 'eased arc, not a steady spline');
     // One non-countable signal pulse, button -> source objects.
     const signalAnims = t.anims.filter(a => a.el.classList && a.el.classList.contains('signal'));
     assert.equal(signalAnims.length, 1, 'ten-move: ONE signal animation, button -> source objects');
-    assert.equal(signalAnims[0].opts.duration, 220, 'signal travels in ~220ms');
+    assert.equal(signalAnims[0].opts.duration, 260, 'signal travels in ~260ms');
     assert.equal(signalAnims[0].kf.length, 2, 'signal is one straight path, not dots');
     assert(signalAnims[0].kf.every(f => f.opacity === 1), 'signal never fades');
-    // The button's centre is (87, 552) in the mocked iPhone-portrait
-    // rect; the spline must loop it and end in the destination slots.
-    assertSpline(flyAnims[0].kf, 87, 552, destCentre(t, sol, 0, 'right'), 'button ten-move spline');
-    // The burst fires as the group reaches the loop, mid-flight.
-    assert(await waitForBurst(t), 'button waypoint bursts mid-flight');
-    const bursts = Array.from(d.querySelectorAll('.page .burst'));
-    assert(bursts.length === 14, 'button waypoint bursts 14 sparks');
-    assert(bursts.some(s => s.textContent === '💥'), 'ten-move loop burst is the big neutral set');
-    assert(d.querySelector('.page .shockwave'), 'button waypoint has a shockwave ring');
-    assert(btn.classList.contains('boom'), 'button booms at the waypoint');
+    // The ten flies the same direct arc as a one: three keyframes
+    // ending in the destination slots — no loop around the button,
+    // so no waypoint burst and no button boom.
+    assertDirectArc(flyAnims[0].kf, destCentre(t, sol, 0, 'right'), 'button ten-move direct arc');
+    assert.equal(d.querySelectorAll('.page .burst').length, 0, 'ten-move has no waypoint burst');
+    assert(!btn.classList.contains('boom'), 'button does not boom without a loop');
+    assert(d.querySelectorAll('.arrival-burst').length > 0, 'ten-move arrival burst fires at the destination');
     await settle(t);
     assert(!d.querySelector('.dest-ring'), 'destination ring removed after the landing FLIP');
     assert(!d.querySelector('.signal'), 'signal removed after travelling');
@@ -485,7 +436,7 @@ function flyingAnims(t) {
     checks++; t.close();
   }
   // One-move via the 1 choice button (always offered): the same
-  // single spline, and the one still lands in the next free ones
+  // single direct arc, and the one still lands in the next free ones
   // square. The first one-move of the counting path moves the last
   // source object, id 72.
   {
@@ -509,8 +460,8 @@ function flyingAnims(t) {
     await flush();
     const flyAnims = flyingAnims(t);
     assert.equal(flyAnims.length, 1, 'one-move: ONE flight animation');
-    assert.equal(flyAnims[0].opts.duration, 550, 'one-move flies a short direct arc (550ms), never the loop toll');
-    assert.equal(flyAnims[0].opts.delay, 260, '260ms telegraph before the direct arc');
+    assert.equal(flyAnims[0].opts.duration, 600, 'one-move flies a short direct arc (600ms), never the loop toll');
+    assert.equal(flyAnims[0].opts.delay, 300, '300ms telegraph before the direct arc');
     // The direct arc is three keyframes, source -> lifted mid -> the
     // next free ones square, at full size and never fading.
     assertDirectArc(flyAnims[0].kf, destCentre(t, counting, 0, 'left'), 'button one-move direct arc');
@@ -526,11 +477,11 @@ function flyingAnims(t) {
     assert.equal(+d.querySelector('#right-num').textContent, 25);
     checks++; t.close();
   }
-  // rollDigits (pure) + phase table: the spline budget by move size.
+  // rollDigits (pure) + phase table: the direct-flight budget by move size.
   {
     const t = boot(47, 26), d = t.w.document;
     await settle(t);
-    const S = t.w.AdditionQuestSpline;
+    const S = t.w.AdditionQuestFlight;
     const roll = S.rollDigits;
     assert(roll, 'rollDigits exposed for tests');
     // Ten-move: a single tens step, ones frozen.
@@ -548,31 +499,41 @@ function flyingAnims(t) {
     assert.deepEqual(path, [57, 67, 77, 78, 79, 80, 81, 82], '35-move rolls 3 tens then 5 ones, wrapping through 0');
     // Source rolls down by the same unit: 26 -> 21 is five ones steps.
     assert.deepEqual([0, 1, 2, 3, 4].map(i => roll(26, 21, (i + 0.5) / 5)), [25, 24, 23, 22, 21], 'source rolls down in ones');
-    // Phase table: the spline budget by move size, per variant.
+    // Phase table: the direct-flight budget by move size, per variant.
     const P = S.phases;
     assert(P, 'phase table exposed for tests');
-    assert.equal(P.normal.direct, 550, 'ones fly a short direct arc (550ms)');
-    assert.equal(P.normal.splineTen, 1000, 'tens keep the looped spline (1000ms)');
-    assert.equal(P.normal.splineHundred, 1300, 'hundreds keep the full spline (1300ms)');
-    assert.equal(P.auto.direct, 400, 'auto flies direct at 400ms');
-    assert.equal(P.auto.telegraph, 120, 'auto telegraph restored to 120ms');
+    assert.equal(P.normal.direct, 600, 'ones fly a short direct arc (600ms)');
+    assert.equal(P.normal.directTen, 700, 'tens fly the same direct arc (700ms)');
+    assert.equal(P.normal.directHundred, 900, 'hundreds fly the same direct arc (900ms)');
+    assert.equal(P.normal.signal, 260, 'signal travels in 260ms');
+    assert.equal(P.normal.telegraph, 300, 'telegraph is 300ms');
+    assert.equal(P.normal.regroupHold, 240, 'regroup hold is 240ms');
+    assert.equal(P.auto.direct, 440, 'auto flies direct at 440ms');
+    assert.equal(P.auto.telegraph, 140, 'auto telegraph restored to 140ms');
     assert.equal(P.reduced.direct, 0, 'reduced motion has no flight');
     assert.equal(P.reduced.signal, 0, 'reduced motion has no signal');
     assert(P.normal.signal >= 180 && P.normal.regroupHold >= 120 && P.normal.rollStepMin >= 50,
       'normal variant respects the legibility floors');
+    // Budgets (tap -> next-tappable, visual only): telegraph + flight
+    // + settle stays inside ones <= 1.5s, tens <= 2.0s, hundreds <= 2.5s;
+    // a regroup one adds its hold and still fits the ones budget.
+    assert(P.normal.telegraph + P.normal.direct + P.normal.settle <= 1500, 'ones-move visual total fits 1.5s');
+    assert(P.normal.telegraph + P.normal.directTen + P.normal.settle <= 2000, 'ten-move visual total fits 2.0s');
+    assert(P.normal.telegraph + P.normal.directHundred + P.normal.settle <= 2500, 'hundred-move visual total fits 2.5s');
+    assert(P.normal.telegraph + P.normal.direct + P.normal.regroupHold + P.normal.settle <= 1500, 'regroup one-move visual total fits 1.5s');
     checks++; t.close();
   }
   // startRoll is slaved to the FLIGHT clock, not the telegraph: the
   // WAAPI currentTime counts through the delay phase, so the delay
   // must be subtracted — otherwise the roll leads the flight by the
-  // telegraph (260 ms manual / 120 ms auto) and shows numerals the
+  // telegraph (300 ms manual / 140 ms auto) and shows numerals the
   // objects have not reached yet. Drive the rAF loop by hand against
   // a fake flight animation whose currentTime the test controls: a
   // 35-move (3 tens + 5 ones, 8 steps) makes the lead visible.
   {
     const t = boot(35, 47, undefined, false), d = t.w.document;
     await settle(t);
-    const S = t.w.AdditionQuestSpline;
+    const S = t.w.AdditionQuestFlight;
     assert(S.startRoll, 'startRoll exposed for tests');
     const cbs = [];
     t.w.requestAnimationFrame = fn => { cbs.push(fn); return cbs.length; };
@@ -583,21 +544,21 @@ function flyingAnims(t) {
     const roll = S.startRoll({
       srcSide: 'left', srcFrom: 35, srcTo: 0,
       dstSide: 'right', dstFrom: 47, dstTo: 82,
-      anim, delay: 260, duration: 1000, holdFinal: false
+      anim, delay: 300, duration: 700, holdFinal: false
     });
-    anim.currentTime = 130; tick(); // mid-telegraph: the group still glows in place
+    anim.currentTime = 150; tick(); // mid-telegraph: the group still glows in place
     assert.deepEqual(nums(), [35, 47], 'roll holds at from during the telegraph delay');
-    anim.currentTime = 260; tick(); // telegraph just ended, flight starting
+    anim.currentTime = 300; tick(); // telegraph just ended, flight starting
     assert.deepEqual(nums(), [35, 47], 'roll still holds at from as the flight starts');
-    anim.currentTime = 510; tick(); // true flight progress 0.25: 2 of 8 steps done
+    anim.currentTime = 475; tick(); // true flight progress 0.25: 2 of 8 steps done
     assert.deepEqual(nums(), [15, 67], 'roll steps with the flight, not the telegraph');
-    anim.currentTime = 760; tick(); // true flight progress 0.5: 4 of 8 steps done
+    anim.currentTime = 650; tick(); // true flight progress 0.5: 4 of 8 steps done
     assert.deepEqual(nums(), [4, 78], 'roll is halfway at halfway through the flight');
     roll.stop();
     checks++; t.close();
   }
   // Hundred-move via the 100 choice button (100+100, source right):
-  // ONE looped spline on the hundreds budget, with the loop burst.
+  // ONE direct arc on the hundreds budget, no loop, no waypoint burst.
   {
     const t = boot(100, 100, undefined, false), d = t.w.document;
     await settle(t);
@@ -613,16 +574,19 @@ function flyingAnims(t) {
     await flush();
     const flyAnims = flyingAnims(t);
     assert.equal(flyAnims.length, 1, 'hundred-move: ONE flight animation');
-    assert.equal(flyAnims[0].opts.duration, 1300, 'spline runs on the hundreds budget (1300ms)');
-    assert.equal(flyAnims[0].opts.delay, 260, '260ms telegraph before the spline');
+    assert.equal(flyAnims[0].opts.duration, 900, 'direct arc runs on the hundreds budget (900ms)');
+    assert.equal(flyAnims[0].opts.delay, 300, '300ms telegraph before the direct arc');
+    assert.equal(flyAnims[0].opts.easing, 'ease-in-out', 'eased arc, not a steady spline');
     // The strategic rewrite plays 100, not the engine's first 10, so
     // the expected slots come from the rewritten move/state.
     const played = Object.assign({}, sol, {
       moves: [100],
       states: [{ left: 100, right: 100, moved: 0 }, { left: 200, right: 0, moved: 100 }]
     });
-    assertSpline(flyAnims[0].kf, 87, 552, destCentre(t, played, 0, 'left'), 'button hundred-move spline');
-    assert(await waitForBurst(t), 'hundred-move waypoint bursts mid-flight');
+    assertDirectArc(flyAnims[0].kf, destCentre(t, played, 0, 'left'), 'button hundred-move direct arc');
+    assert.equal(d.querySelectorAll('.page .burst').length, 0, 'hundred-move has no waypoint burst');
+    assert(!btn.classList.contains('boom'), 'button does not boom without a loop');
+    assert(d.querySelectorAll('.arrival-burst').length > 0, 'hundred-move arrival burst fires at the destination');
     await settle(t);
     assert.equal(+d.querySelector('#left-num').textContent, 200);
     assert.equal(+d.querySelector('#right-num').textContent, 0);
@@ -647,7 +611,7 @@ function flyingAnims(t) {
     const ring = d.querySelector('.dest-ring.regroup-ring');
     assert(ring, 'regroup move shows the destination ring in regroup style at t=0');
     assert.equal(parseFloat(ring.style.width), 250, 'regroup ring spans the ten ones-row slots');
-    assert.equal(parseFloat(ring.style.top), (R - 1) * rowH, 'regroup ring sits on the ones row');
+    assert.equal(parseFloat(ring.style.top), (R - 1) * rowH + SLOT_DY, 'regroup ring sits on the (centred) ones row');
     assert.equal(parseFloat(ring.style.height), rowH - 8, 'regroup ring is one row tall');
     // The nine destination ones are still in the ones row — the ten
     // has not been pre-formed during the flight.
@@ -663,8 +627,8 @@ function flyingAnims(t) {
     // arc ends in the next free ones square, not the ten row.
     const flyAnims = flyingAnims(t);
     assert.equal(flyAnims.length, 1, 'regroup move: ONE flight animation');
-    assertDirectArc(flyAnims[0].kf, [9 * 25 + 12.5, (R - 1) * rowH + (rowH - 8) / 2], 'regroup one-move direct arc');
-    // The composition hold is real time (200ms); wait it out, then settle.
+    assertDirectArc(flyAnims[0].kf, [9 * 25 + 12.5, (R - 1) * rowH + SLOT_DY + (rowH - 8) / 2], 'regroup one-move direct arc');
+    // The composition hold is real time (240ms); wait it out, then settle.
     await new Promise(r => setTimeout(r, 350));
     await settle(t);
     assert(!d.querySelector('.dest-ring'), 'regroup ring removed after the landing FLIP');
@@ -716,7 +680,7 @@ function flyingAnims(t) {
     checks++; t.close();
   }
   // Auto-demo (correct guess, 47+26): same beats, collapsed — direct
-  // flights at 400ms with the 120ms telegraph restored, and no
+  // flights at 440ms with the 140ms telegraph restored, and no
   // button-origin signal anywhere (no button was tapped).
   {
     const t = boot(47, 26, undefined, false), d = t.w.document;
@@ -730,8 +694,8 @@ function flyingAnims(t) {
     assert.equal(d.querySelectorAll('.signal').length, 0, 'no signal element in auto-demo');
     const flyAnims = flyingAnims(t);
     assert(flyAnims.length >= 3, `auto-demo flies each remaining move (${flyAnims.length} flights)`);
-    assert(flyAnims.every(a => a.opts.duration === 400), 'auto flights run at 400ms');
-    assert(flyAnims.every(a => a.opts.delay === 120), 'auto telegraph restored to 120ms');
+    assert(flyAnims.every(a => a.opts.duration === 440), 'auto flights run at 440ms');
+    assert(flyAnims.every(a => a.opts.delay === 140), 'auto telegraph restored to 140ms');
     assert.equal(d.querySelectorAll('#left-grid .obj').length + d.querySelectorAll('#right-grid .obj').length, 73,
       'objects conserved through auto-completion');
     checks++; t.close();
@@ -824,5 +788,5 @@ function flyingAnims(t) {
     assert(d.querySelector('.game-announcements #progress-status'), 'progress status stays in the sr-only wrapper');
     checks++; t.close();
   }
-  console.log(`Rendered: ${checks} cases passed; rendered counts == labelled counts at every state, ones bottom-anchored in both pools, no transform animation on .obj and no .movable left, spline budget by move size (direct arc for ones, looped spline for tens/hundreds, neutral burst at the loop only), destination ring + one-pulse signal, place-digit roll, regroup as a composition event with no pre-formed ten, reduced-motion no-motion variant, one centered choice row above the panels, status lines below the panels, banner placement, badge sizes.`);
+  console.log(`Rendered: ${checks} cases passed; rendered counts == labelled counts at every state, ones bottom-anchored in both pools, no transform animation on .obj and no .movable left, direct-arc budget by move size (one arc shape for ones/tens/hundreds, no loop, burst at arrival only), destination ring + one-pulse signal, place-digit roll, regroup as a composition event with no pre-formed ten, reduced-motion no-motion variant, one centered choice row above the panels, status lines below the panels, banner placement, badge sizes.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

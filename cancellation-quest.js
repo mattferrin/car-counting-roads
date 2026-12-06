@@ -126,6 +126,7 @@
   var speechToken = 0;      // invalidates in-flight speech
   var moveToken = 0;        // guards delayed move visuals (signal/ring cleanup) against a stale move — CQ's flightToken (AQ precedent)
   var staticDestRing = null; // reduced-motion meeting-point marker, held until the next tap / new problem
+  var staticBonds = null; // reduced-motion bonds, held with the static ring until the next tap / new problem
   var audioCtx = null;
   var leftZeroTensSaid = false, rightZeroTensSaid = false;
   var prevLeftTens = null, prevRightTens = null;
@@ -734,6 +735,11 @@
       grid.appendChild(obj);
     }
   }
+  /* Objects sit centred in their row, like Play's units sit on their
+   * band centre: the slot is rowHeight-8 tall inside a rowHeight row,
+   * so half the 8px slack goes above it. (Before this the slot sat at
+   * the row's top and every object read 4px high in its band.) */
+  var SLOT_DY = 4;
   function layoutPools(animate, beforeAlignment, durMs) {
     var layout = window.CancellationLayout.plan(solution, stepIndex, beforeAlignment);
     var jobs = [];
@@ -765,7 +771,7 @@
       positions.forEach(function (pos) {
         var n = byId.get(pos.id);
         var old = n.style.transform;
-        var target = 'translate(' + (pos.x * width) + 'px,' + (pos.y * rowHeight) + 'px)';
+        var target = 'translate(' + (pos.x * width) + 'px,' + (pos.y * rowHeight + SLOT_DY) + 'px)';
         n.style.width = width + 'px'; n.style.height = (rowHeight - 8) + 'px';
         if (n.classList.contains('emoji')) n.style.fontSize = Math.max(10, Math.round(Math.min(width, rowHeight - 8) * 0.9)) + 'px';
         n.dataset.x = pos.x; n.dataset.y = pos.y;
@@ -985,6 +991,38 @@
     });
   }
 
+  /* The caption bar is the sound-off narration, and on a tall problem
+   * it can sit below the fold, behind the fixed footer, exactly when
+   * the child most needs the words. The page already reserves 154px
+   * below the content so it CAN scroll clear of the footer — it just
+   * never scrolls by itself. Scroll the minimum that brings the whole
+   * bar above the footer, and only while it is actually occluded:
+   * normal problems never move, and a child who already scrolled to a
+   * good spot is left alone. Instant, never smooth: this runs before
+   * the flight's geometry is captured (move start) and after it has
+   * landed (counting / settle), never while anything is flying — a
+   * mid-flight scroll would desync the fixed-position flight clones
+   * from their slots. The zero-height guard keeps the jsdom suites
+   * (all rects 0) out of this entirely. */
+  function ensureCaptionClear() {
+    if (!captionBar) return;
+    var capR = captionBar.getBoundingClientRect();
+    var footer = document.querySelector('.quest-footer');
+    if (!footer) return;
+    var footR = footer.getBoundingClientRect();
+    if (!capR.height || !footR.height) return;
+    // The footer's LIVE top is untrustworthy while .page is shaking:
+    // the regroup/hundred shake puts a transform on .page for 350 ms,
+    // which re-parents position:fixed to the page, so the footer reads
+    // ~60 px low and a check taken then under-scrolls. Derive its
+    // resting top from its height and its computed bottom offset
+    // instead — the same in the shake as out of it.
+    var footBottom = parseFloat(getComputedStyle(footer).bottom) || 0;
+    var footTop = window.innerHeight - footBottom - footR.height;
+    var need = capR.bottom - (footTop - 8);
+    if (need > 0 && typeof window.scrollTo === 'function') window.scrollTo(0, window.scrollY + need);
+  }
+
   /* After a move, only the place that just changed is counted — the
    * changing place is the counting; the rest is already on screen.
    * No name tags on the lines: the voices don't belong to the kids,
@@ -1023,6 +1061,11 @@
     var regroupNote = regroupLanding ? E.tensAndZeroOnes(st.left) + '. Now take ones from a ten.' : null;
     if (regroupLanding) lines.push({ cls: 'note', text: regroupNote });
     setCaption(lines);
+    // The counting lines just replaced the instruction lines (and the
+    // regroup note can add a third) — re-check the clearance now that
+    // the narration is starting. stepIndex > 0 keeps the boot
+    // announcement (step 0) from scrolling the equation away.
+    if (stepIndex > 0) ensureCaptionClear();
     return playPhrases([
       { kind: 'boy', frags: leftFrags, text: leftText },
       { kind: 'girl', frags: rightFrags, text: rightText }
@@ -1141,7 +1184,7 @@
     return html;
   }
 
-  /* Test hook (precedent: Addition Quest's window.AdditionQuestSpline):
+  /* Test hook (precedent: Addition Quest's window.AdditionQuestFlight):
    * the pure grouping rule, so the UI test can pin it without DOM. */
   window.CancellationQuestStrategic = { groupRows: groupRows };
 
@@ -1344,24 +1387,29 @@
    * and never fades (the shrink/fade used to be the cancel; now the
    * paired hold + joint removal is). The end keyframe carries a
    * vertical offset (left up, right down) so the two groups stay
-   * visibly distinct at the meeting point — and the offset scales
-   * with the group: the fixed ±14px is invisible against a 10-row
-   * (hundred) block, so it grows to a quarter of the wrapper's height
-   * (capped at 90px), while a 1-row group (ones/tens) keeps exactly
-   * ±14px. After landing the wrapper holds there for holdMs — a WAAPI
-   * hold, so it is a phase promise like the flight, not a bare timer —
-   * and the CALLER removes both wrappers together into the burst.
-   * Reduced motion never calls this: it swaps instantly instead. */
+   * visibly distinct at the meeting point — and the offset must clear
+   * the group: each side offsets by half its own height plus a 6px
+   * gap, so the facing edges sit 12px apart instead of overlapping.
+   * The old quarter-height rule (capped at 90px) left a 20-cancel
+   * overlapping by ~8px and a 50-cancel by ~63px. The 14px floor
+   * keeps a 1-row group exactly where it was. After landing the
+   * wrapper holds there for holdMs — a WAAPI hold, so it is a phase
+   * promise like the flight, not a bare timer — and the CALLER
+   * removes both wrappers together into the burst. Returns
+   * { finished, landed }: `landed` resolves when the flight ends
+   * and the hold begins (the caller shows the paired bonds then),
+   * `finished` when the hold ends. Reduced motion never calls this:
+   * it swaps instantly instead. */
   function flyTo(wrapper, targetRect, delay, durMs, endDyOffset, holdMs) {
-    if (!wrapper) return Promise.resolve();
+    if (!wrapper) return { finished: Promise.resolve(), landed: Promise.resolve() };
     var r = wrapper.getBoundingClientRect();
     var dx = targetRect.left + targetRect.width / 2 - (r.left + r.width / 2);
     var dy = targetRect.top + targetRect.height / 2 - (r.top + r.height / 2);
-    var dur = durMs || 620;
-    if (!wrapper.animate) { wrapper.remove(); return Promise.resolve(); }
+    var dur = durMs || 660;
+    if (!wrapper.animate) { wrapper.remove(); return { finished: Promise.resolve(), landed: Promise.resolve() }; }
     var dyOff = 0;
     if (endDyOffset) {
-      var scaled = Math.max(Math.abs(endDyOffset), Math.min(90, Math.round(r.height * 0.25)));
+      var scaled = Math.max(Math.abs(endDyOffset), Math.round(r.height / 2) + PAIR_GAP_PX);
       dyOff = (endDyOffset < 0 ? -1 : 1) * scaled;
     }
     var endTransform = 'translate(' + dx + 'px,' + (dy + dyOff) + 'px) scale(1)';
@@ -1370,9 +1418,9 @@
       { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 64) + 'px) scale(1.06) rotate(-3deg)', opacity: 1, offset: 0.55 },
       { transform: endTransform, opacity: 1 }
     ], { duration: dur, delay: delay, easing: 'ease-in-out', fill: 'forwards' });
-    var done = anim.finished.catch(function () {});
-    if (!holdMs) return done;
-    return done.then(function () {
+    var landed = anim.finished.catch(function () {});
+    var finished = landed.then(function () {
+      if (!holdMs) return;
       if (!wrapper.isConnected) return;
       var hold = wrapper.animate([
         { transform: endTransform, opacity: 1 },
@@ -1380,6 +1428,7 @@
       ], { duration: holdMs, fill: 'forwards' });
       return hold.finished.catch(function () {});
     });
+    return { finished: finished, landed: landed };
   }
 
   /* ---------- animation redesign (DECISION.md, 2026-12-06) ----------
@@ -1393,10 +1442,14 @@
    * roll step >= 50 ms. Time budgets (tap -> next-tappable, visual
    * only): ones <= 1.5 s, ten <= 2.0 s, hundred <= 2.5 s. */
   var MOVE_PHASES = {
-    normal: { signal: 240, telegraph: 260, flight: 620, pairHold: 160, settle: 300 },
-    auto: { signal: 0, telegraph: 120, flight: 400, pairHold: 120, settle: 120 },
+    normal: { signal: 280, telegraph: 300, flight: 660, pairHold: 200, settle: 300 },
+    auto: { signal: 0, telegraph: 140, flight: 460, pairHold: 140, settle: 140 },
     reduced: { signal: 0, telegraph: 0, flight: 0, pairHold: 0, settle: 0 }
   };
+  /* Clear air between the two groups at the paired hold: each side
+   * offsets by half its height plus this, so the facing edges sit
+   * 2 * PAIR_GAP_PX apart. The bonds span exactly this gap. */
+  var PAIR_GAP_PX = 6;
   function phasesFor(auto) {
     return MOVE_PHASES[reducedMotion() ? 'reduced' : (auto ? 'auto' : 'normal')];
   }
@@ -1581,6 +1634,93 @@
   }
   function clearStaticDestRing() {
     if (staticDestRing) { staticDestRing.remove(); staticDestRing = null; }
+    if (staticBonds) { staticBonds.remove(); staticBonds = null; }
+  }
+
+  /* Bonds between the paired groups at the meeting point — the
+   * tracks-and-garages visual language, reused: the garage's
+   * .pair-link (one short vertical dashed line per column of the
+   * facing rows) with its .pair-spark (a small gold plus at the
+   * midpoint). One bond per column (up to 10): the columns line up,
+   * so the bonds show the two groups are aligned while they hold.
+   * They appear for the hold only, then the pair cancels together.
+   * Static SVG, never animated — the reduced-motion variant shows
+   * the same bonds as a static hold. `buildBonds` takes the two
+   * groups' boxes at the meeting point; the overlay spans exactly
+   * the gap between their facing edges. */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function buildBonds(leftRect, rightRect, amount) {
+    var cols = Math.max(1, Math.min(10, amount || 0));
+    var w = Math.max(0, leftRect.right - leftRect.left);
+    var top = leftRect.bottom, bottom = rightRect.top;
+    var h = Math.max(0, bottom - top);
+    var midY = h / 2;
+    var host = el('div', 'cq-bonds');
+    host.style.left = leftRect.left + 'px';
+    host.style.top = top + 'px';
+    host.style.width = w + 'px';
+    host.style.height = h + 'px';
+    var svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('class', 'cq-bonds-svg');
+    svg.setAttribute('width', w);
+    svg.setAttribute('height', h);
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    svg.setAttribute('aria-hidden', 'true');
+    var cellW = cols ? w / cols : 0;
+    for (var i = 0; i < cols; i++) {
+      var x = (i + 0.5) * cellW;
+      var link = document.createElementNS(SVGNS, 'path');
+      link.setAttribute('class', 'cq-bond-link');
+      link.setAttribute('d', 'M' + x.toFixed(1) + ' 0 V' + h.toFixed(1));
+      svg.appendChild(link);
+      var spark = document.createElementNS(SVGNS, 'path');
+      spark.setAttribute('class', 'cq-bond-spark');
+      spark.setAttribute('d', 'M' + (x - 3).toFixed(1) + ' ' + midY.toFixed(1) + ' h6 M' + x.toFixed(1) + ' ' + (midY - 3).toFixed(1) + ' v6');
+      svg.appendChild(spark);
+    }
+    host.appendChild(svg);
+    document.body.appendChild(host);
+    return host;
+  }
+  /* The paired hold: link the two held wrappers, one bond per column
+   * of the facing rows. The wrappers report their landed rects (the
+   * hold animation keeps the end transform). */
+  function showBonds(leftWrap, rightWrap, amount) {
+    if (!leftWrap || !rightWrap) return null;
+    return buildBonds(leftWrap.getBoundingClientRect(), rightWrap.getBoundingClientRect(), amount);
+  }
+  function removeBonds(bonds) {
+    if (bonds) bonds.remove();
+  }
+  /* Reduced motion: no wrappers ever fly, so the static bonds are
+   * drawn from the picked group's width at the meeting point —
+   * same gap, same columns, held with the static ring until the
+   * next tap. `pickedWidth` is one side's picked box, captured
+   * before the objects leave. */
+  function showStaticBonds(targetRect, pickedWidth, amount) {
+    if (staticBonds) staticBonds.remove();
+    var cx = targetRect.left + targetRect.width / 2;
+    var cy = targetRect.top + targetRect.height / 2;
+    var half = pickedWidth / 2;
+    staticBonds = buildBonds(
+      { left: cx - half, right: cx + half, bottom: cy - PAIR_GAP_PX },
+      { left: cx - half, right: cx + half, top: cy + PAIR_GAP_PX },
+      amount);
+  }
+  /* One side's picked box width, before the objects leave: the same
+   * picks as selectedObjects (a whole top row for a ten, the whole
+   * top rows for a hundred, the last single object for a one). */
+  function pickedBoxWidth(grid, amount) {
+    var nodes = $all('.obj', grid);
+    var picked = amount === 1 ? nodes.slice(-1) : nodes.slice(0, amount);
+    if (!picked.length) return 0;
+    var left = Infinity, right = -Infinity;
+    picked.forEach(function (n) {
+      var r = n.getBoundingClientRect();
+      if (r.left < left) left = r.left;
+      if (r.right > right) right = r.right;
+    });
+    return right - left;
   }
 
   /* A few sparkles trail behind a flying group, so the flight reads as
@@ -1640,6 +1780,10 @@
     warmClips();
     if (btn) btn.setAttribute('data-flight-target','');
     setPhase('moving');
+    // Tall problem: the caption may be sitting behind the fixed footer
+    // — scroll it clear NOW, before any flight geometry is captured,
+    // so the words stay readable through the move.
+    ensureCaptionClear();
     // One master visual timeline, from the per-variant phase table:
     // anticipate (signal + exact-set highlight + destination cue,
     // concurrent) -> travel (full-size flight, counts rolling with
@@ -1656,7 +1800,7 @@
     var toSt = solution.states[stepIndex + 1];
     var boundary = isBoundaryMove(fromSt.left, toSt.left, amount);
     clearStaticDestRing(); // the previous reduced-motion marker ends at the next tap
-    var signal = null, ring = null;
+    var signal = null, ring = null, bonds = null;
     try {
       if (P === MOVE_PHASES.reduced) {
         // Instant swap to the final state: no signal, no ring, no
@@ -1666,6 +1810,7 @@
         // meeting point stays statically marked until the next tap.
         // Narration and captions are unchanged (sound is not motion).
         var target = autoTargetRect();
+        var pickedWidth = pickedBoxWidth(leftGrid, amount);
         selectedObjects(amount).forEach(function (n) { n.classList.add('speaking'); });
         nextChip.classList.add('speaking');
         selectedObjects(amount).forEach(function (n) { n.remove(); });
@@ -1674,6 +1819,7 @@
         renderSide('right', solution.states[stepIndex].right, true);
         await layoutPools(false);
         showStaticDestRing(target);
+        showStaticBonds(target, pickedWidth, amount);
       } else {
         var target = autoTargetRect(); // gap midpoint, tapped and auto alike
         var picked = selectedObjects(amount);
@@ -1694,13 +1840,19 @@
         startRoll(fromSt.left, toSt.left, fromSt.right, toSt.right, P.telegraph, P.flight, boundary);
         whooshSound();
         if (amount >= 10) trailSparkles([leftWrap, rightWrap]);
-        await Promise.all(flights);
-        // Paired hold done (the flight's hold phase): both groups
-        // arrived full-size and waited as two distinct groups. Now
-        // they leave together into the existing burst at the meeting
-        // point — the cancel, symmetric and simultaneous per pair.
+        await Promise.all([flights[0].landed, flights[1].landed]);
+        // Both groups have landed and are holding as two distinct
+        // groups: link them, one bond per column of the facing rows,
+        // so the pairing reads before they cancel together.
+        bonds = showBonds(leftWrap, rightWrap, amount);
+        await Promise.all([flights[0].finished, flights[1].finished]);
+        // Paired hold done: both groups arrived full-size and waited
+        // as two distinct groups, linked by the bonds. Now they leave
+        // together into the existing burst at the meeting point — the
+        // cancel, symmetric and simultaneous per pair.
         if (leftWrap && leftWrap.isConnected) leftWrap.remove();
         if (rightWrap && rightWrap.isConnected) rightWrap.remove();
+        removeBonds(bonds); bonds = null;
         removeDestRing(ring, token); ring = null;
         var cx = target.left + target.width / 2, cy = target.top + target.height / 2;
         if (amount >= 10) { bigBurstAtPoint(cx, cy, amount, btn); boomSound(); }
@@ -1744,10 +1896,15 @@
     } finally {
       if (signal && token === moveToken) signal.remove();
       removeDestRing(ring, token);
+      removeBonds(bonds);
       stopRoll();
       if (btn) btn.removeAttribute('data-flight-target');
       clearEmphasis();
       setPhase(solved ? 'complete' : 'ready');
+      // Belt and braces after settle: the counting lines or the
+      // celebration banner may have grown or pushed the caption since
+      // the move-start check.
+      ensureCaptionClear();
     }
   }
 
@@ -1843,6 +2000,11 @@
       normalMysteryBtn.classList.toggle('show', superChosen && canSwitch);
       if (superChosen) normalMysteryBtn.textContent = '👀 See the ' + THEMES[theme].things;
     }
+    // The banner just pushed the content down — the answer caption may
+    // have slid behind the footer on a tall problem. (The zero-move
+    // solve reaches here without any onChoice, so this is its only
+    // clearance check.)
+    ensureCaptionClear();
   }
 
   function starBurst(count, chars) {

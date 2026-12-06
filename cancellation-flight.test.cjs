@@ -23,7 +23,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // `flyingRect` (optional) is the rect the flying wrappers report:
 // jsdom gives every rect as zero, so a hundred-scale group needs an
 // explicit tall rect to pin the scaled paired-hold offset.
-function boot(a, b, reduced, flyingRect) {
+function boot(a, b, reduced, flyingRect, strategic) {
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'cancellation-quest.html'), 'utf8'),
     { url: `https://example.org/?a=${a}&b=${b}`, runScripts: 'outside-only' });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
@@ -50,7 +50,10 @@ function boot(a, b, reduced, flyingRect) {
   w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'theme-switch.js', 'prediction-engine.js', 'cancellation-quest.js'])
+  const scripts = ['cancellation-engine.js', 'cancellation-layout.js', 'theme-switch.js', 'prediction-engine.js'];
+  if (strategic) scripts.push('strategic-moves.js');
+  scripts.push('cancellation-quest.js');
+  for (const name of scripts)
     w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
@@ -93,7 +96,7 @@ async function playOneMove(t, a, b, moveIndex) {
     assert(d.querySelector('.signal'), 'one signal pulse travels button -> objects');
     assert.equal(signalAnims.length, 1, 'signal is ONE animation, not one per object');
     assert.equal(signalAnims[0].keyframes.length, 2, 'signal is a straight path');
-    assert.equal(signalAnims[0].options.duration, 240, 'signal travels in 240 ms');
+    assert.equal(signalAnims[0].options.duration, 280, 'signal travels in 280 ms');
     assert.equal(signalAnims[0].keyframes[1].transform, 'translate(-420px,90px) scale(1)',
       'signal goes from the button centre (440, 30) to the picked centroid (20, 120)');
   } else {
@@ -121,8 +124,8 @@ async function playOneMove(t, a, b, moveIndex) {
   assert.equal(flights.length, 2, 'both flights started together');
   for (const [i, dy] of [[0, 186], [1, 214]]) {
     const end = flights[i].keyframes[flights[i].keyframes.length - 1];
-    assert.equal(flights[i].options.duration, 620, 'flight is 620 ms');
-    assert.equal(flights[i].options.delay, 260, 'flight starts after the 260 ms telegraph');
+    assert.equal(flights[i].options.duration, 660, 'flight is 660 ms');
+    assert.equal(flights[i].options.delay, 300, 'flight starts after the 300 ms telegraph');
     assert.equal(end.transform, `translate(250px,${dy}px) scale(1)`,
       'flight ends at the gap midpoint, full size, left/right offset apart');
     assert.equal(end.opacity, 1, 'flight never fades');
@@ -137,12 +140,19 @@ async function playOneMove(t, a, b, moveIndex) {
   assert.equal(flying(t).length, 2, 'wrappers hold at the meeting point after landing');
   const holds = flightAnims(t);
   assert.equal(holds.length, 2, 'one paired-hold animation per group');
-  assert.equal(holds[0].options.duration, 160, 'paired hold is 160 ms');
+  assert.equal(holds[0].options.duration, 200, 'paired hold is 200 ms');
   assert.equal(holds[0].keyframes[0].transform, holds[0].keyframes[1].transform,
     'hold keeps the end position, it does not move the groups again');
+  // The bonds appear for the hold: one dashed link + gold spark per
+  // column of the facing rows, showing the groups are aligned.
+  const cols = Math.min(10, amount);
+  assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'one bond overlay at the hold');
+  assert.equal(d.querySelectorAll('.cq-bond-link').length, cols, `${cols} bond links at the hold`);
+  assert.equal(d.querySelectorAll('.cq-bond-spark').length, cols, `${cols} bond sparks at the hold`);
   resolveAnims(t, r => r.el.classList.contains('flying'));
   await flush();
   assert.equal(flying(t).length, 0, 'wrappers removed together after the hold');
+  assert.equal(d.querySelectorAll('.cq-bonds').length, 0, 'bonds removed with the wrappers');
   assert(!d.querySelector('.dest-ring'), 'destination ring removed after landing');
   // The collision fires at the gap midpoint: burst spans for every move,
   // and the button thump for big moves (ones keep the small burst only).
@@ -189,9 +199,9 @@ async function playOneMove(t, a, b, moveIndex) {
   // Phase tables live in the jsdom realm; JSON round-trips them into
   // plain Node objects before deep-comparing.
   const phases = auto => JSON.parse(JSON.stringify(hook.phasesFor(auto)));
-  assert.deepEqual(phases(false), { signal: 240, telegraph: 260, flight: 620, pairHold: 160, settle: 300 },
+  assert.deepEqual(phases(false), { signal: 280, telegraph: 300, flight: 660, pairHold: 200, settle: 300 },
     'normal variant phase table');
-  assert.deepEqual(phases(true), { signal: 0, telegraph: 120, flight: 400, pairHold: 120, settle: 120 },
+  assert.deepEqual(phases(true), { signal: 0, telegraph: 140, flight: 460, pairHold: 140, settle: 140 },
     'auto variant: same beats, collapsed, no signal');
   assert(phases(false).signal >= 180, 'signal floor 180 ms');
   assert(phases(false).pairHold >= 120, 'paired-hold floor 120 ms');
@@ -224,9 +234,12 @@ async function playOneMove(t, a, b, moveIndex) {
   assert.equal(+d.querySelector('#left-num').textContent, 68, 'reduced-motion move reaches the final state');
   assert.equal(+d.querySelector('#right-num').textContent, 25);
   assert.equal(d.querySelectorAll('.dest-ring.static').length, 1, 'meeting point statically marked until the next tap');
+  assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'static bonds held with the static ring');
+  assert.equal(d.querySelectorAll('.cq-bond-link').length, 10, 'static bonds link all ten columns');
   d.querySelector('.choice-btn').click();
   await settle(t);
   assert.equal(d.querySelectorAll('.dest-ring.static').length, 1, 'marker replaced, not duplicated, on the next tap');
+  assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'static bonds replaced, not duplicated, on the next tap');
   assert.equal(+d.querySelector('#left-num').textContent, 58);
   assert.equal(+d.querySelector('#right-num').textContent, 15);
   checks++;
@@ -259,39 +272,88 @@ async function playOneMove(t, a, b, moveIndex) {
   checks++;
   t.close();
 
-  // Paired-hold offset scales with the group (defect 4): a fixed ±14px
-  // is invisible against a 10-row hundred block, so the end keyframe
-  // carries a quarter of the wrapper's height (capped at 90px) while
-  // a 1-row group keeps exactly ±14px. The boot's flying rect stands
-  // in for the real wrapper box liftObjects sizes from the objects.
-  // Hundred: wrapper 360px tall -> offset 90px. Target centre is the
-  // gap midpoint (250, 200); wrapper centre (100, 180) -> dx 150, dy 20.
+  // Paired-hold offset clears the group (defect: two-row overlap): each
+  // side offsets by half its own height plus a 6px gap, so the facing
+  // edges sit 12px apart instead of overlapping — a fixed ±14px is
+  // invisible against a tall block, and the old quarter-height rule
+  // (capped at 90px) left a 20-cancel overlapping by ~8px and a
+  // 50-cancel by ~63px. The boot's flying rect stands in for the real
+  // wrapper box liftObjects sizes from the objects. The end transforms
+  // pin the rule; the spans derived from them must be disjoint with a
+  // 12px gap. Target centre is the gap midpoint (250, 200).
+  function endDy(transform) {
+    const m = /translate\(\d+px,(-?\d+)px\)/.exec(transform);
+    return Number(m[1]);
+  }
+  function assertClear(ends, rectH, rectCy, what) {
+    // Wrapper centres land at rectCy + endDy; spans are ±rectH/2.
+    const lSpan = [rectCy + ends[0] - rectH / 2, rectCy + ends[0] + rectH / 2];
+    const rSpan = [rectCy + ends[1] - rectH / 2, rectCy + ends[1] + rectH / 2];
+    assert.equal(rSpan[0] - lSpan[1], 12, `${what}: facing edges sit 12px apart (left ${lSpan}, right ${rSpan})`);
+  }
+  // Hundred: wrapper 360px tall -> offset 186px. Wrapper centre
+  // (100, 180) -> dx 150, dy 20.
   t = boot(100, 100, false, { left: 0, top: 0, right: 200, bottom: 360, width: 200, height: 360 });
   await settle(t);
   d = t.w.document;
   d.querySelector('.choice-btn').click();
   await flush(); drainSpeech(t); await flush();
   {
-    const flights = t.anims.filter(r => r.el.classList.contains('flying') && r.options.duration === 620);
+    const flights = t.anims.filter(r => r.el.classList.contains('flying') && r.options.duration === 660);
     assert.equal(flights.length, 2, 'hundred-move: two flights recorded');
     const ends = flights.map(r => r.keyframes[r.keyframes.length - 1].transform);
-    assert.equal(ends[0], 'translate(150px,-70px) scale(1)', 'hundred left group holds 90px above the midpoint');
-    assert.equal(ends[1], 'translate(150px,110px) scale(1)', 'hundred right group holds 90px below the midpoint');
+    assert.equal(ends[0], 'translate(150px,-166px) scale(1)', 'hundred left group holds 186px above the midpoint');
+    assert.equal(ends[1], 'translate(150px,206px) scale(1)', 'hundred right group holds 186px below the midpoint');
+    assertClear(ends.map(endDy), 360, 180, 'hundred-move');
   }
   checks++;
   t.close();
-  // Ten-move control: a 1-row (36px) wrapper keeps exactly ±14px.
+  // Two-row cancel (20): a real strategic 20-move — two ten-rows per
+  // side — so the wrappers are two rows tall. The stubbed rect (48px:
+  // two 22px rows, 8px slack) stands in for the real wrapper box, so
+  // the offset reads 30px. Wrapper centre (100, 24) -> dx 150, dy 176.
+  // The old rule gave ±14px here and the facing rows overlapped.
+  t = boot(40, 20, false, { left: 0, top: 0, right: 200, bottom: 48, width: 200, height: 48 }, true);
+  await settle(t);
+  d = t.w.document;
+  {
+    const btn20 = d.querySelector('.choice-btn[data-choice-k="20"]');
+    assert(btn20, 'strategic 20 button renders for 40-20');
+    btn20.click();
+  }
+  await flush(); drainSpeech(t); await flush();
+  {
+    const flights = t.anims.filter(r => r.el.classList.contains('flying') && r.options.duration === 660);
+    assert.equal(flights.length, 2, 'two-row move: two flights recorded');
+    const ends = flights.map(r => r.keyframes[r.keyframes.length - 1].transform);
+    assert.equal(ends[0], 'translate(150px,146px) scale(1)', 'two-row left group holds 30px above the midpoint');
+    assert.equal(ends[1], 'translate(150px,206px) scale(1)', 'two-row right group holds 30px below the midpoint');
+    assertClear(ends.map(endDy), 48, 24, 'two-row move');
+    // The hold links the two rows: ten bonds, one per column.
+    resolveAnims(t, r => r.el.classList.contains('flying'));
+    await flush();
+    assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'two-row hold shows one bond overlay');
+    assert.equal(d.querySelectorAll('.cq-bond-link').length, 10, 'two-row hold links ten columns');
+    assert.equal(d.querySelectorAll('.cq-bond-spark').length, 10, 'two-row hold sparks ten columns');
+    resolveAnims(t, r => r.el.classList.contains('flying'));
+    await flush();
+    assert.equal(d.querySelectorAll('.cq-bonds').length, 0, 'two-row bonds removed with the wrappers');
+  }
+  checks++;
+  t.close();
+  // Ten-move control: a 1-row (36px) wrapper -> offset 24px.
   t = boot(78, 35, false, { left: 0, top: 0, right: 200, bottom: 36, width: 200, height: 36 });
   await settle(t);
   d = t.w.document;
   d.querySelector('.choice-btn').click();
   await flush(); drainSpeech(t); await flush();
   {
-    const flights = t.anims.filter(r => r.el.classList.contains('flying') && r.options.duration === 620);
+    const flights = t.anims.filter(r => r.el.classList.contains('flying') && r.options.duration === 660);
     assert.equal(flights.length, 2, 'ten-move: two flights recorded');
     const ends = flights.map(r => r.keyframes[r.keyframes.length - 1].transform);
-    assert.equal(ends[0], 'translate(150px,168px) scale(1)', 'ten-move left group keeps the -14px offset');
-    assert.equal(ends[1], 'translate(150px,196px) scale(1)', 'ten-move right group keeps the +14px offset');
+    assert.equal(ends[0], 'translate(150px,158px) scale(1)', 'ten-move left group holds 24px above the midpoint');
+    assert.equal(ends[1], 'translate(150px,206px) scale(1)', 'ten-move right group holds 24px below the midpoint');
+    assertClear(ends.map(endDy), 36, 18, 'ten-move');
   }
   checks++;
   t.close();
@@ -325,6 +387,32 @@ async function playOneMove(t, a, b, moveIndex) {
     assert(d.querySelector('.game-announcements #next-chip'), 'next-move chip stays in the sr-only wrapper');
     assert(d.querySelector('.game-announcements #progress-status'), 'progress status stays in the sr-only wrapper');
     assert(d.querySelector('.game-announcements #cancelled-tally'), 'cancelled tally stays in the sr-only wrapper');
+    checks++;
+    t.close();
+  }
+
+  // Slots are centred in their rows (Play parity): the object box is
+  // rowHeight-8 tall inside a rowHeight row, so its translate carries
+  // +4px — every object sits on its band centre, never 4px high.
+  // (jsdom reports clientWidth 0, so rowHeight is its 22px floor.)
+  {
+    t = boot(78, 35);
+    await settle(t);
+    d = t.w.document;
+    const rowH = 22;
+    for (const side of ['left', 'right']) {
+      const nodes = Array.from(d.querySelectorAll('#' + side + '-grid .obj'));
+      assert(nodes.length > 0, side + ': objects rendered');
+      nodes.forEach(n => {
+        const m = /translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px\s*\)/.exec(n.style.transform || '');
+        assert(m, side + ': object has a translate transform');
+        const expectY = Number(n.dataset.y) * rowH + 4;
+        assert(Math.abs(parseFloat(m[2]) - expectY) < 0.01,
+          `${side}: object y ${m[2]} == row ${n.dataset.y} centred (${expectY})`);
+        assert(Math.abs(parseFloat(n.style.height) - (rowH - 8)) < 0.01,
+          `${side}: slot is rowHeight-8 tall (${n.style.height})`);
+      });
+    }
     checks++;
     t.close();
   }
