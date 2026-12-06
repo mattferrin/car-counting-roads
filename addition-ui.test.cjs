@@ -74,13 +74,13 @@ const E=require('./addition-engine');
   assert.equal(d.querySelectorAll('.eqbar .theme-pill').length,2);
   assert(d.querySelector('.eqbar #sound-toggle'), 'sound toggle in the equation bar');
   // The choice row: strategic choices on every level — 47+26 offers
-  // {1,3,20} (STRIPONES 6 is bridging-blocked), badge only, no landmark
+  // {1,10} (STRIPONES 6 is bridging-blocked), badge only, no landmark
   // pictures, names or scenery. The playthrough below drives the TOP
-  // path 3→20→3.
-  const played={moves:[3,20,3],states:[{left:47,right:26},{left:50,right:23},{left:70,right:3},{left:73,right:0}]};
+  // path 1→2→20→3.
+  const played={moves:[1,2,20,3],states:[{left:47,right:26},{left:48,right:25},{left:50,right:23},{left:70,right:3},{left:73,right:0}]};
   const choiceBtn=(k)=>[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===k);
   const btns=[...d.querySelectorAll('.choice-btn')];
-  assert.deepEqual(btns.map(b=>Number(b.dataset.choiceK)),[1,3,20], 'strategic: 47+26 offers {1,3,20}');
+  assert.deepEqual(btns.map(b=>Number(b.dataset.choiceK)),[1,10], 'strategic: 47+26 offers {1,10}');
   assert(btns[0].querySelector('.choice-badge'), 'choice button carries a badge');
   assert.equal(btns[0].querySelector('.choice-num').textContent,'1', 'first badge numeral is 1 (the always-offered safe step)');
   assert.equal(d.querySelectorAll('.landmark').length,0, 'no landmark elements anywhere');
@@ -109,7 +109,7 @@ const E=require('./addition-engine');
      ? WORDS[pv.tens]+(pv.tens===1?' ten':' tens')
      : WORDS[pv.ones]+(pv.ones===1?' one':' ones');
    assert.equal(t.pending[0].text,expectedLeft);
-   if(i===0) assert.equal(t.pending[0].text,'five tens');
+   if(i===0) assert.equal(t.pending[0].text,'eight ones');
    await settle(t);
    assert.equal(+d.querySelector('#left-num').textContent,played.states[i+1].left);
    assert.equal(+d.querySelector('#right-num').textContent,played.states[i+1].right);
@@ -136,28 +136,28 @@ const E=require('./addition-engine');
   assert.equal(d.querySelector('#moved-tally').textContent,'Moved over: 2 tens · 6 ones');
   t.close();
  }
- // --- Tapping a choice button IS the move: 47+26 via the button ------------
+ // --- Tapping a choice button IS the move: 47+26 via the buttons -----------
  {
   const t=boot(47,26),d=t.w.document;
   await settle(t);
-  const btn=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===3);
-  assert(btn, 'choice button for 3 exists');
+  const btn=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===1);
+  assert(btn, 'choice button for 1 exists');
   btn.click();
   assert.equal(d.body.dataset.phase,'moving');
   assert(btn.disabled, 'tapped button locks while its move is in flight');
-  assert.equal(d.querySelectorAll('.obj.speaking').length,3);
+  assert.equal(d.querySelectorAll('.obj.speaking').length,1);
   assert.equal(t.pending.length,0, 'no pre-move amount announcement via button either');
+  await settle(t);
+  assert.equal(+d.querySelector('#left-num').textContent,48);
+  assert.equal(+d.querySelector('#right-num').textContent,25);
+  assert(!d.querySelector('.choice-btn').disabled, 'choice buttons unlock after the move');
+  // A second move keeps the total, and the offers now include 2 and 10.
+  assert.deepEqual([...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK)),[1,2,10], 'offers rebuild to {1,2,10} at 48+25');
+  const btn2=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===2);
+  btn2.click();
   await settle(t);
   assert.equal(+d.querySelector('#left-num').textContent,50);
   assert.equal(+d.querySelector('#right-num').textContent,23);
-  assert(!d.querySelector('.choice-btn').disabled, 'choice buttons unlock after the move');
-  // A second move keeps the total, and the offers now include 10 and 20.
-  assert.deepEqual([...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK)),[1,3,10,20], 'offers rebuild to {1,3,10,20} at 50+23');
-  const btn20=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===20);
-  btn20.click();
-  await settle(t);
-  assert.equal(+d.querySelector('#left-num').textContent,70);
-  assert.equal(+d.querySelector('#right-num').textContent,3);
   checks++; t.close();
  }
  // --- 26+47: the other direction — source left, dest right ---------------
@@ -189,8 +189,13 @@ const E=require('./addition-engine');
   assert.equal(d.querySelector('#right-size').textContent,'same size');
   assert(d.querySelector('#left-size').classList.contains('same'));
   assert(d.querySelector('#right-size').classList.contains('same'));
-  const finish=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===30);
-  assert(finish, 'equal sides offer FINISH 30');
+  const twenty=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===20);
+  assert(twenty, 'equal sides offer DTEN 20 (FINISH 30 would jump the 50 five)');
+  twenty.click(); await settle(t);
+  assert.equal(+d.querySelector('#left-num').textContent,50);
+  assert.equal(+d.querySelector('#right-num').textContent,10);
+  const finish=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===10);
+  assert(finish, 'at 50+10 FINISH 10 applies');
   finish.click(); await settle(t);
   assert.equal(d.querySelector('#eq-q').textContent,'60');
   assert.equal(d.querySelectorAll('#right-grid .obj').length,0);
@@ -253,15 +258,15 @@ const E=require('./addition-engine');
  {
   const t=boot(47,26),d=t.w.document;
   await settle(t);
-  const btn3=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===3);
-  btn3.click(); await settle(t);
+  const btn1=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===1);
+  btn1.click(); await settle(t);
   d.querySelector('[data-theme="mermaids"]').click(); await flush();
-  assert.equal(+d.querySelector('#left-num').textContent,50);
-  assert.equal(+d.querySelector('#right-num').textContent,23);
-  assert.equal(d.querySelectorAll('#left-grid .obj').length,50);
-  assert.equal(d.querySelectorAll('#right-grid .obj').length,23);
-  // The next moves survive the theme switch — the 20 is still offered.
-  assert.deepEqual([...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK)),[1,3,10,20], 'offers survive the theme switch');
+  assert.equal(+d.querySelector('#left-num').textContent,48);
+  assert.equal(+d.querySelector('#right-num').textContent,25);
+  assert.equal(d.querySelectorAll('#left-grid .obj').length,48);
+  assert.equal(d.querySelectorAll('#right-grid .obj').length,25);
+  // The next moves survive the theme switch — the 2 is still offered.
+  assert.deepEqual([...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK)),[1,2,10], 'offers survive the theme switch');
   // Mermaid theme: the button badge uses the mermaid symbol.
   assert(d.querySelector('.choice-btn svg use').getAttribute('href') === '#mermaid-teal', 'mermaid badge icons are the left-side mermaid symbol');
   checks++; t.close();
@@ -276,19 +281,23 @@ const E=require('./addition-engine');
   assert.equal(d.querySelector('#left-num').textContent,'10');assert(!d.querySelector('.choice-btn').disabled);
   t.close(); checks++;
  }
- // --- Strategic smoke: Medium 35+45 offers {1,5,10,30}; 30 solves in two ---
+ // --- Strategic smoke: Medium 35+45 offers {1,5,10}; 10→20→5 solves ---
  {
   const t=boot(35,45,'speech','medium'),d=t.w.document;
   await settle(t);
   const ks=[...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK));
-  assert.deepEqual(ks,[1,5,10,30], 'Medium 35+45 offers {1,5,10,30}');
+  assert.deepEqual(ks,[1,5,10], 'Medium 35+45 offers {1,5,10}');
   assert(d.querySelector('#captions').textContent.includes('glowing button'), 'strategic intro names the glowing buttons');
-  d.querySelector('.choice-btn[data-choice-k="30"]').click(); await settle(t);
-  assert.equal(d.querySelector('#left-num').textContent,'5', 'taking 30 leaves 5 on the source');
-  assert.equal(d.querySelector('#right-num').textContent,'75', 'taking 30 reaches 75 on the destination');
+  d.querySelector('.choice-btn[data-choice-k="10"]').click(); await settle(t);
+  assert.equal(d.querySelector('#left-num').textContent,'25', 'taking 10 leaves 25 on the source');
+  assert.equal(d.querySelector('#right-num').textContent,'55', 'taking 10 reaches 55 on the destination');
+  assert.deepEqual([...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK)),[1,5,10,20], 'at 25+55 the offers are {1,5,10,20}');
+  d.querySelector('.choice-btn[data-choice-k="20"]').click(); await settle(t);
+  assert.equal(d.querySelector('#left-num').textContent,'5', 'taking 20 leaves 5 on the source');
+  assert.equal(d.querySelector('#right-num').textContent,'75', 'taking 20 reaches 75 on the destination');
   assert.deepEqual([...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK)),[1,5], 'at 5+75 the finish offers FINISH plus 1');
   d.querySelector('.choice-btn[data-choice-k="5"]').click(); await settle(t);
-  assert.equal(d.body.dataset.phase,'complete', '30 then 5 solves 35+45');
+  assert.equal(d.body.dataset.phase,'complete', '10 then 20 then 5 solves 35+45');
   assert.equal(d.querySelector('#eq-q').textContent,'80');
   checks++; t.close();
  }

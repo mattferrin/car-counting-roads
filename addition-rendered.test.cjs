@@ -648,8 +648,8 @@ function flyingAnims(t) {
   {
     const t = boot(47, 26, undefined, true), d = t.w.document;
     await settle(t);
-    const btn = Array.from(d.querySelectorAll('.choice-btn')).find(b => b.dataset.choiceK === '3');
-    assert(btn, 'choice button for 3 renders in reduced motion');
+    const btn = Array.from(d.querySelectorAll('.choice-btn')).find(b => b.dataset.choiceK === '1');
+    assert(btn, 'choice button for 1 renders in reduced motion');
     t.anims.length = 0;
     btn.click();
     await settle(t);
@@ -658,14 +658,14 @@ function flyingAnims(t) {
     assert.equal(motionAnims.length, 0, 'reduced motion records zero flight/signal animations');
     assert.equal(d.querySelectorAll('.signal').length, 0, 'reduced motion creates no signal element');
     assert.equal(d.querySelectorAll('.dest-ring').length, 0, 'reduced motion creates no destination ring');
-    assert.equal(+d.querySelector('#left-num').textContent, 50, 'reduced motion reaches the final count');
-    assert.equal(+d.querySelector('#right-num').textContent, 23);
-    assert.equal(d.querySelectorAll('#left-grid .obj').length, 50);
-    assert.equal(d.querySelectorAll('#right-grid .obj').length, 23);
-    // Static highlight: the three moved objects and the destination
+    assert.equal(+d.querySelector('#left-num').textContent, 48, 'reduced motion reaches the final count');
+    assert.equal(+d.querySelector('#right-num').textContent, 25);
+    assert.equal(d.querySelectorAll('#left-grid .obj').length, 48);
+    assert.equal(d.querySelectorAll('#right-grid .obj').length, 25);
+    // Static highlight: the one moved object and the destination
     // number hold .speaking until the next tap.
-    assert.equal(d.querySelectorAll('#left-grid .obj.speaking').length, 3,
-      'reduced motion statically highlights the moved objects');
+    assert.equal(d.querySelectorAll('#left-grid .obj.speaking').length, 1,
+      'reduced motion statically highlights the moved object');
     assert(d.querySelector('#left-num').classList.contains('speaking'),
       'reduced motion statically highlights the destination number');
     // The next tap clears the hold and highlights the new moving set

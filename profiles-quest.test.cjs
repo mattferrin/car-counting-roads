@@ -137,7 +137,10 @@ async function playChoice(t, k) {
     const t = boot('addition', 'ayan', 36, 7), d = t.d;
     await drive(t);
     check(choiceBtns(t).length > 1, 'ayan: strategic offers several choices');
-    await playChoice(t, 4);
+    // 36+7 offers {1,2}: 2 lands the destination on 38, then 2 more
+    // land it on 40 — the regroup is named when it lands.
+    await playChoice(t, 2);
+    await playChoice(t, 2);
     check(captions(t).includes('10 ones became 1 ten — 40 is 4 tens, 0 ones.'),
       'strategic boundary move names the regroup: ' + captions(t));
     t.close();

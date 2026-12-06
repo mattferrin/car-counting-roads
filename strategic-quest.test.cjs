@@ -3,11 +3,11 @@
  * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node strategic-quest.test.cjs
  * Covers: strategic gating (every known level strategic, Easy
  * included; close-number 91-89 Big guided); choice play on 32-27 (offers
- * {1,2,7,20} under the V5 offer rule, then {1,5,10,20} at 30-25,
+ * {1,2,20} under the hierarchical bridging rule, then {1,5,10,20} at 30-25,
  * full path 2→20→5 solves with history
  * [32-27, 30-25, 10-5, 5-0] and every line back-filled =5 bottom-up);
  * the 1-first path (1→20→1→5 also solves); V5 API pins (FINISH+1,
- * always-1, 91-89 TOP path [80,4,5]);
+ * always-1, 91-89 TOP path [1,30,3,50,2,3]);
  * history fidelity (length = 1 + moves, exact states visited, auto
  * moves append, a different branch gives a different history);
  * choice row (1-4 buttons, one centered row, no landmark names or
@@ -147,12 +147,13 @@ function groupRows(t, k) {
     // FINISH plus 1: doubles and small remainders offer FINISH and 1;
     // finishOnly now means "FINISH applies at this state", not
     // "FINISH is the only offer". Bridging blocks the FINISH when its
-    // ones-group k would jump a tens boundary: 14-7 does NOT finish
-    // (FINISH 7 would jump 10), so L10 4 and R5 2 are offered instead
-    // and TOP plays 4, via 10-3, in 2 moves.
-    assert.deepEqual(ks({ left: 14, right: 7 }), [1, 2, 4], 'doubles 14-7 does not finish under bridging — offers [1,2,4]');
+    // ones-group k would jump a boundary: 14-7 does NOT finish
+    // (FINISH 7 would jump 10), and L10 4 is blocked too (the right
+    // pile 7 -> 3 passes the 5 five), so R5 2 is offered instead and
+    // TOP plays 2, via 12-5, in 3 moves.
+    assert.deepEqual(ks({ left: 14, right: 7 }), [1, 2], 'doubles 14-7 does not finish under bridging — offers [1,2]');
     assert.equal(SM.selectMoves({ left: 14, right: 7 }, { maxChoices: 4 }).finishOnly, false, 'FINISH does not apply at 14-7 under bridging');
-    assert.equal(SM.topMove({ left: 14, right: 7 }, { maxChoices: 4 }).k, 4, 'TOP plays L10 4 at 14-7, not FINISH');
+    assert.equal(SM.topMove({ left: 14, right: 7 }, { maxChoices: 4 }).k, 2, 'TOP plays R5 2 at 14-7, not FINISH');
     assert.deepEqual(ks({ left: 20, right: 10 }), [1, 10], 'doubles 20-10 offers FINISH plus 1');
     assert.deepEqual(ks({ left: 10, right: 5 }), [1, 5], 'remainder 5 offers FINISH plus 1');
     // R = 1: FINISH and 1 coincide, so the single move {1} is the whole set.
@@ -162,16 +163,17 @@ function groupRows(t, k) {
     for (let L = 10; L <= 100; L++) for (let R = 1; R <= L; R++) {
       assert(ks({ left: L, right: R }).includes(1), `1 is offered at ${L}-${R}`);
     }
-    // 91-89 (close-number, guided in the UI): under bridging the old
-    // shortcuts R10 9 and R5 4 both jump the 90 boundary, so the
-    // strategic offers are just {1,80} and the TOP path is [1,80,3,5]
-    // in 4 moves.
-    assert.deepEqual(ks({ left: 91, right: 89 }), [1, 80], '91-89 offers {1,80} under bridging');
-    assert.equal(SM.optimalCompletionLength({ left: 91, right: 89 }, { maxChoices: 4 }), 4, '91-89 optimal completion is 4 moves under bridging');
+    // 91-89 (close-number, guided in the UI): under the hierarchical
+    // rule the old shortcuts R10 9 and R5 4 both jump the 90 boundary,
+    // and 80 jumps the 50 tens boundary, so the strategic offers are
+    // just {1,30} (RTEN landing the right pile's tens on 60) and the
+    // TOP path is [1,30,3,50,2,3] in 6 moves.
+    assert.deepEqual(ks({ left: 91, right: 89 }), [1, 30], '91-89 offers {1,30} under bridging');
+    assert.equal(SM.optimalCompletionLength({ left: 91, right: 89 }, { maxChoices: 4 }), 6, '91-89 optimal completion is 6 moves under bridging');
     let st = { left: 91, right: 89 };
     const path = [];
     while (st.right > 0) { const t = SM.topMove(st, { maxChoices: 4 }); path.push(t.k); st = t.next; }
-    assert.deepEqual(path, [1, 80, 3, 5], '91-89 TOP path is 1→80→3→5');
+    assert.deepEqual(path, [1, 30, 3, 50, 2, 3], '91-89 TOP path is 1→30→3→50→2→3');
     checks++;
   }
 
@@ -218,7 +220,7 @@ function groupRows(t, k) {
   {
     const t = boot('mermaids', 47, 26, 'big'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 2, 6, 20], '47-26 Big mermaids offers {1,2,6,20} — L10 7 is blocked (right 26 -> 19 passes through 20), L5 2 takes its slot');
+    assert.deepEqual(choiceKs(t), [1, 20], '47-26 Big mermaids offers {1,20} — L10 7 is blocked (right 26 -> 19 passes through 20) and L5 2 is blocked (right 26 -> 24 passes 25)');
     assert(d.querySelector('button.choice-btn svg use').getAttribute('href') === '#mermaid-teal', 'mermaid badge icons are the left-side mermaid symbol');
     checks++;
     t.close();
@@ -228,7 +230,7 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 838, 360, 'big'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 3, 8, 300], '838-360 offers {1,3,8,300} ascending');
+    assert.deepEqual(choiceKs(t), [1, 3, 10, 300], '838-360 offers {1,3,10,300} ascending');
     assert.equal(choiceButtons(t).length, 4, '4 offers fill the one row');
     noLandmarks(t);
     checks++;

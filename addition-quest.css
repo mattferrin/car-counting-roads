@@ -171,6 +171,12 @@ body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 1
 .dest-ring.glow-one { border-color: var(--ones); box-shadow: 0 0 0 2px rgba(255, 255, 255, .65), 0 0 16px rgba(232, 113, 10, .45); }
 .dest-ring.glow-hun { border-color: var(--huns); box-shadow: 0 0 0 2px rgba(255, 255, 255, .65), 0 0 16px rgba(124, 77, 255, .45); }
 .dest-ring.regroup-ring { border-style: double; border-width: 4px; box-shadow: 0 0 0 2px #ffd94d, 0 0 18px rgba(255, 191, 71, .7); }
+/* A half-ten landing rings exactly the moved ones in a solid outline
+ * (brief emphasis for a midpoint landmark); a fifty landing rings the
+ * moved tens in a double outline, distinct from the dashed default
+ * and from the gold regroup double. */
+.dest-ring.half-ring { border-style: solid; }
+.dest-ring.fifty-ring { border-style: double; border-width: 3px; }
 
 /* ---- One centered choice row, directly under the equation card ----
  * One row, 1–4 identical rectangular buttons on one baseline, above

@@ -53,31 +53,61 @@
  * only offer". A kind whose k equals the whole source is finishing in
  * disguise and is never offered outside FINISH.
  *
- * P0 BRIDGING RULE: a ones-group move (k % 10 !== 0) must NOT skip
- * past a tens boundary — it may land exactly on one, and moving 1
- * away from a boundary is fine, but it must not pass THROUGH a
- * multiple of 10 strictly between a side and its landing value
- * (crossesTenBoundary). Whole-ten moves (k % 10 === 0: TENS /
- * UNIT10) are exempt: a ten travels as one unit, not as ones counted
- * across a boundary. The rule applies to BOTH piles: a transfer
- * moves k out of the source and into the destination, and a move that
- * completes the destination's ten can still blow through the
- * source's — e.g. 11+11 offering MAKETEN 9 lands the destination on
- * 20 while the source drops 11 -> 2, through 10. Either side crossing
- * blocks the move. The rule applies to FINISH too: when FINISH's k
- * is a ones-group move that would cross a boundary on either side,
- * FINISH is not offered at that state — the boundary move (MAKETEN)
- * plus 1 remain offered, and FINISH reappears once a side lands on
- * its boundary. Guided mode already bridges correctly (whole tens,
- * then ones one at a time, on both sides); this rule stops strategic
- * mode's grouped offers from bypassing the boundary the guided path
- * teaches.
+ * P0 HIERARCHICAL BRIDGING RULE: a grouped move must not skip past
+ * the boundary at its own place-value scale, on EITHER pile. The
+ * scale is set by the move's amount k, not by its kind label:
+ *   - ones-based (k % 10 !== 0): no multiple of 5 or 10 may lie
+ *     strictly between a pile's start and landing values. Five is
+ *     now an enforced boundary, not just a scored landmark: 13+4
+ *     cannot finish with +4 (the destination 13 -> 17 passes 15),
+ *     and 23+6 cannot open with +2 (the source 6 -> 4 passes 5).
+ *   - tens-based (k % 10 === 0, k % 100 !== 0): no multiple of 50 or
+ *     100 may lie strictly between the piles' values — evaluated at
+ *     the tens-component scale, floor(value / 10) against multiples
+ *     of 5 and 10, with the ones digit preserved. 90+40 cannot open
+ *     with +20 (90 -> 110 skips 100); 40+30 cannot move +30 (40 ->
+ *     70 skips 50). Landing exactly on a boundary is legal (84 ->
+ *     104 lands on the ten-tens boundary with four ones remaining;
+ *     94 -> 104 is a legal one-ten transition), and departing from
+ *     one is legal. One unit at the active place must remain legal:
+ *     a single ten (or a single one) can never skip a boundary.
+ *   - hundreds-based (k % 100 === 0): whole-hundred operations are
+ *     exempt; a hundred travels as one unit and is not decomposed
+ *     merely because it traverses lower-place boundaries.
+ * A boundary strictly between the starting and ending component
+ * values blocks the grouped move. The rule applies to BOTH piles:
+ * a transfer moves k out of the source and into the destination,
+ * and a move that completes the destination's boundary can still
+ * blow through the source's — e.g. 11+11 offering MAKETEN 9 lands
+ * the destination on 20 while the source drops 11 -> 2, through 10.
+ * Either side crossing blocks the move. The rule applies to FINISH
+ * too: when FINISH's k would cross a boundary on either side,
+ * FINISH is not offered at that state — the boundary move plus 1
+ * remain offered, and FINISH reappears once a side lands on its
+ * boundary. Guided mode already bridges correctly (whole tens,
+ * then ones one at a time, on both sides); this rule stops
+ * strategic mode's grouped offers from bypassing the boundary the
+ * guided path teaches.
+ *
+ * P1 BOUNDARY-REACHING MOVES: the candidate table also generates
+ * the nearest tens-boundary move on each pile — DTEN lands the
+ * destination's tens component on its next multiple of 5 or 10
+ * (84 -> 104 is +20), STEN lands the source's tens component on
+ * its previous multiple of 5 or 10 — so the legal step that reaches
+ * a fifty or hundred is offered, not merely the moves that happen
+ * to survive filtering. A farther boundary is never generated: any
+ * tens move reaching it would pass the nearer one and be blocked.
+ * DTEN / STEN are whole place-value components, so they are kept
+ * whatever they score, and they rank above the five landmarks
+ * (D5 / S5) so the four-choice cap cannot cut a boundary-reaching
+ * move in favour of a midpoint one.
  *
  * Score-0 UNIT/HALF moves stay EXCLUDED (except 1, the safe step, and
  * FINISH): every offered move is explainable in one clause from the
  * kind table ("complete the ten", "move all the tens", "move one").
- * TENS is the only score-0 kind admitted, and only because it is a
- * whole place-value component, never an arbitrary group.
+ * TENS, DTEN and STEN are the only score-0 kinds admitted, and only
+ * because they are whole place-value components, never arbitrary
+ * groups.
  *
  * NO close-number gate for addition (Addition Map §0): the subtraction
  * gate exists because compensation / counting up beats subtract-only
@@ -116,7 +146,7 @@
   /* Kind priority order (DESIGN.md §2.2). Index is the tie-break rank:
    * lower wins. FINISH is listed first but is handled separately —
    * when it applies it is offered as FINISH plus 1. */
-  var KIND_PRIORITY = ['FINISH', 'MAKETEN', 'D5', 'TENS', 'STRIPONES', 'S5', 'HALF', 'UNIT10', 'UNIT5', 'UNIT1'];
+  var KIND_PRIORITY = ['FINISH', 'MAKETEN', 'DTEN', 'STEN', 'D5', 'TENS', 'STRIPONES', 'S5', 'HALF', 'UNIT10', 'UNIT5', 'UNIT1'];
   var KIND_RANK = {};
   for (var i = 0; i < KIND_PRIORITY.length; i++) KIND_RANK[KIND_PRIORITY[i]] = i;
 
@@ -198,26 +228,59 @@
     return sideScore(left) + sideScore(right);
   }
 
-  /* P0 bridging rule (see the header): true iff some multiple of 10
-   * lies strictly between from and to — the move passes THROUGH a
-   * tens boundary. Landing exactly ON a boundary is allowed (the
-   * boundary is the end, not strictly between), and moving 1 away
-   * from a boundary is allowed (no multiple lies strictly between
-   * two adjacent numbers). Either direction: addition calls it with
-   * from = dest, to = dest + k for the receiving pile and from =
-   * source, to = source - k for the pile being emptied; subtraction
-   * with from = left, to = left - k. Whole-ten moves never call it —
-   * they are exempt. */
-  function crossesTenBoundary(from, to) {
-    if (to > from) {
-      return (Math.floor(from / 10) + 1) * 10 < to;
-    }
-    if (to < from) {
-      var below = Math.floor(from / 10) * 10;
-      if (below === from) below -= 10;
-      return below > to;
-    }
-    return false;
+  /* Hierarchical boundary policy (see the header). True iff some
+   * multiple of 5 lies strictly between from and to — the move passes
+   * THROUGH a five or ten boundary. Landing exactly ON a boundary is
+   * allowed (the boundary is the end, not strictly between), and
+   * moving 1 away from a boundary is allowed (no multiple lies
+   * strictly between two adjacent numbers). Either direction.
+   * Multiples of 10 are multiples of 5, so this one check covers
+   * both five and ten at the ones scale. */
+  function crossesFiveBoundary(from, to) {
+    if (from === to) return false;
+    var lo = Math.min(from, to), hi = Math.max(from, to);
+    return Math.floor((hi - 1) / 5) > Math.floor(lo / 5);
+  }
+
+  /* The same check at the tens-component scale: true iff the move
+   * passes THROUGH a multiple of 50 or 100 — floor(value / 10)
+   * passes a multiple of 5 or 10 strictly between the endpoints.
+   * The ones digit is preserved by construction (tens moves are
+   * multiples of 10), so only the tens component is evaluated. */
+  function crossesTensScaleBoundary(from, to) {
+    return crossesFiveBoundary(Math.floor(from / 10), Math.floor(to / 10));
+  }
+
+  /* Whether a grouped move of k, taking one pile fromA -> toA and the
+   * other fromB -> toB, skips a prohibited boundary at its own scale:
+   * ones-based moves are checked at the ones scale (fives and tens),
+   * tens-based moves at the tens-component scale (fifties and
+   * hundreds), and whole-hundred moves are exempt. A single unit at
+   * the active place (k 1, 10 or 100) can never satisfy either check,
+   * so it always stays legal. */
+  function moveCrossesBoundary(k, fromA, toA, fromB, toB) {
+    if (k % 100 === 0) return false;
+    if (k % 10 === 0) return crossesTensScaleBoundary(fromA, toA) || crossesTensScaleBoundary(fromB, toB);
+    return crossesFiveBoundary(fromA, toA) || crossesFiveBoundary(fromB, toB);
+  }
+
+  /* Amount that lands floor(value / 10) exactly on its next multiple
+   * of 5 (a fifty or a hundred at the value scale), preserving the
+   * ones digit — 84 -> 104 is +20, 47 -> 57 is +10. Always 10..50. */
+  function tensBoundaryUp(value) {
+    var t = Math.floor(value / 10);
+    return ((Math.floor(t / 5) + 1) * 5 - t) * 10;
+  }
+
+  /* Amount that lands floor(value / 10) exactly on its previous
+   * multiple of 5 (0 counts: the tens run out), preserving the ones
+   * digit — 87 -> 57 is +30, 37 -> 7 is +30. 0 when the value has no
+   * tens to give up; otherwise 10..50. */
+  function tensBoundaryDown(value) {
+    var t = Math.floor(value / 10);
+    if (t === 0) return 0;
+    var prev = (t % 5 === 0) ? t - 5 : Math.floor(t / 5) * 5;
+    return (t - prev) * 10;
   }
 
   /* The amount each non-FINISH kind proposes at this state, or null when
@@ -225,10 +288,15 @@
    * yields nothing when its k is 0, or when k >= S: k == S outside
    * FINISH is finishing in disguise and is never offered. MAKETEN/D5
    * round the DESTINATION up (addition's mirror of subtraction's
-   * round-down landmarks); TENS/STRIPONES/S5 strip the SOURCE down. */
+   * round-down landmarks); DTEN lands the destination's tens
+   * component on its next fifty/hundred; TENS/STRIPONES/S5/STEN strip
+   * the SOURCE down, STEN to its previous fifty/hundred at the tens
+   * scale. */
   function candidateKinds(source, dest) {
     var raw = [
       { kind: 'MAKETEN', k: (dest % 10 === 0) ? 0 : 10 - (dest % 10) },
+      { kind: 'DTEN', k: tensBoundaryUp(dest) },
+      { kind: 'STEN', k: tensBoundaryDown(source) },
       { kind: 'D5', k: (dest % 5 === 0) ? 0 : 5 - (dest % 5) },
       { kind: 'TENS', k: 10 * Math.floor(source / 10) },
       { kind: 'STRIPONES', k: source % 10 },
@@ -265,24 +333,26 @@
    *
    * V5 keep-rule (PHASE4-OFFER-RULE.md §1, addition column): keep a
    * candidate iff its resulting state scores >= 1 (a round landing)
-   * OR its kind is a whole place-value component (TENS, whatever it
-   * scores). Deduplicate by k keeping the higher-priority kind's
-   * label. If no kept move has k == 1, append { k: 1, kind: UNIT1 }.
+   * OR its kind is a whole place-value component (TENS, DTEN, STEN,
+   * whatever it scores). Deduplicate by k keeping the higher-priority
+   * kind's label. If no kept move has k == 1, append { k: 1, kind: UNIT1 }.
    * Then cap at maxChoices by removing the lowest-priority move with
    * k != 1: 1 takes the last slot and is never cut. On top of the
-   * keep-rule, the P0 bridging rule removes any ones-group candidate
+   * keep-rule, the hierarchical bridging rule removes any candidate
    * (and a bridging-blocked FINISH, which falls through to here)
-   * that would skip past a tens boundary — see crossesTenBoundary. */
+   * that would skip past a boundary at its own scale — see
+   * moveCrossesBoundary. */
   function computeOffered(left, right, sourceSide, maxChoices) {
     var source = sourceValue(left, right, sourceSide);
     var dest = destValue(left, right, sourceSide);
-    /* Bridging rule: a ones-group FINISH that would skip past a tens
-     * boundary on EITHER side is not offered at this state — fall
+    /* Bridging rule: a FINISH that would skip past a boundary at its
+     * own scale on EITHER side is not offered at this state — fall
      * through to the ordinary offers (the boundary move plus 1);
-     * FINISH reappears once a side lands on its boundary. A whole-ten
-     * FINISH (k % 10 === 0, e.g. doubles 100+100) is exempt. */
-    var finishBlocked = finishApplies(source, dest) && source % 10 !== 0 &&
-      (crossesTenBoundary(dest, dest + source) || crossesTenBoundary(source, 0));
+     * FINISH reappears once a side lands on its boundary. A
+     * whole-hundred FINISH (k % 100 === 0, e.g. doubles 100+100) is
+     * exempt, and a single-unit FINISH can never cross. */
+    var finishBlocked = finishApplies(source, dest) &&
+      moveCrossesBoundary(source, dest, dest + source, source, 0);
     if (finishApplies(source, dest) && !finishBlocked) {
       /* FINISH PLUS 1 (V5): FINISH alone only when S == 1, where the
        * two coincide. TOP still plays FINISH, so demos are unchanged. */
@@ -299,15 +369,18 @@
     var scored = [];
     for (var j = 0; j < candidates.length; j++) {
       var c = candidates[j];
-      /* Bridging rule: a ones-group move that would skip past a tens
-       * boundary on EITHER side is not offered. Whole-ten moves
-       * (TENS / UNIT10) are exempt. Note MAKETEN / D5 land the
-       * destination exactly on a boundary or a five and never cross
-       * THERE — but the same k can still cross the source's boundary
-       * (11+11 offering MAKETEN 9 takes the source 11 -> 2, through
-       * 10), so the check must run on both sides; it bites MAKETEN /
-       * D5 / STRIPONES / S5 / HALF / UNIT5. */
-      if (c.k % 10 !== 0 && (crossesTenBoundary(dest, dest + c.k) || crossesTenBoundary(source, source - c.k))) continue;
+      /* Bridging rule: a grouped move that would skip past a boundary
+       * at its own scale on EITHER side is not offered. Note MAKETEN
+       * / D5 land the destination exactly on a boundary or a five and
+       * never cross THERE — but the same k can still cross the
+       * source's boundary (11+11 offering MAKETEN 9 takes the source
+       * 11 -> 2, through 10; 23+6 offering D5 2 takes the source
+       * 6 -> 4, through 5), so the check must run on both sides; it
+       * bites MAKETEN / D5 / STRIPONES / S5 / HALF / UNIT5, and at
+       * the tens scale it bites TENS / DTEN / STEN / HALF / UNIT10
+       * (90+40 offering HALF 20 takes the destination 90 -> 110,
+       * through 100). */
+      if (moveCrossesBoundary(c.k, dest, dest + c.k, source, source - c.k)) continue;
       var n = applyMove(left, right, sourceSide, c.k);
       scored.push({ k: c.k, kind: c.kind, next: n, score: landmarkScore(n.left, n.right) });
     }
@@ -319,7 +392,7 @@
     var seen = {};
     var kept = [];
     for (var t = 0; t < scored.length; t++) {
-      if (scored[t].score < 1 && scored[t].kind !== 'TENS') continue;
+      if (scored[t].score < 1 && scored[t].kind !== 'TENS' && scored[t].kind !== 'DTEN' && scored[t].kind !== 'STEN') continue;
       if (seen[scored[t].k]) continue;
       seen[scored[t].k] = true;
       kept.push(scored[t]);

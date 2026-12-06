@@ -1164,14 +1164,36 @@
      * event, not just a count — ten ones became one ten, and the
      * ones place is now zero, not missing. Whole-ten moves never
      * fire it (they move an intact ten, they do not form one), and
-     * it fires once per landing, never repetitively. */
+     * it fires once per landing, never repetitively.
+     *
+     * Boundary landings (hierarchical bridging): the same idea at
+     * the other boundaries, each at its own scale — a ones move
+     * landing on a multiple of 5 completes a half-ten; a tens move
+     * landing the tens component on a multiple of 5 completes five
+     * tens (half a hundred); a tens move landing the tens component
+     * on a multiple of 10 completes ten tens into a hundred — the
+     * value need not be a multiple of 100 itself (84 -> 104 forms a
+     * hundred with four ones left over). The three are mutually
+     * exclusive with each other and with regrouping (a ones move
+     * cannot land on a fifty, a tens move cannot land on a five, and
+     * a tens component that is a multiple of 10 is a hundred
+     * landing, not a fifty one), so at most one note fires per move.
+     * All three are captioned, never spoken — the same channel as
+     * the regroup note. */
     var regroupLanding = amount % 10 !== 0 && dest % 10 === 0 && dest > 0;
+    var halfTenLanding = amount % 10 !== 0 && dest % 5 === 0 && dest % 10 !== 0;
+    var fiftyLanding = amount % 10 === 0 && amount % 100 !== 0 &&
+      Math.floor(dest / 10) % 5 === 0 && Math.floor(dest / 10) % 10 !== 0 && dest > 0;
+    var hundredLanding = amount % 10 === 0 && amount % 100 !== 0 && Math.floor(dest / 10) % 10 === 0 && dest > 0;
     var lines = [
       { cls: 'left-voice', text: leftText + '.' },
       { cls: 'right-voice', text: rightText + '.' }
     ];
     var regroupNote = regroupLanding ? '10 ones became 1 ten — ' + E.tensAndZeroOnes(dest) + '.' : null;
     if (regroupLanding) lines.push({ cls: 'note', text: regroupNote });
+    if (halfTenLanding) lines.push({ cls: 'note', text: 'Half a ten — 5 ones.' });
+    if (fiftyLanding) lines.push({ cls: 'note', text: '5 tens — half a hundred.' });
+    if (hundredLanding) lines.push({ cls: 'note', text: '10 tens became 1 hundred — ' + E.captionCount(dest) + '.' });
     setCaption(lines);
     // The counting lines just replaced the instruction lines (and the
     // regroup note can add a third) — re-check the clearance now that
@@ -1432,10 +1454,15 @@
    * destination slots, shown at t = 0, removed after the landing FLIP
    * (the caller owns removal). On a regroup move the rect is the
    * forming ten's ones-row slots, in the distinct regroup style. A
-   * body-level div, never in a grid, never touching .obj — it cannot
-   * disturb the FLIP measurements the preview relies on. */
-  function showDestRing(rect, regroup, glow) {
-    var ring = el('div', 'dest-ring ' + glow + (regroup ? ' regroup-ring' : ''));
+   * hundred landing is a composition event too — ten tens becoming
+   * one hundred — so it takes the same regroup style over the moved
+   * tens' slots. A half-ten landing rings exactly the moved ones in
+   * the solid half style; a fifty landing rings the moved tens in the
+   * double fifty style. A body-level div, never in a grid, never
+   * touching .obj — it cannot disturb the FLIP measurements the
+   * preview relies on. */
+  function showDestRing(rect, ringClass, glow) {
+    var ring = el('div', 'dest-ring ' + glow + (ringClass ? ' ' + ringClass : ''));
     ring.style.left = rect.left + 'px';
     ring.style.top = rect.top + 'px';
     ring.style.width = rect.width + 'px';
@@ -1544,6 +1571,18 @@
   function emphasizeTensDigit(side) {
     var num = side === 'left' ? leftNum : rightNum;
     var digit = num && num.querySelector('.d-tens');
+    if (!digit) return;
+    digit.classList.add('speaking');
+    digit.classList.add('speak-' + side);
+  }
+
+  /* The hundreds digit emphasised at a hundred-composition beat: the
+   * hundreds span of the destination's number takes the speaking
+   * outline, so the 0 -> 1 tick reads as ten tens becoming a hundred.
+   * Same lifetime as emphasizeTensDigit. */
+  function emphasizeHundredsDigit(side) {
+    var num = side === 'left' ? leftNum : rightNum;
+    var digit = num && num.querySelector('.d-hun');
     if (!digit) return;
     digit.classList.add('speaking');
     digit.classList.add('speak-' + side);
@@ -1735,6 +1774,16 @@
     // not form one. Equivalent to the old post-landing check, with
     // nextState in place of the post-increment state.
     var regroup = amount % 10 !== 0 && nextState[dstSide] % 10 === 0 && nextState[dstSide] > 0;
+    // Hierarchical boundary landings, same definitions as sayCounts
+    // (which captions them): a ones move landing on a five completes
+    // a half-ten; a tens move landing the tens component on a
+    // multiple of 5 completes five tens; a tens move landing the tens
+    // component on a multiple of 10 completes ten tens into a hundred
+    // (the value need not be a multiple of 100 itself — 84 -> 104).
+    var halfTen = amount % 10 !== 0 && nextState[dstSide] % 5 === 0 && nextState[dstSide] % 10 !== 0;
+    var fifty = amount % 10 === 0 && amount % 100 !== 0 &&
+      Math.floor(nextState[dstSide] / 10) % 5 === 0 && Math.floor(nextState[dstSide] / 10) % 10 !== 0 && nextState[dstSide] > 0;
+    var hundred = amount % 10 === 0 && amount % 100 !== 0 && Math.floor(nextState[dstSide] / 10) % 10 === 0 && nextState[dstSide] > 0;
     var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
     var targetRect = destSlotsRect(dstGrid, nextPlan[dstSide], moving);
     // On a regroup move the completing one arrives AS a one: its flight
@@ -1757,8 +1806,12 @@
       if (!rm) {
         // Destination ring at t = 0, over the already-computed slots —
         // the forming ten's ones-row slots on a regroup move, in the
-        // distinct regroup style. Removed after the landing FLIP.
-        ring = showDestRing(regroup ? onesRowRect(dstGrid) : targetRect, regroup, glow);
+        // distinct regroup style (a hundred landing takes the same
+        // composition style over the moved tens' slots; a half-ten
+        // landing rings the moved ones solid; a fifty landing rings
+        // the moved tens double). Removed after the landing FLIP.
+        var ringClass = regroup || hundred ? 'regroup-ring' : halfTen ? 'half-ring' : fifty ? 'fifty-ring' : '';
+        ring = showDestRing(regroup ? onesRowRect(dstGrid) : targetRect, ringClass, glow);
         // One non-countable pulse, button -> source objects, inside the
         // telegraph window. Skipped for 1-moves (button glow + object
         // glow is causality enough) and for auto-demo (no button tapped).
@@ -1773,9 +1826,11 @@
       // wrapper, so the preview lays out only the survivors. On a
       // regroup move the preview is SKIPPED: it would pre-form the ten
       // while the completing one is still flying — the ten does not
-      // close until the one arrives. In reduced motion the preview is
-      // an instant layout, never a FLIP.
-      if (!regroup) layoutPools(!rm, stepIndex + 1);
+      // close until the one arrives. A hundred landing skips it for
+      // the same reason: the hundred does not close until the tens
+      // arrive. In reduced motion the preview is an instant layout,
+      // never a FLIP.
+      if (!regroup && !hundred) layoutPools(!rm, stepIndex + 1);
       // One direct arc for every move: ones, tens and hundreds fly
       // the same path shape, scaled for distance and size — no loop
       // around the button. The button's role ends at the tap: the
@@ -1801,12 +1856,14 @@
       // the source rolls down while the destination rolls up, same
       // unit, same beat. On a regroup move it holds the final step
       // back — the digits change together only at the composition beat.
+      // A hundred landing holds it back the same way: the ten tens
+      // become a hundred only at the composition beat.
       if (!rm) {
         roll = startRoll({
           srcSide: srcSide, srcFrom: prevState[srcSide], srcTo: nextState[srcSide],
           dstSide: dstSide, dstFrom: prevState[dstSide], dstTo: nextState[dstSide],
           anim: flight.anim, delay: flight.delay || 0, duration: flight.duration,
-          holdFinal: regroup
+          holdFinal: regroup || hundred
         });
       }
       await flight.finished;
@@ -1846,21 +1903,23 @@
       rmHold = { nodes: arrived, num: dstSide === 'left' ? leftNum : rightNum };
       var cx = targetRect.left + targetRect.width / 2;
       var cy = targetRect.top + targetRect.height / 2;
-      if (regroup) {
-        // Composition beat: the ten ones are grouped in the ones row —
-        // hold, then the digits tick together with the composition and
-        // the ten consolidates into its row. No second motion pass on
-        // the regrouped objects after this FLIP. (A zero hold — the
-        // reduced-motion variant — skips the sleep entirely, so the
-        // swap stays synchronous.)
+      if (regroup || hundred) {
+        // Composition beat: on a regroup the ten ones are grouped in
+        // the ones row — hold, then the digits tick together with the
+        // composition and the ten consolidates into its row. On a
+        // hundred landing the ten tens consolidate into a hundred the
+        // same way. No second motion pass on the regrouped objects
+        // after this FLIP. (A zero hold — the reduced-motion variant —
+        // skips the sleep entirely, so the swap stays synchronous.)
         if (variant.regroupHold > 0) await sleep(variant.regroupHold);
         renderSide('left', st.left, true); renderSide('right', st.right, true);
-        emphasizeTensDigit(dstSide);
+        if (hundred) emphasizeHundredsDigit(dstSide); else emphasizeTensDigit(dstSide);
         await layoutPools(!rm, undefined, variant.settle);
         if (!rm) {
-          // A new ten has just completed: a double burst, a boom, and
-          // a little shake of the whole page — the biggest arrival in
-          // the game, celebrated at the new ten's row.
+          // A new ten — or a new hundred — has just completed: a double
+          // burst, a boom, and a little shake of the whole page — the
+          // biggest arrival in the game, celebrated at the new ten's
+          // (or hundred's) row.
           burstAt(dstSideEl, cx, cy, ['💥', '✨', '⭐', '💥']);
           setTimeout(function () { burstAt(dstSideEl, cx, cy, ['💥', '✨', '⭐']); }, 130);
           var page = document.querySelector('.page');
@@ -1891,6 +1950,10 @@
         // the last short step from where the flight left them, and any
         // survivors the preview did not already move reflow now.
         await layoutPools(!rm, undefined, variant.settle);
+        // A fifty landing completes five tens: the tens digit that
+        // just ticked onto the five takes the speaking outline, so the
+        // completed half-hundred reads as the consequence of the move.
+        if (fifty) emphasizeTensDigit(dstSide);
       }
       if (ring) { ring.remove(); ring = null; }
       renderMoved();

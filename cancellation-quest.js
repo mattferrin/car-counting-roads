@@ -1044,7 +1044,7 @@
    * No name tags on the lines: the voices don't belong to the kids,
    * and the two lines are told apart by colour and order, left then
    * right. (The answer is still spoken — and captioned — in full.) */
-  function sayCounts(amount) {
+  function sayCounts(amount, landingNotes) {
     var st = solution.states[stepIndex];
     var lz = zeroTensFlag(st.left, 'left');
     var rz = zeroTensFlag(st.right, 'right');
@@ -1076,6 +1076,11 @@
     ];
     var regroupNote = regroupLanding ? E.tensAndZeroOnes(st.left) + '. Now take ones from a ten.' : null;
     if (regroupLanding) lines.push({ cls: 'note', text: regroupNote });
+    // Boundary landings (hierarchical bridging): the captioned notes
+    // computed in playMove — a half-ten, five tens, or a hundred
+    // breaking into tens, per pile. Captioned, never spoken, like the
+    // regroup note (only its forward instruction is spoken).
+    (landingNotes || []).forEach(function (text) { lines.push({ cls: 'note', text: text }); });
     setCaption(lines);
     // The counting lines just replaced the instruction lines (and the
     // regroup note can add a third) — re-check the clearance now that
@@ -1894,6 +1899,38 @@
     var fromSt = solution.states[stepIndex];
     var toSt = solution.states[stepIndex + 1];
     var boundary = isBoundaryMove(fromSt.left, toSt.left, amount);
+    /* Hierarchical boundary landings (mirrors Addition Quest): each
+     * pile is judged independently, at the move's own scale — a ones
+     * move landing a pile on a multiple of 5 completes a half-ten; a
+     * tens move landing a pile's tens component on a multiple of 5
+     * (but not of 10) completes five tens; a move that takes a pile
+     * from exactly a multiple of 100 to below it breaks that hundred
+     * into tens.
+     * A pile can land on a five and break its hundred in the same
+     * move (100 -> 95), so both notes fire. The notes are captioned,
+     * never spoken — the same channel as the regroup note. */
+    var landingNotes = [];
+    var hundredBreak = false;
+    ['left', 'right'].forEach(function (side) {
+      var from = fromSt[side], to = toSt[side];
+      var name = side === 'left' ? 'Left' : 'Right';
+      if (amount % 10 !== 0 && to % 5 === 0 && to % 10 !== 0 && to > 0) {
+        landingNotes.push(name + ': ' + E.captionCount(to) + ' — half a ten.');
+      }
+      if (amount % 10 === 0 && amount % 100 !== 0 &&
+        Math.floor(to / 10) % 5 === 0 && Math.floor(to / 10) % 10 !== 0 && to > 0) {
+        landingNotes.push(name + ': ' + E.captionCount(to) + ' — half a hundred.');
+      }
+      if (from % 100 === 0 && from > 0 && to < from && to % 100 !== 0) {
+        landingNotes.push(name + ': 1 hundred became 10 tens.');
+        hundredBreak = true;
+      }
+    });
+    // A hundred breaking into tens is a decomposition event like a
+    // tens-boundary crossing: the roll holds its final step and snaps
+    // at the settle beat, so the ten tens read as the hundred's
+    // replacement rather than a miscount.
+    if (hundredBreak) boundary = true;
     clearStaticDestRing(); // the previous reduced-motion marker ends at the next tap
     var signal = null, ring = null, bonds = null;
     try {
@@ -1968,7 +2005,10 @@
         removeBonds(bonds); bonds = null;
         removeDestRing(ring, token); ring = null;
         var cx = target.left + target.width / 2, cy = target.top + target.height / 2;
-        if (amount >= 10) { bigBurstAtPoint(cx, cy, amount, btn); boomSound(); }
+        // A hundred breaking is the biggest smash in the game even
+        // when the cancelling group is small, so it takes the
+        // hundred-scale burst (third burst + shake) like a 100-cancel.
+        if (amount >= 10 || hundredBreak) { bigBurstAtPoint(cx, cy, hundredBreak ? 100 : amount, btn); boomSound(); }
         else { burstAtPoint(cx, cy, ['✨', '⭐']); popSound(); }
         vibrate(amount);
         stepIndex++;
@@ -2001,7 +2041,7 @@
         setPhase('narrating');
         // Regrouping changes two digits; name the full value in that case.
         var prev = solution.states[stepIndex - 1];
-        await sayCounts(amount === 1 && Math.floor(prev.left / 10) !== Math.floor(st.left / 10) ? undefined : amount);
+        await sayCounts(amount === 1 && Math.floor(prev.left / 10) !== Math.floor(st.left / 10) ? undefined : amount, landingNotes);
         // A wrong guess locked the "?" until one ordinary move was
         // done — this was that move, so guessing opens up again.
         if (predictionLocked) { predictionLocked = false; updatePredictionControl(); }
