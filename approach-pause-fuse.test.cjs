@@ -1,0 +1,496 @@
+/* Approach–Pause–Fuse — one shared, reversible composition transformation.
+ * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node approach-pause-fuse.test.cjs
+ *
+ * Pins, at every layer the suite can see:
+ *  1. Staging geometry (pure, via AdditionQuestFlight.stagingRectFor):
+ *     the flight ends on the pre-fusion arrangement — ones completing
+ *     a ten stage on the ones row's free squares (7+3 stages on
+ *     squares 8, 9, 10, not the tenth slot alone), ones completing a
+ *     five stage one square past the existing ones (the fuse closes
+ *     the gap), tens completing a fifty or a hundred stage one row
+ *     below their final rows when that row is free — and there is no
+ *     staging when the row is blocked (84 -> 104), when the move is
+ *     an ordinary transfer, or when a whole group arrives intact.
+ *  2. Composition sizes (via AdditionQuestFlight.compositionSizes):
+ *     the same genuine-event definition gates the choreography in
+ *     the quest, with the legacy flags as fallback when Grouping did
+ *     not load.
+ *  3. Inverse separation (pure, via CancellationQuestAnimation.
+ *     separationOffsetFor): the picked constituents separate from
+ *     the opening group by the same intermediate arrangement in the
+ *     opposite direction — whole tens drop, tail ones slide right —
+ *     and nothing separates when the group is already open (10-3),
+ *     when the picked object sits on the last square (100-1), or
+ *     when the boundary crossed opened nothing (30 -> 29).
+ *  4. Live moves (jsdom, Grouping loaded — the boots below DO load
+ *     grouping.js, so the diff path is pinned by the suite itself,
+ *     not only by a scratch harness): the staged flight arc ends on
+ *     the staging arrangement, the ring keeps its composition style,
+ *     the final numbers land, and the captions still name the event.
+ *     An ordinary transfer flies to its final slots with a plain
+ *     ring and no composition. (Strategic offers cap at 10, so
+ *     30+20 and 80+20 complete on the second 10-move.)
+ *  5. Live decomposition beat (jsdom): during the beat the picked
+ *     constituents carry the separation offset, and only then do
+ *     they lift toward their cancellation partners.
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { JSDOM } = require('jsdom');
+const path = require('node:path');
+const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- Addition boot (addition-rendered pattern + grouping.js) ----- */
+function bootAdd(a, b, reduced) {
+  const dom = new JSDOM(read('addition-quest.html'), {
+    url: `https://example.org/?a=${a}&b=${b}&level=medium`,
+    runScripts: 'outside-only'
+  });
+  const w = dom.window, pending = [], watchdogs = [], anims = [];
+  Object.defineProperty(w.document, 'readyState', { value: 'complete' });
+  Object.defineProperty(w, 'innerWidth', { value: 390, configurable: true });
+  Object.defineProperty(w, 'innerHeight', { value: 844, configurable: true });
+  w.matchMedia = () => ({ matches: !!reduced });
+  w.HTMLElement.prototype.animate = function (kf, opts) {
+    anims.push({ el: this, kf, opts });
+    return { finished: Promise.resolve() };
+  };
+  const timer = w.setTimeout.bind(w);
+  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
+    speak: u => { pending.push(u); u.onstart && u.onstart(); } };
+  for (const id of ['left-grid', 'right-grid']) {
+    Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
+  }
+  for (const name of ['addition-engine.js', 'addition-layout.js', 'grouping.js',
+    'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'addition-quest.js']) {
+    w.eval(read(name));
+  }
+  return { w, pending, watchdogs, anims, close: () => w.close() };
+}
+
+/* ---------- Subtraction boot (cancellation-flight pattern + grouping.js) - */
+function bootSub(a, b, reduced) {
+  const dom = new JSDOM(read('cancellation-quest.html'), {
+    url: `https://example.org/?a=${a}&b=${b}&level=medium`,
+    runScripts: 'outside-only'
+  });
+  const w = dom.window, pending = [], watchdogs = [], anims = [];
+  Object.defineProperty(w.document, 'readyState', { value: 'complete' });
+  w.matchMedia = () => ({ matches: !!reduced });
+  w.HTMLElement.prototype.animate = function (keyframes, options) {
+    const rec = { el: this, keyframes, options: options || {} };
+    rec.finished = Promise.resolve();
+    anims.push(rec);
+    return rec;
+  };
+  w.Element.prototype.getBoundingClientRect = function () {
+    if (this.id === 'left-grid') return { left: 0, top: 100, right: 200, bottom: 300, width: 200, height: 200 };
+    if (this.id === 'right-grid') return { left: 300, top: 100, right: 500, bottom: 300, width: 200, height: 200 };
+    if (this.classList && this.classList.contains('choice-btn')) return { left: 400, top: 10, right: 480, bottom: 50, width: 80, height: 40 };
+    if (this.classList && this.classList.contains('obj')) return { left: 10, top: 110, right: 30, bottom: 130, width: 20, height: 20 };
+    return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  };
+  const timer = w.setTimeout.bind(w);
+  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
+    speak: u => { pending.push(u); u.onstart && u.onstart(); } };
+  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'grouping.js',
+    'theme-switch.js', 'prediction-engine.js', 'cancellation-quest.js']) {
+    w.eval(read(name));
+  }
+  return { w, pending, watchdogs, anims, close: () => w.close() };
+}
+
+async function drive(t, maxMs) {
+  const start = Date.now(), limit = maxMs || 30000;
+  while (Date.now() - start < limit) {
+    await sleep(30);
+    const u = t.pending.shift();
+    if (u) u.onend();
+    await flush();
+    const phase = t.w.document.body.dataset.phase;
+    if ((phase === 'ready' || phase === 'complete') && !t.pending.length) return phase;
+  }
+  throw new Error('Quest failed to settle: ' + t.w.document.body.dataset.phase);
+}
+function choiceKs(t) { return [...t.w.document.querySelectorAll('button.choice-btn')].map(b => Number(b.dataset.choiceK)); }
+function clickChoice(t, k) {
+  const b = [...t.w.document.querySelectorAll('button.choice-btn')].find(x => Number(x.dataset.choiceK) === k);
+  assert(b, `choice button for ${k} exists (offered: ${choiceKs(t)})`);
+  b.click();
+  return b;
+}
+function captions(t) { return t.w.document.querySelector('#captions').textContent; }
+function leftNum(t) { return t.w.document.querySelector('#left-num').textContent; }
+function rightNum(t) { return t.w.document.querySelector('#right-num').textContent; }
+function translateOf(frame) {
+  const m = /translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px\s*\)/.exec(frame.transform || '');
+  return m ? [parseFloat(m[1]), parseFloat(m[2])] : [0, 0];
+}
+// jsdom-realm values need a JSON round-trip before deepEqual.
+const plain = o => JSON.parse(JSON.stringify(o));
+const ROW_H = Math.max(22, 25 * 0.65 + 10); // 26.25, the stubbed 250px grid
+const SLOT_DY = 4;
+
+(async () => {
+  let checks = 0;
+
+  /* --- 1. Staging geometry (pure) --------------------------------------- */
+  {
+    const t = bootAdd(7, 3, false);
+    const F = t.w.AdditionQuestFlight;
+    assert(F, 'AdditionQuestFlight exposes the composition helpers');
+    const base = { gridLeft: 0, gridTop: 100, cellW: 25, rowH: ROW_H, slotDy: SLOT_DY };
+    // 7+3: the three stage on squares 8, 9, 10 — not the tenth slot alone.
+    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 2, prevDst: 7, amount: 3, sizes: [10], movingSlots: [], occupied: [] }))),
+      { left: 175, top: 100 + ROW_H + SLOT_DY, width: 75, height: ROW_H - 8, kind: 'ones-ten' },
+      '7+3 stages on the free ones squares 8-10');
+    // 9+1: the old onesSlotRect case is unchanged (one square, the tenth).
+    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 2, prevDst: 9, amount: 1, sizes: [10], movingSlots: [], occupied: [] }))),
+      { left: 225, top: 100 + ROW_H + SLOT_DY, width: 25, height: ROW_H - 8, kind: 'ones-ten' },
+      '9+1 stages on the tenth square');
+    // 3+2: the two stage one square past the existing ones — the fuse closes the gap.
+    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 1, prevDst: 3, amount: 2, sizes: [5], movingSlots: [], occupied: [] }))),
+      { left: 100, top: 100 + SLOT_DY, width: 50, height: ROW_H - 8, kind: 'ones-five' },
+      '3+2 stages with a one-square gap after the existing ones');
+    // 0+5: a fresh five stages on squares 2-6, fusing left into 1-5.
+    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 1, prevDst: 0, amount: 5, sizes: [5], movingSlots: [], occupied: [] }))),
+      { left: 25, top: 100 + SLOT_DY, width: 125, height: ROW_H - 8, kind: 'ones-five' },
+      '0+5 stages one square past the empty row');
+    // 30+20: the two tens stage one row below their final rows 3-4.
+    const fiftySlots = [];
+    for (const y of [3, 4]) for (let x = 0; x < 10; x++) fiftySlots.push({ x, y });
+    const fiftyOccupied = [];
+    for (const y of [0, 1, 2]) for (let x = 0; x < 10; x++) fiftyOccupied.push(x + ',' + y);
+    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 6, prevDst: 30, amount: 20, sizes: [50], movingSlots: fiftySlots, occupied: fiftyOccupied }))),
+      { left: 0, top: 100 + 4 * ROW_H + SLOT_DY, width: 250, height: ROW_H + (ROW_H - 8), kind: 'tens-below' },
+      '30+20 stages the tens one row below their final rows');
+    // 80+20: the hundred's tens stage one row below rows 8-9.
+    const hunSlots = [];
+    for (const y of [8, 9]) for (let x = 0; x < 10; x++) hunSlots.push({ x, y });
+    const hunOccupied = [];
+    for (const y of [0, 1, 2, 3, 4, 5, 6, 7]) for (let x = 0; x < 10; x++) hunOccupied.push(x + ',' + y);
+    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 11, prevDst: 80, amount: 20, sizes: [50, 100], movingSlots: hunSlots, occupied: hunOccupied }))),
+      { left: 0, top: 100 + 9 * ROW_H + SLOT_DY, width: 250, height: ROW_H + (ROW_H - 8), kind: 'tens-below' },
+      '80+20 stages the tens one row below their final rows');
+    // 90+10: the single ten stages on the empty ones row.
+    const tenSlotsRow = Array.from({ length: 10 }, (_, x) => ({ x, y: 9 }));
+    const ninetyOccupied = [];
+    for (const y of [0, 1, 2, 3, 4, 5, 6, 7, 8]) for (let x = 0; x < 10; x++) ninetyOccupied.push(x + ',' + y);
+    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 11, prevDst: 90, amount: 10, sizes: [50, 100], movingSlots: tenSlotsRow, occupied: ninetyOccupied }))),
+      { left: 0, top: 100 + 10 * ROW_H + SLOT_DY, width: 250, height: ROW_H - 8, kind: 'tens-below' },
+      '90+10 stages the ten on the ones row');
+    // 84 -> 104: ones sit in the ones row, so the staged row is blocked — no staging.
+    const blockedOccupied = hunOccupied.concat(['0,10', '1,10', '2,10', '3,10']);
+    assert.equal(F.stagingRectFor(Object.assign({}, base, { rows: 11, prevDst: 84, amount: 20, sizes: [50, 100], movingSlots: hunSlots, occupied: blockedOccupied })),
+      null, '84+20 has no distinct staging: the ones row is occupied');
+    // No staging for an ordinary transfer, an intact-group arrival, or an overflowing ten.
+    assert.equal(F.stagingRectFor(Object.assign({}, base, { rows: 2, prevDst: 12, amount: 2, sizes: [], movingSlots: [], occupied: [] })),
+      null, '12+2 is an ordinary transfer: no staging');
+    assert.equal(F.stagingRectFor(Object.assign({}, base, { rows: 11, prevDst: 100, amount: 10, sizes: [], movingSlots: tenSlotsRow, occupied: ninetyOccupied })),
+      null, '100+10 moves a ten intact: no staging');
+    assert.equal(F.stagingRectFor(Object.assign({}, base, { rows: 2, prevDst: 8, amount: 4, sizes: [10], movingSlots: [], occupied: [] })),
+      null, '8+4 forms a ten mid-move but has no exact staging (overflow)');
+    checks++;
+    t.close();
+  }
+
+  /* --- 2. Composition sizes in the quest (Grouping loaded) -------------- */
+  {
+    const t = bootAdd(7, 3, false);
+    const F = t.w.AdditionQuestFlight;
+    assert.deepEqual(Array.from(F.compositionSizes(7, 10, 3, {})), [10], '7+3 composes a ten');
+    assert.deepEqual(Array.from(F.compositionSizes(3, 5, 2, {})), [5], '3+2 composes a five');
+    assert.deepEqual(Array.from(F.compositionSizes(8, 12, 4, {})), [10], '8+4 forms a ten mid-move');
+    assert.deepEqual(Array.from(F.compositionSizes(45, 60, 15, {})), [50], '45+15 crosses fifty');
+    assert.deepEqual(Array.from(F.compositionSizes(30, 50, 20, {})), [50], '30+20 composes a fifty');
+    assert.deepEqual(Array.from(F.compositionSizes(99, 100, 1, {})), [5, 10, 50, 100], '99+1 cascades');
+    assert.deepEqual(Array.from(F.compositionSizes(12, 14, 2, {})), [], '12+2 composes nothing');
+    assert.deepEqual(Array.from(F.compositionSizes(100, 200, 100, {})), [], 'an intact hundred arriving composes nothing');
+    // Legacy fallback when the model is silent: a fresh five still gets its choreography.
+    assert.deepEqual(Array.from(F.compositionSizes(0, 5, 5, { halfTen: true })), [5], '0+5 keeps the five choreography via the legacy flag');
+    assert.deepEqual(Array.from(F.compositionSizes(12, 14, 2, {})), [], 'no legacy flag, no composition');
+    // Ring styles follow the shared sizes.
+    assert.equal(F.ringClassFor([10]), 'regroup-ring');
+    assert.equal(F.ringClassFor([50, 100]), 'regroup-ring');
+    assert.equal(F.ringClassFor([5, 10, 50, 100]), 'regroup-ring');
+    assert.equal(F.ringClassFor([50]), 'fifty-ring');
+    assert.equal(F.ringClassFor([5]), 'half-ring');
+    assert.equal(F.ringClassFor([]), '');
+    checks++;
+    t.close();
+  }
+
+  /* --- 3. Inverse separation (pure) -------------------------------------- */
+  {
+    const t = bootSub(50, 20, false);
+    const A = t.w.CancellationQuestAnimation;
+    assert(A, 'CancellationQuestAnimation exposes separationOffsetFor');
+    const tenRow = (y) => Array.from({ length: 10 }, (_, x) => ({ group: 'ten', x, y }));
+    // Whole tens leaving a fifty drop half a row.
+    assert.deepEqual(plain(A.separationOffsetFor({ sizes: [50], picked: tenRow(3).concat(tenRow(4)), occupied: [] })),
+      { dxCells: 0, dyRows: 0.5 }, '50-20: the departing tens drop half a row');
+    assert.deepEqual(plain(A.separationOffsetFor({ sizes: [100, 50], picked: tenRow(8).concat(tenRow(9)), occupied: [] })),
+      { dxCells: 0, dyRows: 0.5 }, '100-20: the departing tens drop half a row');
+    // Five of a ten opening on this move drop the same way.
+    assert.deepEqual(plain(A.separationOffsetFor({ sizes: [100, 50, 10], picked: tenRow(9).slice(5), occupied: [] })),
+      { dxCells: 0, dyRows: 0.5 }, '100-45 by 5: the picked ones drop out of the ten');
+    // A five opening slides its ones one cell right.
+    assert.deepEqual(plain(A.separationOffsetFor({ sizes: [5], picked: [{ group: 'one', x: 3, y: 0 }, { group: 'one', x: 4, y: 0 }], occupied: [] })),
+      { dxCells: 1, dyRows: 0 }, '5-2: the picked ones slide one cell right');
+    // No separation when the group is already open, the square is last, or nothing opens.
+    assert.equal(A.separationOffsetFor({ sizes: [10], picked: [{ group: 'one', x: 7, y: 0 }, { group: 'one', x: 8, y: 0 }, { group: 'one', x: 9, y: 0 }], occupied: [] }),
+      null, '10-3: the ten broke at entry, so the picked ones are already loose');
+    assert.equal(A.separationOffsetFor({ sizes: [100, 50, 10, 5], picked: [{ group: 'one', x: 9, y: 1 }], occupied: [] }),
+      null, '100-1: the picked one sits on the last square — nowhere to slide');
+    assert.equal(A.separationOffsetFor({ sizes: [10], picked: [{ group: 'one', x: 0, y: 2 }], occupied: [] }),
+      null, '30-29: the ten broke on an earlier move — the picked one does not separate');
+    assert.equal(A.separationOffsetFor({ sizes: [], picked: [{ group: 'one', x: 0, y: 0 }], occupied: [] }),
+      null, 'an ordinary transfer separates nothing');
+    assert.equal(A.separationOffsetFor({ sizes: [5], picked: [{ group: 'one', x: 8, y: 0 }, { group: 'one', x: 9, y: 0 }], occupied: [] }),
+      null, 'a five slide blocked at the row end separates nothing');
+    checks++;
+    t.close();
+  }
+
+  /* --- 4. Live Addition moves: staged arcs, rings, numbers --------------- */
+  // 7+3: the flight ends on the staging squares 8-10 (centre 212.5),
+  // not on the tenth slot alone (237.5).
+  {
+    const t = bootAdd(7, 3, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 3);
+    const ring = d.querySelector('.dest-ring');
+    assert(ring, '7+3 shows a destination ring at t = 0');
+    assert(ring.classList.contains('regroup-ring'), '7+3 rings in the regroup composition style');
+    const fly = t.anims.find(a => a.el.classList && a.el.classList.contains('flying'));
+    assert(fly, '7+3 flies the real objects');
+    assert.equal(fly.kf.length, 3, '7+3: one direct arc');
+    const end = translateOf(fly.kf[2]);
+    assert(Math.abs(end[0] - 212.5) < 1.5 && Math.abs(end[1] - (ROW_H + SLOT_DY + (ROW_H - 8) / 2)) < 1.5,
+      `7+3 flight ends on the staging squares 8-10 (got ${end.map(v => v.toFixed(1))})`);
+    await drive(t);
+    assert.equal(leftNum(t), '10', '7+3 lands on 10');
+    assert.equal(rightNum(t), '0', '7+3 empties the source');
+    checks++;
+    t.close();
+  }
+  // 3+2: the five fuses from its gap staging; the ring is the half style.
+  {
+    const t = bootAdd(3, 2, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 2);
+    const ring = d.querySelector('.dest-ring');
+    assert(ring && ring.classList.contains('half-ring'), '3+2 rings in the solid half style');
+    const fly = t.anims.find(a => a.el.classList && a.el.classList.contains('flying'));
+    assert(fly, '3+2 flies the real objects');
+    const end = translateOf(fly.kf[2]);
+    // Staging squares are x=4,5 (0-indexed): rect left 100, width 50, centre 125.
+    assert(Math.abs(end[0] - 125) < 1.5,
+      `3+2 flight ends on the gap staging (got x=${end[0].toFixed(1)}, want 125)`);
+    await drive(t);
+    assert.equal(leftNum(t), '5', '3+2 lands on 5');
+    checks++;
+    t.close();
+  }
+  // 30+20: strategic offers cap at 10, so the fifty completes on
+  // the second 10-move (40 -> 50); the first is an ordinary transfer.
+  {
+    const t = bootAdd(30, 20, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 10);
+    await drive(t);
+    assert.equal(leftNum(t), '40', '30+20 first 10 lands on 40');
+    t.anims.length = 0; // the first move's flight must not be mistaken for this one
+    clickChoice(t, 10);
+    const ring = d.querySelector('.dest-ring');
+    assert(ring && ring.classList.contains('fifty-ring'), '40+10 rings in the double fifty style');
+    const fly = t.anims.find(a => a.el.classList && a.el.classList.contains('flying'));
+    assert(fly, '40+10 flies the real objects');
+    const end = translateOf(fly.kf[2]);
+    // Staged row 5 (the one ten, shifted down one row): centre y = 5*ROW_H + SLOT_DY + (ROW_H-8)/2.
+    const wantY = 5 * ROW_H + SLOT_DY + (ROW_H - 8) / 2;
+    assert(Math.abs(end[0] - 125) < 1.5 && Math.abs(end[1] - wantY) < 1.5,
+      `40+10 flight ends one row below the final row (got ${end.map(v => v.toFixed(1))}, want 125,${wantY.toFixed(1)})`);
+    await drive(t);
+    assert.equal(leftNum(t), '50', '30+20 lands on 50');
+    checks++;
+    t.close();
+  }
+  // 80+20: the hundred completes on the second 10-move (90 -> 100).
+  {
+    const t = bootAdd(80, 20, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 10);
+    await drive(t);
+    assert.equal(leftNum(t), '90', '80+20 first 10 lands on 90');
+    t.anims.length = 0; // the first move's flight must not be mistaken for this one
+    clickChoice(t, 10);
+    const ring = d.querySelector('.dest-ring');
+    assert(ring && ring.classList.contains('regroup-ring'), '90+10 rings in the regroup composition style');
+    const fly = t.anims.find(a => a.el.classList && a.el.classList.contains('flying'));
+    assert(fly, '90+10 flies the real objects');
+    const end = translateOf(fly.kf[2]);
+    // Staged row 10 (the one ten, shifted down one row): centre y = 10*ROW_H + SLOT_DY + (ROW_H-8)/2.
+    const wantY = 10 * ROW_H + SLOT_DY + (ROW_H - 8) / 2;
+    assert(Math.abs(end[0] - 125) < 1.5 && Math.abs(end[1] - wantY) < 1.5,
+      `90+10 flight ends one row below the final row (got ${end.map(v => v.toFixed(1))}, want 125,${wantY.toFixed(1)})`);
+    await drive(t);
+    assert.equal(leftNum(t), '100', '80+20 lands on 100');
+    checks++;
+    t.close();
+  }
+  // 99+1: the nested cascade fuses in one move, not four replays.
+  {
+    const t = bootAdd(99, 1, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 1);
+    const ring = d.querySelector('.dest-ring');
+    assert(ring && ring.classList.contains('regroup-ring'), '99+1 rings in the regroup composition style');
+    await drive(t);
+    assert.equal(leftNum(t), '100', '99+1 lands on 100');
+    assert(d.querySelector('#left-grid .hundred-band.group-boundary'), '99+1 forms the hundred band');
+    checks++;
+    t.close();
+  }
+  // Captions still name each event — on non-solving moves, where the
+  // narration runs instead of the celebration.
+  {
+    const t = bootAdd(36, 7, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 2);
+    await drive(t);
+    clickChoice(t, 2);
+    await drive(t);
+    assert.equal(leftNum(t), '40', '36+7 second 2 lands on 40');
+    assert(captions(t).includes('10 ones became 1 ten'), 'regroup is still captioned');
+    t.close();
+  }
+  {
+    const t = bootAdd(41, 9, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 4);
+    await drive(t);
+    assert.equal(leftNum(t), '45', '41+9 move 4 lands on 45');
+    assert(captions(t).includes('Half a ten'), 'five landing is still captioned');
+    t.close();
+  }
+  {
+    const t = bootAdd(40, 30, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 10);
+    await drive(t);
+    assert.equal(leftNum(t), '50', '40+30 move 10 lands on 50');
+    assert(captions(t).includes('5 tens'), 'fifty landing is still captioned');
+    t.close();
+  }
+  {
+    const t = bootAdd(90, 40, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 10);
+    await drive(t);
+    assert.equal(leftNum(t), '100', '90+40 move 10 lands on 100');
+    assert(captions(t).includes('10 tens became 1 hundred'), 'hundred landing is still captioned');
+    t.close();
+  }
+  // Ordinary transfer 12+2: plain ring, final slots, no composition.
+  {
+    const t = bootAdd(12, 2, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 2);
+    const ring = d.querySelector('.dest-ring');
+    assert(ring, '12+2 shows a destination ring at t = 0');
+    assert(!ring.classList.contains('regroup-ring') && !ring.classList.contains('half-ring') && !ring.classList.contains('fifty-ring'),
+      '12+2 rings in the plain style: no composition');
+    const fly = t.anims.find(a => a.el.classList && a.el.classList.contains('flying'));
+    assert(fly, '12+2 flies the real objects');
+    const end = translateOf(fly.kf[2]);
+    // Final ones squares are x=2,3 within the ones row (the moved
+    // ones append after the destination's two existing ones):
+    // centre (2+3+1)/2*25 = 75.
+    assert(Math.abs(end[0] - 75) < 1.5,
+      `12+2 flight ends on the final slots (got x=${end[0].toFixed(1)}, want 75)`);
+    await drive(t);
+    assert.equal(leftNum(t), '14', '12+2 lands on 14');
+    assert(!captions(t).includes('became'), '12+2 captions no composition');
+    checks++;
+    t.close();
+  }
+
+  /* --- 5. Live decomposition beat: separation before departure ---------- */
+  // 50-20: the engine moves one ten at a time ([10,10]); the first
+  // 10-move opens the fifty, so its picked ten separates before it departs.
+  {
+    const t = bootSub(50, 20, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 10);
+    await sleep(120);
+    await flush();
+    // Beat is 350ms; at ~120ms the separation is applied and the lift has not run.
+    const picked = [...d.querySelectorAll('#left-grid .obj')].filter(n => n.style.transform.includes('11px'));
+    assert(picked.length >= 10, `50-40 separates its ten picked tens before departure (got ${picked.length})`);
+    assert(!d.querySelector('.dest-ring'), '50-40 shows no destination ring during the beat');
+    await drive(t);
+    assert.equal(leftNum(t), '40', '50-20 first 10 lands on 40');
+    assert.equal(rightNum(t), '10', '50-20 first 10 leaves 10 on the right');
+    clickChoice(t, 10);
+    await drive(t);
+    assert.equal(leftNum(t), '30', '50-20 lands on 30');
+    assert.equal(rightNum(t), '0', '50-20 empties the right pile');
+    checks++;
+    t.close();
+  }
+  // 10-3: the ten is already open at entry — the beat is band-only, nothing separates.
+  // The engine moves one at a time ([1,1,1]); the beat fires on the first move.
+  {
+    const t = bootSub(10, 3, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 1);
+    await sleep(120);
+    await flush();
+    const separated = [...d.querySelectorAll('#left-grid .obj')].filter(n => n.style.transform.includes('11px'));
+    assert.equal(separated.length, 0, '10-9 separates nothing: the ten broke at entry');
+    assert(d.querySelector('#left-grid .rowband.group-boundary--opening'),
+      '10-9 still opens the ten rowband before departure');
+    await drive(t);
+    assert.equal(leftNum(t), '9', '10-3 first 1 lands on 9');
+    clickChoice(t, 1);
+    await drive(t);
+    clickChoice(t, 1);
+    await drive(t);
+    assert.equal(leftNum(t), '7', '10-3 lands on 7');
+    checks++;
+    t.close();
+  }
+  // 5-2: the engine moves one at a time ([1,1]); the first 1-move
+  // opens the five, so its picked one slides one cell right during the beat.
+  {
+    const t = bootSub(5, 2, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 1);
+    await sleep(120);
+    await flush();
+    // Cell width is 0 in this boot (clientWidth unstubbed), so the slide
+    // is 0px — but the separation is still composed onto the transform:
+    // the picked node gains a second translate() while unpicked ones keep one.
+    const leftNodes = [...d.querySelectorAll('#left-grid .obj')];
+    const doubled = leftNodes.filter(n => (n.style.transform.match(/translate\(/g) || []).length >= 2);
+    assert(doubled.length >= 1, `5-4 slides its picked one apart before departure (got ${doubled.length})`);
+    await drive(t);
+    assert.equal(leftNum(t), '4', '5-2 first 1 lands on 4');
+    clickChoice(t, 1);
+    await drive(t);
+    assert.equal(leftNum(t), '3', '5-2 lands on 3');
+    checks++;
+    t.close();
+  }
+
+  console.log(`Approach-Pause-Fuse: ${checks} checks passed — staging, composition sizes, ` +
+    `inverse separation, live composition arcs, live decomposition beats.`);
+})().catch(e => { console.error(e); process.exit(1); });

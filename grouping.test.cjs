@@ -230,6 +230,102 @@ assert.throws(() => G.numericSteps(3, 5, 0), /whole unit/);
 assert.throws(() => G.decomposeNumeric(3, 5, 1), /whole number/);
 checked++;
 
+/* --- compositionEvent: genuine events from group-count changes --------- */
+/* Every brief example, both directions, plus the cases endpoint
+ * divisibility gets wrong and the whole-group transfers it must drop. */
+function assertEvent(before, after, amount, direction, boundaries) {
+  assert.deepEqual(G.compositionEvent(before, after, amount),
+    { direction: direction, boundaries: boundaries, from: before, to: after },
+    `compositionEvent ${before}->${after} by ${amount}`);
+  checked++;
+}
+assertEvent(3, 5, 2, 'compose', [5]);
+assertEvent(5, 3, 2, 'decompose', [5]);
+assertEvent(7, 10, 3, 'compose', [10]);
+assertEvent(10, 7, 3, 'decompose', [10]);
+assertEvent(9, 10, 1, 'compose', [10]);
+assertEvent(10, 9, 1, 'decompose', [10]);
+assertEvent(30, 50, 20, 'compose', [50]);
+assertEvent(50, 30, 20, 'decompose', [50]);
+assertEvent(40, 50, 10, 'compose', [50]);
+assertEvent(50, 40, 10, 'decompose', [50]);
+assertEvent(49, 50, 1, 'compose', [50]);
+assertEvent(50, 49, 1, 'decompose', [50]);
+assertEvent(80, 100, 20, 'compose', [50, 100]);
+assertEvent(100, 80, 20, 'decompose', [100, 50]);
+assertEvent(90, 100, 10, 'compose', [50, 100]);
+assertEvent(100, 90, 10, 'decompose', [100, 50]);
+assertEvent(99, 100, 1, 'compose', [5, 10, 50, 100]);
+assertEvent(100, 99, 1, 'decompose', [100, 50, 10, 5]);
+// Endpoint divisibility misses these; the group-count rule catches them:
+// a ten forms mid-move (8 -> 12 by 4), a fifty is crossed without
+// landing on it (45 -> 60 by 15).
+assertEvent(8, 12, 4, 'compose', [10]);
+assertEvent(12, 8, 4, 'decompose', [10]);
+assertEvent(45, 60, 15, 'compose', [50]);
+assertEvent(60, 45, 15, 'decompose', [50]);
+// Whole-group transfers: nothing genuinely composes or opens.
+assertEvent(60, 50, 10, 'none', []);
+assertEvent(50, 60, 10, 'none', []);
+assertEvent(100, 200, 100, 'none', []);
+assertEvent(200, 100, 100, 'none', []);
+assertEvent(0, 5, 5, 'none', []);
+assertEvent(0, 100, 100, 'none', []);
+assertEvent(12, 14, 2, 'none', []);
+assertEvent(14, 12, 2, 'none', []);
+assertEvent(13, 10, 3, 'none', []);
+assertEvent(7, 5, 2, 'none', []);
+assertEvent(15, 10, 5, 'none', []);
+assertEvent(36, 40, 4, 'compose', [10]);
+assertEvent(84, 104, 20, 'compose', [50, 100]);
+assertEvent(25, 22, 3, 'decompose', [5]);
+assertEvent(41, 45, 4, 'compose', [5]);
+// A 5-move carries a whole five, so the five at 15 is the arriving
+// group itself, not a composition — the Addition Quest still gives
+// it the half-ten landing mark via the legacy fallback (a fresh
+// five forming from arriving ones), but the model says 'none'.
+assertEvent(10, 15, 5, 'none', []);
+assertEvent(12, 12, 2, 'none', []);
+assert.throws(() => G.compositionEvent(3, 5, 0), /amount/);
+assert.throws(() => G.compositionEvent(-1, 5, 2), /whole number/);
+
+/* --- stageFrames / stageAt: one ladder, both directions ------------------ */
+for (const size of G.HIERARCHY) {
+  const composeStages = G.stageFrames(size, 'compose');
+  const decomposeStages = G.stageFrames(size, 'decompose');
+  assert.deepEqual(composeStages.map(f => f.progress), [0, 0.25, 0.5, 0.75, 1]);
+  assert.deepEqual(composeStages.map(f => f.stage),
+    ['approach', 'approach', 'pause', 'fuse', 'settle'],
+    `compose stages at ${size}`);
+  // Decompose is the same ladder reversed: same progress values in
+  // reverse order, stage names mirrored (fuse <-> separate,
+  // approach <-> depart, pause/settle shared).
+  assert.deepEqual(decomposeStages.map(f => f.progress), [1, 0.75, 0.5, 0.25, 0]);
+  assert.deepEqual(decomposeStages.map(f => f.stage),
+    ['settle', 'separate', 'pause', 'depart', 'depart'],
+    `decompose stages at ${size}`);
+  assert.deepEqual(G.boundaryTransform(size, 'compose').stages, composeStages,
+    `boundaryTransform carries the compose stages at ${size}`);
+  assert.deepEqual(G.boundaryTransform(size, 'decompose').stages, decomposeStages,
+    `boundaryTransform carries the decompose stages at ${size}`);
+  // The pause is the one shared waypoint: both directions hold at 0.5.
+  assert.equal(G.stageAt(0.5, 'compose'), 'pause');
+  assert.equal(G.stageAt(0.5, 'decompose'), 'pause');
+  assert.equal(G.stageAt(0, 'compose'), 'approach');
+  assert.equal(G.stageAt(0.25, 'compose'), 'approach');
+  assert.equal(G.stageAt(0.75, 'compose'), 'fuse');
+  assert.equal(G.stageAt(1, 'compose'), 'settle');
+  assert.equal(G.stageAt(1, 'decompose'), 'settle');
+  assert.equal(G.stageAt(0.75, 'decompose'), 'separate');
+  assert.equal(G.stageAt(0.25, 'decompose'), 'depart');
+  assert.equal(G.stageAt(0, 'decompose'), 'depart');
+}
+assert.throws(() => G.stageFrames(20, 'compose'), /boundary size/);
+assert.throws(() => G.stageFrames(10, 'sideways'), /direction/);
+assert.throws(() => G.stageAt(1.5, 'compose'), /progress/);
+assert.throws(() => G.stageAt(0.5, 'sideways'), /direction/);
+checked++;
+
 /* --- isComplete ----------------------------------------------------------- */
 assert.equal(G.isComplete(5, 5), true);
 assert.equal(G.isComplete(10, 5), true);

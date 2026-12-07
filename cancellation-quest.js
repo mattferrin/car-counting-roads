@@ -1268,6 +1268,7 @@
     rowsFor: rowsFor,
     meetingDxOffset: meetingDxOffset,
     isBoundaryMove: isBoundaryMove,
+    separationOffsetFor: separationOffsetFor,
     token: function () { return moveToken; },
     guarded: guarded
   };
@@ -1657,6 +1658,104 @@
     if (sizes.indexOf(10) >= 0 || sizes.indexOf(50) >= 0 || sizes.indexOf(5) >= 0) push(rowbands[row]);
     if (sizes.indexOf(100) >= 0) { var hundreds = $all('.hundred-band', grid); push(hundreds[Math.floor(row / 10)]); }
     return out;
+  }
+  /* The inverse separation (Approach-Pause-Fuse played backwards):
+   * before the picked objects depart, the constituents of the group
+   * that opens visibly separate from it — the same intermediate
+   * arrangement composition stages at, evaluated in the opposite
+   * direction (Grouping.stageFrames). o: { sizes, picked: [{group,
+   * x, y}], occupied: ["x,y" keys of the non-picked left objects] }.
+   * Returns { dxCells, dyRows } (fractions of a cell / row) or null
+   * when the group opens without a physical separation to show.
+   *   ten / tens: picked members of an intact ten — a ten opening,
+   *     or whole tens leaving a fifty or a hundred — drop half a row
+   *     toward the ones row, the inverse of the tens staging one row
+   *     below their final rows in Addition Quest. Half a row, not a
+   *     full one: a Cancellation grid carries no spare row below its
+   *     bottom group, so a full row would drop the objects out of
+   *     the panel; the stage identity (separate -> pause -> depart,
+   *     same participants, same direction) is what is shared, not
+   *     the pixel offset.
+   *   five: picked tail ones slide one cell right, opening the gap
+   *     composition closes when a five fuses — only when every
+   *     picked square + 1 is free (100-1's picked one sits on the
+   *     last square, so it gets the band-only beat).
+   * A ten that broke at the ones-phase entry (10-3, 20-3) is already
+   * open before the tap: its picked ones are tail ones, so neither
+   * rule fires and the beat stays band-only — the separation was
+   * presented at entry, and the beat still precedes the departure.
+   * Likewise the 30 -> 29 false positive (a ten boundary crossed
+   * after the ten already broke) moves nothing: its picked one is a
+   * tail one. */
+  function separationOffsetFor(o) {
+    var sizes = o.sizes || [];
+    function has(s) { return sizes.indexOf(s) !== -1; }
+    var picked = o.picked || [];
+    if (!picked.length) return null;
+    var occupied = {};
+    (o.occupied || []).forEach(function (k) { occupied[k] = true; });
+    var anyTen = picked.some(function (p) { return p.group === 'ten'; });
+    if ((has(10) || has(50) || has(100)) && anyTen) {
+      // Every picked object drops together, so a picked object may
+      // land where another picked object stood — only survivors
+      // block, and a half-row drop blocks nothing.
+      return { dxCells: 0, dyRows: 0.5 };
+    }
+    if (has(5) && picked.every(function (p) { return p.group === 'one'; })) {
+      for (var i = 0; i < picked.length; i++) {
+        if (picked[i].x + 1 >= 10) return null;
+        if (occupied[(picked[i].x + 1) + ',' + picked[i].y]) return null;
+      }
+      return { dxCells: 1, dyRows: 0 };
+    }
+    return null;
+  }
+  /* The picked objects' separation, applied for the beat: compose
+   * the offset onto each node's current positional transform (a
+   * style transition animates it over the beat), and leave the
+   * offset transform in place — liftObjects reads the separated
+   * rects and re-parents from there. The transition is switched off
+   * before the lift, so the return to no transform is instant, not
+   * a second animation. Returns the nodes, or null. Guarded: any
+   * failure degrades to the band-only beat, never a broken move. */
+  function applySeparation(nodes, offset, holdMs) {
+    try {
+      var cellW = leftGrid.clientWidth / 10;
+      var rowH = theme === 'mermaids'
+        ? Math.max(20, cellW * 266 / 460 + 8) : Math.max(22, cellW * 0.65 + 10);
+      var dx = offset.dxCells * cellW, dy = offset.dyRows * rowH;
+      nodes.forEach(function (n) {
+        var old = n.style.transform || '';
+        n.style.transition = 'transform ' + holdMs + 'ms ease';
+        n.style.transform = old ? old + ' translate(' + dx + 'px,' + dy + 'px)'
+          : 'translate(' + dx + 'px,' + dy + 'px)';
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+  function clearSeparationTransition(nodes) {
+    nodes.forEach(function (n) { try { n.style.transition = 'none'; } catch (e) {} });
+  }
+  /* The pre-move plan's group tags for the picked left objects:
+   * the single source for whether a picked object is still a member
+   * of an intact ten (it separates) or already a loose tail one
+   * (it does not). Returns null when the layout is unavailable. */
+  function pickedGroupsFor(nodes) {
+    try {
+      if (typeof CancellationLayout === 'undefined' || !CancellationLayout ||
+          typeof CancellationLayout.plan !== 'function') return null;
+      var plan = CancellationLayout.plan(solution, stepIndex);
+      var byId = {};
+      plan.left.forEach(function (p) { byId[p.id] = p; });
+      var pickedIds = {};
+      nodes.forEach(function (n) { pickedIds[Number(n.dataset.id)] = true; });
+      var picked = [], occupied = [];
+      plan.left.forEach(function (p) {
+        if (pickedIds[p.id]) picked.push({ group: p.group, x: p.x, y: p.y });
+        else occupied.push(p.x + ',' + p.y);
+      });
+      return { picked: picked, occupied: occupied };
+    } catch (e) { return null; }
   }
   /* A delayed visual only runs if its move is still the current one. */
   function guarded(token, fn) {
@@ -2146,7 +2245,24 @@
           if (openBands.length) {
             openBands.forEach(function (b) { b.classList.add('group-boundary--opening', 'group-boundary--focal'); });
             quietBoundaries(openBands);
-            if (decompHoldMs(auto) > 0) await sleep(decompHoldMs(auto));
+            // Separate, then pause, then depart: the constituents of
+            // the opening group visibly move apart from it (the
+            // inverse of the composition staging — same intermediate
+            // arrangement, opposite direction) and hold there for the
+            // beat, so the child sees the group come apart before
+            // anything leaves toward its cancellation partner. The
+            // separation is composed onto the picked objects'
+            // positional transforms and liftObjects reads the
+            // separated positions; the band-only beat is the
+            // fallback whenever there is nothing to separate.
+            var holdMs = decompHoldMs(auto);
+            if (holdMs > 0) {
+              var groups = pickedGroupsFor(leftPicked);
+              var offset = groups ? separationOffsetFor({ sizes: decompSizes, picked: groups.picked, occupied: groups.occupied }) : null;
+              var separated = offset && applySeparation(leftPicked, offset, holdMs);
+              await sleep(holdMs);
+              if (separated) clearSeparationTransition(leftPicked);
+            }
           }
         }
         var leftWrap = liftObjects(leftGrid, amount);

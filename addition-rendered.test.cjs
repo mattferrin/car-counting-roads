@@ -420,12 +420,21 @@ function flyingAnims(t) {
     assert.equal(signalAnims[0].kf.length, 2, 'signal is one straight path, not dots');
     assert(signalAnims[0].kf.every(f => f.opacity === 1), 'signal never fades');
     // The ten flies the same direct arc as a one: three keyframes
-    // ending in the destination slots — no loop around the button,
-    // so no waypoint burst and no button boom.
-    assertDirectArc(flyAnims[0].kf, destCentre(t, sol, 0, 'right'), 'button ten-move direct arc');
+    // ending in the destination panel — no loop around the button,
+    // so no waypoint burst and no button boom. This 10-move crosses
+    // fifty (45 -> 55: the fifth ten arrives), so it is a
+    // fifty-composition, not an ordinary transfer: the arc ends on
+    // the staging row one below the final row (row 5, centre y
+    // 144.375 in the stubbed grid), the ring is the fifty style,
+    // and the composition beat — not an arrival burst — marks the
+    // fifty forming.
+    assert(ringEl.classList.contains('fifty-ring'), 'crossing-fifty ten-move rings in the double fifty style');
+    assertDirectArc(flyAnims[0].kf, [125, 5 * 26.25 + SLOT_DY + (26.25 - 8) / 2], 'button ten-move direct arc');
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'ten-move has no waypoint burst');
     assert(!btn.classList.contains('boom'), 'button does not boom without a loop');
-    assert(d.querySelectorAll('.arrival-burst').length > 0, 'ten-move arrival burst fires at the destination');
+    assert.equal(d.querySelectorAll('.arrival-burst').length, 0, 'composition beat fires no arrival burst: the boundary forming is the one focal effect');
+    // The composition hold is real time (240ms); wait it out, then settle.
+    await new Promise(r => setTimeout(r, 350));
     await settle(t);
     assert(!d.querySelector('.dest-ring'), 'destination ring removed after the landing FLIP');
     assert(!d.querySelector('.signal'), 'signal removed after travelling');

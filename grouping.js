@@ -36,7 +36,29 @@
  * is the compose animation played backwards — boundaryTransform's
  * decompose frames are the compose frames reversed (same objects), and
  * intermediateStates('decompose') is intermediateStates('compose')
- * reversed exactly.
+ * reversed exactly. stageFrames is the same ladder read as the
+ * Approach-Pause-Fuse choreography: approach (gather to the staging
+ * arrangement) -> pause (hold at the staging arrangement) -> fuse
+ * (staging -> fused) -> settle; decompose plays it backwards as
+ * settle -> separate -> pause -> depart, so the two directions share
+ * one definition, not two resembling effects.
+ *
+ * compositionEvent(before, after, amount) names the genuine boundary
+ * event of a move from actual group-count changes, not endpoint
+ * divisibility alone: a boundary s is involved when the count of whole
+ * groups of size s changes by more than the whole groups the move
+ * itself carries. That catches a ten forming mid-move (8 -> 12, +4)
+ * or a fifty crossed without landing on it (45 -> 60, +15), which the
+ * endpoint rule misses, and still drops whole-group transfers
+ * (60 -> 50, +10; 100 -> 200 by an intact hundred). Largest involved
+ * boundary only, except a hundred event reports the whole cascade.
+ * Known limit, inherited from the endpoint rule: it cannot tell a
+ * group that opened on an earlier move from one opening now
+ * (30 -> 29, +1, after the ten already broke), so Cancellation Quest
+ * keeps its diff-based beat gating and this function gates the
+ * Addition composition choreography, where the count only grows.
+ * A fresh group arriving whole (0 -> 5 by a 5-move) is not a
+ * composition by this rule — the move carried the whole group.
  *
  * Works in browsers and in Node (for tests):
  *   <script src="grouping.js">  -> window.Grouping
@@ -203,6 +225,34 @@
     return { direction: 'none', boundaries: [], from: before, to: after };
   }
 
+  /* The genuine boundary event of one move, from actual group-count
+   * changes: boundary s is involved when the count of whole groups
+   * of size s changes by more than the whole groups the move itself
+   * carries. Endpoint divisibility alone misses a group forming
+   * mid-move (8 -> 12 by 4 forms a ten; 45 -> 60 by 15 crosses
+   * fifty) and this rule catches those, while still dropping a
+   * whole group arriving or leaving intact (60 -> 50 by 10 opens
+   * nothing; 0 -> 100 by 100 composes nothing). Largest involved
+   * boundary only, except a hundred event reports the whole cascade
+   * of involved boundaries, like diff. */
+  function compositionEvent(before, after, amount) {
+    validateCount(before, 'compositionEvent(before)');
+    validateCount(after, 'compositionEvent(after)');
+    if (!isWhole(amount) || amount <= 0) throw new Error('compositionEvent needs a whole amount > 0.');
+    if (after === before) return { direction: 'none', boundaries: [], from: before, to: after };
+    var dir = after > before ? 'compose' : 'decompose';
+    var involved = HIERARCHY.filter(function (s) {
+      var change = dir === 'compose'
+        ? Math.floor(after / s) - Math.floor(before / s)
+        : Math.floor(before / s) - Math.floor(after / s);
+      return change > Math.floor(amount / s);
+    });
+    if (involved.length === 0) return { direction: 'none', boundaries: [], from: before, to: after };
+    var boundaries = involved.indexOf(100) !== -1 ? involved : [involved[involved.length - 1]];
+    if (dir === 'decompose') boundaries = boundaries.slice().reverse();
+    return { direction: dir, boundaries: boundaries, from: before, to: after };
+  }
+
   /* Phase of one animation frame: 'open' at 0, 'closed' at 1,
    * 'forming' strictly between. */
   function phaseOf(progress) {
@@ -211,15 +261,65 @@
     return 'forming';
   }
 
+  /* The Approach-Pause-Fuse ladder, one definition played both ways:
+   * compose gathers constituents to the staging arrangement
+   * (approach, progress 0 -> 0.5), holds them there distinguishable
+   * (pause, 0.5), brings them together into the group (fuse, 0.5 ->
+   * 1) and rests (settle, 1); decompose is the same ladder reversed
+   * (settle -> separate -> pause -> depart). The 0.5 waypoint is the
+   * staging arrangement both directions share: composition stops
+   * there before fusing, decomposition pauses there before departing.
+   * Progress 0 is fully separate, 1 is fully fused, in both
+   * directions — only the play order reverses. */
+  var STAGE_FRAMES = {
+    compose: [
+      { progress: 0, stage: 'approach' },
+      { progress: 0.25, stage: 'approach' },
+      { progress: 0.5, stage: 'pause' },
+      { progress: 0.75, stage: 'fuse' },
+      { progress: 1, stage: 'settle' }
+    ],
+    decompose: [
+      { progress: 1, stage: 'settle' },
+      { progress: 0.75, stage: 'separate' },
+      { progress: 0.5, stage: 'pause' },
+      { progress: 0.25, stage: 'depart' },
+      { progress: 0, stage: 'depart' }
+    ]
+  };
+  function validateDirection(direction) {
+    if (direction !== 'compose' && direction !== 'decompose') throw new Error("direction must be 'compose' or 'decompose'.");
+  }
+  function stageFrames(size, direction) {
+    if (HIERARCHY.indexOf(size) === -1) throw new Error('stageFrames needs a boundary size (5, 10, 50 or 100).');
+    validateDirection(direction);
+    return STAGE_FRAMES[direction].map(function (f) { return { progress: f.progress, stage: f.stage }; });
+  }
+  /* The choreography stage at one progress value: the pause is the
+   * single waypoint 0.5, shared by both directions; either side of
+   * it the movement reads as approach/fuse (compose) or
+   * separate/depart (decompose). */
+  function stageAt(progress, direction) {
+    validateDirection(direction);
+    if (typeof progress !== 'number' || !isFinite(progress) || progress < 0 || progress > 1) throw new Error('stageAt needs progress 0..1.');
+    if (progress === 0.5) return 'pause';
+    if (direction === 'compose') {
+      if (progress >= 1) return 'settle';
+      return progress < 0.5 ? 'approach' : 'fuse';
+    }
+    if (progress >= 1) return 'settle';
+    return progress > 0.5 ? 'separate' : 'depart';
+  }
+
   /* THE one boundary animation, used both ways: progress runs 0 -> 1
    * for 'compose' and the decompose frames are the exact reverse (the
    * same frame objects, reversed), progress 1 -> 0. */
   function boundaryTransform(size, direction) {
     if (HIERARCHY.indexOf(size) === -1) throw new Error('boundaryTransform needs a boundary size (5, 10, 50 or 100).');
-    if (direction !== 'compose' && direction !== 'decompose') throw new Error("boundaryTransform direction must be 'compose' or 'decompose'.");
+    validateDirection(direction);
     var frames = FRAME_PROGRESS.map(function (p) { return { progress: p, phase: phaseOf(p) }; });
     if (direction === 'decompose') frames.reverse();
-    return { size: size, direction: direction, frames: frames };
+    return { size: size, direction: direction, frames: frames, stages: stageFrames(size, direction) };
   }
 
   /* Progress values of boundaryTransform, in play order: compose is
@@ -274,6 +374,9 @@
     completedBoundaries: completedBoundaries,
     openedBoundaries: openedBoundaries,
     diff: diff,
+    compositionEvent: compositionEvent,
+    stageFrames: stageFrames,
+    stageAt: stageAt,
     boundaryTransform: boundaryTransform,
     intermediateStates: intermediateStates,
     numericSteps: numericSteps,

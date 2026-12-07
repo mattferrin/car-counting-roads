@@ -820,27 +820,137 @@
    * are applied to the live elements after a layout and wash out
    * with the next rebuild — no stale state. Grouping may be absent
    * (script failed to load): every use below falls back to the
-   * move's own flags, never crashing the game. */
-  function groupingDiff(before, after) {
-    if (typeof Grouping === 'undefined' || !Grouping || typeof Grouping.diff !== 'function') return null;
-    try { return Grouping.diff(before, after); } catch (e) { return null; }
+   * move's own flags, never crashing the game. (The old
+   * diff()+genuineBoundaries() seam was superseded by
+   * Grouping.compositionEvent, which applies the same
+   * whole-groups-carried rule inside the model instead of filtering
+   * endpoint changes in the UI; Cancellation Quest still uses its
+   * own copy of that filter for its decomposition beat.) */
+  /* ---------- Approach-Pause-Fuse: one shared composition
+   * transformation ----------
+   * The ten-completion choreography, generalised to every boundary:
+   * Approach — the incoming constituents fly to a staging
+   * arrangement, not their final slots; Pause — both quantities stay
+   * visible and distinguishable for one beat (the existing 240 ms
+   * regroup hold), the completed group not appearing yet; Fuse — one
+   * coordinated FLIP moves the constituents into the group's final
+   * arrangement; Settle — the counters and the boundary snap
+   * together with the fusion. The staging arrangement is derived
+   * from the actual participating identities and geometry (see
+   * stagingRectFor), and the same definition reversed is the
+   * decomposition (Grouping.stageFrames). Five and fifty get the
+   * same momentary choreography as ten and hundred; they get no
+   * additional permanent enclosing boundary — the five completes
+   * inside the ones rowband that already stands, the fifty inside
+   * its fifth ten rowband. */
+  function compositionEventFor(before, after, amount) {
+    if (typeof Grouping === 'undefined' || !Grouping || typeof Grouping.compositionEvent !== 'function') return null;
+    try { return Grouping.compositionEvent(before, after, amount); } catch (e) { return null; }
   }
-  /* A boundary size in diff().boundaries genuinely completes (or
-   * opens) only when the count of whole groups at that scale
-   * changes by more than the whole groups the move itself carries:
-   * a ten arriving intact (78 -> 68) or leaving intact (60 -> 50)
-   * crosses no group, even when an endpoint lands on a multiple.
-   * Without this filter a whole-group transfer would show a group
-   * forming or opening that never happened. */
-  function genuineBoundaries(d, amount) {
-    if (!d || !d.boundaries || !d.boundaries.length) return [];
-    var from = d.from, to = d.to;
-    return d.boundaries.filter(function (s) {
-      var change = d.direction === 'compose'
-        ? Math.floor(to / s) - Math.floor(from / s)
-        : Math.floor(from / s) - Math.floor(to / s);
-      return change > Math.floor(amount / s);
-    });
+  /* The composition this move performs, as boundary sizes: the
+   * genuine event from the group-count rule when Grouping loaded,
+   * else the move's own legacy flags. A fresh five arriving whole
+   * (0 -> 5 by a 5-move) is not a composition by the group-count
+   * rule — the move carried the whole group — but the five still
+   * forms from arriving ones in the destination, so the legacy
+   * half-ten flag keeps its choreography (judgement call, pinned
+   * in grouping.test.cjs). */
+  function compositionSizes(prevDst, nextDst, amount, legacy) {
+    var ev = compositionEventFor(prevDst, nextDst, amount);
+    if (ev && ev.boundaries && ev.boundaries.length) return ev.boundaries.slice();
+    if (legacy.hundred) return [100];
+    if (legacy.regroup) return [10];
+    if (legacy.fifty) return [50];
+    if (legacy.halfTen) return [5];
+    return [];
+  }
+  /* The destination ring's style for a composition: the hundred and
+   * the ten take the regroup composition style, the fifty its double
+   * style, the five its solid half style. Unchanged from the legacy
+   * mapping — only now read off the shared sizes. */
+  function ringClassFor(sizes) {
+    if (sizes.indexOf(100) !== -1 || sizes.indexOf(10) !== -1) return 'regroup-ring';
+    if (sizes.indexOf(50) !== -1) return 'fifty-ring';
+    if (sizes.indexOf(5) !== -1) return 'half-ring';
+    return '';
+  }
+  /* The pre-fusion staging arrangement for a composition, as a
+   * viewport rect the flight ends in — or null when no distinct
+   * staging exists and the flight goes to the final slots instead.
+   * o: { gridLeft, gridTop, cellW, rowH, rows, slotDy, prevDst,
+   * amount, sizes, movingSlots, occupied } — movingSlots are the
+   * moving ids' FINAL (x, y) slots in the destination grid,
+   * occupied the "x,y" keys of the destination's non-moving objects.
+   * Pure geometry over plain numbers, so the suite can pin it
+   * without a live layout.
+   *   ones-ten: a ones move completing a ten exactly stages its
+   *     ones in the ones row's free squares, continuing the existing
+   *     ones — the fuse is the whole ten rising into its row. (The
+   *     old onesSlotRect aimed every regroup at the tenth slot
+   *     regardless of incoming count — imprecise for 7+3, where the
+   *     three arrive on squares 8, 9, 10.)
+   *   ones-five: a ones move completing a five exactly stages its
+   *     ones one square past the existing ones, leaving a visible
+   *     gap — the fuse is the gap closing, the constituents sliding
+   *     together into the five. (The five's final slots are the
+   *     staged slots shifted one left, so the fusion movement is
+   *     real even though the five has no new row.)
+   *   tens-below: tens completing a fifty or a hundred stage one
+   *     row below their final rows, when that row is free — the fuse
+   *     is the block rising into the group together. Blocked (ones
+   *     sitting in the ones row, e.g. 84 -> 104) means no distinct
+   *     staging: the flight goes to the final slots and the fusion
+   *     is the boundary forming plus the counter snap.
+   * A ones move that overflows a ten (8+4 -> 12) forms a ten
+   * mid-move but has no exact staging — the wrapper is wider than
+   * the free squares — so it flies to the next free ones square as
+   * before and still gets the pause + fuse; the overflow case is a
+   * known staging gap, not a silent ordinary transfer. */
+  function stagingRectFor(o) {
+    var sizes = o.sizes || [];
+    function has(s) { return sizes.indexOf(s) !== -1; }
+    var ones = o.prevDst % 10;
+    var yOne = o.rows - 1;
+    function rowRect(x0, x1, y, kind) {
+      return {
+        left: o.gridLeft + x0 * o.cellW,
+        top: o.gridTop + y * o.rowH + (o.slotDy || 0),
+        width: (x1 - x0 + 1) * o.cellW,
+        height: o.rowH - 8,
+        kind: kind
+      };
+    }
+    if (o.amount < 10 && has(10) && ones + o.amount === 10) {
+      return rowRect(ones, 9, yOne, 'ones-ten');
+    }
+    if (o.amount < 10 && has(5) && !has(10) && ones + o.amount === 5) {
+      return rowRect(ones + 1, ones + o.amount, yOne, 'ones-five');
+    }
+    if (o.amount % 10 === 0 && o.amount < 100 && (has(50) || has(100)) &&
+        o.movingSlots && o.movingSlots.length) {
+      var occupied = {};
+      (o.occupied || []).forEach(function (k) { occupied[k] = true; });
+      var staged = o.movingSlots.map(function (p) { return { x: p.x, y: p.y + 1 }; });
+      for (var i = 0; i < staged.length; i++) {
+        if (staged[i].y >= o.rows) return null;
+        if (occupied[staged[i].x + ',' + staged[i].y]) return null;
+      }
+      var minX = staged[0].x, maxX = staged[0].x, minY = staged[0].y, maxY = staged[0].y;
+      staged.forEach(function (p) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      });
+      return {
+        left: o.gridLeft + minX * o.cellW,
+        top: o.gridTop + minY * o.rowH + (o.slotDy || 0),
+        width: (maxX - minX + 1) * o.cellW,
+        height: (maxY - minY) * o.rowH + (o.rowH - 8),
+        kind: 'tens-below'
+      };
+    }
+    return null;
   }
   /* Focal discipline for one beat: only the focal elements carry
    * --focal; every other completed boundary on the board carries
@@ -1921,10 +2031,45 @@
     var hundred = amount % 10 === 0 && amount % 100 !== 0 && Math.floor(nextState[dstSide] / 10) % 10 === 0 && nextState[dstSide] > 0;
     var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
     var targetRect = destSlotsRect(dstGrid, nextPlan[dstSide], moving);
+    // The composition this move performs (one shared definition for
+    // five, ten, fifty and hundred): the genuine boundary event, or
+    // the legacy flags when Grouping did not load. isComposition is
+    // the single gate for the whole Approach-Pause-Fuse
+    // choreography — the staging flight, the withheld preview, the
+    // held final counter step, the pause, and the fuse — replacing
+    // the old regroup||hundred gate, which left five and fifty with
+    // arrival emphasis only and no dedicated fusion.
+    var compSizes = compositionSizes(prevState[dstSide], nextState[dstSide], amount,
+      { regroup: regroup, hundred: hundred, fifty: fifty, halfTen: halfTen });
+    var isComposition = compSizes.length > 0;
+    // The staging arrangement: the flight ends there, not on the
+    // final slots, so the pause holds a recognisable pre-fusion
+    // arrangement and the fuse has real movement left to do. Falls
+    // back to the regroup slot (overflow ten) or the final slots.
+    var staging = null;
+    if (isComposition) {
+      var dstRect0 = dstGrid.getBoundingClientRect();
+      var cellW0 = dstGrid.clientWidth / 10;
+      var rowH0 = rowHeightFor(dstGrid);
+      var movingSet = {};
+      moving.forEach(function (id) { movingSet[id] = true; });
+      var movingSlots = [], occupied = [];
+      nextPlan[dstSide].forEach(function (p) {
+        if (movingSet[p.id]) movingSlots.push({ x: p.x, y: p.y });
+        else occupied.push(p.x + ',' + p.y);
+      });
+      staging = stagingRectFor({
+        gridLeft: dstRect0.left, gridTop: dstRect0.top, cellW: cellW0, rowH: rowH0,
+        rows: Math.floor(solution.total / 10) + 1, slotDy: SLOT_DY,
+        prevDst: prevState[dstSide], amount: amount, sizes: compSizes,
+        movingSlots: movingSlots, occupied: occupied
+      });
+    }
     // On a regroup move the completing one arrives AS a one: its flight
     // ends in the next free ones square, so the ten ones group in the
     // ones row during the hold and compose into a ten only then.
-    var flightRect = regroup ? onesSlotRect(dstGrid) : targetRect;
+    // A staged composition ends on its staging arrangement instead.
+    var flightRect = staging ? staging : (regroup ? onesSlotRect(dstGrid) : targetRect);
     var glow = glowClassFor(amount);
     var ring = null;
     var roll = null;
@@ -1944,8 +2089,11 @@
         // distinct regroup style (a hundred landing takes the same
         // composition style over the moved tens' slots; a half-ten
         // landing rings the moved ones solid; a fifty landing rings
-        // the moved tens double). Removed after the landing FLIP.
-        var ringClass = regroup || hundred ? 'regroup-ring' : halfTen ? 'half-ring' : fifty ? 'fifty-ring' : '';
+        // the moved tens double). The ring marks the group being
+        // formed, so its rect is unchanged by staging — the staging
+        // rect governs the flight, the ring the group. Removed after
+        // the landing FLIP.
+        var ringClass = ringClassFor(compSizes);
         ring = showDestRing(regroup ? onesRowRect(dstGrid) : targetRect, ringClass, glow);
         // One non-countable pulse, button -> source objects, inside the
         // telegraph window. Skipped for 1-moves (button glow + object
@@ -1959,13 +2107,13 @@
       // destination's rows slide down to open the top row, and the
       // source's survivors close up. The moving objects are in the
       // wrapper, so the preview lays out only the survivors. On a
-      // regroup move the preview is SKIPPED: it would pre-form the ten
-      // while the completing one is still flying — the ten does not
-      // close until the one arrives. A hundred landing skips it for
-      // the same reason: the hundred does not close until the tens
-      // arrive. In reduced motion the preview is an instant layout,
-      // never a FLIP.
-      if (!regroup && !hundred) layoutPools(!rm, stepIndex + 1);
+      // composition move the preview is SKIPPED: it would pre-form
+      // the group while the constituents are still flying — the
+      // group does not close until the fuse. (Five and fifty skip it
+      // now too: their final arrangement must not appear before the
+      // pause either.) In reduced motion the preview is an instant
+      // layout, never a FLIP.
+      if (!isComposition) layoutPools(!rm, stepIndex + 1);
       // One direct arc for every move: ones, tens and hundreds fly
       // the same path shape, scaled for distance and size — no loop
       // around the button. The button's role ends at the tap: the
@@ -1989,16 +2137,15 @@
       if (status) status.textContent = auto ? 'Finishing the rest — watch!' : 'Watch them move over…';
       // The roll runs during the flight, slaved to the flight clock:
       // the source rolls down while the destination rolls up, same
-      // unit, same beat. On a regroup move it holds the final step
-      // back — the digits change together only at the composition beat.
-      // A hundred landing holds it back the same way: the ten tens
-      // become a hundred only at the composition beat.
+      // unit, same beat. On a composition move it holds the final step
+      // back — the digits change together only at the fusion, never
+      // during the approach or the pause.
       if (!rm) {
         roll = startRoll({
           srcSide: srcSide, srcFrom: prevState[srcSide], srcTo: nextState[srcSide],
           dstSide: dstSide, dstFrom: prevState[dstSide], dstTo: nextState[dstSide],
           anim: flight.anim, delay: flight.delay || 0, duration: flight.duration,
-          holdFinal: regroup || hundred
+          holdFinal: isComposition
         });
       }
       await flight.finished;
@@ -2038,17 +2185,22 @@
       rmHold = { nodes: arrived, num: dstSide === 'left' ? leftNum : rightNum };
       var cx = targetRect.left + targetRect.width / 2;
       var cy = targetRect.top + targetRect.height / 2;
-      if (regroup || hundred) {
-        // Composition beat: on a regroup the ten ones are grouped in
-        // the ones row — hold, then the digits tick together with the
-        // composition and the ten consolidates into its row. On a
-        // hundred landing the ten tens consolidate into a hundred the
-        // same way. No second motion pass on the regrouped objects
-        // after this FLIP. (A zero hold — the reduced-motion variant —
-        // skips the sleep entirely, so the swap stays synchronous.)
+      if (isComposition) {
+        // Composition beat — Approach-Pause-Fuse: the constituents
+        // have arrived at their staging arrangement (or, with no
+        // distinct staging, at their final slots); hold the pause,
+        // then the digits tick together with the fusion and the
+        // constituents consolidate into the group in one coordinated
+        // FLIP. A five fuses by its gap closing, a ten by the whole
+        // ten rising into its row, a fifty or a hundred by the tens
+        // block rising into place. No second motion pass on the
+        // fused objects after this FLIP. (A zero hold — the
+        // reduced-motion variant — skips the sleep entirely, so the
+        // swap stays synchronous.)
         if (variant.regroupHold > 0) await sleep(variant.regroupHold);
         renderSide('left', st.left, true); renderSide('right', st.right, true);
-        if (hundred) emphasizeHundredsDigit(dstSide); else emphasizeTensDigit(dstSide);
+        if (compSizes.indexOf(100) !== -1) emphasizeHundredsDigit(dstSide);
+        else if (compSizes.indexOf(10) !== -1 || compSizes.indexOf(50) !== -1) emphasizeTensDigit(dstSide);
         await layoutPools(!rm, undefined, variant.settle);
         if (!rm) {
           // §8: one focal effect per composition — the boundary
@@ -2058,11 +2210,12 @@
           // NOTES.md, "B — visual-noise audit"); the arrival now
           // ticks once, quietly, like any other move. The digit
           // emphasis above stays: it narrates which place changed,
-          // a different channel from the boundary.
-          var d = groupingDiff(prevState[dstSide], nextState[dstSide]);
-          var sizes = genuineBoundaries(d, amount);
-          if (!sizes.length) sizes = hundred ? [100] : [10]; // Grouping absent or silent
-          formBoundaries(focalBandsFor(dstGrid, sizes), undefined,
+          // a different channel from the boundary. A five takes
+          // emphasis only (form=false): its ones rowband already
+          // stands, and no new permanent boundary is drawn for a
+          // landmark — the choreography carries the five.
+          formBoundaries(focalBandsFor(dstGrid, compSizes),
+            compSizes.length === 1 && compSizes[0] === 5 ? false : undefined,
             E.isSolved(st, solution) ? 1600 : 450);
           popSound();
         }
@@ -2089,25 +2242,12 @@
         // Settle everything into its final slots: the arrivals animate
         // the last short step from where the flight left them, and any
         // survivors the preview did not already move reflow now.
+        // (Fifty and five landings no longer settle here: they are
+        // compositions now, and fuse through the branch above — with
+        // the pause, the held final counter step and the boundary
+        // mark, and no arrival burst announcing the group before it
+        // forms.)
         await layoutPools(!rm, undefined, variant.settle);
-        // A fifty landing completes five tens: the tens digit that
-        // just ticked onto the five takes the speaking outline, so the
-        // completed half-hundred reads as the consequence of the move.
-        if (fifty) emphasizeTensDigit(dstSide);
-        // A fifty or a five landing completes a group too, so its
-        // boundary takes the focal mark: the fifty's fifth ten
-        // forms; the five completes in the ones row, which already
-        // stands, so it takes emphasis only, no forming transition.
-        // The ordinary arrival burst above stays: it is the baseline
-        // arrival tick every ten/one move gets, not a composition
-        // escalation.
-        if (!rm && (fifty || halfTen)) {
-          var d2 = groupingDiff(prevState[dstSide], nextState[dstSide]);
-          var sizes2 = genuineBoundaries(d2, amount);
-          if (!sizes2.length) sizes2 = fifty ? [50] : [5]; // Grouping absent or silent
-          formBoundaries(focalBandsFor(dstGrid, sizes2), fifty,
-            E.isSolved(st, solution) ? 1600 : 450);
-        }
       }
       if (ring) { ring.remove(); ring = null; }
       renderMoved();
@@ -2123,7 +2263,10 @@
         await celebrate();
       } else {
         setPhase('narrating');
-        await sayCounts(amount, regroup);
+        // A ten forming mid-move (8+4 -> 12) counts as a regroup for
+        // the narration's fragments, even though the legacy regroup
+        // flag (exact multiple of ten) does not fire for it.
+        await sayCounts(amount, regroup || compSizes.indexOf(10) !== -1);
         // A wrong guess locked the "?" until one ordinary move was
         // done — this was that move, so guessing opens up again.
         if (predictionLocked) { predictionLocked = false; updatePredictionControl(); }
@@ -3230,7 +3373,7 @@
    * is exposed so the suite can drive the roll's rAF loop against a
    * fake flight clock and pin the telegraph subtraction. */
   if (typeof window !== 'undefined') {
-    window.AdditionQuestFlight = { rollDigits: rollDigits, startRoll: startRoll, phases: PHASES, destSlotsRect: destSlotsRect, flightDurationFor: flightDurationFor };
+    window.AdditionQuestFlight = { rollDigits: rollDigits, startRoll: startRoll, phases: PHASES, destSlotsRect: destSlotsRect, flightDurationFor: flightDurationFor, compositionSizes: compositionSizes, stagingRectFor: stagingRectFor, ringClassFor: ringClassFor };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
