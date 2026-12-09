@@ -1,0 +1,34 @@
+.quantity-annotations {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  --quantity-mark: #344d69;
+  --quantity-paper: #f5f9fc;
+}
+
+body[data-theme="mermaids"] .quantity-annotations {
+  --quantity-mark: #215965;
+  --quantity-paper: #f0fbfc;
+}
+
+.quantity-annotation-outline,
+.quantity-annotation-label {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--quantity-mark);
+  border-radius: 6px;
+}
+
+.quantity-annotation-outline {
+  outline: 1px solid var(--quantity-paper);
+}
+
+.quantity-annotation-label {
+  display: grid;
+  place-items: center;
+  background: var(--quantity-paper);
+  color: var(--quantity-mark);
+  font: 800 14px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}

@@ -64,6 +64,16 @@ snapshots. For a grouping that forms and opens within one move, supply the
 intermediate logical snapshot in two comparisons. Run the focused checks with
 `node grouping-transitions.test.cjs`.
 
+The quests use `QuestGrouping` to build those snapshots from their layout IDs.
+`QuantityAnnotations.show(event, state, grid)` places a relationship's parts
+(`open`) or whole (`closed`) beside their objects. The quests reverse those
+states and time them within their existing motion. The annotated cancellation
+beat keeps outgoing objects on the board until both parts have been shown.
+This first presentation covers a single relationship with one stationary and
+one moving part when the quest can stage them separately. Cascades, already
+opened tens, and relationships without a usable staging pose keep their
+existing presentation. Reduced motion keeps its immediate swap.
+
 ## Subtraction Play and live limits
 
 The landing gate (`index.html`) now offers the level choice first (big

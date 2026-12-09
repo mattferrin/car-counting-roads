@@ -2184,6 +2184,8 @@
     if (hundredBreak) boundary = true;
     clearStaticDestRing(); // the previous reduced-motion marker ends at the next tap
     var signal = null, ring = null, bonds = null;
+    var annotation = null;
+    var quantities = window.QuantityAnnotations;
     try {
       if (P === MOVE_PHASES.reduced) {
         // Instant swap to the final state: no signal, no ring, no
@@ -2214,6 +2216,22 @@
         showStaticBonds(target, picked, amount);
       } else {
         var picked = selectedObjects(amount);
+        var leftPicked = picked.filter(function (n) { return leftGrid.contains(n); });
+        var decomp = groupingDiff(fromSt.left, toSt.left);
+        var decompSizes = genuineBoundaries(decomp, amount);
+        if (!decompSizes.length && (boundary || hundredBreak)) decompSizes = hundredBreak ? [100] : [10];
+        var openBands = decompSizes.length ? openingBandsFor(leftGrid, leftPicked, decompSizes) : [];
+        var groups = openBands.length ? pickedGroupsFor(leftPicked) : null;
+        var offset = groups && separationOffsetFor({ sizes: decompSizes, picked: groups.picked, occupied: groups.occupied });
+        var relationship = null;
+        if (!superHidden && offset && quantities && window.QuestGrouping) {
+          var outgoing = CancellationLayout.removingIds(solution, stepIndex).left;
+          relationship = QuestGrouping.singleRelationship(QuestGrouping.cancellationEvents(solution, stepIndex, 'left'), outgoing);
+          if (relationship && decompSizes.indexOf(relationship.size) >= 0) {
+            annotation = quantities.show(relationship, 'closed', leftGrid);
+          }
+        }
+        if (annotation) await sleep(quantities.readingMs(auto));
         picked.forEach(function (n) { n.classList.add('speaking'); });
         nextChip.classList.add('speaking');
         // Anticipation beat, concurrent: one travelling pulse (never
@@ -2236,32 +2254,30 @@
         // for the existing holds; the marks wash out at the settle
         // layoutPools, which rebuilds every band (and the finally
         // below clears them too).
-        var decomp = groupingDiff(fromSt.left, toSt.left);
-        var decompSizes = genuineBoundaries(decomp, amount);
-        if (!decompSizes.length && (boundary || hundredBreak)) decompSizes = hundredBreak ? [100] : [10];
-        if (decompSizes.length) {
-          var leftPicked = picked.filter(function (n) { return leftGrid.contains(n); });
-          var openBands = openingBandsFor(leftGrid, leftPicked, decompSizes);
-          if (openBands.length) {
-            openBands.forEach(function (b) { b.classList.add('group-boundary--opening', 'group-boundary--focal'); });
-            quietBoundaries(openBands);
-            // Separate, then pause, then depart: the constituents of
-            // the opening group visibly move apart from it (the
-            // inverse of the composition staging — same intermediate
-            // arrangement, opposite direction) and hold there for the
-            // beat, so the child sees the group come apart before
-            // anything leaves toward its cancellation partner. The
-            // separation is composed onto the picked objects'
-            // positional transforms and liftObjects reads the
-            // separated positions; the band-only beat is the
-            // fallback whenever there is nothing to separate.
-            var holdMs = decompHoldMs(auto);
-            if (holdMs > 0) {
-              var groups = pickedGroupsFor(leftPicked);
-              var offset = groups ? separationOffsetFor({ sizes: decompSizes, picked: groups.picked, occupied: groups.occupied }) : null;
-              var separated = offset && applySeparation(leftPicked, offset, holdMs);
-              await sleep(holdMs);
-              if (separated) clearSeparationTransition(leftPicked);
+        if (openBands.length) {
+          openBands.forEach(function (b) { b.classList.add('group-boundary--opening', 'group-boundary--focal'); });
+          quietBoundaries(openBands);
+          // Separate, then pause, then depart: the constituents of
+          // the opening group visibly move apart from it (the
+          // inverse of the composition staging — same intermediate
+          // arrangement, opposite direction) and hold there for the
+          // beat, so the child sees the group come apart before
+          // anything leaves toward its cancellation partner. The
+          // separation is composed onto the picked objects'
+          // positional transforms and liftObjects reads the
+          // separated positions; the band-only beat is the
+          // fallback whenever there is nothing to separate.
+          var holdMs = decompHoldMs(auto);
+          var showParts = annotation && annotation.isConnected;
+          if (annotation) annotation.remove();
+          var separated = offset && applySeparation(leftPicked, offset, holdMs);
+          await sleep(holdMs);
+          if (separated) clearSeparationTransition(leftPicked);
+          if (separated && showParts) {
+            annotation = quantities.show(relationship, 'open', leftGrid);
+            if (annotation) {
+              await sleep(quantities.readingMs(auto));
+              annotation.remove();
             }
           }
         }
@@ -2342,6 +2358,7 @@
         if (predictionLocked) { predictionLocked = false; updatePredictionControl(); }
       }
     } finally {
+      if (annotation) annotation.remove();
       if (signal && token === moveToken) signal.remove();
       removeDestRing(ring, token);
       removeBonds(bonds);
@@ -3404,7 +3421,10 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && keypadOpen) closeKeypad();
     });
-    window.addEventListener('resize', function () { if (!animating) layoutPools(false); });
+    window.addEventListener('resize', function () {
+      if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
+      if (!animating) layoutPools(false);
+    });
     document.addEventListener('visibilitychange', function () { if (document.hidden) stopSpeech(); });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A

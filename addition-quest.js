@@ -2074,10 +2074,16 @@
     var ring = null;
     var roll = null;
     var rmHold = null;
+    var annotation = null;
+    var quantities = window.QuantityAnnotations;
     // No announcement of the amount: the moving objects just light up in
     // place for a beat (the telegraph), then fly over. The counting
     // afterwards still names the new totals, tens then ones.
     try {
+      var relationship = null;
+      if (!rm && !superHidden && staging && quantities && window.QuestGrouping) {
+        relationship = QuestGrouping.singleRelationship(QuestGrouping.additionEvents(solution, stepIndex), moving);
+      }
       var srcById = new Map($all('.obj', srcGrid).map(function (n) { return [Number(n.dataset.id), n]; }));
       moving.forEach(function (id) { var n = srcById.get(id); if (n) n.classList.add('speaking'); });
       // The trigger lights up too — the tapped button.
@@ -2197,7 +2203,13 @@
         // fused objects after this FLIP. (A zero hold — the
         // reduced-motion variant — skips the sleep entirely, so the
         // swap stays synchronous.)
-        if (variant.regroupHold > 0) await sleep(variant.regroupHold);
+        if (relationship) annotation = quantities.show(relationship, 'open', dstGrid);
+        if (annotation && ring) ring.hidden = true;
+        var pause = annotation ? Math.max(variant.regroupHold, quantities.readingMs(auto)) : variant.regroupHold;
+        if (pause > 0) await sleep(pause);
+        var showWhole = annotation && annotation.isConnected;
+        if (annotation) annotation.remove();
+        if (ring) ring.hidden = false;
         renderSide('left', st.left, true); renderSide('right', st.right, true);
         if (compSizes.indexOf(100) !== -1) emphasizeHundredsDigit(dstSide);
         else if (compSizes.indexOf(10) !== -1 || compSizes.indexOf(50) !== -1) emphasizeTensDigit(dstSide);
@@ -2219,6 +2231,7 @@
             E.isSolved(st, solution) ? 1600 : 450);
           popSound();
         }
+        if (showWhole) annotation = quantities.show(relationship, 'closed', dstGrid);
       } else {
         if (!rm) {
           if (amount >= 100) {
@@ -2250,6 +2263,12 @@
         await layoutPools(!rm, undefined, variant.settle);
       }
       if (ring) { ring.remove(); ring = null; }
+      // The result shares boundary emphasis and gets its reading time
+      // before a solving move changes the board's layout.
+      if (annotation) {
+        await sleep(quantities.readingMs(auto));
+        annotation.remove();
+      }
       renderMoved();
       // The history records the exact sequence played, in order —
       // child, auto and demo moves alike, never a canonical path.
@@ -2272,6 +2291,7 @@
         if (predictionLocked) { predictionLocked = false; updatePredictionControl(); }
       }
     } finally {
+      if (annotation) annotation.remove();
       if (roll) roll.stop();
       if (ring) { ring.remove(); ring = null; }
       if (btn) btn.removeAttribute('data-flight-target');
@@ -3331,7 +3351,10 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && keypadOpen) closeKeypad();
     });
-    window.addEventListener('resize', function () { if (!animating) layoutPools(false); });
+    window.addEventListener('resize', function () {
+      if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
+      if (!animating) layoutPools(false);
+    });
     document.addEventListener('visibilitychange', function () { if (document.hidden) stopSpeech(); });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A

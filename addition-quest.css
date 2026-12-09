@@ -117,6 +117,9 @@ body[data-theme="mermaids"] .side { background: rgba(232,248,250,.94); }
   font-variant-numeric: tabular-nums; margin: 0;
 }
 .side .bignum.changed { animation: digit-flash .8s ease; }
+/* During the annotated pause, the transferred objects have arrived
+ * and the final counter tick is still reserved for fusion. */
+.quantities:has(.quantity-annotations[data-state="open"]) .side :is(.bignum, .caption) { opacity: 0; }
 .side .caption { font-size: 14px; font-weight: 700; color: var(--soft-ink); margin: 0 0 4px; min-height: 1.2em; }
 .side .caption .t { color: var(--tens); } .side .caption .o { color: var(--ones); }
 .side .caption .h { color: var(--huns); }
