@@ -72,10 +72,16 @@ addition leaves the complete relationship available until another action
 changes the board. Cancellation holds the complete bond for about 1.5 seconds
 before the outgoing objects leave. Compact rows can use the space below a
 part's outline when a row above fills the preferred label position.
-This first presentation covers a single relationship with one stationary and
-one moving part when the quest can stage them separately. Cascades, already
-opened tens, and relationships without a usable staging pose keep their
-existing presentation. Reduced motion keeps its immediate swap.
+`QuestGrouping.relationshipSequence(events, movingIds)` selects a single
+relationship or an ascending pair linked by `eventId`. The shared
+`QuantityAnnotations.sequence(events, grid)` reserves one annotation lane for
+the linked pair. The smaller bond follows the physical move, then the same
+objects are read as the enclosing bond. A constituent that has separated
+keeps its original IDs and is marked with a spanning bracket. The verified
+fifty and hundred fixtures are the ten move in 90 + 10 and the offered ten
+move in 100 − 20. Longer cascades, prepared tens and relationships without a
+usable staging pose keep their existing presentation. Reduced motion keeps
+its immediate swap.
 
 ## Subtraction Play and live limits
 

@@ -65,6 +65,11 @@ addition(49, 1, [
   [50, range(0, 50), [range(0, 40), range(40, 50)]]
 ]);
 const hundred = [100, range(0, 100), [range(0, 50), range(50, 100)]];
+const tenTransfer = addition(90, 10, [
+  [50, range(50, 100), [range(50, 90), range(90, 100)]],
+  hundred
+]);
+assert.equal(tenTransfer[1].parts[1].eventId, tenTransfer[0].id);
 const cascade = addition(99, 1, [
   [5, range(95, 100), [range(95, 99), [99]]],
   [10, range(90, 100), [range(90, 95), range(95, 100)]],

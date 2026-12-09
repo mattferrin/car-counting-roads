@@ -14,13 +14,18 @@ function boot(quest, a, b, theme, reduced = false) {
   const w = dom.window;
   const d = w.document;
   const observations = [];
+  const follows = [];
+  const waits = [];
   const flightStarts = [];
   const recordedFlights = new WeakSet();
   const errors = [];
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: reduced });
   const timer = w.setTimeout.bind(w);
-  w.setTimeout = (fn, ms, ...args) => timer(fn, Math.min(ms, 25), ...args);
+  w.setTimeout = (fn, ms, ...args) => {
+    if (ms === 1500 && d.querySelector('.quantity-annotations[data-state="complete"]')) waits.push(ms);
+    return timer(fn, Math.min(ms, 25), ...args);
+  };
   w.SpeechSynthesisUtterance = function () {};
   w.speechSynthesis = { getVoices: () => [], cancel() {}, speak: u => queueMicrotask(() => u.onend?.()) };
   w.addEventListener('error', e => errors.push(e.error || e.message));
@@ -48,6 +53,7 @@ function boot(quest, a, b, theme, reduced = false) {
       if (!recordedFlights.has(this)) {
         recordedFlights.add(this);
         flightStarts.push({ annotation: !!d.querySelector('.quantity-annotations'),
+          reservation: d.querySelector('.quantity-annotation-sequence'),
           ids: [...this.querySelectorAll('.obj')].map(n => Number(n.dataset.id)) });
       }
       this.style.transform = frames.at(-1).transform;
@@ -60,8 +66,8 @@ function boot(quest, a, b, theme, reduced = false) {
     if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
     if (filename === 'quantity-annotations.js') {
       const original = w.QuantityAnnotations.show;
-      w.QuantityAnnotations.show = (event, state, grid) => {
-        const view = original(event, state, grid);
+      w.QuantityAnnotations.show = (event, state, grid, options) => {
+        const view = original(event, state, grid, options);
         if (!view) return view;
         function observe() {
           const layer = view.layer;
@@ -73,6 +79,10 @@ function boot(quest, a, b, theme, reduced = false) {
           observations.push({
             event: JSON.parse(JSON.stringify(event)), state: layer.dataset.state, layer,
             labels: labels.map(n => Number(n.textContent)), nodes: labels,
+            reservation: layer.closest('.quantity-annotation-sequence'),
+            opened: options?.opened,
+            spanning: layer.querySelector('.quantity-annotation-member-bracket'),
+            positions: [...grid.querySelectorAll('.obj')].map(n => [Number(n.dataset.id), n, n.getBoundingClientRect()]),
             ids: [...grid.querySelectorAll('.obj')].map(n => Number(n.dataset.id)).sort((x, y) => x - y),
             counts: ['left', 'right'].map(side => d.querySelectorAll('#' + side + '-grid .obj').length)
           });
@@ -84,13 +94,15 @@ function boot(quest, a, b, theme, reduced = false) {
           if (displayed) observe();
           return displayed;
         };
+        const follow = view.follow;
+        view.follow = () => { follows.push(event.size); follow(); };
         return view;
       };
     }
   }
   assert(d.querySelector('link[href="quantity-annotations.css"]'));
   d.querySelector('#mode-normal').click();
-  return { w, d, observations, flightStarts, errors, close: () => w.close() };
+  return { w, d, observations, flightStarts, follows, waits, errors, close: () => w.close() };
 }
 
 async function waitFor(predicate) {
@@ -180,11 +192,85 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
     view.remove();
   });
 
+  for (const [quest, left, right, theme, expected] of [
+    ['addition', 90, 10, 'cars', [[40, 10, 50], [50, 50, 100]]],
+    ['cancellation', 100, 20, 'mermaids', [[50, 40, 10], [100, 50, 50]]]
+  ]) {
+    await press(quest, left, right, 10, theme, false, game => {
+      const [initial, first, parent, second] = game.observations;
+      assert.deepEqual(game.observations.map(s => s.state),
+        quest === 'addition' ? ['parts', 'complete', 'parts', 'complete'] : ['whole', 'complete', 'whole', 'complete']);
+      assert.deepEqual([first.labels, second.labels], expected);
+      assert.equal(first.event.size, 50);
+      assert.equal(second.event.size, 100);
+      assert.deepEqual(first.positions, second.positions, 'object identities and stationary geometry survive the view swap');
+      assert.deepEqual(first.ids, Array.from({ length: 100 }, (_, i) => i));
+      assert.equal(first.reservation, initial.reservation);
+      assert.equal(first.reservation, parent.reservation);
+      assert.equal(first.reservation, second.reservation);
+      assert(first.reservation);
+      assert.deepEqual(game.follows, [50], 'only the physical beat tracks movement');
+      assert.equal(game.waits.length, 2);
+      const linked = second.event.parts.find(part => part.eventId === first.event.id);
+      assert.deepEqual(linked.ids, first.event.whole.ids);
+      const transferred = Array.from({ length: 10 }, (_, i) => i + 90);
+      assert.deepEqual(linked.ids.slice(-10), transferred);
+      if (quest === 'addition') {
+        assert.deepEqual(first.counts, [100, 0]);
+        assert.equal(game.flightStarts.length, 1);
+        assert.equal(game.flightStarts[0].reservation, first.reservation, 'reserve before the transfer');
+        assert.deepEqual(game.flightStarts[0].ids, transferred);
+        assert.equal(game.d.querySelector('.quantity-annotations[data-state="complete"]'), second.layer);
+        game.d.querySelector('#new-mystery').click();
+        assert(!first.reservation.isConnected);
+      } else {
+        assert.deepEqual(game.observations.map(s => s.counts), Array(4).fill([100, 20]));
+        assert.equal(second.opened, first.event.id);
+        assert(second.spanning, 'the split constituent is shown with a membership bracket');
+        assert.deepEqual(game.flightStarts.map(f => f.ids), [transferred, Array.from({ length: 10 }, (_, i) => i + 10)]);
+        assert(game.flightStarts.every(f => !f.annotation && !f.reservation), 'clear before both cancellation flights');
+        assert.equal(game.d.querySelectorAll('#left-grid .obj').length, 90);
+        assert.equal(game.d.querySelectorAll('#right-grid .obj').length, 10);
+      }
+    });
+  }
+  await press('addition', 90, 11, 10, 'mermaids', false, async game => {
+    const reservation = game.d.querySelector('.quantity-annotation-sequence');
+    assert(reservation?.querySelector('.quantity-annotations[data-state="complete"]'));
+    assert.equal(game.waits.length, 2, 'both bonds have a reading interval before narration can scroll');
+    const next = game.d.querySelector('.choice-btn[data-choice-k="1"]');
+    assert(!next.disabled);
+    next.click();
+    assert(!reservation.isConnected);
+    await waitFor(() => game.d.body.dataset.phase === 'complete');
+  });
+  {
+    const game = boot('addition', 90, 10, 'cars');
+    try {
+      const observer = new game.w.MutationObserver(() => {
+        if (!game.d.querySelector('.quantity-annotations[data-state="complete"]')) return;
+        observer.disconnect();
+        game.w.dispatchEvent(new game.w.Event('resize'));
+      });
+      observer.observe(game.d.querySelector('#left-grid'), { subtree: true, attributes: true, attributeFilter: ['data-state'] });
+      const move = () => game.d.querySelector('.choice-btn[data-choice-k="10"]:not([disabled])');
+      await waitFor(move);
+      move().click();
+      await waitFor(() => game.d.body.dataset.phase === 'complete');
+      assert.deepEqual(game.observations.map(stage => stage.labels), [[40, 10], [40, 10, 50]]);
+      assert.equal(game.d.querySelectorAll('#left-grid .obj').length, 100);
+      assert(!game.d.querySelector('.quantity-annotation-sequence, .quantity-annotations'));
+      assert.deepEqual(game.errors, []);
+    } finally { game.close(); }
+  }
+
   for (const [quest, a, b, amount, theme, reduced] of [
     ['addition', 20, 5, 5, 'cars', false],
     ['addition', 99, 1, 1, 'cars', false],
     ['cancellation', 10, 3, 3, 'cars', false],
-    ['cancellation', 100, 20, 10, 'cars', false],
+    ['cancellation', 100, 20, 1, 'cars', false],
+    ['addition', 90, 10, 10, 'cars', true],
+    ['cancellation', 100, 20, 10, 'cars', true],
     ['addition', 3, 2, 2, 'cars', true],
     ['cancellation', 5, 2, 2, 'mermaids', true]
   ]) {
@@ -193,19 +279,22 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
       assert(!game.d.querySelector('.quantity-annotations'));
     });
   }
-  for (const [quest, a, answer, states] of [
-    ['addition', 3, '5', ['parts', 'complete']],
-    ['cancellation', 5, '3', ['whole', 'complete']]
+  for (const [quest, a, b, answer, states] of [
+    ['addition', 3, 2, '5', ['parts', 'complete']],
+    ['cancellation', 5, 2, '3', ['whole', 'complete']],
+    ['addition', 90, 10, '100', ['parts', 'complete', 'parts', 'complete']],
+    ['cancellation', 100, 20, '80', ['whole', 'complete', 'whole', 'complete']]
   ]) {
-    const game = boot(quest, a, 2, 'cars');
+    const game = boot(quest, a, b, 'cars');
     try {
       await waitFor(() => !game.d.querySelector('#eq-q').disabled);
       game.d.querySelector('#eq-q').click();
-      game.d.querySelector(`.keypad-key[data-digit="${answer}"]`).click();
+      for (const digit of answer) game.d.querySelector(`.keypad-key[data-digit="${digit}"]`).click();
       game.d.querySelector('.keypad-key[data-digit="ok"]').click();
       await waitFor(() => game.d.body.dataset.phase === 'complete');
-      assert.deepEqual(game.observations.map(stage => stage.state), states);
-      assert(!game.d.querySelector('.quantity-annotations'));
+      assert.deepEqual(game.observations.slice(0, states.length).map(stage => stage.state), states);
+      assert.equal(game.waits.length, 0, 'auto does not use the normal reading hold');
+      assert(!game.d.querySelector('.quantity-annotation-sequence, .quantity-annotations'));
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }

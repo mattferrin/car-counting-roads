@@ -63,12 +63,15 @@
 
   // One layer and the same label nodes survive a reveal. The grid scopes
   // ID lookup because cancellation sides reuse numeric IDs.
-  function show(event, initial, grid) {
+  function show(event, initial, grid, options) {
     var doc = grid.ownerDocument;
     var layer = doc.createElement('div');
     layer.className = 'quantity-annotations';
     layer.setAttribute('aria-hidden', 'true');
     var parts = event.parts.map(function (part) { return createMark(doc, part, 'part'); });
+    var opened = options && options.opened;
+    var spanning = parts.find(function (part) { return opened && part.quantity.eventId === opened; });
+    if (spanning) spanning.cue.className = 'quantity-annotation-member-bracket';
     var whole = createMark(doc, event.whole, 'whole');
     var shown = { parts: false, whole: false };
     var frame = null;
@@ -89,6 +92,11 @@
       if ((shown.whole && !wholeBox) || boxes.some(function (box, i) {
         return !box || boxes.slice(0, i).some(function (other) { return intersects(box, other); });
       })) return false;
+      if (shown.parts && spanning) {
+        var memberBox = boxes[parts.indexOf(spanning)];
+        var members = new Set(spanning.quantity.ids.map(function (id) { return byId.get(String(id)); }));
+        if (objects.some(function (node) { return !members.has(node) && intersects(memberBox, rects.get(node)); })) return false;
+      }
 
       // Siblings must remain distinct. The whole intentionally spans them.
       var obstacles = Array.from(rects.values()).concat(headings.map(textRect), controls.map(function (node) {
@@ -123,7 +131,10 @@
       }
       var origin = grid.getBoundingClientRect();
       boxes.forEach(function (box, i) {
-        place(parts[i].cue, box, origin);
+        var cueBox = parts[i] === spanning
+          ? { left: box.left + 3, right: box.right - 3, top: box.top, bottom: box.bottom + 1 }
+          : box;
+        place(parts[i].cue, cueBox, origin);
         place(parts[i].label, labels[i], origin);
       });
       if (wholeBox) {
@@ -146,6 +157,7 @@
       if (!draw()) {
         // Use more of the lower margin only when the normal lane
         // cannot fit the labels. Object positions stay fixed.
+        if (options && options.host) { shown[kind] = false; return false; }
         var hadRoom = layer.hasAttribute('data-extra-room');
         layer.dataset.extraRoom = '';
         if (hadRoom || !draw()) {
@@ -177,15 +189,85 @@
       layer.remove();
     }
 
-    grid.appendChild(layer);
+    (options && options.host || grid).appendChild(layer);
     if (!reveal(initial)) { remove(); return null; }
     return { layer: layer, reveal: reveal, follow: follow, remove: remove };
   }
 
+  // The first bond follows the real motion. Subsequent bonds read the
+  // same settled objects. The host owns one reservation for the move.
+  function sequence(events, grid) {
+    var render = this.show;
+    var host = null, view = null;
+    if (events.length > 1) {
+      host = grid.ownerDocument.createElement('div');
+      host.className = 'quantity-annotation-sequence';
+      grid.appendChild(host);
+    }
+
+    function showStep(index, opened) {
+      if (host && !host.isConnected) return false;
+      var event = events[index];
+      var first = event.direction === 'compose' ? 'parts' : 'whole';
+      view = render(event, first, grid, { host: host, opened: opened });
+      return !!view;
+    }
+
+    function completeStep(index) {
+      return view && view.reveal(events[index].direction === 'compose' ? 'whole' : 'parts');
+    }
+
+    function remove() {
+      if (view) view.remove();
+      if (host) host.remove();
+    }
+
+    function begin() {
+      if (showStep(0)) return view.layer;
+      remove();
+      return null;
+    }
+
+    function follow() {
+      if (view) view.follow();
+    }
+
+    function clearOfFooter() {
+      if (!host) return false;
+      // Keep the board visible for both bonds, without scrolling farther
+      // to expose the narration below it. The game handles that afterward.
+      var footer = grid.ownerDocument.querySelector('.quest-footer');
+      var footerRect = footer && footer.getBoundingClientRect();
+      if (footerRect && footerRect.height) {
+        var overlap = grid.parentElement.getBoundingClientRect().bottom - footerRect.top + 8;
+        if (overlap > 0) root.scrollTo(0, root.scrollY + overlap);
+      }
+      return true;
+    }
+
+    async function finish(wait, auto, holdFinal, separated) {
+      if (!completeStep(0)) { remove(); return false; }
+      for (var i = 1; i < events.length; i++) {
+        await wait(readingMs(auto));
+        if (!view.layer.isConnected) { remove(); return false; }
+        view.remove();
+        if (!showStep(i, separated ? events[i - 1].id : null) || !completeStep(i)) {
+          remove();
+          return false;
+        }
+      }
+      if (holdFinal) await wait(readingMs(auto));
+      return view.layer.isConnected;
+    }
+
+    return { begin: begin, follow: follow, finish: finish, remove: remove, clearOfFooter: clearOfFooter };
+  }
+
   function clear(doc) {
-    doc.querySelectorAll('.quantity-annotations').forEach(function (layer) { layer.remove(); });
+    doc.querySelectorAll('.quantity-annotation-sequence, .quantity-annotations')
+      .forEach(function (layer) { layer.remove(); });
   }
 
   root.addEventListener('pagehide', function () { clear(root.document); });
-  root.QuantityAnnotations = { show: show, clear: clear, previewMs: previewMs, readingMs: readingMs };
+  root.QuantityAnnotations = { show: show, sequence: sequence, clear: clear, previewMs: previewMs, readingMs: readingMs };
 })(window);

@@ -49,9 +49,7 @@
       });
   }
 
-  // The current choreography stages one contiguous stationary quantity
-  // and one moving quantity. Cascades and mixed partitions wait for
-  // choreography that can present them faithfully.
+  // The physical beat stages one stationary quantity and one moving quantity.
   function singleRelationship(events, movingIds) {
     if (events.length !== 1 || events[0].parts.length !== 2 || !movingIds.length) return null;
     var event = events[0];
@@ -61,5 +59,16 @@
     }) ? event : null;
   }
 
-  return { additionEvents: additionEvents, cancellationEvents: cancellationEvents, singleRelationship: singleRelationship };
+  function relationshipSequence(events, movingIds) {
+    if (events.length > 2 || !singleRelationship(events.slice(0, 1), movingIds)) return [];
+    if (events.length === 2) {
+      var child = events[0], parent = events[1];
+      if (parent.size <= child.size || parent.direction !== child.direction || parent.parts.length !== 2 ||
+          !parent.parts.some(function (part) { return part.eventId === child.id; })) return [];
+    }
+    return events;
+  }
+
+  return { additionEvents: additionEvents, cancellationEvents: cancellationEvents,
+    singleRelationship: singleRelationship, relationshipSequence: relationshipSequence };
 });

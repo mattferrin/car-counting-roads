@@ -34,6 +34,8 @@ function verifyPair(a, b, size, offered, cancellationRight = b) {
   const outgoing = CL.removingIds(cancel, 0);
   const compose = Q.singleRelationship(Q.additionEvents(add, 0), moving);
   const decompose = Q.singleRelationship(Q.cancellationEvents(cancel, 0, 'left'), outgoing.left);
+  assert.deepEqual(Q.relationshipSequence(Q.additionEvents(add, 0), moving), [compose]);
+  assert.deepEqual(Q.relationshipSequence(Q.cancellationEvents(cancel, 0, 'left'), outgoing.left), [decompose]);
   assert.equal(compose.direction, 'compose');
   assert.equal(decompose.direction, 'decompose');
   assert.deepEqual(relationship(compose), relationship(decompose));
@@ -62,6 +64,33 @@ const cascade = firstAddition(99, 1, 1);
 const nested = Q.additionEvents(cascade, 0);
 assert.deepEqual(nested.map(e => e.size), [5, 10, 50, 100]);
 assert.equal(Q.singleRelationship(nested, AL.movingIds(cascade, 0)), null);
-const reverseCascade = firstCancellation(100, 10, 10);
-assert.deepEqual(Q.cancellationEvents(reverseCascade, 0, 'left').map(e => e.size), [50, 100]);
+assert.deepEqual(Q.relationshipSequence(nested, AL.movingIds(cascade, 0)), []);
+
+const offered = (moves, left, right) => moves.selectMoves({ left, right, sourceSide: 'right' }, { maxChoices: 4 })
+  .offered.some(move => move.k === 10);
+assert(offered(AM, 90, 10));
+assert(!offered(SM, 100, 10));
+assert(offered(SM, 100, 20));
+const addTen = firstAddition(90, 10, 10);
+const removeTen = firstCancellation(100, 20, 10);
+const movingTen = AL.movingIds(addTen, 0);
+const removedTens = CL.removingIds(removeTen, 0);
+const composed = Q.relationshipSequence(Q.additionEvents(addTen, 0), movingTen);
+const decomposed = Q.relationshipSequence(Q.cancellationEvents(removeTen, 0, 'left'), removedTens.left);
+assert.deepEqual(movingTen, removedTens.left);
+assert.deepEqual(removedTens.right, Array.from({ length: 10 }, (_, i) => i + 10));
+assert.deepEqual(composed.map(event => [event.size, ...event.parts.map(part => part.value)]), [[50, 40, 10], [100, 50, 50]]);
+assert.deepEqual(decomposed, composed.map(event => ({ ...event, direction: 'decompose' })));
+assert.deepEqual(decomposed, Q.cancellationEvents(firstCancellation(100, 10, 10), 0, 'left'));
+for (const events of [composed, decomposed]) {
+  const [child, parent] = events;
+  const linked = parent.parts.find(part => part.eventId === child.id);
+  assert.deepEqual(linked.ids, child.whole.ids);
+  assert.deepEqual(child.parts.find(part => part.value === 10).ids, movingTen);
+  assert(movingTen.every(id => linked.ids.includes(id)));
+  assert.equal(new Set(parent.parts.flatMap(part => part.ids)).size, 100);
+  const disconnected = [{ ...parent, parts: parent.parts.map(({ eventId, ...part }) => part) }];
+  assert.deepEqual(Q.relationshipSequence([child, ...disconnected], movingTen), []);
+}
+assert.deepEqual(Q.cancellationEvents(removeTen, 0, 'right'), []);
 console.log('Quest grouping: offered five/fifty moves, inverse identity, prepared groups and cascades verified.');

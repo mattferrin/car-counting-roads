@@ -2131,10 +2131,6 @@
     warmClips();
     if (btn) btn.setAttribute('data-flight-target','');
     setPhase('moving');
-    // Tall problem: the caption may be sitting behind the fixed footer
-    // — scroll it clear NOW, before any flight geometry is captured,
-    // so the words stay readable through the move.
-    ensureCaptionClear();
     // One master visual timeline, from the per-variant phase table:
     // anticipate (signal + exact-set highlight + destination cue,
     // concurrent) -> travel (full-size flight, counts rolling with
@@ -2188,6 +2184,7 @@
     var quantities = window.QuantityAnnotations;
     try {
       if (P === MOVE_PHASES.reduced) {
+        ensureCaptionClear();
         // Instant swap to the final state: no signal, no ring, no
         // flight, no roll, no burst/shake/sparkles. The picked
         // objects are lifted into their meeting arrangement at once
@@ -2223,15 +2220,15 @@
         var openBands = decompSizes.length ? openingBandsFor(leftGrid, leftPicked, decompSizes) : [];
         var groups = openBands.length ? pickedGroupsFor(leftPicked) : null;
         var offset = groups && separationOffsetFor({ sizes: decompSizes, picked: groups.picked, occupied: groups.occupied });
-        var relationship = null;
         if (!superHidden && offset && quantities && window.QuestGrouping) {
           var outgoing = CancellationLayout.removingIds(solution, stepIndex).left;
-          relationship = QuestGrouping.singleRelationship(QuestGrouping.cancellationEvents(solution, stepIndex, 'left'), outgoing);
-          if (relationship && decompSizes.indexOf(relationship.size) >= 0) {
-            annotation = quantities.show(relationship, 'whole', leftGrid);
+          var events = QuestGrouping.relationshipSequence(QuestGrouping.cancellationEvents(solution, stepIndex, 'left'), outgoing);
+          if (events.length && decompSizes.indexOf(events[0].size) >= 0) {
+            annotation = quantities.sequence(events, leftGrid);
           }
         }
-        if (annotation) await sleep(quantities.previewMs(auto));
+        if (!annotation || !annotation.clearOfFooter()) ensureCaptionClear();
+        if (annotation && annotation.begin()) await sleep(quantities.previewMs(auto));
         picked.forEach(function (n) { n.classList.add('speaking'); });
         nextChip.classList.add('speaking');
         // Anticipation beat, concurrent: one travelling pulse (never
@@ -2272,9 +2269,7 @@
           if (separated && annotation) annotation.follow();
           await sleep(holdMs);
           if (separated) clearSeparationTransition(leftPicked);
-          if (separated && annotation && annotation.reveal('parts')) {
-            await sleep(quantities.readingMs(auto));
-          }
+          if (separated && annotation) await annotation.finish(sleep, auto, true, true);
         }
         if (annotation) annotation.remove();
         var leftWrap = liftObjects(leftGrid, amount);

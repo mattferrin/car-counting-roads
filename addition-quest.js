@@ -1993,10 +1993,6 @@
     if (btn) btn.setAttribute('data-flight-target','');
     if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     setPhase('moving');
-    // Tall problem: the caption may be sitting behind the fixed footer
-    // — scroll it clear NOW, before any flight geometry is captured,
-    // so the words stay readable through the move.
-    ensureCaptionClear();
     // One timeline per variant (DECISION.md): the reduced-motion
     // variant is a distinct no-motion timeline, selected here at
     // construction — not a speed-up.
@@ -2030,8 +2026,6 @@
     var fifty = amount % 10 === 0 && amount % 100 !== 0 &&
       Math.floor(nextState[dstSide] / 10) % 5 === 0 && Math.floor(nextState[dstSide] / 10) % 10 !== 0 && nextState[dstSide] > 0;
     var hundred = amount % 10 === 0 && amount % 100 !== 0 && Math.floor(nextState[dstSide] / 10) % 10 === 0 && nextState[dstSide] > 0;
-    var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
-    var targetRect = destSlotsRect(dstGrid, nextPlan[dstSide], moving);
     // The composition this move performs (one shared definition for
     // five, ten, fifty and hundred): the genuine boundary event, or
     // the legacy flags when Grouping did not load. isComposition is
@@ -2043,34 +2037,6 @@
     var compSizes = compositionSizes(prevState[dstSide], nextState[dstSide], amount,
       { regroup: regroup, hundred: hundred, fifty: fifty, halfTen: halfTen });
     var isComposition = compSizes.length > 0;
-    // The staging arrangement: the flight ends there, not on the
-    // final slots, so the pause holds a recognisable pre-fusion
-    // arrangement and the fuse has real movement left to do. Falls
-    // back to the regroup slot (overflow ten) or the final slots.
-    var staging = null;
-    if (isComposition) {
-      var dstRect0 = dstGrid.getBoundingClientRect();
-      var cellW0 = dstGrid.clientWidth / 10;
-      var rowH0 = rowHeightFor(dstGrid);
-      var movingSet = {};
-      moving.forEach(function (id) { movingSet[id] = true; });
-      var movingSlots = [], occupied = [];
-      nextPlan[dstSide].forEach(function (p) {
-        if (movingSet[p.id]) movingSlots.push({ x: p.x, y: p.y });
-        else occupied.push(p.x + ',' + p.y);
-      });
-      staging = stagingRectFor({
-        gridLeft: dstRect0.left, gridTop: dstRect0.top, cellW: cellW0, rowH: rowH0,
-        rows: Math.floor(solution.total / 10) + 1, slotDy: SLOT_DY,
-        prevDst: prevState[dstSide], amount: amount, sizes: compSizes,
-        movingSlots: movingSlots, occupied: occupied
-      });
-    }
-    // On a regroup move the completing one arrives AS a one: its flight
-    // ends in the next free ones square, so the ten ones group in the
-    // ones row during the hold and compose into a ten only then.
-    // A staged composition ends on its staging arrangement instead.
-    var flightRect = staging ? staging : (regroup ? onesSlotRect(dstGrid) : targetRect);
     var glow = glowClassFor(amount);
     var ring = null;
     var roll = null;
@@ -2082,9 +2048,47 @@
     // place for a beat (the telegraph), then fly over. The counting
     // afterwards still names the new totals, tens then ones.
     try {
-      var relationship = null;
-      if (!rm && !superHidden && staging && quantities && window.QuestGrouping) {
-        relationship = QuestGrouping.singleRelationship(QuestGrouping.additionEvents(solution, stepIndex), moving);
+      var events = [];
+      if (!rm && !superHidden && isComposition && quantities && window.QuestGrouping) {
+        events = QuestGrouping.relationshipSequence(QuestGrouping.additionEvents(solution, stepIndex), moving);
+        if (events.length) annotation = quantities.sequence(events, dstGrid);
+      }
+      // Reserve the annotation lane before clearing the footer and
+      // capturing flight geometry. The lane stays through both bonds.
+      if (!annotation || !annotation.clearOfFooter()) ensureCaptionClear();
+      var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
+      var targetRect = destSlotsRect(dstGrid, nextPlan[dstSide], moving);
+      // The staging arrangement: the flight ends there, not on the
+      // final slots, so the pause holds a recognisable pre-fusion
+      // arrangement and the fuse has real movement left to do. Falls
+      // back to the regroup slot (overflow ten) or the final slots.
+      var staging = null;
+      if (isComposition) {
+        var dstRect0 = dstGrid.getBoundingClientRect();
+        var cellW0 = dstGrid.clientWidth / 10;
+        var rowH0 = rowHeightFor(dstGrid);
+        var movingSet = {};
+        moving.forEach(function (id) { movingSet[id] = true; });
+        var movingSlots = [], occupied = [];
+        nextPlan[dstSide].forEach(function (p) {
+          if (movingSet[p.id]) movingSlots.push({ x: p.x, y: p.y });
+          else occupied.push(p.x + ',' + p.y);
+        });
+        staging = stagingRectFor({
+          gridLeft: dstRect0.left, gridTop: dstRect0.top, cellW: cellW0, rowH: rowH0,
+          rows: Math.floor(solution.total / 10) + 1, slotDy: SLOT_DY,
+          prevDst: prevState[dstSide], amount: amount, sizes: compSizes,
+          movingSlots: movingSlots, occupied: occupied
+        });
+      }
+      // On a regroup move the completing one arrives AS a one: its flight
+      // ends in the next free ones square, so the ten ones group in the
+      // ones row during the hold and compose into a ten only then.
+      // A staged composition ends on its staging arrangement instead.
+      var flightRect = staging ? staging : (regroup ? onesSlotRect(dstGrid) : targetRect);
+      if (!staging && annotation) {
+        annotation.remove();
+        annotation = null;
       }
       var srcById = new Map($all('.obj', srcGrid).map(function (n) { return [Number(n.dataset.id), n]; }));
       moving.forEach(function (id) { var n = srcById.get(id); if (n) n.classList.add('speaking'); });
@@ -2205,14 +2209,14 @@
         // fused objects after this FLIP. (A zero hold — the
         // reduced-motion variant — skips the sleep entirely, so the
         // swap stays synchronous.)
-        if (relationship) annotation = quantities.show(relationship, 'parts', dstGrid);
-        if (annotation) {
-          annotation.layer.dataset.staging = '';
+        var annotationLayer = annotation && annotation.begin();
+        if (annotationLayer) {
+          annotationLayer.dataset.staging = '';
           if (ring) ring.hidden = true;
         }
-        var pause = annotation ? Math.max(variant.regroupHold, quantities.previewMs(auto)) : variant.regroupHold;
+        var pause = annotationLayer ? Math.max(variant.regroupHold, quantities.previewMs(auto)) : variant.regroupHold;
         if (pause > 0) await sleep(pause);
-        if (annotation) delete annotation.layer.dataset.staging;
+        if (annotationLayer) delete annotationLayer.dataset.staging;
         renderSide('left', st.left, true); renderSide('right', st.right, true);
         if (compSizes.indexOf(100) !== -1) emphasizeHundredsDigit(dstSide);
         else if (compSizes.indexOf(10) !== -1 || compSizes.indexOf(50) !== -1) emphasizeTensDigit(dstSide);
@@ -2236,9 +2240,11 @@
             E.isSolved(st, solution) ? 1600 : 450);
           popSound();
         }
-        if (annotation && !annotation.reveal('whole')) {
-          annotation.remove();
-          annotation = null;
+        if (annotation) {
+          // Let the final nested bond read before narration or the
+          // solved banner can move the board.
+          var holdFinal = auto || events.length > 1;
+          if (!await annotation.finish(sleep, auto, holdFinal, false)) annotation = null;
         }
       } else {
         if (!rm) {
@@ -2271,12 +2277,7 @@
         await layoutPools(!rm, undefined, variant.settle);
       }
       if (ring) { ring.remove(); ring = null; }
-      // Automatic play has no child-controlled next tap. In normal
-      // play the result stays on the board without locking the controls.
-      if (annotation && auto) {
-        await sleep(quantities.readingMs(auto));
-        annotation.remove();
-      }
+      if (annotation && auto) annotation.remove();
       renderMoved();
       // The history records the exact sequence played, in order —
       // child, auto and demo moves alike, never a canonical path.

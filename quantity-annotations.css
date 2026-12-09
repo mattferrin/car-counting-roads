@@ -1,8 +1,12 @@
-.quantity-annotations {
+.quantity-annotations,
+.quantity-annotation-sequence {
   position: absolute;
   inset: 0;
   z-index: 6;
   pointer-events: none;
+}
+
+.quantity-annotations {
   --quantity-mark: #344d69;
   --quantity-paper: #f5f9fc;
 }
@@ -39,21 +43,26 @@ body[data-theme="mermaids"] .quantity-annotations {
   padding-bottom: 36px;
 }
 
-.side:has(.quantity-annotations[data-extra-room]) {
+.side:has(.quantity-annotations[data-extra-room], .quantity-annotation-sequence) {
   padding-bottom: 48px;
 }
 
 /* Keep the existing place caption clear of a callout above the first row. */
-.side:has(.quantity-annotations) .caption {
+.side:has(.quantity-annotations, .quantity-annotation-sequence) .caption {
   transform: translateY(-8px);
 }
 
-.quantity-annotation-bracket {
+.quantity-annotation-bracket,
+.quantity-annotation-member-bracket {
   position: absolute;
   box-sizing: border-box;
   border: 1px solid var(--quantity-mark);
   border-top: 0;
   border-radius: 0 0 5px 5px;
+}
+
+.quantity-annotation-member-bracket {
+  border-style: dashed;
 }
 
 .quantity-annotation-label {
