@@ -24,6 +24,29 @@
     };
   }
 
+  // The test URL controls only the reward draw. A qualifying win is still required.
+  var testReward = /\/test\//.test(root.location.pathname) &&
+    new URLSearchParams(root.location.search).get('powerReward');
+
+  function earnsAdventure() {
+    return testReward === '1' || testReward !== '0' && Math.random() < 0.25;
+  }
+
+  function freshProblem(operation, previous) {
+    var add = operation === 'addition';
+    var candidates = [];
+    var prevBase = add ? Math.max(previous.a, previous.b) : previous.a;
+    var prevOperand = add ? Math.min(previous.a, previous.b) : previous.b;
+    for (var base = 10; base <= 50; base++) {
+      for (var operand = 1; operand <= 9; operand++) {
+        if (base === prevBase && operand === prevOperand) continue;
+        if (plan(operation, base, operand)) candidates.push({ a: base, b: operand });
+      }
+    }
+    var problem = candidates[Math.floor(Math.random() * candidates.length)];
+    return add && Math.random() < 0.5 ? { a: problem.b, b: problem.a } : problem;
+  }
+
   function hasRegrouping(operation, a, b) {
     return operation === 'addition' ? a % 10 + b % 10 >= 10 : a % 10 < b % 10;
   }
@@ -35,17 +58,35 @@
     panel.hidden = true;
     panel.innerHTML = '<div class="power-ten-title"><h2>⚡ Power of Ten</h2><button type="button" data-power-exit aria-label="Exit Power of Ten">×</button></div>' +
       '<output class="power-ten-question" aria-live="polite"></output><div class="power-ten-choices"></div>';
-    var entry = doc.createElement('button');
-    entry.type = 'button';
-    entry.className = 'power-ten-entry';
-    entry.textContent = '⚡ Power of Ten';
-    entry.hidden = true;
-    entry.addEventListener('click', function () { hooks.start(); });
-    row.after(panel, entry);
+    row.after(panel);
+
+    var invitation = doc.createElement('dialog');
+    invitation.className = 'power-ten-invitation';
+    invitation.setAttribute('aria-label', 'Power of Ten adventure');
+    invitation.innerHTML = '<button type="button" data-power-dismiss aria-label="Dismiss adventure">×</button>' +
+      '<button type="button" data-power-play><span aria-hidden="true">▶</span>⚡ Power of Ten</button>';
+    doc.body.appendChild(invitation);
+    var play = invitation.querySelector('[data-power-play]');
+    var chestParent = hooks.chest.parentNode;
+
+    function closeInvitation() {
+      if (!invitation.open) return;
+      if (invitation.close) invitation.close();
+      else invitation.removeAttribute('open');
+      chestParent.appendChild(hooks.chest);
+    }
+
+    play.addEventListener('click', function () {
+      if (!invitation.open) return;
+      closeInvitation();
+      hooks.start();
+    });
+    invitation.querySelector('[data-power-dismiss]').addEventListener('click', hooks.exit);
+    invitation.addEventListener('cancel', function (event) { event.preventDefault(); hooks.exit(); });
     panel.querySelector('[data-power-exit]').addEventListener('click', hooks.exit);
     var expression = panel.querySelector('output');
     var choices = panel.querySelector('.power-ten-choices');
-    var challenge, stage, playing, offering, observed, assisted;
+    var challenge, stage, playing, observed, assisted, returnTimer;
     var exitButton = panel.querySelector('[data-power-exit]');
 
     function clearCues() {
@@ -92,7 +133,7 @@
           await hooks.move(button, challenge.remainder);
           expression.textContent = hooks.answer() + ' ✓';
           choices.replaceChildren();
-          if (!exitButton.disabled) exitButton.focus();
+          returnTimer = root.setTimeout(hooks.complete, hooks.reducedMotion() ? 0 : 800);
         } else {
           stage++;
           displayQuestion();
@@ -120,42 +161,30 @@
     }
 
     function record(a, b, correct) {
-      if (observed || assisted || challenge) return;
+      if (observed || assisted || challenge) return false;
       observed = true;
       var kind = hasRegrouping(operation, a, b) ? 'regrouping' : 'other';
       save(kind, observations(kind).concat(correct).slice(-3));
-    }
-
-    function offer() {
-      if (challenge || offering) return false;
-      var recent = observations('regrouping');
-      if (recent.length < 3 || recent.filter(function (correct) { return !correct; }).length < 2 ||
-          !save('regrouping', [])) return false;
-      offering = true;
-      panel.hidden = false;
-      entry.hidden = true;
-      exitButton.disabled = false;
-      row.hidden = true;
-      expression.textContent = 'Try a challenge?';
-      var yes = doc.createElement('button');
-      yes.type = 'button';
-      yes.textContent = 'Try it';
-      yes.addEventListener('click', function () { hooks.start(true); });
-      choices.replaceChildren(yes);
-      yes.focus();
       return true;
     }
 
     return {
-      sync: function (canStart, busy) {
-        panel.hidden = !challenge && !offering;
+      sync: function (busy) {
+        panel.hidden = !challenge;
         exitButton.disabled = busy;
-        entry.hidden = !canStart || !!challenge || offering;
-        row.hidden = !!challenge || offering;
+        row.hidden = !!challenge;
+        doc.body.classList.toggle('power-ten-playing', !!challenge);
       },
       active: function () { return !!challenge; },
       record: record,
-      offer: offer,
+      invite: function () {
+        if (challenge || invitation.open) return;
+        invitation.prepend(hooks.chest);
+        if (invitation.showModal) invitation.showModal();
+        else invitation.setAttribute('open', '');
+        hooks.reward();
+        play.focus();
+      },
       assist: function () { assisted = true; },
       start: function (spec) {
         challenge = spec;
@@ -165,7 +194,9 @@
       },
       clear: function () {
         challenge = null;
-        offering = observed = assisted = false;
+        observed = assisted = false;
+        closeInvitation();
+        root.clearTimeout(returnTimer);
         clearCues();
       },
       refresh: function () {
@@ -190,5 +221,5 @@
     };
   }
 
-  root.PowerOfTen = { plan: plan, create: create };
+  root.PowerOfTen = { plan: plan, create: create, freshProblem: freshProblem, earnsAdventure: earnsAdventure };
 })(window);

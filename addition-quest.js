@@ -93,7 +93,7 @@
    * close-number gate for addition — transfer IS the addition
    * strategy on every problem shape. */
   var STRATEGIC_ENABLED = true;
-  var powerTen;
+  var powerTen, powerFollowUp;
   var strategicMode = false; // decided once per problem in newProblem, never flips mid-problem
   var originalS = 0; // source value at problem start — the denominator for value-remaining prediction
   var strategicOffers = []; // current offered moves, derived from the current state
@@ -1098,14 +1098,14 @@
   }
 
   function updateChoiceState() {
-    $all('.level-pill, .test-problem').forEach(function (b) { b.disabled = animating || !clipsReady || keypadOpen; });
+    $all('.level-pill, .test-problem').forEach(function (b) { b.disabled = animating || !clipsReady || keypadOpen || !!(powerTen && powerTen.active()); });
     if (themeControl) themeControl.refresh();
     if (newMysteryBtn) newMysteryBtn.disabled = animating || !solved;
     // Choice buttons are the ONLY move trigger: locked while a move is
     // in flight or the problem is solved, and they nudge on the first
     // move only. They also stay locked while the keypad is open or
     // the remaining moves are playing themselves.
-    if (powerTen) powerTen.sync(canStartPowerOfTen(), animating);
+    if (powerTen) powerTen.sync(animating);
     $all('.choice-btn').forEach(function (b) {
       b.disabled = animating || solved || !clipsReady || keypadOpen || autoCompleting || superHidden;
     });
@@ -2533,8 +2533,8 @@
     var guess = P.parseGuess(keypadValue);
     if (guess == null) return;
     var correct = P.isCorrect(guess, solution.answer);
-    if (powerTen && !superMode && stepIndex === 0) powerTen.record(solution.a, solution.b, correct);
-    if (correct) onCorrectGuess(guess);
+    var independent = powerTen && !superMode && stepIndex === 0 && powerTen.record(solution.a, solution.b, correct);
+    if (correct) onCorrectGuess(guess, independent && !powerFollowUp && PowerOfTen.earnsAdventure());
     else onWrongGuess(guess);
   }
 
@@ -2642,9 +2642,10 @@
     guessCheerEl.classList.remove('show');
   }
 
-  async function onCorrectGuess(value) {
+  async function onCorrectGuess(value, awardAdventure) {
     if (evaluatingGuess) return;
     evaluatingGuess = true;
+    var winningProblem = solution;
     var totalMoves = solution.moves.length;
     var remaining, proportion;
     if (strategicMode) {
@@ -2701,6 +2702,7 @@
     } finally {
       evaluatingGuess = false;
     }
+    if (awardAdventure && solution === winningProblem && solved && phase === 'complete') powerTen.invite();
   }
 
   function onWrongGuess(value) {
@@ -3067,9 +3069,10 @@
     }
   }
 
-  function newProblem(a, b) {
+  function newProblem(a, b, opts) {
     if (animating) return;
     if (powerTen) powerTen.clear();
+    powerFollowUp = !!(opts && opts.powerFollowUp);
     if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     // A new problem is a clean slate for Super Mystery too.
     superMode = false;
@@ -3154,25 +3157,18 @@
     if (chosenMode === 'super') applySuperToCurrentProblem();
   }
 
-  function canStartPowerOfTen() {
-    return /\/test\//.test(location.pathname) && profile.mentalAnswer &&
-      !!solution && !animating && clipsReady && !keypadOpen && !superHidden &&
-      (!modePickerEl || modePickerEl.hidden);
-  }
-
-  function startPowerOfTen(fromOffer) {
-    if (!fromOffer && !canStartPowerOfTen()) return;
-    var a = solution.a, b = solution.b;
-    var spec = PowerOfTen.plan('addition', a, b);
-    if (!spec) {
-      a = 38; b = 7;
-      spec = PowerOfTen.plan('addition', a, b);
-    }
+  function startPowerOfTen() {
+    var next = PowerOfTen.freshProblem('addition', solution);
     chosenMode = 'normal';
-    newProblem(a, b);
-    powerTen.start(spec);
+    newProblem(next.a, next.b);
+    powerTen.start(PowerOfTen.plan('addition', next.a, next.b));
     setCaption([]);
     updateChoiceState();
+  }
+
+  function finishPowerOfTen() {
+    var next = PowerOfTen.freshProblem('addition', solution);
+    newProblem(next.a, next.b, { powerFollowUp: true });
   }
 
   function powerOfTenCues(spec, stage) {
@@ -3310,10 +3306,14 @@
      * behaviour exactly. */
     profileName = (typeof window.__questProfile === 'string' && window.__questProfile) || 'default';
     if (window.QuestProfiles && window.QuestProfiles.getProfile) profile = window.QuestProfiles.getProfile(profileName);
-    if (window.PowerOfTen && window.QuestProfiles && choiceRowEl && profile.mentalAnswer) {
+    if (window.PowerOfTen && window.QuestProfiles && choiceRowEl && superChestEl && profile.mentalAnswer) {
       var scope = QuestProfiles.storageKeyFor(location.pathname) + ':' + profileName;
       powerTen = PowerOfTen.create(choiceRowEl, 'addition', {
+        chest: superChestEl,
+        reward: function () { openTreasureChest(); treasureSound(); },
         start: startPowerOfTen,
+        complete: finishPowerOfTen,
+        reducedMotion: reducedMotion,
         exit: function () { if (!animating) newRandomProblem(); },
         move: function (button, amount) { return onChoice(button, { powerAmount: amount }); },
         cues: powerOfTenCues,
@@ -3358,15 +3358,11 @@
     });
     $all('.test-problem').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (animating) return;
+        if (animating || powerTen && powerTen.active()) return;
         newProblem(parseInt(b.dataset.a, 10), parseInt(b.dataset.b, 10));
       });
     });
-    newMysteryBtn.addEventListener('click', function () {
-      if (animating || !solved) return;
-      if (powerTen && chosenMode === 'normal' && powerTen.offer()) return;
-      newRandomProblem();
-    });
+    newMysteryBtn.addEventListener('click', function () { if (!animating && solved) newRandomProblem(); });
     if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () { if (!animating && solved) startSuperMystery(); });
     if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () { if (!animating && solved) { chosenMode = 'normal'; newRandomProblem(); } });
     if (modeNormalBtn) modeNormalBtn.addEventListener('click', function () { chooseMode('normal'); });

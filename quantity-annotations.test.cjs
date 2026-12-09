@@ -7,9 +7,9 @@ function rect(left, top, width, height) {
   return { left, top, width, height, right: left + width, bottom: top + height };
 }
 
-function boot(quest, a, b, theme, reduced = false, path = '/') {
+function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) {
   const dom = new JSDOM(fs.readFileSync(`${quest}-quest.html`, 'utf8'), {
-    url: `https://example.org${path}?a=${a}&b=${b}&theme=${theme}`, runScripts: 'outside-only', pretendToBeVisual: true
+    url: `https://example.org${path}?a=${a}&b=${b}&theme=${theme}&powerReward=${reward}`, runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window;
   const d = w.document;
@@ -427,92 +427,126 @@ function assertHorizontalGrammar(stage) {
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
-  for (const [quest, a, b, theme, dest, final] of [
-    ['addition', 38, 7, 'cars', '#left-grid', 45],
-    ['addition', 7, 38, 'mermaids', '#right-grid', 45],
-    ['cancellation', 42, 7, 'cars', '#left-grid', 35],
-    ['cancellation', 42, 7, 'mermaids', '#left-grid', 35]
-  ]) {
-    const game = boot(quest, a, b, theme, false, '/test/');
+  function operands(d) {
+    const params = new URL(d.URL).searchParams;
+    return ['a', 'b'].map(key => Number(params.get(key)));
+  }
+  function sameProblem(add, first, second) {
+    return first[0] === second[0] && first[1] === second[1] ||
+      add && first[0] === second[1] && first[1] === second[0];
+  }
+  async function guess(game, answer) {
     const { d } = game;
-    const add = quest === 'addition';
-    const grid = d.querySelector(dest);
-    const source = d.querySelector(dest === '#left-grid' ? '#right-grid' : '#left-grid');
+    await waitFor(() => d.querySelector('#eq-q').getAttribute('aria-disabled') === 'false');
+    d.querySelector('#eq-q').click();
+    for (const digit of String(answer)) d.querySelector(`.keypad-key[data-digit="${digit}"]`).click();
+    d.querySelector('.keypad-key[data-digit="ok"]').click();
+    await waitFor(() => d.body.dataset.phase === 'complete');
+  }
+
+  for (const [op, a, b, theme, reduced, action] of [
+    ['addition', 34, 4, 'cars', false, 'complete'],
+    ['cancellation', 44, 3, 'mermaids', false, 'complete'],
+    ['addition', 34, 4, 'mermaids', true, 'complete'],
+    ['cancellation', 44, 3, 'cars', true, 'dismiss'],
+    ['addition', 34, 4, 'cars', false, 'exit'],
+    ['cancellation', 44, 3, 'cars', false, 'ordinary']
+  ]) {
+    const game = boot(op, a, b, theme, reduced, '/test/', action === 'ordinary' ? 0 : 1);
+    const { d, w } = game;
+    const add = op === 'addition';
+    const modal = d.querySelector('.power-ten-invitation');
+    const panel = d.querySelector('.power-ten');
+    const play = modal.querySelector('[data-power-play]');
     const count = grid => grid.querySelectorAll('.obj').length;
     const question = () => d.querySelector('.power-ten-question').textContent;
     const pick = value => [...d.querySelectorAll('.power-ten-choices button')].find(n => n.textContent === String(value)).click();
     try {
-      await waitFor(() => !d.querySelector('.power-ten-entry').hidden);
-      d.querySelector('.power-ten-entry').click();
-      assert(d.querySelector('#choice-row').hidden);
-      assert.equal(question(), add ? '38 + ? = 40' : '42 − ? = 40');
-      assert.equal(grid.querySelectorAll(add ? '.power-ten-slot' : '.obj[data-power-mark="transfer"]').length, 2);
-      const start = count(grid);
-      pick(1);
-      assert(question().includes('?'));
-      assert.equal(game.flightStarts.length, 0);
-      pick(2);
-      assert.equal(question(), '7 − 2 = ?');
-      assert.equal(count(grid), start);
-      const selected = [...source.querySelectorAll('.obj[data-power-mark="transfer"]')].map(n => Number(n.dataset.id));
-      assert.equal(selected.length, 2);
-      pick(5);
-      await waitFor(() => question().includes('? tens'));
-      assert.equal(question(), add ? '3 + 1 = ? tens' : '4 − 1 = ? tens');
-      assert.equal(count(grid), add ? 38 : 40);
-      assert.equal(count(source), add ? 7 : 5);
-      assert.equal(grid.querySelectorAll('.obj[data-power-mark="ten"]').length, add ? 38 : 10);
-      assert.equal(game.flightStarts.length, add ? 0 : 2);
-      pick(add ? 4 : 3);
-      await waitFor(() => d.body.dataset.phase === 'complete' && question() === final + ' ✓');
-      assert.equal(count(grid), final);
-      assert.equal(count(source), 0);
-      assert.equal(game.flightStarts.length, add ? 2 : 4);
-      assert.deepEqual(game.flightStarts.map(f => f.ids.length), add ? [2, 5] : [2, 2, 5, 5]);
-      assert.deepEqual(game.flightStarts[add ? 0 : 1].ids, selected);
-      assert(!d.querySelector('[data-power-mark], .power-ten-slot'));
-      assert.equal(game.w.localStorage.getItem('power-ten:' + quest + ':quest-profile:/test/:default:regrouping'), null);
-      assert.deepEqual(game.errors, []);
-      d.querySelector('[data-power-exit]').click();
-      assert(d.querySelector('.power-ten').hidden);
+      assert(panel.hidden && !modal.open && !d.querySelector('.power-ten-entry'));
       assert(!d.querySelector('#choice-row').hidden);
-      assert(!d.querySelector('.quantity-annotation-rail'));
+      await guess(game, add ? a + b : a - b);
+      if (action === 'ordinary') {
+        assert(!modal.open && panel.hidden && !d.querySelector('#new-mystery').hidden);
+        continue;
+      }
+      await waitFor(() => modal.open);
+      assert.equal(d.body.dataset.phase, 'complete');
+      assert(modal.querySelector('#super-chest.open'));
+      await waitFor(() => d.querySelector('#super-chest').hidden);
+      assert(modal.open && !play.disabled, 'chest timers must leave the invitation tappable');
+      if (action === 'dismiss') {
+        modal.querySelector('[data-power-dismiss]').click();
+        assert(!modal.open && panel.hidden && !d.querySelector('#choice-row').hidden);
+        continue;
+      }
+      play.click();
+      const start = operands(d);
+      play.click();
+      assert.deepEqual(operands(d), start, 'acceptance is single-use');
+      assert(!sameProblem(add, [a, b], start));
+      const spec = w.PowerOfTen.plan(op, ...start);
+      assert(spec);
+      const dest = !add || start[0] > start[1] ? '#left-grid' : '#right-grid';
+      const grid = d.querySelector(dest);
+      const source = d.querySelector(dest === '#left-grid' ? '#right-grid' : '#left-grid');
+      assert(!modal.open && !panel.hidden && d.querySelector('#choice-row').hidden);
+      assert.equal(question(), spec.questions[0].expression);
+      assert.equal(grid.querySelectorAll(add ? '.power-ten-slot' : '.obj[data-power-mark="transfer"]').length,
+        spec.distance);
+      if (action === 'exit') {
+        panel.querySelector('[data-power-exit]').click();
+        assert(panel.hidden && !d.querySelector('[data-power-mark], .power-ten-slot'));
+        continue;
+      }
+      const initialCount = count(grid);
+      const before = game.flightStarts.length;
+      pick(spec.distance + 1);
+      assert.equal(question(), spec.questions[0].expression);
+      assert.equal(game.flightStarts.length, before);
+      pick(spec.distance);
+      assert.equal(question(), spec.questions[1].expression);
+      assert.equal(count(grid), initialCount);
+      const selected = [...source.querySelectorAll('.obj[data-power-mark="transfer"]')].map(n => Number(n.dataset.id));
+      assert.equal(selected.length, spec.distance);
+      pick(spec.remainder);
+      await waitFor(() => question() === spec.questions[2].expression);
+      assert.equal(count(grid), add ? initialCount : spec.boundary);
+      assert.equal(game.flightStarts.length - before, add || reduced ? 0 : 2);
+      pick(spec.questions[2].answer);
+      await waitFor(() => panel.hidden);
+      const followUp = operands(d);
+      assert(w.PowerOfTen.plan(op, ...followUp), 'the follow-up requires regrouping');
+      assert(!sameProblem(add, start, followUp), 'the follow-up must be different');
+      assert(!modal.open && !d.querySelector('#choice-row').hidden);
       assert(!d.querySelector('[data-power-mark], .power-ten-slot'));
+      if (!reduced) {
+        const flights = game.flightStarts.slice(before);
+        assert.deepEqual(flights.map(f => f.ids.length), add ? [spec.distance, spec.remainder]
+          : [spec.distance, spec.distance, spec.remainder, spec.remainder]);
+        assert.deepEqual(flights[add ? 0 : 1].ids, selected);
+      }
+      await guess(game, add ? followUp[0] + followUp[1] : followUp[0] - followUp[1]);
+      assert(!modal.open, 'the immediate follow-up cannot reward another adventure');
+      d.querySelector('#new-mystery').click();
+      assert(!modal.open && panel.hidden);
+      assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
   {
-    const game = boot('addition', 38, 7, 'cars', false, '/test/');
-    const { d, w } = game;
-    const key = 'power-ten:addition:quest-profile:/test/:default:regrouping';
-    const other = 'power-ten:cancellation:quest-profile:/test/:default:regrouping';
+    const game = boot('addition', 34, 4, 'cars', false, '/test/', 1);
+    const { d } = game;
     try {
-      w.localStorage.setItem(key, '[true,false]');
-      w.localStorage.setItem(other, '[false,false,false]');
-      await waitFor(() => d.querySelector('#eq-q').getAttribute('aria-disabled') === 'false');
-      d.querySelector('#eq-q').click();
-      d.querySelector('.keypad-key[data-digit="1"]').click();
-      d.querySelector('.keypad-key[data-digit="ok"]').click();
-      await waitFor(() => w.localStorage.getItem(key) === '[true,false,false]');
-      assert(d.querySelector('.power-ten').hidden, 'a submission cannot interrupt an active problem');
-      for (const value of [2, 5]) {
-        const button = () => d.querySelector(`.choice-btn[data-choice-k="${value}"]:not([disabled])`);
-        await waitFor(button);
-        button().click();
-      }
-      await waitFor(() => d.body.dataset.phase === 'complete');
-      d.querySelector('#new-mystery').click();
-      assert(!d.querySelector('.power-ten').hidden);
-      assert.equal(d.querySelector('.power-ten-question').textContent, 'Try a challenge?');
-      assert.equal(w.localStorage.getItem(key), '[]', 'another offer needs three fresh eligible observations');
-      assert.equal(w.localStorage.getItem(other), '[false,false,false]', 'operations have independent evidence');
-      d.querySelector('[data-power-exit]').click();
-      assert(d.querySelector('.power-ten').hidden && !d.querySelector('#choice-row').hidden);
-      assert.deepEqual(game.errors, []);
+      const first = () => d.querySelector('.choice-btn[data-choice-k="1"]:not([disabled])');
+      await waitFor(first);
+      first().click();
+      await waitFor(() => d.body.dataset.phase === 'ready');
+      await guess(game, 38);
+      assert(!d.querySelector('.power-ten-invitation').open, 'a guess after a move is assisted');
     } finally { game.close(); }
   }
   {
     const game = boot('cancellation', 12, 7, 'mermaids', false, '/aliya/');
-    try { assert(!game.d.querySelector('.power-ten, .power-ten-entry')); }
+    try { assert(!game.d.querySelector('.power-ten, .power-ten-invitation')); }
     finally { game.close(); }
   }
   console.log('Quantity annotations: real quest wiring, reversible stages, identity conservation and cleanup verified.');

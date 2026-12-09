@@ -1,15 +1,64 @@
-.power-ten-entry {
-  display: block;
-  margin: 4px auto 0;
-  font: inherit;
-  font-weight: 750;
-  color: #492078;
-  background: #f4ebff;
-  border: 1px solid #7750a3;
-  border-radius: 10px;
-  padding: 4px 10px;
+.power-ten[hidden], .choice-row[hidden] { display: none; }
+.power-ten-playing :is(#new-mystery, #normal-mystery, #super-mystery) { display: none; }
+
+.power-ten-invitation {
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  width: min(320px, calc(100vw - 40px));
+  padding: 0 0 70px;
 }
-.power-ten[hidden], .power-ten-entry[hidden], .choice-row[hidden] { display: none; }
+.power-ten-invitation:not([open]) { display: none; }
+.power-ten-invitation::backdrop { background: #191029b8; }
+.power-ten-invitation .super-chest-overlay {
+  position: absolute;
+  top: auto;
+  bottom: 0;
+  width: min(205px, 60vw);
+}
+.power-ten-invitation [data-power-play] {
+  position: relative;
+  z-index: 96;
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 145px;
+  padding: 12px;
+  border: 3px solid #ffdf77;
+  border-radius: 18px;
+  background: linear-gradient(150deg, #672db4, #302067);
+  color: white;
+  box-shadow: 0 0 28px #dca1ff, 0 0 70px #8055e7;
+  font: 850 clamp(22px, 7vw, 30px)/1.1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.power-ten-invitation [data-power-play] span { font-size: 50px; color: #ffdf77; }
+.power-ten-invitation [data-power-dismiss] {
+  position: relative;
+  display: block;
+  margin: 0 0 12px auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #d6c2f0;
+  color: white;
+  background: #302067;
+  font-size: 26px;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .power-ten-invitation[open] [data-power-play] { animation: power-ten-emerge .75s .35s both; }
+  @keyframes power-ten-emerge {
+    from { opacity: 0; transform: translateY(115px) scale(.22); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .power-ten-invitation .super-chest-overlay,
+  .power-ten-invitation .super-chest-overlay svg,
+  .power-ten-invitation .chest-lid { animation: none; transition: none; }
+}
 .power-ten {
   background: #f4ebff;
   color: #492078;
