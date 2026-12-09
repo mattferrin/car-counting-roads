@@ -2,11 +2,12 @@
 .power-ten-playing :is(#new-mystery, #normal-mystery, #super-mystery) { display: none; }
 
 .power-ten-invitation {
+  position: fixed;
   border: 0;
   background: transparent;
   overflow: visible;
   width: min(320px, calc(100vw - 40px));
-  padding: 0 0 70px;
+  padding: 0 0 103px;
 }
 .power-ten-invitation:not([open]) { display: none; }
 .power-ten-invitation::backdrop { background: #191029b8; }
@@ -50,7 +51,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .power-ten-invitation[open] [data-power-play] { animation: power-ten-emerge .75s .35s both; }
   @keyframes power-ten-emerge {
-    from { opacity: 0; transform: translateY(115px) scale(.22); }
+    from { opacity: 0; transform: translateY(150px) scale(.22); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
 }

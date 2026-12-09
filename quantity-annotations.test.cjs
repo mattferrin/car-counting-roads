@@ -431,6 +431,21 @@ function assertHorizontalGrammar(stage) {
     const params = new URL(d.URL).searchParams;
     return ['a', 'b'].map(key => Number(params.get(key)));
   }
+  function assertNoRegrouping(add, [a, b]) {
+    for (const place of [1, 10, 100]) {
+      const x = Math.floor(a / place) % 10;
+      const y = Math.floor(b / place) % 10;
+      assert(add ? x + y < 10 : x >= y, 'ordinary draw regrouped: ' + a + ', ' + b);
+    }
+  }
+  async function solveByMoves(d) {
+    while (d.body.dataset.phase !== 'complete') {
+      const available = () => [...d.querySelectorAll('.choice-btn:not(:disabled)')];
+      await waitFor(() => available().length || d.body.dataset.phase === 'complete');
+      available().at(-1)?.click();
+    }
+  }
+
   function sameProblem(add, first, second) {
     return first[0] === second[0] && first[1] === second[1] ||
       add && first[0] === second[1] && first[1] === second[0];
@@ -449,6 +464,7 @@ function assertHorizontalGrammar(stage) {
     ['cancellation', 44, 3, 'mermaids', false, 'complete'],
     ['addition', 34, 4, 'mermaids', true, 'complete'],
     ['cancellation', 44, 3, 'cars', true, 'dismiss'],
+    ['cancellation', 44, 3, 'mermaids', true, 'complete'],
     ['addition', 34, 4, 'cars', false, 'exit'],
     ['cancellation', 44, 3, 'cars', false, 'ordinary']
   ]) {
@@ -477,6 +493,7 @@ function assertHorizontalGrammar(stage) {
       if (action === 'dismiss') {
         modal.querySelector('[data-power-dismiss]').click();
         assert(!modal.open && panel.hidden && !d.querySelector('#choice-row').hidden);
+        assertNoRegrouping(add, operands(d));
         continue;
       }
       play.click();
@@ -496,6 +513,7 @@ function assertHorizontalGrammar(stage) {
       if (action === 'exit') {
         panel.querySelector('[data-power-exit]').click();
         assert(panel.hidden && !d.querySelector('[data-power-mark], .power-ten-slot'));
+        assertNoRegrouping(add, operands(d));
         continue;
       }
       const initialCount = count(grid);
@@ -511,6 +529,8 @@ function assertHorizontalGrammar(stage) {
       pick(spec.remainder);
       await waitFor(() => question() === spec.questions[2].expression);
       assert.equal(count(grid), add ? initialCount : spec.boundary);
+      assert(!d.querySelector('.static-hold'), 'the next question clears the previous cancellation pair');
+      assert.equal(grid.querySelectorAll('.rowband[data-power-mark="ten"]').length, add ? spec.boundary / 10 : 1);
       assert.equal(game.flightStarts.length - before, add || reduced ? 0 : 2);
       pick(spec.questions[2].answer);
       await waitFor(() => panel.hidden);
@@ -529,6 +549,9 @@ function assertHorizontalGrammar(stage) {
       assert(!modal.open, 'the immediate follow-up cannot reward another adventure');
       d.querySelector('#new-mystery').click();
       assert(!modal.open && panel.hidden);
+      assertNoRegrouping(add, operands(d));
+      await guess(game, add ? operands(d)[0] + operands(d)[1] : operands(d)[0] - operands(d)[1]);
+      assert(modal.open, 'the mixed loop restores eligibility after the follow-up');
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
@@ -541,13 +564,50 @@ function assertHorizontalGrammar(stage) {
       first().click();
       await waitFor(() => d.body.dataset.phase === 'ready');
       await guess(game, 38);
-      assert(!d.querySelector('.power-ten-invitation').open, 'a guess after a move is assisted');
+      assert(d.querySelector('.power-ten-invitation').open, 'success after partial play can earn an adventure');
+      assert.equal(game.w.localStorage.getItem('power-ten:addition:quest-profile:/test/:default:other'), null);
+    } finally { game.close(); }
+  }
+  for (const op of ['addition', 'cancellation']) {
+    const add = op === 'addition';
+    const game = boot(op, 14, 4, 'cars', true, '/test/', null);
+    const { d, w } = game;
+    const stateKey = 'power-ten:' + op + ':quest-profile:/test/:default:reward-remaining';
+    const otherKey = 'power-ten:' + (add ? 'cancellation' : 'addition') + ':quest-profile:/test/:default:reward-remaining';
+    const otherProfile = 'power-ten:' + op + ':quest-profile:/test/:ayan:reward-remaining';
+    const otherEnvironment = 'power-ten:' + op + ':quest-profile:/:default:reward-remaining';
+    const untouched = [otherKey, otherProfile, otherEnvironment];
+    const modal = d.querySelector('.power-ten-invitation');
+    try {
+      untouched.forEach(key => w.localStorage.setItem(key, '1'));
+      for (let round = 0; round < 2; round++) {
+        let wins = 0;
+        do {
+          assertNoRegrouping(add, operands(d));
+          const before = w.localStorage.getItem(stateKey);
+          await solveByMoves(d);
+          wins++;
+          if (modal.open) break;
+          if (before !== null) assert.equal(Number(w.localStorage.getItem(stateKey)), Number(before) - 1);
+          assert(wins < 5, 'natural rewards must appear within five wins');
+          d.querySelector('#new-mystery').click();
+        } while (true);
+        assert(wins >= 3 && wins <= 5);
+        modal.querySelector('[data-power-dismiss]').click();
+      }
+      untouched.forEach(key => assert.equal(w.localStorage.getItem(key), '1'));
+      assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
   {
-    const game = boot('cancellation', 12, 7, 'mermaids', false, '/aliya/');
-    try { assert(!game.d.querySelector('.power-ten, .power-ten-invitation')); }
-    finally { game.close(); }
+    const game = boot('cancellation', 12, 2, 'mermaids', true, '/aliya/', 0);
+    try {
+      assert.equal(game.d.querySelector('#eq-q').getAttribute('aria-disabled'), 'true');
+      game.w.localStorage.setItem('power-ten:cancellation:quest-profile:/aliya/:aliya:reward-remaining', '1');
+      await solveByMoves(game.d);
+      assert(game.d.querySelector('.power-ten-invitation').open, 'guided moves can earn the reward without a keypad');
+      assert.equal(game.d.querySelector('#eq-q').getAttribute('aria-disabled'), 'true');
+    } finally { game.close(); }
   }
   console.log('Quantity annotations: real quest wiring, reversible stages, identity conservation and cleanup verified.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

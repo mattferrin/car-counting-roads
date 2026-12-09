@@ -28,8 +28,23 @@
   var testReward = /\/test\//.test(root.location.pathname) &&
     new URLSearchParams(root.location.search).get('powerReward');
 
-  function earnsAdventure() {
-    return testReward === '1' || testReward !== '0' && Math.random() < 0.25;
+  function hasRegrouping(operation, a, b) {
+    while (a || b) {
+      if (operation === 'addition' ? a % 10 + b % 10 >= 10 : a % 10 < b % 10) return true;
+      a = Math.floor(a / 10);
+      b = Math.floor(b / 10);
+    }
+    return false;
+  }
+
+  function ordinaryProblem(operation, engine, level) {
+    for (var attempt = 0; attempt < 40; attempt++) {
+      var problem = engine.randomProblem(level);
+      if (!hasRegrouping(operation, problem.a, problem.b)) return problem;
+    }
+    // Keep the constraint even on a run of rejected draws.
+    var minimum = (engine.LEVELS[level] || engine.LEVELS.easy).minA;
+    return { a: minimum, b: minimum };
   }
 
   function freshProblem(operation, previous) {
@@ -47,7 +62,7 @@
     return add && Math.random() < 0.5 ? { a: problem.b, b: problem.a } : problem;
   }
 
-  function hasRegrouping(operation, a, b) {
+  function hasOnesRegrouping(operation, a, b) {
     return operation === 'addition' ? a % 10 + b % 10 >= 10 : a % 10 < b % 10;
   }
 
@@ -87,6 +102,8 @@
     var expression = panel.querySelector('output');
     var choices = panel.querySelector('.power-ten-choices');
     var challenge, stage, playing, observed, assisted, returnTimer;
+    var countedProblem, pendingReward, rewardRemaining;
+    var rewardKey = storageKey + ':reward-remaining';
     var exitButton = panel.querySelector('[data-power-exit]');
 
     function clearCues() {
@@ -98,7 +115,9 @@
       expression.textContent = q.expression;
       choices.replaceChildren();
       var low = Math.max(0, q.answer - 1);
-      [low, low + 1, low + 2].forEach(function (value) {
+      var offset = Math.floor(Math.random() * 3);
+      [0, 1, 2].forEach(function (index) {
+        var value = low + (index + offset) % 3;
         var button = doc.createElement('button');
         button.type = 'button';
         button.textContent = value;
@@ -163,9 +182,41 @@
     function record(a, b, correct) {
       if (observed || assisted || challenge) return false;
       observed = true;
-      var kind = hasRegrouping(operation, a, b) ? 'regrouping' : 'other';
+      var kind = hasOnesRegrouping(operation, a, b) ? 'regrouping' : 'other';
       save(kind, observations(kind).concat(correct).slice(-3));
       return true;
+    }
+
+    function rewardDue() {
+      if (testReward === '1' || testReward === '0') return testReward === '1';
+      try {
+        var stored = Number(root.localStorage.getItem(rewardKey));
+        if (Number.isInteger(stored) && stored >= 1 && stored <= 5) rewardRemaining = stored;
+      } catch (e) {}
+      if (!rewardRemaining) rewardRemaining = 3 + Math.floor(Math.random() * 3);
+      rewardRemaining--;
+      var due = rewardRemaining === 0;
+      if (due) rewardRemaining = 3 + Math.floor(Math.random() * 3);
+      try { root.localStorage.setItem(rewardKey, rewardRemaining); } catch (e) {}
+      return due;
+    }
+
+    function queueReward(problem, followUp) {
+      if (problem === countedProblem || followUp || challenge) return false;
+      countedProblem = problem;
+      if (!rewardDue()) return false;
+      pendingReward = problem;
+      return true;
+    }
+
+    function completeProblem(problem) {
+      if (!pendingReward || pendingReward !== problem || invitation.open) return;
+      pendingReward = null;
+      invitation.prepend(hooks.chest);
+      if (invitation.showModal) invitation.showModal();
+      else invitation.setAttribute('open', '');
+      hooks.reward();
+      play.focus();
     }
 
     return {
@@ -177,14 +228,8 @@
       },
       active: function () { return !!challenge; },
       record: record,
-      invite: function () {
-        if (challenge || invitation.open) return;
-        invitation.prepend(hooks.chest);
-        if (invitation.showModal) invitation.showModal();
-        else invitation.setAttribute('open', '');
-        hooks.reward();
-        play.focus();
-      },
+      queueReward: queueReward,
+      completeProblem: completeProblem,
       assist: function () { assisted = true; },
       start: function (spec) {
         challenge = spec;
@@ -193,7 +238,7 @@
         choices.firstElementChild.focus();
       },
       clear: function () {
-        challenge = null;
+        challenge = pendingReward = null;
         observed = assisted = false;
         closeInvitation();
         root.clearTimeout(returnTimer);
@@ -221,5 +266,5 @@
     };
   }
 
-  root.PowerOfTen = { plan: plan, create: create, freshProblem: freshProblem, earnsAdventure: earnsAdventure };
+  root.PowerOfTen = { plan: plan, create: create, freshProblem: freshProblem, ordinaryProblem: ordinaryProblem };
 })(window);

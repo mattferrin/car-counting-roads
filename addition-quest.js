@@ -70,18 +70,6 @@
    * independent of numeric range — no age or level is hardcoded. */
   var profileName = 'default';
   var profile = { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars' };
-  /* Targeted objectives, cycled one per new problem while the
-   * profile asks for cycling (Ayan): make-ten, regroup, exact-ten,
-   * no-regroup. The engine draws each by bounded rejection sampling
-   * (see addition-engine.js randomProblem). */
-  var OBJECTIVE_CYCLE = ['make-ten', 'regroup', 'exact-ten', 'no-regroup'];
-  var objectiveIndex = 0;
-  function nextObjective() {
-    if (profile.objectives !== 'cycle') return null;
-    var objective = OBJECTIVE_CYCLE[objectiveIndex % OBJECTIVE_CYCLE.length];
-    objectiveIndex++;
-    return objective;
-  }
   var themeControl = null;
   var level = 'medium';
   var soundOn = true;
@@ -93,7 +81,7 @@
    * close-number gate for addition — transfer IS the addition
    * strategy on every problem shape. */
   var STRATEGIC_ENABLED = true;
-  var powerTen, powerFollowUp;
+  var powerTen, powerFollowUp, powerChallenge;
   var strategicMode = false; // decided once per problem in newProblem, never flips mid-problem
   var originalS = 0; // source value at problem start — the denominator for value-remaining prediction
   var strategicOffers = []; // current offered moves, derived from the current state
@@ -2287,6 +2275,11 @@
       // the move-start check.
       ensureCaptionClear();
     }
+    if (!auto) completePowerOfTen();
+  }
+
+  function completePowerOfTen() {
+    if (powerTen && solved && phase === 'complete') powerTen.completeProblem(solution);
   }
 
   /* ---------- celebration ---------- */
@@ -2339,20 +2332,20 @@
     }
     hideGuessCheer(); // the instant cheer hands over to the final banner
     hideTreasureChest(true); // the chest hands over too — it never outlives the finish, whatever the timers did
-    if (silentAuto) {
-      // v2: the guessed answer was already celebrated the moment it
-      // was typed — no voice now, so the fast finish stays fast.
-    } else {
+    var zeroOnesVoice;
+    if (!silentAuto) {
       await speakAnswer(answer);
-      /* A multiple-of-ten answer names its zero ones aloud, matching
-       * the caption — the spoken answer alone ("four tens") never
-       * says the ones place is zero. */
-      if (answer !== 0 && answer % 10 === 0) speakLine(E.tensAndZeroOnes(answer) + '.', 'girl');
+      // The spoken answer alone never names zero ones on a round ten.
+      if (answer !== 0 && answer % 10 === 0) zeroOnesVoice = speakLine(E.tensAndZeroOnes(answer) + '.', 'girl');
     }
-    cheerSound();
-    // The earliest guesses get the cheer twice — the sound scales
-    // with the stars.
-    if (prediction && prediction.proportion >= 0.75) setTimeout(cheerSound, 550);
+    var adventure = powerTen && powerTen.queueReward(solution, powerFollowUp);
+    if (adventure && zeroOnesVoice) await zeroOnesVoice;
+    if (!adventure) {
+      cheerSound();
+      // The earliest guesses get a second ordinary cheer. The chest has
+      // its own sound and leaves the earlier prediction reward intact.
+      if (prediction && prediction.proportion >= 0.75) setTimeout(cheerSound, 550);
+    }
     if (prediction && prediction.super) setTimeout(cheerSound, 1100);
     // The banner sits right under the sticky equation bar, in their
     // face: big cheer plus a big pulsing New Mystery button.
@@ -2533,8 +2526,8 @@
     var guess = P.parseGuess(keypadValue);
     if (guess == null) return;
     var correct = P.isCorrect(guess, solution.answer);
-    var independent = powerTen && !superMode && stepIndex === 0 && powerTen.record(solution.a, solution.b, correct);
-    if (correct) onCorrectGuess(guess, independent && !powerFollowUp && PowerOfTen.earnsAdventure());
+    if (powerTen && !superMode && stepIndex === 0) powerTen.record(solution.a, solution.b, correct);
+    if (correct) onCorrectGuess(guess);
     else onWrongGuess(guess);
   }
 
@@ -2642,7 +2635,7 @@
     guessCheerEl.classList.remove('show');
   }
 
-  async function onCorrectGuess(value, awardAdventure) {
+  async function onCorrectGuess(value) {
     if (evaluatingGuess) return;
     evaluatingGuess = true;
     var winningProblem = solution;
@@ -2690,6 +2683,7 @@
     }
     try {
       await flight;
+      if (solution !== winningProblem) return;
       if (prediction && prediction.super) {
         // The chest gets its own beat: the auto-demo waits until the
         // lid is open, the second burst has flown and the treasure has
@@ -2698,11 +2692,11 @@
         // guesses keep the old fast handover.
         await sleep(reducedMotion() ? 150 : 2000);
       }
-      await autoCompleteRemaining();
+      if (solution === winningProblem) await autoCompleteRemaining();
     } finally {
-      evaluatingGuess = false;
+      if (solution === winningProblem) evaluatingGuess = false;
     }
-    if (awardAdventure && solution === winningProblem && solved && phase === 'complete') powerTen.invite();
+    if (solution === winningProblem) completePowerOfTen();
   }
 
   function onWrongGuess(value) {
@@ -2941,8 +2935,7 @@
   function startSuperMystery() {
     if (!solved || animating || !profile.mentalAnswer) return;
     chosenMode = 'super';
-    var p = E.randomProblem(level, undefined, nextObjective());
-    newProblem(p.a, p.b);
+    newRandomProblem();
     // newProblem's tail already turned the new problem super (the mode
     // is 'super' now); this is the backstop if the draw had nothing
     // to hide. Same difficulty as a normal quest — only the objects
@@ -3030,7 +3023,8 @@
   /* ---------- problem lifecycle ---------- */
   function syncUrl() {
     var q = '?theme=' + theme + '&a=' + solution.a + '&b=' + solution.b + '&level=' + level;
-    try { history.replaceState(null, '', q); } catch (e) {}
+    var powerStage = powerChallenge ? 'challenge' : powerFollowUp ? 'follow-up' : null;
+    try { history.replaceState(powerStage ? { powerStage: powerStage } : null, '', q); } catch (e) {}
   }
 
   /* The instruction caption for a fresh problem — also restored by
@@ -3073,6 +3067,7 @@
     if (animating) return;
     if (powerTen) powerTen.clear();
     powerFollowUp = !!(opts && opts.powerFollowUp);
+    powerChallenge = !!(opts && opts.powerChallenge);
     if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     // A new problem is a clean slate for Super Mystery too.
     superMode = false;
@@ -3148,7 +3143,7 @@
       // e.g. 47 + 0: nothing to move; the answer is already there.
       solved = true;
       setPhase('celebrating');
-      celebrate().finally(function () { setPhase('complete'); });
+      celebrate().finally(function () { setPhase('complete'); }).then(completePowerOfTen);
       return;
     }
     setIntroCaption();
@@ -3160,7 +3155,7 @@
   function startPowerOfTen() {
     var next = PowerOfTen.freshProblem('addition', solution);
     chosenMode = 'normal';
-    newProblem(next.a, next.b);
+    newProblem(next.a, next.b, { powerChallenge: true });
     powerTen.start(PowerOfTen.plan('addition', next.a, next.b));
     setCaption([]);
     updateChoiceState();
@@ -3183,11 +3178,11 @@
     var y = AdditionLayout.plan(solution, stepIndex).rows - 1;
     var ones = current[solution.destSide] % 10;
     powerTen.slots(destination, geometryFor(destination), y, ones, 10);
-    if (stage === 2) powerTen.mark($all('.obj', destination), 'ten');
+    if (stage === 2) powerTen.mark($all('.rowband.group-boundary', destination), 'ten');
   }
 
   function newRandomProblem() {
-    var p = E.randomProblem(level, undefined, nextObjective());
+    var p = window.PowerOfTen ? PowerOfTen.ordinaryProblem('addition', E, level) : E.randomProblem(level, undefined, 'no-regroup');
     newProblem(p.a, p.b);
   }
 
@@ -3306,7 +3301,7 @@
      * behaviour exactly. */
     profileName = (typeof window.__questProfile === 'string' && window.__questProfile) || 'default';
     if (window.QuestProfiles && window.QuestProfiles.getProfile) profile = window.QuestProfiles.getProfile(profileName);
-    if (window.PowerOfTen && window.QuestProfiles && choiceRowEl && superChestEl && profile.mentalAnswer) {
+    if (window.PowerOfTen && window.QuestProfiles && choiceRowEl && superChestEl) {
       var scope = QuestProfiles.storageKeyFor(location.pathname) + ':' + profileName;
       powerTen = PowerOfTen.create(choiceRowEl, 'addition', {
         chest: superChestEl,
@@ -3410,8 +3405,10 @@
     $('.world-line').textContent = THEMES[theme].label + ' · Addition Quest';
     buildChoices();
     renderWho();
-    if (specific) newProblem(specific.a, specific.b);
-    else newRandomProblem();
+    var restoredPowerStage = history.state && history.state.powerStage;
+    if (specific && restoredPowerStage !== 'challenge') {
+      newProblem(specific.a, specific.b, { powerFollowUp: restoredPowerStage === 'follow-up' });
+    } else newRandomProblem();
 
     // First screen of the visit: pick how to play, before anything
     // is countable — the chest is the draw, and the choice is the
