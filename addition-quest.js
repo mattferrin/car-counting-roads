@@ -1991,6 +1991,7 @@
     clearRmHold(); // a new tap ends the previous reduced-motion static highlight
     var moveToken = ++flightToken;
     if (btn) btn.setAttribute('data-flight-target','');
+    if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     setPhase('moving');
     // Tall problem: the caption may be sitting behind the fixed footer
     // — scroll it clear NOW, before any flight geometry is captured,
@@ -2075,6 +2076,7 @@
     var roll = null;
     var rmHold = null;
     var annotation = null;
+    var retainAnnotation = false;
     var quantities = window.QuantityAnnotations;
     // No announcement of the amount: the moving objects just light up in
     // place for a beat (the telegraph), then fly over. The counting
@@ -2203,17 +2205,20 @@
         // fused objects after this FLIP. (A zero hold — the
         // reduced-motion variant — skips the sleep entirely, so the
         // swap stays synchronous.)
-        if (relationship) annotation = quantities.show(relationship, 'open', dstGrid);
-        if (annotation && ring) ring.hidden = true;
-        var pause = annotation ? Math.max(variant.regroupHold, quantities.readingMs(auto)) : variant.regroupHold;
+        if (relationship) annotation = quantities.show(relationship, 'parts', dstGrid);
+        if (annotation) {
+          annotation.layer.dataset.staging = '';
+          if (ring) ring.hidden = true;
+        }
+        var pause = annotation ? Math.max(variant.regroupHold, quantities.previewMs(auto)) : variant.regroupHold;
         if (pause > 0) await sleep(pause);
-        var showWhole = annotation && annotation.isConnected;
-        if (annotation) annotation.remove();
-        if (ring) ring.hidden = false;
+        if (annotation) delete annotation.layer.dataset.staging;
         renderSide('left', st.left, true); renderSide('right', st.right, true);
         if (compSizes.indexOf(100) !== -1) emphasizeHundredsDigit(dstSide);
         else if (compSizes.indexOf(10) !== -1 || compSizes.indexOf(50) !== -1) emphasizeTensDigit(dstSide);
-        await layoutPools(!rm, undefined, variant.settle);
+        var settling = layoutPools(!rm, undefined, variant.settle);
+        if (annotation) annotation.follow();
+        await settling;
         if (!rm) {
           // §8: one focal effect per composition — the boundary
           // forming. The double burst, page shake and boom that
@@ -2231,7 +2236,10 @@
             E.isSolved(st, solution) ? 1600 : 450);
           popSound();
         }
-        if (showWhole) annotation = quantities.show(relationship, 'closed', dstGrid);
+        if (annotation && !annotation.reveal('whole')) {
+          annotation.remove();
+          annotation = null;
+        }
       } else {
         if (!rm) {
           if (amount >= 100) {
@@ -2263,9 +2271,9 @@
         await layoutPools(!rm, undefined, variant.settle);
       }
       if (ring) { ring.remove(); ring = null; }
-      // The result shares boundary emphasis and gets its reading time
-      // before a solving move changes the board's layout.
-      if (annotation) {
+      // Automatic play has no child-controlled next tap. In normal
+      // play the result stays on the board without locking the controls.
+      if (annotation && auto) {
         await sleep(quantities.readingMs(auto));
         annotation.remove();
       }
@@ -2290,8 +2298,9 @@
         // done — this was that move, so guessing opens up again.
         if (predictionLocked) { predictionLocked = false; updatePredictionControl(); }
       }
+      retainAnnotation = !!annotation && !auto;
     } finally {
-      if (annotation) annotation.remove();
+      if (annotation && !retainAnnotation) annotation.remove();
       if (roll) roll.stop();
       if (ring) { ring.remove(); ring = null; }
       if (btn) btn.removeAttribute('data-flight-target');
@@ -3082,6 +3091,7 @@
 
   function newProblem(a, b) {
     if (animating) return;
+    if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     // A new problem is a clean slate for Super Mystery too.
     superMode = false;
     superHidden = false;
@@ -3170,6 +3180,7 @@
   /* ---------- theme / level / sound ---------- */
   function setTheme(t) {
     if (animating) return;
+    if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     theme = THEMES[t] ? t : 'cars';
     document.body.dataset.theme = theme;
     $('.world-line').textContent = THEMES[theme].label + ' · Addition Quest';

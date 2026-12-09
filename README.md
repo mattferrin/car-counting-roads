@@ -65,10 +65,13 @@ intermediate logical snapshot in two comparisons. Run the focused checks with
 `node grouping-transitions.test.cjs`.
 
 The quests use `QuestGrouping` to build those snapshots from their layout IDs.
-`QuantityAnnotations.show(event, state, grid)` places a relationship's parts
-(`open`) or whole (`closed`) beside their objects. The quests reverse those
-states and time them within their existing motion. The annotated cancellation
-beat keeps outgoing objects on the board until both parts have been shown.
+`QuantityAnnotations.show(event, first, grid)` starts with the relationship's
+`parts` or `whole`. The same view follows the quest's existing motion and
+`reveal(kind)` adds the other labels without replacing the first ones. Normal
+addition leaves the complete relationship available until another action
+changes the board. Cancellation holds the complete bond for about 1.5 seconds
+before the outgoing objects leave. Compact rows can use the space below a
+part's outline when a row above fills the preferred label position.
 This first presentation covers a single relationship with one stationary and
 one moving part when the quest can stage them separately. Cascades, already
 opened tens, and relationships without a usable staging pose keep their

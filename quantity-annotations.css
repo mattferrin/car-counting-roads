@@ -32,3 +32,30 @@ body[data-theme="mermaids"] .quantity-annotations {
   font: 800 14px/1 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
+
+/* Room for the bond's bracket and, in a tight row, a part callout.
+ * The margins above the grid and all object slots stay in place. */
+.side:has(.quantity-annotations) {
+  padding-bottom: 36px;
+}
+
+.side:has(.quantity-annotations[data-extra-room]) {
+  padding-bottom: 48px;
+}
+
+/* Keep the existing place caption clear of a callout above the first row. */
+.side:has(.quantity-annotations) .caption {
+  transform: translateY(-8px);
+}
+
+.quantity-annotation-bracket {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--quantity-mark);
+  border-top: 0;
+  border-radius: 0 0 5px 5px;
+}
+
+.quantity-annotation-label {
+  z-index: 1;
+}

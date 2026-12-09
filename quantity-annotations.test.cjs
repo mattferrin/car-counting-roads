@@ -9,7 +9,7 @@ function rect(left, top, width, height) {
 
 function boot(quest, a, b, theme, reduced = false) {
   const dom = new JSDOM(fs.readFileSync(`${quest}-quest.html`, 'utf8'), {
-    url: `https://example.org/?a=${a}&b=${b}&theme=${theme}`, runScripts: 'outside-only'
+    url: `https://example.org/?a=${a}&b=${b}&theme=${theme}`, runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window;
   const d = w.document;
@@ -61,14 +61,30 @@ function boot(quest, a, b, theme, reduced = false) {
     if (filename === 'quantity-annotations.js') {
       const original = w.QuantityAnnotations.show;
       w.QuantityAnnotations.show = (event, state, grid) => {
-        const layer = original(event, state, grid);
-        observations.push({
-          event: JSON.parse(JSON.stringify(event)), state, layer,
-          labels: layer ? [...layer.querySelectorAll('.quantity-annotation-label')].map(n => Number(n.textContent)) : [],
-          ids: [...grid.querySelectorAll('.obj')].map(n => Number(n.dataset.id)).sort((x, y) => x - y),
-          counts: ['left', 'right'].map(side => d.querySelectorAll('#' + side + '-grid .obj').length)
-        });
-        return layer;
+        const view = original(event, state, grid);
+        if (!view) return view;
+        function observe() {
+          const layer = view.layer;
+          const labels = [...layer.querySelectorAll('.quantity-annotation-label')];
+          const rects = labels.map(n => rect(...['left', 'top', 'width', 'height'].map(key => parseFloat(n.style[key]))));
+          rects.forEach((a, i) => rects.slice(0, i).forEach(b => {
+            assert(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+          }));
+          observations.push({
+            event: JSON.parse(JSON.stringify(event)), state: layer.dataset.state, layer,
+            labels: labels.map(n => Number(n.textContent)), nodes: labels,
+            ids: [...grid.querySelectorAll('.obj')].map(n => Number(n.dataset.id)).sort((x, y) => x - y),
+            counts: ['left', 'right'].map(side => d.querySelectorAll('#' + side + '-grid .obj').length)
+          });
+        }
+        observe();
+        const reveal = view.reveal;
+        view.reveal = kind => {
+          const displayed = reveal(kind);
+          if (displayed) observe();
+          return displayed;
+        };
+        return view;
       };
     }
   }
@@ -93,8 +109,7 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
     btn().click();
     await waitFor(() => ['ready', 'complete'].includes(game.d.body.dataset.phase));
     assert.deepEqual(game.errors, []);
-    assert(!game.d.querySelector('.quantity-annotations'), 'annotations expire on both ready and solved paths');
-    verify(game);
+    await verify(game);
   } finally { game.close(); }
 }
 
@@ -104,10 +119,13 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
     const wholeIds = Array.from({ length: 5 }, (_, i) => sum - 5 + i);
     let composition;
     await press('addition', addend, 2, 2, theme, false, game => {
-      const [open, closed] = game.observations;
-      assert.deepEqual(game.observations.map(stage => [stage.state, stage.labels]), [['open', [3, 2]], ['closed', [5]]]);
+      const [open, whole] = game.observations;
+      assert.deepEqual(game.observations.map(stage => [stage.state, stage.labels]), [['parts', [3, 2]], ['complete', [3, 2, 5]]]);
       assert.deepEqual(open.counts, [sum, 0]);
-      assert.deepEqual(closed.counts, [sum, 0]);
+      assert.deepEqual(whole.counts, [sum, 0]);
+      assert.equal(whole.layer, open.layer);
+      assert.deepEqual(whole.nodes.slice(0, 2), open.nodes);
+      assert.equal(game.d.querySelector('.quantity-annotations'), whole.layer);
       assert.deepEqual(open.event.whole.ids, wholeIds);
       assert.equal(open.layer.getAttribute('aria-hidden'), 'true');
       assert.equal(open.layer.querySelectorAll('.obj').length, 0);
@@ -115,7 +133,11 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
       composition = open.event;
     });
     await press('cancellation', sum, 2, 2, theme, false, game => {
-      assert.deepEqual(game.observations.map(stage => [stage.state, stage.labels]), [['closed', [5]], ['open', [3, 2]]]);
+      assert.deepEqual(game.observations.map(stage => [stage.state, stage.labels]), [['whole', [5]], ['complete', [5, 3, 2]]]);
+      const [whole, complete] = game.observations;
+      assert.equal(whole.layer, complete.layer);
+      assert.equal(whole.nodes[0], complete.nodes[0]);
+      assert(!game.d.querySelector('.quantity-annotations'));
       for (const stage of game.observations) {
         assert.deepEqual(stage.event, { ...composition, direction: 'decompose' });
         assert.deepEqual(stage.counts, [sum, 2]);
@@ -128,6 +150,36 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
       assert.equal(game.d.querySelectorAll('#right-grid .obj').length, 0);
     });
   }
+  await press('addition', 3, 3, 2, 'cars', false, async game => {
+    const previous = game.d.querySelector('.quantity-annotations[data-state="complete"]');
+    assert(previous);
+    const next = game.d.querySelector('.choice-btn[data-choice-k="1"]');
+    assert(!next.disabled);
+    next.click();
+    assert(!previous.isConnected, 'a new move clears the previous relationship synchronously');
+    await waitFor(() => game.d.body.dataset.phase === 'complete');
+  });
+  await press('addition', 3, 2, 2, 'cars', false, game => {
+    const previous = game.d.querySelector('.quantity-annotations[data-state="complete"]');
+    assert(previous);
+    game.d.querySelector('#new-mystery').click();
+    assert(!previous.isConnected, 'a new problem clears the prior relationship');
+  });
+  await press('addition', 3, 2, 2, 'cars', false, game => {
+    const grid = game.d.querySelector('#left-grid');
+    const event = game.observations[0].event;
+    game.w.dispatchEvent(new game.w.Event('resize'));
+    assert(!grid.querySelector('.quantity-annotations'), 'resize clears the persistent layer');
+    const objects = [...grid.querySelectorAll('.obj')];
+    const samePosition = objects[0].getBoundingClientRect();
+    objects.forEach(node => { node.getBoundingClientRect = () => samePosition; });
+    const view = game.w.QuantityAnnotations.show(event, 'whole', grid);
+    assert(view, 'overlap is valid when measuring overall membership');
+    assert.equal(view.reveal('parts'), false, 'ambiguous sibling overlap still fails');
+    assert.deepEqual([...view.layer.querySelectorAll('.quantity-annotation-label')].map(n => n.textContent), ['5']);
+    view.remove();
+  });
+
   for (const [quest, a, b, amount, theme, reduced] of [
     ['addition', 20, 5, 5, 'cars', false],
     ['addition', 99, 1, 1, 'cars', false],
@@ -136,11 +188,14 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
     ['addition', 3, 2, 2, 'cars', true],
     ['cancellation', 5, 2, 2, 'mermaids', true]
   ]) {
-    await press(quest, a, b, amount, theme, reduced, game => assert.deepEqual(game.observations, []));
+    await press(quest, a, b, amount, theme, reduced, game => {
+      assert.deepEqual(game.observations, []);
+      assert(!game.d.querySelector('.quantity-annotations'));
+    });
   }
   for (const [quest, a, answer, states] of [
-    ['addition', 3, '5', ['open', 'closed']],
-    ['cancellation', 5, '3', ['closed', 'open']]
+    ['addition', 3, '5', ['parts', 'complete']],
+    ['cancellation', 5, '3', ['whole', 'complete']]
   ]) {
     const game = boot(quest, a, 2, 'cars');
     try {

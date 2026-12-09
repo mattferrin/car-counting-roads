@@ -2228,10 +2228,10 @@
           var outgoing = CancellationLayout.removingIds(solution, stepIndex).left;
           relationship = QuestGrouping.singleRelationship(QuestGrouping.cancellationEvents(solution, stepIndex, 'left'), outgoing);
           if (relationship && decompSizes.indexOf(relationship.size) >= 0) {
-            annotation = quantities.show(relationship, 'closed', leftGrid);
+            annotation = quantities.show(relationship, 'whole', leftGrid);
           }
         }
-        if (annotation) await sleep(quantities.readingMs(auto));
+        if (annotation) await sleep(quantities.previewMs(auto));
         picked.forEach(function (n) { n.classList.add('speaking'); });
         nextChip.classList.add('speaking');
         // Anticipation beat, concurrent: one travelling pulse (never
@@ -2268,19 +2268,15 @@
           // separated positions; the band-only beat is the
           // fallback whenever there is nothing to separate.
           var holdMs = decompHoldMs(auto);
-          var showParts = annotation && annotation.isConnected;
-          if (annotation) annotation.remove();
           var separated = offset && applySeparation(leftPicked, offset, holdMs);
+          if (separated && annotation) annotation.follow();
           await sleep(holdMs);
           if (separated) clearSeparationTransition(leftPicked);
-          if (separated && showParts) {
-            annotation = quantities.show(relationship, 'open', leftGrid);
-            if (annotation) {
-              await sleep(quantities.readingMs(auto));
-              annotation.remove();
-            }
+          if (separated && annotation && annotation.reveal('parts')) {
+            await sleep(quantities.readingMs(auto));
           }
         }
+        if (annotation) annotation.remove();
         var leftWrap = liftObjects(leftGrid, amount);
         var rightWrap = liftObjects(rightGrid, amount);
         // The meeting point needs the picked height: a tall group
