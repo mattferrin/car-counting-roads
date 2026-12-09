@@ -92,3 +92,29 @@ body[data-theme="mermaids"] .quantity-annotations {
   border-radius: 0 5px 5px 0;
 }
 .quantity-annotation-member-bracket[data-edge] { border-style: dashed; }
+
+/* The same labels read as a small equation while the members span
+   boards or have no safe shared rectangle. Individual marks follow
+   the real objects even after the flight takes them out of a grid. */
+.quantity-annotation-rail {
+  display: none;
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--quantity-mark);
+  border-radius: 6px;
+  background: var(--quantity-paper);
+  color: var(--quantity-mark);
+  font: 800 13px/22px system-ui, sans-serif;
+}
+
+[data-placement="rail"] .quantity-annotation-rail { display: block; }
+[data-placement="rail"] :is(.quantity-annotation-outline, .quantity-annotation-bracket) { display: none; }
+.quantity-annotation-rail > span { position: absolute; left: 30px; }
+.quantity-annotation-rail > span + span { left: 69px; }
+.quantity-annotation-rail:not([data-complete="true"]) > span { display: none; }
+
+[data-placement="rail"] .quantity-annotation-label[data-part="0"] { border-color: #2866a5; }
+[data-placement="rail"] .quantity-annotation-label[data-part="1"] { border: 2px dashed #a35100; }
+.obj[data-bond-member] { outline: 1px solid #344d69; border-radius: 3px; }
+.obj[data-bond-member="0"] { outline-color: #2866a5; }
+.obj[data-bond-member="1"] { outline: 1px dashed #a35100; }

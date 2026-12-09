@@ -81,12 +81,11 @@ function boot(quest, a, b, theme, reduced = false) {
           }));
           observations.push({
             event: JSON.parse(JSON.stringify(event)), state: layer.dataset.state, layer,
-            axis: layer.dataset.axis, legacyAxis: layer.hasAttribute('data-legacy-axis'),
+            axis: layer.dataset.axis, placement: layer.dataset.placement,
             labelRects: rects, origin: grid.getBoundingClientRect(),
             labels: labels.map(n => Number(n.textContent)), nodes: labels,
             reservation: layer.closest('.quantity-annotation-sequence'),
-            opened: options?.opened,
-            spanning: layer.querySelector('.quantity-annotation-member-bracket'),
+            marks: [...d.querySelectorAll('.obj[data-bond-member]')].map(n => [Number(n.dataset.id), n.dataset.bondMember]),
             positions: [...grid.querySelectorAll('.obj')].map(n => [Number(n.dataset.id), n, n.getBoundingClientRect()]),
             ids: [...grid.querySelectorAll('.obj')].map(n => Number(n.dataset.id)).sort((x, y) => x - y),
             counts: ['left', 'right'].map(side => d.querySelectorAll('#' + side + '-grid .obj').length)
@@ -94,13 +93,13 @@ function boot(quest, a, b, theme, reduced = false) {
         }
         observe();
         const reveal = view.reveal;
-        view.reveal = kind => {
-          const displayed = reveal(kind);
+        view.reveal = (kind, settled) => {
+          const displayed = reveal(kind, settled);
           if (displayed) observe();
           return displayed;
         };
         const follow = view.follow;
-        view.follow = () => { follows.push(event.size); follow(); };
+        view.follow = flight => { follows.push(!!flight); follow(flight); };
         return view;
       };
     }
@@ -136,7 +135,7 @@ function assertHorizontalGrammar(stage) {
   const top = Math.min(...members.map(([, , box]) => box.top));
   const bottom = Math.max(...members.map(([, , box]) => box.bottom));
   assert.equal(stage.axis, 'horizontal');
-  assert.equal(stage.legacyAxis, false);
+  assert.equal(stage.placement, 'spatial');
   for (const [i, node] of stage.nodes.entries()) {
     const label = stage.labelRects[i];
     if (node.dataset.quantity === 'part') {
@@ -155,17 +154,18 @@ function assertHorizontalGrammar(stage) {
     await press('addition', addend, 2, 2, theme, false, game => {
       const [open, whole] = game.observations;
       assert.deepEqual(game.observations.map(stage => [stage.state, stage.labels]), [['parts', [3, 2]], ['complete', [3, 2, 5]]]);
-      assert.deepEqual(open.counts, [sum, 0]);
+      assert.deepEqual(open.counts, [addend, 2]);
       assert.deepEqual(whole.counts, [sum, 0]);
       assert.equal(whole.layer, open.layer);
-      assertHorizontalGrammar(open);
+      assert.equal(open.placement, 'rail');
+      assert.deepEqual(open.marks, wholeIds.map((id, i) => [id, i < 3 ? '0' : '1']));
       assertHorizontalGrammar(whole);
       assert.deepEqual(whole.nodes.slice(0, 2), open.nodes);
       assert.equal(game.d.querySelector('.quantity-annotations'), whole.layer);
       assert.deepEqual(open.event.whole.ids, wholeIds);
       assert.equal(open.layer.getAttribute('aria-hidden'), 'true');
       assert.equal(open.layer.querySelectorAll('.obj').length, 0);
-      assert.equal(game.flightStarts[0].annotation, false);
+      assert.equal(game.flightStarts[0].annotation, true);
       composition = open.event;
     });
     await press('cancellation', sum, 2, 2, theme, false, game => {
@@ -180,27 +180,26 @@ function assertHorizontalGrammar(stage) {
         assert.deepEqual(stage.counts, [sum, 2]);
         assert.deepEqual(wholeIds.filter(id => stage.ids.includes(id)), wholeIds);
       }
-      assert.deepEqual(game.flightStarts.map(flight => flight.annotation), [false, false]);
+      assert.deepEqual(game.flightStarts.map(flight => flight.annotation), [true, true]);
+      assert(!game.d.querySelector('[data-bond-member]'));
       assert.deepEqual(game.flightStarts[0].ids, wholeIds.slice(-2));
       assert.deepEqual(game.flightStarts[1].ids, [0, 1]);
       assert.equal(game.d.querySelectorAll('#left-grid .obj').length, addend);
       assert.equal(game.d.querySelectorAll('#right-grid .obj').length, 0);
     });
   }
-  // The ones leave their staging lane when they form a ten below two
-  // existing tens. Both linked bonds still need clearance in that row.
+  // The new ten settles below two existing tens without changing
+  // the operands or displacing the tens above it.
   for (const [a, b, theme] of [[28, 2, 'cars'], [2, 28, 'mermaids']]) {
     await press('addition', a, b, 2, theme, false, game => {
-      const [staged, five, parentParts, ten] = game.observations;
+      const [staged, ten] = game.observations;
       assert.deepEqual(game.observations.map(stage => [stage.state, stage.labels]), [
-        ['parts', [3, 2]], ['complete', [3, 2, 5]],
-        ['parts', [5, 5]], ['complete', [5, 5, 10]]
+        ['parts', [8, 2]], ['complete', [8, 2, 10]]
       ]);
-      game.observations.forEach(assertHorizontalGrammar);
-      const precedingTens = stage => stage.positions.slice(0, 20);
-      assert.deepEqual(precedingTens(staged), precedingTens(ten), 'previous tens do not move');
-      assert.deepEqual(five.positions, parentParts.positions);
-      assert.deepEqual(parentParts.positions, ten.positions);
+      assert.equal(staged.layer, ten.layer);
+      assert.deepEqual(staged.event, ten.event);
+      assertHorizontalGrammar(ten);
+      assert.deepEqual(staged.positions.slice(0, 20), ten.positions.slice(0, 20), 'previous tens do not move');
     });
   }
   await press('addition', 3, 3, 2, 'cars', false, async game => {
@@ -234,76 +233,51 @@ function assertHorizontalGrammar(stage) {
   });
 
   for (const [quest, left, right, theme, expected] of [
-    ['addition', 90, 10, 'cars', [[40, 10, 50], [50, 50, 100]]],
-    ['cancellation', 100, 20, 'mermaids', [[50, 40, 10], [100, 50, 50]]]
+    ['addition', 90, 10, 'cars', [90, 10, 100]],
+    ['addition', 10, 90, 'mermaids', [90, 10, 100]],
+    ['cancellation', 100, 20, 'mermaids', [100, 90, 10]]
   ]) {
     await press(quest, left, right, 10, theme, false, game => {
-      const [initial, first, parent, second] = game.observations;
+      const [initial, complete] = game.observations;
       assert.deepEqual(game.observations.map(s => s.state),
-        quest === 'addition' ? ['parts', 'complete', 'parts', 'complete'] : ['whole', 'complete', 'whole', 'complete']);
-      assert.deepEqual([first.labels, second.labels], expected);
-      assert.equal(first.event.size, 50);
-      assert.equal(second.event.size, 100);
-      assert(game.observations.every(stage => stage.axis === 'vertical' && !stage.legacyAxis));
-      for (const stage of [first, second]) {
-        const labels = [...stage.layer.querySelectorAll('.quantity-annotation-label')];
-        labels.forEach((node, i) => {
-          const r = stage.labelRects[i];
-          if (node.dataset.quantity === 'part') assert(r.left >= 160 + 8 - .01);
-          else assert(r.right <= -8 + .01);
-          assert.equal(r.width, 29);
-          assert.equal(r.height, 18);
-        });
-      }
-      assert.deepEqual(first.positions, second.positions, 'object identities and stationary geometry survive the view swap');
-      assert.deepEqual(first.ids, Array.from({ length: 100 }, (_, i) => i));
-      assert.equal(first.reservation, initial.reservation);
-      assert.equal(first.reservation, parent.reservation);
-      assert.equal(first.reservation, second.reservation);
-      assert(first.reservation);
-      assert.deepEqual(game.follows, [50], 'only the physical beat tracks movement');
-      assert.equal(game.waits.length, 2);
-      const linked = second.event.parts.find(part => part.eventId === first.event.id);
-      assert.deepEqual(linked.ids, first.event.whole.ids);
-      const transferred = Array.from({ length: 10 }, (_, i) => i + 90);
-      assert.deepEqual(linked.ids.slice(-10), transferred);
+        quest === 'addition' ? ['parts', 'complete'] : ['whole', 'complete']);
+      assert.deepEqual(complete.labels, expected);
+      assert.deepEqual(complete.event, initial.event);
+      assert.equal(complete.layer, initial.layer);
+      assert.equal(complete.reservation, initial.reservation);
+      assert.equal(complete.axis, 'vertical');
+      assert.equal(complete.placement, 'spatial');
+      assert.deepEqual(complete.ids, Array.from({ length: 100 }, (_, i) => i));
+      const mirrored = left < right;
+      complete.nodes.forEach((node, i) => {
+        const r = complete.labelRects[i];
+        const corridor = node.dataset.quantity === 'part';
+        if (corridor !== mirrored) assert(r.left >= 160 + 8 - .01);
+        else assert(r.right <= -8 + .01);
+        assert.equal(r.width, 29);
+        assert.equal(r.height, 18);
+      });
+      assert.equal(game.waits.length, 1);
+      assert(game.flightStarts.every(f => f.annotation && f.reservation === complete.reservation));
+      const transferred = complete.event.parts[1].ids;
+      assert.deepEqual(game.flightStarts[0].ids, transferred);
       if (quest === 'addition') {
-        assert.deepEqual(first.counts, [100, 0]);
-        assert.equal(game.flightStarts.length, 1);
-        assert.equal(game.flightStarts[0].reservation, first.reservation, 'reserve before the transfer');
-        assert.deepEqual(game.flightStarts[0].ids, transferred);
-        assert.equal(game.d.querySelector('.quantity-annotations[data-state="complete"]'), second.layer);
+        assert.equal(game.d.querySelector('.quantity-annotations[data-state="complete"]'), complete.layer);
         game.d.querySelector('#new-mystery').click();
-        assert(!first.reservation.isConnected);
+        assert(!complete.reservation.isConnected);
       } else {
-        assert.deepEqual(game.observations.map(s => s.counts), Array(4).fill([100, 20]));
-        assert.equal(second.opened, first.event.id);
-        assert(second.spanning, 'the split constituent is shown with a membership bracket');
-        assert.deepEqual(game.flightStarts.map(f => f.ids), [transferred, Array.from({ length: 10 }, (_, i) => i + 10)]);
-        assert(game.flightStarts.every(f => !f.annotation && !f.reservation), 'clear before both cancellation flights');
+        assert.deepEqual(game.observations.map(s => s.counts), [[100, 20], [100, 20]]);
+        assert.deepEqual(game.flightStarts[1].ids, Array.from({ length: 10 }, (_, i) => i + 10));
         assert.equal(game.d.querySelectorAll('#left-grid .obj').length, 90);
         assert.equal(game.d.querySelectorAll('#right-grid .obj').length, 10);
+        assert(!complete.reservation.isConnected);
       }
     });
   }
-  await press('addition', 10, 90, 10, 'cars', false, game => {
-    const complete = game.observations.filter(stage => stage.state === 'complete');
-    assert.deepEqual(complete.map(stage => stage.labels), [[40, 10, 50], [50, 50, 100]]);
-    assert.equal(game.d.querySelector('.quantities').dataset.annotationSide, 'right');
-    for (const stage of complete) {
-      assert.equal(stage.axis, 'vertical');
-      assert.equal(stage.legacyAxis, false);
-      [...stage.layer.querySelectorAll('.quantity-annotation-label')].forEach((node, i) => {
-        const r = stage.labelRects[i];
-        if (node.dataset.quantity === 'part') assert(r.right <= -8 + .01);
-        else assert(r.left >= 160 + 8 - .01);
-      });
-    }
-  });
   await press('addition', 90, 11, 10, 'mermaids', false, async game => {
     const reservation = game.d.querySelector('.quantity-annotation-sequence');
     assert(reservation?.querySelector('.quantity-annotations[data-state="complete"]'));
-    assert.equal(game.waits.length, 2, 'both bonds have a reading interval before narration can scroll');
+    assert.equal(game.waits.length, 1, 'the one bond has a reading interval before narration can scroll');
     const next = game.d.querySelector('.choice-btn[data-choice-k="1"]');
     assert(!next.disabled);
     next.click();
@@ -323,18 +297,33 @@ function assertHorizontalGrammar(stage) {
       await waitFor(move);
       move().click();
       await waitFor(() => game.d.body.dataset.phase === 'complete');
-      assert.deepEqual(game.observations.map(stage => stage.labels), [[40, 10], [40, 10, 50]]);
+      assert.deepEqual(game.observations.map(stage => stage.labels), [[90, 10], [90, 10, 100]]);
       assert.equal(game.d.querySelectorAll('#left-grid .obj').length, 100);
       assert(!game.d.querySelector('.quantity-annotation-sequence, .quantity-annotations'));
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
 
+  for (const [quest, a, b, amount, expected] of [
+    ['addition', 2, 2, 2, [2, 2, 4]],
+    ['addition', 12, 2, 1, [2, 1, 3]],
+    ['addition', 20, 5, 5, [20, 5, 25]],
+    ['addition', 99, 1, 1, [99, 1, 100]],
+    ['cancellation', 27, 3, 2, [7, 5, 2]],
+    ['cancellation', 10, 3, 3, [10, 7, 3]],
+    ['cancellation', 100, 20, 1, [100, 99, 1]]
+  ]) {
+    await press(quest, a, b, amount, 'cars', false, game => {
+      const [first, complete] = game.observations;
+      assert.equal(game.observations.length, 2);
+      assert.deepEqual(complete.labels, expected);
+      assert.equal(complete.layer, first.layer);
+      assert.deepEqual(complete.event, first.event);
+    });
+  }
+
   for (const [quest, a, b, amount, theme, reduced] of [
-    ['addition', 20, 5, 5, 'cars', false],
-    ['addition', 99, 1, 1, 'cars', false],
-    ['cancellation', 10, 3, 3, 'cars', false],
-    ['cancellation', 100, 20, 1, 'cars', false],
+    ['cancellation', 5, 5, 5, 'cars', false],
     ['addition', 90, 10, 10, 'cars', true],
     ['cancellation', 100, 20, 10, 'cars', true],
     ['addition', 3, 2, 2, 'cars', true],
@@ -348,8 +337,8 @@ function assertHorizontalGrammar(stage) {
   for (const [quest, a, b, answer, states] of [
     ['addition', 3, 2, '5', ['parts', 'complete']],
     ['cancellation', 5, 2, '3', ['whole', 'complete']],
-    ['addition', 90, 10, '100', ['parts', 'complete', 'parts', 'complete']],
-    ['cancellation', 100, 20, '80', ['whole', 'complete', 'whole', 'complete']]
+    ['addition', 90, 10, '100', ['parts', 'complete']],
+    ['cancellation', 100, 20, '80', ['whole', 'complete']]
   ]) {
     const game = boot(quest, a, b, 'cars');
     try {

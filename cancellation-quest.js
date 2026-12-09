@@ -2232,12 +2232,9 @@
         var openBands = decompSizes.length ? openingBandsFor(leftGrid, leftPicked, decompSizes) : [];
         var groups = openBands.length ? pickedGroupsFor(leftPicked) : null;
         var offset = groups && separationOffsetFor({ sizes: decompSizes, picked: groups.picked, occupied: groups.occupied });
-        if (!superHidden && offset && quantities && window.QuestGrouping) {
-          var outgoing = CancellationLayout.removingIds(solution, stepIndex).left;
-          var events = QuestGrouping.relationshipSequence(QuestGrouping.cancellationEvents(solution, stepIndex, 'left'), outgoing);
-          if (events.length && decompSizes.indexOf(events[0].size) >= 0) {
-            annotation = quantities.sequence(events, leftGrid, CancellationLayout.plan(solution, stepIndex).left);
-          }
+        if (!superHidden && quantities && window.QuestGrouping) {
+          var event = QuestGrouping.cancellationBond(solution, stepIndex, 'left');
+          if (event) annotation = quantities.move(event, leftGrid, CancellationLayout.plan(solution, stepIndex).left);
         }
         if (!annotation || !annotation.clearOfFooter()) ensureCaptionClear();
         if (annotation && annotation.begin()) await sleep(quantities.previewMs(auto));
@@ -2278,12 +2275,11 @@
           // fallback whenever there is nothing to separate.
           var holdMs = decompHoldMs(auto);
           var separated = offset && applySeparation(leftPicked, offset, holdMs);
-          if (separated && annotation) annotation.follow();
+          if (separated && annotation) annotation.follow(true);
           await sleep(holdMs);
           if (separated) clearSeparationTransition(leftPicked);
-          if (separated && annotation) await annotation.finish(sleep, auto, true, true);
         }
-        if (annotation) annotation.remove();
+        if (annotation && await annotation.finish(sleep, auto, true)) annotation.follow(true);
         var leftWrap = liftObjects(leftGrid, amount);
         var rightWrap = liftObjects(rightGrid, amount);
         // The meeting point needs the picked height: a tall group
@@ -2316,6 +2312,7 @@
         // as two distinct groups, linked by the bonds. Now they leave
         // together into the existing burst at the meeting point — the
         // cancel, symmetric and simultaneous per pair.
+        if (annotation) annotation.remove();
         if (leftWrap && leftWrap.isConnected) leftWrap.remove();
         if (rightWrap && rightWrap.isConnected) rightWrap.remove();
         removeBonds(bonds); bonds = null;

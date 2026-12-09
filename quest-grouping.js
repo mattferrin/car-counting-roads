@@ -69,6 +69,67 @@
     return events;
   }
 
+  function relationship(direction, stationary, moving) {
+    // An empty operand has no objects to mark. A pure relocation gets
+    // the existing flight without a fabricated group of zero objects.
+    if (!stationary.length || !moving.length) return null;
+    function part(ids) { return { value: ids.length, ids: ids }; }
+    return {
+      direction: direction,
+      parts: [part(stationary), part(moving)],
+      whole: part(stationary.concat(moving))
+    };
+  }
+
+  // Keep complete higher places that did not participate out of the
+  // bond. Compare the endpoints so crossing a hundred includes the
+  // tens that actually completed or broke it.
+  function affectedHundred(smaller, larger) {
+    return Math.floor(smaller / 100) !== Math.floor(larger / 100);
+  }
+
+  function additionBond(solution, step) {
+    var before = AdditionLayout.orderedLists(solution, step)[solution.destSide];
+    var moving = AdditionLayout.movingIds(solution, step);
+    var amount = moving.length;
+    var crossesHundred = affectedHundred(before.length, before.length + amount);
+    var cutoff = amount < 10 && !crossesHundred ? Math.floor(before.length / 10) * 10
+      : amount < 100 ? Math.floor(before.length / 100) * 100 : 0;
+    var stationary = before.slice(cutoff, amount % 10 === 0 && amount >= 10
+      ? Math.floor(before.length / 10) * 10 : before.length);
+    // If the local place is empty, include the nearest occupied place
+    // rather than saying that adding to an existing pile was relocation.
+    if (!stationary.length) stationary = before.slice(Math.floor(Math.max(0, before.length - 1) / 100) * 100);
+    return relationship('compose', stationary, moving);
+  }
+
+  function cancellationBond(solution, step, side) {
+    var before = CancellationLayout.orderedLists(solution, step)[side];
+    var moving = CancellationLayout.removingIds(solution, step)[side];
+    var picked = new Set(moving);
+    var amount = moving.length;
+    var left = before.length - amount;
+    var crossesHundred = affectedHundred(left, before.length);
+    var slots = CancellationLayout.plan(solution, step)[side];
+    var ones = new Set(slots.filter(function (p) { return p.group === 'one'; }).map(function (p) { return p.id; }));
+    // Mixed removals may touch an earlier row as well as the tail.
+    // Include the hundred containing the first actual removed object.
+    var firstPicked = before.findIndex(function (id) { return picked.has(id); });
+    var cutoff = amount < 100 && firstPicked >= 0 ? Math.floor(Math.min(left, firstPicked) / 100) * 100 : 0;
+    var stationary = before.slice(cutoff).filter(function (id) {
+      if (picked.has(id)) return false;
+      if (amount % 10 === 0) return !ones.has(id);
+      // A prepared ten is physically loose and can span two rows.
+      return amount >= 10 || crossesHundred || ones.has(id);
+    });
+    if (!stationary.length) {
+      stationary = before.filter(function (id) { return !picked.has(id); })
+        .slice(Math.floor(Math.max(0, left - 1) / 100) * 100);
+    }
+    return relationship('decompose', stationary, moving);
+  }
+
   return { additionEvents: additionEvents, cancellationEvents: cancellationEvents,
-    singleRelationship: singleRelationship, relationshipSequence: relationshipSequence };
+    singleRelationship: singleRelationship, relationshipSequence: relationshipSequence,
+    additionBond: additionBond, cancellationBond: cancellationBond };
 });

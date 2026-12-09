@@ -5,6 +5,7 @@
 
   var LABEL_WIDTH = 26, VERTICAL_LABEL_WIDTH = 29, LABEL_HEIGHT = 18;
   var LANE_CLEARANCE = 8;
+  var views = new WeakMap();
 
   function previewMs(auto) { return auto ? 140 : 500; }
   function readingMs(auto) { return auto ? 140 : 1500; }
@@ -64,7 +65,6 @@
       physical: function (b) { return mapBox(b, inverse); },
       primaryLabel: vertical ? LABEL_HEIGHT : LABEL_WIDTH,
       crossLabel: vertical ? VERTICAL_LABEL_WIDTH : LABEL_HEIGHT,
-      partsEdge: vertical ? (side === 'left' ? 'right' : 'left') : 'top',
       wholeEdge: vertical ? (side === 'left' ? 'left' : 'right') : 'bottom'
     };
   }
@@ -135,42 +135,96 @@
     var side = grid.closest('.side').classList.contains('right') ? 'right' : 'left';
     var axis = options && options.axis || 'horizontal';
     var axes = frameFor(axis, side);
-    layer.dataset.axis = axis;
+    layer.dataset.axis = options && options.ambiguous ? 'mixed' : axis;
     layer.dataset.annotationSide = side;
     var parts = event.parts.map(function (part) { return createMark(doc, part, 'part'); });
-    var opened = options && options.opened;
-    var spanning = parts.find(function (part) { return opened && part.quantity.eventId === opened; });
-    if (spanning) {
-      spanning.cue.className = 'quantity-annotation-member-bracket';
-      // Preserve existing horizontal spanning-cue styling; vertical spans face the part label.
-      if (axes.vertical) spanning.cue.dataset.edge = axes.partsEdge;
-    }
     var whole = createMark(doc, event.whole, 'whole');
+    parts.forEach(function (mark, i) { mark.label.dataset.part = i; });
     whole.cue.dataset.edge = axes.wholeEdge;
     var shown = { parts: false, whole: false };
     var frame = null;
+    var trackingFlight = false;
+    var summary = options && options.summary;
     var board = grid.closest('.quantities');
     var objects = Array.from(board.querySelectorAll('.grid .obj'));
-    var byId = new Map(Array.from(grid.querySelectorAll('.obj'), function (node) { return [node.dataset.id, node]; }));
+    var memberNodes = new Map(Array.from(grid.querySelectorAll('.obj'), function (node) {
+      return [node.dataset.id, node];
+    }));
+    if (options && options.source) {
+      Array.from(options.source.querySelectorAll('.obj')).forEach(function (node) {
+        memberNodes.set(node.dataset.id, node);
+      });
+      trackingFlight = true;
+    }
+    var members = [whole].concat(parts).map(function (mark) {
+      return mark.quantity.ids.map(function (id) { return memberNodes.get(String(id)); });
+    });
+    var rail;
+    if (summary) {
+      rail = doc.createElement('span');
+      rail.className = 'quantity-annotation-rail';
+      var equation = event.direction === 'compose' ? [parts[0], parts[1], whole] : [whole, parts[0], parts[1]];
+      [event.direction === 'compose' ? '+' : '=', event.direction === 'compose' ? '=' : '+']
+        .forEach(function (sign) {
+          var separator = doc.createElement('span');
+          separator.textContent = sign;
+          rail.appendChild(separator);
+        });
+      layer.appendChild(rail);
+    }
     var headings = Array.from(board.querySelectorAll('.who, .bignum, .caption, .plus-badge, .minus-badge'));
     var controls = Array.from(doc.querySelectorAll('.caption-bar, .choice-row, .quest-footer'));
 
-    function draw() {
+    var outline = null;
+    function outlineMembers(showOutline) {
+      var state = !showOutline ? null : shown.parts ? 'parts' : 'whole';
+      if (outline === state) return;
+      outline = state;
+      members[0].forEach(function (node) {
+        if (node) delete node.dataset.bondMember;
+      });
+      if (!state) return;
+      (state === 'parts' ? members.slice(1) : [members[0]]).forEach(function (nodes, index) {
+        nodes.forEach(function (node) {
+          if (node && node.isConnected) node.dataset.bondMember = state === 'parts' ? String(index) : 'whole';
+        });
+      });
+    }
+
+    function drawRail() {
+      var origin = grid.getBoundingClientRect();
+      var footer = doc.querySelector('.quest-footer');
+      var footerTop = footer && footer.getBoundingClientRect().top;
+      var limit = footerTop > 0 ? Math.min(root.innerHeight, footerTop) : root.innerHeight;
+      var top = Math.max(2, Math.min(origin.bottom + 7, limit - 26));
+      var left = Math.max(2, Math.min((origin.left + origin.right - 110) / 2, root.innerWidth - 112));
+      place(rail, labelRect(left, top, 110, 24), origin);
+      equation.forEach(function (mark, i) {
+        place(mark.label, labelRect(left + 3 + 39 * i, top + 3, 26, 18), origin);
+      });
+      layer.dataset.placement = 'rail';
+      outlineMembers(true);
+      return true;
+    }
+
+    function drawSpatial() {
+      if (trackingFlight || summary && options.ambiguous) return false;
       var rects = new Map(objects.map(function (node) { return [node, node.getBoundingClientRect()]; }));
-      function boxFor(mark) {
-        var boxes = mark.quantity.ids.map(function (id) { return rects.get(byId.get(String(id))); });
-        return boxes.every(function (r) { return r && r.width && r.height; }) ? bounds(boxes) : null;
+      function boxFor(nodes) {
+        var boxes = nodes.map(function (node) { return rects.get(node); });
+        if (!boxes.length || !boxes.every(function (r) { return r && r.width && r.height; })) return null;
+        var box = bounds(boxes);
+        var scoped = new Set(nodes);
+        // A rectangle that includes another arithmetic quantity is
+        // ambiguous, even if its label itself has room.
+        if (summary && objects.some(function (node) { return !scoped.has(node) && intersects(box, rects.get(node)); })) return null;
+        return box;
       }
-      var boxes = shown.parts ? parts.map(boxFor) : [];
-      var wholeBox = shown.whole ? boxFor(whole) : null;
+      var boxes = shown.parts ? members.slice(1).map(boxFor) : [];
+      var wholeBox = shown.whole ? boxFor(members[0]) : null;
       if ((shown.whole && !wholeBox) || boxes.some(function (box, i) {
         return !box || boxes.slice(0, i).some(function (other) { return intersects(box, other); });
       })) return false;
-      if (shown.parts && spanning) {
-        var memberBox = boxes[parts.indexOf(spanning)];
-        var members = new Set(spanning.quantity.ids.map(function (id) { return byId.get(String(id)); }));
-        if (objects.some(function (node) { return !members.has(node) && intersects(memberBox, rects.get(node)); })) return false;
-      }
 
       var obstacles = Array.from(rects.values()).concat(headings.map(textRect), controls.map(function (node) {
         return node.getBoundingClientRect();
@@ -197,19 +251,7 @@
         if (!fits(placement.label)) return false;
       }
       boxes.forEach(function (box, i) {
-        var cueBox = box;
-        if (parts[i] === spanning) {
-          if (axes.vertical) {
-            // Span the actual original membership, opening the cue toward the
-            // opposite side, rather than outlining only the surviving rows.
-            cueBox = axes.physical((function (b) {
-              return { left: b.left + 1, right: b.right - 1, top: b.top, bottom: b.bottom };
-            })(axes.normalize(box)));
-          } else {
-            cueBox = { left: box.left + 3, right: box.right - 3, top: box.top, bottom: box.bottom + 1 };
-          }
-        }
-        place(parts[i].cue, cueBox, origin);
+        place(parts[i].cue, box, origin);
         place(parts[i].label, labels[i], origin);
       });
       if (placement) {
@@ -219,13 +261,23 @@
       return true;
     }
 
+    function draw() {
+      if (drawSpatial()) {
+        layer.dataset.placement = 'spatial';
+        outlineMembers(false);
+        return true;
+      }
+      return !!summary && drawRail();
+    }
+
     function stopFollowing() {
       if (frame !== null) root.cancelAnimationFrame(frame);
       frame = null;
     }
 
-    function reveal(kind) {
+    function reveal(kind, settled) {
       stopFollowing();
+      if (settled) trackingFlight = false;
       if (!layer.isConnected || shown[kind]) return false;
       var marks = kind === 'parts' ? parts : [whole];
       shown[kind] = true;
@@ -241,11 +293,13 @@
       }
       marks.forEach(function (mark) { layer.append(mark.cue, mark.label); });
       layer.dataset.state = shown.parts && shown.whole ? 'complete' : kind;
+      if (rail) rail.dataset.complete = String(shown.parts && shown.whole);
       layer.style.visibility = '';
       return true;
     }
 
-    function follow() {
+    function follow(flight) {
+      trackingFlight = !!flight;
       stopFollowing();
       function track() {
         if (!layer.isConnected) { frame = null; return; }
@@ -257,56 +311,46 @@
 
     function remove() {
       stopFollowing();
+      outlineMembers(false);
       layer.remove();
+      views.delete(layer);
     }
 
     (options && options.host || grid).appendChild(layer);
     if (!reveal(initial)) { remove(); return null; }
+    views.set(layer, remove);
     return { layer: layer, reveal: reveal, follow: follow, remove: remove };
   }
 
-  function sequence(events, grid, positions) {
+  function move(event, grid, positions, source) {
     var render = this.show;
-    var axes = events.map(function (event) { return orientationFor(event, positions); });
-    var host = null, view = null;
-    if (events.length > 1) {
-      host = grid.ownerDocument.createElement('div');
-      host.className = 'quantity-annotation-sequence';
-      grid.appendChild(host);
-    }
-
-    function showStep(index, opened) {
-      if (host && !host.isConnected) return false;
-      var event = events[index];
-      var first = event.direction === 'compose' ? 'parts' : 'whole';
-      // An unsupported arrangement retains the old behavior; explicitly mark
-      // it as legacy so acceptance tests cannot mistake it for vertical support.
-      view = render(event, first, grid, { host: host, opened: opened, axis: axes[index] || 'horizontal' });
-      if (view && !axes[index]) view.layer.dataset.legacyAxis = '';
-      return !!view;
-    }
-
-    function completeStep(index) {
-      return view && view.reveal(events[index].direction === 'compose' ? 'whole' : 'parts');
-    }
+    var axis = orientationFor(event, positions);
+    var host = grid.ownerDocument.createElement('div');
+    host.className = 'quantity-annotation-sequence';
+    grid.appendChild(host);
+    var view;
+    var compose = event.direction === 'compose';
 
     function remove() {
       if (view) view.remove();
-      if (host) host.remove();
+      host.remove();
     }
 
     function begin() {
-      if (showStep(0)) return view.layer;
+      if (!host.isConnected) return null;
+      view = render(event, compose ? 'parts' : 'whole', grid, {
+        host: host, axis: axis || 'horizontal', ambiguous: !axis, summary: true, source: source
+      });
+      if (view) return view.layer;
       remove();
       return null;
     }
 
-    function follow() {
-      if (view) view.follow();
+    function follow(flight) {
+      if (view) view.follow(flight);
     }
 
     function clearOfFooter() {
-      if (!host) return false;
       var footer = grid.ownerDocument.querySelector('.quest-footer');
       var footerRect = footer && footer.getBoundingClientRect();
       if (footerRect && footerRect.height) {
@@ -316,18 +360,9 @@
       return true;
     }
 
-    async function finish(wait, auto, holdFinal, separated) {
-      if (!completeStep(0)) { remove(); return false; }
-      for (var i = 1; i < events.length; i++) {
-        await wait(readingMs(auto));
-        if (!view.layer.isConnected) { remove(); return false; }
-        view.remove();
-        if (!showStep(i, separated ? events[i - 1].id : null) || !completeStep(i)) {
-          remove();
-          return false;
-        }
-      }
-      if (holdFinal) await wait(readingMs(auto));
+    async function finish(wait, auto, hold) {
+      if (!view || !view.reveal(compose ? 'whole' : 'parts', true)) { remove(); return false; }
+      if (hold) await wait(readingMs(auto));
       return view.layer.isConnected;
     }
 
@@ -335,11 +370,15 @@
   }
 
   function clear(doc) {
-    doc.querySelectorAll('.quantity-annotation-sequence, .quantity-annotations')
-      .forEach(function (layer) { layer.remove(); });
+    doc.querySelectorAll('.quantity-annotations').forEach(function (layer) {
+      var remove = views.get(layer);
+      if (remove) remove();
+      else layer.remove();
+    });
+    doc.querySelectorAll('.quantity-annotation-sequence').forEach(function (host) { host.remove(); });
   }
 
   root.addEventListener('pagehide', function () { clear(root.document); });
-  root.QuantityAnnotations = { show: show, sequence: sequence, clear: clear, previewMs: previewMs, readingMs: readingMs,
+  root.QuantityAnnotations = { show: show, move: move, clear: clear, previewMs: previewMs, readingMs: readingMs,
     orientationFor: orientationFor, reserveBoard: reserveBoard };
 })(window);

@@ -94,3 +94,32 @@ for (const events of [composed, decomposed]) {
 }
 assert.deepEqual(Q.cancellationEvents(removeTen, 0, 'right'), []);
 console.log('Quest grouping: offered five/fifty moves, inverse identity, prepared groups and cascades verified.');
+
+// Number bonds describe the arithmetic transfer, independent of which
+// five/fifty had to move or how many structural transitions took place.
+for (const [a, b, stationary, cancellationRight = b] of [
+  [2, 2, 2], [14, 3, 4], [28, 2, 8], [30, 10, 30],
+  [80, 20, 80], [90, 10, 90, 20], [99, 1, 99],
+  [20, 5, 20], [28, 12, 28]
+]) {
+  const add = firstAddition(a, b, b);
+  const cancel = firstCancellation(a + b, cancellationRight, b);
+  const compose = Q.additionBond(add, 0);
+  const decompose = Q.cancellationBond(cancel, 0, 'left');
+  assert.deepEqual(compose.parts.map(p => p.value), [stationary, b]);
+  assert.deepEqual(decompose.parts.map(p => p.value), [stationary, b]);
+  for (const [bond, moving] of [[compose, AL.movingIds(add, 0)], [decompose, CL.removingIds(cancel, 0).left]]) {
+    assert.deepEqual(bond.parts[1].ids, moving);
+    assert.deepEqual(bond.whole.ids, bond.parts.flatMap(p => p.ids));
+    assert.equal(new Set(bond.whole.ids).size, stationary + b);
+    assert.equal(bond.whole.value, stationary + b);
+  }
+  if (b < 10 || b % 10 === 0) assert.deepEqual(decompose, { ...compose, direction: 'decompose' });
+}
+const borrowed = firstCancellation(27, 9, 9);
+const borrowedBond = Q.cancellationBond(borrowed, 0, 'left');
+assert.deepEqual(borrowedBond.whole.ids, CL.plan(borrowed, 0).left.filter(p => p.group === 'one').map(p => p.id));
+assert.deepEqual(borrowedBond.parts.map(p => p.value), [8, 9]);
+assert.equal(Q.cancellationBond(firstCancellation(7, 7, 7), 0, 'left'), null);
+assert.equal(Q.additionBond(AQ.solve(4, 0), 0), null);
+console.log('One local number bond per move, including prepared tens and mixed-place fixtures.');

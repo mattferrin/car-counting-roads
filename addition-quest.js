@@ -2006,10 +2006,9 @@
     // afterwards still names the new totals, tens then ones.
     try {
       var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
-      var events = [];
-      if (!rm && !superHidden && isComposition && quantities && window.QuestGrouping) {
-        events = QuestGrouping.relationshipSequence(QuestGrouping.additionEvents(solution, stepIndex), moving);
-        if (events.length) annotation = quantities.sequence(events, dstGrid, nextPlan[dstSide]);
+      if (!rm && !superHidden && quantities && window.QuestGrouping) {
+        var event = QuestGrouping.additionBond(solution, stepIndex);
+        if (event) annotation = quantities.move(event, dstGrid, nextPlan[dstSide], srcGrid);
       }
       // Reserve the annotation lane before clearing the footer and
       // capturing flight geometry. The lane stays through both bonds.
@@ -2043,10 +2042,8 @@
         });
       }
       var flightRect = staging || QuestGeometry.inViewport(dstGeometry.bounds(flightSlots), dstOrigin);
-      if (!staging && annotation) {
-        annotation.remove();
-        annotation = null;
-      }
+      var annotationLayer = annotation && annotation.begin();
+      if (annotationLayer) annotation.follow(true);
       var srcById = new Map($all('.obj', srcGrid).map(function (n) { return [Number(n.dataset.id), n]; }));
       moving.forEach(function (id) { var n = srcById.get(id); if (n) n.classList.add('speaking'); });
       // The trigger lights up too — the tapped button.
@@ -2179,7 +2176,6 @@
         // fused objects after this FLIP. (A zero hold — the
         // reduced-motion variant — skips the sleep entirely, so the
         // swap stays synchronous.)
-        var annotationLayer = annotation && annotation.begin();
         if (annotationLayer) {
           annotationLayer.dataset.staging = '';
           if (ring) ring.hidden = true;
@@ -2191,14 +2187,12 @@
           // The new ten is the last occupied destination row. Reserve
           // room for its bond as it settles, then keep that row stable
           // for the rest of the problem.
-          if (regroup) regroupLabelRows.add(st[dstSide] / 10 - 1);
+          if (regroup && annotationLayer.dataset.axis === 'horizontal') regroupLabelRows.add(st[dstSide] / 10 - 1);
         }
         renderSide('left', st.left, true); renderSide('right', st.right, true);
         if (compSizes.indexOf(100) !== -1) emphasizeHundredsDigit(dstSide);
         else if (compSizes.indexOf(10) !== -1 || compSizes.indexOf(50) !== -1) emphasizeTensDigit(dstSide);
-        var settling = layoutPools(!rm, undefined, variant.settle);
-        if (annotation) annotation.follow();
-        await settling;
+        await layoutPools(!rm, undefined, variant.settle);
         if (!rm) {
           // §8: one focal effect per composition — the boundary
           // forming. The double burst, page shake and boom that
@@ -2215,12 +2209,6 @@
             compSizes.length === 1 && compSizes[0] === 5 ? false : undefined,
             E.isSolved(st, solution) ? 1600 : 450);
           popSound();
-        }
-        if (annotation) {
-          // Let the final nested bond read before narration or the
-          // solved banner can move the board.
-          var holdFinal = auto || events.length > 1;
-          if (!await annotation.finish(sleep, auto, holdFinal, false)) annotation = null;
         }
       } else {
         if (!rm) {
@@ -2253,6 +2241,7 @@
         await layoutPools(!rm, undefined, variant.settle);
       }
       if (ring) { ring.remove(); ring = null; }
+      if (annotation && !await annotation.finish(sleep, auto, true)) annotation = null;
       if (annotation && auto) annotation.remove();
       renderMoved();
       // The history records the exact sequence played, in order —
