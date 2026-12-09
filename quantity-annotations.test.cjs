@@ -74,7 +74,11 @@ function boot(quest, a, b, theme, reduced = false) {
         if (!view) return view;
         function observe() {
           const layer = view.layer;
-          const labels = [...layer.querySelectorAll('.quantity-annotation-label')];
+          // Spatial assertions cover only placed spatial labels; the
+          // rail's independent labels are measured separately. Node
+          // identity still tracks every spatial label node.
+          const allLabels = [...layer.querySelectorAll('.quantity-annotation-label')];
+          const labels = allLabels.filter(n => n.style.display !== 'none');
           const rects = labels.map(n => rect(...['left', 'top', 'width', 'height'].map(key => parseFloat(n.style[key]))));
           rects.forEach((a, i) => rects.slice(0, i).forEach(b => {
             assert(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
@@ -82,8 +86,11 @@ function boot(quest, a, b, theme, reduced = false) {
           observations.push({
             event: JSON.parse(JSON.stringify(event)), state: layer.dataset.state, layer,
             axis: layer.dataset.axis, placement: layer.dataset.placement,
+            rail: layer.dataset.rail,
+            railLabels: [...layer.querySelectorAll('.quantity-annotation-rail-label')]
+              .filter(n => n.style.visibility !== 'hidden').map(n => Number(n.textContent)),
             labelRects: rects, origin: grid.getBoundingClientRect(),
-            labels: labels.map(n => Number(n.textContent)), nodes: labels,
+            labels: labels.map(n => Number(n.textContent)), nodes: allLabels,
             reservation: layer.closest('.quantity-annotation-sequence'),
             marks: [...d.querySelectorAll('.obj[data-bond-member]')].map(n => [Number(n.dataset.id), n.dataset.bondMember]),
             positions: [...grid.querySelectorAll('.obj')].map(n => [Number(n.dataset.id), n, n.getBoundingClientRect()]),
@@ -153,11 +160,14 @@ function assertHorizontalGrammar(stage) {
     let composition;
     await press('addition', addend, 2, 2, theme, false, game => {
       const [open, whole] = game.observations;
-      assert.deepEqual(game.observations.map(stage => [stage.state, stage.labels]), [['parts', [3, 2]], ['complete', [3, 2, 5]]]);
+      assert.deepEqual(game.observations.map(stage => [stage.state, stage.labels]), [['parts', []], ['complete', [3, 2, 5]]]);
       assert.deepEqual(open.counts, [addend, 2]);
       assert.deepEqual(whole.counts, [sum, 0]);
       assert.equal(whole.layer, open.layer);
       assert.equal(open.placement, 'rail');
+      assert.deepEqual(open.railLabels, [3, 2], 'rail reveals progressively with the spatial marks');
+      assert.deepEqual(whole.railLabels, [3, 2, 5]);
+      assert.equal(whole.rail, 'true', 'rail and spatial marks are visible together');
       assert.deepEqual(open.marks, wholeIds.map((id, i) => [id, i < 3 ? '0' : '1']));
       assertHorizontalGrammar(whole);
       assert.deepEqual(whole.nodes.slice(0, 2), open.nodes);
@@ -173,7 +183,16 @@ function assertHorizontalGrammar(stage) {
       const [whole, complete] = game.observations;
       assert.equal(whole.layer, complete.layer);
       assert.equal(whole.nodes[0], complete.nodes[0]);
-      assert(!game.d.querySelector('.quantity-annotations'));
+      assert.deepEqual(whole.railLabels, [5]);
+      assert.deepEqual(complete.railLabels, [5, 2, 3], 'subtraction rail reads whole − moving = stationary');
+      assert.equal(complete.rail, 'true', 'rail and spatial marks are visible together');
+      // The cancel removes the objects, so the spatial marks go with
+      // them — but the equation rail persists until the next move.
+      const retained = game.d.querySelector('.quantity-annotations[data-state="complete"]');
+      assert.equal(retained, complete.layer);
+      assert.equal(retained.dataset.rail, 'true');
+      assert.equal(retained.querySelectorAll('.quantity-annotation-label').length, 0);
+      assert.equal(retained.querySelectorAll('.quantity-annotation-rail-label').length, 3);
       for (const stage of game.observations) {
         assertHorizontalGrammar(stage);
         assert.deepEqual(stage.event, { ...composition, direction: 'decompose' });
@@ -194,7 +213,7 @@ function assertHorizontalGrammar(stage) {
     await press('addition', a, b, 2, theme, false, game => {
       const [staged, ten] = game.observations;
       assert.deepEqual(game.observations.map(stage => [stage.state, stage.labels]), [
-        ['parts', [8, 2]], ['complete', [8, 2, 10]]
+        ['parts', []], ['complete', [8, 2, 10]]
       ]);
       assert.equal(staged.layer, ten.layer);
       assert.deepEqual(staged.event, ten.event);
@@ -270,7 +289,11 @@ function assertHorizontalGrammar(stage) {
         assert.deepEqual(game.flightStarts[1].ids, Array.from({ length: 10 }, (_, i) => i + 10));
         assert.equal(game.d.querySelectorAll('#left-grid .obj').length, 90);
         assert.equal(game.d.querySelectorAll('#right-grid .obj').length, 10);
-        assert(!complete.reservation.isConnected);
+        assert(complete.reservation.isConnected, 'the equation rail persists after the cancel');
+        assert.deepEqual(complete.railLabels, [100, 10, 90]);
+        assert.equal(game.d.querySelectorAll('.quantity-annotations .quantity-annotation-label').length, 0);
+        game.d.querySelector('.choice-btn:not([disabled])').click();
+        assert(!complete.reservation.isConnected, 'the next move clears the retained equation');
       }
     });
   }
@@ -297,7 +320,7 @@ function assertHorizontalGrammar(stage) {
       await waitFor(move);
       move().click();
       await waitFor(() => game.d.body.dataset.phase === 'complete');
-      assert.deepEqual(game.observations.map(stage => stage.labels), [[90, 10], [90, 10, 100]]);
+      assert.deepEqual(game.observations.map(stage => stage.labels), [[], [90, 10, 100]]);
       assert.equal(game.d.querySelectorAll('#left-grid .obj').length, 100);
       assert(!game.d.querySelector('.quantity-annotation-sequence, .quantity-annotations'));
       assert.deepEqual(game.errors, []);
@@ -316,7 +339,13 @@ function assertHorizontalGrammar(stage) {
     await press(quest, a, b, amount, 'cars', false, game => {
       const [first, complete] = game.observations;
       assert.equal(game.observations.length, 2);
-      assert.deepEqual(complete.labels, expected);
+      // The equation reads spatially when geometry permits, otherwise
+      // on the rail (whose subtraction order is whole − moving =
+      // stationary, the inverse of the spatial order).
+      const spatial = complete.labels.length > 0;
+      const visible = spatial ? complete.labels : complete.railLabels;
+      assert.deepEqual(visible, !spatial && quest === 'cancellation'
+        ? [expected[0], expected[2], expected[1]] : expected);
       assert.equal(complete.layer, first.layer);
       assert.deepEqual(complete.event, first.event);
     });

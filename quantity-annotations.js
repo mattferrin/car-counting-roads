@@ -144,6 +144,8 @@
     var shown = { parts: false, whole: false };
     var frame = null;
     var trackingFlight = false;
+    var spatialRects = [];
+    var retained = false;
     var summary = options && options.summary;
     var board = grid.closest('.quantities');
     var objects = Array.from(board.querySelectorAll('.grid .obj'));
@@ -159,17 +161,37 @@
     var members = [whole].concat(parts).map(function (mark) {
       return mark.quantity.ids.map(function (id) { return memberNodes.get(String(id)); });
     });
-    var rail;
+    var rail, railLabels = [];
     if (summary) {
       rail = doc.createElement('span');
       rail.className = 'quantity-annotation-rail';
-      var equation = event.direction === 'compose' ? [parts[0], parts[1], whole] : [whole, parts[0], parts[1]];
-      [event.direction === 'compose' ? '+' : '=', event.direction === 'compose' ? '=' : '+']
-        .forEach(function (sign) {
-          var separator = doc.createElement('span');
-          separator.textContent = sign;
-          rail.appendChild(separator);
-        });
+      // The rail is an independent equation: its own label nodes, so it
+      // can stay visible alongside the spatial marks instead of
+      // borrowing (and repositioning) them. Subtraction reads
+      // whole − moving = stationary.
+      var equation = event.direction === 'compose' ? [parts[0], parts[1], whole] : [whole, parts[1], parts[0]];
+      var operators = event.direction === 'compose' ? ['+', '='] : ['−', '='];
+      equation.forEach(function (mark, i) {
+        var node = doc.createElement('span');
+        node.className = 'quantity-annotation-rail-label';
+        node.dataset.quantity = mark === whole ? 'whole' : 'part';
+        if (mark !== whole) node.dataset.part = parts.indexOf(mark);
+        node.textContent = mark.quantity.value;
+        node.style.left = (3 + 39 * i) + 'px';
+        node.style.top = '3px';
+        node.style.width = '26px';
+        node.style.height = '18px';
+        node.style.visibility = 'hidden';
+        rail.appendChild(node);
+        railLabels.push({ node: node, whole: mark === whole });
+      });
+      operators.forEach(function (sign, i) {
+        var separator = doc.createElement('span');
+        separator.className = 'quantity-annotation-rail-separator';
+        separator.textContent = sign;
+        separator.style.left = (30 + 39 * i) + 'px';
+        rail.appendChild(separator);
+      });
       layer.appendChild(rail);
     }
     var headings = Array.from(board.querySelectorAll('.who, .bignum, .caption, .plus-badge, .minus-badge'));
@@ -191,23 +213,31 @@
       });
     }
 
+    // The rail is drawn independently of the spatial marks, on its
+    // own label nodes, and pushed below any spatial label so the two
+    // never overlap. It stays visible whenever it fits.
     function drawRail() {
       var origin = grid.getBoundingClientRect();
       var footer = doc.querySelector('.quest-footer');
       var footerTop = footer && footer.getBoundingClientRect().top;
       var limit = footerTop > 0 ? Math.min(root.innerHeight, footerTop) : root.innerHeight;
       var top = Math.max(2, Math.min(origin.bottom + 7, limit - 26));
+      if (spatialRects.length) {
+        top = Math.max(top, Math.max.apply(null, spatialRects.map(function (r) { return r.bottom; })) + 7);
+      }
+      if (top + 24 > limit) { layer.dataset.rail = ''; return false; }
       var left = Math.max(2, Math.min((origin.left + origin.right - 110) / 2, root.innerWidth - 112));
       place(rail, labelRect(left, top, 110, 24), origin);
-      equation.forEach(function (mark, i) {
-        place(mark.label, labelRect(left + 3 + 39 * i, top + 3, 26, 18), origin);
+      railLabels.forEach(function (entry) {
+        entry.node.style.visibility = entry.whole ? (shown.whole ? '' : 'hidden')
+          : (shown.parts ? '' : 'hidden');
       });
-      layer.dataset.placement = 'rail';
-      outlineMembers(true);
+      layer.dataset.rail = 'true';
       return true;
     }
 
     function drawSpatial() {
+      spatialRects = [];
       if (trackingFlight || summary && options.ambiguous) return false;
       var rects = new Map(objects.map(function (node) { return [node, node.getBoundingClientRect()]; }));
       function boxFor(nodes) {
@@ -258,16 +288,44 @@
         place(whole.cue, placement.cue, origin);
         place(whole.label, placement.label, origin);
       }
+      spatialRects = labels.slice();
+      if (placement) spatialRects.push(placement.label);
       return true;
     }
 
+    // Spatial marks only read while they have a safe rectangle; in
+    // rail-only mode they stay out of the way (and unmeasured).
+    function setSpatialVisible(visible) {
+      parts.concat([whole]).forEach(function (mark) {
+        mark.cue.style.display = visible ? '' : 'none';
+        mark.label.style.display = visible ? '' : 'none';
+      });
+    }
+
     function draw() {
-      if (drawSpatial()) {
-        layer.dataset.placement = 'spatial';
-        outlineMembers(false);
+      // A retained equation no longer tracks geometry: only the rail.
+      if (retained) {
+        if (summary && rail) drawRail();
+        layer.dataset.placement = 'rail';
         return true;
       }
-      return !!summary && drawRail();
+      var spatial = drawSpatial();
+      var railOk = !!summary && !!rail && drawRail();
+      if (spatial) {
+        layer.dataset.placement = 'spatial';
+        outlineMembers(false);
+        setSpatialVisible(true);
+        return true;
+      }
+      if (railOk) {
+        layer.dataset.placement = 'rail';
+        outlineMembers(true);
+        setSpatialVisible(false);
+        return true;
+      }
+      setSpatialVisible(false);
+      layer.dataset.rail = '';
+      return false;
     }
 
     function stopFollowing() {
@@ -316,10 +374,24 @@
       views.delete(layer);
     }
 
+    // Keep only the equation after the objects it annotated are gone:
+    // drop every spatial mark, stop tracking geometry, leave the rail.
+    function retain() {
+      if (!rail) { remove(); return; }
+      stopFollowing();
+      outlineMembers(false);
+      retained = true;
+      parts.concat([whole]).forEach(function (mark) { mark.cue.remove(); mark.label.remove(); });
+      layer.dataset.placement = 'rail';
+      layer.dataset.rail = 'true';
+      rail.dataset.complete = 'true';
+      railLabels.forEach(function (entry) { entry.node.style.visibility = ''; });
+    }
+
     (options && options.host || grid).appendChild(layer);
     if (!reveal(initial)) { remove(); return null; }
     views.set(layer, remove);
-    return { layer: layer, reveal: reveal, follow: follow, remove: remove };
+    return { layer: layer, reveal: reveal, follow: follow, remove: remove, retain: retain };
   }
 
   function move(event, grid, positions, source) {
@@ -334,6 +406,10 @@
     function remove() {
       if (view) view.remove();
       host.remove();
+    }
+
+    function retain() {
+      if (view) view.retain();
     }
 
     function begin() {
@@ -366,7 +442,7 @@
       return view.layer.isConnected;
     }
 
-    return { begin: begin, follow: follow, finish: finish, remove: remove, clearOfFooter: clearOfFooter };
+    return { begin: begin, follow: follow, finish: finish, remove: remove, retain: retain, clearOfFooter: clearOfFooter };
   }
 
   function clear(doc) {

@@ -2142,6 +2142,7 @@
     unlockAudio(); // start the gesture unlock now; narration awaits it
     warmClips();
     if (btn) btn.setAttribute('data-flight-target','');
+    if (window.QuantityAnnotations) QuantityAnnotations.clear(document); // a new move clears the previous equation
     setPhase('moving');
     // One master visual timeline, from the per-variant phase table:
     // anticipate (signal + exact-set highlight + destination cue,
@@ -2193,6 +2194,7 @@
     clearStaticDestRing(); // the previous reduced-motion marker ends at the next tap
     var signal = null, ring = null, bonds = null;
     var annotation = null;
+    var retainAnnotation = false;
     var quantities = window.QuantityAnnotations;
     try {
       if (P === MOVE_PHASES.reduced) {
@@ -2311,8 +2313,11 @@
         // Paired hold done: both groups arrived full-size and waited
         // as two distinct groups, linked by the bonds. Now they leave
         // together into the existing burst at the meeting point — the
-        // cancel, symmetric and simultaneous per pair.
-        if (annotation) annotation.remove();
+        // cancel, symmetric and simultaneous per pair. The objects
+        // are gone, so the spatial marks go with them, but the
+        // equation stays until the next move or reset (auto-demo
+        // clears it at once, like addition).
+        if (annotation) { if (auto) annotation.remove(); else annotation.retain(); }
         if (leftWrap && leftWrap.isConnected) leftWrap.remove();
         if (rightWrap && rightWrap.isConnected) rightWrap.remove();
         removeBonds(bonds); bonds = null;
@@ -2359,8 +2364,9 @@
         // done — this was that move, so guessing opens up again.
         if (predictionLocked) { predictionLocked = false; updatePredictionControl(); }
       }
+      retainAnnotation = !!annotation && !auto;
     } finally {
-      if (annotation) annotation.remove();
+      if (annotation && !retainAnnotation) annotation.remove();
       if (signal && token === moveToken) signal.remove();
       removeDestRing(ring, token);
       removeBonds(bonds);
@@ -3145,6 +3151,7 @@
 
   function newProblem(a, b, opts) {
     if (animating) return;
+    if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     opts = opts || {};
     // A new problem is a clean slate for Super Mystery too.
     superMode = false;
