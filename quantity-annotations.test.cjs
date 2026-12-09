@@ -140,6 +140,40 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
   } finally { game.close(); }
 }
 
+function assertRetainedSurvivors(game, complete) {
+  const grid = game.d.querySelector('#left-grid');
+  const [label] = complete.layer.querySelectorAll('.quantity-annotation-label');
+  const [cue] = complete.layer.querySelectorAll('.quantity-annotation-outline');
+  assert.deepEqual([...complete.layer.querySelectorAll('.quantity-annotation-label')], [label]);
+  assert.equal(complete.layer.querySelectorAll('.quantity-annotation-outline').length, 1);
+  assert(!complete.layer.querySelector('.quantity-annotation-bracket'));
+  assert.equal(label, complete.nodes.find(node => node.dataset.part === '0'));
+  assert.equal(label.textContent, String(complete.event.parts[0].value));
+  assert.equal(label.style.display, '');
+  const survivors = complete.positions.filter(([id]) => complete.event.parts[0].ids.includes(id));
+  assert.equal(survivors.length, complete.event.parts[0].ids.length);
+  for (const [id, node] of survivors) assert.equal(grid.querySelector(`.obj[data-id="${id}"]`), node);
+  const boxes = survivors.map(([, node]) => node.getBoundingClientRect());
+  const origin = grid.getBoundingClientRect();
+  const left = Math.min(...boxes.map(box => box.left));
+  const top = Math.min(...boxes.map(box => box.top));
+  const right = Math.max(...boxes.map(box => box.right));
+  const bottom = Math.max(...boxes.map(box => box.bottom));
+  const expected = [left - origin.left, top - origin.top, right - left, bottom - top];
+  ['left', 'top', 'width', 'height'].forEach((key, i) => {
+    assert(Math.abs(parseFloat(cue.style[key]) - expected[i]) < 0.01, `survivor outline ${key}`);
+  });
+  const labelX = parseFloat(label.style.left) + parseFloat(label.style.width) / 2 + origin.left;
+  const labelY = parseFloat(label.style.top) + parseFloat(label.style.height) / 2 + origin.top;
+  if (complete.axis === 'horizontal') {
+    assert(Math.abs(labelX - (left + right) / 2) < 0.01 && labelY < top);
+  } else {
+    assert(Math.abs(labelY - (top + bottom) / 2) < 0.01 && labelX > right);
+  }
+  assert(complete.rail.isConnected);
+  assert.equal(complete.rail.querySelectorAll('.quantity-annotation-rail-label').length, 3);
+}
+
 function assertHorizontalGrammar(stage) {
   const members = stage.positions.filter(([id]) => stage.event.whole.ids.includes(id));
   assert.equal(members.length, stage.event.whole.ids.length);
@@ -194,13 +228,10 @@ function assertHorizontalGrammar(stage) {
       assert.equal(complete.rail, whole.rail, 'one rail persists across revelation');
       assert.equal(complete.rail.dataset.complete, 'true');
       assert.deepEqual(complete.operators, ['−', '=']);
-      // The cancel removes the objects, so the spatial marks go with
-      // them — but the equation rail persists until the next move.
+      // The stationary constituent and full equation survive cancellation.
       const retained = game.d.querySelector('.quantity-annotations[data-state="complete"]');
       assert.equal(retained, complete.layer);
-      assert.equal(retained.querySelectorAll('.quantity-annotation-label').length, 0);
-      assert(complete.rail.isConnected);
-      assert.equal(complete.rail.querySelectorAll('.quantity-annotation-rail-label').length, 3);
+      assertRetainedSurvivors(game, complete);
       for (const stage of game.observations) {
         assertHorizontalGrammar(stage);
         assert.deepEqual(stage.event, { ...composition, direction: 'decompose' });
@@ -213,6 +244,8 @@ function assertHorizontalGrammar(stage) {
       assert.deepEqual(game.flightStarts[1].ids, [0, 1]);
       assert.equal(game.d.querySelectorAll('#left-grid .obj').length, addend);
       assert.equal(game.d.querySelectorAll('#right-grid .obj').length, 0);
+      game.d.querySelector('#new-mystery').click();
+      assert(!retained.isConnected && !complete.rail.isConnected, 'reset clears the spatial mark and equation');
     });
   }
   // The new ten settles below two existing tens without changing
@@ -301,7 +334,7 @@ function assertHorizontalGrammar(stage) {
         assert.equal(game.d.querySelectorAll('#right-grid .obj').length, 10);
         assert(complete.reservation.isConnected, 'the equation rail persists after the cancel');
         assert.deepEqual(complete.railLabels, [100, 10, 90]);
-        assert.equal(game.d.querySelectorAll('.quantity-annotations .quantity-annotation-label').length, 0);
+        assertRetainedSurvivors(game, complete);
         game.d.querySelector('.choice-btn:not([disabled])').click();
         assert(!complete.reservation.isConnected, 'the next move clears the retained relationship');
         assert(!complete.rail.isConnected, 'the next move clears the retained equation');

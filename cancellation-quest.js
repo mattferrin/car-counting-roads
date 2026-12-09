@@ -2316,13 +2316,11 @@
         // Paired hold done: both groups arrived full-size and waited
         // as two distinct groups, linked by the bonds. Now they leave
         // together into the existing burst at the meeting point — the
-        // cancel, symmetric and simultaneous per pair. The objects
-        // are gone, so the spatial marks go with them, but the
-        // equation stays until the next move or reset (auto-demo
-        // clears it at once, like addition).
-        if (annotation) { if (auto) annotation.remove(); else annotation.retain(); }
+        // cancel, symmetric and simultaneous per pair. The stationary
+        // constituent and equation stay until the next move or reset.
         if (leftWrap && leftWrap.isConnected) leftWrap.remove();
         if (rightWrap && rightWrap.isConnected) rightWrap.remove();
+        if (annotation) { if (auto) annotation.remove(); else annotation.retain(); }
         removeBonds(bonds); bonds = null;
         removeDestRing(ring, token); ring = null;
         var cx = target.left + target.width / 2, cy = target.top + target.height / 2;
@@ -2343,6 +2341,7 @@
         // became ten ones at the location); now tens and ones change
         // together, tens emphasised.
         if (transition) await layoutPools(true, false, P.settle);
+        if (annotation && !auto) annotation.settle();
       }
       var st = solution.states[stepIndex];
       renderNextMove();

@@ -144,6 +144,7 @@
     var shown = { parts: false, whole: false };
     var frame = null;
     var trackingFlight = false;
+    var retained = false;
     var summary = options && options.summary;
     var board = grid.closest('.quantities');
     var objects = Array.from(board.querySelectorAll('.grid .obj'));
@@ -209,7 +210,8 @@
 
     function drawSpatial() {
       if (trackingFlight || summary && options.ambiguous) return false;
-      var rects = new Map(objects.map(function (node) { return [node, node.getBoundingClientRect()]; }));
+      var present = retained ? objects.filter(function (node) { return board.contains(node); }) : objects;
+      var rects = new Map(present.map(function (node) { return [node, node.getBoundingClientRect()]; }));
       function boxFor(nodes) {
         var boxes = nodes.map(function (node) { return rects.get(node); });
         if (!boxes.length || !boxes.every(function (r) { return r && r.width && r.height; })) return null;
@@ -217,12 +219,14 @@
         var scoped = new Set(nodes);
         // A rectangle that includes another arithmetic quantity is
         // ambiguous, even if its label itself has room.
-        if (summary && objects.some(function (node) { return !scoped.has(node) && intersects(box, rects.get(node)); })) return null;
+        if (summary && present.some(function (node) { return !scoped.has(node) && intersects(box, rects.get(node)); })) return null;
         return box;
       }
-      var boxes = shown.parts ? members.slice(1).map(boxFor) : [];
-      var wholeBox = shown.whole ? boxFor(members[0]) : null;
-      if ((shown.whole && !wholeBox) || boxes.some(function (box, i) {
+      var partMembers = retained ? [members[1]] : shown.parts ? members.slice(1) : [];
+      var boxes = partMembers.map(boxFor);
+      var showWhole = shown.whole && !retained;
+      var wholeBox = showWhole ? boxFor(members[0]) : null;
+      if ((showWhole && !wholeBox) || boxes.some(function (box, i) {
         return !box || boxes.slice(0, i).some(function (other) { return intersects(box, other); });
       })) return false;
 
@@ -280,7 +284,7 @@
       }
       if (rail) {
         layer.dataset.placement = 'rail';
-        outlineMembers(true);
+        outlineMembers(!retained);
         setSpatialVisible(false);
         return true;
       }
@@ -337,23 +341,27 @@
       }
     }
 
-    // Keep only the equation after the objects it annotated are gone:
-    // drop every spatial mark, stop tracking geometry, leave the rail.
+    // Keep the equation and the original stationary mark. Only that
+    // constituent still has its complete membership after cancellation.
     function retain() {
       if (!rail) { remove(); return; }
-      stopFollowing();
+      if (!layer.isConnected) return;
+      retained = true;
       outlineMembers(false);
-      parts.concat([whole]).forEach(function (mark) { mark.cue.remove(); mark.label.remove(); });
-      layer.dataset.placement = 'rail';
-      rail.dataset.complete = 'true';
-      railLabels.forEach(function (entry) { entry.node.style.visibility = ''; });
+      [whole, parts[1]].forEach(function (mark) { mark.cue.remove(); mark.label.remove(); });
+      follow(false);
+    }
+
+    function settle() {
+      stopFollowing();
+      if (layer.isConnected) layer.style.visibility = draw() ? '' : 'hidden';
     }
 
     (options && options.host || grid).appendChild(layer);
     if (!reveal(initial)) { remove(); return null; }
     views.set(layer, remove);
     if (rail) views.set(rail, remove);
-    return { layer: layer, reveal: reveal, follow: follow, remove: remove, retain: retain };
+    return { layer: layer, reveal: reveal, follow: follow, remove: remove, retain: retain, settle: settle };
   }
 
   function move(event, grid, positions, source) {
@@ -372,6 +380,10 @@
 
     function retain() {
       if (view) view.retain();
+    }
+
+    function settle() {
+      if (view) view.settle();
     }
 
     function begin() {
@@ -407,7 +419,7 @@
       return view.layer.isConnected;
     }
 
-    return { begin: begin, follow: follow, finish: finish, remove: remove, retain: retain, clearOfFooter: clearOfFooter };
+    return { begin: begin, follow: follow, finish: finish, remove: remove, retain: retain, settle: settle, clearOfFooter: clearOfFooter };
   }
 
   function clear(doc) {
