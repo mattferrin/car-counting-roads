@@ -33,8 +33,11 @@ function boot(quest, a, b, theme, reduced = false) {
     Object.defineProperty(grid, 'clientWidth', { value: 160 });
   }
   w.Element.prototype.getBoundingClientRect = function () {
-    const positions = { 'side-left': [0, 72, 180, 160], 'side-right': [200, 72, 180, 160],
-      'left-grid': [10, 100, 160, 120], 'right-grid': [210, 100, 160, 120] };
+    const side = d.querySelector('.quantities').dataset.annotationSide;
+    const leftX = side === 'left' ? 39 : 23;
+    const rightX = leftX + 160 + (side ? 45 : 32);
+    const positions = { 'side-left': [leftX - 11, 72, 182, 160], 'side-right': [rightX - 11, 72, 182, 160],
+      'left-grid': [leftX, 100, 160, 120], 'right-grid': [rightX, 100, 160, 120] };
     if (positions[this.id]) return rect(...positions[this.id]);
     if (this.classList.contains('choice-btn')) return rect(180, 28, 32, 36);
     if (!this.matches('.obj, .flying')) return rect(0, 0, 0, 0);
@@ -78,6 +81,8 @@ function boot(quest, a, b, theme, reduced = false) {
           }));
           observations.push({
             event: JSON.parse(JSON.stringify(event)), state: layer.dataset.state, layer,
+            axis: layer.dataset.axis, legacyAxis: layer.hasAttribute('data-legacy-axis'),
+            labelRects: rects, origin: grid.getBoundingClientRect(),
             labels: labels.map(n => Number(n.textContent)), nodes: labels,
             reservation: layer.closest('.quantity-annotation-sequence'),
             opened: options?.opened,
@@ -125,8 +130,25 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
   } finally { game.close(); }
 }
 
+function assertHorizontalGrammar(stage) {
+  const members = stage.positions.filter(([id]) => stage.event.whole.ids.includes(id));
+  assert.equal(members.length, stage.event.whole.ids.length);
+  const top = Math.min(...members.map(([, , box]) => box.top));
+  const bottom = Math.max(...members.map(([, , box]) => box.bottom));
+  assert.equal(stage.axis, 'horizontal');
+  assert.equal(stage.legacyAxis, false);
+  for (const [i, node] of stage.nodes.entries()) {
+    const label = stage.labelRects[i];
+    if (node.dataset.quantity === 'part') {
+      assert(label.bottom + stage.origin.top < top, 'parts belong above the participating objects');
+    } else {
+      assert(label.top + stage.origin.top > bottom, 'whole belongs below the participating objects');
+    }
+  }
+}
+
 (async () => {
-  for (const [addend, theme] of [[3, 'cars'], [23, 'mermaids']]) {
+  for (const [addend, theme] of [[3, 'cars'], [3, 'mermaids'], [23, 'cars'], [23, 'mermaids']]) {
     const sum = addend + 2;
     const wholeIds = Array.from({ length: 5 }, (_, i) => sum - 5 + i);
     let composition;
@@ -136,6 +158,8 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
       assert.deepEqual(open.counts, [sum, 0]);
       assert.deepEqual(whole.counts, [sum, 0]);
       assert.equal(whole.layer, open.layer);
+      assertHorizontalGrammar(open);
+      assertHorizontalGrammar(whole);
       assert.deepEqual(whole.nodes.slice(0, 2), open.nodes);
       assert.equal(game.d.querySelector('.quantity-annotations'), whole.layer);
       assert.deepEqual(open.event.whole.ids, wholeIds);
@@ -151,6 +175,7 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
       assert.equal(whole.nodes[0], complete.nodes[0]);
       assert(!game.d.querySelector('.quantity-annotations'));
       for (const stage of game.observations) {
+        assertHorizontalGrammar(stage);
         assert.deepEqual(stage.event, { ...composition, direction: 'decompose' });
         assert.deepEqual(stage.counts, [sum, 2]);
         assert.deepEqual(wholeIds.filter(id => stage.ids.includes(id)), wholeIds);
@@ -160,6 +185,22 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
       assert.deepEqual(game.flightStarts[1].ids, [0, 1]);
       assert.equal(game.d.querySelectorAll('#left-grid .obj').length, addend);
       assert.equal(game.d.querySelectorAll('#right-grid .obj').length, 0);
+    });
+  }
+  // The ones leave their staging lane when they form a ten below two
+  // existing tens. Both linked bonds still need clearance in that row.
+  for (const [a, b, theme] of [[28, 2, 'cars'], [2, 28, 'mermaids']]) {
+    await press('addition', a, b, 2, theme, false, game => {
+      const [staged, five, parentParts, ten] = game.observations;
+      assert.deepEqual(game.observations.map(stage => [stage.state, stage.labels]), [
+        ['parts', [3, 2]], ['complete', [3, 2, 5]],
+        ['parts', [5, 5]], ['complete', [5, 5, 10]]
+      ]);
+      game.observations.forEach(assertHorizontalGrammar);
+      const precedingTens = stage => stage.positions.slice(0, 20);
+      assert.deepEqual(precedingTens(staged), precedingTens(ten), 'previous tens do not move');
+      assert.deepEqual(five.positions, parentParts.positions);
+      assert.deepEqual(parentParts.positions, ten.positions);
     });
   }
   await press('addition', 3, 3, 2, 'cars', false, async game => {
@@ -203,6 +244,17 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
       assert.deepEqual([first.labels, second.labels], expected);
       assert.equal(first.event.size, 50);
       assert.equal(second.event.size, 100);
+      assert(game.observations.every(stage => stage.axis === 'vertical' && !stage.legacyAxis));
+      for (const stage of [first, second]) {
+        const labels = [...stage.layer.querySelectorAll('.quantity-annotation-label')];
+        labels.forEach((node, i) => {
+          const r = stage.labelRects[i];
+          if (node.dataset.quantity === 'part') assert(r.left >= 160 + 8 - .01);
+          else assert(r.right <= -8 + .01);
+          assert.equal(r.width, 29);
+          assert.equal(r.height, 18);
+        });
+      }
       assert.deepEqual(first.positions, second.positions, 'object identities and stationary geometry survive the view swap');
       assert.deepEqual(first.ids, Array.from({ length: 100 }, (_, i) => i));
       assert.equal(first.reservation, initial.reservation);
@@ -234,6 +286,20 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
       }
     });
   }
+  await press('addition', 10, 90, 10, 'cars', false, game => {
+    const complete = game.observations.filter(stage => stage.state === 'complete');
+    assert.deepEqual(complete.map(stage => stage.labels), [[40, 10, 50], [50, 50, 100]]);
+    assert.equal(game.d.querySelector('.quantities').dataset.annotationSide, 'right');
+    for (const stage of complete) {
+      assert.equal(stage.axis, 'vertical');
+      assert.equal(stage.legacyAxis, false);
+      [...stage.layer.querySelectorAll('.quantity-annotation-label')].forEach((node, i) => {
+        const r = stage.labelRects[i];
+        if (node.dataset.quantity === 'part') assert(r.right <= -8 + .01);
+        else assert(r.left >= 160 + 8 - .01);
+      });
+    }
+  });
   await press('addition', 90, 11, 10, 'mermaids', false, async game => {
     const reservation = game.d.querySelector('.quantity-annotation-sequence');
     assert(reservation?.querySelector('.quantity-annotations[data-state="complete"]'));

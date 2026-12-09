@@ -268,7 +268,7 @@ function destCentre(t, sol, step, side) {
   const moving = Array.from(L.movingIds(sol, step));
   const plan = L.plan(sol, step + 1);
   const slots = plan[side].filter(p => moving.includes(p.id));
-  const box = t.w.QuestGeometry.create(250, 'cars').bounds(slots);
+  const box = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [plan.rows - 1] }).bounds(slots);
   return [box.left + box.width / 2, box.top + box.height / 2];
 }
 function flyingAnims(t) {
@@ -332,7 +332,7 @@ function flyingAnims(t) {
   for (const theme of ['cars', 'mermaids']) {
     const t = boot(47, 26, theme), d = t.w.document;
     await settle(t);
-    const geometry = t.w.QuestGeometry.create(250, theme);
+    const geometry = t.w.QuestGeometry.create(250, theme, { onesLabelRows: [7] });
     for (const side of ['left', 'right']) {
       const nodes = Array.from(d.querySelectorAll('#' + side + '-grid .obj'));
       assert(nodes.length > 0, `${theme} ${side}: objects rendered`);
@@ -620,7 +620,7 @@ function flyingAnims(t) {
     const sol = E.solve(69, 4), L = t.w.AdditionLayout;
     const counting = countingSol(sol);
     const R = Math.floor(sol.total / 10) + 1;
-    const lastSlot = t.w.QuestGeometry.create(250, 'cars').slot(9, R - 1);
+    const lastSlot = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [R - 1] }).slot(9, R - 1);
     const btn = d.querySelector('.choice-btn');
     assert.equal(Number(btn.dataset.choiceK), 1, 'first choice button is the always-offered 1');
     t.anims.length = 0;

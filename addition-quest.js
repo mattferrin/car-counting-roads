@@ -87,6 +87,7 @@
   var soundOn = true;
   var solution = null;      // engine result for the current problem
   var stepIndex = 0;        // next move to play
+  var regroupLabelRows = new Set();
   /* Strategic Arithmetic (Phase 4): offer 1–4 best moves (cap 4) on
    * Medium/Big only. Easy always plays guided. There is no
    * close-number gate for addition — transfer IS the addition
@@ -799,8 +800,11 @@
     }
   }
 
-  function geometryFor(grid) {
-    return QuestGeometry.create(grid.clientWidth, theme);
+  function geometryFor(grid, stagingTens) {
+    var destination = solution.destSide === 'left' ? leftGrid : rightGrid;
+    var labelRows = grid === destination ? Array.from(regroupLabelRows) : [];
+    if (!stagingTens) labelRows.push(Math.floor(solution.total / 10));
+    return QuestGeometry.create(grid.clientWidth, theme, { onesLabelRows: labelRows });
   }
 
   /* ---------- group boundaries (Unified Reversible Mathematical
@@ -2001,15 +2005,15 @@
     // place for a beat (the telegraph), then fly over. The counting
     // afterwards still names the new totals, tens then ones.
     try {
+      var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
       var events = [];
       if (!rm && !superHidden && isComposition && quantities && window.QuestGrouping) {
         events = QuestGrouping.relationshipSequence(QuestGrouping.additionEvents(solution, stepIndex), moving);
-        if (events.length) annotation = quantities.sequence(events, dstGrid);
+        if (events.length) annotation = quantities.sequence(events, dstGrid, nextPlan[dstSide]);
       }
       // Reserve the annotation lane before clearing the footer and
       // capturing flight geometry. The lane stays through both bonds.
       if (!annotation || !annotation.clearOfFooter()) ensureCaptionClear();
-      var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
       var dstGeometry = geometryFor(dstGrid);
       var dstOrigin = dstGrid.getBoundingClientRect();
       var movingSet = new Set(moving);
@@ -2018,14 +2022,19 @@
       // Stage approaching objects in distinct slots before the fuse. If
       // a mixed move regroups, stage the completing ones on the ones row
       // and land its whole tens directly in their planned slots.
+      // A full ten can use its original staging position in the
+      // empty ones row. The new clearance is for horizontal bonds.
+      var stagingGeometry = isComposition && amount % 10 === 0
+        ? geometryFor(dstGrid, true) : dstGeometry;
       var staging = isComposition && stagingRectFor({
-        gridLeft: dstOrigin.left, gridTop: dstOrigin.top, geometry: dstGeometry,
+        gridLeft: dstOrigin.left, gridTop: dstOrigin.top, geometry: stagingGeometry,
         rows: nextPlan.rows, prevDst: prevState[dstSide], amount: amount, sizes: compSizes,
         movingSlots: movingSlots,
         occupied: nextPlan[dstSide].filter(function (p) { return !movingSet.has(p.id); })
           .map(function (p) { return p.x + ',' + p.y; })
       });
       var flightSlots = staging ? staging.slots : movingSlots;
+      var flightGeometry = staging ? stagingGeometry : dstGeometry;
       if (regroup && !staging) {
         var loose = moving.slice(amount - amount % 10);
         flightSlots = movingSlots.map(function (p) {
@@ -2096,7 +2105,7 @@
           var timing = { duration: flight.duration, delay: flight.delay, easing: 'ease-in-out', fill: 'forwards' };
           Array.prototype.forEach.call(wrap.children, function (node) {
             var p = byId.get(Number(node.dataset.id));
-            var slot = dstGeometry.slot(p.x, p.y);
+            var slot = flightGeometry.slot(p.x, p.y);
             var anim = QuestGeometry.aimObject(node, dstOrigin.left + slot.left - landingLeft,
               dstOrigin.top + slot.top - landingTop, timing);
             if (anim) slotAnims.push(anim);
@@ -2177,7 +2186,13 @@
         }
         var pause = annotationLayer ? Math.max(variant.regroupHold, quantities.previewMs(auto)) : variant.regroupHold;
         if (pause > 0) await sleep(pause);
-        if (annotationLayer) delete annotationLayer.dataset.staging;
+        if (annotationLayer) {
+          delete annotationLayer.dataset.staging;
+          // The new ten is the last occupied destination row. Reserve
+          // room for its bond as it settles, then keep that row stable
+          // for the rest of the problem.
+          if (regroup) regroupLabelRows.add(st[dstSide] / 10 - 1);
+        }
         renderSide('left', st.left, true); renderSide('right', st.right, true);
         if (compSizes.indexOf(100) !== -1) emphasizeHundredsDigit(dstSide);
         else if (compSizes.indexOf(10) !== -1 || compSizes.indexOf(50) !== -1) emphasizeTensDigit(dstSide);
@@ -3069,6 +3084,10 @@
     evaluatingGuess = false;
     closeKeypad();
     solution = E.solve(a, b);
+    regroupLabelRows.clear();
+    if (window.QuantityAnnotations && QuantityAnnotations.reserveBoard) {
+      QuantityAnnotations.reserveBoard(solution.destSide === 'left' ? leftGrid : rightGrid, solution.total);
+    }
     stepIndex = 0;
     animating = false;
     solved = false;

@@ -39,6 +39,17 @@ for (const theme of ['cars', 'mermaids']) {
   }
 }
 
+// Reserve only the missing room above each ones row. Existing tens stay put.
+for (const row of [2, 5]) {
+  const base = Geometry.create(126.5, 'mermaids');
+  const withLane = Geometry.create(126.5, 'mermaids', { onesLabelRows: [row] });
+  assert.deepEqual(withLane.rows(0, row), base.rows(0, row));
+  const previous = withLane.slot(0, row - 1);
+  const ones = withLane.slot(0, row);
+  near(ones.top - previous.top - previous.height, 24);
+  near(withLane.row(row + 1) - withLane.row(row), base.row(row + 1) - base.row(row));
+}
+
 // Projection leaves actual game positions, ordered IDs, and prepared
 // subtraction group tags unchanged.
 const addition = A.solve(90, 11);

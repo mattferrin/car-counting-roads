@@ -749,17 +749,21 @@
       grid.appendChild(obj);
     }
   }
-  function geometryFor(grid) {
-    return QuestGeometry.create(grid.clientWidth, theme);
+  function geometryFor(grid, onesLabelRows) {
+    return QuestGeometry.create(grid.clientWidth, theme, { onesLabelRows: onesLabelRows || [] });
   }
   function layoutPools(animate, beforeAlignment, durMs) {
     var layout = window.CancellationLayout.plan(solution, stepIndex, beforeAlignment);
+    // Both pools use the aligned left ones rows throughout the ones phase.
+    var onesLabelRows = solution.states[stepIndex].right < 10
+      ? Array.from(new Set(layout.left.filter(function (p) { return p.group === 'one'; }).map(function (p) { return p.y; })))
+      : [];
     var jobs = [];
     ['left', 'right'].forEach(function (side) {
       var grid = side === 'left' ? leftGrid : rightGrid;
       var byId = new Map($all('.obj', grid).map(function (n) { return [Number(n.dataset.id), n]; }));
       var positions = layout[side];
-      var geometry = geometryFor(grid);
+      var geometry = geometryFor(grid, onesLabelRows);
       var width = geometry.objectWidth, height = geometry.objectHeight;
       grid.style.height = geometry.rows(0, layout.rows).height + 'px';
       grid.classList.toggle('empty', positions.length === 0);
@@ -2232,7 +2236,7 @@
           var outgoing = CancellationLayout.removingIds(solution, stepIndex).left;
           var events = QuestGrouping.relationshipSequence(QuestGrouping.cancellationEvents(solution, stepIndex, 'left'), outgoing);
           if (events.length && decompSizes.indexOf(events[0].size) >= 0) {
-            annotation = quantities.sequence(events, leftGrid);
+            annotation = quantities.sequence(events, leftGrid, CancellationLayout.plan(solution, stepIndex).left);
           }
         }
         if (!annotation || !annotation.clearOfFooter()) ensureCaptionClear();
@@ -3160,6 +3164,9 @@
     evaluatingGuess = false;
     closeKeypad();
     solution = E.solve(a, b);
+    if (window.QuantityAnnotations && QuantityAnnotations.reserveBoard) {
+      QuantityAnnotations.reserveBoard(leftGrid, solution.a);
+    }
     stepIndex = 0;
     animating = false;
     solved = false;

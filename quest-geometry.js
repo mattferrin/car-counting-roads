@@ -14,7 +14,7 @@
   }
 
   function create(width, theme, spacing) {
-    spacing = spacing || { five: 0.4, fifty: 0.34 };
+    spacing = Object.assign({ five: 0.4, fifty: 0.34, onesLabelRows: [] }, spacing);
     var nominalWidth = width / 10;
     var rowHeight = theme === 'mermaids'
       ? Math.max(20, nominalWidth * 266 / 460 + 8)
@@ -25,7 +25,17 @@
     var fiftyGap = rowHeight * spacing.fifty;
 
     function column(x) { return x * objectWidth + (x >= 5 ? fiveGap : 0); }
-    function row(y) { return y * rowHeight + Math.floor(y / 5) * fiftyGap; }
+    // Fit the 18px label between the ones and the upper row's band.
+    // Reuse the existing object insets and any fifty divider.
+    var labelGaps = spacing.onesLabelRows.filter(function (y) { return y > 0; }).map(function (y) {
+      var gap = 2 * INSET + (y % 5 === 0 ? fiftyGap : 0);
+      return { row: y, height: Math.max(0, 24 - gap) };
+    });
+    function row(y) {
+      return labelGaps.reduce(function (top, gap) {
+        return gap.row <= y ? top + gap.height : top;
+      }, y * rowHeight + Math.floor(y / 5) * fiftyGap);
+    }
     function slot(x, y) { return rect(column(x), row(y) + INSET, objectWidth, objectHeight); }
 
     function bounds(slots) {

@@ -282,8 +282,8 @@ const SLOT_DY = 4;
     assert(fly, '7+3 flies the real objects');
     assert.equal(fly.kf.length, 3, '7+3: one direct arc');
     const end = translateOf(fly.kf[2]);
-    const stageBox = t.w.QuestGeometry.create(250, 'cars').bounds([7, 8, 9].map(x => ({ x, y: 1 })));
-    assert(Math.abs(end[0] - (stageBox.left + stageBox.width / 2)) < 1.5 && Math.abs(end[1] - (ROW_H + SLOT_DY + (ROW_H - 8) / 2)) < 1.5,
+    const stageBox = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [1] }).bounds([7, 8, 9].map(x => ({ x, y: 1 })));
+    assert(Math.abs(end[0] - (stageBox.left + stageBox.width / 2)) < 1.5 && Math.abs(end[1] - (stageBox.top + stageBox.height / 2)) < 1.5,
       `7+3 flight ends on the staging squares 8-10 (got ${end.map(v => v.toFixed(1))})`);
     await drive(t);
     assert.equal(leftNum(t), '10', '7+3 lands on 10');
@@ -425,7 +425,7 @@ const SLOT_DY = 4;
     const end = translateOf(fly.kf[2]);
     // Final ones squares are x=2,3 within the ones row (the moved
     // ones append after the destination's two existing ones).
-    const slots = t.w.QuestGeometry.create(250, 'cars').bounds([{ x: 2, y: 1 }, { x: 3, y: 1 }]);
+    const slots = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [1] }).bounds([{ x: 2, y: 1 }, { x: 3, y: 1 }]);
     const wantX = slots.left + slots.width / 2;
     assert(Math.abs(end[0] - wantX) < 1.5,
       `12+2 flight ends on the final slots (got x=${end[0].toFixed(1)}, want ${wantX.toFixed(1)})`);

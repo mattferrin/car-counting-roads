@@ -68,3 +68,27 @@ body[data-theme="mermaids"] .quantity-annotations {
 .quantity-annotation-label {
   z-index: 1;
 }
+
+/* Append to quantity-annotations.css. Reserve width at problem start. */
+.quantities[data-annotation-side] {
+  --quantity-corridor: 23px;
+  --quantity-outer-reservation: 16px;
+  gap: var(--quantity-corridor);
+}
+.quantities[data-annotation-side="left"] { margin-left: var(--quantity-outer-reservation); }
+.quantities[data-annotation-side="right"] { margin-right: var(--quantity-outer-reservation); }
+/* The existing 50%-centered badge is centered in the actual flex board;
+ * equal-width panels mean it already tracks the corridor when mirrored. */
+.quantity-annotation-bracket[data-edge="left"],
+.quantity-annotation-member-bracket[data-edge="left"] {
+  border: 1px solid var(--quantity-mark);
+  border-right: 0;
+  border-radius: 5px 0 0 5px;
+}
+.quantity-annotation-bracket[data-edge="right"],
+.quantity-annotation-member-bracket[data-edge="right"] {
+  border: 1px solid var(--quantity-mark);
+  border-left: 0;
+  border-radius: 0 5px 5px 0;
+}
+.quantity-annotation-member-bracket[data-edge] { border-style: dashed; }
