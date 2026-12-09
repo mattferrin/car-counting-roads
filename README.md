@@ -27,6 +27,43 @@ From the repository root:
 - `node cancellation-quest.test.cjs` and `node cancellation-layout.test.cjs`
 - `NODE_PATH=<jsdom install>/node_modules node addition-ui.test.cjs addition-rendered.test.cjs cancellation-ui.test.cjs cancellation-highlight.test.cjs cancellation-map.test.cjs cancellation-flight.test.cjs quest-super-mystery.test.cjs quest-audio-recovery.test.cjs cancellation-garage-ui.test.cjs holiday-effects.test.cjs no-zoom.test.cjs environment.test.cjs`
 
+## Logical grouping transitions
+
+`Grouping.groupingTransitions(before, after)` compares two logical snapshots.
+Each snapshot is an array of `Grouping.groupsFor(count, ids)` trees, one per
+explicit partition of stable object IDs. Use separate partitions for pools or
+chunks that are logically separate. For an already opened group, supply its
+remaining intact groups and loose objects as separate partitions. Each snapshot
+must contain the same IDs, once each. For subtraction, include outgoing objects
+in a separate partition after separation and compare each cancellation side
+independently because the sides reuse numeric IDs.
+
+```js
+const tree = ids => Grouping.groupsFor(ids.length, ids);
+const separate = [tree([0, 1, 2]), tree([3, 4])];
+const grouped = [tree([0, 1, 2, 3, 4])];
+const [event] = Grouping.groupingTransitions(separate, grouped);
+// event.direction === 'compose', event.size === 5
+// event.whole is { value: 5, ids: [0, 1, 2, 3, 4] }
+// event.parts contains { value: 3, ids: [0, 1, 2] } and { value: 2, ids: [3, 4] }
+```
+
+Swapping the snapshots reverses each event's `direction` and preserves its
+whole, parts and opaque `id`. Complete groups with identical membership survive
+transfers and reorderings without an event. A part's `value` counts its actual
+IDs. Each changed immediate child supplies a part with an `eventId` pointing to
+that child's event. Other children are combined by their open-side partition
+for relationships such as 20 + 30 → 50. If that would produce just one part,
+the event uses the whole's immediate children.
+
+Events appear in ascending boundary size for emphasis in both directions. The
+links describe nested membership, and different events can refer to the same
+objects. Geometry, physical execution order and cancellation belong to the
+consumer. The comparison reports grouping changes observable in the supplied
+snapshots. For a grouping that forms and opens within one move, supply the
+intermediate logical snapshot in two comparisons. Run the focused checks with
+`node grouping-transitions.test.cjs`.
+
 ## Subtraction Play and live limits
 
 The landing gate (`index.html`) now offers the level choice first (big

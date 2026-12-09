@@ -172,6 +172,96 @@
     return map;
   }
 
+  // A complete group keeps its identity across partition and order changes.
+  function groupKey(ids) {
+    return JSON.stringify(ids.map(function (id) { return JSON.stringify(id); }).sort());
+  }
+
+  function indexPartitions(partitions) {
+    if (!Array.isArray(partitions)) throw new Error('Expected an array of groupsFor trees.');
+    var partitionById = new Map();
+    var completeGroups = new Map();
+    function visit(node) {
+      if (node.size === 1) return;
+      if (node.complete) completeGroups.set(groupKey(node.ids), node);
+      node.children.forEach(visit);
+    }
+    partitions.forEach(function (tree, partition) {
+      if (!tree || !Array.isArray(tree.ids) || !Array.isArray(tree.children)) {
+        throw new Error('Expected an array of groupsFor trees.');
+      }
+      tree.ids.forEach(function (id) {
+        if (typeof id !== 'string' && !Number.isFinite(id)) {
+          throw new Error('Grouping transitions need string or finite number ids.');
+        }
+        if (partitionById.has(id)) throw new Error('Grouping transitions need unique ids within each snapshot.');
+        partitionById.set(id, partition);
+      });
+      tree.children.forEach(visit);
+    });
+    return { partitionById: partitionById, completeGroups: completeGroups };
+  }
+
+  function quantity(ids) {
+    return { value: ids.length, ids: ids.slice() };
+  }
+
+  function changedGroups(closed, open, direction) {
+    var events = [];
+    closed.completeGroups.forEach(function (whole, key) {
+      if (open.completeGroups.has(key)) return;
+      var parts = [];
+      var partsByPartition = new Map();
+      whole.children.forEach(function (child) {
+        var childKey = child.size > 1 ? groupKey(child.ids) : null;
+        if (childKey && !open.completeGroups.has(childKey)) {
+          parts.push(Object.assign(quantity(child.ids), { eventId: childKey }));
+          return;
+        }
+        // An intact child (or a single object) belongs to one open partition.
+        var partition = open.partitionById.get(child.ids[0]);
+        var part = partsByPartition.get(partition);
+        if (!part) {
+          part = quantity([]);
+          partsByPartition.set(partition, part);
+          parts.push(part);
+        }
+        part.ids.push.apply(part.ids, child.ids);
+        part.value = part.ids.length;
+      });
+      // A regrouping can occur entirely within one partition. Its immediate
+      // children still give a valid whole-and-parts relationship.
+      if (parts.length === 1) parts = whole.children.map(function (child) { return quantity(child.ids); });
+      events.push({ id: key, size: whole.size, direction: direction, whole: quantity(whole.ids), parts: parts });
+    });
+    return events;
+  }
+
+  /* Compare two explicit logical snapshots, each an array of groupsFor
+   * roots over disjoint partitions. Include transferred objects in both
+   * snapshots, even when they leave the active pool. Split a prepared
+   * group into its real intact chunks and loose objects before indexing.
+   * Use one identity namespace per call (e.g. one cancellation side).
+   *
+   * Events are sorted for emphasis, smallest boundary first in both
+   * directions, with ties ordered by opaque membership id. A part's
+   * optional eventId names the changed immediate child on the same
+   * closed side. It expresses containment, independent of emphasis or
+   * the order in which physical movements execute. Other children are
+   * combined by open-side partition for labels such as 20 + 30 -> 50.
+   * A part is a quantity over explicit ids and may span multiple groups.
+   */
+  function groupingTransitions(before, after) {
+    var previous = indexPartitions(before);
+    var next = indexPartitions(after);
+    if (previous.partitionById.size !== next.partitionById.size ||
+        Array.from(previous.partitionById.keys()).some(function (id) { return !next.partitionById.has(id); })) {
+      throw new Error('Grouping transitions need the same ids in both snapshots.');
+    }
+    return changedGroups(next, previous, 'compose').concat(changedGroups(previous, next, 'decompose'))
+      .sort(function (a, b) { return a.size - b.size || (a.id < b.id ? -1 : 1); });
+  }
+
   /* Boundary sizes whose multiple-status differs between the two
    * counts, ascending. Zero counts as a multiple of nothing: it is the
    * empty count, not a complete group of any size (same n > 0 guard
@@ -371,6 +461,7 @@
     decompose: decompose,
     groupsFor: groupsFor,
     groupMembership: groupMembership,
+    groupingTransitions: groupingTransitions,
     completedBoundaries: completedBoundaries,
     openedBoundaries: openedBoundaries,
     diff: diff,
