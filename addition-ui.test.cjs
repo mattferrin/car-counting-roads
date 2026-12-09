@@ -33,7 +33,7 @@ function boot(a,b,mode='speech',level='easy') {
   w.SpeechSynthesisUtterance=function(text){this.text=text};
   w.speechSynthesis={getVoices:()=>[],cancel:()=>{pending.length=0},speak:u=>{pending.push(u);u.onstart?.()}};
  }
- for(const name of ['addition-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
+ for(const name of ['addition-engine.js','addition-layout.js','quest-geometry.js','theme-switch.js','prediction-engine.js','addition-moves.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
  return {w,pending,watchdogs,close:()=>dom.window.close()};
 }
 async function settle(t, errors=false){

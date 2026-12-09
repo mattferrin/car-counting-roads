@@ -35,7 +35,7 @@ function aqBoot(a, b, theme, reduced = true) {
   for (const id of ['left-grid', 'right-grid']) {
     Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
-  for (const name of ['addition-engine.js', 'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'addition-quest.js']) {
+  for (const name of ['addition-engine.js', 'addition-layout.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'addition-quest.js']) {
     w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
   }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
@@ -89,7 +89,7 @@ function cqBoot(query, reduced) {
   w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'theme-switch.js', 'prediction-engine.js', 'cancellation-quest.js'])
+  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'cancellation-quest.js'])
     w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }

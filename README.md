@@ -83,6 +83,23 @@ move in 100 − 20. Longer cascades, prepared tens and relationships without a
 usable staging pose keep their existing presentation. Reduced motion keeps
 its immediate swap.
 
+## Quest slot geometry
+
+`QuestGeometry.create(panelWidth, theme)` projects the logical positions from
+AdditionLayout and CancellationLayout into pixels. Its `slot(x, y)` and
+`bounds(slots)` methods describe object rectangles, while `rows(start, count)`
+describes whole rows for the grid height and group outlines. Each ten has a
+horizontal divider of 0.40 object widths. Each five-row block is separated
+from the next by 0.34 row heights. Slots are 3.85% narrower than in a uniform
+grid, with the same object and row heights. Pass `{ five: 0, fifty: 0 }` as
+the third argument to recover the uniform coordinates.
+
+Addition stages and lands the moving IDs in their projected slots. When their
+spacing differs from the source, their offsets travel with the existing flight.
+Cancellation keeps a fifty divider in the meeting pattern if either selected
+group spans one, and draws the bonds from the paired objects' actual row
+centres. Logical grouping and annotation membership still come from layout IDs.
+
 ## Subtraction Play and live limits
 
 The landing gate (`index.html`) now offers the level choice first (big

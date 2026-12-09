@@ -44,7 +44,7 @@ function boot(game, profile, a, b, level) {
   // First paint resolved the profile before any game script ran.
   if (profile) w.__questProfile = profile;
   const moves = game === 'addition' ? 'addition-moves.js' : 'strategic-moves.js';
-  for (const f of [game + '-engine.js', game + '-layout.js', 'theme-switch.js', 'prediction-engine.js', 'profiles.js', moves, game + '-quest.js']) w.eval(read(f));
+  for (const f of [game + '-engine.js', game + '-layout.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'profiles.js', moves, game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, close: () => w.close() };
 }
 

@@ -75,7 +75,7 @@ function boot(a, b, theme) {
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  for (const name of ['cancellation-engine.js','cancellation-layout.js','theme-switch.js','prediction-engine.js','cancellation-quest.js']) {
+  for (const name of ['cancellation-engine.js','cancellation-layout.js','quest-geometry.js','theme-switch.js','prediction-engine.js','cancellation-quest.js']) {
     w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
   }
   return { w, pending, watchdogs, close: () => dom.window.close() };

@@ -1,0 +1,73 @@
+/* Share the physical shape of a quest grid. Layouts still own the slots,
+ * identities and group membership, including partially occupied rows. */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.QuestGeometry = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var INSET = 4;
+
+  function rect(left, top, width, height) {
+    return { left: left, top: top, width: width, height: height };
+  }
+
+  function create(width, theme, spacing) {
+    spacing = spacing || { five: 0.4, fifty: 0.34 };
+    var nominalWidth = width / 10;
+    var rowHeight = theme === 'mermaids'
+      ? Math.max(20, nominalWidth * 266 / 460 + 8)
+      : Math.max(22, nominalWidth * 0.65 + 10);
+    var objectWidth = width / (10 + spacing.five);
+    var objectHeight = rowHeight - 2 * INSET;
+    var fiveGap = objectWidth * spacing.five;
+    var fiftyGap = rowHeight * spacing.fifty;
+
+    function column(x) { return x * objectWidth + (x >= 5 ? fiveGap : 0); }
+    function row(y) { return y * rowHeight + Math.floor(y / 5) * fiftyGap; }
+    function slot(x, y) { return rect(column(x), row(y) + INSET, objectWidth, objectHeight); }
+
+    function bounds(slots) {
+      var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+      slots.forEach(function (p) {
+        var box = slot(p.x, p.y);
+        left = Math.min(left, box.left);
+        top = Math.min(top, box.top);
+        right = Math.max(right, box.left + box.width);
+        bottom = Math.max(bottom, box.top + box.height);
+      });
+      return slots.length ? rect(left, top, right - left, bottom - top) : null;
+    }
+
+    function rows(start, count) {
+      var top = row(start);
+      return rect(0, top, width, count ? row(start + count - 1) + rowHeight - top : 0);
+    }
+
+    return {
+      objectWidth: objectWidth, objectHeight: objectHeight, column: column, row: row,
+      slot: slot, bounds: bounds, rows: rows
+    };
+  }
+
+  function inViewport(rect, origin) {
+    return { left: rect.left + origin.left, top: rect.top + origin.top, width: rect.width, height: rect.height };
+  }
+
+  /* Fit nodes to a new slot pattern within the flight's existing clock.
+   * The wrapper still supplies the trajectory and landing centre. */
+  function aimObject(node, left, top, timing) {
+    var dx = left - parseFloat(node.style.left);
+    var dy = top - parseFloat(node.style.top);
+    if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) return;
+    if (timing && node.animate) {
+      return node.animate([{ transform: 'none' }, { transform: 'translate(' + dx + 'px,' + dy + 'px)' }], timing);
+    }
+    node.style.transition = 'none';
+    node.style.left = left + 'px';
+    node.style.top = top + 'px';
+  }
+
+  return { create: create, inViewport: inViewport, aimObject: aimObject };
+});

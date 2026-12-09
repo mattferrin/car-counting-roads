@@ -144,7 +144,7 @@ function boot(a, b, theme, reduced = true) {
   for (const id of ['left-grid', 'right-grid']) {
     Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
-  for (const name of ['addition-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','addition-quest.js']) {
+  for (const name of ['addition-engine.js','addition-layout.js','quest-geometry.js','theme-switch.js','prediction-engine.js','addition-moves.js','addition-quest.js']) {
     w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
   }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
@@ -262,16 +262,14 @@ function assertDirectArc(frames, end, what) {
  * plan's slots, in the stubbed 250px-wide grid), so the flight's end
  * can be checked against the real slots. Slots sit centred in their
  * row (SLOT_DY = 4px of the 8px slack above them), like production. */
-const SLOT_DY = 4;
+
 function destCentre(t, sol, step, side) {
   const L = t.w.AdditionLayout;
   const moving = Array.from(L.movingIds(sol, step));
   const plan = L.plan(sol, step + 1);
   const slots = plan[side].filter(p => moving.includes(p.id));
-  const cellW = 250 / 10, rowH = Math.max(22, cellW * 0.65 + 10);
-  const xs = slots.map(p => p.x), ys = slots.map(p => p.y);
-  return [((Math.min(...xs) + Math.max(...xs) + 1) / 2) * cellW,
-    ((Math.min(...ys) + Math.max(...ys)) / 2) * rowH + SLOT_DY + (rowH - 8) / 2];
+  const box = t.w.QuestGeometry.create(250, 'cars').bounds(slots);
+  return [box.left + box.width / 2, box.top + box.height / 2];
 }
 function flyingAnims(t) {
   return t.anims.filter(a => a.el.classList && a.el.classList.contains('flying'));
@@ -334,17 +332,19 @@ function flyingAnims(t) {
   for (const theme of ['cars', 'mermaids']) {
     const t = boot(47, 26, theme), d = t.w.document;
     await settle(t);
-    const rowH = theme === 'mermaids' ? Math.max(20, 25 * 266 / 460 + 8) : Math.max(22, 25 * 0.65 + 10);
+    const geometry = t.w.QuestGeometry.create(250, theme);
     for (const side of ['left', 'right']) {
       const nodes = Array.from(d.querySelectorAll('#' + side + '-grid .obj'));
       assert(nodes.length > 0, `${theme} ${side}: objects rendered`);
       nodes.forEach(n => {
         const m = /translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px\s*\)/.exec(n.style.transform || '');
         assert(m, `${theme} ${side}: object has a translate transform`);
-        const expectY = Number(n.dataset.y) * rowH + SLOT_DY;
+        const slot = geometry.slot(+n.dataset.x, +n.dataset.y);
+        const expectY = slot.top;
+        assert(Math.abs(parseFloat(m[1]) - slot.left) < 0.01, 'object x follows the five divider');
         assert(Math.abs(parseFloat(m[2]) - expectY) < 0.01,
           `${theme} ${side}: object y ${m[2]} == row ${n.dataset.y} centred (${expectY.toFixed(2)})`);
-        assert(Math.abs(parseFloat(n.style.height) - (rowH - 8)) < 0.01,
+        assert(Math.abs(parseFloat(n.style.height) - slot.height) < 0.01,
           `${theme} ${side}: slot is rowHeight-8 tall (${n.style.height})`);
       });
     }
@@ -401,8 +401,8 @@ function flyingAnims(t) {
     const ringEl = d.querySelector('.dest-ring');
     assert(ringEl, 'destination ring shown at t=0');
     assert(!ringEl.classList.contains('regroup-ring'), 'ten-move ring is the plain destination style');
-    const expectedRing = t.w.AdditionQuestFlight.destSlotsRect(
-      d.querySelector('#right-grid'), Array.from(t.w.AdditionLayout.plan(sol, 1).right), tenIds);
+    const expectedRing = t.w.QuestGeometry.create(250, 'cars').bounds(
+      t.w.AdditionLayout.plan(sol, 1).right.filter(p => tenIds.includes(p.id)));
     assert.equal(parseFloat(ringEl.style.left), expectedRing.left, 'ring left equals destSlotsRect');
     assert.equal(parseFloat(ringEl.style.top), expectedRing.top, 'ring top equals destSlotsRect');
     assert.equal(parseFloat(ringEl.style.width), expectedRing.width, 'ring width equals destSlotsRect');
@@ -429,7 +429,7 @@ function flyingAnims(t) {
     // and the composition beat — not an arrival burst — marks the
     // fifty forming.
     assert(ringEl.classList.contains('fifty-ring'), 'crossing-fifty ten-move rings in the double fifty style');
-    assertDirectArc(flyAnims[0].kf, [125, 5 * 26.25 + SLOT_DY + (26.25 - 8) / 2], 'button ten-move direct arc');
+    assertDirectArc(flyAnims[0].kf, [125, t.w.QuestGeometry.create(250, 'cars').row(5) + 26.25 / 2], 'button ten-move direct arc');
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'ten-move has no waypoint burst');
     assert(!btn.classList.contains('boom'), 'button does not boom without a loop');
     assert.equal(d.querySelectorAll('.arrival-burst').length, 0, 'composition beat fires no arrival burst: the boundary forming is the one focal effect');
@@ -620,7 +620,7 @@ function flyingAnims(t) {
     const sol = E.solve(69, 4), L = t.w.AdditionLayout;
     const counting = countingSol(sol);
     const R = Math.floor(sol.total / 10) + 1;
-    const rowH = Math.max(22, 25 * 0.65 + 10);
+    const lastSlot = t.w.QuestGeometry.create(250, 'cars').slot(9, R - 1);
     const btn = d.querySelector('.choice-btn');
     assert.equal(Number(btn.dataset.choiceK), 1, 'first choice button is the always-offered 1');
     t.anims.length = 0;
@@ -628,8 +628,8 @@ function flyingAnims(t) {
     const ring = d.querySelector('.dest-ring.regroup-ring');
     assert(ring, 'regroup move shows the destination ring in regroup style at t=0');
     assert.equal(parseFloat(ring.style.width), 250, 'regroup ring spans the ten ones-row slots');
-    assert.equal(parseFloat(ring.style.top), (R - 1) * rowH + SLOT_DY, 'regroup ring sits on the (centred) ones row');
-    assert.equal(parseFloat(ring.style.height), rowH - 8, 'regroup ring is one row tall');
+    assert.equal(parseFloat(ring.style.top), lastSlot.top, 'regroup ring sits on the (centred) ones row');
+    assert.equal(parseFloat(ring.style.height), lastSlot.height, 'regroup ring is one row tall');
     // The nine destination ones are still in the ones row — the ten
     // has not been pre-formed during the flight.
     const onesBefore = Array.from(d.querySelectorAll('#left-grid .obj')).filter(n => Number(n.dataset.id) >= 60);
@@ -644,7 +644,7 @@ function flyingAnims(t) {
     // arc ends in the next free ones square, not the ten row.
     const flyAnims = flyingAnims(t);
     assert.equal(flyAnims.length, 1, 'regroup move: ONE flight animation');
-    assertDirectArc(flyAnims[0].kf, [9 * 25 + 12.5, (R - 1) * rowH + SLOT_DY + (rowH - 8) / 2], 'regroup one-move direct arc');
+    assertDirectArc(flyAnims[0].kf, [lastSlot.left + lastSlot.width / 2, lastSlot.top + lastSlot.height / 2], 'regroup one-move direct arc');
     // The composition hold is real time (240ms); wait it out, then settle.
     await new Promise(r => setTimeout(r, 350));
     await settle(t);

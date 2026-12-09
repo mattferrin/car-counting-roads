@@ -749,11 +749,9 @@
       grid.appendChild(obj);
     }
   }
-  /* Objects sit centred in their row, like Play's units sit on their
-   * band centre: the slot is rowHeight-8 tall inside a rowHeight row,
-   * so half the 8px slack goes above it. (Before this the slot sat at
-   * the row's top and every object read 4px high in its band.) */
-  var SLOT_DY = 4;
+  function geometryFor(grid) {
+    return QuestGeometry.create(grid.clientWidth, theme);
+  }
   function layoutPools(animate, beforeAlignment, durMs) {
     var layout = window.CancellationLayout.plan(solution, stepIndex, beforeAlignment);
     var jobs = [];
@@ -761,9 +759,9 @@
       var grid = side === 'left' ? leftGrid : rightGrid;
       var byId = new Map($all('.obj', grid).map(function (n) { return [Number(n.dataset.id), n]; }));
       var positions = layout[side];
-      var width = grid.clientWidth / 10;
-      var rowHeight = theme === 'mermaids' ? Math.max(20, width * 266 / 460 + 8) : Math.max(22, width * .65 + 10);
-      grid.style.height = (layout.rows * rowHeight) + 'px';
+      var geometry = geometryFor(grid);
+      var width = geometry.objectWidth, height = geometry.objectHeight;
+      grid.style.height = geometry.rows(0, layout.rows).height + 'px';
       grid.classList.toggle('empty', positions.length === 0);
       // Storybook scene (A★): repaint the backdrop + one band per row
       // from the current plan, behind the objects. A row of intact
@@ -792,7 +790,8 @@
         // remainder (a five, complete or in progress) is a group
         // boundary (§8); an empty row is not.
         var boundaryCls = bandCls === 'empty' ? '' : ' group-boundary';
-        decoHtml += '<div class="rowband ' + bandCls + boundaryCls + '" style="top:' + (ry * rowHeight) + 'px;height:' + rowHeight + 'px"></div>';
+        var row = geometry.rows(ry, 1);
+        decoHtml += '<div class="rowband ' + bandCls + boundaryCls + '" style="top:' + row.top + 'px;height:' + row.height + 'px"></div>';
       }
       // One enclosing outline per complete hundred: the first hundred
       // is rows 0-9, the second rows 10-19, and so on — tens stack
@@ -802,16 +801,18 @@
       // breaking apart; the ten-bands stay visible inside it, so the
       // constituent rows stay countable.
       for (var hb = 0; hb * 100 + 100 <= positions.length; hb++) {
-        decoHtml += '<div class="hundred-band group-boundary" style="top:' + (hb * 10 * rowHeight - 1) + 'px;height:' + (10 * rowHeight + 2) + 'px"></div>';
+        var hundred = geometry.rows(hb * 10, 10);
+        decoHtml += '<div class="hundred-band group-boundary" style="top:' + (hundred.top - 1) + 'px;height:' + (hundred.height + 2) + 'px"></div>';
       }
       grid.insertAdjacentHTML('afterbegin', decoHtml);
 
       positions.forEach(function (pos) {
         var n = byId.get(pos.id);
         var old = n.style.transform;
-        var target = 'translate(' + (pos.x * width) + 'px,' + (pos.y * rowHeight + SLOT_DY) + 'px)';
-        n.style.width = width + 'px'; n.style.height = (rowHeight - 8) + 'px';
-        if (n.classList.contains('emoji')) n.style.fontSize = Math.max(10, Math.round(Math.min(width, rowHeight - 8) * 0.9)) + 'px';
+        var slot = geometry.slot(pos.x, pos.y);
+        var target = 'translate(' + slot.left + 'px,' + slot.top + 'px)';
+        n.style.width = width + 'px'; n.style.height = height + 'px';
+        if (n.classList.contains('emoji')) n.style.fontSize = Math.max(10, Math.round(Math.min(width, height) * 0.9)) + 'px';
         n.dataset.x = pos.x; n.dataset.y = pos.y;
         n.style.transform = target;
         if (animate && old && old !== target && n.animate) {
@@ -1371,6 +1372,15 @@
       var half = pickedHeight / 2 + 8;
       if (vh > 2 * half) cy = Math.min(Math.max(cy, half), vh - half);
       else cy = vh / 2;
+      if (reducedMotion()) {
+        // A static hold outlasts the board resizing around its
+        // survivors, which can reset the scroll position.
+        var footer = $('.quest-footer');
+        var footerTop = footer ? footer.getBoundingClientRect().top : vh;
+        var safeTop = Math.max(lr.top, rr.top) + (window.scrollY || 0) + half;
+        var safeBottom = (footerTop > 0 ? Math.min(vh, footerTop) : vh) - half;
+        if (safeTop <= safeBottom) cy = Math.max(safeTop, Math.min(cy, safeBottom));
+      }
     }
     return { left: cx - 20, top: cy - 20, width: 40, height: 40 };
   }
@@ -1539,7 +1549,7 @@
   var PAIR_GAP_PX = 6;
   /* Rows in a picked set: ten objects per row, so a 30-cancel is
    * three rows and a 100-cancel is ten. One bond per row (see
-   * buildBonds), so the row count is the bond count. */
+   * showBonds), so the row count is the bond count. */
   function rowsFor(amount) {
     return Math.max(1, Math.ceil((amount || 0) / 10));
   }
@@ -1565,12 +1575,15 @@
    * animated hold read identically. */
   function placeAtMeeting(wrapper, targetRect, side) {
     if (!wrapper) return;
-    var r = wrapper.getBoundingClientRect();
+    var width = parseFloat(wrapper.style.width);
+    var height = parseFloat(wrapper.style.height);
     var cx = targetRect.left + targetRect.width / 2;
     var cy = targetRect.top + targetRect.height / 2;
-    var dx = cx + meetingDxOffset(r.width, side) - (r.left + r.width / 2);
-    var dy = cy - (r.top + r.height / 2);
-    wrapper.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    // Place the static groups directly, with no pending CSS transition
+    // when the bonds read the meeting geometry.
+    wrapper.style.transition = 'none';
+    wrapper.style.left = (cx + meetingDxOffset(width, side) - width / 2) + 'px';
+    wrapper.style.top = (cy - height / 2) + 'px';
   }
   function phasesFor(auto, amount) {
     var base = MOVE_PHASES[reducedMotion() ? 'reduced' : (auto ? 'auto' : 'normal')];
@@ -1720,11 +1733,12 @@
    * failure degrades to the band-only beat, never a broken move. */
   function applySeparation(nodes, offset, holdMs) {
     try {
-      var cellW = leftGrid.clientWidth / 10;
-      var rowH = theme === 'mermaids'
-        ? Math.max(20, cellW * 266 / 460 + 8) : Math.max(22, cellW * 0.65 + 10);
-      var dx = offset.dxCells * cellW, dy = offset.dyRows * rowH;
+      var geometry = geometryFor(leftGrid);
+      var lastRow = Math.max.apply(null, nodes.map(function (n) { return Number(n.dataset.y); }));
+      var dy = offset.dyRows * (geometry.row(lastRow + 1) - geometry.row(lastRow));
       nodes.forEach(function (n) {
+        var column = Number(n.dataset.x);
+        var dx = geometry.column(column + offset.dxCells) - geometry.column(column);
         var old = n.style.transform || '';
         n.style.transition = 'transform ' + holdMs + 'ms ease';
         n.style.transform = old ? old + ' translate(' + dx + 'px,' + dy + 'px)'
@@ -1972,59 +1986,86 @@
     staticWraps = [];
   }
 
-  /* Bonds between the paired groups at the meeting point — the
-   * tracks-and-garages visual language, deliberately darker and
-   * heavier than the garage's .pair-link values (see
-   * cancellation-quest.css): the bonds are the pairing cue at hold
-   * speed, so they must read at a glance, not as faint decoration.
-   * One bond per ROW (up to the row count, not per column): the
-   * groups meet side by side with every row-pair sharing an exact
-   * y-centre, so a horizontal bond at each row's centre links that
-   * row-pair across the 12px gap — a 100-cancel shows 10 bonds for
-   * its 10 row-pairs, not 10 bonds for one seam row. The midpoint
-   * is a dot, not a plus: a plus is the addition sign, and in a
-   * subtraction quest the bond must not read as "add these".
-   * Static SVG, never animated — the reduced-motion variant shows
-   * the same bonds as a static hold. `buildBonds` takes the two
-   * groups' boxes at the meeting point; the overlay spans exactly
-   * the gap between their facing edges. */
+  /* A row remains identifiable by its logical index after lifting. */
+  function liftedRows(wrap) {
+    var byRow = new Map();
+    Array.prototype.forEach.call(wrap.children, function (node) {
+      var row = Number(node.dataset.y);
+      if (!byRow.has(row)) byRow.set(row, []);
+      byRow.get(row).push(node);
+    });
+    return Array.from(byRow.keys()).sort(function (a, b) { return a - b; })
+      .map(function (row) { return byRow.get(row); });
+  }
+
+  /* The panels can pick tens starting at different logical rows. Keep
+   * the more spacious of their two actual row patterns at the meeting
+   * point so opposing rows pair exactly and a selected fifty gap survives. */
+  function pairRows(left, right, timing) {
+    if (!left || !right) return [];
+    var adjustments = [];
+    var leftRows = liftedRows(left), rightRows = liftedRows(right);
+    if (leftRows.length !== rightRows.length || leftRows.length < 2) return adjustments;
+    function tops(rows) {
+      return rows.map(function (nodes) { return parseFloat(nodes[0].style.top); });
+    }
+    var leftTops = tops(leftRows), rightTops = tops(rightRows);
+    var last = leftTops.length - 1;
+    var pattern = leftTops[last] >= rightTops[last] - 0.05 ? leftTops : rightTops;
+    function fit(wrap, rows) {
+      var height = parseFloat(wrap.style.height);
+      var objectHeight = parseFloat(rows[0][0].style.height);
+      var inset = (height - objectHeight - pattern[last]) / 2;
+      rows.forEach(function (nodes, i) {
+        nodes.forEach(function (node) {
+          var anim = QuestGeometry.aimObject(node, parseFloat(node.style.left), inset + pattern[i], timing);
+          if (anim) adjustments.push(anim);
+        });
+      });
+    }
+    fit(left, leftRows);
+    fit(right, rightRows);
+    return adjustments;
+  }
+
+  /* Read the actual facing row centres, including the fifty gaps, in
+   * both animated and static holds. */
   var SVGNS = 'http://www.w3.org/2000/svg';
-  function buildBonds(leftRect, rightRect, amount) {
-    var rows = rowsFor(amount);
-    var left = leftRect.right, right = rightRect.left;
-    var w = Math.max(0, right - left);
-    var top = Math.min(leftRect.top, rightRect.top);
-    var h = Math.max(0, leftRect.bottom - leftRect.top, rightRect.bottom - rightRect.top);
-    var midX = w / 2;
+  function showBonds(leftWrap, rightWrap) {
+    if (!leftWrap || !rightWrap) return null;
+    function boxes(wrap) {
+      return liftedRows(wrap).map(function (nodes) {
+        return nodes[0].getBoundingClientRect();
+      });
+    }
+    var leftRows = boxes(leftWrap), rightRows = boxes(rightWrap);
+    var rects = leftRows.concat(rightRows);
+    var top = Math.min.apply(null, rects.map(function (r) { return r.top; }));
+    var height = Math.max.apply(null, rects.map(function (r) { return r.bottom; })) - top;
+    var left = leftWrap.getBoundingClientRect().right;
+    var w = Math.max(0, rightWrap.getBoundingClientRect().left - left);
     var host = el('div', 'cq-bonds');
     host.style.left = left + 'px';
     host.style.top = top + 'px';
     host.style.width = w + 'px';
-    host.style.height = h + 'px';
+    host.style.height = height + 'px';
     var svg = document.createElementNS(SVGNS, 'svg');
     svg.setAttribute('class', 'cq-bonds-svg');
     svg.setAttribute('width', w);
-    svg.setAttribute('height', h);
-    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    svg.setAttribute('height', height);
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + height);
     svg.setAttribute('aria-hidden', 'true');
-    // Row centres, not even divisions of the wrapper height: a row
-    // is rowH tall with its objects centred in it (SLOT_DY inset
-    // top and bottom), and the wrapper spans rows*rowH - 2*SLOT_DY
-    // (its top is the first object's top, not the first row's top),
-    // so row i's centre sits at i*rowH + (rowH - 2*SLOT_DY)/2.
-    // Even spacing is up to ~4px off at the outer rows — enough to
-    // read as pairing the wrong row.
-    var rowH = (h + 2 * SLOT_DY) / rows;
-    for (var i = 0; i < rows; i++) {
-      var y = i * rowH + (rowH - 2 * SLOT_DY) / 2;
+    var center = function (r) { return r.top + r.height / 2 - top; };
+    for (var i = 0; i < Math.min(leftRows.length, rightRows.length); i++) {
+      var ly = center(leftRows[i]), ry = center(rightRows[i]);
       var link = document.createElementNS(SVGNS, 'path');
       link.setAttribute('class', 'cq-bond-link');
-      link.setAttribute('d', 'M0 ' + y.toFixed(1) + ' H' + w.toFixed(1));
+      link.setAttribute('d', 'M0 ' + ly.toFixed(1) + ' L' + w.toFixed(1) + ' ' + ry.toFixed(1));
       svg.appendChild(link);
       var spark = document.createElementNS(SVGNS, 'circle');
       spark.setAttribute('class', 'cq-bond-spark');
-      spark.setAttribute('cx', midX.toFixed(1));
-      spark.setAttribute('cy', y.toFixed(1));
+      spark.setAttribute('cx', (w / 2).toFixed(1));
+      spark.setAttribute('cy', ((ly + ry) / 2).toFixed(1));
       spark.setAttribute('r', '4');
       svg.appendChild(spark);
     }
@@ -2032,50 +2073,17 @@
     document.body.appendChild(host);
     return host;
   }
-  /* The paired hold: link the two held wrappers, one bond per row.
-   * The wrappers report their landed rects (the hold animation
-   * keeps the end transform). */
-  function showBonds(leftWrap, rightWrap, amount) {
-    if (!leftWrap || !rightWrap) return null;
-    return buildBonds(leftWrap.getBoundingClientRect(), rightWrap.getBoundingClientRect(), amount);
-  }
   function removeBonds(bonds) {
     if (bonds) bonds.remove();
   }
-  /* Reduced motion: no wrappers ever fly, so the static bonds are
-   * drawn from the picked group's box at the meeting point — same
-   * gap, same rows, held with the static ring until the next tap.
-   * `picked` is one side's picked box, captured before the objects
-   * leave. */
-  function showStaticBonds(targetRect, picked, amount) {
-    if (staticBonds) staticBonds.remove();
-    var cx = targetRect.left + targetRect.width / 2;
-    var cy = targetRect.top + targetRect.height / 2;
-    var halfH = picked.height / 2;
-    staticBonds = buildBonds(
-      { left: cx - PAIR_GAP_PX - picked.width, right: cx - PAIR_GAP_PX, top: cy - halfH, bottom: cy + halfH },
-      { left: cx + PAIR_GAP_PX, right: cx + PAIR_GAP_PX + picked.width, top: cy - halfH, bottom: cy + halfH },
-      amount);
-  }
-  /* One side's picked box, before the objects leave: the same picks
-   * as selectedObjects (the bottom group for the move — the bottom
-   * ten row, the bottom hundred, or the tail's right-end one). */
-  function pickedBox(grid, amount) {
-    var picked = pickedNodes(grid, amount);
-    if (!picked.length) return { width: 0, height: 0 };
-    var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-    picked.forEach(function (n) {
-      var r = n.getBoundingClientRect();
-      if (r.left < left) left = r.left;
-      if (r.top < top) top = r.top;
-      if (r.right > right) right = r.right;
-      if (r.bottom > bottom) bottom = r.bottom;
-    });
-    return { width: right - left, height: bottom - top };
+
+  function pickedHeight(grid, amount) {
+    var rects = pickedNodes(grid, amount).map(function (n) { return n.getBoundingClientRect(); });
+    if (!rects.length) return 0;
+    return Math.max.apply(null, rects.map(function (r) { return r.bottom; })) -
+      Math.min.apply(null, rects.map(function (r) { return r.top; }));
   }
 
-  /* A few sparkles trail behind a flying group, so the flight reads as
-   * magic in motion — only for the big moves; ones stay quiet. */
   function trailSparkles(wrappers) {
     [0, 160, 320].forEach(function (delay) {
       setTimeout(function () {
@@ -2194,8 +2202,7 @@
         // groups, never beside survivors that did not cancel. The
         // counts are set in one write; the survivors sit instantly.
         // Narration and captions are unchanged (sound is not motion).
-        var picked = pickedBox(leftGrid, amount);
-        var target = autoTargetRect(picked.height);
+        var target = autoTargetRect(Math.max(pickedHeight(leftGrid, amount), pickedHeight(rightGrid, amount)));
         selectedObjects(amount).forEach(function (n) { n.classList.add('speaking'); });
         nextChip.classList.add('speaking');
         // The static ring first: showStaticDestRing clears the
@@ -2204,13 +2211,14 @@
         showStaticDestRing(target);
         var leftWrap = liftObjects(leftGrid, amount);
         var rightWrap = liftObjects(rightGrid, amount);
+        pairRows(leftWrap, rightWrap);
         if (leftWrap) { leftWrap.classList.add('static-hold'); placeAtMeeting(leftWrap, target, 'left'); staticWraps.push(leftWrap); }
         if (rightWrap) { rightWrap.classList.add('static-hold'); placeAtMeeting(rightWrap, target, 'right'); staticWraps.push(rightWrap); }
         stepIndex++;
         renderSide('left', solution.states[stepIndex].left, true);
         renderSide('right', solution.states[stepIndex].right, true);
         await layoutPools(false);
-        showStaticBonds(target, picked, amount);
+        staticBonds = showBonds(leftWrap, rightWrap);
       } else {
         var picked = selectedObjects(amount);
         var leftPicked = picked.filter(function (n) { return leftGrid.contains(n); });
@@ -2278,7 +2286,8 @@
         // is clamped into the viewport (see autoTargetRect).
         var leftRect = leftWrap ? leftWrap.getBoundingClientRect() : null;
         var rightRect = rightWrap ? rightWrap.getBoundingClientRect() : null;
-        var target = autoTargetRect(leftRect ? leftRect.height : 0);
+        var target = autoTargetRect(Math.max(leftRect ? leftRect.height : 0, rightRect ? rightRect.height : 0));
+        var adjustments = pairRows(leftWrap, rightWrap, { duration: P.flight, delay: P.telegraph, easing: 'ease-in-out', fill: 'forwards' });
         ring = showDestRing(target);
         var flights = [flyTo(leftWrap, target, P.telegraph, P.flight, meetingDxOffset(leftRect ? leftRect.width : 0, 'left'), P.pairHold),
           flyTo(rightWrap, target, P.telegraph, P.flight, meetingDxOffset(rightRect ? rightRect.width : 0, 'right'), P.pairHold)];
@@ -2288,6 +2297,7 @@
         whooshSound();
         if (amount >= 10) trailSparkles([leftWrap, rightWrap]);
         await Promise.all([flights[0].landed, flights[1].landed]);
+        adjustments.forEach(function (anim) { if (anim.finish) anim.finish(); });
         // Both groups have landed and are holding as two distinct
         // groups: link them, one bond per row, so every row-pair
         // reads before they cancel together. The destination ring's
@@ -2295,7 +2305,7 @@
         // so it leaves now — the hold frame is bonds-only, and the
         // ring must not sit over the central bonds while they are
         // the pairing cue.
-        bonds = showBonds(leftWrap, rightWrap, amount);
+        bonds = showBonds(leftWrap, rightWrap);
         removeDestRing(ring, token); ring = null;
         await Promise.all([flights[0].finished, flights[1].finished]);
         // Paired hold done: both groups arrived full-size and waited

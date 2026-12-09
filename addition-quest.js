@@ -799,18 +799,9 @@
     }
   }
 
-  function rowHeightFor(grid) {
-    var width = grid.clientWidth / 10;
-    return theme === 'mermaids' ? Math.max(20, width * 266 / 460 + 8) : Math.max(22, width * 0.65 + 10);
+  function geometryFor(grid) {
+    return QuestGeometry.create(grid.clientWidth, theme);
   }
-
-  /* Objects sit centred in their row, like Play's units sit on their
-   * band centre: the slot is rowHeight-8 tall inside a rowHeight row,
-   * so half the 8px slack goes above it. (Before this the slot sat at
-   * the row's top and every object read 4px high in its band.) The
-   * flight-end rects below use the same offset, so a flight ends
-   * exactly on the centred slots. */
-  var SLOT_DY = 4;
 
   /* ---------- group boundaries (Unified Reversible Mathematical
    * UX, §8) ----------
@@ -911,44 +902,31 @@
     function has(s) { return sizes.indexOf(s) !== -1; }
     var ones = o.prevDst % 10;
     var yOne = o.rows - 1;
-    function rowRect(x0, x1, y, kind) {
-      return {
-        left: o.gridLeft + x0 * o.cellW,
-        top: o.gridTop + y * o.rowH + (o.slotDy || 0),
-        width: (x1 - x0 + 1) * o.cellW,
-        height: o.rowH - 8,
-        kind: kind
-      };
+    function stage(slots, kind) {
+      var box = QuestGeometry.inViewport(o.geometry.bounds(slots), { left: o.gridLeft, top: o.gridTop });
+      box.kind = kind;
+      box.slots = slots;
+      return box;
+    }
+    function rowRect(x0, y, kind) {
+      return stage(o.movingSlots.map(function (p, i) { return { id: p.id, x: x0 + i, y: y }; }), kind);
     }
     if (o.amount < 10 && has(10) && ones + o.amount === 10) {
-      return rowRect(ones, 9, yOne, 'ones-ten');
+      return rowRect(ones, yOne, 'ones-ten');
     }
     if (o.amount < 10 && has(5) && !has(10) && ones + o.amount === 5) {
-      return rowRect(ones + 1, ones + o.amount, yOne, 'ones-five');
+      return rowRect(ones + 1, yOne, 'ones-five');
     }
     if (o.amount % 10 === 0 && o.amount < 100 && (has(50) || has(100)) &&
         o.movingSlots && o.movingSlots.length) {
       var occupied = {};
       (o.occupied || []).forEach(function (k) { occupied[k] = true; });
-      var staged = o.movingSlots.map(function (p) { return { x: p.x, y: p.y + 1 }; });
+      var staged = o.movingSlots.map(function (p) { return { id: p.id, x: p.x, y: p.y + 1 }; });
       for (var i = 0; i < staged.length; i++) {
         if (staged[i].y >= o.rows) return null;
         if (occupied[staged[i].x + ',' + staged[i].y]) return null;
       }
-      var minX = staged[0].x, maxX = staged[0].x, minY = staged[0].y, maxY = staged[0].y;
-      staged.forEach(function (p) {
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.y > maxY) maxY = p.y;
-      });
-      return {
-        left: o.gridLeft + minX * o.cellW,
-        top: o.gridTop + minY * o.rowH + (o.slotDy || 0),
-        width: (maxX - minX + 1) * o.cellW,
-        height: (maxY - minY) * o.rowH + (o.rowH - 8),
-        kind: 'tens-below'
-      };
+      return stage(staged, 'tens-below');
     }
     return null;
   }
@@ -1031,9 +1009,9 @@
       var grid = side === 'left' ? leftGrid : rightGrid;
       var byId = new Map($all('.obj', grid).map(function (n) { return [Number(n.dataset.id), n]; }));
       var positions = layout[side];
-      var width = grid.clientWidth / 10;
-      var rowHeight = rowHeightFor(grid);
-      grid.style.height = (layout.rows * rowHeight) + 'px';
+      var geometry = geometryFor(grid);
+      var width = geometry.objectWidth, height = geometry.objectHeight;
+      grid.style.height = geometry.rows(0, layout.rows).height + 'px';
       grid.classList.toggle('empty', positions.length === 0);
       // Storybook scene (A★): repaint the backdrop + one band per row
       // from the current plan, behind the objects. A row holding ten
@@ -1053,7 +1031,8 @@
         // remainder (a five, complete or in progress) is a group
         // boundary (§8); an empty row is not.
         var boundaryCls = bandCls === 'empty' ? '' : ' group-boundary';
-        decoHtml += '<div class="rowband ' + bandCls + boundaryCls + '" style="top:' + (ry * rowHeight) + 'px;height:' + rowHeight + 'px"></div>';
+        var row = geometry.rows(ry, 1);
+        decoHtml += '<div class="rowband ' + bandCls + boundaryCls + '" style="top:' + row.top + 'px;height:' + row.height + 'px"></div>';
       }
       // One enclosing outline per complete hundred: the first hundred
       // is rows 0-9, the second rows 10-19, and so on — tens stack
@@ -1063,7 +1042,8 @@
       // breaking apart; the ten-bands stay visible inside it, so the
       // constituent rows stay countable.
       for (var hb = 0; hb * 100 + 100 <= positions.length; hb++) {
-        decoHtml += '<div class="hundred-band group-boundary" style="top:' + (hb * 10 * rowHeight - 1) + 'px;height:' + (10 * rowHeight + 2) + 'px"></div>';
+        var hundred = geometry.rows(hb * 10, 10);
+        decoHtml += '<div class="hundred-band group-boundary" style="top:' + (hundred.top - 1) + 'px;height:' + (hundred.height + 2) + 'px"></div>';
       }
       grid.insertAdjacentHTML('afterbegin', decoHtml);
 
@@ -1072,9 +1052,10 @@
         if (!n) return;
         grid.appendChild(n); // keep DOM order canonical, so slices name the right objects
         var old = n.style.transform;
-        var target = 'translate(' + (pos.x * width) + 'px,' + (pos.y * rowHeight + SLOT_DY) + 'px)';
-        n.style.width = width + 'px'; n.style.height = (rowHeight - 8) + 'px';
-        if (n.classList.contains('emoji')) n.style.fontSize = Math.max(10, Math.round(Math.min(width, rowHeight - 8) * 0.9)) + 'px';
+        var slot = geometry.slot(pos.x, pos.y);
+        var target = 'translate(' + slot.left + 'px,' + slot.top + 'px)';
+        n.style.width = width + 'px'; n.style.height = height + 'px';
+        if (n.classList.contains('emoji')) n.style.fontSize = Math.max(10, Math.round(Math.min(width, height) * 0.9)) + 'px';
         n.dataset.x = pos.x; n.dataset.y = pos.y;
         n.style.transform = target;
         if (animate && old && old !== target && n.animate) {
@@ -1089,28 +1070,6 @@
       });
     });
     return Promise.all(jobs);
-  }
-
-  /* Viewport rect of the destination slots the moving ids will land in. */
-  function destSlotsRect(dstGrid, dstPositions, moving) {
-    var gridRect = dstGrid.getBoundingClientRect();
-    var width = dstGrid.clientWidth / 10;
-    var rowHeight = rowHeightFor(dstGrid);
-    var slots = dstPositions.filter(function (p) { return moving.indexOf(p.id) !== -1; });
-    if (!slots.length) return { left: gridRect.left, top: gridRect.top, width: gridRect.width, height: gridRect.height };
-    var minX = Math.min.apply(null, slots.map(function (p) { return p.x; }));
-    var maxX = Math.max.apply(null, slots.map(function (p) { return p.x; }));
-    var minY = Math.min.apply(null, slots.map(function (p) { return p.y; }));
-    var maxY = Math.max.apply(null, slots.map(function (p) { return p.y; }));
-    return {
-      left: gridRect.left + minX * width,
-      top: gridRect.top + minY * rowHeight + SLOT_DY,
-      width: (maxX - minX + 1) * width,
-      // Objects are rowHeight-8 tall, so this is the objects' box, not
-      // the full row box — the flight must end with each object exactly
-      // on its (centred) slot, not a few pixels above it.
-      height: (maxY - minY) * rowHeight + (rowHeight - 8)
-    };
   }
 
   function setPhase(value) {
@@ -1720,16 +1679,10 @@
    * bottom-anchored at y = R-1 in both pools at every state, so this
    * is stable for the whole problem. */
   function onesRowRect(grid) {
-    var gridRect = grid.getBoundingClientRect();
-    var cellW = grid.clientWidth / 10;
-    var rowH = rowHeightFor(grid);
-    var R = Math.floor(solution.total / 10) + 1;
-    return { left: gridRect.left, top: gridRect.top + (R - 1) * rowH + SLOT_DY, width: 10 * cellW, height: rowH - 8 };
-  }
-  function onesSlotRect(grid) {
-    var row = onesRowRect(grid);
-    var cellW = grid.clientWidth / 10;
-    return { left: row.left + 9 * cellW, top: row.top, width: cellW, height: row.height };
+    var geometry = geometryFor(grid);
+    var y = Math.floor(solution.total / 10);
+    return QuestGeometry.inViewport(geometry.bounds([{ x: 0, y: y }, { x: 9, y: y }]),
+      grid.getBoundingClientRect());
   }
 
   /* In-place roll write: mutate the existing place spans' textContent —
@@ -2057,35 +2010,30 @@
       // capturing flight geometry. The lane stays through both bonds.
       if (!annotation || !annotation.clearOfFooter()) ensureCaptionClear();
       var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
-      var targetRect = destSlotsRect(dstGrid, nextPlan[dstSide], moving);
-      // The staging arrangement: the flight ends there, not on the
-      // final slots, so the pause holds a recognisable pre-fusion
-      // arrangement and the fuse has real movement left to do. Falls
-      // back to the regroup slot (overflow ten) or the final slots.
-      var staging = null;
-      if (isComposition) {
-        var dstRect0 = dstGrid.getBoundingClientRect();
-        var cellW0 = dstGrid.clientWidth / 10;
-        var rowH0 = rowHeightFor(dstGrid);
-        var movingSet = {};
-        moving.forEach(function (id) { movingSet[id] = true; });
-        var movingSlots = [], occupied = [];
-        nextPlan[dstSide].forEach(function (p) {
-          if (movingSet[p.id]) movingSlots.push({ x: p.x, y: p.y });
-          else occupied.push(p.x + ',' + p.y);
-        });
-        staging = stagingRectFor({
-          gridLeft: dstRect0.left, gridTop: dstRect0.top, cellW: cellW0, rowH: rowH0,
-          rows: Math.floor(solution.total / 10) + 1, slotDy: SLOT_DY,
-          prevDst: prevState[dstSide], amount: amount, sizes: compSizes,
-          movingSlots: movingSlots, occupied: occupied
+      var dstGeometry = geometryFor(dstGrid);
+      var dstOrigin = dstGrid.getBoundingClientRect();
+      var movingSet = new Set(moving);
+      var movingSlots = nextPlan[dstSide].filter(function (p) { return movingSet.has(p.id); });
+      var targetRect = QuestGeometry.inViewport(dstGeometry.bounds(movingSlots), dstOrigin);
+      // Stage approaching objects in distinct slots before the fuse. If
+      // a mixed move regroups, stage the completing ones on the ones row
+      // and land its whole tens directly in their planned slots.
+      var staging = isComposition && stagingRectFor({
+        gridLeft: dstOrigin.left, gridTop: dstOrigin.top, geometry: dstGeometry,
+        rows: nextPlan.rows, prevDst: prevState[dstSide], amount: amount, sizes: compSizes,
+        movingSlots: movingSlots,
+        occupied: nextPlan[dstSide].filter(function (p) { return !movingSet.has(p.id); })
+          .map(function (p) { return p.x + ',' + p.y; })
+      });
+      var flightSlots = staging ? staging.slots : movingSlots;
+      if (regroup && !staging) {
+        var loose = moving.slice(amount - amount % 10);
+        flightSlots = movingSlots.map(function (p) {
+          var i = loose.indexOf(p.id);
+          return i < 0 ? p : { id: p.id, x: prevState[dstSide] % 10 + i, y: nextPlan.rows - 1 };
         });
       }
-      // On a regroup move the completing one arrives AS a one: its flight
-      // ends in the next free ones square, so the ten ones group in the
-      // ones row during the hold and compose into a ten only then.
-      // A staged composition ends on its staging arrangement instead.
-      var flightRect = staging ? staging : (regroup ? onesSlotRect(dstGrid) : targetRect);
+      var flightRect = staging || QuestGeometry.inViewport(dstGeometry.bounds(flightSlots), dstOrigin);
       if (!staging && annotation) {
         annotation.remove();
         annotation = null;
@@ -2134,7 +2082,7 @@
       var wr = wrap ? wrap.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
       var start = [wr.left + wr.width / 2, wr.top + wr.height / 2];
       var dest = [flightRect.left + flightRect.width / 2, flightRect.top + flightRect.height / 2];
-      var flight;
+      var flight, slotAnims = [];
       if (rm) {
         // Reduced motion: no flight at all — the objects swap straight
         // to their end state at landing, and the counts are set in one
@@ -2142,6 +2090,18 @@
         flight = { finished: Promise.resolve(), duration: 0, delay: 0, anim: null };
       } else {
         flight = flyDirect(wrap, start, dest, amount, variant);
+        if (wrap && flight.anim) {
+          var landingLeft = dest[0] - wr.width / 2, landingTop = dest[1] - wr.height / 2;
+          var byId = new Map(flightSlots.map(function (p) { return [p.id, p]; }));
+          var timing = { duration: flight.duration, delay: flight.delay, easing: 'ease-in-out', fill: 'forwards' };
+          Array.prototype.forEach.call(wrap.children, function (node) {
+            var p = byId.get(Number(node.dataset.id));
+            var slot = dstGeometry.slot(p.x, p.y);
+            var anim = QuestGeometry.aimObject(node, dstOrigin.left + slot.left - landingLeft,
+              dstOrigin.top + slot.top - landingTop, timing);
+            if (anim) slotAnims.push(anim);
+          });
+        }
       }
       if (!rm) whooshSound();
       if (!rm && amount >= 10) trailSparkles([wrap]);
@@ -2161,6 +2121,7 @@
         });
       }
       await flight.finished;
+      slotAnims.forEach(function (anim) { if (anim.finish) anim.finish(); });
       if (roll) roll.stop();
       // The real objects arrive: move them into the destination pool.
       // Read their flight-end positions first — the wrapper still holds
@@ -2168,18 +2129,18 @@
       // from exactly where the flight left it into its slot. No pop,
       // no shrink: the objects arrive and stay.
       var dstRect = dstGrid.getBoundingClientRect();
-      var cellW = dstGrid.clientWidth / 10;
-      var rowH = rowHeightFor(dstGrid);
+      var cellW = dstGeometry.objectWidth, objectH = dstGeometry.objectHeight;
       var arrived = wrap ? Array.prototype.slice.call(wrap.childNodes) : [];
       var landed = arrived.map(function (n) {
         var r = (wrap && wrap.isConnected) ? n.getBoundingClientRect() : null;
         return { node: n, x: r ? r.left - dstRect.left : 0, y: r ? r.top - dstRect.top : 0, ok: !!r };
       });
+      slotAnims.forEach(function (anim) { if (anim.cancel) anim.cancel(); });
       landed.forEach(function (item) {
         var n = item.node;
         n.style.position = ''; n.style.left = ''; n.style.top = '';
-        n.style.width = cellW + 'px'; n.style.height = (rowH - 8) + 'px';
-        if (n.classList.contains('emoji')) n.style.fontSize = Math.max(10, Math.round(Math.min(cellW, rowH - 8) * 0.9)) + 'px';
+        n.style.width = cellW + 'px'; n.style.height = objectH + 'px';
+        if (n.classList.contains('emoji')) n.style.fontSize = Math.max(10, Math.round(Math.min(cellW, objectH) * 0.9)) + 'px';
         var svg = n.querySelector('svg');
         if (svg) { svg.style.width = ''; svg.style.height = ''; }
         dstGrid.appendChild(n);
@@ -3404,11 +3365,11 @@
    * for the live path. It also
    * unit-tests the pure place-digit roll (rollDigits), reads the
    * per-variant phase table (phases) and checks the destination ring
-   * against the same rect the game computes (destSlotsRect). startRoll
+   * against the shared geometry. startRoll
    * is exposed so the suite can drive the roll's rAF loop against a
    * fake flight clock and pin the telegraph subtraction. */
   if (typeof window !== 'undefined') {
-    window.AdditionQuestFlight = { rollDigits: rollDigits, startRoll: startRoll, phases: PHASES, destSlotsRect: destSlotsRect, flightDurationFor: flightDurationFor, compositionSizes: compositionSizes, stagingRectFor: stagingRectFor, ringClassFor: ringClassFor };
+    window.AdditionQuestFlight = { rollDigits: rollDigits, startRoll: startRoll, phases: PHASES, flightDurationFor: flightDurationFor, compositionSizes: compositionSizes, stagingRectFor: stagingRectFor, ringClassFor: ringClassFor };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

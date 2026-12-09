@@ -52,7 +52,7 @@ function boot(a, b, reduced, flyingRect, strategic) {
   w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  const scripts = ['cancellation-engine.js', 'cancellation-layout.js', 'theme-switch.js', 'prediction-engine.js'];
+  const scripts = ['cancellation-engine.js', 'cancellation-layout.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js'];
   if (strategic) scripts.push('strategic-moves.js');
   scripts.push('cancellation-quest.js');
   for (const name of scripts)
@@ -304,14 +304,17 @@ async function playOneMove(t, a, b, moveIndex) {
   assert.equal(+d.querySelector('#left-num').textContent, 68, 'reduced-motion move reaches the final state');
   assert.equal(+d.querySelector('#right-num').textContent, 25);
   // Both picked groups are held at the meeting arrangement: ten
-  // objects per side, side by side at the gap centre (the boot's
-  // zero rects read as ±6px meeting offsets from the 250, 200
-  // midpoint), one bond for the one row, ring and bonds held.
+  // objects per side, side by side with a 12px seam centred at
+  // (250, 200). The lifted group's mocked box is 20px square.
   const held = [...d.querySelectorAll('.flying.static-hold')];
   assert.equal(held.length, 2, 'both picked groups held at the meeting point');
   for (const w of held) assert.equal(w.querySelectorAll('.obj').length, 10, 'each held group carries its ten picked objects');
-  assert.equal(held[0].style.transform, 'translate(244px, 200px)', 'left held group sits at the meeting arrangement');
-  assert.equal(held[1].style.transform, 'translate(256px, 200px)', 'right held group sits at the meeting arrangement');
+  assert.equal(held[0].style.left, '224px', 'left held group ends 6px before the seam centre');
+  assert.equal(held[1].style.left, '256px', 'right held group starts 6px after the seam centre');
+  for (const w of held) {
+    assert.equal(w.style.top, '190px', 'static row is centred at the meeting height');
+    assert.equal(w.style.transition, 'none', 'static placement has no pending CSS transition');
+  }
   assert.equal(d.querySelectorAll('.obj').length, 68 + 25 + 20, 'survivors plus held objects still add up');
   assert.equal(d.querySelectorAll('.dest-ring.static').length, 1, 'meeting point statically marked until the next tap');
   assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'static bonds held with the static ring');
@@ -491,17 +494,18 @@ async function playOneMove(t, a, b, moveIndex) {
     t = boot(78, 35);
     await settle(t);
     d = t.w.document;
-    const rowH = 22;
+    const geometry = t.w.QuestGeometry.create(0, 'cars');
     for (const side of ['left', 'right']) {
       const nodes = Array.from(d.querySelectorAll('#' + side + '-grid .obj'));
       assert(nodes.length > 0, side + ': objects rendered');
       nodes.forEach(n => {
         const m = /translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px\s*\)/.exec(n.style.transform || '');
         assert(m, side + ': object has a translate transform');
-        const expectY = Number(n.dataset.y) * rowH + 4;
+        const slot = geometry.slot(+n.dataset.x, +n.dataset.y);
+        const expectY = slot.top;
         assert(Math.abs(parseFloat(m[2]) - expectY) < 0.01,
           `${side}: object y ${m[2]} == row ${n.dataset.y} centred (${expectY})`);
-        assert(Math.abs(parseFloat(n.style.height) - (rowH - 8)) < 0.01,
+        assert(Math.abs(parseFloat(n.style.height) - slot.height) < 0.01,
           `${side}: slot is rowHeight-8 tall (${n.style.height})`);
       });
     }

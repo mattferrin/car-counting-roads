@@ -66,7 +66,7 @@ function bootAdd(a, b, reduced) {
   for (const id of ['left-grid', 'right-grid']) {
     Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
-  for (const name of ['addition-engine.js', 'addition-layout.js', 'grouping.js',
+  for (const name of ['addition-engine.js', 'addition-layout.js', 'quest-geometry.js', 'grouping.js',
     'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'addition-quest.js']) {
     w.eval(read(name));
   }
@@ -100,7 +100,7 @@ function bootSub(a, b, reduced) {
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'grouping.js',
+  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'quest-geometry.js', 'grouping.js',
     'theme-switch.js', 'prediction-engine.js', 'cancellation-quest.js']) {
     w.eval(read(name));
   }
@@ -146,21 +146,30 @@ const SLOT_DY = 4;
     const t = bootAdd(7, 3, false);
     const F = t.w.AdditionQuestFlight;
     assert(F, 'AdditionQuestFlight exposes the composition helpers');
-    const base = { gridLeft: 0, gridTop: 100, cellW: 25, rowH: ROW_H, slotDy: SLOT_DY };
+    const base = { gridLeft: 0, gridTop: 100, geometry: t.w.QuestGeometry.create(250, 'cars', { five: 0, fifty: 0 }) };
+    function stage(input) {
+      const { slots, ...box } = F.stagingRectFor({
+        ...input,
+        movingSlots: input.movingSlots.length ? input.movingSlots :
+          Array.from({ length: input.amount }, (_, id) => ({ id }))
+      });
+      assert.equal(slots.length, input.amount);
+      return box;
+    }
     // 7+3: the three stage on squares 8, 9, 10 — not the tenth slot alone.
-    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 2, prevDst: 7, amount: 3, sizes: [10], movingSlots: [], occupied: [] }))),
+    assert.deepEqual(plain(stage(Object.assign({}, base, { rows: 2, prevDst: 7, amount: 3, sizes: [10], movingSlots: [], occupied: [] }))),
       { left: 175, top: 100 + ROW_H + SLOT_DY, width: 75, height: ROW_H - 8, kind: 'ones-ten' },
       '7+3 stages on the free ones squares 8-10');
     // 9+1: the old onesSlotRect case is unchanged (one square, the tenth).
-    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 2, prevDst: 9, amount: 1, sizes: [10], movingSlots: [], occupied: [] }))),
+    assert.deepEqual(plain(stage(Object.assign({}, base, { rows: 2, prevDst: 9, amount: 1, sizes: [10], movingSlots: [], occupied: [] }))),
       { left: 225, top: 100 + ROW_H + SLOT_DY, width: 25, height: ROW_H - 8, kind: 'ones-ten' },
       '9+1 stages on the tenth square');
     // 3+2: the two stage one square past the existing ones — the fuse closes the gap.
-    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 1, prevDst: 3, amount: 2, sizes: [5], movingSlots: [], occupied: [] }))),
+    assert.deepEqual(plain(stage(Object.assign({}, base, { rows: 1, prevDst: 3, amount: 2, sizes: [5], movingSlots: [], occupied: [] }))),
       { left: 100, top: 100 + SLOT_DY, width: 50, height: ROW_H - 8, kind: 'ones-five' },
       '3+2 stages with a one-square gap after the existing ones');
     // 0+5: a fresh five stages on squares 2-6, fusing left into 1-5.
-    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 1, prevDst: 0, amount: 5, sizes: [5], movingSlots: [], occupied: [] }))),
+    assert.deepEqual(plain(stage(Object.assign({}, base, { rows: 1, prevDst: 0, amount: 5, sizes: [5], movingSlots: [], occupied: [] }))),
       { left: 25, top: 100 + SLOT_DY, width: 125, height: ROW_H - 8, kind: 'ones-five' },
       '0+5 stages one square past the empty row');
     // 30+20: the two tens stage one row below their final rows 3-4.
@@ -168,7 +177,7 @@ const SLOT_DY = 4;
     for (const y of [3, 4]) for (let x = 0; x < 10; x++) fiftySlots.push({ x, y });
     const fiftyOccupied = [];
     for (const y of [0, 1, 2]) for (let x = 0; x < 10; x++) fiftyOccupied.push(x + ',' + y);
-    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 6, prevDst: 30, amount: 20, sizes: [50], movingSlots: fiftySlots, occupied: fiftyOccupied }))),
+    assert.deepEqual(plain(stage(Object.assign({}, base, { rows: 6, prevDst: 30, amount: 20, sizes: [50], movingSlots: fiftySlots, occupied: fiftyOccupied }))),
       { left: 0, top: 100 + 4 * ROW_H + SLOT_DY, width: 250, height: ROW_H + (ROW_H - 8), kind: 'tens-below' },
       '30+20 stages the tens one row below their final rows');
     // 80+20: the hundred's tens stage one row below rows 8-9.
@@ -176,14 +185,14 @@ const SLOT_DY = 4;
     for (const y of [8, 9]) for (let x = 0; x < 10; x++) hunSlots.push({ x, y });
     const hunOccupied = [];
     for (const y of [0, 1, 2, 3, 4, 5, 6, 7]) for (let x = 0; x < 10; x++) hunOccupied.push(x + ',' + y);
-    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 11, prevDst: 80, amount: 20, sizes: [50, 100], movingSlots: hunSlots, occupied: hunOccupied }))),
+    assert.deepEqual(plain(stage(Object.assign({}, base, { rows: 11, prevDst: 80, amount: 20, sizes: [50, 100], movingSlots: hunSlots, occupied: hunOccupied }))),
       { left: 0, top: 100 + 9 * ROW_H + SLOT_DY, width: 250, height: ROW_H + (ROW_H - 8), kind: 'tens-below' },
       '80+20 stages the tens one row below their final rows');
     // 90+10: the single ten stages on the empty ones row.
     const tenSlotsRow = Array.from({ length: 10 }, (_, x) => ({ x, y: 9 }));
     const ninetyOccupied = [];
     for (const y of [0, 1, 2, 3, 4, 5, 6, 7, 8]) for (let x = 0; x < 10; x++) ninetyOccupied.push(x + ',' + y);
-    assert.deepEqual(plain(F.stagingRectFor(Object.assign({}, base, { rows: 11, prevDst: 90, amount: 10, sizes: [50, 100], movingSlots: tenSlotsRow, occupied: ninetyOccupied }))),
+    assert.deepEqual(plain(stage(Object.assign({}, base, { rows: 11, prevDst: 90, amount: 10, sizes: [50, 100], movingSlots: tenSlotsRow, occupied: ninetyOccupied }))),
       { left: 0, top: 100 + 10 * ROW_H + SLOT_DY, width: 250, height: ROW_H - 8, kind: 'tens-below' },
       '90+10 stages the ten on the ones row');
     // 84 -> 104: ones sit in the ones row, so the staged row is blocked — no staging.
@@ -273,7 +282,8 @@ const SLOT_DY = 4;
     assert(fly, '7+3 flies the real objects');
     assert.equal(fly.kf.length, 3, '7+3: one direct arc');
     const end = translateOf(fly.kf[2]);
-    assert(Math.abs(end[0] - 212.5) < 1.5 && Math.abs(end[1] - (ROW_H + SLOT_DY + (ROW_H - 8) / 2)) < 1.5,
+    const stageBox = t.w.QuestGeometry.create(250, 'cars').bounds([7, 8, 9].map(x => ({ x, y: 1 })));
+    assert(Math.abs(end[0] - (stageBox.left + stageBox.width / 2)) < 1.5 && Math.abs(end[1] - (ROW_H + SLOT_DY + (ROW_H - 8) / 2)) < 1.5,
       `7+3 flight ends on the staging squares 8-10 (got ${end.map(v => v.toFixed(1))})`);
     await drive(t);
     assert.equal(leftNum(t), '10', '7+3 lands on 10');
@@ -291,7 +301,7 @@ const SLOT_DY = 4;
     const fly = t.anims.find(a => a.el.classList && a.el.classList.contains('flying'));
     assert(fly, '3+2 flies the real objects');
     const end = translateOf(fly.kf[2]);
-    // Staging squares are x=4,5 (0-indexed): rect left 100, width 50, centre 125.
+    // Staging squares straddle the middle of the row.
     assert(Math.abs(end[0] - 125) < 1.5,
       `3+2 flight ends on the gap staging (got x=${end[0].toFixed(1)}, want 125)`);
     await drive(t);
@@ -315,7 +325,8 @@ const SLOT_DY = 4;
     assert(fly, '40+10 flies the real objects');
     const end = translateOf(fly.kf[2]);
     // Staged row 5 (the one ten, shifted down one row): centre y = 5*ROW_H + SLOT_DY + (ROW_H-8)/2.
-    const wantY = 5 * ROW_H + SLOT_DY + (ROW_H - 8) / 2;
+    const slot = t.w.QuestGeometry.create(250, 'cars').slot(0, 5);
+    const wantY = slot.top + slot.height / 2;
     assert(Math.abs(end[0] - 125) < 1.5 && Math.abs(end[1] - wantY) < 1.5,
       `40+10 flight ends one row below the final row (got ${end.map(v => v.toFixed(1))}, want 125,${wantY.toFixed(1)})`);
     await drive(t);
@@ -338,7 +349,8 @@ const SLOT_DY = 4;
     assert(fly, '90+10 flies the real objects');
     const end = translateOf(fly.kf[2]);
     // Staged row 10 (the one ten, shifted down one row): centre y = 10*ROW_H + SLOT_DY + (ROW_H-8)/2.
-    const wantY = 10 * ROW_H + SLOT_DY + (ROW_H - 8) / 2;
+    const slot = t.w.QuestGeometry.create(250, 'cars').slot(0, 10);
+    const wantY = slot.top + slot.height / 2;
     assert(Math.abs(end[0] - 125) < 1.5 && Math.abs(end[1] - wantY) < 1.5,
       `90+10 flight ends one row below the final row (got ${end.map(v => v.toFixed(1))}, want 125,${wantY.toFixed(1)})`);
     await drive(t);
@@ -412,10 +424,11 @@ const SLOT_DY = 4;
     assert(fly, '12+2 flies the real objects');
     const end = translateOf(fly.kf[2]);
     // Final ones squares are x=2,3 within the ones row (the moved
-    // ones append after the destination's two existing ones):
-    // centre (2+3+1)/2*25 = 75.
-    assert(Math.abs(end[0] - 75) < 1.5,
-      `12+2 flight ends on the final slots (got x=${end[0].toFixed(1)}, want 75)`);
+    // ones append after the destination's two existing ones).
+    const slots = t.w.QuestGeometry.create(250, 'cars').bounds([{ x: 2, y: 1 }, { x: 3, y: 1 }]);
+    const wantX = slots.left + slots.width / 2;
+    assert(Math.abs(end[0] - wantX) < 1.5,
+      `12+2 flight ends on the final slots (got x=${end[0].toFixed(1)}, want ${wantX.toFixed(1)})`);
     await drive(t);
     assert.equal(leftNum(t), '14', '12+2 lands on 14');
     assert(!captions(t).includes('became'), '12+2 captions no composition');
@@ -433,8 +446,16 @@ const SLOT_DY = 4;
     await sleep(120);
     await flush();
     // Beat is 350ms; at ~120ms the separation is applied and the lift has not run.
-    const picked = [...d.querySelectorAll('#left-grid .obj')].filter(n => n.style.transform.includes('11px'));
-    assert(picked.length >= 10, `50-40 separates its ten picked tens before departure (got ${picked.length})`);
+    const geometry = t.w.QuestGeometry.create(0, d.body.dataset.theme);
+    const picked = [...d.querySelectorAll('#left-grid .obj')].filter(n =>
+      (n.style.transform.match(/translate\(/g) || []).length > 1);
+    assert.equal(picked.length, 10, '50 -> 40 separates only the ten picked objects');
+    for (const node of picked) {
+      const row = +node.dataset.y;
+      const drop = (geometry.row(row + 1) - geometry.row(row)) / 2;
+      const offsets = node.style.transform.match(/translate\(0px,\s*([-\d.]+)px\)$/);
+      assert(offsets && Math.abs(+offsets[1] - drop) < 0.01, `picked row ${row} drops by half the slot pitch: ${node.style.transform}`);
+    }
     assert(!d.querySelector('.dest-ring'), '50-40 shows no destination ring during the beat');
     await drive(t);
     assert.equal(leftNum(t), '40', '50-20 first 10 lands on 40');
@@ -454,7 +475,7 @@ const SLOT_DY = 4;
     clickChoice(t, 1);
     await sleep(120);
     await flush();
-    const separated = [...d.querySelectorAll('#left-grid .obj')].filter(n => n.style.transform.includes('11px'));
+    const separated = [...d.querySelectorAll('#left-grid .obj')].filter(n => (n.style.transform.match(/translate\(/g) || []).length > 1);
     assert.equal(separated.length, 0, '10-9 separates nothing: the ten broke at entry');
     assert(d.querySelector('#left-grid .rowband.group-boundary--opening'),
       '10-9 still opens the ten rowband before departure');

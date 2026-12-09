@@ -49,7 +49,7 @@ function boot(theme, a, b, level, reduced) {
     getVoices: () => [], cancel() { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); }
   };
-  for (const f of ['cancellation-engine.js', 'cancellation-layout.js', 'theme-switch.js', 'prediction-engine.js', 'strategic-moves.js', 'cancellation-quest.js']) w.eval(read(f));
+  for (const f of ['cancellation-engine.js', 'cancellation-layout.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'strategic-moves.js', 'cancellation-quest.js']) w.eval(read(f));
   return { w, d, pending, close: () => w.close() };
 }
 
