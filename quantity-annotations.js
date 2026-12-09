@@ -144,8 +144,6 @@
     var shown = { parts: false, whole: false };
     var frame = null;
     var trackingFlight = false;
-    var spatialRects = [];
-    var retained = false;
     var summary = options && options.summary;
     var board = grid.closest('.quantities');
     var objects = Array.from(board.querySelectorAll('.grid .obj'));
@@ -162,7 +160,8 @@
       return mark.quantity.ids.map(function (id) { return memberNodes.get(String(id)); });
     });
     var rail, railLabels = [];
-    if (summary) {
+    var row = board.nextElementSibling;
+    if (summary && row && row.classList.contains('quantity-equation-row')) {
       rail = doc.createElement('span');
       rail.className = 'quantity-annotation-rail';
       // The rail is an independent equation: its own label nodes, so it
@@ -177,25 +176,20 @@
         node.dataset.quantity = mark === whole ? 'whole' : 'part';
         if (mark !== whole) node.dataset.part = parts.indexOf(mark);
         node.textContent = mark.quantity.value;
-        node.style.left = (3 + 39 * i) + 'px';
-        node.style.top = '3px';
-        node.style.width = '26px';
-        node.style.height = '18px';
         node.style.visibility = 'hidden';
         rail.appendChild(node);
         railLabels.push({ node: node, whole: mark === whole });
+        if (i < operators.length) {
+          var separator = doc.createElement('span');
+          separator.className = 'quantity-annotation-rail-separator';
+          separator.textContent = operators[i];
+          rail.appendChild(separator);
+        }
       });
-      operators.forEach(function (sign, i) {
-        var separator = doc.createElement('span');
-        separator.className = 'quantity-annotation-rail-separator';
-        separator.textContent = sign;
-        separator.style.left = (30 + 39 * i) + 'px';
-        rail.appendChild(separator);
-      });
-      layer.appendChild(rail);
+      row.appendChild(rail);
     }
     var headings = Array.from(board.querySelectorAll('.who, .bignum, .caption, .plus-badge, .minus-badge'));
-    var controls = Array.from(doc.querySelectorAll('.caption-bar, .choice-row, .quest-footer'));
+    var controls = Array.from(doc.querySelectorAll('.quantity-equation-row, .caption-bar, .choice-row, .quest-footer'));
 
     var outline = null;
     function outlineMembers(showOutline) {
@@ -213,31 +207,7 @@
       });
     }
 
-    // The rail is drawn independently of the spatial marks, on its
-    // own label nodes, and pushed below any spatial label so the two
-    // never overlap. It stays visible whenever it fits.
-    function drawRail() {
-      var origin = grid.getBoundingClientRect();
-      var footer = doc.querySelector('.quest-footer');
-      var footerTop = footer && footer.getBoundingClientRect().top;
-      var limit = footerTop > 0 ? Math.min(root.innerHeight, footerTop) : root.innerHeight;
-      var top = Math.max(2, Math.min(origin.bottom + 7, limit - 26));
-      if (spatialRects.length) {
-        top = Math.max(top, Math.max.apply(null, spatialRects.map(function (r) { return r.bottom; })) + 7);
-      }
-      if (top + 24 > limit) { layer.dataset.rail = ''; return false; }
-      var left = Math.max(2, Math.min((origin.left + origin.right - 110) / 2, root.innerWidth - 112));
-      place(rail, labelRect(left, top, 110, 24), origin);
-      railLabels.forEach(function (entry) {
-        entry.node.style.visibility = entry.whole ? (shown.whole ? '' : 'hidden')
-          : (shown.parts ? '' : 'hidden');
-      });
-      layer.dataset.rail = 'true';
-      return true;
-    }
-
     function drawSpatial() {
-      spatialRects = [];
       if (trackingFlight || summary && options.ambiguous) return false;
       var rects = new Map(objects.map(function (node) { return [node, node.getBoundingClientRect()]; }));
       function boxFor(nodes) {
@@ -288,8 +258,6 @@
         place(whole.cue, placement.cue, origin);
         place(whole.label, placement.label, origin);
       }
-      spatialRects = labels.slice();
-      if (placement) spatialRects.push(placement.label);
       return true;
     }
 
@@ -303,28 +271,20 @@
     }
 
     function draw() {
-      // A retained equation no longer tracks geometry: only the rail.
-      if (retained) {
-        if (summary && rail) drawRail();
-        layer.dataset.placement = 'rail';
-        return true;
-      }
       var spatial = drawSpatial();
-      var railOk = !!summary && !!rail && drawRail();
       if (spatial) {
         layer.dataset.placement = 'spatial';
         outlineMembers(false);
         setSpatialVisible(true);
         return true;
       }
-      if (railOk) {
+      if (rail) {
         layer.dataset.placement = 'rail';
         outlineMembers(true);
         setSpatialVisible(false);
         return true;
       }
       setSpatialVisible(false);
-      layer.dataset.rail = '';
       return false;
     }
 
@@ -340,18 +300,17 @@
       var marks = kind === 'parts' ? parts : [whole];
       shown[kind] = true;
       if (!draw()) {
-        if (options && options.host) { shown[kind] = false; return false; }
-        var hadRoom = layer.hasAttribute('data-extra-room');
-        layer.dataset.extraRoom = '';
-        if (hadRoom || !draw()) {
-          if (!hadRoom) delete layer.dataset.extraRoom;
-          shown[kind] = false;
-          return false;
-        }
+        shown[kind] = false;
+        return false;
       }
       marks.forEach(function (mark) { layer.append(mark.cue, mark.label); });
       layer.dataset.state = shown.parts && shown.whole ? 'complete' : kind;
-      if (rail) rail.dataset.complete = String(shown.parts && shown.whole);
+      if (rail) {
+        railLabels.forEach(function (entry) {
+          entry.node.style.visibility = shown[entry.whole ? 'whole' : 'parts'] ? '' : 'hidden';
+        });
+        rail.dataset.complete = String(shown.parts && shown.whole);
+      }
       layer.style.visibility = '';
       return true;
     }
@@ -372,6 +331,10 @@
       outlineMembers(false);
       layer.remove();
       views.delete(layer);
+      if (rail) {
+        rail.remove();
+        views.delete(rail);
+      }
     }
 
     // Keep only the equation after the objects it annotated are gone:
@@ -380,10 +343,8 @@
       if (!rail) { remove(); return; }
       stopFollowing();
       outlineMembers(false);
-      retained = true;
       parts.concat([whole]).forEach(function (mark) { mark.cue.remove(); mark.label.remove(); });
       layer.dataset.placement = 'rail';
-      layer.dataset.rail = 'true';
       rail.dataset.complete = 'true';
       railLabels.forEach(function (entry) { entry.node.style.visibility = ''; });
     }
@@ -391,6 +352,7 @@
     (options && options.host || grid).appendChild(layer);
     if (!reveal(initial)) { remove(); return null; }
     views.set(layer, remove);
+    if (rail) views.set(rail, remove);
     return { layer: layer, reveal: reveal, follow: follow, remove: remove, retain: retain };
   }
 
@@ -427,10 +389,13 @@
     }
 
     function clearOfFooter() {
-      var footer = grid.ownerDocument.querySelector('.quest-footer');
+      var doc = grid.ownerDocument;
+      var footer = doc.querySelector('.quest-footer');
+      var row = doc.querySelector('.quantity-equation-row');
       var footerRect = footer && footer.getBoundingClientRect();
       if (footerRect && footerRect.height) {
-        var overlap = grid.parentElement.getBoundingClientRect().bottom - footerRect.top + 8;
+        var bottom = row ? row.getBoundingClientRect().bottom : grid.parentElement.getBoundingClientRect().bottom;
+        var overlap = bottom - footerRect.top + 8;
         if (overlap > 0) root.scrollTo(0, root.scrollY + overlap);
       }
       return true;
@@ -446,7 +411,7 @@
   }
 
   function clear(doc) {
-    doc.querySelectorAll('.quantity-annotations').forEach(function (layer) {
+    doc.querySelectorAll('.quantity-annotations, .quantity-annotation-rail').forEach(function (layer) {
       var remove = views.get(layer);
       if (remove) remove();
       else layer.remove();

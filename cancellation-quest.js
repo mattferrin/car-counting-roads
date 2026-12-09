@@ -1048,7 +1048,7 @@
     // lines: [{cls, tag, text}] — the exact words the voices say.
     captionBar.innerHTML = '';
     lines.forEach(function (l) {
-      var p = el('p', 'line ' + l.cls);
+      var p = el('p', 'line ' + l.cls + (l.spokenOnly ? ' spoken-only' : ''));
       if (l.tag) { var tag = el('span', 'who-tag', l.tag); p.appendChild(tag); }
       p.appendChild(document.createTextNode(l.text));
       captionBar.appendChild(p);
@@ -1071,10 +1071,12 @@
   function ensureCaptionClear() {
     if (!captionBar) return;
     var capR = captionBar.getBoundingClientRect();
+    var row = document.querySelector('.quantity-equation-row');
+    var rowR = row && row.getBoundingClientRect();
     var footer = document.querySelector('.quest-footer');
     if (!footer) return;
     var footR = footer.getBoundingClientRect();
-    if (!capR.height || !footR.height) return;
+    if (!(capR.height || rowR && rowR.height) || !footR.height) return;
     // The footer's LIVE top is untrustworthy while .page is shaking:
     // the regroup/hundred shake puts a transform on .page for 350 ms,
     // which re-parents position:fixed to the page, so the footer reads
@@ -1083,7 +1085,8 @@
     // instead — the same in the shake as out of it.
     var footBottom = parseFloat(getComputedStyle(footer).bottom) || 0;
     var footTop = window.innerHeight - footBottom - footR.height;
-    var need = capR.bottom - (footTop - 8);
+    var bottom = Math.max(capR.height > 1 ? capR.bottom : 0, rowR ? rowR.bottom : 0);
+    var need = bottom - (footTop - 8);
     if (need > 0 && typeof window.scrollTo === 'function') window.scrollTo(0, window.scrollY + need);
   }
 
@@ -1119,8 +1122,8 @@
     var regroupLanding = stepIndex > 0 && (amount === undefined || amount % 10 !== 0) &&
       st.left % 10 === 0 && st.left > 0;
     var lines = [
-      { cls: 'left-voice', text: leftText + '.' },
-      { cls: 'right-voice', text: rightText + '.' }
+      { cls: 'left-voice', text: leftText + '.', spokenOnly: true },
+      { cls: 'right-voice', text: rightText + '.', spokenOnly: true }
     ];
     var regroupNote = regroupLanding ? E.tensAndZeroOnes(st.left) + '. Now take ones from a ten.' : null;
     if (regroupLanding) lines.push({ cls: 'note', text: regroupNote });
@@ -2389,8 +2392,7 @@
     var answer = solution.answer;
     var phrase = E.describeCount(answer, false);
     var captionLines = [
-      { cls: 'note', text: 'Nothing is left to cancel — what stayed is the answer!' },
-      { cls: 'left-voice', tag: 'Answer', text: 'The answer is ' + phrase + '!' }
+      { cls: 'left-voice', tag: 'Answer', text: 'The answer is ' + phrase + '!', spokenOnly: true }
     ];
     /* A multiple-of-ten answer names its zero ones explicitly, so the
      * ones place reads as zero, not missing — the same words as the
@@ -3138,14 +3140,12 @@
     if (strategicMode) {
       // No single first move to name: the glowing buttons are the choice.
       setCaption([
-        { cls: 'note', text: 'Tap a glowing button to cancel' + (profile.mentalAnswer ? ' — or tap ? to guess!' : '!') },
-        { cls: 'note', text: 'The two voices will count the place that just changed — tens first, then ones.' }
+        { cls: 'note', text: 'Tap a glowing button to cancel' + (profile.mentalAnswer ? ' — or tap ? to guess!' : '!') }
       ]);
       return;
     }
     setCaption([
-      { cls: 'note', text: 'Tap the button to cancel ' + E.describeMove(solution.moves[0]) + ' from each side.' + guessTail() },
-      { cls: 'note', text: 'The two voices will count the place that just changed — tens first, then ones.' }
+      { cls: 'note', text: 'Tap the button to cancel ' + E.describeMove(solution.moves[0]) + ' from each side.' + guessTail() }
     ]);
   }
 
@@ -3223,7 +3223,6 @@
     if (solution.moves.length === 0) {
       // e.g. 7 − 0: nothing to cancel; the answer is already there.
       solved = true;
-      setCaption([{ cls: 'note', text: 'Nothing to cancel — the answer was there all along!' }]);
       setPhase('celebrating');
       celebrate().finally(function () { setPhase('complete'); });
       return;
@@ -3248,6 +3247,7 @@
   /* ---------- theme / level / sound ---------- */
   function setTheme(t, keepProblem) {
     if (animating) return;
+    if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     theme = THEMES[t] ? t : 'cars';
     document.body.dataset.theme = theme;
     $('.world-line').textContent = THEMES[theme].label + ' · Subtraction Quest';

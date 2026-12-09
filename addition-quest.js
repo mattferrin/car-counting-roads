@@ -1301,7 +1301,7 @@
     // lines: [{cls, tag, text}] — the exact words the voices say.
     captionBar.innerHTML = '';
     lines.forEach(function (l) {
-      var p = el('p', 'line ' + l.cls);
+      var p = el('p', 'line ' + l.cls + (l.spokenOnly ? ' spoken-only' : ''));
       if (l.tag) { var tag = el('span', 'who-tag', l.tag); p.appendChild(tag); }
       p.appendChild(document.createTextNode(l.text));
       captionBar.appendChild(p);
@@ -1324,10 +1324,12 @@
   function ensureCaptionClear() {
     if (!captionBar) return;
     var capR = captionBar.getBoundingClientRect();
+    var row = document.querySelector('.quantity-equation-row');
+    var rowR = row && row.getBoundingClientRect();
     var footer = document.querySelector('.quest-footer');
     if (!footer) return;
     var footR = footer.getBoundingClientRect();
-    if (!capR.height || !footR.height) return;
+    if (!(capR.height || rowR && rowR.height) || !footR.height) return;
     // The footer's LIVE top is untrustworthy while .page is shaking:
     // the regroup/hundred shake puts a transform on .page for 350 ms,
     // which re-parents position:fixed to the page, so the footer reads
@@ -1336,7 +1338,8 @@
     // instead — the same in the shake as out of it.
     var footBottom = parseFloat(getComputedStyle(footer).bottom) || 0;
     var footTop = window.innerHeight - footBottom - footR.height;
-    var need = capR.bottom - (footTop - 8);
+    var bottom = Math.max(capR.height > 1 ? capR.bottom : 0, rowR ? rowR.bottom : 0);
+    var need = bottom - (footTop - 8);
     if (need > 0 && typeof window.scrollTo === 'function') window.scrollTo(0, window.scrollY + need);
   }
 
@@ -1392,8 +1395,8 @@
       Math.floor(dest / 10) % 5 === 0 && Math.floor(dest / 10) % 10 !== 0 && dest > 0;
     var hundredLanding = amount % 10 === 0 && amount % 100 !== 0 && Math.floor(dest / 10) % 10 === 0 && dest > 0;
     var lines = [
-      { cls: 'left-voice', text: leftText + '.' },
-      { cls: 'right-voice', text: rightText + '.' }
+      { cls: 'left-voice', text: leftText + '.', spokenOnly: true },
+      { cls: 'right-voice', text: rightText + '.', spokenOnly: true }
     ];
     var regroupNote = regroupLanding ? '10 ones became 1 ten — ' + E.tensAndZeroOnes(dest) + '.' : null;
     if (regroupLanding) lines.push({ cls: 'note', text: regroupNote });
@@ -2289,8 +2292,7 @@
     var answer = solution.answer;
     var phrase = E.describeCount(answer, false);
     var captionLines = [
-      { cls: 'note', text: 'Nothing is left to move — what moved over is the answer!' },
-      { cls: (solution.destSide === 'left' ? 'left-voice' : 'right-voice') + ' dest-voice', tag: 'Answer', text: 'The answer is ' + phrase + '!' }
+      { cls: (solution.destSide === 'left' ? 'left-voice' : 'right-voice') + ' dest-voice', tag: 'Answer', text: 'The answer is ' + phrase + '!', spokenOnly: true }
     ];
     /* A multiple-of-ten answer names its zero ones explicitly, so the
      * ones place reads as zero, not missing — the same words as the
@@ -3131,7 +3133,6 @@
     if (solution.moves.length === 0) {
       // e.g. 47 + 0: nothing to move; the answer is already there.
       solved = true;
-      setCaption([{ cls: 'note', text: 'Nothing to move — the answer was there all along!' }]);
       setPhase('celebrating');
       celebrate().finally(function () { setPhase('complete'); });
       return;
