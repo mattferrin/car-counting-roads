@@ -1,0 +1,47 @@
+.power-ten-entry {
+  display: block;
+  margin: 4px auto 0;
+  font: inherit;
+  font-weight: 750;
+  color: #492078;
+  background: #f4ebff;
+  border: 1px solid #7750a3;
+  border-radius: 10px;
+  padding: 4px 10px;
+}
+.power-ten[hidden], .power-ten-entry[hidden], .choice-row[hidden] { display: none; }
+.power-ten {
+  background: #f4ebff;
+  color: #492078;
+  border: 2px solid #7750a3;
+  border-radius: 14px;
+  padding: 4px 10px 7px;
+  text-align: center;
+}
+.power-ten-title { display: grid; grid-template-columns: 32px 1fr 32px; align-items: center; }
+.power-ten-title h2 { grid-column: 2; font-size: 17px; margin: 0; }
+.power-ten button {
+  font: inherit;
+  font-weight: 800;
+  color: inherit;
+  background: white;
+  border: 1px solid #7750a3;
+  border-radius: 8px;
+}
+.power-ten-title button { min-height: 32px; }
+.power-ten-question { display: block; font-size: 24px; font-weight: 850; line-height: 1.15; }
+.power-ten-choices { display: flex; justify-content: center; gap: 9px; min-height: 44px; }
+.power-ten-choices button { font-size: 22px; min-width: 54px; min-height: 44px; }
+.power-ten-choices [data-retry] { background: #ffe0d9; color: #782419; }
+.power-ten-choices button:disabled { opacity: .65; }
+[data-power-mark] { outline: 2px solid #7750a3; outline-offset: -1px; border-radius: 5px; }
+[data-power-mark="transfer"] { outline-color: #9a4a00; outline-style: dashed; }
+.power-ten-slot {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  box-sizing: border-box;
+  background: #f4ebffcc;
+  border: 2px dashed #7750a3;
+  border-radius: 4px;
+}

@@ -93,6 +93,7 @@
    * close-number gate for addition — transfer IS the addition
    * strategy on every problem shape. */
   var STRATEGIC_ENABLED = true;
+  var powerTen;
   var strategicMode = false; // decided once per problem in newProblem, never flips mid-problem
   var originalS = 0; // source value at problem start — the denominator for value-remaining prediction
   var strategicOffers = []; // current offered moves, derived from the current state
@@ -1089,7 +1090,7 @@
    * state's source side decides instead. */
   function movesRemain() {
     if (!solution) return false;
-    if (strategicMode) {
+    if (strategicMode || powerTen && powerTen.active()) {
       var st = solution.states[stepIndex];
       return !!st && st[solution.sourceSide] > 0;
     }
@@ -1104,6 +1105,7 @@
     // in flight or the problem is solved, and they nudge on the first
     // move only. They also stay locked while the keypad is open or
     // the remaining moves are playing themselves.
+    if (powerTen) powerTen.sync(canStartPowerOfTen(), animating);
     $all('.choice-btn').forEach(function (b) {
       b.disabled = animating || solved || !clipsReady || keypadOpen || autoCompleting || superHidden;
     });
@@ -1917,15 +1919,19 @@
   // next slot grows them as needed, one step at a time.
   async function onChoice(btn, opts) {
     var auto = !!(opts && opts.auto);
+    var powerAmount = opts && opts.powerAmount;
+    if (powerTen && powerTen.active() && !powerAmount) return;
     // Choice buttons are the only trigger: no button, no source tap.
     // (An auto move has no button at all.)
     if ((!btn && !auto) || !clipsReady || animating || solved || !movesRemain()) return;
     if (superHidden && !auto) return; // nothing visible to move — peek or guess first
     if (autoCompleting && !auto) return;
     var amount;
-    if (strategicMode) {
+    if (strategicMode || powerAmount) {
       var cur = solution.states[stepIndex];
-      if (auto) {
+      if (powerAmount) {
+        amount = powerAmount;
+      } else if (auto) {
         var top = AM.topMove({ left: cur.left, right: cur.right, sourceSide: solution.sourceSide }, { maxChoices: 4 });
         if (!top) return;
         amount = top.k;
@@ -2417,7 +2423,7 @@
      * (Aliya) there is no guess to make — the "?" stays a plain
      * answer placeholder, the keypad never opens, and no prediction
      * reward path can trigger. */
-    return profile.mentalAnswer && !!solution && !solved && !animating && clipsReady && !keypadOpen &&
+    return !(powerTen && powerTen.active()) && profile.mentalAnswer && !!solution && !solved && !animating && clipsReady && !keypadOpen &&
       !autoCompleting && !prediction && !predictionLocked &&
       movesRemain();
   }
@@ -2443,7 +2449,7 @@
    * under the equation, not a caption line. */
   function updateGuessInvite() {
     if (!guessInvite) return;
-    var show = profile.mentalAnswer && !!solution && !solved && !prediction && !predictionLocked &&
+    var show = !(powerTen && powerTen.active()) && profile.mentalAnswer && !!solution && !solved && !prediction && !predictionLocked &&
       stepIndex === 0 && clipsReady && !superHidden;
     guessInvite.classList.toggle('invite-hidden', !show);
   }
@@ -2526,7 +2532,9 @@
     if (evaluatingGuess || !keypadOpen) return;
     var guess = P.parseGuess(keypadValue);
     if (guess == null) return;
-    if (P.isCorrect(guess, solution.answer)) onCorrectGuess(guess);
+    var correct = P.isCorrect(guess, solution.answer);
+    if (powerTen && !superMode && stepIndex === 0) powerTen.record(solution.a, solution.b, correct);
+    if (correct) onCorrectGuess(guess);
     else onWrongGuess(guess);
   }
 
@@ -2990,10 +2998,12 @@
     chosenMode = mode;
     modePickerEl.hidden = true;
     if (mode === 'super') applySuperToCurrentProblem();
+    updateChoiceState();
   }
 
   function revealSuperObjects() {
     if (!superHidden) return;
+    if (powerTen) powerTen.assist();
     // Peeking turns this into an ordinary quest from here on: the
     // normal rewards, the normal "?" and normal play by hand. Nothing
     // is lost for asking for help — the super prize was only for
@@ -3059,6 +3069,7 @@
 
   function newProblem(a, b) {
     if (animating) return;
+    if (powerTen) powerTen.clear();
     if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     // A new problem is a clean slate for Super Mystery too.
     superMode = false;
@@ -3143,6 +3154,42 @@
     if (chosenMode === 'super') applySuperToCurrentProblem();
   }
 
+  function canStartPowerOfTen() {
+    return /\/test\//.test(location.pathname) && profile.mentalAnswer &&
+      !!solution && !animating && clipsReady && !keypadOpen && !superHidden &&
+      (!modePickerEl || modePickerEl.hidden);
+  }
+
+  function startPowerOfTen(fromOffer) {
+    if (!fromOffer && !canStartPowerOfTen()) return;
+    var a = solution.a, b = solution.b;
+    var spec = PowerOfTen.plan('addition', a, b);
+    if (!spec) {
+      a = 38; b = 7;
+      spec = PowerOfTen.plan('addition', a, b);
+    }
+    chosenMode = 'normal';
+    newProblem(a, b);
+    powerTen.start(spec);
+    setCaption([]);
+    updateChoiceState();
+  }
+
+  function powerOfTenCues(spec, stage) {
+    var destination = solution.destSide === 'left' ? leftGrid : rightGrid;
+    var source = solution.sourceSide === 'left' ? leftGrid : rightGrid;
+    var current = solution.states[stepIndex];
+    if (stage === 1) {
+      powerTen.mark([source.closest('.side').querySelector('.bignum')], 'operand');
+      powerTen.mark($all('.obj', source).slice(-spec.distance), 'transfer');
+      return;
+    }
+    var y = AdditionLayout.plan(solution, stepIndex).rows - 1;
+    var ones = current[solution.destSide] % 10;
+    powerTen.slots(destination, geometryFor(destination), y, ones, 10);
+    if (stage === 2) powerTen.mark($all('.obj', destination), 'ten');
+  }
+
   function newRandomProblem() {
     var p = E.randomProblem(level, undefined, nextObjective());
     newProblem(p.a, p.b);
@@ -3163,6 +3210,7 @@
       renderSide('right', st.right, false);
       layoutPools(false);
     }
+    if (powerTen) powerTen.refresh();
     updateSuperUI();
     updateModePickerCopy();
     store('theme', theme);
@@ -3231,6 +3279,7 @@
     cheerEl = $('#cheer');
     pageEl = $('.page');
     choiceRowEl = $('#choice-row');
+
     historyEl = $('#history');
     historyListEl = $('#history-list');
     historyToggleEl = $('#history-toggle');
@@ -3261,6 +3310,16 @@
      * behaviour exactly. */
     profileName = (typeof window.__questProfile === 'string' && window.__questProfile) || 'default';
     if (window.QuestProfiles && window.QuestProfiles.getProfile) profile = window.QuestProfiles.getProfile(profileName);
+    if (window.PowerOfTen && window.QuestProfiles && choiceRowEl && profile.mentalAnswer) {
+      var scope = QuestProfiles.storageKeyFor(location.pathname) + ':' + profileName;
+      powerTen = PowerOfTen.create(choiceRowEl, 'addition', {
+        start: startPowerOfTen,
+        exit: function () { if (!animating) newRandomProblem(); },
+        move: function (button, amount) { return onChoice(button, { powerAmount: amount }); },
+        cues: powerOfTenCues,
+        answer: function () { return solution.answer; }
+      }, 'power-ten:addition:' + scope);
+    }
     if (profileName !== 'default' && profile.theme) theme = profile.theme;
     if (!profile.mentalAnswer) chosenMode = 'normal';
     soundOn = read('sound', 'on') !== 'off';
@@ -3303,7 +3362,11 @@
         newProblem(parseInt(b.dataset.a, 10), parseInt(b.dataset.b, 10));
       });
     });
-    newMysteryBtn.addEventListener('click', function () { if (!animating && solved) newRandomProblem(); });
+    newMysteryBtn.addEventListener('click', function () {
+      if (animating || !solved) return;
+      if (powerTen && chosenMode === 'normal' && powerTen.offer()) return;
+      newRandomProblem();
+    });
     if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () { if (!animating && solved) startSuperMystery(); });
     if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () { if (!animating && solved) { chosenMode = 'normal'; newRandomProblem(); } });
     if (modeNormalBtn) modeNormalBtn.addEventListener('click', function () { chooseMode('normal'); });
@@ -3335,7 +3398,7 @@
     });
     window.addEventListener('resize', function () {
       if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
-      if (!animating) layoutPools(false);
+      if (!animating) { layoutPools(false); if (powerTen) powerTen.refresh(); }
     });
     document.addEventListener('visibilitychange', function () { if (document.hidden) stopSpeech(); });
     // Warm audio on the first tap anywhere, so the choice-button tap

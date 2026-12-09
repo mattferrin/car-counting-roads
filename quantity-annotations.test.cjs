@@ -7,12 +7,13 @@ function rect(left, top, width, height) {
   return { left, top, width, height, right: left + width, bottom: top + height };
 }
 
-function boot(quest, a, b, theme, reduced = false) {
+function boot(quest, a, b, theme, reduced = false, path = '/') {
   const dom = new JSDOM(fs.readFileSync(`${quest}-quest.html`, 'utf8'), {
-    url: `https://example.org/?a=${a}&b=${b}&theme=${theme}`, runScripts: 'outside-only', pretendToBeVisual: true
+    url: `https://example.org${path}?a=${a}&b=${b}&theme=${theme}`, runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window;
   const d = w.document;
+  if (path === '/aliya/') w.__questProfile = 'aliya';
   const observations = [];
   const follows = [];
   const waits = [];
@@ -65,7 +66,7 @@ function boot(quest, a, b, theme, reduced = false) {
   };
   // Load the same dependency chain as the page, including the real model.
   for (const script of d.querySelectorAll('script[src]')) {
-    const filename = new URL(script.src).pathname.slice(1);
+    const filename = new URL(script.src).pathname.split('/').pop();
     if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
     if (filename === 'quantity-annotations.js') {
       const original = w.QuantityAnnotations.show;
@@ -425,6 +426,94 @@ function assertHorizontalGrammar(stage) {
       assert(!game.d.querySelector('.quantity-annotation-sequence, .quantity-annotations, .quantity-annotation-rail'));
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
+  }
+  for (const [quest, a, b, theme, dest, final] of [
+    ['addition', 38, 7, 'cars', '#left-grid', 45],
+    ['addition', 7, 38, 'mermaids', '#right-grid', 45],
+    ['cancellation', 42, 7, 'cars', '#left-grid', 35],
+    ['cancellation', 42, 7, 'mermaids', '#left-grid', 35]
+  ]) {
+    const game = boot(quest, a, b, theme, false, '/test/');
+    const { d } = game;
+    const add = quest === 'addition';
+    const grid = d.querySelector(dest);
+    const source = d.querySelector(dest === '#left-grid' ? '#right-grid' : '#left-grid');
+    const count = grid => grid.querySelectorAll('.obj').length;
+    const question = () => d.querySelector('.power-ten-question').textContent;
+    const pick = value => [...d.querySelectorAll('.power-ten-choices button')].find(n => n.textContent === String(value)).click();
+    try {
+      await waitFor(() => !d.querySelector('.power-ten-entry').hidden);
+      d.querySelector('.power-ten-entry').click();
+      assert(d.querySelector('#choice-row').hidden);
+      assert.equal(question(), add ? '38 + ? = 40' : '42 − ? = 40');
+      assert.equal(grid.querySelectorAll(add ? '.power-ten-slot' : '.obj[data-power-mark="transfer"]').length, 2);
+      const start = count(grid);
+      pick(1);
+      assert(question().includes('?'));
+      assert.equal(game.flightStarts.length, 0);
+      pick(2);
+      assert.equal(question(), '7 − 2 = ?');
+      assert.equal(count(grid), start);
+      const selected = [...source.querySelectorAll('.obj[data-power-mark="transfer"]')].map(n => Number(n.dataset.id));
+      assert.equal(selected.length, 2);
+      pick(5);
+      await waitFor(() => question().includes('? tens'));
+      assert.equal(question(), add ? '3 + 1 = ? tens' : '4 − 1 = ? tens');
+      assert.equal(count(grid), add ? 38 : 40);
+      assert.equal(count(source), add ? 7 : 5);
+      assert.equal(grid.querySelectorAll('.obj[data-power-mark="ten"]').length, add ? 38 : 10);
+      assert.equal(game.flightStarts.length, add ? 0 : 2);
+      pick(add ? 4 : 3);
+      await waitFor(() => d.body.dataset.phase === 'complete' && question() === final + ' ✓');
+      assert.equal(count(grid), final);
+      assert.equal(count(source), 0);
+      assert.equal(game.flightStarts.length, add ? 2 : 4);
+      assert.deepEqual(game.flightStarts.map(f => f.ids.length), add ? [2, 5] : [2, 2, 5, 5]);
+      assert.deepEqual(game.flightStarts[add ? 0 : 1].ids, selected);
+      assert(!d.querySelector('[data-power-mark], .power-ten-slot'));
+      assert.equal(game.w.localStorage.getItem('power-ten:' + quest + ':quest-profile:/test/:default:regrouping'), null);
+      assert.deepEqual(game.errors, []);
+      d.querySelector('[data-power-exit]').click();
+      assert(d.querySelector('.power-ten').hidden);
+      assert(!d.querySelector('#choice-row').hidden);
+      assert(!d.querySelector('.quantity-annotation-rail'));
+      assert(!d.querySelector('[data-power-mark], .power-ten-slot'));
+    } finally { game.close(); }
+  }
+  {
+    const game = boot('addition', 38, 7, 'cars', false, '/test/');
+    const { d, w } = game;
+    const key = 'power-ten:addition:quest-profile:/test/:default:regrouping';
+    const other = 'power-ten:cancellation:quest-profile:/test/:default:regrouping';
+    try {
+      w.localStorage.setItem(key, '[true,false]');
+      w.localStorage.setItem(other, '[false,false,false]');
+      await waitFor(() => d.querySelector('#eq-q').getAttribute('aria-disabled') === 'false');
+      d.querySelector('#eq-q').click();
+      d.querySelector('.keypad-key[data-digit="1"]').click();
+      d.querySelector('.keypad-key[data-digit="ok"]').click();
+      await waitFor(() => w.localStorage.getItem(key) === '[true,false,false]');
+      assert(d.querySelector('.power-ten').hidden, 'a submission cannot interrupt an active problem');
+      for (const value of [2, 5]) {
+        const button = () => d.querySelector(`.choice-btn[data-choice-k="${value}"]:not([disabled])`);
+        await waitFor(button);
+        button().click();
+      }
+      await waitFor(() => d.body.dataset.phase === 'complete');
+      d.querySelector('#new-mystery').click();
+      assert(!d.querySelector('.power-ten').hidden);
+      assert.equal(d.querySelector('.power-ten-question').textContent, 'Try a challenge?');
+      assert.equal(w.localStorage.getItem(key), '[]', 'another offer needs three fresh eligible observations');
+      assert.equal(w.localStorage.getItem(other), '[false,false,false]', 'operations have independent evidence');
+      d.querySelector('[data-power-exit]').click();
+      assert(d.querySelector('.power-ten').hidden && !d.querySelector('#choice-row').hidden);
+      assert.deepEqual(game.errors, []);
+    } finally { game.close(); }
+  }
+  {
+    const game = boot('cancellation', 12, 7, 'mermaids', false, '/aliya/');
+    try { assert(!game.d.querySelector('.power-ten, .power-ten-entry')); }
+    finally { game.close(); }
   }
   console.log('Quantity annotations: real quest wiring, reversible stages, identity conservation and cleanup verified.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

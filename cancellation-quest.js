@@ -90,6 +90,7 @@
    * waived the paper play-test (DECISION.md §5) and approved building
    * straight to test. */
   var STRATEGIC_ENABLED = true;
+  var powerTen;
   var strategicMode = false; // decided once per problem in newProblem, never flips mid-problem
   var originalR = 0; // b at problem start — the denominator for value-remaining prediction
   var strategicOffers = []; // current offered moves, derived from the current state
@@ -789,7 +790,7 @@
       });
       var decoHtml = SCENE_SVG[theme];
       for (var ry = 0; ry < layout.rows; ry++) {
-        var bandCls = !perRow[ry] ? 'empty' : perRow[ry].allTen ? 'ten' : 'one';
+        var bandCls = !perRow[ry] ? 'empty' : (perRow[ry].allTen || powerTen && powerTen.active() && perRow[ry].count === 10) ? 'ten' : 'one';
         // A row holding a complete group (a ten) or the ones
         // remainder (a five, complete or in progress) is a group
         // boundary (§8); an empty row is not.
@@ -868,7 +869,7 @@
    * state's right side decides instead. */
   function movesRemain() {
     if (!solution) return false;
-    if (strategicMode) {
+    if (strategicMode || powerTen && powerTen.active()) {
       var st = solution.states[stepIndex];
       return !!st && st.right > 0;
     }
@@ -1328,6 +1329,7 @@
   }
 
   function updateChoiceState() {
+    if (powerTen) powerTen.sync(canStartPowerOfTen(), animating);
     $all('.choice-btn').forEach(function (b) {
       b.disabled = animating || solved || !clipsReady || keypadOpen || autoCompleting || superHidden;
     });
@@ -1772,7 +1774,10 @@
       nodes.forEach(function (n) { pickedIds[Number(n.dataset.id)] = true; });
       var picked = [], occupied = [];
       plan.left.forEach(function (p) {
-        if (pickedIds[p.id]) picked.push({ group: p.group, x: p.x, y: p.y });
+        if (pickedIds[p.id]) {
+          var borrowing = powerTen && powerTen.active() && stepIndex === 1;
+          picked.push({ group: borrowing ? 'ten' : p.group, x: p.x, y: p.y });
+        }
         else occupied.push(p.x + ',' + p.y);
       });
       return { picked: picked, occupied: occupied };
@@ -2114,6 +2119,8 @@
   // still visibly, and the counting afterwards is unchanged.
   async function onChoice(btn, opts) {
     var auto = !!(opts && opts.auto);
+    var powerAmount = opts && opts.powerAmount;
+    if (powerTen && powerTen.active() && !powerAmount) return;
     if ((!btn && !auto) || !clipsReady || animating || solved || !movesRemain()) return;
     if (superHidden && !auto) return; // nothing visible to cancel — peek or guess first
     if (autoCompleting && !auto) return;
@@ -2125,9 +2132,11 @@
     // consistent with what was actually played. The engine's solve()
     // stays the oracle for the guided path and for validation.
     var amount;
-    if (strategicMode) {
+    if (strategicMode || powerAmount) {
       var cur = solution.states[stepIndex];
-      if (auto) {
+      if (powerAmount) {
+        amount = powerAmount;
+      } else if (auto) {
         var top = SM.topMove({ left: cur.left, right: cur.right }, { maxChoices: 4 });
         if (!top) return;
         amount = top.k;
@@ -2517,7 +2526,7 @@
      * (Aliya) there is no guess to make — the "?" stays a plain
      * answer placeholder, the keypad never opens, and no prediction
      * reward path can trigger. */
-    return profile.mentalAnswer && !!solution && !solved && !animating && clipsReady && !keypadOpen &&
+    return !(powerTen && powerTen.active()) && profile.mentalAnswer && !!solution && !solved && !animating && clipsReady && !keypadOpen &&
       !autoCompleting && !prediction && !predictionLocked &&
       movesRemain();
   }
@@ -2543,7 +2552,7 @@
    * under the equation, not a caption line. */
   function updateGuessInvite() {
     if (!guessInvite) return;
-    var show = profile.mentalAnswer && !!solution && !solved && !prediction && !predictionLocked &&
+    var show = !(powerTen && powerTen.active()) && profile.mentalAnswer && !!solution && !solved && !prediction && !predictionLocked &&
       stepIndex === 0 && clipsReady && !superHidden;
     guessInvite.classList.toggle('invite-hidden', !show);
   }
@@ -2626,7 +2635,9 @@
     if (evaluatingGuess || !keypadOpen) return;
     var guess = P.parseGuess(keypadValue);
     if (guess == null) return;
-    if (P.isCorrect(guess, solution.answer)) onCorrectGuess(guess);
+    var correct = P.isCorrect(guess, solution.answer);
+    if (powerTen && !superMode && stepIndex === 0) powerTen.record(solution.a, solution.b, correct);
+    if (correct) onCorrectGuess(guess);
     else onWrongGuess(guess);
   }
 
@@ -3093,10 +3104,12 @@
     chosenMode = mode;
     modePickerEl.hidden = true;
     if (mode === 'super') applySuperToCurrentProblem();
+    updateChoiceState();
   }
 
   function revealSuperObjects() {
     if (!superHidden) return;
+    if (powerTen) powerTen.assist();
     // Peeking turns this into an ordinary quest from here on: the
     // normal rewards, the normal "?" and normal play by hand. Nothing
     // is lost for asking for help — the super prize was only for
@@ -3150,6 +3163,7 @@
 
   function newProblem(a, b, opts) {
     if (animating) return;
+    if (powerTen) powerTen.clear();
     if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     opts = opts || {};
     // A new problem is a clean slate for Super Mystery too.
@@ -3238,6 +3252,43 @@
     if (chosenMode === 'super' && !opts.announce) applySuperToCurrentProblem();
   }
 
+  function canStartPowerOfTen() {
+    return /\/test\//.test(location.pathname) && profile.mentalAnswer &&
+      !!solution && !animating && clipsReady && !keypadOpen && !superHidden &&
+      (!modePickerEl || modePickerEl.hidden);
+  }
+
+  function startPowerOfTen(fromOffer) {
+    if (!fromOffer && !canStartPowerOfTen()) return;
+    var a = solution.a, b = solution.b;
+    var spec = PowerOfTen.plan('cancellation', a, b);
+    if (!spec) {
+      a = 42; b = 7;
+      spec = PowerOfTen.plan('cancellation', a, b);
+    }
+    chosenMode = 'normal';
+    newProblem(a, b);
+    powerTen.start(spec);
+    layoutPools(false);
+    setCaption([]);
+    updateChoiceState();
+  }
+
+  function powerOfTenCues(spec, stage) {
+    var destination = leftGrid;
+    var source = rightGrid;
+    var current = solution.states[stepIndex];
+    if (stage === 1) {
+      powerTen.mark([source.closest('.side').querySelector('.bignum')], 'operand');
+      powerTen.mark($all('.obj', source).slice(-spec.distance), 'transfer');
+      return;
+    }
+    var y = Math.floor(current.left / 10) - (stage === 2 ? 1 : 0);
+    powerTen.mark($all('.obj', destination).filter(function (node) {
+      return Number(node.dataset.y) === y;
+    }), stage === 2 ? 'ten' : 'transfer');
+  }
+
   function newRandomProblem(announce) {
     var p = E.randomProblem(level, undefined, nextObjective());
     newProblem(p.a, p.b, { announce: announce });
@@ -3263,6 +3314,7 @@
       });
       layoutPools(false);
     }
+    if (powerTen) powerTen.refresh();
     updateSuperUI();
     updateModePickerCopy();
     store('theme', theme);
@@ -3332,6 +3384,7 @@
     celebrateBanner = $('#celebrate-banner');
     pageEl = $('.page');
     choiceRowEl = $('#choice-row');
+
     cancelledTally = $('#cancelled-tally');
     historyEl = $('#history');
     historyListEl = $('#history-list');
@@ -3360,6 +3413,16 @@
      * behaviour exactly. */
     profileName = (typeof window.__questProfile === 'string' && window.__questProfile) || 'default';
     if (window.QuestProfiles && window.QuestProfiles.getProfile) profile = window.QuestProfiles.getProfile(profileName);
+    if (window.PowerOfTen && window.QuestProfiles && choiceRowEl && profile.mentalAnswer) {
+      var scope = QuestProfiles.storageKeyFor(location.pathname) + ':' + profileName;
+      powerTen = PowerOfTen.create(choiceRowEl, 'cancellation', {
+        start: startPowerOfTen,
+        exit: function () { if (!animating) newRandomProblem(); },
+        move: function (button, amount) { return onChoice(button, { powerAmount: amount }); },
+        cues: powerOfTenCues,
+        answer: function () { return solution.answer; }
+      }, 'power-ten:cancellation:' + scope);
+    }
     if (profileName !== 'default' && profile.theme) theme = profile.theme;
     if (!profile.mentalAnswer) chosenMode = 'normal';
     soundOn = read('sound', 'on') !== 'off';
@@ -3402,7 +3465,11 @@
         newProblem(parseInt(b.dataset.a, 10), parseInt(b.dataset.b, 10), { announce: false });
       });
     });
-    newMysteryBtn.addEventListener('click', function () { if (!animating && solved) newRandomProblem(false); });
+    newMysteryBtn.addEventListener('click', function () {
+      if (animating || !solved) return;
+      if (powerTen && chosenMode === 'normal' && powerTen.offer()) return;
+      newRandomProblem(false);
+    });
     if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () { if (!animating && solved) startSuperMystery(); });
     if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () { if (!animating && solved) { chosenMode = 'normal'; newRandomProblem(false); } });
     if (modeNormalBtn) modeNormalBtn.addEventListener('click', function () { chooseMode('normal'); });
@@ -3434,7 +3501,7 @@
     });
     window.addEventListener('resize', function () {
       if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
-      if (!animating) layoutPools(false);
+      if (!animating) { layoutPools(false); if (powerTen) powerTen.refresh(); }
     });
     document.addEventListener('visibilitychange', function () { if (document.hidden) stopSpeech(); });
     // Warm audio on the first tap anywhere, so the choice-button tap
