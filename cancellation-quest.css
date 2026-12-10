@@ -863,3 +863,61 @@ body.super-hidden :is(.cancelled-grid, .cancel-seam span, .cq-bonds) { visibilit
 .page:has(.power-ten:not([hidden])) .stacked-garages + .quantity-equation-row .quantity-annotation-rail {
   display: none;
 }
+
+/* Celebrate the answer in its own garage. None of these marks take
+ * layout space or move the counted objects. */
+.side.difference-found .garage-heading { position: relative; }
+.side.difference-found .bignum {
+  border-radius: 6px;
+  background: #e5f6e9;
+  box-shadow: 0 0 0 3px #e5f6e9;
+  animation: difference-reveal .85s ease-out;
+}
+.side.difference-found .grid > .obj:not(.speaking) {
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--good) 12%, transparent);
+}
+@keyframes difference-reveal {
+  25% { box-shadow: 0 0 0 5px #cff3db, 0 0 15px #1d9e575c; }
+}
+.difference-sticker {
+  position: absolute;
+  right: -24px;
+  top: 4px;
+  font-size: 19px;
+  line-height: 22px;
+  pointer-events: none;
+}
+.difference-sticker[data-discovery="parade"] { animation: difference-wave .9s ease-in-out; }
+.difference-sticker[data-discovery="fireworks"] { animation: answer-pop .6s ease-out; }
+.difference-sticker[data-discovery="hop"] { animation: difference-hop .75s ease-out; }
+@keyframes difference-wave {
+  25%, 75% { transform: rotate(-14deg); }
+  50% { transform: rotate(16deg); }
+}
+@keyframes difference-hop {
+  30% { transform: translateY(-8px) rotate(-8deg); }
+  65% { transform: translateY(-3px) rotate(6deg); }
+}
+.stars[data-discovery] span { font-size: clamp(14px, 4vw, 22px); }
+.stars[data-discovery="parade"] span { animation-name: difference-streamers; }
+.stars[data-discovery="fireworks"] span { animation-name: difference-sparks; }
+.stars[data-discovery="hop"] span { animation-name: difference-trail; }
+@keyframes difference-streamers {
+  0% { transform: translateY(-4vh) rotate(-15deg); opacity: 0; }
+  24% { opacity: 1; }
+  65% { transform: translateY(22vh) rotate(22deg); }
+  100% { transform: translateY(43vh) rotate(-20deg); opacity: 0; }
+}
+@keyframes difference-sparks {
+  0% { transform: scale(.15); opacity: 0; }
+  20% { opacity: 1; }
+  55% { transform: translate(calc(var(--scatter) * 9px), -27px) scale(1.15); opacity: 1; }
+  100% { transform: translate(calc(var(--scatter) * 12px), 10vh) scale(.25); opacity: 0; }
+}
+@keyframes difference-trail {
+  0% { transform: translateY(1vh) scale(.5); opacity: 0; }
+  30% { transform: translateY(12vh) scale(1); opacity: .85; }
+  55% { transform: translateY(8vh) scale(.85); opacity: .7; }
+  100% { transform: translateY(30vh) scale(.5); opacity: 0; }
+}

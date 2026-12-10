@@ -68,5 +68,43 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
   t.w.Math.random=()=>.4;next.click();await settle(t);assert.equal(d.body.dataset.phase,'ready');strips(t,false);assert.ok([...d.querySelectorAll('.landmark, .choice-btn')].every(b=>!b.disabled));assert.equal(next.hidden,true);assert.equal(d.querySelector('#eq-q').textContent,'?');
   t.close();cases++;
  }
+ for (const [theme, icons] of [
+  ['cars', ['🏁', '🎆', '🚙']],
+  ['mermaids', ['🐚', '🌟', '🐬']]
+ ]) {
+  const t = boot('cancellation', theme, 7, 0), {d, w} = t;
+  try {
+   const order = [];
+   for (let i = 0; i < 7; i++) {
+    await settle(t);
+    while (d.body.dataset.phase !== 'complete') {
+     d.querySelector('.choice-btn').click();
+     await settle(t);
+    }
+    const sticker = d.querySelector('.difference-sticker');
+    assert(sticker && icons.includes(sticker.textContent));
+    assert.equal(sticker.getAttribute('aria-hidden'), 'true');
+    assert(sticker.closest('#side-left .garage-heading'));
+    assert(!sticker.closest('.grid') && !sticker.classList.contains('obj'));
+    assert(d.querySelector('#side-left.difference-found #left-num'));
+    assert.equal(d.querySelectorAll('.stars[data-discovery]').length, 0, 'reduced motion keeps the sticker without particle travel');
+    order.push(sticker.dataset.discovery);
+    if (i === 0) {
+     const other = theme === 'cars' ? 'mermaids' : 'cars';
+     d.querySelector('.theme-pill[data-theme="' + other + '"]').click();
+     assert(!icons.includes(sticker.textContent), 'the finished board uses the current theme');
+     assert.equal(sticker.dataset.discovery, order[0]);
+     d.querySelector('.theme-pill[data-theme="' + theme + '"]').click();
+     assert(icons.includes(sticker.textContent));
+    }
+    w.Math.random = () => .4;
+    d.querySelector('#new-mystery').click();
+    assert(!d.querySelector('.difference-sticker, .difference-found, .stars[data-discovery]'));
+   }
+   assert.equal(new Set(order.slice(0, 3)).size, 3);
+   assert.equal(new Set(order.slice(3, 6)).size, 3);
+   assert(order.every((name, i) => name !== order[i - 1]), 'new rotations avoid immediate repeats');
+  } finally { t.close(); }
+ }
  console.log(`Quest completion passed: ${cases} game/theme/problem cases, both directions, equal/zero/99 boundaries, final flights, surviving objects/equation/answer, theme changes and restart.`);
 })().catch(e=>{console.error(e);process.exitCode=1;});
