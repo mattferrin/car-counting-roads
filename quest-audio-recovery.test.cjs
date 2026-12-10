@@ -187,7 +187,7 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
     assert.equal(d.querySelectorAll('.dest-ring, .signal, .flying').length, 0);
     const preserved = [...d.querySelectorAll('.cancelled-grid .obj')];
     assert(preserved.length > 0, 'reduced motion preserves the actual paired objects');
-    assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'latest preserved groups have one cue');
+    assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'preserved pairs have one bond layer');
     firstHeld = preserved;
   } else {
     firstHeld = assertAqRmHold(t, game);
@@ -202,9 +202,10 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
   if (game === 'cancellation') {
     assert.equal(d.querySelectorAll('.speaking').length, 0, game + ': no glow left after the second move');
     assert.equal(d.querySelectorAll('.dest-ring, .signal, .flying').length, 0);
-    assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'latest cue replaces the previous one');
+    assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'all preserved pairs share one bond layer');
     const preserved = [...d.querySelectorAll('.cancelled-grid .obj')];
     assert(preserved.length > firstHeld.length, 'the second move adds to the preserved groups');
+    assert.equal(d.querySelectorAll('.cq-bonds--settled .cq-bond-link').length, preserved.length / 2);
     assert(firstHeld.every(node => preserved.includes(node)), 'the previous objects remain in place');
   } else {
     const secondHeld = assertAqRmHold(t, game);

@@ -164,19 +164,11 @@ body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 1
 .signal.glow-hun { background: radial-gradient(circle, #fff 0%, #d9c8ff 45%, rgba(124, 77, 255, 0) 75%); box-shadow: 0 0 16px rgba(124, 77, 255, .8); }
 .dest-ring { position: fixed; z-index: 59; pointer-events: none; border: 3px dashed #ffbf47; border-radius: 12px; box-shadow: 0 0 18px rgba(255, 191, 71, .65), inset 0 0 12px rgba(255, 191, 71, .35); }
 .dest-ring.static { border-style: solid; border-color: var(--tens); box-shadow: 0 0 0 2px rgba(22, 104, 214, .25); }
-/* Bonds between the paired groups at the meeting point — the
- * tracks-and-garages visual language, deliberately DARKER and
- * heavier than the garage's .pair-link values: the bonds are the
- * pairing cue at hold speed (200 ms), so they must read at a glance,
- * not as faint decoration. One short vertical dashed line per column
- * of the facing rows, with a gold dot at the midpoint. Static SVG,
- * never animated; the overlay spans exactly the gap between the two
- * held groups for the paired hold only, and in reduced motion it is
- * the static hold alongside the static ring. */
-.cq-bonds { position: fixed; z-index: 62; pointer-events: none; }
-.cq-bonds-svg { display: block; overflow: visible; }
-.cq-bond-link { stroke: #4a6a78; stroke-width: 2; stroke-dasharray: 4 2; opacity: .8; fill: none; }
-.cq-bond-spark { fill: #fff6bb; stroke: #d4ae40; stroke-width: 1.5; }
+.stacked-garages > .cq-bonds { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.cq-bonds-svg { display: block; }
+.cq-bond-lines { opacity: .78; }
+.cq-bonds--settled .cq-bond-lines { opacity: .50; }
+.cq-bond-link { stroke: #63818d; stroke-width: 1.5; fill: none; }
 
 /* ---- One centered choice row, directly under the equation card ----
  * One row, 1–4 identical rectangular buttons on one baseline, above
@@ -793,10 +785,13 @@ body.super-hidden .history .h-num, body.super-hidden .history .h-ans, body.super
 
 /* The two garages share one ten-column cross-section. The clear side
  * gutters carry relationship labels without taking space from the art. */
-.quantities.stacked-garages { flex-direction: column; gap: 0; margin-inline: 0; }
+.quantities.stacked-garages {
+  --garage-gutter: clamp(25px, 8vw, 34px);
+  flex-direction: column; gap: 0; margin-inline: 0;
+}
 .stacked-garages .side {
   flex: none;
-  padding: 5px clamp(25px, 8vw, 34px);
+  padding: 5px var(--garage-gutter);
   position: relative;
 }
 .stacked-garages .left { border-radius: 18px 18px 5px 5px; }
@@ -827,16 +822,23 @@ body.super-hidden .history .h-num, body.super-hidden .history .h-ans, body.super
 .cancelled-grid .preserved-group.hundred { background: none; border-width: 2px; }
 .cancel-seam {
   z-index: 3; height: 21px; flex: none; display: grid; place-items: center;
-  background: color-mix(in srgb, var(--ink) 82%, transparent);
-  color: white; font-size: 11px; font-weight: 650; letter-spacing: .01em;
+  position: relative;
+  color: var(--ink); font-size: 11px; font-weight: 650; letter-spacing: .01em;
+}
+.cancel-seam::before {
+  content: ""; position: absolute; top: 50%; inset-inline: calc(var(--garage-gutter) + 3px);
+  border-top: 1px dashed #63818d; opacity: .62;
+}
+.cancel-seam span {
+  position: relative;
+  text-shadow: 0 0 2px var(--card), 0 0 4px var(--card), 0 0 4px var(--card);
 }
 .cancel-seam b { font-variant-numeric: tabular-nums; }
 .stacked-garages + .quantity-equation-row { margin-inline: 0; }
-body.super-hidden :is(.cancelled-grid, .cancel-seam span) { visibility: hidden; }
+body.super-hidden :is(.cancelled-grid, .cancel-seam span, .cq-bonds) { visibility: hidden; }
 .flying.garage-flight { position: absolute; inset: auto; box-shadow: none; }
 .garage-flight > .obj { position: absolute; padding: 0 1px; }
 .stacked-garages { isolation: isolate; }
-.stacked-garages > .cq-bonds { position: absolute; inset: 0; }
 .cq-bond-rank { fill: var(--ink); font: 800 12px/1 system-ui, sans-serif; text-anchor: middle; }
 .stacked-garages .side.done { outline: none; }
 .stacked-garages .side.done .garage-heading {

@@ -142,8 +142,12 @@ async function playOneMove(t, a, b, moveIndex) {
     'paired hold scales with the rows to read');
   assert.equal(holds[0].keyframes[0].transform, holds[0].keyframes[1].transform,
     'hold keeps the end position, it does not move the groups again');
-  assert.equal(d.querySelectorAll('.cq-bonds').length, 1);
-  assert.equal(d.querySelectorAll('.cq-bond-link').length, Math.min(10, amount));
+  const heldBonds = d.querySelector('.cq-bonds:not(.cq-bonds--settled)');
+  assert(heldBonds, 'one transient layer links all landed pairs');
+  assert.equal(heldBonds.querySelectorAll('.cq-bond-link').length, amount);
+  for (const link of heldBonds.querySelectorAll('.cq-bond-link')) {
+    assert.match(link.getAttribute('d'), /^M[\d.]+ [\d.-]+ V[\d.-]+$/, 'one continuous vertical path');
+  }
   assert.equal(d.querySelectorAll('.cq-bond-rank').length, 2 * (Math.ceil(amount / 10) - 1));
   assert(!d.querySelector('.dest-ring'), 'the ring yields to the bonds during the hold');
   for (let i = 0; i < amount; i++) {
@@ -155,7 +159,9 @@ async function playOneMove(t, a, b, moveIndex) {
   resolveAnims(t, r => r.el.classList.contains('flying'));
   await flush();
   assert.equal(flying(t).length, 0, 'wrappers removed together after the hold');
-  assert.equal(d.querySelectorAll('.cq-bonds').length, 0, 'bonds removed with the wrappers');
+  assert(!heldBonds.isConnected, 'the active pairing layer is removed with the wrappers');
+  assert.equal(d.querySelectorAll('.cq-bonds--settled .cq-bond-link').length,
+    b - sol.states[moveIndex + 1].right, 'all preserved pairs stay linked');
   assert(!d.querySelector('.dest-ring'), 'destination ring removed after landing');
   // The collision fires at the gap midpoint: burst spans for every move,
   // and the button thump for big moves (ones keep the small burst only).
@@ -278,7 +284,7 @@ async function playOneMove(t, a, b, moveIndex) {
     assert.equal(flying(t).length, 0);
     assert.equal(d.querySelectorAll('.dest-ring, .signal, .burst').length, 0);
     assert.equal(d.querySelectorAll('.cq-bonds').length, 1);
-    assert.equal(d.querySelectorAll('.cq-bond-link').length, 10);
+    assert.equal(d.querySelectorAll('.cq-bonds--settled .cq-bond-link').length, 10 * move);
     assert.equal(d.querySelectorAll('#left-cancelled .obj').length, 10 * move);
     assert.equal(d.querySelectorAll('#right-cancelled .obj').length, 10 * move);
     assert.equal(d.querySelectorAll('.garage-floor .obj').length, original.length);
@@ -373,21 +379,18 @@ async function playOneMove(t, a, b, moveIndex) {
     t.close();
   }
 
-  // Bonds are unmistakable, not faint decoration (P3): the links are
-  // 2px dark slate, mostly opaque, with longer dashes; the sparks are
-  // 8px gold dots with a heavier outline. The quest's bond CSS
-  // deliberately diverges from the garage's .pair-link values, and
-  // the dot deliberately diverges from the garage's plus spark.
-  {
-    const cqCss = fs.readFileSync(path.join(__dirname, 'cancellation-quest.css'), 'utf8');
-    const linkRule = /\.cq-bond-link\s*\{[^}]*\}/.exec(cqCss);
-    assert(linkRule, '.cq-bond-link rule exists');
-    assert(/stroke:\s*#4a6a78/.test(linkRule[0]), 'bond link is dark slate, not pale grey');
-    assert(/stroke-width:\s*2/.test(linkRule[0]), 'bond link is 2px, not 1px');
-    assert(/stroke-dasharray:\s*4 2/.test(linkRule[0]), 'bond link dashes read as a connector');
-    assert(/opacity:\s*\.8/.test(linkRule[0]), 'bond link is mostly opaque');
-    checks++;
+  // Clear the previous fixture's overlay along with the cancelled objects.
+  t = boot(5, 3, true);
+  await settle(t);
+  d = t.w.document;
+  while (d.body.dataset.phase !== 'complete') {
+    d.querySelector('.choice-btn').click();
+    await settle(t);
   }
+  assert.equal(d.querySelectorAll('.cq-bonds--settled .cq-bond-link').length, 3);
+  d.querySelector('#new-mystery').click();
+  assert.equal(d.querySelectorAll('.cq-bonds').length, 0);
+  t.close(); checks++;
 
   console.log(`Flight: ${checks} moves passed; matching objects fly vertically, pair by column and preserve identities in their own garages.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

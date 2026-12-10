@@ -114,7 +114,6 @@
   var keypadValue = '';
   var speechToken = 0;      // invalidates in-flight speech
   var moveToken = 0;        // guards delayed move visuals (signal/ring cleanup) against a stale move — CQ's flightToken (AQ precedent)
-  var staticBonds = null; // reduced-motion pairing cue for the latest move
   var reserveHistory, displayedAnnotation;
   var audioCtx = null;
   var leftZeroTensSaid = false, rightZeroTensSaid = false;
@@ -866,6 +865,7 @@
         }
       });
     });
+    drawPreservedBonds();
     return Promise.all(jobs);
   }
   /* Which objects the current move cancels, from the layout: the
@@ -1510,7 +1510,7 @@
    * normal (tapped), auto (post-guess demo: same beats, collapsed,
    * no button-origin signal), reduced (a real no-motion mode: no
    * signal, no ring, no flight, no roll — instant swap, the meeting
-   * point statically marked until the next tap). Legibility floors:
+   * pairs marked in their preserved positions). Legibility floors:
    * signal >= 180 ms, highlight hold >= 100 ms, paired hold >= 120 ms,
    * roll step >= 50 ms. Time budgets (tap -> next-tappable, visual
    * only): ones <= 1.5 s, ten <= 2.0 s, hundred <= 2.5 s. The
@@ -1921,17 +1921,12 @@
   function removeDestRing(ring, token) {
     if (ring && token === moveToken) ring.remove();
   }
-  /* Reduced motion keeps the latest pairing cue until the next move. */
-  function clearStaticBonds() {
-    if (staticBonds) { staticBonds.remove(); staticBonds = null; }
-  }
-
   var SVGNS = 'http://www.w3.org/2000/svg';
-  function showBonds(board, picked, slots) {
-    var host = el('div', 'cq-bonds');
+
+  function showBonds(board, picked, slots, settled) {
+    var host = el('div', 'cq-bonds' + (settled ? ' cq-bonds--settled' : ''));
     var svg = document.createElementNS(SVGNS, 'svg');
     var origin = board.getBoundingClientRect();
-    var seam = meetingPoint();
     svg.setAttribute('class', 'cq-bonds-svg');
     svg.setAttribute('width', '100%');
     svg.setAttribute('height', '100%');
@@ -1939,41 +1934,77 @@
     host.appendChild(svg);
     board.appendChild(host);
 
-    var firstRow = Math.min.apply(null, slots.map(function (slot) { return slot.y; }));
+    // A farther row's bond passes through nearer rows. Layer the
+    // connectors behind the artwork and dim them together so shared
+    // columns do not get darker as more pairs are preserved.
+    var mask = document.createElementNS(SVGNS, 'mask');
+    var maskId = settled ? 'cq-preserved-pair-mask' : 'cq-held-pair-mask';
+    mask.setAttribute('id', maskId);
+    mask.setAttribute('maskUnits', 'userSpaceOnUse');
+    mask.setAttribute('x', '0');
+    mask.setAttribute('y', '0');
+    mask.setAttribute('width', '100%');
+    mask.setAttribute('height', '100%');
+    function maskRect(x, y, width, height, fill) {
+      var rect = document.createElementNS(SVGNS, 'rect');
+      rect.setAttribute('x', x);
+      rect.setAttribute('y', y);
+      rect.setAttribute('width', width);
+      rect.setAttribute('height', height);
+      rect.setAttribute('fill', fill);
+      mask.appendChild(rect);
+    }
+    maskRect(0, 0, '100%', '100%', 'white');
+    $all('.cancelled-grid .obj, .garage-flight .obj', board).forEach(function (node) {
+      var box = node.getBoundingClientRect();
+      maskRect(box.left - origin.left, box.top - origin.top, box.width, box.height, 'black');
+    });
+    svg.appendChild(mask);
+    var links = document.createElementNS(SVGNS, 'g');
+    links.setAttribute('class', 'cq-bond-lines');
+    links.setAttribute('mask', 'url(#' + maskId + ')');
+    svg.appendChild(links);
+
+    var firstRow = settled ? 0 : Math.min.apply(null, slots.map(function (slot) { return slot.y; }));
     var rowMarks = new Set();
-    slots.forEach(function (slot, i) {
-      var upper = picked.left[i].getBoundingClientRect();
+    picked.left.forEach(function (node, i) {
+      var upper = node.getBoundingClientRect();
       var lower = picked.right[i].getBoundingClientRect();
-      if (slot.y === firstRow) {
-        var x = upper.left + upper.width / 2 - origin.left;
-        var otherX = lower.left + lower.width / 2 - origin.left;
-        var top = upper.bottom - origin.top;
-        var bottom = lower.top - origin.top;
-        var link = document.createElementNS(SVGNS, 'path');
-        link.setAttribute('class', 'cq-bond-link');
-        // Only the row next to the boundary can use the whole gap.
-        // Further rows get short facing ticks so nothing is drawn
-        // across objects from earlier cancellations.
-        var upperEnd = firstRow === 0 ? seam.top - origin.top + 3 : top + 4;
-        var lowerEnd = firstRow === 0 ? seam.bottom - origin.top - 3 : bottom - 4;
-        link.setAttribute('d', 'M' + x + ' ' + top + ' V' + upperEnd +
-          ' M' + otherX + ' ' + lowerEnd + ' V' + bottom);
-        svg.appendChild(link);
-      } else if (!rowMarks.has(slot.y)) {
-        // Multi-row matches have the same marker on both ends, without
-        // drawing long lines across the intervening objects.
-        rowMarks.add(slot.y);
+      var x = upper.left + upper.width / 2 - origin.left;
+      var link = document.createElementNS(SVGNS, 'path');
+      link.setAttribute('class', 'cq-bond-link');
+      link.setAttribute('d', 'M' + x + ' ' + (upper.bottom - origin.top) + ' V' + (lower.top - origin.top));
+      links.appendChild(link);
+      if (!settled && slots[i].y !== firstRow && !rowMarks.has(slots[i].y)) {
+        rowMarks.add(slots[i].y);
         [upper, lower].forEach(function (box) {
           var marker = document.createElementNS(SVGNS, 'text');
           marker.setAttribute('class', 'cq-bond-rank');
           marker.setAttribute('x', origin.width - 13);
           marker.setAttribute('y', box.top - origin.top + box.height * .72);
-          marker.textContent = slot.y - firstRow + 1;
+          marker.textContent = slots[i].y - firstRow + 1;
           svg.appendChild(marker);
         });
       }
     });
     return host;
+  }
+
+  function drawPreservedBonds() {
+    var board = leftGrid.closest('.quantities');
+    removeBonds($('.cq-bonds--settled', board));
+    var left = [], right = [];
+    function slotKey(node) { return node.dataset.historyX + ',' + node.dataset.historyY; }
+    var partners = new Map($all('.obj', historyGrid('right')).map(function (node) {
+      return [slotKey(node), node];
+    }));
+    $all('.obj', historyGrid('left')).forEach(function (node) {
+      var partner = partners.get(slotKey(node));
+      if (!partner) return;
+      left.push(node);
+      right.push(partner);
+    });
+    if (left.length) showBonds(board, { left: left, right: right }, null, true);
   }
 
   function removeBonds(bonds) {
@@ -2071,7 +2102,6 @@
     // at the settle beat, so the ten tens read as the hundred's
     // replacement rather than a miscount.
     if (hundredBreak) boundary = true;
-    clearStaticBonds(); // the previous reduced-motion marker ends at the next tap
     var signal = null, ring = null, bonds = null;
     var annotation = null;
     var retainAnnotation = false;
@@ -2157,7 +2187,6 @@
       await layoutPools(!reduced, P.settle);
       if (boundary && !reduced) snapRoll(toSt.left, toSt.right, true);
       if (annotation) annotation.settle();
-      if (reduced) staticBonds = showBonds(board, picked, slots);
       var st = solution.states[stepIndex];
       renderNextMove();
       // The history records the exact sequence played, in order —
@@ -2983,7 +3012,6 @@
     superHidden = false;
     superWrong = 0;
     hideTreasureChest(true);
-    clearStaticBonds(); // a new problem is a clean slate for the meeting-point marker too
     stopSpeech();
     // A new problem is a clean slate for prediction too: no remembered
     // guess, no lock, no open keypad, nothing auto-playing.
@@ -3092,9 +3120,6 @@
         return Number(node.dataset.y) === 1;
       }), 'reach');
     } else {
-      // Keep the completed count visible without the reduced-motion
-      // hold showing already cancelled objects beneath the new question.
-      clearStaticBonds();
       if (stage === 1) {
         powerTen.mark($all('.rowband.ten', leftGrid), 'ten');
         powerTen.mark($all('.obj', rightGrid), 'remainder');
@@ -3125,7 +3150,6 @@
           paintObject(node, i < 2 ? T.leftSym : T.rightSym, theme === 'mermaids' ? null : T.emoji);
         });
       });
-      clearStaticBonds();
       layoutPools(false);
       if (displayedAnnotation) displayedAnnotation.settle();
     }
@@ -3323,7 +3347,6 @@
     });
     window.addEventListener('resize', function () {
       if (animating) return;
-      clearStaticBonds();
       layoutPools(false);
       if (displayedAnnotation) displayedAnnotation.settle();
       if (powerTen) powerTen.refresh();
