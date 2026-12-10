@@ -68,11 +68,10 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
   t.w.Math.random=()=>.4;next.click();await settle(t);assert.equal(d.body.dataset.phase,'ready');strips(t,false);assert.ok([...d.querySelectorAll('.landmark, .choice-btn')].every(b=>!b.disabled));assert.equal(next.hidden,true);assert.equal(d.querySelector('#eq-q').textContent,'?');
   t.close();cases++;
  }
- for (const [theme, icons] of [
-  ['cars', ['🏁', '🎆', '🚙']],
-  ['mermaids', ['🐚', '🌟', '🐬']]
- ]) {
+ for (const theme of ['cars', 'mermaids']) {
   const t = boot('cancellation', theme, 7, 0), {d, w} = t;
+  const stage = () => d.querySelector('#celebrate-banner .difference-stage');
+  const actor = () => stage().querySelector('.difference-actor');
   try {
    const order = [];
    for (let i = 0; i < 7; i++) {
@@ -81,25 +80,27 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
      d.querySelector('.choice-btn').click();
      await settle(t);
     }
-    const sticker = d.querySelector('.difference-sticker');
-    assert(sticker && icons.includes(sticker.textContent));
-    assert.equal(sticker.getAttribute('aria-hidden'), 'true');
-    assert(sticker.closest('#side-left .garage-heading'));
-    assert(!sticker.closest('.grid') && !sticker.classList.contains('obj'));
+    assert(stage());
+    assert.equal(stage().getAttribute('aria-hidden'), 'true');
+    assert(!stage().closest('.grid') && !stage().querySelector('.obj'));
     assert(d.querySelector('#side-left.difference-found #left-num'));
-    assert.equal(d.querySelectorAll('.stars[data-discovery]').length, 0, 'reduced motion keeps the sticker without particle travel');
-    order.push(sticker.dataset.discovery);
+    assert.equal(d.querySelectorAll('.stars').length, 0, 'ordinary wins use the stunt instead of a particle burst');
+    assert.equal(d.querySelector('#new-mystery').disabled, false);
+    order.push(stage().dataset.discovery);
     if (i === 0) {
+     assert.equal(order[0], 'wheelie');
+     assert.equal(!!actor().querySelector('svg'), theme === 'cars');
+     if (theme === 'mermaids') assert.equal(actor().textContent, '🐬');
      const other = theme === 'cars' ? 'mermaids' : 'cars';
      d.querySelector('.theme-pill[data-theme="' + other + '"]').click();
-     assert(!icons.includes(sticker.textContent), 'the finished board uses the current theme');
-     assert.equal(sticker.dataset.discovery, order[0]);
+     assert(stage().classList.contains('difference-stage--still'), 'switching themes does not replay the stunt');
+     assert.equal(!!actor().querySelector('svg'), other === 'cars');
+     assert.equal(stage().dataset.discovery, order[0]);
      d.querySelector('.theme-pill[data-theme="' + theme + '"]').click();
-     assert(icons.includes(sticker.textContent));
     }
     w.Math.random = () => .4;
     d.querySelector('#new-mystery').click();
-    assert(!d.querySelector('.difference-sticker, .difference-found, .stars[data-discovery]'));
+    assert(!d.querySelector('.difference-stage, .difference-found, .stars'));
    }
    assert.equal(new Set(order.slice(0, 3)).size, 3);
    assert.equal(new Set(order.slice(3, 6)).size, 3);

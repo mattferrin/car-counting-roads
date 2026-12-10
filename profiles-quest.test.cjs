@@ -164,8 +164,8 @@ async function playChoice(t, k) {
     await playChoice(t); await playChoice(t); await playChoice(t); await playChoice(t);
     await drive(t, 30000, 'complete');
     check(d.querySelector('#super-mystery').hidden === true, 'aliya subtraction: no Super Mystery switch after solving');
-    check(d.querySelector('#side-left .difference-sticker'),
-      'aliya subtraction: a themed sticker rewards guided completion');
+    check(d.querySelector('#celebrate-banner .difference-stage'),
+      'aliya subtraction: a themed stunt rewards guided completion');
     check(starCount(t) === 0, 'aliya subtraction: reduced motion skips particle travel');
     t.close();
   }

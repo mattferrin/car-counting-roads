@@ -2232,11 +2232,18 @@
 
   /* ---------- celebration ---------- */
   var DISCOVERIES = {
-    parade: { cars: ['🏁', '🎉', '🎊'], mermaids: ['🐚', '🫧', '🎊'] },
-    fireworks: { cars: ['🎆', '⭐', '✨'], mermaids: ['🌟', '🫧', '✨'] },
-    hop: { cars: ['🚙', '💨', '✨'], mermaids: ['🐬', '💦', '🫧'] }
+    wheelie: { cars: ['truck', '💨'], mermaids: ['🐬', '💦'] },
+    launch: { cars: ['🚀', '🔥'], mermaids: ['🐋', '🫧'] },
+    dash: { cars: ['🚕', '🏁'], mermaids: ['🐙', '🐚'] }
   };
   var discoveries = [], lastDiscovery;
+  var TRUCK = '<svg viewBox="0 0 90 60" width="90" height="60" focusable="false">' +
+    '<use href="#car-gold" x="2" y="0" width="86" height="51"></use>' +
+    '<path d="M24 44 H66" stroke="#433257" stroke-width="8"></path>' +
+    '<circle cx="24" cy="44" r="14" fill="#212934" stroke="#654f69" stroke-width="3"></circle>' +
+    '<circle cx="66" cy="44" r="14" fill="#212934" stroke="#654f69" stroke-width="3"></circle>' +
+    '<circle cx="24" cy="44" r="5" fill="#c7dcf8"></circle>' +
+    '<circle cx="66" cy="44" r="5" fill="#c7dcf8"></circle></svg>';
 
   function nextDiscovery() {
     if (!discoveries.length) {
@@ -2245,29 +2252,36 @@
         var j = Math.floor(Math.random() * (i + 1));
         var swap = discoveries[i]; discoveries[i] = discoveries[j]; discoveries[j] = swap;
       }
-      if (discoveries[0] === lastDiscovery) discoveries.push(discoveries.shift());
+      if (!lastDiscovery) {
+        // Lead with the biggest stunt. Shuffle the other two.
+        discoveries.splice(discoveries.indexOf('wheelie'), 1);
+        discoveries.unshift('wheelie');
+      } else if (discoveries[0] === lastDiscovery) discoveries.push(discoveries.shift());
     }
     lastDiscovery = discoveries.shift();
     return lastDiscovery;
   }
 
-  function showDiscovery(kind) {
-    var sticker = el('span', 'difference-sticker', DISCOVERIES[kind][theme][0]);
-    sticker.dataset.discovery = kind;
-    sticker.setAttribute('aria-hidden', 'true');
-    leftNum.parentElement.appendChild(sticker);
-    leftSide.classList.add('difference-found');
+  function showDiscovery(kind, still) {
+    var stage = el('div', 'difference-stage');
+    stage.dataset.discovery = kind;
+    stage.classList.toggle('difference-stage--still', !!still);
+    stage.setAttribute('aria-hidden', 'true');
+    var [character, trail] = DISCOVERIES[kind][theme];
+    var actor = el('span', 'difference-actor');
+    if (character === 'truck') actor.innerHTML = TRUCK;
+    else actor.textContent = character;
+    stage.append(el('span', 'difference-trail', trail), actor);
+    celebrateBanner.appendChild(stage);
   }
 
   async function celebrate() {
     renderEquation();
     leftSide.classList.add('done');
-    var discovery = powerChallenge || prediction && prediction.super ? null : nextDiscovery();
     // Start with what stayed, then carry its value to the equation
     // on the existing flight. This also highlights the numeric zero
     // when there are no objects left to light up.
-    if (discovery) showDiscovery(discovery);
-    else leftSide.classList.add('difference-found');
+    leftSide.classList.add('difference-found');
     var answer = solution.answer;
     var phrase = E.describeCount(answer, false);
     var captionLines = [
@@ -2304,14 +2318,11 @@
       flyer.remove();
       renderEquation(); // swaps "?" for the answer with a pop
       revealHistoryBottomUp(); // terminal line first, then each line above in turn
-      // A predicted answer earns MORE stars than a normal finish —
-      // disproportionately more the earlier the guess was. The normal
-      // celebration is never reduced: 26 stars is the floor.
-      var chars = discovery ? DISCOVERIES[discovery][theme]
-        : prediction && prediction.super ? TREASURE_CHARS : undefined;
-      if (!discovery || !reducedMotion()) {
+      // Keep the existing prediction bonuses and special celebrations.
+      // Ordinary wins get a stunt in their victory card.
+      if (prediction || powerChallenge) {
         starBurst(26 + (prediction ? P.extraStars(prediction.proportion) : 0) + (prediction && prediction.super ? 26 : 0),
-          discovery === 'hop' ? chars.slice(1) : chars, discovery);
+          prediction && prediction.super ? TREASURE_CHARS : undefined);
       }
     }
     hideGuessCheer(); // the instant cheer hands over to the final banner
@@ -2338,6 +2349,9 @@
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
+    if (celebrateBanner && !adventure && !powerChallenge && !(prediction && prediction.super)) {
+      showDiscovery(nextDiscovery());
+    }
     // The banner offers the OTHER mode as the switch: New Mystery keeps
     // the visit's mode (picked on the picker, or the mode just played),
     // so the switch is the only way back. Either switch stays hidden
@@ -2365,25 +2379,15 @@
     // clearance check.)
   }
 
-  function starBurst(count, chars, discovery) {
+  function starBurst(count, chars) {
     var host = el('div', 'stars');
     host.setAttribute('aria-hidden', 'true');
-    if (discovery) host.dataset.discovery = discovery;
     chars = chars || ['⭐', '✨', '🎉', '💛'];
     var n = count || 26;
     for (var i = 0; i < n; i++) {
       var s = el('span', null, chars[i % chars.length]);
-      if (discovery) {
-        // Celebrate in the margins so neither the equation nor the
-        // markings on the board disappear behind the particles.
-        var left = i % 2 === 0;
-        s.style.left = (left ? 2 + Math.random() * 2 : 92 + Math.random() * 2) + 'vw';
-        s.style.top = (discovery === 'fireworks' ? 8 + Math.random() * 6 : -5 - Math.random() * 7) + 'vh';
-        s.style.setProperty('--scatter', (left ? -1 : 1) + '');
-      } else {
-        s.style.left = (4 + Math.random() * 92) + 'vw';
-        s.style.top = (-4 - Math.random() * 10) + 'vh';
-      }
+      s.style.left = (4 + Math.random() * 92) + 'vw';
+      s.style.top = (-4 - Math.random() * 10) + 'vh';
       s.style.animationDelay = (Math.random() * 0.5) + 's';
       host.appendChild(s);
     }
@@ -3053,7 +3057,7 @@
   function newProblem(a, b, opts) {
     if (animating) return;
     if (powerTen) powerTen.clear();
-    $all('.difference-sticker, .stars').forEach(function (node) { node.remove(); });
+    $all('.difference-stage, .stars').forEach(function (node) { node.remove(); });
     leftSide.classList.remove('difference-found');
     powerFollowUp = !!(opts && opts.powerFollowUp);
     powerChallenge = !!(opts && opts.powerChallenge);
@@ -3190,10 +3194,10 @@
     theme = THEMES[t] ? t : 'cars';
     document.body.dataset.theme = theme;
     $('.world-line').textContent = THEMES[theme].label + ' · Subtraction Quest';
-    var sticker = $('.difference-sticker');
-    if (sticker) {
-      sticker.textContent = DISCOVERIES[sticker.dataset.discovery][theme][0];
-      $all('.stars[data-discovery]').forEach(function (node) { node.remove(); });
+    var stage = $('.difference-stage');
+    if (stage) {
+      stage.remove();
+      showDiscovery(stage.dataset.discovery, true);
     }
     buildChoices();
     renderWho();
