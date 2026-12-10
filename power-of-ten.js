@@ -200,7 +200,7 @@
           return;
         }
         stage++;
-        if (root.QuantityAnnotations) root.QuantityAnnotations.clear(doc);
+        if (root.QuantityAnnotations && (stage < 2 || !hooks.keepFinalAnnotations)) root.QuantityAnnotations.clear(doc);
         clearCues();
         hooks.cues(challenge, stage);
         panel.dataset.stage = stage;

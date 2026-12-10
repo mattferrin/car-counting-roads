@@ -1,17 +1,4 @@
-/* NODE_PATH=/tmp/cq-test-deps/node_modules node test/cancellation-flight.test.cjs
- * Flight-to-gap-midpoint tests (DECISION.md 2026-12-06): the matching
- * objects highlight in place, then the REAL objects lift off together
- * — one whole group per side — and fly to the gap midpoint between the
- * panels (NOT the tapped button — the button's role ends at the tap),
- * arriving together, full-size and never fading, to hold there side by
- * side — each group a half-width plus 6px from the gap centre, every
- * row-pair sharing an exact y-centre — linked by one horizontal bond
- * per row, and cancel together into the burst. Only then do the
- * survivors slide up together. jsdom gives every rect as zero, so the
- * boot stubs distinct rects (grids, button, objects) to pin the target
- * geometry; the real geometry (rows airborne together, heading for the
- * midpoint) needs the live browser check after deploy.
- */
+/* Flight, pairing and preservation of the actual objects in the stacked garages. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
@@ -20,12 +7,7 @@ const E = require('./cancellation-engine');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// Distinct live geometry, so the gap midpoint (250, 200) is
-// distinguishable from the tapped button's centre (440, 30).
-// `flyingRect` (optional) is the rect the flying wrappers report:
-// jsdom gives every rect as zero, so a hundred-scale group needs an
-// explicit tall rect to pin the scaled paired-hold offset.
-function boot(a, b, reduced, flyingRect, strategic) {
+function boot(a, b, reduced, strategic) {
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'cancellation-quest.html'), 'utf8'),
     { url: `https://example.org/?a=${a}&b=${b}`, runScripts: 'outside-only' });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
@@ -40,19 +22,28 @@ function boot(a, b, reduced, flyingRect, strategic) {
     anims.push(rec);
     return rec;
   };
+  const rect = (left, top, width, height) => ({left, top, right: left + width, bottom: top + height, width, height});
+  for (const grid of w.document.querySelectorAll('.grid')) Object.defineProperty(grid, 'clientWidth', {value: 200});
   w.Element.prototype.getBoundingClientRect = function () {
-    if (this.id === 'left-grid') return { left: 0, top: 100, right: 200, bottom: 300, width: 200, height: 200 };
-    if (this.id === 'right-grid') return { left: 300, top: 100, right: 500, bottom: 300, width: 200, height: 200 };
-    if (this.classList && this.classList.contains('choice-btn')) return { left: 400, top: 10, right: 480, bottom: 50, width: 80, height: 40 };
-    if (this.classList && this.classList.contains('obj')) return { left: 10, top: 110, right: 30, bottom: 130, width: 20, height: 20 };
-    if (flyingRect && this.classList && this.classList.contains('flying')) return flyingRect;
-    return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+    const boxes = {'left-grid': [50, 110, 200, 100], 'right-grid': [50, 340, 200, 90],
+      'left-cancelled': [50, 235, 200, 0], 'right-cancelled': [50, 265, 200, 0]};
+    if (boxes[this.id]) return rect(...boxes[this.id]);
+    if (this.matches('.quantities')) return rect(10, 65, 280, 420);
+    if (this.matches('.cancel-seam')) return rect(10, 240, 280, 20);
+    if (this.matches('.choice-btn')) return rect(110, 25, 80, 40);
+    if (!this.matches('.flying,.obj')) return rect(0, 0, 0, 0);
+    const parent = this.parentElement.getBoundingClientRect();
+    const px = value => parseFloat(value) || 0;
+    const transform = this.style.transform.match(/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/);
+    return rect(parent.left + px(this.style.left) + (transform ? +transform[1] : 0),
+      parent.top + px(this.style.top) + (transform ? +transform[2] : 0),
+      px(this.style.width), px(this.style.height));
   };
   const timer = w.setTimeout.bind(w);
   w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  const scripts = ['cancellation-engine.js', 'cancellation-layout.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js'];
+  const scripts = ['cancellation-engine.js', 'cancellation-layout.js', 'cancellation-board.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js'];
   if (strategic) scripts.push('strategic-moves.js');
   scripts.push('cancellation-quest.js');
   for (const name of scripts)
@@ -66,7 +57,12 @@ function drainSpeech(t) {
 }
 function resolveAnims(t, pred) {
   for (let i = t.anims.length - 1; i >= 0; i--) {
-    if (!pred || pred(t.anims[i])) { t.anims[i].resolve(); t.anims.splice(i, 1); }
+    if (!pred || pred(t.anims[i])) {
+      const rec = t.anims[i];
+      const finish = rec.keyframes.at(-1);
+      if (rec.options.fill && finish.transform) rec.el.style.transform = finish.transform;
+      rec.resolve(); t.anims.splice(i, 1);
+    }
   }
 }
 async function settle(t) {
@@ -92,6 +88,10 @@ async function playOneMove(t, a, b, moveIndex) {
   // removingIds is the layout's own answer for which objects the
   // move cancels (bottom group, not the top rows): the picked/flown
   // group must be exactly those ids, in pre-move display order.
+  const pickedRects = ['left', 'right'].flatMap(side => expected[side].map(id =>
+    d.querySelector('#' + side + '-grid [data-id="' + id + '"]').getBoundingClientRect()));
+  const centerX = (Math.min(...pickedRects.map(r => r.left)) + Math.max(...pickedRects.map(r => r.right))) / 2;
+  const centerY = (Math.min(...pickedRects.map(r => r.top)) + Math.max(...pickedRects.map(r => r.bottom))) / 2;
   d.querySelector('.choice-btn').click();
   await flush(); drainSpeech(t); await flush();
   assert.equal(d.body.dataset.phase, 'moving');
@@ -103,49 +103,37 @@ async function playOneMove(t, a, b, moveIndex) {
     assert.equal(signalAnims.length, 1, 'signal is ONE animation, not one per object');
     assert.equal(signalAnims[0].keyframes.length, 2, 'signal is a straight path');
     assert.equal(signalAnims[0].options.duration, 280, 'signal travels in 280 ms');
-    assert.equal(signalAnims[0].keyframes[1].transform, 'translate(-420px,90px) scale(1)',
-      'signal goes from the button centre (440, 30) to the picked centroid (20, 120)');
+    assert.equal(signalAnims[0].keyframes[1].transform, 'translate(' + (centerX - 150) + 'px,' + (centerY - 45) + 'px) scale(1)',
+      'signal goes from the button center to the picked centroid');
   } else {
     assert(!d.querySelector('.signal'), 'no signal for a 1-move');
     assert.equal(signalAnims.length, 0, 'no signal animation for a 1-move');
   }
   const ring = d.querySelector('.dest-ring');
   assert(ring, 'destination ring marks the meeting point');
-  assert.equal(ring.style.left, '230px', 'ring rect is the gap-midpoint rect (autoTargetRect)');
-  assert.equal(ring.style.top, '180px');
-  assert.equal(ring.style.width, '40px');
-  assert.equal(ring.style.height, '40px');
-  // Both groups are airborne at the same time, carrying the real nodes.
+  assert.equal(ring.style.left, '130px');
+  assert.equal(ring.style.top, '230px', 'ring is centered on the horizontal seam');
   const wraps = flying(t);
-  assert.equal(wraps.length, 2, 'one flying group per side');
+  assert.equal(wraps.length, 2);
+  const nodesBySide = {};
   for (const [i, side] of ['left', 'right'].entries()) {
     const nodes = [...wraps[i].querySelectorAll('.obj')];
-    assert.equal(nodes.length, amount, side + ' group size');
-    assert.deepEqual(nodes.map(n => Number(n.dataset.id)), expected[side], side + ' group is the picked objects');
+    nodesBySide[side] = nodes;
+    assert.deepEqual(nodes.map(n => Number(n.dataset.id)), expected[side]);
   }
-  // Both flights started before either finished: simultaneity, not stagger.
-  // The groups meet SIDE BY SIDE at the gap midpoint (250, 200) — never
-  // the button (440, 30) — each group's centre a half-width plus 6px
-  // from the gap centre, so the facing edges sit 12px apart and every
-  // row-pair shares an exact y-centre; the flight stays full-size,
-  // never fading. (The boot's wrappers report zero rects, so the
-  // half-width is 0 and the meeting offsets read ±6px.)
   const flights = flightAnims(t);
-  assert.equal(flights.length, 2, 'both flights started together');
-  for (const [i, end] of [[0, 'translate(244px,200px) scale(1)'], [1, 'translate(256px,200px) scale(1)']]) {
-    const last = flights[i].keyframes[flights[i].keyframes.length - 1];
-    assert.equal(flights[i].options.duration, 610, 'flight is 610 ms');
-    assert.equal(flights[i].options.delay, 300, 'flight starts after the 300 ms telegraph');
-    assert.equal(last.transform, end,
-      'flight ends side by side at the gap midpoint, full size, left/right offset apart');
-    assert.equal(last.opacity, 1, 'flight never fades');
+  assert.equal(flights.length, 2);
+  for (const flight of flights) {
+    assert.equal(flight.options.duration, 610);
+    assert.equal(flight.options.delay, 300);
+    assert.match(flight.keyframes.at(-1).transform, /^translate\([^)]*\)$/);
   }
   // Nothing is cancelled yet mid-flight: survivors + flyers still add up.
   assert.equal(ids(t, 'left').length + wraps[0].querySelectorAll('.obj').length, sol.states[moveIndex].left);
   // Let both flights land together: the paired hold keeps both groups
   // visible as two distinct groups before anything is removed.
   const burstsBefore = d.querySelectorAll('.burst').length;
-  resolveAnims(t, r => r.el.classList.contains('flying'));
+  resolveAnims(t, r => r.options.duration === 610);
   await flush();
   assert.equal(flying(t).length, 2, 'wrappers hold at the meeting point after landing');
   const holds = flightAnims(t);
@@ -154,21 +142,16 @@ async function playOneMove(t, a, b, moveIndex) {
     'paired hold scales with the rows to read');
   assert.equal(holds[0].keyframes[0].transform, holds[0].keyframes[1].transform,
     'hold keeps the end position, it does not move the groups again');
-  // The bonds appear for the hold: one dashed link + gold spark per
-  // ROW — every row-pair is linked at its own centre, not just the
-  // seam row — showing the groups are aligned.
-  const rows = Math.max(1, Math.ceil(amount / 10));
-  assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'one bond overlay at the hold');
-  assert.equal(d.querySelectorAll('.cq-bond-link').length, rows, `${rows} bond links at the hold`);
-  assert.equal(d.querySelectorAll('.cq-bond-spark').length, rows, `${rows} bond sparks at the hold`);
-  // The hold frame is bonds-only: the destination ring leaves at
-  // landing, so nothing sits over the central bonds while they are
-  // the pairing cue. The sparks are solid 8px gold dots (r=4), not
-  // pluses — a plus is the addition sign.
-  assert(!d.querySelector('.dest-ring'), 'destination ring leaves at landing; the hold frame is bonds-only');
-  const spark = d.querySelector('.cq-bond-spark');
-  assert.equal(spark.tagName, 'circle', 'bond spark is a dot, not a plus');
-  assert.equal(spark.getAttribute('r'), '4', 'bond spark is an 8px dot');
+  assert.equal(d.querySelectorAll('.cq-bonds').length, 1);
+  assert.equal(d.querySelectorAll('.cq-bond-link').length, Math.min(10, amount));
+  assert.equal(d.querySelectorAll('.cq-bond-rank').length, 2 * (Math.ceil(amount / 10) - 1));
+  assert(!d.querySelector('.dest-ring'), 'the ring yields to the bonds during the hold');
+  for (let i = 0; i < amount; i++) {
+    const upper = nodesBySide.left[i].getBoundingClientRect();
+    const lower = nodesBySide.right[i].getBoundingClientRect();
+    assert(Math.abs(upper.left - lower.left) < 0.01, 'paired columns align');
+    assert(upper.bottom <= 235 && lower.top >= 265, 'pairs reach the adjacent owner regions');
+  }
   resolveAnims(t, r => r.el.classList.contains('flying'));
   await flush();
   assert.equal(flying(t).length, 0, 'wrappers removed together after the hold');
@@ -178,8 +161,8 @@ async function playOneMove(t, a, b, moveIndex) {
   // and the button thump for big moves (ones keep the small burst only).
   assert.equal(d.querySelectorAll('.burst').length, burstsBefore + 14, 'burst fires at the meeting point');
   const burstSpan = d.querySelector('.burst');
-  assert.equal(burstSpan.style.left, '250px', 'burst is centred on the gap midpoint, not the button');
-  assert.equal(burstSpan.style.top, '200px');
+  assert.equal(burstSpan.style.left, '150px', 'burst is centred on the gap midpoint, not the button');
+  assert.equal(burstSpan.style.top, '250px');
   if (amount >= 10) assert(d.querySelector('.choice-btn.boom'), 'button thumps at the collision');
   resolveAnims(t); await flush(); drainSpeech(t);
   await settle(t);
@@ -188,6 +171,13 @@ async function playOneMove(t, a, b, moveIndex) {
   assert.equal(+d.querySelector('#right-num').textContent, st.right);
   assert.deepEqual(ids(t, 'left'), preLeft.filter(id => !expected.left.includes(id)), 'left survivors keep identity');
   assert.deepEqual(ids(t, 'right'), preRight.filter(id => !expected.right.includes(id)), 'right survivors keep identity');
+  ['left', 'right'].forEach(side => {
+    const preserved = [...d.querySelectorAll('#' + side + '-cancelled .obj')];
+    assert.equal(preserved.length, b - st.right);
+    for (const node of nodesBySide[side]) assert(preserved.includes(node), 'same node preserved in its own garage');
+    const slots = preserved.map(n => n.dataset.historyX + ',' + n.dataset.historyY);
+    assert.equal(new Set(slots).size, slots.length, 'no preserved positions overlap');
+  });
   return st;
 }
 
@@ -267,10 +257,6 @@ async function playOneMove(t, a, b, moveIndex) {
     'phasesFor scales the hold by amount');
   assert.equal(JSON.parse(JSON.stringify(hook.phasesFor(true, 30))).pairHold, 200,
     'phasesFor scales the auto hold by amount');
-  // The meeting offset is a half-width plus the 6px gap, per side.
-  assert.equal(hook.meetingDxOffset(156, 'left'), -84, 'meeting offset: left group centre sits 84px left of the gap centre');
-  assert.equal(hook.meetingDxOffset(156, 'right'), 84, 'meeting offset: right group centre sits 84px right of the gap centre');
-  assert.equal(hook.meetingDxOffset(0, 'left'), -6, 'meeting offset: a zero-width group sits 6px left of the gap centre');
   // Move token: a stale callback is a no-op, a current one runs.
   const before = hook.token();
   await playOneMove(t, 78, 35, 0); checks++;
@@ -282,59 +268,23 @@ async function playOneMove(t, a, b, moveIndex) {
   assert.equal(liveRan, true, 'current token callback runs');
   t.close();
 
-  // Reduced motion: a real no-motion variant — zero flight/signal
-  // animations, and the picked groups are placed at the meeting
-  // arrangement at once (no animation) and HELD there with the bonds
-  // and the static ring until the next tap, so the pairing reads
-  // without any motion: the dots sit between the picked groups, never
-  // beside survivors that did not cancel. No bursts, the counts are
-  // set in one write, the survivors sit instantly.
   t = boot(78, 35, true);
   await settle(t);
-  assert.equal(t.anims.length, 0, 'no animations recorded at rest');
-  assert.deepEqual(JSON.parse(JSON.stringify(t.w.CancellationQuestAnimation.phasesFor(false))),
-    { signal: 0, telegraph: 0, flight: 0, pairHold: 0, settle: 0 }, 'reduced-motion phase table is all zero');
   let d = t.w.document;
-  d.querySelector('.choice-btn').click();
-  await settle(t);
-  assert.equal(t.anims.length, 0, 'reduced-motion move records zero flight/signal animations');
-  assert.equal(d.querySelectorAll('.flying:not(.static-hold)').length, 0, 'no animated flight in reduced motion');
-  assert.equal(d.querySelectorAll('.signal').length, 0, 'no signal in reduced motion');
-  assert.equal(d.querySelectorAll('.burst').length, 0, 'bursts suppressed in reduced motion');
-  assert.equal(+d.querySelector('#left-num').textContent, 68, 'reduced-motion move reaches the final state');
-  assert.equal(+d.querySelector('#right-num').textContent, 25);
-  // Both picked groups are held at the meeting arrangement: ten
-  // objects per side, side by side with a 12px seam centred at
-  // (250, 200). The lifted group's mocked box is 20px square.
-  const held = [...d.querySelectorAll('.flying.static-hold')];
-  assert.equal(held.length, 2, 'both picked groups held at the meeting point');
-  for (const w of held) assert.equal(w.querySelectorAll('.obj').length, 10, 'each held group carries its ten picked objects');
-  assert.equal(held[0].style.left, '224px', 'left held group ends 6px before the seam centre');
-  assert.equal(held[1].style.left, '256px', 'right held group starts 6px after the seam centre');
-  for (const w of held) {
-    assert.equal(w.style.top, '190px', 'static row is centred at the meeting height');
-    assert.equal(w.style.transition, 'none', 'static placement has no pending CSS transition');
+  const original = [...d.querySelectorAll('.garage-floor .obj')];
+  for (let move = 1; move <= 2; move++) {
+    d.querySelector('.choice-btn').click();
+    await settle(t);
+    assert.equal(flying(t).length, 0);
+    assert.equal(d.querySelectorAll('.dest-ring, .signal, .burst').length, 0);
+    assert.equal(d.querySelectorAll('.cq-bonds').length, 1);
+    assert.equal(d.querySelectorAll('.cq-bond-link').length, 10);
+    assert.equal(d.querySelectorAll('#left-cancelled .obj').length, 10 * move);
+    assert.equal(d.querySelectorAll('#right-cancelled .obj').length, 10 * move);
+    assert.equal(d.querySelectorAll('.garage-floor .obj').length, original.length);
+    assert(original.every(node => node.isConnected));
   }
-  assert.equal(d.querySelectorAll('.obj').length, 68 + 25 + 20, 'survivors plus held objects still add up');
-  assert.equal(d.querySelectorAll('.dest-ring.static').length, 1, 'meeting point statically marked until the next tap');
-  assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'static bonds held with the static ring');
-  assert.equal(d.querySelectorAll('.cq-bond-link').length, 1, 'static bonds link the one row');
-  assert.equal(d.querySelectorAll('.cq-bond-spark').length, 1, 'static bonds spark the one row');
-  const firstHeldIds = held.flatMap(w => [...w.querySelectorAll('.obj')].map(n => n.dataset.id));
-  d.querySelector('.choice-btn').click();
-  await settle(t);
-  assert.equal(d.querySelectorAll('.dest-ring.static').length, 1, 'marker replaced, not duplicated, on the next tap');
-  assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'static bonds replaced, not duplicated, on the next tap');
-  const held2 = [...d.querySelectorAll('.flying.static-hold')];
-  assert.equal(held2.length, 2, 'the next tap holds the new picked groups, not the old ones');
-  const secondHeldIds = held2.flatMap(w => [...w.querySelectorAll('.obj')].map(n => n.dataset.id));
-  assert.equal(secondHeldIds.filter(id => firstHeldIds.includes(id)).length, 0,
-    'the second hold keeps the new picked objects, not the first move\'s');
-  assert.equal(d.querySelectorAll('.obj').length, 58 + 15 + 20, 'survivors plus new held objects still add up');
-  assert.equal(+d.querySelector('#left-num').textContent, 58);
-  assert.equal(+d.querySelector('#right-num').textContent, 15);
-  checks++;
-  t.close();
+  t.close(); checks++;
 
   // Auto-demo: a correct guess plays the remaining moves itself —
   // same beats, collapsed, and never a button-origin signal (no
@@ -360,96 +310,6 @@ async function playOneMove(t, a, b, moveIndex) {
   assert.equal(d.body.dataset.phase, 'complete', 'auto-completion finishes the problem');
   assert(autoFlightsSeen > 0, 'auto moves flew');
   assert.equal(d.querySelector('#eq-q').textContent, '43', 'the guessed answer ends up in the equation');
-  checks++;
-  t.close();
-
-  // Meeting geometry is side by side: each side's centre lands a
-  // half-width plus a 6px gap from the gap midpoint, so the facing
-  // edges sit 12px apart and every row-pair shares an exact y-centre
-  // by construction. The boot's flying rect stands in for the real
-  // wrapper box liftObjects sizes from the objects. The end
-  // transforms pin the rule; the spans derived from them must be
-  // disjoint with a 12px gap and share one y-centre. Target centre
-  // is the gap midpoint (250, 200).
-  function endDx(transform) {
-    const m = /translate\((-?\d+)px,(-?\d+)px\)/.exec(transform);
-    return [Number(m[1]), Number(m[2])];
-  }
-  function assertSideBySide(ends, rectW, rectH, rectCx, rectCy, what) {
-    // Wrapper centres land at (rectCx + endDx, rectCy + endDy);
-    // spans are ±rectW/2 horizontally, ±rectH/2 vertically.
-    const lCx = rectCx + ends[0][0], rCx = rectCx + ends[1][0];
-    const lCy = rectCy + ends[0][1], rCy = rectCy + ends[1][1];
-    assert.equal(lCy, rCy, `${what}: both groups share one y-centre (${lCy})`);
-    assert.equal((rCx - rectW / 2) - (lCx + rectW / 2), 12,
-      `${what}: facing edges sit 12px apart (left centre ${lCx}, right centre ${rCx})`);
-  }
-  // Hundred: wrapper 200px wide, 360px tall -> meeting offsets
-  // ±106px. Wrapper centre (100, 180) -> dx 150, dy 20.
-  t = boot(100, 100, false, { left: 0, top: 0, right: 200, bottom: 360, width: 200, height: 360 });
-  await settle(t);
-  d = t.w.document;
-  d.querySelector('.choice-btn').click();
-  await flush(); drainSpeech(t); await flush();
-  {
-    const flights = t.anims.filter(r => r.el.classList.contains('flying') && r.options.duration === 610);
-    assert.equal(flights.length, 2, 'hundred-move: two flights recorded');
-    const ends = flights.map(r => r.keyframes[r.keyframes.length - 1].transform);
-    assert.equal(ends[0], 'translate(44px,20px) scale(1)', 'hundred left group meets 106px left of the midpoint');
-    assert.equal(ends[1], 'translate(256px,20px) scale(1)', 'hundred right group meets 106px right of the midpoint');
-    assertSideBySide(ends.map(endDx), 200, 360, 100, 180, 'hundred-move');
-  }
-  checks++;
-  t.close();
-  // Two-row cancel (20): a real strategic 20-move — two ten-rows per
-  // side — so the wrappers are two rows tall. The stubbed rect (48px:
-  // two 22px rows, 8px slack) stands in for the real wrapper box, so
-  // the meeting offsets still read ±106px. Wrapper centre (100, 24)
-  // -> dx 150, dy 176.
-  t = boot(40, 20, false, { left: 0, top: 0, right: 200, bottom: 48, width: 200, height: 48 }, true);
-  await settle(t);
-  d = t.w.document;
-  {
-    const btn20 = d.querySelector('.choice-btn[data-choice-k="20"]');
-    assert(btn20, 'strategic 20 button renders for 40-20');
-    btn20.click();
-  }
-  await flush(); drainSpeech(t); await flush();
-  {
-    const flights = t.anims.filter(r => r.el.classList.contains('flying') && r.options.duration === 610);
-    assert.equal(flights.length, 2, 'two-row move: two flights recorded');
-    const ends = flights.map(r => r.keyframes[r.keyframes.length - 1].transform);
-    assert.equal(ends[0], 'translate(44px,176px) scale(1)', 'two-row left group meets 106px left of the midpoint');
-    assert.equal(ends[1], 'translate(256px,176px) scale(1)', 'two-row right group meets 106px right of the midpoint');
-    assertSideBySide(ends.map(endDx), 200, 48, 100, 24, 'two-row move');
-    // The hold links the two rows: two bonds, one per row.
-    resolveAnims(t, r => r.el.classList.contains('flying'));
-    await flush();
-    assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'two-row hold shows one bond overlay');
-    assert.equal(d.querySelectorAll('.cq-bond-link').length, 2, 'two-row hold links two rows');
-    assert.equal(d.querySelectorAll('.cq-bond-spark').length, 2, 'two-row hold sparks two rows');
-    resolveAnims(t, r => r.el.classList.contains('flying'));
-    await flush();
-    assert.equal(d.querySelectorAll('.cq-bonds').length, 0, 'two-row bonds removed with the wrappers');
-  }
-  checks++;
-  t.close();
-  // Ten-move control: a 1-row (36px) wrapper -> meeting offsets
-  // ±106px, same as the tall groups: the offset is a half-WIDTH,
-  // not a half-height, so a short group meets at the same gap.
-  t = boot(78, 35, false, { left: 0, top: 0, right: 200, bottom: 36, width: 200, height: 36 });
-  await settle(t);
-  d = t.w.document;
-  d.querySelector('.choice-btn').click();
-  await flush(); drainSpeech(t); await flush();
-  {
-    const flights = t.anims.filter(r => r.el.classList.contains('flying') && r.options.duration === 610);
-    assert.equal(flights.length, 2, 'ten-move: two flights recorded');
-    const ends = flights.map(r => r.keyframes[r.keyframes.length - 1].transform);
-    assert.equal(ends[0], 'translate(44px,182px) scale(1)', 'ten-move left group meets 106px left of the midpoint');
-    assert.equal(ends[1], 'translate(256px,182px) scale(1)', 'ten-move right group meets 106px right of the midpoint');
-    assertSideBySide(ends.map(endDx), 200, 36, 100, 18, 'ten-move');
-  }
   checks++;
   t.close();
 
@@ -494,7 +354,7 @@ async function playOneMove(t, a, b, moveIndex) {
     t = boot(78, 35);
     await settle(t);
     d = t.w.document;
-    const geometry = t.w.QuestGeometry.create(0, 'cars');
+    const geometry = t.w.QuestGeometry.create(200, 'cars');
     for (const side of ['left', 'right']) {
       const nodes = Array.from(d.querySelectorAll('#' + side + '-grid .obj'));
       assert(nodes.length > 0, side + ': objects rendered');
@@ -526,11 +386,8 @@ async function playOneMove(t, a, b, moveIndex) {
     assert(/stroke-width:\s*2/.test(linkRule[0]), 'bond link is 2px, not 1px');
     assert(/stroke-dasharray:\s*4 2/.test(linkRule[0]), 'bond link dashes read as a connector');
     assert(/opacity:\s*\.8/.test(linkRule[0]), 'bond link is mostly opaque');
-    const sparkRule = /\.cq-bond-spark\s*\{[^}]*\}/.exec(cqCss);
-    assert(sparkRule, '.cq-bond-spark rule exists');
-    assert(/stroke-width:\s*1\.5/.test(sparkRule[0]), 'bond spark outline is 1.5px');
     checks++;
   }
 
-  console.log(`Flight: ${checks} moves passed; whole groups fly together to the gap midpoint full-size, hold as a pair, cancel into the burst there, survivors keep identity.`);
+  console.log(`Flight: ${checks} moves passed; matching objects fly vertically, pair by column and preserve identities in their own garages.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

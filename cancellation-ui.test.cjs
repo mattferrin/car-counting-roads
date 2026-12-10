@@ -20,7 +20,7 @@ function boot(a,b,mode='speech') {
   w.SpeechSynthesisUtterance=function(text){this.text=text};
   w.speechSynthesis={getVoices:()=>[],cancel:()=>{pending.length=0},speak:u=>{pending.push(u);u.onstart?.()}};
  }
- for(const name of ['cancellation-engine.js','cancellation-layout.js','quest-geometry.js','theme-switch.js','prediction-engine.js','cancellation-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
+ for(const name of ['cancellation-engine.js','cancellation-layout.js','cancellation-board.js','quest-geometry.js','theme-switch.js','prediction-engine.js','cancellation-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
  return {w,pending,watchdogs,close:()=>dom.window.close()};
 }
 async function settle(t, errors=false){
@@ -95,7 +95,7 @@ async function settle(t, errors=false){
   await settle(t);
   if (theme==='mermaids') { d.querySelector('[data-theme="mermaids"]').click(); await flush(); }
   const E=require('./cancellation-engine');const sol=E.solve(78,35);
-  assert(d.querySelector('.eqbar + #celebrate-banner'), 'celebration banner directly under the equation bar');
+  assert(d.querySelector('.garage-controls #celebrate-banner'), 'victory replaces the move controls above the garages');
   assert(d.querySelector('#celebrate-banner').contains(d.querySelector('#new-mystery')));
   assert.equal(d.querySelectorAll('#new-mystery').length,1);
   assert(!d.querySelector('.celebrate'), 'old bottom celebrate div removed');

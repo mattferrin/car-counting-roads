@@ -114,6 +114,78 @@
     return { quantity: quantity, cue: cue, label: label };
   }
 
+  function membershipCue(doc, mark) {
+    var svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    var path = doc.createElementNS(svg.namespaceURI, 'path');
+    svg.setAttribute('class', 'quantity-member-cue');
+    svg.dataset.part = mark.label.dataset.part || 'whole';
+    svg.appendChild(path);
+    mark.cue = svg;
+    return path;
+  }
+
+  // Rectangles describe runs of actual members, not the intervening
+  // unrelated objects or empty space. Only the connector spans runs.
+  function memberRuns(nodes) {
+    var runs = [];
+    nodes.map(function (node) { return node.getBoundingClientRect(); })
+      .sort(function (a, b) { return a.top - b.top || a.left - b.left; })
+      .forEach(function (box) {
+        var last = runs[runs.length - 1];
+        if (last && Math.abs(last.top - box.top) < 1 && box.left - last.right < box.width * .6) {
+          last.right = box.right;
+        } else {
+          runs.push({ left: box.left, top: box.top, right: box.right, bottom: box.bottom });
+        }
+      });
+    return runs.reduce(function (chunks, run) {
+      var last = chunks[chunks.length - 1];
+      if (last && Math.abs(last.left - run.left) < 1 && Math.abs(last.right - run.right) < 1 &&
+          run.top > last.bottom && run.top - last.bottom < 21) {
+        last.bottom = run.bottom;
+      } else chunks.push(run);
+      return chunks;
+    }, []);
+  }
+
+  function drawMembership(grid, marks, paths, members, shown) {
+    var origin = grid.getBoundingClientRect();
+    if (!origin.width) return false;
+    var partEnd = -Infinity;
+    marks.forEach(function (mark, i) {
+      if (!(i === 0 ? shown.whole : shown.parts)) return;
+      var moving = i === 2;
+      var whole = i === 0;
+      var rects = memberRuns(members[i]);
+      var gutter = whole ? origin.width + 5 : -5;
+      var width = VERTICAL_LABEL_WIDTH;
+      var ys = rects.map(function (r) { return (whole ? r.top - 2 : r.bottom + 2) - origin.top; });
+      var y = ys.length ? (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2 : 10;
+      if (!whole) {
+        y = Math.max(y, partEnd + LABEL_HEIGHT + 3);
+        partEnd = y;
+      }
+      var labelLeft = whole ? gutter : gutter - width;
+      var path = rects.map(function (r, index) {
+        var l = r.left - origin.left + 1, t = r.top - origin.top;
+        var rr = r.right - origin.left - 1, b = r.bottom - origin.top;
+        var h = ys[index];
+        if (whole) return 'M' + l + ' ' + (t + 1) + ' v-3 H' + rr + ' H' + gutter;
+        return 'M' + l + ' ' + (b - 3) + ' V' + h + ' H' + rr + ' v-5 M' + l + ' ' + h + ' H' + gutter;
+      }).join(' ');
+      if (ys.length) {
+        var min = Math.min.apply(null, ys.concat(y)), max = Math.max.apply(null, ys.concat(y));
+        path += ' M' + gutter + ' ' + min + ' V' + max;
+      }
+      paths[i].setAttribute('d', path);
+      place(mark.label, labelRect(origin.left + labelLeft, origin.top + y - LABEL_HEIGHT / 2, width), origin);
+      if (moving) mark.label.dataset.cancelled = String(members[i].every(function (node) {
+        return !!node.closest('.cancelled-grid');
+      }));
+    });
+    return true;
+  }
+
   // Set once at problem initialization, not when a move's annotations appear.
   function reserveBoard(grid, maxQuantity) {
     var board = grid.closest('.quantities');
@@ -141,6 +213,10 @@
     var whole = createMark(doc, event.whole, 'whole');
     parts.forEach(function (mark, i) { mark.label.dataset.part = i; });
     whole.cue.dataset.edge = axes.wholeEdge;
+    var membershipLanes = options && options.membershipLanes;
+    var marks = [whole].concat(parts);
+    var membershipPaths = membershipLanes && marks.map(function (mark) { return membershipCue(doc, mark); });
+    if (membershipLanes) layer.dataset.membershipLanes = '';
     var shown = { parts: false, whole: false };
     var frame = null;
     var trackingFlight = false;
@@ -209,6 +285,11 @@
     }
 
     function drawSpatial() {
+      if (membershipLanes) {
+        return !trackingFlight && members.every(function (nodes) {
+          return nodes.every(function (node) { return node && node.isConnected; });
+        }) && drawMembership(grid, marks, membershipPaths, members, shown);
+      }
       if (trackingFlight || summary && options.ambiguous) return false;
       var present = retained ? objects.filter(function (node) { return board.contains(node); }) : objects;
       var rects = new Map(present.map(function (node) { return [node, node.getBoundingClientRect()]; }));
@@ -322,6 +403,10 @@
     function follow(flight) {
       trackingFlight = !!flight;
       stopFollowing();
+      if (membershipLanes && trackingFlight) {
+        draw();
+        return;
+      }
       function track() {
         if (!layer.isConnected) { frame = null; return; }
         layer.style.visibility = draw() ? '' : 'hidden';
@@ -364,7 +449,7 @@
     return { layer: layer, reveal: reveal, follow: follow, remove: remove, retain: retain, settle: settle };
   }
 
-  function move(event, grid, positions, source) {
+  function move(event, grid, positions, source, presentation) {
     var render = this.show;
     var axis = orientationFor(event, positions);
     var host = grid.ownerDocument.createElement('div');
@@ -389,7 +474,8 @@
     function begin() {
       if (!host.isConnected) return null;
       view = render(event, compose ? 'parts' : 'whole', grid, {
-        host: host, axis: axis || 'horizontal', ambiguous: !axis, summary: true, source: source
+        host: host, axis: axis || 'horizontal', ambiguous: !axis, summary: true, source: source,
+        membershipLanes: presentation && presentation.membershipLanes
       });
       if (view) return view.layer;
       remove();

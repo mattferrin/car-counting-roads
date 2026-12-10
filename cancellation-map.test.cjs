@@ -75,7 +75,7 @@ function boot(a, b, theme) {
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  for (const name of ['cancellation-engine.js','cancellation-layout.js','quest-geometry.js','theme-switch.js','prediction-engine.js','cancellation-quest.js']) {
+  for (const name of ['cancellation-engine.js','cancellation-layout.js','cancellation-board.js','quest-geometry.js','theme-switch.js','prediction-engine.js','cancellation-quest.js']) {
     w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
   }
   return { w, pending, watchdogs, close: () => dom.window.close() };
@@ -120,7 +120,7 @@ async function settle(t, errors = false) {
     assert(!d.querySelector('main #history'), `${theme}: history is not at the bottom of the page`);
     // Celebration banner: directly under the equation bar, the only
     // New Mystery button, hidden until solved.
-    assert(d.querySelector('.eqbar + #celebrate-banner'), 'celebration banner directly under the equation bar');
+    assert(d.querySelector('.garage-controls > #celebrate-banner'), 'victory replaces the move controls above the garages');
     assert.equal(d.querySelectorAll('#new-mystery').length, 1, 'exactly one New Mystery button');
     assert(!d.querySelector('.celebrate'), 'old bottom celebrate div removed');
     assert(d.querySelector('#celebrate-banner').hidden, 'banner hidden before completion');

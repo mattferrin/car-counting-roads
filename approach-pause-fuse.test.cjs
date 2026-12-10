@@ -100,7 +100,7 @@ function bootSub(a, b, reduced) {
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'quest-geometry.js', 'grouping.js',
+  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'cancellation-board.js', 'quest-geometry.js', 'grouping.js',
     'theme-switch.js', 'prediction-engine.js', 'cancellation-quest.js']) {
     w.eval(read(name));
   }

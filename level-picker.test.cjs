@@ -53,7 +53,7 @@ function boot(game, opts) {
     w.localStorage.setItem(key, storedLevel);
   }
   const moves = game === 'addition' ? 'addition-moves.js' : 'strategic-moves.js';
-  for (const f of [game + '-engine.js', game + '-layout.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'profiles.js', moves, game + '-quest.js']) w.eval(read(f));
+  for (const f of [game + '-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'profiles.js', moves, game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, close: () => w.close() };
 }
 

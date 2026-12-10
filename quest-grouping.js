@@ -69,10 +69,10 @@
     return events;
   }
 
-  function relationship(direction, stationary, moving) {
+  function relationship(direction, stationary, moving, zeroStationary) {
     // An empty operand has no objects to mark. A pure relocation gets
     // the existing flight without a fabricated group of zero objects.
-    if (!stationary.length || !moving.length) return null;
+    if ((!stationary.length && !zeroStationary) || !moving.length) return null;
     function part(ids) { return { value: ids.length, ids: ids }; }
     return {
       direction: direction,
@@ -103,7 +103,7 @@
     return relationship('compose', stationary, moving);
   }
 
-  function cancellationBond(solution, step, side) {
+  function cancellationBond(solution, step, side, zeroStationary) {
     var before = CancellationLayout.orderedLists(solution, step)[side];
     var moving = CancellationLayout.removingIds(solution, step)[side];
     var picked = new Set(moving);
@@ -126,7 +126,7 @@
       stationary = before.filter(function (id) { return !picked.has(id); })
         .slice(Math.floor(Math.max(0, left - 1) / 100) * 100);
     }
-    return relationship('decompose', stationary, moving);
+    return relationship('decompose', stationary, moving, zeroStationary);
   }
 
   return { additionEvents: additionEvents, cancellationEvents: cancellationEvents,

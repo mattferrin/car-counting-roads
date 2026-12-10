@@ -78,7 +78,7 @@ function boot(game, a, b, opts) {
     speak(u) { spoken.push(u); spokenAll.push(u); if (opts.speech !== 'stuck') u.onstart && u.onstart(); },
   };
   if (opts.soundOff) w.localStorage.setItem(game === 'cancellation' ? 'cq-sound' : 'aq-sound', 'off');
-  for (const name of [game + '-engine.js', game + '-layout.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', game + '-quest.js']) w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+  for (const name of [game + '-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', game + '-quest.js']) w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
   return {
     w, d, starts, requests, spoken, spokenAll, cancels, startTimers, watchdogs, fetchDeferreds,
     resolveResume() { const ctx = contexts[contexts.length - 1]; if (ctx && ctx._resumeResolve) ctx._resumeResolve(); },
@@ -184,14 +184,11 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
   let firstHeld = null;
   if (game === 'cancellation') {
     assert.equal(d.querySelectorAll('.speaking').length, 0, game + ': no glow left after the move');
-    assert.equal(d.querySelectorAll('.dest-ring').length, 1, game + ': one destination marker left after the move');
-    assert(d.querySelector('.dest-ring.static'), game + ': the marker is the static reduced-motion ring');
-    assert.equal(d.querySelectorAll('.signal').length, 0, game + ': no signal pulse in reduced motion');
-    const holds = [...d.querySelectorAll('.flying.static-hold')];
-    assert.equal(holds.length, 2, game + ': both picked groups held at the meeting point');
-    assert(holds.every(w => w.querySelectorAll('.obj').length > 0), game + ': each held group carries its picked objects');
-    assert.equal(d.querySelectorAll('.cq-bonds').length, 1, game + ': bonds held with the groups');
-    firstHeld = holds.flatMap(w => [...w.querySelectorAll('.obj')].map(n => n.dataset.id));
+    assert.equal(d.querySelectorAll('.dest-ring, .signal, .flying').length, 0);
+    const preserved = [...d.querySelectorAll('.cancelled-grid .obj')];
+    assert(preserved.length > 0, 'reduced motion preserves the actual paired objects');
+    assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'latest preserved groups have one cue');
+    firstHeld = preserved;
   } else {
     firstHeld = assertAqRmHold(t, game);
   }
@@ -204,14 +201,11 @@ async function firstTapRace(game, a, b, landmark, firstClip, firstFrag) {
   assert.equal(d.querySelectorAll('.voice-wave').length, 0, game + ': no waveform left after the second move');
   if (game === 'cancellation') {
     assert.equal(d.querySelectorAll('.speaking').length, 0, game + ': no glow left after the second move');
-    assert.equal(d.querySelectorAll('.dest-ring').length, 1, game + ': one destination marker left after the second move');
-    assert(d.querySelector('.dest-ring.static'), game + ': the second marker is the static reduced-motion ring');
-    assert.equal(d.querySelectorAll('.signal').length, 0, game + ': no signal pulse in reduced motion on the second move');
-    const holds = [...d.querySelectorAll('.flying.static-hold')];
-    assert.equal(holds.length, 2, game + ': the second move holds its own two picked groups');
-    assert.equal(d.querySelectorAll('.cq-bonds').length, 1, game + ': bonds held with the second move\'s groups');
-    const secondHeld = holds.flatMap(w => [...w.querySelectorAll('.obj')].map(n => n.dataset.id));
-    assert(!secondHeld.some(id => firstHeld.includes(id)), game + ': the second hold keeps the new picked objects, not the first move\'s');
+    assert.equal(d.querySelectorAll('.dest-ring, .signal, .flying').length, 0);
+    assert.equal(d.querySelectorAll('.cq-bonds').length, 1, 'latest cue replaces the previous one');
+    const preserved = [...d.querySelectorAll('.cancelled-grid .obj')];
+    assert(preserved.length > firstHeld.length, 'the second move adds to the preserved groups');
+    assert(firstHeld.every(node => preserved.includes(node)), 'the previous objects remain in place');
   } else {
     const secondHeld = assertAqRmHold(t, game);
     assert(!secondHeld.some(id => firstHeld.includes(id)), game + ': the second hold keeps the new moved objects, not the first move\'s');

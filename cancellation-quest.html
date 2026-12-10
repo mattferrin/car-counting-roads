@@ -62,15 +62,6 @@
     </section>
   </header>
 
-  <!-- The celebration banner: big cheer + big New Mystery button, right
-       under the equation bar — impossible to miss when solved.
-       The only New Mystery button on the page. -->
-  <div class="celebrate-banner" id="celebrate-banner" hidden>
-    <p class="cheer" id="cheer" hidden></p>
-    <button type="button" class="new-mystery" id="new-mystery" hidden disabled>✨ New Mystery</button>
-    <button type="button" class="super-mystery" id="super-mystery" hidden disabled>🌟 Super Mystery</button>
-    <button type="button" class="normal-mystery" id="normal-mystery" hidden disabled>👀 See the cars</button>
-  </div>
   <!-- v2: the instant cheer for a correct guess — a fixed pop, filled in by JS. -->
   <p class="guess-cheer" id="guess-cheer" hidden aria-live="polite"></p>
   <!-- Super Mystery treasure chest: the big reward overlay, filled
@@ -208,20 +199,38 @@
          grouped icons), no landmark pictures, names or scenery.
          Non-options are hidden, not greyed out — the row holds
          exactly the options, 1–4 of them, on one baseline. -->
-    <div class="choice-row" id="choice-row" aria-label="Choose how much to cancel from both sides"></div>
-    <section class="quantities" aria-label="The two quantities">
-      <div class="side left" id="side-left">
-        <div class="who"><span class="dot"></span><span class="who-label">Blue cars</span></div>
-        <div class="bignum" id="left-num">84</div>
-        <p class="caption" id="left-cap">8 tens · 4 ones</p>
-        <div class="grid" id="left-grid"></div>
+    <div class="garage-controls">
+      <div class="celebrate-banner" id="celebrate-banner" hidden>
+        <p class="cheer" id="cheer" hidden></p>
+        <button type="button" class="new-mystery" id="new-mystery" hidden disabled>✨ New Mystery</button>
+        <button type="button" class="super-mystery" id="super-mystery" hidden disabled>🌟 Super Mystery</button>
+        <button type="button" class="normal-mystery" id="normal-mystery" hidden disabled>👀 See the cars</button>
       </div>
-      <div class="minus-badge" aria-hidden="true">−</div>
+      <div class="choice-row" id="choice-row" aria-label="Choose how much to cancel from both sides"></div>
+    </div>
+    <section class="quantities stacked-garages" aria-label="The two quantities">
+      <div class="side left" id="side-left">
+        <div class="garage-heading">
+          <div class="who"><span class="dot"></span><span class="who-label">Blue cars</span></div>
+          <div class="bignum" id="left-num">84</div>
+          <p class="caption" id="left-cap">8 tens · 4 ones</p>
+        </div>
+        <div class="garage-floor">
+          <div class="grid" id="left-grid" aria-label="Active minuend"></div>
+          <div class="cancelled-grid" id="left-cancelled" aria-label="Cancelled from the minuend"></div>
+        </div>
+      </div>
+      <div class="cancel-seam" aria-hidden="true"><span>Cancelled <b>0</b> from each</span></div>
       <div class="side right" id="side-right">
-        <div class="who"><span class="dot"></span><span class="who-label">Gold cars</span></div>
-        <div class="bignum" id="right-num">27</div>
-        <p class="caption" id="right-cap">2 tens · 7 ones</p>
-        <div class="grid" id="right-grid"></div>
+        <div class="garage-floor">
+          <div class="grid" id="right-grid" aria-label="Active subtrahend"></div>
+          <div class="cancelled-grid" id="right-cancelled" aria-label="Cancelled from the subtrahend"></div>
+        </div>
+        <div class="garage-heading">
+          <div class="who"><span class="dot"></span><span class="who-label">Gold cars</span></div>
+          <div class="bignum" id="right-num">27</div>
+          <p class="caption" id="right-cap">2 tens · 7 ones</p>
+        </div>
       </div>
     </section>
     <div class="quantity-equation-row" aria-hidden="true"></div>
@@ -264,6 +273,7 @@
 <script src="grouping.js?v=1"></script>
 <script src="quest-grouping.js"></script>
 <script src="quest-geometry.js"></script>
+<script src="cancellation-board.js"></script>
 <script src="quantity-annotations.js"></script>
 <script src="power-of-ten.js"></script>
 <script src="cancellation-quest.js?v=31"></script>

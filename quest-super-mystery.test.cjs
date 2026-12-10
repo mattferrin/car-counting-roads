@@ -56,7 +56,7 @@ function boot(game, theme, a, b) {
     getVoices: () => [], cancel() { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); }
   };
-  for (const f of [game + '-engine.js', game + '-layout.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', game + '-quest.js']) w.eval(read(f));
+  for (const f of [game + '-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, close: () => w.close() };
 }
 

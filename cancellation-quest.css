@@ -790,3 +790,74 @@ body.super-hidden .history .h-num, body.super-hidden .history .h-ans, body.super
 @media (prefers-reduced-motion: reduce) {
   .choice-btn, .choice-row.nudge { animation: none; }
 }
+
+/* The two garages share one ten-column cross-section. The clear side
+ * gutters carry relationship labels without taking space from the art. */
+.quantities.stacked-garages { flex-direction: column; gap: 0; margin-inline: 0; }
+.stacked-garages .side {
+  flex: none;
+  padding: 5px clamp(25px, 8vw, 34px);
+  position: relative;
+}
+.stacked-garages .left { border-radius: 18px 18px 5px 5px; }
+.stacked-garages .right { border-radius: 5px 5px 18px 18px; }
+.garage-heading { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.stacked-garages .garage-heading .bignum { font-size: 30px; }
+.stacked-garages .garage-heading .caption { margin: 0 0 0 3px; transform: none; font-size: 12px; }
+.stacked-garages .garage-heading .who { gap: 0; }
+.garage-floor { position: relative; }
+.garage-floor .grid { position: absolute; width: 100%; min-height: 0; }
+.side.left .garage-floor .grid { top: 4px; }
+.side.right .garage-floor .grid { bottom: 4px; }
+.cancelled-grid {
+  position: absolute;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+  --history-ink: color-mix(in srgb, var(--left) 42%, transparent);
+}
+.side.left .cancelled-grid { bottom: 0; }
+.side.right .cancelled-grid { top: 0; --history-ink: color-mix(in srgb, var(--right) 52%, transparent); }
+.cancelled-grid .obj { position: absolute; left: 0; top: 0; z-index: 2; opacity: .68; padding: 0 1px; }
+.cancelled-grid .obj svg { width: 100%; height: 100%; }
+.cancelled-grid .preserved-group {
+  position: absolute; z-index: 1; border: 1px solid var(--history-ink);
+  border-radius: 9px; background: color-mix(in srgb, var(--history-ink) 15%, transparent);
+}
+.cancelled-grid .preserved-group.hundred { background: none; border-width: 2px; }
+.cancel-seam {
+  z-index: 3; height: 21px; flex: none; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--ink) 82%, transparent);
+  color: white; font-size: 11px; font-weight: 650; letter-spacing: .01em;
+}
+.cancel-seam b { font-variant-numeric: tabular-nums; }
+.stacked-garages + .quantity-equation-row { margin-inline: 0; }
+body.super-hidden :is(.cancelled-grid, .cancel-seam span) { visibility: hidden; }
+.flying.garage-flight { position: absolute; inset: auto; box-shadow: none; }
+.garage-flight > .obj { position: absolute; padding: 0 1px; }
+.stacked-garages { isolation: isolate; }
+.stacked-garages > .cq-bonds { position: absolute; inset: 0; }
+.cq-bond-rank { fill: var(--ink); font: 800 12px/1 system-ui, sans-serif; text-anchor: middle; }
+.stacked-garages .side.done { outline: none; }
+.stacked-garages .side.done .garage-heading {
+  color: var(--good); box-shadow: inset 0 -2px var(--good);
+}
+/* Long boards scroll as one page. Keep navigation below the lesson
+ * and the equation so the dock cannot cover either of them. */
+.page:has(.stacked-garages .garage-floor) { padding-bottom: 14px; }
+.page .quest-footer { position: static; transform: none; margin: 14px auto 0; }
+.page .quest-footer .footer-nav { padding: 4px; border-radius: 14px; }
+.page .quest-footer .footer-home { flex-direction: row; min-height: 44px; padding: 4px; border-radius: 10px; }
+.page .quest-footer svg { width: 26px; height: 26px; padding: 3px; }
+/* Winning replaces the move controls in their existing space. */
+.page:has(.stacked-garages .garage-floor) .eqbar { margin-bottom: 8px; }
+.garage-controls { display: grid; min-height: 136px; align-items: center; }
+.garage-controls > * { grid-area: 1 / 1; }
+.garage-controls .celebrate-banner { margin-top: 0; }
+.page:has(.power-ten:not([hidden])) .garage-controls { min-height: 0; }
+.page:has(.power-ten:not([hidden])) .stacked-garages + .quantity-equation-row {
+  min-height: 4px;
+}
+.page:has(.power-ten:not([hidden])) .stacked-garages + .quantity-equation-row .quantity-annotation-rail {
+  display: none;
+}

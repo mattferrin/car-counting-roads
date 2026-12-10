@@ -40,6 +40,10 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
     const rightX = leftX + 160 + (side ? 45 : 32);
     const positions = { 'side-left': [leftX - 11, 72, 182, 160], 'side-right': [rightX - 11, 72, 182, 160],
       'left-grid': [leftX, 100, 160, 120], 'right-grid': [rightX, 100, 160, 120] };
+    if (quest === 'cancellation') {
+      Object.assign(positions, { 'left-grid': [42, 100, 160, 120], 'right-grid': [42, 360, 160, 120],
+        'left-cancelled': [42, 240, 160, 0], 'right-cancelled': [42, 285, 160, 0] });
+    }
     if (positions[this.id]) return rect(...positions[this.id]);
     if (this.classList.contains('choice-btn')) return rect(180, 28, 32, 36);
     if (!this.matches('.obj, .flying')) return rect(0, 0, 0, 0);
@@ -143,36 +147,23 @@ async function press(quest, a, b, amount, theme, reduced, verify) {
   } finally { game.close(); }
 }
 
-function assertRetainedSurvivors(game, complete) {
-  const grid = game.d.querySelector('#left-grid');
-  const [label] = complete.layer.querySelectorAll('.quantity-annotation-label');
-  const [cue] = complete.layer.querySelectorAll('.quantity-annotation-outline');
-  assert.deepEqual([...complete.layer.querySelectorAll('.quantity-annotation-label')], [label]);
-  assert.equal(complete.layer.querySelectorAll('.quantity-annotation-outline').length, 1);
-  assert(!complete.layer.querySelector('.quantity-annotation-bracket'));
-  assert.equal(label, complete.nodes.find(node => node.dataset.part === '0'));
-  assert.equal(label.textContent, String(complete.event.parts[0].value));
-  assert.equal(label.style.display, '');
-  const survivors = complete.positions.filter(([id]) => complete.event.parts[0].ids.includes(id));
-  assert.equal(survivors.length, complete.event.parts[0].ids.length);
-  for (const [id, node] of survivors) assert.equal(grid.querySelector(`.obj[data-id="${id}"]`), node);
-  const boxes = survivors.map(([, node]) => node.getBoundingClientRect());
-  const origin = grid.getBoundingClientRect();
-  const left = Math.min(...boxes.map(box => box.left));
-  const top = Math.min(...boxes.map(box => box.top));
-  const right = Math.max(...boxes.map(box => box.right));
-  const bottom = Math.max(...boxes.map(box => box.bottom));
-  const expected = [left - origin.left, top - origin.top, right - left, bottom - top];
-  ['left', 'top', 'width', 'height'].forEach((key, i) => {
-    assert(Math.abs(parseFloat(cue.style[key]) - expected[i]) < 0.01, `survivor outline ${key}`);
-  });
-  const labelX = parseFloat(label.style.left) + parseFloat(label.style.width) / 2 + origin.left;
-  const labelY = parseFloat(label.style.top) + parseFloat(label.style.height) / 2 + origin.top;
-  if (complete.axis === 'horizontal') {
-    assert(Math.abs(labelX - (left + right) / 2) < 0.01 && labelY < top);
-  } else {
-    assert(Math.abs(labelY - (top + bottom) / 2) < 0.01 && labelX > right);
+function assertRetainedRelationship(game, complete) {
+  const layer = complete.layer;
+  assert.deepEqual([...layer.querySelectorAll('.quantity-annotation-label')], complete.nodes,
+    'all original marks remain connected and keep their identities');
+  assert.deepEqual([...layer.querySelectorAll('.quantity-annotation-label')].map(n => +n.textContent),
+    [complete.event.whole.value, ...complete.event.parts.map(part => part.value)]);
+  const [whole, stationary, moving] = [...layer.querySelectorAll('.quantity-member-cue')];
+  for (const [i, selector] of ['#left-grid', '#left-cancelled'].entries()) {
+    for (const id of complete.event.parts[i].ids) {
+      const node = complete.positions.find(entry => entry[0] === id)[1];
+      assert.equal(node.closest(selector)?.id, selector.slice(1), 'part follows its actual member');
+    }
   }
+  assert(whole.firstElementChild.getAttribute('d').split(' M').length >= 2,
+    'the whole path connects separate, exact member runs');
+  assert(stationary.firstElementChild.getAttribute('d'));
+  assert(moving.firstElementChild.getAttribute('d'));
   assert(complete.rail.isConnected);
   assert.equal(complete.rail.querySelectorAll('.quantity-annotation-rail-label').length, 3);
 }
@@ -234,9 +225,9 @@ function assertHorizontalGrammar(stage) {
       // The stationary constituent and full equation survive cancellation.
       const retained = game.d.querySelector('.quantity-annotations[data-state="complete"]');
       assert.equal(retained, complete.layer);
-      assertRetainedSurvivors(game, complete);
+      assertRetainedRelationship(game, complete);
       for (const stage of game.observations) {
-        assertHorizontalGrammar(stage);
+        assert(stage.layer.hasAttribute("data-membership-lanes"));
         assert.deepEqual(stage.event, { ...composition, direction: 'decompose' });
         assert.deepEqual(stage.counts, [sum, 2]);
         assert.deepEqual(wholeIds.filter(id => stage.ids.includes(id)), wholeIds);
@@ -310,11 +301,11 @@ function assertHorizontalGrammar(stage) {
       assert.deepEqual(complete.event, initial.event);
       assert.equal(complete.layer, initial.layer);
       assert.equal(complete.reservation, initial.reservation);
-      assert.equal(complete.axis, 'vertical');
+      assert.equal(complete.axis, quest === 'addition' ? 'vertical' : 'mixed');
       assert.equal(complete.placement, 'spatial');
       assert.deepEqual(complete.ids, Array.from({ length: 100 }, (_, i) => i));
       const mirrored = left < right;
-      complete.nodes.forEach((node, i) => {
+      if (quest === 'addition') complete.nodes.forEach((node, i) => {
         const r = complete.labelRects[i];
         const corridor = node.dataset.quantity === 'part';
         if (corridor !== mirrored) assert(r.left >= 160 + 8 - .01);
@@ -337,7 +328,7 @@ function assertHorizontalGrammar(stage) {
         assert.equal(game.d.querySelectorAll('#right-grid .obj').length, 10);
         assert(complete.reservation.isConnected, 'the equation rail persists after the cancel');
         assert.deepEqual(complete.railLabels, [100, 10, 90]);
-        assertRetainedSurvivors(game, complete);
+        assertRetainedRelationship(game, complete);
         game.d.querySelector('.choice-btn:not([disabled])').click();
         assert(!complete.reservation.isConnected, 'the next move clears the retained relationship');
         assert(!complete.rail.isConnected, 'the next move clears the retained equation');
@@ -369,7 +360,7 @@ function assertHorizontalGrammar(stage) {
       await waitFor(() => game.d.body.dataset.phase === 'complete');
       assert.deepEqual(game.observations.map(stage => stage.labels), [[], [90, 10, 100]]);
       assert.equal(game.d.querySelectorAll('#left-grid .obj').length, 100);
-      assert(!game.d.querySelector('.quantity-annotation-sequence, .quantity-annotations, .quantity-annotation-rail'));
+      assert.equal(!!game.d.querySelector('.quantity-annotation-rail'), false);
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
@@ -406,8 +397,14 @@ function assertHorizontalGrammar(stage) {
     ['cancellation', 5, 2, 2, 'mermaids', true]
   ]) {
     await press(quest, a, b, amount, theme, reduced, game => {
-      assert.deepEqual(game.observations, []);
-      assert(!game.d.querySelector('.quantity-annotations'));
+      if (quest === 'addition') {
+        assert.deepEqual(game.observations, []);
+        assert(!game.d.querySelector('.quantity-annotations'));
+      } else {
+        assert.deepEqual(game.observations.map(s => s.state), ['whole', 'complete']);
+        assert(game.d.querySelector('.quantity-annotations[data-state="complete"]'));
+        assert.equal(game.waits.length, reduced ? 0 : 1);
+      }
     });
   }
   for (const [quest, a, b, answer, states] of [
@@ -425,7 +422,7 @@ function assertHorizontalGrammar(stage) {
       await waitFor(() => game.d.body.dataset.phase === 'complete');
       assert.deepEqual(game.observations.slice(0, states.length).map(stage => stage.state), states);
       assert.equal(game.waits.length, 0, 'auto does not use the normal reading hold');
-      assert(!game.d.querySelector('.quantity-annotation-sequence, .quantity-annotations, .quantity-annotation-rail'));
+      assert.equal(!!game.d.querySelector('.quantity-annotation-rail'), quest === 'cancellation');
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
@@ -569,6 +566,14 @@ function assertHorizontalGrammar(stage) {
       assert.equal(count(grid), spec.answer);
       assert.equal(count(source), 0);
       assert.equal(grid.querySelectorAll('.rowband.ten').length, add ? 1 : 0);
+      if (!add) {
+        const cancelled = [...d.querySelectorAll('#left-cancelled .obj')];
+        assert.equal(cancelled.length, spec.operand);
+        assert.equal(d.querySelectorAll('#right-cancelled .obj').length, spec.operand);
+        const final = game.observations.at(-1);
+        assert.deepEqual(final.labels, [10, spec.answer, spec.remainder]);
+        assertRetainedRelationship(game, final);
+      }
       assert.equal(panel.querySelector('.power-ten-result').textContent, String(spec.answer));
       assert.equal(d.querySelector('#eq-q').textContent.replace(/\D/g, ''), String(spec.answer));
       assert.deepEqual(game.answerFlights, reduced ? [] : [

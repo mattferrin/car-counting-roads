@@ -145,3 +145,16 @@ body.super-hidden .quantity-annotation-rail { display: none; }
 .obj[data-bond-member] { outline: 1px solid #344d69; border-radius: 3px; }
 .obj[data-bond-member="0"] { outline-color: #2866a5; }
 .obj[data-bond-member="1"] { outline: 1px dashed #a35100; }
+
+.quantity-member-cue {
+  position: absolute; inset: 0; width: 1px; height: 1px; overflow: visible;
+  fill: none; stroke: var(--quantity-mark); stroke-width: 1.5;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.quantity-member-cue[data-part="1"] { stroke: #964e12; stroke-dasharray: 3 2; }
+.quantity-annotations[data-membership-lanes] .quantity-annotation-label[data-part="1"] {
+  border-style: dashed; border-color: #964e12;
+}
+.quantity-annotations[data-membership-lanes] .quantity-annotation-label[data-quantity="whole"] {
+  border-width: 2px;
+}
