@@ -1173,7 +1173,7 @@
       eqQ.innerHTML = digitSpans(prediction.answer);
       eqQ.classList.add('predicted');
     } else {
-      eqQ.textContent = '?';
+      eqQ.textContent = powerChallenge ? '…' : '?';
       eqQ.classList.remove('revealed');
       eqQ.classList.remove('predicted');
     }
@@ -3156,6 +3156,7 @@
     var next = PowerOfTen.freshProblem('addition', solution);
     chosenMode = 'normal';
     newProblem(next.a, next.b, { powerChallenge: true });
+    renderEquation();
     powerTen.start(PowerOfTen.plan('addition', next.a, next.b));
     setCaption([]);
     updateChoiceState();
@@ -3169,16 +3170,13 @@
   function powerOfTenCues(spec, stage) {
     var destination = solution.destSide === 'left' ? leftGrid : rightGrid;
     var source = solution.sourceSide === 'left' ? leftGrid : rightGrid;
-    var current = solution.states[stepIndex];
-    if (stage === 1) {
-      powerTen.mark([source.closest('.side').querySelector('.bignum')], 'operand');
-      powerTen.mark($all('.obj', source).slice(-spec.distance), 'transfer');
-      return;
+    if (stage === 0) {
+      var y = AdditionLayout.plan(solution, stepIndex).rows - 1;
+      powerTen.slots(destination, geometryFor(destination), y, spec.base, 10);
+    } else {
+      powerTen.mark($all('.rowband.ten', destination), 'ten');
+      if (stage === 1) powerTen.mark($all('.obj', source), 'remainder');
     }
-    var y = AdditionLayout.plan(solution, stepIndex).rows - 1;
-    var ones = current[solution.destSide] % 10;
-    powerTen.slots(destination, geometryFor(destination), y, ones, 10);
-    if (stage === 2) powerTen.mark($all('.rowband.group-boundary', destination), 'ten');
   }
 
   function newRandomProblem() {
@@ -3310,9 +3308,12 @@
         complete: finishPowerOfTen,
         reducedMotion: reducedMotion,
         exit: function () { if (!animating) newRandomProblem(); },
-        move: function (button, amount) { return onChoice(button, { powerAmount: amount }); },
-        cues: powerOfTenCues,
-        answer: function () { return solution.answer; }
+        move: async function (button, amount) {
+          var priorStep = stepIndex;
+          await onChoice(button, { powerAmount: amount });
+          return stepIndex === priorStep + 1;
+        },
+        cues: powerOfTenCues
       }, 'power-ten:addition:' + scope);
     }
     if (profileName !== 'default' && profile.theme) theme = profile.theme;

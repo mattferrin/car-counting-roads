@@ -754,7 +754,7 @@
       var positions = layout[side];
       var geometry = geometryFor(grid, onesLabelRows);
       var width = geometry.objectWidth, height = geometry.objectHeight;
-      grid.style.height = geometry.rows(0, layout.rows).height + 'px';
+      grid.style.height = (powerChallenge ? geometryFor(grid, [1]).rows(0, 2) : geometry.rows(0, layout.rows)).height + 'px';
       grid.classList.toggle('empty', positions.length === 0);
       // Storybook scene (A★): repaint the backdrop + one band per row
       // from the current plan, behind the objects. A row of intact
@@ -907,7 +907,7 @@
       eqQ.innerHTML = digitSpans(prediction.answer);
       eqQ.classList.add('predicted');
     } else {
-      eqQ.textContent = '?';
+      eqQ.textContent = powerChallenge ? '…' : '?';
       eqQ.classList.remove('revealed');
       eqQ.classList.remove('predicted');
     }
@@ -2208,6 +2208,18 @@
         // groups, never beside survivors that did not cancel. The
         // counts are set in one write; the survivors sit instantly.
         // Narration and captions are unchanged (sound is not motion).
+        if (powerAmount && stepIndex === 1) {
+          // Open the intact ten as a still frame before removing any of
+          // its objects. Reduced motion skips travel, not this distinction.
+          $all('.rowband.ten', leftGrid).forEach(function (row) {
+            row.classList.remove('ten');
+            row.classList.add('one');
+            delete row.dataset.powerMark;
+          });
+          leftCap.textContent = '10 ones';
+          powerTen.mark(selectedObjects(amount), 'remainder');
+          await sleep(550);
+        }
         var target = autoTargetRect(Math.max(pickedHeight(leftGrid, amount), pickedHeight(rightGrid, amount)));
         selectedObjects(amount).forEach(function (n) { n.classList.add('speaking'); });
         nextChip.classList.add('speaking');
@@ -2263,6 +2275,7 @@
         // layoutPools, which rebuilds every band (and the finally
         // below clears them too).
         if (openBands.length) {
+          if (powerAmount && stepIndex === 1) leftCap.textContent = '10 ones';
           openBands.forEach(function (b) { b.classList.add('group-boundary--opening', 'group-boundary--focal'); });
           quietBoundaries(openBands);
           // Separate, then pause, then depart: the constituents of
@@ -3266,24 +3279,18 @@
   }
 
   function powerOfTenCues(spec, stage) {
-    var destination = leftGrid;
-    var source = rightGrid;
-    var current = solution.states[stepIndex];
-    if (stage === 1) {
-      powerTen.mark([source.closest('.side').querySelector('.bignum')], 'operand');
-      powerTen.mark($all('.obj', source).slice(-spec.distance), 'transfer');
-      return;
-    }
-    var y = Math.floor(current.left / 10) - (stage === 2 ? 1 : 0);
-    if (stage === 2) {
-      // Reduced motion holds the last pair until the next interaction.
-      // The new question needs a clear view of the original ten.
-      clearStaticDestRing();
-      powerTen.mark([$all('.rowband', destination)[y]], 'ten');
+    if (stage === 0) {
+      powerTen.mark($all('.obj', leftGrid).filter(function (node) {
+        return Number(node.dataset.y) === 1;
+      }), 'reach');
     } else {
-      powerTen.mark($all('.obj', destination).filter(function (node) {
-        return Number(node.dataset.y) === y;
-      }), 'transfer');
+      // Keep the completed count visible without the reduced-motion
+      // hold showing already cancelled objects beneath the new question.
+      clearStaticDestRing();
+      if (stage === 1) {
+        powerTen.mark($all('.rowband.ten', leftGrid), 'ten');
+        powerTen.mark($all('.obj', rightGrid), 'remainder');
+      }
     }
   }
 
@@ -3420,9 +3427,12 @@
         complete: finishPowerOfTen,
         reducedMotion: reducedMotion,
         exit: function () { if (!animating) newRandomProblem(); },
-        move: function (button, amount) { return onChoice(button, { powerAmount: amount }); },
-        cues: powerOfTenCues,
-        answer: function () { return solution.answer; }
+        move: async function (button, amount) {
+          var priorStep = stepIndex;
+          await onChoice(button, { powerAmount: amount });
+          return stepIndex === priorStep + 1;
+        },
+        cues: powerOfTenCues
       }, 'power-ten:cancellation:' + scope);
     }
     if (profileName !== 'default' && profile.theme) theme = profile.theme;

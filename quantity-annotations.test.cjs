@@ -18,6 +18,7 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
   const follows = [];
   const waits = [];
   const flightStarts = [];
+  const answerFlights = [];
   const recordedFlights = new WeakSet();
   const errors = [];
   Object.defineProperty(d, 'readyState', { value: 'complete' });
@@ -53,6 +54,7 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
     return rect(x, y, pixel(this.style.width), pixel(this.style.height));
   };
   w.HTMLElement.prototype.animate = function (frames) {
+    if (this.classList.contains('power-ten-answer-flight')) answerFlights.push([this.dataset.part, this.textContent]);
     if (this.classList.contains('flying')) {
       if (!recordedFlights.has(this)) {
         recordedFlights.add(this);
@@ -118,7 +120,7 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
   }
   assert(d.querySelector('link[href="quantity-annotations.css"]'));
   d.querySelector('#mode-normal').click();
-  return { w, d, observations, flightStarts, follows, waits, errors, close: () => w.close() };
+  return { w, d, observations, flightStarts, answerFlights, follows, waits, errors, close: () => w.close() };
 }
 
 async function waitFor(predicate) {
@@ -459,6 +461,27 @@ function assertHorizontalGrammar(stage) {
     await waitFor(() => d.body.dataset.phase === 'complete');
   }
 
+  {
+    const game = boot('addition', 8, 5, 'cars');
+    try {
+      const { plan } = game.w.PowerOfTen;
+      for (const operation of ['addition', 'cancellation']) {
+        for (let a = 0; a <= 22; a++) {
+          for (let b = 0; b <= 22; b++) {
+            const actual = plan(operation, a, b);
+            const add = operation === 'addition';
+            const crosses = add ? a < 10 && b < 10 && a + b > 10 : a > 10 && b > 0 && b < 10 && a - b < 10;
+            assert.equal(!!actual, crosses, `${operation}: ${a}, ${b}`);
+            if (!actual) continue;
+            assert.equal(actual.operand, actual.distance + actual.remainder);
+            assert.equal(actual.base + (add ? actual.distance : -actual.distance), 10);
+            assert.equal(10 + (add ? actual.remainder : -actual.remainder), actual.answer);
+          }
+        }
+      }
+    } finally { game.close(); }
+  }
+
   for (const [op, a, b, theme, reduced, action] of [
     ['addition', 34, 4, 'cars', false, 'complete'],
     ['cancellation', 44, 3, 'mermaids', false, 'complete'],
@@ -475,7 +498,9 @@ function assertHorizontalGrammar(stage) {
     const panel = d.querySelector('.power-ten');
     const play = modal.querySelector('[data-power-play]');
     const count = grid => grid.querySelectorAll('.obj').length;
-    const question = () => d.querySelector('.power-ten-question').textContent;
+    const activeParts = () => [...panel.querySelectorAll('[data-state="question"]')];
+    const filledParts = index => [...panel.querySelectorAll(`[data-part="${index}"][data-state="filled"]`)].map(n => n.textContent);
+    const choices = panel.querySelector('.power-ten-choices');
     const pick = value => [...d.querySelectorAll('.power-ten-choices button')].find(n => n.textContent === String(value)).click();
     try {
       assert(panel.hidden && !modal.open && !d.querySelector('.power-ten-entry'));
@@ -503,36 +528,52 @@ function assertHorizontalGrammar(stage) {
       assert(!sameProblem(add, [a, b], start));
       const spec = w.PowerOfTen.plan(op, ...start);
       assert(spec);
-      const dest = !add || start[0] > start[1] ? '#left-grid' : '#right-grid';
+      const dest = !add || start[0] >= start[1] ? '#left-grid' : '#right-grid';
+      assert(add ? Math.max(...start) < 10 && spec.answer > 10 : spec.base > 10 && spec.answer < 10);
+      assert(d.querySelector('.quantity-equation-row').nextElementSibling === panel);
       const grid = d.querySelector(dest);
       const source = d.querySelector(dest === '#left-grid' ? '#right-grid' : '#left-grid');
       assert(!modal.open && !panel.hidden && d.querySelector('#choice-row').hidden);
-      assert.equal(question(), spec.questions[0].expression);
-      assert.equal(grid.querySelectorAll(add ? '.power-ten-slot' : '.obj[data-power-mark="transfer"]').length,
-        spec.distance);
+      assert.equal(choices.getAttribute('aria-label'), spec.base + (add ? ' + ? = 10' : ' − ? = 10'));
+      assert.deepEqual(activeParts().map(n => [n.dataset.part, n.textContent]), [['0', '?'], ['0', '?']]);
+      assert.equal(panel.querySelector('.power-ten-operand').textContent, String(spec.operand));
+      assert.equal(grid.querySelectorAll(add ? '.power-ten-slot' : '.obj[data-power-mark="reach"]').length, spec.distance);
       if (action === 'exit') {
         panel.querySelector('[data-power-exit]').click();
         assert(panel.hidden && !d.querySelector('[data-power-mark], .power-ten-slot'));
         assertNoRegrouping(add, operands(d));
         continue;
       }
-      const initialCount = count(grid);
       const before = game.flightStarts.length;
       pick(spec.distance + 1);
-      assert.equal(question(), spec.questions[0].expression);
+      assert(activeParts().every(n => n.dataset.part === '0'));
       assert.equal(game.flightStarts.length, before);
-      pick(spec.distance);
-      assert.equal(question(), spec.questions[1].expression);
-      assert.equal(count(grid), initialCount);
-      const selected = [...source.querySelectorAll('.obj[data-power-mark="transfer"]')].map(n => Number(n.dataset.id));
-      assert.equal(selected.length, spec.distance);
-      pick(spec.remainder);
-      await waitFor(() => question() === spec.questions[2].expression);
-      assert.equal(count(grid), add ? initialCount : spec.boundary);
+      const selected = [...source.querySelectorAll('.obj')].slice(-spec.distance).map(n => Number(n.dataset.id));
+      const right = [...choices.children].find(n => n.textContent === String(spec.distance));
+      right.click();
+      right.click();
+      await waitFor(() => choices.getAttribute('aria-label') === ('10 ' + (add ? '+' : '−') + ' ? = …'));
+      assert.equal(count(grid), 10);
+      assert.equal(count(source), spec.remainder);
+      assert.deepEqual(filledParts(0), [String(spec.distance), String(spec.distance)]);
+      assert.deepEqual(activeParts().map(n => [n.dataset.part, n.textContent]), [['1', '?'], ['1', '?']]);
       assert(!d.querySelector('.static-hold'), 'the next question clears the previous cancellation pair');
-      assert.equal(grid.querySelectorAll('.rowband[data-power-mark="ten"]').length, add ? spec.boundary / 10 : 1);
-      assert.equal(game.flightStarts.length - before, add || reduced ? 0 : 2);
-      pick(spec.questions[2].answer);
+      assert.equal(grid.querySelectorAll('.rowband.ten[data-power-mark="ten"]').length, 1);
+      assert.equal(game.flightStarts.length - before, reduced ? 0 : add ? 1 : 2);
+      pick(spec.remainder);
+      await waitFor(() => panel.dataset.stage === '2');
+      assert.deepEqual(filledParts(0), [String(spec.distance), String(spec.distance)]);
+      assert.deepEqual(filledParts(1), [String(spec.remainder), String(spec.remainder)]);
+      assert.equal(activeParts().length, 0);
+      assert.equal(count(grid), spec.answer);
+      assert.equal(count(source), 0);
+      assert.equal(grid.querySelectorAll('.rowband.ten').length, add ? 1 : 0);
+      assert.equal(panel.querySelector('.power-ten-result').textContent, String(spec.answer));
+      assert.equal(d.querySelector('#eq-q').textContent.replace(/\D/g, ''), String(spec.answer));
+      assert.deepEqual(game.answerFlights, reduced ? [] : [
+        ['0', String(spec.distance)], ['0', String(spec.distance)],
+        ['1', String(spec.remainder)], ['1', String(spec.remainder)]
+      ]);
       await waitFor(() => panel.hidden);
       const followUp = operands(d);
       assert(w.PowerOfTen.plan(op, ...followUp), 'the follow-up requires regrouping');

@@ -6,22 +6,11 @@
     var add = operation === 'addition';
     var base = add ? Math.max(a, b) : a;
     var operand = add ? Math.min(a, b) : b;
-    var distance = add ? 10 - base % 10 : base % 10;
-    var boundary = base + (add ? distance : -distance);
-    var remainder = operand - distance;
-    if (base % 10 === 0 || operand > 9 || remainder <= 0 ||
-        (add ? base < 10 || base + operand > 50 : base > 50 || base - operand < 10)) return null;
-    var tens = Math.floor(base / 10);
-    return {
-      distance: distance,
-      boundary: boundary,
-      remainder: remainder,
-      questions: [
-        { expression: base + (add ? ' + ? = ' : ' − ? = ') + boundary, answer: distance },
-        { expression: operand + ' − ' + distance + ' = ?', answer: remainder },
-        { expression: tens + (add ? ' + 1' : ' − 1') + ' = ? tens', answer: tens + (add ? 1 : -1) }
-      ]
-    };
+    if (!Number.isInteger(base) || !Number.isInteger(operand) || operand < 1 || operand >= 10 ||
+        (add ? base < 1 || base >= 10 || base + operand <= 10 : base <= 10 || base - operand >= 10 || base < operand)) return null;
+    var distance = add ? 10 - base : base - 10;
+    return { base: base, operand: operand, distance: distance,
+      remainder: operand - distance, answer: add ? base + operand : base - operand };
   }
 
   // The test URL controls only the reward draw. A qualifying win is still required.
@@ -52,7 +41,7 @@
     var candidates = [];
     var prevBase = add ? Math.max(previous.a, previous.b) : previous.a;
     var prevOperand = add ? Math.min(previous.a, previous.b) : previous.b;
-    for (var base = 10; base <= 50; base++) {
+    for (var base = add ? 2 : 11; base <= (add ? 9 : 18); base++) {
       for (var operand = 1; operand <= 9; operand++) {
         if (base === prevBase && operand === prevOperand) continue;
         if (plan(operation, base, operand)) candidates.push({ a: base, b: operand });
@@ -71,9 +60,21 @@
     var panel = doc.createElement('section');
     panel.className = 'power-ten';
     panel.hidden = true;
+    var sign = operation === 'addition' ? '+' : '−';
     panel.innerHTML = '<div class="power-ten-title"><h2>⚡ Power of Ten</h2><button type="button" data-power-exit aria-label="Exit Power of Ten">×</button></div>' +
-      '<output class="power-ten-question" aria-live="polite"></output><div class="power-ten-choices"></div>';
-    row.after(panel);
+      '<div class="power-ten-lesson">' +
+        '<div class="power-ten-split" role="group" aria-label="The operand split into two parts">' +
+          '<span class="power-ten-operand"></span><span class="power-ten-branches" aria-hidden="true"></span>' +
+          '<span class="power-ten-parts"><span data-part="0"></span><span class="power-ten-plus">+</span><span data-part="1"></span></span>' +
+        '</div>' +
+        '<div class="power-ten-equations">' +
+          '<div class="power-ten-bridge"><span class="power-ten-base"></span> ' + sign + ' <span data-part="0"></span> = <strong class="power-ten-anchor">10</strong></div>' +
+          '<div class="power-ten-remainder"><strong>10</strong> ' + sign + ' <span data-part="1"></span> = <span class="power-ten-result">…</span></div>' +
+        '</div>' +
+      '</div><div class="power-ten-choices" role="group"></div><span class="power-ten-status" role="status"></span>';
+    var rail = doc.querySelector('.quantity-equation-row');
+    (rail || row).after(panel);
+
 
     var invitation = doc.createElement('dialog');
     invitation.className = 'power-ten-invitation';
@@ -89,6 +90,7 @@
       if (invitation.close) invitation.close();
       else invitation.removeAttribute('open');
       chestParent.appendChild(hooks.chest);
+      doc.querySelectorAll('.chest-burst, .stars').forEach(function (burst) { burst.remove(); });
     }
 
     play.addEventListener('click', function () {
@@ -99,9 +101,12 @@
     invitation.querySelector('[data-power-dismiss]').addEventListener('click', hooks.exit);
     invitation.addEventListener('cancel', function (event) { event.preventDefault(); hooks.exit(); });
     panel.querySelector('[data-power-exit]').addEventListener('click', hooks.exit);
-    var expression = panel.querySelector('output');
+    var status = panel.querySelector('.power-ten-status');
+    var result = panel.querySelector('.power-ten-result');
+    var parts = [0, 1].map(function (part) { return panel.querySelectorAll('[data-part="' + part + '"]'); });
     var choices = panel.querySelector('.power-ten-choices');
     var challenge, stage, playing, observed, assisted, returnTimer;
+    var flights = [];
     var countedProblem, pendingReward, rewardRemaining;
     var rewardKey = storageKey + ':reward-remaining';
     var exitButton = panel.querySelector('[data-power-exit]');
@@ -111,10 +116,24 @@
       doc.querySelectorAll('.power-ten-slot').forEach(function (node) { node.remove(); });
     }
 
-    function question(q) {
-      expression.textContent = q.expression;
+    function drawPart(index, state, value) {
+      parts[index].forEach(function (part) {
+        part.dataset.state = state;
+        part.textContent = value;
+      });
+    }
+
+    function question() {
+      panel.dataset.stage = stage;
+      drawPart(stage, 'question', '?');
+      var answer = stage === 0 ? challenge.distance : challenge.remainder;
+      var expression = stage === 0
+        ? challenge.base + ' ' + sign + ' ? = 10'
+        : '10 ' + sign + ' ? = …';
+      choices.setAttribute('aria-label', expression);
+      status.textContent = expression;
       choices.replaceChildren();
-      var low = Math.max(0, q.answer - 1);
+      var low = Math.max(1, answer - 1);
       var offset = Math.floor(Math.random() * 3);
       [0, 1, 2].forEach(function (index) {
         var value = low + (index + offset) % 3;
@@ -122,44 +141,83 @@
         button.type = 'button';
         button.textContent = value;
         button.addEventListener('click', function () {
-          if (value !== q.answer) {
-            button.setAttribute('aria-label', value + ' · Try again');
+          if (playing || !button.isConnected) return;
+          if (value !== answer) {
+            status.textContent = 'Try again';
             button.dataset.retry = '';
             return;
           }
-          expression.textContent = q.expression.replace('?', value);
-          Array.from(choices.children).forEach(function (choice) { choice.disabled = true; });
-          advance(button);
+          advance(button, answer);
         });
         choices.appendChild(button);
       });
+      choices.firstElementChild.focus({ preventScroll: true });
     }
 
-    function displayQuestion() {
-      clearCues();
-      hooks.cues(challenge, stage);
-      question(challenge.questions[stage]);
+    function flyAnswer(button, targets, index) {
+      if (hooks.reducedMotion() || !button.animate) return Promise.resolve();
+      var source = button.getBoundingClientRect();
+      return Promise.all(Array.from(targets, function (target) {
+        var to = target.getBoundingClientRect();
+        var numeral = doc.createElement('span');
+        numeral.className = 'power-ten-answer-flight';
+        numeral.dataset.part = index;
+        numeral.textContent = button.textContent;
+        numeral.setAttribute('aria-hidden', 'true');
+        Object.assign(numeral.style, { left: to.left + 'px', top: to.top + 'px',
+          width: to.width + 'px', height: to.height + 'px' });
+        doc.body.appendChild(numeral);
+        var dx = (source.left + source.width / 2) - (to.left + to.width / 2);
+        var dy = (source.top + source.height / 2) - (to.top + to.height / 2);
+        var animation = numeral.animate([
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1.2)' },
+          { transform: 'translate(0,0)' }
+        ], { duration: 300, easing: 'cubic-bezier(.18,.66,.27,1)' });
+        flights.push(animation);
+        return animation.finished.catch(function () {}).then(function () { numeral.remove(); });
+      }));
     }
 
-    async function advance(button) {
+    async function advance(button, answer) {
       playing = true;
-      clearCues();
+      var lesson = challenge;
+      exitButton.disabled = true;
+      Array.from(choices.children).forEach(function (choice) { choice.disabled = true; });
       try {
-        if (operation === 'addition' && stage === 2 || operation === 'cancellation' && stage === 1) {
-          await hooks.move(button, challenge.distance);
+        await flyAnswer(button, parts[stage], stage);
+        flights = [];
+        if (challenge !== lesson) return;
+        drawPart(stage, 'filled', answer);
+        // Empty-slot paint sits above the board while asking. Let the
+        // existing animation own the visible landing slots once answered.
+        doc.querySelectorAll('.power-ten-slot').forEach(function (node) { node.remove(); });
+        var moved = await hooks.move(button, answer);
+        if (challenge !== lesson) return;
+        if (!moved) {
+          clearCues();
+          hooks.cues(challenge, stage);
+          question();
+          return;
         }
-        if (stage === 2) {
-          await hooks.move(button, challenge.remainder);
-          expression.textContent = hooks.answer() + ' ✓';
-          choices.replaceChildren();
-          returnTimer = root.setTimeout(hooks.complete, hooks.reducedMotion() ? 0 : 800);
+        stage++;
+        if (root.QuantityAnnotations) root.QuantityAnnotations.clear(doc);
+        clearCues();
+        hooks.cues(challenge, stage);
+        panel.dataset.stage = stage;
+        if (stage === 1) {
+          panel.dataset.stage = 'bridge';
+          status.textContent = '10';
+          if (!hooks.reducedMotion()) await new Promise(function (resolve) { root.setTimeout(resolve, 650); });
+          if (challenge === lesson) question();
         } else {
-          stage++;
-          displayQuestion();
-          choices.firstElementChild.focus();
+          panel.querySelector('h2').textContent = '⚡ Power of Ten ✓';
+          result.textContent = challenge.answer;
+          status.textContent = '10 ' + sign + ' ' + challenge.remainder + ' = ' + challenge.answer;
+          returnTimer = root.setTimeout(hooks.complete, 1800);
         }
       } finally {
         playing = false;
+        exitButton.disabled = false;
       }
     }
 
@@ -222,7 +280,7 @@
     return {
       sync: function (busy) {
         panel.hidden = !challenge;
-        exitButton.disabled = busy;
+        exitButton.disabled = busy || playing;
         row.hidden = !!challenge;
         doc.body.classList.toggle('power-ten-playing', !!challenge);
       },
@@ -234,18 +292,27 @@
       start: function (spec) {
         challenge = spec;
         stage = 0;
-        displayQuestion();
-        choices.firstElementChild.focus();
+        panel.hidden = false;
+        panel.querySelector('h2').textContent = '⚡ Power of Ten';
+        panel.querySelector('.power-ten-base').textContent = spec.base;
+        panel.querySelector('.power-ten-operand').textContent = spec.operand;
+        result.textContent = '…';
+        drawPart(1, 'future', '·');
+        hooks.cues(spec, stage);
+        question();
       },
       clear: function () {
+        if (challenge) doc.querySelectorAll('.stars').forEach(function (burst) { burst.remove(); });
         challenge = pendingReward = null;
         observed = assisted = false;
         closeInvitation();
         root.clearTimeout(returnTimer);
+        flights.forEach(function (animation) { animation.cancel(); });
+        flights = [];
         clearCues();
       },
       refresh: function () {
-        if (!challenge || playing || !choices.firstElementChild) return;
+        if (!challenge || playing) return;
         clearCues();
         hooks.cues(challenge, stage);
       },
