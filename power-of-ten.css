@@ -1,5 +1,5 @@
 .power-ten[hidden], .choice-row[hidden] { display: none; }
-.power-ten-playing :is(#new-mystery, #normal-mystery, #super-mystery, #celebrate-banner, #history) { display: none; }
+.power-ten-playing :is(#normal-mystery, #super-mystery, #history) { display: none; }
 
 .power-ten-invitation {
   position: fixed;
@@ -185,7 +185,9 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
 }
 .power-ten-choices [data-retry] { background: var(--power-soft); color: var(--power-accent); text-decoration: line-through; }
 .power-ten-choices button:disabled { opacity: .7; }
-.power-ten:is([data-stage="bridge"], [data-stage="2"]) .power-ten-choices { visibility: hidden; }
+.power-ten[data-stage="bridge"] .power-ten-choices,
+.power-ten[data-stage="2"] [data-power-exit] { visibility: hidden; }
+.power-ten[data-stage="2"] .power-ten-choices { display: none; }
 .power-ten-result { display: inline-block; min-width: 2ch; }
 
 [data-power-mark] { outline: 2px solid; outline-offset: -1px; border-radius: 5px; }

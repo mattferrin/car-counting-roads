@@ -105,7 +105,7 @@
     var result = panel.querySelector('.power-ten-result');
     var parts = [0, 1].map(function (part) { return panel.querySelectorAll('[data-part="' + part + '"]'); });
     var choices = panel.querySelector('.power-ten-choices');
-    var challenge, stage, playing, observed, assisted, returnTimer;
+    var challenge, stage, playing, observed, assisted;
     var flights = [];
     var countedProblem, pendingReward, rewardRemaining;
     var rewardKey = storageKey + ':reward-remaining';
@@ -213,7 +213,6 @@
           panel.querySelector('h2').textContent = '⚡ Power of Ten ✓';
           result.textContent = challenge.answer;
           status.textContent = '10 ' + sign + ' ' + challenge.remainder + ' = ' + challenge.answer;
-          returnTimer = root.setTimeout(hooks.complete, 1800);
         }
       } finally {
         playing = false;
@@ -306,7 +305,6 @@
         challenge = pendingReward = null;
         observed = assisted = false;
         closeInvitation();
-        root.clearTimeout(returnTimer);
         flights.forEach(function (animation) { animation.cancel(); });
         flights = [];
         clearCues();

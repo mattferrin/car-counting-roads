@@ -487,6 +487,7 @@ function assertHorizontalGrammar(stage) {
     ['cancellation', 44, 3, 'mermaids', false, 'complete'],
     ['addition', 34, 4, 'mermaids', true, 'complete'],
     ['cancellation', 44, 3, 'cars', true, 'dismiss'],
+    ['cancellation', 44, 3, 'cars', true, 'complete'],
     ['cancellation', 44, 3, 'mermaids', true, 'complete'],
     ['addition', 34, 4, 'cars', false, 'exit'],
     ['cancellation', 44, 3, 'cars', false, 'ordinary']
@@ -574,7 +575,22 @@ function assertHorizontalGrammar(stage) {
         ['0', String(spec.distance)], ['0', String(spec.distance)],
         ['1', String(spec.remainder)], ['1', String(spec.remainder)]
       ]);
-      await waitFor(() => panel.hidden);
+      const next = d.querySelector('#new-mystery');
+      assert.equal(d.body.dataset.phase, 'complete');
+      assert(d.querySelector('#celebrate-banner').classList.contains('show'));
+      assert(!next.hidden && !next.disabled && next.classList.contains('show'));
+      const completedBoard = [...grid.querySelectorAll('.obj')];
+      // Game timers are capped at 25 ms in this harness. Let any old
+      // automatic continuation run before checking the completed lesson.
+      await new Promise(resolve => setTimeout(resolve, 80));
+      assert(!panel.hidden);
+      assert.deepEqual(operands(d), start);
+      assert.deepEqual([...grid.querySelectorAll('.obj')], completedBoard);
+      assert.deepEqual(filledParts(0), [String(spec.distance), String(spec.distance)]);
+      assert.deepEqual(filledParts(1), [String(spec.remainder), String(spec.remainder)]);
+      assert.equal(panel.querySelector('.power-ten-result').textContent, String(spec.answer));
+      next.click();
+      assert(panel.hidden);
       const followUp = operands(d);
       assert(w.PowerOfTen.plan(op, ...followUp), 'the follow-up requires regrouping');
       assert(!sameProblem(add, start, followUp), 'the follow-up must be different');

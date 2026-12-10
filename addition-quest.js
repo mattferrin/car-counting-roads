@@ -3305,7 +3305,6 @@
         chest: superChestEl,
         reward: function () { openTreasureChest(); treasureSound(); },
         start: startPowerOfTen,
-        complete: finishPowerOfTen,
         reducedMotion: reducedMotion,
         exit: function () { if (!animating) newRandomProblem(); },
         move: async function (button, amount) {
@@ -3358,7 +3357,11 @@
         newProblem(parseInt(b.dataset.a, 10), parseInt(b.dataset.b, 10));
       });
     });
-    newMysteryBtn.addEventListener('click', function () { if (!animating && solved) newRandomProblem(); });
+    newMysteryBtn.addEventListener('click', function () {
+      if (animating || !solved) return;
+      if (powerChallenge) finishPowerOfTen();
+      else newRandomProblem();
+    });
     if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () { if (!animating && solved) startSuperMystery(); });
     if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () { if (!animating && solved) { chosenMode = 'normal'; newRandomProblem(); } });
     if (modeNormalBtn) modeNormalBtn.addEventListener('click', function () { chooseMode('normal'); });
