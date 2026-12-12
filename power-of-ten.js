@@ -2,14 +2,23 @@
 (function (root) {
   'use strict';
 
+  /* One crossing, any ten: the base's ones digit plus the operand
+   * passes the next ten (addition) or the operand takes the base
+   * below its round ten (subtraction). The anchor is that ten —
+   * 10 for 7 + 5 and 12 − 5, 30 for 27 + 8, 40 for 43 − 7 — so
+   * the two-question structure is identical at every tens digit. */
   function plan(operation, a, b) {
     var add = operation === 'addition';
     var base = add ? Math.max(a, b) : a;
     var operand = add ? Math.min(a, b) : b;
-    if (!Number.isInteger(base) || !Number.isInteger(operand) || operand < 1 || operand >= 10 ||
-        (add ? base < 1 || base >= 10 || base + operand <= 10 : base <= 10 || base - operand >= 10 || base < operand)) return null;
-    var distance = add ? 10 - base : base - 10;
-    return { base: base, operand: operand, distance: distance,
+    if (!Number.isInteger(base) || !Number.isInteger(operand) ||
+        operand < 2 || operand >= 10 || base < 2 || base % 10 === 0 ||
+        (!add && base <= 10)) return null;
+    var ones = base % 10;
+    var distance = add ? 10 - ones : ones;
+    if (operand <= distance) return null;
+    var anchor = add ? base + distance : base - distance;
+    return { base: base, operand: operand, distance: distance, anchor: anchor,
       remainder: operand - distance, answer: add ? base + operand : base - operand };
   }
 
@@ -59,17 +68,24 @@
     return { a: minimum, b: minimum };
   }
 
-  function freshProblem(operation, previous) {
+  /* Half the adventures cross the first ten, half a later ten
+   * (tens digit 1–4), so the move generalises instead of reading
+   * as a 7 + 5 trick. Callers pass allowNextTen=false for the
+   * youngest profile, which stays on the first ten. */
+  function freshProblem(operation, previous, allowNextTen) {
     var add = operation === 'addition';
-    var candidates = [];
     var prevBase = add ? Math.max(previous.a, previous.b) : previous.a;
     var prevOperand = add ? Math.min(previous.a, previous.b) : previous.b;
-    for (var base = add ? 2 : 11; base <= (add ? 9 : 18); base++) {
-      for (var operand = 1; operand <= 9; operand++) {
+    var tiers = [[], []];
+    for (var base = 2; base <= 49; base++) {
+      for (var operand = 2; operand <= 9; operand++) {
         if (base === prevBase && operand === prevOperand) continue;
-        if (plan(operation, base, operand)) candidates.push({ a: base, b: operand });
+        if (!plan(operation, base, operand)) continue;
+        tiers[base < (add ? 10 : 20) ? 0 : 1].push({ a: base, b: operand });
       }
     }
+    var candidates = allowNextTen === false || !tiers[1].length || Math.random() < 0.5
+      ? tiers[0] : tiers[1];
     var problem = candidates[Math.floor(Math.random() * candidates.length)];
     return add && Math.random() < 0.5 ? { a: problem.b, b: problem.a } : problem;
   }
@@ -92,7 +108,7 @@
         '</div>' +
         '<div class="power-ten-equations">' +
           '<div class="power-ten-bridge"><span class="power-ten-base"></span> ' + sign + ' <span data-part="0"></span> = <strong class="power-ten-anchor">10</strong></div>' +
-          '<div class="power-ten-remainder"><strong>10</strong> ' + sign + ' <span data-part="1"></span> = <span class="power-ten-result">…</span></div>' +
+          '<div class="power-ten-remainder"><strong class="power-ten-anchor-2">10</strong> ' + sign + ' <span data-part="1"></span> = <span class="power-ten-result">…</span></div>' +
         '</div>' +
       '</div><div class="power-ten-choices" role="group"></div><span class="power-ten-status" role="status"></span>';
     var rail = doc.querySelector('.quantity-equation-row');
@@ -129,7 +145,6 @@
     var parts = [0, 1].map(function (part) { return panel.querySelectorAll('[data-part="' + part + '"]'); });
     var choices = panel.querySelector('.power-ten-choices');
     var challenge, stage, playing, observed, assisted;
-    var flights = [];
     var countedProblem, pendingReward, rewardRemaining;
     var rewardKey = storageKey + ':reward-remaining';
     var exitButton = panel.querySelector('[data-power-exit]');
@@ -146,15 +161,26 @@
       });
     }
 
+    /* Two questions, framed on what the child can see, never on a
+     * consequence that has not happened yet: first the need (the
+     * empty spaces / the loose ones that reach the round ten),
+     * then — only after those cars have visibly moved — how many
+     * of the operand remain. Choices carry the same grouped-car
+     * badge as ordinary strategic choices (hooks.badge), so the
+     * adventure does not switch interaction models mid-game. */
     function question() {
       panel.dataset.stage = stage;
       drawPart(stage, 'question', '?');
       var answer = stage === 0 ? challenge.distance : challenge.remainder;
+      var add = operation === 'addition';
       var expression = stage === 0
-        ? challenge.base + ' ' + sign + ' ? = 10'
-        : '10 ' + sign + ' ? = …';
-      choices.setAttribute('aria-label', expression);
-      status.textContent = expression;
+        ? challenge.base + ' ' + sign + ' ? = ' + challenge.anchor
+        : challenge.anchor + ' ' + sign + ' ? = \u2026';
+      var prompt = stage === 0
+        ? (add ? 'How many spaces are empty?' : 'How many loose ones reach the round ten?')
+        : (add ? 'How many are still here?' : 'How many are still to take away?');
+      choices.setAttribute('aria-label', prompt + ' ' + expression);
+      status.textContent = prompt;
       choices.replaceChildren();
       var low = Math.max(1, answer - 1);
       var offset = Math.floor(Math.random() * 3);
@@ -162,12 +188,22 @@
         var value = low + (index + offset) % 3;
         var button = doc.createElement('button');
         button.type = 'button';
-        button.textContent = value;
+        button.dataset.value = value;
+        if (hooks.badge) button.innerHTML = hooks.badge(value);
+        else button.textContent = value;
+        button.setAttribute('aria-label', String(value));
         button.addEventListener('click', function () {
           if (playing || !button.isConnected) return;
           if (value !== answer) {
-            status.textContent = 'Try again';
+            // Soft and brief: a wiggle, and attention is pointed
+            // back at the need cues. No strikethrough, no lockout.
+            status.textContent = 'Try again \u2014 ' + prompt;
             button.dataset.retry = '';
+            panel.classList.add('power-ten-hint');
+            root.setTimeout(function () {
+              delete button.dataset.retry;
+              panel.classList.remove('power-ten-hint');
+            }, 650);
             return;
           }
           advance(button, answer);
@@ -177,42 +213,32 @@
       choices.firstElementChild.focus({ preventScroll: true });
     }
 
-    function flyAnswer(button, targets, index) {
-      if (hooks.reducedMotion() || !button.animate) return Promise.resolve();
-      var source = button.getBoundingClientRect();
-      return Promise.all(Array.from(targets, function (target) {
-        var to = target.getBoundingClientRect();
-        var numeral = doc.createElement('span');
-        numeral.className = 'power-ten-answer-flight';
-        numeral.dataset.part = index;
-        numeral.textContent = button.textContent;
-        numeral.setAttribute('aria-hidden', 'true');
-        Object.assign(numeral.style, { left: to.left + 'px', top: to.top + 'px',
-          width: to.width + 'px', height: to.height + 'px' });
-        doc.body.appendChild(numeral);
-        var dx = (source.left + source.width / 2) - (to.left + to.width / 2);
-        var dy = (source.top + source.height / 2) - (to.top + to.height / 2);
-        var animation = numeral.animate([
-          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1.2)' },
-          { transform: 'translate(0,0)' }
-        ], { duration: 300, easing: 'cubic-bezier(.18,.66,.27,1)' });
-        flights.push(animation);
-        return animation.finished.catch(function () {}).then(function () { numeral.remove(); });
-      }));
+    /* Identical quantities pulse together once the action has
+     * produced them: the filled bond/equation parts and the
+     * anchor they compose (stage 0) or the result (stage 1, the
+     * stronger final beat). Overlapping the existing move/bridge
+     * timing, so celebration never delays play. */
+    function syncPulse(final) {
+      var targets = Array.from(parts[final ? 1 : 0]);
+      targets.push(panel.querySelector(final ? '.power-ten-result' : '.power-ten-anchor'));
+      if (final) targets.push(panel.querySelector('.power-ten-anchor-2'));
+      targets.forEach(function (node) {
+        if (!node) return;
+        node.classList.remove('power-ten-sync', 'power-ten-sync-final');
+        void node.offsetWidth;
+        node.classList.add(final ? 'power-ten-sync-final' : 'power-ten-sync');
+      });
     }
 
     async function advance(button, answer) {
       playing = true;
       var lesson = challenge;
+      var answeredStage = stage;
       exitButton.disabled = true;
       Array.from(choices.children).forEach(function (choice) { choice.disabled = true; });
       try {
-        await flyAnswer(button, parts[stage], stage);
-        flights = [];
-        if (challenge !== lesson) return;
-        drawPart(stage, 'filled', answer);
-        // Empty-slot paint sits above the board while asking. Let the
-        // existing animation own the visible landing slots once answered.
+        // Action first: the tap separates and moves the actual
+        // cars. Symbols fill in afterwards, as the consequence.
         doc.querySelectorAll('.power-ten-slot').forEach(function (node) { node.remove(); });
         var moved = await hooks.move(button, answer);
         if (challenge !== lesson) return;
@@ -222,6 +248,8 @@
           question();
           return;
         }
+        drawPart(answeredStage, 'filled', answer);
+        syncPulse(answeredStage === 1);
         stage++;
         if (root.QuantityAnnotations && (stage < 2 || !hooks.keepFinalAnnotations)) root.QuantityAnnotations.clear(doc);
         clearCues();
@@ -229,13 +257,14 @@
         panel.dataset.stage = stage;
         if (stage === 1) {
           panel.dataset.stage = 'bridge';
-          status.textContent = '10';
+          status.textContent = String(challenge.anchor);
           if (!hooks.reducedMotion()) await new Promise(function (resolve) { root.setTimeout(resolve, 650); });
           if (challenge === lesson) question();
         } else {
-          panel.querySelector('h2').textContent = '⚡ Power of Ten ✓';
+          panel.querySelector('h2').textContent = '\u26a1 Power of Ten \u2713';
           result.textContent = challenge.answer;
-          status.textContent = '10 ' + sign + ' ' + challenge.remainder + ' = ' + challenge.answer;
+          syncPulse(true);
+          status.textContent = challenge.anchor + ' ' + sign + ' ' + challenge.remainder + ' = ' + challenge.answer;
         }
       } finally {
         playing = false;
@@ -318,6 +347,8 @@
         panel.querySelector('h2').textContent = '⚡ Power of Ten';
         panel.querySelector('.power-ten-base').textContent = spec.base;
         panel.querySelector('.power-ten-operand').textContent = spec.operand;
+        panel.querySelector('.power-ten-anchor').textContent = spec.anchor;
+        panel.querySelector('.power-ten-anchor-2').textContent = spec.anchor;
         result.textContent = '…';
         drawPart(1, 'future', '·');
         hooks.cues(spec, stage);
@@ -328,8 +359,6 @@
         challenge = pendingReward = null;
         observed = assisted = false;
         closeInvitation();
-        flights.forEach(function (animation) { animation.cancel(); });
-        flights = [];
         clearCues();
       },
       refresh: function () {

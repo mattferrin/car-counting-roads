@@ -3194,7 +3194,7 @@
   }
 
   function startPowerOfTen() {
-    var next = PowerOfTen.freshProblem('cancellation', solution);
+    var next = PowerOfTen.freshProblem('cancellation', solution, profileName !== 'aliya' && level !== 'easy');
     chosenMode = 'normal';
     newProblem(next.a, next.b, { powerChallenge: true });
     powerTen.start(PowerOfTen.plan('cancellation', next.a, next.b));
@@ -3207,20 +3207,23 @@
   }
 
   function finishPowerOfTen() {
-    var next = PowerOfTen.freshProblem('cancellation', solution);
+    var next = PowerOfTen.freshProblem('cancellation', solution, profileName !== 'aliya' && level !== 'easy');
     newProblem(next.a, next.b, { powerFollowUp: true });
   }
 
+  /* The subtraction mirror: stage 0 outlines the loose ones
+   * whose removal lands on the round ten, with the whole operand
+   * outlined as one group; stage 1 celebrates that ten and marks
+   * the still-to-take remainder purple where it sits, before the
+   * ten opens for it. Works at any tens digit (43 \u2212 7 lands
+   * on 40 exactly as 12 \u2212 5 lands on 10). */
   function powerOfTenCues(spec, stage) {
     if (stage === 0) {
-      powerTen.mark($all('.obj', leftGrid).filter(function (node) {
-        return Number(node.dataset.y) === 1;
-      }), 'reach');
-    } else {
-      if (stage === 1) {
-        powerTen.mark($all('.rowband.ten', leftGrid), 'ten');
-        powerTen.mark($all('.obj', rightGrid), 'remainder');
-      }
+      powerTen.mark($all('.obj', leftGrid).slice(-spec.distance), 'reach');
+      powerTen.mark($all('.obj', rightGrid), 'operand');
+    } else if (stage === 1) {
+      powerTen.mark($all('.rowband.ten', leftGrid), 'ten');
+      powerTen.mark($all('.obj', rightGrid), 'remainder');
     }
   }
 
@@ -3368,6 +3371,7 @@
           await onChoice(button, { powerAmount: amount });
           return stepIndex === priorStep + 1;
         },
+        badge: badgeHtml,
         cues: powerOfTenCues
       }, 'power-ten:cancellation:' + scope);
     }

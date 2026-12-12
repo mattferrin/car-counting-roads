@@ -3197,7 +3197,7 @@
   }
 
   function startPowerOfTen() {
-    var next = PowerOfTen.freshProblem('addition', solution);
+    var next = PowerOfTen.freshProblem('addition', solution, profileName !== 'aliya' && level !== 'easy');
     chosenMode = 'normal';
     newProblem(next.a, next.b, { powerChallenge: true });
     renderEquation();
@@ -3207,19 +3207,33 @@
   }
 
   function finishPowerOfTen() {
-    var next = PowerOfTen.freshProblem('addition', solution);
+    var next = PowerOfTen.freshProblem('addition', solution, profileName !== 'aliya' && level !== 'easy');
     newProblem(next.a, next.b, { powerFollowUp: true });
   }
 
+  /* Need first, identity throughout: stage 0 shows the empty
+   * spaces in the destination ones row with the whole operand
+   * outlined as one group (not pre-split); after the bridging
+   * cars land, they keep the gold reach outline inside the
+   * completed ten while the remainder stays put, purple, in the
+   * source. Stage 2 marks both parts where they ended up. */
   function powerOfTenCues(spec, stage) {
     var destination = solution.destSide === 'left' ? leftGrid : rightGrid;
     var source = solution.sourceSide === 'left' ? leftGrid : rightGrid;
     if (stage === 0) {
       var y = AdditionLayout.plan(solution, stepIndex).rows - 1;
-      powerTen.slots(destination, geometryFor(destination), y, spec.base, 10);
+      powerTen.slots(destination, geometryFor(destination), y, spec.base % 10, 10);
+      powerTen.mark($all('.obj', source), 'operand');
     } else {
       powerTen.mark($all('.rowband.ten', destination), 'ten');
-      if (stage === 1) powerTen.mark($all('.obj', source), 'remainder');
+      var landed = $all('.obj', destination);
+      if (stage === 1) {
+        powerTen.mark(landed.slice(-spec.distance), 'reach');
+        powerTen.mark($all('.obj', source), 'remainder');
+      } else {
+        powerTen.mark(landed.slice(-spec.operand, -spec.remainder), 'reach');
+        powerTen.mark(landed.slice(-spec.remainder), 'remainder');
+      }
     }
   }
 
@@ -3356,6 +3370,7 @@
           await onChoice(button, { powerAmount: amount });
           return stepIndex === priorStep + 1;
         },
+        badge: badgeHtml,
         cues: powerOfTenCues
       }, 'power-ten:addition:' + scope);
     }

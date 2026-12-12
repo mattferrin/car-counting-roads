@@ -183,7 +183,6 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
   min-width: 58px;
   min-height: 46px;
 }
-.power-ten-choices [data-retry] { background: var(--power-soft); color: var(--power-accent); text-decoration: line-through; }
 .power-ten-choices button:disabled { opacity: .7; }
 .power-ten[data-stage="bridge"] .power-ten-choices,
 .power-ten[data-stage="2"] [data-power-exit] { visibility: hidden; }
@@ -227,5 +226,50 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
   @keyframes need-slot-pulse {
     0%, 100% { background: #ffedc6c9; }
     50% { background: #ffd98acc; }
+  }
+}
+
+/* Need-first Power of Ten: grouped-car choices (the ordinary
+ * strategic badge), one relationship in focus, identity marks,
+ * soft wrong-answer feedback, and sync-pulse celebration. */
+.power-ten-choices button {
+  display: grid;
+  place-items: center;
+  min-width: 72px;
+  min-height: 64px;
+  padding: 4px 6px;
+}
+.power-ten-choices .choice-num { font-size: 24px; line-height: 1; }
+.power-ten[data-stage="0"] .power-ten-remainder { opacity: .45; }
+.power-ten[data-stage="1"] .power-ten-bridge,
+.power-ten[data-stage="bridge"] .power-ten-remainder { opacity: .6; }
+[data-power-mark="operand"] { outline-color: #695478; outline-style: dashed; }
+.power-ten-choices [data-retry] {
+  background: var(--power-soft);
+  color: var(--power-accent);
+  text-decoration: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .power-ten-choices [data-retry] { animation: power-ten-wiggle .45s ease-in-out; }
+  @keyframes power-ten-wiggle {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-3px); }
+    75% { transform: translateX(3px); }
+  }
+  .power-ten-hint ~ * .power-ten-slot,
+  body:has(.power-ten-hint) .power-ten-slot { animation: need-slot-pulse .65s ease-in-out 2; }
+  body:has(.power-ten-hint) [data-power-mark="reach"] {
+    box-shadow: 0 0 0 3px #ffedc6, 0 0 14px #e8a33d;
+  }
+  .power-ten-sync { animation: power-ten-sync .7s ease-in-out; }
+  .power-ten-sync-final { animation: power-ten-sync-final .9s ease-in-out; }
+  @keyframes power-ten-sync {
+    0%, 100% { transform: scale(1); }
+    40% { transform: scale(1.18); }
+  }
+  @keyframes power-ten-sync-final {
+    0%, 100% { transform: scale(1); }
+    35% { transform: scale(1.32); }
+    65% { transform: scale(1.12); }
   }
 }

@@ -462,19 +462,41 @@ function assertHorizontalGrammar(stage) {
     try {
       const { plan } = game.w.PowerOfTen;
       for (const operation of ['addition', 'cancellation']) {
-        for (let a = 0; a <= 22; a++) {
-          for (let b = 0; b <= 22; b++) {
+        for (let a = 0; a <= 60; a++) {
+          for (let b = 0; b <= 60; b++) {
             const actual = plan(operation, a, b);
             const add = operation === 'addition';
-            const crosses = add ? a < 10 && b < 10 && a + b > 10 : a > 10 && b > 0 && b < 10 && a - b < 10;
+            const base = add ? Math.max(a, b) : a;
+            const operand = add ? Math.min(a, b) : b;
+            const crosses = operand >= 2 && operand < 10 && base >= 2 && base % 10 !== 0 && (add || base > 10) &&
+              operand > (add ? 10 - base % 10 : base % 10);
             assert.equal(!!actual, crosses, `${operation}: ${a}, ${b}`);
             if (!actual) continue;
             assert.equal(actual.operand, actual.distance + actual.remainder);
-            assert.equal(actual.base + (add ? actual.distance : -actual.distance), 10);
-            assert.equal(10 + (add ? actual.remainder : -actual.remainder), actual.answer);
+            assert.equal(actual.anchor % 10, 0);
+            assert.equal(actual.base + (add ? actual.distance : -actual.distance), actual.anchor);
+            assert.equal(actual.anchor + (add ? actual.remainder : -actual.remainder), actual.answer);
           }
         }
       }
+      // Next-ten examples and the youngest-profile restriction.
+      assert.deepEqual(JSON.parse(JSON.stringify(plan('addition', 27, 8))),
+        { base: 27, operand: 8, distance: 3, anchor: 30, remainder: 5, answer: 35 });
+      assert.deepEqual(JSON.parse(JSON.stringify(plan('cancellation', 43, 7))),
+        { base: 43, operand: 7, distance: 3, anchor: 40, remainder: 4, answer: 36 });
+      const { freshProblem } = game.w.PowerOfTen;
+      for (let i = 0; i < 60; i++) {
+        const first = freshProblem('addition', { a: 7, b: 5 }, false);
+        assert(Math.max(first.a, first.b) < 10, 'first-ten only when next ten disallowed');
+        const firstSub = freshProblem('cancellation', { a: 12, b: 5 }, false);
+        assert(firstSub.a < 20, 'subtraction first-ten only when disallowed');
+      }
+      let sawNext = false, sawFirst = false;
+      for (let i = 0; i < 200 && !(sawNext && sawFirst); i++) {
+        const p = freshProblem('addition', { a: 7, b: 5 }, true);
+        if (Math.max(p.a, p.b) >= 10) sawNext = true; else sawFirst = true;
+      }
+      assert(sawNext && sawFirst, 'fresh problems mix first and next ten');
     } finally { game.close(); }
   }
 
@@ -498,7 +520,7 @@ function assertHorizontalGrammar(stage) {
     const activeParts = () => [...panel.querySelectorAll('[data-state="question"]')];
     const filledParts = index => [...panel.querySelectorAll(`[data-part="${index}"][data-state="filled"]`)].map(n => n.textContent);
     const choices = panel.querySelector('.power-ten-choices');
-    const pick = value => [...d.querySelectorAll('.power-ten-choices button')].find(n => n.textContent === String(value)).click();
+    const pick = value => [...d.querySelectorAll('.power-ten-choices button')].find(n => n.dataset.value === String(value)).click();
     try {
       assert(panel.hidden && !modal.open && !d.querySelector('.power-ten-entry'));
       assert(!d.querySelector('#choice-row').hidden);
@@ -526,12 +548,20 @@ function assertHorizontalGrammar(stage) {
       const spec = w.PowerOfTen.plan(op, ...start);
       assert(spec);
       const dest = !add || start[0] >= start[1] ? '#left-grid' : '#right-grid';
-      assert(add ? Math.max(...start) < 10 && spec.answer > 10 : spec.base > 10 && spec.answer < 10);
+      assert(spec.anchor % 10 === 0 && spec.remainder >= 1);
       assert(d.querySelector('.quantity-equation-row').nextElementSibling === panel);
       const grid = d.querySelector(dest);
       const source = d.querySelector(dest === '#left-grid' ? '#right-grid' : '#left-grid');
       assert(!modal.open && !panel.hidden && d.querySelector('#choice-row').hidden);
-      assert.equal(choices.getAttribute('aria-label'), spec.base + (add ? ' + ? = 10' : ' − ? = 10'));
+      assert.equal(choices.getAttribute('aria-label'),
+        (add ? 'How many spaces are empty? ' : 'How many loose ones reach the round ten? ') +
+        spec.base + (add ? ' + ? = ' : ' − ? = ') + spec.anchor);
+      for (const btn of choices.children) {
+        assert(btn.querySelector('.choice-badge'), 'choices carry grouped-car badges');
+        assert.equal(btn.querySelectorAll('.badge-row svg').length, Number(btn.dataset.value));
+      }
+      assert.equal(source.querySelectorAll('.obj[data-power-mark="operand"]').length, spec.operand,
+        'whole operand outlined as one group, not pre-split');
       assert.deepEqual(activeParts().map(n => [n.dataset.part, n.textContent]), [['0', '?'], ['0', '?']]);
       assert.equal(panel.querySelector('.power-ten-operand').textContent, String(spec.operand));
       assert.equal(grid.querySelectorAll(add ? '.power-ten-slot' : '.obj[data-power-mark="reach"]').length, spec.distance);
@@ -543,19 +573,27 @@ function assertHorizontalGrammar(stage) {
       }
       const before = game.flightStarts.length;
       pick(spec.distance + 1);
+      assert(panel.classList.contains('power-ten-hint'), 'wrong answer points back at the need cues');
+      assert(choices.querySelector('[data-retry]'), 'wrong answer feedback is soft and brief');
       assert(activeParts().every(n => n.dataset.part === '0'));
       assert.equal(game.flightStarts.length, before);
       const selected = [...source.querySelectorAll('.obj')].slice(-spec.distance).map(n => Number(n.dataset.id));
-      const right = [...choices.children].find(n => n.textContent === String(spec.distance));
+      const right = [...choices.children].find(n => n.dataset.value === String(spec.distance));
       right.click();
       right.click();
-      await waitFor(() => choices.getAttribute('aria-label') === ('10 ' + (add ? '+' : '−') + ' ? = …'));
-      assert.equal(count(grid), 10);
+      await waitFor(() => choices.getAttribute('aria-label') ===
+        (add ? 'How many are still here? ' : 'How many are still to take away? ') +
+        spec.anchor + ' ' + (add ? '+' : '−') + ' ? = …');
+      assert.equal(count(grid), spec.anchor);
       assert.equal(count(source), spec.remainder);
       assert.deepEqual(filledParts(0), [String(spec.distance), String(spec.distance)]);
       assert.deepEqual(activeParts().map(n => [n.dataset.part, n.textContent]), [['1', '?'], ['1', '?']]);
       assert(!d.querySelector('.static-hold'), 'the next question clears the previous cancellation pair');
-      assert.equal(grid.querySelectorAll('.rowband.ten[data-power-mark="ten"]').length, 1);
+      assert.equal(grid.querySelectorAll('.rowband.ten[data-power-mark="ten"]').length, spec.anchor / 10);
+      assert.equal(source.querySelectorAll('.obj[data-power-mark="remainder"]').length, spec.remainder,
+        'remainder marked where it sits after the action');
+      if (add) assert.equal(grid.querySelectorAll('.obj[data-power-mark="reach"]').length, spec.distance,
+        'bridging cars keep gold identity inside the completed ten');
       assert.equal(game.flightStarts.length - before, reduced ? 0 : add ? 1 : 2);
       pick(spec.remainder);
       await waitFor(() => panel.dataset.stage === '2');
@@ -564,21 +602,20 @@ function assertHorizontalGrammar(stage) {
       assert.equal(activeParts().length, 0);
       assert.equal(count(grid), spec.answer);
       assert.equal(count(source), 0);
-      assert.equal(grid.querySelectorAll('.rowband.ten').length, add ? 1 : 0);
+      assert.equal(grid.querySelectorAll('.rowband.ten').length, Math.floor(spec.answer / 10));
       if (!add) {
         const cancelled = [...d.querySelectorAll('#left-cancelled .obj')];
         assert.equal(cancelled.length, spec.operand);
         assert.equal(d.querySelectorAll('#right-cancelled .obj').length, spec.operand);
         const final = game.observations.at(-1);
-        assert.deepEqual(final.labels, [10, spec.answer, spec.remainder]);
+        assert.deepEqual(final.labels, [10, spec.answer % 10, spec.remainder]);
         assertRetainedRelationship(game, final);
       }
       assert.equal(panel.querySelector('.power-ten-result').textContent, String(spec.answer));
       assert.equal(d.querySelector('#eq-q').textContent.replace(/\D/g, ''), String(spec.answer));
-      assert.deepEqual(game.answerFlights, reduced ? [] : [
-        ['0', String(spec.distance)], ['0', String(spec.distance)],
-        ['1', String(spec.remainder)], ['1', String(spec.remainder)]
-      ]);
+      assert.deepEqual(game.answerFlights, [], 'no numeral flight before the cars move');
+      assert(panel.querySelector('.power-ten-result').classList.contains('power-ten-sync-final'),
+        'final result sync-pulses after the action');
       const next = d.querySelector('#new-mystery');
       assert.equal(d.body.dataset.phase, 'complete');
       assert(d.querySelector('#celebrate-banner').classList.contains('show'));
