@@ -562,7 +562,9 @@ function assertHorizontalGrammar(stage) {
       assert(d.querySelectorAll('.power-ten-groupbox').length >= 2, 'establish outlines both groups');
       await waitFor(() => panel.dataset.beat === 'question1');
       assert.equal(panel.dataset.disclose, 'bridge');
-      assert(d.querySelectorAll('.power-ten-line').length >= 2, 'question lines tie need to ? tile');
+      assert(d.querySelectorAll('.power-ten-line').length >= 1, 'question line ties need to ? tile');
+      assert.equal(d.querySelector('#progress-status').textContent, '', 'ordinary status silent during Power');
+      assert.equal(d.querySelector('#captions').textContent, '', 'ordinary captions silent during Power');
       assert.equal(choices.getAttribute('aria-label'),
         (add ? 'How many spaces need filling? ' : 'How many loose ones reach the round ten? ') +
         spec.base + (add ? ' + ? = ' : ' − ? = ') + spec.anchor);
@@ -592,8 +594,15 @@ function assertHorizontalGrammar(stage) {
       right.click();
       right.click();
       await waitFor(() => choices.getAttribute('aria-label') ===
-        (add ? 'How many gold cars are left? ' : 'How many are still to take away? ') +
+        (add ? 'How many ' + (theme === 'mermaids'
+          ? (start[0] >= start[1] ? 'pink' : 'teal') + ' mermaids'
+          : (start[0] >= start[1] ? 'gold' : 'blue') + ' cars') + ' are left? '
+          : 'How many are still to take away? ') +
         spec.anchor + ' ' + (add ? '+' : '−') + ' ? = …');
+      assert(!d.querySelector('#celebrate-banner').classList.contains('show'),
+        'ordinary celebration does not pre-reveal during Power');
+      assert.equal(d.querySelector('#captions').textContent, '',
+        'counting narration does not answer the pending question');
       assert.equal(count(grid), spec.anchor);
       assert.equal(count(source), spec.remainder);
       assert.deepEqual(filledParts(0), [String(spec.distance), String(spec.distance)]);
@@ -617,9 +626,10 @@ function assertHorizontalGrammar(stage) {
         const cancelled = [...d.querySelectorAll('#left-cancelled .obj')];
         assert.equal(cancelled.length, spec.operand);
         assert.equal(d.querySelectorAll('#right-cancelled .obj').length, spec.operand);
-        const final = game.observations.at(-1);
-        assert.deepEqual(final.labels, [10, spec.answer % 10, spec.remainder]);
-        assertRetainedRelationship(game, final);
+        // Ordinary quantity annotations stay out of Power: the
+        // panel bond/equations carry the relationships there.
+        assert(!d.querySelector('.quantity-annotations'),
+          'no ordinary annotation labels during Power');
       }
       assert.equal(panel.querySelector('.power-ten-result').textContent, String(spec.answer));
       assert.equal(d.querySelector('#eq-q').textContent.replace(/\D/g, ''), String(spec.answer));

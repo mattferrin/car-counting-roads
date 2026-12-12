@@ -249,6 +249,7 @@
   function paintStatus() {
     var status = $('#progress-status');
     if (!status) return;
+    if (powerTen && powerTen.active()) { status.textContent = ''; return; }
     status.textContent = !clipsReady && soundOn ? 'Getting the voices ready…' :
       phase === 'narrating' ? (audioProven ? 'Listen to the count…' : 'Counting out loud — if you can\'t hear it, check the device volume.') :
       phase === 'moving' ? 'Watch them move together…' : phase === 'celebrating' ? 'You found the answer!' : '';
@@ -2153,7 +2154,7 @@
       var picked = { left: pickedNodes(leftGrid, amount), right: pickedNodes(rightGrid, amount) };
       var reduced = P === MOVE_PHASES.reduced;
       var powerBorrow = powerAmount && stepIndex === 1;
-      var event = !superHidden && quantities && window.QuestGrouping &&
+      var event = !superHidden && !powerAmount && quantities && window.QuestGrouping &&
         QuestGrouping.cancellationBond(solution, stepIndex, 'left', true);
       if (event) {
         annotation = quantities.move(event, leftGrid, null, null, { membershipLanes: true });
@@ -2195,7 +2196,7 @@
       var seam = meetingPoint();
       var cx = seam.left + seam.width / 2, cy = seam.top + seam.height / 2;
       if (!reduced) {
-        ring = showDestRing({ left: cx - 20, top: cy - 20, width: 40, height: 40 });
+        ring = powerAmount ? null : showDestRing({ left: cx - 20, top: cy - 20, width: 40, height: 40 });
         // While a place is opening, hold both operands on the same
         // arithmetic beat. A rolling zero beside the old caption
         // made the lower operand disappear before the pairs met.
@@ -2241,7 +2242,10 @@
       if (E.isSolved(st)) {
         solved = true;
         setPhase('celebrating');
-        await celebrate();
+        if (!powerAmount) await celebrate();
+      } else if (powerAmount) {
+        setPhase('narrating');
+        setCaption([]);
       } else {
         setPhase('narrating');
         // Regrouping changes two digits; name the full value in that case.
@@ -2316,7 +2320,8 @@
     celebrateBanner.appendChild(stage);
   }
 
-  async function celebrate() {
+  async function celebrate(opts) {
+    var powerQuiet = !!(opts && opts.power);
     renderEquation();
     leftSide.classList.add('done');
     // Start with what stayed, then carry its value to the equation
@@ -2339,6 +2344,7 @@
     cheerEl.hidden = false;
 
     // The surviving number flies from its panel into the "?" spot.
+    if (!powerQuiet) {
     var from = leftNum.getBoundingClientRect();
     var to = eqQ.getBoundingClientRect();
     var flyer = el('div', 'answer-flyer');
@@ -2366,15 +2372,20 @@
           prediction && prediction.super ? TREASURE_CHARS : undefined);
       }
     }
+    } else {
+      renderEquation();
+      revealHistoryBottomUp();
+      starBurst(26);
+    }
     hideGuessCheer(); // the instant cheer hands over to the final banner
     hideTreasureChest(true); // the chest hands over too — it never outlives the finish, whatever the timers did
     var zeroOnesVoice;
-    if (!silentAuto) {
+    if (!silentAuto && !powerQuiet) {
       await speakAnswer(answer);
       // The spoken answer alone never names zero ones on a round ten.
       if (answer !== 0 && answer % 10 === 0) zeroOnesVoice = speakLine(E.tensAndZeroOnes(answer) + '.', 'girl');
     }
-    var adventure = powerTen && powerTen.queueReward(solution, powerFollowUp);
+    var adventure = !powerQuiet && powerTen && powerTen.queueReward(solution, powerFollowUp);
     if (adventure && zeroOnesVoice) await zeroOnesVoice;
     if (!adventure) {
       cheerSound();
@@ -2390,7 +2401,7 @@
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
-    if (celebrateBanner && !adventure && !powerChallenge && !(prediction && prediction.super)) {
+    if (celebrateBanner && !adventure && !powerChallenge && !powerQuiet && !(prediction && prediction.super)) {
       showDiscovery(nextDiscovery());
     }
     // The banner offers the OTHER mode as the switch: New Mystery keeps
@@ -3378,6 +3389,11 @@
           return stepIndex === priorStep + 1;
         },
         badge: badgeHtml,
+        things: function () {
+          var T = THEMES[theme];
+          return { things: T.things, color: T.rightColor };
+        },
+        finished: function () { celebrate({ power: true }); },
         cues: powerOfTenCues,
         soundOn: function () { return soundOn; },
         anchors: function (spec) {

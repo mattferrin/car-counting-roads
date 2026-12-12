@@ -239,6 +239,7 @@
 
     /* ---- geometry: lines and group boxes ---- */
     function rectOf(target) {
+      if (target && target.rect) return target.rect;
       var els = Array.isArray(target) ? target.filter(Boolean) : (target ? [target] : []);
       if (!els.length) return null;
       var rects = els.map(function (el) { return el.getBoundingClientRect(); })
@@ -250,32 +251,113 @@
       var bottom = Math.max.apply(null, rects.map(function (r) { return r.bottom; }));
       return { left: left, top: top, right: right, bottom: bottom, width: right - left, height: bottom - top };
     }
+    /* The visible glyphs, not the block box: the anchor "10" is a
+     * full-width block, and a line ending at its box edge never
+     * visibly reaches the numeral. */
+    function textRect(el) {
+      if (!el || !el.firstChild) return rectOf(el);
+      try {
+        var range = doc.createRange();
+        range.selectNodeContents(el);
+        var r = range.getBoundingClientRect();
+        if (r.width || r.height) return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+      } catch (e) {}
+      return rectOf(el);
+    }
+    function expand(r, by) {
+      return { left: r.left - by, top: r.top - by, right: r.right + by, bottom: r.bottom + by,
+        width: r.width + by * 2, height: r.height + by * 2 };
+    }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    /* Routed connector lines. Endpoints sit on entity EDGES (dots
+     * offset outside the glyph/tile so numerals stay readable), and
+     * the long runs travel in the page-margin channels and the gaps
+     * between cards — never across the panel heading or caption.
+     * Kinds:
+     *  eq-to-group    top equation numeral -> car group, via margin
+     *  group-to-tile  car group -> panel tile, via margin + approach
+     *  group-to-group facing edges (separation / transfer trail) */
+    function routePoints(spec, lane) {
+      var panelR = panel.getBoundingClientRect();
+      var vw = root.innerWidth || panelR.right + 12;
+      var marginL = 6 + lane * 7, marginR = vw - 6 - lane * 7;
+      if (spec.kind === 'eq-to-group') {
+        var eq = textRect(spec.from), grp = expand(rectOf(spec.to), 6);
+        if (!eq || !grp) return null;
+        var leftSide = spec.channel ? spec.channel === 'left'
+          : grp.left + grp.width / 2 < vw / 2;
+        var chX = leftSide ? marginL : marginR;
+        /* Out the bottom of the numeral, along the clear strip
+         * below the equation (above the pills), then down the
+         * margin — never across the = or the answer box. */
+        var eqCx = eq.left + eq.width / 2;
+        var stripY = eq.bottom + 18 + lane * 6;
+        var end = [leftSide ? grp.left - 2 : grp.right + 2, grp.top + grp.height / 2];
+        return [[eqCx, eq.bottom + 3], [eqCx, stripY], [chX, stripY], [chX, end[1]], end];
+      }
+      if (spec.kind === 'group-to-tile') {
+        var g = expand(rectOf(spec.from), 6);
+        var tile = spec.tileText ? textRect(spec.to) : rectOf(spec.to);
+        if (!g || !tile) return null;
+        var gLeft = spec.approach === 'side'
+          ? tile.left + tile.width / 2 < panelR.left + panelR.width / 2
+          : g.left + g.width / 2 < vw / 2;
+        var chanX = gLeft ? marginL : marginR;
+        var gapY = panelR.top - 8 - lane * 6;
+        var startX = clamp(chanX, g.left + 8, g.right - 8);
+        var pts = [[startX, g.bottom + 2], [startX, gapY], [chanX, gapY]];
+        var tcx = tile.left + tile.width / 2, tcy = tile.top + tile.height / 2;
+        if (spec.approach === 'top') {
+          var capR = caption.getBoundingClientRect();
+          var appY = Math.max(capR.bottom + 4, tile.top - 16) + lane * 6;
+          pts.push([chanX, appY], [tcx, appY], [tcx, tile.top - 3]);
+        } else if (spec.approach === 'side') {
+          var edgeX = gLeft ? tile.left - 4 : tile.right + 4;
+          pts.push([chanX, tcy], [edgeX, tcy]);
+        } else { /* bottom: horizontal run in the lesson's lower gap */
+          var appY2 = tile.bottom + 9 + lane * 7;
+          pts.push([chanX, appY2], [tcx, appY2], [tcx, tile.bottom + 3]);
+        }
+        return pts;
+      }
+      /* group-to-group */
+      var a = expand(rectOf(spec.from), 6), b = expand(rectOf(spec.to), 6);
+      if (!a || !b) return null;
+      var acx = a.left + a.width / 2, acy = a.top + a.height / 2;
+      var bcx = b.left + b.width / 2, bcy = b.top + b.height / 2;
+      if (Math.abs(bcy - acy) > Math.max(a.height, b.height) + 24) {
+        var midY = (a.bottom + b.top) / 2 + lane * 6;
+        return [[acx, a.bottom + 2], [acx, midY], [bcx, midY], [bcx, b.top - 2]];
+      }
+      var aEdge = bcx >= acx ? a.right + 2 : a.left - 2;
+      var bEdge = bcx >= acx ? b.left - 2 : b.right + 2;
+      var y = acy + lane * 7;
+      return [[aEdge, y], [(aEdge + bEdge) / 2, y], [(aEdge + bEdge) / 2, bcy], [bEdge, bcy]];
+    }
     function drawLines(specs) {
       lineSpecs = specs || [];
       while (svg.firstChild) svg.removeChild(svg.firstChild);
       svg.setAttribute('viewBox', '0 0 ' + root.innerWidth + ' ' + root.innerHeight);
+      var lanes = {};
       lineSpecs.forEach(function (spec) {
-        var a = rectOf(spec.from), b = rectOf(spec.to);
-        if (!a || !b) return;
-        var x1 = a.left + a.width / 2, y1 = a.top + a.height / 2;
-        var x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
-        var d;
-        if (Math.abs(y2 - y1) >= Math.abs(x2 - x1)) {
-          var midY = (y1 + y2) / 2;
-          d = 'M' + x1 + ' ' + y1 + ' L' + x1 + ' ' + midY + ' L' + x2 + ' ' + midY + ' L' + x2 + ' ' + y2;
-        } else {
-          var midX = (x1 + x2) / 2;
-          d = 'M' + x1 + ' ' + y1 + ' L' + midX + ' ' + y1 + ' L' + midX + ' ' + y2 + ' L' + x2 + ' ' + y2;
-        }
+        var laneKey = spec.kind || 'group-to-group';
+        var lane = lanes[laneKey] = (lanes[laneKey] || 0) + 1;
+        lane -= 1;
+        var pts = routePoints(spec, lane);
+        if (!pts) return;
+        var d = pts.map(function (pt, i) {
+          return (i ? 'L' : 'M') + Math.round(pt[0] * 10) / 10 + ' ' + Math.round(pt[1] * 10) / 10;
+        }).join(' ');
         var path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
         path.setAttribute('d', d);
         path.setAttribute('class', 'power-ten-line' + (spec.dashed ? ' dashed' : ''));
         path.setAttribute('stroke', spec.color || COLORS.base);
         path.setAttribute('pathLength', '100');
         svg.appendChild(path);
-        [ [x1, y1], [x2, y2] ].forEach(function (pt) {
+        [pts[0], pts[pts.length - 1]].forEach(function (pt) {
           var dot = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
-          dot.setAttribute('cx', pt[0]); dot.setAttribute('cy', pt[1]); dot.setAttribute('r', '4');
+          dot.setAttribute('cx', pt[0]); dot.setAttribute('cy', pt[1]); dot.setAttribute('r', '3');
           dot.setAttribute('fill', spec.color || COLORS.base);
           dot.setAttribute('class', 'power-ten-line-dot');
           svg.appendChild(dot);
@@ -350,9 +432,13 @@
       var expression = stage === 0
         ? challenge.base + ' ' + sign + ' ? = ' + challenge.anchor
         : challenge.anchor + ' ' + sign + ' ? = \u2026';
+      var themeInfo = hooks.things ? hooks.things() : null;
+      var leftPrompt = themeInfo
+        ? 'How many ' + themeInfo.color.toLowerCase() + ' ' + themeInfo.things + ' are left?'
+        : 'How many are left?';
       var prompt = stage === 0
         ? (add ? 'How many spaces need filling?' : 'How many loose ones reach the round ten?')
-        : (add ? 'How many gold cars are left?' : 'How many are still to take away?');
+        : (add ? leftPrompt : 'How many are still to take away?');
       if (!add && stage === 0) prompt = 'How many loose ones reach the round ten?';
       beat(stage === 0 ? 'question1' : 'question2', prompt);
       choices.setAttribute('aria-label', prompt + ' ' + expression);
@@ -393,15 +479,14 @@
         boxAround(A.needEls, COLORS.tan, false);
         boxAround(A.operandCars, COLORS.operand, true);
         drawLines([
-          { from: A.needEls, to: partEl(0, false), color: COLORS.tan, dashed: true },
-          { from: A.eqBase, to: panel.querySelector('.power-ten-base'), color: COLORS.base }
+          { kind: 'group-to-tile', approach: 'top', from: A.needEls, to: partEl(0, false), color: COLORS.tan, dashed: true }
         ]);
       } else {
         boxAround(A.remainderCars, COLORS.purple, false);
         if (A.bridgingCars && A.bridgingCars.length) boxAround(A.bridgingCars, COLORS.gold, true);
         drawLines([
-          { from: A.remainderCars, to: partEl(1, true), color: COLORS.purple },
-          { from: A.bridgingCars, to: partEl(0, true), color: COLORS.tan }
+          { kind: 'group-to-tile', approach: 'bottom', from: A.remainderCars, to: partEl(1, true), color: COLORS.purple },
+          { kind: 'group-to-tile', approach: 'bottom', from: A.bridgingCars, to: partEl(0, true), color: COLORS.tan }
         ]);
       }
       MUSIC.question();
@@ -413,6 +498,7 @@
      * then they swap), +/= stay still, and only then does the
      * result celebrate with a bigger bounce and a chord. */
     async function dance(operandEls, resultEl, strong, t) {
+      panel.dataset.dancing = strong ? 'strong' : 'bridge';
       var cycles = strong ? 3 : 2;
       for (var i = 0; i < cycles; i++) {
         if (!alive(t)) return;
@@ -423,9 +509,10 @@
         operandEls[1].classList.add(i % 2 ? 'power-ten-dip' : 'power-ten-rise');
         tone(i % 2 ? 659 : 523, 0, 340, 'triangle', 0.07);
         tone(i % 2 ? 523 : 659, 170, 340, 'triangle', 0.07);
-        await wait(460);
+        await wait(540);
       }
       operandEls.forEach(function (el) { el.classList.remove('power-ten-dip', 'power-ten-rise'); });
+      delete panel.dataset.dancing;
       if (!alive(t)) return;
       resultEl.classList.remove('power-ten-result-bounce', 'power-ten-result-bounce-strong');
       void resultEl.offsetWidth;
@@ -436,23 +523,44 @@
 
     function followFlight(color) {
       if (followTimer) root.clearInterval(followTimer);
-      var box = null;
+      var boxes = new Map();
       followTimer = root.setInterval(function () {
-        var flying = doc.querySelector('.flying, .garage-flight');
-        if (!flying) return;
-        var r = flying.getBoundingClientRect();
-        if (!r.width) return;
-        if (!box) {
-          box = doc.createElement('div');
-          box.className = 'power-ten-groupbox power-ten-followbox';
-          box.style.borderColor = color;
-          overlay.appendChild(box);
+        var flying = Array.from(doc.querySelectorAll('.flying, .garage-flight'));
+        if (!flying.length) {
+          /* Flight over: outlines must not linger as empty
+           * capsules where the cars used to be. */
+          boxes.forEach(function (box) { box.remove(); });
+          boxes.clear();
+          root.clearInterval(followTimer); followTimer = null;
+          return;
         }
-        box.style.left = (r.left - 5) + 'px';
-        box.style.top = (r.top - 5) + 'px';
-        box.style.width = (r.width + 10) + 'px';
-        box.style.height = (r.height + 10) + 'px';
-      }, 50);
+        boxes.forEach(function (box, wrap) {
+          if (flying.indexOf(wrap) === -1) { box.remove(); boxes.delete(wrap); }
+        });
+        flying.forEach(function (wrap) {
+          var kids = wrap.querySelectorAll('.obj');
+          var rects = (kids.length ? Array.from(kids) : [wrap])
+            .map(function (k) { return k.getBoundingClientRect(); })
+            .filter(function (r) { return r.width || r.height; });
+          if (!rects.length) return;
+          var left = Math.min.apply(null, rects.map(function (r) { return r.left; }));
+          var top = Math.min.apply(null, rects.map(function (r) { return r.top; }));
+          var right = Math.max.apply(null, rects.map(function (r) { return r.right; }));
+          var bottom = Math.max.apply(null, rects.map(function (r) { return r.bottom; }));
+          var box = boxes.get(wrap);
+          if (!box) {
+            box = doc.createElement('div');
+            box.className = 'power-ten-groupbox power-ten-followbox';
+            box.style.borderColor = color;
+            overlay.appendChild(box);
+            boxes.set(wrap, box);
+          }
+          box.style.left = (left - 5) + 'px';
+          box.style.top = (top - 5) + 'px';
+          box.style.width = (right - left + 10) + 'px';
+          box.style.height = (bottom - top + 10) + 'px';
+        });
+      }, 30);
     }
 
     async function advance(button, answer) {
@@ -482,8 +590,8 @@
           boxAround(selected, COLORS.gold, false);
           boxAround(remainder, COLORS.purple, false);
           drawLines([
-            { from: A.needEls, to: selected, color: COLORS.tan, dashed: true },
-            { from: selected, to: partEl(0, true), color: COLORS.gold }
+            { kind: 'group-to-group', from: A.needEls, to: selected, color: COLORS.tan, dashed: true },
+            { kind: 'group-to-tile', approach: 'bottom', from: selected, to: partEl(0, true), color: COLORS.gold }
           ]);
           MUSIC.separate();
           await wait(1500);
@@ -496,27 +604,8 @@
           var needRect = rectOf(A.needEls);
           doc.querySelectorAll('.power-ten-slot').forEach(function (node) { node.remove(); });
           clearArt();
-          if (startRect) {
-            var ghost = doc.createElement('div');
-            ghost.className = 'power-ten-groupbox dashed';
-            ghost.style.left = (startRect.left - 5) + 'px';
-            ghost.style.top = (startRect.top - 5) + 'px';
-            ghost.style.width = (startRect.width + 10) + 'px';
-            ghost.style.height = (startRect.height + 10) + 'px';
-            ghost.style.borderColor = COLORS.gold;
-            overlay.appendChild(ghost);
-            var needGhost = ghost;
-            if (needRect && needRect.width) {
-              needGhost = doc.createElement('div');
-              needGhost.className = 'power-ten-groupbox dashed';
-              needGhost.style.left = (needRect.left - 5) + 'px';
-              needGhost.style.top = (needRect.top - 5) + 'px';
-              needGhost.style.width = (needRect.width + 10) + 'px';
-              needGhost.style.height = (needRect.height + 10) + 'px';
-              needGhost.style.borderColor = COLORS.tan;
-              overlay.appendChild(needGhost);
-            }
-            drawLines([{ from: ghost, to: needGhost, color: COLORS.tan, dashed: true }]);
+          if (startRect && needRect && needRect.width) {
+            drawLines([{ kind: 'group-to-group', from: { rect: startRect }, to: { rect: needRect }, color: COLORS.tan, dashed: true }]);
           }
           MUSIC.transfer();
           followFlight(COLORS.gold);
@@ -540,7 +629,7 @@
           clearArt();
           boxAround(A.anchorCars, COLORS.green, false, 'power-ten-tenbox');
           if (A.bridgingCars && A.bridgingCars.length) boxAround(A.bridgingCars, COLORS.gold, true);
-          drawLines([{ from: A.anchorCars, to: panel.querySelector('.power-ten-anchor'), color: COLORS.green }]);
+          drawLines([{ kind: 'group-to-tile', approach: 'side', tileText: true, from: A.anchorCars, to: panel.querySelector('.power-ten-anchor'), color: COLORS.green }]);
           await dance([panel.querySelector('.power-ten-base'), partEl(0, false)],
             panel.querySelector('.power-ten-anchor'), false, t);
           if (!alive(t)) return;
@@ -560,9 +649,9 @@
           boxAround(A.remainderCars, COLORS.purple, false);
           boxAround(A.anchorCars, COLORS.green, true);
           drawLines([
-            { from: A.anchorCars, to: panel.querySelector('.power-ten-anchor-2'), color: COLORS.green },
-            { from: A.remainderCars, to: partEl(1, true), color: COLORS.purple },
-            { from: A.remainderCars, to: partEl(1, false), color: COLORS.purple, dashed: true }
+            { kind: 'group-to-tile', approach: 'side', tileText: true, from: A.anchorCars, to: panel.querySelector('.power-ten-anchor-2'), color: COLORS.green },
+            { kind: 'group-to-tile', approach: 'bottom', from: A.remainderCars, to: partEl(1, true), color: COLORS.purple },
+            { kind: 'group-to-tile', approach: 'side', from: A.remainderCars, to: partEl(1, false), color: COLORS.purple, dashed: true }
           ]);
           MUSIC.separate();
           await wait(1400);
@@ -571,17 +660,10 @@
           beat('transfer2', add ? 'Here come the last ' + words(answer) + '.'
             : 'The ten opens for these ' + words(answer) + '.');
           var remRect = rectOf(A.remainderCars);
+          var anchorRect = rectOf(A.anchorCars);
           clearArt();
-          if (remRect) {
-            var ghost2 = doc.createElement('div');
-            ghost2.className = 'power-ten-groupbox dashed';
-            ghost2.style.left = (remRect.left - 5) + 'px';
-            ghost2.style.top = (remRect.top - 5) + 'px';
-            ghost2.style.width = (remRect.width + 10) + 'px';
-            ghost2.style.height = (remRect.height + 10) + 'px';
-            ghost2.style.borderColor = COLORS.purple;
-            overlay.appendChild(ghost2);
-            drawLines([{ from: ghost2, to: A.anchorCars, color: COLORS.purple, dashed: true }]);
+          if (remRect && anchorRect && anchorRect.width) {
+            drawLines([{ kind: 'group-to-group', from: { rect: remRect }, to: { rect: anchorRect }, color: COLORS.purple, dashed: true }]);
           }
           MUSIC.transfer();
           followFlight(COLORS.purple);
@@ -604,7 +686,7 @@
             : cap(words(challenge.anchor)) + ' take away ' + words(answer) + ' is ' + words(challenge.answer) + '.');
           clearArt();
           boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox');
-          drawLines([{ from: A.finalCars, to: result, color: COLORS.green }]);
+          drawLines([{ kind: 'group-to-tile', approach: 'side', tileText: true, from: A.finalCars, to: result, color: COLORS.green }]);
           await dance([panel.querySelector('.power-ten-anchor-2'), partEl(1, false)], result, true, t);
           if (!alive(t)) return;
           beat('final', cap(words(challenge.base)) + (add ? ' plus ' : ' take away ') +
@@ -620,6 +702,18 @@
           await flyResultToEquation(A, t);
           if (!alive(t)) return;
           if (A.eqResult) A.eqResult.classList.add('power-ten-resolved');
+          /* Ordinary celebration (banner, cheer) only now, after
+           * the choreography's own result beat and answer flight —
+           * never talking over or pre-revealing them. */
+          if (hooks.finished) hooks.finished();
+          /* The released banner pushes the board down; redraw the
+           * final outline/lines against the settled layout. */
+          await wait(650);
+          if (!alive(t)) return;
+          A = anchors();
+          clearArt();
+          boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox power-ten-finalbox');
+          drawLines([{ kind: 'group-to-tile', approach: 'side', tileText: true, from: A.finalCars, to: result, color: COLORS.green }]);
         }
       } finally {
         playing = false;
@@ -665,8 +759,8 @@
       boxAround(A.baseCars, COLORS.base, false);
       boxAround(A.operandCars, COLORS.operand, false);
       drawLines([
-        { from: A.eqBase, to: A.baseCars, color: COLORS.base },
-        { from: A.eqOperand, to: A.operandCars, color: COLORS.operand }
+        { kind: 'eq-to-group', channel: 'left', from: A.eqBase, to: A.baseCars, color: COLORS.base },
+        { kind: 'eq-to-group', channel: 'right', from: A.eqOperand, to: A.operandCars, color: COLORS.operand }
       ]);
       MUSIC.establish();
       await wait(1250);

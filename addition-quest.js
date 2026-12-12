@@ -253,6 +253,7 @@
   function paintStatus() {
     var status = $('#progress-status');
     if (!status) return;
+    if (powerTen && powerTen.active()) { status.textContent = ''; return; }
     status.textContent = !clipsReady && soundOn ? 'Getting the voices ready…' :
       phase === 'narrating' ? (audioProven ? 'Listen to the count…' : 'Counting out loud — if you can\'t hear it, check the device volume.') :
       phase === 'moving' ? 'Watch them move over…' : phase === 'celebrating' ? 'You found the answer!' : '';
@@ -2047,7 +2048,7 @@
     // afterwards still names the new totals, tens then ones.
     try {
       var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
-      if (!rm && !superHidden && quantities && window.QuestGrouping) {
+      if (!rm && !superHidden && !powerAmount && quantities && window.QuestGrouping) {
         var event = QuestGrouping.additionBond(solution, stepIndex);
         if (event) annotation = quantities.move(event, dstGrid, nextPlan[dstSide], srcGrid);
       }
@@ -2101,11 +2102,11 @@
         // rect governs the flight, the ring the group. Removed after
         // the landing FLIP.
         var ringClass = ringClassFor(compSizes);
-        ring = showDestRing(regroup ? onesRowRect(dstGrid) : targetRect, ringClass, glow);
+        ring = powerAmount ? null : showDestRing(regroup ? onesRowRect(dstGrid) : targetRect, ringClass, glow);
         // One non-countable pulse, button -> source objects, inside the
         // telegraph window. Skipped for 1-moves (button glow + object
         // glow is causality enough) and for auto-demo (no button tapped).
-        if (btn && amount !== 1) {
+        if (btn && amount !== 1 && !powerAmount) {
           var wr0 = wrap ? wrap.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
           showSignal(btn, btn.getBoundingClientRect(), wr0, glow, variant);
         }
@@ -2153,7 +2154,7 @@
       if (!rm) whooshSound();
       if (!rm && amount >= 10) trailSparkles([wrap]);
       var status = $('#progress-status');
-      if (status) status.textContent = auto ? 'Finishing the rest — watch!' : 'Watch them move over…';
+      if (status && !powerAmount) status.textContent = auto ? 'Finishing the rest — watch!' : 'Watch them move over…';
       // The roll runs during the flight, slaved to the flight clock:
       // the source rolls down while the destination rolls up, same
       // unit, same beat. On a composition move it holds the final step
@@ -2294,7 +2295,13 @@
       if (E.isSolved(st, solution)) {
         solved = true;
         setPhase('celebrating');
-        await celebrate();
+        /* Power of Ten: ordinary celebration waits for the
+         * choreography's finished hook; counting narration would
+         * answer the pending question, so it never runs here. */
+        if (!powerAmount) await celebrate();
+      } else if (powerAmount) {
+        setPhase('narrating');
+        setCaption([]);
       } else {
         setPhase('narrating');
         // A ten forming mid-move (8+4 -> 12) counts as a regroup for
@@ -2327,7 +2334,8 @@
   }
 
   /* ---------- celebration ---------- */
-  async function celebrate() {
+  async function celebrate(opts) {
+    var powerQuiet = !!(opts && opts.power);
     renderEquation();
     var destNum = solution.destSide === 'left' ? leftNum : rightNum;
     var destSideEl = solution.destSide === 'left' ? leftSide : rightSide;
@@ -2348,6 +2356,8 @@
     cheerEl.hidden = false;
 
     // The surviving number flies from its panel into the "?" spot.
+    // (Power of Ten already flew its own answer; skip the duplicate.)
+    if (!powerQuiet) {
     var from = destNum.getBoundingClientRect();
     var to = eqQ.getBoundingClientRect();
     var flyer = el('div', 'answer-flyer');
@@ -2374,15 +2384,20 @@
       starBurst(26 + (prediction ? P.extraStars(prediction.proportion) : 0) + (prediction && prediction.super ? 26 : 0),
         prediction && prediction.super ? TREASURE_CHARS : undefined);
     }
+    } else {
+      renderEquation();
+      revealHistoryBottomUp();
+      starBurst(26);
+    }
     hideGuessCheer(); // the instant cheer hands over to the final banner
     hideTreasureChest(true); // the chest hands over too — it never outlives the finish, whatever the timers did
     var zeroOnesVoice;
-    if (!silentAuto) {
+    if (!silentAuto && !powerQuiet) {
       await speakAnswer(answer);
       // The spoken answer alone never names zero ones on a round ten.
       if (answer !== 0 && answer % 10 === 0) zeroOnesVoice = speakLine(E.tensAndZeroOnes(answer) + '.', 'girl');
     }
-    var adventure = powerTen && powerTen.queueReward(solution, powerFollowUp);
+    var adventure = !powerQuiet && powerTen && powerTen.queueReward(solution, powerFollowUp);
     if (adventure && zeroOnesVoice) await zeroOnesVoice;
     if (!adventure) {
       cheerSound();
@@ -3379,6 +3394,11 @@
           return stepIndex === priorStep + 1;
         },
         badge: badgeHtml,
+        things: function () {
+          var T = THEMES[theme];
+          return { things: T.things, color: solution.sourceSide === 'left' ? T.leftColor : T.rightColor };
+        },
+        finished: function () { celebrate({ power: true }); },
         cues: powerOfTenCues,
         soundOn: function () { return soundOn; },
         anchors: function (spec) {
