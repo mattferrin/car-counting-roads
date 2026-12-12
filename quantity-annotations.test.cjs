@@ -430,12 +430,11 @@ function assertHorizontalGrammar(stage) {
     const params = new URL(d.URL).searchParams;
     return ['a', 'b'].map(key => Number(params.get(key)));
   }
-  function assertNoRegrouping(add, [a, b]) {
-    for (const place of [1, 10, 100]) {
-      const x = Math.floor(a / place) % 10;
-      const y = Math.floor(b / place) % 10;
-      assert(add ? x + y < 10 : x >= y, 'ordinary draw regrouped: ' + a + ', ' + b);
-    }
+  // Ordinary Medium draws may regroup now (that is the point); the
+  // Power of Ten flows around them are what these assertions guard.
+  function assertOrdinaryProblem(add, [a, b]) {
+    assert(a > 0 && b > 0, 'ordinary draw is a real problem: ' + a + ', ' + b);
+    if (!add) assert(b <= a, 'subtraction draw stays non-negative: ' + a + ', ' + b);
   }
   async function solveByMoves(d) {
     while (d.body.dataset.phase !== 'complete') {
@@ -516,7 +515,7 @@ function assertHorizontalGrammar(stage) {
       if (action === 'dismiss') {
         modal.querySelector('[data-power-dismiss]').click();
         assert(!modal.open && panel.hidden && !d.querySelector('#choice-row').hidden);
-        assertNoRegrouping(add, operands(d));
+        assertOrdinaryProblem(add, operands(d));
         continue;
       }
       play.click();
@@ -538,8 +537,8 @@ function assertHorizontalGrammar(stage) {
       assert.equal(grid.querySelectorAll(add ? '.power-ten-slot' : '.obj[data-power-mark="reach"]').length, spec.distance);
       if (action === 'exit') {
         panel.querySelector('[data-power-exit]').click();
-        assert(panel.hidden && !d.querySelector('[data-power-mark], .power-ten-slot'));
-        assertNoRegrouping(add, operands(d));
+        assert(panel.hidden && !d.querySelector('[data-power-mark], .power-ten-slot:not(.need-slot)'));
+        assertOrdinaryProblem(add, operands(d));
         continue;
       }
       const before = game.flightStarts.length;
@@ -600,7 +599,7 @@ function assertHorizontalGrammar(stage) {
       assert(w.PowerOfTen.plan(op, ...followUp), 'the follow-up requires regrouping');
       assert(!sameProblem(add, start, followUp), 'the follow-up must be different');
       assert(!modal.open && !d.querySelector('#choice-row').hidden);
-      assert(!d.querySelector('[data-power-mark], .power-ten-slot'));
+      assert(!d.querySelector('[data-power-mark], .power-ten-slot:not(.need-slot)'));
       if (!reduced) {
         const flights = game.flightStarts.slice(before);
         assert.deepEqual(flights.map(f => f.ids.length), add ? [spec.distance, spec.remainder]
@@ -611,7 +610,7 @@ function assertHorizontalGrammar(stage) {
       assert(!modal.open, 'the immediate follow-up cannot reward another adventure');
       d.querySelector('#new-mystery').click();
       assert(!modal.open && panel.hidden);
-      assertNoRegrouping(add, operands(d));
+      assertOrdinaryProblem(add, operands(d));
       await guess(game, add ? operands(d)[0] + operands(d)[1] : operands(d)[0] - operands(d)[1]);
       assert(modal.open, 'the mixed loop restores eligibility after the follow-up');
       assert.deepEqual(game.errors, []);
@@ -645,7 +644,7 @@ function assertHorizontalGrammar(stage) {
       for (let round = 0; round < 2; round++) {
         let wins = 0;
         do {
-          assertNoRegrouping(add, operands(d));
+          assertOrdinaryProblem(add, operands(d));
           const before = w.localStorage.getItem(stateKey);
           await solveByMoves(d);
           wins++;
@@ -669,6 +668,119 @@ function assertHorizontalGrammar(stage) {
       await solveByMoves(game.d);
       assert(game.d.querySelector('.power-ten-invitation').open, 'guided moves can earn the reward without a keypad');
       assert.equal(game.d.querySelector('#eq-q').getAttribute('aria-disabled'), 'true');
+    } finally { game.close(); }
+  }
+  // Ordinary play regrouping: Medium/Big mix ones-regrouping into
+  // everyday draws (about two in five, any tens digit, including
+  // exact-ten addition with no leftover); Easy never regroups.
+  {
+    const game = boot('addition', 8, 5, 'cars');
+    try {
+      const engines = { addition: require('./addition-engine.js'),
+        cancellation: require('./cancellation-engine.js') };
+      const onesRegroup = (add, a, b) => add ? a % 10 + b % 10 >= 10 : b % 10 > a % 10;
+      const anyRegroup = (add, a, b) => [1, 10, 100].some(place => {
+        const x = Math.floor(a / place) % 10, y = Math.floor(b / place) % 10;
+        return add ? x + y >= 10 : x < y;
+      });
+      for (const [op, add] of [['addition', true], ['cancellation', false]]) {
+        for (let i = 0; i < 200; i++) {
+          const p = game.w.PowerOfTen.ordinaryProblem(op, engines[op], 'easy');
+          assert(!anyRegroup(add, p.a, p.b), `easy ${op} regrouped: ${p.a}, ${p.b}`);
+        }
+        for (const level of ['medium', 'big']) {
+          let regrouping = 0, exactTen = 0, beyondFirstTen = 0;
+          const draws = 600;
+          for (let i = 0; i < draws; i++) {
+            const p = game.w.PowerOfTen.ordinaryProblem(op, engines[op], level);
+            if (onesRegroup(add, p.a, p.b)) {
+              regrouping++;
+              if (add && p.a % 10 + p.b % 10 === 10) exactTen++;
+              if (Math.max(p.a, p.b) >= 30) beyondFirstTen++;
+            } else {
+              assert(!anyRegroup(add, p.a, p.b),
+                `non-regrouping ${level} ${op} draw regrouped at a higher place: ${p.a}, ${p.b}`);
+            }
+          }
+          const share = regrouping / draws;
+          assert(share > 0.28 && share < 0.52, `${level} ${op} regrouping share ${share}`);
+          assert(beyondFirstTen > 20, `${level} ${op} regrouping beyond the first ten`);
+          if (add) assert(exactTen > 5, `${level} addition exact-ten draws occur`);
+        }
+      }
+    } finally { game.close(); }
+  }
+  // Ordinary-play need cues: dashed empty spaces / borrow outlines
+  // track the board state, and the completing choice shares them.
+  {
+    const game = boot('addition', 36, 7, 'cars');
+    const { d } = game;
+    const slots = () => d.querySelectorAll('#left-grid .need-slot').length;
+    const needChoice = () => d.querySelector('.choice-btn.need-choice')?.dataset.choiceK;
+    const tap = async k => {
+      const btn = () => d.querySelector(`.choice-btn[data-choice-k="${k}"]:not([disabled])`);
+      await waitFor(btn); btn().click();
+      await waitFor(() => d.body.dataset.phase === 'ready');
+    };
+    try {
+      await waitFor(() => d.querySelector('.choice-btn:not([disabled])'));
+      assert.equal(slots(), 4, '36 + 7 shows the four empty spaces');
+      assert.equal(needChoice(), undefined, 'bridging offers 1 and 2 first, neither fills the ten');
+      await tap(2);
+      assert.equal(slots(), 2, '38 + 5 shows the two remaining spaces');
+      assert.equal(needChoice(), '2', 'the filling choice shares the dashed outline');
+      await tap(2);
+      assert.equal(slots(), 0, 'the completed ten needs no cue');
+      assert.equal(d.querySelectorAll('#left-grid .obj').length, 40);
+      assert.deepEqual(game.errors, []);
+    } finally { game.close(); }
+  }
+  for (const [quest, a, b, check] of [
+    ['addition', 7, 5, d => {
+      assert.equal(d.querySelectorAll('#left-grid .need-slot').length, 3);
+      assert.equal(d.querySelector('.choice-btn.need-choice')?.dataset.choiceK, '3');
+    }],
+    ['addition', 34, 4, d => {
+      assert.equal(d.querySelectorAll('.need-slot').length, 0, 'need exceeds the source: no cue');
+      assert(!d.querySelector('.choice-btn.need-choice'));
+    }],
+    ['cancellation', 12, 5, d => {
+      assert.equal(d.querySelectorAll('#left-grid .obj[data-need-mark="reach"]').length, 2);
+      assert.equal(d.querySelector('.choice-btn.need-choice')?.dataset.choiceK, '2');
+    }],
+    ['cancellation', 44, 3, d => {
+      assert.equal(d.querySelectorAll('[data-need-mark]').length, 0, 'no borrowing needed: no cue');
+      assert(!d.querySelector('.choice-btn.need-choice'));
+    }]
+  ]) {
+    const game = boot(quest, a, b, 'cars');
+    try {
+      await waitFor(() => game.d.querySelector('.choice-btn:not([disabled])'));
+      check(game.d);
+      assert.deepEqual(game.errors, []);
+    } finally { game.close(); }
+  }
+  {
+    const game = boot('cancellation', 43, 7, 'cars');
+    const { d } = game;
+    const reach = () => d.querySelectorAll('#left-grid .obj[data-need-mark="reach"]').length;
+    const tap = async k => {
+      const btn = () => d.querySelector(`.choice-btn[data-choice-k="${k}"]:not([disabled])`);
+      await waitFor(btn); btn().click();
+      await waitFor(() => d.body.dataset.phase === 'ready');
+    };
+    try {
+      await waitFor(() => d.querySelector('.choice-btn:not([disabled])'));
+      assert.equal(reach(), 3, '43 − 7 outlines the three loose ones');
+      assert(!d.querySelector('.choice-btn.need-choice'), 'bridging offers 1 and 2 first');
+      await tap(2);
+      assert.equal(reach(), 1, '41 − 5 outlines the one loose one');
+      assert.equal(d.querySelector('.choice-btn.need-choice')?.dataset.choiceK, '1');
+      await tap(1);
+      assert.equal(reach(), 0);
+      assert.equal(d.querySelectorAll('#left-grid .rowband.ten[data-need-mark="open"]').length, 1,
+        '40 − 4 outlines the ten about to open');
+      assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
   console.log('Quantity annotations: real quest wiring, reversible stages, identity conservation and cleanup verified.');

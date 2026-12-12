@@ -866,6 +866,10 @@
       });
     });
     drawPreservedBonds();
+    // The borrow cue tracks the current state; every layout is a
+    // current-state layout here, so it simply repaints (and clears
+    // itself when the state no longer needs to borrow).
+    paintBorrowCue();
     return Promise.all(jobs);
   }
   /* Which objects the current move cancels, from the layout: the
@@ -1307,6 +1311,40 @@
     buildChoices();
   }
 
+  /* The ordinary-play borrow cue, the mirror of Addition Quest's
+   * empty spaces: when the remaining ones to cancel outnumber the
+   * loose ones, those loose ones are outlined dashed — taking them
+   * lands on the round ten — and the choice that takes exactly
+   * them (when bridging offers it) carries the same outline. Once
+   * on the round ten, the lowest ten row is outlined instead: that
+   * is the ten about to open. The cue is re-read from the board at
+   * every step (43 − 7 outlines three ones, then one, then the
+   * ten), never appears inside Power of Ten, which paints its own
+   * cues, nor while the objects are hidden. */
+  function ordinaryBorrow() {
+    if (!solution || solved || superHidden || powerChallenge ||
+        (powerTen && powerTen.active())) return null;
+    var st = solution.states[stepIndex];
+    if (!st || st.right <= 0 || st.right >= 10) return null;
+    var ones = st.left % 10;
+    if (ones > 0 && st.right > ones) return { kind: 'land', k: ones };
+    if (ones === 0 && st.left >= 10) return { kind: 'open', k: 0 };
+    return null;
+  }
+  function paintBorrowCue() {
+    $all('[data-need-mark]').forEach(function (node) { delete node.dataset.needMark; });
+    var borrow = ordinaryBorrow();
+    if (!borrow) return;
+    if (borrow.kind === 'land') {
+      $all('.obj', leftGrid).slice(-borrow.k).forEach(function (node) {
+        node.dataset.needMark = 'reach';
+      });
+    } else {
+      var tens = $all('.rowband.ten', leftGrid);
+      if (tens.length) tens[tens.length - 1].dataset.needMark = 'open';
+    }
+  }
+
   function buildChoices() {
     if (!choiceRowEl) return;
     choiceRowEl.innerHTML = '';
@@ -1318,11 +1356,14 @@
     } else if (solution && movesRemain()) {
       ks = [solution.moves[stepIndex]];
     }
+    var borrow = ordinaryBorrow();
     ks.forEach(function (k) {
-      var b = el('button', 'choice-btn');
+      var lands = borrow && borrow.kind === 'land' && k === borrow.k;
+      var b = el('button', 'choice-btn' + (lands ? ' need-choice' : ''));
       b.type = 'button';
       b.dataset.choiceK = k;
-      b.setAttribute('aria-label', 'Cancel ' + k + ' from both sides');
+      b.setAttribute('aria-label', 'Cancel ' + k + ' from both sides' +
+        (lands ? ' — lands on the round ten' : ''));
       b.innerHTML = badgeHtml(k);
       b.addEventListener('click', function () { onChoice(b); });
       choiceRowEl.appendChild(b);

@@ -26,9 +26,32 @@
     return false;
   }
 
-  function ordinaryProblem(operation, engine, level) {
+  /* Ordinary play: Easy stays gentle (no regrouping anywhere), but
+   * Medium and Big mix regrouping into everyday problems — about
+   * two in five — so crossing a ten is practised in normal play and
+   * not only inside the earned Power of Ten adventure. The regrouping
+   * draws target the ones place (addition: mostly past ten, sometimes
+   * exactly ten with no leftover; subtraction: borrowing), at any
+   * tens digit, so 36 + 7 and 43 − 7 occur, not just 7 + 5. The
+   * other draws keep the old no-regrouping constraint at every
+   * place, so the mix is deliberate rather than whatever the level
+   * ranges happen to produce. */
+  var REGROUPING_SHARE = 0.4;
+  function ordinaryProblem(operation, engine, level, rand) {
+    var r = rand || Math.random;
+    if ((level === 'medium' || level === 'big') && r() < REGROUPING_SHARE) {
+      var objective = operation === 'addition'
+        ? (r() < 0.25 ? 'make-ten' : 'regroup')
+        : 'cross-ten';
+      for (var draw = 0; draw < 10; draw++) {
+        var targeted = engine.randomProblem(level, r, objective);
+        if (hasOnesRegrouping(operation, targeted.a, targeted.b)) return targeted;
+      }
+      // A targeted draw that never lands falls through to the
+      // no-regrouping draw below rather than looping forever.
+    }
     for (var attempt = 0; attempt < 40; attempt++) {
-      var problem = engine.randomProblem(level);
+      var problem = engine.randomProblem(level, r);
       if (!hasRegrouping(operation, problem.a, problem.b)) return problem;
     }
     // Keep the constraint even on a run of rejected draws.

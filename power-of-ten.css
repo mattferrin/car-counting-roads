@@ -204,3 +204,28 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
   border: 2px dashed #b36608;
   border-radius: 4px;
 }
+
+/* Ordinary-play need cues: the same dashed gold as the Power of Ten
+   slots, so filling/opening a ten reads as one idea everywhere.
+   The completing choice button shares the outline; the subtraction
+   loose ones share the reach outline, and the ten about to open
+   gets a dashed green outline. */
+.choice-btn.need-choice {
+  outline: 3px dashed #b36608;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #ffedc6, 0 0 14px #e8a33d80;
+}
+[data-need-mark] { outline: 2px solid; outline-offset: -1px; border-radius: 5px; }
+[data-need-mark="reach"] { outline-color: #b36608; outline-style: dashed; }
+[data-need-mark="open"] {
+  outline-color: #17864e;
+  outline-style: dashed;
+  box-shadow: 0 0 0 2px #d9ffe0, 0 0 12px #37ad7280;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .need-slot { animation: need-slot-pulse 1.6s ease-in-out infinite; }
+  @keyframes need-slot-pulse {
+    0%, 100% { background: #ffedc6c9; }
+    50% { background: #ffd98acc; }
+  }
+}

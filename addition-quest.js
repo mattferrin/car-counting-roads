@@ -1062,6 +1062,11 @@
         }
       });
     });
+    // The need cue tracks the current state only: a preview layout
+    // for the next state clears it (the flying cars own those
+    // slots), the settle layout repaints it for the new state.
+    if (step == null) paintNeedSlots(layout.rows);
+    else $all('.need-slot').forEach(function (node) { node.remove(); });
     return Promise.all(jobs);
   }
 
@@ -1545,6 +1550,43 @@
     buildChoices();
   }
 
+  /* The ordinary-play need cue: when the remaining source is ones
+   * only and some of them can complete the destination's ten, the
+   * empty spaces in the destination ones row are shown dashed —
+   * the row visibly asks to be filled — and the choice that fills
+   * exactly those spaces (when bridging offers it) carries the
+   * same dashed gold outline. The cue shrinks as ones arrive
+   * (36 + 7 shows four spaces, then two, then the ten completes),
+   * so the need is re-read from the board at every step. It never
+   * appears inside Power of Ten, which paints its own cues, nor
+   * while the objects are hidden. */
+  function ordinaryNeed() {
+    if (!solution || solved || superHidden || powerChallenge ||
+        (powerTen && powerTen.active())) return 0;
+    var st = solution.states[stepIndex];
+    if (!st) return 0;
+    var source = st[solution.sourceSide];
+    if (source <= 0 || source >= 10) return 0;
+    var need = (10 - st[solution.destSide] % 10) % 10;
+    return need && need <= source ? need : 0;
+  }
+  function paintNeedSlots(rows) {
+    $all('.need-slot').forEach(function (node) { node.remove(); });
+    var need = ordinaryNeed();
+    if (!need) return;
+    var st = solution.states[stepIndex];
+    var destination = solution.destSide === 'left' ? leftGrid : rightGrid;
+    var geometry = geometryFor(destination);
+    for (var x = st[solution.destSide] % 10; x < 10; x++) {
+      var slot = geometry.slot(x, rows - 1);
+      var node = el('span', 'power-ten-slot need-slot');
+      node.setAttribute('aria-hidden', 'true');
+      Object.assign(node.style, { left: slot.left + 'px', top: slot.top + 'px',
+        width: geometry.objectWidth + 'px', height: geometry.objectHeight + 'px' });
+      destination.appendChild(node);
+    }
+  }
+
   function buildChoices() {
     if (!choiceRowEl) return;
     choiceRowEl.innerHTML = '';
@@ -1556,11 +1598,13 @@
     } else if (solution && movesRemain()) {
       ks = [solution.moves[stepIndex]];
     }
+    var need = ordinaryNeed();
     ks.forEach(function (k) {
-      var b = el('button', 'choice-btn');
+      var b = el('button', 'choice-btn' + (need && k === need ? ' need-choice' : ''));
       b.type = 'button';
       b.dataset.choiceK = k;
-      b.setAttribute('aria-label', 'Move ' + k + ' from the smaller side to the bigger side');
+      b.setAttribute('aria-label', 'Move ' + k + ' from the smaller side to the bigger side' +
+        (need && k === need ? ' — fills the empty spaces to make a ten' : ''));
       b.innerHTML = badgeHtml(k);
       b.addEventListener('click', function () { onChoice(b); });
       choiceRowEl.appendChild(b);
