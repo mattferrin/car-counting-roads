@@ -81,7 +81,7 @@
    * close-number gate for addition — transfer IS the addition
    * strategy on every problem shape. */
   var STRATEGIC_ENABLED = true;
-  var powerTen, powerFollowUp, powerChallenge;
+  var powerTen, powerFollowUp, powerChallenge, forcedPowerProblem;
   var strategicMode = false; // decided once per problem in newProblem, never flips mid-problem
   var originalS = 0; // source value at problem start — the denominator for value-remaining prediction
   var strategicOffers = []; // current offered moves, derived from the current state
@@ -3198,6 +3198,13 @@
 
   function startPowerOfTen() {
     var next = PowerOfTen.freshProblem('addition', solution, profileName !== 'aliya' && level !== 'easy');
+    // Test-only: ?powerProblem=7+5 forces the adventure problem so
+    // the choreography can be observed deterministically.
+    if (/\/test\//.test(location.pathname)) {
+      var forced = forcedPowerProblem;
+      var m = forced && forced.match(/^(\d+)\+(\d+)$/);
+      if (m && PowerOfTen.plan('addition', Number(m[1]), Number(m[2]))) next = { a: Number(m[1]), b: Number(m[2]) };
+    }
     chosenMode = 'normal';
     newProblem(next.a, next.b, { powerChallenge: true });
     renderEquation();
@@ -3295,6 +3302,7 @@
     }
     if (!E.LEVELS[level]) level = 'easy';
     window.__questLevel = level;
+    forcedPowerProblem = q.get('powerProblem');
     var a = q.has('a') && q.get('a').trim() !== '' ? Number(q.get('a')) : NaN;
     var b = q.has('b') && q.get('b').trim() !== '' ? Number(q.get('b')) : NaN;
     var specific = null;
@@ -3371,7 +3379,30 @@
           return stepIndex === priorStep + 1;
         },
         badge: badgeHtml,
-        cues: powerOfTenCues
+        cues: powerOfTenCues,
+        soundOn: function () { return soundOn; },
+        anchors: function (spec) {
+          var dest = solution.destSide === 'left' ? leftGrid : rightGrid;
+          var source = solution.sourceSide === 'left' ? leftGrid : rightGrid;
+          var destCars = $all('.obj', dest), sourceCars = $all('.obj', source);
+          return {
+            eqBase: solution.destSide === 'left' ? eqA : eqB,
+            eqOperand: solution.destSide === 'left' ? eqB : eqA,
+            eqResult: eqQ,
+            baseCars: destCars,
+            operandCars: sourceCars,
+            needEls: $all('.power-ten-slot', dest),
+            selectedCars: function (amount, st) { return st === 0 ? sourceCars.slice(-amount) : sourceCars.slice(); },
+            remainderCars: sourceCars.length > spec.remainder && stageIsPowerStart(sourceCars, spec)
+              ? sourceCars.slice(0, sourceCars.length - spec.distance) : sourceCars.slice(),
+            bridgingCars: destCars.length >= spec.operand && sourceCars.length === 0
+              ? destCars.slice(-spec.operand, spec.remainder ? -spec.remainder : undefined)
+              : destCars.slice(-spec.distance),
+            anchorCars: destCars,
+            finalCars: destCars
+          };
+          function stageIsPowerStart(cars, sp) { return cars.length === sp.operand; }
+        }
       }, 'power-ten:addition:' + scope);
     }
     if (profileName !== 'default' && profile.theme) theme = profile.theme;

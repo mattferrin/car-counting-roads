@@ -553,8 +553,18 @@ function assertHorizontalGrammar(stage) {
       const grid = d.querySelector(dest);
       const source = d.querySelector(dest === '#left-grid' ? '#right-grid' : '#left-grid');
       assert(!modal.open && !panel.hidden && d.querySelector('#choice-row').hidden);
+      // Establish beat first (lines from top equation to both
+      // groups, lesson undisclosed), then the need question.
+      assert.equal(panel.dataset.beat, 'establish');
+      assert.equal(panel.dataset.disclose, 'none');
+      await waitFor(() => d.querySelectorAll('.power-ten-line').length >= 2);
+      assert(d.querySelectorAll('.power-ten-line').length >= 2, 'establish draws connecting lines');
+      assert(d.querySelectorAll('.power-ten-groupbox').length >= 2, 'establish outlines both groups');
+      await waitFor(() => panel.dataset.beat === 'question1');
+      assert.equal(panel.dataset.disclose, 'bridge');
+      assert(d.querySelectorAll('.power-ten-line').length >= 2, 'question lines tie need to ? tile');
       assert.equal(choices.getAttribute('aria-label'),
-        (add ? 'How many spaces are empty? ' : 'How many loose ones reach the round ten? ') +
+        (add ? 'How many spaces need filling? ' : 'How many loose ones reach the round ten? ') +
         spec.base + (add ? ' + ? = ' : ' − ? = ') + spec.anchor);
       for (const btn of choices.children) {
         assert(btn.querySelector('.choice-badge'), 'choices carry grouped-car badges');
@@ -582,7 +592,7 @@ function assertHorizontalGrammar(stage) {
       right.click();
       right.click();
       await waitFor(() => choices.getAttribute('aria-label') ===
-        (add ? 'How many are still here? ' : 'How many are still to take away? ') +
+        (add ? 'How many gold cars are left? ' : 'How many are still to take away? ') +
         spec.anchor + ' ' + (add ? '+' : '−') + ' ? = …');
       assert.equal(count(grid), spec.anchor);
       assert.equal(count(source), spec.remainder);
@@ -596,7 +606,7 @@ function assertHorizontalGrammar(stage) {
         'bridging cars keep gold identity inside the completed ten');
       assert.equal(game.flightStarts.length - before, reduced ? 0 : add ? 1 : 2);
       pick(spec.remainder);
-      await waitFor(() => panel.dataset.stage === '2');
+      await waitFor(() => panel.dataset.stage === '2' && panel.dataset.beat === 'final' && d.querySelector('#eq-q').classList.contains('power-ten-resolved'));
       assert.deepEqual(filledParts(0), [String(spec.distance), String(spec.distance)]);
       assert.deepEqual(filledParts(1), [String(spec.remainder), String(spec.remainder)]);
       assert.equal(activeParts().length, 0);
@@ -614,8 +624,12 @@ function assertHorizontalGrammar(stage) {
       assert.equal(panel.querySelector('.power-ten-result').textContent, String(spec.answer));
       assert.equal(d.querySelector('#eq-q').textContent.replace(/\D/g, ''), String(spec.answer));
       assert.deepEqual(game.answerFlights, [], 'no numeral flight before the cars move');
-      assert(panel.querySelector('.power-ten-result').classList.contains('power-ten-sync-final'),
-        'final result sync-pulses after the action');
+      assert(panel.querySelector('.power-ten-result').classList.contains('power-ten-result-bounce-strong'),
+        'final result celebrates stronger after operand dance');
+      assert(panel.querySelector('.power-ten-caption').textContent.includes('equals'),
+        'final caption resolves the original equation');
+      assert(d.querySelector('#eq-q').classList.contains('power-ten-resolved'),
+        'answer flight resolves the top equation');
       const next = d.querySelector('#new-mystery');
       assert.equal(d.body.dataset.phase, 'complete');
       assert(d.querySelector('#celebrate-banner').classList.contains('show'));

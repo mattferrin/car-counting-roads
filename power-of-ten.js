@@ -99,8 +99,10 @@
     var panel = doc.createElement('section');
     panel.className = 'power-ten';
     panel.hidden = true;
-    var sign = operation === 'addition' ? '+' : '−';
-    panel.innerHTML = '<div class="power-ten-title"><h2>⚡ Power of Ten</h2><button type="button" data-power-exit aria-label="Exit Power of Ten">×</button></div>' +
+    var add = operation === 'addition';
+    var sign = add ? '+' : '\u2212';
+    panel.innerHTML = '<div class="power-ten-title"><h2>\u26a1 Power of Ten</h2><button type="button" data-power-exit aria-label="Exit Power of Ten">\u00d7</button></div>' +
+      '<p class="power-ten-caption" aria-hidden="true"></p>' +
       '<div class="power-ten-lesson">' +
         '<div class="power-ten-split" role="group" aria-label="The operand split into two parts">' +
           '<span class="power-ten-operand"></span><span class="power-ten-branches" aria-hidden="true"></span>' +
@@ -108,18 +110,27 @@
         '</div>' +
         '<div class="power-ten-equations">' +
           '<div class="power-ten-bridge"><span class="power-ten-base"></span> ' + sign + ' <span data-part="0"></span> = <strong class="power-ten-anchor">10</strong></div>' +
-          '<div class="power-ten-remainder"><strong class="power-ten-anchor-2">10</strong> ' + sign + ' <span data-part="1"></span> = <span class="power-ten-result">…</span></div>' +
+          '<div class="power-ten-remainder"><strong class="power-ten-anchor-2">10</strong> ' + sign + ' <span data-part="1"></span> = <span class="power-ten-result">\u2026</span></div>' +
         '</div>' +
       '</div><div class="power-ten-choices" role="group"></div><span class="power-ten-status" role="status"></span>';
     var rail = doc.querySelector('.quantity-equation-row');
     (rail || row).after(panel);
 
+    /* Choreography overlay: actual connecting lines and group
+     * outlines, drawn in viewport coordinates above the board.
+     * Pointer-events none; recomputed on resize/scroll. */
+    var overlay = doc.createElement('div');
+    overlay.className = 'power-ten-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.innerHTML = '<svg class="power-ten-lines" aria-hidden="true"></svg>';
+    doc.body.appendChild(overlay);
+    var svg = overlay.querySelector('svg');
 
     var invitation = doc.createElement('dialog');
     invitation.className = 'power-ten-invitation';
     invitation.setAttribute('aria-label', 'Power of Ten adventure');
-    invitation.innerHTML = '<button type="button" data-power-dismiss aria-label="Dismiss adventure">×</button>' +
-      '<button type="button" data-power-play><span aria-hidden="true">▶</span>⚡ Power of Ten</button>';
+    invitation.innerHTML = '<button type="button" data-power-dismiss aria-label="Dismiss adventure">\u00d7</button>' +
+      '<button type="button" data-power-play><span aria-hidden="true">\u25b6</span>\u26a1 Power of Ten</button>';
     doc.body.appendChild(invitation);
     var play = invitation.querySelector('[data-power-play]');
     var chestParent = hooks.chest.parentNode;
@@ -141,6 +152,7 @@
     invitation.addEventListener('cancel', function (event) { event.preventDefault(); hooks.exit(); });
     panel.querySelector('[data-power-exit]').addEventListener('click', hooks.exit);
     var status = panel.querySelector('.power-ten-status');
+    var caption = panel.querySelector('.power-ten-caption');
     var result = panel.querySelector('.power-ten-result');
     var parts = [0, 1].map(function (part) { return panel.querySelectorAll('[data-part="' + part + '"]'); });
     var choices = panel.querySelector('.power-ten-choices');
@@ -148,39 +160,202 @@
     var countedProblem, pendingReward, rewardRemaining;
     var rewardKey = storageKey + ':reward-remaining';
     var exitButton = panel.querySelector('[data-power-exit]');
+    var token = 0;
+    var lineSpecs = [];
+    var followTimer = null;
 
+    var COLORS = { base: '#1668d6', operand: '#b36608', gold: '#925006', purple: '#6633a1', green: '#17864e', tan: '#b36608' };
+    var ONES = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+    var TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty'];
+    function words(n) {
+      if (n < 20) return ONES[n];
+      var t = TENS[Math.floor(n / 10)], o = n % 10;
+      return o ? t + '-' + ONES[o] : t;
+    }
+    function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+    function reduced() { return hooks.reducedMotion && hooks.reducedMotion(); }
+    function wait(ms) {
+      var scaled = reduced() ? Math.min(ms, 400) : ms;
+      return new Promise(function (resolve) { root.setTimeout(resolve, scaled); });
+    }
+    function alive(t) { return t === token && !!challenge; }
+
+    /* ---- music: complementary, mathematical, WebAudio ---- */
+    var audioCtx = null;
+    function soundOn() {
+      if (hooks.soundOn) return hooks.soundOn();
+      var toggle = doc.querySelector('#sound-toggle');
+      return !toggle || toggle.getAttribute('aria-pressed') !== 'false';
+    }
+    function tone(freq, delayMs, durMs, type, vol) {
+      if (!soundOn()) return;
+      try {
+        var Ctor = root.AudioContext || root.webkitAudioContext;
+        if (!Ctor) return;
+        audioCtx = audioCtx || new Ctor();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        var t0 = audioCtx.currentTime + (delayMs || 0) / 1000;
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type || 'sine'; o.frequency.value = freq;
+        var peak = (vol || 0.07) * (reduced() ? 0.6 : 1);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(peak, t0 + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + durMs / 1000);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t0); o.stop(t0 + durMs / 1000 + 0.05);
+      } catch (e) {}
+    }
+    function gliss(from, to, durMs) {
+      if (!soundOn()) return;
+      try {
+        var Ctor = root.AudioContext || root.webkitAudioContext;
+        if (!Ctor) return;
+        audioCtx = audioCtx || new Ctor();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        var t0 = audioCtx.currentTime;
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(from, t0);
+        o.frequency.exponentialRampToValueAtTime(to, t0 + durMs / 1000);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.05, t0 + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + durMs / 1000);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t0); o.stop(t0 + durMs / 1000 + 0.05);
+      } catch (e) {}
+    }
+    var MUSIC = {
+      establish: function () { tone(392, 0, 420, 'triangle'); tone(523, 260, 520, 'triangle'); },
+      question: function () { tone(523, 0, 360, 'sine', 0.05); },
+      separate: function () { tone(659, 0, 300, 'triangle'); tone(523, 220, 420, 'triangle'); },
+      transfer: function () { gliss(440, 880, 650); },
+      wrong: function () { tone(330, 0, 220, 'sine', 0.045); tone(262, 160, 300, 'sine', 0.04); },
+      chord: function (strong) {
+        [523, 659, 784].forEach(function (f) { tone(f, 0, strong ? 900 : 650, 'triangle', strong ? 0.08 : 0.06); });
+        if (strong) tone(1047, 120, 900, 'triangle', 0.07);
+      },
+      final: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * 170, 700, 'triangle', 0.08); }); }
+    };
+
+    /* ---- geometry: lines and group boxes ---- */
+    function rectOf(target) {
+      var els = Array.isArray(target) ? target.filter(Boolean) : (target ? [target] : []);
+      if (!els.length) return null;
+      var rects = els.map(function (el) { return el.getBoundingClientRect(); })
+        .filter(function (r) { return r.width || r.height; });
+      if (!rects.length) return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+      var left = Math.min.apply(null, rects.map(function (r) { return r.left; }));
+      var top = Math.min.apply(null, rects.map(function (r) { return r.top; }));
+      var right = Math.max.apply(null, rects.map(function (r) { return r.right; }));
+      var bottom = Math.max.apply(null, rects.map(function (r) { return r.bottom; }));
+      return { left: left, top: top, right: right, bottom: bottom, width: right - left, height: bottom - top };
+    }
+    function drawLines(specs) {
+      lineSpecs = specs || [];
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      svg.setAttribute('viewBox', '0 0 ' + root.innerWidth + ' ' + root.innerHeight);
+      lineSpecs.forEach(function (spec) {
+        var a = rectOf(spec.from), b = rectOf(spec.to);
+        if (!a || !b) return;
+        var x1 = a.left + a.width / 2, y1 = a.top + a.height / 2;
+        var x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
+        var d;
+        if (Math.abs(y2 - y1) >= Math.abs(x2 - x1)) {
+          var midY = (y1 + y2) / 2;
+          d = 'M' + x1 + ' ' + y1 + ' L' + x1 + ' ' + midY + ' L' + x2 + ' ' + midY + ' L' + x2 + ' ' + y2;
+        } else {
+          var midX = (x1 + x2) / 2;
+          d = 'M' + x1 + ' ' + y1 + ' L' + midX + ' ' + y1 + ' L' + midX + ' ' + y2 + ' L' + x2 + ' ' + y2;
+        }
+        var path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', d);
+        path.setAttribute('class', 'power-ten-line' + (spec.dashed ? ' dashed' : ''));
+        path.setAttribute('stroke', spec.color || COLORS.base);
+        path.setAttribute('pathLength', '100');
+        svg.appendChild(path);
+        [ [x1, y1], [x2, y2] ].forEach(function (pt) {
+          var dot = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          dot.setAttribute('cx', pt[0]); dot.setAttribute('cy', pt[1]); dot.setAttribute('r', '4');
+          dot.setAttribute('fill', spec.color || COLORS.base);
+          dot.setAttribute('class', 'power-ten-line-dot');
+          svg.appendChild(dot);
+        });
+      });
+    }
+    function boxAround(target, color, dashed, cls) {
+      var r = rectOf(target);
+      if (!r) return null;
+      var box = doc.createElement('div');
+      box.className = 'power-ten-groupbox' + (dashed ? ' dashed' : '') + (cls ? ' ' + cls : '');
+      box.style.left = (r.left - 5) + 'px';
+      box.style.top = (r.top - 5) + 'px';
+      box.style.width = (r.width + 10) + 'px';
+      box.style.height = (r.height + 10) + 'px';
+      box.style.borderColor = color;
+      overlay.appendChild(box);
+      return box;
+    }
+    function clearArt() {
+      lineSpecs = [];
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      overlay.querySelectorAll('.power-ten-groupbox, .power-ten-flight-num').forEach(function (n) { n.remove(); });
+      doc.querySelectorAll('.power-ten-separated, .power-ten-related').forEach(function (n) {
+        n.classList.remove('power-ten-separated', 'power-ten-related');
+      });
+      if (followTimer) { root.clearInterval(followTimer); followTimer = null; }
+    }
     function clearCues() {
       doc.querySelectorAll('[data-power-mark]').forEach(function (node) { delete node.dataset.powerMark; });
       doc.querySelectorAll('.power-ten-slot').forEach(function (node) { node.remove(); });
     }
+    var redrawQueued = false;
+    function redraw() {
+      if (redrawQueued || !challenge) return;
+      redrawQueued = true;
+      root.requestAnimationFrame(function () {
+        redrawQueued = false;
+        if (challenge && lineSpecs.length) drawLines(lineSpecs);
+      });
+    }
+    root.addEventListener('resize', redraw);
+    root.addEventListener('scroll', redraw, { passive: true });
 
+    function anchors() {
+      if (hooks.anchors) return hooks.anchors(challenge);
+      return {};
+    }
+    function beat(name, text) {
+      panel.dataset.beat = name;
+      caption.textContent = text || '';
+      if (text) status.textContent = text;
+    }
+    function disclose(level) { panel.dataset.disclose = level; }
     function drawPart(index, state, value) {
       parts[index].forEach(function (part) {
         part.dataset.state = state;
         part.textContent = value;
       });
     }
+    function partEl(index, inBond) {
+      var list = Array.from(parts[index]);
+      return inBond ? list[0] : (list[1] || list[0]);
+    }
 
-    /* Two questions, framed on what the child can see, never on a
-     * consequence that has not happened yet: first the need (the
-     * empty spaces / the loose ones that reach the round ten),
-     * then — only after those cars have visibly moved — how many
-     * of the operand remain. Choices carry the same grouped-car
-     * badge as ordinary strategic choices (hooks.badge), so the
-     * adventure does not switch interaction models mid-game. */
+    /* ---- questions ---- */
     function question() {
+      var A = anchors();
       panel.dataset.stage = stage;
       drawPart(stage, 'question', '?');
       var answer = stage === 0 ? challenge.distance : challenge.remainder;
-      var add = operation === 'addition';
       var expression = stage === 0
         ? challenge.base + ' ' + sign + ' ? = ' + challenge.anchor
         : challenge.anchor + ' ' + sign + ' ? = \u2026';
       var prompt = stage === 0
-        ? (add ? 'How many spaces are empty?' : 'How many loose ones reach the round ten?')
-        : (add ? 'How many are still here?' : 'How many are still to take away?');
+        ? (add ? 'How many spaces need filling?' : 'How many loose ones reach the round ten?')
+        : (add ? 'How many gold cars are left?' : 'How many are still to take away?');
+      if (!add && stage === 0) prompt = 'How many loose ones reach the round ten?';
+      beat(stage === 0 ? 'question1' : 'question2', prompt);
       choices.setAttribute('aria-label', prompt + ' ' + expression);
-      status.textContent = prompt;
       choices.replaceChildren();
       var low = Math.max(1, answer - 1);
       var offset = Math.floor(Math.random() * 3);
@@ -195,11 +370,10 @@
         button.addEventListener('click', function () {
           if (playing || !button.isConnected) return;
           if (value !== answer) {
-            // Soft and brief: a wiggle, and attention is pointed
-            // back at the need cues. No strikethrough, no lockout.
             status.textContent = 'Try again \u2014 ' + prompt;
             button.dataset.retry = '';
             panel.classList.add('power-ten-hint');
+            MUSIC.wrong();
             root.setTimeout(function () {
               delete button.dataset.retry;
               panel.classList.remove('power-ten-hint');
@@ -210,66 +384,298 @@
         });
         choices.appendChild(button);
       });
+      /* Simultaneous highlighting of the relationship being asked:
+       * need <-> ? tile, base <-> bridge base (Q1); remainder <->
+       * bond ?, bridging <-> bond part (Q2). Focus by adding
+       * outlines/lines, never by dimming the rest. */
+      clearArt();
+      if (stage === 0) {
+        boxAround(A.needEls, COLORS.tan, false);
+        boxAround(A.operandCars, COLORS.operand, true);
+        drawLines([
+          { from: A.needEls, to: partEl(0, false), color: COLORS.tan, dashed: true },
+          { from: A.eqBase, to: panel.querySelector('.power-ten-base'), color: COLORS.base }
+        ]);
+      } else {
+        boxAround(A.remainderCars, COLORS.purple, false);
+        if (A.bridgingCars && A.bridgingCars.length) boxAround(A.bridgingCars, COLORS.gold, true);
+        drawLines([
+          { from: A.remainderCars, to: partEl(1, true), color: COLORS.purple },
+          { from: A.bridgingCars, to: partEl(0, true), color: COLORS.tan }
+        ]);
+      }
+      MUSIC.question();
       choices.firstElementChild.focus({ preventScroll: true });
     }
 
-    /* Identical quantities pulse together once the action has
-     * produced them: the filled bond/equation parts and the
-     * anchor they compose (stage 0) or the result (stage 1, the
-     * stronger final beat). Overlapping the existing move/bridge
-     * timing, so celebration never delays play. */
-    function syncPulse(final) {
-      var targets = Array.from(parts[final ? 1 : 0]);
-      targets.push(panel.querySelector(final ? '.power-ten-result' : '.power-ten-anchor'));
-      if (final) targets.push(panel.querySelector('.power-ten-anchor-2'));
-      targets.forEach(function (node) {
-        if (!node) return;
-        node.classList.remove('power-ten-sync', 'power-ten-sync-final');
-        void node.offsetWidth;
-        node.classList.add(final ? 'power-ten-sync-final' : 'power-ten-sync');
-      });
+    /* Complementary musical number dancing: operands sway in
+     * opposition on alternating beats (one dips, the other rises,
+     * then they swap), +/= stay still, and only then does the
+     * result celebrate with a bigger bounce and a chord. */
+    async function dance(operandEls, resultEl, strong, t) {
+      var cycles = strong ? 3 : 2;
+      for (var i = 0; i < cycles; i++) {
+        if (!alive(t)) return;
+        operandEls[0].classList.remove('power-ten-dip', 'power-ten-rise');
+        operandEls[1].classList.remove('power-ten-dip', 'power-ten-rise');
+        void operandEls[0].offsetWidth;
+        operandEls[0].classList.add(i % 2 ? 'power-ten-rise' : 'power-ten-dip');
+        operandEls[1].classList.add(i % 2 ? 'power-ten-dip' : 'power-ten-rise');
+        tone(i % 2 ? 659 : 523, 0, 340, 'triangle', 0.07);
+        tone(i % 2 ? 523 : 659, 170, 340, 'triangle', 0.07);
+        await wait(460);
+      }
+      operandEls.forEach(function (el) { el.classList.remove('power-ten-dip', 'power-ten-rise'); });
+      if (!alive(t)) return;
+      resultEl.classList.remove('power-ten-result-bounce', 'power-ten-result-bounce-strong');
+      void resultEl.offsetWidth;
+      resultEl.classList.add(strong ? 'power-ten-result-bounce-strong' : 'power-ten-result-bounce');
+      MUSIC.chord(strong);
+      await wait(strong ? 950 : 800);
+    }
+
+    function followFlight(color) {
+      if (followTimer) root.clearInterval(followTimer);
+      var box = null;
+      followTimer = root.setInterval(function () {
+        var flying = doc.querySelector('.flying, .garage-flight');
+        if (!flying) return;
+        var r = flying.getBoundingClientRect();
+        if (!r.width) return;
+        if (!box) {
+          box = doc.createElement('div');
+          box.className = 'power-ten-groupbox power-ten-followbox';
+          box.style.borderColor = color;
+          overlay.appendChild(box);
+        }
+        box.style.left = (r.left - 5) + 'px';
+        box.style.top = (r.top - 5) + 'px';
+        box.style.width = (r.width + 10) + 'px';
+        box.style.height = (r.height + 10) + 'px';
+      }, 50);
     }
 
     async function advance(button, answer) {
       playing = true;
+      var t = token;
       var lesson = challenge;
       var answeredStage = stage;
-      exitButton.disabled = true;
-      Array.from(choices.children).forEach(function (choice) { choice.disabled = true; });
+      var A = anchors();
       try {
-        // Action first: the tap separates and moves the actual
-        // cars. Symbols fill in afterwards, as the consequence.
-        doc.querySelectorAll('.power-ten-slot').forEach(function (node) { node.remove(); });
-        var moved = await hooks.move(button, answer);
-        if (challenge !== lesson) return;
-        if (!moved) {
+        choices.replaceChildren();
+        if (answeredStage === 0) {
+          /* C: visible separation BEFORE transfer. The selected
+           * cars slide apart inside their garage with their own
+           * outline and a gap; the remainder stays exactly in
+           * place, purple. The bond appears now, remainder as a
+           * placeholder dot — not a question yet. */
+          disclose('bond');
+          drawPart(0, 'filled', answer);
+          drawPart(1, 'future', '\u00b7');
+          var selected = A.selectedCars ? A.selectedCars(answer, 0) : [];
+          var remainder = A.remainderCars || [];
+          beat('separation', add
+            ? 'Take ' + words(answer) + ' of the ' + words(challenge.operand) + '.'
+            : 'Take ' + words(answer) + ' of the ' + words(challenge.operand) + ' first.');
+          clearArt();
+          selected.forEach(function (n) { n.classList.add('power-ten-separated'); });
+          boxAround(selected, COLORS.gold, false);
+          boxAround(remainder, COLORS.purple, false);
+          drawLines([
+            { from: A.needEls, to: selected, color: COLORS.tan, dashed: true },
+            { from: selected, to: partEl(0, true), color: COLORS.gold }
+          ]);
+          MUSIC.separate();
+          await wait(1500);
+          if (!alive(t)) return;
+          /* D: transfer with continuity — same cars, outline
+           * follows the flight, dashed trail behind them. */
+          beat('transfer', add ? 'These ' + words(answer) + ' are coming with us.'
+            : 'These ' + words(answer) + ' take us to ' + words(challenge.anchor) + '.');
+          var startRect = rectOf(selected);
+          var needRect = rectOf(A.needEls);
+          doc.querySelectorAll('.power-ten-slot').forEach(function (node) { node.remove(); });
+          clearArt();
+          if (startRect) {
+            var ghost = doc.createElement('div');
+            ghost.className = 'power-ten-groupbox dashed';
+            ghost.style.left = (startRect.left - 5) + 'px';
+            ghost.style.top = (startRect.top - 5) + 'px';
+            ghost.style.width = (startRect.width + 10) + 'px';
+            ghost.style.height = (startRect.height + 10) + 'px';
+            ghost.style.borderColor = COLORS.gold;
+            overlay.appendChild(ghost);
+            var needGhost = ghost;
+            if (needRect && needRect.width) {
+              needGhost = doc.createElement('div');
+              needGhost.className = 'power-ten-groupbox dashed';
+              needGhost.style.left = (needRect.left - 5) + 'px';
+              needGhost.style.top = (needRect.top - 5) + 'px';
+              needGhost.style.width = (needRect.width + 10) + 'px';
+              needGhost.style.height = (needRect.height + 10) + 'px';
+              needGhost.style.borderColor = COLORS.tan;
+              overlay.appendChild(needGhost);
+            }
+            drawLines([{ from: ghost, to: needGhost, color: COLORS.tan, dashed: true }]);
+          }
+          MUSIC.transfer();
+          followFlight(COLORS.gold);
+          var moved = await hooks.move(button, answer);
+          if (followTimer) { root.clearInterval(followTimer); followTimer = null; }
+          if (!alive(t) || challenge !== lesson) return;
+          if (!moved) { clearArt(); clearCues(); hooks.cues(challenge, stage); question(); return; }
+          stage = 1;
+          if (root.QuantityAnnotations) root.QuantityAnnotations.clear(doc);
           clearCues();
           hooks.cues(challenge, stage);
-          question();
-          return;
-        }
-        drawPart(answeredStage, 'filled', answer);
-        syncPulse(answeredStage === 1);
-        stage++;
-        if (root.QuantityAnnotations && (stage < 2 || !hooks.keepFinalAnnotations)) root.QuantityAnnotations.clear(doc);
-        clearCues();
-        hooks.cues(challenge, stage);
-        panel.dataset.stage = stage;
-        if (stage === 1) {
+          /* E: the ten completes. Green outline on the whole
+           * anchor group, bridging subgroup still gold inside it,
+           * line to the equation result, operands dance, then
+           * the anchor celebrates. */
+          A = anchors();
           panel.dataset.stage = 'bridge';
-          status.textContent = String(challenge.anchor);
-          if (!hooks.reducedMotion()) await new Promise(function (resolve) { root.setTimeout(resolve, 650); });
-          if (challenge === lesson) question();
+          beat('ten', add
+            ? cap(words(challenge.base)) + ' and ' + words(answer) + ' make ' + words(challenge.anchor) + '.'
+            : cap(words(challenge.base)) + ' take away ' + words(answer) + ' lands on ' + words(challenge.anchor) + '.');
+          clearArt();
+          boxAround(A.anchorCars, COLORS.green, false, 'power-ten-tenbox');
+          if (A.bridgingCars && A.bridgingCars.length) boxAround(A.bridgingCars, COLORS.gold, true);
+          drawLines([{ from: A.anchorCars, to: panel.querySelector('.power-ten-anchor'), color: COLORS.green }]);
+          await dance([panel.querySelector('.power-ten-base'), partEl(0, false)],
+            panel.querySelector('.power-ten-anchor'), false, t);
+          if (!alive(t)) return;
+          panel.dataset.stage = 1;
+          question();
         } else {
-          panel.querySelector('h2').textContent = '\u26a1 Power of Ten \u2713';
+          /* G: re-identify the same remainder before it moves.
+           * Final equation disclosed with ellipsis; lines tie the
+           * anchor group and the remainder cars to their numerals. */
+          disclose('remainder');
+          drawPart(1, 'filled', answer);
+          result.textContent = '\u2026';
+          beat('reidentify', add
+            ? 'Add these same ' + words(answer) + ' to the ' + words(challenge.anchor) + '.'
+            : 'Take these same ' + words(answer) + ' from the ' + words(challenge.anchor) + '.');
+          clearArt();
+          boxAround(A.remainderCars, COLORS.purple, false);
+          boxAround(A.anchorCars, COLORS.green, true);
+          drawLines([
+            { from: A.anchorCars, to: panel.querySelector('.power-ten-anchor-2'), color: COLORS.green },
+            { from: A.remainderCars, to: partEl(1, true), color: COLORS.purple },
+            { from: A.remainderCars, to: partEl(1, false), color: COLORS.purple, dashed: true }
+          ]);
+          MUSIC.separate();
+          await wait(1400);
+          if (!alive(t)) return;
+          /* H: remainder transfer, same cars, purple trail. */
+          beat('transfer2', add ? 'Here come the last ' + words(answer) + '.'
+            : 'The ten opens for these ' + words(answer) + '.');
+          var remRect = rectOf(A.remainderCars);
+          clearArt();
+          if (remRect) {
+            var ghost2 = doc.createElement('div');
+            ghost2.className = 'power-ten-groupbox dashed';
+            ghost2.style.left = (remRect.left - 5) + 'px';
+            ghost2.style.top = (remRect.top - 5) + 'px';
+            ghost2.style.width = (remRect.width + 10) + 'px';
+            ghost2.style.height = (remRect.height + 10) + 'px';
+            ghost2.style.borderColor = COLORS.purple;
+            overlay.appendChild(ghost2);
+            drawLines([{ from: ghost2, to: A.anchorCars, color: COLORS.purple, dashed: true }]);
+          }
+          MUSIC.transfer();
+          followFlight(COLORS.purple);
+          var moved2 = await hooks.move(button, answer);
+          if (followTimer) { root.clearInterval(followTimer); followTimer = null; }
+          if (!alive(t) || challenge !== lesson) return;
+          if (!moved2) { clearArt(); question(); return; }
+          stage = 2;
+          if (root.QuantityAnnotations && !hooks.keepFinalAnnotations) root.QuantityAnnotations.clear(doc);
+          clearCues();
+          hooks.cues(challenge, stage);
+          /* I: result, stronger dance, then the answer flies up
+           * to resolve the original top equation. */
+          A = anchors();
+          disclose('final');
           result.textContent = challenge.answer;
-          syncPulse(true);
-          status.textContent = challenge.anchor + ' ' + sign + ' ' + challenge.remainder + ' = ' + challenge.answer;
+          panel.dataset.stage = 2;
+          beat('result', add
+            ? cap(words(challenge.anchor)) + ' and ' + words(answer) + ' make ' + words(challenge.answer) + '.'
+            : cap(words(challenge.anchor)) + ' take away ' + words(answer) + ' is ' + words(challenge.answer) + '.');
+          clearArt();
+          boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox');
+          drawLines([{ from: A.finalCars, to: result, color: COLORS.green }]);
+          await dance([panel.querySelector('.power-ten-anchor-2'), partEl(1, false)], result, true, t);
+          if (!alive(t)) return;
+          beat('final', cap(words(challenge.base)) + (add ? ' plus ' : ' take away ') +
+            words(challenge.operand) + ' equals ' + words(challenge.answer) + '.');
+          await wait(380);
+          if (!alive(t)) return;
+          A = anchors();
+          clearArt();
+          boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox power-ten-finalbox');
+          panel.classList.add('power-ten-complete');
+          panel.querySelector('h2').textContent = '\u26a1 Power of Ten \u2713';
+          MUSIC.final();
+          await flyResultToEquation(A, t);
+          if (!alive(t)) return;
+          if (A.eqResult) A.eqResult.classList.add('power-ten-resolved');
         }
       } finally {
         playing = false;
-        exitButton.disabled = false;
       }
+    }
+
+    async function flyResultToEquation(A, t) {
+      var from = result.getBoundingClientRect();
+      var to = A.eqResult ? A.eqResult.getBoundingClientRect() : null;
+      if (!to || (!from.width && !to.width) || reduced()) { await wait(500); return; }
+      var num = doc.createElement('span');
+      num.className = 'power-ten-flight-num';
+      num.textContent = challenge.answer;
+      num.style.left = from.left + 'px';
+      num.style.top = from.top + 'px';
+      num.style.width = Math.max(from.width, 36) + 'px';
+      num.style.height = Math.max(from.height, 36) + 'px';
+      overlay.appendChild(num);
+      var dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+      var dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+      if (num.animate) {
+        var anim = num.animate([
+          { transform: 'translate(0,0) scale(1)' },
+          { transform: 'translate(' + dx + 'px,' + (dy - 26) + 'px) scale(1.25)', offset: 0.65 },
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1.05)' }
+        ], { duration: 950, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
+        try { await anim.finished; } catch (e) {}
+      } else {
+        await wait(950);
+      }
+      if (num.isConnected) num.remove();
+    }
+
+    async function establish(t) {
+      var A = anchors();
+      disclose('none');
+      beat('establish', cap(words(challenge.base)) + ' and ' + words(challenge.operand) + '.');
+      clearArt();
+      // Let the new board finish laying out before measuring it.
+      await wait(320);
+      if (!alive(t)) return;
+      A = anchors();
+      boxAround(A.baseCars, COLORS.base, false);
+      boxAround(A.operandCars, COLORS.operand, false);
+      drawLines([
+        { from: A.eqBase, to: A.baseCars, color: COLORS.base },
+        { from: A.eqOperand, to: A.operandCars, color: COLORS.operand }
+      ]);
+      MUSIC.establish();
+      await wait(1250);
+      if (!alive(t)) return;
+      disclose('bridge');
+      drawPart(0, 'question', '?');
+      drawPart(1, 'future', '\u00b7');
+      hooks.cues(challenge, 0);
+      question();
     }
 
     function observations(kind) {
@@ -331,9 +737,10 @@
     return {
       sync: function (busy) {
         panel.hidden = !challenge;
-        exitButton.disabled = busy || playing;
+        exitButton.disabled = !!busy;
         row.hidden = !!challenge;
         doc.body.classList.toggle('power-ten-playing', !!challenge);
+        if (!challenge) clearArt();
       },
       active: function () { return !!challenge; },
       record: record,
@@ -341,30 +748,45 @@
       completeProblem: completeProblem,
       assist: function () { assisted = true; },
       start: function (spec) {
+        token++;
         challenge = spec;
         stage = 0;
+        playing = false;
         panel.hidden = false;
-        panel.querySelector('h2').textContent = '⚡ Power of Ten';
+        panel.classList.remove('power-ten-complete', 'power-ten-hint');
+        panel.querySelector('h2').textContent = '\u26a1 Power of Ten';
         panel.querySelector('.power-ten-base').textContent = spec.base;
         panel.querySelector('.power-ten-operand').textContent = spec.operand;
         panel.querySelector('.power-ten-anchor').textContent = spec.anchor;
         panel.querySelector('.power-ten-anchor-2').textContent = spec.anchor;
-        result.textContent = '…';
-        drawPart(1, 'future', '·');
-        hooks.cues(spec, stage);
-        question();
+        result.textContent = '\u2026';
+        result.classList.remove('power-ten-result-bounce', 'power-ten-result-bounce-strong');
+        drawPart(0, 'question', '?');
+        drawPart(1, 'future', '\u00b7');
+        choices.replaceChildren();
+        establish(token);
       },
       clear: function () {
+        token++;
         if (challenge) doc.querySelectorAll('.stars').forEach(function (burst) { burst.remove(); });
         challenge = pendingReward = null;
         observed = assisted = false;
+        playing = false;
         closeInvitation();
         clearCues();
+        clearArt();
+        panel.classList.remove('power-ten-complete', 'power-ten-hint');
+        doc.querySelectorAll('.power-ten-resolved').forEach(function (n) { n.classList.remove('power-ten-resolved'); });
       },
       refresh: function () {
         if (!challenge || playing) return;
-        clearCues();
-        hooks.cues(challenge, stage);
+        if (panel.dataset.beat === 'question1' || panel.dataset.beat === 'question2') {
+          clearCues();
+          hooks.cues(challenge, stage);
+          question();
+        } else {
+          redraw();
+        }
       },
       mark: function (nodes, kind) {
         nodes.forEach(function (node) { node.dataset.powerMark = kind; });

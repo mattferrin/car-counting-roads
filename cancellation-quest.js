@@ -78,7 +78,7 @@
    * waived the paper play-test (DECISION.md §5) and approved building
    * straight to test. */
   var STRATEGIC_ENABLED = true;
-  var powerTen, powerFollowUp, powerChallenge;
+  var powerTen, powerFollowUp, powerChallenge, forcedPowerProblem;
   var strategicMode = false; // decided once per problem in newProblem, never flips mid-problem
   var originalR = 0; // b at problem start — the denominator for value-remaining prediction
   var strategicOffers = []; // current offered moves, derived from the current state
@@ -3195,6 +3195,11 @@
 
   function startPowerOfTen() {
     var next = PowerOfTen.freshProblem('cancellation', solution, profileName !== 'aliya' && level !== 'easy');
+    if (/\/test\//.test(location.pathname)) {
+      var forced = forcedPowerProblem;
+      var m = forced && forced.match(/^(\d+)-(\d+)$/);
+      if (m && PowerOfTen.plan('cancellation', Number(m[1]), Number(m[2]))) next = { a: Number(m[1]), b: Number(m[2]) };
+    }
     chosenMode = 'normal';
     newProblem(next.a, next.b, { powerChallenge: true });
     powerTen.start(PowerOfTen.plan('cancellation', next.a, next.b));
@@ -3296,6 +3301,7 @@
     }
     if (!E.LEVELS[level]) level = 'easy';
     window.__questLevel = level;
+    forcedPowerProblem = q.get('powerProblem');
     var a = q.has('a') && q.get('a').trim() !== '' ? Number(q.get('a')) : NaN;
     var b = q.has('b') && q.get('b').trim() !== '' ? Number(q.get('b')) : NaN;
     var specific = null;
@@ -3372,7 +3378,27 @@
           return stepIndex === priorStep + 1;
         },
         badge: badgeHtml,
-        cues: powerOfTenCues
+        cues: powerOfTenCues,
+        soundOn: function () { return soundOn; },
+        anchors: function (spec) {
+          var leftCars = $all('.obj', leftGrid), rightCars = $all('.obj', rightGrid);
+          var selected = rightCars.length === spec.operand ? rightCars.slice(-spec.distance) : rightCars.slice();
+          return {
+            eqBase: eqA,
+            eqOperand: eqB,
+            eqResult: eqQ,
+            baseCars: leftCars,
+            operandCars: rightCars,
+            needEls: leftCars.slice(-spec.distance),
+            selectedCars: function (amount, st) { return st === 0 ? rightCars.slice(-amount) : rightCars.slice(); },
+            remainderCars: rightCars.length === spec.operand
+              ? rightCars.filter(function (n) { return selected.indexOf(n) === -1; })
+              : rightCars.slice(),
+            bridgingCars: $all('#left-cancelled .obj'),
+            anchorCars: leftCars,
+            finalCars: leftCars
+          };
+        }
       }, 'power-ten:cancellation:' + scope);
     }
     if (profileName !== 'default' && profile.theme) theme = profile.theme;
