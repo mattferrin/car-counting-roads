@@ -3152,7 +3152,8 @@
 
   function startSuperMystery() {
     if (!solved || animating || !profile.mentalAnswer) return;
-    if (powerTen && powerTen.powerPending()) return; /* Power is non-optional */
+    if (powerTen && (powerTen.powerPending() ||
+        (powerTen.transferNext && powerTen.transferNext()))) return; /* Power + transfer are non-optional */
     /* Pattern Victories: play the exact planned chest problem. */
     if (powerTen && powerTen.startChoice('chest')) return;
     chosenMode = 'super';
@@ -3247,6 +3248,46 @@
     }
     cheerEl.hidden = false;
     cheerEl.textContent = 'Power Mystery time!';
+    newMysteryBtn.hidden = false;
+    newMysteryBtn.disabled = false;
+    newMysteryBtn.classList.add('show');
+    [superMysteryBtn, normalMysteryBtn].forEach(function (b) {
+      if (b) { b.hidden = true; b.disabled = true; }
+    });
+    return true;
+  }
+
+  /* Entry/resume with the required transfer still owed: the
+   * lesson is complete but its transfer has not been played.
+   * Present the single transfer continuation itself — banked
+   * tray, paused pattern, no invitation, holes or stamp choices
+   * — so reload/navigation can never skip the transfer, replay
+   * the lesson as an ordinary problem, or imply the child chose
+   * a pattern stamp. The board underneath is the completed
+   * Power problem, so the one button generates its transfer. */
+  function showTransferEntry() {
+    if (!powerTen || !powerTen.transferNext || !powerTen.transferNext()) {
+      return false;
+    }
+    var done = powerTen.lastCompleted && powerTen.lastCompleted();
+    if (!done || done.operation !== 'addition') return false;
+    chosenMode = 'normal';
+    if (!solution || solution.a !== done.a || solution.b !== done.b) {
+      newProblem(done.a, done.b, { powerChallenge: true });
+    } else {
+      powerChallenge = true;
+    }
+    if (!powerTen.transferEntry || !powerTen.transferEntry()) return false;
+    patternEntry = true;
+    solved = true;
+    if (modePickerEl) modePickerEl.hidden = true;
+    document.body.classList.add('pattern-entry');
+    if (celebrateBanner) {
+      celebrateBanner.hidden = false;
+      celebrateBanner.classList.add('show');
+    }
+    cheerEl.hidden = false;
+    cheerEl.textContent = 'Power complete! One more mystery.';
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
@@ -3540,8 +3581,11 @@
 
   function setLevel(l, startNew) {
     if (animating) return;
-    /* No difficulty-switch bypass around a pending/active Power. */
-    if (powerChallenge || (powerTen && powerTen.powerPending())) return;
+    /* No difficulty-switch bypass around a pending/active Power
+     * or its required transfer. */
+    if (powerChallenge || powerFollowUp ||
+        (powerTen && (powerTen.powerPending() ||
+          (powerTen.transferNext && powerTen.transferNext())))) return;
     level = E.LEVELS[l] ? l : 'easy';
     $all('.level-pill').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.level === level));
@@ -3758,7 +3802,8 @@
     });
     $all('.test-problem').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (animating || powerTen && (powerTen.active() || powerTen.powerPending())) return;
+        if (animating || powerFollowUp || powerTen && (powerTen.active() || powerTen.powerPending() ||
+            (powerTen.transferNext && powerTen.transferNext()))) return;
         newProblem(parseInt(b.dataset.a, 10), parseInt(b.dataset.b, 10));
       });
     });
@@ -3770,7 +3815,8 @@
       else newRandomProblem();
     });
     if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () { if (!animating && solved) startSuperMystery(); });
-    if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () { if (!animating && solved && !(powerTen && powerTen.powerPending())) { if (powerTen && powerTen.startChoice('star')) return; chosenMode = 'normal'; newRandomProblem(); } });
+    if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () { if (!animating && solved && !(powerTen && (powerTen.powerPending() ||
+        (powerTen.transferNext && powerTen.transferNext())))) { if (powerTen && powerTen.startChoice('star')) return; chosenMode = 'normal'; newRandomProblem(); } });
     if (modeNormalBtn) modeNormalBtn.addEventListener('click', function () { chooseMode('normal'); });
     if (modeSuperBtn) modeSuperBtn.addEventListener('click', function () { chooseMode('super'); });
     if (superPeekBtn) superPeekBtn.addEventListener('click', function () { revealSuperObjects(); });
@@ -3834,6 +3880,9 @@
      * exactly, with pattern context in its strip. */
     if (showPowerEntry()) {
       /* pending Power replaces entry choices and the mode picker */
+    } else if ((!specific || resumeCompleted) &&
+        restoredPowerStage !== 'follow-up' && showTransferEntry()) {
+      /* owed transfer replaces entry choices and the mode picker */
     } else if ((!specific || resumeCompleted) && showPatternEntry()) {
       /* entry choices replace the mode picker */
     } else showModePicker();

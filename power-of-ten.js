@@ -598,9 +598,12 @@
       fillToken(token, stamp);
       return token;
     }
-    /* A forced step (Power offered / transfer next) hides the
-     * invitation and choice arrows; the active attempt freezes
-     * and resumes unchanged afterwards. */
+    /* A forced step (Power offered / transfer next) pauses the
+     * pattern: no invitation examples, future holes, fork or
+     * preview — only the earned sequence, visibly paused below
+     * the banked tray — because the forced win banks separately
+     * and was never chosen as a pattern stamp. The attempt
+     * freezes and resumes unchanged afterwards. */
     function forcedContext() {
       return !!session.pending || lastWinKind === 'power';
     }
@@ -841,7 +844,8 @@
       var label = 'Pattern stamps';
       if (context === 'completion') label = 'Pattern complete: one extra victory';
       else if (candidate && presentation.groupCandidate &&
-          (context === 'recognized' || context === 'mismatch')) {
+          (context === 'recognized' || context === 'mismatch' ||
+          context === 'unavailable')) {
         label += ': repeating ' + candidate.core.map(function (s) {
           return STAMP_LABELS[s] || s;
         }).join(', ');
@@ -868,6 +872,61 @@
       var main = doc.createElement('div');
       main.className = 'pattern-main';
       area.appendChild(main);
+
+      if (presentation.paused) {
+        /* Paused pattern: the earned sequence only, in a dashed
+         * desaturated enclosure with a pause badge, tokens not
+         * actionable. No examples and no holes — nothing here
+         * claims the next problem continues the pattern, because
+         * it banks in the tray above instead. With nothing
+         * earned yet (a fresh invitation waiting out a forced
+         * step) the building region stays empty entirely. */
+        if (!active.length) return;
+        area.classList.add('pattern-paused');
+        area.dataset.paused = 'true';
+        area.setAttribute('aria-label',
+          'Pattern paused: earned stamps waiting while this ' +
+          'problem collects separately');
+        var pausedRow = doc.createElement('div');
+        pausedRow.className = 'pattern-paused-sequence';
+        var badge = doc.createElement('span');
+        badge.className = 'pattern-pause-badge';
+        badge.setAttribute('aria-hidden', 'true');
+        badge.innerHTML = '<span></span><span></span>';
+        pausedRow.appendChild(badge);
+        var pausedToken = function (event) {
+          return tokenEl(event.stamp, 'pattern-token paused-token',
+            event.id);
+        };
+        if (candidate && presentation.groupCandidate) {
+          var pausedPrefix = active.slice(0, candidate.startIndex);
+          if (pausedPrefix.length) {
+            var prefixRow = doc.createElement('span');
+            prefixRow.className = 'pattern-raw pattern-prefix';
+            pausedPrefix.forEach(function (e) {
+              prefixRow.appendChild(pausedToken(e));
+            });
+            pausedRow.appendChild(prefixRow);
+          }
+          var pausedSpan = active.slice(candidate.startIndex);
+          for (var ps = 0; ps < pausedSpan.length; ps += candidate.p) {
+            var chunk = pausedSpan.slice(ps, ps + candidate.p);
+            pausedRow.appendChild(unitEl(
+              chunk.map(function (e) { return e.stamp; }),
+              chunk.map(pausedToken), 'paused-unit'));
+          }
+        } else {
+          var pausedRaw = doc.createElement('span');
+          pausedRaw.className = 'pattern-raw';
+          active.forEach(function (e) {
+            pausedRaw.appendChild(pausedToken(e));
+          });
+          pausedRow.appendChild(pausedRaw);
+        }
+        main.appendChild(pausedRow);
+        (shelf._building || shelf).appendChild(area);
+        return;
+      }
 
       if (context === 'completion' && completionShown) {
         var done = doc.createElement('div');
@@ -1037,9 +1096,16 @@
           explore.appendChild(activeTokenButton(e));
         });
         if (presentation.showEmptySlots || preview) {
+          /* The future holes are the fork origin: arrows run
+           * from here to every stamp choice, because the picked
+           * stamp fills the first of these places. */
+          var future = doc.createElement('span');
+          future.className =
+            'pattern-future continuation-future continuation-unit';
           futureElements(preview, presentation.slots || 2,
             presentation.slotsInactive)
-            .forEach(function (el) { explore.appendChild(el); });
+            .forEach(function (el) { future.appendChild(el); });
+          explore.appendChild(future);
         }
         main.appendChild(explore);
       }
@@ -1080,6 +1146,7 @@
         enabled: patternEnabled(),
         forced: forcedContext(),
         completion: !!completionShown,
+        preview: !!pendingPreviewInfo(),
         candidate: candidate,
         invitation: invitation,
         activeCount: PV.activeEvents(session.pattern).length,
@@ -1102,8 +1169,12 @@
     }
     function shelfToStrip() {
       if (!patternEnabled() || gentle) { shelfToBanner(); return; }
+      /* Strip context is earned stamps (paused or building) or
+       * a chosen stamp previewing in its hole. A bare invitation
+       * with nothing earned and nothing chosen shows nothing
+       * during an unplanned/forced problem: its examples and
+       * holes would claim this win continues the pattern. */
       var hasContext = PV.activeEvents(session.pattern).length > 0 ||
-        !!session.pattern.invitation || !!session.pattern.candidate ||
         !!session.pattern.pendingChoice;
       if (!hasContext) { shelfToBanner(); return; }
       patternStrip.hidden = false;
@@ -1421,6 +1492,8 @@
       shelf.dataset.ones = parts.ones;
       var presentation = derivePresentation();
       shelf.dataset.presentation = presentation.context;
+      shelf.dataset.paused = presentation.paused ? 'true' : 'false';
+      shelf.dataset.canChoose = presentation.canChoose ? 'true' : 'false';
       shelf.dataset.continuationAvailable = presentation.expectedNext
         ? String(presentation.showFork) : '';
       renderActiveArea(presentation);
@@ -1440,13 +1513,15 @@
      * The fork sits beneath the active pattern and its arrows end
      * at the actual next-problem buttons, each carrying the exact
      * stamp art its pre-drawn problem will earn. Choices get equal
-     * emphasis; the correct next stamp is never highlighted. When
-     * fewer than two distinct genuine outcomes exist (gentle,
-     * Easy, Power pending, transfer next) the fork and invitation
-     * hide and the next win banks directly. When the expected
-     * continuation stamp is unavailable but other genuine choices
-     * exist, only the real choices show and no continuation is
-     * advertised; a chosen stamp still enters the active history. */
+     * emphasis; the correct next stamp is never highlighted. The
+     * fork exists exactly when the child genuinely chooses among
+     * stamp outcomes that fill the next hole — guided, recognized,
+     * exploration, mismatch and unavailable-expected alike; only
+     * the bonus target is withheld when no completion is
+     * attainable this step. When no genuine choice exists (gentle,
+     * Easy, Power pending, transfer next, unplanned/peeked), the
+     * pattern pauses with no examples or holes and the next win
+     * banks directly in the tray. */
     function restoreChoiceLabels() {
       [superButton, normalButton, bannerButton, regroupButton].forEach(function (button) {
         if (button && button.dataset.patternStamp) {
@@ -2348,6 +2423,11 @@
      * the offer does not appear at all (completion gate). */
     function renderBannerOffer() {
       var pending = !!session.pending;
+      /* Transfer next is the other forced continuation: a single
+       * button carrying the transfer bolt it will bank in the
+       * tray — never a pattern stamp implying a slot fill, and
+       * never above active holes (the pattern is paused). */
+      var transferNext = !pending && lastWinKind === 'power';
       if (pending) {
         hideChoiceFork();
         [superButton, normalButton, regroupButton].forEach(function (b) {
@@ -2356,15 +2436,30 @@
       }
       if (bannerButton) {
         bannerButton.classList.toggle('power-next', pending);
+        bannerButton.classList.toggle('transfer-next', transferNext);
         if (!plannedChoices) {
           bannerButton.innerHTML = pending
             ? iconHtml('controls/power-bolt', 'lt-inline') + 'Power Mystery'
-            : iconHtml('celebrations/sparkles', 'lt-inline') + 'New Mystery';
+            : transferNext
+              ? iconHtml('controls/transfer-bolt', 'lt-inline') +
+                'New Mystery'
+              : iconHtml('celebrations/sparkles', 'lt-inline') +
+                'New Mystery';
           delete bannerButton.dataset.patternStamp;
+          if (transferNext) {
+            bannerButton.setAttribute('aria-label',
+              'New Mystery: required transfer problem, earns a ' +
+              'transfer bolt in the collection');
+          } else if (!pending) {
+            bannerButton.removeAttribute('aria-label');
+          }
         }
         bannerButton.dataset.powerNext = pending ? 'true' : 'false';
+        bannerButton.dataset.transferNext =
+          transferNext ? 'true' : 'false';
       }
       doc.body.classList.toggle('power-pending', pending);
+      doc.body.classList.toggle('transfer-next', transferNext);
       applyCompletionGate();
     }
     var status = panel.querySelector('.power-ten-status');
@@ -3389,6 +3484,28 @@
         renderBannerOffer();
         return true;
       },
+      /* Entry/resume with the required transfer still owed
+       * (lesson completed, transfer not yet played): present the
+       * single transfer continuation itself — paused pattern,
+       * banked tray, no invitation or holes — so navigation or
+       * reload can never skip the transfer or replay the lesson
+       * as an ordinary problem. Returns false when no transfer
+       * is owed. */
+      transferNext: function () {
+        return !session.pending && lastWinKind === 'power';
+      },
+      transferEntry: function () {
+        if (session.pending || lastWinKind !== 'power') return false;
+        hideChoiceFork();
+        [superButton, normalButton, regroupButton].forEach(function (b) {
+          if (b) { b.hidden = true; b.disabled = true; }
+        });
+        shelfToBanner();
+        renderShelf(null);
+        renderFork();
+        renderBannerOffer();
+        return true;
+      },
       lastPowerSpec: function () { return lastSpec; },
       sessionState: function () { return JSON.parse(JSON.stringify(session)); },
       beginTransfer: function () { setIdentity('transfer'); },
@@ -3406,6 +3523,9 @@
             pending.stamp === 'chest')) {
           PV.setPendingChoice(session.pattern, null);
           saveSession();
+          /* The pattern pauses at once: no preview, examples or
+           * holes claim the fallback win fills a slot — it banks. */
+          shelfToStrip();
           renderShelf(null);
         }
       },

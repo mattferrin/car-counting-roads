@@ -18,7 +18,8 @@
 }
 /* While Power is pending the mode switch stands down: Power is
  * non-optional, the only continuation on this banner. */
-body.power-pending #celebrate-banner :is(#super-mystery, #normal-mystery, #regroup-mystery) { display: none !important; }
+body.power-pending #celebrate-banner :is(#super-mystery, #normal-mystery, #regroup-mystery),
+body.transfer-next #celebrate-banner :is(#super-mystery, #normal-mystery, #regroup-mystery) { display: none !important; }
 /* Pattern-completion gate: while the completed pattern dances,
  * collapses and fuses (and the seasonal slot plays), no
  * continuation is presented — the Power offer appears only
@@ -1206,4 +1207,57 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-5px); }
   }
+}
+
+/* ---- Child-perspective paused pattern ----
+ * When the next problem is not a genuine pattern choice (Power
+ * offered, required transfer next, an unplanned or peeked
+ * problem, Easy/gentle with a frozen attempt) the pattern reads
+ * as paused, not as a continuation waiting to be filled: a
+ * dashed grey enclosure, a pause badge, desaturated earned
+ * stamps, and — in the markup — no invitation examples, no
+ * future holes, no fork and no preview at all. The win banks in
+ * the tray above the divider; the pattern below waits. */
+.pattern-active.pattern-paused {
+  justify-content: center;
+}
+.pattern-paused-sequence {
+  display: inline-flex; flex-wrap: wrap; gap: 8px;
+  justify-content: center; align-items: center;
+  max-width: 100%; box-sizing: border-box;
+  padding: 6px 12px 6px 8px; border-radius: 16px;
+  border: 2px dashed rgba(120, 110, 130, .55);
+  background: rgba(120, 110, 130, .08);
+}
+.pattern-pause-badge {
+  display: inline-flex; gap: 3px; align-items: center;
+  justify-content: center; flex: 0 0 auto;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: rgba(255, 255, 255, .75);
+  border: 1.5px solid rgba(120, 110, 130, .6);
+  box-sizing: border-box;
+}
+.pattern-pause-badge span {
+  width: 3.5px; height: 10px; border-radius: 2px;
+  background: rgba(90, 80, 105, .85);
+}
+.pattern-paused .pattern-unit {
+  background: rgba(120, 110, 130, .14);
+}
+.pattern-paused .paused-token {
+  opacity: .62; filter: saturate(.35);
+}
+.pattern-strip .pattern-paused-sequence {
+  padding: 3px 8px 3px 5px; border-radius: 12px; gap: 5px;
+}
+.pattern-strip .pattern-pause-badge {
+  width: 17px; height: 17px;
+}
+.pattern-strip .pattern-pause-badge span { height: 7px; width: 3px; }
+/* Transfer next: the single forced continuation carries the
+ * transfer bolt it banks, in a quieter echo of the Power gold —
+ * clearly not a stamp choice and not a slot to fill. */
+.celebrate-banner .new-mystery.transfer-next {
+  background: linear-gradient(180deg, #fff3cf, #f3d98b);
+  border-color: #a98a35; color: #5c4300;
 }

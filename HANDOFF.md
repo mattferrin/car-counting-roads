@@ -1,5 +1,76 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Child-perspective continuation grammar (2026-12-13, TEST ONLY)
+
+Matt's playtest: Power lesson completed (28+3=31), banner showed
+the banked tray, then a fresh generated invitation (ghost
+star/bridge/bridge units + purple holes), then a single
+"New Mystery" button for the required transfer — no arrows, no
+stamp choices. The child appeared directed to continue a pattern
+they never chose, when the transfer win actually banks and fills
+no slot. Root cause: forced states derived `slotsInactive` but
+still rendered invitation examples + holes, and a post-completion
+invitation created in the ledger was presented before the
+transfer. Inactive styling was not a truthful signal.
+
+Fix: one grammar in `PV.derivePresentation` (`canChoose` /
+`paused` / `preview` inputs), rendered identically in both
+quests. Genuine choice = fork arrows from active future holes to
+every stamp button (the picked stamp really fills the next
+hole); chosen problem in progress = translucent preview in its
+hole with inactive continuity holes, no fork; everything else =
+PAUSED: earned sequence only in a dashed grey enclosure with a
+pause badge and non-actionable desaturated tokens below the
+banked-tray divider — no examples, holes, fork, bonus target,
+preview or mitten — or banked tray only when nothing is earned.
+The transfer button carries the transfer bolt it banks (never a
+pattern stamp); Power keeps its gold bolt. A fresh invitation
+created by a completion that also triggered Power waits in the
+ledger and is revealed unchanged, with choices + arrows, only
+after the transfer. Resume/reload/navigation with a transfer
+owed now presents the single transfer continuation itself
+(`transferEntry` in both quests; level/test-problem/mode-switch
+bypasses guarded), instead of a mode picker over a replayed
+lesson. Power + transfer non-optional, completion gate, frozen
+pattern, banked separation, pending preview, fill-the-holes,
+seasonal slot and exactly-once accounting preserved.
+
+Audit (child reading -> UI now; fixtures in
+`pattern-victories.test.cjs`, screenshots in
+`child-perspective/`):
+
+| State | Child reading | UI |
+|---|---|---|
+| Entry / ordinary win / generated invitation | I choose a stamp; it fills the next hole | examples + active holes + fork to stamp buttons + bonus target |
+| Exploration (incl. departure retirement) | I choose; my stamp extends my sequence | earned + trailing holes + fork (was: no fork) |
+| Recognized | I choose; matching completes for a bonus | grouped units + holes + fork + bonus target |
+| Departure / recovery | I chose differently; I can still recover | sequence in place + holes + fork |
+| Mismatch | I choose what comes next; no bonus promised | prefix grouped, remainder + holes + fork, no bonus (was: no fork) |
+| Unavailable expected | I choose among the real stamps; it fills the hole, no bonus this step | active holes + fork to real choices, bonus withheld (was: inactive holes, no fork) |
+| Post-completion | Pattern paid; now I choose the next one | dance gated with no buttons, then fresh invitation + fork (or Power, below) |
+| Power pending | No choice; Power next, pattern waits | single gold Power button, paused sequence / tray only (was: invitation + inactive holes) |
+| Power lesson | No choice; lesson, pattern waits | lesson panel, paused strip / nothing, no preview |
+| Transfer next | No choice; one more mystery banks a bolt, pattern waits | single transfer-bolt button, paused sequence / tray only, NO invitation or holes (the bug) |
+| Transfer problem | Solving the required one; pattern waits | transfer identity, paused strip / nothing |
+| Super choice | I choose the chest; it fills only if I don't peek | fork incl. chest button, contingent preview in hole |
+| Peek fallback | Chest gone; this win banks, pattern waits | preview + examples + holes dissolve to paused at peek (was: holes restored) |
+| Unplanned / single continuation | No stamp chosen; win banks | paused sequence / tray only |
+| Easy (frozen attempt) | No pattern here; wins bank | paused earned stamps, no holes/examples |
+| Aliya gentle | Shells collect; no pattern | legacy shell shelf, no pattern layer |
+| Resume: completed | I choose the next stamp | entry invitation/exploration + fork |
+| Resume: unfinished chosen | My stamp is filling its hole | preview restored in strip |
+| Resume: Power pending / transfer owed | No choice; the forced step is next | Power / transfer entry, paused, single button (was: transfer resume fell to mode picker) |
+| Resume: unfinished unplanned | Win banks, pattern waits | paused strip |
+
+Evidence: `child-perspective/` (390px headless Chromium:
+transfer-next with fresh invitation = tray + single button only,
+transfer problem, after-transfer invitation + choices + arrows
+both quests, paused earned attempt, Power-pending paused,
+exploration and mismatch forks; qa.log facts, no overflow).
+Not verified: Tesla/iOS/physical devices, literal listening,
+child comprehension — Ayan playtesting is the gate. Pointers
+unchanged; `/test/` only.
+
 ## Pattern completion finishes before Power; Power non-optional (2026-12-13, TEST ONLY)
 
 Matt completed a pattern on a Power-triggering win and went

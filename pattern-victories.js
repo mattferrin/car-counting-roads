@@ -758,15 +758,38 @@
    * can infer eligibility independently and disagree with another.
    * Inputs are facts, not DOM: whether pattern play is enabled,
    * whether this step is forced (Power offered / transfer next),
-   * whether a completion is being shown, the ledger candidate and
-   * invitation (candidateInfo / invitationInfo shapes), the active
-   * count, and the distinct stamp outcomes the child can actually
-   * choose right now (planned, visible, enabled). Arrows exist
-   * only when there is a visible, attainable continuation: a
-   * recognized pattern whose expected stamp is genuinely on offer,
-   * or a generated invitation whose every remaining required
-   * symbol is attainable. No pattern and no invitation means raw
-   * history and normal buttons — never decorative arrows. */
+   * whether a completion is being shown, whether a stamp the
+   * child already chose is previewing in its hole during the
+   * problem being solved, the ledger candidate and invitation
+   * (candidateInfo / invitationInfo shapes), the active count,
+   * and the distinct stamp outcomes the child can actually
+   * choose right now (planned, visible, enabled).
+   *
+   * Child-perspective grammar — every continuation state must
+   * answer three questions nonverbally: do I choose? what stamp
+   * will this earn? does it fill the next hole or bank
+   * separately?
+   *   - Genuine choice (canChoose): fork arrows run from the
+   *     active future holes to every stamp button on offer,
+   *     because whichever stamp is picked really will fill the
+   *     next hole. This holds in exploration, mismatch and
+   *     unavailable-expected states too, not only when a bonus
+   *     continuation is attainable; the bonus target alone is
+   *     reserved for an attainable completion.
+   *   - Chosen problem in progress (preview): the chosen stamp
+   *     previews translucent in its exact hole, examples and
+   *     future holes stay as inactive continuity, no fork —
+   *     the choice was already made.
+   *   - Everything else (forced Power/transfer, an unplanned or
+   *     peeked problem, a single no-choice continuation, Easy /
+   *     gentle with a frozen attempt): PAUSED. No invitation
+   *     examples, no future holes, no fork, no bonus target, no
+   *     preview — only the earned sequence itself, visibly
+   *     paused and separated below the banked tray, because this
+   *     win banks and the pattern does not move. A fresh
+   *     invitation created by a completion that also triggered
+   *     Power therefore never appears before the transfer; it is
+   *     revealed, unchanged, when genuine choices resume. */
   function derivePresentation(input) {
     var choices = (input.choices || []).filter(function (s, i, arr) {
       return typeof s === 'string' && s && arr.indexOf(s) === i;
@@ -774,65 +797,85 @@
     var candidate = input.candidate || null;
     var invitation = input.invitation || null;
     var activeCount = input.activeCount || 0;
-    /* Three connected states of one activity — guided discovery
-     * (invitation), independent exploration (open-ended earned
-     * sequence with replenishing future slots), recognized
-     * discovery (exact core + structured completion slots) — plus
-     * paused variants where structure stays visible but nothing
-     * is actionable or promised. Future positions are always
-     * visible when pattern play is enabled: there is always
-     * somewhere for the next earned stamp to go. */
+    var canChoose = !input.forced && choices.length >= 2;
+    var preview = !!input.preview && !input.forced;
     var base = {
       context: 'exploration', state: 'exploration', choices: choices,
       expectedNext: null, showFork: false, showBonusTarget: false,
       showEmptySlots: true, slots: 2, slotsInactive: false,
       showExamples: false, groupCandidate: false,
-      showEraser: false, eraserCue: false
+      showEraser: false, eraserCue: false,
+      canChoose: canChoose, paused: false
     };
     if (input.completion) {
       base.context = 'completion'; base.state = 'completion';
+      base.canChoose = false;
       base.showEmptySlots = false; base.slots = 0;
       return base;
     }
     if (!input.enabled) {
       base.context = activeCount ? 'raw' : 'none';
       base.state = 'off';
+      base.canChoose = false;
+      base.paused = activeCount > 0;
       base.showEmptySlots = false; base.slots = 0;
+      base.slotsInactive = true;
       return base;
     }
-    var paused = !!input.forced || choices.length < 2;
+    if (candidate) base.state = 'recognized';
+    else if (invitation) base.state = 'guided';
+    if (!canChoose && !preview) {
+      /* Paused: earned sequence only. Examples and holes would
+       * claim the next problem continues the pattern when it
+       * actually banks (forced/unplanned/peeked) or was never
+       * chosen at all. */
+      base.context = input.forced ? 'forced' : 'no-choice';
+      base.paused = true;
+      base.groupCandidate = !!candidate;
+      base.showExamples = false;
+      base.showEmptySlots = false; base.slots = 0;
+      base.slotsInactive = true;
+      return base;
+    }
     if (candidate) {
       base.groupCandidate = true;
-      base.state = 'recognized';
       base.slots = Math.max(0, 3 * candidate.p - candidate.span);
       if (candidate.span > candidate.matched) {
         /* Mismatch/remainder: recognized prefix grouped, earned
          * remainder in actual order, then open future slots. No
-         * completion prompt or fork implying false repetition. */
+         * bonus promise, but a genuine choice still fills the
+         * next hole, so the fork runs to every real choice. */
         base.context = 'mismatch';
         base.slots = 2;
-        base.slotsInactive = paused;
-        base.showEraser = !paused && activeCount > 0;
-        base.eraserCue = !paused;
+        base.slotsInactive = !canChoose;
+        base.showFork = canChoose;
+        base.showEraser = canChoose && activeCount > 0;
+        base.eraserCue = canChoose;
         return base;
       }
-      base.expectedNext = candidate.expectedNext || null;
-      if (!paused && candidate.expectedNext &&
+      if (canChoose && candidate.expectedNext &&
           choices.indexOf(candidate.expectedNext) !== -1) {
         base.context = 'recognized';
+        base.expectedNext = candidate.expectedNext;
         base.showFork = true;
         base.showBonusTarget = true;
         base.showEraser = activeCount > 0;
         return base;
       }
-      /* Paused or required symbol unavailable: structure and
-       * completion positions stay visible, inactive, with no
-       * fork, bonus promise or advertised continuation. */
-      base.context = paused ? (input.forced ? 'forced' : 'no-choice')
-        : 'unavailable';
-      base.expectedNext = null;
+      if (canChoose) {
+        /* Expected stamp unavailable, alternatives real: the
+         * child still chooses and the chosen stamp still fills
+         * the next hole (a departure), so holes stay active and
+         * the fork shows — only the bonus target, which this
+         * step cannot attain, is withheld. */
+        base.context = 'unavailable';
+        base.showFork = true;
+        base.showEraser = activeCount > 0;
+        return base;
+      }
+      /* Preview in progress: continuity, not actionability. */
+      base.context = 'recognized';
       base.slotsInactive = true;
-      base.showEraser = !paused && activeCount > 0;
       return base;
     }
     if (invitation) {
@@ -841,7 +884,6 @@
       var attainable = remaining.every(function (stamp) {
         return choices.indexOf(stamp) !== -1;
       });
-      base.state = 'guided';
       base.showExamples = true;
       /* Future holes after the earned sequence: at least two
        * replenishing slots, more while a longer core still has
@@ -849,7 +891,7 @@
        * fill these holes in place, in chronological order,
        * whether or not they match the suggestion. */
       base.slots = Math.max(2, remaining.length);
-      if (!paused && attainable) {
+      if (canChoose && attainable) {
         base.context = 'invitation';
         base.expectedNext = invitation.expectedNext || null;
         base.showFork = true;
@@ -857,19 +899,28 @@
         base.showEraser = activeCount > 0;
         return base;
       }
-      base.context = paused ? (input.forced ? 'forced' : 'no-choice')
-        : 'unavailable';
+      if (canChoose) {
+        /* Some remaining symbol is unavailable: examples stay as
+         * the suggestion and the fork still runs to the real
+         * choices, which fill the next hole; no bonus target is
+         * promised for a completion this step cannot reach. */
+        base.context = 'unavailable';
+        base.showFork = true;
+        base.showEraser = activeCount > 0;
+        return base;
+      }
+      base.context = 'invitation';
       base.slotsInactive = true;
-      base.showEraser = !paused && activeCount > 0;
       return base;
     }
     /* Independent exploration: earned sequence (possibly empty)
      * plus two replenishing trailing slots. Open-ended — the
-     * slots promise a place, never a bonus or a hidden answer. */
-    base.context = paused ? (input.forced ? 'forced' : 'no-choice')
-      : 'exploration';
-    base.slotsInactive = paused;
-    base.showEraser = !paused && activeCount > 0;
+     * slots promise a place, never a bonus or a hidden answer,
+     * and the fork says the stamp picked fills that place. */
+    base.context = 'exploration';
+    base.slotsInactive = !canChoose;
+    base.showFork = canChoose;
+    base.showEraser = canChoose && activeCount > 0;
     return base;
   }
 
