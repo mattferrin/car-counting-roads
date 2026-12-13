@@ -702,7 +702,7 @@
       if (candidate && presentation.groupCandidate) {
         area.dataset.candidate = candidate.core.join(',');
       }
-      if (context === 'invitation' && invitation) {
+      if (invitation && presentation.showExamples) {
         area.dataset.invitation = invitation.core.join(',');
       }
       var main = doc.createElement('div');
@@ -757,34 +757,78 @@
         plusWrap.appendChild(tokenEl('pattern', 'pattern-bonus-token'));
         done.lastChild.appendChild(plusWrap);
         main.appendChild(done);
-        if (active.length) main.appendChild(rawTokensEl(active, 'pattern-remaining'));
-      } else if (context === 'invitation' && invitation) {
+        if (active.length) {
+          /* Remaining earned stamps continue below the completed
+           * structure as the next sequence, future holes after
+           * them — never detached above what they extend. */
+          var remaining = doc.createElement('div');
+          remaining.className = 'pattern-exploration pattern-remaining';
+          active.forEach(function (e) {
+            remaining.appendChild(activeTokenButton(e));
+          });
+          remaining.appendChild(emptySlot(true));
+          remaining.appendChild(emptySlot(true));
+          main.appendChild(remaining);
+        }
+      } else if (invitation && presentation.showExamples) {
+        /* ONE chronological sequence, in place: ghost example
+         * units, then every earned stamp filling the next
+         * positions in the order it was earned — matching or
+         * departing — then the future holes still to fill.
+         * Earned stamps never sit on a detached row above the
+         * invitation while the holes below stay empty; the
+         * child sees their choices inserted into the sequence,
+         * continuing into the future. Paused/unavailable states
+         * render the same structure with inactive holes and no
+         * fork or bonus promise. */
         var invite = doc.createElement('div');
         invite.className = 'pattern-row pattern-invitation' +
           (invitation.core.length >= 4 ? ' stacked' : invitation.core.length === 3 ? ' stacked-narrow' : '');
+        invite.dataset.sequence = active.map(function (e) {
+          return e.stamp;
+        }).join(',');
+        /* Two-row grammar, same as recognized discovery: the
+         * ghost examples demonstrate on the top row; the child's
+         * own sequence fills the holes on the row below, earned
+         * stamps in chronological order with future holes
+         * immediately after the last one. */
+        var examplesRow = doc.createElement('div');
+        examplesRow.className = 'pattern-examples-row';
         for (var unit = 0; unit < 2; unit++) {
-          invite.appendChild(unitRowEl(unitEl(invitation.core,
+          examplesRow.appendChild(unitRowEl(unitEl(invitation.core,
             invitation.core.map(function (stamp) {
               var ghost = tokenEl(stamp, 'pattern-example');
               ghost.setAttribute('aria-hidden', 'true');
               return ghost;
             }), 'example-unit'), false));
         }
-        var byId = {};
-        active.forEach(function (e) { byId[e.id] = e; });
-        invite.appendChild(unitRowEl(unitEl(invitation.core,
-          invitation.core.map(function (stamp, index) {
-            var progressId = invitation.progressIds[index];
-            return progressId && byId[progressId]
-              ? activeTokenButton(byId[progressId])
-              : emptySlot(presentation.slotsInactive);
-          }), 'continuation-unit'), presentation.showBonusTarget));
-        var others = active.filter(function (e) {
-          return invitation.progressIds.indexOf(e.id) === -1;
-        });
-        /* Raw others ride above the invitation so the fork trunk
-         * below the continuation never crosses earned tokens. */
-        if (others.length) main.appendChild(rawTokensEl(others, 'pattern-remaining'));
+        invite.appendChild(examplesRow);
+        var sequenceRow = doc.createElement('div');
+        sequenceRow.className = 'pattern-sequence-row';
+        var coreLen = invitation.core.length;
+        for (var chunkStart = 0; chunkStart < active.length;
+             chunkStart += coreLen) {
+          var chunk = doc.createElement('span');
+          chunk.className =
+            'pattern-unit continuation-unit pattern-sequence-chunk';
+          active.slice(chunkStart, chunkStart + coreLen)
+            .forEach(function (e) {
+              chunk.appendChild(activeTokenButton(e));
+            });
+          sequenceRow.appendChild(chunk);
+        }
+        var future = doc.createElement('span');
+        future.className =
+          'pattern-future continuation-future continuation-unit';
+        future.dataset.slots = String(presentation.slots || 2);
+        for (var fs = 0; fs < (presentation.slots || 2); fs++) {
+          future.appendChild(emptySlot(presentation.slotsInactive));
+        }
+        sequenceRow.appendChild(future);
+        if (presentation.showBonusTarget) {
+          sequenceRow.appendChild(bonusWrapEl());
+        }
+        invite.appendChild(sequenceRow);
         main.appendChild(invite);
       } else if (candidate && presentation.groupCandidate) {
         var row = doc.createElement('div');
@@ -1328,7 +1372,28 @@
       if (ordered.length < 2 || !continuation) { fork.hidden = true; return; }
       fork.hidden = false;
       var forkRect = fork.getBoundingClientRect();
+      /* Origin at the future holes about to be filled — the
+       * union of the active empty slots — not the whole
+       * continuation unit, so the arrows visibly come from the
+       * next positions in the sequence. */
       var contRect = continuation.getBoundingClientRect();
+      var holes = shelf.querySelectorAll(
+        '.pattern-empty:not(.inactive)');
+      if (holes.length) {
+        var left = Infinity, right = -Infinity;
+        var top = Infinity, bottom = -Infinity;
+        holes.forEach(function (hole) {
+          var r = hole.getBoundingClientRect();
+          if (!r.width && !r.height) return;
+          left = Math.min(left, r.left); right = Math.max(right, r.right);
+          top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom);
+        });
+        if (right > left) {
+          contRect = { left: left, right: right, top: top,
+            bottom: bottom, width: right - left,
+            height: bottom - top };
+        }
+      }
       var measured = forkRect.width > 0 && contRect.width > 0;
       var width = measured ? forkRect.width : 300;
       var height = measured && forkRect.height > 0 ? forkRect.height : 36;

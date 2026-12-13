@@ -41,7 +41,7 @@
   var MIN_CORE = 2;
   var MAX_DISCOVERED_CORE = 6;
   var MAX_GENERATED_CORE = 4;
-  var INVITATION_COOLDOWN = 6;   // eligible wins after a bonus
+  var INVITATION_COOLDOWN = 6;   // eligible wins after retirement/staleness (not after a bonus)
   var INVITATION_STALE = 12;     // eligible wins, no progress
   var INVITATION_MAX_AGE = 18;   // eligible wins, even with progress
   var BONUS_STAMP = 'pattern';
@@ -497,7 +497,20 @@
     state.events.push(bonus);
     state.candidate = null;
     state.invitation = null;
-    state.cooldownUntilEligible = state.eligibleCount + INVITATION_COOLDOWN;
+    /* No post-completion cooldown: the first pick of the next
+     * cycle must not feel unguided, so evaluate() immediately
+     * offers a fresh optional pattern alongside the continuation
+     * choices (the completion beat still owns attention first;
+     * the invitation is revealed when it settles). Bonus-farm
+     * economics are bounded by complexity progression instead:
+     * generatedLevel rises with every bonus, so cores lengthen
+     * 2 -> 3 -> 4 (plain AB revisited only every fourth
+     * invitation), and every stamp still requires a correctly
+     * solved problem. Typical generated cycle: 3-4 arithmetic
+     * wins per bonus; discovery: 6+. The cooldown mechanism
+     * remains for invitation retirement/staleness, where the
+     * child chose their own direction. */
+    state.cooldownUntilEligible = state.eligibleCount;
     state.generatedLevel = Math.min(3, state.generatedLevel + 1);
     return {
       kind: kind, core: completion.core.slice(), p: completion.p,
@@ -830,7 +843,12 @@
       });
       base.state = 'guided';
       base.showExamples = true;
-      base.slots = remaining.length;
+      /* Future holes after the earned sequence: at least two
+       * replenishing slots, more while a longer core still has
+       * more continuation positions than that. Earned stamps
+       * fill these holes in place, in chronological order,
+       * whether or not they match the suggestion. */
+      base.slots = Math.max(2, remaining.length);
       if (!paused && attainable) {
         base.context = 'invitation';
         base.expectedNext = invitation.expectedNext || null;

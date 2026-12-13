@@ -1023,6 +1023,30 @@ body.pattern-choices .choice-label { text-align: left; line-height: 1.08; }
   display: inline-flex; flex-wrap: wrap; gap: 6px;
   justify-content: center; align-items: center; max-width: 100%;
 }
+/* One chronological sequence: earned stamps fill the
+ * continuation positions in place, future holes immediately
+ * after them in the same tinted continuation region, so the
+ * child sees the sequence extending into the future. */
+.pattern-sequence-chunk { flex: 0 0 auto; }
+.pattern-invitation {
+  flex-direction: column; flex-wrap: nowrap; gap: 6px;
+}
+.pattern-examples-row, .pattern-sequence-row {
+  display: flex; flex-direction: row; flex-wrap: wrap;
+  justify-content: center; align-items: center; gap: 10px;
+  max-width: 100%;
+}
+.pattern-invitation.stacked .pattern-examples-row,
+.pattern-invitation.stacked-narrow .pattern-examples-row,
+.pattern-invitation.stacked .pattern-sequence-row,
+.pattern-invitation.stacked-narrow .pattern-sequence-row {
+  flex-direction: column; flex-wrap: nowrap;
+  align-items: flex-start; gap: 6px;
+}
+.pattern-future.continuation-future {
+  padding: 5px 7px; border-radius: 14px;
+  background: rgba(197, 165, 245, .3); box-sizing: border-box;
+}
 .pattern-empty {
   outline: 2px dashed rgba(123, 47, 190, .65);
   outline-offset: -2px; border-radius: 50%;

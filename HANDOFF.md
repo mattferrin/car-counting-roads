@@ -1,5 +1,41 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Pattern Victories fill-the-holes correction (2026-12-13, TEST ONLY)
+
+Matt's playtest caught earned stamps rendering on a detached row
+above the ghost example units while the continuation holes below
+stayed empty. Fixed: one chronological sequence in place in every
+state. Guided invitations use the recognized two-row grammar —
+ghost examples demonstrate on the top row; the child's earned
+stamps fill the continuation positions on the row below in
+chronological order whether or not they match (AC, ACA, ACAB all
+extend the same sequence), with at least two replenishing future
+holes immediately after the last earned stamp (more while a longer
+core needs them). Paused/unavailable invitations keep the same
+structure with inactive holes and no fork/bonus promise. Stamp
+arrival flights target the earned token by event id, so they land
+filling its slot; fork arrows originate from the union of the
+active future holes. Departure counting, retirement, cooldown,
+bonus exactly-once, banked/building separation, and mitten
+collect/collapse are unchanged.
+
+Post-completion guidance (same round, Matt's playtest): the
+iteration-1 any-bonus 6-win invitation cooldown left the first
+pick after completing a pattern unguided, so it is removed.
+After spontaneous, generated, or collection-induced completion,
+a fresh optional pattern is offered immediately and revealed
+with the continuation choices once the completion beat settles.
+Bonus-farm economics are bounded by complexity progression
+instead of a waiting period: generatedLevel rises with every
+bonus, cores lengthen 2 -> 3 -> 4 (plain AB revisited only
+every fourth invitation), typical generated cycle 3-4 arithmetic
+wins per bonus, discovery 6+, and every stamp still requires a
+correctly solved problem. The cooldown mechanism remains only
+for invitation retirement/staleness, where the child chose
+their own direction and exploration is intentional. Evidence:
+`fill-the-holes/` (390/375px screenshots + qa.log). Pointers
+unchanged; `/test/` only.
+
 ## Little Treasures SVG integration (2026-12-13, TEST ONLY)
 
 All 58 supplied SVGs live byte-exact in `art/little-treasures/`

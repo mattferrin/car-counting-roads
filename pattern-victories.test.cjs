@@ -177,6 +177,17 @@ function assertInvariants(state, label) {
   p = PV.derivePresentation({ ...base, invitation: invitation([A, B], 0) });
   assert.equal(p.context, 'invitation');
   assert(p.showFork && p.showExamples && p.showBonusTarget && p.showEmptySlots);
+  // Future holes after the earned sequence: at least two
+  // replenishing slots, more while a longer core needs them.
+  assert.equal(p.slots, 2, 'two future holes at invitation start');
+  p = PV.derivePresentation({ ...base, invitation: invitation([A, B], 1) });
+  assert.equal(p.slots, 2, 'matching fill still leaves two holes ahead');
+  p = PV.derivePresentation({ ...base,
+    invitation: invitation([A, B, A, B], 0) });
+  assert.equal(p.slots, 4, 'long core shows all continuation holes');
+  p = PV.derivePresentation({ ...base,
+    invitation: invitation([A, B, A, B], 1) });
+  assert.equal(p.slots, 3, 'holes shrink as earned stamps fill them');
   // Invitation whose remaining symbol is unavailable: structure
   // stays visible inactive; no fork/bonus/impossible promise.
   p = PV.derivePresentation({ ...base, choices: [B, C],
@@ -413,15 +424,43 @@ for (const [core, label] of [
   const t = PV.totals(state);
   assert.deepEqual([t.arithmetic, t.bonuses, t.total, t.collected], [2, 1, 3, 3],
     'two arithmetic wins + one bonus; examples paid nothing');
-  assert.equal(PV.ensureInvitation(state, { alphabet: [A, B], rand }), null,
-    'cooldown: no immediate re-offer after a generated reward');
-  for (let i = 0; i < 5; i++) {
-    PV.recordWin(state, { stamp: A, eligible: true }, { alphabet: [A, B], rand });
-    assert.equal(state.invitation, null, 'still cooling down at +' + (i + 1));
-  }
-  PV.recordWin(state, { stamp: A, eligible: true }, { alphabet: [A, B], rand });
-  assert(state.invitation, 'invitation returns after six eligible wins');
+  // No post-completion cooldown: the first pick of the next
+  // cycle is guided by a fresh optional pattern, immediately.
+  // Farm bound is complexity progression: the next core is
+  // longer (level 1, three stamps) than the one just completed.
+  assert(state.invitation,
+    'fresh invitation offered immediately after generated completion');
+  assert.equal(state.invitation.core.length, 3,
+    'next generated core lengthens: 3 wins per bonus, not 2');
   assertInvariants(state, 'invitation');
+  // Spontaneous discovery completion: same guided next cycle.
+  {
+    const s2 = PV.createState();
+    s2.cooldownUntilEligible = 6; // no invitation while building
+    let r2 = null;
+    for (const stamp of [A, B, A, B, A, B]) {
+      r2 = PV.recordWin(s2, { stamp, eligible: true },
+        { alphabet: [A, B], rand });
+    }
+    assert(r2.completion && r2.completion.kind === 'discovery');
+    assert(s2.invitation,
+      'fresh invitation after spontaneous completion, first pick guided');
+  }
+  // Collection-induced completion: same guided next cycle.
+  {
+    const s3 = PV.createState();
+    s3.cooldownUntilEligible = 999; // no invitation while seeding
+    for (const stamp of [A, B, C, A, B, A, B]) {
+      PV.recordWin(s3, { stamp, eligible: true },
+        { alphabet: [A, B, C], rand });
+    }
+    const extra = PV.activeEvents(s3)[2];
+    const r3 = PV.erase(s3, extra.id, { alphabet: [A, B, C], rand });
+    assert(r3.completion, 'collection completes ABABAB');
+    assert.equal(PV.totals(s3).bonuses, 1, 'exactly one bonus');
+    assert(s3.invitation,
+      'fresh invitation after collection-induced completion');
+  }
 }
 {
   // Ignored invitation; the child invents a different pattern.
@@ -905,6 +944,18 @@ function startSession(pattern, wins) {
       assert.equal(session.wins, 7, quest + ': cadence counts arithmetic only');
       assert.equal(session.pattern.events.filter(e => e.kind === 'bonus').length, 1,
         quest + ': exactly one bonus event');
+      // First pick of the next cycle is guided: once the
+      // completion beat settles, a fresh optional pattern is
+      // presented with the continuation choices — never an
+      // unguided first selection after completing a pattern.
+      await waitFor(() => shelf(game).dataset.presentation === 'invitation',
+        quest + ': fresh invitation after spontaneous completion');
+      assert(shelf(game).querySelector('.pattern-invitation .pattern-example'),
+        quest + ': optional pattern examples visible before first pick');
+      assert(!shelf(game).querySelector('.pattern-fork').hidden,
+        quest + ': fork from future holes to truthful choices');
+      assert(choiceButton(game, A) && choiceButton(game, B),
+        quest + ': truthful stamp choices for the new pattern');
     } finally { game.close(); }
   }
 
@@ -926,6 +977,13 @@ function startSession(pattern, wins) {
       assert.equal(shelf(game).dataset.total, '4',
         'banked first win + two continuation wins + one bonus');
       assert.equal(sessionOf(game).wins, 3, 'bonus never invokes cadence');
+      await waitFor(() => shelf(game).dataset.presentation === 'invitation',
+        'fresh invitation after generated completion');
+      assert(shelf(game).querySelector('.pattern-invitation .pattern-example'),
+        'next optional pattern visible before first pick');
+      assert.equal(sessionOf(game).pattern.events
+        .filter(e => e.kind === 'bonus').length, 1,
+        'still exactly one bonus');
     } finally { game.close(); }
   }
 
@@ -1725,6 +1783,110 @@ function startSession(pattern, wins) {
       assert.equal(shelf(game).dataset.active, '1',
         quest + ': first chosen stamp lands in building sequence');
     } finally { game.close(); }
+  }
+
+  // ---- fill the holes: ONE chronological sequence, in place ----
+  // Earned stamps occupy the continuation positions after the
+  // ghost examples whether or not they match; future holes sit
+  // immediately after the last earned stamp. Never a detached
+  // earned row above the invitation with empty holes below.
+  {
+    const orderOf = game => [...shelf(game).querySelectorAll(
+      '.pattern-active .pattern-example, ' +
+      '.pattern-active .pattern-token, ' +
+      '.pattern-active .pattern-empty')]
+      .map(el => el.classList.contains('pattern-example')
+        ? 'ghost:' + el.dataset.stamp
+        : el.classList.contains('pattern-empty') ? 'hole'
+        : el.dataset.stamp);
+    const invitedSeed = active => patternSeed(active, {
+      invitation: { core: [A, B], offeredSeq: 0, eligibleAtOffer: 0,
+        departures: active.includes(C) ? 1 : 0 },
+      cooldown: 0
+    });
+    const cases = [
+      { active: [], want: ['ghost:' + A, 'ghost:' + B,
+          'ghost:' + A, 'ghost:' + B, 'hole', 'hole'],
+        label: 'entry invitation: examples then holes' },
+      { active: [A], want: ['ghost:' + A, 'ghost:' + B,
+          'ghost:' + A, 'ghost:' + B, A, 'hole', 'hole'],
+        label: 'matching stamp fills the first hole in place' },
+      { active: [A, C], want: ['ghost:' + A, 'ghost:' + B,
+          'ghost:' + A, 'ghost:' + B, A, C, 'hole', 'hole'],
+        label: 'departure AC inserted into the next two slots' },
+      { active: [A, C, A], want: ['ghost:' + A, 'ghost:' + B,
+          'ghost:' + A, 'ghost:' + B, A, C, A, 'hole', 'hole'],
+        label: 'recovery ACA extends the same sequence' }
+    ];
+    for (const { active, want, label } of cases) {
+      const game = boot('addition', {
+        query: '?theme=cars&powerReward=0&level=medium',
+        session: startSession(invitedSeed(active), active.length)
+      });
+      try {
+        assert.deepEqual(orderOf(game), want, label);
+        assert(!shelf(game).querySelector('.pattern-remaining'),
+          label + ': no detached earned row');
+        const earned = [...shelf(game)
+          .querySelectorAll('.pattern-invitation .pattern-token')];
+        earned.forEach(el => assert(
+          el.closest('.continuation-unit'),
+          label + ': earned stamp inside continuation positions'));
+        const future = shelf(game)
+          .querySelector('.pattern-invitation .continuation-future');
+        assert(future, label + ': future holes attached to sequence');
+        if (earned.length) {
+          assert(earned.at(-1).compareDocumentPosition(future) &
+            game.w.Node.DOCUMENT_POSITION_FOLLOWING,
+            label + ': holes immediately after last earned stamp');
+        }
+        assert(!shelf(game).querySelector('.pattern-fork').hidden,
+          label + ': fork from the future holes to real choices');
+      } finally { game.close(); }
+    }
+    // Exploration after retirement: sequence + trailing holes.
+    {
+      const game = boot('addition', {
+        query: '?theme=cars&powerReward=0&level=medium',
+        session: startSession(patternSeed([A, C, C]), 3)
+      });
+      try {
+        assert.deepEqual(orderOf(game), [A, C, C, 'hole', 'hole'],
+          'exploration: earned sequence then replenishing holes');
+      } finally { game.close(); }
+    }
+    // Collection-induced completion: first pick guided too.
+    {
+      const game = boot('addition', {
+        query: '?theme=cars&powerReward=0&level=medium',
+        session: startSession(
+          patternSeed([A, B, C, A, B, A, B], { cooldown: 0 }), 7)
+      });
+      try {
+        shelf(game).querySelector('.pattern-eraser').click();
+        const tokens = [...shelf(game).querySelectorAll('.pattern-token')];
+        tokens[2].click();
+        await waitFor(
+          () => shelf(game).dataset.presentation === 'invitation',
+          'fresh invitation after collection-induced completion');
+        assert.equal(shelf(game).dataset.total, '8',
+          '7 arithmetic + 1 bonus, exactly once');
+        assert(shelf(game)
+          .querySelector('.pattern-invitation .pattern-example'),
+          'optional pattern visible before first pick');
+      } finally { game.close(); }
+    }
+    // Recognized partial third unit fills slot by slot in place.
+    {
+      const game = boot('addition', {
+        query: '?theme=cars&powerReward=0&level=medium',
+        session: startSession(patternSeed([A, B, A, B, A]), 5)
+      });
+      try {
+        assert.deepEqual(orderOf(game), [A, B, A, B, A, 'hole'],
+          'recognized: partial unit filled in place, one hole left');
+      } finally { game.close(); }
+    }
   }
 
   console.log('pattern victories: ledger, detector, generator, eraser, ' +
