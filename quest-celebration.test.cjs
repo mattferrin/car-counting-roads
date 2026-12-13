@@ -288,9 +288,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       'no competing character performance on pattern completion');
     assert(d.body.classList.contains('qc-pattern-dance'),
       'seasonal backdrop dims during the pattern dance');
+    let completionDone = false;
+    controller.done().then(() => { completionDone = true; });
     await sleep(600);
     assert.equal(freqs.length, jingle.filter(Boolean).length,
       'seasonal music still plays exactly once after the dance');
+    assert(!completionDone,
+      'done() holds until the seasonal music has fully played');
+    await controller.done();
+    assert(completionDone, 'done() resolves after the seasonal slot');
     assert(!d.body.classList.contains('qc-pattern-dance'),
       'backdrop restored after the dance');
     /* Super: no stage, seasonal slot still guaranteed. */

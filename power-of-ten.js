@@ -243,8 +243,9 @@
    * 6±1 wins later (10±2 gentle) — the transfer win counts in that
    * span, and the guard below also enforces >= 2 ordinary wins
    * after the transfer and never back-to-back. At most 2 Powers
-   * start per session. Declining (ordinary instead) or exiting
-   * mid-Power doubles the interval. */
+   * start per session. Power is non-optional (Matt, Dec 13):
+   * once offered there is no decline, skip or exit path — the
+   * lesson and its required transfer are how you proceed. */
   function cadenceConfig(gentle) {
     return gentle
       ? { firstDue: 4, intervalBase: 10, intervalSpread: 2, maxPower: 2 }
@@ -286,12 +287,6 @@
     if (force === false) state.pending = false;
     return state;
   }
-  function cadenceDecline(state) {
-    state.pending = false;
-    state.interval = Math.min(24, state.interval * 2);
-    state.dueIn = state.interval;
-    return state;
-  }
   function cadenceStart(state) {
     state.pending = false;
     state.powerCount++;
@@ -309,7 +304,7 @@
     panel.hidden = true;
     var add = operation === 'addition';
     var sign = add ? '+' : '\u2212';
-    panel.innerHTML = '<div class="power-ten-title"><h2>' + iconHtml('controls/power-bolt', 'lt-inline') + ' Power of Ten</h2><button type="button" data-power-exit aria-label="Exit Power of Ten">\u00d7</button></div>' +
+    panel.innerHTML = '<div class="power-ten-title"><h2>' + iconHtml('controls/power-bolt', 'lt-inline') + ' Power of Ten</h2></div>' +
       '<p class="power-ten-caption" aria-hidden="true"></p>' +
       '<div class="power-ten-lesson">' +
         '<div class="power-ten-split" role="group" aria-label="The operand split into two parts">' +
@@ -409,7 +404,7 @@
     if (PV && patternEnabled()) PV.reconcile(session.pattern, patternOptions());
     saveSession();
 
-    /* ---- banner furniture: victory shelf, ordinary-instead,
+    /* ---- banner furniture: victory shelf,
      * header count chip, identity badge. All injected here so both
      * quests share one implementation; the shelf lives inside the
      * celebration banner (hidden while solving), the chip is the
@@ -435,11 +430,6 @@
     patternStrip.className = 'pattern-strip';
     patternStrip.hidden = true;
     if (banner && banner.parentNode) banner.parentNode.insertBefore(patternStrip, banner);
-    var ordinaryInstead = doc.createElement('button');
-    ordinaryInstead.type = 'button';
-    ordinaryInstead.className = 'power-ordinary-instead';
-    ordinaryInstead.textContent = 'ordinary mystery instead';
-    ordinaryInstead.hidden = true;
     /* The crossing-a-ten (regroup stamp) next-problem choice. It
      * sits between New Mystery and the mode switch so the fork
      * arrows land left / centre / right on the three truthful
@@ -455,7 +445,6 @@
       bannerButton.before(shelf);
       shelf.after(fusionLive);
       bannerButton.after(regroupButton);
-      regroupButton.after(ordinaryInstead);
     }
     var superButton = doc.querySelector('#super-mystery');
     var normalButton = doc.querySelector('#normal-mystery');
@@ -472,6 +461,77 @@
     var eraserCued = false;
     var shelfAnimGen = 0;
     var completionShown = null;
+    /* Pattern-completion gate: while the completed pattern is
+     * being celebrated (outline/dance/notes, rosette, collapse,
+     * fusion, collection, seasonal slot), NO continuation —
+     * above all the Power Mystery offer — is presented. The
+     * celebration finishes 100% first; only then does the next
+     * thing appear. Matt's playtest: completing a pattern on a
+     * Power-triggering win went straight to Power and the dance
+     * never happened. */
+    var completionGate = false;
+    var gateRestore = null;
+    var gatePresentationDone = false;
+    var gateHoldDone = true;
+    var gateTimer = null;
+    function gateButtons() {
+      return [bannerButton, regroupButton, superButton, normalButton]
+        .filter(Boolean);
+    }
+    function applyCompletionGate() {
+      if (!completionGate) return;
+      gateButtons().forEach(function (b) { b.disabled = true; });
+    }
+    function setCompletionGate(on) {
+      if (on && !completionGate) {
+        completionGate = true;
+        gatePresentationDone = false;
+        gateHoldDone = true;
+        gateRestore = gateButtons().map(function (b) {
+          return [b, b.disabled];
+        });
+        doc.body.classList.add('pattern-completion-gated');
+        applyCompletionGate();
+        /* Stall guard: never trap the child behind a stuck beat. */
+        if (gateTimer) root.clearTimeout(gateTimer);
+        gateTimer = root.setTimeout(function () {
+          gateTimer = null; releaseCompletionGate();
+        }, 30000);
+      } else if (!on && completionGate) {
+        releaseCompletionGate();
+      }
+    }
+    function maybeReleaseCompletionGate() {
+      if (completionGate && gatePresentationDone && gateHoldDone) {
+        releaseCompletionGate();
+      }
+    }
+    function releaseCompletionGate() {
+      if (!completionGate) return;
+      completionGate = false;
+      if (gateTimer) { root.clearTimeout(gateTimer); gateTimer = null; }
+      doc.body.classList.remove('pattern-completion-gated');
+      if (gateRestore) {
+        gateRestore.forEach(function (pair) { pair[0].disabled = pair[1]; });
+        gateRestore = null;
+      }
+      renderBannerOffer();
+    }
+    /* The quest hands over the celebration lifecycle's done
+     * promise (stage + guaranteed seasonal slot); the gate
+     * releases only when both the shelf choreography and that
+     * promise have finished. */
+    function holdCompletionGate(promise) {
+      if (!completionGate || !promise || !promise.then) return;
+      gateHoldDone = false;
+      promise.then(function () {
+        gateHoldDone = true;
+        maybeReleaseCompletionGate();
+      }, function () {
+        gateHoldDone = true;
+        maybeReleaseCompletionGate();
+      });
+    }
     /* The one derived presentation state (PV.derivePresentation),
      * plus presentation-only lags: the collected row and chip may
      * trail the committed ledger by one beat while stamps are in
@@ -1675,6 +1735,7 @@
       }
       doc.body.classList.add('pattern-choices');
       doc.body.classList.toggle('pattern-choices-2', available.length === 2);
+      applyCompletionGate();
       shelf.dataset.choices = available.join(',');
       shelf.dataset.plannedChoices = JSON.stringify(plannedChoices);
       return plannedChoices;
@@ -1687,9 +1748,7 @@
     }
     /* Restore the actionable pattern interface with genuine
      * planned stamp choices, without recording or celebrating
-     * anything. Shared by fresh entry/resume and by declining
-     * Power: declining presents the ordinary stamp choices, so
-     * the stamp the child then picks previews in its hole. */
+     * anything. Shared by fresh entry/resume. */
     function presentEntryOpportunity() {
       if (!patternEnabled() || forcedContext()) return false;
       shelfToBanner();
@@ -1816,6 +1875,7 @@
      * the completion focal point has passed. */
     function resetPresentationBeats() {
       completionShown = null;
+      if (completionGate) releaseCompletionGate();
       collectedOverride = null;
       chipOverride = null;
       fusionShown = null;
@@ -2196,7 +2256,13 @@
       var arrival = (originRect && collectedRow && erasedStamp)
         ? flyToken(erasedStamp, originRect, collectedRow, gen, null)
         : Promise.resolve();
-      if (result.completion) runCompletion(gen, arrival);
+      if (result.completion) {
+        setCompletionGate(true);
+        runCompletion(gen, arrival).then(function () {
+          gatePresentationDone = true;
+          maybeReleaseCompletionGate();
+        });
+      }
       else runFusionAfterArrival(gen, before.collected,
         after.collected, arrival);
       return result;
@@ -2275,12 +2341,19 @@
     }
 
     /* The banner button is the invitation now: when Power is due
-     * it turns gold in the same position and size as New Mystery,
-     * with a small low-salience ordinary alternative under it. No
-     * modal, no chest bait, no extra tap between wins. */
+     * it turns gold in the same position and size as New Mystery.
+     * Power is non-optional: no ordinary alternative, no mode
+     * switch, no exit — the lesson and required transfer are the
+     * way forward. While a pattern completion is celebrating,
+     * the offer does not appear at all (completion gate). */
     function renderBannerOffer() {
       var pending = !!session.pending;
-      if (pending) hideChoiceFork();
+      if (pending) {
+        hideChoiceFork();
+        [superButton, normalButton, regroupButton].forEach(function (b) {
+          if (b) { b.hidden = true; b.disabled = true; }
+        });
+      }
       if (bannerButton) {
         bannerButton.classList.toggle('power-next', pending);
         if (!plannedChoices) {
@@ -2291,33 +2364,9 @@
         }
         bannerButton.dataset.powerNext = pending ? 'true' : 'false';
       }
-      ordinaryInstead.hidden = !pending;
       doc.body.classList.toggle('power-pending', pending);
+      applyCompletionGate();
     }
-    ordinaryInstead.addEventListener('click', function () {
-      if (!session.pending) return;
-      cadenceDecline(session);
-      saveSession();
-      renderBannerOffer();
-      /* Declining Power returns to ordinary stamp choices (when
-       * pattern play is enabled) instead of an unplanned random
-       * problem: the child picks the stamp, sees it preview in
-       * its hole, and it fills in on solving. Easy/gentle keep
-       * the immediate ordinary problem. */
-      if (patternEnabled() && presentEntryOpportunity()) {
-        var cheer = doc.querySelector('#cheer');
-        if (cheer) {
-          cheer.hidden = false;
-          cheer.textContent =
-            'Build a pattern! Pick a mystery to earn its stamp.';
-        }
-        return;
-      }
-      if (hooks.ordinaryInstead) hooks.ordinaryInstead();
-    });
-    panel.querySelector('[data-power-exit]').addEventListener('click', function () {
-      if (hooks.exit) hooks.exit();
-    });
     var status = panel.querySelector('.power-ten-status');
     var caption = panel.querySelector('.power-ten-caption');
     var result = panel.querySelector('.power-ten-result');
@@ -2325,7 +2374,6 @@
     var choices = panel.querySelector('.power-ten-choices');
     var challenge, stage, playing, observed, assisted;
     var countedProblem, lastSpec, lastWin;
-    var exitButton = panel.querySelector('[data-power-exit]');
     var token = 0;
     var lineSpecs = [];
     var boxSpecs = [];
@@ -3104,15 +3152,14 @@
        * whose exact pre-drawn problem was played and earned the
        * advertised stamp, or a Super Mystery solved without
        * peeking (the chest was the chosen opportunity). Power,
-       * transfer, exit-converted, peeked/fallback, declined-
-       * ordinary and unplanned wins collect directly and freeze
+       * transfer, peeked/fallback and unplanned wins collect directly and freeze
        * any active attempt unchanged. */
       var eligible = false;
       if (!gentle && PV && patternEnabled() &&
           (kind === 'super' || kind === 'ordinary')) {
         /* Super included: only the exact pre-drawn chest problem
          * behind the banner choice is a genuinely chosen stamp.
-         * Mode-picker, reload, declined-Power and other unplanned
+         * Mode-picker, reload and other unplanned
          * Super wins bank directly like any non-chosen outcome. */
         eligible = PV.pendingMatches(session.pattern, operation,
           problem.a, problem.b, stamp);
@@ -3264,7 +3311,14 @@
        * fusion presentation. Never gates continuation. */
       var presentationDone = arrival;
       if (win.completion) {
-        presentationDone = runCompletion(gen, arrival);
+        /* Gate every continuation (Power above all) until the
+         * full completion celebration finishes; the quest adds
+         * its celebration/seasonal hold via holdCompletionGate. */
+        setCompletionGate(true);
+        presentationDone = runCompletion(gen, arrival).then(function () {
+          gatePresentationDone = true;
+          maybeReleaseCompletionGate();
+        });
       } else if (!gentle && PV && patternEnabled() && before && after &&
           after.collected > before.collected) {
         /* Swept older stamps travel up too, so automatic
@@ -3287,38 +3341,10 @@
       }
       return presentationDone;
     }
-    /* Exit mid-Power converts the SAME numbers into an ordinary
-     * mystery: panel and questions dissolve, ordinary choices and
-     * need cues return (the quest repaints them), the problem can
-     * still be finished and won — stamped regrouping, not Power.
-     * Autonomy without escaping the maths. The interval doubles,
-     * exactly as for declining at the banner. */
-    function convertExit() {
-      if (!challenge) return false;
-      token++;
-      challenge = null;
-      playing = false;
-      cadenceDecline(session);
-      saveSession();
-      resetPresentationBeats();
-      shelfAnimGen++;
-      doc.querySelectorAll('.victory-flight').forEach(function (n) { n.remove(); });
-      renderShelf(null);
-      clearArt();
-      clearCues();
-      panel.hidden = true;
-      panel.classList.remove('power-ten-complete', 'power-ten-hint');
-      row.hidden = false;
-      doc.body.classList.remove('power-ten-playing');
-      setIdentity(null);
-      renderBannerOffer();
-      return true;
-    }
 
     return {
       sync: function (busy) {
         panel.hidden = !challenge;
-        exitButton.disabled = !!busy;
         row.hidden = !!challenge;
         doc.body.classList.toggle('power-ten-playing', !!challenge);
         if (!challenge) clearArt();
@@ -3327,7 +3353,7 @@
       record: record,
       recordWin: recordWin,
       presentWin: presentWin,
-      convertExit: convertExit,
+      holdCompletionGate: holdCompletionGate,
       startChoice: startChoice,
       startChoiceForButton: startChoiceForButton,
       plannedChoices: function () {
@@ -3352,6 +3378,17 @@
        * anything. Returns false when pattern play is unavailable
        * or a forced step owns the next problem. */
       entryOpportunity: presentEntryOpportunity,
+      /* Entry/resume with Power pending: present the Power
+       * Mystery itself (shelf in banner, frozen attempt visible,
+       * no alternative). Returns false when nothing is pending. */
+      powerEntry: function () {
+        if (!session.pending) return false;
+        shelfToBanner();
+        renderShelf(null);
+        renderFork();
+        renderBannerOffer();
+        return true;
+      },
       lastPowerSpec: function () { return lastSpec; },
       sessionState: function () { return JSON.parse(JSON.stringify(session)); },
       beginTransfer: function () { setIdentity('transfer'); },
@@ -3492,5 +3529,5 @@
     planCategoryProblem: planCategoryProblem,
     patternChoicesForLevel: patternChoicesForLevel,
     freshSession: freshSession, cadenceWin: cadenceWin,
-    cadenceDecline: cadenceDecline, cadenceStart: cadenceStart };
+    cadenceStart: cadenceStart };
 })(window);

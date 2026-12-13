@@ -3,8 +3,8 @@
 
 /* ---- Next iteration: in-flow Power, identity tiers, victories ----
  * No modal invitation. When Power is due, the banner's own button
- * turns gold in the same position/size as New Mystery, with a small
- * ordinary alternative beneath it. */
+ * turns gold in the same position/size as New Mystery. Power is
+ * non-optional: no ordinary alternative beneath it. */
 .celebrate-banner .new-mystery.power-next {
   background: linear-gradient(135deg, #ffd94d, #f2a007);
   color: #3a2400;
@@ -16,21 +16,17 @@
   0%, 100% { box-shadow: 0 8px 22px rgba(242, 160, 7, .55), 0 0 0 3px #ffedc6; }
   50% { box-shadow: 0 8px 30px rgba(242, 160, 7, .85), 0 0 0 7px rgba(255, 217, 77, .55); }
 }
-.power-ordinary-instead {
-  display: block;
-  margin: 6px auto 0;
-  padding: 6px 10px;
-  border: 0;
-  background: transparent;
-  color: #7a6a4d;
-  font: 600 14px system-ui, sans-serif;
-  text-decoration: underline;
-  cursor: pointer;
+/* While Power is pending the mode switch stands down: Power is
+ * non-optional, the only continuation on this banner. */
+body.power-pending #celebrate-banner :is(#super-mystery, #normal-mystery, #regroup-mystery) { display: none !important; }
+/* Pattern-completion gate: while the completed pattern dances,
+ * collapses and fuses (and the seasonal slot plays), no
+ * continuation is presented — the Power offer appears only
+ * after the celebration has finished 100%. Visibility (not
+ * display) keeps the layout from jumping when choices return. */
+body.pattern-completion-gated #celebrate-banner :is(#new-mystery, #regroup-mystery, #super-mystery, #normal-mystery, .qc-down-cue) {
+  visibility: hidden !important;
 }
-.power-ordinary-instead[hidden] { display: none; }
-/* While Power is pending the mode switch stands down: the choice
- * on this banner is Power vs ordinary, nothing else. */
-body.power-pending #celebrate-banner :is(#super-mystery, #normal-mystery) { display: none !important; }
 
 /* Identity tiers. Frames are outlines/shadows only — no layout,
  * scroll or focal shift. Power: deep indigo double frame, chevron
@@ -338,7 +334,6 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
 }
 .power-ten-choices button:disabled { opacity: .7; }
 .power-ten[data-stage="bridge"] .power-ten-choices,
-.power-ten[data-stage="2"] [data-power-exit] { visibility: hidden; }
 .power-ten[data-stage="2"] .power-ten-choices { display: none; }
 .power-ten-result { display: inline-block; min-width: 2ch; }
 

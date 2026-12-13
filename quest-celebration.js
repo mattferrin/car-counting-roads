@@ -807,6 +807,20 @@
     var startTimer = null;
     var seasonalTimer = null;
     var seasonalDone = false;
+    var donePromise = Promise.resolve();
+    var doneResolve = null;
+    var doneTimer = null;
+    function finishDone(gen) {
+      if (gen != null && gen !== generation) return;
+      if (doneTimer) { root.clearTimeout(doneTimer); doneTimer = null; }
+      if (doneResolve) { var resolve = doneResolve; doneResolve = null; resolve(); }
+    }
+    function finishDoneAfter(gen, ms) {
+      if (doneTimer) root.clearTimeout(doneTimer);
+      doneTimer = root.setTimeout(function () {
+        doneTimer = null; finishDone(gen);
+      }, Math.max(0, ms));
+    }
     var lastAchievement = null;
     var lifeGen = null;
 
@@ -997,6 +1011,10 @@
     function cancel() {
       generation++;
       clearStage();
+      /* Cancellation is a completion of the presentation from
+       * the sequencer's point of view: anything gated on done()
+       * (the Power offer after a pattern completion) releases. */
+      finishDone(null);
     }
 
     function runningContext() {
@@ -1027,7 +1045,9 @@
      * exactly once, at its own deliberate time. */
     function scheduleSeasonal(gen, delayMs) {
       var accent = getSeasonalAccent();
-      if (!accent || !accent.notes || !accent.notes.length || seasonalDone) return;
+      if (!accent || !accent.notes || !accent.notes.length || seasonalDone) {
+        return false;
+      }
       if (seasonalTimer) root.clearTimeout(seasonalTimer);
       seasonalTimer = root.setTimeout(function () {
         seasonalTimer = null;
@@ -1039,12 +1059,18 @@
           stage.classList.add('qc-seasonal');
         }
         var epoch = audioEpoch;
+        var sounding = !!(hooks.soundOn && hooks.soundOn());
         runningContext().then(function (ctx) {
           if (!ctx || gen !== generation || epoch !== audioEpoch) return;
           audioHandles.push(scheduleSequence(ctx, accent.notes,
             accent.stepMs || 160, { volume: 0.07 }));
         });
+        /* done() resolves only after the guaranteed seasonal
+         * music has fully played (a muted slot is brief: nobody
+         * waits out silence). */
+        finishDoneAfter(gen, sounding ? seasonalDurationMs(accent) + 120 : 300);
       }, delayMs);
+      return true;
     }
 
     /* Present the decorative performance for a completed win.
@@ -1059,6 +1085,10 @@
       opts = opts || {};
       cancel();
       var gen = generation;
+      donePromise = new Promise(function (resolve) { doneResolve = resolve; });
+      /* Stall guard: a gated continuation (Power after pattern
+       * completion) can never be held hostage by a stuck beat. */
+      finishDoneAfter(gen, 30000);
       lifeGen = opts.lifeGen != null ? opts.lifeGen : null;
       var ready = opts.ready && typeof opts.ready.then === 'function'
         ? opts.ready : Promise.resolve();
@@ -1086,7 +1116,7 @@
               doc.body.classList.remove('qc-pattern-dance');
             }
             lifecycle.mark('performance', lifeGen);
-            scheduleSeasonal(gen, 280);
+            if (!scheduleSeasonal(gen, 280)) finishDone(gen);
           });
         return null;
       }
@@ -1103,7 +1133,7 @@
             if (gen !== generation) return;
             applyEmphasis(opts.math);
             /* After the chest cheer tail (~1.75s), never inside it. */
-            scheduleSeasonal(gen, 1950);
+            if (!scheduleSeasonal(gen, 1950)) finishDone(gen);
           });
         return null;
       }
@@ -1151,8 +1181,10 @@
            * a breath, then the holiday music in full. Two
            * musical things, different times, neither cancelling
            * the other. */
-          scheduleSeasonal(gen,
-            motifEndMs(motifById(composition.motif)) + 280);
+          if (!scheduleSeasonal(gen,
+              motifEndMs(motifById(composition.motif)) + 280)) {
+            finishDoneAfter(gen, motifEndMs(motifById(composition.motif)));
+          }
         });
       }
       /* The performance waits for the meaningful beats: answer
@@ -1201,11 +1233,15 @@
       fresh.classList.add('qc-playing');
       stage.parentNode.replaceChild(fresh, stage);
       stage = fresh;
-      if (!seasonalDone) scheduleSeasonal(gen, 700);
+      if (!seasonalDone && !scheduleSeasonal(gen, 700)) finishDone(gen);
     }
 
     return {
       present: present,
+      /* Resolves when this presentation is 100% finished:
+       * performance plus the guaranteed seasonal slot. The
+       * Power offer after a pattern completion gates on it. */
+      done: function () { return donePromise; },
       cancel: cancel,
       cancelAudio: cancelAudio,
       themeChanged: themeChanged,

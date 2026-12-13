@@ -505,10 +505,10 @@ function assertHorizontalGrammar(stage) {
     ['addition', 34, 4, 'cars', false, 'complete'],
     ['cancellation', 44, 3, 'mermaids', false, 'complete'],
     ['addition', 34, 4, 'mermaids', true, 'complete'],
-    ['cancellation', 44, 3, 'cars', true, 'dismiss'],
+    ['cancellation', 44, 3, 'cars', true, 'complete'],
     ['cancellation', 44, 3, 'cars', true, 'complete'],
     ['cancellation', 44, 3, 'mermaids', true, 'complete'],
-    ['addition', 34, 4, 'cars', false, 'exit'],
+    ['addition', 34, 4, 'cars', false, 'complete'],
     ['cancellation', 44, 3, 'cars', false, 'ordinary']
   ]) {
     const game = boot(op, a, b, theme, reduced, '/test/', action === 'ordinary' ? 0 : 1);
@@ -516,7 +516,6 @@ function assertHorizontalGrammar(stage) {
     const add = op === 'addition';
     const panel = d.querySelector('.power-ten');
     const nextBtn = d.querySelector('#new-mystery');
-    const ordinaryInstead = d.querySelector('.power-ordinary-instead');
     const shelf = d.querySelector('.victory-shelf');
     const count = grid => grid.querySelectorAll('.obj').length;
     const activeParts = () => [...panel.querySelectorAll('[data-state="question"]')];
@@ -538,25 +537,16 @@ function assertHorizontalGrammar(stage) {
       assert(!d.querySelector('dialog.power-ten-invitation'), 'no modal invitation');
       assert(nextBtn.classList.contains('power-next') && nextBtn.textContent.includes('Power Mystery'),
         'banner button itself becomes the gold Power Mystery');
-      assert(!ordinaryInstead.hidden, 'small ordinary alternative offered');
+      assert(!d.querySelector('.power-ordinary-instead'),
+        'Power is non-optional: no ordinary alternative');
+      assert(!d.querySelector('[data-power-exit]'),
+        'Power is non-optional: no exit control');
+      assert(d.querySelector('#super-mystery').hidden &&
+        d.querySelector('#normal-mystery').hidden,
+        'mode switches stand down while Power is pending');
       assert(d.querySelector('#celebrate-banner').classList.contains('show'),
         'banner stays visible: Power arrives in-flow');
       assert.equal(shelf.dataset.total, '1', 'the qualifying win already earned its token');
-      if (action === 'dismiss') {
-        ordinaryInstead.click();
-        assert.equal(nextBtn.dataset.powerNext, 'false');
-        assert(panel.hidden);
-        /* Declining presents ordinary stamp choices; picking one
-         * starts its exact ordinary problem. */
-        assert(!nextBtn.hidden && nextBtn.dataset.patternStamp,
-          'decline offers truthful stamp choices');
-        nextBtn.click();
-        assert(!d.querySelector('#choice-row').hidden);
-        assertOrdinaryProblem(add, operands(d));
-        const session = JSON.parse(w.sessionStorage.getItem('counting-worlds:quest-profile:/test/:default'));
-        assert.equal(session.dueIn, 12, 'declining doubles the interval');
-        continue;
-      }
       nextBtn.click();
       const start = operands(d);
       nextBtn.click();
@@ -595,20 +585,6 @@ function assertHorizontalGrammar(stage) {
       assert.deepEqual(activeParts().map(n => [n.dataset.part, n.textContent]), [['0', '?'], ['0', '?']]);
       assert.equal(panel.querySelector('.power-ten-operand').textContent, String(spec.operand));
       assert.equal(grid.querySelectorAll(add ? '.power-ten-slot' : '.obj[data-power-mark="reach"]').length, spec.distance);
-      if (action === 'exit') {
-        panel.querySelector('[data-power-exit]').click();
-        assert(panel.hidden && !d.querySelector('[data-power-mark], .power-ten-slot:not(.need-slot)'));
-        assert.deepEqual(operands(d), start, 'exit converts the SAME numbers to ordinary');
-        assert(!d.body.classList.contains('power-identity-power'));
-        assert(!d.querySelector('#choice-row').hidden, 'ordinary choices return');
-        await guess(game, add ? start[0] + start[1] : start[0] - start[1]);
-        assert.equal(shelf.dataset.total, '2', 'converted win still earns a token');
-        await waitFor(() => shelf.querySelector('.victory-token.stamp-regroup'));
-        assert(shelf.querySelector('.victory-token.stamp-regroup'),
-          'converted token stamps regrouping, not Power');
-        assert(!shelf.querySelector('.victory-token.stamp-power'));
-        continue;
-      }
       const before = game.flightStarts.length;
       const spokenBeforePower = game.spoken.length;
       pick(spec.distance + 1);
@@ -818,11 +794,15 @@ function assertHorizontalGrammar(stage) {
           'first Power offered after 2 wins, not before');
         if (win < 2) d.querySelector('#new-mystery').click();
       }
-      // Declining doubles the interval: next offer 12 wins later.
-      d.querySelector('.power-ordinary-instead').click();
-      assert.equal(session().pending, false);
-      assert.equal(session().dueIn, 12, 'decline doubles the 6-problem interval');
-      assert.equal(session().powerCount, 0, 'declining does not spend a Power');
+      // Power is non-optional: no decline control exists, and
+      // taking Power spends it exactly once.
+      assert(!d.querySelector('.power-ordinary-instead'),
+        'no decline control at the Power offer');
+      d.querySelector('#new-mystery').click();
+      assert(!d.querySelector('.power-ten').hidden, 'Power lesson starts');
+      assert(!d.querySelector('[data-power-exit]'), 'no lesson exit');
+      assert.equal(session().pending, false, 'offer consumed by starting');
+      assert.equal(session().powerCount, 1, 'starting spends the Power');
       untouched.forEach(key => assert.equal(w.sessionStorage.getItem(key), '{"wins":7}',
         'session state is scoped per environment+profile'));
       assert.deepEqual(game.errors, []);

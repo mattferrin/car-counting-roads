@@ -795,7 +795,7 @@ function boot(quest, options) {
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: opts.reduced !== false });
   const timer = w.setTimeout.bind(w);
-  w.setTimeout = (fn, ms, ...args) => timer(fn, Math.min(ms, opts.timerCap || 25), ...args);
+  w.setTimeout = (fn, ms, ...args) => timer(fn, ms > 10000 ? ms : Math.min(ms, opts.timerCap || 25), ...args);
   w.SpeechSynthesisUtterance = function () {};
   w.speechSynthesis = { getVoices: () => [], cancel() {},
     speak: u => queueMicrotask(() => u.onend && u.onend()) };
@@ -1030,8 +1030,10 @@ function startSession(pattern, wins) {
     } finally { game.close(); }
   }
 
-  // Power pending hides invitation/arrows; declining banks the
-  // ordinary win and the frozen attempt resumes.
+  // Power pending hides invitation/arrows and is NON-OPTIONAL:
+  // no ordinary-instead, no exit, no mode switch. The lesson and
+  // required transfer complete, then pattern choices resume with
+  // the frozen attempt intact.
   {
     const game = boot('addition', {
       query: '?theme=cars&powerReward=1&a=47&b=26&level=medium',
@@ -1040,7 +1042,8 @@ function startSession(pattern, wins) {
     try {
       game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
-      assert.equal(game.d.querySelector('#new-mystery').dataset.powerNext, 'true');
+      const nm = game.d.querySelector('#new-mystery');
+      assert.equal(nm.dataset.powerNext, 'true');
       assert(game.d.querySelector('#regroup-mystery').hidden,
         'no pattern choices while Power is offered');
       assert(shelf(game).querySelector('.pattern-fork').hidden,
@@ -1048,25 +1051,152 @@ function startSession(pattern, wins) {
       assert(!shelf(game).querySelector('.pattern-invitation'),
         'invitation hidden for the forced step');
       assert.equal(shelf(game).dataset.active, '4', 'attempt frozen');
-      game.d.querySelector('.power-ordinary-instead').click();
-      assert(choiceButton(game, A) && choiceButton(game, B),
-        'declining Power presents ordinary stamp choices');
-      assert.equal(shelf(game).dataset.active, '4',
-        'attempt still frozen before the ordinary choice');
-      choiceButton(game, A).click();
+      assert(!game.d.querySelector('.power-ordinary-instead'),
+        'no ordinary-instead bypass');
+      assert(!game.d.querySelector('[data-power-exit]'),
+        'no Power exit control');
+      assert(game.d.querySelector('#super-mystery').hidden &&
+        game.d.querySelector('#normal-mystery').hidden,
+        'mode switches stand down while Power is pending');
+      nm.click();
+      await waitFor(() => !game.d.querySelector('.power-ten').hidden,
+        'Power lesson starts');
+      assert(!game.d.querySelector('[data-power-exit]'),
+        'no exit inside the lesson either');
+      const [pa, pb] = operands(game);
+      const spec = game.w.PowerOfTen.plan('addition', pa, pb);
+      const pick = v => [...game.d.querySelectorAll('.power-ten-choices button')]
+        .find(n => n.dataset.value === String(v)).click();
+      await waitFor(() => game.d.querySelector('.power-ten').dataset.beat === 'question1');
+      pick(spec.distance);
+      await waitFor(() => game.d.querySelector('.power-ten').dataset.beat === 'question2');
+      pick(spec.remainder);
+      await waitFor(() => game.d.body.dataset.phase === 'complete' &&
+        game.d.querySelector('#celebrate-banner').classList.contains('show'),
+        'lesson completes to its banner');
+      game.d.querySelector('#new-mystery').click();
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
-        'ordinary choice started');
-      const declinePreview = game.d.querySelector(
-        '.pattern-strip .pattern-pending-preview');
-      assert(declinePreview && declinePreview.dataset.stamp === A,
-        'declined-to-ordinary chosen stamp previews in its hole');
+        'required transfer starts');
       await solveByGuess(game);
-      assert.equal(shelf(game).dataset.active, '5',
-        'chosen ordinary stamp fills the pattern in place');
-      // powerReward=1 forces Power again; the fork stays hidden
-      // until a non-forced banner, and the candidate survives.
+      assert.equal(shelf(game).dataset.active, '4',
+        'frozen attempt survives lesson + transfer');
       assert.equal(shelf(game).querySelector('.pattern-active').dataset.candidate,
-        A + ',' + B, 'candidate survives forced steps');
+        A + ',' + B, 'candidate resumes after transfer');
+      assert(choiceButton(game, A) && choiceButton(game, B),
+        'truthful stamp choices resume after transfer');
+      assert.equal(sessionOf(game).pattern.events
+        .filter(e => e.kind === 'bonus').length, 0, 'no bonus from forced wins');
+    } finally { game.close(); }
+  }
+
+  // Entry/resume with Power pending presents Power itself —
+  // navigation is not a bypass. Both quests and Aliya gentle.
+  for (const [quest, path, key] of [
+    ['addition', '/test/', 'counting-worlds:quest-profile:/test/:default'],
+    ['cancellation', '/test/', 'counting-worlds:quest-profile:/test/:default'],
+    ['addition', '/aliya/', 'counting-worlds:quest-profile:/aliya/:aliya']
+  ]) {
+    const session = startSession(patternSeed([A, B]), 2);
+    session.pending = true;
+    const game = boot(quest, {
+      path, session, sessionKey: key,
+      query: '?theme=' + (path === '/aliya/' ? 'mermaids' : 'cars')
+    });
+    try {
+      const nm = game.d.querySelector('#new-mystery');
+      assert.equal(nm.dataset.powerNext, 'true',
+        quest + path + ': entry presents the pending Power Mystery');
+      assert(!nm.hidden && !nm.disabled &&
+        nm.textContent.includes('Power Mystery'),
+        quest + path + ': Power is the entry continuation');
+      assert(game.d.querySelector('#mode-picker').hidden,
+        quest + path + ': no mode picker bypass on entry');
+      assert(!game.d.querySelector('.power-ordinary-instead') &&
+        !game.d.querySelector('[data-power-exit]'),
+        quest + path + ': no bypass controls on entry');
+      nm.click();
+      await waitFor(() => !game.d.querySelector('.power-ten').hidden,
+        quest + path + ': entry Power starts the lesson');
+    } finally { game.close(); }
+  }
+
+  // Pattern completion on a Power-triggering win: the FULL
+  // celebration (dance, rosette, collapse, fusion, seasonal)
+  // finishes before Power Mystery is presented. Both quests,
+  // spontaneous and generated completions.
+  for (const quest of ['addition', 'cancellation']) {
+    const pattern = patternSeed([B, A, B, A, B]);
+    const session = startSession(pattern, 5);
+    session.dueIn = 2; // banked win, then completion win triggers Power
+    const game = boot(quest, {
+      query: '?theme=cars&a=' + (quest === 'addition' ? '47&b=26' : '84&b=27') +
+        '&level=medium',
+      session
+    });
+    try {
+      const picker = game.d.querySelector('#mode-picker');
+      if (picker && !picker.hidden) game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game); // banks; dueIn 2 -> 1
+      const btn = choiceButton(game, A);
+      assert(btn && !btn.hidden && !btn.disabled, quest + ': completing choice offered');
+      btn.click();
+      await waitFor(() => game.d.body.dataset.phase !== 'complete',
+        quest + ': completing problem started');
+      await solveByGuess(game); // completes BABABA + Power due
+      const nm = game.d.querySelector('#new-mystery');
+      assert(shelf(game).querySelector('.pattern-completion'),
+        quest + ': completed pattern shown');
+      assert(game.d.body.classList.contains('pattern-completion-gated'),
+        quest + ': continuation gated during completion celebration');
+      assert(nm.disabled, quest + ': Power button not live during the dance');
+      assert(!game.d.querySelector('.power-ordinary-instead'),
+        quest + ': no bypass beside the gated Power offer');
+      nm.click(); // disabled: must be a no-op
+      assert(game.d.querySelector('.power-ten').hidden,
+        quest + ': Power does not preempt the celebration');
+      await waitFor(() => !game.d.body.classList.contains('pattern-completion-gated'),
+        quest + ': gate releases after full celebration');
+      assert.equal(nm.dataset.powerNext, 'true',
+        quest + ': Power presented only after celebration');
+      assert(!nm.disabled && nm.textContent.includes('Power Mystery'),
+        quest + ': Power Mystery now presented, non-optional');
+      assert.equal(sessionOf(game).pattern.events
+        .filter(e => e.kind === 'bonus').length, 1,
+        quest + ': exactly one bonus');
+      nm.click();
+      await waitFor(() => !game.d.querySelector('.power-ten').hidden,
+        quest + ': Power lesson starts after celebration');
+      assert(!game.d.querySelector('[data-power-exit]'),
+        quest + ': no lesson exit');
+    } finally { game.close(); }
+  }
+  {
+    // Generated completion + Power coincidence (addition).
+    const pattern = patternSeed([A], {
+      invitation: { core: [A, B], offeredSeq: 0, eligibleAtOffer: 0 },
+      cooldown: 0
+    });
+    const session = startSession(pattern, 5);
+    session.dueIn = 2;
+    const game = boot('addition', {
+      query: '?theme=cars&a=47&b=26&level=medium', session
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      choiceButton(game, B).click();
+      await waitFor(() => game.d.body.dataset.phase !== 'complete',
+        'generated completing problem started');
+      await solveByGuess(game);
+      const nm = game.d.querySelector('#new-mystery');
+      assert(game.d.body.classList.contains('pattern-completion-gated') &&
+        nm.disabled, 'generated completion also gates Power');
+      await waitFor(() => !game.d.body.classList.contains('pattern-completion-gated'),
+        'gate releases after generated celebration');
+      assert.equal(nm.dataset.powerNext, 'true',
+        'Power after generated completion celebration');
+      assert.equal(sessionOf(game).pattern.events
+        .filter(e => e.kind === 'bonus').length, 1, 'one generated bonus');
     } finally { game.close(); }
   }
 
@@ -1451,12 +1581,25 @@ function startSession(pattern, wins) {
       assert.equal(shelf(game).dataset.total, '106');
       assert.equal(shelf(game).dataset.presentationCollected, '99',
         'no double-showing at the hundred boundary');
-      // Interrupt immediately: next choice starts, beat settles.
+      // Completion celebration is never preempted: choices are
+      // gated until dance/collapse/fusion/seasonal finish, then
+      // the next choice starts and the beat is settled.
       const star = choiceButton(game, A);
-      assert(star, 'next choices live during the completion beat');
+      assert(star, 'next choice exists behind the completion gate');
+      assert(game.d.body.classList.contains('pattern-completion-gated') &&
+        star.disabled, 'continuation gated during completion celebration');
+      star.click();
+      assert.equal(game.d.body.dataset.phase, 'complete',
+        'gated choice cannot interrupt the celebration');
+      for (let i = 0; i < 4000 &&
+          game.d.body.classList.contains('pattern-completion-gated'); i++) {
+        await new Promise(resolve => setTimeout(resolve, 5));
+      }
+      assert(!game.d.body.classList.contains('pattern-completion-gated'),
+        'gate releases after the full celebration');
       star.click();
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
-        'next problem started during completion');
+        'next problem started after completion');
       assert.equal(shelf(game).dataset.presentationCollected, '106',
         'interruption settles the collected row to committed');
       await solveByGuess(game);

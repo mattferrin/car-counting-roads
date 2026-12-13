@@ -94,7 +94,7 @@
    * close-number gate for addition — transfer IS the addition
    * strategy on every problem shape. */
   var STRATEGIC_ENABLED = true;
-  var powerTen, powerFollowUp, powerChallenge, powerConverted, forcedPowerProblem;
+  var powerTen, powerFollowUp, powerChallenge, forcedPowerProblem;
   var strategicMode = false; // decided once per problem in newProblem, never flips mid-problem
   var originalS = 0; // source value at problem start — the denominator for value-remaining prediction
   var strategicOffers = []; // current offered moves, derived from the current state
@@ -1127,7 +1127,8 @@
   function updateChoiceState() {
     $all('.level-pill, .test-problem').forEach(function (b) { b.disabled = animating || !clipsReady || keypadOpen || !!(powerTen && powerTen.active()); });
     if (themeControl) themeControl.refresh();
-    if (newMysteryBtn) newMysteryBtn.disabled = animating || !solved;
+    if (newMysteryBtn) newMysteryBtn.disabled = animating || !solved ||
+      document.body.classList.contains('pattern-completion-gated');
     // Choice buttons are the ONLY move trigger: locked while a move is
     // in flight or the problem is solved, and they nudge on the first
     // move only. They also stay locked while the keypad is open or
@@ -2501,7 +2502,7 @@
     var winKind = (powerQuiet || powerChallenge) ? 'power'
       : powerFollowUp ? 'transfer'
       : (prediction && prediction.super) ? 'super'
-      : powerConverted ? 'converted' : 'ordinary';
+      : 'ordinary';
     var win = powerTen ? powerTen.recordWin(solution, winKind) : null;
     lifeMark('collection');
     if (prediction && prediction.super) {
@@ -2527,7 +2528,8 @@
     // the visit's mode (picked on the picker, or the mode just played),
     // so the switch is the only way back. Either switch stays hidden
     // for a zero-move problem, which never had anything to hide.
-    var canSwitch = solution.moves.length > 0;
+    var canSwitch = solution.moves.length > 0 &&
+      !(powerTen && powerTen.powerPending());
     var superChosen = chosenMode === 'super';
     /* The Super switch is a mental-answer feature: a profile without
      * it (Aliya) never sees the switch — no locked or greyed option,
@@ -2562,6 +2564,12 @@
           answer: answer },
         achievement: win ? win.achievement : null,
         personality: powerQuiet ? 'triumphant' : undefined });
+      /* Pattern completion finishes 100% — dance, rosette,
+       * collapse, fusion, collection, seasonal slot — before
+       * any continuation (above all Power Mystery) appears. */
+      if (win && win.completion && powerTen && powerTen.holdCompletionGate) {
+        powerTen.holdCompletionGate(celebration.done());
+      }
     }
     // The banner just pushed the content down — the answer caption may
     // have slid behind the footer on a tall problem. (The zero-move
@@ -3144,6 +3152,7 @@
 
   function startSuperMystery() {
     if (!solved || animating || !profile.mentalAnswer) return;
+    if (powerTen && powerTen.powerPending()) return; /* Power is non-optional */
     /* Pattern Victories: play the exact planned chest problem. */
     if (powerTen && powerTen.startChoice('chest')) return;
     chosenMode = 'super';
@@ -3220,6 +3229,30 @@
       normalMysteryBtn.hidden = true;
       normalMysteryBtn.disabled = true;
     }
+    return true;
+  }
+
+  /* Entry/resume with Power pending: Power is non-optional, so
+   * returning to the game presents the Power Mystery itself —
+   * never an ordinary problem or mode picker that would let the
+   * lesson be deferred by navigation. The frozen pattern and
+   * banked collection ride in the banner shelf as usual. */
+  function showPowerEntry() {
+    if (!powerTen || !powerTen.powerEntry || !powerTen.powerEntry()) return false;
+    solved = true;
+    if (modePickerEl) modePickerEl.hidden = true;
+    if (celebrateBanner) {
+      celebrateBanner.hidden = false;
+      celebrateBanner.classList.add('show');
+    }
+    cheerEl.hidden = false;
+    cheerEl.textContent = 'Power Mystery time!';
+    newMysteryBtn.hidden = false;
+    newMysteryBtn.disabled = false;
+    newMysteryBtn.classList.add('show');
+    [superMysteryBtn, normalMysteryBtn].forEach(function (b) {
+      if (b) { b.hidden = true; b.disabled = true; }
+    });
     return true;
   }
 
@@ -3325,7 +3358,6 @@
     if (powerTen) powerTen.clear(a, b);
     powerFollowUp = !!(opts && opts.powerFollowUp);
     powerChallenge = !!(opts && opts.powerChallenge);
-    powerConverted = false;
     if (powerFollowUp && powerTen) powerTen.beginTransfer();
     if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     // A new problem is a clean slate for Super Mystery too.
@@ -3452,28 +3484,6 @@
     newProblem(next.a, next.b, { powerFollowUp: true });
   }
 
-  /* Exit mid-Power: same numbers, ordinary mystery. The panel and
-   * questions dissolve; ordinary choices, need cues, prediction
-   * and captions return, and the win stamps regrouping. */
-  function convertPowerExit() {
-    if (animating || !powerTen || !powerTen.convertExit()) return;
-    powerChallenge = false;
-    powerConverted = true;
-    chosenMode = 'normal';
-    if (modePickerEl) modePickerEl.hidden = true;
-    /* The ordinary win that follows belongs in the ordinary
-     * upper continuation home, not below the hidden lesson. */
-    if (celebrateBanner && bannerHome && bannerHome.parent) {
-      bannerHome.parent.insertBefore(celebrateBanner, bannerHome.next);
-    }
-    renderEquation();
-    refreshChoices();
-    layoutPools(false);
-    setIntroCaption();
-    updateChoiceState();
-    updatePredictionControl();
-  }
-
   /* Need first, identity throughout: stage 0 shows the empty
    * spaces in the destination ones row with the whole operand
    * outlined as one group (not pre-split); after the bridging
@@ -3530,6 +3540,8 @@
 
   function setLevel(l, startNew) {
     if (animating) return;
+    /* No difficulty-switch bypass around a pending/active Power. */
+    if (powerChallenge || (powerTen && powerTen.powerPending())) return;
     level = E.LEVELS[l] ? l : 'easy';
     $all('.level-pill').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.level === level));
@@ -3647,8 +3659,6 @@
           if (choice.mode === 'super') applySuperToCurrentProblem();
           return true;
         },
-        ordinaryInstead: function () { if (!animating && solved) { chosenMode = 'normal'; newRandomProblem(); } },
-        exit: convertPowerExit,
         reducedMotion: reducedMotion,
         move: async function (button, amount) {
           var priorStep = stepIndex;
@@ -3748,7 +3758,7 @@
     });
     $all('.test-problem').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (animating || powerTen && powerTen.active()) return;
+        if (animating || powerTen && (powerTen.active() || powerTen.powerPending())) return;
         newProblem(parseInt(b.dataset.a, 10), parseInt(b.dataset.b, 10));
       });
     });
@@ -3760,7 +3770,7 @@
       else newRandomProblem();
     });
     if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () { if (!animating && solved) startSuperMystery(); });
-    if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () { if (!animating && solved) { if (powerTen && powerTen.startChoice('star')) return; chosenMode = 'normal'; newRandomProblem(); } });
+    if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () { if (!animating && solved && !(powerTen && powerTen.powerPending())) { if (powerTen && powerTen.startChoice('star')) return; chosenMode = 'normal'; newRandomProblem(); } });
     if (modeNormalBtn) modeNormalBtn.addEventListener('click', function () { chooseMode('normal'); });
     if (modeSuperBtn) modeSuperBtn.addEventListener('click', function () { chooseMode('super'); });
     if (superPeekBtn) superPeekBtn.addEventListener('click', function () { revealSuperObjects(); });
@@ -3822,7 +3832,9 @@
      * and completed-problem resume present the pattern building
      * opportunity; an unfinished specific problem is preserved
      * exactly, with pattern context in its strip. */
-    if ((!specific || resumeCompleted) && showPatternEntry()) {
+    if (showPowerEntry()) {
+      /* pending Power replaces entry choices and the mode picker */
+    } else if ((!specific || resumeCompleted) && showPatternEntry()) {
       /* entry choices replace the mode picker */
     } else showModePicker();
 

@@ -42,12 +42,9 @@ function lcg(seed) {
   assert.equal(s.pending, false, 'one ordinary after transfer is not enough');
   s = P.cadenceWin(s, 'ordinary', false, rand);
   assert.equal(s.pending, true, 'offer returns after 2 ordinary post-transfer');
-  // Decline doubles.
-  const before = s.interval;
-  P.cadenceDecline(s);
-  assert.equal(s.pending, false);
-  assert.equal(s.dueIn, before * 2, 'decline doubles interval');
-  assert.equal(s.powerCount, 1, 'decline does not spend a Power');
+  // Power is non-optional: no decline path exists at all.
+  assert.equal(P.cadenceDecline, undefined, 'no decline API');
+  assert.equal(s.pending, true, 'offer stands until taken');
   // Max 2 per session.
   let m = P.freshSession(false);
   for (let round = 0; round < 2; round++) {
@@ -166,7 +163,7 @@ for (const op of ['addition', 'cancellation']) {
   for (const quest of ['addition-quest.js', 'cancellation-quest.js']) {
     const src = fs.readFileSync(quest, 'utf8');
     assert(src.includes('powerPending()'), quest + ' starts Power in-flow');
-    assert(src.includes('convertPowerExit'), quest + ' exit converts');
+    assert(!src.includes('convertPowerExit'), quest + ' has no Power exit bypass');
     assert(src.includes('recordWin(solution, winKind)'), quest + ' records one token per win');
     assert(src.includes('transferProblem('), quest + ' same-need transfer');
   }

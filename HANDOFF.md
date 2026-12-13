@@ -1,5 +1,37 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Pattern completion finishes before Power; Power non-optional (2026-12-13, TEST ONLY)
+
+Matt completed a pattern on a Power-triggering win and went
+straight to Power Mystery — the outline/dance/notes/collapse
+never happened. Root cause: the banner (with the live gold
+Power button and an "ordinary mystery instead" bypass) was
+presented before the completion choreography, so one tap
+preempted it. Fixed with a completion gate: while a completed
+pattern celebrates — outline/dance/notes, rosette, collapse/
+transfer, fusion, collection, and the guaranteed seasonal slot
+(quest-celebration now exposes a done() promise that resolves
+only after the seasonal music fully plays; a muted slot is
+brief) — no continuation is presented at all (buttons hidden
+and disabled, layout held). Only when the celebration is 100%
+finished does the next thing appear: Power Mystery if due,
+otherwise the fresh invitation choices. Applies to spontaneous,
+generated, Super and collection-induced (mitten) completions in
+both quests; a 30s stall guard can never trap the child.
+
+Power is now non-optional, superseding the decline path: the
+"ordinary mystery instead" button, the mid-lesson exit (which
+converted to an ordinary problem), mode switches, difficulty
+switches, test-problem buttons and entry/navigation deferral
+are all removed or guarded. Once Power is offered, the lesson
+and its required transfer are the way forward; entry/resume
+with Power pending presents the Power Mystery itself. After
+lesson + transfer, pattern choices resume with the frozen
+attempt and fresh guidance as before. Evidence:
+`power-sequencing/` (390px: dance gated with no buttons, Power
+presented alone after, lesson with no exit; qa.log timings).
+Pointers unchanged; `/test/` only.
+
 ## Pattern Victories pending preview + incomplete couples + completion dance (2026-12-13, TEST ONLY)
 
 Matt's playtest: invitation bridge-star | bridge-star, click
