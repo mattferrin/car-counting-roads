@@ -985,6 +985,7 @@
       if (downCue && downCue.parentNode) downCue.parentNode.removeChild(downCue);
       downCue = null;
       clearEmphasis();
+      if (doc && doc.body) doc.body.classList.remove('qc-pattern-dance');
       if (doc && doc.body) {
         doc.body.classList.remove('qc-board-partial');
         doc.body.classList.remove('qc-round-ten');
@@ -1061,6 +1062,34 @@
       lifeGen = opts.lifeGen != null ? opts.lifeGen : null;
       var ready = opts.ready && typeof opts.ready.then === 'function'
         ? opts.ready : Promise.resolve();
+      /* Pattern completion is its own performance: the outlined
+       * completed pattern dances in the shelf, so no randomized
+       * character stage competes against it in the backdrop.
+       * Ordinary wins keep the stage; Super keeps its chest.
+       * Seasonal particles dim during the dance (body class) and
+       * the guaranteed seasonal music still gets its own slot
+       * after the pattern presentation — never over its notes. */
+      if (opts.achievement && opts.achievement.completion) {
+        echo = buildMathEcho(doc, opts.math);
+        if (echo) hooks.banner.appendChild(echo);
+        if (doc && doc.body) doc.body.classList.add('qc-pattern-dance');
+        Promise.race([ready.catch(function () {}),
+          new Promise(function (res) { root.setTimeout(res, 30000); })])
+          .then(function () {
+            if (gen !== generation) return null;
+            return frameComposition(gen, opts.kind);
+          })
+          .then(function () {
+            if (gen !== generation) return;
+            applyEmphasis(opts.math);
+            if (doc && doc.body) {
+              doc.body.classList.remove('qc-pattern-dance');
+            }
+            lifecycle.mark('performance', lifeGen);
+            scheduleSeasonal(gen, 280);
+          });
+        return null;
+      }
       if (opts.kind === 'super') {
         echo = buildMathEcho(doc, opts.math);
         if (echo) hooks.banner.appendChild(echo);

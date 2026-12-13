@@ -1112,3 +1112,103 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
 }
 
 .shelf-banked.empty { display: none; }
+
+/* ---- Pending-stamp preview + incomplete units ----
+ * The chosen stamp sits translucent inside the exact hole it
+ * will fill: dashed purple outline and a soft purple wash,
+ * icon readable but clearly not solid-earned and not a ghost
+ * example (gold dashed, fainter). The contingent Super chest
+ * carries a small "?" badge: it fills the hole only if solved
+ * without peeking. A partial continuation groups earned +
+ * preview + completing hole as one incomplete unit; extra
+ * trailing holes sit outside that grouping. */
+.pattern-pending-preview {
+  position: relative;
+  width: 28px; height: 28px; flex: 0 0 28px;
+  border-radius: 50%;
+  outline: 2.5px dashed rgba(123, 47, 190, .85);
+  outline-offset: -2.5px;
+  background: rgba(197, 165, 245, .28);
+  box-sizing: border-box;
+}
+.pattern-pending-preview .stamp-icon {
+  opacity: .68; filter: saturate(.8);
+}
+.pattern-pending-preview.contingent::after {
+  content: "?";
+  position: absolute; top: -7px; right: -7px;
+  width: 15px; height: 15px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #fff; color: #7b2fbe;
+  border: 1.5px solid rgba(123, 47, 190, .8);
+  font: 900 10px system-ui, sans-serif; line-height: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pattern-pending-preview {
+    animation: pattern-preview-breathe 1.7s ease-in-out infinite alternate;
+  }
+  @keyframes pattern-preview-breathe {
+    from { transform: scale(1); }
+    to { transform: scale(1.07); }
+  }
+}
+.pattern-unit.incomplete-unit {
+  outline: 2px dashed rgba(123, 47, 190, .5);
+  outline-offset: -2px;
+}
+.pattern-trailing-future {
+  display: inline-flex; gap: 6px; align-items: center;
+  padding: 5px 2px; box-sizing: border-box;
+}
+.pattern-trailing-future .pattern-empty { opacity: .8; }
+.pattern-strip .pattern-pending-preview {
+  width: 22px; height: 22px; flex-basis: 22px;
+}
+.pattern-strip .pattern-trailing-future { padding: 3px 1px; gap: 4px; }
+
+/* Celebrate-the-structure beat: the whole completed pattern is
+ * enclosed in a glowing outline and shakes gently as one object
+ * before it collapses into the collection. Reduced motion keeps
+ * the outline and hold, no shake. */
+.pattern-completion.celebrating-structure {
+  padding: 10px 12px;
+  border-radius: 20px;
+  outline: 3px solid rgba(185, 126, 6, .85);
+  outline-offset: 2px;
+  background: rgba(255, 243, 196, .65);
+  box-shadow: 0 0 0 4px rgba(255, 217, 77, .45),
+    0 0 22px rgba(242, 160, 7, .55);
+  box-sizing: border-box;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pattern-completion.celebrating-structure {
+    animation: pattern-celebrate-shake 1.15s ease-in-out;
+  }
+  @keyframes pattern-celebrate-shake {
+    0%, 100% { transform: rotate(0deg) translateY(0) scale(1); }
+    15% { transform: rotate(-1.6deg) translateY(-3px) scale(1.03); }
+    35% { transform: rotate(1.6deg) translateY(1px) scale(1.04); }
+    55% { transform: rotate(-1.2deg) translateY(-2px) scale(1.03); }
+    75% { transform: rotate(.8deg) translateY(0) scale(1.015); }
+  }
+}
+
+/* The units dance inside the outlined whole: staggered rhythmic
+ * bounce per unit row, whole structure shaking as one object. */
+@media (prefers-reduced-motion: no-preference) {
+  .pattern-completion.celebrating-structure .pattern-unit-row,
+  .pattern-completion.celebrating-structure .example-unit,
+  .pattern-completion.celebrating-structure .continuation-unit {
+    animation: pattern-unit-dance .58s ease-in-out 2;
+  }
+  .pattern-completion.celebrating-structure > :nth-child(2) {
+    animation-delay: .12s;
+  }
+  .pattern-completion.celebrating-structure > :nth-child(3) {
+    animation-delay: .24s;
+  }
+  @keyframes pattern-unit-dance {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+  }
+}

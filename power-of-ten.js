@@ -585,6 +585,98 @@
       slot.innerHTML = iconHtml('victories/empty-slot', 'empty-icon');
       return slot;
     }
+    /* Pending-stamp preview: the stamp the child just chose,
+     * shown translucent inside the exact next hole it will fill,
+     * so continuity includes the problem being solved right now
+     * (bridge-star | bridge-star, click bridge -> the bridge is
+     * visibly filling the first continuation position). It is
+     * presentation only: no ledger event, no victory yet. It
+     * shows only while that chosen problem is in progress (no
+     * planned choices on offer), never for a forced Power or
+     * transfer step (no choice was made), and never during a
+     * completion beat (the pending choice is already consumed).
+     * The Super chest preview is contingent: peeking dissolves
+     * it (see assist) and the fallback win banks as before. */
+    function pendingPreviewInfo() {
+      if (gentle || !PV || !patternEnabled() || completionShown ||
+          forcedContext() || plannedChoices) return null;
+      var pending = session.pattern && session.pattern.pendingChoice;
+      if (!pending || ['star', 'regroup', 'chest'].indexOf(pending.stamp) === -1) {
+        return null;
+      }
+      return { stamp: pending.stamp,
+        contingent: pending.mode === 'super' || pending.stamp === 'chest' };
+    }
+    function pendingPreviewEl(preview) {
+      var el = tokenEl(preview.stamp, 'pattern-pending-preview' +
+        (preview.contingent ? ' contingent' : ''));
+      el.dataset.pendingPreview = preview.stamp;
+      el.dataset.contingent = preview.contingent ? 'true' : 'false';
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', (STAMP_LABELS[preview.stamp] ||
+        preview.stamp) + ' stamp filling the next position' +
+        (preview.contingent
+          ? ' if solved without peeking, not earned yet'
+          : ', not earned yet'));
+      return el;
+    }
+    /* The future positions after the earned sequence: the pending
+     * preview occupies the first one, neutral holes fill the rest.
+     * Total positions never grows just because a preview exists —
+     * it replaces the hole it is about to fill. */
+    function futureElements(preview, total, inactive) {
+      var elements = [];
+      var count = Math.max(0, total || 0);
+      if (preview && count > 0) {
+        elements.push(pendingPreviewEl(preview));
+        count--;
+      }
+      for (var i = 0; i < count; i++) elements.push(emptySlot(inactive));
+      return elements;
+    }
+    /* Group a developing sequence into repeating units of the
+     * core length: earned stamps, the pending preview and the
+     * holes that complete the current unit share ONE unit
+     * grouping, so a partial continuation reads as an incomplete
+     * couple — (bridge \u25a1), (bridge preview \u25a1),
+     * (earned bridge + star preview) — never a singular stamp
+     * followed by a separate couple of holes. Extra trailing
+     * holes beyond the current unit sit outside the grouping as
+     * plain future slots, distinct from the hole that completes
+     * the unit, without revealing any missing stamp. */
+    function sequenceUnitEls(coreLength, earnedEvents, futureEls) {
+      var positions = earnedEvents.map(function (e) {
+        return { el: activeTokenButton(e), stamp: e.stamp, hole: false };
+      }).concat(futureEls.map(function (el) {
+        return { el: el, stamp: el.dataset.stamp || null,
+          hole: !!el.dataset.empty };
+      }));
+      var out = [];
+      var size = Math.max(1, coreLength || 2);
+      for (var start = 0; start < positions.length; start += size) {
+        var chunk = positions.slice(start, start + size);
+        var onlyHoles = chunk.every(function (pos) { return pos.hole; });
+        if (onlyHoles && chunk.length < size) {
+          var trailing = doc.createElement('span');
+          trailing.className = 'pattern-future pattern-trailing-future';
+          trailing.dataset.trailingFuture = String(chunk.length);
+          chunk.forEach(function (pos) { trailing.appendChild(pos.el); });
+          out.push(trailing);
+          continue;
+        }
+        var incomplete = chunk.some(function (pos) {
+            return pos.hole || pos.el.dataset.pendingPreview;
+          }) && chunk.some(function (pos) { return !pos.hole; });
+        var unit = unitEl(chunk.map(function (pos) {
+          return pos.stamp || '\u25a1';
+        }), chunk.map(function (pos) { return pos.el; }),
+          'continuation-unit pattern-sequence-chunk' +
+          (incomplete ? ' incomplete-unit' : ''));
+        if (incomplete) unit.dataset.incompleteUnit = 'true';
+        out.push(unit);
+      }
+      return out;
+    }
     /* One repeating unit. Grouping is whitespace-first: tight gaps
      * inside a genuine run of identical adjacent stamps, wider
      * gaps between positions, much wider gaps between units (CSS).
@@ -677,9 +769,10 @@
       var candidate = presentation.candidate;
       var invitation = presentation.invitation;
       var context = presentation.context;
+      var preview = pendingPreviewInfo();
       if (!active.length && context !== 'invitation' &&
           context !== 'completion' && !presentation.showEmptySlots &&
-          !presentation.showExamples) return;
+          !presentation.showExamples && !preview) return;
       var area = doc.createElement('div');
       area.className = 'pattern-active pattern-building' +
         (eraserArmed ? ' eraser-armed' : '');
@@ -698,6 +791,13 @@
           return STAMP_LABELS[s] || s;
         }).join(', ');
       }
+      if (preview) {
+        label += ': ' + (STAMP_LABELS[preview.stamp] || preview.stamp) +
+          ' stamp filling the next position' +
+          (preview.contingent ? ' if solved without peeking' : '') +
+          ', not earned yet';
+        area.dataset.pendingPreview = preview.stamp;
+      }
       area.setAttribute('aria-label', label);
       if (candidate && presentation.groupCandidate) {
         area.dataset.candidate = candidate.core.join(',');
@@ -713,10 +813,13 @@
         var done = doc.createElement('div');
         done.className = 'pattern-completion' +
           (completionShown.core.length >= 4 ? ' stacked' : completionShown.core.length === 3 ? ' stacked-narrow' : '') +
-          (completionShown.phase === 'transfer' ? ' transfer' : '');
+          (completionShown.phase === 'transfer' ? ' transfer' : '') +
+          (completionShown.celebrating ? ' celebrating-structure' : '');
         done.setAttribute('role', 'status');
         done.setAttribute('aria-label', 'Pattern complete: one extra victory');
         done.dataset.kind = completionShown.kind;
+        done.dataset.celebrating = completionShown.celebrating
+          ? 'true' : 'false';
         done.dataset.attemptIds = completionShown.attemptIds.join(',');
         var core = completionShown.core;
         if (completionShown.kind === 'invitation') {
@@ -805,26 +908,16 @@
         invite.appendChild(examplesRow);
         var sequenceRow = doc.createElement('div');
         sequenceRow.className = 'pattern-sequence-row';
-        var coreLen = invitation.core.length;
-        for (var chunkStart = 0; chunkStart < active.length;
-             chunkStart += coreLen) {
-          var chunk = doc.createElement('span');
-          chunk.className =
-            'pattern-unit continuation-unit pattern-sequence-chunk';
-          active.slice(chunkStart, chunkStart + coreLen)
-            .forEach(function (e) {
-              chunk.appendChild(activeTokenButton(e));
-            });
-          sequenceRow.appendChild(chunk);
-        }
-        var future = doc.createElement('span');
-        future.className =
-          'pattern-future continuation-future continuation-unit';
-        future.dataset.slots = String(presentation.slots || 2);
-        for (var fs = 0; fs < (presentation.slots || 2); fs++) {
-          future.appendChild(emptySlot(presentation.slotsInactive));
-        }
-        sequenceRow.appendChild(future);
+        sequenceRow.dataset.slots = String(presentation.slots || 2);
+        /* Earned stamps, the pending preview and the hole that
+         * completes the current unit share one grouping — an
+         * incomplete couple, not a singular stamp followed by a
+         * separate couple of holes. Extra trailing holes sit
+         * outside the unit. */
+        sequenceUnitEls(invitation.core.length, active,
+          futureElements(preview, presentation.slots || 2,
+            presentation.slotsInactive))
+          .forEach(function (el) { sequenceRow.appendChild(el); });
         if (presentation.showBonusTarget) {
           sequenceRow.appendChild(bonusWrapEl());
         }
@@ -844,41 +937,34 @@
         }
         var fragmentCount = Math.max(0, candidate.matched - 2 * candidate.p);
         if (context !== 'mismatch') {
-          var elements = [];
-          for (var pos = 0; pos < candidate.p; pos++) {
-            var event = pos < fragmentCount ? spanEvents[2 * candidate.p + pos] : null;
-            elements.push(event ? activeTokenButton(event)
-              : emptySlot(presentation.slotsInactive));
+          /* Partial third unit: earned stamps, the pending
+           * preview and the completing hole grouped as one
+           * incomplete unit. */
+          var fragmentEvents = spanEvents.slice(
+            2 * candidate.p, 2 * candidate.p + fragmentCount);
+          var contUnits = sequenceUnitEls(candidate.p, fragmentEvents,
+            futureElements(preview,
+              Math.max(0, candidate.p - fragmentCount),
+              presentation.slotsInactive));
+          contUnits.forEach(function (el, idx) {
+            row.appendChild(unitRowEl(el,
+              presentation.showBonusTarget && idx === contUnits.length - 1));
+          });
+        } else {
+          /* Mismatch: the earned remainder in actual order,
+           * grouped with the preview / future holes into
+           * incomplete units of the core length — a valid
+           * choice, not an error, and no implied answer. */
+          var remainder = spanEvents.slice(
+            Math.max(candidate.matched, 2 * candidate.p));
+          if (presentation.showEmptySlots || preview) {
+            sequenceUnitEls(candidate.p, remainder,
+              futureElements(preview, presentation.slots || 2,
+                presentation.slotsInactive))
+              .forEach(function (el) { row.appendChild(el); });
+          } else if (remainder.length) {
+            row.appendChild(rawTokensEl(remainder, 'pattern-remainder'));
           }
-          row.appendChild(unitRowEl(
-            unitEl(candidate.core, elements, 'continuation-unit'),
-            presentation.showBonusTarget));
-        } else if (fragmentCount > 0) {
-          /* Earned prefix of the third unit, grouped as itself;
-           * no empty slots, no bonus target, no implied answer. */
-          row.appendChild(unitRowEl(unitEl(
-            candidate.core.slice(0, fragmentCount),
-            spanEvents.slice(2 * candidate.p, 2 * candidate.p + fragmentCount)
-              .map(function (e) { return activeTokenButton(e); }),
-            'fragment-unit'), false));
-        }
-        var remainder = spanEvents.slice(Math.max(candidate.matched, 2 * candidate.p));
-        if (context === 'mismatch' && presentation.showEmptySlots) {
-          var future = doc.createElement('span');
-          future.className = 'pattern-future';
-          for (var fs = 0; fs < (presentation.slots || 2); fs++) {
-            future.appendChild(emptySlot(presentation.slotsInactive));
-          }
-          remainder = remainder.concat([]);
-          row.appendChild(rawTokensEl(remainder, 'pattern-remainder'));
-          row.appendChild(future);
-          remainder = [];
-        }
-        if (remainder.length) {
-          /* Mismatch / extra earned stamps: actual order, outside
-           * any expected-core subgroup. A valid choice, not an
-           * error in arithmetic. */
-          row.appendChild(rawTokensEl(remainder, 'pattern-remainder'));
         }
         main.appendChild(row);
       } else {
@@ -890,10 +976,10 @@
         active.forEach(function (e) {
           explore.appendChild(activeTokenButton(e));
         });
-        if (presentation.showEmptySlots) {
-          for (var es = 0; es < (presentation.slots || 2); es++) {
-            explore.appendChild(emptySlot(presentation.slotsInactive));
-          }
+        if (presentation.showEmptySlots || preview) {
+          futureElements(preview, presentation.slots || 2,
+            presentation.slotsInactive)
+            .forEach(function (el) { explore.appendChild(el); });
         }
         main.appendChild(explore);
       }
@@ -957,7 +1043,8 @@
     function shelfToStrip() {
       if (!patternEnabled() || gentle) { shelfToBanner(); return; }
       var hasContext = PV.activeEvents(session.pattern).length > 0 ||
-        !!session.pattern.invitation || !!session.pattern.candidate;
+        !!session.pattern.invitation || !!session.pattern.candidate ||
+        !!session.pattern.pendingChoice;
       if (!hasContext) { shelfToBanner(); return; }
       patternStrip.hidden = false;
       if (shelf.parentNode !== patternStrip) patternStrip.appendChild(shelf);
@@ -1598,6 +1685,30 @@
       renderFork();
       return planned;
     }
+    /* Restore the actionable pattern interface with genuine
+     * planned stamp choices, without recording or celebrating
+     * anything. Shared by fresh entry/resume and by declining
+     * Power: declining presents the ordinary stamp choices, so
+     * the stamp the child then picks previews in its hole. */
+    function presentEntryOpportunity() {
+      if (!patternEnabled() || forcedContext()) return false;
+      shelfToBanner();
+      PV.ensureInvitation(session.pattern, patternOptions());
+      saveSession();
+      var planned = planChoices(null, true);
+      if (!planned) return false;
+      /* Choices must be visible before deriving presentation,
+       * or the entry state reads as paused/no-choice. */
+      [bannerButton, superButton, normalButton, regroupButton]
+        .forEach(function (b) {
+          if (b && b.dataset.patternStamp) {
+            b.hidden = false; b.disabled = false;
+          }
+        });
+      renderShelf(null);
+      renderFork();
+      return true;
+    }
     /* Start the exact pre-drawn problem behind a stamp choice.
      * The pending choice is recorded only after the quest has
      * actually started that problem, so recordWin can verify the
@@ -1624,6 +1735,11 @@
       if (!started) return false;
       PV.setPendingChoice(session.pattern, choice);
       saveSession();
+      /* The chosen stamp now previews inside the exact hole it
+       * will fill, in the in-problem strip, for the whole
+       * problem — continuity includes this problem. */
+      shelfToStrip();
+      renderShelf(null);
       return true;
     }
     function startChoiceForButton(which) {
@@ -1931,8 +2047,25 @@
       if (gen !== shelfAnimGen || completionShown !== shown) return;
       await frameFocal([shelf]);
       if (gen !== shelfAnimGen || completionShown !== shown) return;
-      await beatWait(reduced() ? 550 : 700);
+      /* Celebrate the structure before collapsing it: the entire
+       * completed pattern — every actual unit, ghost examples
+       * still distinguished on a generated completion — is
+       * outlined as one glowing object and given a gentle joyful
+       * shake with a few synchronized notes, held a perceptible
+       * moment. Only then the rosette, transfer and fusion. No
+       * connector to the celebration below: that would confuse
+       * which pattern is which. Reduced motion keeps the outline
+       * and hold, drops the shake. Rapid continuation cancels
+       * via the generation guard; accounting is already exact. */
+      shown.celebrating = true;
+      renderShelf(null);
+      renderFork();
+      [659, 784, 988, 1319].forEach(function (freq, i) {
+        tone(freq, i * 150, 420, 'triangle', 0.05);
+      });
+      await beatWait(reduced() ? 900 : 1250);
       if (gen !== shelfAnimGen || completionShown !== shown) return;
+      shown.celebrating = false;
       if (!shown.rosetteVisible) {
         shown.rosetteVisible = true;
         chipOverride = shown.afterTotal;
@@ -1945,6 +2078,10 @@
         await beatWait(reduced() ? 700 : 900);
         if (gen !== shelfAnimGen || completionShown !== shown) return;
       }
+      var tokenRects = {};
+      shelf.querySelectorAll('[data-event-id]').forEach(function (el) {
+        tokenRects[el.dataset.eventId] = el.getBoundingClientRect();
+      });
       shown.phase = 'transfer';
       renderShelf(null);
       renderFork();
@@ -1984,7 +2121,9 @@
     function eraseStamp(eventId, originRect) {
       if (!PV || gentle || !patternEnabled() || forcedContext() ||
           completionShown) return null;
-      if (!derivePresentation().showEraser) return null;
+      if (!derivePresentation().showEraser && !pendingPreviewInfo()) {
+        return null;
+      }
       var before = snapshotCollected();
       var tokenRects = {};
       shelf.querySelectorAll('[data-event-id]').forEach(function (el) {
@@ -2160,6 +2299,20 @@
       cadenceDecline(session);
       saveSession();
       renderBannerOffer();
+      /* Declining Power returns to ordinary stamp choices (when
+       * pattern play is enabled) instead of an unplanned random
+       * problem: the child picks the stamp, sees it preview in
+       * its hole, and it fills in on solving. Easy/gentle keep
+       * the immediate ordinary problem. */
+      if (patternEnabled() && presentEntryOpportunity()) {
+        var cheer = doc.querySelector('#cheer');
+        if (cheer) {
+          cheer.hidden = false;
+          cheer.textContent =
+            'Build a pattern! Pick a mystery to earn its stamp.';
+        }
+        return;
+      }
       if (hooks.ordinaryInstead) hooks.ordinaryInstead();
     });
     panel.querySelector('[data-power-exit]').addEventListener('click', function () {
@@ -3198,27 +3351,27 @@
        * planned stamp choices, without recording or celebrating
        * anything. Returns false when pattern play is unavailable
        * or a forced step owns the next problem. */
-      entryOpportunity: function () {
-        if (!patternEnabled() || forcedContext()) return false;
-        shelfToBanner();
-        PV.ensureInvitation(session.pattern, patternOptions());
-        saveSession();
-        var planned = planChoices(null, true);
-        if (!planned) return false;
-        /* Choices must be visible before deriving presentation,
-         * or the entry state reads as paused/no-choice. */
-        [bannerButton, superButton, regroupButton].forEach(function (b) {
-          if (b && b.dataset.patternStamp) { b.hidden = false; b.disabled = false; }
-        });
-        renderShelf(null);
-        renderFork();
-        return true;
-      },
+      entryOpportunity: presentEntryOpportunity,
       lastPowerSpec: function () { return lastSpec; },
       sessionState: function () { return JSON.parse(JSON.stringify(session)); },
       beginTransfer: function () { setIdentity('transfer'); },
       noteMove: function (bridging) { if (bridging) fadeEcho(); },
-      assist: function () { assisted = true; },
+      assist: function () {
+        assisted = true;
+        /* Peeking at a Super Mystery dissolves the contingent
+         * chest preview at once: the chest is no longer earnable,
+         * so it must not keep sitting in the hole. The fallback
+         * win banks on solving, pattern unchanged, and the peek
+         * never counts as a departure. */
+        var pending = PV && session.pattern &&
+          session.pattern.pendingChoice;
+        if (pending && (pending.mode === 'super' ||
+            pending.stamp === 'chest')) {
+          PV.setPendingChoice(session.pattern, null);
+          saveSession();
+          renderShelf(null);
+        }
+      },
       start: function (spec) {
         token++;
         challenge = spec;
@@ -3262,8 +3415,11 @@
         hideChoiceFork();
         eraserArmed = false;
         resetPresentationBeats();
-        shelfToStrip();
-        renderShelf(null);
+        /* Drop a stale pending choice BEFORE rendering, so its
+         * preview never shows in a problem it does not belong
+         * to; a matching pending choice (reload of the same
+         * problem, or the planned start itself) keeps its
+         * preview in the strip. */
         if (PV && session.pattern && session.pattern.pendingChoice) {
           var pending = session.pattern.pendingChoice;
           if (!(pending.operation === operation && pending.a === a && pending.b === b)) {
@@ -3271,6 +3427,8 @@
             saveSession();
           }
         }
+        shelfToStrip();
+        renderShelf(null);
         if (challenge) doc.querySelectorAll('.stars').forEach(function (burst) { burst.remove(); });
         challenge = null;
         setIdentity(null);

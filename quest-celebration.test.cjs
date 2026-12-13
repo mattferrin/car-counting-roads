@@ -275,6 +275,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(700);
     assert.equal(ctx.made.length, totalAfterSeasonal,
       'seasonal music scheduled exactly once');
+    /* Pattern completion: the pattern itself dances — no
+     * competing character stage — seasonal slot still exact-once
+     * after, backdrop dimmed during the dance. */
+    freqs.length = 0;
+    assert.equal(controller.present({ kind: 'ordinary', theme: 'cars',
+      ready: Promise.resolve(),
+      achievement: { stamp: 'regroup',
+        completion: { core: ['regroup', 'star'], kind: 'generated' } } }),
+      null, 'completion gets no character stage');
+    assert(!d.querySelector('.qc-stage'),
+      'no competing character performance on pattern completion');
+    assert(d.body.classList.contains('qc-pattern-dance'),
+      'seasonal backdrop dims during the pattern dance');
+    await sleep(600);
+    assert.equal(freqs.length, jingle.filter(Boolean).length,
+      'seasonal music still plays exactly once after the dance');
+    assert(!d.body.classList.contains('qc-pattern-dance'),
+      'backdrop restored after the dance');
     /* Super: no stage, seasonal slot still guaranteed. */
     controller.cancel();
     const beforeSuper = ctx.made.length;

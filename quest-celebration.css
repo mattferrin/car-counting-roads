@@ -563,3 +563,7 @@ body.qc-round-ten #eq-q.math-emphasis {
 @media (prefers-reduced-motion: reduce) {
   .qc-achievement-stamp, .qc-achievement-token { animation: none; }
 }
+
+/* During the pattern-completion dance the pattern is the star:
+ * seasonal backdrop particles dim rather than compete. */
+body.qc-pattern-dance .holiday-snow { opacity: .22; }

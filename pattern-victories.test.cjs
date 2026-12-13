@@ -1049,11 +1049,20 @@ function startSession(pattern, wins) {
         'invitation hidden for the forced step');
       assert.equal(shelf(game).dataset.active, '4', 'attempt frozen');
       game.d.querySelector('.power-ordinary-instead').click();
-      await waitFor(() => game.d.body.dataset.phase !== 'complete',
-        'ordinary instead started');
-      await solveByGuess(game);
+      assert(choiceButton(game, A) && choiceButton(game, B),
+        'declining Power presents ordinary stamp choices');
       assert.equal(shelf(game).dataset.active, '4',
-        'declined ordinary win banks; attempt unchanged');
+        'attempt still frozen before the ordinary choice');
+      choiceButton(game, A).click();
+      await waitFor(() => game.d.body.dataset.phase !== 'complete',
+        'ordinary choice started');
+      const declinePreview = game.d.querySelector(
+        '.pattern-strip .pattern-pending-preview');
+      assert(declinePreview && declinePreview.dataset.stamp === A,
+        'declined-to-ordinary chosen stamp previews in its hole');
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.active, '5',
+        'chosen ordinary stamp fills the pattern in place');
       // powerReward=1 forces Power again; the fork stays hidden
       // until a non-forced banner, and the candidate survives.
       assert.equal(shelf(game).querySelector('.pattern-active').dataset.candidate,
@@ -1219,9 +1228,14 @@ function startSession(pattern, wins) {
       const stamps = [...shelf(game).querySelectorAll('.pattern-token')]
         .map(el => el.dataset.stamp);
       assert.deepEqual(stamps, [A, B, A, B, B], 'actual order preserved');
-      const remainder = shelf(game).querySelector('.pattern-remainder');
-      assert(remainder && remainder.querySelector('.stamp-' + B),
-        'mismatch sits outside the expected-core grouping');
+      const remainderUnit = shelf(game)
+        .querySelector('.incomplete-unit');
+      assert(remainderUnit &&
+        remainderUnit.querySelector('.pattern-token.stamp-' + B) &&
+        remainderUnit.querySelector('.pattern-empty'),
+        'mismatch grouped with its completing hole, no false subgroup');
+      assert(!remainderUnit.querySelector('.pattern-subgroup'),
+        'mismatch never subgrouped as a repetition');
       assert(shelf(game).querySelector('.pattern-eraser'),
         'eraser affordance offered');
     } finally { game.close(); }
@@ -1376,6 +1390,15 @@ function startSession(pattern, wins) {
       const done = shelf(game).querySelector('.pattern-completion');
       assert(done && done.querySelectorAll('.pattern-done-token').length === 6,
         'full AB x3 structure shown before collecting');
+      await waitFor(() => {
+        const el = shelf(game).querySelector('.pattern-completion');
+        return el && el.classList.contains('celebrating-structure');
+      }, 'celebrate-the-structure beat outlines the whole pattern');
+      const celebrating = shelf(game).querySelector('.pattern-completion');
+      assert.equal(celebrating.dataset.celebrating, 'true',
+        'structure celebration precedes collapse/transfer');
+      assert(!celebrating.classList.contains('transfer'),
+        'no transfer during the structure celebration');
       const fusionSeen = recordFusion(game);
       await waitFor(() => shelf(game).querySelector(
         '.pattern-fusion[data-size="5"]'),
@@ -1833,8 +1856,14 @@ function startSession(pattern, wins) {
           el.closest('.continuation-unit'),
           label + ': earned stamp inside continuation positions'));
         const future = shelf(game)
-          .querySelector('.pattern-invitation .continuation-future');
+          .querySelector('.pattern-sequence-row .pattern-empty');
         assert(future, label + ': future holes attached to sequence');
+        if (earned.length && earned.length % 2 === 1) {
+          assert(earned.at(-1).closest('.incomplete-unit') &&
+            earned.at(-1).closest('.incomplete-unit')
+              .contains(future),
+            label + ': partial stamp grouped with completing hole');
+        }
         if (earned.length) {
           assert(earned.at(-1).compareDocumentPosition(future) &
             game.w.Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1859,15 +1888,18 @@ function startSession(pattern, wins) {
         const strip = game.d.querySelector('.pattern-strip');
         assert(strip && !strip.hidden, 'pattern strip visible in problem');
         const stripOrder = [...strip.querySelectorAll(
-          '.pattern-example, .pattern-token, .pattern-empty')]
+          '.pattern-example, .pattern-token, .pattern-empty, ' +
+          '.pattern-pending-preview')]
           .map(el => el.classList.contains('pattern-example')
             ? 'ghost:' + el.dataset.stamp
+            : el.classList.contains('pattern-pending-preview')
+              ? 'preview:' + el.dataset.stamp
             : el.classList.contains('pattern-empty') ? 'hole'
             : el.dataset.stamp);
         assert.deepEqual(stripOrder,
           ['ghost:' + A, 'ghost:' + B, 'ghost:' + A, 'ghost:' + B,
-            A, 'hole', 'hole'],
-          'strip shows examples + earned + future in order');
+            A, 'preview:' + B, 'hole'],
+          'strip shows examples + earned + pending preview + future');
         assert([...strip.querySelectorAll('.pattern-empty')]
           .every(el => el.classList.contains('inactive')),
           'strip holes inactive: continuity, not actionability');
@@ -1914,6 +1946,263 @@ function startSession(pattern, wins) {
       try {
         assert.deepEqual(orderOf(game), [A, B, A, B, A, 'hole'],
           'recognized: partial unit filled in place, one hole left');
+      } finally { game.close(); }
+    }
+  }
+
+  // ---- pending preview fills its hole; incomplete couples ----
+  // Matt: bridge-star | bridge-star, click bridge -> the bridge
+  // must visibly fill the next position during the problem; and
+  // after earning bridge it groups as (bridge □), an incomplete
+  // couple, with any extra trailing hole outside the unit.
+  {
+    const orderOf = game => [...shelf(game).querySelectorAll(
+      '.pattern-active .pattern-example, ' +
+      '.pattern-active .pattern-token, ' +
+      '.pattern-active .pattern-empty, ' +
+      '.pattern-active .pattern-pending-preview')]
+      .map(el => el.classList.contains('pattern-example')
+        ? 'ghost:' + el.dataset.stamp
+        : el.classList.contains('pattern-pending-preview')
+          ? 'preview:' + el.dataset.stamp
+        : el.classList.contains('pattern-empty') ? 'hole'
+        : el.dataset.stamp);
+    const invited = (core, active) => patternSeed(active || [], {
+      invitation: { core, offeredSeq: 0, eligibleAtOffer: 0,
+        departures: 0 },
+      cooldown: 0
+    });
+    const entry = (quest, pattern, wins) => boot(quest, {
+      query: '?theme=cars&powerReward=0&level=medium',
+      session: startSession(pattern, wins || 0)
+    });
+
+    // Exact Matt scenario, both quests: click bridge, preview in
+    // the first hole grouped with the completing hole; solve ->
+    // solid bridge in that slot, holes replenish after.
+    for (const quest of ['addition', 'cancellation']) {
+      const game = entry(quest, invited([B, A], []), 0);
+      try {
+        assert.deepEqual(orderOf(game),
+          ['ghost:' + B, 'ghost:' + A, 'ghost:' + B, 'ghost:' + A,
+            'hole', 'hole'],
+          quest + ': bridge-star couples then holes');
+        choiceButton(game, B).click();
+        await waitFor(() => game.d.body.dataset.phase !== 'complete',
+          quest + ': bridge problem started');
+        const strip = game.d.querySelector('.pattern-strip');
+        assert(strip && !strip.hidden, quest + ': strip in problem');
+        assert.deepEqual(orderOf(game),
+          ['ghost:' + B, 'ghost:' + A, 'ghost:' + B, 'ghost:' + A,
+            'preview:' + B, 'hole'],
+          quest + ': chosen bridge previews filling the first hole');
+        const preview = strip.querySelector('.pattern-pending-preview');
+        assert(preview, quest + ': preview present during problem');
+        assert.equal(preview.dataset.contingent, 'false');
+        assert.match(preview.getAttribute('aria-label'),
+          /filling the next position.*not earned yet/,
+          quest + ': preview aria conveys pending, not earned');
+        const unit = preview.closest('.incomplete-unit');
+        assert(unit, quest + ': preview inside an incomplete unit');
+        assert(unit.querySelector('.pattern-empty'),
+          quest + ': preview grouped with the completing hole');
+        assert.equal(shelf(game).dataset.total, '0',
+          quest + ': preview manufactures no victory');
+        await solveByGuess(game);
+        assert(!shelf(game).querySelector('.pattern-pending-preview'),
+          quest + ': preview solidified on solve');
+        assert.deepEqual(orderOf(game),
+          ['ghost:' + B, 'ghost:' + A, 'ghost:' + B, 'ghost:' + A,
+            B, 'hole', 'hole'],
+          quest + ': solid bridge in its slot, holes after');
+        const earned = shelf(game).querySelector(
+          '.pattern-sequence-row .pattern-token');
+        const earnedUnit = earned.closest('.incomplete-unit');
+        assert(earnedUnit && earnedUnit.querySelector('.pattern-empty'),
+          quest + ': earned bridge grouped as incomplete couple');
+        const trailing = shelf(game).querySelector(
+          '.pattern-trailing-future .pattern-empty');
+        assert(trailing && !trailing.closest('.pattern-unit'),
+          quest + ': extra trailing hole outside the unit');
+        // Rapid next choice replaces the preview correctly.
+        choiceButton(game, A).click();
+        await waitFor(() => game.d.body.dataset.phase !== 'complete',
+          quest + ': next problem started');
+        assert.deepEqual(orderOf(game),
+          ['ghost:' + B, 'ghost:' + A, 'ghost:' + B, 'ghost:' + A,
+            B, 'preview:' + A, 'hole'],
+          quest + ': earned bridge + star preview grouped together');
+        const pair = game.d.querySelector(
+          '.pattern-strip .pattern-pending-preview')
+          .closest('.incomplete-unit');
+        assert(pair && pair.querySelector('.pattern-token.stamp-' + B),
+          quest + ': earned and preview share the incomplete unit');
+      } finally { game.close(); }
+    }
+
+    // Guided partial grouping, core lengths 2-4.
+    const guidedCases = [
+      { core: [B, A], active: [B],
+        want: ['ghost:' + B, 'ghost:' + A, 'ghost:' + B, 'ghost:' + A,
+          B, 'hole', 'hole'], unitSize: 2, trailing: 1 },
+      { core: [A, B, A], active: [A],
+        want: null, unitSize: 3, trailing: 0 },
+      { core: [A, B, A], active: [A, B],
+        want: null, unitSize: 3, trailing: 1 },
+      { core: [A, A, B, B], active: [A],
+        want: null, unitSize: 4, trailing: 0 },
+      { core: [A, A, B, B], active: [A, A, B],
+        want: null, unitSize: 4, trailing: 1 }
+    ];
+    for (const { core, active, want, unitSize, trailing } of guidedCases) {
+      const game = entry('addition', invited(core, active), active.length);
+      try {
+        if (want) assert.deepEqual(orderOf(game), want,
+          'guided partial ' + core.join(',') + ' / ' + active.join(','));
+        const units = [...shelf(game).querySelectorAll(
+          '.pattern-sequence-row .incomplete-unit')];
+        assert.equal(units.length, 1,
+          'one incomplete unit for core ' + core.length +
+          ' active ' + active.length);
+        assert.equal(units[0].querySelectorAll(
+          '.pattern-token, .pattern-empty, .pattern-pending-preview')
+          .length, unitSize,
+          'incomplete unit holds the whole couple/unit');
+        assert.equal(shelf(game).querySelectorAll(
+          '.pattern-trailing-future .pattern-empty').length, trailing,
+          'trailing holes outside the unit: ' + trailing);
+      } finally { game.close(); }
+    }
+
+    // Recognized partial grouping + preview, core lengths 2-4.
+    const recognizedCases = [
+      { active: [A, B, A, B], choose: A },
+      { active: [A, B, A, A, B, A], choose: A },
+      { active: [A, A, B, B, A, A, B, B], choose: A },
+      { active: [A, B, A, B, A], choose: B }
+    ];
+    for (const { active, choose } of recognizedCases) {
+      const game = entry('addition',
+        patternSeed(active), active.length);
+      try {
+        choiceButton(game, choose).click();
+        await waitFor(() => game.d.body.dataset.phase !== 'complete',
+          'recognized choice started');
+        const preview = game.d.querySelector(
+          '.pattern-strip .pattern-pending-preview');
+        assert(preview && preview.dataset.stamp === choose,
+          'recognized preview is the chosen stamp');
+        const unit = preview.closest('.incomplete-unit');
+        assert(unit, 'recognized preview inside incomplete unit');
+        assert.equal(orderOf(game).filter(x =>
+          x === 'preview:' + choose).length, 1,
+          'exactly one preview, in sequence order');
+      } finally { game.close(); }
+    }
+
+    // Exploration preview after the earned sequence.
+    {
+      const game = entry('cancellation', patternSeed([A, C, C]), 3);
+      try {
+        choiceButton(game, B).click();
+        await waitFor(() => game.d.body.dataset.phase !== 'complete',
+          'exploration choice started');
+        assert.deepEqual(orderOf(game),
+          [A, C, C, 'preview:' + B, 'hole'],
+          'exploration: preview fills the next trailing position');
+      } finally { game.close(); }
+    }
+
+    // Super contingent preview dissolves on peek; fallback banks.
+    {
+      const game = entry('addition', invited([B, A], []), 0);
+      try {
+        choiceButton(game, C).click();
+        await waitFor(() => game.d.body.classList.contains('super-hidden'),
+          'super problem hidden');
+        const preview = game.d.querySelector(
+          '.pattern-strip .pattern-pending-preview');
+        assert(preview && preview.dataset.stamp === C,
+          'chest previews in the hole');
+        assert.equal(preview.dataset.contingent, 'true',
+          'chest preview reads contingent');
+        assert(preview.classList.contains('contingent'));
+        assert.match(preview.getAttribute('aria-label'),
+          /without peeking.*not earned yet/);
+        game.d.querySelector('#super-peek-btn').click();
+        assert(!game.d.querySelector('.pattern-pending-preview'),
+          'peek dissolves the contingent preview at once');
+        assert.deepEqual(orderOf(game),
+          ['ghost:' + B, 'ghost:' + A, 'ghost:' + B, 'ghost:' + A,
+            'hole', 'hole'],
+          'holes restored after peek, pattern unchanged');
+        await solveByGuess(game);
+        assert.equal(shelf(game).dataset.active, '0',
+          'peek fallback banks, nothing fills the hole');
+        assert.equal(shelf(game).dataset.total, '1',
+          'the fallback win still counts');
+      } finally { game.close(); }
+    }
+
+    // Forced step: no preview (no choice was made).
+    {
+      const session = startSession(patternSeed([A, B, A, B]), 4);
+      session.lastWinKind = 'power';
+      const game = boot('addition', { session });
+      try {
+        assert(!shelf(game).querySelector('.pattern-pending-preview'),
+          'transfer step shows no preview');
+        game.d.querySelector('#mode-normal').click();
+        await solveByGuess(game);
+        assert(!shelf(game).querySelector('.pattern-pending-preview'),
+          'no preview appears for the forced win');
+      } finally { game.close(); }
+    }
+
+    // Resume unfinished problem: preview restored from the
+    // persisted pending choice, matching the boot operands.
+    {
+      const pattern = invited([B, A], []);
+      pattern.pendingChoice = { stamp: B, mode: 'normal',
+        a: 47, b: 26, operation: 'addition',
+        expectedNext: B,
+        invitationKey: pattern.invitation.core.join(',') + '@0' };
+      const game = boot('addition', {
+        session: startSession(pattern, 0)
+      });
+      try {
+        const preview = game.d.querySelector(
+          '.pattern-pending-preview');
+        assert(preview && preview.dataset.stamp === B,
+          'resumed unfinished problem restores the bridge preview');
+        assert(preview.closest('.incomplete-unit'),
+          'resumed preview grouped with its completing hole');
+        await solveByGuess(game);
+        assert.equal(shelf(game).dataset.active, '1',
+          'resumed chosen stamp fills in on solve');
+        assert(!shelf(game).querySelector('.pattern-pending-preview'));
+      } finally { game.close(); }
+    }
+
+    // Mitten collect recomputes: after collecting the middle
+    // stamp, the next chosen preview lands in the correct slot.
+    {
+      const game = entry('addition', invited([A, B], [A, C, A]), 3);
+      try {
+        shelf(game).querySelector('.pattern-eraser').click();
+        const tokens = [...shelf(game).querySelectorAll('.pattern-token')];
+        tokens[1].click();
+        assert.deepEqual(orderOf(game),
+          ['ghost:' + A, 'ghost:' + B, 'ghost:' + A, 'ghost:' + B,
+            A, A, 'hole', 'hole'],
+          'middle collect collapses the sequence');
+        choiceButton(game, B).click();
+        await waitFor(() => game.d.body.dataset.phase !== 'complete',
+          'post-collect choice started');
+        assert.deepEqual(orderOf(game),
+          ['ghost:' + A, 'ghost:' + B, 'ghost:' + A, 'ghost:' + B,
+            A, A, 'preview:' + B, 'hole'],
+          'preview in the correct next slot after collection');
       } finally { game.close(); }
     }
   }

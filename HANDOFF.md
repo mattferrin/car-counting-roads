@@ -1,5 +1,53 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Pattern Victories pending preview + incomplete couples + completion dance (2026-12-13, TEST ONLY)
+
+Matt's playtest: invitation bridge-star | bridge-star, click
+bridge, and nothing showed that this problem's bridge was filling
+the next hole; after earning it, the bridge sat singular followed
+by a couple of holes instead of as part of an incomplete couple.
+Fixed both. The chosen stamp now previews translucent (dashed
+purple outline, readable icon, gentle breathe; static under
+reduced motion) inside the exact next hole for the whole problem
+— guided, exploration, recognized, departure/recovery and entry
+first pick, both quests — and solidifies in that same slot on
+solving, holes replenishing after. Preview is presentation only
+(no ledger event); it restores from the persisted pending choice
+on resume/reload, replaces cleanly on the next choice, and never
+shows for forced Power/transfer. The Super chest preview is
+contingent (small "?" badge, aria "if solved without peeking, not
+earned yet") and dissolves immediately on peek; the fallback win
+banks, pattern unchanged, no departure counted. Declining Power
+now presents the ordinary stamp choices (pattern-enabled levels)
+instead of an unplanned random problem, so the declined-to stamp
+is genuinely chosen and previews in its hole; Easy/gentle keep
+the immediate ordinary problem.
+
+Partial continuations group as incomplete units in every state:
+earned stamps, the pending preview and the hole that completes
+the current unit share one grouping — (bridge □),
+(bridge preview □), (earned bridge + star preview) — for
+guided and recognized cores 2-4 and departure/recovery
+fragments. Extra trailing holes sit outside the unit, distinct
+from the completing hole, never revealing the missing stamp.
+Completion now celebrates the structure before collapsing it:
+the entire completed pattern (ghost examples still ghosted,
+earned units solid) gets a glowing gold outline enclosure, the
+whole pattern shakes gently as one object with units bouncing
+rhythmically inside it, four synchronized notes, held ~1.25s —
+then rosette, transfer and fusion as before. The pattern itself
+is the performance: no randomized character stage competes on a
+pattern completion (ordinary wins keep it, Super keeps its
+chest); seasonal backdrop particles dim during the dance and the
+guaranteed seasonal music keeps its own slot after, never over
+the pattern notes. Reduced motion: outline + hold, no shake.
+Collection-induced completion gets the same beat. No glowing
+connector to the celebration below (Matt flagged it confusing).
+Evidence: `pending-preview/` (390px screenshots + qa.log: exact
+bridge scenario invitation -> preview in problem -> earned
+incomplete couple, Super contingent preview, completion dance
+with no character stage). Pointers unchanged; `/test/` only.
+
 ## Pattern Victories fill-the-holes correction (2026-12-13, TEST ONLY)
 
 Matt's playtest caught earned stamps rendering on a detached row

@@ -545,7 +545,13 @@ function assertHorizontalGrammar(stage) {
       if (action === 'dismiss') {
         ordinaryInstead.click();
         assert.equal(nextBtn.dataset.powerNext, 'false');
-        assert(panel.hidden && !d.querySelector('#choice-row').hidden);
+        assert(panel.hidden);
+        /* Declining presents ordinary stamp choices; picking one
+         * starts its exact ordinary problem. */
+        assert(!nextBtn.hidden && nextBtn.dataset.patternStamp,
+          'decline offers truthful stamp choices');
+        nextBtn.click();
+        assert(!d.querySelector('#choice-row').hidden);
         assertOrdinaryProblem(add, operands(d));
         const session = JSON.parse(w.sessionStorage.getItem('counting-worlds:quest-profile:/test/:default'));
         assert.equal(session.dueIn, 12, 'declining doubles the interval');
