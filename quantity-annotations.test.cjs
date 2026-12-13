@@ -649,6 +649,13 @@ function assertHorizontalGrammar(stage) {
         'anchored overlay geometry adds the scroll offset at creation');
       assert(questJs.includes('userScrolledRecently'),
         'auto-scroll stands down after a deliberate user scroll');
+      // Focal-visibility class: brief emphasis must be seen.
+      assert(scrollJs.includes('frameFocal([A.eqBase, A.eqOperand'),
+        'Power establish frames top equation + garages before lines');
+      assert(scrollJs.includes('frameFocal([A.eqResult, result]'),
+        'Power final flight destination framed before flight');
+      assert(questJs.includes('ensureFocalVisible([eqQ'),
+        'win/guess answer flights frame the top equation first');
       assert.equal(count(grid), spec.anchor);
       assert.equal(count(source), spec.remainder);
       assert.deepEqual(filledParts(0), [String(spec.distance), String(spec.distance)]);

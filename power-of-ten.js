@@ -455,6 +455,32 @@
       if (hooks.anchors) return hooks.anchors(challenge);
       return {};
     }
+
+    /* Focal framing: a brief emphasis the child cannot see teaches
+     * nothing. At beat transitions (never while thinking at a
+     * question), scroll just enough that the relationship about to
+     * be emphasised is in view — the whole union when it fits,
+     * otherwise the focal entity. No scroll when already visible. */
+    async function frameFocal(targets, t) {
+      var rects = (targets || []).map(function (target) {
+        return Array.isArray(target) ? rectOf(target) : rectOf(target);
+      }).filter(function (r) { return r && (r.width || r.height); });
+      if (!rects.length || !root.innerHeight) return;
+      var top = Math.min.apply(null, rects.map(function (r) { return r.top; }));
+      var bottom = Math.max.apply(null, rects.map(function (r) { return r.bottom; }));
+      var vh = root.innerHeight, y = root.scrollY || 0, margin = 10;
+      if (top >= y + margin && bottom <= y + vh - margin) return;
+      var dest;
+      if (bottom - top <= vh - margin * 2) dest = top - margin;
+      else dest = top - margin; /* too tall: focal top wins */
+      dest = Math.max(0, dest);
+      if (Math.abs(dest - y) < 4) return;
+      try { root.scrollTo({ top: dest, behavior: reduced() ? 'auto' : 'smooth' }); }
+      catch (e) { root.scrollTo(0, dest); }
+      if (!reduced()) await wait(480);
+      if (t !== undefined && !alive(t)) return;
+    }
+
     function beat(name, text) {
       panel.dataset.beat = name;
       caption.textContent = text || '';
@@ -539,6 +565,7 @@
         ]);
       }
       MUSIC.question();
+      frameFocal([panel, stage === 0 ? A.needEls : A.remainderCars]);
       choices.firstElementChild.focus({ preventScroll: true });
     }
 
@@ -642,6 +669,8 @@
            * boxes below carry the identity from here. */
           selected.concat(remainder).forEach(function (n) { delete n.dataset.powerMark; });
           selected.forEach(function (n) { n.classList.add('power-ten-separated'); });
+          await frameFocal([panel, selected, remainder], t);
+          if (!alive(t)) return;
           MUSIC.separate();
           await wait(520);
           if (!alive(t)) return;
@@ -679,6 +708,8 @@
           beat('ten', add
             ? cap(words(challenge.base)) + ' and ' + words(answer) + ' make ' + words(challenge.anchor) + '.'
             : cap(words(challenge.base)) + ' take away ' + words(answer) + ' lands on ' + words(challenge.anchor) + '.');
+          await frameFocal([panel, A.anchorCars], t);
+          if (!alive(t)) return;
           clearArt();
           boxAround(A.anchorCars, COLORS.green, false, 'power-ten-tenbox');
           if (A.bridgingCars && A.bridgingCars.length) boxAround(A.bridgingCars, COLORS.gold, true);
@@ -698,6 +729,8 @@
           beat('reidentify', add
             ? 'Add these same ' + words(answer) + ' to the ' + words(challenge.anchor) + '.'
             : 'Take these same ' + words(answer) + ' from the ' + words(challenge.anchor) + '.');
+          await frameFocal([panel, A.remainderCars, A.anchorCars], t);
+          if (!alive(t)) return;
           clearArt();
           boxAround(A.remainderCars, COLORS.purple, false);
           boxAround(A.anchorCars, COLORS.green, true);
@@ -733,6 +766,8 @@
           beat('result', add
             ? cap(words(challenge.anchor)) + ' and ' + words(answer) + ' make ' + words(challenge.answer) + '.'
             : cap(words(challenge.anchor)) + ' take away ' + words(answer) + ' is ' + words(challenge.answer) + '.');
+          await frameFocal([panel, A.finalCars], t);
+          if (!alive(t)) return;
           clearArt();
           boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox');
           drawLines([{ kind: 'group-to-tile', approach: 'bottom', tileText: true, from: A.finalCars, to: result, color: COLORS.green }]);
@@ -749,6 +784,8 @@
           panel.classList.add('power-ten-complete');
           panel.querySelector('h2').textContent = '\u26a1 Power of Ten \u2713';
           MUSIC.final();
+          await frameFocal([A.eqResult, result], t);
+          if (!alive(t)) return;
           await flyResultToEquation(A, t);
           if (!alive(t)) return;
           if (A.eqResult) A.eqResult.classList.add('power-ten-resolved');
@@ -817,6 +854,8 @@
       await wait(320);
       if (!alive(t)) return;
       A = anchors();
+      await frameFocal([A.eqBase, A.eqOperand, A.baseCars, A.operandCars], t);
+      if (!alive(t)) return;
       boxAround(A.baseCars, COLORS.base, false);
       boxAround(A.operandCars, COLORS.operand, false);
       drawLines([

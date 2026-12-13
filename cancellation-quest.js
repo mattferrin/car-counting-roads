@@ -1420,6 +1420,26 @@
   });
   function userScrolledRecently() { return Date.now() - lastUserScrollAt < 2500; }
 
+
+  /* Focal visibility: a brief effect whose focal point is offscreen
+   * is an effect the child never sees. Before such moments (answer
+   * flight, guess flight), scroll just enough to frame the focal
+   * elements; no scroll when already visible. */
+  async function ensureFocalVisible(els) {
+    var rects = (els || []).filter(Boolean).map(function (e) { return e.getBoundingClientRect(); })
+      .filter(function (r) { return r.width || r.height; });
+    if (!rects.length || !window.innerHeight) return;
+    var top = Math.min.apply(null, rects.map(function (r) { return r.top; }));
+    var bottom = Math.max.apply(null, rects.map(function (r) { return r.bottom; }));
+    var margin = 10;
+    if (top >= margin && bottom <= window.innerHeight - margin) return;
+    var dest = Math.max(0, window.scrollY + top - margin);
+    if (Math.abs(dest - window.scrollY) < 4) return;
+    try { window.scrollTo({ top: dest, behavior: reducedMotion() ? 'auto' : 'smooth' }); }
+    catch (e) { window.scrollTo(0, dest); }
+    if (!reducedMotion()) await sleep(480);
+  }
+
   function focusMeeting() {
     if (powerTen && powerTen.active()) return;
     if (userScrolledRecently()) return;
@@ -2355,6 +2375,7 @@
 
     // The surviving number flies from its panel into the "?" spot.
     if (!powerQuiet) {
+    await ensureFocalVisible([eqQ, leftNum]);
     var from = leftNum.getBoundingClientRect();
     var to = eqQ.getBoundingClientRect();
     var flyer = el('div', 'answer-flyer');
@@ -2596,6 +2617,7 @@
    * same arc the answer flies at the normal celebration — and only
    * then does the equation show it. */
   async function flyGuessIntoEquation(value) {
+    await ensureFocalVisible([eqQ]);
     var from = keypadDisplay ? keypadDisplay.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
     var to = eqQ.getBoundingClientRect();
     var flyer = el('div', 'guess-flyer');
@@ -3118,6 +3140,12 @@
 
   function newProblem(a, b, opts) {
     if (animating) return;
+    /* A fresh problem's focal point is the top equation; if the
+     * child is scrolled down from the last celebration, frame it. */
+    if (window.scrollY > 40 && !(opts && opts.powerChallenge)) {
+      try { window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); }
+      catch (e) { window.scrollTo(0, 0); }
+    }
     if (powerTen) powerTen.clear();
     $all('.difference-stage, .stars').forEach(function (node) { node.remove(); });
     leftSide.classList.remove('difference-found');
@@ -3222,6 +3250,7 @@
       if (m && PowerOfTen.plan('cancellation', Number(m[1]), Number(m[2]))) next = { a: Number(m[1]), b: Number(m[2]) };
     }
     chosenMode = 'normal';
+    if (modePickerEl) modePickerEl.hidden = true;
     newProblem(next.a, next.b, { powerChallenge: true });
     powerTen.start(PowerOfTen.plan('cancellation', next.a, next.b));
     // The same victory controls follow the lesson so revealing them
