@@ -219,6 +219,10 @@ async function guess38(game) {
       await guess38(game);
       const shelf = game.d.querySelector('.victory-shelf');
       assert.equal(shelf.dataset.total, '1', 'one token for the win, exactly once');
+      // The collected row lags one presentation beat while the
+      // stamp flies into it (never shown in two places at once).
+      await waitFor(() =>
+        shelf.querySelectorAll('.victory-token.collected-one').length === 1);
       assert.equal(shelf.querySelectorAll('.victory-token.collected-one').length, 1,
         'the banked win shows as one collected one (invitation ghosts are not victories)');
       assert.equal(shelf.dataset.collected, '1');

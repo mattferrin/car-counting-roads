@@ -54,6 +54,223 @@ function assertInvariants(state, label) {
   }
 }
 
+// ---- iteration 2: exact complete repeating unit ----
+// ABA is a legitimate three-symbol core, not a repetition of AB;
+// ABCAB is a legitimate five-symbol core. The old prefix-period
+// test rejected both.
+{
+  assert.equal(PV.exactPeriod([A, B, A]), 3, 'ABA exact period is 3');
+  assert.equal(PV.primitivePeriod([A, B, A]), 2,
+    'partial period keeps its prefix semantics, separately named');
+  assert.equal(PV.exactPeriod([A, B, C, A, B]), 5, 'ABCAB exact period is 5');
+  assert.equal(PV.exactPeriod([A, B, A, B]), 2);
+  assert.equal(PV.exactPeriod([A, B, C, A, B, C]), 3);
+  assert(PV.isValidCore([A, B, A]), 'ABA valid core');
+  assert(PV.isValidCore([A, B, C, A, B]), 'ABCAB valid core');
+  assert(!PV.isValidCore([A, B, A, B]), 'ABAB is not a primitive four-core');
+  assert(!PV.isValidCore([A, B, C, A, B, C]), 'ABCABC is not a primitive six-core');
+  assert(!PV.isValidCore([A, A, A, A]), 'AAAA invalid');
+  // Independent exact-divisor oracle over every binary and ternary
+  // word of every supported core length.
+  function oracleValid(core) {
+    if (new Set(core).size < 2) return false;
+    for (let d = 1; d < core.length; d++) {
+      if (core.length % d !== 0) continue;
+      if (core.every((s, i) => s === core[i % d])) return false;
+    }
+    return true;
+  }
+  function allWords(alphabet, length) {
+    if (!length) return [[]];
+    const out = [];
+    for (const rest of allWords(alphabet, length - 1)) {
+      for (const s of alphabet) out.push([s, ...rest]);
+    }
+    return out;
+  }
+  for (const alphabet of [[A, B], [A, B, C]]) {
+    for (let p = 2; p <= 6; p++) {
+      for (const core of allWords(alphabet, p)) {
+        assert.equal(PV.isValidCore(core), oracleValid(core),
+          'exact-core oracle: ' + core.join(','));
+      }
+    }
+  }
+  // Every primitive supported core, in isolation: recognized at
+  // two units with itself as core, exactly one bonus at three.
+  for (const alphabet of [[A, B], [A, B, C]]) {
+    for (let p = 2; p <= 6; p++) {
+      for (const core of allWords(alphabet, p)) {
+        if (!oracleValid(core)) continue;
+        const state = PV.createState();
+        state.cooldownUntilEligible = 9999;
+        let candidateAtTwo = null;
+        let completionAt = null;
+        [...core, ...core, ...core].forEach((stamp, i) => {
+          const r = PV.recordWin(state, { stamp, eligible: true }, {});
+          if (i === 2 * p - 1) candidateAtTwo = PV.candidateInfo(state);
+          if (r.completion && completionAt === null) completionAt = i + 1;
+        });
+        const label = 'core ' + core.join(',');
+        assert(candidateAtTwo, label + ': recognized at two units');
+        assert.deepEqual(candidateAtTwo.core, core, label + ': own core');
+        assert.equal(completionAt, 3 * p, label + ': bonus at third unit');
+        assert.equal(PV.totals(state).bonuses, 1, label + ': one bonus');
+        assertInvariants(state, label);
+      }
+    }
+  }
+  // Named fixtures in live streams.
+  for (const [core, recognizeAt, rewardAt] of [
+    [[A, B, A], 6, 9], [[A, B, C, A, B], 10, 15]
+  ]) {
+    const state = PV.createState();
+    state.cooldownUntilEligible = 9999;
+    const stream = [...core, ...core, ...core];
+    stream.forEach((stamp, i) => {
+      const r = PV.recordWin(state, { stamp, eligible: true }, {});
+      if (i + 1 === recognizeAt) {
+        assert.deepEqual(PV.candidateInfo(state).core, core,
+          core.join(',') + ': recognized at ' + recognizeAt);
+      }
+      if (i + 1 < rewardAt) assert(!r.completion, 'no early bonus');
+      if (i + 1 === rewardAt) assert(r.completion, 'bonus at ' + rewardAt);
+    });
+  }
+  // Persisted-state validation uses the same exact definition: an
+  // ABA candidate/invitation survives normalize; ABAB does not.
+  const stored = PV.createState();
+  stored.candidate = { core: [A, B, A], startId: 'v1' };
+  stored.invitation = { core: [A, B, A], offeredSeq: 0, eligibleAtOffer: 0 };
+  const restored = PV.normalizeState(JSON.parse(JSON.stringify(stored)), []);
+  assert.deepEqual(restored.candidate.core, [A, B, A], 'ABA candidate persists');
+  assert.deepEqual(restored.invitation.core, [A, B, A], 'ABA invitation persists');
+  stored.candidate = { core: [A, B, A, B], startId: 'v1' };
+  const rejected = PV.normalizeState(JSON.parse(JSON.stringify(stored)), []);
+  assert.equal(rejected.candidate, null, 'ABAB is not a stored four-core');
+}
+
+// ---- iteration 2: one truthful presentation decision ----
+{
+  const candidate = (matched, span, expectedNext) => ({
+    core: [A, B], p: 2, matched, span, expectedNext, startIndex: 0
+  });
+  const invitation = (core, progress) => ({
+    core, progressIds: Array(progress).fill('x'),
+    expectedNext: core[progress] || null
+  });
+  const base = { enabled: true, forced: false, completion: false,
+    candidate: null, invitation: null, activeCount: 0, choices: [A, B, C] };
+  // No pattern, no invitation (incl. cooldown, zero active):
+  // no fork, no empty continuation, no bonus target.
+  let p = PV.derivePresentation(base);
+  assert.equal(p.context, 'none');
+  assert(!p.showFork && !p.showBonusTarget && !p.showEmptySlots,
+    'no decorative arrows with nothing underway');
+  p = PV.derivePresentation({ ...base, activeCount: 3 });
+  assert.equal(p.context, 'raw');
+  assert(!p.showFork && !p.groupCandidate, 'raw history, no invented grouping');
+  // Generated invitation, attainable: examples + fork + bonus.
+  p = PV.derivePresentation({ ...base, invitation: invitation([A, B], 0) });
+  assert.equal(p.context, 'invitation');
+  assert(p.showFork && p.showExamples && p.showBonusTarget && p.showEmptySlots);
+  // Invitation whose remaining symbol is unavailable: not shown.
+  p = PV.derivePresentation({ ...base, choices: [B, C],
+    invitation: invitation([A, B], 0) });
+  assert.equal(p.context, 'unavailable');
+  assert(!p.showFork && !p.showExamples && !p.showBonusTarget,
+    'no impossible invitation prompt');
+  // Recognized, expected attainable: fork to all genuine choices.
+  p = PV.derivePresentation({ ...base, activeCount: 4,
+    candidate: candidate(4, 4, A) });
+  assert.equal(p.context, 'recognized');
+  assert(p.showFork && p.showBonusTarget && p.showEmptySlots && p.groupCandidate);
+  // Recognized, expected unavailable, alternatives exist: prompt,
+  // fork and bonus hide; history and real choices remain.
+  p = PV.derivePresentation({ ...base, activeCount: 4, choices: [B, C],
+    candidate: candidate(4, 4, A) });
+  assert.equal(p.context, 'unavailable');
+  assert(!p.showFork && !p.showBonusTarget && !p.showEmptySlots);
+  assert(p.groupCandidate, 'earned history stays grouped');
+  // Mismatch: no completion prompt, no fork, eraser cue.
+  p = PV.derivePresentation({ ...base, activeCount: 5,
+    candidate: candidate(4, 5, null) });
+  assert.equal(p.context, 'mismatch');
+  assert(!p.showFork && !p.showBonusTarget && !p.showEmptySlots);
+  assert(p.showEraser && p.eraserCue, 'subtle repair affordance');
+  // Forced (Power / transfer / no meaningful choice): pause.
+  p = PV.derivePresentation({ ...base, forced: true, activeCount: 4,
+    candidate: candidate(4, 4, A), invitation: invitation([A, B], 0) });
+  assert.equal(p.context, 'forced');
+  assert(!p.showFork && !p.showExamples && !p.showEraser && !p.showBonusTarget);
+  assert(p.groupCandidate, 'earned progress preserved, compact');
+  p = PV.derivePresentation({ ...base, choices: [A], activeCount: 4,
+    candidate: candidate(4, 4, A) });
+  assert.equal(p.context, 'no-choice');
+  assert(!p.showFork && !p.showBonusTarget && !p.showEraser,
+    'no-choice freezes with no eraser either');
+  // Completion: structure + bonus, never branches.
+  p = PV.derivePresentation({ ...base, completion: true, activeCount: 0,
+    candidate: candidate(4, 4, A) });
+  assert.equal(p.context, 'completion');
+  assert(!p.showFork && !p.showEraser);
+  // Disabled (Easy / gentle): raw only.
+  p = PV.derivePresentation({ ...base, enabled: false, activeCount: 4,
+    candidate: candidate(4, 4, A) });
+  assert.equal(p.context, 'raw');
+  assert(!p.showFork && !p.groupCandidate && !p.showEraser);
+  // Child-created pattern outranks a generated suggestion.
+  p = PV.derivePresentation({ ...base, activeCount: 4,
+    candidate: candidate(4, 4, A), invitation: invitation([B, A], 0) });
+  assert.equal(p.context, 'recognized');
+  assert(!p.showExamples, 'one focal point, no competing rows');
+}
+
+{
+  // A hidden invitation never pays via erase: assembling its
+  // suffix while the prompt is not presented earns no bonus;
+  // the same repair pays when the invitation was presented.
+  for (const allow of [false, true]) {
+    const state = PV.createState();
+    state.invitation = { core: [A, B], offeredSeq: 0, eligibleAtOffer: 0 };
+    for (const stamp of [A, C, B]) {
+      PV.recordWin(state, { stamp, eligible: true },
+        { allowInvitationCompletion: false });
+    }
+    const extra = PV.activeEvents(state)[1];
+    const repaired = PV.erase(state, extra.id,
+      { allowInvitationCompletion: allow });
+    assert.equal(!!repaired.completion, allow,
+      'invitation erase completion only when presented (allow=' + allow + ')');
+    assert.equal(PV.totals(state).bonuses, allow ? 1 : 0);
+  }
+}
+
+// ---- iteration 2: fusion plan (temporary constituents) ----
+{
+  assert.deepEqual(PV.fusionPlan(4, 5).constituents, [1, 1, 1, 1, 1],
+    'five ones -> 5');
+  assert.deepEqual(PV.fusionPlan(8, 10).constituents, [5, 5], 'two fives -> 10');
+  assert.deepEqual(PV.fusionPlan(4, 11), { size: 10, constituents: [5, 5],
+    before: 4, after: 11 }, 'worked example: largest formed group');
+  assert.deepEqual(PV.fusionPlan(49, 50).constituents, [10, 10, 10, 10, 10],
+    'five tens -> 50');
+  assert.deepEqual(PV.fusionPlan(99, 100).constituents, [50, 50],
+    'two fifties -> 100');
+  assert.equal(PV.fusionPlan(7, 8), null, 'no boundary, no fusion');
+  assert.equal(PV.fusionPlan(10, 10), null);
+  assert.equal(PV.fusionPlan(10, 9), null, 'collection never shrinks');
+  // Settled decomposition stays compact numerals at the worked
+  // examples from the handoff.
+  assert.deepEqual(PV.decompose(15),
+    [{ size: 10, count: 1 }, { size: 5, count: 1 }]);
+  assert.deepEqual(PV.decompose(49),
+    [{ size: 10, count: 4 }, { size: 5, count: 1 }, { size: 1, count: 4 }]);
+  assert.deepEqual(PV.decompose(99),
+    [{ size: 50, count: 1 }, { size: 10, count: 4 },
+     { size: 5, count: 1 }, { size: 1, count: 4 }]);
+}
+
 // ---- spontaneous discovery: recognition, completion, one bonus ----
 for (const [core, label] of [
   [[A, B], 'AB'], [[A, A, B], 'AAB'], [[A, A, B, B], 'AABB'],
@@ -450,9 +667,9 @@ function boot(quest, options) {
   });
   const w = dom.window, d = w.document;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
-  w.matchMedia = () => ({ matches: true });
+  w.matchMedia = () => ({ matches: opts.reduced !== false });
   const timer = w.setTimeout.bind(w);
-  w.setTimeout = (fn, ms, ...args) => timer(fn, Math.min(ms, 25), ...args);
+  w.setTimeout = (fn, ms, ...args) => timer(fn, Math.min(ms, opts.timerCap || 25), ...args);
   w.SpeechSynthesisUtterance = function () {};
   w.speechSynthesis = { getVoices: () => [], cancel() {},
     speak: u => queueMicrotask(() => u.onend && u.onend()) };
@@ -552,8 +769,12 @@ function startSession(pattern, wins) {
       assert.equal(shelf(game).dataset.active, '0');
       assert(choiceButton(game, A) && choiceButton(game, B) && choiceButton(game, C),
         quest + ': star, regroup and chest choices all offered');
-      assert(!shelf(game).querySelector('.pattern-fork').hidden,
-        quest + ': fork arrows shown');
+      assert(shelf(game).querySelector('.pattern-fork').hidden,
+        quest + ': no fork with no pattern underway (cooldown)');
+      assert.equal(shelf(game).dataset.presentation, 'none',
+        quest + ': truthful empty presentation state');
+      assert(!shelf(game).querySelector('.pattern-bonus-target'),
+        quest + ': no bonus target with nothing underway');
       const sequence = [B, A, B, A];
       for (const stamp of sequence) await chooseAndSolve(game, stamp);
       assert.equal(shelf(game).dataset.active, '4', quest + ': ABAB active');
@@ -563,6 +784,9 @@ function startSession(pattern, wins) {
         quest + ': neutral empty third unit, no answer shown');
       assert.equal(shelf(game).querySelectorAll('.pattern-unit').length, 3,
         quest + ': repeating units grouped');
+      assert(!shelf(game).querySelector('.pattern-fork').hidden,
+        quest + ': fork appears with a recognized continuation');
+      assert.equal(shelf(game).dataset.presentation, 'recognized');
       await chooseAndSolve(game, B);
       assert.equal(shelf(game).dataset.total, '6', quest + ': no bonus at five');
       await chooseAndSolve(game, A);
@@ -743,6 +967,405 @@ function startSession(pattern, wins) {
       assert(!shelf(game).querySelector('.pattern-eraser'),
         'eraser hidden while Power is offered (attempt frozen)');
       assert.equal(shelf(game).dataset.active, '4');
+    } finally { game.close(); }
+  }
+
+  // ---- iteration 2 presentation contexts in the real UI ----
+  {
+    // Raw non-repeating history: truthful buttons, no fork, no
+    // bonus target, no empty continuation, no invented grouping.
+    const game = boot('addition', {
+      session: startSession(patternSeed([A, B, B]), 3)
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.presentation, 'raw');
+      assert(shelf(game).querySelector('.pattern-fork').hidden,
+        'raw history gets no decorative arrows');
+      assert(!shelf(game).querySelector('.pattern-bonus-target'));
+      assert(!shelf(game).querySelector('.pattern-empty'));
+      assert(!shelf(game).querySelector('.pattern-unit'),
+        'no invented brackets around raw history');
+      assert.equal(shelf(game).querySelectorAll('.pattern-token').length, 3);
+      assert(choiceButton(game, A) && choiceButton(game, B),
+        'normal truthful stamp buttons remain');
+    } finally { game.close(); }
+  }
+  {
+    // ABA in the real UI: recognized at six, stacked-narrow units,
+    // neutral empties, fork; completing earns exactly one bonus.
+    const game = boot('addition', {
+      session: startSession(patternSeed([A, B, A, A, B, A]), 6)
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.presentation, 'recognized');
+      assert.equal(shelf(game).querySelector('.pattern-active').dataset.candidate,
+        [A, B, A].join(','), 'ABA candidate, not rejected as AB');
+      assert(shelf(game).querySelector('.pattern-row.stacked-narrow'),
+        'three-symbol units stack on portrait instead of squeezing');
+      assert.equal(shelf(game).querySelectorAll('.pattern-empty').length, 3);
+      assert(!shelf(game).querySelector('.pattern-fork').hidden);
+      await chooseAndSolve(game, A);
+      await chooseAndSolve(game, B);
+      await chooseAndSolve(game, A);
+      assert.equal(shelf(game).dataset.total, '11',
+        '6 seeded + 1 banked + 3 continuation + 1 bonus');
+      assert.equal(sessionOf(game).pattern.events
+        .filter(e => e.kind === 'bonus').length, 1);
+      const done = shelf(game).querySelector('.pattern-completion');
+      assert(done, 'completion structure shown');
+      assert.equal(done.querySelectorAll('.pattern-done-token').length, 9,
+        'all three earned ABA units shown');
+      assert(shelf(game).querySelector('.pattern-fork').hidden,
+        'no branches from a completed continuation');
+    } finally { game.close(); }
+  }
+  {
+    // Mismatch: order preserved, recognizable prefix grouped,
+    // mismatch outside any subgroup, no prompt/fork/bonus, eraser.
+    const game = boot('addition', {
+      session: startSession(patternSeed([A, B, A, B, B]), 5)
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.presentation, 'mismatch');
+      assert(shelf(game).querySelector('.pattern-fork').hidden);
+      assert(!shelf(game).querySelector('.pattern-bonus-target'));
+      assert(!shelf(game).querySelector('.pattern-empty'),
+        'no misleading completion prompt');
+      const stamps = [...shelf(game).querySelectorAll('.pattern-token')]
+        .map(el => el.dataset.stamp);
+      assert.deepEqual(stamps, [A, B, A, B, B], 'actual order preserved');
+      const remainder = shelf(game).querySelector('.pattern-remainder');
+      assert(remainder && remainder.querySelector('.stamp-' + B),
+        'mismatch sits outside the expected-core grouping');
+      assert(shelf(game).querySelector('.pattern-eraser'),
+        'eraser affordance offered');
+    } finally { game.close(); }
+  }
+  {
+    // Expected stamp unavailable (chest button not visible) while
+    // star/regroup remain: prompt, fork and bonus hide; the real
+    // choices stay; a chosen stamp still enters discovery.
+    const game = boot('addition', {
+      session: startSession(patternSeed([C, A, C, A]), 4)
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.presentation, 'recognized',
+        'chest continuation recognized while chest is offered');
+      const chest = choiceButton(game, C);
+      chest.hidden = true;
+      chest.disabled = true;
+      // A meaningful rerender (eraser arm/disarm) re-derives from
+      // the actual visible buttons without re-planning problems.
+      const plannedBefore = JSON.stringify(
+        game.w.PowerOfTen && sessionOf(game).pattern.pendingChoice);
+      shelf(game).querySelector('.pattern-eraser').click();
+      assert.equal(shelf(game).dataset.presentation, 'unavailable',
+        'unavailable expected stamp hides its prompt');
+      assert(shelf(game).querySelector('.pattern-fork').hidden);
+      assert(!shelf(game).querySelector('.pattern-bonus-target'));
+      assert(!shelf(game).querySelector('.pattern-empty'));
+      assert(choiceButton(game, A) && choiceButton(game, B),
+        'real choices remain, equally offered');
+      shelf(game).querySelector('.pattern-eraser').click();
+      void plannedBefore;
+      await chooseAndSolve(game, B);
+      assert.equal(shelf(game).dataset.active, '5',
+        'chosen regroup stays eligible, not banked');
+      assert.equal(shelf(game).dataset.total, '6', 'no bonus, no penalty');
+    } finally { game.close(); }
+  }
+  {
+    // No re-roll on resize/erase; one click starts the exact
+    // planned problem; fast double-click starts only one.
+    const game = boot('addition', {
+      session: startSession(patternSeed([A, B, A, B]), 4)
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      const planned = () => shelf(game).dataset.plannedChoices;
+      const before = planned();
+      game.w.dispatchEvent(new game.w.Event('resize'));
+      game.w.dispatchEvent(new game.w.Event('orientationchange'));
+      shelf(game).querySelector('.pattern-eraser').click();
+      shelf(game).querySelector('.pattern-eraser').click();
+      assert.equal(planned(), before,
+        'resize/erase never re-randomize the offered choices');
+      const star = choiceButton(game, A);
+      star.click();
+      star.click();
+      await waitFor(() => game.d.body.dataset.phase !== 'complete',
+        'exactly one next problem started');
+      const pending = sessionOf(game).pattern.pendingChoice;
+      assert(pending && pending.stamp === A, 'planned star recorded once');
+      assert.deepEqual(operands(game), [pending.a, pending.b],
+        'the started problem is the exact pre-drawn problem');
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.active, '5',
+        'one win recorded for the double-click');
+      assert.equal(shelf(game).dataset.total, '6');
+    } finally { game.close(); }
+  }
+  {
+    // Transfer-next freeze, then exact pattern restoration when
+    // true choices return (Power + transfer are consecutive by
+    // design; both reward, neither advances the pattern).
+    const pattern = patternSeed([A, B, A, B]);
+    const session = startSession(pattern, 6);
+    session.lastWinKind = 'power';
+    const game = boot('addition', { session });
+    try {
+      // The banner after the Power win (transfer next) is the
+      // forced step: shelf state is already derived that way.
+      assert.equal(shelf(game).dataset.presentation, 'forced',
+        'transfer step shows no invitation or fork');
+      assert(shelf(game).querySelector('.pattern-fork').hidden);
+      assert(!shelf(game).querySelector('.pattern-eraser'),
+        'no eraser suggestion while forced');
+      assert.equal(shelf(game).dataset.active, '4', 'attempt frozen exact');
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.collected, '1',
+        'transfer win collected directly');
+      assert.equal(shelf(game).dataset.presentation, 'recognized',
+        'pattern view restored when true choices return');
+      assert(!shelf(game).querySelector('.pattern-fork').hidden);
+      assert.equal(shelf(game).dataset.active, '4',
+        'exact earned sequence survived Power + transfer');
+    } finally { game.close(); }
+  }
+  {
+    // Generated invitation completion view: two ghost example
+    // units retained, only the earned continuation counts.
+    const pattern = patternSeed([], {
+      invitation: { core: [A, B], offeredSeq: 0, eligibleAtOffer: 0 },
+      cooldown: 0
+    });
+    const game = boot('cancellation', { session: startSession(pattern, 0) });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.presentation, 'invitation');
+      assert(!shelf(game).querySelector('.pattern-fork').hidden,
+        'invitation fork to real choices');
+      await chooseAndSolve(game, A);
+      await chooseAndSolve(game, B);
+      const done = shelf(game).querySelector('.pattern-completion');
+      assert(done, 'invitation completion shown');
+      assert.equal(done.querySelectorAll('.pattern-example').length, 4,
+        'both unearned example units retained in the completion');
+      assert.equal(done.querySelectorAll('.pattern-done-token').length, 2,
+        'only the earned continuation is earned');
+      assert(done.querySelector('.stamp-pattern'), 'rosette bonus shown');
+      assert.equal(shelf(game).dataset.total, '4',
+        'banked + two real wins + one bonus, never seven');
+      assert(shelf(game).querySelector('.pattern-fork').hidden,
+        'no fork during completion');
+    } finally { game.close(); }
+  }
+  {
+    // Worked example choreography: 4 collected + 5 active = 9;
+    // sixth active stamp completes AB x3, rosette makes 11, the
+    // collected row lags at 4 during the structure beat (no
+    // double-showing), then two fives fuse into the ten tile.
+    const pattern = patternSeed([A, B, A, B, A],
+      { collected: [A, A, A] });
+    const game = boot('addition', {
+      session: startSession(pattern, 8), timerCap: 100000
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.total, '9');
+      assert.equal(shelf(game).dataset.collected, '4');
+      assert.equal(shelf(game).dataset.active, '5');
+      await chooseAndSolve(game, B);
+      assert.equal(shelf(game).dataset.total, '11', 'committed total 11');
+      assert.equal(shelf(game).dataset.collected, '11',
+        'committed collected 11 immediately');
+      assert.equal(shelf(game).dataset.presentationCollected, '4',
+        'visual collected row still shows the before quantity');
+      const done = shelf(game).querySelector('.pattern-completion');
+      assert(done && done.querySelectorAll('.pattern-done-token').length === 6,
+        'full AB x3 structure shown before collecting');
+      await waitFor(() => shelf(game).querySelector('.pattern-fusion'),
+        'fusion stage appears');
+      const fusion = shelf(game).querySelector('.pattern-fusion');
+      assert.equal(fusion.dataset.size, '10');
+      assert.equal(fusion.dataset.constituents, '5,5',
+        'two fives converge into ten');
+      await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
+        shelf(game).querySelector('.victory-denom.denom-10'),
+        'settles to a clean ten tile');
+      assert.equal(shelf(game).dataset.presentationCollected, '11');
+      assert(shelf(game).querySelector('.victory-collected .collected-one'),
+        'one loose one beside the ten tile: collected 10 + 1');
+    } finally { game.close(); }
+  }
+  {
+    // Hundred boundary: 99 collected, completion crosses to 106;
+    // two fifties fuse into the hundred tile. Interrupting the
+    // completion beat by starting the next problem settles to
+    // committed state with no double payment.
+    const pattern = patternSeed([A, B, A, B, A],
+      { collected: Array(98).fill(A) });
+    const game = boot('addition', {
+      session: startSession(pattern, 103), timerCap: 100000
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.collected, '99');
+      await chooseAndSolve(game, B);
+      assert.equal(shelf(game).dataset.total, '106');
+      assert.equal(shelf(game).dataset.presentationCollected, '99',
+        'no double-showing at the hundred boundary');
+      // Interrupt immediately: next choice starts, beat settles.
+      const star = choiceButton(game, A);
+      assert(star, 'next choices live during the completion beat');
+      star.click();
+      await waitFor(() => game.d.body.dataset.phase !== 'complete',
+        'next problem started during completion');
+      assert.equal(shelf(game).dataset.presentationCollected, '106',
+        'interruption settles the collected row to committed');
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.total, '107',
+        'exactly one more arithmetic win, no double bonus');
+      assert.equal(sessionOf(game).pattern.events
+        .filter(e => e.kind === 'bonus').length, 1);
+      assert(shelf(game).querySelector('.victory-denom.denom-100'),
+        'clean hundred tile settled');
+    } finally { game.close(); }
+  }
+  {
+    // Fifty boundary via a banked win: 49 -> 50, five tens fuse.
+    const pattern = patternSeed([], { collected: Array(49).fill(A) });
+    const game = boot('addition', {
+      session: startSession(pattern, 49), timerCap: 100000
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.collected, '50');
+      await waitFor(() => shelf(game).querySelector('.pattern-fusion'),
+        'fifty fusion stage');
+      const fusion = shelf(game).querySelector('.pattern-fusion');
+      assert.equal(fusion.dataset.size, '50');
+      assert.equal(fusion.dataset.constituents, '10,10,10,10,10',
+        'five tens converge into fifty');
+      await waitFor(() => shelf(game).querySelector('.victory-denom.denom-50') &&
+        !shelf(game).querySelector('.pattern-fusion'),
+        'settles to a clean fifty tile');
+    } finally { game.close(); }
+  }
+  {
+    // Theme switch surface: mermaids theme keeps the same truthful
+    // presentation state and fork.
+    const game = boot('addition', {
+      query: '?theme=mermaids&powerReward=0',
+      session: startSession(patternSeed([A, B, A, B]), 4)
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.presentation, 'recognized');
+      assert(!shelf(game).querySelector('.pattern-fork').hidden);
+    } finally { game.close(); }
+  }
+
+  {
+    // No-choice freeze at boot (no planned choices yet): earned
+    // progress grouped, but no eraser, fork or prompt.
+    const game = boot('addition', {
+      session: startSession(patternSeed([A, B, A, B]), 4)
+    });
+    try {
+      assert.equal(shelf(game).dataset.presentation, 'no-choice');
+      assert(!shelf(game).querySelector('.pattern-eraser'),
+        'no eraser in the no-choice freeze');
+      assert(shelf(game).querySelector('.pattern-fork').hidden);
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.presentation, 'recognized',
+        'banner choices restore the prompt');
+      assert(shelf(game).querySelector('.pattern-eraser'));
+    } finally { game.close(); }
+  }
+  {
+    // AABB: earned runs subgrouped, empty continuation unit has
+    // no subgrouping that could encode the answer.
+    const game = boot('addition', {
+      session: startSession(patternSeed([A, A, B, B, A, A, B, B]), 8)
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.presentation, 'recognized');
+      const units = [...shelf(game).querySelectorAll('.pattern-unit')];
+      assert.equal(units.length, 3);
+      assert.equal(units[0].querySelectorAll('.pattern-subgroup').length, 2,
+        'AA|BB subgrouped in earned units');
+      assert.equal(units[2].querySelectorAll('.pattern-subgroup').length, 0,
+        'empty unit never subgrouped');
+      assert.equal(units[2].querySelectorAll('.pattern-empty').length, 4);
+    } finally { game.close(); }
+  }
+  {
+    // Size-5 fusion: constituents are actual earned stamps,
+    // disjoint from the settled loose ones beside the stage.
+    const pattern = patternSeed([A, B, A, B, A], { collected: [] });
+    const game = boot('addition', {
+      session: startSession(pattern, 5), timerCap: 100000
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      await chooseAndSolve(game, B);
+      assert.equal(shelf(game).dataset.total, '8',
+        'banked + six pattern wins + bonus');
+      await waitFor(() => shelf(game).querySelector('.pattern-fusion'),
+        'size-5 fusion stage');
+      const fusion = shelf(game).querySelector('.pattern-fusion');
+      assert.equal(fusion.dataset.size, '5');
+      assert.equal(fusion.dataset.constituents, '1,1,1,1,1',
+        'five ones converge into five');
+      assert.notEqual(shelf(game).dataset.presentation, 'completion',
+        'fusion does not masquerade as a pattern completion');
+      const ones = shelf(game)
+        .querySelectorAll('.victory-collected .collected-one').length;
+      assert.equal(ones, 8,
+        'settled ones + constituents = collected, no stamp twice');
+      await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
+        shelf(game).querySelector('.victory-denom.denom-5'),
+        'settles to a clean five tile');
+    } finally { game.close(); }
+  }
+  {
+    // Easy: no pattern layer, no fusion lag — settled immediately.
+    const pattern = patternSeed([], { collected: [A, A, A, A] });
+    const game = boot('addition', {
+      query: '?theme=cars&powerReward=0&level=easy',
+      session: startSession(pattern, 4), timerCap: 100000
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.collected, '5');
+      assert.equal(shelf(game).dataset.presentationCollected, '5',
+        'Easy collected row settles immediately');
+      assert(!shelf(game).querySelector('.pattern-fusion'),
+        'no fusion beat in Easy');
+      assert(shelf(game).querySelector('.pattern-fork').hidden);
+      assert(game.d.querySelector('#regroup-mystery').hidden,
+        'no regroup choice in Easy');
     } finally { game.close(); }
   }
 

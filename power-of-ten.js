@@ -456,6 +456,16 @@
     var eraserCued = false;
     var shelfAnimGen = 0;
     var completionShown = null;
+    /* The one derived presentation state (PV.derivePresentation),
+     * plus presentation-only lags: the collected row and chip may
+     * trail the committed ledger by one beat while stamps are in
+     * flight, so a win is never shown in two places at once.
+     * fusionShown is the temporary constituents -> numeral tile
+     * beat. All settle instantly on interruption. */
+    var currentPresentation = null;
+    var collectedOverride = null;
+    var chipOverride = null;
+    var fusionShown = null;
     var chip = doc.createElement('span');
     chip.className = 'victory-chip';
     var eqbar = doc.querySelector('.eqbar');
@@ -540,11 +550,16 @@
     function emptySlot() {
       var slot = doc.createElement('span');
       slot.className = 'pattern-empty';
+      slot.dataset.empty = '1';
       slot.setAttribute('aria-hidden', 'true');
       return slot;
     }
-    /* One repeating unit, with meaningful subgroups (identical
-     * adjacent runs, e.g. AA|BB) softly outlined inside it. */
+    /* One repeating unit. Grouping is whitespace-first: tight gaps
+     * inside a genuine run of identical adjacent stamps, wider
+     * gaps between positions, much wider gaps between units (CSS).
+     * Only actual earned/example runs are subgrouped — an empty
+     * slot never joins a subgroup, so the empty continuation unit
+     * cannot encode the answer's internal structure. */
     function unitEl(core, elements, extraClass) {
       var unit = doc.createElement('span');
       unit.className = 'pattern-unit' + (extraClass ? ' ' + extraClass : '');
@@ -552,13 +567,17 @@
       while (i < core.length) {
         var j = i + 1;
         while (j < core.length && core[j] === core[i]) j++;
-        if (j - i >= 2) {
+        var run = elements.slice(i, j);
+        var groupable = j - i >= 2 && run.every(function (el) {
+          return el && !el.dataset.empty;
+        });
+        if (groupable) {
           var subgroup = doc.createElement('span');
           subgroup.className = 'pattern-subgroup';
-          for (var k = i; k < j; k++) if (elements[k]) subgroup.appendChild(elements[k]);
+          run.forEach(function (el) { subgroup.appendChild(el); });
           unit.appendChild(subgroup);
-        } else if (elements[i]) {
-          unit.appendChild(elements[i]);
+        } else {
+          run.forEach(function (el) { if (el) unit.appendChild(el); });
         }
         i = j;
       }
@@ -568,6 +587,32 @@
       var target = tokenEl('pattern', 'pattern-bonus-target');
       target.setAttribute('aria-hidden', 'true');
       return target;
+    }
+    /* The bonus target rides with the continuation unit's row, so
+     * it is never wrapped away as an orphan. */
+    function bonusWrapEl() {
+      var wrap = doc.createElement('span');
+      wrap.className = 'pattern-bonus-wrap';
+      var arrow = doc.createElement('span');
+      arrow.className = 'pattern-arrow';
+      arrow.textContent = '\u2192';
+      arrow.setAttribute('aria-hidden', 'true');
+      wrap.appendChild(arrow);
+      wrap.appendChild(bonusTargetEl());
+      return wrap;
+    }
+    function unitRowEl(unit, withBonus) {
+      var row = doc.createElement('div');
+      row.className = 'pattern-unit-row';
+      row.appendChild(unit);
+      if (withBonus) row.appendChild(bonusWrapEl());
+      return row;
+    }
+    function rawTokensEl(events, extraClass) {
+      var row = doc.createElement('div');
+      row.className = 'pattern-raw' + (extraClass ? ' ' + extraClass : '');
+      events.forEach(function (e) { row.appendChild(activeTokenButton(e)); });
+      return row;
     }
     function eraserEl() {
       var button = doc.createElement('button');
@@ -585,114 +630,177 @@
       button.addEventListener('click', function () { setEraserArmed(!eraserArmed); });
       return button;
     }
-    function renderActiveArea() {
+    /* Render the active pattern area from the ONE derived
+     * presentation state (see PV.derivePresentation). This view
+     * never decides visibility on its own: fork, bonus target,
+     * empty slots, examples, grouping and eraser all come from
+     * that state, which was derived from the actual planned
+     * choices. A unit is atomic — never split across rows; long
+     * cores stack as three left-aligned rows with matching
+     * columns instead of shrinking to tiny icons. */
+    function renderActiveArea(presentation) {
       if (gentle || !PV) return;
       var active = PV.activeEvents(session.pattern);
-      var candidate = PV.candidateInfo(session.pattern);
-      var invitation = patternEnabled() && !forcedContext()
-        ? PV.invitationInfo(session.pattern) : null;
-      if (!active.length && !invitation && !completionShown) return;
+      var candidate = presentation.candidate;
+      var invitation = presentation.invitation;
+      var context = presentation.context;
+      if (!active.length && context !== 'invitation' &&
+          context !== 'completion') return;
       var area = doc.createElement('div');
       area.className = 'pattern-active' + (eraserArmed ? ' eraser-armed' : '');
+      area.dataset.context = context;
       area.setAttribute('role', 'group');
-      area.setAttribute('aria-label', 'Pattern stamps' +
-        (candidate ? ': repeating ' + candidate.core.map(function (s) {
+      var label = 'Pattern stamps';
+      if (context === 'completion') label = 'Pattern complete: one extra victory';
+      else if (candidate && presentation.groupCandidate &&
+          (context === 'recognized' || context === 'mismatch')) {
+        label += ': repeating ' + candidate.core.map(function (s) {
           return STAMP_LABELS[s] || s;
-        }).join(', ') : invitation ? ': pattern example ' +
-          invitation.core.map(function (s) {
-            return STAMP_LABELS[s] || s;
-          }).join(', ') : ''));
-      if (candidate) area.dataset.candidate = candidate.core.join(',');
-      if (invitation) area.dataset.invitation = invitation.core.join(',');
-      if (completionShown) {
+        }).join(', ');
+        if (context === 'mismatch') label += ', with a different stamp to repair or explore';
+      } else if (context === 'invitation' && invitation) {
+        label += ': pattern example ' + invitation.core.map(function (s) {
+          return STAMP_LABELS[s] || s;
+        }).join(', ');
+      }
+      area.setAttribute('aria-label', label);
+      if (candidate && presentation.groupCandidate) {
+        area.dataset.candidate = candidate.core.join(',');
+      }
+      if (context === 'invitation' && invitation) {
+        area.dataset.invitation = invitation.core.join(',');
+      }
+      var main = doc.createElement('div');
+      main.className = 'pattern-main';
+      area.appendChild(main);
+
+      if (context === 'completion' && completionShown) {
         var done = doc.createElement('div');
-        done.className = 'pattern-completion';
+        done.className = 'pattern-completion' +
+          (completionShown.core.length >= 4 ? ' stacked' : completionShown.core.length === 3 ? ' stacked-narrow' : '') +
+          (completionShown.phase === 'transfer' ? ' transfer' : '');
         done.setAttribute('role', 'status');
         done.setAttribute('aria-label', 'Pattern complete: one extra victory');
-        for (var cu = 0; cu < 3; cu++) {
-          var unitStamps = completionShown.attemptStamps
-            .slice(cu * completionShown.core.length,
-              (cu + 1) * completionShown.core.length);
-          if (!unitStamps.length) break;
-          done.appendChild(unitEl(completionShown.core,
-            unitStamps.map(function (stamp) {
+        done.dataset.kind = completionShown.kind;
+        done.dataset.attemptIds = completionShown.attemptIds.join(',');
+        var core = completionShown.core;
+        if (completionShown.kind === 'invitation') {
+          /* The two unearned example units stay visible so the
+           * success is mathematically meaningful; only the earned
+           * continuation and the bonus count, and the examples
+           * never animate into the collection. */
+          for (var eu = 0; eu < 2; eu++) {
+            done.appendChild(unitRowEl(unitEl(core, core.map(function (stamp) {
+              var ghost = tokenEl(stamp, 'pattern-example');
+              ghost.setAttribute('aria-hidden', 'true');
+              return ghost;
+            }), 'example-unit'), false));
+          }
+          done.appendChild(unitRowEl(unitEl(core,
+            completionShown.attemptStamps.map(function (stamp) {
               return tokenEl(stamp, 'pattern-done-token');
-            })));
+            }), 'continuation-unit'), false));
+        } else {
+          for (var cu = 0; cu < 3; cu++) {
+            var unitStamps = completionShown.attemptStamps
+              .slice(cu * core.length, (cu + 1) * core.length);
+            if (!unitStamps.length) break;
+            done.appendChild(unitRowEl(unitEl(core,
+              unitStamps.map(function (stamp) {
+                return tokenEl(stamp, 'pattern-done-token');
+              })), false));
+          }
         }
+        var plusWrap = doc.createElement('span');
+        plusWrap.className = 'pattern-plus-wrap' +
+          (completionShown.rosetteVisible ? ' revealed' : '');
         var plus = doc.createElement('span');
         plus.className = 'pattern-plus';
         plus.textContent = '+';
         plus.setAttribute('aria-hidden', 'true');
-        done.appendChild(plus);
-        done.appendChild(tokenEl('pattern', 'pattern-bonus-token'));
-        area.appendChild(done);
-      }
-      var progressIds = invitation ? invitation.progressIds : [];
-      if (invitation) {
-        var inviteRow = doc.createElement('div');
-        inviteRow.className = 'pattern-row pattern-invitation';
+        plusWrap.appendChild(plus);
+        plusWrap.appendChild(tokenEl('pattern', 'pattern-bonus-token'));
+        done.lastChild.appendChild(plusWrap);
+        main.appendChild(done);
+        if (active.length) main.appendChild(rawTokensEl(active, 'pattern-remaining'));
+      } else if (context === 'invitation' && invitation) {
+        var invite = doc.createElement('div');
+        invite.className = 'pattern-row pattern-invitation' +
+          (invitation.core.length >= 4 ? ' stacked' : invitation.core.length === 3 ? ' stacked-narrow' : '');
         for (var unit = 0; unit < 2; unit++) {
-          inviteRow.appendChild(unitEl(invitation.core,
+          invite.appendChild(unitRowEl(unitEl(invitation.core,
             invitation.core.map(function (stamp) {
               var ghost = tokenEl(stamp, 'pattern-example');
               ghost.setAttribute('aria-hidden', 'true');
               return ghost;
-            }), 'example-unit'));
+            }), 'example-unit'), false));
         }
         var byId = {};
         active.forEach(function (e) { byId[e.id] = e; });
-        inviteRow.appendChild(unitEl(invitation.core,
+        invite.appendChild(unitRowEl(unitEl(invitation.core,
           invitation.core.map(function (stamp, index) {
-            var progressId = progressIds[index];
+            var progressId = invitation.progressIds[index];
             return progressId && byId[progressId]
               ? activeTokenButton(byId[progressId]) : emptySlot();
-          }), 'continuation-unit'));
-        var inviteArrow = doc.createElement('span');
-        inviteArrow.className = 'pattern-arrow';
-        inviteArrow.textContent = '\u2192';
-        inviteArrow.setAttribute('aria-hidden', 'true');
-        inviteRow.appendChild(inviteArrow);
-        inviteRow.appendChild(bonusTargetEl());
-        area.appendChild(inviteRow);
-      }
-      var row = doc.createElement('div');
-      row.className = 'pattern-row pattern-earned';
-      if (candidate) {
-        active.slice(0, candidate.startIndex).forEach(function (e) {
-          row.appendChild(activeTokenButton(e));
+          }), 'continuation-unit'), presentation.showBonusTarget));
+        var others = active.filter(function (e) {
+          return invitation.progressIds.indexOf(e.id) === -1;
         });
-        var spanEvents = active.slice(candidate.startIndex,
-          candidate.startIndex + 3 * candidate.p);
-        for (var u = 0; u < 3; u++) {
+        /* Raw others ride above the invitation so the fork trunk
+         * below the continuation never crosses earned tokens. */
+        if (others.length) main.appendChild(rawTokensEl(others, 'pattern-remaining'));
+        main.appendChild(invite);
+      } else if (candidate && presentation.groupCandidate) {
+        var row = doc.createElement('div');
+        row.className = 'pattern-row pattern-earned' +
+          (candidate.p >= 4 ? ' stacked' : candidate.p === 3 ? ' stacked-narrow' : '');
+        var prefix = active.slice(0, candidate.startIndex);
+        if (prefix.length) row.appendChild(rawTokensEl(prefix, 'pattern-prefix'));
+        var spanEvents = active.slice(candidate.startIndex);
+        for (var u = 0; u < 2; u++) {
+          row.appendChild(unitRowEl(unitEl(candidate.core,
+            spanEvents.slice(u * candidate.p, (u + 1) * candidate.p)
+              .map(function (e) { return activeTokenButton(e); })), false));
+        }
+        var fragmentCount = Math.max(0, candidate.matched - 2 * candidate.p);
+        if (context === 'recognized') {
           var elements = [];
           for (var pos = 0; pos < candidate.p; pos++) {
-            var event = spanEvents[u * candidate.p + pos];
+            var event = pos < fragmentCount ? spanEvents[2 * candidate.p + pos] : null;
             elements.push(event ? activeTokenButton(event) : emptySlot());
           }
-          row.appendChild(unitEl(candidate.core, elements,
-            u === 2 ? 'continuation-unit' : ''));
+          row.appendChild(unitRowEl(
+            unitEl(candidate.core, elements, 'continuation-unit'),
+            presentation.showBonusTarget));
+        } else if (fragmentCount > 0) {
+          /* Earned prefix of the third unit, grouped as itself;
+           * no empty slots, no bonus target, no implied answer. */
+          row.appendChild(unitRowEl(unitEl(
+            candidate.core.slice(0, fragmentCount),
+            spanEvents.slice(2 * candidate.p, 2 * candidate.p + fragmentCount)
+              .map(function (e) { return activeTokenButton(e); }),
+            'fragment-unit'), false));
         }
-        active.slice(candidate.startIndex + 3 * candidate.p).forEach(function (e) {
-          row.appendChild(activeTokenButton(e));
-        });
-        var arrow = doc.createElement('span');
-        arrow.className = 'pattern-arrow';
-        arrow.textContent = '\u2192';
-        arrow.setAttribute('aria-hidden', 'true');
-        row.appendChild(arrow);
-        row.appendChild(bonusTargetEl());
-      } else {
-        active.forEach(function (e) {
-          if (progressIds.indexOf(e.id) === -1) row.appendChild(activeTokenButton(e));
-        });
+        var remainder = spanEvents.slice(Math.max(candidate.matched, 2 * candidate.p));
+        if (remainder.length) {
+          /* Mismatch / extra earned stamps: actual order, outside
+           * any expected-core subgroup. A valid choice, not an
+           * error in arithmetic. */
+          row.appendChild(rawTokensEl(remainder, 'pattern-remainder'));
+        }
+        main.appendChild(row);
+      } else if (active.length) {
+        /* Raw earned history: no invented brackets, no empty
+         * continuation, no bonus target, no fork. */
+        main.appendChild(rawTokensEl(active, 'pattern-earned-raw'));
       }
-      if (row.children.length) area.appendChild(row);
-      if (active.length && patternEnabled() && !forcedContext()) {
+
+      if (presentation.showEraser && active.length) {
         var eraser = eraserEl();
         /* Restrained one-time cue after a deviation: the eraser
          * wiggles once. It never changes the child's sequence and
          * never labels a stamp as the one to remove. */
-        if (candidate && candidate.span > candidate.matched && !eraserCued && !eraserArmed) {
+        if (presentation.eraserCue && !eraserCued && !eraserArmed) {
           eraser.classList.add('cue');
           eraserCued = true;
         }
@@ -700,10 +808,135 @@
       }
       shelf.appendChild(area);
     }
+    /* Derive the ONE presentation state from facts: the actual
+     * planned, visible, enabled, distinct stamp choices and the
+     * ledger's candidate/invitation/progress. Choices are planned
+     * before this runs (planChoices in presentWin) and are never
+     * re-randomized by redraw, animation, resize or erasing — the
+     * same planned problems stay behind the same buttons until
+     * one is started. */
+    function derivePresentation() {
+      var choices = [];
+      if (plannedChoices) {
+        Object.keys(plannedChoices).forEach(function (stamp) {
+          var button = choiceButtons[stamp];
+          if (button && button.isConnected && !button.hidden &&
+              !button.disabled && button.dataset.patternStamp === stamp &&
+              choices.indexOf(stamp) === -1) choices.push(stamp);
+        });
+      }
+      var candidate = PV ? PV.candidateInfo(session.pattern) : null;
+      var invitation = PV ? PV.invitationInfo(session.pattern) : null;
+      var presentation = PV ? PV.derivePresentation({
+        enabled: patternEnabled(),
+        forced: forcedContext(),
+        completion: !!completionShown,
+        candidate: candidate,
+        invitation: invitation,
+        activeCount: PV.activeEvents(session.pattern).length,
+        choices: choices
+      }) : { context: 'none', choices: [], showFork: false,
+        showBonusTarget: false, showEmptySlots: false,
+        showExamples: false, groupCandidate: false,
+        showEraser: false, eraserCue: false, expectedNext: null };
+      presentation.candidate = candidate;
+      presentation.invitation = invitation;
+      currentPresentation = presentation;
+      return presentation;
+    }
+    /* The collected quantity: settled Arabic numeral tiles for
+     * 5/10/50/100 plus loose earned stamps for ones — compact
+     * abstraction, never permanently expanded into dots or
+     * history. During a fusion beat the newly formed group shows
+     * its immediate constituents converging into the numeral tile
+     * (five ones -> 5, two fives -> 10, five tens -> 50, two
+     * fifties -> 100), then settles clean. A loose '10'/'100'
+     * achievement stamp is a small round token worth one victory,
+     * geometrically distinct from a denomination tile. */
+    function renderCollectedRow(displayValue, displayStamps) {
+      var row = doc.createElement('div');
+      row.className = 'victory-collected';
+      row.setAttribute('role', 'group');
+      var decompose = root.Grouping && root.Grouping.decompose
+        ? root.Grouping.decompose : PV.decompose;
+      function appendDenominations(value, stamps) {
+        var ones = 0;
+        decompose(value).forEach(function (part) {
+          if (part.size === 1) ones = part.count;
+          for (var i = 0; i < part.count; i++) {
+            if (part.size > 1) row.appendChild(denomEl(part.size));
+          }
+        });
+        (stamps || []).slice((stamps || []).length - ones).forEach(function (stamp) {
+          row.appendChild(tokenEl(stamp, 'collected-one'));
+        });
+        return ones;
+      }
+      if (fusionShown) {
+        var settledValue = fusionShown.after - fusionShown.size;
+        var collectedStamps = PV.collectedEvents(session.pattern)
+          .map(function (e) { return e.stamp; });
+        /* Size-5 constituents are actual earned stamps, disjoint
+         * from the settled loose ones beside the stage: the five
+         * stamps before the remainder ones form the five, the
+         * remainder ones stay loose. No stamp in two places. */
+        var settledOnes = 0;
+        decompose(settledValue).forEach(function (part) {
+          if (part.size === 1) settledOnes = part.count;
+        });
+        var constituentStamps = fusionShown.size === 5
+          ? collectedStamps.slice(
+              collectedStamps.length - settledOnes - 5,
+              collectedStamps.length - settledOnes)
+          : [];
+        appendDenominations(settledValue, fusionShown.size === 5
+          ? collectedStamps.slice(collectedStamps.length - settledOnes)
+          : collectedStamps);
+        var stage = doc.createElement('span');
+        stage.className = 'pattern-fusion';
+        stage.dataset.size = fusionShown.size;
+        stage.dataset.constituents = fusionShown.constituents.join(',');
+        stage.setAttribute('role', 'img');
+        stage.setAttribute('aria-label',
+          fusionShown.constituents.join(' plus ') + ' make ' + fusionShown.size);
+        fusionShown.constituents.forEach(function (size, index) {
+          var part = size === 1
+            ? tokenEl(constituentStamps[index] || 'star',
+                'collected-one fusion-constituent')
+            : denomEl(size);
+          part.classList.add('fusion-constituent');
+          stage.appendChild(part);
+        });
+        var arrow = doc.createElement('span');
+        arrow.className = 'pattern-fusion-arrow';
+        arrow.textContent = '\u2192';
+        arrow.setAttribute('aria-hidden', 'true');
+        stage.appendChild(arrow);
+        var result = denomEl(fusionShown.size);
+        result.classList.add('fusion-result');
+        stage.appendChild(result);
+        row.appendChild(stage);
+        row.setAttribute('aria-label', fusionShown.after + ' collected victories');
+      } else {
+        appendDenominations(displayValue, displayStamps);
+        row.setAttribute('aria-label', displayValue + ' collected victories');
+      }
+      if (!row.children.length) {
+        var placeholder = doc.createElement('span');
+        placeholder.className = 'victory-collected-empty';
+        placeholder.setAttribute('aria-hidden', 'true');
+        row.appendChild(placeholder);
+      }
+      return row;
+    }
     /* Collected victories above (abstract 1/5/10/50/100
      * denominations), active pattern beneath, fork last so its
      * arrows land on the banner choices below the shelf. The
-     * gentle profile keeps its exact previous shelf. */
+     * gentle profile keeps its exact previous shelf. Committed
+     * totals always land in the dataset immediately; only the
+     * visual collected row / chip may lag by a presentation beat
+     * (collectedOverride / chipOverride) so a win is never shown
+     * in two places at once. */
     function renderShelf(bundling) {
       shelf.replaceChildren();
       if (gentle || !PV) {
@@ -755,55 +988,44 @@
       var totals = PV.totals(session.pattern);
       var parts = { total: totals.total, collected: totals.collected,
         active: totals.active, hundreds: 0, fifties: 0, tens: 0, fives: 0, ones: 0 };
-      var decompose = root.Grouping && root.Grouping.decompose
-        ? root.Grouping.decompose : PV.decompose;
-      var collectedRow = doc.createElement('div');
-      collectedRow.className = 'victory-collected';
-      collectedRow.setAttribute('role', 'group');
-      collectedRow.setAttribute('aria-label',
-        totals.collected + ' collected victories');
-      decompose(totals.collected).forEach(function (part) {
+      totals.denominations.forEach(function (part) {
         if (part.size === 100) parts.hundreds = part.count;
         if (part.size === 50) parts.fifties = part.count;
         if (part.size === 10) parts.tens = part.count;
         if (part.size === 5) parts.fives = part.count;
         if (part.size === 1) parts.ones = part.count;
-        for (var i = 0; i < part.count; i++) {
-          if (part.size > 1) collectedRow.appendChild(denomEl(part.size));
-        }
       });
-      var collected = PV.collectedEvents(session.pattern);
-      collected.slice(collected.length - parts.ones).forEach(function (e) {
-        collectedRow.appendChild(tokenEl(e.stamp, 'collected-one', e.id));
-      });
-      if (!collectedRow.children.length) {
-        var placeholder = doc.createElement('span');
-        placeholder.className = 'victory-collected-empty';
-        placeholder.setAttribute('aria-hidden', 'true');
-        collectedRow.appendChild(placeholder);
-      }
-      shelf.appendChild(collectedRow);
+      var displayValue = collectedOverride ? collectedOverride.value : totals.collected;
+      var displayStamps = collectedOverride ? collectedOverride.stamps
+        : PV.collectedEvents(session.pattern).map(function (e) { return e.stamp; });
+      shelf.appendChild(renderCollectedRow(displayValue, displayStamps));
       shelf.dataset.total = parts.total;
       shelf.dataset.collected = parts.collected;
+      shelf.dataset.presentationCollected = fusionShown
+        ? fusionShown.after : displayValue;
       shelf.dataset.active = parts.active;
       shelf.dataset.hundreds = parts.hundreds;
       shelf.dataset.fifties = parts.fifties;
       shelf.dataset.tens = parts.tens;
       shelf.dataset.fives = parts.fives;
       shelf.dataset.ones = parts.ones;
-      renderActiveArea();
+      var presentation = derivePresentation();
+      shelf.dataset.presentation = presentation.context;
+      shelf.dataset.continuationAvailable = presentation.expectedNext
+        ? String(presentation.showFork) : '';
+      renderActiveArea(presentation);
       var fork = doc.createElement('div');
       fork.className = 'pattern-fork';
       fork.hidden = true;
       fork.setAttribute('aria-hidden', 'true');
       shelf.appendChild(fork);
-      chip.textContent = '\u2605 ' + parts.total;
-      chip.setAttribute('aria-label', parts.total + ' victories this session');
-      chip.hidden = parts.total === 0;
+      var chipTotal = chipOverride === null ? parts.total : chipOverride;
+      chip.textContent = '\u2605 ' + chipTotal;
+      chip.setAttribute('aria-label', chipTotal + ' victories this session');
+      chip.hidden = chipTotal === 0;
       return parts;
     }
     renderShelf(null);
-
     /* ---- Pattern Victories choice fork ----
      * The fork sits beneath the active pattern and its arrows end
      * at the actual next-problem buttons, each carrying the exact
@@ -836,6 +1058,7 @@
       var fork = shelf.querySelector('.pattern-fork');
       if (fork) fork.hidden = true;
       delete shelf.dataset.choices;
+      delete shelf.dataset.plannedChoices;
     }
     function decorateChoiceButton(button, stamp, label) {
       if (!button) return;
@@ -850,33 +1073,146 @@
         (STAMP_LABELS[stamp] || stamp) + ' stamp' +
         (stamp === 'chest' ? ' if solved without peeking' : ''));
     }
+    /* The fork connects the continuation unit to the actual
+     * choice buttons. Geometry is measured from real DOM
+     * rectangles in the fork's own coordinate system — origin at
+     * the continuation unit's lower edge, destinations just above
+     * each visible button's centre — never fixed fractions or
+     * assumptions about button order/width. One trunk, a
+     * horizontal distribution run, rounded corners, vertical
+     * terminal segments and SVG marker arrowheads, so shaft and
+     * head can never clash. Recomputed on resize / orientation /
+     * mode switch / meaningful rerender; scrolling cannot
+     * misalign it because every endpoint lives in the same
+     * document flow. The SVG is non-interactive and no arrow
+     * recommends an answer: every genuine choice gets one. */
+    var forkRemeasureTimer = null;
     function renderFork() {
       var fork = shelf.querySelector('.pattern-fork');
       if (!fork) return;
-      if (!plannedChoices) { fork.hidden = true; return; }
-      var stamps = ['star', 'regroup', 'chest'].filter(function (stamp) {
-        return plannedChoices[stamp] && choiceButtons[stamp] &&
-          !choiceButtons[stamp].hidden;
-      });
-      /* Arrows in visible button order: New, regroup, switch. */
+      var presentation = currentPresentation;
+      if (!presentation || !presentation.showFork || !plannedChoices) {
+        fork.hidden = true;
+        return;
+      }
       var ordered = [bannerButton, regroupButton, superButton, normalButton]
         .filter(function (button) {
-          return button && !button.hidden && button.dataset.patternStamp &&
+          return button && !button.hidden && !button.disabled &&
+            button.dataset.patternStamp &&
             plannedChoices[button.dataset.patternStamp];
+        })
+        .sort(function (x, y) {
+          return x.compareDocumentPosition(y) &
+            Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
         });
-      if (ordered.length < 2) { fork.hidden = true; return; }
-      var xs = ordered.length === 2 ? [75, 225] : [50, 150, 250];
-      var paths = ordered.map(function (button, i) {
-        return '<path d="M150 2 C150 14 ' + xs[i] + ' 8 ' + xs[i] + ' 20"/>' +
-          '<path class="fork-head" d="M' + (xs[i] - 5) + ' 15 L' + xs[i] +
-          ' 23 L' + (xs[i] + 5) + ' 15"/>';
-      }).join('');
-      fork.innerHTML = '<svg viewBox="0 0 300 26" preserveAspectRatio="none" ' +
-        'aria-hidden="true">' + paths + '</svg>';
-      fork.dataset.choices = stamps.join(',');
+      var continuation = shelf.querySelector('.continuation-unit');
+      if (ordered.length < 2 || !continuation) { fork.hidden = true; return; }
       fork.hidden = false;
+      var forkRect = fork.getBoundingClientRect();
+      var contRect = continuation.getBoundingClientRect();
+      var measured = forkRect.width > 0 && contRect.width > 0;
+      var width = measured ? forkRect.width : 300;
+      var height = measured && forkRect.height > 0 ? forkRect.height : 36;
+      var originX = measured
+        ? contRect.left + contRect.width / 2 - forkRect.left : width / 2;
+      var originY = measured ? contRect.bottom - forkRect.top : 0;
+      var destinations = ordered.map(function (button, i) {
+        if (!measured) {
+          return { stamp: button.dataset.patternStamp,
+            x: width * (i + 1) / (ordered.length + 1), y: height + 6 };
+        }
+        var rect = button.getBoundingClientRect();
+        return { stamp: button.dataset.patternStamp,
+          x: rect.left + rect.width / 2 - forkRect.left,
+          y: rect.top - forkRect.top - 3 };
+      });
+      var midY = Math.max(originY + 8, height * 0.45);
+      var radius = 9;
+      function n(v) { return Math.round(v * 10) / 10; }
+      var paths = '<path d="M' + n(originX) + ' ' + n(originY) +
+        ' L' + n(originX) + ' ' + n(midY) + '"/>';
+      destinations.forEach(function (dest) {
+        if (Math.abs(dest.x - originX) < 1) {
+          paths += '<path marker-end="url(#pattern-fork-arrow)" d="M' +
+            n(originX) + ' ' + n(midY) + ' L' + n(dest.x) + ' ' +
+            n(dest.y) + '"/>';
+        } else {
+          var dir = dest.x > originX ? 1 : -1;
+          paths += '<path marker-end="url(#pattern-fork-arrow)" d="M' +
+            n(originX) + ' ' + n(midY) +
+            ' L' + n(dest.x - dir * radius) + ' ' + n(midY) +
+            ' Q' + n(dest.x) + ' ' + n(midY) + ' ' + n(dest.x) + ' ' +
+            n(midY + radius) +
+            ' L' + n(dest.x) + ' ' + n(dest.y) + '"/>';
+        }
+      });
+      fork.innerHTML = '<svg viewBox="0 0 ' + n(width) + ' ' + n(height) +
+        '" width="' + n(width) + '" height="' + n(height) +
+        '" aria-hidden="true"><defs>' +
+        '<marker id="pattern-fork-arrow" viewBox="0 0 10 10" refX="7.5" ' +
+        'refY="5" markerWidth="8" markerHeight="8" ' +
+        'markerUnits="userSpaceOnUse" orient="auto-start-reverse">' +
+        '<path class="fork-head" d="M1.5 1.5 L8.5 5 L1.5 8.5"/></marker>' +
+        '</defs>' + paths + '</svg>';
+      fork.dataset.choices = destinations.map(function (d) {
+        return d.stamp;
+      }).join(',');
+      fork.dataset.measured = String(measured);
+      fork.dataset.originX = n(originX);
+      fork.dataset.originY = n(originY);
+      fork.dataset.endpoints = JSON.stringify(destinations.map(function (d) {
+        return { stamp: d.stamp, x: n(d.x), y: n(d.y) };
+      }));
+      /* The banner's entrance animation scales the whole banner;
+       * remeasure once it settles so endpoints sit exactly on the
+       * buttons at rest. Layout changes are caught by the resize
+       * listeners; this covers the transform-only settle. */
+      if (measured) {
+        if (forkRemeasureTimer) root.clearTimeout(forkRemeasureTimer);
+        var gen = shelfAnimGen;
+        forkRemeasureTimer = root.setTimeout(function () {
+          forkRemeasureTimer = null;
+          if (gen === shelfAnimGen) renderFork();
+        }, 560);
+      }
     }
-    function planAndRenderChoices(avoid) {
+    var forkResizeTimer = null;
+    function onForkLayoutChange() {
+      if (forkResizeTimer) root.clearTimeout(forkResizeTimer);
+      forkResizeTimer = root.setTimeout(function () {
+        forkResizeTimer = null;
+        /* Re-derive from the actual buttons: a hidden/disabled
+         * choice must retire its branch (or restore it), never
+         * leave a stale fork. Planned problems never re-roll. */
+        renderShelf(null);
+        renderFork();
+      }, 120);
+    }
+    root.addEventListener('resize', onForkLayoutChange);
+    /* Toggling reduced motion mid-beat settles to committed
+     * state instead of leaving timers running against the new
+     * preference. */
+    if (root.matchMedia) {
+      var motionQuery = root.matchMedia('(prefers-reduced-motion: reduce)');
+      if (motionQuery && motionQuery.addEventListener) {
+        motionQuery.addEventListener('change', function () {
+          if (completionShown || fusionShown || collectedOverride) {
+            shelfAnimGen++;
+            settlePresentation();
+          }
+        });
+      }
+    }
+    root.addEventListener('orientationchange', onForkLayoutChange);
+    if (root.visualViewport) {
+      root.visualViewport.addEventListener('resize', onForkLayoutChange);
+    }
+    /* Plan the truthful next choices: pre-drawn problems behind
+     * stamp-decorated buttons, exactly as drawn when chosen.
+     * Planning is separate from rendering so the presentation
+     * state can be derived from the actual choices, and so
+     * redraws (erase, resize, animation) never re-randomize. */
+    function planChoices(avoid) {
       if (!patternEnabled() || forcedContext() || !bannerButton) {
         hideChoiceFork();
         if (lastWinKind === 'power') {
@@ -940,15 +1276,14 @@
       doc.body.classList.add('pattern-choices');
       doc.body.classList.toggle('pattern-choices-2', available.length === 2);
       shelf.dataset.choices = available.join(',');
-      var candidate = PV.candidateInfo(session.pattern);
-      var invitation = PV.invitationInfo(session.pattern);
-      var expected = candidate && candidate.expectedNext
-        ? candidate.expectedNext
-        : invitation && !candidate ? invitation.expectedNext : null;
-      shelf.dataset.continuationAvailable = expected
-        ? String(!!plannedChoices[expected]) : '';
-      renderFork();
+      shelf.dataset.plannedChoices = JSON.stringify(plannedChoices);
       return plannedChoices;
+    }
+    function planAndRenderChoices(avoid) {
+      var planned = planChoices(avoid);
+      renderShelf(null);
+      renderFork();
+      return planned;
     }
     /* Start the exact pre-drawn problem behind a stamp choice.
      * The pending choice is recorded only after the quest has
@@ -958,8 +1293,10 @@
       if (!plannedChoices || !plannedChoices[stamp] || !hooks.startChoice) return false;
       var choice = plannedChoices[stamp];
       hideChoiceFork();
-      setEraserArmed(false);
-      completionShown = null;
+      eraserArmed = false;
+      resetPresentationBeats();
+      shelfAnimGen++;
+      renderShelf(null);
       var started = hooks.startChoice(choice);
       if (!started) return false;
       PV.setPendingChoice(session.pattern, choice);
@@ -982,7 +1319,8 @@
     /* ---- eraser: child-directed, non-destructive repair ---- */
     function setEraserArmed(armed) {
       if (eraserArmed === !!armed && !armed) return;
-      eraserArmed = !!armed && patternEnabled() && !forcedContext();
+      eraserArmed = !!armed && patternEnabled() && !forcedContext() &&
+        !completionShown;
       renderShelf(null);
       renderFork();
       var eraser = shelf.querySelector('.pattern-eraser');
@@ -1003,51 +1341,186 @@
       eraseStamp(eventId, el && el.getBoundingClientRect
         ? el.getBoundingClientRect() : null);
     }
-    function eraseStamp(eventId, originRect) {
-      if (!PV || gentle || !patternEnabled() || forcedContext()) return null;
-      var result = PV.erase(session.pattern, eventId, patternOptions());
-      if (!result.erasedId) return result;
-      var gen = ++shelfAnimGen;
-      eraserArmed = false;
-      saveSession();
-      if (result.completion) {
-        completionShown = { core: result.completion.core,
-          attemptStamps: completionStamps(result.completion), kind: result.completion.kind };
-        MUSIC.chord(true);
-      }
-      renderShelf(null);
-      renderFork();
-      var collectedRow = shelf.querySelector('.victory-collected');
-      if (originRect && collectedRow) {
-        var erased = null;
-        session.pattern.events.forEach(function (e) {
-          if (e.id === eventId) erased = e;
-        });
-        if (erased) flyToken(erased.stamp, originRect, collectedRow, gen, null);
-      }
-      if (result.completion || completionShown) scheduleCompletionCollect(gen);
-      return result;
-    }
     function completionStamps(completion) {
       var byId = {};
       session.pattern.events.forEach(function (e) { byId[e.id] = e.stamp; });
       return completion.attemptIds.map(function (id) { return byId[id]; })
         .filter(Boolean);
     }
-    function scheduleCompletionCollect(gen) {
-      if (!reduced()) {
-        root.setTimeout(function () {
-          if (gen !== shelfAnimGen) return;
-          var done = shelf.querySelector('.pattern-completion');
-          if (done) done.classList.add('collecting');
-        }, 900);
+    function snapshotCollected() {
+      var totals = PV.totals(session.pattern);
+      return {
+        total: totals.total, collected: totals.collected,
+        active: totals.active,
+        collectedStamps: PV.collectedEvents(session.pattern)
+          .map(function (e) { return e.stamp; }),
+        activeIds: PV.activeEvents(session.pattern)
+          .map(function (e) { return e.id; })
+      };
+    }
+    /* Settle every presentation beat to the committed state. Any
+     * interruption — next problem, reload, mode/theme change —
+     * lands here, so the chip and shelf always tell the truth
+     * while solving. A fresh invitation may be offered now that
+     * the completion focal point has passed. */
+    function resetPresentationBeats() {
+      completionShown = null;
+      collectedOverride = null;
+      chipOverride = null;
+      fusionShown = null;
+    }
+    function settlePresentation() {
+      resetPresentationBeats();
+      if (PV && patternEnabled() && !forcedContext()) {
+        PV.ensureInvitation(session.pattern, patternOptions());
+        saveSession();
       }
+      renderShelf(null);
+      renderFork();
+    }
+    /* After a transfer beat, show the fusion (constituents
+     * converging into the new numeral tile) if a denomination
+     * boundary was crossed, then settle. */
+    function scheduleFusionOrSettle(gen, beforeCollected, afterCollected, delay) {
       root.setTimeout(function () {
         if (gen !== shelfAnimGen) return;
+        var plan = PV.fusionPlan(beforeCollected, afterCollected);
+        if (!plan) { settlePresentation(); return; }
         completionShown = null;
+        collectedOverride = null;
+        chipOverride = null;
+        fusionShown = plan;
         renderShelf(null);
         renderFork();
-      }, reduced() ? 1600 : 1650);
+        root.setTimeout(function () {
+          if (gen !== shelfAnimGen) return;
+          settlePresentation();
+        }, reduced() ? 700 : 850);
+      }, delay);
+    }
+    /* Completion choreography, presentation only — payment and
+     * persistence were committed atomically in the ledger:
+     *   1. the full repeated structure (discovery: three earned
+     *      units; generated: two ghost examples + the earned
+     *      continuation), counter showing the arithmetic increment;
+     *   2. the rosette reveals with its own +1 on the counter;
+     *   3. earned attempt stamps, any banked prefix and the bonus
+     *      transfer upward — examples fade in place and never
+     *      enter the collection; no earned stamp is shown at full
+     *      opacity in both views;
+     *   4. fusion if a boundary was crossed, then settle to the
+     *      committed quantity. Next-problem controls stay live
+     *      throughout; starting one settles instantly. */
+    function scheduleCompletionCollect(gen) {
+      var shown = completionShown;
+      if (!shown) return;
+      var revealDelay = reduced() ? 60 : 450;
+      var transferDelay = reduced() ? 950 : 900;
+      if (!shown.rosetteVisible) {
+        root.setTimeout(function () {
+          if (gen !== shelfAnimGen || completionShown !== shown) return;
+          shown.rosetteVisible = true;
+          chipOverride = shown.afterTotal;
+          MUSIC.chord(true);
+          tone(1319, 120, 700, 'triangle', 0.07);
+          renderShelf(null);
+          renderFork();
+        }, revealDelay);
+      }
+      root.setTimeout(function () {
+        if (gen !== shelfAnimGen || completionShown !== shown) return;
+        shown.phase = 'transfer';
+        renderShelf(null);
+        renderFork();
+        var collectedRow = shelf.querySelector('.victory-collected');
+        var done = shelf.querySelector('.pattern-completion');
+        if (collectedRow && done && !reduced()) {
+          var tokens = done.querySelectorAll(
+            '.pattern-done-token, .pattern-bonus-token');
+          tokens.forEach(function (tokenEl2, index) {
+            flyToken(tokenEl2.dataset.stamp,
+              tokenEl2.getBoundingClientRect(), collectedRow, gen, null);
+            tokenEl2.style.visibility = 'hidden';
+            void index;
+          });
+        }
+      }, transferDelay);
+      scheduleFusionOrSettle(gen, shown.beforeCollected,
+        shown.afterCollected, transferDelay + (reduced() ? 350 : 650));
+    }
+    function eraseStamp(eventId, originRect) {
+      if (!PV || gentle || !patternEnabled() || forcedContext() ||
+          completionShown) return null;
+      if (!derivePresentation().showEraser) return null;
+      var before = snapshotCollected();
+      var eraseOptions = patternOptions();
+      eraseOptions.allowInvitationCompletion =
+        !!currentPresentation && currentPresentation.context === 'invitation';
+      var result = PV.erase(session.pattern, eventId, eraseOptions);
+      if (!result.erasedId) return result;
+      var gen = ++shelfAnimGen;
+      eraserArmed = false;
+      fusionShown = null;
+      saveSession();
+      var after = snapshotCollected();
+      var erasedStamp = null;
+      session.pattern.events.forEach(function (e) {
+        if (e.id === eventId) erasedStamp = e.stamp;
+      });
+      /* The total never changes on erasure (a repair completion
+       * adds exactly its one bonus, shown as its own increment).
+       * The collected row lags one beat so the erased stamp is
+       * seen travelling into it, not duplicated. */
+      collectedOverride = { value: before.collected,
+        stamps: before.collectedStamps };
+      if (result.completion) {
+        /* The erased stamp (and any banked prefix) already sits
+         * in the collected row during the structure beat, so the
+         * visible quantities conserve: collected + attempt +
+         * bonus = total, nothing under- or double-shown. */
+        var bankedStamps = (result.completion.bankedIds || []).map(function (id) {
+          var stamp = null;
+          session.pattern.events.forEach(function (e) {
+            if (e.id === id) stamp = e.stamp;
+          });
+          return stamp;
+        }).filter(Boolean);
+        collectedOverride = {
+          value: before.collected + 1 + bankedStamps.length,
+          stamps: before.collectedStamps.concat(
+            erasedStamp ? [erasedStamp] : [], bankedStamps)
+        };
+        completionShown = {
+          core: result.completion.core, kind: result.completion.kind,
+          attemptIds: result.completion.attemptIds,
+          attemptStamps: completionStamps(result.completion),
+          bankedStamps: (result.completion.bankedIds || []).map(function (id) {
+            var stamp = null;
+            session.pattern.events.forEach(function (e) {
+              if (e.id === id) stamp = e.stamp;
+            });
+            return stamp;
+          }).filter(Boolean),
+          beforeCollected: before.collected,
+          afterCollected: after.collected,
+          beforeTotal: before.total, afterTotal: after.total,
+          rosetteVisible: reduced(), phase: 'structure'
+        };
+        chipOverride = before.total;
+        if (reduced()) MUSIC.chord(true);
+      } else {
+        chipOverride = after.total;
+      }
+      renderShelf(null);
+      renderFork();
+      var collectedRow = shelf.querySelector('.victory-collected');
+      if (originRect && collectedRow && erasedStamp) {
+        flyToken(erasedStamp, originRect, collectedRow, gen, null);
+      }
+      if (result.completion) scheduleCompletionCollect(gen);
+      else scheduleFusionOrSettle(gen, before.collected, after.collected,
+        reduced() ? 250 : 650);
+      return result;
     }
     /* Document-coordinate flight: the clone is absolutely
      * positioned at the document origin, so scrolling carries it
@@ -1076,7 +1549,7 @@
         { transform: 'translate(' + dx * 0.55 + 'px,' + (dy * 0.55 - 46) +
           'px) scale(1.1)', opacity: 1, offset: 0.6 },
         { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)', opacity: 1 }
-      ], { duration: 750, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
+      ], { duration: 600, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
       var landed = function () {
         flyer.remove();
         if (gen === shelfAnimGen) finish();
@@ -1893,6 +2366,9 @@
       if (problem && problem === countedProblem && lastWin) return lastWin;
       countedProblem = problem;
       var stamp = gentle ? 'shell' : stampFor(operation, problem.a, problem.b, kind);
+      /* Before/after snapshots drive the presentation sequence;
+       * the ledger transaction itself is atomic. */
+      var before = PV && !gentle ? snapshotCollected() : null;
       /* Eligibility is the meaningful-choice gate. A stamp enters
        * the active pattern only when the child genuinely chose
        * that outcome in advance: a planned star/regroup category
@@ -1928,44 +2404,87 @@
       renderBannerOffer();
       var totals = PV ? PV.totals(session.pattern)
         : { total: session.collection.length, collected: session.collection.length, active: 0 };
+      var after = PV && !gentle ? snapshotCollected() : null;
       lastWin = { stamp: stamp, kind: kind, total: totals.total,
         collected: totals.collected, active: totals.active,
         eligible: eligible,
         eventId: result && result.event ? result.event.id : null,
         completion: result ? result.completion : null,
         bankedIds: result ? result.bankedIds : [],
+        before: before, after: after,
         a: problem.a, b: problem.b,
         pending: !!session.pending,
         bundled: totals.collected > 0 && totals.collected % 10 === 0 };
       return lastWin;
     }
 
-    /* Present the win in the banner: state is already committed
-     * and the counter already includes any bonus; animation is
-     * presentation only and never gates the next problem. The
-     * stamp flies to its active slot (or the collected groups for
-     * a banked win). On a pattern completion the repeated
-     * structure and the rosette bonus are shown together first,
-     * then the attempt collects upward into the denominations. */
+    /* Present the win in the banner. State is already committed;
+     * this is a short, cancel-safe presentation sequence built
+     * from the before/after snapshots:
+     *   - the earned stamp lands in its real slot (active pattern)
+     *     or travels into the collected groups (non-chosen win),
+     *     with the counter showing its one increment;
+     *   - on completion the full structure shows first, then the
+     *     rosette and its separate +1, then the earned units
+     *     transfer upward and fuse into numeral tiles;
+     *   - the collected row lags the committed value by exactly
+     *     the stamps in flight, so nothing is ever shown in both
+     *     places at once.
+     * Choices are planned before the shelf renders, so the one
+     * presentation state is derived from the actual buttons.
+     * Animation never gates the next problem: starting one (or
+     * reloading) settles instantly to the committed state. */
     function presentWin(win, originEl) {
       if (!win) return;
       var gen = ++shelfAnimGen;
-      completionShown = win.completion ? {
-        core: win.completion.core,
-        attemptStamps: completionStamps(win.completion),
-        kind: win.completion.kind
-      } : null;
-      if (PV && patternEnabled() && !forcedContext()) {
+      var before = win.before;
+      var after = win.after;
+      completionShown = null;
+      fusionShown = null;
+      collectedOverride = null;
+      chipOverride = null;
+      if (!gentle && PV && patternEnabled() && before && after) {
+        if (win.completion) {
+          completionShown = {
+            core: win.completion.core, kind: win.completion.kind,
+            attemptIds: win.completion.attemptIds,
+            attemptStamps: completionStamps(win.completion),
+            bankedStamps: (win.completion.bankedIds || []).map(function (id) {
+              var stamp = null;
+              session.pattern.events.forEach(function (e) {
+                if (e.id === id) stamp = e.stamp;
+              });
+              return stamp;
+            }).filter(Boolean),
+            beforeCollected: before.collected,
+            afterCollected: after.collected,
+            beforeTotal: before.total, afterTotal: after.total,
+            rosetteVisible: reduced(), phase: 'structure'
+          };
+          collectedOverride = {
+            value: before.collected + completionShown.bankedStamps.length,
+            stamps: before.collectedStamps.concat(completionShown.bankedStamps)
+          };
+          /* Arithmetic increment now; the bonus increment lands
+           * with the rosette reveal. */
+          chipOverride = reduced() ? after.total : before.total + 1;
+        } else if (after.collected > before.collected) {
+          /* Banked / forced / swept stamps are in flight into the
+           * collection; show the before quantity until they land. */
+          collectedOverride = { value: before.collected,
+            stamps: before.collectedStamps };
+          chipOverride = after.total;
+        }
+      }
+      if (PV && patternEnabled() && !forcedContext() && !completionShown) {
         PV.ensureInvitation(session.pattern, patternOptions());
         saveSession();
       }
+      planChoices({ a: win.a, b: win.b });
       renderShelf(null);
-      /* Plan the truthful next choices now that the quest has set
-       * mode-switch visibility for this banner. */
-      planAndRenderChoices({ a: win.a, b: win.b });
+      renderFork();
       if (win.completion) {
-        MUSIC.chord(true);
-        tone(1319, 180, 700, 'triangle', 0.07);
+        if (reduced()) MUSIC.chord(true);
         frameFocal([shelf]);
       }
       var origin = originEl && originEl.getBoundingClientRect && originEl.getBoundingClientRect();
@@ -1975,16 +2494,17 @@
       }
       var target = null;
       if (win.completion) {
-        target = shelf.querySelector('.pattern-completion');
+        var doneTokens = shelf.querySelectorAll(
+          '.pattern-completion .pattern-done-token');
+        target = doneTokens.length ? doneTokens[doneTokens.length - 1] : null;
       }
-      if (!target && win.eventId) {
+      if (!target && win.eventId && win.eligible) {
         target = shelf.querySelector('[data-event-id="' + win.eventId + '"]');
       }
       if (!target) target = shelf.querySelector('.victory-collected, .victory-row');
       if (target && target.classList.contains('victory-token')) {
         target.classList.add('arriving');
       }
-      if (win.completion) scheduleCompletionCollect(gen);
       flyToken(win.stamp, origin, target, gen, function () {
         if (target) target.classList.remove('arriving');
         if (win.bundled && gentle && !win.completion) {
@@ -1994,8 +2514,27 @@
           }, reduced() ? 60 : 820);
         }
       });
+      if (win.completion) {
+        scheduleCompletionCollect(gen);
+      } else if (!gentle && PV && patternEnabled() && before && after &&
+          after.collected > before.collected) {
+        /* Swept older stamps travel up too, so automatic
+         * collection is as understandable as erasure. */
+        var collectedRow = shelf.querySelector('.victory-collected');
+        var area = shelf.querySelector('.pattern-active');
+        (win.bankedIds || []).forEach(function (id) {
+          if (id === win.eventId || !collectedRow || !area) return;
+          var stamp = null;
+          session.pattern.events.forEach(function (e) {
+            if (e.id === id) stamp = e.stamp;
+          });
+          if (stamp) flyToken(stamp, area.getBoundingClientRect(),
+            collectedRow, gen, null);
+        });
+        scheduleFusionOrSettle(gen, before.collected, after.collected,
+          reduced() ? 250 : 650);
+      }
     }
-
     /* Exit mid-Power converts the SAME numbers into an ordinary
      * mystery: panel and questions dissolve, ordinary choices and
      * need cues return (the quest repaints them), the problem can
@@ -2009,6 +2548,10 @@
       playing = false;
       cadenceDecline(session);
       saveSession();
+      resetPresentationBeats();
+      shelfAnimGen++;
+      doc.querySelectorAll('.victory-flight').forEach(function (n) { n.remove(); });
+      renderShelf(null);
       clearArt();
       clearCues();
       panel.hidden = true;
@@ -2042,6 +2585,10 @@
         return session.pattern ? JSON.parse(JSON.stringify(session.pattern)) : null;
       },
       eraseStamp: function (eventId) { return eraseStamp(eventId, null); },
+      presentation: function () {
+        return currentPresentation
+          ? JSON.parse(JSON.stringify(currentPresentation)) : null;
+      },
       powerPending: function () { return !!session.pending; },
       lastPowerSpec: function () { return lastSpec; },
       sessionState: function () { return JSON.parse(JSON.stringify(session)); },
@@ -2054,7 +2601,10 @@
         lastSpec = spec;
         hideChoiceFork();
         eraserArmed = false;
-        completionShown = null;
+        resetPresentationBeats();
+        shelfAnimGen++;
+        doc.querySelectorAll('.victory-flight').forEach(function (n) { n.remove(); });
+        renderShelf(null);
         cadenceStart(session);
         saveSession();
         setIdentity('power');
@@ -2087,7 +2637,8 @@
         doc.querySelectorAll('.victory-flight').forEach(function (n) { n.remove(); });
         hideChoiceFork();
         eraserArmed = false;
-        completionShown = null;
+        resetPresentationBeats();
+        renderShelf(null);
         if (PV && session.pattern && session.pattern.pendingChoice) {
           var pending = session.pattern.pendingChoice;
           if (!(pending.operation === operation && pending.a === a && pending.b === b)) {
@@ -2107,7 +2658,17 @@
         doc.querySelectorAll('.power-ten-resolved').forEach(function (n) { n.classList.remove('power-ten-resolved'); });
       },
       refresh: function () {
-        if (!challenge || playing) return;
+        if (!challenge) {
+          if (completionShown || fusionShown || collectedOverride) {
+            shelfAnimGen++;
+            settlePresentation();
+          } else {
+            renderShelf(null);
+            renderFork();
+          }
+          return;
+        }
+        if (playing) return;
         if (panel.dataset.beat === 'question1' || panel.dataset.beat === 'question2') {
           clearCues();
           hooks.cues(challenge, stage);

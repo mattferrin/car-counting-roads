@@ -1,5 +1,31 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Pattern Victories iteration 2 (2026-12-12, TEST ONLY)
+
+Refinement of the prototype below on `main` HEAD for `/test/`
+only; pointers unchanged. Detector now uses exact
+complete-repeating-unit semantics (`ABA`/`ABCAB` are valid
+cores; `ABAB`/`ABCABC` are not primitive). One derived
+presentation state (`PV.derivePresentation`, from the actual
+planned/visible/enabled choices) drives prompt, fork, bonus
+target, grouping, eraser and accessibility — no arrows when no
+pattern or invitation is underway, no impossible invitations,
+mismatch/unavailable/forced contexts per the iteration-2
+handoff table. Visual grammar is whitespace-first with atomic
+units (long cores stack), fork arrows are DOM-measured
+orthogonal branches with marker heads, settled collection is
+clean numeral tiles with temporary constituent fusion
+(5 ones→5, 2 fives→10, 5 tens→50, 2 fifties→100), and reward
+choreography runs from before/after snapshots so no earned
+stamp is ever shown in two places at once and the counter shows
+arithmetic and bonus as two increments. Coverage:
+`pattern-victories.test.cjs` (exhaustive exact-core oracle,
+presentation fixtures, both-quest real-UI contexts,
+choreography/fusion boundaries) plus the full suite per
+AGENTS.md; visual QA screenshots in
+`~/workspace/pattern-victories-work/shots-iteration2/`.
+Child playtesting is still the next validation gate.
+
 ## Pattern Victories (2026-12-12, TEST ONLY)
 
 Prototype on `main` HEAD for `/test/` only; production, Ayan and

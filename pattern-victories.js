@@ -221,7 +221,15 @@
 
   /* ---- core mathematics ---- */
 
-  /* Smallest period of a sequence: primitivePeriod([A,B,A,B]) = 2. */
+  /* Smallest PARTIAL period of a sequence: the shortest word of
+   * which seq is a prefix of repetitions. primitivePeriod([A,B,A])
+   * is 2, because ABA is a prefix of ABABAB... That is the right
+   * notion for a sequence still being built, but it is NOT the
+   * notion of a repeating unit: ABA is a legitimate three-symbol
+   * core, not a repetition of AB. Core validity uses the exact
+   * complete-unit test below; this function is kept, explicitly
+   * named by its semantics, for any caller that wants the prefix
+   * notion. */
   function primitivePeriod(seq) {
     for (var p = 1; p <= seq.length; p++) {
       var ok = true;
@@ -233,15 +241,35 @@
     return seq.length;
   }
 
+  /* Smallest COMPLETE repeating unit: a proper divisor d of the
+   * length such that the word is an integer number of repetitions
+   * of its first d symbols. exactPeriod([A,B,A]) is 3 (ABA is not
+   * repetitions of anything smaller); exactPeriod([A,B,A,B]) is 2;
+   * exactPeriod([A,B,C,A,B]) is 5. */
+  function exactPeriod(seq) {
+    for (var d = 1; d <= seq.length; d++) {
+      if (seq.length % d !== 0) continue;
+      var ok = true;
+      for (var i = d; i < seq.length; i++) {
+        if (seq[i] !== seq[i % d]) { ok = false; break; }
+      }
+      if (ok) return d;
+    }
+    return seq.length;
+  }
+
   /* A valid core: length >= 2, at least two distinct symbols, and
-   * itself the shortest repeating unit (ABAB is core AB, never a
-   * four-element core; AAAAAA is never rewarded). */
+   * itself the shortest complete repeating unit (ABAB is core AB,
+   * never a four-element core; ABA and ABCAB are valid cores of
+   * length 3 and 5; AAAAAA is never rewarded). This one definition
+   * drives recognition, completion, generation and persisted-state
+   * validation. */
   function isValidCore(core) {
     if (!Array.isArray(core) || core.length < MIN_CORE) return false;
     var distinct = {};
     core.forEach(function (s) { distinct[s] = true; });
     if (Object.keys(distinct).length < 2) return false;
-    return primitivePeriod(core) === core.length;
+    return exactPeriod(core) === core.length;
   }
 
   /* Meaningful internal subgroups: maximal runs of identical
@@ -572,7 +600,14 @@
         return true;
       }
     }
-    var invitation = invitationCompletion(state, activeEvents(state));
+    /* A hidden invitation must never pay: erase can assemble its
+     * suffix while the prompt is not shown (unattainable or
+     * outranked), so the UI passes allowInvitationCompletion
+     * only when the invitation was actually presented. A chosen
+     * win cannot complete an unattainable invitation — the final
+     * required stamp would have to be genuinely on offer. */
+    var invitation = options && options.allowInvitationCompletion === false
+      ? null : invitationCompletion(state, activeEvents(state));
     if (invitation) {
       result.completion = awardBonus(state, invitation, 'invitation', []);
       if (result.completion) {
@@ -642,6 +677,137 @@
     return result;
   }
 
+  /* ---- one truthful presentation decision ----
+   * The single derived state every view (prompt, fork, bonus
+   * target, grouping, eraser, accessibility) reads, so no view
+   * can infer eligibility independently and disagree with another.
+   * Inputs are facts, not DOM: whether pattern play is enabled,
+   * whether this step is forced (Power offered / transfer next),
+   * whether a completion is being shown, the ledger candidate and
+   * invitation (candidateInfo / invitationInfo shapes), the active
+   * count, and the distinct stamp outcomes the child can actually
+   * choose right now (planned, visible, enabled). Arrows exist
+   * only when there is a visible, attainable continuation: a
+   * recognized pattern whose expected stamp is genuinely on offer,
+   * or a generated invitation whose every remaining required
+   * symbol is attainable. No pattern and no invitation means raw
+   * history and normal buttons — never decorative arrows. */
+  function derivePresentation(input) {
+    var choices = (input.choices || []).filter(function (s, i, arr) {
+      return typeof s === 'string' && s && arr.indexOf(s) === i;
+    });
+    var candidate = input.candidate || null;
+    var invitation = input.invitation || null;
+    var activeCount = input.activeCount || 0;
+    var base = {
+      context: 'raw', choices: choices, expectedNext: null,
+      showFork: false, showBonusTarget: false, showEmptySlots: false,
+      showExamples: false, groupCandidate: false,
+      showEraser: false, eraserCue: false
+    };
+    if (input.completion) {
+      base.context = 'completion';
+      return base;
+    }
+    if (!input.enabled) {
+      base.context = activeCount ? 'raw' : 'none';
+      return base;
+    }
+    if (input.forced) {
+      /* A pause, not a failure: earned progress stays visible
+       * (grouped if recognized), but no invitation, fork, empty
+       * continuation, bonus target or eraser is suggested. */
+      base.context = 'forced';
+      base.groupCandidate = !!candidate;
+      return base;
+    }
+    if (choices.length < 2) {
+      /* No meaningful choice freezes the attempt exactly like a
+       * forced step: no invitation, fork, prompt or eraser. */
+      base.context = 'no-choice';
+      base.groupCandidate = !!candidate;
+      return base;
+    }
+    base.showEraser = activeCount > 0;
+    if (candidate) {
+      base.groupCandidate = true;
+      base.expectedNext = candidate.expectedNext || null;
+      if (candidate.span > candidate.matched) {
+        /* A mismatch is a valid choice, not an error: keep every
+         * earned symbol in order, group only the recognizable
+         * prefix, and show no completion prompt or fork that
+         * would imply a false repetition. The eraser is the
+         * quiet repair affordance. */
+        base.context = 'mismatch';
+        base.eraserCue = true;
+        return base;
+      }
+      if (candidate.expectedNext &&
+          choices.indexOf(candidate.expectedNext) !== -1) {
+        base.context = 'recognized';
+        base.showFork = true;
+        base.showBonusTarget = true;
+        base.showEmptySlots = true;
+        return base;
+      }
+      /* The required symbol is not genuinely on offer: hide that
+       * continuation prompt, its fork and bonus target; keep the
+       * earned history and the real choices, with no error cue.
+       * Chosen wins still enter discovery. */
+      base.context = 'unavailable';
+      return base;
+    }
+    if (invitation) {
+      var progress = (invitation.progressIds || []).length;
+      var remaining = invitation.core.slice(progress);
+      var attainable = remaining.every(function (stamp) {
+        return choices.indexOf(stamp) !== -1;
+      });
+      base.expectedNext = invitation.expectedNext || null;
+      if (attainable) {
+        base.context = 'invitation';
+        base.showFork = true;
+        base.showBonusTarget = true;
+        base.showEmptySlots = true;
+        base.showExamples = true;
+        return base;
+      }
+      /* An invitation whose remaining symbols cannot be earned is
+       * not shown at all — no impossible prompt. Raw history and
+       * the real choices remain. */
+      base.context = 'unavailable';
+      return base;
+    }
+    base.context = activeCount ? 'raw' : 'none';
+    return base;
+  }
+
+  /* ---- collection fusion plan ----
+   * When the collected quantity grows across a denomination
+   * boundary, the largest newly formed group and its immediate
+   * constituents, for the temporary fusion presentation: five
+   * ones -> 5, two fives -> 10, five tens -> 50, two fifties ->
+   * 100. The settled collection stays compact Arabic numeral
+   * tiles; constituents exist only during the fusion beat. Null
+   * when no boundary is crossed. */
+  function fusionPlan(beforeCollected, afterCollected) {
+    var before = Math.max(0, Math.floor(beforeCollected) || 0);
+    var after = Math.max(0, Math.floor(afterCollected) || 0);
+    if (after <= before) return null;
+    var sizes = [100, 50, 10, 5];
+    for (var i = 0; i < sizes.length; i++) {
+      var size = sizes[i];
+      if (Math.floor(after / size) > Math.floor(before / size)) {
+        var child = size === 5 ? 1 : size === 10 ? 5 : size === 50 ? 10 : 50;
+        var constituents = [];
+        for (var k = 0; k < size / child; k++) constituents.push(child);
+        return { size: size, constituents: constituents,
+          before: before, after: after };
+      }
+    }
+    return null;
+  }
+
   /* ---- pending planned choice ---- */
 
   function setPendingChoice(state, choice) {
@@ -676,7 +842,10 @@
     decompose: decompose,
     totals: totals,
     primitivePeriod: primitivePeriod,
+    exactPeriod: exactPeriod,
     isValidCore: isValidCore,
+    derivePresentation: derivePresentation,
+    fusionPlan: fusionPlan,
     subgroups: subgroups,
     candidateInfo: candidateInfo,
     invitationInfo: invitationInfo,
