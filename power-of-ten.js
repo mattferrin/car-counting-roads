@@ -420,6 +420,12 @@
     shelf.className = 'victory-shelf';
     shelf.setAttribute('role', 'group');
     shelf.setAttribute('aria-label', 'Victory collection');
+    /* Persistent live region announcing fusion results; shelf
+     * re-renders would destroy a region inside it. */
+    var fusionLive = doc.createElement('span');
+    fusionLive.className = 'fusion-live visually-hidden';
+    fusionLive.setAttribute('aria-live', 'polite');
+    fusionLive.setAttribute('role', 'status');
     var ordinaryInstead = doc.createElement('button');
     ordinaryInstead.type = 'button';
     ordinaryInstead.className = 'power-ordinary-instead';
@@ -438,6 +444,7 @@
     regroupButton.disabled = true;
     if (banner && bannerButton) {
       bannerButton.before(shelf);
+      shelf.after(fusionLive);
       bannerButton.after(regroupButton);
       regroupButton.after(ordinaryInstead);
     }
@@ -847,75 +854,183 @@
     /* The collected quantity: settled Arabic numeral tiles for
      * 5/10/50/100 plus loose earned stamps for ones — compact
      * abstraction, never permanently expanded into dots or
-     * history. During a fusion beat the newly formed group shows
-     * its immediate constituents converging into the numeral tile
-     * (five ones -> 5, two fives -> 10, five tens -> 50, two
-     * fifties -> 100), then settles clean. A loose '10'/'100'
-     * achievement stamp is a small round token worth one victory,
-     * geometrically distinct from a denomination tile. */
+     * history. During a fusion wave the actual constituents stay
+     * in their collected-row positions, grouped with plus signs
+     * and an equation line (Establish), physically converge to
+     * their group's centre (Converge, transforms applied by the
+     * sequencer), then the resulting numeral tile is held in the
+     * group's place (Fuse and recognize) before settling into
+     * the canonical tile order. A loose '10'/'100' achievement
+     * stamp is a small round token worth one victory,
+     * geometrically distinct from a denomination tile. Flip keys
+     * let tiles slide (FLIP) between presentation snapshots
+     * instead of teleporting when the row reflows. */
     function renderCollectedRow(displayValue, displayStamps) {
       var row = doc.createElement('div');
       row.className = 'victory-collected';
       row.setAttribute('role', 'group');
       var decompose = root.Grouping && root.Grouping.decompose
         ? root.Grouping.decompose : PV.decompose;
+      var tileOrdinal = {};
+      function tile(size, extraClass) {
+        var el = denomEl(size);
+        if (extraClass) el.classList.add(extraClass);
+        var ord = tileOrdinal[size] || 0;
+        tileOrdinal[size] = ord + 1;
+        el.dataset.flipKey = 'd' + size + '-' + ord;
+        return el;
+      }
+      function oneToken(stamp, absoluteIndex, extraClass) {
+        var el = tokenEl(stamp, 'collected-one' +
+          (extraClass ? ' ' + extraClass : ''));
+        el.dataset.flipKey = 'o' + absoluteIndex;
+        return el;
+      }
       function appendDenominations(value, stamps) {
         var ones = 0;
         decompose(value).forEach(function (part) {
           if (part.size === 1) ones = part.count;
           for (var i = 0; i < part.count; i++) {
-            if (part.size > 1) row.appendChild(denomEl(part.size));
+            if (part.size > 1) row.appendChild(tile(part.size));
           }
         });
-        (stamps || []).slice((stamps || []).length - ones).forEach(function (stamp) {
-          row.appendChild(tokenEl(stamp, 'collected-one'));
+        var list = stamps || [];
+        list.slice(list.length - ones).forEach(function (stamp, i) {
+          row.appendChild(oneToken(stamp, list.length - ones + i));
         });
         return ones;
       }
       if (fusionShown) {
-        var settledValue = fusionShown.after - fusionShown.size;
+        var wave = fusionShown.waves[fusionShown.waveIndex];
+        var phase = fusionShown.phase;
+        var counts = phase === 'recognize'
+          ? wave.countsAfter : wave.countsBefore;
         var collectedStamps = PV.collectedEvents(session.pattern)
           .map(function (e) { return e.stamp; });
-        /* Size-5 constituents are actual earned stamps, disjoint
-         * from the settled loose ones beside the stage: the five
-         * stamps before the remainder ones form the five, the
-         * remainder ones stay loose. No stamp in two places. */
-        var settledOnes = 0;
-        decompose(settledValue).forEach(function (part) {
-          if (part.size === 1) settledOnes = part.count;
+        var onesTotal = counts[1] || 0;
+        var onesStamps = collectedStamps.slice(
+          collectedStamps.length - onesTotal);
+        var onesBase = collectedStamps.length - onesTotal;
+        var nextWave = fusionShown.waves[fusionShown.waveIndex + 1];
+        var nextNeeded = phase === 'recognize' && nextWave
+          ? nextWave.per * nextWave.groups : 0;
+        var nextMarked = 0;
+        function maybeNext(el, size) {
+          if (nextWave && size === nextWave.child &&
+              nextMarked < nextNeeded) {
+            el.classList.add('fusion-next');
+            nextMarked++;
+          }
+          return el;
+        }
+        function equationText(complete) {
+          return wave.constituents.join(' + ') +
+            (complete ? ' = ' + wave.size : ' \u2192');
+        }
+        function fusionGroup(groupIndex) {
+          var group = doc.createElement('span');
+          group.className = 'pattern-fusion phase-' + phase;
+          group.dataset.size = wave.size;
+          group.dataset.child = wave.child;
+          group.dataset.constituents = wave.constituents.join(',');
+          group.dataset.phase = phase;
+          group.dataset.wave = fusionShown.waveIndex;
+          group.dataset.group = groupIndex;
+          group.setAttribute('role', 'img');
+          group.setAttribute('aria-label',
+            wave.constituents.join(' plus ') + ' make ' + wave.size);
+          /* Hold the Establish width through Recognize so the
+           * result tile appears where its constituents converged
+           * and neighbours do not jump while it is being read. */
+          if (phase === 'recognize' && fusionShown.groupWidths &&
+              fusionShown.groupWidths[groupIndex]) {
+            group.style.minWidth =
+              fusionShown.groupWidths[groupIndex] + 'px';
+          }
+          var line = doc.createElement('span');
+          line.className = 'fusion-line';
+          if (phase === 'recognize') {
+            line.appendChild(maybeNext(tile(wave.size, 'fusion-result'),
+              wave.size));
+          } else {
+            wave.constituents.forEach(function (size, index) {
+              if (index) {
+                var plus = doc.createElement('span');
+                plus.className = 'fusion-plus';
+                plus.textContent = '+';
+                plus.setAttribute('aria-hidden', 'true');
+                line.appendChild(plus);
+              }
+              var part;
+              if (size === 1) {
+                var at = groupIndex * wave.per + index;
+                part = oneToken(onesStamps[at] || 'star',
+                  onesBase + at, 'fusion-constituent');
+              } else {
+                part = tile(size, 'fusion-constituent');
+              }
+              line.appendChild(part);
+            });
+          }
+          group.appendChild(line);
+          var equation = doc.createElement('span');
+          equation.className = 'fusion-equation' +
+            (phase === 'recognize' ? ' complete' : '');
+          equation.textContent = equationText(phase === 'recognize');
+          equation.setAttribute('aria-hidden', 'true');
+          group.appendChild(equation);
+          return group;
+        }
+        [100, 50, 10, 5, 1].forEach(function (size) {
+          var count = counts[size] || 0;
+          if (phase !== 'recognize' && size === wave.child) {
+            for (var g = 0; g < wave.groups; g++) {
+              row.appendChild(fusionGroup(g));
+            }
+            count -= wave.groups * wave.per;
+            for (var r = 0; r < count; r++) {
+              if (size === 1) {
+                var at = wave.groups * wave.per + r;
+                row.appendChild(oneToken(onesStamps[at] || 'star',
+                  onesBase + at));
+              } else {
+                row.appendChild(tile(size));
+              }
+            }
+          } else if (phase === 'recognize' && size === wave.child) {
+            for (var g2 = 0; g2 < wave.groups; g2++) {
+              row.appendChild(fusionGroup(g2));
+            }
+            for (var r2 = 0; r2 < count; r2++) {
+              if (size === 1) {
+                row.appendChild(oneToken(onesStamps[r2] || 'star',
+                  onesBase + r2));
+              } else {
+                row.appendChild(maybeNext(tile(size), size));
+              }
+            }
+          } else if (phase === 'recognize' && size === wave.size) {
+            /* countsAfter includes the newly formed tiles, which
+             * render inside their fusion groups at the child
+             * position; only pre-existing tiles render here, so
+             * the result is never shown twice. */
+            for (var e = 0; e < (wave.countsBefore[size] || 0); e++) {
+              row.appendChild(maybeNext(tile(size), size));
+            }
+          } else if (size === 1) {
+            for (var o = 0; o < count; o++) {
+              row.appendChild(oneToken(onesStamps[o] || 'star',
+                onesBase + o));
+            }
+          } else {
+            for (var t = 0; t < count; t++) {
+              row.appendChild(maybeNext(tile(size), size));
+            }
+          }
         });
-        var constituentStamps = fusionShown.size === 5
-          ? collectedStamps.slice(
-              collectedStamps.length - settledOnes - 5,
-              collectedStamps.length - settledOnes)
-          : [];
-        appendDenominations(settledValue, fusionShown.size === 5
-          ? collectedStamps.slice(collectedStamps.length - settledOnes)
-          : collectedStamps);
-        var stage = doc.createElement('span');
-        stage.className = 'pattern-fusion';
-        stage.dataset.size = fusionShown.size;
-        stage.dataset.constituents = fusionShown.constituents.join(',');
-        stage.setAttribute('role', 'img');
-        stage.setAttribute('aria-label',
-          fusionShown.constituents.join(' plus ') + ' make ' + fusionShown.size);
-        fusionShown.constituents.forEach(function (size, index) {
-          var part = size === 1
-            ? tokenEl(constituentStamps[index] || 'star',
-                'collected-one fusion-constituent')
-            : denomEl(size);
-          part.classList.add('fusion-constituent');
-          stage.appendChild(part);
-        });
-        var arrow = doc.createElement('span');
-        arrow.className = 'pattern-fusion-arrow';
-        arrow.textContent = '\u2192';
-        arrow.setAttribute('aria-hidden', 'true');
-        stage.appendChild(arrow);
-        var result = denomEl(fusionShown.size);
-        result.classList.add('fusion-result');
-        stage.appendChild(result);
-        row.appendChild(stage);
+        row.dataset.fusionPhase = phase;
+        row.dataset.fusionWave = fusionShown.waveIndex;
+        row.dataset.fusionSize = wave.size;
         row.setAttribute('aria-label', fusionShown.after + ' collected victories');
       } else {
         appendDenominations(displayValue, displayStamps);
@@ -938,6 +1053,24 @@
      * (collectedOverride / chipOverride) so a win is never shown
      * in two places at once. */
     function renderShelf(bundling) {
+      var focusKey = null;
+      var activeEl = doc.activeElement;
+      if (activeEl && shelf.contains(activeEl)) {
+        if (activeEl.dataset && activeEl.dataset.eventId) {
+          focusKey = '[data-event-id="' + activeEl.dataset.eventId + '"]';
+        } else if (activeEl.classList &&
+            activeEl.classList.contains('pattern-eraser')) {
+          focusKey = '.pattern-eraser';
+        }
+      }
+      var parts = renderShelfInner(bundling);
+      if (focusKey) {
+        var again = shelf.querySelector(focusKey);
+        if (again && again.focus) again.focus({ preventScroll: true });
+      }
+      return parts;
+    }
+    function renderShelfInner(bundling) {
       shelf.replaceChildren();
       if (gentle || !PV) {
         var legacy = denominations(session.collection.length);
@@ -1003,6 +1136,11 @@
       shelf.dataset.collected = parts.collected;
       shelf.dataset.presentationCollected = fusionShown
         ? fusionShown.after : displayValue;
+      shelf.dataset.fusionPhase = fusionShown ? fusionShown.phase : '';
+      shelf.dataset.fusionWave = fusionShown
+        ? String(fusionShown.waveIndex) : '';
+      shelf.dataset.fusionSize = fusionShown
+        ? String(fusionShown.waves[fusionShown.waveIndex].size) : '';
       shelf.dataset.active = parts.active;
       shelf.dataset.hundreds = parts.hundreds;
       shelf.dataset.fifties = parts.fifties;
@@ -1183,8 +1321,12 @@
         forkResizeTimer = null;
         /* Re-derive from the actual buttons: a hidden/disabled
          * choice must retire its branch (or restore it), never
-         * leave a stale fork. Planned problems never re-roll. */
-        renderShelf(null);
+         * leave a stale fork. Planned problems never re-roll.
+         * Mid-fusion/completion, re-rendering the shelf would
+         * wipe converge transforms and restart stage emphasis,
+         * so only the fork geometry is refreshed; the sequencer
+         * re-renders at the next stage boundary. */
+        if (!fusionShown && !completionShown) renderShelf(null);
         renderFork();
       }, 120);
     }
@@ -1198,6 +1340,9 @@
         motionQuery.addEventListener('change', function () {
           if (completionShown || fusionShown || collectedOverride) {
             shelfAnimGen++;
+            doc.querySelectorAll('.victory-flight').forEach(function (n) {
+              n.remove();
+            });
             settlePresentation();
           }
         });
@@ -1321,6 +1466,18 @@
       if (eraserArmed === !!armed && !armed) return;
       eraserArmed = !!armed && patternEnabled() && !forcedContext() &&
         !completionShown;
+      if (fusionShown) {
+        /* Re-rendering would wipe converge transforms; update the
+         * eraser in place, tokens refresh at the next stage. */
+        var current = shelf.querySelector('.pattern-eraser');
+        if (current) {
+          current.classList.toggle('armed', eraserArmed);
+          current.setAttribute('aria-pressed',
+            eraserArmed ? 'true' : 'false');
+        }
+        renderFork();
+        return;
+      }
       renderShelf(null);
       renderFork();
       var eraser = shelf.querySelector('.pattern-eraser');
@@ -1368,6 +1525,7 @@
       collectedOverride = null;
       chipOverride = null;
       fusionShown = null;
+      doc.body.classList.remove('fusion-focus');
     }
     function settlePresentation() {
       resetPresentationBeats();
@@ -1378,75 +1536,255 @@
       renderShelf(null);
       renderFork();
     }
-    /* After a transfer beat, show the fusion (constituents
-     * converging into the new numeral tile) if a denomination
-     * boundary was crossed, then settle. */
-    function scheduleFusionOrSettle(gen, beforeCollected, afterCollected, delay) {
-      root.setTimeout(function () {
-        if (gen !== shelfAnimGen) return;
-        var plan = PV.fusionPlan(beforeCollected, afterCollected);
-        if (!plan) { settlePresentation(); return; }
-        completionShown = null;
-        collectedOverride = null;
-        chipOverride = null;
-        fusionShown = plan;
+    /* ---- fusion choreography ----
+     * Quantity grouping as three perceptual stages per wave
+     * (PV.fusionWaves: independent fusions parallel in one wave,
+     * dependent fusions sequential waves, no skipped boundary):
+     *   Establish — the actual constituents, in their collected
+     *     positions, grouped with plus signs and an equation
+     *     line, held long enough to identify what will combine;
+     *   Converge — those same elements physically move to their
+     *     group's centre (awaited WAAPI animations, not timers
+     *     overlapping the next stage);
+     *   Fuse and recognize — the numeral tile appears where its
+     *     constituents converged and is held, equation complete,
+     *     next wave's constituents softly ringed so dependency
+     *     reads as continuity.
+     * Then tiles FLIP-slide into canonical settled order.
+     * Accounting was committed atomically before any of this;
+     * starting the next problem settles instantly (generation
+     * guard after every await), so no stage is mandatory
+     * waiting. Timings refined by watching recordings at normal
+     * speed; later dependent waves are a little brisker because
+     * their constituents were just recognized. Reduced motion
+     * keeps the staged holds and equation, drops the movement. */
+    var FUSION_PITCH = { 5: 392, 10: 440, 50: 523, 100: 587 };
+    function fusionTiming(waveIndex) {
+      if (reduced()) {
+        return waveIndex === 0
+          ? { establish: 700, converge: 60, recognize: 900 }
+          : { establish: 550, converge: 60, recognize: 800 };
+      }
+      return waveIndex === 0
+        ? { establish: 900, converge: 700, recognize: 900 }
+        : { establish: 600, converge: 650, recognize: 850 };
+    }
+    function beatWait(ms) {
+      return new Promise(function (resolve) {
+        root.setTimeout(resolve, ms);
+      });
+    }
+    /* FLIP: capture tile positions, re-render, slide tiles from
+     * their old positions to the new layout instead of jumping. */
+    function flipRender(render) {
+      var before = {};
+      shelf.querySelectorAll('[data-flip-key]').forEach(function (el) {
+        before[el.dataset.flipKey] = el.getBoundingClientRect();
+      });
+      render();
+      if (reduced()) return;
+      shelf.querySelectorAll('[data-flip-key]').forEach(function (el) {
+        var prev = before[el.dataset.flipKey];
+        if (!prev || !el.animate) return;
+        var now = el.getBoundingClientRect();
+        var dx = prev.left + prev.width / 2 - (now.left + now.width / 2);
+        var dy = prev.top + prev.height / 2 - (now.top + now.height / 2);
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+        el.animate([
+          { transform: 'translate(' + dx + 'px,' + dy + 'px)' },
+          { transform: 'translate(0,0)' }
+        ], { duration: 480, easing: 'cubic-bezier(.3,.7,.3,1)' });
+      });
+    }
+    function convergeFusion(gen, duration) {
+      var animations = [];
+      shelf.querySelectorAll('.pattern-fusion').forEach(function (group) {
+        group.classList.remove('phase-establish');
+        group.classList.add('phase-converge');
+        group.dataset.phase = 'converge';
+        var line = group.querySelector('.fusion-line');
+        if (!line) return;
+        var lineRect = line.getBoundingClientRect();
+        var cx = lineRect.left + lineRect.width / 2;
+        var cy = lineRect.top + lineRect.height / 2;
+        group.querySelectorAll('.fusion-plus').forEach(function (plus) {
+          var plusAnim = plus.animate && !reduced()
+            ? plus.animate([{ opacity: 1 }, { opacity: 0 }],
+                { duration: duration * 0.6, fill: 'forwards' })
+            : null;
+          if (plusAnim && plusAnim.finished) {
+            animations.push(plusAnim.finished);
+          } else if (!plusAnim) {
+            plus.style.opacity = '0';
+          }
+        });
+        group.querySelectorAll('.fusion-constituent').forEach(function (el) {
+          if (reduced() || !el.animate) return;
+          var rect = el.getBoundingClientRect();
+          var dx = cx - (rect.left + rect.width / 2);
+          var dy = cy - (rect.top + rect.height / 2);
+          var anim = el.animate([
+            { transform: 'translate(0,0) scale(1.06)', opacity: 1 },
+            { transform: 'translate(' + dx * 0.55 + 'px,' +
+                (dy * 0.55 - 7) + 'px) scale(0.92)', opacity: 1,
+              offset: 0.55 },
+            { transform: 'translate(' + dx + 'px,' + dy +
+                'px) scale(0.45)', opacity: 0.12 }
+          ], { duration: duration,
+            easing: 'cubic-bezier(.45,.05,.25,1)',
+            fill: 'forwards' });
+          if (anim && anim.finished) animations.push(anim.finished);
+        });
+      });
+      var row = shelf.querySelector('.victory-collected');
+      if (row) row.dataset.fusionPhase = 'converge';
+      shelf.dataset.fusionPhase = 'converge';
+      if (!animations.length) return beatWait(duration);
+      return Promise.race([
+        Promise.all(animations.map(function (finished) {
+          return finished.catch(function () {});
+        })),
+        beatWait(duration + 300)
+      ]).then(function () { void gen; });
+    }
+    async function runFusion(gen, beforeCollected, afterCollected) {
+      var waves = PV.fusionWaves(beforeCollected, afterCollected);
+      if (!waves.length) {
+        if (gen === shelfAnimGen) flipRender(settlePresentation);
+        return;
+      }
+      completionShown = null;
+      collectedOverride = null;
+      chipOverride = null;
+      fusionShown = { before: beforeCollected, after: afterCollected,
+        waves: waves, waveIndex: 0, phase: 'establish',
+        groupWidths: null };
+      doc.body.classList.add('fusion-focus');
+      for (var i = 0; i < waves.length; i++) {
+        if (gen !== shelfAnimGen || !fusionShown) return;
+        var wave = waves[i];
+        var timing = fusionTiming(i);
+        fusionShown.waveIndex = i;
+        fusionShown.phase = 'establish';
+        fusionShown.groupWidths = null;
+        if (i === 0) { renderShelf(null); } else { flipRender(function () { renderShelf(null); }); }
+        renderFork();
+        fusionShown.groupWidths = Array.from(
+          shelf.querySelectorAll('.pattern-fusion')).map(function (group) {
+            return Math.ceil(group.getBoundingClientRect().width);
+          });
+        /* The transformation must be in view before it begins.
+         * Frame once, at the first wave; later waves happen in
+         * the same place and must not fight a child who scrolled
+         * to the live choice buttons. */
+        if (i === 0) await frameFocal([shelf]);
+        if (gen !== shelfAnimGen || !fusionShown) return;
+        shelf.querySelectorAll('.pattern-fusion').forEach(function (group) {
+          group.classList.add('fusion-live');
+        });
+        tone(FUSION_PITCH[wave.size], 0, 380, 'triangle', 0.045);
+        tone(FUSION_PITCH[wave.size] * 1.5, 220, 420, 'triangle', 0.04);
+        await beatWait(timing.establish);
+        if (gen !== shelfAnimGen || !fusionShown) return;
+        fusionShown.phase = 'converge';
+        if (!reduced()) {
+          gliss(FUSION_PITCH[wave.size],
+            FUSION_PITCH[wave.size] * 1.5, timing.converge);
+        }
+        await convergeFusion(gen, timing.converge);
+        if (gen !== shelfAnimGen || !fusionShown) return;
+        fusionShown.phase = 'recognize';
         renderShelf(null);
         renderFork();
-        root.setTimeout(function () {
-          if (gen !== shelfAnimGen) return;
-          settlePresentation();
-        }, reduced() ? 700 : 850);
-      }, delay);
+        fusionLive.textContent = wave.constituents.join(' plus ') +
+          ' make ' + wave.size + '. ' + fusionShown.after +
+          ' collected victories.';
+        tone(FUSION_PITCH[wave.size] * 1.5, 0, 650, 'triangle', 0.06);
+        tone(FUSION_PITCH[wave.size] * 2, 90, 700, 'triangle', 0.05);
+        await beatWait(timing.recognize);
+        if (gen !== shelfAnimGen || !fusionShown) return;
+      }
+      flipRender(settlePresentation);
+      renderFork();
+    }
+    /* Fusion begins only after the earned stamps have visibly
+     * arrived in the collection (awaited flights). */
+    async function runFusionAfterArrival(gen, beforeCollected,
+        afterCollected, arrival) {
+      if (PV.fusionWaves(beforeCollected, afterCollected).length) {
+        doc.body.classList.add('fusion-focus');
+      }
+      try {
+        await arrival;
+        if (gen !== shelfAnimGen) return;
+        await runFusion(gen, beforeCollected, afterCollected);
+      } catch (e) {
+        if (gen === shelfAnimGen) settlePresentation();
+      }
     }
     /* Completion choreography, presentation only — payment and
-     * persistence were committed atomically in the ledger:
-     *   1. the full repeated structure (discovery: three earned
-     *      units; generated: two ghost examples + the earned
-     *      continuation), counter showing the arithmetic increment;
-     *   2. the rosette reveals with its own +1 on the counter;
-     *   3. earned attempt stamps, any banked prefix and the bonus
-     *      transfer upward — examples fade in place and never
-     *      enter the collection; no earned stamp is shown at full
-     *      opacity in both views;
-     *   4. fusion if a boundary was crossed, then settle to the
-     *      committed quantity. Next-problem controls stay live
-     *      throughout; starting one settles instantly. */
-    function scheduleCompletionCollect(gen) {
+     * persistence were committed atomically in the ledger. Each
+     * meaningful event gets its own perceptual moment, sequenced
+     * on animation completion, never overlapping timers:
+     *   1. the final earned symbol visibly arrives in the
+     *      completed structure (discovery: three earned units;
+     *      generated: two ghost examples + earned continuation);
+     *   2. the structure is established, then the rosette
+     *      reveals with its own +1 and is recognized;
+     *   3. earned attempt stamps, any banked prefix and the
+     *      bonus transfer upward (awaited flights; examples fade
+     *      in place, never enter the collection, no stamp shown
+     *      at full opacity in both views);
+     *   4. fusion waves, then settle to the committed quantity.
+     * Next-problem controls stay live throughout; starting one
+     * settles instantly. */
+    async function runCompletion(gen, arrival) {
+      try {
+        await runCompletionInner(gen, arrival);
+      } catch (e) {
+        if (gen === shelfAnimGen) settlePresentation();
+      }
+    }
+    async function runCompletionInner(gen, arrival) {
       var shown = completionShown;
       if (!shown) return;
-      var revealDelay = reduced() ? 60 : 450;
-      var transferDelay = reduced() ? 950 : 900;
+      doc.body.classList.add('fusion-focus');
+      await arrival;
+      if (gen !== shelfAnimGen || completionShown !== shown) return;
+      await frameFocal([shelf]);
+      if (gen !== shelfAnimGen || completionShown !== shown) return;
+      await beatWait(reduced() ? 550 : 700);
+      if (gen !== shelfAnimGen || completionShown !== shown) return;
       if (!shown.rosetteVisible) {
-        root.setTimeout(function () {
-          if (gen !== shelfAnimGen || completionShown !== shown) return;
-          shown.rosetteVisible = true;
-          chipOverride = shown.afterTotal;
-          MUSIC.chord(true);
-          tone(1319, 120, 700, 'triangle', 0.07);
-          renderShelf(null);
-          renderFork();
-        }, revealDelay);
-      }
-      root.setTimeout(function () {
-        if (gen !== shelfAnimGen || completionShown !== shown) return;
-        shown.phase = 'transfer';
+        shown.rosetteVisible = true;
+        chipOverride = shown.afterTotal;
+        fusionLive.textContent =
+          'Pattern complete: one extra victory.';
+        MUSIC.chord(true);
+        tone(1319, 120, 700, 'triangle', 0.07);
         renderShelf(null);
         renderFork();
-        var collectedRow = shelf.querySelector('.victory-collected');
-        var done = shelf.querySelector('.pattern-completion');
-        if (collectedRow && done && !reduced()) {
-          var tokens = done.querySelectorAll(
-            '.pattern-done-token, .pattern-bonus-token');
-          tokens.forEach(function (tokenEl2, index) {
-            flyToken(tokenEl2.dataset.stamp,
-              tokenEl2.getBoundingClientRect(), collectedRow, gen, null);
-            tokenEl2.style.visibility = 'hidden';
-            void index;
-          });
-        }
-      }, transferDelay);
-      scheduleFusionOrSettle(gen, shown.beforeCollected,
-        shown.afterCollected, transferDelay + (reduced() ? 350 : 650));
+        await beatWait(reduced() ? 700 : 900);
+        if (gen !== shelfAnimGen || completionShown !== shown) return;
+      }
+      shown.phase = 'transfer';
+      renderShelf(null);
+      renderFork();
+      var collectedRow = shelf.querySelector('.victory-collected');
+      var done = shelf.querySelector('.pattern-completion');
+      var flights = [];
+      if (collectedRow && done && !reduced()) {
+        done.querySelectorAll(
+          '.pattern-done-token, .pattern-bonus-token').forEach(function (tokenEl2) {
+          flights.push(flyToken(tokenEl2.dataset.stamp,
+            tokenEl2.getBoundingClientRect(), collectedRow, gen, null));
+          tokenEl2.style.visibility = 'hidden';
+        });
+      }
+      if (flights.length) await Promise.all(flights);
+      else await beatWait(reduced() ? 300 : 450);
+      if (gen !== shelfAnimGen || completionShown !== shown) return;
+      await runFusion(gen, shown.beforeCollected, shown.afterCollected);
     }
     function eraseStamp(eventId, originRect) {
       if (!PV || gentle || !patternEnabled() || forcedContext() ||
@@ -1461,6 +1799,9 @@
       var gen = ++shelfAnimGen;
       eraserArmed = false;
       fusionShown = null;
+      doc.querySelectorAll('.victory-flight').forEach(function (n) {
+        n.remove();
+      });
       saveSession();
       var after = snapshotCollected();
       var erasedStamp = null;
@@ -1514,26 +1855,33 @@
       renderShelf(null);
       renderFork();
       var collectedRow = shelf.querySelector('.victory-collected');
-      if (originRect && collectedRow && erasedStamp) {
-        flyToken(erasedStamp, originRect, collectedRow, gen, null);
-      }
-      if (result.completion) scheduleCompletionCollect(gen);
-      else scheduleFusionOrSettle(gen, before.collected, after.collected,
-        reduced() ? 250 : 650);
+      var arrival = (originRect && collectedRow && erasedStamp)
+        ? flyToken(erasedStamp, originRect, collectedRow, gen, null)
+        : Promise.resolve();
+      if (result.completion) runCompletion(gen, arrival);
+      else runFusionAfterArrival(gen, before.collected,
+        after.collected, arrival);
       return result;
     }
     /* Document-coordinate flight: the clone is absolutely
      * positioned at the document origin, so scrolling carries it
      * with the page and it can never drift from its target. */
     function flyToken(stamp, originRect, targetEl, gen, done) {
-      var finish = function () { if (done) done(); };
+      var resolveLanding;
+      var landing = new Promise(function (resolve) {
+        resolveLanding = resolve;
+      });
+      var finish = function () {
+        if (done) done();
+        resolveLanding();
+      };
       if (reduced() || !originRect || !targetEl || !doc.body.animate) {
         finish();
-        return;
+        return landing;
       }
       var target = targetEl.getBoundingClientRect();
       if ((!originRect.width && !originRect.height) ||
-          (!target.width && !target.height)) { finish(); return; }
+          (!target.width && !target.height)) { finish(); return landing; }
       var flyer = tokenEl(stamp, 'victory-flight');
       flyer.style.left = (originRect.left + (root.scrollX || 0) +
         originRect.width / 2 - 15) + 'px';
@@ -1550,12 +1898,21 @@
           'px) scale(1.1)', opacity: 1, offset: 0.6 },
         { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)', opacity: 1 }
       ], { duration: 600, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
+      var landedDone = false;
       var landed = function () {
+        if (landedDone) return;
+        landedDone = true;
         flyer.remove();
-        if (gen === shelfAnimGen) finish();
+        /* The landing promise always resolves so sequencers can
+         * check their generation and stop; the callback only
+         * fires for the current generation. */
+        if (gen === shelfAnimGen && done) done();
+        resolveLanding();
       };
       if (anim && anim.finished && anim.finished.then) anim.finished.then(landed, landed);
-      else root.setTimeout(landed, 750);
+      /* A paused timeline must never strand the sequencer. */
+      root.setTimeout(landed, 950);
+      return landing;
     }
 
     /* Visual identity, three tiers. Ordinary: nothing. Power: deep
@@ -2505,7 +2862,7 @@
       if (target && target.classList.contains('victory-token')) {
         target.classList.add('arriving');
       }
-      flyToken(win.stamp, origin, target, gen, function () {
+      var arrival = flyToken(win.stamp, origin, target, gen, function () {
         if (target) target.classList.remove('arriving');
         if (win.bundled && gentle && !win.completion) {
           renderShelf('bundling');
@@ -2515,24 +2872,26 @@
         }
       });
       if (win.completion) {
-        scheduleCompletionCollect(gen);
+        runCompletion(gen, arrival);
       } else if (!gentle && PV && patternEnabled() && before && after &&
           after.collected > before.collected) {
         /* Swept older stamps travel up too, so automatic
-         * collection is as understandable as erasure. */
+         * collection is as understandable as erasure. Fusion
+         * begins only once every arrival has landed. */
         var collectedRow = shelf.querySelector('.victory-collected');
         var area = shelf.querySelector('.pattern-active');
+        var arrivals = [arrival];
         (win.bankedIds || []).forEach(function (id) {
           if (id === win.eventId || !collectedRow || !area) return;
           var stamp = null;
           session.pattern.events.forEach(function (e) {
             if (e.id === id) stamp = e.stamp;
           });
-          if (stamp) flyToken(stamp, area.getBoundingClientRect(),
-            collectedRow, gen, null);
+          if (stamp) arrivals.push(flyToken(stamp,
+            area.getBoundingClientRect(), collectedRow, gen, null));
         });
-        scheduleFusionOrSettle(gen, before.collected, after.collected,
-          reduced() ? 250 : 650);
+        runFusionAfterArrival(gen, before.collected, after.collected,
+          Promise.all(arrivals));
       }
     }
     /* Exit mid-Power converts the SAME numbers into an ordinary
@@ -2657,10 +3016,19 @@
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
         doc.querySelectorAll('.power-ten-resolved').forEach(function (n) { n.classList.remove('power-ten-resolved'); });
       },
-      refresh: function () {
+      refresh: function (reason) {
         if (!challenge) {
-          if (completionShown || fusionShown || collectedOverride) {
+          if (reason === 'resize' &&
+              (completionShown || fusionShown || collectedOverride)) {
+            /* Rotation / toolbar collapse (including resize caused
+             * by the sequence's own framing scroll) must not kill
+             * the choreography; only fork geometry refreshes. */
+            renderFork();
+          } else if (completionShown || fusionShown || collectedOverride) {
             shelfAnimGen++;
+            doc.querySelectorAll('.victory-flight').forEach(function (n) {
+              n.remove();
+            });
             settlePresentation();
           } else {
             renderShelf(null);

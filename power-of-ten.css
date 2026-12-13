@@ -675,25 +675,92 @@ body.power-ten-playing:has(.power-ten[data-beat="question2"]) .side .bignum { vi
 }
 .pattern-rosette { width: 20px; height: 20px; fill: #e85a9b; stroke: #7b2fbe; stroke-width: .7; }
 .pattern-rosette .rosette-centre { fill: #ffd94d; }
-/* Temporary fusion: constituents converge into the numeral tile,
- * then the stage disappears and only the clean tile settles. */
+/* Fusion choreography: Establish -> Converge -> Fuse/recognize.
+ * Constituents stay in their collected-row positions inside a
+ * soft group with plus signs and an equation line; they then
+ * physically converge (WAAPI transforms from the sequencer) and
+ * the numeral tile is held in the group's place, equation
+ * complete, before FLIP-sliding into settled order. Settled
+ * tiles never show constituents permanently. */
 .pattern-fusion {
+  display: inline-flex; flex-direction: column; align-items: center;
+  gap: 2px; padding: 6px 9px 4px; border-radius: 14px;
+  background: rgba(250, 245, 255, .94);
+  outline: 2px solid rgba(123, 47, 190, .5);
+  outline-offset: 1px;
+  box-sizing: border-box;
+}
+.pattern-fusion.phase-converge {
+  background: rgba(243, 232, 255, .96);
+  outline-color: rgba(123, 47, 190, .85);
+}
+.pattern-fusion.phase-recognize {
+  background: rgba(255, 248, 220, .96);
+  outline-color: rgba(185, 126, 6, .75);
+}
+.fusion-line {
   display: inline-flex; gap: 5px; align-items: center;
-  padding: 4px 7px; border-radius: 12px;
-  background: rgba(255, 255, 255, .55);
-  outline: 2px dashed rgba(123, 47, 190, .45);
+  justify-content: center; min-height: 32px;
 }
-.pattern-fusion-arrow { font: 900 15px system-ui, sans-serif; color: #7b2fbe; }
-.fusion-constituent { animation: pattern-fusion-converge .8s ease forwards; }
-@keyframes pattern-fusion-converge {
-  0% { transform: scale(1); opacity: 1; }
-  100% { transform: scale(.8); opacity: .4; }
+.pattern-fusion[data-child="10"] .fusion-plus { display: none; }
+.pattern-fusion[data-child="10"] .fusion-line { gap: 4px; }
+.fusion-plus {
+  font: 900 15px system-ui, sans-serif; color: #7b2fbe;
+  width: 11px; text-align: center; flex: 0 0 11px;
 }
-.fusion-result { animation: pattern-fusion-result .8s ease; }
-@keyframes pattern-fusion-result {
-  0% { transform: scale(.5); opacity: 0; }
-  55% { transform: scale(1.18); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
+.fusion-equation {
+  font: 800 13px system-ui, sans-serif; letter-spacing: .04em;
+  color: rgba(90, 35, 150, .72); line-height: 1.15;
+  white-space: nowrap;
+}
+.fusion-equation.complete {
+  color: #5a2396; font-weight: 900; font-size: 15px;
+}
+/* Establish emphasis is filter/shadow, never transform, so the
+ * FLIP slide into the group (WAAPI transform) is not overridden
+ * by the CSS animation cascade. Starts once framing settles
+ * (.fusion-live from the sequencer). */
+.pattern-fusion.phase-establish.fusion-live .fusion-constituent {
+  animation: fusion-establish-pulse .9s ease-in-out;
+  position: relative; z-index: 1;
+}
+@keyframes fusion-establish-pulse {
+  0% { filter: brightness(1); }
+  35% { filter: brightness(1.18) saturate(1.25);
+    box-shadow: 0 0 0 3px rgba(123, 47, 190, .55),
+      0 4px 10px rgba(90, 35, 150, .35); }
+  100% { filter: brightness(1.08);
+    box-shadow: 0 0 0 2px rgba(123, 47, 190, .4); }
+}
+.fusion-constituent { position: relative; z-index: 1; }
+.fusion-result {
+  animation: fusion-result-pop .45s cubic-bezier(.3,1.4,.4,1);
+  box-shadow: 0 0 0 3px rgba(255, 217, 77, .85),
+    0 3px 9px rgba(146, 80, 6, .4);
+  position: relative; z-index: 1;
+}
+@keyframes fusion-result-pop {
+  0% { transform: scale(.45); opacity: 0; }
+  60% { transform: scale(1.22); opacity: 1; }
+  100% { transform: scale(1.1); opacity: 1; }
+}
+/* Constituents of the next dependent wave, softly ringed while
+ * the current result is recognized: dependency as continuity. */
+.fusion-next {
+  box-shadow: 0 0 0 3px rgba(123, 47, 190, .45),
+    0 2px 5px rgba(146, 80, 6, .25);
+}
+/* While a completion/fusion sequence owns attention, the
+ * preceding celebration stops competing with the mathematics. */
+body.fusion-focus .stars,
+body.fusion-focus .arrival-burst,
+body.fusion-focus .holiday-snow,
+body.fusion-focus .holiday-flake,
+body.fusion-focus .holiday-burst,
+body.fusion-focus .holiday-stars,
+body.fusion-focus .burst {
+  opacity: 0 !important;
+  transition: opacity .35s ease;
 }
 /* Active pattern area: pattern main + eraser beside it, outside
  * the unit grid, with a full-size hit target. */
@@ -846,9 +913,20 @@ body.pattern-choices-2 #celebrate-banner :is(.new-mystery, .super-mystery, .norm
 @media (prefers-reduced-motion: reduce) {
   .pattern-plus-wrap.revealed .pattern-bonus-token,
   .pattern-eraser.cue,
-  .fusion-constituent, .fusion-result { animation: none; }
+  .fusion-constituent, .fusion-result,
+  .pattern-fusion.phase-establish .fusion-constituent { animation: none; }
+  body.fusion-focus .stars, body.fusion-focus .arrival-burst,
+  body.fusion-focus .holiday-snow, body.fusion-focus .holiday-flake,
+  body.fusion-focus .holiday-burst, body.fusion-focus .holiday-stars,
+  body.fusion-focus .burst { transition: none; }
   .pattern-plus-wrap,
   .pattern-completion .pattern-done-token,
   .pattern-completion .pattern-bonus-token,
   .pattern-completion .pattern-example { transition: none; }
+}
+
+.fusion-live.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px;
+  padding: 0; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0;
 }

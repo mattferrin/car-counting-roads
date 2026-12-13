@@ -1,5 +1,36 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Pattern Victories fusion choreography (2026-12-12, TEST ONLY)
+
+Refinement of the iteration-2 fusion beat on `main` HEAD for
+`/test/` only; pointers unchanged. The single ~850ms fusion is
+now staged waves (`PV.fusionWaves`): independent fusions run in
+parallel in one wave, dependent fusions are sequential waves in
+ascending denomination order, and no intermediate boundary is
+skipped (49→50 shows ones→5, fives→10, tens→50; 99→100 chains
+all four). Each wave is Establish (~900ms: actual constituents
+in their collected positions, grouped with plus signs and an
+equation line) → Converge (~700ms: constituents physically move
+to the group centre, awaited WAAPI) → Fuse/recognize (~900ms:
+numeral tile held where its constituents converged, equation
+complete, next wave's constituents ringed); later dependent
+waves 600/650/850ms. Completion sequences arrival → structure →
+rosette → transfer flights → fusion on animation completion,
+celebrations dim while the mathematics owns attention, the
+shelf is framed in view before the first wave, tiles FLIP-slide
+into settled order, and starting the next problem settles
+instantly with no mandatory waiting. Reduced motion keeps the
+staged holds/equation without movement. Loose-ones identity
+follows collection order (`collectedSeq`), so a late-swept or
+erased stamp shows its actual glyph. Coverage:
+`pattern-victories.test.cjs` (fusion-wave property tests, stage
+order in both quests, parallel/dependent chains, interrupt and
+resize mid-fusion, reduced motion) plus full suite per
+AGENTS.md; recordings + keyframes in
+`~/workspace/pattern-victories-work/recordings-fusion/`
+(frame-reviewed at stage boundaries with measured durations).
+Child playtesting remains the next validation gate.
+
 ## Pattern Victories iteration 2 (2026-12-12, TEST ONLY)
 
 Refinement of the prototype below on `main` HEAD for `/test/`

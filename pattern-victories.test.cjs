@@ -246,20 +246,97 @@ function assertInvariants(state, label) {
   }
 }
 
-// ---- iteration 2: fusion plan (temporary constituents) ----
+// ---- fusion waves: staged grouping, no skipped boundaries ----
+// Independent fusions share a wave (parallel); dependent fusions
+// are sequential waves in ascending denomination order. Every
+// stage snapshot conserves the collected total.
 {
-  assert.deepEqual(PV.fusionPlan(4, 5).constituents, [1, 1, 1, 1, 1],
-    'five ones -> 5');
-  assert.deepEqual(PV.fusionPlan(8, 10).constituents, [5, 5], 'two fives -> 10');
-  assert.deepEqual(PV.fusionPlan(4, 11), { size: 10, constituents: [5, 5],
-    before: 4, after: 11 }, 'worked example: largest formed group');
-  assert.deepEqual(PV.fusionPlan(49, 50).constituents, [10, 10, 10, 10, 10],
-    'five tens -> 50');
-  assert.deepEqual(PV.fusionPlan(99, 100).constituents, [50, 50],
-    'two fifties -> 100');
-  assert.equal(PV.fusionPlan(7, 8), null, 'no boundary, no fusion');
-  assert.equal(PV.fusionPlan(10, 10), null);
-  assert.equal(PV.fusionPlan(10, 9), null, 'collection never shrinks');
+  const waveSizes = (before, after) =>
+    PV.fusionWaves(before, after).map(w => w.size);
+  assert.deepEqual(waveSizes(4, 5), [5], 'five ones -> 5');
+  assert.deepEqual(PV.fusionWaves(4, 5)[0].constituents, [1, 1, 1, 1, 1]);
+  assert.deepEqual(waveSizes(8, 10), [5, 10],
+    '8 -> 10 shows ones->5 before fives->10, never skips');
+  assert.deepEqual(waveSizes(4, 11), [5, 10],
+    'worked example: parallel fives, then ten');
+  assert.equal(PV.fusionWaves(4, 11)[0].groups, 2,
+    'two independent five-ones fusions in one parallel wave');
+  assert.deepEqual(waveSizes(49, 50), [5, 10, 50],
+    '49 -> 50 chains ones, fives, tens');
+  assert.deepEqual(waveSizes(99, 100), [5, 10, 50, 100],
+    '99 -> 100 chains every boundary in dependency order');
+  assert.deepEqual(waveSizes(95, 100), [5, 10, 50, 100]);
+  assert.deepEqual(waveSizes(0, 20), [5, 10]);
+  assert.equal(PV.fusionWaves(0, 20)[0].groups, 4,
+    'four parallel ones->5 fusions');
+  assert.equal(PV.fusionWaves(0, 20)[1].groups, 2,
+    'then two parallel fives->10 fusions');
+  assert.deepEqual(waveSizes(0, 25), [5, 10]);
+  assert.deepEqual(PV.fusionWaves(7, 8), [], 'no boundary, no fusion');
+  assert.deepEqual(PV.fusionWaves(10, 10), []);
+  assert.deepEqual(PV.fusionWaves(10, 9), [], 'collection never shrinks');
+  // Property: conservation, ascending dependency order, exact
+  // group counts, final counts equal canonical decomposition.
+  const countsSum = counts => [1, 5, 10, 50, 100]
+    .reduce((sum, size) => sum + size * (counts[size] || 0), 0);
+  for (let before = 0; before <= 220; before++) {
+    for (const jump of [1, 2, 3, 5, 7, 12, 19, 25]) {
+      const after = before + jump;
+      const waves = PV.fusionWaves(before, after);
+      let prevSize = 0;
+      let expectedCounts = null;
+      for (const wave of waves) {
+        assert(wave.size > prevSize,
+          `waves ascend ${before}->${after}`);
+        prevSize = wave.size;
+        assert.equal(countsSum(wave.countsBefore), after,
+          `countsBefore conserves ${before}->${after}`);
+        assert.equal(countsSum(wave.countsAfter), after,
+          `countsAfter conserves ${before}->${after}`);
+        if (expectedCounts) {
+          assert.deepEqual(wave.countsBefore, expectedCounts,
+            'each wave starts from the previous wave result');
+        }
+        assert.equal(wave.groups,
+          Math.floor(wave.countsBefore[wave.child] / wave.per),
+          'all independent fusions grouped in the wave');
+        assert.equal(wave.constituents.length, wave.per);
+        assert(wave.constituents.every(c => c === wave.child));
+        expectedCounts = wave.countsAfter;
+      }
+      if (waves.length) {
+        const finalCounts = { 1: 0, 5: 0, 10: 0, 50: 0, 100: 0 };
+        PV.decompose(after).forEach(part => {
+          finalCounts[part.size] = part.count;
+        });
+        assert.deepEqual(expectedCounts, finalCounts,
+          `final stage is canonical decomposition of ${after}`);
+      }
+    }
+  }
+  // Collection order, not earning order, decides loose-ones
+  // identity: a chest erased late is the newest collected stamp,
+  // so fusion constituents show the chest, not a stamp already
+  // inside a denomination tile.
+  {
+    const state = PV.createState();
+    for (let i = 0; i < 4; i++) {
+      PV.recordWin(state, { stamp: A, eligible: false }, {});
+    }
+    PV.recordWin(state, { stamp: C, eligible: true }, {});
+    PV.recordWin(state, { stamp: A, eligible: false }, {});
+    const chest = PV.activeEvents(state)[0];
+    PV.erase(state, chest.id, {});
+    const stamps = PV.collectedEvents(state).map(e => e.stamp);
+    assert.equal(stamps[stamps.length - 1], C,
+      'late-collected chest is the newest collected victory');
+    assert.equal(PV.totals(state).collected, 6);
+    const restored = PV.normalizeState(
+      JSON.parse(JSON.stringify(state)), stamps);
+    assert.deepEqual(
+      PV.collectedEvents(restored).map(e => e.stamp), stamps,
+      'collection order survives persistence round-trip');
+  }
   // Settled decomposition stays compact numerals at the worked
   // examples from the handoff.
   assert.deepEqual(PV.decompose(15),
@@ -745,6 +822,22 @@ async function chooseAndSolve(game, stamp) {
   await solveByGuess(game);
 }
 function shelf(game) { return game.d.querySelector('.victory-shelf'); }
+/* Record fusion stage transitions (size:phase) as the sequencer
+ * drives them, so tests assert order, not just final state. */
+function recordFusion(game) {
+  const seen = [];
+  const el = shelf(game);
+  const push = () => {
+    const key = el.dataset.fusionSize + ':' + el.dataset.fusionPhase;
+    if (el.dataset.fusionPhase && seen[seen.length - 1] !== key) {
+      seen.push(key);
+    }
+  };
+  const observer = new game.w.MutationObserver(push);
+  observer.observe(el, { attributes: true,
+    attributeFilter: ['data-fusion-phase', 'data-fusion-size'] });
+  return { seen, stop: () => observer.disconnect() };
+}
 function sessionOf(game, key) {
   return JSON.parse(game.w.sessionStorage.getItem(key ||
     'counting-worlds:quest-profile:/test/:default'));
@@ -1179,7 +1272,7 @@ function startSession(pattern, wins) {
     const pattern = patternSeed([A, B, A, B, A],
       { collected: [A, A, A] });
     const game = boot('addition', {
-      session: startSession(pattern, 8), timerCap: 100000
+      session: startSession(pattern, 8), reduced: false
     });
     try {
       game.d.querySelector('#mode-normal').click();
@@ -1196,15 +1289,35 @@ function startSession(pattern, wins) {
       const done = shelf(game).querySelector('.pattern-completion');
       assert(done && done.querySelectorAll('.pattern-done-token').length === 6,
         'full AB x3 structure shown before collecting');
-      await waitFor(() => shelf(game).querySelector('.pattern-fusion'),
-        'fusion stage appears');
+      const fusionSeen = recordFusion(game);
+      await waitFor(() => shelf(game).querySelector(
+        '.pattern-fusion[data-size="5"]'),
+        'first fusion wave: ones into fives');
+      assert.equal(shelf(game).querySelectorAll(
+        '.pattern-fusion[data-size="5"]').length, 2,
+        'two independent five-ones fusions run in parallel');
+      await waitFor(() => shelf(game).querySelector(
+        '.pattern-fusion[data-size="10"]'),
+        'dependent wave: two fives into ten');
       const fusion = shelf(game).querySelector('.pattern-fusion');
-      assert.equal(fusion.dataset.size, '10');
       assert.equal(fusion.dataset.constituents, '5,5',
         'two fives converge into ten');
       await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
         shelf(game).querySelector('.victory-denom.denom-10'),
         'settles to a clean ten tile');
+      fusionSeen.stop();
+      assert.deepEqual(
+        fusionSeen.seen.filter(k => k.endsWith(':establish')),
+        ['5:establish', '10:establish'],
+        'dependent waves establish in order, none skipped');
+      for (const size of ['5', '10']) {
+        const phases = fusionSeen.seen
+          .filter(k => k.startsWith(size + ':'))
+          .map(k => k.split(':')[1]);
+        assert.deepEqual(phases,
+          ['establish', 'converge', 'recognize'],
+          size + ' wave runs establish -> converge -> recognize');
+      }
       assert.equal(shelf(game).dataset.presentationCollected, '11');
       assert(shelf(game).querySelector('.victory-collected .collected-one'),
         'one loose one beside the ten tile: collected 10 + 1');
@@ -1249,21 +1362,27 @@ function startSession(pattern, wins) {
     // Fifty boundary via a banked win: 49 -> 50, five tens fuse.
     const pattern = patternSeed([], { collected: Array(49).fill(A) });
     const game = boot('addition', {
-      session: startSession(pattern, 49), timerCap: 100000
+      session: startSession(pattern, 49), reduced: false
     });
     try {
       game.d.querySelector('#mode-normal').click();
+      const fusionSeen = recordFusion(game);
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.collected, '50');
-      await waitFor(() => shelf(game).querySelector('.pattern-fusion'),
-        'fifty fusion stage');
+      await waitFor(() => shelf(game).querySelector(
+        '.pattern-fusion[data-size="50"]'),
+        'fifty fusion stage after dependent waves');
       const fusion = shelf(game).querySelector('.pattern-fusion');
-      assert.equal(fusion.dataset.size, '50');
       assert.equal(fusion.dataset.constituents, '10,10,10,10,10',
         'five tens converge into fifty');
       await waitFor(() => shelf(game).querySelector('.victory-denom.denom-50') &&
         !shelf(game).querySelector('.pattern-fusion'),
         'settles to a clean fifty tile');
+      fusionSeen.stop();
+      assert.deepEqual(
+        fusionSeen.seen.filter(k => k.endsWith(':establish')),
+        ['5:establish', '10:establish', '50:establish'],
+        '49 -> 50 shows ones, fives and tens fusions in order');
     } finally { game.close(); }
   }
   {
@@ -1323,7 +1442,7 @@ function startSession(pattern, wins) {
     // disjoint from the settled loose ones beside the stage.
     const pattern = patternSeed([A, B, A, B, A], { collected: [] });
     const game = boot('addition', {
-      session: startSession(pattern, 5), timerCap: 100000
+      session: startSession(pattern, 5), reduced: false
     });
     try {
       game.d.querySelector('#mode-normal').click();
@@ -1343,6 +1462,15 @@ function startSession(pattern, wins) {
         .querySelectorAll('.victory-collected .collected-one').length;
       assert.equal(ones, 8,
         'settled ones + constituents = collected, no stamp twice');
+      assert.equal(fusion.querySelectorAll('.fusion-constituent').length, 5,
+        'five actual earned stamps are the constituents');
+      assert.equal(fusion.querySelectorAll('.fusion-plus').length, 4,
+        'plus signs join the constituents during establish');
+      assert.equal(fusion.querySelector('.fusion-equation').textContent,
+        '1 + 1 + 1 + 1 + 1 \u2192',
+        'equation line establishes the relationship');
+      assert(!fusion.querySelector('.fusion-result'),
+        'no result tile before converge');
       await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
         shelf(game).querySelector('.victory-denom.denom-5'),
         'settles to a clean five tile');
@@ -1366,6 +1494,124 @@ function startSession(pattern, wins) {
       assert(shelf(game).querySelector('.pattern-fork').hidden);
       assert(game.d.querySelector('#regroup-mystery').hidden,
         'no regroup choice in Easy');
+    } finally { game.close(); }
+  }
+
+  {
+    // Ordinary banked win crossing five, both quests: the same
+    // staged fusion runs in shared code, constituents are the
+    // actual loose stamps, settled tile is a clean numeral.
+    for (const quest of ['addition', 'cancellation']) {
+      const pattern = patternSeed([], { collected: [A, A, A, A] });
+      const game = boot(quest, {
+        session: startSession(pattern, 4), reduced: false
+      });
+      try {
+        game.d.querySelector('#mode-normal').click();
+        const fusionSeen = recordFusion(game);
+        await solveByGuess(game);
+        assert.equal(shelf(game).dataset.collected, '5', quest);
+        await waitFor(() => shelf(game).querySelector('.pattern-fusion'),
+          quest + ' fusion establish');
+        assert(game.d.body.classList.contains('fusion-focus'),
+          quest + ': celebration dimmed while fusion owns attention');
+        assert.equal(shelf(game).querySelectorAll(
+          '.victory-collected .collected-one').length, 5,
+          quest + ': five actual ones shown, none duplicated');
+        await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
+          shelf(game).querySelector('.victory-denom.denom-5'),
+          quest + ' settles to five tile');
+        fusionSeen.stop();
+        assert.deepEqual(fusionSeen.seen,
+          ['5:establish', '5:converge', '5:recognize'],
+          quest + ' stage order');
+        assert.equal(shelf(game).dataset.presentationCollected, '5');
+        assert(!game.d.body.classList.contains('fusion-focus'),
+          quest + ': focus class removed on settle');
+        const shown = [...shelf(game).querySelectorAll(
+          '.victory-collected .victory-denom')]
+          .reduce((sum, el) => sum + Number(el.dataset.denomination), 0) +
+          shelf(game).querySelectorAll(
+            '.victory-collected .collected-one').length;
+        assert.equal(shown, 5,
+          quest + ': settled row conserves, no double-shown tile');
+      } finally { game.close(); }
+    }
+  }
+  {
+    // Reduced motion: staged holds and equation remain, movement
+    // is dropped, accounting settles exactly.
+    const pattern = patternSeed([], { collected: [A, A, A, A] });
+    const game = boot('addition', {
+      session: startSession(pattern, 4), reduced: true
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      const fusionSeen = recordFusion(game);
+      await solveByGuess(game);
+      await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
+        shelf(game).querySelector('.victory-denom.denom-5'),
+        'reduced-motion fusion settles');
+      fusionSeen.stop();
+      assert.deepEqual(fusionSeen.seen,
+        ['5:establish', '5:converge', '5:recognize'],
+        'reduced motion keeps stage order');
+      assert.equal(shelf(game).dataset.total, '5');
+    } finally { game.close(); }
+  }
+  {
+    // Interrupt mid-fusion by starting the next problem (real
+    // timers): presentation settles to committed state at once,
+    // no loss, no duplication, play continues.
+    const pattern = patternSeed([], { collected: Array(49).fill(A) });
+    const game = boot('addition', {
+      session: startSession(pattern, 49),
+      reduced: false, timerCap: 100000
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      await waitFor(() => shelf(game).dataset.fusionPhase === 'establish',
+        'fusion establish underway');
+      const star = choiceButton(game, A);
+      assert(star && !star.disabled,
+        'next choices live during fusion, no mandatory waiting');
+      star.click();
+      await waitFor(() => game.d.body.dataset.phase !== 'complete',
+        'next problem started mid-fusion');
+      assert(!shelf(game).querySelector('.pattern-fusion'),
+        'fusion presentation settled on interruption');
+      assert.equal(shelf(game).dataset.presentationCollected, '50');
+      assert(shelf(game).querySelector('.victory-denom.denom-50'),
+        'clean fifty tile after interruption');
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.total, '51',
+        'exactly one more win after interruption');
+    } finally { game.close(); }
+  }
+
+  {
+    // Resize (rotation / toolbar collapse, including resize from
+    // the sequence's own framing scroll) preserves the running
+    // fusion; it still settles correctly afterwards.
+    const pattern = patternSeed([], { collected: [A, A, A, A] });
+    const game = boot('addition', {
+      session: startSession(pattern, 4), reduced: false,
+      timerCap: 100000
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      await waitFor(() => shelf(game).dataset.fusionPhase === 'establish',
+        'fusion establish before resize');
+      game.w.dispatchEvent(new game.w.Event('resize'));
+      await new Promise(resolve => setTimeout(resolve, 300));
+      assert(shelf(game).querySelector('.pattern-fusion'),
+        'resize does not kill the fusion choreography');
+      await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
+        shelf(game).querySelector('.victory-denom.denom-5'),
+        'fusion settles after resize');
+      assert.equal(shelf(game).dataset.total, '5');
     } finally { game.close(); }
   }
 

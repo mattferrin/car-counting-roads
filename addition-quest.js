@@ -3353,7 +3353,7 @@
       renderSide('right', st.right, false);
       layoutPools(false);
     }
-    if (powerTen) powerTen.refresh();
+    if (powerTen) powerTen.refresh('theme');
     updateSuperUI();
     updateModePickerCopy();
     store('theme', theme);
@@ -3594,7 +3594,7 @@
     });
     window.addEventListener('resize', function () {
       if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
-      if (!animating) { layoutPools(false); if (powerTen) powerTen.refresh(); }
+      if (!animating) { layoutPools(false); if (powerTen) powerTen.refresh('resize'); }
     });
     document.addEventListener('visibilitychange', function () { if (document.hidden) stopSpeech(); });
     // Warm audio on the first tap anywhere, so the choice-button tap

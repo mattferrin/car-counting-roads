@@ -91,7 +91,8 @@
       if (typeof stamp !== 'string' || !stamp) return;
       var ident = nextId(state);
       state.events.push({ id: ident.id, seq: ident.seq, stamp: stamp,
-        kind: 'arithmetic', status: 'collected', eligible: false });
+        kind: 'arithmetic', status: 'collected', eligible: false,
+        collectedSeq: ident.seq });
     });
     return state;
   }
@@ -124,10 +125,15 @@
       state.events.push({
         id: ev.id, seq: seq, stamp: ev.stamp, kind: kind,
         status: eligible ? 'active' : 'collected',
-        eligible: eligible
+        eligible: eligible,
+        collectedSeq: eligible ? null
+          : (isWhole(ev.collectedSeq) ? ev.collectedSeq : seq)
       });
     });
     state.events.sort(function (x, y) { return x.seq - y.seq; });
+    state.events.forEach(function (e) {
+      if (isWhole(e.collectedSeq)) maxSeq = Math.max(maxSeq, e.collectedSeq);
+    });
     state.nextSeq = Math.max(isWhole(raw.nextSeq) ? raw.nextSeq : 1, maxSeq + 1);
     /* Rollback / missing-script wins: an older build appends to
      * the legacy collection array without touching the ledger.
@@ -141,7 +147,8 @@
         if (typeof stamp !== 'string' || !stamp) return;
         var ident = nextId(state);
         state.events.push({ id: ident.id, seq: ident.seq, stamp: stamp,
-          kind: 'arithmetic', status: 'collected', eligible: false });
+          kind: 'arithmetic', status: 'collected', eligible: false,
+          collectedSeq: ident.seq });
       });
     }
     /* The active bound holds even for stored/corrupt state. */
@@ -185,8 +192,18 @@
   function activeEvents(state) {
     return state.events.filter(function (e) { return e.status === 'active'; });
   }
+  /* Collected events in the order they entered the collection
+   * (not earning order): a stamp swept/erased/completed late is
+   * the newest collected victory, so loose-ones rendering and
+   * fusion constituents show its actual glyph instead of
+   * resurrecting a stamp already inside a denomination tile. */
   function collectedEvents(state) {
-    return state.events.filter(function (e) { return e.status === 'collected'; });
+    return state.events
+      .filter(function (e) { return e.status === 'collected'; })
+      .sort(function (x, y) {
+        return ((x.collectedSeq || x.seq) - (y.collectedSeq || y.seq)) ||
+          (x.seq - y.seq);
+      });
   }
 
   /* Abstract quantity denominations of a collected value, largest
@@ -444,6 +461,7 @@
       if (wanted[e.id] && e.status === 'active') {
         e.status = 'collected';
         e.eligible = false;
+        e.collectedSeq = state.nextSeq++;
         collected.push(e.id);
       }
     });
@@ -463,7 +481,8 @@
     var collectedAttempt = collectIds(state, completion.ids);
     var ident = nextId(state);
     var bonus = { id: ident.id, seq: ident.seq, stamp: BONUS_STAMP,
-      kind: 'bonus', status: 'collected', eligible: false };
+      kind: 'bonus', status: 'collected', eligible: false,
+      collectedSeq: ident.seq };
     state.events.push(bonus);
     state.candidate = null;
     state.invitation = null;
@@ -642,7 +661,8 @@
     var ident = nextId(state);
     var event = { id: ident.id, seq: ident.seq, stamp: stamp,
       kind: 'arithmetic', status: eligible ? 'active' : 'collected',
-      eligible: eligible };
+      eligible: eligible,
+      collectedSeq: eligible ? null : ident.seq };
     state.events.push(event);
     result.event = event;
     if (!eligible) {
@@ -669,6 +689,7 @@
     if (!event || event.status !== 'active' || event.kind !== 'arithmetic') return result;
     event.status = 'collected';
     event.eligible = false;
+    event.collectedSeq = state.nextSeq++;
     result.erasedId = event.id;
     result.bankedIds.push(event.id);
     if (!checkCompletion(state, options, result, false)) {
@@ -782,30 +803,57 @@
     return base;
   }
 
-  /* ---- collection fusion plan ----
-   * When the collected quantity grows across a denomination
-   * boundary, the largest newly formed group and its immediate
-   * constituents, for the temporary fusion presentation: five
-   * ones -> 5, two fives -> 10, five tens -> 50, two fifties ->
-   * 100. The settled collection stays compact Arabic numeral
-   * tiles; constituents exist only during the fusion beat. Null
-   * when no boundary is crossed. */
-  function fusionPlan(beforeCollected, afterCollected) {
+  /* ---- collection fusion waves ----
+   * When the collected quantity grows, the exact sequence of
+   * grouping transformations the presentation must show, in
+   * dependency order, skipping no intermediate boundary:
+   * five ones -> 5, two fives -> 10, five tens -> 50, two
+   * fifties -> 100 (the grouping.js hierarchy). Arrivals are
+   * ones (every victory is worth one) landing on the canonical
+   * decomposition of the before quantity. Independent fusions
+   * at the same denomination share one wave (they happen in
+   * parallel); a fusion that needs a previous fusion's result
+   * is a later wave (sequential). Each wave carries the full
+   * denomination counts before and after it, so the renderer
+   * can show the actual constituents in place and conserve the
+   * total at every stage: sum(size * count) === afterCollected
+   * in every snapshot. Empty when no boundary is crossed. The
+   * settled collection stays compact Arabic numeral tiles;
+   * constituents exist only during the fusion presentation. */
+  var FUSION_CHILD = { 5: 1, 10: 5, 50: 10, 100: 50 };
+  function fusionWaves(beforeCollected, afterCollected) {
     var before = Math.max(0, Math.floor(beforeCollected) || 0);
     var after = Math.max(0, Math.floor(afterCollected) || 0);
-    if (after <= before) return null;
-    var sizes = [100, 50, 10, 5];
-    for (var i = 0; i < sizes.length; i++) {
-      var size = sizes[i];
-      if (Math.floor(after / size) > Math.floor(before / size)) {
-        var child = size === 5 ? 1 : size === 10 ? 5 : size === 50 ? 10 : 50;
-        var constituents = [];
-        for (var k = 0; k < size / child; k++) constituents.push(child);
-        return { size: size, constituents: constituents,
-          before: before, after: after };
-      }
-    }
-    return null;
+    if (after <= before) return [];
+    var counts = { 1: 0, 5: 0, 10: 0, 50: 0, 100: 0 };
+    decompose(before).forEach(function (part) {
+      counts[part.size] = part.count;
+    });
+    counts[1] += after - before;
+    var waves = [];
+    [5, 10, 50, 100].forEach(function (size) {
+      var child = FUSION_CHILD[size];
+      var per = size / child;
+      var groups = Math.floor(counts[child] / per);
+      if (!groups) return;
+      var countsBefore = Object.assign({}, counts);
+      counts[child] -= groups * per;
+      counts[size] += groups;
+      var constituents = [];
+      for (var k = 0; k < per; k++) constituents.push(child);
+      waves.push({
+        size: size,
+        child: child,
+        per: per,
+        groups: groups,
+        constituents: constituents,
+        countsBefore: countsBefore,
+        countsAfter: Object.assign({}, counts),
+        before: before,
+        after: after
+      });
+    });
+    return waves;
   }
 
   /* ---- pending planned choice ---- */
@@ -845,7 +893,7 @@
     exactPeriod: exactPeriod,
     isValidCore: isValidCore,
     derivePresentation: derivePresentation,
-    fusionPlan: fusionPlan,
+    fusionWaves: fusionWaves,
     subgroups: subgroups,
     candidateInfo: candidateInfo,
     invitationInfo: invitationInfo,
