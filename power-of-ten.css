@@ -773,6 +773,12 @@ body.fusion-focus .burst {
   justify-content: center; align-items: center; gap: 14px;
   max-width: 100%;
 }
+/* Reserve the celebration enclosure's padding from the first
+ * completion frame so the outline appearing (and the rosette
+ * revealing inside it) never shifts or expands the layout. */
+.pattern-completion {
+  padding: 10px 12px; border-radius: 20px; box-sizing: border-box;
+}
 /* Stacked units are left-aligned with matching columns: the
  * bonus/plus wrap extends the last row rightward without
  * shifting its unit out of the column. */
@@ -1167,8 +1173,6 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
  * before it collapses into the collection. Reduced motion keeps
  * the outline and hold, no shake. */
 .pattern-completion.celebrating-structure {
-  padding: 10px 12px;
-  border-radius: 20px;
   outline: 3px solid rgba(185, 126, 6, .85);
   outline-offset: 2px;
   background: rgba(255, 243, 196, .65);

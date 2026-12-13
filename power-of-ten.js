@@ -939,6 +939,8 @@
         done.dataset.kind = completionShown.kind;
         done.dataset.celebrating = completionShown.celebrating
           ? 'true' : 'false';
+        done.dataset.rosetteVisible = completionShown.rosetteVisible
+          ? 'true' : 'false';
         done.dataset.attemptIds = completionShown.attemptIds.join(',');
         var core = completionShown.core;
         if (completionShown.kind === 'invitation') {
@@ -2200,7 +2202,12 @@
       });
       await beatWait(reduced() ? 900 : 1250);
       if (gen !== shelfAnimGen || completionShown !== shown) return;
-      shown.celebrating = false;
+      /* The outline persists through the rosette reveal: the
+       * rosette's space is reserved inside the enclosure from
+       * the start (the plus-wrap occupies its slot while
+       * invisible), so the reward appears INSIDE the outlined
+       * pattern — the outline never disappears first and the
+       * reward never looks like extra space added to it. */
       if (!shown.rosetteVisible) {
         shown.rosetteVisible = true;
         chipOverride = shown.afterTotal;
@@ -2213,6 +2220,7 @@
         await beatWait(reduced() ? 700 : 900);
         if (gen !== shelfAnimGen || completionShown !== shown) return;
       }
+      shown.celebrating = false;
       var tokenRects = {};
       shelf.querySelectorAll('[data-event-id]').forEach(function (el) {
         tokenRects[el.dataset.eventId] = el.getBoundingClientRect();
@@ -2333,10 +2341,31 @@
         : Promise.resolve();
       if (result.completion) {
         setCompletionGate(true);
-        runCompletion(gen, arrival).then(function () {
+        var completionReady = runCompletion(gen, arrival).then(function () {
           gatePresentationDone = true;
           maybeReleaseCompletionGate();
         });
+        /* Collection-induced completion gets the same separate
+         * celebration display: the quest presents the pattern
+         * stage after the shelf beat and hands back its done
+         * promise so the gate holds until stage + seasonal
+         * slot finish, exactly like an arithmetic completion. */
+        if (hooks.onPatternCompletion) {
+          var lc = session.lastCompleted || {};
+          var hold = hooks.onPatternCompletion({
+            ready: completionReady,
+            achievement: { stamp: erasedStamp,
+              completion: { core: result.completion.core.slice(),
+                kind: result.completion.kind } },
+            math: (typeof lc.a === 'number' && typeof lc.b === 'number')
+              ? { a: lc.a, b: lc.b,
+                  op: operation === 'cancellation' ? '-' : '+',
+                  answer: operation === 'cancellation'
+                    ? lc.a - lc.b : lc.a + lc.b }
+              : null
+          });
+          if (hold && hold.then) holdCompletionGate(hold);
+        }
       }
       else runFusionAfterArrival(gen, before.collected,
         after.collected, arrival);

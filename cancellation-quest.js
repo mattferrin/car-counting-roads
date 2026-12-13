@@ -3617,6 +3617,17 @@
         mentalAnswer: profile.mentalAnswer,
         chosenMode: function () { return chosenMode; },
         canStartChoice: function () { return solved && !animating; },
+        /* Collection-induced pattern completion: same separate
+         * celebration display (pattern dances centre-stage)
+         * after the shelf beat; done promise gates continuation. */
+        onPatternCompletion: function (info) {
+          if (!celebration) return null;
+          celebration.present({ kind: 'ordinary', theme: theme,
+            ready: info.ready, priority: true,
+            math: info.math, achievement: info.achievement,
+            personality: 'triumphant' });
+          return celebration.done();
+        },
         startChoice: function (choice) {
           if (animating || !solved) return false;
           chosenMode = choice.mode;

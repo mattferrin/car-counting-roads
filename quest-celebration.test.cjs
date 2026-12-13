@@ -275,30 +275,49 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(700);
     assert.equal(ctx.made.length, totalAfterSeasonal,
       'seasonal music scheduled exactly once');
-    /* Pattern completion: the pattern itself dances — no
-     * competing character stage — seasonal slot still exact-once
-     * after, backdrop dimmed during the dance. */
+    /* Pattern completion: the separate celebration display
+     * returns with the PATTERN ITSELF as the actor — actual
+     * units dance centre-stage with the motif, no character or
+     * prop competing — then the seasonal slot exact-once after
+     * the motif, backdrop dimmed throughout. */
     freqs.length = 0;
-    assert.equal(controller.present({ kind: 'ordinary', theme: 'cars',
+    const pComp = controller.present({ kind: 'ordinary', theme: 'cars',
       ready: Promise.resolve(),
       achievement: { stamp: 'regroup',
-        completion: { core: ['regroup', 'star'], kind: 'generated' } } }),
-      null, 'completion gets no character stage');
-    assert(!d.querySelector('.qc-stage'),
-      'no competing character performance on pattern completion');
+        completion: { core: ['regroup', 'star'], kind: 'invitation' } } });
+    assert(pComp && pComp.pattern, 'completion returns a pattern performance');
+    const pStage = d.querySelector('.qc-stage.qc-pattern-stage');
+    assert(pStage, 'separate celebration display shows on completion');
+    assert(!pStage.querySelector('.qc-actor'),
+      'no competing character actor on pattern completion');
+    assert(!pStage.querySelector('.qc-prop'),
+      'no competing prop backdrop on pattern completion');
+    assert.equal(pStage.querySelectorAll('.qc-pattern-unit').length, 3,
+      'all three actual units dance in the stage');
+    assert.equal(pStage.querySelectorAll('.qc-pattern-ghost').length, 2,
+      'generated example units stay ghosted in the stage');
+    assert.deepEqual(
+      [...pStage.querySelectorAll('.qc-pattern-token')].map(t => t.dataset.stamp),
+      ['regroup', 'star', 'regroup', 'star', 'regroup', 'star', 'pattern'],
+      'stage replays the actual pattern plus the rosette');
     assert(d.body.classList.contains('qc-pattern-dance'),
       'seasonal backdrop dims during the pattern dance');
     let completionDone = false;
     controller.done().then(() => { completionDone = true; });
-    await sleep(600);
-    assert.equal(freqs.length, jingle.filter(Boolean).length,
-      'seasonal music still plays exactly once after the dance');
-    assert(!completionDone,
-      'done() holds until the seasonal music has fully played');
+    await sleep(500);
+    assert(pStage.classList.contains('qc-playing'),
+      'pattern stage dance starts after the shelf beat');
+    const motifCount = freqs.length;
+    assert(motifCount >= 8, 'musical motif plays for the pattern dance');
+    assert(!completionDone, 'done() holds through stage + seasonal');
     await controller.done();
     assert(completionDone, 'done() resolves after the seasonal slot');
+    const seasonalNotes = freqs.slice(motifCount);
+    assert.equal(seasonalNotes.length, jingle.filter(Boolean).length,
+      'seasonal music plays exactly once, after the motif');
+    controller.cancel();
     assert(!d.body.classList.contains('qc-pattern-dance'),
-      'backdrop restored after the dance');
+      'backdrop restored when the celebration clears');
     /* Super: no stage, seasonal slot still guaranteed. */
     controller.cancel();
     const beforeSuper = ctx.made.length;

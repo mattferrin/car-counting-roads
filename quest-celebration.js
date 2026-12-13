@@ -387,7 +387,19 @@
         personality: motif.personality, combo: combo,
         durationMs: motifDurationMs(motif) };
     }
-    return { next: next, recent: recent,
+    /* Motif-only draw for the pattern stage: triumphant/magical
+     * personalities, recent-history exclusion, without consuming
+     * an actor from the bag or the first-delight stunt. */
+    function nextMotif(personalities) {
+      var pool = MOTIFS.filter(function (m) {
+        return !personalities ||
+          personalities.indexOf(m.personality) !== -1;
+      });
+      var motif = pick(pool, recent.motif, function (m) { return m.id; });
+      remember(recent.motif, motif.id, 3);
+      return motif;
+    }
+    return { next: next, nextMotif: nextMotif, recent: recent,
       /* Record an externally-shown composition (theme switch)
        * so the next draw does not immediately repeat it. */
       note: function (composition) {
@@ -789,6 +801,81 @@
     return stage;
   }
 
+  /* The pattern-completion stage: the separate celebration
+   * display where the PATTERN ITSELF is the actor. The actual
+   * completed units dance rhythmically centre-stage with the
+   * musical motif — no character, no prop backdrop competing
+   * (that is what "focus only on the pattern" means; the stage
+   * itself absolutely still happens). Ghost example units stay
+   * ghosted on a generated completion; earned units are solid;
+   * the rosette joins as the final beat. Seasonal particles
+   * ride subdued. Presentation only. */
+  var STAMP_ART_ALL = { star: 'victories/star',
+    regroup: 'victories/regroup', chest: 'victories/chest',
+    hundred: 'victories/hundred', power: 'victories/power',
+    transfer: 'victories/transfer', shell: 'victories/shell',
+    pattern: 'victories/pattern' };
+  function buildPatternStage(doc, achievement, opts) {
+    opts = opts || {};
+    var completion = achievement && achievement.completion;
+    var core = (completion && completion.core) || [];
+    var stage = doc.createElement('div');
+    stage.className = 'qc-stage qc-pattern-stage qc-theme-' +
+      (opts.theme === 'mermaids' ? 'mermaids' : 'cars') +
+      (opts.still ? ' qc-still' : '');
+    stage.dataset.patternStage = 'true';
+    stage.dataset.achievementCore = core.join(',');
+    stage.dataset.completionKind = completion ? completion.kind : '';
+    stage.dataset.motif = opts.motif || '';
+    stage.setAttribute('aria-hidden', 'true');
+    stage.style.setProperty('--qc-dur',
+      (opts.durationMs || 2600) + 'ms');
+    if (opts.accentIcons && opts.accentIcons.length && !opts.still) {
+      var pool = opts.accentIcons.slice();
+      for (var k = pool.length - 1; k > 0; k--) {
+        var j = Math.floor(Math.random() * (k + 1));
+        var tmp = pool[k]; pool[k] = pool[j]; pool[j] = tmp;
+      }
+      for (var i = 0; i < 6; i++) {
+        var flake = doc.createElement('span');
+        flake.className = 'qc-accent-flake qc-accent-subdued';
+        flake.style.left = (8 + i * 16) + '%';
+        flake.style.animationDelay = (i * 0.18) + 's';
+        flake.innerHTML = propHtml(pool[i % pool.length]);
+        stage.appendChild(flake);
+      }
+    }
+    var units = doc.createElement('span');
+    units.className = 'qc-pattern-units';
+    for (var u = 0; u < 3; u++) {
+      var ghost = completion && completion.kind === 'invitation' && u < 2;
+      var unit = doc.createElement('span');
+      unit.className = 'qc-pattern-unit' + (ghost ? ' qc-pattern-ghost' : '');
+      unit.style.animationDelay = (u * 0.45) + 's';
+      core.forEach(function (stamp, idx) {
+        var tok = doc.createElement('span');
+        tok.className = 'qc-pattern-token';
+        tok.dataset.stamp = stamp;
+        tok.style.animationDelay = (u * 0.45 + idx * 0.14) + 's';
+        tok.innerHTML = propHtml(STAMP_ART_ALL[stamp] || STAMP_ART_ALL.star);
+        unit.appendChild(tok);
+      });
+      units.appendChild(unit);
+    }
+    var plus = doc.createElement('span');
+    plus.className = 'qc-pattern-plus';
+    plus.textContent = '+';
+    units.appendChild(plus);
+    var rosette = doc.createElement('span');
+    rosette.className = 'qc-pattern-token qc-pattern-rosette';
+    rosette.dataset.stamp = 'pattern';
+    rosette.style.animationDelay = '1.5s';
+    rosette.innerHTML = propHtml(STAMP_ART_ALL.pattern);
+    units.appendChild(rosette);
+    stage.appendChild(units);
+    return stage;
+  }
+
   /* ---------------- quest controller ----------------
    * One per quest page. The quest reports lifecycle beats and
    * hands over the banner; the controller owns selection,
@@ -1092,33 +1179,80 @@
       lifeGen = opts.lifeGen != null ? opts.lifeGen : null;
       var ready = opts.ready && typeof opts.ready.then === 'function'
         ? opts.ready : Promise.resolve();
-      /* Pattern completion is its own performance: the outlined
-       * completed pattern dances in the shelf, so no randomized
-       * character stage competes against it in the backdrop.
-       * Ordinary wins keep the stage; Super keeps its chest.
-       * Seasonal particles dim during the dance (body class) and
-       * the guaranteed seasonal music still gets its own slot
-       * after the pattern presentation — never over its notes. */
+      /* Pattern completion: first the shelf beat (outlined
+       * pattern shake, rosette inside the outline, collapse,
+       * fusion — opts.ready), THEN the separate celebration
+       * display where the pattern itself dances centre-stage
+       * with the musical motif. No character/prop backdrop
+       * competes; Christmas particles ride subdued and the
+       * guaranteed seasonal music keeps its own slot after the
+       * motif, never overlapping. Suppressing the stage
+       * entirely was an over-correction: "focus only on the
+       * pattern" means the pattern is the actor, not that the
+       * celebration display disappears. */
       if (opts.achievement && opts.achievement.completion) {
+        var pTheme = opts.theme === 'mermaids' ? 'mermaids' : 'cars';
+        lastAchievement = opts.achievement;
+        var pMotif = selector.nextMotif(
+          opts.personality ? [opts.personality]
+            : ['triumphant', 'magical']);
+        var pComp = { motif: pMotif.id,
+          personality: pMotif.personality,
+          durationMs: motifDurationMs(pMotif) };
+        current = { pattern: true, theme: pTheme,
+          motif: pComp.motif, personality: pComp.personality,
+          durationMs: pComp.durationMs,
+          core: opts.achievement.completion.core.slice(),
+          kind: opts.achievement.completion.kind };
+        var pAccent = getSeasonalAccent();
+        var pStill = !!(hooks.reducedMotion && hooks.reducedMotion());
+        stage = buildPatternStage(doc, opts.achievement, {
+          theme: pTheme, still: pStill,
+          accentIcons: pAccent && pAccent.icons,
+          motif: pComp.motif, durationMs: pComp.durationMs
+        });
+        stage.classList.add('qc-waiting');
         echo = buildMathEcho(doc, opts.math);
         if (echo) hooks.banner.appendChild(echo);
+        hooks.banner.appendChild(stage);
         if (doc && doc.body) doc.body.classList.add('qc-pattern-dance');
+        var pStarted = false;
+        var startPattern = function () {
+          if (pStarted || gen !== generation || !stage) return;
+          pStarted = true;
+          var epoch = audioEpoch;
+          runningContext().then(function (ctx) {
+            if (gen !== generation || !stage) return;
+            lifecycle.mark('performance', lifeGen);
+            applyEmphasis(opts.math);
+            stage.classList.remove('qc-waiting');
+            stage.classList.add('qc-playing');
+            if (ctx && epoch === audioEpoch) {
+              audioHandles.push(scheduleMotif(ctx,
+                motifById(pComp.motif), { volume: 0.09 }));
+            }
+            if (!scheduleSeasonal(gen,
+                motifEndMs(motifById(pComp.motif)) + 280)) {
+              finishDoneAfter(gen,
+                motifEndMs(motifById(pComp.motif)));
+            }
+          });
+        };
         Promise.race([ready.catch(function () {}),
           new Promise(function (res) { root.setTimeout(res, 30000); })])
           .then(function () {
-            if (gen !== generation) return null;
+            if (gen !== generation || !stage) return null;
+            stage.classList.remove('qc-waiting');
             return frameComposition(gen, opts.kind);
           })
           .then(function () {
             if (gen !== generation) return;
-            applyEmphasis(opts.math);
-            if (doc && doc.body) {
-              doc.body.classList.remove('qc-pattern-dance');
-            }
-            lifecycle.mark('performance', lifeGen);
-            if (!scheduleSeasonal(gen, 280)) finishDone(gen);
+            /* Backdrop stays dimmed through the stage dance;
+             * clearStage restores it. */
+            startTimer = root.setTimeout(startPattern,
+              pStill ? 60 : 160);
           });
-        return null;
+        return current;
       }
       if (opts.kind === 'super') {
         echo = buildMathEcho(doc, opts.math);
@@ -1213,6 +1347,18 @@
      * reward. The guaranteed seasonal slot survives the switch. */
     function themeChanged(theme) {
       if (!stage || !current) return;
+      if (current.pattern) {
+        /* The pattern stage is theme-neutral truth: keep the
+         * actual units, silence music, preserve seasonal slot. */
+        generation++;
+        var pGen = generation;
+        if (startTimer) { root.clearTimeout(startTimer); startTimer = null; }
+        cancelAudio();
+        stage.classList.add('qc-still');
+        stage.classList.add('qc-playing');
+        if (!seasonalDone && !scheduleSeasonal(pGen, 700)) finishDone(pGen);
+        return;
+      }
       generation++;
       var gen = generation;
       if (startTimer) { root.clearTimeout(startTimer); startTimer = null; }
@@ -1265,6 +1411,7 @@
     scheduleSequence: scheduleSequence,
     seasonalDurationMs: seasonalDurationMs,
     buildStage: buildStage,
+    buildPatternStage: buildPatternStage,
     planFraming: planFraming,
     mathEchoModel: mathEchoModel,
     buildMathEcho: buildMathEcho,

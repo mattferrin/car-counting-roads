@@ -1535,6 +1535,16 @@ function startSession(pattern, wins) {
         'banked + two real wins + one bonus, never seven');
       assert(shelf(game).querySelector('.pattern-fork').hidden,
         'no fork during completion');
+      await waitFor(() => game.d.querySelector(
+        '.qc-stage.qc-pattern-stage.qc-playing'),
+        'separate celebration display: pattern dances centre-stage');
+      const stage = game.d.querySelector('.qc-pattern-stage');
+      assert(!stage.querySelector('.qc-actor'),
+        'no competing character on completion stage');
+      assert.equal(stage.querySelectorAll('.qc-pattern-ghost').length, 2,
+        'stage keeps example units ghosted');
+      assert.equal(stage.querySelectorAll('.qc-pattern-unit').length, 3,
+        'stage dances all three actual units');
     } finally { game.close(); }
   }
   {
@@ -1571,6 +1581,18 @@ function startSession(pattern, wins) {
         'structure celebration precedes collapse/transfer');
       assert(!celebrating.classList.contains('transfer'),
         'no transfer during the structure celebration');
+      assert(celebrating.querySelector('.pattern-plus-wrap'),
+        'rosette space reserved inside the outline from the start');
+      await waitFor(() => {
+        const el = shelf(game).querySelector('.pattern-completion');
+        return el && el.dataset.rosetteVisible === 'true';
+      }, 'rosette reveals');
+      const outlined = shelf(game).querySelector('.pattern-completion');
+      assert(outlined.classList.contains('celebrating-structure'),
+        'outline persists through the rosette reveal');
+      assert(outlined.querySelector(
+        '.pattern-plus-wrap.revealed .pattern-bonus-token'),
+        'rosette revealed inside the outlined enclosure');
       const fusionSeen = recordFusion(game);
       await waitFor(() => shelf(game).querySelector(
         '.pattern-fusion[data-size="5"]'),

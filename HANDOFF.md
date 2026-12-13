@@ -1,5 +1,32 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Completion stage: pattern is the actor (2026-12-13, TEST ONLY)
+
+Matt's playtest corrections: (1) the completion outline seemed
+to outline where the reward goes, then vanished before the
+rosette appeared in added space — the outline now persists
+through the rosette reveal, whose slot is reserved inside the
+enclosure from the first completion frame (enclosure padding
+reserved too, no layout jump); (2) suppressing the celebration
+stage on pattern completion was an over-correction of "focus
+only on the pattern" — the separate celebration display is
+back, with the PATTERN ITSELF as the actor: actual completed
+units (ghost examples still ghosted) dance rhythmically
+centre-stage with a triumphant/magical motif and the rosette
+as final beat, no character/prop backdrop, Christmas particles
+subdued, guaranteed seasonal music in its own slot after the
+motif. Sequence: shelf outline/shake/notes -> rosette inside
+outline -> collapse/transfer/fusion -> stage pattern dance ->
+seasonal slot -> continuation (completion gate preserved).
+Collection-induced completions present the same stage via the
+quests' `onPatternCompletion` hook. Ordinary wins: the earned
+stamp keeps joining the animation but in its own left medallion
+zone; actor/prop shift right and wide-travel dances use
+contained variants — measured zero stamp/actor/prop overlap
+across all 229 compositions at 390px. Stage-bottom Christmas
+icons raised (fall 84px -> 72px) so each is recognizable,
+still slightly tucked.
+
 ## Child-perspective continuation grammar (2026-12-13, TEST ONLY)
 
 Matt's playtest: Power lesson completed (28+3=31), banner showed
