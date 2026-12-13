@@ -81,7 +81,7 @@
    * close-number gate for addition — transfer IS the addition
    * strategy on every problem shape. */
   var STRATEGIC_ENABLED = true;
-  var powerTen, powerFollowUp, powerChallenge, forcedPowerProblem;
+  var powerTen, powerFollowUp, powerChallenge, powerConverted, forcedPowerProblem;
   var strategicMode = false; // decided once per problem in newProblem, never flips mid-problem
   var originalS = 0; // source value at problem start — the denominator for value-remaining prediction
   var strategicOffers = []; // current offered moves, derived from the current state
@@ -2048,6 +2048,12 @@
     // not form one. Equivalent to the old post-landing check, with
     // nextState in place of the post-increment state.
     var regroup = amount % 10 !== 0 && nextState[dstSide] % 10 === 0 && nextState[dstSide] > 0;
+    // Transfer echo: the frame fades once the child makes the
+    // bridging move themselves (crossing the ten, not just any move).
+    if (powerFollowUp && powerTen && !powerAmount) {
+      powerTen.noteMove(amount < 10 && prevState[dstSide] % 10 > 0 &&
+        prevState[dstSide] % 10 + amount >= 10);
+    }
     // Hierarchical boundary landings, same definitions as sayCounts
     // (which captions them): a ones move landing on a five completes
     // a half-ten; a tens move landing the tens component on a
@@ -2359,11 +2365,6 @@
       // the move-start check.
       ensureCaptionClear();
     }
-    if (!auto) completePowerOfTen();
-  }
-
-  function completePowerOfTen() {
-    if (powerTen && solved && phase === 'complete') powerTen.completeProblem(solution);
   }
 
   /* ---------- celebration ---------- */
@@ -2431,9 +2432,16 @@
       // The spoken answer alone never names zero ones on a round ten.
       if (answer !== 0 && answer % 10 === 0) zeroOnesVoice = speakLine(E.tensAndZeroOnes(answer) + '.', 'girl');
     }
-    var adventure = !powerQuiet && powerTen && powerTen.queueReward(solution, powerFollowUp);
-    if (adventure && zeroOnesVoice) await zeroOnesVoice;
-    if (!adventure) {
+    /* Victory collection + in-flow Power: record this win exactly
+     * once (token, cadence, gold banner button if Power is due).
+     * No modal and no chest bait between the child and the next
+     * win — the banner button itself becomes the Power Mystery. */
+    var winKind = (powerQuiet || powerChallenge) ? 'power'
+      : powerFollowUp ? 'transfer'
+      : (prediction && prediction.super) ? 'super'
+      : powerConverted ? 'converted' : 'ordinary';
+    var win = powerTen ? powerTen.recordWin(solution, winKind) : null;
+    {
       cheerSound();
       // The earliest guesses get a second ordinary cheer. The chest has
       // its own sound and leaves the earlier prediction reward intact.
@@ -2466,6 +2474,9 @@
       normalMysteryBtn.disabled = !superChosen || !canSwitch;
       normalMysteryBtn.classList.toggle('show', superChosen && canSwitch);
       if (superChosen) normalMysteryBtn.textContent = '👀 See the ' + THEMES[theme].things;
+    }
+    if (win && powerTen) {
+      powerTen.presentWin(win, (prediction && prediction.super) ? superChestEl : eqQ);
     }
     // The banner just pushed the content down — the answer caption may
     // have slid behind the footer on a tall problem. (The zero-move
@@ -2790,7 +2801,6 @@
     } finally {
       if (solution === winningProblem) evaluatingGuess = false;
     }
-    if (solution === winningProblem) completePowerOfTen();
   }
 
   function onWrongGuess(value) {
@@ -3168,6 +3178,8 @@
     if (powerTen) powerTen.clear();
     powerFollowUp = !!(opts && opts.powerFollowUp);
     powerChallenge = !!(opts && opts.powerChallenge);
+    powerConverted = false;
+    if (powerFollowUp && powerTen) powerTen.beginTransfer();
     if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     // A new problem is a clean slate for Super Mystery too.
     superMode = false;
@@ -3243,7 +3255,7 @@
       // e.g. 47 + 0: nothing to move; the answer is already there.
       solved = true;
       setPhase('celebrating');
-      celebrate().finally(function () { setPhase('complete'); }).then(completePowerOfTen);
+      celebrate().finally(function () { setPhase('complete'); });
       return;
     }
     setIntroCaption();
@@ -3271,8 +3283,26 @@
   }
 
   function finishPowerOfTen() {
-    var next = PowerOfTen.freshProblem('addition', solution, profileName !== 'aliya' && level !== 'easy');
+    var spec = (powerTen && powerTen.lastPowerSpec()) || PowerOfTen.plan('addition', solution.a, solution.b);
+    var next = PowerOfTen.transferProblem('addition', spec, profileName !== 'aliya' && level !== 'easy');
     newProblem(next.a, next.b, { powerFollowUp: true });
+  }
+
+  /* Exit mid-Power: same numbers, ordinary mystery. The panel and
+   * questions dissolve; ordinary choices, need cues, prediction
+   * and captions return, and the win stamps regrouping. */
+  function convertPowerExit() {
+    if (animating || !powerTen || !powerTen.convertExit()) return;
+    powerChallenge = false;
+    powerConverted = true;
+    chosenMode = 'normal';
+    if (modePickerEl) modePickerEl.hidden = true;
+    renderEquation();
+    refreshChoices();
+    layoutPools(false);
+    setIntroCaption();
+    updateChoiceState();
+    updatePredictionControl();
   }
 
   /* Need first, identity throughout: stage 0 shows the empty
@@ -3425,11 +3455,11 @@
     if (window.PowerOfTen && window.QuestProfiles && choiceRowEl && superChestEl) {
       var scope = QuestProfiles.storageKeyFor(location.pathname) + ':' + profileName;
       powerTen = PowerOfTen.create(choiceRowEl, 'addition', {
-        chest: superChestEl,
-        reward: function () { openTreasureChest(); treasureSound(); },
-        start: startPowerOfTen,
+        gentle: profileName === 'aliya',
+        sessionKey: 'counting-worlds:' + scope,
+        ordinaryInstead: function () { if (!animating && solved) newRandomProblem(); },
+        exit: convertPowerExit,
         reducedMotion: reducedMotion,
-        exit: function () { if (!animating) newRandomProblem(); },
         move: async function (button, amount) {
           var priorStep = stepIndex;
           await onChoice(button, { powerAmount: amount });
@@ -3512,6 +3542,7 @@
     newMysteryBtn.addEventListener('click', function () {
       if (animating || !solved) return;
       if (powerChallenge) finishPowerOfTen();
+      else if (powerTen && powerTen.powerPending()) startPowerOfTen();
       else newRandomProblem();
     });
     if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () { if (!animating && solved) startSuperMystery(); });

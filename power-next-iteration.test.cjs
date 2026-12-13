@@ -1,0 +1,258 @@
+'use strict';
+/* Next iteration: in-flow Power cadence, transfer selection,
+ * victory collection counting, session definition, identity. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const { JSDOM } = require('jsdom');
+
+// ---- pure module, loaded against a stub window ----
+const sandbox = { window: { location: { pathname: '/test/', search: '' },
+  addEventListener() {}, sessionStorage: { getItem: () => null, setItem() {} } },
+  console, URLSearchParams, setTimeout, Promise };
+sandbox.window.window = sandbox.window;
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync('power-of-ten.js', 'utf8'), sandbox);
+const P = sandbox.window.PowerOfTen;
+assert(P, 'PowerOfTen exported');
+
+function lcg(seed) {
+  let state = seed >>> 0;
+  return () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
+}
+
+// ---- cadence bounds ----
+{
+  const rand = lcg(42);
+  let s = P.freshSession(false);
+  s = P.cadenceWin(s, 'ordinary', false, rand);
+  assert.equal(s.pending, false, 'no Power after 1 win');
+  s = P.cadenceWin(s, 'ordinary', false, rand);
+  assert.equal(s.pending, true, 'first Power after 2 ordinary wins');
+  P.cadenceStart(s);
+  assert.equal(s.powerCount, 1);
+  s = P.cadenceWin(s, 'power', false, rand);
+  assert.equal(s.pending, false, 'never back-to-back');
+  assert(s.interval >= 5 && s.interval <= 7, 'interval 6±1: ' + s.interval);
+  s = P.cadenceWin(s, 'transfer', false, rand);
+  assert.equal(s.pending, false, 'transfer never offers Power');
+  // >= 2 ordinary after transfer before any offer.
+  s.dueIn = 1;
+  s = P.cadenceWin(s, 'ordinary', false, rand);
+  assert.equal(s.pending, false, 'one ordinary after transfer is not enough');
+  s = P.cadenceWin(s, 'ordinary', false, rand);
+  assert.equal(s.pending, true, 'offer returns after 2 ordinary post-transfer');
+  // Decline doubles.
+  const before = s.interval;
+  P.cadenceDecline(s);
+  assert.equal(s.pending, false);
+  assert.equal(s.dueIn, before * 2, 'decline doubles interval');
+  assert.equal(s.powerCount, 1, 'decline does not spend a Power');
+  // Max 2 per session.
+  let m = P.freshSession(false);
+  for (let round = 0; round < 2; round++) {
+    m.dueIn = 1; m.sincePower = 99;
+    m = P.cadenceWin(m, 'ordinary', false, rand);
+    assert.equal(m.pending, true);
+    P.cadenceStart(m);
+    m = P.cadenceWin(m, 'power', false, rand);
+    m = P.cadenceWin(m, 'transfer', false, rand);
+  }
+  m.dueIn = 1; m.sincePower = 99;
+  m = P.cadenceWin(m, 'ordinary', false, rand);
+  assert.equal(m.pending, false, 'max 2 Powers per session');
+  assert.equal(m.powerCount, 2);
+  // Gentle (Aliya): first after 4, interval 10±2.
+  let g = P.freshSession(true);
+  for (let i = 1; i <= 4; i++) {
+    g = P.cadenceWin(g, 'ordinary', true, rand);
+    assert.equal(g.pending, i === 4, 'gentle first Power after 4 wins');
+  }
+  P.cadenceStart(g);
+  g = P.cadenceWin(g, 'power', true, rand);
+  assert(g.interval >= 8 && g.interval <= 12, 'gentle interval 10±2: ' + g.interval);
+  // Interval distribution stays in bounds over many draws.
+  for (let i = 0; i < 500; i++) {
+    let t = P.freshSession(false);
+    t = P.cadenceWin(t, 'power', false, rand);
+    assert(t.interval >= 5 && t.interval <= 7);
+  }
+}
+
+// ---- transfer selection: same need, different remainder/decade ----
+for (const op of ['addition', 'cancellation']) {
+  const rand = lcg(op === 'addition' ? 7 : 11);
+  for (let base = 2; base <= 49; base++) {
+    for (let operand = 2; operand <= 9; operand++) {
+      const spec = P.plan(op, base, operand);
+      if (!spec) continue;
+      for (let draw = 0; draw < 6; draw++) {
+        const next = P.transferProblem(op, spec, true, rand);
+        const nextSpec = P.plan(op, next.a, next.b);
+        assert(nextSpec, 'transfer is a crossing problem');
+        assert.equal(nextSpec.distance, spec.distance, 'same need');
+        // Need 8 forces operand 9 / remainder 1: different remainder
+        // is impossible there, different decade still holds.
+        if (spec.distance < 8) assert.notEqual(nextSpec.remainder, spec.remainder,
+          `different remainder ${op} ${base},${operand} -> ${next.a},${next.b}`);
+        assert.notEqual(nextSpec.anchor, spec.anchor,
+          `different decade ${op} ${base},${operand} -> ${next.a},${next.b}`);
+      }
+      // Gentle Power itself is first-ten, so only those specs occur.
+      if (spec.base >= (op === 'addition' ? 10 : 20)) continue;
+      const gentleNext = P.transferProblem(op, spec, false, rand);
+      const gentleSpec = P.plan(op, gentleNext.a, gentleNext.b);
+      assert(Math.abs(gentleSpec.distance - spec.distance) <= 1,
+        'gentle transfer same need, or nearest when none exists');
+      assert(gentleSpec.base < (op === 'addition' ? 10 : 20), 'gentle transfer first ten only');
+    }
+  }
+  // The worked example shape: 27+8 need 3 remainder 5 -> need 3, other remainder/decade.
+  if (op === 'addition') {
+    const spec = P.plan(op, 27, 8);
+    const next = P.plan(op, ...Object.values(P.transferProblem(op, spec, true, lcg(3))));
+    assert.equal(next.distance, 3);
+    assert.notEqual(next.remainder, 5);
+    assert.notEqual(next.anchor, 30);
+  }
+}
+
+// ---- Power numbers: ~60% first ten, smaller operands ----
+{
+  const rand = lcg(99);
+  let first = 0, operandSum = 0;
+  const draws = 3000;
+  for (let i = 0; i < draws; i++) {
+    const p = P.freshProblem('addition', { a: 34, b: 4 }, true, rand);
+    const spec = P.plan('addition', p.a, p.b);
+    assert(spec);
+    if (spec.base < 10) first++;
+    operandSum += spec.operand;
+  }
+  const share = first / draws;
+  assert(share > 0.54 && share < 0.66, 'first-ten share ~60%: ' + share);
+  assert(operandSum / draws < 5.6, 'small operands weighted: ' + operandSum / draws);
+}
+
+// ---- stamps + denominations counting integrity ----
+{
+  assert.equal(P.stampFor('addition', 34, 4, 'ordinary'), 'star');
+  assert.equal(P.stampFor('addition', 27, 8, 'ordinary'), 'regroup');
+  assert.equal(P.stampFor('addition', 96, 7, 'ordinary'), 'hundred');
+  assert.equal(P.stampFor('cancellation', 103, 7, 'ordinary'), 'hundred');
+  assert.equal(P.stampFor('addition', 27, 8, 'power'), 'power');
+  assert.equal(P.stampFor('addition', 37, 6, 'transfer'), 'transfer');
+  assert.equal(P.stampFor('addition', 34, 4, 'super'), 'chest');
+  assert.equal(P.stampFor('addition', 27, 8, 'converted'), 'regroup');
+  for (let total = 0; total <= 250; total++) {
+    const d = P.denominations(total);
+    assert.equal(d.hundreds * 100 + d.tens * 10 + d.ones, total, 'denominations sum to total');
+    assert(d.ones < 10 && d.tens < 10);
+  }
+  assert.deepEqual({ ...P.denominations(10) }, { hundreds: 0, tens: 1, ones: 0, total: 10 });
+  assert.deepEqual({ ...P.denominations(100) }, { hundreds: 1, tens: 0, ones: 0, total: 100 });
+}
+
+// ---- identity + no-modal source contracts ----
+{
+  const css = fs.readFileSync('power-of-ten.css', 'utf8');
+  const js = fs.readFileSync('power-of-ten.js', 'utf8');
+  assert(!js.includes("createElement('dialog')"), 'invitation dialog abolished');
+  assert(css.includes('body.power-identity-power .quantities'), 'Power frame');
+  assert(css.includes('body.power-identity-transfer .quantities'), 'transfer echo frame');
+  assert(css.includes('power-echo-faded'), 'echo fades after bridging move');
+  assert(css.includes('.new-mystery.power-next'), 'gold Power Mystery button');
+  assert(js.includes('sessionStorage'), 'session-based state');
+  for (const quest of ['addition-quest.js', 'cancellation-quest.js']) {
+    const src = fs.readFileSync(quest, 'utf8');
+    assert(src.includes('powerPending()'), quest + ' starts Power in-flow');
+    assert(src.includes('convertPowerExit'), quest + ' exit converts');
+    assert(src.includes('recordWin(solution, winKind)'), quest + ' records one token per win');
+    assert(src.includes('transferProblem('), quest + ' same-need transfer');
+  }
+}
+
+// ---- DOM: seed bundle at 10 and 100, session reset, token once ----
+function boot(extra) {
+  const dom = new JSDOM(fs.readFileSync('addition-quest.html', 'utf8'), {
+    url: 'https://example.org/test/?a=34&b=4&theme=cars&powerReward=0' + extra,
+    runScripts: 'outside-only', pretendToBeVisual: true
+  });
+  const w = dom.window, d = w.document;
+  Object.defineProperty(d, 'readyState', { value: 'complete' });
+  w.matchMedia = () => ({ matches: true });
+  const timer = w.setTimeout.bind(w);
+  w.setTimeout = (fn, ms, ...args) => timer(fn, Math.min(ms, 25), ...args);
+  w.SpeechSynthesisUtterance = function () {};
+  w.speechSynthesis = { getVoices: () => [], cancel() {},
+    speak: u => queueMicrotask(() => u.onend && u.onend()) };
+  w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
+  for (const script of d.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
+  }
+  return { dom, w, d, close: () => dom.window.close() };
+}
+async function waitFor(predicate) {
+  for (let i = 0; i < 300; i++) {
+    if (predicate()) return;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  assert.fail('did not reach expected state');
+}
+async function guess38(game) {
+  const { d } = game;
+  await waitFor(() => d.querySelector('#eq-q').getAttribute('aria-disabled') === 'false');
+  d.querySelector('#eq-q').click();
+  for (const digit of '38') d.querySelector(`.keypad-key[data-digit="${digit}"]`).click();
+  d.querySelector('.keypad-key[data-digit="ok"]').click();
+  await waitFor(() => d.body.dataset.phase === 'complete');
+}
+
+(async () => {
+  // New session starts at zero.
+  {
+    const game = boot('');
+    try {
+      assert.equal(game.d.querySelector('.victory-shelf').dataset.total, '0');
+      assert.equal(game.d.querySelector('.victory-chip').hidden, true);
+      await guess38(game);
+      const shelf = game.d.querySelector('.victory-shelf');
+      assert.equal(shelf.dataset.total, '1', 'one token for the win, exactly once');
+      assert.equal(shelf.querySelectorAll('.victory-token').length, 1);
+      const session = JSON.parse(game.w.sessionStorage
+        .getItem('counting-worlds:quest-profile:/test/:default'));
+      assert.equal(session.collection.length, 1);
+      assert.equal(session.wins, 1);
+    } finally { game.close(); }
+  }
+  // Seed 9 -> win bundles the row of ten into a ten-bar, fresh row.
+  {
+    const game = boot('&victories=9');
+    try {
+      assert.equal(game.d.querySelector('.victory-shelf').dataset.total, '9');
+      await guess38(game);
+      const shelf = game.d.querySelector('.victory-shelf');
+      await waitFor(() => shelf.querySelector('.victory-ten-bar'));
+      assert.equal(shelf.dataset.total, '10');
+      assert.equal(shelf.dataset.tens, '1');
+      assert.equal(shelf.dataset.ones, '0');
+      assert.equal(shelf.querySelectorAll('.victory-bay').length, 10, 'fresh row of bays');
+      assert(!game.d.querySelector('#new-mystery').disabled, 'button tappable through bundle');
+    } finally { game.close(); }
+  }
+  // Seed 99 -> win makes a hundred bundle (unit logic, live DOM).
+  {
+    const game = boot('&victories=99');
+    try {
+      await guess38(game);
+      const shelf = game.d.querySelector('.victory-shelf');
+      await waitFor(() => shelf.querySelector('.victory-hundred'));
+      assert.equal(shelf.dataset.total, '100');
+      assert.equal(shelf.dataset.hundreds, '1');
+      assert.equal(shelf.dataset.tens, '0');
+      assert.equal(shelf.dataset.ones, '0');
+    } finally { game.close(); }
+  }
+  console.log('power next-iteration: cadence, transfer, stamps, denominations, bundle, session passed');
+})().catch(error => { console.error(error); process.exit(1); });

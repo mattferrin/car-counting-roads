@@ -23,8 +23,10 @@
   }
 
   // The test URL controls only the reward draw. A qualifying win is still required.
-  var testReward = /\/test\//.test(root.location.pathname) &&
-    new URLSearchParams(root.location.search).get('powerReward');
+  var testParams = /\/test\//.test(root.location.pathname)
+    ? new URLSearchParams(root.location.search) : null;
+  var testReward = testParams && testParams.get('powerReward');
+  var testVictories = testParams && testParams.get('victories');
 
   function hasRegrouping(operation, a, b) {
     while (a || b) {
@@ -68,11 +70,14 @@
     return { a: minimum, b: minimum };
   }
 
-  /* Half the adventures cross the first ten, half a later ten
-   * (tens digit 1–4), so the move generalises instead of reading
-   * as a 7 + 5 trick. Callers pass allowNextTen=false for the
-   * youngest profile, which stays on the first ten. */
-  function freshProblem(operation, previous, allowNextTen) {
+  /* Power numbers run slightly easier than ordinary regrouping:
+   * about 60% cross the first ten, 40% a later ten, and within a
+   * tier smaller operands are weighted up, so the adventure feels
+   * like a win with a new idea inside it, not a harder problem.
+   * Callers pass allowNextTen=false for the youngest profile,
+   * which stays on the first ten. */
+  function freshProblem(operation, previous, allowNextTen, rand) {
+    var r = rand || Math.random;
     var add = operation === 'addition';
     var prevBase = add ? Math.max(previous.a, previous.b) : previous.a;
     var prevOperand = add ? Math.min(previous.a, previous.b) : previous.b;
@@ -84,10 +89,151 @@
         tiers[base < (add ? 10 : 20) ? 0 : 1].push({ a: base, b: operand });
       }
     }
-    var candidates = allowNextTen === false || !tiers[1].length || Math.random() < 0.5
+    var candidates = allowNextTen === false || !tiers[1].length || r() < 0.6
       ? tiers[0] : tiers[1];
-    var problem = candidates[Math.floor(Math.random() * candidates.length)];
-    return add && Math.random() < 0.5 ? { a: problem.b, b: problem.a } : problem;
+    var totalWeight = 0;
+    candidates.forEach(function (c) { totalWeight += 10 - c.b; });
+    var draw = r() * totalWeight, problem = candidates[candidates.length - 1];
+    for (var i = 0; i < candidates.length; i++) {
+      draw -= 10 - candidates[i].b;
+      if (draw <= 0) { problem = candidates[i]; break; }
+    }
+    return add && r() < 0.5 ? { a: problem.b, b: problem.a } : problem;
+  }
+
+  /* The transfer problem: the SAME need (distance to the ten) as
+   * the Power problem just finished, but a different remainder and,
+   * where possible, a different decade — 27 + 8 (need 3, left 5)
+   * is followed by e.g. 37 + 6 (need 3, left 3) — so the child
+   * reuses the move, not the memorised answer. Relaxation order:
+   * different decade first, then any different remainder, then any
+   * same-need problem. First-ten-only profiles keep anchor 10/20. */
+  function transferProblem(operation, spec, allowNextTen, rand) {
+    var r = rand || Math.random;
+    var add = operation === 'addition';
+    var best = [], anyRemainder = [], any = [];
+    for (var base = 2; base <= 49; base++) {
+      for (var operand = 2; operand <= 9; operand++) {
+        var candidate = plan(operation, base, operand);
+        if (!candidate || candidate.distance !== spec.distance) continue;
+        if (candidate.base === spec.base && candidate.operand === spec.operand) continue;
+        if (allowNextTen === false && base >= (add ? 10 : 20)) continue;
+        any.push(candidate);
+        if (candidate.remainder === spec.remainder) continue;
+        anyRemainder.push(candidate);
+        if (candidate.anchor !== spec.anchor) best.push(candidate);
+      }
+    }
+    var pool = best.length ? best : anyRemainder.length ? anyRemainder : any;
+    if (!pool.length) {
+      /* No same-need alternative exists (gentle first-ten, need 8:
+       * only 2 + 9). Nearest need, different remainder preferred,
+       * beats repeating the identical problem. */
+      var nearest = [];
+      for (var nb = 2; nb <= 49; nb++) {
+        for (var no = 2; no <= 9; no++) {
+          var near = plan(operation, nb, no);
+          if (!near) continue;
+          if (allowNextTen === false && nb >= (add ? 10 : 20)) continue;
+          if (near.base === spec.base && near.operand === spec.operand) continue;
+          nearest.push(near);
+        }
+      }
+      nearest.sort(function (x, y) {
+        return Math.abs(x.distance - spec.distance) - Math.abs(y.distance - spec.distance) ||
+          (x.remainder === spec.remainder) - (y.remainder === spec.remainder);
+      });
+      pool = nearest.slice(0, 4);
+    }
+    var picked = pool[Math.floor(r() * pool.length)];
+    return add && r() < 0.5 ? { a: picked.operand, b: picked.base } : { a: picked.base, b: picked.operand };
+  }
+
+  /* Victory-token stamps. One token per completed problem, same
+   * size for every kind; only the stamp differs. Priority: the
+   * treasure chest and the Power/transfer bolts name how the win
+   * happened, then hundred-crossing, then regrouping, then plain. */
+  function stampFor(operation, a, b, kind) {
+    if (kind === 'super') return 'chest';
+    if (kind === 'power') return 'power';
+    if (kind === 'transfer') return 'transfer';
+    if (kind === 'converted') return 'regroup';
+    var crossesHundred = operation === 'addition'
+      ? Math.floor(Math.max(a, b) / 100) < Math.floor((a + b) / 100)
+      : a >= 100 && a - b < 100;
+    if (crossesHundred) return 'hundred';
+    if (hasOnesRegrouping(operation, a, b)) return 'regroup';
+    return 'star';
+  }
+
+  /* Collection denominations: rows of ten bundle into a ten-bar,
+   * ten bars into a hundred bundle. The parts always sum to the
+   * total — that is the counting integrity the shelf teaches. */
+  function denominations(total) {
+    total = Math.max(0, Math.floor(total) || 0);
+    return { hundreds: Math.floor(total / 100),
+      tens: Math.floor((total % 100) / 10), ones: total % 10, total: total };
+  }
+
+  /* Power cadence, as a pure state machine over session state.
+   * First Power is offered on the banner after >= 2 ordinary wins
+   * (4 for the gentle profile); after a Power, the next is offered
+   * 6±1 wins later (10±2 gentle) — the transfer win counts in that
+   * span, and the guard below also enforces >= 2 ordinary wins
+   * after the transfer and never back-to-back. At most 2 Powers
+   * start per session. Declining (ordinary instead) or exiting
+   * mid-Power doubles the interval. */
+  function cadenceConfig(gentle) {
+    return gentle
+      ? { firstDue: 4, intervalBase: 10, intervalSpread: 2, maxPower: 2 }
+      : { firstDue: 2, intervalBase: 6, intervalSpread: 1, maxPower: 2 };
+  }
+  function freshSession(gentle) {
+    var config = cadenceConfig(gentle);
+    return { wins: 0, powerCount: 0, dueIn: config.firstDue,
+      interval: config.intervalBase, pending: false, sincePower: 99,
+      collection: [] };
+  }
+  function nextInterval(gentle, rand) {
+    var config = cadenceConfig(gentle);
+    var r = rand || Math.random;
+    return config.intervalBase +
+      Math.floor(r() * (config.intervalSpread * 2 + 1)) - config.intervalSpread;
+  }
+  /* Record one completed problem. kind: 'ordinary' | 'power' |
+   * 'transfer' | 'super' | 'converted'. Mutates and returns state;
+   * state.pending says the NEXT problem (this banner's button) is
+   * a Power Mystery. force: test-only override (true/false/null). */
+  function cadenceWin(state, kind, gentle, rand, force) {
+    var config = cadenceConfig(gentle);
+    state.wins++;
+    state.pending = false;
+    if (kind === 'power') {
+      state.sincePower = 0;
+      state.interval = nextInterval(gentle, rand);
+      state.dueIn = state.interval;
+    } else {
+      state.sincePower++;
+      state.dueIn--;
+      if (state.dueIn <= 0 && state.powerCount < config.maxPower &&
+          (state.powerCount === 0 || state.sincePower >= 3)) {
+        state.pending = true;
+      }
+    }
+    if (force === true && kind !== 'power' && kind !== 'transfer') state.pending = true;
+    if (force === false) state.pending = false;
+    return state;
+  }
+  function cadenceDecline(state) {
+    state.pending = false;
+    state.interval = Math.min(24, state.interval * 2);
+    state.dueIn = state.interval;
+    return state;
+  }
+  function cadenceStart(state) {
+    state.pending = false;
+    state.powerCount++;
+    return state;
   }
 
   function hasOnesRegrouping(operation, a, b) {
@@ -130,39 +276,178 @@
     doc.body.appendChild(overlay);
     var svg = overlay.querySelector('svg');
 
-    var invitation = doc.createElement('dialog');
-    invitation.className = 'power-ten-invitation';
-    invitation.setAttribute('aria-label', 'Power of Ten adventure');
-    invitation.innerHTML = '<button type="button" data-power-dismiss aria-label="Dismiss adventure">\u00d7</button>' +
-      '<button type="button" data-power-play><span aria-hidden="true">\u25b6</span>\u26a1 Power of Ten</button>';
-    doc.body.appendChild(invitation);
-    var play = invitation.querySelector('[data-power-play]');
-    var chestParent = hooks.chest.parentNode;
+    /* ---- session state: cadence + victory collection ----
+     * One session = one browser tab session (sessionStorage): it
+     * survives reloads and switching between the addition and
+     * subtraction quests in the same tab, is shared across both
+     * quests per profile, and starts at zero in a new tab/browser
+     * session. The quests pass hooks.sessionKey (environment +
+     * profile); the storageKey argument still scopes the older
+     * per-quest observations. */
+    var gentle = !!hooks.gentle;
+    var sessionKey = hooks.sessionKey || (storageKey + ':session');
+    var session = freshSession(gentle);
+    try {
+      var storedSession = JSON.parse(root.sessionStorage.getItem(sessionKey));
+      if (storedSession && Array.isArray(storedSession.collection) &&
+          Number.isInteger(storedSession.wins)) {
+        session = Object.assign(freshSession(gentle), storedSession);
+      }
+    } catch (e) {}
+    if (testVictories !== null && testVictories !== undefined && testVictories !== '') {
+      var seed = Math.max(0, Math.min(999, Math.floor(Number(testVictories)) || 0));
+      session.collection = [];
+      for (var seedIndex = 0; seedIndex < seed; seedIndex++) {
+        session.collection.push(gentle ? 'shell' : 'star');
+      }
+      session.wins = Math.max(session.wins, seed);
+    }
+    function saveSession() {
+      try { root.sessionStorage.setItem(sessionKey, JSON.stringify(session)); } catch (e) {}
+    }
+    saveSession();
 
-    function closeInvitation() {
-      if (!invitation.open) return;
-      if (invitation.close) invitation.close();
-      else invitation.removeAttribute('open');
-      chestParent.appendChild(hooks.chest);
-      doc.querySelectorAll('.chest-burst, .stars').forEach(function (burst) { burst.remove(); });
+    /* ---- banner furniture: victory shelf, ordinary-instead,
+     * header count chip, identity badge. All injected here so both
+     * quests share one implementation; the shelf lives inside the
+     * celebration banner (hidden while solving), the chip is the
+     * only trace during a problem. ---- */
+    var banner = doc.querySelector('#celebrate-banner');
+    var bannerButton = doc.querySelector('#new-mystery');
+    var shelf = doc.createElement('div');
+    shelf.className = 'victory-shelf';
+    shelf.setAttribute('aria-label', 'Victory collection');
+    var ordinaryInstead = doc.createElement('button');
+    ordinaryInstead.type = 'button';
+    ordinaryInstead.className = 'power-ordinary-instead';
+    ordinaryInstead.textContent = 'ordinary mystery instead';
+    ordinaryInstead.hidden = true;
+    if (banner && bannerButton) {
+      bannerButton.before(shelf);
+      bannerButton.after(ordinaryInstead);
+    }
+    var chip = doc.createElement('span');
+    chip.className = 'victory-chip';
+    var eqbar = doc.querySelector('.eqbar');
+    if (eqbar) eqbar.appendChild(chip);
+    var identityBadge = doc.createElement('span');
+    identityBadge.className = 'power-identity-badge';
+    identityBadge.setAttribute('aria-hidden', 'true');
+    identityBadge.textContent = '\u26a1';
+    identityBadge.hidden = true;
+    doc.body.appendChild(identityBadge);
+    var microWin = doc.createElement('span');
+    microWin.className = 'power-ten-micro-win';
+    microWin.setAttribute('aria-hidden', 'true');
+    microWin.textContent = '\u2605\u2713';
+    microWin.hidden = true;
+    panel.querySelector('.power-ten-title').appendChild(microWin);
+
+    var STAMP_GLYPHS = { star: '\u2605', regroup: '10', hundred: '100',
+      power: '\u26a1', transfer: '\u26a1', chest: '\ud83e\uddf0', shell: '\ud83d\udc1a' };
+    function tokenEl(stamp, extraClass) {
+      var token = doc.createElement('span');
+      token.className = 'victory-token stamp-' + stamp + (extraClass ? ' ' + extraClass : '');
+      token.dataset.stamp = stamp;
+      token.textContent = gentle ? STAMP_GLYPHS.shell : (STAMP_GLYPHS[stamp] || STAMP_GLYPHS.star);
+      return token;
+    }
+    function renderShelf(bundling) {
+      var parts = denominations(session.collection.length);
+      shelf.replaceChildren();
+      shelf.dataset.total = parts.total;
+      shelf.dataset.hundreds = parts.hundreds;
+      shelf.dataset.tens = parts.tens;
+      shelf.dataset.ones = parts.ones;
+      var visibleTens = bundling === 'bundling' ? Math.max(0, parts.tens - 1) : parts.tens;
+      if (parts.hundreds || visibleTens) {
+        var bars = doc.createElement('div');
+        bars.className = 'victory-bars';
+        for (var h = 0; h < parts.hundreds; h++) {
+          var hundred = doc.createElement('span');
+          hundred.className = 'victory-hundred';
+          hundred.textContent = gentle ? '\ud83d\udc1a\u00d7100' : '100';
+          bars.appendChild(hundred);
+        }
+        for (var t = 0; t < visibleTens; t++) {
+          var bar = doc.createElement('span');
+          bar.className = 'victory-ten-bar' + (bundling === 'bundled' && t === parts.tens - 1 ? ' just-bundled' : '');
+          bar.textContent = gentle ? '\ud83d\udc1a\u00d710' : '10';
+          bars.appendChild(bar);
+        }
+        shelf.appendChild(bars);
+      }
+      var rowEl = doc.createElement('div');
+      rowEl.className = 'victory-row' + (bundling === 'bundling' ? ' bundling' : '');
+      var onesStamps = session.collection.slice(session.collection.length - parts.ones);
+      if (bundling === 'bundling') onesStamps = session.collection.slice(-10);
+      onesStamps.forEach(function (stamp) { rowEl.appendChild(tokenEl(stamp)); });
+      var bays = bundling === 'bundling' ? 0 : 10 - parts.ones;
+      for (var bay = 0; bay < bays; bay++) {
+        var empty = doc.createElement('span');
+        empty.className = 'victory-bay';
+        rowEl.appendChild(empty);
+      }
+      shelf.appendChild(rowEl);
+      chip.textContent = gentle ? '\ud83d\udc1a' : '\u2605 ' + parts.total;
+      chip.setAttribute('aria-label', parts.total + ' victories this session');
+      chip.hidden = parts.total === 0 && !gentle;
+      return parts;
+    }
+    renderShelf(null);
+
+    /* Visual identity, three tiers. Ordinary: nothing. Power: deep
+     * indigo double frame with a chevron edge around the board and
+     * a filled gold bolt badge. Transfer (the problem right after
+     * Power): a thin desaturated-gold echo frame and a hollow bolt,
+     * fading after the first bridging move. Shape and fill differ,
+     * not colour alone; frames are outlines, so layout, scrolling
+     * and focal framing never move. */
+    var identity = null;
+    function setIdentity(kind) {
+      identity = kind;
+      doc.body.classList.toggle('power-identity-power', kind === 'power');
+      doc.body.classList.toggle('power-identity-transfer', kind === 'transfer');
+      doc.body.classList.remove('power-echo-faded');
+      identityBadge.hidden = !kind;
+      identityBadge.className = 'power-identity-badge' + (kind ? ' badge-' + kind : '');
+      identityBadge.dataset.identity = kind || '';
+    }
+    function fadeEcho() {
+      if (identity === 'transfer') doc.body.classList.add('power-echo-faded');
     }
 
-    play.addEventListener('click', function () {
-      if (!invitation.open) return;
-      closeInvitation();
-      hooks.start();
+    /* The banner button is the invitation now: when Power is due
+     * it turns gold in the same position and size as New Mystery,
+     * with a small low-salience ordinary alternative under it. No
+     * modal, no chest bait, no extra tap between wins. */
+    function renderBannerOffer() {
+      var pending = !!session.pending;
+      if (bannerButton) {
+        bannerButton.classList.toggle('power-next', pending);
+        bannerButton.textContent = pending ? '\u26a1 Power Mystery' : '\u2728 New Mystery';
+        bannerButton.dataset.powerNext = pending ? 'true' : 'false';
+      }
+      ordinaryInstead.hidden = !pending;
+      doc.body.classList.toggle('power-pending', pending);
+    }
+    ordinaryInstead.addEventListener('click', function () {
+      if (!session.pending) return;
+      cadenceDecline(session);
+      saveSession();
+      renderBannerOffer();
+      if (hooks.ordinaryInstead) hooks.ordinaryInstead();
     });
-    invitation.querySelector('[data-power-dismiss]').addEventListener('click', hooks.exit);
-    invitation.addEventListener('cancel', function (event) { event.preventDefault(); hooks.exit(); });
-    panel.querySelector('[data-power-exit]').addEventListener('click', hooks.exit);
+    panel.querySelector('[data-power-exit]').addEventListener('click', function () {
+      if (hooks.exit) hooks.exit();
+    });
     var status = panel.querySelector('.power-ten-status');
     var caption = panel.querySelector('.power-ten-caption');
     var result = panel.querySelector('.power-ten-result');
     var parts = [0, 1].map(function (part) { return panel.querySelectorAll('[data-part="' + part + '"]'); });
     var choices = panel.querySelector('.power-ten-choices');
     var challenge, stage, playing, observed, assisted;
-    var countedProblem, pendingReward, rewardRemaining;
-    var rewardKey = storageKey + ':reward-remaining';
+    var countedProblem, lastSpec, lastWin;
     var exitButton = panel.querySelector('[data-power-exit]');
     var token = 0;
     var lineSpecs = [];
@@ -643,6 +928,15 @@
 
     async function advance(button, answer) {
       playing = true;
+      /* Micro-win: each correct Power question earns its own small
+       * star/check and bright tone, so progress inside the problem
+       * is celebrated, not only the final answer. */
+      microWin.hidden = false;
+      microWin.classList.remove('pop');
+      void microWin.offsetWidth;
+      microWin.classList.add('pop');
+      tone(1047, 0, 320, 'triangle', 0.06);
+      root.setTimeout(function () { microWin.hidden = true; }, reduced() ? 400 : 950);
       var t = token;
       var lesson = challenge;
       var answeredStage = stage;
@@ -896,36 +1190,95 @@
       return true;
     }
 
-    function rewardDue() {
-      if (testReward === '1' || testReward === '0') return testReward === '1';
-      try {
-        var stored = Number(root.localStorage.getItem(rewardKey));
-        if (Number.isInteger(stored) && stored >= 1 && stored <= 5) rewardRemaining = stored;
-      } catch (e) {}
-      if (!rewardRemaining) rewardRemaining = 3 + Math.floor(Math.random() * 3);
-      rewardRemaining--;
-      var due = rewardRemaining === 0;
-      if (due) rewardRemaining = 3 + Math.floor(Math.random() * 3);
-      try { root.localStorage.setItem(rewardKey, rewardRemaining); } catch (e) {}
-      return due;
-    }
-
-    function queueReward(problem, followUp) {
-      if (problem === countedProblem || followUp || challenge) return false;
+    /* One victory token per completed problem, exactly once:
+     * idempotent per problem instance, so celebration re-entry can
+     * never double-pay, and Power and its transfer are separate
+     * problems with separate tokens. Every kind counts — ordinary,
+     * Power, transfer, super, guessed, peeked, exit-converted —
+     * and wrong attempts never remove one. */
+    function recordWin(problem, kind) {
+      if (problem && problem === countedProblem && lastWin) return lastWin;
       countedProblem = problem;
-      if (!rewardDue()) return false;
-      pendingReward = problem;
-      return true;
+      var stamp = gentle ? 'shell' : stampFor(operation, problem.a, problem.b, kind);
+      session.collection.push(stamp);
+      var force = testReward === '1' ? true : testReward === '0' ? false : null;
+      cadenceWin(session, kind, gentle, Math.random, force);
+      saveSession();
+      renderBannerOffer();
+      var total = session.collection.length;
+      lastWin = { stamp: stamp, kind: kind, total: total,
+        pending: !!session.pending, bundled: total > 0 && total % 10 === 0 };
+      return lastWin;
     }
 
-    function completeProblem(problem) {
-      if (!pendingReward || pendingReward !== problem || invitation.open) return;
-      pendingReward = null;
-      invitation.prepend(hooks.chest);
-      if (invitation.showModal) invitation.showModal();
-      else invitation.setAttribute('open', '');
-      hooks.reward();
-      play.focus({ preventScroll: true });
+    /* Present the win in the banner: the token flies from the
+     * answer (or the treasure chest on a super win) into its bay
+     * over ~750ms, concurrent with everything else — the banner
+     * button is tappable immediately. A completed row of ten then
+     * bundles into a gold ten-bar and a fresh row opens. */
+    function presentWin(win, originEl) {
+      if (!win) return;
+      var parts = renderShelf(null);
+      var rowEl = shelf.querySelector('.victory-row');
+      var bay = rowEl && (rowEl.children[Math.max(0, (win.bundled ? 9 : parts.ones - 1))] || rowEl.lastElementChild);
+      var origin = originEl && originEl.getBoundingClientRect && originEl.getBoundingClientRect();
+      if (!origin || (!origin.width && !origin.height)) {
+        var eq = doc.querySelector('#eq-q');
+        origin = eq && eq.getBoundingClientRect();
+      }
+      var finish = function () {
+        if (win.bundled) {
+          renderShelf('bundling');
+          root.setTimeout(function () { renderShelf('bundled'); }, reduced() ? 60 : 820);
+        } else {
+          renderShelf(null);
+        }
+      };
+      if (reduced() || !bay || !origin || (!origin.width && !origin.height) || !doc.body.animate) {
+        finish();
+        return;
+      }
+      var bayRect = bay.getBoundingClientRect();
+      if (!bayRect.width && !bayRect.height) { finish(); return; }
+      if (bay.classList.contains('victory-token')) bay.classList.add('arriving');
+      var flyer = tokenEl(win.stamp, 'victory-flight');
+      flyer.style.left = (origin.left + (root.scrollX || 0) + origin.width / 2 - 15) + 'px';
+      flyer.style.top = (origin.top + (root.scrollY || 0) + origin.height / 2 - 15) + 'px';
+      doc.body.appendChild(flyer);
+      var dx = bayRect.left + bayRect.width / 2 - (origin.left + origin.width / 2);
+      var dy = bayRect.top + bayRect.height / 2 - (origin.top + origin.height / 2);
+      var anim = flyer.animate([
+        { transform: 'translate(0,0) scale(1.25)', opacity: 1 },
+        { transform: 'translate(' + dx * 0.55 + 'px,' + (dy * 0.55 - 46) + 'px) scale(1.1)', opacity: 1, offset: 0.6 },
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)', opacity: 1 }
+      ], { duration: 750, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
+      var landed = function () { flyer.remove(); finish(); };
+      if (anim && anim.finished && anim.finished.then) anim.finished.then(landed, landed);
+      else root.setTimeout(landed, 750);
+    }
+
+    /* Exit mid-Power converts the SAME numbers into an ordinary
+     * mystery: panel and questions dissolve, ordinary choices and
+     * need cues return (the quest repaints them), the problem can
+     * still be finished and won — stamped regrouping, not Power.
+     * Autonomy without escaping the maths. The interval doubles,
+     * exactly as for declining at the banner. */
+    function convertExit() {
+      if (!challenge) return false;
+      token++;
+      challenge = null;
+      playing = false;
+      cadenceDecline(session);
+      saveSession();
+      clearArt();
+      clearCues();
+      panel.hidden = true;
+      panel.classList.remove('power-ten-complete', 'power-ten-hint');
+      row.hidden = false;
+      doc.body.classList.remove('power-ten-playing');
+      setIdentity(null);
+      renderBannerOffer();
+      return true;
     }
 
     return {
@@ -938,12 +1291,23 @@
       },
       active: function () { return !!challenge; },
       record: record,
-      queueReward: queueReward,
-      completeProblem: completeProblem,
+      recordWin: recordWin,
+      presentWin: presentWin,
+      convertExit: convertExit,
+      powerPending: function () { return !!session.pending; },
+      lastPowerSpec: function () { return lastSpec; },
+      sessionState: function () { return JSON.parse(JSON.stringify(session)); },
+      beginTransfer: function () { setIdentity('transfer'); },
+      noteMove: function (bridging) { if (bridging) fadeEcho(); },
       assist: function () { assisted = true; },
       start: function (spec) {
         token++;
         challenge = spec;
+        lastSpec = spec;
+        cadenceStart(session);
+        saveSession();
+        setIdentity('power');
+        renderBannerOffer();
         stage = 0;
         playing = false;
         panel.hidden = false;
@@ -963,10 +1327,11 @@
       clear: function () {
         token++;
         if (challenge) doc.querySelectorAll('.stars').forEach(function (burst) { burst.remove(); });
-        challenge = pendingReward = null;
+        challenge = null;
+        setIdentity(null);
+        renderBannerOffer();
         observed = assisted = false;
         playing = false;
-        closeInvitation();
         clearCues();
         clearArt();
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
@@ -999,5 +1364,9 @@
     };
   }
 
-  root.PowerOfTen = { plan: plan, create: create, freshProblem: freshProblem, ordinaryProblem: ordinaryProblem };
+  root.PowerOfTen = { plan: plan, create: create, freshProblem: freshProblem,
+    ordinaryProblem: ordinaryProblem, transferProblem: transferProblem,
+    stampFor: stampFor, denominations: denominations,
+    freshSession: freshSession, cadenceWin: cadenceWin,
+    cadenceDecline: cadenceDecline, cadenceStart: cadenceStart };
 })(window);

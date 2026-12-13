@@ -514,39 +514,46 @@ function assertHorizontalGrammar(stage) {
     const game = boot(op, a, b, theme, reduced, '/test/', action === 'ordinary' ? 0 : 1);
     const { d, w } = game;
     const add = op === 'addition';
-    const modal = d.querySelector('.power-ten-invitation');
     const panel = d.querySelector('.power-ten');
-    const play = modal.querySelector('[data-power-play]');
+    const nextBtn = d.querySelector('#new-mystery');
+    const ordinaryInstead = d.querySelector('.power-ordinary-instead');
+    const shelf = d.querySelector('.victory-shelf');
     const count = grid => grid.querySelectorAll('.obj').length;
     const activeParts = () => [...panel.querySelectorAll('[data-state="question"]')];
     const filledParts = index => [...panel.querySelectorAll(`[data-part="${index}"][data-state="filled"]`)].map(n => n.textContent);
     const choices = panel.querySelector('.power-ten-choices');
     const pick = value => [...d.querySelectorAll('.power-ten-choices button')].find(n => n.dataset.value === String(value)).click();
     try {
-      assert(panel.hidden && !modal.open && !d.querySelector('.power-ten-entry'));
+      assert(panel.hidden && !d.querySelector('.power-ten-invitation') && !d.querySelector('.power-ten-entry'));
       assert(!d.querySelector('#choice-row').hidden);
       await guess(game, add ? a + b : a - b);
       if (action === 'ordinary') {
-        assert(!modal.open && panel.hidden && !d.querySelector('#new-mystery').hidden);
+        assert.equal(nextBtn.dataset.powerNext, 'false');
+        assert(panel.hidden && !nextBtn.hidden);
+        assert.equal(shelf.dataset.total, '1', 'ordinary win earns one victory token');
         continue;
       }
-      await waitFor(() => modal.open);
-      assert(fs.readFileSync('power-of-ten.css', 'utf8')
-        .includes('body:has(.power-ten-invitation[open]) #celebrate-banner'),
-        'ordinary banner/New Mystery hidden while invitation open');
+      await waitFor(() => nextBtn.dataset.powerNext === 'true');
       assert.equal(d.body.dataset.phase, 'complete');
-      assert(modal.querySelector('#super-chest.open'));
-      await waitFor(() => d.querySelector('#super-chest').hidden);
-      assert(modal.open && !play.disabled, 'chest timers must leave the invitation tappable');
+      assert(!d.querySelector('dialog.power-ten-invitation'), 'no modal invitation');
+      assert(nextBtn.classList.contains('power-next') && nextBtn.textContent.includes('Power Mystery'),
+        'banner button itself becomes the gold Power Mystery');
+      assert(!ordinaryInstead.hidden, 'small ordinary alternative offered');
+      assert(d.querySelector('#celebrate-banner').classList.contains('show'),
+        'banner stays visible: Power arrives in-flow');
+      assert.equal(shelf.dataset.total, '1', 'the qualifying win already earned its token');
       if (action === 'dismiss') {
-        modal.querySelector('[data-power-dismiss]').click();
-        assert(!modal.open && panel.hidden && !d.querySelector('#choice-row').hidden);
+        ordinaryInstead.click();
+        assert.equal(nextBtn.dataset.powerNext, 'false');
+        assert(panel.hidden && !d.querySelector('#choice-row').hidden);
         assertOrdinaryProblem(add, operands(d));
+        const session = JSON.parse(w.sessionStorage.getItem('counting-worlds:quest-profile:/test/:default'));
+        assert.equal(session.dueIn, 12, 'declining doubles the interval');
         continue;
       }
-      play.click();
+      nextBtn.click();
       const start = operands(d);
-      play.click();
+      nextBtn.click();
       assert.deepEqual(operands(d), start, 'acceptance is single-use');
       assert(!sameProblem(add, [a, b], start));
       const spec = w.PowerOfTen.plan(op, ...start);
@@ -556,7 +563,8 @@ function assertHorizontalGrammar(stage) {
       assert(d.querySelector('.quantity-equation-row').nextElementSibling === panel);
       const grid = d.querySelector(dest);
       const source = d.querySelector(dest === '#left-grid' ? '#right-grid' : '#left-grid');
-      assert(!modal.open && !panel.hidden && d.querySelector('#choice-row').hidden);
+      assert(!panel.hidden && d.querySelector('#choice-row').hidden);
+      assert(d.body.classList.contains('power-identity-power'), 'Power identity frame on');
       // Establish beat first (lines from top equation to both
       // groups, lesson undisclosed), then the need question.
       assert.equal(panel.dataset.beat, 'establish');
@@ -584,7 +592,14 @@ function assertHorizontalGrammar(stage) {
       if (action === 'exit') {
         panel.querySelector('[data-power-exit]').click();
         assert(panel.hidden && !d.querySelector('[data-power-mark], .power-ten-slot:not(.need-slot)'));
-        assertOrdinaryProblem(add, operands(d));
+        assert.deepEqual(operands(d), start, 'exit converts the SAME numbers to ordinary');
+        assert(!d.body.classList.contains('power-identity-power'));
+        assert(!d.querySelector('#choice-row').hidden, 'ordinary choices return');
+        await guess(game, add ? start[0] + start[1] : start[0] - start[1]);
+        assert.equal(shelf.dataset.total, '2', 'converted win still earns a token');
+        assert(shelf.querySelector('.victory-token.stamp-regroup'),
+          'converted token stamps regrouping, not Power');
+        assert(!shelf.querySelector('.victory-token.stamp-power'));
         continue;
       }
       const before = game.flightStarts.length;
@@ -710,6 +725,9 @@ function assertHorizontalGrammar(stage) {
       assert.equal(d.querySelectorAll('.power-ten-line').length, 0,
         'settled final state has no connector through the equation');
       const next = d.querySelector('#new-mystery');
+      assert.equal(shelf.dataset.total, '2', 'Power win earns its own token');
+      assert(shelf.querySelector('.victory-token.stamp-power'), 'Power token carries the bolt stamp');
+      assert.equal(next.dataset.powerNext, 'false', 'never back-to-back Power');
       assert.equal(d.body.dataset.phase, 'complete');
       assert(d.querySelector('#celebrate-banner').classList.contains('show'));
       assert(!next.hidden && !next.disabled && next.classList.contains('show'));
@@ -726,9 +744,14 @@ function assertHorizontalGrammar(stage) {
       next.click();
       assert(panel.hidden);
       const followUp = operands(d);
-      assert(w.PowerOfTen.plan(op, ...followUp), 'the follow-up requires regrouping');
+      const followSpec = w.PowerOfTen.plan(op, ...followUp);
+      assert(followSpec, 'the follow-up requires regrouping');
+      assert.equal(followSpec.distance, spec.distance, 'transfer keeps the same need');
+      assert.notEqual(followSpec.remainder, spec.remainder, 'transfer changes the remainder');
       assert(!sameProblem(add, start, followUp), 'the follow-up must be different');
-      assert(!modal.open && !d.querySelector('#choice-row').hidden);
+      assert(d.body.classList.contains('power-identity-transfer'), 'transfer echo identity on');
+      assert(!d.body.classList.contains('power-identity-power'));
+      assert(!d.querySelector('#choice-row').hidden);
       assert(!d.querySelector('[data-power-mark], .power-ten-slot:not(.need-slot)'));
       if (!reduced) {
         const flights = game.flightStarts.slice(before);
@@ -737,12 +760,15 @@ function assertHorizontalGrammar(stage) {
         assert.deepEqual(flights[add ? 0 : 1].ids, selected);
       }
       await guess(game, add ? followUp[0] + followUp[1] : followUp[0] - followUp[1]);
-      assert(!modal.open, 'the immediate follow-up cannot reward another adventure');
+      assert.equal(nextBtn.dataset.powerNext, 'false', 'the transfer cannot offer another Power');
+      assert.equal(shelf.dataset.total, '3', 'transfer earns its own token');
+      assert(shelf.querySelector('.victory-token.stamp-transfer'), 'transfer token carries the hollow bolt');
       d.querySelector('#new-mystery').click();
-      assert(!modal.open && panel.hidden);
+      assert(panel.hidden);
+      assert(!d.body.classList.contains('power-identity-transfer'), 'echo identity clears after transfer');
       assertOrdinaryProblem(add, operands(d));
       await guess(game, add ? operands(d)[0] + operands(d)[1] : operands(d)[0] - operands(d)[1]);
-      assert(modal.open, 'the mixed loop restores eligibility after the follow-up');
+      assert.equal(nextBtn.dataset.powerNext, 'true', 'test force restores the offer after the follow-up');
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
@@ -755,7 +781,7 @@ function assertHorizontalGrammar(stage) {
       first().click();
       await waitFor(() => d.body.dataset.phase === 'ready');
       await guess(game, 38);
-      assert(d.querySelector('.power-ten-invitation').open, 'success after partial play can earn an adventure');
+      assert.equal(d.querySelector('#new-mystery').dataset.powerNext, 'true', 'success after partial play can earn Power');
       assert.equal(game.w.localStorage.getItem('power-ten:addition:quest-profile:/test/:default:other'), null);
     } finally { game.close(); }
   }
@@ -763,41 +789,60 @@ function assertHorizontalGrammar(stage) {
     const add = op === 'addition';
     const game = boot(op, 14, 4, 'cars', true, '/test/', null);
     const { d, w } = game;
-    const stateKey = 'power-ten:' + op + ':quest-profile:/test/:default:reward-remaining';
-    const otherKey = 'power-ten:' + (add ? 'cancellation' : 'addition') + ':quest-profile:/test/:default:reward-remaining';
-    const otherProfile = 'power-ten:' + op + ':quest-profile:/test/:ayan:reward-remaining';
-    const otherEnvironment = 'power-ten:' + op + ':quest-profile:/:default:reward-remaining';
-    const untouched = [otherKey, otherProfile, otherEnvironment];
-    const modal = d.querySelector('.power-ten-invitation');
+    const sessionKey = 'counting-worlds:quest-profile:/test/:default';
+    const untouched = ['counting-worlds:quest-profile:/test/:ayan',
+      'counting-worlds:quest-profile:/:default',
+      'counting-worlds:quest-profile:/aliya/:aliya'];
     try {
-      untouched.forEach(key => w.localStorage.setItem(key, '1'));
-      for (let round = 0; round < 2; round++) {
-        let wins = 0;
-        do {
-          assertOrdinaryProblem(add, operands(d));
-          const before = w.localStorage.getItem(stateKey);
-          await solveByMoves(d);
-          wins++;
-          if (modal.open) break;
-          if (before !== null) assert.equal(Number(w.localStorage.getItem(stateKey)), Number(before) - 1);
-          assert(wins < 5, 'natural rewards must appear within five wins');
-          d.querySelector('#new-mystery').click();
-        } while (true);
-        assert(wins >= 3 && wins <= 5);
-        modal.querySelector('[data-power-dismiss]').click();
+      untouched.forEach(key => w.sessionStorage.setItem(key, '{"wins":7}'));
+      const session = () => JSON.parse(w.sessionStorage.getItem(sessionKey));
+      assert.equal(session().wins, 0, 'new session starts at zero');
+      assert.equal(d.querySelector('.victory-shelf').dataset.total, '0');
+      // First Power after exactly 2 ordinary wins (cadence, not luck).
+      for (let win = 1; win <= 2; win++) {
+        assertOrdinaryProblem(add, operands(d));
+        await solveByMoves(d);
+        assert.equal(session().wins, win);
+        assert.equal(d.querySelector('.victory-shelf').dataset.total, String(win));
+        assert.equal(d.querySelector('#new-mystery').dataset.powerNext, String(win === 2),
+          'first Power offered after 2 wins, not before');
+        if (win < 2) d.querySelector('#new-mystery').click();
       }
-      untouched.forEach(key => assert.equal(w.localStorage.getItem(key), '1'));
+      // Declining doubles the interval: next offer 12 wins later.
+      d.querySelector('.power-ordinary-instead').click();
+      assert.equal(session().pending, false);
+      assert.equal(session().dueIn, 12, 'decline doubles the 6-problem interval');
+      assert.equal(session().powerCount, 0, 'declining does not spend a Power');
+      untouched.forEach(key => assert.equal(w.sessionStorage.getItem(key), '{"wins":7}',
+        'session state is scoped per environment+profile'));
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
   {
-    const game = boot('cancellation', 12, 2, 'mermaids', true, '/aliya/', 0);
+    // Aliya/Easy: gentle in-flow Power — first-ten only, lower
+    // cadence (first offer after 4 wins), shell tokens, no stamps.
+    const game = boot('cancellation', 12, 2, 'mermaids', true, '/aliya/', null);
+    const { d, w } = game;
     try {
-      assert.equal(game.d.querySelector('#eq-q').getAttribute('aria-disabled'), 'true');
-      game.w.localStorage.setItem('power-ten:cancellation:quest-profile:/aliya/:aliya:reward-remaining', '1');
-      await solveByMoves(game.d);
-      assert(game.d.querySelector('.power-ten-invitation').open, 'guided moves can earn the reward without a keypad');
-      assert.equal(game.d.querySelector('#eq-q').getAttribute('aria-disabled'), 'true');
+      assert.equal(d.querySelector('#eq-q').getAttribute('aria-disabled'), 'true');
+      for (let win = 1; win <= 4; win++) {
+        await solveByMoves(d);
+        assert.equal(d.querySelector('#new-mystery').dataset.powerNext, String(win === 4),
+          'gentle cadence: first Power after 4 wins');
+        if (win < 4) d.querySelector('#new-mystery').click();
+      }
+      const shelf = d.querySelector('.victory-shelf');
+      assert.equal(shelf.dataset.total, '4');
+      assert.equal(shelf.querySelectorAll('.victory-token.stamp-shell').length, 4,
+        'Aliya collects shells, no stamps');
+      d.querySelector('#new-mystery').click();
+      const start = operands(d);
+      const spec = w.PowerOfTen.plan('cancellation', ...start);
+      assert(spec && spec.anchor === 10, 'Aliya Power stays on the first ten');
+      assert(d.body.classList.contains('power-identity-power'));
+      assert.equal(d.querySelector('#eq-q').getAttribute('aria-disabled'), 'true',
+        'no transfer answer pressure for Aliya');
+      assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
   // Ordinary play regrouping: Medium/Big mix ones-regrouping into
