@@ -552,6 +552,115 @@
       ? Math.round(accent.notes.length * (accent.stepMs || 160)) : 0;
   }
 
+  /* ---------------- integrated framing ----------------
+   * One framing plan per completion. The focal composition is
+   * the solved equation (or the Power lesson conclusion), the
+   * banner with its collection/stage, and the continuation
+   * choices; the completed board follows in the same viewport
+   * as far as it fits. Scroll the smallest useful distance,
+   * never fight a deliberate user scroll, and only offer a
+   * downward cue when the choices genuinely sit below the fold
+   * after framing. All inputs are document coordinates. */
+  function planFraming(input) {
+    var vh = input.viewportH || 0;
+    var scrollY = input.scrollY || 0;
+    var margin = 8;
+    if (!vh || input.focalTop == null || input.focalBottom == null) {
+      return { mode: 'unmeasured', scrollTo: null, downCue: false,
+        boardPartial: false };
+    }
+    var choicesBottom = input.choicesBottom != null
+      ? input.choicesBottom : input.focalBottom;
+    var boardBottom = input.boardBottom != null
+      ? input.boardBottom : input.focalBottom;
+    if (input.userScrolled) {
+      return { mode: 'user-scroll', scrollTo: null,
+        downCue: choicesBottom > scrollY + vh - margin,
+        boardPartial: boardBottom > scrollY + vh - margin };
+    }
+    var avail = vh - margin * 2;
+    var height = input.focalBottom - input.focalTop;
+    var dest;
+    var mode;
+    if (height <= avail) {
+      /* Whole composition fits: move only enough to include it. */
+      var lo = input.focalBottom - vh + margin;
+      var hi = input.focalTop - margin;
+      dest = Math.max(0, Math.min(Math.max(scrollY, lo), Math.max(0, hi)));
+      mode = boardBottom - input.focalTop <= avail ? 'fit' : 'board-partial';
+    } else {
+      /* Too tall for one viewport: equation/lesson top and the
+       * banner lead; if that would strand the choices below the
+       * fold, bottom-align instead so stage + choices are seen
+       * and the equation still peeks from the top. */
+      dest = Math.max(0, input.focalTop - margin);
+      if (choicesBottom > dest + vh - margin) {
+        dest = Math.max(0, input.focalBottom - vh + margin);
+        mode = 'choices-below';
+      } else {
+        mode = 'board-partial';
+      }
+    }
+    return { mode: mode,
+      scrollTo: Math.abs(dest - scrollY) > 4 ? Math.round(dest) : null,
+      downCue: choicesBottom > dest + vh - margin,
+      boardPartial: boardBottom > dest + vh - margin };
+  }
+
+  /* Compact truthful echo of the solved quantity, in the game's
+   * established grouping vocabulary (100/50/10/5/1 tiles), for
+   * viewports where the real board cannot fully fit beside the
+   * celebration. Never a second board: one line, answer only. */
+  function mathEchoModel(math) {
+    if (!math || !isFinite(math.answer)) return null;
+    var answer = Math.max(0, Math.round(math.answer));
+    var tiles = [];
+    var rest = answer;
+    [100, 50, 10, 5, 1].forEach(function (d) {
+      while (rest >= d) { tiles.push(d); rest -= d; }
+    });
+    return { a: math.a, b: math.b, op: math.op || '+', answer: answer,
+      tiles: tiles, roundTen: answer > 0 && answer % 10 === 0,
+      hundreds: Math.floor(answer / 100),
+      tens: Math.floor(answer % 100 / 10), ones: answer % 10 };
+  }
+  function buildMathEcho(doc, math) {
+    var model = mathEchoModel(math);
+    if (!model) return null;
+    var echo = doc.createElement('div');
+    echo.className = 'qc-math-echo' + (model.roundTen ? ' qc-round-ten' : '');
+    echo.setAttribute('aria-hidden', 'true');
+    echo.dataset.answer = model.answer;
+    var eq = doc.createElement('span');
+    eq.className = 'qc-echo-eq';
+    eq.textContent = model.a + ' ' + model.op + ' ' + model.b + ' = ' + model.answer;
+    echo.appendChild(eq);
+    var tiles = doc.createElement('span');
+    tiles.className = 'qc-echo-tiles';
+    model.tiles.forEach(function (d) {
+      var t = doc.createElement('span');
+      t.className = 'qc-echo-tile qc-echo-' + d;
+      t.textContent = d;
+      tiles.appendChild(t);
+    });
+    if (!model.tiles.length) {
+      var z = doc.createElement('span');
+      z.className = 'qc-echo-tile qc-echo-0';
+      z.textContent = '0';
+      tiles.appendChild(z);
+    }
+    echo.appendChild(tiles);
+    var words = doc.createElement('span');
+    words.className = 'qc-echo-words';
+    var parts = [];
+    if (model.hundreds) parts.push(model.hundreds + (model.hundreds === 1 ? ' hundred' : ' hundreds'));
+    if (model.tens || model.hundreds) parts.push(model.tens + (model.tens === 1 ? ' ten' : ' tens'));
+    parts.push(model.ones + (model.ones === 1 ? ' one' : ' ones'));
+    words.textContent = parts.join(' · ');
+    echo.appendChild(words);
+    return echo;
+  }
+
   /* ---------------- stage rendering ---------------- */
   var TRUCK = '<svg viewBox="0 0 90 60" width="90" height="60" focusable="false" aria-hidden="true">' +
     '<use href="#car-gold" x="2" y="0" width="86" height="51"></use>' +
@@ -637,6 +746,9 @@
     var generation = 0;    /* performance identity */
     var audioEpoch = 0;    /* invalidates in-flight unlock scheduling */
     var stage = null;
+    var echo = null;
+    var downCue = null;
+    var lastUserScrollAt = 0;
     var audioHandles = [];
     var current = null;
     var startTimer = null;
@@ -657,12 +769,173 @@
       audioEpoch++;
       stopSounding();
     }
+    if (root.addEventListener) {
+      ['wheel', 'touchmove'].forEach(function (type) {
+        root.addEventListener(type, function () {
+          lastUserScrollAt = Date.now();
+          refreshDownCue();
+        }, { passive: true });
+      });
+      root.addEventListener('resize', function () { refreshDownCue(); });
+    }
+    function userScrolledRecently() {
+      var questAt = root.__lastUserScrollAt || 0;
+      return Date.now() - Math.max(lastUserScrollAt, questAt) < 2500;
+    }
+    function clearEmphasis() {
+      if (!doc || !doc.querySelectorAll) return;
+      doc.querySelectorAll('.math-emphasis').forEach(function (n) {
+        n.classList.remove('math-emphasis');
+      });
+    }
+    function applyEmphasis(math) {
+      clearEmphasis();
+      if (!doc || !doc.querySelectorAll) return;
+      var targets = doc.querySelectorAll(
+        '#eq-q, .side.done .bignum, .side.done .group-boundary, ' +
+        '.side.done .rowband.ten, .side.done .hundred-band, ' +
+        '.power-ten-anchor, .power-ten-anchor-2, .power-ten-result');
+      targets.forEach(function (n) { n.classList.add('math-emphasis'); });
+      if (echo) echo.classList.add('math-emphasis');
+      if (math && math.answer > 0 && math.answer % 10 === 0 && doc.body) {
+        doc.body.classList.add('qc-round-ten');
+      }
+    }
+    function choicesBottomDoc() {
+      if (!hooks.banner || !hooks.banner.querySelectorAll) return null;
+      var bottom = null;
+      hooks.banner.querySelectorAll('button').forEach(function (b) {
+        if (b.hidden || b.disabled || b.classList.contains('qc-down-cue') ||
+            b.classList.contains('pattern-pickup')) return;
+        var r = b.getBoundingClientRect();
+        if (!r.height) return;
+        var docBottom = r.bottom + (root.scrollY || 0);
+        if (bottom == null || docBottom > bottom) bottom = docBottom;
+      });
+      return bottom;
+    }
+    function refreshDownCue() {
+      if (!downCue || !root.innerHeight) return;
+      var bottom = choicesBottomDoc();
+      var below = bottom != null &&
+        bottom > (root.scrollY || 0) + root.innerHeight - 8;
+      downCue.hidden = !below;
+    }
+    function ensureDownCue() {
+      if (downCue) return downCue;
+      downCue = doc.createElement('button');
+      downCue.type = 'button';
+      downCue.className = 'qc-down-cue';
+      downCue.hidden = true;
+      downCue.setAttribute('aria-label', 'Scroll down to the next choices');
+      downCue.innerHTML = '<span class="qc-down-chevron" aria-hidden="true"></span>' +
+        '<span>Choices</span>';
+      downCue.addEventListener('click', function () {
+        var bottom = choicesBottomDoc();
+        if (bottom == null || !root.innerHeight) return;
+        var dest = Math.max(0, bottom - root.innerHeight + 16);
+        try {
+          root.scrollTo({ top: dest,
+            behavior: hooks.reducedMotion && hooks.reducedMotion()
+              ? 'auto' : 'smooth' });
+        } catch (e) { root.scrollTo(0, dest); }
+        root.setTimeout(refreshDownCue, 500);
+      });
+      hooks.banner.appendChild(downCue);
+      return downCue;
+    }
+    /* Measure the settled layout and frame the focal composition
+     * before animation/music begin. One plan per completion:
+     * pattern/fusion have already had their focal moment inside
+     * the same banner, so this never jumps between regions. */
+    function frameComposition(gen, kind) {
+      if (!doc || !root.innerHeight || !hooks.banner) {
+        return Promise.resolve(null);
+      }
+      function rect(sel) {
+        var n = doc.querySelector(sel);
+        if (!n) return null;
+        var r = n.getBoundingClientRect();
+        return r.height ? r : null;
+      }
+      var bannerR = hooks.banner.getBoundingClientRect();
+      if (!bannerR.height) return Promise.resolve(null);
+      var scrollY = root.scrollY || 0;
+      var panelR = kind === 'power' ? rect('.power-ten') : null;
+      var eqR = rect('.eqbar');
+      /* The meaningful board portion is the completed/answer
+       * side; the echo is only needed when that side itself
+       * cannot fit, not merely because a cancelled/empty side
+       * trails below the fold. */
+      var boardR = rect('.side.done') || rect('.quantities');
+      var focalTop = (panelR ? panelR.top
+        : eqR ? eqR.top : bannerR.top) + scrollY;
+      var plan = planFraming({
+        viewportH: root.innerHeight, scrollY: scrollY,
+        userScrolled: userScrolledRecently(),
+        focalTop: focalTop,
+        focalBottom: bannerR.bottom + scrollY,
+        choicesBottom: choicesBottomDoc(),
+        boardBottom: boardR ? boardR.bottom + scrollY : null
+      });
+      /* Showing the math echo grows the banner by its strip
+       * height; account for it in the same plan so framing is
+       * measured against the settled layout, not the pre-echo one. */
+      if (plan.boardPartial && echo && doc.body &&
+          !doc.body.classList.contains('qc-board-partial')) {
+        var echoH = 34;
+        plan = planFraming({
+          viewportH: root.innerHeight, scrollY: scrollY,
+          userScrolled: userScrolledRecently(),
+          focalTop: focalTop,
+          focalBottom: bannerR.bottom + scrollY + echoH,
+          choicesBottom: choicesBottomDoc(),
+          boardBottom: boardR ? boardR.bottom + scrollY + echoH : null
+        });
+      }
+      if (doc.body) {
+        doc.body.classList.toggle('qc-board-partial', !!plan.boardPartial);
+        doc.body.dataset.framingMode = plan.mode;
+      }
+      ensureDownCue();
+      if (plan.scrollTo == null) { refreshDownCue(); return Promise.resolve(plan); }
+      var reduced = hooks.reducedMotion && hooks.reducedMotion();
+      var beforeScroll = lastUserScrollAt;
+      try {
+        root.scrollTo({ top: plan.scrollTo,
+          behavior: reduced ? 'auto' : 'smooth' });
+      } catch (e) { root.scrollTo(0, plan.scrollTo); }
+      return new Promise(function (resolve) {
+        var started = Date.now();
+        (function poll() {
+          if (gen !== generation || reduced ||
+              Math.abs((root.scrollY || 0) - plan.scrollTo) < 3 ||
+              lastUserScrollAt !== beforeScroll ||
+              Date.now() - started > 550) {
+            refreshDownCue();
+            resolve(plan);
+            return;
+          }
+          root.setTimeout(poll, 50);
+        })();
+      });
+    }
     function clearStage() {
       if (startTimer) { root.clearTimeout(startTimer); startTimer = null; }
       if (seasonalTimer) { root.clearTimeout(seasonalTimer); seasonalTimer = null; }
       cancelAudio();
       if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
       stage = null;
+      if (echo && echo.parentNode) echo.parentNode.removeChild(echo);
+      echo = null;
+      if (downCue && downCue.parentNode) downCue.parentNode.removeChild(downCue);
+      downCue = null;
+      clearEmphasis();
+      if (doc && doc.body) {
+        doc.body.classList.remove('qc-board-partial');
+        doc.body.classList.remove('qc-round-ten');
+        delete doc.body.dataset.framingMode;
+      }
       current = null;
       seasonalDone = false;
     }
@@ -735,10 +1008,17 @@
       var ready = opts.ready && typeof opts.ready.then === 'function'
         ? opts.ready : Promise.resolve();
       if (opts.kind === 'super') {
+        echo = buildMathEcho(doc, opts.math);
+        if (echo) hooks.banner.appendChild(echo);
         Promise.race([ready.catch(function () {}),
           new Promise(function (res) { root.setTimeout(res, 30000); })])
           .then(function () {
+            if (gen !== generation) return null;
+            return frameComposition(gen, opts.kind);
+          })
+          .then(function () {
             if (gen !== generation) return;
+            applyEmphasis(opts.math);
             /* After the chest cheer tail (~1.75s), never inside it. */
             scheduleSeasonal(gen, 1950);
           });
@@ -757,6 +1037,8 @@
        * not compete for space or attention; it appears when its
        * own beat begins. */
       if (opts.priority) stage.classList.add('qc-waiting');
+      echo = buildMathEcho(doc, opts.math);
+      if (echo) hooks.banner.appendChild(echo);
       hooks.banner.appendChild(stage);
 
       var started = false;
@@ -771,6 +1053,7 @@
         runningContext().then(function (ctx) {
           if (gen !== generation || !stage) return;
           lifecycle.mark('performance', lifeGen);
+          applyEmphasis(opts.math);
           stage.classList.remove('qc-waiting');
           stage.classList.add('qc-playing');
           if (ctx && epoch === audioEpoch) {
@@ -795,8 +1078,15 @@
         root.setTimeout(resolve, opts.priority ? 30000 : 2600);
       });
       Promise.race([ready.catch(function () {}), bound]).then(function () {
+        if (gen !== generation) return null;
+        /* Reveal the stage into the settled layout, frame the
+         * whole composition once, and only then begin the
+         * synchronized dance + motif. */
+        if (stage) stage.classList.remove('qc-waiting');
+        return frameComposition(gen, opts.kind);
+      }).then(function () {
         if (gen !== generation) return;
-        startTimer = root.setTimeout(start, still ? 60 : 220);
+        startTimer = root.setTimeout(start, still ? 60 : 160);
       });
       return composition;
     }
@@ -854,6 +1144,9 @@
     scheduleSequence: scheduleSequence,
     seasonalDurationMs: seasonalDurationMs,
     buildStage: buildStage,
+    planFraming: planFraming,
+    mathEchoModel: mathEchoModel,
+    buildMathEcho: buildMathEcho,
     createController: createController
   };
   root.QuestCelebration = api;

@@ -2497,6 +2497,8 @@
         (win.before && win.after && win.after.collected > win.before.collected)));
       celebration.present({ kind: winKind, theme: theme,
         ready: collectionReady, priority: priority, lifeGen: lifeGen,
+        math: { a: solution.a, b: solution.b, op: '−',
+          answer: answer },
         personality: powerQuiet ? 'triumphant' : undefined });
     }
     // The banner just pushed the content down — the answer caption may

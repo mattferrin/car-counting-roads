@@ -309,7 +309,7 @@
     panel.hidden = true;
     var add = operation === 'addition';
     var sign = add ? '+' : '\u2212';
-    panel.innerHTML = '<div class="power-ten-title"><h2>\u26a1 Power of Ten</h2><button type="button" data-power-exit aria-label="Exit Power of Ten">\u00d7</button></div>' +
+    panel.innerHTML = '<div class="power-ten-title"><h2>' + iconHtml('controls/power-bolt', 'lt-inline') + ' Power of Ten</h2><button type="button" data-power-exit aria-label="Exit Power of Ten">\u00d7</button></div>' +
       '<p class="power-ten-caption" aria-hidden="true"></p>' +
       '<div class="power-ten-lesson">' +
         '<div class="power-ten-split" role="group" aria-label="The operand split into two parts">' +
@@ -1199,7 +1199,7 @@
           button.removeAttribute('aria-label');
         }
       });
-      if (superButton) superButton.textContent = '\ud83c\udf1f Super Mystery';
+      if (superButton) superButton.innerHTML = iconHtml('celebrations/glowing-star', 'lt-inline') + 'Super Mystery';
     }
     function hideChoiceFork() {
       plannedChoices = null;
@@ -2628,7 +2628,7 @@
           clearCues();
           boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox power-ten-finalbox');
           panel.classList.add('power-ten-complete');
-          panel.querySelector('h2').textContent = '\u26a1 Power of Ten \u2713';
+          panel.querySelector('h2').innerHTML = iconHtml('controls/power-bolt', 'lt-inline') + ' Power of Ten ' + iconHtml('controls/check', 'lt-inline');
           MUSIC.final();
           await frameFocal([A.eqResult, result], t);
           if (!alive(t)) return;
@@ -3010,7 +3010,7 @@
         playing = false;
         panel.hidden = false;
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
-        panel.querySelector('h2').textContent = '\u26a1 Power of Ten';
+        panel.querySelector('h2').innerHTML = iconHtml('controls/power-bolt', 'lt-inline') + ' Power of Ten';
         panel.querySelector('.power-ten-base').textContent = spec.base;
         panel.querySelector('.power-ten-operand').textContent = spec.operand;
         panel.querySelector('.power-ten-anchor').textContent = spec.anchor;

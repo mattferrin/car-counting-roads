@@ -290,3 +290,244 @@
 /* Priority presentation (pattern/fusion) owns the banner first;
  * the stage appears only when its own beat begins. */
 .qc-stage.qc-waiting { display: none; }
+
+/* ---- Mathematically integrated completion composition ----
+ * At completion the equation card, banner and board compact
+ * into one coherent visible composition: solved equation first,
+ * collection/choices/stage in the banner, completed board
+ * immediately below. Objects never shrink; chrome does. */
+.page:has(#celebrate-banner.show) .eqbar {
+  padding: 4px 10px 5px;
+}
+.page:has(#celebrate-banner.show) .eqbar .world-line,
+.page:has(#celebrate-banner.show) .eqbar .guess-invite {
+  display: none;
+}
+.page:has(#celebrate-banner.show) .equation {
+  font-size: clamp(30px, 8vw, 36px);
+  margin: 0;
+}
+.page:has(#celebrate-banner.show) .eqbar .toggles {
+  gap: 6px;
+  margin-top: 2px;
+}
+.page:has(#celebrate-banner.show) .eqbar .pill {
+  min-height: 24px;
+  padding: 2px 9px;
+  font-size: 12.5px;
+}
+.page:has(#celebrate-banner.show) .eqbar .history {
+  margin-top: 3px;
+  padding-top: 3px;
+}
+.page:has(#celebrate-banner.show) .history-toggle { display: none; }
+.page:has(#celebrate-banner.show) .history-list { margin-top: 0; }
+.page:has(#celebrate-banner.show) .history-line {
+  font-size: 14px;
+  padding: 0;
+}
+.page:has(#celebrate-banner.show) .celebrate-banner {
+  padding: 6px 10px 8px;
+  margin-top: 6px;
+}
+.page:has(#celebrate-banner.show) .celebrate-banner .cheer {
+  font-size: 17px;
+  line-height: 1.2;
+  margin: 0 0 2px;
+}
+.page:has(#celebrate-banner.show) .victory-shelf {
+  margin: 2px auto 4px;
+  padding: 4px 8px;
+}
+.page:has(#celebrate-banner.show) .quantities { margin-top: 6px; }
+.page:has(#celebrate-banner.show) .side { padding: 4px 8px; }
+.page:has(#celebrate-banner.show) .side .who { font-size: 13px; min-height: 22px; }
+.page:has(#celebrate-banner.show) .side .bignum { font-size: clamp(26px, 7vw, 32px); }
+.page:has(#celebrate-banner.show) .side .caption {
+  font-size: 13px;
+  margin-bottom: 2px;
+  min-height: 0;
+}
+.page:has(#celebrate-banner.show) .choice-row:empty { display: none; }
+.qc-stage { margin-top: 6px; }
+
+/* Math echo: compact truthful quantity line, only when the real
+ * board cannot fully fit beside the celebration. */
+.qc-math-echo {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 30px;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .72);
+  border: 1.5px solid rgba(185, 126, 6, .35);
+  font-weight: 800;
+  color: #5a3a00;
+}
+body.qc-board-partial .qc-math-echo { display: flex; }
+.qc-echo-eq { font-size: 16px; font-variant-numeric: tabular-nums; }
+.qc-echo-tiles { display: inline-flex; gap: 3px; align-items: center; }
+.qc-echo-tile {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: #fff;
+  background: #e8870a;
+}
+.qc-echo-5 { background: #1d9e57; }
+.qc-echo-10 { background: #1668d6; }
+.qc-echo-50 { background: #0e7490; }
+.qc-echo-100 { background: #7c4dff; }
+.qc-echo-0 { background: #8a97a5; }
+.qc-echo-words { font-size: 13px; color: #6b5518; }
+
+/* Synchronized mathematical emphasis: the answer, the completed
+ * groups and the round-ten landmark glow with the musical
+ * resolution. Layout-free (shadow/outline only). */
+.math-emphasis {
+  box-shadow: 0 0 0 3px rgba(255, 191, 71, .85),
+    0 0 18px 4px rgba(255, 191, 71, .55) !important;
+  border-radius: 10px;
+  animation: qc-math-glow 1.6s ease-in-out 2;
+}
+@keyframes qc-math-glow {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 191, 71, .6),
+    0 0 10px 2px rgba(255, 191, 71, .4); }
+  50% { box-shadow: 0 0 0 4px rgba(255, 191, 71, .95),
+    0 0 24px 7px rgba(255, 191, 71, .7); }
+}
+body.qc-round-ten .qc-math-echo .qc-echo-10,
+body.qc-round-ten #eq-q.math-emphasis {
+  outline: 3px solid rgba(22, 104, 214, .75);
+  outline-offset: 1px;
+}
+
+/* Downward cue: only when continuation choices genuinely sit
+ * below the fold after framing. Fixed, tappable, dismisses
+ * itself once the choices are visible. */
+.qc-down-cue {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 3px solid #b97e06;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fff7d6, #ffe9a8);
+  color: #5a3a00;
+  font-size: 17px;
+  font-weight: 800;
+  box-shadow: 0 10px 26px rgba(20, 40, 70, .35);
+  cursor: pointer;
+  animation: qc-down-bob 1.2s ease-in-out infinite;
+}
+.qc-down-cue[hidden] { display: none; }
+.qc-down-chevron {
+  width: 14px;
+  height: 14px;
+  border-right: 4px solid #b97e06;
+  border-bottom: 4px solid #b97e06;
+  transform: rotate(45deg) translateY(-2px);
+}
+@keyframes qc-down-bob {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(5px); }
+}
+
+/* Short / landscape viewports: the composition tightens further
+ * so equation, stage, choices and the board's meaningful top
+ * share the screen. */
+@media (max-height: 500px) {
+  .page:has(#celebrate-banner.show) .eqbar .toggles,
+  .page:has(#celebrate-banner.show) .eqbar .history { display: none; }
+  .page:has(#celebrate-banner.show) .equation { font-size: 28px; }
+  .page:has(#celebrate-banner.show) .celebrate-banner .cheer { font-size: 15px; }
+  .qc-stage { height: 62px; margin-top: 4px; }
+  .qc-actor-icon { width: 52px; height: 52px; }
+  .qc-prop-icon { width: 34px; height: 34px; }
+  .qc-math-echo { min-height: 26px; margin-top: 4px; }
+  body.pattern-choices #celebrate-banner :is(.new-mystery, .super-mystery, .normal-mystery) {
+    min-height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .math-emphasis { animation: none; }
+  .qc-down-cue { animation: none; }
+}
+
+/* The fixed All-games dock must not cover the completed board
+ * or the stage: at completion it shrinks to a compact pill in
+ * the corner, still tappable, out of the composition's way. */
+.page:has(#celebrate-banner.show) .quest-footer {
+  left: auto;
+  right: 10px;
+  transform: none;
+  width: auto;
+}
+.page:has(#celebrate-banner.show) .footer-nav {
+  padding: 4px;
+  border-radius: 16px;
+}
+.page:has(#celebrate-banner.show) .footer-nav a {
+  flex-direction: row;
+  min-height: 44px;
+  padding: 6px 12px;
+  gap: 7px;
+  border-radius: 12px;
+}
+.page:has(#celebrate-banner.show) .footer-nav svg {
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+}
+.qc-down-cue { left: 12px; transform: none; }
+@keyframes qc-down-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(5px); }
+}
+@media (max-height: 500px) {
+  .page:has(#celebrate-banner.show) .side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+  }
+  .page:has(#celebrate-banner.show) .side .who { flex-basis: 100%; }
+  .page:has(#celebrate-banner.show) .side .grid,
+  .page:has(#celebrate-banner.show) .side .garage-floor { flex-basis: 100%; }
+  .page:has(#celebrate-banner.show) .side .caption { margin: 0; }
+}
+
+/* Guided Power completion is the tallest composition (equation +
+ * board + lesson + banner). Once the banner is up, the profile /
+ * sound toggles and step history yield so the solved equation
+ * itself stays in frame with board, lesson, stage and choices. */
+.page:has(#celebrate-banner.show):has(.power-ten:not([hidden])) .eqbar .toggles,
+.page:has(#celebrate-banner.show):has(.power-ten:not([hidden])) .eqbar .history {
+  display: none;
+}
+.page:has(#celebrate-banner.show):has(.power-ten:not([hidden])) .power-ten {
+  margin-top: 6px;
+  padding: 4px 10px 8px;
+}
+.page:has(#celebrate-banner.show):has(.power-ten:not([hidden])) .power-ten-caption {
+  min-height: 0;
+  margin: 0 0 2px;
+  font-size: 17px;
+}
+.page:has(#celebrate-banner.show):has(.power-ten:not([hidden])) .power-ten-lesson {
+  margin-bottom: 4px;
+}

@@ -329,6 +329,95 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     dom.window.close();
   }
 
+
+  /* ---- integrated framing planner ---- */
+  {
+    /* Whole composition fits and is already visible: no scroll. */
+    let plan = Q.planFraming({ viewportH: 844, scrollY: 0,
+      focalTop: 6, focalBottom: 378, choicesBottom: 281, boardBottom: 699 });
+    assert.equal(plan.mode, 'fit');
+    assert.equal(plan.scrollTo, null, 'already framed: no scroll');
+    assert.equal(plan.downCue, false);
+    assert.equal(plan.boardPartial, false);
+    /* Fits but scrolled past: smallest scroll back into range. */
+    plan = Q.planFraming({ viewportH: 844, scrollY: 600,
+      focalTop: 6, focalBottom: 378, choicesBottom: 281, boardBottom: 699 });
+    assert(plan.scrollTo != null && plan.scrollTo <= 0 + 8,
+      'scrolls back only enough to include the composition: ' + plan.scrollTo);
+    /* Board too tall: equation/banner/stage/choices lead, echo on. */
+    plan = Q.planFraming({ viewportH: 667, scrollY: 625,
+      focalTop: 6, focalBottom: 401, choicesBottom: 304, boardBottom: 920 });
+    assert.equal(plan.mode, 'board-partial');
+    assert.equal(plan.scrollTo, 0, 'frames from the equation, not the board bottom');
+    assert.equal(plan.boardPartial, true);
+    assert.equal(plan.downCue, false, 'choices visible: no cue');
+    /* Composition taller than viewport, choices stranded: bottom-align + cue logic. */
+    plan = Q.planFraming({ viewportH: 390, scrollY: 0,
+      focalTop: 6, focalBottom: 520, choicesBottom: 430, boardBottom: 900 });
+    assert.equal(plan.mode, 'choices-below');
+    assert(plan.scrollTo > 0, 'bottom-aligns so stage+choices show');
+    assert.equal(plan.downCue, false, 'cue only if choices still below after framing');
+    /* Deliberate user scroll is never fought. */
+    plan = Q.planFraming({ viewportH: 844, scrollY: 900, userScrolled: true,
+      focalTop: 6, focalBottom: 378, choicesBottom: 281, boardBottom: 699 });
+    assert.equal(plan.mode, 'user-scroll');
+    assert.equal(plan.scrollTo, null, 'no yank against deliberate scroll');
+    plan = Q.planFraming({ viewportH: 390, scrollY: 0, userScrolled: true,
+      focalTop: 6, focalBottom: 520, choicesBottom: 430, boardBottom: 900 });
+    assert.equal(plan.downCue, true,
+      'down cue appears when choices genuinely sit below the fold');
+    /* Math echo model: established grouping vocabulary. */
+    assert.deepEqual(Q.mathEchoModel({ a: 47, b: 26, op: '+', answer: 73 }).tiles,
+      [50, 10, 10, 1, 1, 1], '73 echoes as 50+10+10+1+1+1');
+    assert.deepEqual(Q.mathEchoModel({ a: 87, b: 69, op: '+', answer: 156 }).tiles,
+      [100, 50, 5, 1], '156 echoes as 100+50+5+1');
+    assert.equal(Q.mathEchoModel({ a: 47, b: 23, op: '+', answer: 70 }).roundTen, true);
+    assert.equal(Q.mathEchoModel({ a: 5, b: 5, op: '−', answer: 0 }).tiles.length, 0);
+    assert.equal(Q.mathEchoModel(null), null);
+    for (let n = 0; n <= 220; n++) {
+      const m = Q.mathEchoModel({ a: n, b: 0, op: '+', answer: n });
+      assert.equal(m.tiles.reduce((x, y) => x + y, 0), n, 'echo tiles sum to ' + n);
+    }
+  }
+  /* Controller framing in a DOM: echo built, emphasis applied,
+   * down cue only when choices are below the fold, cancel cleans. */
+  {
+    const dom = new JSDOM('<!DOCTYPE html><body>' +
+      '<header class="eqbar"><div class="equation"><span id="eq-q">73</span></div></header>' +
+      '<div id="celebrate-banner"><button id="new-mystery">New</button></div>' +
+      '<section class="quantities"><div class="side done"><div class="bignum">73</div></div></section>' +
+      '<svg><symbol id="car-gold" viewBox="0 0 44 26"></symbol></svg></body>',
+      { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
+    const w = dom.window, d = w.document;
+    w.eval(read('little-treasures.js'));
+    w.eval(read('quest-celebration.js'));
+    const QC = w.QuestCelebration;
+    const ctx = fakeCtx();
+    const controller = QC.createController({
+      banner: d.getElementById('celebrate-banner'),
+      soundOn: () => true, audioContext: () => ctx,
+      reducedMotion: () => false, seed: 42 });
+    controller.present({ kind: 'ordinary', theme: 'cars',
+      ready: Promise.resolve(),
+      math: { a: 47, b: 26, op: '+', answer: 73 } });
+    await sleep(420);
+    const echo = d.querySelector('.qc-math-echo');
+    assert(echo, 'math echo built into the banner');
+    assert(echo.textContent.includes('47 + 26 = 73'), 'echo names the solved equation');
+    assert.equal(echo.querySelectorAll('.qc-echo-tile').length, 6, 'echo tiles present');
+    assert(d.querySelector('#eq-q').classList.contains('math-emphasis'),
+      'answer numeral emphasized with the performance');
+    assert(d.querySelector('.side.done .bignum').classList.contains('math-emphasis'),
+      'completed board number emphasized');
+    assert(d.querySelector('.qc-stage.qc-playing'), 'performance playing');
+    controller.cancel();
+    assert(!d.querySelector('.qc-math-echo'), 'cancel removes echo');
+    assert(!d.querySelector('.qc-down-cue'), 'cancel removes down cue');
+    assert(!d.querySelector('.math-emphasis'), 'cancel removes emphasis');
+    assert(!d.body.classList.contains('qc-board-partial'), 'cancel clears framing class');
+    w.close();
+  }
+
   /* ---- wiring: both quests share the module and lifecycle ---- */
   for (const game of ['addition', 'cancellation']) {
     const html = read(game + '-quest.html');
@@ -342,6 +431,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert(js.includes('await waitFor(zeroOnesVoice, 3500)'),
       game + ' zero-ones narration finishes before music');
     assert(js.includes('celebration.present('), game + ' presents performance');
+    assert(js.includes('math: { a: solution.a'), game + ' passes math context');
     assert(!js.includes('celebration && !(prediction && prediction.super)'),
       game + ' Super still reaches the seasonal slot');
     assert(js.includes('return new Promise(function (resolve) {'),
@@ -378,6 +468,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert(preview.includes('allCompositions()'), 'preview enumerates catalog');
   assert(preview.includes('quest-celebration.js'), 'preview loads module');
 
+  assert(read('addition-quest.js').includes(
+    "celebrateBanner.classList.contains('show')) return;"),
+    'caption clearance never yanks the completion composition');
   console.log('Quest celebration passed: ' + combos.length +
     ' compositions, 12 actors/dances/motifs, deterministic variety, ' +
     'audio cancellation, lifecycle, controller, wiring.');

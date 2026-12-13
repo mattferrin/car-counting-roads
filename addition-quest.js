@@ -1379,6 +1379,11 @@
   }
 
   function ensureCaptionClear() {
+    /* At completion the integrated composition (equation, banner,
+     * stage, choices, board top) owns the viewport; scrolling to
+     * the caption below the board would yank the celebration
+     * offscreen. The caption repeats the cheer/equation there. */
+    if (celebrateBanner && celebrateBanner.classList.contains('show')) return;
     if (userScrolledRecently()) return;
     /* Never auto-scroll mid-Power-of-Ten: the demonstration's
      * lines/boxes are document-anchored, but yanking the page
@@ -2553,6 +2558,8 @@
         (win.before && win.after && win.after.collected > win.before.collected)));
       celebration.present({ kind: winKind, theme: theme,
         ready: collectionReady, priority: priority, lifeGen: lifeGen,
+        math: { a: solution.a, b: solution.b, op: '+',
+          answer: answer },
         personality: powerQuiet ? 'triumphant' : undefined });
     }
     // The banner just pushed the content down — the answer caption may

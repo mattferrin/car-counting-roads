@@ -268,3 +268,55 @@ seasonal-music slot unchanged. Validation: full suite per
 AGENTS.md, headless Chromium at 390px (ambient 14 flakes / 11
 distinct, accent 8/8 distinct, no overflow). Deployed to /test/
 only; production/Ayan/Aliya pointers unchanged.
+
+## Mathematically Integrated Victory Presentation (2026-12-13, test only)
+
+Completion is now one framed composition in both quests: solved
+equation, banner (cheer, collection shelf, continuation choices,
+musical stage), and the completed board in the same viewport as
+far as it fits, in sequence math -> emphasis -> celebration ->
+continuation. Baseline defect fixed: addition's caption-clearance
+scroll could yank equation/stage/choices entirely offscreen at
+performance start (375x667, landscape, wide); it now yields while
+the celebrate banner shows.
+
+How: completion compaction in `quest-celebration.css` (equation
+card, banner, board headings shrink; board objects/groups never
+shrink; fixed All-games dock becomes a corner pill; guided Power
+completion yields toggles/history so equation+board+lesson+
+banner fit together). `QuestCelebration.planFraming` (pure,
+unit-tested) makes one framing plan per completion from settled
+document coordinates: minimal scroll, top-align when the board
+is partial, bottom-align only if choices would strand, never
+fight a deliberate user scroll, downward "Choices" cue only when
+choices genuinely sit below the fold. Animation+music start
+after framing settles. When the real board cannot fully fit, a
+one-line math echo inside the banner carries the solved quantity
+in the established 100/50/10/5/1 grouping vocabulary (tiles sum
+to the answer; round-ten landmark outlined) — never a second
+board. Synchronized gold emphasis lands with the performance on
+the answer numeral, completed board number, completed ten/hundred
+groups, Power anchors/result, and the echo. Pattern completion /
+fusion keep their focal beat inside the same banner before the
+stage frames; Super keeps chest payoff with echo+emphasis+
+framing and no stage; seasonal slot, Christmas variety, pickup
+mitten, Aliya gentle, Easy, mute and themes preserved. Restored
+Super/Power titles now use Little Treasures icons, not native
+emoji.
+
+Measured at performance start (headless Chromium, evidence in
+`integrated-presentation/`): 390x844 medium both ops — equation,
+banner, stage, choices fully visible, board complete (addition)
+or answer garage complete (subtraction), scroll 0. 375x667 big —
+all focal elements full, board partial with echo. Landscape
+844x390 — focal full, board heading/top rows plus echo. Wide
+1280x800 — focal full at scroll 0, board partial with echo.
+Guided Power both ops — equation, board, lesson, banner, stage,
+choices all in frame; transfer returns to ordinary upper home.
+Pattern completion, fusion-to-5, Super, Aliya, Easy, round-ten,
+reduced motion, rapid continuation, manual-scroll-no-fight all
+verified rendered; down cue unit-tested (framing bottom-aligns
+choices into view even at 375x360, so the cue is a safety net).
+Not verified: Tesla/iOS/physical devices, literal listening,
+child comprehension — Ayan playtesting is the gate. Deployed to
+/test/ only; production/Ayan/Aliya pointers unchanged.
