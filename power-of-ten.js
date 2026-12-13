@@ -711,6 +711,13 @@
           await flyResultToEquation(A, t);
           if (!alive(t)) return;
           if (A.eqResult) A.eqResult.classList.add('power-ten-resolved');
+          /* Hold on the demonstration's conclusion — final caption
+           * read, answer landed in the top equation — before the
+           * ordinary banner/New Mystery/counts release, so the
+           * process leading to the answer is absorbed first and
+           * the generic celebration never crowds it. */
+          await wait(1200);
+          if (!alive(t)) return;
           /* Ordinary celebration (banner, cheer) only now, after
            * the choreography's own result beat and answer flight —
            * never talking over or pre-revealing them. */

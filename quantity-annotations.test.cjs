@@ -627,6 +627,9 @@ function assertHorizontalGrammar(stage) {
       assert.equal(game.flightStarts.length - before, reduced ? 0 : add ? 1 : 2);
       pick(spec.remainder);
       await waitFor(() => panel.dataset.stage === '2' && panel.dataset.beat === 'final' && d.querySelector('#eq-q').classList.contains('power-ten-resolved'));
+      assert(!d.querySelector('#celebrate-banner').classList.contains('show'),
+        'ordinary banner held back while demonstration conclusion is absorbed');
+      await waitFor(() => d.querySelector('#celebrate-banner').classList.contains('show'));
       assert.deepEqual(filledParts(0), [String(spec.distance), String(spec.distance)]);
       assert.deepEqual(filledParts(1), [String(spec.remainder), String(spec.remainder)]);
       assert.equal(activeParts().length, 0);
@@ -647,6 +650,16 @@ function assertHorizontalGrammar(stage) {
       assert.deepEqual(game.answerFlights, [], 'no numeral flight before the cars move');
       assert(panel.querySelector('.power-ten-result').classList.contains('power-ten-result-bounce-strong'),
         'final result celebrates stronger after operand dance');
+      const powerCss = fs.readFileSync('power-of-ten.css', 'utf8');
+      assert(powerCss.includes('.power-ten-remainder .power-ten-dip { animation-name: power-ten-dip-in-card; }') &&
+        powerCss.includes('@keyframes power-ten-rise-in-card') &&
+        powerCss.includes('translateY(-7px)') &&
+        powerCss.includes('padding: 10px 6px 12px'),
+        'final operand dance is contained within its equation card');
+      const powerJs = fs.readFileSync('power-of-ten.js', 'utf8');
+      assert(powerJs.indexOf('await wait(1200);') > powerJs.indexOf("classList.add('power-ten-resolved')") &&
+        powerJs.indexOf('await wait(1200);') < powerJs.indexOf('if (hooks.finished) hooks.finished();'),
+        'demonstration conclusion holds before ordinary banner releases');
       assert(panel.querySelector('.power-ten-caption').textContent.includes('equals'),
         'final caption resolves the original equation');
       assert(d.querySelector('#eq-q').classList.contains('power-ten-resolved'),

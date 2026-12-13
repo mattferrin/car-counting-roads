@@ -436,3 +436,37 @@ body:has(.power-ten-invitation[open]) #celebrate-banner { visibility: hidden; }
 }
 .power-ten-line.trail { stroke-width: 3.5; opacity: .95; animation: none; }
 .power-ten-line-dot.trail { animation: none; }
+
+/* ---- Round 4: final dance stays inside its card ----
+ * The bridge dance amplitude (dip 14px / rise 16px) is right for
+ * the roomy bridge card, but in the final equation card it pushed
+ * the remainder tile up into the bridge row and sank the anchor
+ * below the card edge. Reserve vertical padding in the final card
+ * and give its operands a smaller, still clearly complementary
+ * sway that never crosses the card border; the result bounce
+ * stays the strongest motion in the card (scale, not travel). */
+.power-ten[data-disclose="remainder"] .power-ten-remainder,
+.power-ten[data-disclose="final"] .power-ten-remainder {
+  padding: 10px 6px 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .power-ten-remainder .power-ten-dip { animation-name: power-ten-dip-in-card; }
+  .power-ten-remainder .power-ten-rise { animation-name: power-ten-rise-in-card; }
+  @keyframes power-ten-dip-in-card {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    45% { transform: translateY(6px) translateX(-2px) rotate(-3deg) scale(1.07); }
+  }
+  @keyframes power-ten-rise-in-card {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    45% { transform: translateY(-7px) translateX(2px) rotate(3deg) scale(1.09); }
+  }
+  .power-ten-remainder .power-ten-result-bounce-strong {
+    animation-name: power-ten-result-bounce-strong-in-card;
+  }
+  @keyframes power-ten-result-bounce-strong-in-card {
+    0%, 100% { transform: scale(1); }
+    30% { transform: scale(1.45) translateY(-4px) rotate(-2deg); }
+    55% { transform: scale(1.15); }
+    75% { transform: scale(1.32) translateY(-2px) rotate(2deg); }
+  }
+}
