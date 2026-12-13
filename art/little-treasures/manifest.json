@@ -1,0 +1,237 @@
+{
+  "asset_count": 58,
+  "assets": [
+    {
+      "path": "assets/celebrations/burst.svg",
+      "sha256": "0896da1bf6f49c78a084b1682cf8f5e8c41630edee45254f119282b822a2b78a"
+    },
+    {
+      "path": "assets/celebrations/coin.svg",
+      "sha256": "33509930e5129c4c2c12f1878314941abb55cd04c134e1388a54b7d1e0a220a4"
+    },
+    {
+      "path": "assets/celebrations/gem.svg",
+      "sha256": "20b9a16a69c868983764e79e131bbc03b7f66e54c2de91cb4862cc85c9a55d1b"
+    },
+    {
+      "path": "assets/celebrations/glowing-star.svg",
+      "sha256": "5c569122b893ad0aa7dc5380bbf04da8805d5760ddae819cda0a5a6d938c94ae"
+    },
+    {
+      "path": "assets/celebrations/heart.svg",
+      "sha256": "7ddcccd9c2dc7ee31ac5a11a3c1e8873d894add158e92fee2ccbf600b2612afd"
+    },
+    {
+      "path": "assets/celebrations/money-bag.svg",
+      "sha256": "e398e342a6c2bc6af1e163905bdd975d4b26ea7f692c1526938bad0aa8ed8e53"
+    },
+    {
+      "path": "assets/celebrations/party.svg",
+      "sha256": "11ff52aeb27be721e3f7717d583efe207234c53c3030c56821a88e6f9202097f"
+    },
+    {
+      "path": "assets/celebrations/sparkles.svg",
+      "sha256": "8fb5f2cbcb4ff1b6734569f59f16bc23e69786fb32b958bccf75a1229f28d85a"
+    },
+    {
+      "path": "assets/celebrations/star.svg",
+      "sha256": "9840686193cd0b38593cfd7b9c50065e619720507260edd66afc22133f138517"
+    },
+    {
+      "path": "assets/celebrations/treasure-chest-closed.svg",
+      "sha256": "66659991358dc7ecbe832940705f23a23aadbba4b070030e65a1229d64f07f69"
+    },
+    {
+      "path": "assets/celebrations/treasure-chest-open.svg",
+      "sha256": "f5d7189615d10d9cf333b5cbc89cd635888965a6ec1aa04a634bbcc06578c048"
+    },
+    {
+      "path": "assets/controls/check.svg",
+      "sha256": "5e96c57a791d7741bca9cdf9bd0031f5e8b86f08dbc2e67bee2d1a2e68efacc6"
+    },
+    {
+      "path": "assets/controls/eyes.svg",
+      "sha256": "cd0529260698adefe711d0a859231bdb5990fbdc71a82b4e4ceb4b1bd887023a"
+    },
+    {
+      "path": "assets/controls/hide-eyes.svg",
+      "sha256": "96606226369d18e93069fcdde87777e62e67097ada90eb96af29044949ce0c32"
+    },
+    {
+      "path": "assets/controls/hourglass.svg",
+      "sha256": "f388977ccfef9e530749d8b4e40f6a76e465228229cb0f230735791bb23f36ae"
+    },
+    {
+      "path": "assets/controls/pattern-pickup-mitten.svg",
+      "sha256": "c8d6a4f41028faaf9672b81af91477ed3219df0f76503fe5ef919a76b68336db"
+    },
+    {
+      "path": "assets/controls/point-up.svg",
+      "sha256": "3c882fd3ba21ac9202a573706e2cf558b7d11bff78061798039476cbbc5a7788"
+    },
+    {
+      "path": "assets/controls/power-bolt.svg",
+      "sha256": "6cd3113ca8a5edf45e3ff15c001cb9eb07bc6af90f613af9be0f7ee247a9bfed"
+    },
+    {
+      "path": "assets/controls/sound-off.svg",
+      "sha256": "515bcb73d352245dfa0c13e6a05b29c4164cf8bc68b25e82f1b99779344ace23"
+    },
+    {
+      "path": "assets/controls/sound-on.svg",
+      "sha256": "91de82d692c07340c065fe2c21e3d78acb10474a84749aef8713d92c45eda04a"
+    },
+    {
+      "path": "assets/controls/swap.svg",
+      "sha256": "4407dca0fa02931f64fc1153f42a0bfee23445728cef87ebdbda2171ea039770"
+    },
+    {
+      "path": "assets/controls/transfer-bolt.svg",
+      "sha256": "00679b9d131c8c5f9ce63d0da9d1f1a76ded25b6be51bfb7eb554e73d75b1c48"
+    },
+    {
+      "path": "assets/holidays/christmas/bell.svg",
+      "sha256": "bcd7e28886b4940cb352777a4c861092911d3b81ee29ee01afbe56e35f45e8ca"
+    },
+    {
+      "path": "assets/holidays/christmas/candy.svg",
+      "sha256": "a857f86fd7762e764c1efb9a85784ccbfe1fda1f485528cbcbeea20db7fdac77"
+    },
+    {
+      "path": "assets/holidays/christmas/cookie.svg",
+      "sha256": "7d23155dd248c1791fe9186bdd79f9fee4f63e55fc576bc66f3d682f5b315669"
+    },
+    {
+      "path": "assets/holidays/christmas/elf.svg",
+      "sha256": "12ca8cd95b91810b47cc3cd6879238a5d975dd5209e957f4c5bf337ba035aefc"
+    },
+    {
+      "path": "assets/holidays/christmas/present.svg",
+      "sha256": "34c1a2d6901c12c5fad15441c92b92d149e8dc7a04778743de43ca725065c462"
+    },
+    {
+      "path": "assets/holidays/christmas/reindeer.svg",
+      "sha256": "b895b8bbfef54769e56433539d6f3922c52bb3d35b7b393c50b7593649aea8e1"
+    },
+    {
+      "path": "assets/holidays/christmas/santa.svg",
+      "sha256": "24a1f6b25893ccf4b74998e7b5469ef0486300a3308c5f56044688ef42acc9b3"
+    },
+    {
+      "path": "assets/holidays/christmas/sleigh.svg",
+      "sha256": "3ff2b51d92d10732bca73d03e4503db8ec114454f4c26ed316ed76faad24a73a"
+    },
+    {
+      "path": "assets/holidays/christmas/snowflake.svg",
+      "sha256": "a07d80149c732d1a8f10d95c2babf47e8d903cbe1149c9fff9bb437b43975984"
+    },
+    {
+      "path": "assets/holidays/christmas/snowman.svg",
+      "sha256": "ee364acee68f12d060566c95d4a5a70a1c206c8c5764c43888f0b039886b8704"
+    },
+    {
+      "path": "assets/holidays/christmas/tree.svg",
+      "sha256": "041b9e29ab30b9fde7df9e25bd4692f40f2a2dfffd912d51b95b8042d39f4d44"
+    },
+    {
+      "path": "assets/victories/chest.svg",
+      "sha256": "fe42f19907ed5daecd9df200624fed291942e0d18e9a458f1a989326ceea4aaa"
+    },
+    {
+      "path": "assets/victories/empty-slot.svg",
+      "sha256": "a1165b8244defcc961c30b32423eadc5b4db8c309b21cbd0c07db9d428c6901a"
+    },
+    {
+      "path": "assets/victories/hundred.svg",
+      "sha256": "e1c550fb440728be8acd957918bcb9e599b898d1efdede8a956ad834cd7899f0"
+    },
+    {
+      "path": "assets/victories/pattern.svg",
+      "sha256": "a5ba5a4fb84546fa0a710252f913d9d1e4db12c3628fe79d6264d3d84e4b7f76"
+    },
+    {
+      "path": "assets/victories/power.svg",
+      "sha256": "ac20a172f912469df5ccc96e7313798ffecf7aadb1d555b7a14c0af4145659eb"
+    },
+    {
+      "path": "assets/victories/quantity-10.svg",
+      "sha256": "9c328a295d6690350597ad4fcdfdfdd700d4804a1cb9e88b3f568731279247e2"
+    },
+    {
+      "path": "assets/victories/quantity-100.svg",
+      "sha256": "17c81b9280b65916b6d60864fe79d20df2ed33291491b65f756021d4d863ced6"
+    },
+    {
+      "path": "assets/victories/quantity-5.svg",
+      "sha256": "e0eca8ebf1a68fbc8f3e21763a1317978d9c66f9f137909660f3037474ad8d37"
+    },
+    {
+      "path": "assets/victories/quantity-50.svg",
+      "sha256": "58a51dc0dfb803f0c347128acd5f7bc65df7200a2932160264aea7fa633265e3"
+    },
+    {
+      "path": "assets/victories/regroup.svg",
+      "sha256": "254f8659a6b14b2f0e5c3b7381b4581bfca3ece91f1f4b66d47fd475682bd8cc"
+    },
+    {
+      "path": "assets/victories/shell.svg",
+      "sha256": "5b14ed75c9d25cdcf1773e4a49189d9bf7637eedac4bc3b47ac6daa99426e2b0"
+    },
+    {
+      "path": "assets/victories/star.svg",
+      "sha256": "9840686193cd0b38593cfd7b9c50065e619720507260edd66afc22133f138517"
+    },
+    {
+      "path": "assets/victories/transfer.svg",
+      "sha256": "0a24e5019cc2debee99d9aaa6a4d4eafd6131e3505b31ac7eec4b65aff24bf89"
+    },
+    {
+      "path": "assets/worlds/bubbles.svg",
+      "sha256": "13277371e20e979f7e2211097e3cb582e6773fb466cb5eed4bf4489e08caa80a"
+    },
+    {
+      "path": "assets/worlds/car.svg",
+      "sha256": "7c849d22260c589c4a76942b70a95dc14a4581ded05cfb0ee4fc12e4c0324c1b"
+    },
+    {
+      "path": "assets/worlds/dolphin.svg",
+      "sha256": "5567c215ff74ed9da0ea1ffb7ae3a99ceba2cee71f4eba9b81bcc4a4b7f42fc4"
+    },
+    {
+      "path": "assets/worlds/flag.svg",
+      "sha256": "0d65fa17fff87d39b7931884346a19a3295d0ad4e5e1af063df08999a813d9ab"
+    },
+    {
+      "path": "assets/worlds/flame.svg",
+      "sha256": "d89c4d49e3b5005c2092d3b4669b9963b58ad0c010a278c99fa1d1a29e80eb36"
+    },
+    {
+      "path": "assets/worlds/octopus.svg",
+      "sha256": "14804ebb6af47f607f78279552315899d00a1e9698127a768a3a17bfde1148f7"
+    },
+    {
+      "path": "assets/worlds/rocket.svg",
+      "sha256": "2f64d3a87175b3c6fe035f9c36cc4c5c9ebfef59b569ac565bc36e6c7cccfa90"
+    },
+    {
+      "path": "assets/worlds/shell.svg",
+      "sha256": "5b14ed75c9d25cdcf1773e4a49189d9bf7637eedac4bc3b47ac6daa99426e2b0"
+    },
+    {
+      "path": "assets/worlds/speed-puff.svg",
+      "sha256": "d7e0bd7bfeb6cb7cb2ca3e3b5b28f96bf57884981490a7ee340475c94ea9e308"
+    },
+    {
+      "path": "assets/worlds/taxi.svg",
+      "sha256": "b1783a54d280c76fb52075bd049364a601926c1b20a7f655da8152b082cd872c"
+    },
+    {
+      "path": "assets/worlds/water.svg",
+      "sha256": "4ccbf96db79b45e6344b4c5901280db4c353a0d6fa9dfe252b28cc47b598881a"
+    },
+    {
+      "path": "assets/worlds/whale.svg",
+      "sha256": "510acc2537cf173864182bdbbd3c022490dcdf309e82d8ae064409d9821eb803"
+    }
+  ]
+}

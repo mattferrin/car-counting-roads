@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Mitten picking up a star">
+<defs><linearGradient id="g" x1=".12" y1="0" x2=".85" y2="1"><stop stop-color="#fff9e7"/><stop offset="1" stop-color="#efd0a3"/></linearGradient><linearGradient id="s" x1=".1" y1="0" x2=".8" y2="1"><stop stop-color="#fff5b7"/><stop offset=".55" stop-color="#ffc647"/><stop offset="1" stop-color="#ed8d1a"/></linearGradient></defs>
+<!-- The mitten is a single curved pinching silhouette; no individual fingers. -->
+<path d="M51 57 C44 55 41 52 38 48 L25 40 C21 37 22 32 26 30 C29 29 32 30 35 33 L40 36 C40 29 35 25 29 24 L22 23 C17 22 15 18 17 14 C19 10 24 9 29 10 C45 12 56 22 58 38 L59 49 Z" fill="url(#g)" stroke="#875b49" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="M22 15 C33 13 43 18 48 25" fill="none" stroke="#fffdf3" stroke-width="2.4" stroke-linecap="round"/>
+<!-- A star held between the tips. -->
+<path d="M16 20 Q18 17 20 20 L23.5 26.2 30.6 27.2 Q34 27.7 31.5 30.3 L26.4 35.3 27.5 42 Q28.1 45.3 25 43.8 L18 40 11.5 43.8 Q8.4 45.3 9 42 L10.2 35.3 5 30.3 Q2.5 27.7 6 27.2 L13 26.2Z" fill="url(#s)" stroke="#a66220" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M8.6 29.5 L15 28.6 18.3 23" fill="none" stroke="#fff9df" stroke-width="2" stroke-linecap="round"/>
+<!-- The thumb overlaps the star's right tip. -->
+<path d="M39 47 L28 40 C24 37.5 23 33.5 26 31 C28.5 29 31.5 30.3 34 32 L40 36" fill="url(#g)" stroke="#875b49" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M42 51 L57 46 L62 55 Q63 58 60 59 L49 63 Q46 64 44 61Z" fill="#4bbfb3" stroke="#246d73" stroke-width="2.3" stroke-linejoin="round"/>
+<path d="M46 54 57 50" fill="none" stroke="#b7f2df" stroke-width="2" stroke-linecap="round"/>
+</svg>

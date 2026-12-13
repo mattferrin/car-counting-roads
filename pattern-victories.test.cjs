@@ -928,13 +928,28 @@ function startSession(pattern, wins) {
       assert.equal(shelf(game).dataset.total, '6');
       assert.equal(shelf(game).dataset.active, '5');
       const eraser = shelf(game).querySelector('.pattern-eraser');
-      assert(eraser, 'eraser offered beside the active row');
+      assert(eraser, 'pickup mitten offered beside the active row');
+      assert(eraser.querySelector(
+        'use[href="#lt-controls-pattern-pickup-mitten"]'),
+        'the mitten is the supplied pickup artwork');
+      assert.equal(eraser.getAttribute('aria-label'),
+        'Pick up a stamp and collect it',
+        'accessible name says pickup/collect, never erase/delete');
+      const stampIcons = [...shelf(game)
+        .querySelectorAll('.pattern-token use')].map(u =>
+          u.getAttribute('href'));
+      assert(stampIcons.includes('#lt-victories-star') &&
+        stampIcons.includes('#lt-victories-regroup'),
+        'active stamps render the supplied victory artwork');
       eraser.click();
+      assert.match(shelf(game).querySelector('.pattern-eraser')
+        .getAttribute('aria-label'), /Pickup mitten ready/,
+        'armed label explains the pickup');
       assert.equal(shelf(game).querySelector('.pattern-eraser')
         .getAttribute('aria-pressed'), 'true', 'armed state is obvious');
       const tokens = [...shelf(game).querySelectorAll('.pattern-token')];
       tokens.at(-1).click();
-      assert.equal(shelf(game).dataset.total, '6', 'erase preserves the total');
+      assert.equal(shelf(game).dataset.total, '6', 'pickup preserves the total');
       assert.equal(shelf(game).dataset.active, '4', 'extra stamp collected');
       assert.equal(shelf(game).dataset.collected, '2');
       await chooseAndSolve(game, A);

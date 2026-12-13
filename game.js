@@ -58,8 +58,8 @@
     }
   }
   function clearVoiceHighlight(){doc.querySelectorAll('#game .speaking').forEach(n=>n.classList.remove('speaking'));}
-  const narrator=root.CountingVoice?root.CountingVoice.createNarrator({root,soundOn,highlight:p=>highlightVoice(p.side,p.place,p.count),clear:clearVoiceHighlight,onSoundChange:(on,retry)=>{if(!on&&retry){const b=$('sound-toggle');if(b){b.textContent='🔇 Tap to retry sound';b.setAttribute('aria-pressed','false');}}}}):null;
-  function paintSoundButton(){const b=$('sound-toggle');if(!b)return;const on=narrator?narrator.isOn():soundOn;b.textContent=on?'🔊 Sound on':'🔇 Muted';b.setAttribute('aria-pressed',String(on));}
+  const narrator=root.CountingVoice?root.CountingVoice.createNarrator({root,soundOn,highlight:p=>highlightVoice(p.side,p.place,p.count),clear:clearVoiceHighlight,onSoundChange:(on,retry)=>{if(!on&&retry){const b=$('sound-toggle');if(b){b.innerHTML=(root.LittleTreasures?root.LittleTreasures.html('controls/sound-off','lt-inline'):'')+'Tap to retry sound';b.setAttribute('aria-pressed','false');}}}}):null;
+  function paintSoundButton(){const b=$('sound-toggle');if(!b)return;const on=narrator?narrator.isOn():soundOn;b.innerHTML=(root.LittleTreasures?root.LittleTreasures.html(on?'controls/sound-on':'controls/sound-off','lt-inline'):'')+(on?'Sound on':'Muted');b.setAttribute('aria-pressed',String(on));}
   $('sound-toggle').addEventListener('click',()=>{const on=narrator?narrator.setSound(!narrator.isOn()):!soundOn;soundOn=on;try{root.localStorage.setItem('cp-sound',on?'on':'off');}catch(e){}paintSoundButton();if(on&&narrator)narrator.preload();});
   doc.addEventListener('visibilitychange',()=>{if(doc.hidden&&narrator)narrator.stop();});
   paintSoundButton();if(narrator&&narrator.isOn())narrator.preload();

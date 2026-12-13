@@ -497,8 +497,9 @@ button:disabled { cursor: default; }
  * with a small gap — it hints toward the circle without touching
  * the dot, the hook, or the border. */
 .equation .q.predictable::after {
-  content: '👆'; position: absolute; right: 0; bottom: 1px;
-  font-size: 16px; line-height: 1; pointer-events: none;
+  content: ''; position: absolute; right: 0; bottom: 1px;
+  width: 18px; height: 18px; pointer-events: none;
+  background: url("art/little-treasures/controls/point-up.svg") center / contain no-repeat;
   animation: q-point 2s ease-in-out infinite;
 }
 /* v3 — calmer bounce: a gentle 2s swell to 1.07, no rock/tilt, so it
@@ -967,3 +968,20 @@ body[data-theme="mermaids"] .difference-stage::before { border-color: #b7fff5; }
   .difference-stage .difference-actor,
   .difference-stage .difference-trail { animation: none; }
 }
+
+/* Little Treasures icons in celebrations and controls: same
+ * motion, same places, local artwork instead of native emoji. */
+.stars span .lt-icon { width: 26px; height: 26px; }
+.arrival-burst .lt-icon, .burst .lt-icon { width: 22px; height: 22px; }
+.trail .lt-icon { width: 20px; height: 20px; }
+.chest-burst span .lt-icon { width: 30px; height: 30px; }
+.super-chest-overlay .chest-pile .lt-icon {
+  width: 34px; height: 34px; display: inline-block; margin: 0 2px;
+  filter: none; animation: none;
+}
+.history-star .lt-icon { width: 16px; height: 16px; vertical-align: -3px; }
+.mode-choice-art .mode-car-icon { width: 58px; height: 58px; }
+.mode-choice-art .mode-mermaid-art { width: 92px; height: auto; }
+.difference-actor .discovery-icon { width: 72px; height: 72px; display: block; }
+.difference-trail .lt-icon { width: 42px; height: 42px; }
+.guess-cheer-big .lt-icon { width: 1.05em; height: 1.05em; }

@@ -39,19 +39,23 @@
 
   var PACKS = {
     christmas: {
-      /* Falling-snow character (plain text flake, not emoji: light). */
-      snowChar: '\u2744',
-      /* Extra sparkle riding on each existing move burst. */
-      moveChars: ['\u2744\uFE0F', '\uD83C\uDF84'],
-      /* Solve / regroup / round-number snowfall — Matt's Christmas list
-       * only. No generic stars or sparkles anywhere in this layer: a
-       * five-pointed yellow star could just be a star to a kid.
-       * Two honest stand-ins, because the emoji don't exist: there is
-       * no candy-cane emoji, so wrapped candy stands in for it; no
-       * gingerbread emoji either, so a cookie stands in for
-       * gingerbread. Christmas lights are CSS dots, not emoji — no
-       * Christmas-lights emoji exists. */
-      solveChars: ['\u2744\uFE0F', '\uD83C\uDF84', '\uD83C\uDF85', '\u26C4', '\uD83E\uDD8C', '\uD83C\uDF81', '\uD83D\uDEF7', '\uD83E\uDDDD', '\uD83D\uDD14', '\uD83C\uDF6C', '\uD83C\uDF6A'],
+      /* Falling snow: the supplied snowflake asset. */
+      snowIcon: 'holidays/christmas/snowflake',
+      /* Extra Christmas art riding on each existing move burst. */
+      moveIcons: ['holidays/christmas/snowflake',
+        'holidays/christmas/tree'],
+      /* Solve / regroup / round-number snowfall — Matt's Christmas
+       * list only, as supplied local SVG assets. No generic stars
+       * or sparkles anywhere in this layer: a five-pointed yellow
+       * star could just be a star to a kid. The candy and cookie
+       * assets are real artwork now, not emoji stand-ins.
+       * Christmas lights are CSS dots, not emoji. */
+      solveIcons: ['holidays/christmas/snowflake',
+        'holidays/christmas/tree', 'holidays/christmas/santa',
+        'holidays/christmas/snowman', 'holidays/christmas/reindeer',
+        'holidays/christmas/present', 'holidays/christmas/sleigh',
+        'holidays/christmas/elf', 'holidays/christmas/bell',
+        'holidays/christmas/candy', 'holidays/christmas/cookie'],
       /* Jingle Bells opening: E E E, E E E, E G C D E. 0 is a rest. */
       jingle: [659, 659, 659, 0, 659, 659, 659, 0, 659, 784, 523, 587, 659],
       jingleStep: 0.16,
@@ -90,6 +94,15 @@
     return n;
   }
 
+  /* Particle spans carry a Little Treasures icon, never emoji. */
+  function iconEl(cls, name) {
+    var n = el('span', cls);
+    var LT = window.LittleTreasures;
+    if (LT && LT.has(name)) n.innerHTML = LT.html(name);
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  }
+
   function removeAll(sel) {
     var nodes = document.querySelectorAll(sel);
     for (var i = 0; i < nodes.length; i++) {
@@ -105,7 +118,7 @@
     snow.setAttribute('aria-hidden', 'true');
     var count = (typeof window.innerWidth === 'number' && window.innerWidth < 400) ? 10 : 14;
     for (var i = 0; i < count; i++) {
-      var f = el('span', 'holiday-flake', pack.snowChar);
+      var f = iconEl('holiday-flake', pack.snowIcon);
       f.style.left = (Math.random() * 100).toFixed(1) + '%';
       f.style.fontSize = (10 + Math.random() * 8).toFixed(0) + 'px';
       f.style.opacity = (0.45 + Math.random() * 0.45).toFixed(2);
@@ -129,7 +142,7 @@
     var host = el('div', 'holiday-stars');
     host.setAttribute('aria-hidden', 'true');
     for (var i = 0; i < count; i++) {
-      var s = el('span', null, chars[i % chars.length]);
+      var s = iconEl(null, chars[i % chars.length]);
       s.style.left = (4 + Math.random() * 92).toFixed(1) + 'vw';
       s.style.top = (-4 - Math.random() * 10).toFixed(1) + 'vh';
       s.style.fontSize = (18 + Math.random() * 10).toFixed(0) + 'px';
@@ -197,7 +210,7 @@
     var now = Date.now();
     if (now - lastSolvedAt < 1000) return;
     lastSolvedAt = now;
-    snowBurst(36, activePack.solveChars);
+    snowBurst(36, activePack.solveIcons);
     jingle();
     showTopper();
   }
@@ -229,7 +242,8 @@
     removeAll('.holiday-topper');
     var t = el('span', 'holiday-topper');
     t.setAttribute('aria-hidden', 'true');
-    t.appendChild(el('span', 'holiday-topper-tree', '\uD83C\uDF84'));
+    t.appendChild(iconEl('holiday-topper-tree',
+      'holidays/christmas/tree'));
     if (parked) {
       t.classList.add('parked');
     } else {
@@ -247,9 +261,9 @@
   function onMoveBurst(host, origin, count, chars) {
     if (!activePack || reducedMotion || !host || !origin) return;
     var n = count || 2;
-    var list = chars || activePack.moveChars;
+    var list = chars || activePack.moveIcons;
     for (var i = 0; i < n; i++) {
-      var s = el('span', 'holiday-burst', list[i % list.length]);
+      var s = iconEl('holiday-burst', list[i % list.length]);
       s.style.left = origin.style.left || '0px';
       s.style.top = origin.style.top || '0px';
       var dx = origin.style.getPropertyValue('--dx');
@@ -270,8 +284,8 @@
    * stay small: they only get the two-flake sparkle above. */
   function onExplosion(host, origin) {
     if (!activePack || reducedMotion) return;
-    onMoveBurst(host, origin, 6, activePack.solveChars);
-    snowBurst(10, activePack.solveChars);
+    onMoveBurst(host, origin, 6, activePack.solveIcons);
+    snowBurst(10, activePack.solveIcons);
     chime();
   }
 
@@ -288,7 +302,7 @@
     var isGarage = !!(totalEl && totalEl.classList.contains('garage-result'));
     var round = (value % 10 === 0) || (isGarage && value === 0);
     if (!round) return;
-    snowBurst(16, activePack.solveChars);
+    snowBurst(16, activePack.solveIcons);
     jingle();
   }
 
@@ -336,7 +350,7 @@
         }
       }
       for (var b = 0; b < batches.length; b++) {
-        onMoveBurst(batches[b].host, batches[b].origin, 2, activePack.moveChars);
+        onMoveBurst(batches[b].host, batches[b].origin, 2, activePack.moveIcons);
         var now = Date.now();
         if (batches[b].host === lastBurstHost && now - lastBurstAt < 300 &&
             now - lastExplosionAt > 800) {

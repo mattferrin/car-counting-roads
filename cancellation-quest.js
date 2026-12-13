@@ -29,6 +29,20 @@
   function store(k, v) { try { localStorage.setItem('cq-' + k, v); } catch (e) {} }
   function read(k, d) { try { var v = localStorage.getItem('cq-' + k); return v == null ? d : v; } catch (e) { return d; } }
 
+  /* Little Treasures artwork: local SVG icons replace native
+   * decorative emoji everywhere the collection covers the use.
+   * Icons are aria-hidden; surrounding text carries the meaning. */
+  function iconHtml(name, className) {
+    var LT = window.LittleTreasures;
+    return LT && LT.has(name) ? LT.html(name, className) : '';
+  }
+  function iconSpan(name, cls) {
+    var span = el('span', cls);
+    span.innerHTML = iconHtml(name);
+    span.setAttribute('aria-hidden', 'true');
+    return span;
+  }
+
   /* ---------- themes ---------- */
   var THEMES = {
     cars: {
@@ -41,7 +55,6 @@
       label: "Aliya's Mermaid World", thing: 'mermaid', things: 'mermaids',
       leftName: 'Ayan', rightName: 'Aliya',
       leftSym: 'mermaid-teal', rightSym: 'mermaid-pink',
-      emoji: '🧜‍♀️', // the same mermaid emoji as on Aliya's theme button
       leftColor: 'Teal', rightColor: 'Pink'
     }
   };
@@ -221,10 +234,12 @@
   function updateSoundToggle() {
     var toggle = $('#sound-toggle');
     if (!toggle) return;
-    var label = !soundOn ? '🔇 Sound off — tap to turn on' :
-      audioDegraded ? '🔇 Sound isn\'t playing — tap to retry' :
-      clipsReady ? '🔊 Sound on' : '⏳ Getting sound ready…';
-    toggle.textContent = label;
+    var icon = !soundOn || audioDegraded ? 'controls/sound-off'
+      : clipsReady ? 'controls/sound-on' : 'controls/hourglass';
+    var label = !soundOn ? 'Sound off — tap to turn on' :
+      audioDegraded ? 'Sound isn\'t playing — tap to retry' :
+      clipsReady ? 'Sound on' : 'Getting sound ready…';
+    toggle.innerHTML = iconHtml(icon, 'lt-inline') + label;
     toggle.setAttribute('aria-pressed', String(soundOn));
     toggle.classList.toggle('ready', soundOn && !clipsReady && !audioDegraded);
   }
@@ -973,7 +988,8 @@
     renderCancelled();
     if (!clipsReady && soundOn) { nextChip.textContent = 'Getting the voices ready…'; return; }
     if (solved || !movesRemain()) {
-      nextChip.innerHTML = 'All cancelled! 🎉';
+      nextChip.innerHTML = 'All cancelled! ' +
+        iconHtml('celebrations/party', 'lt-after');
       return;
     }
     if (strategicMode) {
@@ -1041,7 +1057,7 @@
       li.appendChild(eq);
       if (entry.moveK > 0) li.appendChild(el('span', 'history-note', '−' + entry.moveK + ' both sides'));
       if (entry.predicted) {
-        var star = el('span', 'history-star', '★');
+        var star = iconSpan('celebrations/star', 'history-star');
         star.title = 'Guessed here';
         li.appendChild(star);
       }
@@ -1397,7 +1413,7 @@
     var cx = clientX - hr.left;
     var cy = clientY - hr.top;
     for (var i = 0; i < 14; i++) {
-      var s = el('span', 'burst', chars[i % chars.length]);
+      var s = iconSpan(chars[i % chars.length], 'burst');
       s.style.left = cx + 'px'; s.style.top = cy + 'px';
       var ang = (i / 14) * Math.PI * 2 + Math.random() * 0.6;
       var dist = 46 + Math.random() * 55;
@@ -1458,13 +1474,13 @@
    * their per-place magic are gone, so the collision is the same
    * everywhere. */
   function bigBurstAtPoint(cx, cy, amount, btn) {
-    burstAtPoint(cx, cy, ['💥', '✨', '⭐', '💥']);
-    setTimeout(function () { burstAtPoint(cx, cy, ['💥', '✨', '⭐', '💥']); }, 130);
+    burstAtPoint(cx, cy, ['celebrations/burst', 'celebrations/sparkles', 'celebrations/star', 'celebrations/burst']);
+    setTimeout(function () { burstAtPoint(cx, cy, ['celebrations/burst', 'celebrations/sparkles', 'celebrations/star', 'celebrations/burst']); }, 130);
     shockwaveAtPoint(cx, cy);
     if (amount >= 100) {
       // A hundred is the biggest smash in the game: a third burst and a
       // little shake of the whole page.
-      setTimeout(function () { burstAtPoint(cx, cy, ['💥', '⭐', '✨', '💥']); }, 260);
+      setTimeout(function () { burstAtPoint(cx, cy, ['celebrations/burst', 'celebrations/star', 'celebrations/sparkles', 'celebrations/burst']); }, 260);
       var page = document.querySelector('.page');
       if (page) {
         page.classList.add('shake');
@@ -2254,7 +2270,7 @@
       removeBonds(bonds); bonds = null;
       if (!reduced) {
         if (amount >= 10 || hundredBreak) { bigBurstAtPoint(cx, cy, hundredBreak ? 100 : amount, btn); boomSound(); }
-        else { burstAtPoint(cx, cy, ['✨', '⭐']); popSound(); }
+        else { burstAtPoint(cx, cy, ['celebrations/sparkles', 'celebrations/star']); popSound(); }
         vibrate(amount);
       }
       stepIndex++;
@@ -2307,9 +2323,12 @@
 
   /* ---------- celebration ---------- */
   var DISCOVERIES = {
-    wheelie: { cars: ['truck', '💨'], mermaids: ['🐬', '💦'] },
-    launch: { cars: ['🚀', '🔥'], mermaids: ['🐋', '🫧'] },
-    dash: { cars: ['🚕', '🏁'], mermaids: ['🐙', '🐚'] }
+    wheelie: { cars: ['truck', 'worlds/speed-puff'],
+      mermaids: ['worlds/dolphin', 'worlds/water'] },
+    launch: { cars: ['worlds/rocket', 'worlds/flame'],
+      mermaids: ['worlds/whale', 'worlds/bubbles'] },
+    dash: { cars: ['worlds/taxi', 'worlds/flag'],
+      mermaids: ['worlds/octopus', 'worlds/shell'] }
   };
   var discoveries = [], lastDiscovery;
   var TRUCK = '<svg viewBox="0 0 90 60" width="90" height="60" focusable="false">' +
@@ -2345,8 +2364,8 @@
     var [character, trail] = DISCOVERIES[kind][theme];
     var actor = el('span', 'difference-actor');
     if (character === 'truck') actor.innerHTML = TRUCK;
-    else actor.textContent = character;
-    stage.append(el('span', 'difference-trail', trail), actor);
+    else actor.innerHTML = iconHtml(character, 'discovery-icon');
+    stage.append(iconSpan(trail, 'difference-trail'), actor);
     celebrateBanner.appendChild(stage);
   }
 
@@ -2368,9 +2387,14 @@
      * regrouping landing. Never for 0 itself: 0 is just "zero". */
     if (answer !== 0 && answer % 10 === 0) captionLines.push({ cls: 'note', text: E.tensAndZeroOnes(answer) + '.' });
     setCaption(captionLines);
-    cheerEl.textContent = '🎉 ' + solution.a + ' − ' + solution.b + ' = ' + answer + ' — you did it!' +
+    cheerEl.innerHTML = iconHtml('celebrations/party', 'lt-inline') +
+      solution.a + ' − ' + solution.b + ' = ' + answer + ' — you did it!' +
       (prediction ? ' ' + cheerSuffixFor(prediction) : '') +
-      (prediction && prediction.super ? ' You solved it in your head and opened the treasure chest! 🌟💰' : '') + ' 🎉';
+      (prediction && prediction.super
+        ? ' You solved it in your head and opened the treasure chest! ' +
+          iconHtml('celebrations/glowing-star') +
+          iconHtml('celebrations/money-bag') : '') +
+      ' ' + iconHtml('celebrations/party', 'lt-after');
     cheerEl.hidden = false;
 
     // The surviving number flies from its panel into the "?" spot.
@@ -2461,7 +2485,8 @@
       normalMysteryBtn.hidden = !superChosen || !canSwitch;
       normalMysteryBtn.disabled = !superChosen || !canSwitch;
       normalMysteryBtn.classList.toggle('show', superChosen && canSwitch);
-      if (superChosen) normalMysteryBtn.textContent = '👀 See the ' + THEMES[theme].things;
+      if (superChosen) normalMysteryBtn.innerHTML =
+        iconHtml('controls/eyes', 'lt-inline') + 'See the ' + THEMES[theme].things;
     }
     if (win && powerTen) {
       powerTen.presentWin(win, (prediction && prediction.super) ? superChestEl : eqQ);
@@ -2475,10 +2500,11 @@
   function starBurst(count, chars) {
     var host = el('div', 'stars');
     host.setAttribute('aria-hidden', 'true');
-    chars = chars || ['⭐', '✨', '🎉', '💛'];
+    chars = chars || ['celebrations/star', 'celebrations/sparkles',
+      'celebrations/party', 'celebrations/heart'];
     var n = count || 26;
     for (var i = 0; i < n; i++) {
-      var s = el('span', null, chars[i % chars.length]);
+      var s = iconSpan(chars[i % chars.length]);
       s.style.left = (4 + Math.random() * 92) + 'vw';
       s.style.top = (-4 - Math.random() * 10) + 'vh';
       s.style.animationDelay = (Math.random() * 0.5) + 's';
@@ -2707,8 +2733,12 @@
       (prediction ? cheerSuffixFor(prediction) : P.cheerSuffix(proportion, remaining)).replace(/^You guessed it\s*/, '');
     sub = sub.charAt(0).toUpperCase() + sub.slice(1);
     guessCheerEl.innerHTML = isSuper ?
-      '<span class="guess-cheer-big">🌟 SUPER! 🌟</span><span class="guess-cheer-sub"></span>' :
-      '<span class="guess-cheer-big">🎉 You guessed it! 🎉</span><span class="guess-cheer-sub"></span>';
+      '<span class="guess-cheer-big">' + iconHtml('celebrations/glowing-star', 'lt-inline') +
+        'SUPER!' + iconHtml('celebrations/glowing-star', 'lt-after') +
+        '</span><span class="guess-cheer-sub"></span>' :
+      '<span class="guess-cheer-big">' + iconHtml('celebrations/party', 'lt-inline') +
+        'You guessed it!' + iconHtml('celebrations/party', 'lt-after') +
+        '</span><span class="guess-cheer-sub"></span>';
     guessCheerEl.querySelector('.guess-cheer-sub').textContent = sub;
     guessCheerEl.hidden = false;
     guessCheerEl.classList.toggle('super', !!isSuper);
@@ -2805,7 +2835,7 @@
       superWrong++;
       keypadValue = '';
       renderKeypad();
-      var fb = superWrong >= 2 ? 'Not quite — try again! 👀 Peek if you need a look.' : 'Not quite — try again!';
+      var fb = superWrong >= 2 ? 'Not quite — try again! Peek if you need a look.' : 'Not quite — try again!';
       if (keypadFeedback) keypadFeedback.textContent = fb;
       setCaption([{ cls: 'note', text: fb }]);
       speakLine(fb, 'girl');
@@ -2876,7 +2906,8 @@
    * Treasure Chest), the banner switch offers the other mode after a
    * solve, and the picked mode sticks for the visit — New Mystery
    * keeps it. Peeking is per-problem help, never a mode change. */
-  var TREASURE_CHARS = ['💰', '⭐', '🎉', '✨', '💎'];
+  var TREASURE_CHARS = ['celebrations/money-bag', 'celebrations/star',
+    'celebrations/party', 'celebrations/sparkles', 'celebrations/gem'];
 
   /* The treasure chest — one SVG string, used small and locked in the
    * peek banner while the child thinks, and big in the overlay when
@@ -2905,12 +2936,21 @@
     '</svg>';
 
   function mountChest() {
-    if (superChestMiniEl) superChestMiniEl.innerHTML = CHEST_SVG;
-    if (modeChestMiniEl) modeChestMiniEl.innerHTML = CHEST_SVG;
+    /* Locked mini chests use the supplied closed-chest asset; the
+     * big chest keeps its animated lid/glow choreography below. */
+    if (superChestMiniEl) superChestMiniEl.innerHTML =
+      iconHtml('celebrations/treasure-chest-closed', 'chest-mini-icon');
+    if (modeChestMiniEl) modeChestMiniEl.innerHTML =
+      iconHtml('celebrations/treasure-chest-closed', 'chest-mini-icon');
     // The big chest carries its spilled pile with it: hidden until the
     // 'spill' beat, and it fades with the chest because it lives inside
     // the overlay.
-    if (superChestEl) superChestEl.innerHTML = CHEST_SVG + '<div class="chest-pile" aria-hidden="true">💰⭐💎🪙💰⭐💎</div>';
+    if (superChestEl) superChestEl.innerHTML = CHEST_SVG +
+      '<div class="chest-pile" aria-hidden="true">' +
+      ['celebrations/money-bag', 'celebrations/star', 'celebrations/gem',
+       'celebrations/coin', 'celebrations/money-bag', 'celebrations/star',
+       'celebrations/gem'].map(function (n) { return iconHtml(n); }).join('') +
+      '</div>';
   }
 
   /* The payoff, and the one moment in the game that looks and sounds
@@ -2986,7 +3026,7 @@
     var host = el('div', 'chest-burst');
     var n = count || 30;
     for (var i = 0; i < n; i++) {
-      var s = el('span', null, TREASURE_CHARS[i % TREASURE_CHARS.length]);
+      var s = iconSpan(TREASURE_CHARS[i % TREASURE_CHARS.length]);
       s.style.left = cx + 'px';
       s.style.top = cy + 'px';
       if (size) s.style.fontSize = size + 'px';
@@ -3019,10 +3059,16 @@
   function updateSuperUI() {
     var T = THEMES[theme];
     if (superPeekEl) superPeekEl.hidden = !superHidden;
-    if (superPeekLine) superPeekLine.textContent = '🙈 The ' + T.things + ' are hiding!';
-    if (superPeekBtn) superPeekBtn.textContent = '👀 Peek at the ' + T.things;
-    if (keypadTitle) keypadTitle.textContent = superHidden ? 'Guess it in your head! 🌟' : 'What do you think the answer is?';
-    if (keypadCloseBtn) keypadCloseBtn.textContent = superHidden ? '👀 Peek at the ' + T.things : 'Not yet — keep moving';
+    if (superPeekLine) superPeekLine.innerHTML =
+      iconHtml('controls/hide-eyes', 'lt-inline') + 'The ' + T.things + ' are hiding!';
+    if (superPeekBtn) superPeekBtn.innerHTML =
+      iconHtml('controls/eyes', 'lt-inline') + 'Peek at the ' + T.things;
+    if (keypadTitle) keypadTitle.innerHTML = superHidden
+      ? 'Guess it in your head! ' + iconHtml('celebrations/glowing-star', 'lt-after')
+      : 'What do you think the answer is?';
+    if (keypadCloseBtn) keypadCloseBtn.innerHTML = superHidden
+      ? iconHtml('controls/eyes', 'lt-inline') + 'Peek at the ' + T.things
+      : 'Not yet — keep moving';
     document.body.classList.toggle('super-hidden', superHidden);
     updateChoiceState();
     updatePredictionControl();
@@ -3068,7 +3114,9 @@
     var T = THEMES[theme];
     var art = modeNormalBtn.querySelector('.mode-choice-art');
     var name = modeNormalBtn.querySelector('.mode-choice-name');
-    if (art) art.textContent = T.things === 'mermaids' ? '🧜‍♀️' : '🚗';
+    if (art) art.innerHTML = T.things === 'mermaids'
+      ? '<svg class="mode-mermaid-art" viewBox="0 0 460 266" aria-hidden="true"><use href="#mermaid-teal"></use></svg>'
+      : iconHtml('worlds/car', 'mode-car-icon');
     if (name) name.textContent = 'See the ' + T.things;
   }
 

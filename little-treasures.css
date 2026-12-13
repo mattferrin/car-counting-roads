@@ -1,0 +1,13 @@
+/* Little Treasures icons: local SVG artwork replacing native
+ * decorative emoji. Icons size to their context; the artwork
+ * itself (geometry/colors) is the supplied asset, unmodified. */
+.lt-icon {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.22em;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+.lt-icon.lt-inline { margin-right: 0.28em; }
+.lt-icon.lt-after { margin-left: 0.28em; margin-right: 0; }

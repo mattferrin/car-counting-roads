@@ -480,38 +480,46 @@
     var identityBadge = doc.createElement('span');
     identityBadge.className = 'power-identity-badge';
     identityBadge.setAttribute('aria-hidden', 'true');
-    identityBadge.textContent = '\u26a1';
+    identityBadge.innerHTML = iconHtml('controls/power-bolt');
     identityBadge.hidden = true;
     doc.body.appendChild(identityBadge);
     var microWin = doc.createElement('span');
     microWin.className = 'power-ten-micro-win';
     microWin.setAttribute('aria-hidden', 'true');
-    microWin.textContent = '\u2605\u2713';
+    microWin.innerHTML = iconHtml('celebrations/star') +
+      iconHtml('controls/check');
     microWin.hidden = true;
     panel.querySelector('.power-ten-title').appendChild(microWin);
 
+    /* Little Treasures artwork: every stamp, tile and control in
+     * this module renders the supplied local SVG (sprite injected
+     * by little-treasures.js), never a native emoji. The glyph
+     * fallback only covers a page that failed to load the sprite. */
+    function iconHtml(name, className) {
+      var LT = root.LittleTreasures;
+      return LT && LT.has(name) ? LT.html(name, className) : '';
+    }
+    var STAMP_ICONS = { star: 'victories/star',
+      regroup: 'victories/regroup', hundred: 'victories/hundred',
+      power: 'victories/power', transfer: 'victories/transfer',
+      chest: 'victories/chest', shell: 'victories/shell',
+      pattern: 'victories/pattern' };
     var STAMP_GLYPHS = { star: '\u2605', regroup: '10', hundred: '100',
       power: '\u26a1', transfer: '\u26a1', chest: '\ud83e\uddf0', shell: '\ud83d\udc1a',
       pattern: '\u273f' };
     var STAMP_LABELS = { star: 'star', regroup: 'ten-crossing', hundred: 'hundred-crossing',
       power: 'power bolt', transfer: 'transfer bolt', chest: 'treasure chest',
       shell: 'shell', pattern: 'pattern rosette' };
-    /* The pattern-only bonus stamp: a purpose-drawn rosette, never
-     * used for an arithmetic win, so its arrival unmistakably means
-     * "the pattern paid one extra". */
-    function rosetteSvg() {
-      var petals = '';
-      for (var i = 0; i < 8; i++) {
-        var angle = i * Math.PI / 4;
-        petals += '<circle cx="' + (12 + 6.4 * Math.cos(angle)).toFixed(1) +
-          '" cy="' + (12 + 6.4 * Math.sin(angle)).toFixed(1) + '" r="4.1"/>';
-      }
-      return '<svg class="pattern-rosette" viewBox="0 0 24 24" aria-hidden="true">' +
-        petals + '<circle class="rosette-centre" cx="12" cy="12" r="3.4"/></svg>';
-    }
+    /* The pattern-only bonus stamp: the supplied pattern rosette,
+     * never used for an arithmetic win, so its arrival
+     * unmistakably means "the pattern paid one extra". */
     function fillToken(token, stamp) {
-      if (stamp === 'pattern' && !gentle) token.innerHTML = rosetteSvg();
-      else token.textContent = gentle ? STAMP_GLYPHS.shell : (STAMP_GLYPHS[stamp] || STAMP_GLYPHS.star);
+      var name = gentle ? STAMP_ICONS.shell
+        : (STAMP_ICONS[stamp] || STAMP_ICONS.star);
+      var icon = iconHtml(name, 'stamp-icon');
+      if (icon) token.innerHTML = icon;
+      else token.textContent = gentle ? STAMP_GLYPHS.shell
+        : (STAMP_GLYPHS[stamp] || STAMP_GLYPHS.star);
     }
     function tokenEl(stamp, extraClass, eventId) {
       var token = doc.createElement('span');
@@ -533,7 +541,13 @@
         : size === 50 ? ' victory-fifty-bar' : ' victory-five-bar';
       el.className = 'victory-denom denom-' + size + legacy;
       el.dataset.denomination = size;
-      el.textContent = size;
+      /* The supplied quantity tile carries its numeral in the
+       * artwork; the clipped text keeps the value machine-readable
+       * and the aria-label below names it for assistive tech. A
+       * single crossing stamp (bridge/crown art, worth one) can
+       * never be mistaken for this tile. */
+      el.innerHTML = iconHtml('victories/quantity-' + size, 'denom-icon') +
+        '<span class="denom-text">' + size + '</span>';
       el.setAttribute('role', 'img');
       el.setAttribute('aria-label', size + ' collected victories');
       return el;
@@ -546,7 +560,7 @@
       button.dataset.stamp = event.stamp;
       button.dataset.eventId = event.id;
       button.setAttribute('aria-label', (STAMP_LABELS[event.stamp] || event.stamp) + ' stamp' +
-        (eraserArmed ? ', tap to collect it with the eraser' : ''));
+        (eraserArmed ? ', tap to pick it up and collect it' : ''));
       /* One tab stop for the eraser; stamps join the tab order
        * only while it is armed. */
       button.tabIndex = eraserArmed ? 0 : -1;
@@ -559,6 +573,7 @@
       slot.className = 'pattern-empty';
       slot.dataset.empty = '1';
       slot.setAttribute('aria-hidden', 'true');
+      slot.innerHTML = iconHtml('victories/empty-slot', 'empty-icon');
       return slot;
     }
     /* One repeating unit. Grouping is whitespace-first: tight gaps
@@ -621,19 +636,21 @@
       events.forEach(function (e) { row.appendChild(activeTokenButton(e)); });
       return row;
     }
+    /* Pattern pickup: the mitten gently pinches a stamp and
+     * collects it — the win is kept, only its place changes.
+     * (Internal names still say eraser; nothing user-facing does,
+     * and nothing is ever deleted.) */
     function eraserEl() {
       var button = doc.createElement('button');
       button.type = 'button';
-      button.className = 'pattern-eraser' + (eraserArmed ? ' armed' : '');
+      button.className = 'pattern-eraser pattern-pickup' +
+        (eraserArmed ? ' armed' : '');
       button.setAttribute('aria-pressed', eraserArmed ? 'true' : 'false');
       button.setAttribute('aria-label', eraserArmed
-        ? 'Eraser armed: tap a stamp to collect it, or tap the eraser again to cancel'
-        : 'Eraser: tap, then tap a stamp to collect it without losing the win');
-      button.innerHTML = '<svg viewBox="0 0 32 24" aria-hidden="true">' +
-        '<g transform="rotate(-28 16 11)">' +
-        '<rect class="eraser-body" x="5" y="6" width="22" height="10" rx="2.5"/>' +
-        '<rect class="eraser-sleeve" x="5" y="6" width="8" height="10"/>' +
-        '</g><path class="eraser-line" d="M5 21.5h22"/></svg>';
+        ? 'Pickup mitten ready: tap a stamp to pick it up and collect it, or tap the mitten again to put it down'
+        : 'Pick up a stamp and collect it');
+      button.innerHTML = iconHtml('controls/pattern-pickup-mitten',
+        'pickup-icon');
       button.addEventListener('click', function () { setEraserArmed(!eraserArmed); });
       return button;
     }
@@ -1089,14 +1106,14 @@
           for (var h = 0; h < legacy.hundreds; h++) {
             var hundred = doc.createElement('span');
             hundred.className = 'victory-hundred';
-            hundred.textContent = '\ud83d\udc1a\u00d7100';
+            hundred.innerHTML = iconHtml('victories/shell', 'lt-inline') + '\u00d7100';
             bars.appendChild(hundred);
           }
           for (var t = 0; t < visibleTens; t++) {
             var bar = doc.createElement('span');
             bar.className = 'victory-ten-bar' +
               (bundling === 'bundled' && t === legacy.tens - 1 ? ' just-bundled' : '');
-            bar.textContent = '\ud83d\udc1a\u00d710';
+            bar.innerHTML = iconHtml('victories/shell', 'lt-inline') + '\u00d710';
             bars.appendChild(bar);
           }
           shelf.appendChild(bars);
@@ -1113,7 +1130,7 @@
           rowEl.appendChild(empty);
         }
         shelf.appendChild(rowEl);
-        chip.textContent = '\ud83d\udc1a';
+        chip.innerHTML = iconHtml('victories/shell');
         chip.setAttribute('aria-label', legacy.total + ' victories this session');
         chip.hidden = false;
         return legacy;
@@ -1158,7 +1175,7 @@
       fork.setAttribute('aria-hidden', 'true');
       shelf.appendChild(fork);
       var chipTotal = chipOverride === null ? parts.total : chipOverride;
-      chip.textContent = '\u2605 ' + chipTotal;
+      chip.innerHTML = iconHtml('victories/star', 'lt-inline') + chipTotal;
       chip.setAttribute('aria-label', chipTotal + ' victories this session');
       chip.hidden = chipTotal === 0;
       return parts;
@@ -1946,7 +1963,9 @@
       if (bannerButton) {
         bannerButton.classList.toggle('power-next', pending);
         if (!plannedChoices) {
-          bannerButton.textContent = pending ? '\u26a1 Power Mystery' : '\u2728 New Mystery';
+          bannerButton.innerHTML = pending
+            ? iconHtml('controls/power-bolt', 'lt-inline') + 'Power Mystery'
+            : iconHtml('celebrations/sparkles', 'lt-inline') + 'New Mystery';
           delete bannerButton.dataset.patternStamp;
         }
         bannerButton.dataset.powerNext = pending ? 'true' : 'false';

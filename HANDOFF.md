@@ -1,5 +1,36 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Little Treasures SVG integration (2026-12-13, TEST ONLY)
+
+All 58 supplied SVGs live byte-exact in `art/little-treasures/`
+(manifest hashes verified; `little-treasures.test.cjs` re-checks
+them) and render through a generated inline sprite,
+`little-treasures.js` (rebuild: `node
+scripts/build-little-treasures.cjs`). The sprite preserves each
+asset's geometry/colors exactly — only internal ids are scoped
+per symbol — and ships as a script so the assembler content-hash
+gives exact cache invalidation. Native decorative emoji are gone
+from rendered UI (source audit in the same test): victory stamps,
+empty slots and 5/10/50/100 quantity tiles; the pickup mitten
+replaces the eraser graphic and all user-facing erase language
+("Pick up a stamp and collect it", armed state, total unchanged;
+internal names still say eraser); sound/eyes/hide-eyes/point-up/
+check/hourglass/power+transfer-bolt controls; celebration
+particles, cheer, chest pile and locked mini chests
+(treasure-chest-closed); cancellation discovery world icons;
+Christmas particles/topper from `holidays/christmas/` (modular
+pack, scheduling untouched). The big treasure chest keeps its
+animated lid/glow/spill choreography — treasure-chest-open and
+controls/swap have no current use case and ship unused rather
+than forced in. Approved mermaid/camper/monster-truck gameplay
+art and counting sprites are untouched (mode picker: worlds/car
+asset, approved mermaid symbol). Light harmonization only: warm
+cream shelf, artwork-first tokens/tiles, teal mitten/fusion
+accents, choice-button alignment. Ghost examples stay dashed +
+muted against solid earned stamps; a crossing stamp (bridge/
+crown, worth one) cannot read as a quantity tile. Pointers
+unchanged; `/test/` only.
+
 ## Pattern Victories fusion choreography (2026-12-12, TEST ONLY)
 
 Refinement of the iteration-2 fusion beat on `main` HEAD for

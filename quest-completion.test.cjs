@@ -9,7 +9,7 @@ function boot(game,theme,a,b){
  const style=d.createElement('style');style.textContent=read(game+'-quest.css')+'\n'+read('storybook.css');d.head.append(style);
  w.SpeechSynthesisUtterance=function(text){this.text=text;};
  w.speechSynthesis={getVoices:()=>[],cancel(){pending.length=0;},speak:u=>{pending.push(u);u.onstart?.();}};
- for(const f of [game+'-engine.js',game+'-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js','theme-switch.js','prediction-engine.js',game+'-quest.js'])w.eval(read(f));
+ for(const f of ['little-treasures.js',game+'-engine.js',game+'-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js','theme-switch.js','prediction-engine.js',game+'-quest.js'])w.eval(read(f));
  return {w,d,pending,close:()=>w.close()};
 }
 async function settle(t){
@@ -89,12 +89,12 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
     order.push(stage().dataset.discovery);
     if (i === 0) {
      assert.equal(order[0], 'wheelie');
-     assert.equal(!!actor().querySelector('svg'), theme === 'cars');
-     if (theme === 'mermaids') assert.equal(actor().textContent, '🐬');
+     assert(actor().querySelector('svg'), 'discovery actor is artwork in both themes');
+     if (theme === 'mermaids') assert(actor().querySelector('use[href="#lt-worlds-dolphin"]'), 'mermaid wheelie is the dolphin asset');
      const other = theme === 'cars' ? 'mermaids' : 'cars';
      d.querySelector('.theme-pill[data-theme="' + other + '"]').click();
      assert(stage().classList.contains('difference-stage--still'), 'switching themes does not replay the stunt');
-     assert.equal(!!actor().querySelector('svg'), other === 'cars');
+     assert(actor().querySelector('svg'), 'theme switch keeps artwork actor');
      assert.equal(stage().dataset.discovery, order[0]);
      d.querySelector('.theme-pill[data-theme="' + theme + '"]').click();
     }

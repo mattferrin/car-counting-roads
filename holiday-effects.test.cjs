@@ -29,6 +29,7 @@ function boot(reducedMotion) {
   });
   const w = dom.window, d = w.document;
   w.matchMedia = q => ({ matches: !!reducedMotion && q.indexOf('reduce') !== -1 });
+  w.eval(read('little-treasures.js'));
   w.eval(read('holiday-effects.js'));
   return { w, d };
 }
@@ -40,6 +41,7 @@ function bootQuest(htmlFile, jsFile) {
   });
   const w = dom.window, d = w.document;
   w.matchMedia = q => ({ matches: false });
+  w.eval(read('little-treasures.js'));
   w.eval(read(jsFile || 'holiday-effects.js'));
   return { w, d };
 }
@@ -148,11 +150,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   {
     const { w } = boot(false);
     const pack = w.HolidayFX.PACKS.christmas;
-    const approved = ['\u2744\uFE0F', '\uD83C\uDF84', '\uD83C\uDF85', '\u26C4',
-      '\uD83E\uDD8C', '\uD83C\uDF81', '\uD83D\uDEF7', '\uD83E\uDDDD',
-      '\uD83D\uDD14', '\uD83C\uDF6C', '\uD83C\uDF6A'];
-    const banned = ['\u2B50', '\u2728', '\uD83D\uDCA8'];
-    const all = pack.solveChars.concat(pack.moveChars);
+    const approved = ['snowflake', 'tree', 'santa', 'snowman',
+      'reindeer', 'present', 'sleigh', 'elf', 'bell', 'candy',
+      'cookie'].map(n => 'holidays/christmas/' + n);
+    const banned = ['celebrations/star', 'celebrations/sparkles',
+      'worlds/speed-puff'];
+    const all = pack.solveIcons.concat(pack.moveIcons, [pack.snowIcon]);
     assert.ok(all.length > 0, 'the pack has particles');
     all.forEach(c => assert.ok(approved.indexOf(c) !== -1, c + ' is on the Christmas list'));
     banned.forEach(c => assert.ok(all.indexOf(c) === -1, 'no generic star/sparkle in the holiday layer'));
@@ -188,7 +191,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await tick();
     const topper = d.querySelector('.holiday-topper');
     assert.ok(topper, 'a tree tops the answer on solve');
-    assert.equal(topper.textContent, '\uD83C\uDF84', 'the topper is a Christmas tree, not a star');
+    assert.ok(topper.querySelector('use[href="#lt-holidays-christmas-tree"]'),
+      'the topper is the supplied Christmas tree asset, not a star or emoji');
     assert.equal(topper.parentNode.id, 'eq-q', 'the tree is a child of the answer, so it moves with it');
     assert.ok(topper.querySelector('.holiday-topper-tree'), 'the tree glyph rides an inner span (twinkle lives there)');
     assert.equal(topper.style.left, '', 'no measured viewport position: the old fixed-position bug is gone');

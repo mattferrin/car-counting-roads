@@ -170,3 +170,14 @@ body[data-holiday="christmas"] #celebrate-banner.show {
   body[data-holiday] .landmark::after,
   body[data-holiday] .holiday-topper { display: none; }
 }
+
+/* Little Treasures Christmas artwork: icons size from the same
+ * font-size the text particles used, motion unchanged. */
+body[data-holiday] .holiday-flake .lt-icon,
+body[data-holiday] .holiday-burst .lt-icon,
+body[data-holiday] .holiday-stars span .lt-icon {
+  width: 1.15em; height: 1.15em; display: block;
+}
+body[data-holiday] .holiday-topper-tree .lt-icon {
+  width: 30px; height: 30px; display: block;
+}

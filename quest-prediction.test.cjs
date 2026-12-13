@@ -384,11 +384,11 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     // Note: the reduced-motion block also has a ::after rule (animation:
     // none) — take the one that actually draws the finger.
     const finger = (css.match(/\.equation \.q\.predictable::after \{[^}]*\}/g) || [])
-      .find(r => r.includes("content: '👆'"));
+      .find(r => r.includes('point-up.svg'));
     assert(finger, game + ': finger rule exists');
     assert(finger.includes('right: 0'), game + ': finger sits at the right edge of the "?" box, clear of the dot');
     assert(finger.includes('bottom: 1px'), game + ': finger sits low in the box, under the hook');
-    assert(finger.includes('font-size: 16px'), game + ': finger is small enough not to cover the dot');
+    assert(finger.includes('width: 18px'), game + ': finger is small enough not to cover the dot');
     assert(!finger.includes('left: calc(100%'), game + ': finger is no longer hanging off the top-right corner');
     assert(!finger.includes('top: -16px'), game + ': finger is no longer above the "?"');
     assert(css.includes('animation: q-point 2s ease-in-out infinite'), game + ': finger bob matches the calmer 2s loop');
@@ -414,7 +414,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     assert(invite.includes('color: var(--soft-ink)'), game + ': invite is calm dark text');
     // Finger (v4 nudge): right edge of the box, smaller, clear of the dot.
     const finger = (css.match(/\.equation \.q\.predictable::after \{[^}]*\}/g) || [])
-      .find(r => r.includes("content: '👆'"));
+      .find(r => r.includes('point-up.svg'));
     assert(finger, game + ': finger rule exists');
     assert(!finger.includes('right: 2px'), game + ': old finger offset (right: 2px) is gone');
     assert(!finger.includes('font-size: 18px'), game + ': old finger size (18px) is gone');

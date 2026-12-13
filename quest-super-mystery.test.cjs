@@ -56,7 +56,7 @@ function boot(game, theme, a, b) {
     getVoices: () => [], cancel() { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); }
   };
-  for (const f of [game + '-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', game + '-quest.js']) w.eval(read(f));
+  for (const f of ['little-treasures.js', game + '-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, close: () => w.close() };
 }
 
@@ -85,7 +85,7 @@ function guess(t, str) {
 function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
 function chestCount(t) { return t.d.querySelectorAll('.chest-burst span').length; }
 function chestEl(t) { return t.d.querySelector('#super-chest'); }
-function starText(t) { return [...t.d.querySelectorAll('.stars span')].map(s => s.textContent).join(''); }
+function starText(t) { return [...t.d.querySelectorAll('.stars span use')].map(u => u.getAttribute('href')).join(' '); }
 function vis(t, sel) {
   const n = t.d.querySelector(sel);
   return n ? t.w.getComputedStyle(n).visibility : 'missing';
@@ -157,7 +157,8 @@ async function startSuper(t, game) {
     assert.equal(vis(t, '#left-cap'), 'hidden', 'tens/ones captions are hidden');
     assert.equal(vis(t, '.landmark-strip, .choice-row'), 'hidden', 'landmark strips / choice row are hidden');
     assert.equal(sheet(t).hidden, false, 'keypad opens by itself');
-    assert.equal(d.querySelector('#keypad-title').textContent, 'Guess it in your head! 🌟', 'keypad says to guess in your head');
+    assert.equal(d.querySelector('#keypad-title').textContent.trim(), 'Guess it in your head!', 'keypad says to guess in your head');
+    assert(d.querySelector('#keypad-title use[href="#lt-celebrations-glowing-star"]'), 'glowing-star asset rides the title');
     assert(d.querySelector('#keypad-close').textContent.includes('Peek'), 'keypad close is Peek while hidden');
     assert.equal(d.querySelector('#super-peek').hidden, false, 'peek banner shows');
     assert(d.querySelector('#super-peek-line').textContent.includes('cars'), 'peek banner names the cars');
@@ -176,7 +177,8 @@ async function startSuper(t, game) {
     assert.equal(cheer.hidden, false, 'super cheer is instant');
     assert(cheer.textContent.includes('SUPER'), 'cheer says SUPER');
     assert(cheer.classList.contains('super'), 'super cheer is the big one');
-    assert(cheer.querySelector('.guess-cheer-big').textContent.includes('🌟 SUPER! 🌟'), 'super headline is short and big');
+    assert.equal(cheer.querySelector('.guess-cheer-big').textContent.trim(), 'SUPER!', 'super headline is short and big');
+    assert.equal(cheer.querySelectorAll('.guess-cheer-big use[href="#lt-celebrations-glowing-star"]').length, 2, 'glowing-star assets flank SUPER');
     assert(cheer.textContent.includes('in your head'), 'cheer names thinking, not counting');
     assert(cheer.textContent.includes('treasure chest is open'), 'cheer names the chest opening');
     assert.equal(chestEl(t).hidden, false, 'the big chest opens on a super guess');
@@ -193,7 +195,7 @@ async function startSuper(t, game) {
     assert([...d.querySelectorAll('.chest-burst span')].every(s => s.style.getPropertyValue('--dx') && s.style.getPropertyValue('--dy')), 'every burst piece flies its own way from the chest');
     assert(starCount(t) >= 26, `the falling treasure wave is still there (got ${starCount(t)})`);
     assert(starCount(t) + chestCount(t) >= 52, 'the super win is still at least 52 pieces in total');
-    assert(starText(t).includes('💰'), 'super celebration is treasure, not just stars');
+    assert(starText(t).includes('#lt-celebrations-money-bag'), 'super celebration is treasure, not just stars');
     assert.notEqual(t.d.body.dataset.phase, 'complete', 'the chest moment comes before the checking finishes');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'super auto-completes');
@@ -269,7 +271,7 @@ async function startSuper(t, game) {
     await tick();
     assert(d.querySelector('#guess-cheer').textContent.includes('You guessed it!'), 'prediction cheer still works after a peek');
     assert(!d.querySelector('#guess-cheer').textContent.includes('SUPER'), 'a peeked problem earns the ordinary cheer, not the super one');
-    assert(!starText(t).includes('💰'), 'a peeked problem earns stars, not treasure');
+    assert(!starText(t).includes('#lt-celebrations-money-bag'), 'a peeked problem earns stars, not treasure');
     assert.equal(chestEl(t).hidden, true, 'peeking never opens the chest');
     assert.equal(chestCount(t), 0, 'no chest burst after a peek');
     await drive(t, 30000, 'complete');
@@ -309,7 +311,7 @@ async function startSuper(t, game) {
     assert(d.querySelector('#guess-cheer').textContent.includes('You guessed it!'), 'ordinary guess cheers');
     assert.equal(chestEl(t).hidden, true, 'an ordinary guess leaves the chest shut');
     assert.equal(chestCount(t), 0, 'no chest burst for an ordinary guess');
-    assert(!starText(t).includes('💰'), 'an ordinary guess earns stars, not treasure');
+    assert(!starText(t).includes('#lt-celebrations-money-bag'), 'an ordinary guess earns stars, not treasure');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'ordinary guessed problem completes');
     assert(!d.querySelector('#cheer').textContent.includes('treasure chest'), 'ordinary finish never mentions the chest');

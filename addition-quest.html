@@ -19,7 +19,7 @@
      release-check.js (release.json SHA check).
      Audio files are intentionally unversioned (63 shared clips;
      re-downloading them every deploy would be wasteful). -->
-<link rel="stylesheet" href="addition-quest.css?v=29">
+<link rel="stylesheet" href="addition-quest.css?v=29"><link rel="stylesheet" href="little-treasures.css">
 <link rel="stylesheet" href="storybook.css?v=32">
 <link rel="stylesheet" href="quantity-annotations.css">
 <link rel="stylesheet" href="power-of-ten.css">
@@ -43,11 +43,11 @@
     <div class="equation" role="heading" aria-label="Addition problem">
       <span id="eq-a">47</span><span class="op">+</span><span id="eq-b">26</span><span class="op">=</span><span class="q" id="eq-q" role="button" tabindex="0" aria-label="Tap to guess the answer">?</span>
     </div>
-    <p class="guess-invite" id="guess-invite" aria-hidden="true">👆 Tap the <b>?</b> to guess!</p>
+    <p class="guess-invite" id="guess-invite" aria-hidden="true"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-point-up"></use></svg>Tap the <b>?</b> to guess!</p>
     <div class="toggles">
       <div class="theme-switch" role="group" aria-label="Choose a world"><span class="theme-highlight" aria-hidden="true"></span><button type="button" class="pill theme-pill" data-theme="cars" aria-pressed="true"><svg viewBox="0 0 44 26" width="22" height="13" style="vertical-align:-2px" aria-hidden="true"><use href="#car-gold"/></svg> Ayan</button>
       <button type="button" class="pill theme-pill" data-theme="mermaids" aria-pressed="false"><img src="art/classic-e-mermaid.png?v=1" width="20" height="14" style="width:20px;height:14px;vertical-align:-2px;object-fit:contain" alt="" aria-hidden="true"> Aliya</button></div>
-      <button type="button" class="pill sound" id="sound-toggle" aria-pressed="true">⏳ Getting sound ready…</button>
+      <button type="button" class="pill sound" id="sound-toggle" aria-pressed="true"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-hourglass"></use></svg>Getting sound ready…</button>
     </div>
     <!-- Strategic Arithmetic: the equation history — the exact states
          visited, in order — lives INSIDE the equation card, directly
@@ -66,9 +66,9 @@
        under the equation bar — impossible to miss when solved. -->
   <div class="celebrate-banner" id="celebrate-banner" hidden>
     <p class="cheer" id="cheer" hidden></p>
-    <button type="button" class="new-mystery" id="new-mystery" hidden disabled>✨ New Mystery</button>
-    <button type="button" class="super-mystery" id="super-mystery" hidden disabled>🌟 Super Mystery</button>
-    <button type="button" class="normal-mystery" id="normal-mystery" hidden disabled>👀 See the cars</button>
+    <button type="button" class="new-mystery" id="new-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-celebrations-sparkles"></use></svg>New Mystery</button>
+    <button type="button" class="super-mystery" id="super-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-celebrations-glowing-star"></use></svg>Super Mystery</button>
+    <button type="button" class="normal-mystery" id="normal-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-eyes"></use></svg>See the cars</button>
   </div>
   <!-- v2: the instant cheer for a correct guess — a fixed pop, filled in by JS. -->
   <p class="guess-cheer" id="guess-cheer" hidden aria-live="polite"></p>
@@ -92,7 +92,7 @@
     <div class="mode-picker-card" role="dialog" aria-modal="true" aria-labelledby="mode-picker-title">
       <p class="mode-picker-title" id="mode-picker-title">How do you want to play?</p>
       <button type="button" class="mode-choice mode-choice-normal" id="mode-normal">
-        <span class="mode-choice-art" id="mode-normal-art">🚗</span>
+        <span class="mode-choice-art" id="mode-normal-art"><svg class="lt-icon mode-car-icon" aria-hidden="true" focusable="false"><use href="#lt-worlds-car"></use></svg></span>
         <span class="mode-choice-name" id="mode-normal-name">See the cars</span>
         <span class="mode-choice-sub">Move them yourself</span>
       </button>
@@ -143,7 +143,9 @@
     document.body.dataset.theme = _t;
     var _art = document.getElementById('mode-normal-art');
     var _name = document.getElementById('mode-normal-name');
-    if (_art) _art.textContent = _t === 'mermaids' ? '🧜‍♀️' : '🚗';
+    if (_art) _art.innerHTML = _t === 'mermaids'
+        ? '<svg class="mode-mermaid-art" viewBox="0 0 460 266" aria-hidden="true"><use href="#mermaid-teal"></use></svg>'
+        : '<svg class="lt-icon mode-car-icon" aria-hidden="true" focusable="false"><use href="#lt-worlds-car"></use></svg>';
     if (_name) _name.textContent = 'See the ' + (_t === 'mermaids' ? 'mermaids' : 'cars');
     // Aliya never sees the mode picker: her profile has no mental-answer
     // (Treasure Chest) mode, so hide it here, before first paint.
@@ -184,7 +186,7 @@
         <button type="button" class="keypad-key" data-digit="9">9</button>
         <button type="button" class="keypad-key" data-digit="back" aria-label="Delete last digit">⌫</button>
         <button type="button" class="keypad-key" data-digit="0">0</button>
-        <button type="button" class="keypad-key confirm" data-digit="ok" id="keypad-ok" disabled aria-label="Guess this answer">✓</button>
+        <button type="button" class="keypad-key confirm" data-digit="ok" id="keypad-ok" disabled aria-label="Guess this answer"><svg class="lt-icon keypad-check-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg></button>
       </div>
       <button type="button" class="keypad-close" id="keypad-close">Not yet — keep moving</button>
     </div>
@@ -198,9 +200,9 @@
            while the child thinks. Filled in by JS; hidden with the
            whole banner when the child peeks or a new problem starts. -->
       <div class="super-chest-mini" id="super-chest-mini" aria-hidden="true"></div>
-      <p class="super-peek-line" id="super-peek-line">🙈 The cars are hiding!</p>
+      <p class="super-peek-line" id="super-peek-line"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-hide-eyes"></use></svg>The cars are hiding!</p>
       <p class="super-peek-sub" id="super-peek-sub">Guess it right to open the treasure!</p>
-      <button type="button" class="super-peek-btn" id="super-peek-btn">👀 Peek at the cars</button>
+      <button type="button" class="super-peek-btn" id="super-peek-btn"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-eyes"></use></svg>Peek at the cars</button>
     </div>
     <!-- One centered row of choice buttons, directly under the
          equation card and above the panels: badge only (numeral +
@@ -254,7 +256,7 @@
 <!-- Each script's URL is versioned by content hash at deploy time (see
      the cache-busting note in <head>). release-check.js
      runs first so its release.json fetch starts before the game boots. -->
-<script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1"></script><script src="addition-engine.js?v=16"></script>
+<script src="little-treasures.js"></script><script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1"></script><script src="addition-engine.js?v=16"></script>
 <script src="addition-layout.js?v=17"></script>
 <script src="theme-switch.js?v=1"></script>
 <script src="prediction-engine.js?v=2"></script>
