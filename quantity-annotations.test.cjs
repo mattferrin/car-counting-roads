@@ -19,6 +19,7 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
   const waits = [];
   const flightStarts = [];
   const answerFlights = [];
+  const spoken = [];
   const recordedFlights = new WeakSet();
   const errors = [];
   Object.defineProperty(d, 'readyState', { value: 'complete' });
@@ -29,7 +30,7 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
     return timer(fn, Math.min(ms, 25), ...args);
   };
   w.SpeechSynthesisUtterance = function () {};
-  w.speechSynthesis = { getVoices: () => [], cancel() {}, speak: u => queueMicrotask(() => u.onend?.()) };
+  w.speechSynthesis = { getVoices: () => [], cancel() {}, speak: u => { spoken.push(u.text || ''); queueMicrotask(() => u.onend?.()); } };
   w.addEventListener('error', e => errors.push(e.error || e.message));
   for (const grid of d.querySelectorAll('.grid')) {
     Object.defineProperty(grid, 'clientWidth', { value: 160 });
@@ -124,7 +125,7 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
   }
   assert(d.querySelector('link[href="quantity-annotations.css"]'));
   d.querySelector('#mode-normal').click();
-  return { w, d, observations, flightStarts, answerFlights, follows, waits, errors, close: () => w.close() };
+  return { w, d, observations, flightStarts, answerFlights, spoken, follows, waits, errors, close: () => w.close() };
 }
 
 async function waitFor(predicate) {
@@ -530,6 +531,9 @@ function assertHorizontalGrammar(stage) {
         continue;
       }
       await waitFor(() => modal.open);
+      assert(fs.readFileSync('power-of-ten.css', 'utf8')
+        .includes('body:has(.power-ten-invitation[open]) #celebrate-banner'),
+        'ordinary banner/New Mystery hidden while invitation open');
       assert.equal(d.body.dataset.phase, 'complete');
       assert(modal.querySelector('#super-chest.open'));
       await waitFor(() => d.querySelector('#super-chest').hidden);
@@ -584,6 +588,7 @@ function assertHorizontalGrammar(stage) {
         continue;
       }
       const before = game.flightStarts.length;
+      const spokenBeforePower = game.spoken.length;
       pick(spec.distance + 1);
       assert(panel.classList.contains('power-ten-hint'), 'wrong answer points back at the need cues');
       assert(choices.querySelector('[data-retry]'), 'wrong answer feedback is soft and brief');
@@ -603,6 +608,12 @@ function assertHorizontalGrammar(stage) {
         'ordinary celebration does not pre-reveal during Power');
       assert.equal(d.querySelector('#captions').textContent, '',
         'counting narration does not answer the pending question');
+      assert.equal(panel.dataset.beat, 'question2');
+      assert.equal(game.spoken.length, spokenBeforePower,
+        'no sayCounts/speech during Power stages answers Q2 (both quests)');
+      assert(fs.readFileSync('power-of-ten.css', 'utf8')
+        .includes('.power-ten[data-beat="question2"]) .side .bignum'),
+        'side counts masked during Q2 so the label cannot answer it');
       assert.equal(count(grid), spec.anchor);
       assert.equal(count(source), spec.remainder);
       assert.deepEqual(filledParts(0), [String(spec.distance), String(spec.distance)]);
@@ -640,6 +651,9 @@ function assertHorizontalGrammar(stage) {
         'final caption resolves the original equation');
       assert(d.querySelector('#eq-q').classList.contains('power-ten-resolved'),
         'answer flight resolves the top equation');
+      await waitFor(() => d.querySelectorAll('.power-ten-line').length === 0);
+      assert.equal(d.querySelectorAll('.power-ten-line').length, 0,
+        'settled final state has no connector through the equation');
       const next = d.querySelector('#new-mystery');
       assert.equal(d.body.dataset.phase, 'complete');
       assert(d.querySelector('#celebrate-banner').classList.contains('show'));

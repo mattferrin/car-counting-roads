@@ -242,7 +242,15 @@
       if (target && target.rect) return target.rect;
       var els = Array.isArray(target) ? target.filter(Boolean) : (target ? [target] : []);
       if (!els.length) return null;
-      var rects = els.map(function (el) { return el.getBoundingClientRect(); })
+      /* Cars/mermaids are scaled (and, when separated, translated)
+       * inside their slot: measure the visible glyph, not the slot,
+       * or group outlines sit where the cars used to be and read
+       * as empty capsules. */
+      var rects = els.map(function (el) {
+          var visual = el.classList && el.classList.contains('obj') && el.firstElementChild
+            ? el.firstElementChild : el;
+          return visual.getBoundingClientRect();
+        })
         .filter(function (r) { return r.width || r.height; });
       if (!rects.length) return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
       var left = Math.min.apply(null, rects.map(function (r) { return r.left; }));
@@ -351,7 +359,7 @@
         }).join(' ');
         var path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
         path.setAttribute('d', d);
-        path.setAttribute('class', 'power-ten-line' + (spec.dashed ? ' dashed' : ''));
+        path.setAttribute('class', 'power-ten-line' + (spec.dashed ? ' dashed' : '') + (spec.trail ? ' trail' : ''));
         path.setAttribute('stroke', spec.color || COLORS.base);
         path.setAttribute('pathLength', '100');
         svg.appendChild(path);
@@ -359,7 +367,7 @@
           var dot = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
           dot.setAttribute('cx', pt[0]); dot.setAttribute('cy', pt[1]); dot.setAttribute('r', '3');
           dot.setAttribute('fill', spec.color || COLORS.base);
-          dot.setAttribute('class', 'power-ten-line-dot');
+          dot.setAttribute('class', 'power-ten-line-dot' + (spec.trail ? ' trail' : ''));
           svg.appendChild(dot);
         });
       });
@@ -384,7 +392,7 @@
       doc.querySelectorAll('.power-ten-separated, .power-ten-related').forEach(function (n) {
         n.classList.remove('power-ten-separated', 'power-ten-related');
       });
-      if (followTimer) { root.clearInterval(followTimer); followTimer = null; }
+      if (followTimer) { root.cancelAnimationFrame(followTimer); followTimer = null; }
     }
     function clearCues() {
       doc.querySelectorAll('[data-power-mark]').forEach(function (node) { delete node.dataset.powerMark; });
@@ -509,7 +517,7 @@
         operandEls[1].classList.add(i % 2 ? 'power-ten-dip' : 'power-ten-rise');
         tone(i % 2 ? 659 : 523, 0, 340, 'triangle', 0.07);
         tone(i % 2 ? 523 : 659, 170, 340, 'triangle', 0.07);
-        await wait(540);
+        await wait(700);
       }
       operandEls.forEach(function (el) { el.classList.remove('power-ten-dip', 'power-ten-rise'); });
       delete panel.dataset.dancing;
@@ -521,46 +529,48 @@
       await wait(strong ? 950 : 800);
     }
 
-    function followFlight(color) {
-      if (followTimer) root.clearInterval(followTimer);
-      var boxes = new Map();
-      followTimer = root.setInterval(function () {
+    function followFlight(color, originRect) {
+      if (followTimer) root.cancelAnimationFrame(followTimer);
+      /* The flying cars carry the game's own flight highlight;
+       * a second outline box lagged behind them as an empty
+       * capsule. Instead, redraw the dashed trail every frame
+       * from the flying group itself to its destination, so both
+       * ends always connect and nothing lingers after arrival. */
+      var tick = function () {
         var flying = Array.from(doc.querySelectorAll('.flying, .garage-flight'));
         if (!flying.length) {
-          /* Flight over: outlines must not linger as empty
-           * capsules where the cars used to be. */
-          boxes.forEach(function (box) { box.remove(); });
-          boxes.clear();
-          root.clearInterval(followTimer); followTimer = null;
+          while (svg.firstChild) svg.removeChild(svg.firstChild);
+          lineSpecs = [];
+          followTimer = null;
           return;
         }
-        boxes.forEach(function (box, wrap) {
-          if (flying.indexOf(wrap) === -1) { box.remove(); boxes.delete(wrap); }
-        });
-        flying.forEach(function (wrap) {
-          var kids = wrap.querySelectorAll('.obj');
-          var rects = (kids.length ? Array.from(kids) : [wrap])
-            .map(function (k) { return k.getBoundingClientRect(); })
-            .filter(function (r) { return r.width || r.height; });
-          if (!rects.length) return;
-          var left = Math.min.apply(null, rects.map(function (r) { return r.left; }));
-          var top = Math.min.apply(null, rects.map(function (r) { return r.top; }));
-          var right = Math.max.apply(null, rects.map(function (r) { return r.right; }));
-          var bottom = Math.max.apply(null, rects.map(function (r) { return r.bottom; }));
-          var box = boxes.get(wrap);
-          if (!box) {
-            box = doc.createElement('div');
-            box.className = 'power-ten-groupbox power-ten-followbox';
-            box.style.borderColor = color;
-            overlay.appendChild(box);
-            boxes.set(wrap, box);
+        if (originRect) {
+          var rects = [];
+          flying.forEach(function (wrap) {
+            var kids = wrap.querySelectorAll('.obj');
+            (kids.length ? Array.from(kids) : [wrap]).forEach(function (k) {
+              var visual = k.classList && k.classList.contains('obj') && k.firstElementChild
+                ? k.firstElementChild : k;
+              var r = visual.getBoundingClientRect();
+              if (r.width || r.height) rects.push(r);
+            });
+          });
+          if (rects.length) {
+            var union = {
+              left: Math.min.apply(null, rects.map(function (r) { return r.left; })),
+              top: Math.min.apply(null, rects.map(function (r) { return r.top; })),
+              right: Math.max.apply(null, rects.map(function (r) { return r.right; })),
+              bottom: Math.max.apply(null, rects.map(function (r) { return r.bottom; }))
+            };
+            union.width = union.right - union.left;
+            union.height = union.bottom - union.top;
+            drawLines([{ kind: 'group-to-group', from: { rect: originRect }, to: { rect: union },
+              color: color, dashed: true, trail: true }]);
           }
-          box.style.left = (left - 5) + 'px';
-          box.style.top = (top - 5) + 'px';
-          box.style.width = (right - left + 10) + 'px';
-          box.style.height = (bottom - top + 10) + 'px';
-        });
-      }, 30);
+        }
+        followTimer = root.requestAnimationFrame(tick);
+      };
+      followTimer = root.requestAnimationFrame(tick);
     }
 
     async function advance(button, answer) {
@@ -586,31 +596,33 @@
             ? 'Take ' + words(answer) + ' of the ' + words(challenge.operand) + '.'
             : 'Take ' + words(answer) + ' of the ' + words(challenge.operand) + ' first.');
           clearArt();
+          /* Slot outlines (data-power-mark) would stay behind as
+           * empty capsules once the glyphs slide apart; the group
+           * boxes below carry the identity from here. */
+          selected.concat(remainder).forEach(function (n) { delete n.dataset.powerMark; });
           selected.forEach(function (n) { n.classList.add('power-ten-separated'); });
+          MUSIC.separate();
+          await wait(520);
+          if (!alive(t)) return;
           boxAround(selected, COLORS.gold, false);
           boxAround(remainder, COLORS.purple, false);
           drawLines([
             { kind: 'group-to-group', from: A.needEls, to: selected, color: COLORS.tan, dashed: true },
             { kind: 'group-to-tile', approach: 'bottom', from: selected, to: partEl(0, true), color: COLORS.gold }
           ]);
-          MUSIC.separate();
-          await wait(1500);
+          await wait(1080);
           if (!alive(t)) return;
           /* D: transfer with continuity — same cars, outline
            * follows the flight, dashed trail behind them. */
           beat('transfer', add ? 'These ' + words(answer) + ' are coming with us.'
             : 'These ' + words(answer) + ' take us to ' + words(challenge.anchor) + '.');
-          var startRect = rectOf(selected);
-          var needRect = rectOf(A.needEls);
+          var originRect = rectOf(selected);
           doc.querySelectorAll('.power-ten-slot').forEach(function (node) { node.remove(); });
           clearArt();
-          if (startRect && needRect && needRect.width) {
-            drawLines([{ kind: 'group-to-group', from: { rect: startRect }, to: { rect: needRect }, color: COLORS.tan, dashed: true }]);
-          }
           MUSIC.transfer();
-          followFlight(COLORS.gold);
+          followFlight(COLORS.gold, originRect && originRect.width ? originRect : null);
           var moved = await hooks.move(button, answer);
-          if (followTimer) { root.clearInterval(followTimer); followTimer = null; }
+          if (followTimer) { root.cancelAnimationFrame(followTimer); followTimer = null; }
           if (!alive(t) || challenge !== lesson) return;
           if (!moved) { clearArt(); clearCues(); hooks.cues(challenge, stage); question(); return; }
           stage = 1;
@@ -659,16 +671,12 @@
           /* H: remainder transfer, same cars, purple trail. */
           beat('transfer2', add ? 'Here come the last ' + words(answer) + '.'
             : 'The ten opens for these ' + words(answer) + '.');
-          var remRect = rectOf(A.remainderCars);
-          var anchorRect = rectOf(A.anchorCars);
+          var remOriginRect = rectOf(A.remainderCars);
           clearArt();
-          if (remRect && anchorRect && anchorRect.width) {
-            drawLines([{ kind: 'group-to-group', from: { rect: remRect }, to: { rect: anchorRect }, color: COLORS.purple, dashed: true }]);
-          }
           MUSIC.transfer();
-          followFlight(COLORS.purple);
+          followFlight(COLORS.purple, remOriginRect && remOriginRect.width ? remOriginRect : null);
           var moved2 = await hooks.move(button, answer);
-          if (followTimer) { root.clearInterval(followTimer); followTimer = null; }
+          if (followTimer) { root.cancelAnimationFrame(followTimer); followTimer = null; }
           if (!alive(t) || challenge !== lesson) return;
           if (!moved2) { clearArt(); question(); return; }
           stage = 2;
@@ -686,7 +694,7 @@
             : cap(words(challenge.anchor)) + ' take away ' + words(answer) + ' is ' + words(challenge.answer) + '.');
           clearArt();
           boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox');
-          drawLines([{ kind: 'group-to-tile', approach: 'side', tileText: true, from: A.finalCars, to: result, color: COLORS.green }]);
+          drawLines([{ kind: 'group-to-tile', approach: 'bottom', tileText: true, from: A.finalCars, to: result, color: COLORS.green }]);
           await dance([panel.querySelector('.power-ten-anchor-2'), partEl(1, false)], result, true, t);
           if (!alive(t)) return;
           beat('final', cap(words(challenge.base)) + (add ? ' plus ' : ' take away ') +
@@ -695,6 +703,7 @@
           if (!alive(t)) return;
           A = anchors();
           clearArt();
+          clearCues();
           boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox power-ten-finalbox');
           panel.classList.add('power-ten-complete');
           panel.querySelector('h2').textContent = '\u26a1 Power of Ten \u2713';
@@ -712,8 +721,11 @@
           if (!alive(t)) return;
           A = anchors();
           clearArt();
+          clearCues();
+          /* Settled final state: outline only, all connecting
+           * lines removed (prototype final), so no line strikes
+           * through the completed equation. */
           boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox power-ten-finalbox');
-          drawLines([{ kind: 'group-to-tile', approach: 'side', tileText: true, from: A.finalCars, to: result, color: COLORS.green }]);
         }
       } finally {
         playing = false;

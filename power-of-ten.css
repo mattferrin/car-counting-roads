@@ -290,9 +290,7 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: .92;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  animation: power-ten-line-draw .35s ease-out forwards;
+  animation: power-ten-line-fade .3s ease-out;
 }
 .power-ten-line.dashed { stroke-dasharray: 4 3; stroke-dashoffset: 0; animation: power-ten-line-fade .3s ease-out; }
 .power-ten-line-dot { opacity: .95; animation: power-ten-line-fade .3s ease-out; }
@@ -324,7 +322,7 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
 }
 .power-ten-resolved { color: #136643 !important; text-shadow: 0 0 12px #37ad72; }
 .obj.power-ten-separated > * {
-  transform: translate(-9px, 17px) scale(1.18);
+  transform: translate(-5px, 11px) scale(1.18);
   transition: transform .45s cubic-bezier(.3,.7,.3,1);
   filter: drop-shadow(0 3px 3px #92500666);
 }
@@ -387,7 +385,7 @@ body.power-ten-playing:has(.power-ten[data-beat="transfer2"]) .side .bignum { vi
 .power-ten-playing .grid > .obj > * { transform: scale(1.5); }
 body[data-theme="mermaids"].power-ten-playing .grid > .obj > * { transform: scale(1.3); }
 .power-ten-playing .grid > .obj.power-ten-separated > * {
-  transform: translate(-9px, 17px) scale(1.65);
+  transform: translate(-5px, 11px) scale(1.65);
 }
 @media (prefers-reduced-motion: no-preference) {
   .power-ten-dip { animation-duration: .54s; }
@@ -405,3 +403,36 @@ body[data-theme="mermaids"].power-ten-playing .grid > .obj > * { transform: scal
 .power-ten-playing .garage-flight .obj > * { transform: scale(1.5); }
 body[data-theme="mermaids"].power-ten-playing .flying .obj > *,
 body[data-theme="mermaids"].power-ten-playing .garage-flight .obj > * { transform: scale(1.3); }
+
+/* ---- Round 3 live-verification fixes ---- */
+/* Q2 must not be answered by the side counts: mask both big
+ * numbers from the first transfer through the remainder
+ * question (the smaller side already reads the remainder during
+ * the ten beat); they return on the re-identify beat, after the
+ * child has answered. Q1 side counts state only the original
+ * quantities (base/operand), never the distance, so they stay. */
+body.power-ten-playing:has(.power-ten[data-beat="ten"]) .side .bignum,
+body.power-ten-playing:has(.power-ten[data-beat="question2"]) .side .bignum { visibility: hidden; }
+/* Ordinary celebration stays out of sight while the invitation
+ * is open (it peeked behind the dialog); closing/declining the
+ * invitation restores it automatically. */
+body:has(.power-ten-invitation[open]) #celebrate-banner { visibility: hidden; }
+/* Final equation gets its own card, fully inside the panel,
+ * instead of straddling the bridge card's bottom border. */
+.power-ten[data-disclose="remainder"] .power-ten-remainder,
+.power-ten[data-disclose="final"] .power-ten-remainder {
+  background: #eefaf0;
+  border: 1px solid #8ecba2;
+  border-radius: 10px;
+  padding: 5px 6px 7px;
+  margin-top: 2px;
+}
+.power-ten-equations { gap: 6px; }
+.power-ten-lesson { margin-bottom: 18px; }
+/* Operand dance: longer, clearly readable complementary sway. */
+@media (prefers-reduced-motion: no-preference) {
+  .power-ten-dip { animation-duration: .68s; }
+  .power-ten-rise { animation-duration: .68s; }
+}
+.power-ten-line.trail { stroke-width: 3.5; opacity: .95; animation: none; }
+.power-ten-line-dot.trail { animation: none; }
