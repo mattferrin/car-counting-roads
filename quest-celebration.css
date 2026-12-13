@@ -1,0 +1,292 @@
+/* Quest Celebration stage — a little reward theater shared by
+ * both quests. One stage, one actor, one prop, one dance; the
+ * motif and the movement share --qc-dur so they land together.
+ * Animations stay paused until the lifecycle adds .qc-playing. */
+
+.qc-stage {
+  position: relative;
+  height: 86px;
+  overflow: hidden;
+  margin-top: 8px;
+  border: 2px solid #62509a;
+  border-radius: 13px;
+  background: linear-gradient(#c7ecff 0 74%, #47415d 74%);
+  pointer-events: none;
+}
+.qc-stage::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 10px;
+  border-bottom: 2px dashed #ffe491;
+}
+.qc-stage.qc-theme-mermaids {
+  border-color: #237586;
+  background:
+    radial-gradient(circle at 80% 20%, #e1ffef 0 3px, transparent 4px),
+    radial-gradient(circle at 18% 40%, #e1ffef 0 5px, transparent 6px),
+    linear-gradient(#c2fcff, #57b7d8 74%, #117e9a 75%);
+}
+.qc-stage.qc-theme-mermaids::before { border-bottom-color: #b7fff5; }
+.qc-stage.qc-kind-sky {
+  background: linear-gradient(125deg, #302363, #704f9e 78%, #433b60 79%);
+  border-color: #4a3a7d;
+}
+.qc-stage.qc-kind-sky::before { border-bottom-color: #b9a7ff; }
+.qc-stage.qc-kind-treasure {
+  background: linear-gradient(#fff3cf 0 74%, #b9822e 74%);
+  border-color: #a8741f;
+}
+.qc-stage.qc-kind-treasure::before { border-bottom-color: #ffe9a8; }
+
+.qc-actor {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 104px;
+  height: 70px;
+  margin: -35px 0 0 -52px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 3px 1px rgba(25, 38, 61, .3));
+}
+.qc-actor-inner { display: grid; place-items: center; will-change: transform; }
+.qc-actor-icon { width: 68px; height: 68px; display: block; }
+.qc-actor svg { display: block; }
+
+.qc-prop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  display: grid;
+  place-items: center;
+  opacity: .95;
+}
+.qc-prop-inner { display: grid; place-items: center; will-change: transform, opacity; }
+.qc-prop-icon { width: 42px; height: 42px; display: block; }
+
+/* Prop staging roles: where the secondary lives, and how it
+ * behaves while the actor dances. */
+.qc-role-trail { transform: translate(-118%, 34%); }
+.qc-role-destination { transform: translate(150%, -6%); }
+.qc-role-rise { transform: translate(96%, 30%); }
+.qc-role-burst { transform: translate(104%, -72%); }
+.qc-role-emerge { transform: translate(0, -96%); }
+.qc-role-prop { transform: translate(128%, 42%); }
+.qc-role-glow { transform: translate(0, -4%) scale(1.9); opacity: .5; z-index: 0; }
+.qc-actor { z-index: 1; }
+
+.qc-accent-flake {
+  position: absolute;
+  top: -14px;
+  width: 16px;
+  height: 16px;
+  opacity: 0;
+  z-index: 2;
+}
+.qc-accent-flake .lt-icon { width: 16px; height: 16px; display: block; }
+
+/* Paused until the performance beat; still = final pose. */
+.qc-stage .qc-actor-inner,
+.qc-stage .qc-prop-inner,
+.qc-stage .qc-accent-flake {
+  animation-duration: var(--qc-dur, 1600ms);
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: both;
+  animation-play-state: paused;
+}
+.qc-stage.qc-playing .qc-actor-inner,
+.qc-stage.qc-playing .qc-prop-inner,
+.qc-stage.qc-playing .qc-accent-flake { animation-play-state: running; }
+.qc-stage.qc-still .qc-actor-inner,
+.qc-stage.qc-still .qc-prop-inner,
+.qc-stage.qc-still .qc-accent-flake { animation: none; }
+.qc-stage.qc-still .qc-accent-flake { display: none; }
+
+/* ---- actor dances: anticipation, expressive middle, landing ---- */
+.qc-dance-wheelie { animation-name: qc-wheelie; }
+@keyframes qc-wheelie {
+  0% { transform: translate(-150px, 8px) rotate(0); }
+  16% { transform: translate(-86px, 10px) scale(1.04, .94); }
+  38% { transform: translate(-34px, -14px) rotate(-34deg); }
+  62% { transform: translate(6px, -16px) rotate(-24deg); }
+  84% { transform: translate(22px, 4px) rotate(3deg) scale(1.05, .93); }
+  100% { transform: translate(14px, 0) rotate(-14deg); }
+}
+.qc-dance-launch { animation-name: qc-launch; }
+@keyframes qc-launch {
+  0% { transform: translate(-120px, 22px) scale(.7) rotate(-24deg); }
+  18% { transform: translate(-92px, 24px) scale(.78, .68) rotate(-20deg); }
+  45% { transform: translate(-30px, -18px) scale(.95) rotate(-14deg); }
+  72% { transform: translate(38px, -24px) scale(1.06) rotate(-8deg); }
+  100% { transform: translate(66px, -26px) scale(1.02) rotate(-6deg); }
+}
+.qc-dance-dash { animation-name: qc-dash; }
+@keyframes qc-dash {
+  0% { transform: translate(-170px, 4px) rotate(-6deg); }
+  34% { transform: translate(96px, 2px) rotate(8deg); }
+  52% { transform: translate(104px, -4px) scale(1.05, .94) rotate(0); }
+  72% { transform: translate(-8px, -10px) rotate(-12deg); }
+  100% { transform: translate(0, 0); }
+}
+.qc-dance-bounce { animation-name: qc-bounce; }
+@keyframes qc-bounce {
+  0% { transform: translateY(16px) scale(1.08, .88); }
+  14% { transform: translateY(-20px) scale(.94, 1.08); }
+  28% { transform: translateY(10px) scale(1.07, .9); }
+  42% { transform: translateY(-18px) scale(.95, 1.06); }
+  56% { transform: translateY(8px) scale(1.06, .92); }
+  70% { transform: translateY(-16px) scale(.97, 1.04); }
+  84% { transform: translateY(4px) scale(1.04, .95); }
+  100% { transform: translateY(0) scale(1); }
+}
+.qc-dance-hop { animation-name: qc-hop; }
+@keyframes qc-hop {
+  0% { transform: translate(-84px, 12px) scale(1.08, .88); }
+  16% { transform: translate(-56px, -24px) rotate(-6deg); }
+  32% { transform: translate(-28px, 10px) scale(1.07, .9); }
+  48% { transform: translate(0, -20px) rotate(5deg); }
+  64% { transform: translate(28px, 8px) scale(1.06, .92); }
+  80% { transform: translate(52px, -16px) rotate(-4deg); }
+  100% { transform: translate(64px, 0); }
+}
+.qc-dance-sway { animation-name: qc-sway; }
+@keyframes qc-sway {
+  0% { transform: translateX(-34px) rotate(-9deg); }
+  25% { transform: translateX(30px) rotate(9deg); }
+  50% { transform: translateX(-26px) rotate(-8deg); }
+  75% { transform: translateX(20px) rotate(7deg); }
+  100% { transform: translateX(0) rotate(0); }
+}
+.qc-dance-wiggle { animation-name: qc-wiggle; }
+@keyframes qc-wiggle {
+  0% { transform: rotate(0) translateY(4px); }
+  14% { transform: rotate(-11deg) translateY(-6px); }
+  28% { transform: rotate(11deg) translateY(2px); }
+  42% { transform: rotate(-10deg) translateY(-8px); }
+  56% { transform: rotate(10deg) translateY(0); }
+  70% { transform: rotate(-7deg) translateY(-6px); }
+  84% { transform: rotate(5deg) translateY(-2px); }
+  100% { transform: rotate(0) translateY(0); }
+}
+.qc-dance-spin { animation-name: qc-spin; }
+@keyframes qc-spin {
+  0% { transform: translateY(10px) scale(1.06, .9) rotate(0); }
+  22% { transform: translateY(-18px) rotate(120deg); }
+  48% { transform: translateY(-22px) rotate(240deg) scale(1.05); }
+  72% { transform: translateY(-12px) rotate(330deg); }
+  88% { transform: translateY(4px) scale(1.06, .92) rotate(360deg); }
+  100% { transform: translateY(0) rotate(360deg); }
+}
+.qc-dance-glide { animation-name: qc-glide; }
+@keyframes qc-glide {
+  0% { transform: translate(-130px, 10px) rotate(6deg); }
+  35% { transform: translate(-36px, -12px) rotate(-5deg); }
+  65% { transform: translate(42px, 8px) rotate(5deg); }
+  100% { transform: translate(84px, -4px) rotate(-3deg); }
+}
+.qc-dance-leap { animation-name: qc-leap; }
+@keyframes qc-leap {
+  0% { transform: translate(-118px, 18px) rotate(14deg); }
+  20% { transform: translate(-72px, 8px) scale(1.05, .92) rotate(-8deg); }
+  46% { transform: translate(-8px, -22px) rotate(-22deg); }
+  68% { transform: translate(52px, -18px) rotate(16deg); }
+  86% { transform: translate(84px, 10px) scale(1.05, .93) rotate(8deg); }
+  100% { transform: translate(92px, 2px) rotate(0); }
+}
+.qc-dance-float { animation-name: qc-float; }
+@keyframes qc-float {
+  0% { transform: translateY(12px) rotate(-5deg) scale(.96); }
+  33% { transform: translateY(-16px) rotate(6deg) scale(1.03); }
+  66% { transform: translateY(-6px) rotate(-4deg) scale(1.06); }
+  100% { transform: translateY(-12px) rotate(2deg) scale(1.04); }
+}
+.qc-dance-duet { animation-name: qc-duet; }
+@keyframes qc-duet {
+  0% { transform: translate(-64px, 6px) rotate(-4deg); }
+  26% { transform: translate(-18px, -16px) rotate(7deg); }
+  50% { transform: translate(16px, 4px) scale(1.05, .94) rotate(-5deg); }
+  76% { transform: translate(-6px, -14px) rotate(6deg); }
+  100% { transform: translate(-16px, 0) rotate(0); }
+}
+
+/* ---- prop behaviour by role ---- */
+.qc-role-trail .qc-prop-inner { animation-name: qc-prop-trail; }
+@keyframes qc-prop-trail {
+  0% { opacity: 0; transform: translateX(26px) scale(.5); }
+  25% { opacity: 1; transform: translateX(0) scale(1.15); }
+  60% { opacity: .9; transform: translateX(-16px) scale(.95); }
+  100% { opacity: .85; transform: translateX(-24px) scale(.9); }
+}
+.qc-role-destination .qc-prop-inner { animation-name: qc-prop-destination; }
+@keyframes qc-prop-destination {
+  0%, 55% { transform: rotate(0) scale(1); }
+  70% { transform: rotate(-12deg) scale(1.18); }
+  85% { transform: rotate(9deg) scale(1.1); }
+  100% { transform: rotate(0) scale(1.06); }
+}
+.qc-role-rise .qc-prop-inner { animation-name: qc-prop-rise; }
+@keyframes qc-prop-rise {
+  0% { opacity: 0; transform: translateY(26px) scale(.7); }
+  30% { opacity: 1; }
+  100% { opacity: .95; transform: translateY(-34px) scale(1.05); }
+}
+.qc-role-burst .qc-prop-inner { animation-name: qc-prop-burst; }
+@keyframes qc-prop-burst {
+  0%, 40% { opacity: 0; transform: scale(.3) rotate(-20deg); }
+  62% { opacity: 1; transform: scale(1.35) rotate(8deg); }
+  82% { transform: scale(1.05) rotate(-4deg); }
+  100% { opacity: 1; transform: scale(1.12) rotate(0); }
+}
+.qc-role-emerge .qc-prop-inner { animation-name: qc-prop-emerge; }
+@keyframes qc-prop-emerge {
+  0%, 22% { opacity: 0; transform: translateY(34px) scale(.55); }
+  48% { opacity: 1; transform: translateY(-8px) scale(1.2) rotate(-8deg); }
+  70% { transform: translateY(2px) scale(1.05) rotate(6deg); }
+  100% { opacity: 1; transform: translateY(-4px) scale(1.1) rotate(0); }
+}
+.qc-role-prop .qc-prop-inner { animation-name: qc-prop-bob; }
+@keyframes qc-prop-bob {
+  0% { transform: translateY(6px) rotate(-6deg); }
+  30% { transform: translateY(-10px) rotate(8deg) scale(1.12); }
+  55% { transform: translateY(2px) rotate(-4deg); }
+  78% { transform: translateY(-8px) rotate(6deg) scale(1.08); }
+  100% { transform: translateY(-2px) rotate(0); }
+}
+.qc-role-glow .qc-prop-inner { animation-name: qc-prop-glow; }
+@keyframes qc-prop-glow {
+  0% { opacity: .35; transform: scale(.8) rotate(0); }
+  50% { opacity: .75; transform: scale(1.08) rotate(24deg); }
+  100% { opacity: .6; transform: scale(1) rotate(40deg); }
+}
+
+.qc-accent-flake {
+  animation-name: qc-accent-fall;
+  animation-timing-function: linear;
+  /* Snow keeps falling through the guaranteed seasonal-music
+   * slot that follows the victory motif. */
+  animation-duration: calc(var(--qc-dur, 1600ms) + 2400ms);
+}
+.qc-stage.qc-seasonal { box-shadow: inset 0 0 0 2px rgba(255, 233, 168, .8), inset 0 0 26px rgba(255, 233, 168, .55); }
+@keyframes qc-accent-fall {
+  0% { opacity: 0; transform: translateY(0) rotate(0); }
+  18% { opacity: 1; }
+  100% { opacity: .9; transform: translateY(84px) rotate(160deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qc-stage .qc-actor-inner,
+  .qc-stage .qc-prop-inner,
+  .qc-stage .qc-accent-flake { animation: none; }
+  .qc-stage .qc-accent-flake { display: none; }
+}
+@media (max-width: 430px) {
+  .qc-stage { height: 80px; }
+  .qc-actor-icon { width: 60px; height: 60px; }
+  .qc-prop-icon { width: 38px; height: 38px; }
+}
+/* Priority presentation (pattern/fusion) owns the banner first;
+ * the stage appears only when its own beat begins. */
+.qc-stage.qc-waiting { display: none; }

@@ -1,0 +1,360 @@
+'use strict';
+/* Musical Victory Surprises: compositional discovery system,
+ * dance vocabulary, motif library, celebration lifecycle.
+ * Run: NODE_PATH=~/workspace/cancellation-quest/node_modules \
+ *   node quest-celebration.test.cjs */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { JSDOM } = require('jsdom');
+const Q = require('./quest-celebration.js');
+const read = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
+const tick = () => new Promise(setImmediate);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  /* ---- catalog & compatibility ---- */
+  assert.equal(Q.ACTORS.length, 12, 'twelve primaries');
+  assert.equal(Object.keys(Q.DANCES).length, 12, 'twelve dances');
+  assert.equal(Q.MOTIFS.length, 12, 'twelve motifs');
+  const LT = new Set(JSON.parse(read('art/little-treasures/manifest.json'))
+    .assets.map(f => f.path.replace(/^assets\//, '').replace(/\.svg$/, '')));
+  for (const actor of Q.ACTORS) {
+    assert(actor.secondaries.length >= 4, actor.id + ' has secondaries');
+    assert(actor.dances.length >= 4, actor.id + ' has dances');
+    if (actor.art !== 'truck' && actor.art !== 'mermaid') {
+      assert(LT.has(actor.art), actor.id + ' art is a canonical asset: ' + actor.art);
+    }
+    for (const sec of actor.secondaries) {
+      assert(LT.has(sec.art), actor.id + ' secondary is canonical: ' + sec.art);
+      assert(['trail', 'destination', 'rise', 'burst', 'emerge', 'prop', 'glow']
+        .includes(sec.role), 'staging role for ' + sec.art);
+    }
+    for (const dance of actor.dances) {
+      assert(Q.DANCES[dance], 'dance exists: ' + dance);
+      assert(Q.motifsFor(dance, actor.personalities).length >= 1,
+        actor.id + '/' + dance + ' has a compatible motif');
+    }
+  }
+  /* Original combinations preserved as curated compositions. */
+  const combos = Q.allCompositions();
+  assert(combos.length >= 200, 'substantial composition space: ' + combos.length);
+  const has = (a, s, d) => combos.some(c => c.actor === a && c.secondary === s && c.dance === d);
+  assert(has('truck', 'worlds/speed-puff', 'wheelie'), 'original truck stunt preserved');
+  assert(has('rocket', 'worlds/flame', 'launch'), 'original rocket preserved');
+  assert(has('taxi', 'worlds/flag', 'dash'), 'original taxi preserved');
+  assert(has('dolphin', 'worlds/water', 'leap'), 'original dolphin preserved');
+  assert(has('whale', 'worlds/bubbles', 'glide'), 'original whale preserved');
+  assert(has('octopus', 'worlds/shell', 'wiggle'), 'original octopus preserved');
+  /* Awkward pairings excluded by curation. */
+  assert(!combos.some(c => c.actor === 'whale' && c.dance === 'wheelie'));
+  assert(!combos.some(c => c.actor === 'truck' && c.secondary === 'worlds/bubbles'));
+  assert(!combos.some(c => c.actor === 'rocket' && c.secondary === 'worlds/water'));
+
+  /* ---- motifs: consonant, resolved, 1-2.4s, beat-aligned ---- */
+  for (const motif of Q.MOTIFS) {
+    const dur = Q.motifDurationMs(motif);
+    assert(dur >= 1200 && dur <= 2400, motif.id + ' duration ' + dur);
+    const events = Q.motifEvents(motif);
+    assert(events.length >= 8, motif.id + ' is a phrase, not a blip');
+    for (const ev of events) {
+      assert(ev.freq > 300 && ev.freq < 2200, motif.id + ' freq in range');
+      /* Pentatonic ladder: every pitch class is C D E G A. */
+      const semis = Math.round(12 * Math.log2(ev.freq / motif.base)) % 12;
+      assert([0, 2, 4, 7, 9].includes((semis + 12) % 12),
+        motif.id + ' consonant pitch class ' + semis);
+    }
+    const cadence = events.filter(e => e.kind === 'cadence');
+    assert(cadence.length >= 3, motif.id + ' resolves with a chord');
+    assert(Math.max(...events.map(e => e.atMs)) >= dur - motif.stepMs,
+      motif.id + ' landing at the end');
+  }
+  const personalities = new Set(Q.MOTIFS.map(m => m.personality));
+  assert.deepEqual([...personalities].sort(),
+    ['adventurous', 'bouncy', 'gentle', 'magical', 'playful', 'triumphant']);
+
+  /* ---- deterministic selection, variety, repeat avoidance ---- */
+  const seqA = [], seqB = [];
+  const selA = Q.createSelector({ seed: 1234 });
+  const selB = Q.createSelector({ seed: 1234 });
+  for (let i = 0; i < 60; i++) {
+    seqA.push(selA.next('cars').combo);
+    seqB.push(selB.next('cars').combo);
+  }
+  assert.deepEqual(seqA, seqB, 'seeded selection is deterministic');
+  assert.equal(seqA[0].split('|')[0], 'truck', 'delightful discovery leads');
+  assert.equal(seqA[0].split('|')[2], 'wheelie');
+  for (let i = 1; i < seqA.length; i++) {
+    assert.notEqual(seqA[i], seqA[i - 1], 'no identical repeat at ' + i);
+    assert.notEqual(seqA[i].split('|')[0], seqA[i - 1].split('|')[0],
+      'no actor repeat at ' + i);
+  }
+  assert(new Set(seqA).size >= 50, 'substantial variety: ' + new Set(seqA).size);
+  assert(new Set(seqA.map(c => c.split('|')[0])).size >= 7, 'actor variety');
+  assert(new Set(seqA.map(c => c.split('|')[2])).size >= 8, 'dance variety');
+  assert(new Set(seqA.map(c => c.split('|')[3])).size >= 8, 'motif variety');
+  const selM = Q.createSelector({ seed: 7 });
+  assert.equal(selM.next('mermaids').actor, 'dolphin', 'mermaid delight leads');
+  /* Celebration RNG is independent: drawing celebrations does
+   * not consume or alter a separate stream's sequence. */
+  const mathRand = Q.seededRandom(99);
+  const expected = [mathRand(), mathRand(), mathRand()];
+  const mathRand2 = Q.seededRandom(99);
+  const selC = Q.createSelector({ seed: 5 });
+  for (let i = 0; i < 20; i++) selC.next('cars');
+  assert.deepEqual([mathRand2(), mathRand2(), mathRand2()], expected);
+
+  /* ---- audio scheduling + cancellation of scheduled notes ---- */
+  function fakeCtx(state) {
+    const made = [];
+    return {
+      state: state || 'running', currentTime: 10, destination: {},
+      made,
+      createOscillator() {
+        const o = { type: '', frequency: { setValueAtTime() {} },
+          started: null, stopped: null,
+          connect() {}, start(t) { o.started = t; },
+          stop(t) { o.stopped = t; } };
+        made.push(o); return o;
+      },
+      createGain() {
+        return { gain: { value: 0.5, setValueAtTime() {},
+          exponentialRampToValueAtTime() {}, cancelScheduledValues() {} },
+          connect() {} };
+      },
+      resume() { this.state = 'running'; return Promise.resolve(); }
+    };
+  }
+  {
+    const ctx = fakeCtx();
+    const handle = Q.scheduleMotif(ctx, Q.motifById('playful-skip'), {});
+    assert(handle.scheduled >= 10, 'notes + cadence scheduled');
+    assert(ctx.made.every(o => o.started >= 10), 'scheduled on the audio clock');
+    handle.cancel();
+    assert(ctx.made.every(o => o.stopped != null && o.stopped <= 10.08),
+      'cancel stops already-scheduled notes immediately');
+    handle.cancel(); /* idempotent */
+  }
+  {
+    const broken = { state: 'running', currentTime: 0, destination: {},
+      createOscillator() { throw new Error('no audio'); },
+      createGain() { throw new Error('no audio'); } };
+    const handle = Q.scheduleMotif(broken, Q.MOTIFS[0], {});
+    handle.cancel(); /* audio failure never throws into gameplay */
+  }
+
+  /* ---- lifecycle state machine ---- */
+  {
+    const gen = Q.lifecycle.begin('ordinary');
+    assert.equal(Q.lifecycle.phase, 'math');
+    assert(Q.lifecycle.mark('narration', gen));
+    assert(Q.lifecycle.mark('accounting', gen));
+    assert(!Q.lifecycle.mark('performance', gen + 99), 'stale generation rejected');
+    Q.lifecycle.cancel();
+    assert.equal(Q.lifecycle.phase, 'idle');
+    assert(!Q.lifecycle.isCurrent(gen));
+  }
+
+  /* ---- controller in a DOM: stage, music, cancel, theme ---- */
+  {
+    const dom = new JSDOM('<!DOCTYPE html><body><div id="celebrate-banner"></div>' +
+      '<svg><symbol id="car-gold" viewBox="0 0 44 26"></symbol>' +
+      '<symbol id="mermaid-teal" viewBox="0 0 460 266"></symbol></svg></body>',
+      { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
+    const w = dom.window, d = w.document;
+    w.eval(read('little-treasures.js'));
+    w.eval(read('quest-celebration.js'));
+    const QC = w.QuestCelebration;
+    const ctx = fakeCtx();
+    let sound = true;
+    const controller = QC.createController({
+      banner: d.getElementById('celebrate-banner'),
+      soundOn: () => sound,
+      audioContext: () => ctx,
+      reducedMotion: () => false,
+      seed: 42
+    });
+    const comp = controller.present({ kind: 'ordinary', theme: 'cars',
+      ready: Promise.resolve() });
+    assert(comp && comp.actor === 'truck', 'first performance is the truck');
+    const stage = d.querySelector('.qc-stage');
+    assert(stage && stage.classList.contains('difference-stage'));
+    assert.equal(stage.dataset.dance, 'wheelie');
+    assert(!stage.classList.contains('qc-playing'), 'waits for the performance beat');
+    await sleep(320);
+    assert(stage.classList.contains('qc-playing'), 'performance starts after collection');
+    assert(ctx.made.length >= 8, 'motif scheduled on the quest context');
+    /* Theme switch: still re-render, same dance, no replay. */
+    controller.themeChanged('mermaids');
+    const stage2 = d.querySelector('.qc-stage');
+    assert(stage2.classList.contains('qc-still'), 'theme switch shows still');
+    const switched = Q.actorById(stage2.dataset.actor);
+    assert(switched.dances.includes(stage2.dataset.dance),
+      'theme switch composition is catalog-compatible');
+    assert(switched.secondaries.some(sec => sec.art === stage2.dataset.secondary),
+      'theme switch secondary is compatible');
+    assert(ctx.made.every(o => o.stopped != null), 'theme switch silences music');
+    /* Rapid continuation cancels everything. */
+    controller.present({ kind: 'ordinary', theme: 'mermaids',
+      ready: new Promise(() => {}) });
+    assert(d.querySelector('.qc-stage'));
+    controller.cancel();
+    assert(!d.querySelector('.qc-stage'), 'cancel removes the stage');
+    /* Super gets no stage: the chest payoff stays special. */
+    assert.equal(controller.present({ kind: 'super', theme: 'cars' }), null);
+    assert(!d.querySelector('.qc-stage'));
+    /* Muted: stage still performs, silently. */
+    sound = false;
+    const before = ctx.made.length;
+    controller.present({ kind: 'transfer', theme: 'cars', ready: Promise.resolve() });
+    await sleep(320);
+    assert.equal(ctx.made.length, before, 'muted performance schedules no audio');
+    assert(d.querySelector('.qc-stage.qc-playing'), 'muted stage still dances');
+    /* Suspended context: no late burst of music. */
+    sound = true;
+    const suspended = fakeCtx('suspended');
+    suspended.resume = () => Promise.resolve(); /* stays suspended */
+    const c2 = QC.createController({
+      banner: d.getElementById('celebrate-banner'),
+      soundOn: () => true, audioContext: () => suspended,
+      reducedMotion: () => true, seed: 3 });
+    c2.present({ kind: 'ordinary', theme: 'cars', ready: Promise.resolve() });
+    await sleep(200);
+    assert.equal(suspended.made.length, 0, 'suspended context schedules nothing');
+    assert(d.querySelector('.qc-stage.qc-still'), 'reduced motion is a still composition');
+    w.close();
+  }
+
+  /* ---- guaranteed seasonal-music slot ----
+   * Holiday music always gets its own moment, sequenced after
+   * the victory motif, exactly once, never overlapping. */
+  {
+    const dom = new JSDOM('<!DOCTYPE html><body><div id="celebrate-banner"></div>' +
+      '<svg><symbol id="car-gold" viewBox="0 0 44 26"></symbol>' +
+      '<symbol id="mermaid-teal" viewBox="0 0 460 266"></symbol></svg></body>',
+      { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
+    const w = dom.window, d = w.document;
+    w.eval(read('little-treasures.js'));
+    w.eval(read('quest-celebration.js'));
+    const QC = w.QuestCelebration;
+    const jingle = [659, 659, 659, 0, 659, 659, 659, 0, 659, 784, 523, 587, 659];
+    QC.setSeasonalAccent({ name: 'christmas',
+      icons: ['holidays/christmas/snowflake'], notes: jingle, stepMs: 40 });
+    const ctx = fakeCtx();
+    const clock = setInterval(() => { ctx.currentTime += 0.05; }, 50);
+    const freqs = [];
+    const origOsc = ctx.createOscillator.bind(ctx);
+    ctx.createOscillator = () => {
+      const o = origOsc();
+      o.frequency = { setValueAtTime(f) { freqs.push({ f, at: o.started }); } };
+      const start = o.start.bind(o);
+      o.start = t => { start(t); freqs[freqs.length - 1].at = t; };
+      return o;
+    };
+    const controller = QC.createController({
+      banner: d.getElementById('celebrate-banner'),
+      soundOn: () => true, audioContext: () => ctx,
+      reducedMotion: () => false, seed: 42 });
+    const comp = controller.present({ kind: 'ordinary', theme: 'cars',
+      ready: Promise.resolve() });
+    assert(comp, 'ordinary celebration still occurs with holiday active');
+    await sleep(320);
+    const motifNotes = ctx.made.length;
+    assert(motifNotes >= 8, 'victory motif scheduled first');
+    /* Seasonal slot begins after motif duration + breath. */
+    await sleep(Q.motifEndMs(Q.motifById(comp.motif)) + 700);
+    const seasonal = freqs.slice(motifNotes);
+    assert.equal(seasonal.length, jingle.filter(Boolean).length,
+      'full jingle scheduled exactly once');
+    const motifEnd = 10 + Q.motifEndMs(Q.motifById(comp.motif)) / 1000;
+    assert(seasonal.every(e => e.at >= motifEnd),
+      'seasonal music never overlaps the victory motif');
+    assert.equal(d.body.dataset.celebrationPhase, 'seasonal',
+      'lifecycle has an explicit seasonal phase');
+    assert(d.querySelector('.qc-stage.qc-seasonal'), 'stage marks seasonal slot');
+    const totalAfterSeasonal = ctx.made.length;
+    await sleep(700);
+    assert.equal(ctx.made.length, totalAfterSeasonal,
+      'seasonal music scheduled exactly once');
+    /* Super: no stage, seasonal slot still guaranteed. */
+    controller.cancel();
+    const beforeSuper = ctx.made.length;
+    assert.equal(controller.present({ kind: 'super', theme: 'cars' }), null);
+    await sleep(2300);
+    assert(ctx.made.length > beforeSuper,
+      'seasonal slot happens even after Super chest');
+    /* Rapid continuation cancels the pending seasonal slot:
+     * the child is never trapped by holiday music. */
+    controller.cancel();
+    const beforeRapid = ctx.made.length;
+    controller.present({ kind: 'ordinary', theme: 'cars', ready: Promise.resolve() });
+    await sleep(320);
+    controller.cancel();
+    const afterCancel = ctx.made.length;
+    await sleep(2600);
+    assert.equal(ctx.made.length, afterCancel,
+      'continuing cancels pending seasonal music');
+    assert(afterCancel > beforeRapid, 'motif had started before cancel');
+    QC.setSeasonalAccent(null);
+    assert.equal(QC.getSeasonalAccent(), null);
+    clearInterval(clock);
+    w.close();
+  }
+  /* Holiday layer registers the FULL jingle, not an accent. */
+  assert(read('holiday-effects.js').includes('notes: (activePack.jingle || []).slice()'),
+    'holiday registers full seasonal music');
+  assert(read('holiday-effects.js').includes("name: activeHoliday"),
+    'seasonal slot is holiday-generic for future packs');
+
+  /* ---- wiring: both quests share the module and lifecycle ---- */
+  for (const game of ['addition', 'cancellation']) {
+    const html = read(game + '-quest.html');
+    assert(html.includes('quest-celebration.css'), game + ' loads celebration css');
+    assert(html.includes('quest-celebration.js'), game + ' loads celebration js');
+    assert(html.indexOf('quest-celebration.js') < html.indexOf(game + '-quest.js'),
+      game + ' celebration loads before the quest');
+    const js = read(game + '-quest.js');
+    assert(js.includes('QuestCelebration.createController'), game + ' creates controller');
+    assert(js.includes("lifeMark('narration')"), game + ' narration beat');
+    assert(js.includes('await waitFor(zeroOnesVoice, 3500)'),
+      game + ' zero-ones narration finishes before music');
+    assert(js.includes('celebration.present('), game + ' presents performance');
+    assert(!js.includes('celebration && !(prediction && prediction.super)'),
+      game + ' Super still reaches the seasonal slot');
+    assert(js.includes('return new Promise(function (resolve) {'),
+      game + ' speakLine returns a promise');
+    assert(js.includes('celebration.cancel()'), game + ' cancels on new problem');
+    assert(js.includes('audioContext: function () { return ensureAudioCtx(); }'),
+      game + ' shares its audio context');
+    assert(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(
+      read('quest-celebration.js').replace(/\/\*[\s\S]*?\*\//g, '')),
+      'no native emoji in celebration code');
+  }
+  /* Continuation standardization: guided Power moves the banner
+   * after the lesson in BOTH operations; ordinary restores it. */
+  assert(read('addition-quest.js').includes("powerPanel.after(celebrateBanner)"),
+    'addition guided continuation follows the lesson');
+  assert(read('cancellation-quest.js').includes("$('.power-ten').after(celebrateBanner)"),
+    'subtraction guided continuation follows the lesson');
+  assert(read('addition-quest.js').includes('bannerHome.parent.insertBefore'),
+    'addition ordinary continuation returns home');
+  assert(read('cancellation-quest.js').includes('choiceRowEl.before(celebrateBanner)'),
+    'subtraction ordinary continuation returns home');
+  /* Power completion is awaited; tones share the quest context. */
+  const power = read('power-of-ten.js');
+  assert(power.includes('await hooks.finished()'), 'power completion awaited');
+  assert(power.includes('sharedAudioCtx'), 'power tones share quest context');
+  assert(power.includes('return presentationDone'),
+    'presentWin returns presentation promise for sequencing');
+  /* Holiday layer defers to the lifecycle on quest pages. */
+  const holiday = read('holiday-effects.js');
+  assert(holiday.includes('setSeasonalAccent'), 'season registers as accent');
+  assert(holiday.includes('isQuestPage()'), 'holiday knows quest pages');
+  /* Preview fixture enumerates every composition. */
+  const preview = read('quest-celebration-preview.html');
+  assert(preview.includes('allCompositions()'), 'preview enumerates catalog');
+  assert(preview.includes('quest-celebration.js'), 'preview loads module');
+
+  console.log('Quest celebration passed: ' + combos.length +
+    ' compositions, 12 actors/dances/motifs, deterministic variety, ' +
+    'audio cancellation, lifecycle, controller, wiring.');
+})().catch(e => { console.error(e); process.exitCode = 1; });

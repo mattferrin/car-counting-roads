@@ -9,7 +9,7 @@ function boot(game,theme,a,b){
  const style=d.createElement('style');style.textContent=read(game+'-quest.css')+'\n'+read('storybook.css');d.head.append(style);
  w.SpeechSynthesisUtterance=function(text){this.text=text;};
  w.speechSynthesis={getVoices:()=>[],cancel(){pending.length=0;},speak:u=>{pending.push(u);u.onstart?.();}};
- for(const f of ['little-treasures.js',game+'-engine.js',game+'-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js','theme-switch.js','prediction-engine.js',game+'-quest.js'])w.eval(read(f));
+ for(const f of ['little-treasures.js','quest-celebration.js',game+'-engine.js',game+'-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js','theme-switch.js','prediction-engine.js',game+'-quest.js'])w.eval(read(f));
  return {w,d,pending,close:()=>w.close()};
 }
 async function settle(t){
@@ -84,27 +84,31 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
     assert.equal(stage().getAttribute('aria-hidden'), 'true');
     assert(!stage().closest('.grid') && !stage().querySelector('.obj'));
     assert(d.querySelector('#side-left.difference-found #left-num'));
-    assert.equal(d.querySelectorAll('.stars').length, 0, 'ordinary wins use the stunt instead of a particle burst');
+    assert.equal(d.querySelectorAll('.stars').length, 0, 'ordinary wins use the stage performance instead of a particle burst');
+    assert(stage().dataset.composition, 'stage carries a composition');
+    assert(stage().dataset.motif, 'stage carries a musical motif');
     assert.equal(d.querySelector('#new-mystery').disabled, false);
     order.push(stage().dataset.discovery);
     if (i === 0) {
-     assert.equal(order[0], 'wheelie');
+     assert.equal(order[0], theme === 'cars' ? 'wheelie' : 'leap',
+       'each theme leads with its delightful discovery');
      assert(actor().querySelector('svg'), 'discovery actor is artwork in both themes');
-     if (theme === 'mermaids') assert(actor().querySelector('use[href="#lt-worlds-dolphin"]'), 'mermaid wheelie is the dolphin asset');
+     if (theme === 'mermaids') assert(actor().querySelector('use[href="#lt-worlds-dolphin"]'), 'mermaid opening delight is the dolphin asset');
      const other = theme === 'cars' ? 'mermaids' : 'cars';
      d.querySelector('.theme-pill[data-theme="' + other + '"]').click();
      assert(stage().classList.contains('difference-stage--still'), 'switching themes does not replay the stunt');
      assert(actor().querySelector('svg'), 'theme switch keeps artwork actor');
-     assert.equal(stage().dataset.discovery, order[0]);
+     assert(stage().dataset.composition, 'theme switch keeps a composition');
+     assert.notEqual(stage().dataset.actor, theme === 'cars' ? 'truck' : 'dolphin',
+       'theme switch re-renders in the other world');
      d.querySelector('.theme-pill[data-theme="' + theme + '"]').click();
     }
     w.Math.random = () => .4;
     d.querySelector('#new-mystery').click();
     assert(!d.querySelector('.difference-stage, .difference-found, .stars'));
    }
-   assert.equal(new Set(order.slice(0, 3)).size, 3);
-   assert.equal(new Set(order.slice(3, 6)).size, 3);
-   assert(order.every((name, i) => name !== order[i - 1]), 'new rotations avoid immediate repeats');
+   assert(new Set(order).size >= 4, 'dance variety across wins: ' + order.join(','));
+   assert(order.every((name, i) => i === 0 || name !== order[i - 1]), 'no immediate dance repeat');
   } finally { t.close(); }
  }
  console.log(`Quest completion passed: ${cases} game/theme/problem cases, both directions, equal/zero/99 boundaries, final flights, surviving objects/equation/answer, theme changes and restart.`);

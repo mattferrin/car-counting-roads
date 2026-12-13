@@ -187,3 +187,66 @@ preserve subdirectories (it flat-stages at the upload folder), so a
 multi-file landing takes one commit per folder; "Delete directory" in the
 web UI removes a whole folder in one commit. Do not start a new auth flow
 (`gh auth login`, PATs, tokens in chat or in Git commands).
+
+## Musical Victory Surprises and Completion Consistency (2026-12-13)
+
+Shared presentation-only celebration system for both quests
+(`quest-celebration.js` / `quest-celebration.css`), replacing
+subtraction's three fixed surprise combinations per theme and
+addition's particle burst. Compositional: primary actor x
+compatible secondary x compatible dance x compatible motif —
+12 actors, 4-5 curated secondaries each, 12 dances, 12 original
+motifs (2 per personality), 229 actor/secondary/dance
+compositions, all canonical Little Treasures art, no native
+emoji. Original successful combinations preserved and lead each
+theme (truck+speed-puff+wheelie, dolphin+water+leap). Selection
+is a private seeded RNG with shuffled actor bags and
+recent-history exclusion; it never touches problem generation,
+cadence or pattern eligibility. Deterministic fixture:
+`quest-celebration-preview.html` shows every composition; tap to
+play dance+motif.
+
+Lifecycle (authoritative, `QuestCelebration.lifecycle` phases
+math -> narration -> accounting -> collection -> continuation ->
+performance -> seasonal): answer established, zero-ones narration
+awaited (`speakLine` now returns a promise), victory recorded
+exactly once, collection/pattern/fusion presented, continuation
+controls live throughout, then the short musical performance
+below the controls. Pattern/fusion outrank decoration (stage
+hidden until its beat); pickup mitten cancels the performance;
+rapid continuation cancels stage, timers and already-scheduled
+notes; theme switch re-renders a compatible still composition
+without replay; mute/visibility silence sounding audio via an
+audio epoch without cancelling pending beats. One audio context:
+the quest's, with its gesture unlock; a suspended context means a
+silent dance, never a late burst. Power of Ten completion
+callback is awaited; Power tones use the shared context;
+`presentWin` returns its presentation promise. Guided Power
+banner sits directly after the lesson in BOTH operations
+(addition gained subtraction's relocation), ordinary/transfer in
+the upper home, Power-exit restores the ordinary home; single
+continuation button, no clones.
+
+**Guaranteed seasonal-music slot (Matt's steer, 2026-12-13):**
+when a holiday pack is active — on the holiday itself included —
+its full music always gets its own deliberate moment, sequenced
+after the victory motif's cadence tail (and after Super's chest
+cheer and collection), never overlapping narration, Power music
+or the motif, never suppressed by the random system. Future
+holidays plug in by registering `{name, icons, notes, stepMs}`;
+no rotation/scheduling architecture was built. The Christmas
+pack is currently always active (`ACTIVE_HOLIDAY='christmas'`),
+so the guarantee includes Christmas Day. Mute stays silent;
+rapid continuation cancels; the child is never trapped. The
+holiday layer no longer starts competing jingles/snowfall on
+quest pages (even if the celebration module fails to load);
+Play pages keep their original solve moment.
+
+Validation: full suite per AGENTS.md (see commit), adversarial
+review findings fixed (Super seasonal slot, narration await,
+cadence-tail overlap, mute/theme audio epochs, compatible theme
+switch, Power-exit banner), rendered QA at 375/390/wide/landscape
+plus preview grid, offline WAV renders of all motifs and the
+seasonal sequence. Not verified: literal listening, Tesla/iOS
+devices, child comprehension. Deployed to /test/ only;
+production/Ayan/Aliya pointers unchanged.

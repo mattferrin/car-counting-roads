@@ -41,6 +41,8 @@
     christmas: {
       /* Falling snow: the supplied snowflake asset. */
       snowIcon: 'holidays/christmas/snowflake',
+      accentIcons: ['holidays/christmas/snowflake',
+        'holidays/christmas/tree'],
       /* Extra Christmas art riding on each existing move burst. */
       moveIcons: ['holidays/christmas/snowflake',
         'holidays/christmas/tree'],
@@ -206,10 +208,47 @@
 
   /* ---------- hooks ---------- */
 
+  /* Quest pages run the shared celebration lifecycle
+   * (quest-celebration.js): the season joins that performance
+   * as an accent — stage particles and bell notes at the
+   * landing — instead of independently starting a competing
+   * jingle and snowfall over mathematical narration, pattern
+   * completion or fusion. Play pages keep their own solve
+   * moment exactly as before. */
+  function isQuestPage() {
+    /* Even if quest-celebration.js failed to load (stale cache),
+     * a quest page never gets a competing independent jingle or
+     * a second audio context from this layer. */
+    return !!document.getElementById('celebrate-banner');
+  }
+  function registerSeasonalAccent() {
+    if (!window.QuestCelebration) return;
+    if (activePack && isQuestPage()) {
+      /* The full holiday music, guaranteed its own sequenced
+       * slot after the victory motif — on Christmas Day and
+       * every day the pack is active. Stage particles stay
+       * subtle: snowflake and tree only. */
+      QuestCelebration.setSeasonalAccent({
+        name: activeHoliday,
+        icons: activePack.accentIcons || [activePack.snowIcon],
+        notes: (activePack.jingle || []).slice(),
+        stepMs: Math.round((activePack.jingleStep || 0.16) * 1000)
+      });
+    } else {
+      QuestCelebration.setSeasonalAccent(null);
+    }
+  }
+
   function onSolved() {
     var now = Date.now();
     if (now - lastSolvedAt < 1000) return;
     lastSolvedAt = now;
+    if (isQuestPage()) {
+      /* The tree topper still marks the answer; music and
+       * snowfall arrive inside the lifecycle performance. */
+      showTopper();
+      return;
+    }
     snowBurst(36, activePack.solveIcons);
     jingle();
     showTopper();
@@ -285,8 +324,10 @@
   function onExplosion(host, origin) {
     if (!activePack || reducedMotion) return;
     onMoveBurst(host, origin, 6, activePack.solveIcons);
-    snowBurst(10, activePack.solveIcons);
-    chime();
+    if (!isQuestPage()) snowBurst(10, activePack.solveIcons);
+    /* On quest pages the bell waits for the performance accent;
+     * mid-problem it would compete with narration. */
+    if (!isQuestPage()) chime();
   }
 
   function onTotalChanged(text) {
@@ -398,6 +439,7 @@
     if (document.body) delete document.body.dataset.holiday;
     activePack = null;
     activeHoliday = null;
+    registerSeasonalAccent();
     if (!holiday || !PACKS[holiday]) return false; /* off, or unknown: do nothing */
     activeHoliday = holiday;
     activePack = PACKS[holiday];
@@ -406,6 +448,7 @@
       document.body.dataset.holiday = holiday;
       buildAmbient(activePack);
       installObservers();
+      registerSeasonalAccent();
     }
     return true;
   }

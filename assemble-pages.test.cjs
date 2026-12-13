@@ -272,14 +272,14 @@ function assembleFour(srcDir, outDir, shas) {
     // (6) Real repo end to end: assemble the canonical root as all four
     // slices with distinct SHAs, verify, and prove the source is untouched.
     const before = {};
-    for (const f of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'site.webmanifest', 'strategic-moves.js', 'profiles.js', 'games.js']) {
+    for (const f of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'quest-celebration-preview.html', 'site.webmanifest', 'strategic-moves.js', 'profiles.js', 'games.js']) {
       before[f] = sha12(fs.readFileSync(path.join(root, f)));
     }
     const outReal = path.join(tmp, 'outReal');
     const realShas = { prod: SHA_A, test: SHA_B, ayan: SHA_D, aliya: SHA_C };
     const rReal = assembleFour(root, outReal, realShas);
     assert(rReal.production.checked > 100, 'real repo assembles over 100 files per slice');
-    assert.equal(rReal.production.transformed, 8, '8 transformed files per slice (7 HTML + manifest)');
+    assert.equal(rReal.production.transformed, 9, '9 transformed files per slice (8 HTML + manifest)');
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
     // The four slices all verify, each naming its own SHA.
     assert.equal(rReal.ayan.checked, rReal.production.checked, 'ayan slice assembles the same file count as production');
@@ -289,7 +289,7 @@ function assembleFour(srcDir, outDir, shas) {
     }
     for (const [sub, sha] of [['', SHA_A], ['test', SHA_B], ['ayan', SHA_D], ['aliya', SHA_C]]) {
       const dir = path.join(outReal, sub);
-      for (const page of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html']) {
+      for (const page of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'quest-celebration-preview.html']) {
         const pageHtml = fs.readFileSync(path.join(dir, page), 'utf8');
         const metas = [...pageHtml.matchAll(/<meta name="release-sha" content="([0-9a-f]{40})">/g)];
         assert.equal(metas.length, 1, `${sub || 'prod'}/${page}: exactly one release-sha meta`);

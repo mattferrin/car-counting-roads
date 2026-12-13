@@ -2,7 +2,7 @@
  * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node profiles-quest.test.cjs
  * Covers, in both quests: the aliya profile never offers mental-answer
  * entry (no mode picker, no "?" invite, the keypad never opens, no
- * Super Mystery switch after solving, ordinary 26-star celebration),
+ * Super Mystery switch after solving, musical stage celebration),
  * plays guided only (one choice button even where strategic would offer
  * several), and never hears a "tap ? to guess" invite; the ayan
  * profile keeps the picker, the "?", the keypad and Super Mystery;
@@ -44,7 +44,7 @@ function boot(game, profile, a, b, level) {
   // First paint resolved the profile before any game script ran.
   if (profile) w.__questProfile = profile;
   const moves = game === 'addition' ? 'addition-moves.js' : 'strategic-moves.js';
-  for (const f of [game + '-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'profiles.js', moves, game + '-quest.js']) w.eval(read(f));
+  for (const f of ['little-treasures.js', 'quest-celebration.js', game + '-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'profiles.js', moves, game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, close: () => w.close() };
 }
 
@@ -99,11 +99,14 @@ async function playChoice(t, k) {
     await playChoice(t); await playChoice(t); await playChoice(t); await playChoice(t);
     check(captions(t).includes('10 ones became 1 ten — 40 is 4 tens, 0 ones.'),
       'addition regroup landing is named: ' + captions(t));
-    // Finish: ordinary celebration, no Super switch, no extra stars.
+    // Finish: ordinary celebration, no Super switch; the musical
+    // stage performance replaces the particle burst.
     await playChoice(t); await playChoice(t); await playChoice(t);
     await drive(t, 30000, 'complete');
     check(d.querySelector('#super-mystery').hidden === true, 'aliya: no Super Mystery switch after solving');
-    check(starCount(t) === 26, 'aliya: ordinary 26-star celebration, no prediction bonus');
+    check(starCount(t) === 0, 'aliya: no particle burst for an ordinary win');
+    check(d.querySelector('#celebrate-banner .qc-stage'),
+      'aliya: musical stage performance rewards guided completion');
     check(!captions(t).includes('treasure'), 'aliya: celebration names no treasure');
     t.close();
   }

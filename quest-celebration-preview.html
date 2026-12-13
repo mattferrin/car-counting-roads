@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Celebration Preview</title>
+<link rel="stylesheet" href="little-treasures.css">
+<link rel="stylesheet" href="quest-celebration.css">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; background: #f4f6fb; color: #223; }
+  h1 { font-size: 20px; } h2 { font-size: 16px; margin-top: 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .tile { background: #fff; border-radius: 14px; padding: 8px; cursor: pointer; border: 2px solid transparent; text-align: left; font: inherit; }
+  .tile:hover, .tile:focus-visible { border-color: #62509a; }
+  .tile .label { font-size: 12px; margin-top: 6px; color: #445; }
+  .tile .qc-stage { margin-top: 0; }
+  .motifs button { margin: 0 6px 8px 0; padding: 8px 12px; border-radius: 999px; border: 2px solid #62509a; background: #fff; cursor: pointer; font: inherit; }
+</style>
+</head>
+<body>
+<h1>Musical Victory Surprises — every composition</h1>
+<p>Deterministic preview fixture (test tooling, not gameplay). Tap any tile to play its dance with its first compatible motif; tap a motif to hear it alone. Audio starts from your tap, as browsers require.</p>
+<div class="motifs" id="motifs"></div>
+<div id="catalog"></div>
+<!-- Approved character symbols the stage reuses (truck / mermaid). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="car-gold" viewBox="0 0 44 26"><path d="M3 10Q3 6 8 6H32L38 11Q41 12 41 15V19H3Z" fill="#f2b705"/><path d="M7 9H18V13H7Z M21 9H29V13H21Z M32 10H35L37 13H32Z" fill="#fff3c4"/><rect x="10" y="14" width="23" height="2" rx="0.5" fill="#ffdb50"/><path d="M8 5V2H33V5" fill="none" stroke="#354957" stroke-width="1.5"/><rect x="18" y="2" width="7" height="1.5" rx="0.3" fill="#e6a756"/><path d="M4 17H40" stroke="#c28200" stroke-width=".65" opacity=".6"/><circle cx="12" cy="20" r="3.8" fill="#22303c"/><circle cx="12" cy="20" r="1.55" fill="#d7e3ef"/><circle cx="33" cy="20" r="3.8" fill="#22303c"/><circle cx="33" cy="20" r="1.55" fill="#d7e3ef"/><rect x="39" y="15" width="2" height="2.2" rx=".7" fill="#fff4c1"/></symbol>
+  <symbol id="mermaid-teal" viewBox="0 0 460 266"><image href="art/classic-e-mermaid.png?v=1" width="460" height="266"/></symbol>
+</svg>
+<script src="little-treasures.js"></script>
+<script src="quest-celebration.js"></script>
+<script>
+(function () {
+  var Q = window.QuestCelebration;
+  var ctx = null, playing = null;
+  function audio() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function playMotif(id) {
+    if (playing) playing.cancel();
+    playing = Q.scheduleMotif(audio(), Q.motifById(id), {});
+  }
+  var motifHost = document.getElementById('motifs');
+  Q.MOTIFS.forEach(function (m) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = m.id + ' · ' + m.personality + ' · ' + (Q.motifDurationMs(m) / 1000).toFixed(1) + 's';
+    b.addEventListener('click', function () { playMotif(m.id); });
+    motifHost.appendChild(b);
+  });
+
+  var catalog = document.getElementById('catalog');
+  var compositions = Q.allCompositions();
+  ['cars', 'mermaids', 'both'].forEach(function (theme) {
+    var list = compositions.filter(function (c) { return c.theme === theme; });
+    var h = document.createElement('h2');
+    h.textContent = theme + ' — ' + list.length + ' compositions';
+    catalog.appendChild(h);
+    var grid = document.createElement('div');
+    grid.className = 'grid';
+    list.forEach(function (c) {
+      var tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'tile';
+      tile.dataset.composition = [c.actor, c.secondary, c.dance].join('|');
+      var comp = { actor: c.actor, theme: theme === 'both' ? 'cars' : theme,
+        secondary: c.secondary, role: c.role, dance: c.dance,
+        motif: c.motifs[0], durationMs: Q.motifDurationMs(Q.motifById(c.motifs[0])) };
+      var stage = Q.buildStage(document, comp, { still: true });
+      tile.appendChild(stage);
+      var label = document.createElement('div');
+      label.className = 'label';
+      label.textContent = c.actor + ' + ' + c.secondary.split('/')[1] +
+        ' · ' + c.dance + ' · motifs: ' + c.motifs.join(', ');
+      tile.appendChild(label);
+      tile.addEventListener('click', function () {
+        /* Clone-replace restarts CSS animations reliably. */
+        var fresh = Q.buildStage(document, comp, {});
+        fresh.classList.add('qc-playing');
+        stage.parentNode.replaceChild(fresh, stage);
+        stage = fresh;
+        playMotif(c.motifs[0]);
+      });
+      grid.appendChild(tile);
+    });
+    catalog.appendChild(grid);
+  });
+  document.title = 'Celebration Preview — ' + compositions.length + ' compositions';
+})();
+</script>
+</body>
+</html>

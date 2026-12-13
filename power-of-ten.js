@@ -2014,6 +2014,16 @@
 
     /* ---- music: complementary, mathematical, WebAudio ---- */
     var audioCtx = null;
+    /* One audio context per page: the quest supplies its
+     * gesture-unlocked context; the local fallback only covers
+     * standalone test harnesses without a quest. */
+    function sharedAudioCtx(Ctor) {
+      if (hooks.audioContext) {
+        try { var shared = hooks.audioContext(); if (shared) return shared; } catch (e) {}
+      }
+      audioCtx = audioCtx || new Ctor();
+      return audioCtx;
+    }
     function soundOn() {
       if (hooks.soundOn) return hooks.soundOn();
       var toggle = doc.querySelector('#sound-toggle');
@@ -2024,7 +2034,7 @@
       try {
         var Ctor = root.AudioContext || root.webkitAudioContext;
         if (!Ctor) return;
-        audioCtx = audioCtx || new Ctor();
+        audioCtx = sharedAudioCtx(Ctor);
         if (audioCtx.state === 'suspended') audioCtx.resume();
         var t0 = audioCtx.currentTime + (delayMs || 0) / 1000;
         var o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -2042,7 +2052,7 @@
       try {
         var Ctor = root.AudioContext || root.webkitAudioContext;
         if (!Ctor) return;
-        audioCtx = audioCtx || new Ctor();
+        audioCtx = sharedAudioCtx(Ctor);
         if (audioCtx.state === 'suspended') audioCtx.resume();
         var t0 = audioCtx.currentTime;
         var o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -2635,7 +2645,11 @@
           /* Ordinary celebration (banner, cheer) only now, after
            * the choreography's own result beat and answer flight —
            * never talking over or pre-revealing them. */
-          if (hooks.finished) hooks.finished();
+          /* Awaited, not fired and forgotten: the ordinary
+           * celebration (accounting, banner, performance) is part
+           * of the coordinated lifecycle, and the settled outline
+           * redraw below happens after it has been presented. */
+          if (hooks.finished) await hooks.finished();
           /* The released banner pushes the board down; redraw the
            * final outline/lines against the settled layout. */
           await wait(650);
@@ -2811,7 +2825,7 @@
      * Animation never gates the next problem: starting one (or
      * reloading) settles instantly to the committed state. */
     function presentWin(win, originEl) {
-      if (!win) return;
+      if (!win) return Promise.resolve();
       var gen = ++shelfAnimGen;
       var before = win.before;
       var after = win.after;
@@ -2890,8 +2904,12 @@
           }, reduced() ? 60 : 820);
         }
       });
+      /* Returned so the celebration lifecycle can sequence the
+       * decorative performance after collection / pattern /
+       * fusion presentation. Never gates continuation. */
+      var presentationDone = arrival;
       if (win.completion) {
-        runCompletion(gen, arrival);
+        presentationDone = runCompletion(gen, arrival);
       } else if (!gentle && PV && patternEnabled() && before && after &&
           after.collected > before.collected) {
         /* Swept older stamps travel up too, so automatic
@@ -2909,9 +2927,10 @@
           if (stamp) arrivals.push(flyToken(stamp,
             area.getBoundingClientRect(), collectedRow, gen, null));
         });
-        runFusionAfterArrival(gen, before.collected, after.collected,
-          Promise.all(arrivals));
+        presentationDone = runFusionAfterArrival(gen, before.collected,
+          after.collected, Promise.all(arrivals));
       }
+      return presentationDone;
     }
     /* Exit mid-Power converts the SAME numbers into an ordinary
      * mystery: panel and questions dissolve, ordinary choices and

@@ -716,7 +716,7 @@ function assertHorizontalGrammar(stage) {
         'final operand dance is contained within its equation card');
       const powerJs = fs.readFileSync("power-of-ten.js", "utf8");
       assert(powerJs.indexOf('await wait(1200);') > powerJs.indexOf("classList.add('power-ten-resolved')") &&
-        powerJs.indexOf('await wait(1200);') < powerJs.indexOf('if (hooks.finished) hooks.finished();'),
+        powerJs.indexOf('await wait(1200);') < powerJs.indexOf('await hooks.finished();'),
         'demonstration conclusion holds before ordinary banner releases');
       assert(panel.querySelector('.power-ten-caption').textContent.includes('equals'),
         'final caption resolves the original equation');

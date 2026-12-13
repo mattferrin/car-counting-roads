@@ -140,6 +140,9 @@
       superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadTitle, keypadCloseBtn, keypadFeedback,
       superChestEl, superChestMiniEl, superFlashEl, modePickerEl, modeNormalBtn, modeSuperBtn, modeChestMiniEl,
       historyEl, historyListEl, historyToggleEl;
+  var celebration = null; // shared QuestCelebration controller
+  var superCheerTimers = [];
+  var bannerHome = null; // celebrateBanner's ordinary DOM home
   var flightToken = 0;  // each move takes a token; a stale burst (from a
   // previous move's timer) checks it and stands down.
   var rmHoldNodes = []; // reduced-motion static highlight: the nodes held
@@ -643,25 +646,40 @@
    * the game. A move cancels any line still in flight, so the
    * counting is never talked over. */
   var spokenLine = null;
+  /* Returns a promise resolving when the line ends (or is
+   * cancelled / hits its bound), so the celebration lifecycle
+   * can sequence victory music after narration, never over it. */
   function speakLine(text, kind) {
-    if (!soundOn || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') return;
-    try {
-      var u = new window.SpeechSynthesisUtterance(text);
-      var vs = pickVoices();
-      u.lang = 'en-US'; u.rate = 0.88; u.pitch = kind === 'boy' ? 0.85 : 1.3;
-      if (vs[kind || 'girl']) u.voice = vs[kind || 'girl'];
-      spokenLine = u;
-      u.onend = u.onerror = function () { if (spokenLine === u) spokenLine = null; };
-      window.speechSynthesis.speak(u);
-      // Never let a line that never ends linger: drop the handle so a
-      // later move does not try to cancel a ghost.
-      setTimeout(function () { if (spokenLine === u) spokenLine = null; }, 5000);
-    } catch (e) { spokenLine = null; }
+    if (!soundOn || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') {
+      return Promise.resolve();
+    }
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        if (spokenLine && spokenLine.resolve === finish) spokenLine = null;
+        resolve();
+      }
+      try {
+        var u = new window.SpeechSynthesisUtterance(text);
+        var vs = pickVoices();
+        u.lang = 'en-US'; u.rate = 0.88; u.pitch = kind === 'boy' ? 0.85 : 1.3;
+        if (vs[kind || 'girl']) u.voice = vs[kind || 'girl'];
+        spokenLine = { utterance: u, resolve: finish };
+        u.onend = u.onerror = finish;
+        window.speechSynthesis.speak(u);
+        // Never let a line that never ends linger or block music.
+        setTimeout(finish, 5000);
+      } catch (e) { finish(); }
+    });
   }
   function cancelSpokenLine() {
     if (!spokenLine) return;
+    var line = spokenLine;
     spokenLine = null;
     if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+    if (line.resolve) line.resolve();
   }
 
   /* Whether this side gets the one-time "zero tens" transition phrase:
@@ -680,7 +698,7 @@
   function blip(freq, dur, type, vol) {
     if (!soundOn) return;
     try {
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      audioCtx = ensureAudioCtx(); if (!audioCtx) return;
       if (audioCtx.state === 'suspended') audioCtx.resume();
       var o = audioCtx.createOscillator(), g = audioCtx.createGain();
       o.type = type || 'sine'; o.frequency.value = freq;
@@ -2385,6 +2403,15 @@
   /* ---------- celebration ---------- */
   async function celebrate(opts) {
     var powerQuiet = !!(opts && opts.power);
+    /* Authoritative celebration lifecycle (quest-celebration.js):
+     * math is complete; narration, accounting, collection and
+     * only then the decorative performance follow in order.
+     * Continuation controls never wait for decorative beats. */
+    var lifeGen = window.QuestCelebration
+      ? QuestCelebration.lifecycle.begin(powerQuiet ? 'power' : 'ordinary') : null;
+    function lifeMark(phase) {
+      if (window.QuestCelebration) QuestCelebration.lifecycle.mark(phase, lifeGen);
+    }
     renderEquation();
     var destNum = solution.destSide === 'left' ? leftNum : rightNum;
     var destSideEl = solution.destSide === 'left' ? leftSide : rightSide;
@@ -2436,17 +2463,22 @@
       // A predicted answer earns MORE stars than a normal finish —
       // disproportionately more the earlier the guess was. The normal
       // celebration is never reduced: 26 stars is the floor.
-      starBurst(26 + (prediction ? P.extraStars(prediction.proportion) : 0) + (prediction && prediction.super ? 26 : 0),
-        prediction && prediction.super ? TREASURE_CHARS : undefined);
+      /* Ordinary wins get the musical stage performance instead
+       * of a particle burst; prediction/Super keep their scaled
+       * stars as the meaningful distinction. */
+      if (prediction) starBurst(26 + P.extraStars(prediction.proportion) + (prediction.super ? 26 : 0),
+        prediction.super ? TREASURE_CHARS : undefined);
     }
     } else {
       renderEquation();
       revealHistoryBottomUp();
-      starBurst(26);
+      /* Guided Power: no competing burst over the demonstration;
+       * the stage performance follows its conclusion. */
     }
     hideGuessCheer(); // the instant cheer hands over to the final banner
     hideTreasureChest(true); // the chest hands over too — it never outlives the finish, whatever the timers did
     var zeroOnesVoice;
+    lifeMark('narration');
     if (!silentAuto && !powerQuiet) {
       await speakAnswer(answer);
       // The spoken answer alone never names zero ones on a round ten.
@@ -2456,18 +2488,30 @@
      * once (token, cadence, gold banner button if Power is due).
      * No modal and no chest bait between the child and the next
      * win — the banner button itself becomes the Power Mystery. */
+    /* The zero-ones phrase finishes before any victory music:
+     * narration and melody never talk over each other. Bounded,
+     * so a stuck voice can never hold the victory hostage. */
+    if (zeroOnesVoice) await waitFor(zeroOnesVoice, 3500);
+    lifeMark('accounting');
     var winKind = (powerQuiet || powerChallenge) ? 'power'
       : powerFollowUp ? 'transfer'
       : (prediction && prediction.super) ? 'super'
       : powerConverted ? 'converted' : 'ordinary';
     var win = powerTen ? powerTen.recordWin(solution, winKind) : null;
-    {
+    lifeMark('collection');
+    if (prediction && prediction.super) {
+      /* Super keeps its chest payoff and its own cheer; no second
+       * full stage celebration is layered over it. Timers are
+       * stored so rapid continuation cannot carry cheers into
+       * the next problem. */
       cheerSound();
-      // The earliest guesses get a second ordinary cheer. The chest has
-      // its own sound and leaves the earlier prediction reward intact.
-      if (prediction && prediction.proportion >= 0.75) setTimeout(cheerSound, 550);
+      superCheerTimers.push(setTimeout(cheerSound, 550));
+      superCheerTimers.push(setTimeout(cheerSound, 1100));
+    } else if (!celebration) {
+      cheerSound(); // module absent (old cache): the classic cheer
     }
-    if (prediction && prediction.super) setTimeout(cheerSound, 1100);
+    /* Otherwise the performance motif is the victory music,
+     * starting after collection arrival — see present below. */
     // The banner sits right under the sticky equation bar, in their
     // face: big cheer plus a big pulsing New Mystery button.
     if (celebrateBanner) { celebrateBanner.hidden = false; celebrateBanner.classList.add('show'); }
@@ -2496,8 +2540,20 @@
       if (superChosen) normalMysteryBtn.innerHTML =
         iconHtml('controls/eyes', 'lt-inline') + 'See the ' + THEMES[theme].things;
     }
-    if (win && powerTen) {
-      powerTen.presentWin(win, (prediction && prediction.super) ? superChestEl : eqQ);
+    var collectionReady = (win && powerTen)
+      ? powerTen.presentWin(win, (prediction && prediction.super) ? superChestEl : eqQ)
+      : Promise.resolve();
+    lifeMark('continuation');
+    if (celebration) {
+      /* Pattern completion / fusion outrank the decorative
+       * surprise: the stage waits for that presentation. Super
+       * gets no stage, but its guaranteed seasonal slot is
+       * scheduled inside present() after collection + cheer. */
+      var priority = !!(win && (win.completion || win.bundled ||
+        (win.before && win.after && win.after.collected > win.before.collected)));
+      celebration.present({ kind: winKind, theme: theme,
+        ready: collectionReady, priority: priority, lifeGen: lifeGen,
+        personality: powerQuiet ? 'triumphant' : undefined });
     }
     // The banner just pushed the content down — the answer caption may
     // have slid behind the footer on a tall problem. (The zero-move
@@ -3281,7 +3337,18 @@
     if (keypadFeedback) keypadFeedback.textContent = '';
     if (keypadCloseBtn) keypadCloseBtn.classList.remove('peek-nudge');
     updateSuperUI();
-    if (celebrateBanner) { celebrateBanner.classList.remove('show'); celebrateBanner.hidden = true; }
+    superCheerTimers.forEach(clearTimeout); superCheerTimers = [];
+    if (celebration) celebration.cancel();
+    if (window.QuestCelebration) QuestCelebration.lifecycle.cancel();
+    if (celebrateBanner) {
+      celebrateBanner.classList.remove('show');
+      celebrateBanner.hidden = true;
+      /* Continuation returns to its ordinary upper home after a
+       * guided Power lesson moved it below the demonstration. */
+      if (bannerHome && bannerHome.parent) {
+        bannerHome.parent.insertBefore(celebrateBanner, bannerHome.next);
+      }
+    }
     cheerEl.hidden = true;
     hideGuessCheer();
     cheerEl.textContent = '';
@@ -3324,6 +3391,12 @@
     newProblem(next.a, next.b, { powerChallenge: true });
     renderEquation();
     powerTen.start(PowerOfTen.plan('addition', next.a, next.b));
+    /* Same protection Subtraction has: continuation controls
+     * follow the completed lesson, in the same relative position
+     * in both operations, so revealing them cannot move the
+     * completed board or its brackets. Restored in newProblem. */
+    var powerPanel = $('.power-ten');
+    if (powerPanel && celebrateBanner) powerPanel.after(celebrateBanner);
     setCaption([]);
     updateChoiceState();
   }
@@ -3343,6 +3416,11 @@
     powerConverted = true;
     chosenMode = 'normal';
     if (modePickerEl) modePickerEl.hidden = true;
+    /* The ordinary win that follows belongs in the ordinary
+     * upper continuation home, not below the hidden lesson. */
+    if (celebrateBanner && bannerHome && bannerHome.parent) {
+      bannerHome.parent.insertBefore(celebrateBanner, bannerHome.next);
+    }
     renderEquation();
     refreshChoices();
     layoutPools(false);
@@ -3388,6 +3466,7 @@
     if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     theme = THEMES[t] ? t : 'cars';
     document.body.dataset.theme = theme;
+    if (celebration) celebration.themeChanged(theme);
     $('.world-line').textContent = THEMES[theme].label + ' · Addition Quest';
     buildChoices();
     renderWho();
@@ -3531,7 +3610,8 @@
           var T = THEMES[theme];
           return { things: T.things, color: solution.sourceSide === 'left' ? T.leftColor : T.rightColor };
         },
-        finished: function () { celebrate({ power: true }); },
+        finished: function () { return celebrate({ power: true }); },
+        audioContext: function () { return ensureAudioCtx(); },
         cues: powerOfTenCues,
         soundOn: function () { return soundOn; },
         anchors: function (spec) {
@@ -3558,6 +3638,27 @@
         }
       }, 'power-ten:addition:' + scope);
     }
+    if (celebrateBanner) {
+      bannerHome = { parent: celebrateBanner.parentNode,
+        next: celebrateBanner.nextSibling };
+    }
+    if (celebrateBanner) {
+      /* Picking up a stamp starts a repair/completion
+       * presentation; it outranks the decorative performance. */
+      celebrateBanner.addEventListener('click', function (e) {
+        if (celebration && e.target.closest &&
+            e.target.closest('.pattern-pickup')) celebration.cancel();
+      });
+    }
+    if (window.QuestCelebration && celebrateBanner) {
+      celebration = QuestCelebration.createController({
+        banner: celebrateBanner,
+        soundOn: function () { return soundOn; },
+        audioContext: function () { return ensureAudioCtx(); },
+        unlock: function () { return unlockAudio(); },
+        reducedMotion: reducedMotion
+      });
+    }
     if (profileName !== 'default' && profile.theme) theme = profile.theme;
     if (!profile.mentalAnswer) chosenMode = 'normal';
     soundOn = read('sound', 'on') !== 'off';
@@ -3583,6 +3684,7 @@
       store('sound', soundOn ? 'on' : 'off');
       if (!soundOn) {
         stopSpeech();
+        if (celebration) celebration.cancelAudio();
         // Muting ends the wait: there is no audio to load any more.
         if (!clipsReady) { clipsReady = true; document.body.dataset.audio = 'ready'; updateChoiceState(); paintStatus(); }
       }
@@ -3640,7 +3742,7 @@
       if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
       if (!animating) { layoutPools(false); if (powerTen) powerTen.refresh('resize'); }
     });
-    document.addEventListener('visibilitychange', function () { if (document.hidden) stopSpeech(); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { stopSpeech(); if (celebration) celebration.cancelAudio(); } });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A
     // refused unlock gets a fresh attempt here, so it may already be
