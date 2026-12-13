@@ -1064,6 +1064,25 @@ body.pattern-choices .choice-label { text-align: left; line-height: 1.08; }
 .pattern-strip .victory-collected,
 .pattern-strip .pattern-fork { display: none !important; }
 .pattern-strip .pattern-active { margin-top: 2px; }
+/* In-problem continuity strip: the whole developing pattern —
+ * ghost examples, earned stamps in place, future holes — in
+ * compact inactive styling, so selecting a choice never loses
+ * sight of the pattern being completed. No fork, no bonus
+ * target, nothing actionable implied. */
+.pattern-strip .pattern-token,
+.pattern-strip .pattern-example,
+.pattern-strip .pattern-empty {
+  width: 22px; height: 22px; flex-basis: 22px;
+}
+.pattern-strip .pattern-unit,
+.pattern-strip .pattern-future.continuation-future {
+  padding: 3px 5px; border-radius: 11px; gap: 4px;
+}
+.pattern-strip .pattern-invitation { gap: 4px; }
+.pattern-strip .pattern-examples-row,
+.pattern-strip .pattern-sequence-row { gap: 7px; }
+.pattern-strip .pattern-bonus-wrap { display: none; }
+.pattern-strip .pattern-active { opacity: .92; }
 body.pattern-entry .quantities,
 body.pattern-entry #choice-row,
 body.pattern-entry .caption-bar { opacity: .35; pointer-events: none; }

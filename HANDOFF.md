@@ -32,7 +32,23 @@ every fourth invitation), typical generated cycle 3-4 arithmetic
 wins per bonus, discovery 6+, and every stamp still requires a
 correctly solved problem. The cooldown mechanism remains only
 for invitation retirement/staleness, where the child chose
-their own direction and exploration is intentional. Evidence:
+their own direction and exploration is intentional.
+
+Fork geometry + in-problem strip (same round, Matt's nitpicks):
+the fork was often first rendered while the banner was hidden,
+measuring zero rects and keeping fallback-fraction endpoints
+that pointed nowhere near the buttons (audit: up to ~165px error
+wide, ~49px at 390px). renderFork now retries until measured,
+then remeasures after the entrance settle and once late; audit
+across entry/matching/departure/recovery/recognized/
+post-completion, both quests, 375/390/430/wide/landscape, after
+settle/scroll/resize: endpoint error mostly <=0.3px, worst
+~4px wide before the late pass, 0 after resize. Origin is the
+union of the active future holes. The in-problem pattern strip
+shows the whole continuity context — ghost examples, earned
+stamps in place, inactive future holes — in compact styling
+with no fork or bonus target, instead of only two empty
+circles. Evidence:
 `fill-the-holes/` (390/375px screenshots + qa.log). Pointers
 unchanged; `/test/` only.
 

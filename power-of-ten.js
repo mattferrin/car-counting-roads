@@ -1350,7 +1350,7 @@
      * document flow. The SVG is non-interactive and no arrow
      * recommends an answer: every genuine choice gets one. */
     var forkRemeasureTimer = null;
-    function renderFork() {
+    function renderFork(retryIndex) {
       var fork = shelf.querySelector('.pattern-fork');
       if (!fork) return;
       var presentation = currentPresentation;
@@ -1394,7 +1394,10 @@
             height: bottom - top };
         }
       }
-      var measured = forkRect.width > 0 && contRect.width > 0;
+      var measured = forkRect.width > 0 && contRect.width > 0 &&
+        ordered.every(function (button) {
+          return button.getBoundingClientRect().width > 0;
+        });
       var width = measured ? forkRect.width : 300;
       var height = measured && forkRect.height > 0 ? forkRect.height : 36;
       var originX = measured
@@ -1447,17 +1450,36 @@
       fork.dataset.endpoints = JSON.stringify(destinations.map(function (d) {
         return { stamp: d.stamp, x: n(d.x), y: n(d.y) };
       }));
-      /* The banner's entrance animation scales the whole banner;
-       * remeasure once it settles so endpoints sit exactly on the
-       * buttons at rest. Layout changes are caught by the resize
-       * listeners; this covers the transform-only settle. */
-      if (measured) {
-        if (forkRemeasureTimer) root.clearTimeout(forkRemeasureTimer);
+      /* Remeasure until the geometry is real and settled. The
+       * fork is often first rendered while the banner is still
+       * hidden (entry opportunity, presentWin), when every rect
+       * is zero and the fallback fractions point nowhere near
+       * the buttons; it must retry once the banner is shown,
+       * not keep the stale geometry. Once measured, one final
+       * remeasure after the banner entrance animation settles
+       * so endpoints sit exactly on the buttons at rest. */
+      if (forkRemeasureTimer) root.clearTimeout(forkRemeasureTimer);
+      var attempt = retryIndex || 0;
+      var delays = [50, 150, 350, 700, 1200];
+      var nextDelay = null;
+      var nextAttempt = attempt + 1;
+      if (!measured && attempt < delays.length) {
+        nextDelay = delays[attempt];
+      } else if (measured && attempt < 99) {
+        nextDelay = 560;
+        nextAttempt = 99;
+      } else if (measured && attempt === 99) {
+        /* One late pass: wide layouts can still shift after the
+         * entrance settle (stage, framing, artwork). */
+        nextDelay = 1000;
+        nextAttempt = 100;
+      }
+      if (nextDelay !== null) {
         var gen = shelfAnimGen;
         forkRemeasureTimer = root.setTimeout(function () {
           forkRemeasureTimer = null;
-          if (gen === shelfAnimGen) renderFork();
-        }, 560);
+          if (gen === shelfAnimGen) renderFork(nextAttempt);
+        }, nextDelay);
       }
     }
     var forkResizeTimer = null;

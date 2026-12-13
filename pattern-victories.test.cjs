@@ -1844,6 +1844,35 @@ function startSession(pattern, wins) {
           label + ': fork from the future holes to real choices');
       } finally { game.close(); }
     }
+    // In-problem strip: selecting a choice keeps the whole
+    // pattern visible — examples, earned in place, future
+    // holes inactive — not just two empty circles.
+    {
+      const game = boot('addition', {
+        query: '?theme=cars&powerReward=0&level=medium',
+        session: startSession(invitedSeed([A]), 1)
+      });
+      try {
+        choiceButton(game, B).click();
+        await waitFor(() => game.d.body.dataset.phase !== 'complete',
+          'chosen problem started');
+        const strip = game.d.querySelector('.pattern-strip');
+        assert(strip && !strip.hidden, 'pattern strip visible in problem');
+        const stripOrder = [...strip.querySelectorAll(
+          '.pattern-example, .pattern-token, .pattern-empty')]
+          .map(el => el.classList.contains('pattern-example')
+            ? 'ghost:' + el.dataset.stamp
+            : el.classList.contains('pattern-empty') ? 'hole'
+            : el.dataset.stamp);
+        assert.deepEqual(stripOrder,
+          ['ghost:' + A, 'ghost:' + B, 'ghost:' + A, 'ghost:' + B,
+            A, 'hole', 'hole'],
+          'strip shows examples + earned + future in order');
+        assert([...strip.querySelectorAll('.pattern-empty')]
+          .every(el => el.classList.contains('inactive')),
+          'strip holes inactive: continuity, not actionability');
+      } finally { game.close(); }
+    }
     // Exploration after retirement: sequence + trailing holes.
     {
       const game = boot('addition', {
