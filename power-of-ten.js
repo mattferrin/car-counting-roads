@@ -166,6 +166,68 @@
     return 'star';
   }
 
+  /* Pattern Victories choice planning. Normal vs Super alone is
+   * not a truthful stamp choice: an ordinary draw is randomly
+   * star/regroup, and a peeked Super falls back to an ordinary
+   * stamp. So the banner offers explicitly planned normal problem
+   * categories instead — a plain problem that earns the star stamp
+   * and a crossing-a-ten problem that earns the regroup (10)
+   * stamp — each pre-drawn here, previewed by its stamp on the
+   * button, and used exactly as drawn when chosen (no redraw
+   * after promising a stamp). Draws come from ordinaryProblem
+   * itself, so level ranges, the no-regrouping constraint on plain
+   * problems, and the targeted regrouping mix are exactly the
+   * existing pedagogy, conditioned on the category the child
+   * picked. A deterministic scan of the level band guarantees a
+   * truthful problem even on a pathological run of draws.
+   * The chest category plans an ordinary-distribution problem to
+   * be played hidden (Super): solving without peeking earns the
+   * chest; peeking earns whatever ordinary stamp the numbers
+   * carry, which the ledger banks without breaking the pattern.
+   * Easy offers no regroup category (gentle play never regroups),
+   * so pattern choices exist only at Medium/Big. */
+  var PATTERN_ALPHABET = ['star', 'regroup'];
+  function patternChoicesForLevel(level, gentle) {
+    if (gentle || (level !== 'medium' && level !== 'big')) return [];
+    return PATTERN_ALPHABET.slice();
+  }
+  function planCategoryProblem(operation, engine, level, stamp, rand, avoid) {
+    var r = rand || Math.random;
+    if (!engine || !engine.LEVELS || !engine.LEVELS[level]) return null;
+    if (stamp !== 'star' && stamp !== 'regroup' && stamp !== 'chest') return null;
+    if (stamp === 'regroup' && level === 'easy') return null;
+    function acceptable(p) {
+      if (!p || !Number.isInteger(p.a) || !Number.isInteger(p.b)) return false;
+      var avoids = Array.isArray(avoid) ? avoid : avoid ? [avoid] : [];
+      if (avoids.some(function (other) {
+        return other && p.a === other.a && p.b === other.b;
+      })) return false;
+      if (operation === 'addition' ? (p.a < 1 || p.b < 1) : (p.b < 1 || p.b > p.a)) return false;
+      if (stamp === 'chest') return true;
+      return stampFor(operation, p.a, p.b, 'ordinary') === stamp;
+    }
+    for (var draw = 0; draw < 80; draw++) {
+      var drawn = ordinaryProblem(operation, engine, level, r);
+      if (acceptable(drawn)) return { a: drawn.a, b: drawn.b };
+    }
+    var band = engine.LEVELS[level];
+    var span = band.maxA - band.minA + 1;
+    var offset = Math.floor(r() * span);
+    for (var i = 0; i < span; i++) {
+      var a = band.minA + (offset + i) % span;
+      var bMax = operation === 'addition' ? band.maxA : a;
+      var bMin = operation === 'addition' ? band.minA : 1;
+      for (var b = bMin; b <= bMax; b++) {
+        var candidate = { a: a, b: b };
+        /* A planned star keeps the full no-regrouping constraint
+         * ordinary plain problems carry, at every place. */
+        if (stamp === 'star' && hasRegrouping(operation, a, b)) continue;
+        if (acceptable(candidate)) return candidate;
+      }
+    }
+    return null;
+  }
+
   /* Collection denominations: rows of ten bundle into a ten-bar,
    * ten bars into a hundred bundle. The parts always sum to the
    * total — that is the counting integrity the shelf teaches. */
@@ -294,17 +356,57 @@
         session = Object.assign(freshSession(gentle), storedSession);
       }
     } catch (e) {}
+    /* Pattern Victories ledger (pattern-victories.js): stable
+     * earned-event ids with active|collected status. session.wins
+     * keeps its cadence meaning (completed arithmetic problems;
+     * bonuses never invoke cadenceWin). session.collection stays
+     * as the collected stamps, derived from the ledger, so older
+     * readers and rollback keep working. Legacy saved stamp
+     * arrays migrate to collected wins with no retroactive bonus. */
+    var PV = root.PatternVictories || null;
+    if (PV) {
+      session.pattern = PV.normalizeState(session.pattern, session.collection);
+      /* A child's established pattern outranks any stored
+       * invitation; never show both. */
+      if (session.pattern.candidate && session.pattern.invitation) {
+        session.pattern.invitation = null;
+      }
+    }
     if (testVictories !== null && testVictories !== undefined && testVictories !== '') {
       var seed = Math.max(0, Math.min(999, Math.floor(Number(testVictories)) || 0));
       session.collection = [];
       for (var seedIndex = 0; seedIndex < seed; seedIndex++) {
         session.collection.push(gentle ? 'shell' : 'star');
       }
+      if (PV) session.pattern = PV.migrateLegacy(session.collection);
       session.wins = Math.max(session.wins, seed);
     }
+    function syncCollection() {
+      if (PV && session.pattern) {
+        session.collection = PV.collectedEvents(session.pattern)
+          .map(function (e) { return e.stamp; });
+      }
+    }
     function saveSession() {
+      syncCollection();
       try { root.sessionStorage.setItem(sessionKey, JSON.stringify(session)); } catch (e) {}
     }
+    function currentLevel() {
+      return hooks.level ? hooks.level() : 'medium';
+    }
+    /* Pattern play needs two genuinely attainable stamp choices:
+     * Medium/Big normal categories. The gentle profile (uniform
+     * shells) and Easy (no regrouping) get no pattern UI, no
+     * invitation, and no meaningless bonus; their wins bank
+     * directly and any active attempt freezes unchanged. */
+    function patternEnabled() {
+      return !!PV && patternChoicesForLevel(currentLevel(), gentle).length >= 2 &&
+        !!hooks.engine;
+    }
+    function patternOptions() {
+      return { alphabet: patternEnabled() ? PATTERN_ALPHABET : null, rand: Math.random };
+    }
+    if (PV && patternEnabled()) PV.reconcile(session.pattern, patternOptions());
     saveSession();
 
     /* ---- banner furniture: victory shelf, ordinary-instead,
@@ -316,16 +418,44 @@
     var bannerButton = doc.querySelector('#new-mystery');
     var shelf = doc.createElement('div');
     shelf.className = 'victory-shelf';
+    shelf.setAttribute('role', 'group');
     shelf.setAttribute('aria-label', 'Victory collection');
     var ordinaryInstead = doc.createElement('button');
     ordinaryInstead.type = 'button';
     ordinaryInstead.className = 'power-ordinary-instead';
     ordinaryInstead.textContent = 'ordinary mystery instead';
     ordinaryInstead.hidden = true;
+    /* The crossing-a-ten (regroup stamp) next-problem choice. It
+     * sits between New Mystery and the mode switch so the fork
+     * arrows land left / centre / right on the three truthful
+     * choices. Hidden whenever pattern choices are not on offer
+     * (gentle, Easy, Power pending, transfer next). */
+    var regroupButton = doc.createElement('button');
+    regroupButton.type = 'button';
+    regroupButton.id = 'regroup-mystery';
+    regroupButton.className = 'new-mystery regroup-mystery';
+    regroupButton.hidden = true;
+    regroupButton.disabled = true;
     if (banner && bannerButton) {
       bannerButton.before(shelf);
-      bannerButton.after(ordinaryInstead);
+      bannerButton.after(regroupButton);
+      regroupButton.after(ordinaryInstead);
     }
+    var superButton = doc.querySelector('#super-mystery');
+    var normalButton = doc.querySelector('#normal-mystery');
+    /* Pattern presentation state. plannedChoices maps stamp ->
+     * pre-drawn problem for the banner currently on offer;
+     * choiceButtons maps stamp -> the actual button carrying it.
+     * shelfAnimGen guards every delayed animation callback so a
+     * rapid tap / navigation can never mutate the current shelf. */
+    var plannedChoices = null;
+    var choiceButtons = {};
+    var lastWinKind = typeof session.lastWinKind === 'string'
+      ? session.lastWinKind : null;
+    var eraserArmed = false;
+    var eraserCued = false;
+    var shelfAnimGen = 0;
+    var completionShown = null;
     var chip = doc.createElement('span');
     chip.className = 'victory-chip';
     var eqbar = doc.querySelector('.eqbar');
@@ -344,57 +474,616 @@
     panel.querySelector('.power-ten-title').appendChild(microWin);
 
     var STAMP_GLYPHS = { star: '\u2605', regroup: '10', hundred: '100',
-      power: '\u26a1', transfer: '\u26a1', chest: '\ud83e\uddf0', shell: '\ud83d\udc1a' };
-    function tokenEl(stamp, extraClass) {
+      power: '\u26a1', transfer: '\u26a1', chest: '\ud83e\uddf0', shell: '\ud83d\udc1a',
+      pattern: '\u273f' };
+    var STAMP_LABELS = { star: 'star', regroup: 'ten-crossing', hundred: 'hundred-crossing',
+      power: 'power bolt', transfer: 'transfer bolt', chest: 'treasure chest',
+      shell: 'shell', pattern: 'pattern rosette' };
+    /* The pattern-only bonus stamp: a purpose-drawn rosette, never
+     * used for an arithmetic win, so its arrival unmistakably means
+     * "the pattern paid one extra". */
+    function rosetteSvg() {
+      var petals = '';
+      for (var i = 0; i < 8; i++) {
+        var angle = i * Math.PI / 4;
+        petals += '<circle cx="' + (12 + 6.4 * Math.cos(angle)).toFixed(1) +
+          '" cy="' + (12 + 6.4 * Math.sin(angle)).toFixed(1) + '" r="4.1"/>';
+      }
+      return '<svg class="pattern-rosette" viewBox="0 0 24 24" aria-hidden="true">' +
+        petals + '<circle class="rosette-centre" cx="12" cy="12" r="3.4"/></svg>';
+    }
+    function fillToken(token, stamp) {
+      if (stamp === 'pattern' && !gentle) token.innerHTML = rosetteSvg();
+      else token.textContent = gentle ? STAMP_GLYPHS.shell : (STAMP_GLYPHS[stamp] || STAMP_GLYPHS.star);
+    }
+    function tokenEl(stamp, extraClass, eventId) {
       var token = doc.createElement('span');
       token.className = 'victory-token stamp-' + stamp + (extraClass ? ' ' + extraClass : '');
       token.dataset.stamp = stamp;
-      token.textContent = gentle ? STAMP_GLYPHS.shell : (STAMP_GLYPHS[stamp] || STAMP_GLYPHS.star);
+      if (eventId) token.dataset.eventId = eventId;
+      fillToken(token, stamp);
       return token;
     }
+    /* A forced step (Power offered / transfer next) hides the
+     * invitation and choice arrows; the active attempt freezes
+     * and resumes unchanged afterwards. */
+    function forcedContext() {
+      return !!session.pending || lastWinKind === 'power';
+    }
+    function denomEl(size) {
+      var el = doc.createElement('span');
+      var legacy = size === 100 ? ' victory-hundred' : size === 10 ? ' victory-ten-bar'
+        : size === 50 ? ' victory-fifty-bar' : ' victory-five-bar';
+      el.className = 'victory-denom denom-' + size + legacy;
+      el.dataset.denomination = size;
+      el.textContent = size;
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', size + ' collected victories');
+      return el;
+    }
+    function activeTokenButton(event) {
+      var button = doc.createElement('button');
+      button.type = 'button';
+      button.className = 'victory-token pattern-token stamp-' + event.stamp +
+        (eraserArmed ? ' erasable' : '');
+      button.dataset.stamp = event.stamp;
+      button.dataset.eventId = event.id;
+      button.setAttribute('aria-label', (STAMP_LABELS[event.stamp] || event.stamp) + ' stamp' +
+        (eraserArmed ? ', tap to collect it with the eraser' : ''));
+      /* One tab stop for the eraser; stamps join the tab order
+       * only while it is armed. */
+      button.tabIndex = eraserArmed ? 0 : -1;
+      fillToken(button, event.stamp);
+      button.addEventListener('click', function () { onPatternToken(event.id, button); });
+      return button;
+    }
+    function emptySlot() {
+      var slot = doc.createElement('span');
+      slot.className = 'pattern-empty';
+      slot.setAttribute('aria-hidden', 'true');
+      return slot;
+    }
+    /* One repeating unit, with meaningful subgroups (identical
+     * adjacent runs, e.g. AA|BB) softly outlined inside it. */
+    function unitEl(core, elements, extraClass) {
+      var unit = doc.createElement('span');
+      unit.className = 'pattern-unit' + (extraClass ? ' ' + extraClass : '');
+      var i = 0;
+      while (i < core.length) {
+        var j = i + 1;
+        while (j < core.length && core[j] === core[i]) j++;
+        if (j - i >= 2) {
+          var subgroup = doc.createElement('span');
+          subgroup.className = 'pattern-subgroup';
+          for (var k = i; k < j; k++) if (elements[k]) subgroup.appendChild(elements[k]);
+          unit.appendChild(subgroup);
+        } else if (elements[i]) {
+          unit.appendChild(elements[i]);
+        }
+        i = j;
+      }
+      return unit;
+    }
+    function bonusTargetEl() {
+      var target = tokenEl('pattern', 'pattern-bonus-target');
+      target.setAttribute('aria-hidden', 'true');
+      return target;
+    }
+    function eraserEl() {
+      var button = doc.createElement('button');
+      button.type = 'button';
+      button.className = 'pattern-eraser' + (eraserArmed ? ' armed' : '');
+      button.setAttribute('aria-pressed', eraserArmed ? 'true' : 'false');
+      button.setAttribute('aria-label', eraserArmed
+        ? 'Eraser armed: tap a stamp to collect it, or tap the eraser again to cancel'
+        : 'Eraser: tap, then tap a stamp to collect it without losing the win');
+      button.innerHTML = '<svg viewBox="0 0 32 24" aria-hidden="true">' +
+        '<g transform="rotate(-28 16 11)">' +
+        '<rect class="eraser-body" x="5" y="6" width="22" height="10" rx="2.5"/>' +
+        '<rect class="eraser-sleeve" x="5" y="6" width="8" height="10"/>' +
+        '</g><path class="eraser-line" d="M5 21.5h22"/></svg>';
+      button.addEventListener('click', function () { setEraserArmed(!eraserArmed); });
+      return button;
+    }
+    function renderActiveArea() {
+      if (gentle || !PV) return;
+      var active = PV.activeEvents(session.pattern);
+      var candidate = PV.candidateInfo(session.pattern);
+      var invitation = patternEnabled() && !forcedContext()
+        ? PV.invitationInfo(session.pattern) : null;
+      if (!active.length && !invitation && !completionShown) return;
+      var area = doc.createElement('div');
+      area.className = 'pattern-active' + (eraserArmed ? ' eraser-armed' : '');
+      area.setAttribute('role', 'group');
+      area.setAttribute('aria-label', 'Pattern stamps' +
+        (candidate ? ': repeating ' + candidate.core.map(function (s) {
+          return STAMP_LABELS[s] || s;
+        }).join(', ') : invitation ? ': pattern example ' +
+          invitation.core.map(function (s) {
+            return STAMP_LABELS[s] || s;
+          }).join(', ') : ''));
+      if (candidate) area.dataset.candidate = candidate.core.join(',');
+      if (invitation) area.dataset.invitation = invitation.core.join(',');
+      if (completionShown) {
+        var done = doc.createElement('div');
+        done.className = 'pattern-completion';
+        done.setAttribute('role', 'status');
+        done.setAttribute('aria-label', 'Pattern complete: one extra victory');
+        for (var cu = 0; cu < 3; cu++) {
+          var unitStamps = completionShown.attemptStamps
+            .slice(cu * completionShown.core.length,
+              (cu + 1) * completionShown.core.length);
+          if (!unitStamps.length) break;
+          done.appendChild(unitEl(completionShown.core,
+            unitStamps.map(function (stamp) {
+              return tokenEl(stamp, 'pattern-done-token');
+            })));
+        }
+        var plus = doc.createElement('span');
+        plus.className = 'pattern-plus';
+        plus.textContent = '+';
+        plus.setAttribute('aria-hidden', 'true');
+        done.appendChild(plus);
+        done.appendChild(tokenEl('pattern', 'pattern-bonus-token'));
+        area.appendChild(done);
+      }
+      var progressIds = invitation ? invitation.progressIds : [];
+      if (invitation) {
+        var inviteRow = doc.createElement('div');
+        inviteRow.className = 'pattern-row pattern-invitation';
+        for (var unit = 0; unit < 2; unit++) {
+          inviteRow.appendChild(unitEl(invitation.core,
+            invitation.core.map(function (stamp) {
+              var ghost = tokenEl(stamp, 'pattern-example');
+              ghost.setAttribute('aria-hidden', 'true');
+              return ghost;
+            }), 'example-unit'));
+        }
+        var byId = {};
+        active.forEach(function (e) { byId[e.id] = e; });
+        inviteRow.appendChild(unitEl(invitation.core,
+          invitation.core.map(function (stamp, index) {
+            var progressId = progressIds[index];
+            return progressId && byId[progressId]
+              ? activeTokenButton(byId[progressId]) : emptySlot();
+          }), 'continuation-unit'));
+        var inviteArrow = doc.createElement('span');
+        inviteArrow.className = 'pattern-arrow';
+        inviteArrow.textContent = '\u2192';
+        inviteArrow.setAttribute('aria-hidden', 'true');
+        inviteRow.appendChild(inviteArrow);
+        inviteRow.appendChild(bonusTargetEl());
+        area.appendChild(inviteRow);
+      }
+      var row = doc.createElement('div');
+      row.className = 'pattern-row pattern-earned';
+      if (candidate) {
+        active.slice(0, candidate.startIndex).forEach(function (e) {
+          row.appendChild(activeTokenButton(e));
+        });
+        var spanEvents = active.slice(candidate.startIndex,
+          candidate.startIndex + 3 * candidate.p);
+        for (var u = 0; u < 3; u++) {
+          var elements = [];
+          for (var pos = 0; pos < candidate.p; pos++) {
+            var event = spanEvents[u * candidate.p + pos];
+            elements.push(event ? activeTokenButton(event) : emptySlot());
+          }
+          row.appendChild(unitEl(candidate.core, elements,
+            u === 2 ? 'continuation-unit' : ''));
+        }
+        active.slice(candidate.startIndex + 3 * candidate.p).forEach(function (e) {
+          row.appendChild(activeTokenButton(e));
+        });
+        var arrow = doc.createElement('span');
+        arrow.className = 'pattern-arrow';
+        arrow.textContent = '\u2192';
+        arrow.setAttribute('aria-hidden', 'true');
+        row.appendChild(arrow);
+        row.appendChild(bonusTargetEl());
+      } else {
+        active.forEach(function (e) {
+          if (progressIds.indexOf(e.id) === -1) row.appendChild(activeTokenButton(e));
+        });
+      }
+      if (row.children.length) area.appendChild(row);
+      if (active.length && patternEnabled() && !forcedContext()) {
+        var eraser = eraserEl();
+        /* Restrained one-time cue after a deviation: the eraser
+         * wiggles once. It never changes the child's sequence and
+         * never labels a stamp as the one to remove. */
+        if (candidate && candidate.span > candidate.matched && !eraserCued && !eraserArmed) {
+          eraser.classList.add('cue');
+          eraserCued = true;
+        }
+        area.appendChild(eraser);
+      }
+      shelf.appendChild(area);
+    }
+    /* Collected victories above (abstract 1/5/10/50/100
+     * denominations), active pattern beneath, fork last so its
+     * arrows land on the banner choices below the shelf. The
+     * gentle profile keeps its exact previous shelf. */
     function renderShelf(bundling) {
-      var parts = denominations(session.collection.length);
       shelf.replaceChildren();
+      if (gentle || !PV) {
+        var legacy = denominations(session.collection.length);
+        shelf.dataset.total = legacy.total;
+        shelf.dataset.collected = legacy.total;
+        shelf.dataset.active = 0;
+        shelf.dataset.hundreds = legacy.hundreds;
+        shelf.dataset.fifties = 0;
+        shelf.dataset.tens = legacy.tens;
+        shelf.dataset.fives = 0;
+        shelf.dataset.ones = legacy.ones;
+        var visibleTens = bundling === 'bundling' ? Math.max(0, legacy.tens - 1) : legacy.tens;
+        if (legacy.hundreds || visibleTens) {
+          var bars = doc.createElement('div');
+          bars.className = 'victory-bars';
+          for (var h = 0; h < legacy.hundreds; h++) {
+            var hundred = doc.createElement('span');
+            hundred.className = 'victory-hundred';
+            hundred.textContent = '\ud83d\udc1a\u00d7100';
+            bars.appendChild(hundred);
+          }
+          for (var t = 0; t < visibleTens; t++) {
+            var bar = doc.createElement('span');
+            bar.className = 'victory-ten-bar' +
+              (bundling === 'bundled' && t === legacy.tens - 1 ? ' just-bundled' : '');
+            bar.textContent = '\ud83d\udc1a\u00d710';
+            bars.appendChild(bar);
+          }
+          shelf.appendChild(bars);
+        }
+        var rowEl = doc.createElement('div');
+        rowEl.className = 'victory-row' + (bundling === 'bundling' ? ' bundling' : '');
+        var onesStamps = session.collection.slice(session.collection.length - legacy.ones);
+        if (bundling === 'bundling') onesStamps = session.collection.slice(-10);
+        onesStamps.forEach(function (stamp) { rowEl.appendChild(tokenEl(stamp)); });
+        var bays = bundling === 'bundling' ? 0 : 10 - legacy.ones;
+        for (var bay = 0; bay < bays; bay++) {
+          var empty = doc.createElement('span');
+          empty.className = 'victory-bay';
+          rowEl.appendChild(empty);
+        }
+        shelf.appendChild(rowEl);
+        chip.textContent = '\ud83d\udc1a';
+        chip.setAttribute('aria-label', legacy.total + ' victories this session');
+        chip.hidden = false;
+        return legacy;
+      }
+      var totals = PV.totals(session.pattern);
+      var parts = { total: totals.total, collected: totals.collected,
+        active: totals.active, hundreds: 0, fifties: 0, tens: 0, fives: 0, ones: 0 };
+      var decompose = root.Grouping && root.Grouping.decompose
+        ? root.Grouping.decompose : PV.decompose;
+      var collectedRow = doc.createElement('div');
+      collectedRow.className = 'victory-collected';
+      collectedRow.setAttribute('role', 'group');
+      collectedRow.setAttribute('aria-label',
+        totals.collected + ' collected victories');
+      decompose(totals.collected).forEach(function (part) {
+        if (part.size === 100) parts.hundreds = part.count;
+        if (part.size === 50) parts.fifties = part.count;
+        if (part.size === 10) parts.tens = part.count;
+        if (part.size === 5) parts.fives = part.count;
+        if (part.size === 1) parts.ones = part.count;
+        for (var i = 0; i < part.count; i++) {
+          if (part.size > 1) collectedRow.appendChild(denomEl(part.size));
+        }
+      });
+      var collected = PV.collectedEvents(session.pattern);
+      collected.slice(collected.length - parts.ones).forEach(function (e) {
+        collectedRow.appendChild(tokenEl(e.stamp, 'collected-one', e.id));
+      });
+      if (!collectedRow.children.length) {
+        var placeholder = doc.createElement('span');
+        placeholder.className = 'victory-collected-empty';
+        placeholder.setAttribute('aria-hidden', 'true');
+        collectedRow.appendChild(placeholder);
+      }
+      shelf.appendChild(collectedRow);
       shelf.dataset.total = parts.total;
+      shelf.dataset.collected = parts.collected;
+      shelf.dataset.active = parts.active;
       shelf.dataset.hundreds = parts.hundreds;
+      shelf.dataset.fifties = parts.fifties;
       shelf.dataset.tens = parts.tens;
+      shelf.dataset.fives = parts.fives;
       shelf.dataset.ones = parts.ones;
-      var visibleTens = bundling === 'bundling' ? Math.max(0, parts.tens - 1) : parts.tens;
-      if (parts.hundreds || visibleTens) {
-        var bars = doc.createElement('div');
-        bars.className = 'victory-bars';
-        for (var h = 0; h < parts.hundreds; h++) {
-          var hundred = doc.createElement('span');
-          hundred.className = 'victory-hundred';
-          hundred.textContent = gentle ? '\ud83d\udc1a\u00d7100' : '100';
-          bars.appendChild(hundred);
-        }
-        for (var t = 0; t < visibleTens; t++) {
-          var bar = doc.createElement('span');
-          bar.className = 'victory-ten-bar' + (bundling === 'bundled' && t === parts.tens - 1 ? ' just-bundled' : '');
-          bar.textContent = gentle ? '\ud83d\udc1a\u00d710' : '10';
-          bars.appendChild(bar);
-        }
-        shelf.appendChild(bars);
-      }
-      var rowEl = doc.createElement('div');
-      rowEl.className = 'victory-row' + (bundling === 'bundling' ? ' bundling' : '');
-      var onesStamps = session.collection.slice(session.collection.length - parts.ones);
-      if (bundling === 'bundling') onesStamps = session.collection.slice(-10);
-      onesStamps.forEach(function (stamp) { rowEl.appendChild(tokenEl(stamp)); });
-      var bays = bundling === 'bundling' ? 0 : 10 - parts.ones;
-      for (var bay = 0; bay < bays; bay++) {
-        var empty = doc.createElement('span');
-        empty.className = 'victory-bay';
-        rowEl.appendChild(empty);
-      }
-      shelf.appendChild(rowEl);
-      chip.textContent = gentle ? '\ud83d\udc1a' : '\u2605 ' + parts.total;
+      renderActiveArea();
+      var fork = doc.createElement('div');
+      fork.className = 'pattern-fork';
+      fork.hidden = true;
+      fork.setAttribute('aria-hidden', 'true');
+      shelf.appendChild(fork);
+      chip.textContent = '\u2605 ' + parts.total;
       chip.setAttribute('aria-label', parts.total + ' victories this session');
-      chip.hidden = parts.total === 0 && !gentle;
+      chip.hidden = parts.total === 0;
       return parts;
     }
     renderShelf(null);
+
+    /* ---- Pattern Victories choice fork ----
+     * The fork sits beneath the active pattern and its arrows end
+     * at the actual next-problem buttons, each carrying the exact
+     * stamp art its pre-drawn problem will earn. Choices get equal
+     * emphasis; the correct next stamp is never highlighted. When
+     * fewer than two distinct genuine outcomes exist (gentle,
+     * Easy, Power pending, transfer next) the fork and invitation
+     * hide and the next win banks directly. When the expected
+     * continuation stamp is unavailable but other genuine choices
+     * exist, only the real choices show and no continuation is
+     * advertised; a chosen stamp still enters the active history. */
+    function restoreChoiceLabels() {
+      [superButton, normalButton, bannerButton, regroupButton].forEach(function (button) {
+        if (button && button.dataset.patternStamp) {
+          delete button.dataset.patternStamp;
+          button.removeAttribute('aria-label');
+        }
+      });
+      if (superButton) superButton.textContent = '\ud83c\udf1f Super Mystery';
+    }
+    function hideChoiceFork() {
+      plannedChoices = null;
+      choiceButtons = {};
+      regroupButton.hidden = true;
+      regroupButton.disabled = true;
+      regroupButton.classList.remove('show');
+      doc.body.classList.remove('pattern-choices');
+      doc.body.classList.remove('pattern-choices-2');
+      restoreChoiceLabels();
+      var fork = shelf.querySelector('.pattern-fork');
+      if (fork) fork.hidden = true;
+      delete shelf.dataset.choices;
+    }
+    function decorateChoiceButton(button, stamp, label) {
+      if (!button) return;
+      button.replaceChildren();
+      button.appendChild(tokenEl(stamp, 'choice-token'));
+      var text = doc.createElement('span');
+      text.className = 'choice-label';
+      text.textContent = label;
+      button.appendChild(text);
+      button.dataset.patternStamp = stamp;
+      button.setAttribute('aria-label', label + ': earns a ' +
+        (STAMP_LABELS[stamp] || stamp) + ' stamp' +
+        (stamp === 'chest' ? ' if solved without peeking' : ''));
+    }
+    function renderFork() {
+      var fork = shelf.querySelector('.pattern-fork');
+      if (!fork) return;
+      if (!plannedChoices) { fork.hidden = true; return; }
+      var stamps = ['star', 'regroup', 'chest'].filter(function (stamp) {
+        return plannedChoices[stamp] && choiceButtons[stamp] &&
+          !choiceButtons[stamp].hidden;
+      });
+      /* Arrows in visible button order: New, regroup, switch. */
+      var ordered = [bannerButton, regroupButton, superButton, normalButton]
+        .filter(function (button) {
+          return button && !button.hidden && button.dataset.patternStamp &&
+            plannedChoices[button.dataset.patternStamp];
+        });
+      if (ordered.length < 2) { fork.hidden = true; return; }
+      var xs = ordered.length === 2 ? [75, 225] : [50, 150, 250];
+      var paths = ordered.map(function (button, i) {
+        return '<path d="M150 2 C150 14 ' + xs[i] + ' 8 ' + xs[i] + ' 20"/>' +
+          '<path class="fork-head" d="M' + (xs[i] - 5) + ' 15 L' + xs[i] +
+          ' 23 L' + (xs[i] + 5) + ' 15"/>';
+      }).join('');
+      fork.innerHTML = '<svg viewBox="0 0 300 26" preserveAspectRatio="none" ' +
+        'aria-hidden="true">' + paths + '</svg>';
+      fork.dataset.choices = stamps.join(',');
+      fork.hidden = false;
+    }
+    function planAndRenderChoices(avoid) {
+      if (!patternEnabled() || forcedContext() || !bannerButton) {
+        hideChoiceFork();
+        if (lastWinKind === 'power') {
+          /* Transfer next is a forced step: no mode switch may
+           * skip it or smuggle an unplanned eligible stamp in. */
+          if (superButton) { superButton.hidden = true; superButton.disabled = true; }
+          if (normalButton) { normalButton.hidden = true; normalButton.disabled = true; }
+        }
+        return null;
+      }
+      var mode = hooks.chosenMode ? hooks.chosenMode() : 'normal';
+      var chestAvailable = hooks.mentalAnswer !== false &&
+        (mode === 'super' || (superButton && !superButton.hidden));
+      var starAvailable = mode !== 'super' || (normalButton && !normalButton.hidden);
+      var wanted = [];
+      if (starAvailable) wanted.push('star');
+      wanted.push('regroup');
+      if (chestAvailable) wanted.push('chest');
+      if (wanted.length < 2) { hideChoiceFork(); return null; }
+      plannedChoices = {};
+      choiceButtons = {};
+      wanted.forEach(function (stamp) {
+        var avoids = [avoid].concat(Object.keys(plannedChoices)
+          .map(function (key) { return plannedChoices[key]; }));
+        var problem = planCategoryProblem(operation, hooks.engine,
+          currentLevel(), stamp, Math.random, avoids);
+        if (problem) {
+          plannedChoices[stamp] = { stamp: stamp,
+            mode: stamp === 'chest' ? 'super' : 'normal',
+            a: problem.a, b: problem.b, operation: operation };
+        }
+      });
+      var available = Object.keys(plannedChoices);
+      if (available.length < 2) { hideChoiceFork(); return null; }
+      if (mode === 'super') {
+        if (plannedChoices.chest) choiceButtons.chest = bannerButton;
+        if (plannedChoices.star) choiceButtons.star = normalButton;
+      } else {
+        if (plannedChoices.star) choiceButtons.star = bannerButton;
+        if (plannedChoices.chest) choiceButtons.chest = superButton;
+      }
+      if (plannedChoices.regroup) choiceButtons.regroup = regroupButton;
+      if (choiceButtons.star) {
+        decorateChoiceButton(choiceButtons.star, 'star',
+          mode === 'super' ? 'See them' : 'New Mystery');
+      }
+      if (choiceButtons.regroup) {
+        regroupButton.hidden = false;
+        regroupButton.disabled = false;
+        regroupButton.classList.add('show');
+        decorateChoiceButton(regroupButton, 'regroup',
+          mode === 'super' ? 'See them' : 'Mystery');
+      } else {
+        regroupButton.hidden = true;
+        regroupButton.disabled = true;
+      }
+      if (choiceButtons.chest) {
+        decorateChoiceButton(choiceButtons.chest, 'chest',
+          mode === 'super' ? 'New Mystery' : 'Super Mystery');
+      }
+      doc.body.classList.add('pattern-choices');
+      doc.body.classList.toggle('pattern-choices-2', available.length === 2);
+      shelf.dataset.choices = available.join(',');
+      var candidate = PV.candidateInfo(session.pattern);
+      var invitation = PV.invitationInfo(session.pattern);
+      var expected = candidate && candidate.expectedNext
+        ? candidate.expectedNext
+        : invitation && !candidate ? invitation.expectedNext : null;
+      shelf.dataset.continuationAvailable = expected
+        ? String(!!plannedChoices[expected]) : '';
+      renderFork();
+      return plannedChoices;
+    }
+    /* Start the exact pre-drawn problem behind a stamp choice.
+     * The pending choice is recorded only after the quest has
+     * actually started that problem, so recordWin can verify the
+     * operands and stamp that were advertised. */
+    function startChoice(stamp) {
+      if (!plannedChoices || !plannedChoices[stamp] || !hooks.startChoice) return false;
+      var choice = plannedChoices[stamp];
+      hideChoiceFork();
+      setEraserArmed(false);
+      completionShown = null;
+      var started = hooks.startChoice(choice);
+      if (!started) return false;
+      PV.setPendingChoice(session.pattern, choice);
+      saveSession();
+      return true;
+    }
+    function startChoiceForButton(which) {
+      if (!plannedChoices) return false;
+      var button = which === 'new' ? bannerButton
+        : which === 'super' ? superButton
+        : which === 'normal' ? normalButton : regroupButton;
+      var stamp = button && button.dataset.patternStamp;
+      return stamp ? startChoice(stamp) : false;
+    }
+    regroupButton.addEventListener('click', function () {
+      if (hooks.canStartChoice && !hooks.canStartChoice()) return;
+      startChoice('regroup');
+    });
+
+    /* ---- eraser: child-directed, non-destructive repair ---- */
+    function setEraserArmed(armed) {
+      if (eraserArmed === !!armed && !armed) return;
+      eraserArmed = !!armed && patternEnabled() && !forcedContext();
+      renderShelf(null);
+      renderFork();
+      var eraser = shelf.querySelector('.pattern-eraser');
+      if (eraser && doc.activeElement === doc.body) {
+        eraser.focus({ preventScroll: true });
+      }
+    }
+    function onPatternToken(eventId, el) {
+      if (!eraserArmed) {
+        var eraser = shelf.querySelector('.pattern-eraser');
+        if (eraser) {
+          eraser.classList.remove('cue');
+          void eraser.offsetWidth;
+          eraser.classList.add('cue');
+        }
+        return;
+      }
+      eraseStamp(eventId, el && el.getBoundingClientRect
+        ? el.getBoundingClientRect() : null);
+    }
+    function eraseStamp(eventId, originRect) {
+      if (!PV || gentle || !patternEnabled() || forcedContext()) return null;
+      var result = PV.erase(session.pattern, eventId, patternOptions());
+      if (!result.erasedId) return result;
+      var gen = ++shelfAnimGen;
+      eraserArmed = false;
+      saveSession();
+      if (result.completion) {
+        completionShown = { core: result.completion.core,
+          attemptStamps: completionStamps(result.completion), kind: result.completion.kind };
+        MUSIC.chord(true);
+      }
+      renderShelf(null);
+      renderFork();
+      var collectedRow = shelf.querySelector('.victory-collected');
+      if (originRect && collectedRow) {
+        var erased = null;
+        session.pattern.events.forEach(function (e) {
+          if (e.id === eventId) erased = e;
+        });
+        if (erased) flyToken(erased.stamp, originRect, collectedRow, gen, null);
+      }
+      if (result.completion || completionShown) scheduleCompletionCollect(gen);
+      return result;
+    }
+    function completionStamps(completion) {
+      var byId = {};
+      session.pattern.events.forEach(function (e) { byId[e.id] = e.stamp; });
+      return completion.attemptIds.map(function (id) { return byId[id]; })
+        .filter(Boolean);
+    }
+    function scheduleCompletionCollect(gen) {
+      if (!reduced()) {
+        root.setTimeout(function () {
+          if (gen !== shelfAnimGen) return;
+          var done = shelf.querySelector('.pattern-completion');
+          if (done) done.classList.add('collecting');
+        }, 900);
+      }
+      root.setTimeout(function () {
+        if (gen !== shelfAnimGen) return;
+        completionShown = null;
+        renderShelf(null);
+        renderFork();
+      }, reduced() ? 1600 : 1650);
+    }
+    /* Document-coordinate flight: the clone is absolutely
+     * positioned at the document origin, so scrolling carries it
+     * with the page and it can never drift from its target. */
+    function flyToken(stamp, originRect, targetEl, gen, done) {
+      var finish = function () { if (done) done(); };
+      if (reduced() || !originRect || !targetEl || !doc.body.animate) {
+        finish();
+        return;
+      }
+      var target = targetEl.getBoundingClientRect();
+      if ((!originRect.width && !originRect.height) ||
+          (!target.width && !target.height)) { finish(); return; }
+      var flyer = tokenEl(stamp, 'victory-flight');
+      flyer.style.left = (originRect.left + (root.scrollX || 0) +
+        originRect.width / 2 - 15) + 'px';
+      flyer.style.top = (originRect.top + (root.scrollY || 0) +
+        originRect.height / 2 - 15) + 'px';
+      doc.body.appendChild(flyer);
+      var dx = target.left + target.width / 2 -
+        (originRect.left + originRect.width / 2);
+      var dy = target.top + target.height / 2 -
+        (originRect.top + originRect.height / 2);
+      var anim = flyer.animate([
+        { transform: 'translate(0,0) scale(1.25)', opacity: 1 },
+        { transform: 'translate(' + dx * 0.55 + 'px,' + (dy * 0.55 - 46) +
+          'px) scale(1.1)', opacity: 1, offset: 0.6 },
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)', opacity: 1 }
+      ], { duration: 750, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
+      var landed = function () {
+        flyer.remove();
+        if (gen === shelfAnimGen) finish();
+      };
+      if (anim && anim.finished && anim.finished.then) anim.finished.then(landed, landed);
+      else root.setTimeout(landed, 750);
+    }
 
     /* Visual identity, three tiers. Ordinary: nothing. Power: deep
      * indigo double frame with a chevron edge around the board and
@@ -423,9 +1112,13 @@
      * modal, no chest bait, no extra tap between wins. */
     function renderBannerOffer() {
       var pending = !!session.pending;
+      if (pending) hideChoiceFork();
       if (bannerButton) {
         bannerButton.classList.toggle('power-next', pending);
-        bannerButton.textContent = pending ? '\u26a1 Power Mystery' : '\u2728 New Mystery';
+        if (!plannedChoices) {
+          bannerButton.textContent = pending ? '\u26a1 Power Mystery' : '\u2728 New Mystery';
+          delete bannerButton.dataset.patternStamp;
+        }
         bannerButton.dataset.powerNext = pending ? 'true' : 'false';
       }
       ordinaryInstead.hidden = !pending;
@@ -1200,61 +1893,107 @@
       if (problem && problem === countedProblem && lastWin) return lastWin;
       countedProblem = problem;
       var stamp = gentle ? 'shell' : stampFor(operation, problem.a, problem.b, kind);
-      session.collection.push(stamp);
+      /* Eligibility is the meaningful-choice gate. A stamp enters
+       * the active pattern only when the child genuinely chose
+       * that outcome in advance: a planned star/regroup category
+       * whose exact pre-drawn problem was played and earned the
+       * advertised stamp, or a Super Mystery solved without
+       * peeking (the chest was the chosen opportunity). Power,
+       * transfer, exit-converted, peeked/fallback, declined-
+       * ordinary and unplanned wins collect directly and freeze
+       * any active attempt unchanged. */
+      var eligible = false;
+      if (!gentle && PV && patternEnabled() &&
+          (kind === 'super' || kind === 'ordinary')) {
+        /* Super included: only the exact pre-drawn chest problem
+         * behind the banner choice is a genuinely chosen stamp.
+         * Mode-picker, reload, declined-Power and other unplanned
+         * Super wins bank directly like any non-chosen outcome. */
+        eligible = PV.pendingMatches(session.pattern, operation,
+          problem.a, problem.b, stamp);
+      }
+      var result = PV
+        ? PV.recordWin(session.pattern, { stamp: stamp, eligible: eligible },
+            patternOptions())
+        : null;
+      if (!PV) session.collection.push(stamp);
       var force = testReward === '1' ? true : testReward === '0' ? false : null;
+      /* Cadence counts completed arithmetic problems only. A
+       * pattern bonus (inside PV.recordWin) never invokes it. */
       cadenceWin(session, kind, gentle, Math.random, force);
+      lastWinKind = kind;
+      session.lastWinKind = kind;
+      eraserArmed = false;
       saveSession();
       renderBannerOffer();
-      var total = session.collection.length;
-      lastWin = { stamp: stamp, kind: kind, total: total,
-        pending: !!session.pending, bundled: total > 0 && total % 10 === 0 };
+      var totals = PV ? PV.totals(session.pattern)
+        : { total: session.collection.length, collected: session.collection.length, active: 0 };
+      lastWin = { stamp: stamp, kind: kind, total: totals.total,
+        collected: totals.collected, active: totals.active,
+        eligible: eligible,
+        eventId: result && result.event ? result.event.id : null,
+        completion: result ? result.completion : null,
+        bankedIds: result ? result.bankedIds : [],
+        a: problem.a, b: problem.b,
+        pending: !!session.pending,
+        bundled: totals.collected > 0 && totals.collected % 10 === 0 };
       return lastWin;
     }
 
-    /* Present the win in the banner: the token flies from the
-     * answer (or the treasure chest on a super win) into its bay
-     * over ~750ms, concurrent with everything else — the banner
-     * button is tappable immediately. A completed row of ten then
-     * bundles into a gold ten-bar and a fresh row opens. */
+    /* Present the win in the banner: state is already committed
+     * and the counter already includes any bonus; animation is
+     * presentation only and never gates the next problem. The
+     * stamp flies to its active slot (or the collected groups for
+     * a banked win). On a pattern completion the repeated
+     * structure and the rosette bonus are shown together first,
+     * then the attempt collects upward into the denominations. */
     function presentWin(win, originEl) {
       if (!win) return;
-      var parts = renderShelf(null);
-      var rowEl = shelf.querySelector('.victory-row');
-      var bay = rowEl && (rowEl.children[Math.max(0, (win.bundled ? 9 : parts.ones - 1))] || rowEl.lastElementChild);
+      var gen = ++shelfAnimGen;
+      completionShown = win.completion ? {
+        core: win.completion.core,
+        attemptStamps: completionStamps(win.completion),
+        kind: win.completion.kind
+      } : null;
+      if (PV && patternEnabled() && !forcedContext()) {
+        PV.ensureInvitation(session.pattern, patternOptions());
+        saveSession();
+      }
+      renderShelf(null);
+      /* Plan the truthful next choices now that the quest has set
+       * mode-switch visibility for this banner. */
+      planAndRenderChoices({ a: win.a, b: win.b });
+      if (win.completion) {
+        MUSIC.chord(true);
+        tone(1319, 180, 700, 'triangle', 0.07);
+        frameFocal([shelf]);
+      }
       var origin = originEl && originEl.getBoundingClientRect && originEl.getBoundingClientRect();
       if (!origin || (!origin.width && !origin.height)) {
         var eq = doc.querySelector('#eq-q');
         origin = eq && eq.getBoundingClientRect();
       }
-      var finish = function () {
-        if (win.bundled) {
-          renderShelf('bundling');
-          root.setTimeout(function () { renderShelf('bundled'); }, reduced() ? 60 : 820);
-        } else {
-          renderShelf(null);
-        }
-      };
-      if (reduced() || !bay || !origin || (!origin.width && !origin.height) || !doc.body.animate) {
-        finish();
-        return;
+      var target = null;
+      if (win.completion) {
+        target = shelf.querySelector('.pattern-completion');
       }
-      var bayRect = bay.getBoundingClientRect();
-      if (!bayRect.width && !bayRect.height) { finish(); return; }
-      if (bay.classList.contains('victory-token')) bay.classList.add('arriving');
-      var flyer = tokenEl(win.stamp, 'victory-flight');
-      flyer.style.left = (origin.left + (root.scrollX || 0) + origin.width / 2 - 15) + 'px';
-      flyer.style.top = (origin.top + (root.scrollY || 0) + origin.height / 2 - 15) + 'px';
-      doc.body.appendChild(flyer);
-      var dx = bayRect.left + bayRect.width / 2 - (origin.left + origin.width / 2);
-      var dy = bayRect.top + bayRect.height / 2 - (origin.top + origin.height / 2);
-      var anim = flyer.animate([
-        { transform: 'translate(0,0) scale(1.25)', opacity: 1 },
-        { transform: 'translate(' + dx * 0.55 + 'px,' + (dy * 0.55 - 46) + 'px) scale(1.1)', opacity: 1, offset: 0.6 },
-        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)', opacity: 1 }
-      ], { duration: 750, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
-      var landed = function () { flyer.remove(); finish(); };
-      if (anim && anim.finished && anim.finished.then) anim.finished.then(landed, landed);
-      else root.setTimeout(landed, 750);
+      if (!target && win.eventId) {
+        target = shelf.querySelector('[data-event-id="' + win.eventId + '"]');
+      }
+      if (!target) target = shelf.querySelector('.victory-collected, .victory-row');
+      if (target && target.classList.contains('victory-token')) {
+        target.classList.add('arriving');
+      }
+      if (win.completion) scheduleCompletionCollect(gen);
+      flyToken(win.stamp, origin, target, gen, function () {
+        if (target) target.classList.remove('arriving');
+        if (win.bundled && gentle && !win.completion) {
+          renderShelf('bundling');
+          root.setTimeout(function () {
+            if (gen === shelfAnimGen) renderShelf('bundled');
+          }, reduced() ? 60 : 820);
+        }
+      });
     }
 
     /* Exit mid-Power converts the SAME numbers into an ordinary
@@ -1294,6 +2033,15 @@
       recordWin: recordWin,
       presentWin: presentWin,
       convertExit: convertExit,
+      startChoice: startChoice,
+      startChoiceForButton: startChoiceForButton,
+      plannedChoices: function () {
+        return plannedChoices ? JSON.parse(JSON.stringify(plannedChoices)) : null;
+      },
+      patternState: function () {
+        return session.pattern ? JSON.parse(JSON.stringify(session.pattern)) : null;
+      },
+      eraseStamp: function (eventId) { return eraseStamp(eventId, null); },
       powerPending: function () { return !!session.pending; },
       lastPowerSpec: function () { return lastSpec; },
       sessionState: function () { return JSON.parse(JSON.stringify(session)); },
@@ -1304,6 +2052,9 @@
         token++;
         challenge = spec;
         lastSpec = spec;
+        hideChoiceFork();
+        eraserArmed = false;
+        completionShown = null;
         cadenceStart(session);
         saveSession();
         setIdentity('power');
@@ -1324,8 +2075,26 @@
         choices.replaceChildren();
         establish(token);
       },
-      clear: function () {
+      /* clear(a, b): a new problem starts. Pattern presentation
+       * resets (fork, eraser, completion, in-flight clones) and
+       * the pending planned choice is dropped — unless the new
+       * problem is exactly the planned one (reload of the same
+       * problem, or the planned start itself), in which case the
+       * advertised choice survives to be verified at recordWin. */
+      clear: function (a, b) {
         token++;
+        shelfAnimGen++;
+        doc.querySelectorAll('.victory-flight').forEach(function (n) { n.remove(); });
+        hideChoiceFork();
+        eraserArmed = false;
+        completionShown = null;
+        if (PV && session.pattern && session.pattern.pendingChoice) {
+          var pending = session.pattern.pendingChoice;
+          if (!(pending.operation === operation && pending.a === a && pending.b === b)) {
+            PV.setPendingChoice(session.pattern, null);
+            saveSession();
+          }
+        }
         if (challenge) doc.querySelectorAll('.stars').forEach(function (burst) { burst.remove(); });
         challenge = null;
         setIdentity(null);
@@ -1367,6 +2136,8 @@
   root.PowerOfTen = { plan: plan, create: create, freshProblem: freshProblem,
     ordinaryProblem: ordinaryProblem, transferProblem: transferProblem,
     stampFor: stampFor, denominations: denominations,
+    planCategoryProblem: planCategoryProblem,
+    patternChoicesForLevel: patternChoicesForLevel,
     freshSession: freshSession, cadenceWin: cadenceWin,
     cadenceDecline: cadenceDecline, cadenceStart: cadenceStart };
 })(window);

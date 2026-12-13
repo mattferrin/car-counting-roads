@@ -1,5 +1,25 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Pattern Victories (2026-12-12, TEST ONLY)
+
+Prototype on `main` HEAD for `/test/` only; production, Ayan and
+Aliya pointers remain `5aee84ca16df9fdd9682de3002ef81d566842f6f`
+until Matt play-tests and explicitly promotes. The victory shelf
+is now a pattern playground: collected denominations (1/5/10/50/
+100) above, the child's active stamp sequence beneath, and a fork
+to truthful next-problem choices — pre-drawn plain (star) and
+crossing-a-ten (10) normal categories plus the Super chest
+opportunity. Two repeated units are recognized, a third earns
+exactly one rosette bonus into the same victory total; generated
+invitations show two example units plus one empty continuation.
+Power/transfer/peeked/unplanned wins bank directly and freeze the
+attempt; the eraser transfers an active stamp to collected
+without losing the win. Aliya's gentle profile and Easy get no
+pattern choices or bonus. Pure ledger/detector/generator logic is
+`pattern-victories.js`; UI and choice planning live in
+`power-of-ten.js`; coverage is `pattern-victories.test.cjs`
+(pure + real-UI both quests) plus the full suite per AGENTS.md.
+
 ## Deployment model (since Dec 2026)
 
 One canonical source: the repo root. The site deploys it as four

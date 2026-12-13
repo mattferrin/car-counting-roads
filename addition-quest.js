@@ -3038,6 +3038,8 @@
 
   function startSuperMystery() {
     if (!solved || animating || !profile.mentalAnswer) return;
+    /* Pattern Victories: play the exact planned chest problem. */
+    if (powerTen && powerTen.startChoice('chest')) return;
     chosenMode = 'super';
     newRandomProblem();
     // newProblem's tail already turned the new problem super (the mode
@@ -3175,7 +3177,7 @@
       try { window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); }
       catch (e) { window.scrollTo(0, 0); }
     }
-    if (powerTen) powerTen.clear();
+    if (powerTen) powerTen.clear(a, b);
     powerFollowUp = !!(opts && opts.powerFollowUp);
     powerChallenge = !!(opts && opts.powerChallenge);
     powerConverted = false;
@@ -3457,7 +3459,22 @@
       powerTen = PowerOfTen.create(choiceRowEl, 'addition', {
         gentle: profileName === 'aliya',
         sessionKey: 'counting-worlds:' + scope,
-        ordinaryInstead: function () { if (!animating && solved) newRandomProblem(); },
+        /* Pattern Victories: the quest supplies the engine/level
+         * for truthful category planning and starts the exact
+         * pre-drawn problem behind a stamp choice. */
+        engine: E,
+        level: function () { return level; },
+        mentalAnswer: profile.mentalAnswer,
+        chosenMode: function () { return chosenMode; },
+        canStartChoice: function () { return solved && !animating; },
+        startChoice: function (choice) {
+          if (animating || !solved) return false;
+          chosenMode = choice.mode;
+          newProblem(choice.a, choice.b);
+          if (choice.mode === 'super') applySuperToCurrentProblem();
+          return true;
+        },
+        ordinaryInstead: function () { if (!animating && solved) { chosenMode = 'normal'; newRandomProblem(); } },
         exit: convertPowerExit,
         reducedMotion: reducedMotion,
         move: async function (button, amount) {
@@ -3543,10 +3560,11 @@
       if (animating || !solved) return;
       if (powerChallenge) finishPowerOfTen();
       else if (powerTen && powerTen.powerPending()) startPowerOfTen();
+      else if (powerTen && powerTen.startChoiceForButton('new')) return;
       else newRandomProblem();
     });
     if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () { if (!animating && solved) startSuperMystery(); });
-    if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () { if (!animating && solved) { chosenMode = 'normal'; newRandomProblem(); } });
+    if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () { if (!animating && solved) { if (powerTen && powerTen.startChoice('star')) return; chosenMode = 'normal'; newRandomProblem(); } });
     if (modeNormalBtn) modeNormalBtn.addEventListener('click', function () { chooseMode('normal'); });
     if (modeSuperBtn) modeSuperBtn.addEventListener('click', function () { chooseMode('super'); });
     if (superPeekBtn) superPeekBtn.addEventListener('click', function () { revealSuperObjects(); });

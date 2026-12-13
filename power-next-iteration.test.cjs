@@ -219,14 +219,26 @@ async function guess38(game) {
       await guess38(game);
       const shelf = game.d.querySelector('.victory-shelf');
       assert.equal(shelf.dataset.total, '1', 'one token for the win, exactly once');
-      assert.equal(shelf.querySelectorAll('.victory-token').length, 1);
+      assert.equal(shelf.querySelectorAll('.victory-token.collected-one').length, 1,
+        'the banked win shows as one collected one (invitation ghosts are not victories)');
+      assert.equal(shelf.dataset.collected, '1');
+      assert.equal(shelf.dataset.active, '0', 'an unplanned first win banks directly');
+      assert(shelf.querySelector('.pattern-invitation'),
+        'a generated pattern invitation is offered at the banner');
+      assert.equal(shelf.querySelectorAll('.pattern-example').length, 4,
+        'two example units, visually distinct from earned stamps');
+      assert(!game.d.querySelector('#regroup-mystery').hidden,
+        'the crossing-a-ten choice is offered beside New Mystery');
+      assert.equal(game.d.querySelector('#new-mystery').dataset.patternStamp, 'star');
+      assert.equal(game.d.querySelector('#regroup-mystery').dataset.patternStamp, 'regroup');
       const session = JSON.parse(game.w.sessionStorage
         .getItem('counting-worlds:quest-profile:/test/:default'));
       assert.equal(session.collection.length, 1);
       assert.equal(session.wins, 1);
     } finally { game.close(); }
   }
-  // Seed 9 -> win bundles the row of ten into a ten-bar, fresh row.
+  // Seed 9 -> win collects into a ten denomination (no ten-bay
+  // row is forced on the active pattern area).
   {
     const game = boot('&victories=9');
     try {
@@ -237,7 +249,9 @@ async function guess38(game) {
       assert.equal(shelf.dataset.total, '10');
       assert.equal(shelf.dataset.tens, '1');
       assert.equal(shelf.dataset.ones, '0');
-      assert.equal(shelf.querySelectorAll('.victory-bay').length, 10, 'fresh row of bays');
+      assert.equal(shelf.dataset.collected, '10');
+      assert.equal(shelf.querySelectorAll('.victory-bay').length, 0,
+        'no fixed ten-element row in the pattern design');
       assert(!game.d.querySelector('#new-mystery').disabled, 'button tappable through bundle');
     } finally { game.close(); }
   }
