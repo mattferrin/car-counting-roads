@@ -1412,8 +1412,17 @@
     return $('.cancel-seam').getBoundingClientRect();
   }
 
+  /* Auto-scroll must never fight a child who just scrolled on
+   * purpose: remember wheel/touch scrolls and stand down briefly. */
+  var lastUserScrollAt = 0;
+  ['wheel', 'touchmove'].forEach(function (type) {
+    window.addEventListener(type, function () { lastUserScrollAt = window.__lastUserScrollAt = Date.now(); }, { passive: true });
+  });
+  function userScrolledRecently() { return Date.now() - lastUserScrollAt < 2500; }
+
   function focusMeeting() {
     if (powerTen && powerTen.active()) return;
+    if (userScrolledRecently()) return;
     var seam = meetingPoint();
     var available = window.innerHeight;
     if (seam.height && seam.bottom > available - 65) {
@@ -1937,8 +1946,8 @@
     var tx = (left + right) / 2, ty = (top + bottom) / 2;
     var glow = glowFor(amount);
     var sig = el('div', 'signal ' + glow);
-    sig.style.left = sx + 'px';
-    sig.style.top = sy + 'px';
+    sig.style.left = (sx + window.scrollX) + 'px';
+    sig.style.top = (sy + window.scrollY) + 'px';
     document.body.appendChild(sig);
     if (!sig.animate) { setTimeout(guarded(token, function () { sig.remove(); }), durationMs); return sig; }
     var anim = sig.animate([
@@ -1954,8 +1963,8 @@
    * removed after the landing. Body-level, disjoint from FLIP DOM. */
   function showDestRing(targetRect) {
     var ring = el('div', 'dest-ring');
-    ring.style.left = targetRect.left + 'px';
-    ring.style.top = targetRect.top + 'px';
+    ring.style.left = (targetRect.left + window.scrollX) + 'px';
+    ring.style.top = (targetRect.top + window.scrollY) + 'px';
     ring.style.width = targetRect.width + 'px';
     ring.style.height = targetRect.height + 'px';
     document.body.appendChild(ring);
@@ -2350,8 +2359,8 @@
     var to = eqQ.getBoundingClientRect();
     var flyer = el('div', 'answer-flyer');
     flyer.innerHTML = digitSpans(answer);
-    flyer.style.left = from.left + 'px';
-    flyer.style.top = from.top + 'px';
+    flyer.style.left = (from.left + window.scrollX) + 'px';
+    flyer.style.top = (from.top + window.scrollY) + 'px';
     document.body.appendChild(flyer);
     var dx = to.left + to.width / 2 - (from.left + from.width / 2);
     var dy = to.top + to.height / 2 - (from.top + from.height / 2);
@@ -2591,8 +2600,8 @@
     var to = eqQ.getBoundingClientRect();
     var flyer = el('div', 'guess-flyer');
     flyer.innerHTML = digitSpans(value);
-    flyer.style.left = from.left + 'px';
-    flyer.style.top = from.top + 'px';
+    flyer.style.left = (from.left + window.scrollX) + 'px';
+    flyer.style.top = (from.top + window.scrollY) + 'px';
     document.body.appendChild(flyer);
     var dx = to.left + to.width / 2 - (from.left + from.width / 2);
     var dy = to.top + to.height / 2 - (from.top + from.height / 2);
@@ -2942,7 +2951,7 @@
   function chestBurst(count, size) {
     if (!superChestEl) return;
     var r = superChestEl.getBoundingClientRect();
-    var cx = r.left + r.width / 2, cy = r.top + r.height * 0.45;
+    var cx = r.left + r.width / 2 + window.scrollX, cy = r.top + r.height * 0.45 + window.scrollY;
     var host = el('div', 'chest-burst');
     var n = count || 30;
     for (var i = 0; i < n; i++) {

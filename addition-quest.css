@@ -144,7 +144,7 @@ body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 1
 .side.done .bignum { color: var(--good); }
 
 /* Flying objects (FLIP animation clones the real nodes) */
-.flying { position: fixed; z-index: 60; pointer-events: none; margin: 0; will-change: transform; }
+.flying { position: absolute; z-index: 60; pointer-events: none; margin: 0; will-change: transform; }
 .flying-row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; padding: 3px; }
 
 /* Telegraph: the row glows in place a beat before it flies. The glow
@@ -162,11 +162,11 @@ body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 1
  * the signal is one pulse, never countable dots. The ring is dashed
  * in the moving place's colour; on a regroup move it is a double
  * outline around the forming ten's ones-row slots. */
-.signal { position: fixed; z-index: 70; pointer-events: none; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #ffd94d 45%, rgba(255, 191, 71, 0) 72%); box-shadow: 0 0 14px 4px rgba(255, 191, 71, .8); will-change: transform; }
+.signal { position: absolute; z-index: 70; pointer-events: none; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #ffd94d 45%, rgba(255, 191, 71, 0) 72%); box-shadow: 0 0 14px 4px rgba(255, 191, 71, .8); will-change: transform; }
 .signal.glow-ten { background: radial-gradient(circle, #fff 0%, #5b9bf5 45%, rgba(22, 104, 214, 0) 72%); box-shadow: 0 0 14px 4px rgba(22, 104, 214, .55); }
 .signal.glow-one { background: radial-gradient(circle, #fff 0%, #f5a623 45%, rgba(232, 113, 10, 0) 72%); box-shadow: 0 0 14px 4px rgba(232, 113, 10, .55); }
 .signal.glow-hun { background: radial-gradient(circle, #fff 0%, #b18cff 45%, rgba(124, 77, 255, 0) 72%); box-shadow: 0 0 14px 4px rgba(124, 77, 255, .55); }
-.dest-ring { position: fixed; z-index: 55; pointer-events: none; border: 3px dashed var(--tens); border-radius: 12px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .65), 0 0 16px rgba(22, 104, 214, .45); }
+.dest-ring { position: absolute; z-index: 55; pointer-events: none; border: 3px dashed var(--tens); border-radius: 12px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .65), 0 0 16px rgba(22, 104, 214, .45); }
 .dest-ring.glow-one { border-color: var(--ones); box-shadow: 0 0 0 2px rgba(255, 255, 255, .65), 0 0 16px rgba(232, 113, 10, .45); }
 .dest-ring.glow-hun { border-color: var(--huns); box-shadow: 0 0 0 2px rgba(255, 255, 255, .65), 0 0 16px rgba(124, 77, 255, .45); }
 .dest-ring.regroup-ring { border-style: double; border-width: 4px; box-shadow: 0 0 0 2px #ffd94d, 0 0 18px rgba(255, 191, 71, .7); }
@@ -285,7 +285,7 @@ body[data-audio="loading"] .choice-row { display: none; }
 .stars { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
 .stars span { position: absolute; font-size: 26px; animation: star-fall 1.6s ease-in forwards; }
 .answer-flyer {
-  position: fixed; z-index: 80; font-weight: 800; pointer-events: none;
+  position: absolute; z-index: 80; font-weight: 800; pointer-events: none;
   font-size: clamp(38px, 11vw, 56px); font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 0 #fff, 0 6px 18px rgba(0,0,0,.25);
 }
@@ -318,7 +318,7 @@ body[data-audio="loading"] .choice-row { display: none; }
 .shockwave { position: absolute; z-index: 6; pointer-events: none; width: 70px; height: 70px; margin: -35px 0 0 -35px; border: 4px solid #ffbf47; border-radius: 50%; animation: shock .55s ease-out forwards; }
 @keyframes shock { from { transform: scale(.3); opacity: .9; } to { transform: scale(2.4); opacity: 0; } }
 /* Sparkle trail behind a flying row */
-.trail { position: fixed; z-index: 55; pointer-events: none; font-size: 18px; animation: trail-fade .7s ease-out forwards; }
+.trail { position: absolute; z-index: 55; pointer-events: none; font-size: 18px; animation: trail-fade .7s ease-out forwards; }
 @keyframes trail-fade { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(-26px) scale(.5); } }
 /* Hundred-move shake */
 .page.shake { animation: page-shake .3s ease; }
@@ -580,7 +580,7 @@ main { text-align: center; }
 /* The guessed number flies into the equation exactly like the
  * answer does at the normal celebration — same size, same arc. */
 .guess-flyer {
-  position: fixed; z-index: 80; font-weight: 800; pointer-events: none;
+  position: absolute; z-index: 80; font-weight: 800; pointer-events: none;
   font-size: clamp(38px, 11vw, 56px); font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 0 #fff, 0 6px 18px rgba(0,0,0,.25);
 }
@@ -746,7 +746,7 @@ body.super-hidden .guess-invite { visibility: hidden; }
 .super-chest-overlay.spill .chest-pile { display: block; animation: guess-cheer-pop .4s ease; }
 /* Treasure bursting OUT of the chest: each piece starts at the
  * chest's centre and flies off on its own --dx/--dy (burst-fly). */
-.chest-burst { position: fixed; inset: 0; pointer-events: none; z-index: 96; overflow: hidden; }
+.chest-burst { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 96; overflow: visible; }
 .chest-burst span { position: absolute; font-size: 30px; animation: burst-fly .9s ease-out forwards; }
 /* The gold wash: the whole screen flashes gold the instant the chest
  * opens, so the win reads as a big deal even before any piece flies.

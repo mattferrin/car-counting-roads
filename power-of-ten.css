@@ -173,7 +173,7 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
 .power-ten [data-state="question"], .power-ten-answer-flight { color: white; background: var(--power-accent); }
 .power-ten [data-state="filled"] { color: var(--power-accent); background: var(--power-soft); }
 .power-ten [data-state="future"] { background: #eeebf0; color: #776b81; }
-.power-ten-answer-flight { position: fixed; z-index: 120; pointer-events: none; font-weight: 900; }
+.power-ten-answer-flight { position: absolute; z-index: 120; pointer-events: none; font-weight: 900; }
 .power-ten-choices { display: flex; justify-content: center; gap: 10px; min-height: 46px; }
 .power-ten-choices button {
   color: white;

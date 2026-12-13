@@ -487,6 +487,7 @@
     }
 
     function clearOfFooter() {
+      if (root.__lastUserScrollAt && Date.now() - root.__lastUserScrollAt < 2500) return true;
       var doc = grid.ownerDocument;
       var footer = doc.querySelector('.quest-footer');
       var row = doc.querySelector('.quantity-equation-row');

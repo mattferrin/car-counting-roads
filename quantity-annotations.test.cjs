@@ -633,6 +633,22 @@ function assertHorizontalGrammar(stage) {
       const questJs = fs.readFileSync(add ? 'addition-quest.js' : 'cancellation-quest.js', 'utf8');
       assert(/function (ensureCaptionClear|focusMeeting)\(\) \{[^}]*powerTen\.active/.test(questJs),
         'ordinary auto-scroll never yanks the page mid-Power');
+      // Scroll audit (whole game): every entity-anchored overlay in
+      // both quests is document-anchored absolute with scroll-offset
+      // creation geometry; only viewport-intentional surfaces
+      // (keypad sheet, mode picker, star rain, cheer/chest pops)
+      // remain fixed.
+      const questCss = fs.readFileSync(add ? 'addition-quest.css' : 'cancellation-quest.css', 'utf8');
+      for (const cls of ['flying', 'signal', 'dest-ring', 'trail', 'answer-flyer', 'guess-flyer']) {
+        assert(new RegExp('\\.' + cls + ' \\{[^}]*position: absolute').test(questCss),
+          cls + ' is document-anchored, scrolling cannot misalign it');
+      }
+      assert(questCss.includes('.chest-burst { position: absolute;'),
+        'chest burst host is document-anchored');
+      assert((questJs.match(/window\.scrollY/g) || []).length >= 5,
+        'anchored overlay geometry adds the scroll offset at creation');
+      assert(questJs.includes('userScrolledRecently'),
+        'auto-scroll stands down after a deliberate user scroll');
       assert.equal(count(grid), spec.anchor);
       assert.equal(count(source), spec.remainder);
       assert.deepEqual(filledParts(0), [String(spec.distance), String(spec.distance)]);

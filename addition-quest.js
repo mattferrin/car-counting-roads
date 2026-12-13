@@ -1317,7 +1317,16 @@
    * mid-flight scroll would desync the fixed-position flight clones
    * from their slots. The zero-height guard keeps the jsdom suites
    * (all rects 0) out of this entirely. */
+  /* Auto-scroll must never fight a child who just scrolled on
+   * purpose: remember wheel/touch scrolls and stand down briefly. */
+  var lastUserScrollAt = 0;
+  ['wheel', 'touchmove'].forEach(function (type) {
+    window.addEventListener(type, function () { lastUserScrollAt = window.__lastUserScrollAt = Date.now(); }, { passive: true });
+  });
+  function userScrolledRecently() { return Date.now() - lastUserScrollAt < 2500; }
+
   function ensureCaptionClear() {
+    if (userScrolledRecently()) return;
     /* Never auto-scroll mid-Power-of-Ten: the demonstration's
      * lines/boxes are document-anchored, but yanking the page
      * under the child's finger reads as snap-back. */
@@ -1686,8 +1695,8 @@
     var from = { x: btnRect.left + btnRect.width / 2, y: btnRect.top + btnRect.height / 2 };
     var to = { x: srcRect.left + srcRect.width / 2, y: srcRect.top + srcRect.height / 2 };
     var s = el('div', 'signal ' + glow);
-    s.style.left = (from.x - 9) + 'px';
-    s.style.top = (from.y - 9) + 'px';
+    s.style.left = (from.x - 9 + window.scrollX) + 'px';
+    s.style.top = (from.y - 9 + window.scrollY) + 'px';
     document.body.appendChild(s);
     if (!s.animate) { s.remove(); return null; }
     var anim = s.animate([
@@ -1711,8 +1720,8 @@
    * preview relies on. */
   function showDestRing(rect, ringClass, glow) {
     var ring = el('div', 'dest-ring ' + glow + (ringClass ? ' ' + ringClass : ''));
-    ring.style.left = rect.left + 'px';
-    ring.style.top = rect.top + 'px';
+    ring.style.left = (rect.left + window.scrollX) + 'px';
+    ring.style.top = (rect.top + window.scrollY) + 'px';
     ring.style.width = rect.width + 'px';
     ring.style.height = rect.height + 'px';
     document.body.appendChild(ring);
@@ -1867,8 +1876,8 @@
     var right = Math.max.apply(null, rects.map(function (r) { return r.right; }));
     var bottom = Math.max.apply(null, rects.map(function (r) { return r.bottom; }));
     var wrap = el('div', 'flying telegraph ' + glow);
-    wrap.style.left = left + 'px';
-    wrap.style.top = top + 'px';
+    wrap.style.left = (left + window.scrollX) + 'px';
+    wrap.style.top = (top + window.scrollY) + 'px';
     wrap.style.width = (right - left) + 'px';
     wrap.style.height = (bottom - top) + 'px';
     picked.forEach(function (n, i) {
@@ -1930,8 +1939,8 @@
           if (!w || !w.isConnected) return;
           var r = w.getBoundingClientRect();
           var s = el('span', 'trail', '✨');
-          s.style.left = (r.left + Math.random() * r.width) + 'px';
-          s.style.top = (r.top + Math.random() * r.height) + 'px';
+          s.style.left = (r.left + Math.random() * r.width + window.scrollX) + 'px';
+          s.style.top = (r.top + Math.random() * r.height + window.scrollY) + 'px';
           document.body.appendChild(s);
           setTimeout(function () { s.remove(); }, 750);
         });
@@ -2366,8 +2375,8 @@
     var to = eqQ.getBoundingClientRect();
     var flyer = el('div', 'answer-flyer');
     flyer.innerHTML = digitSpans(answer);
-    flyer.style.left = from.left + 'px';
-    flyer.style.top = from.top + 'px';
+    flyer.style.left = (from.left + window.scrollX) + 'px';
+    flyer.style.top = (from.top + window.scrollY) + 'px';
     document.body.appendChild(flyer);
     var dx = to.left + to.width / 2 - (from.left + from.width / 2);
     var dy = to.top + to.height / 2 - (from.top + from.height / 2);
@@ -2602,8 +2611,8 @@
     var to = eqQ.getBoundingClientRect();
     var flyer = el('div', 'guess-flyer');
     flyer.innerHTML = digitSpans(value);
-    flyer.style.left = from.left + 'px';
-    flyer.style.top = from.top + 'px';
+    flyer.style.left = (from.left + window.scrollX) + 'px';
+    flyer.style.top = (from.top + window.scrollY) + 'px';
     document.body.appendChild(flyer);
     var dx = to.left + to.width / 2 - (from.left + from.width / 2);
     var dy = to.top + to.height / 2 - (from.top + from.height / 2);
@@ -2949,7 +2958,7 @@
   function chestBurst(count, size) {
     if (!superChestEl) return;
     var r = superChestEl.getBoundingClientRect();
-    var cx = r.left + r.width / 2, cy = r.top + r.height * 0.45;
+    var cx = r.left + r.width / 2 + window.scrollX, cy = r.top + r.height * 0.45 + window.scrollY;
     var host = el('div', 'chest-burst');
     var n = count || 30;
     for (var i = 0; i < n; i++) {
