@@ -66,7 +66,7 @@
       nextSeq: 1,
       events: [],
       candidate: null,        // { core: [stamp...], startId }
-      invitation: null,       // { core, offeredSeq, eligibleAtOffer }
+      invitation: null,       // { core, offeredSeq, eligibleAtOffer, departures }
       cooldownUntilEligible: 0,
       eligibleCount: 0,
       generatedLevel: 0,
@@ -165,7 +165,9 @@
       state.invitation = {
         core: raw.invitation.core.slice(),
         offeredSeq: isWhole(raw.invitation.offeredSeq) ? raw.invitation.offeredSeq : 0,
-        eligibleAtOffer: isWhole(raw.invitation.eligibleAtOffer) ? raw.invitation.eligibleAtOffer : 0
+        eligibleAtOffer: isWhole(raw.invitation.eligibleAtOffer) ? raw.invitation.eligibleAtOffer : 0,
+        departures: isWhole(raw.invitation.departures)
+          ? Math.max(0, Math.min(2, raw.invitation.departures)) : 0
       };
     }
     state.cooldownUntilEligible = isWhole(raw.cooldownUntilEligible) ? raw.cooldownUntilEligible : 0;
@@ -183,7 +185,14 @@
         stamp: raw.pendingChoice.stamp,
         mode: raw.pendingChoice.mode === 'super' ? 'super' : 'normal',
         a: raw.pendingChoice.a, b: raw.pendingChoice.b,
-        operation: typeof raw.pendingChoice.operation === 'string' ? raw.pendingChoice.operation : null
+        operation: typeof raw.pendingChoice.operation === 'string' ? raw.pendingChoice.operation : null,
+        /* Opportunity context captured when the child chose:
+         * the invitation continuation that was genuinely on
+         * offer then. Never inferred retrospectively. */
+        expectedNext: typeof raw.pendingChoice.expectedNext === 'string'
+          ? raw.pendingChoice.expectedNext : null,
+        invitationKey: typeof raw.pendingChoice.invitationKey === 'string'
+          ? raw.pendingChoice.invitationKey : null
       };
     }
     return state;
@@ -404,6 +413,8 @@
     return {
       core: state.invitation.core.slice(),
       progressIds: progressIds,
+      departures: state.invitation.departures || 0,
+      key: state.invitation.core.join(',') + '@' + state.invitation.offeredSeq,
       expectedNext: state.invitation.core[progressIds.length] || null
     };
   }
@@ -536,7 +547,8 @@
     state.invitation = {
       core: generated.core,
       offeredSeq: state.nextSeq - 1,
-      eligibleAtOffer: state.eligibleCount
+      eligibleAtOffer: state.eligibleCount,
+      departures: 0
     };
     state.invitationCount++;
     state.lastInvitationKey = generated.key;
@@ -655,6 +667,7 @@
   function recordWin(state, win, options) {
     options = options || {};
     var result = { event: null, completion: null, bankedIds: [] };
+    var opportunity = state.pendingChoice;
     state.pendingChoice = null;
     var stamp = win && typeof win.stamp === 'string' && win.stamp ? win.stamp : 'star';
     var eligible = !!(win && win.eligible) && stamp !== BONUS_STAMP;
@@ -670,7 +683,35 @@
       return result;
     }
     state.eligibleCount++;
+    /* Responsive invitation: a meaningful departure is an
+     * eligible chosen stamp different from the continuation
+     * that was genuinely on offer when the child chose (context
+     * captured in pendingChoice at selection). Matching resets
+     * the count; forced/ineligible/peeked wins never reach here
+     * and leave it unchanged. The earned stamp appends in
+     * chronological order either way — departure is exploration,
+     * never an error, and recovery stays possible. */
+    if (state.invitation && opportunity && opportunity.expectedNext &&
+        opportunity.invitationKey ===
+          state.invitation.core.join(',') + '@' + state.invitation.offeredSeq) {
+      if (stamp === opportunity.expectedNext) {
+        state.invitation.departures = 0;
+      } else {
+        state.invitation.departures = (state.invitation.departures || 0) + 1;
+      }
+    }
     if (!checkCompletion(state, options, result, true)) {
+      if (state.invitation && (state.invitation.departures || 0) >= 2) {
+        /* Two consecutive meaningful departures retire the
+         * generated examples into independent exploration: the
+         * earned sequence, collection controls and future slots
+         * stay; no stamp is auto-collected and the cooldown
+         * prevents an immediate replacement invitation. */
+        state.invitation = null;
+        state.cooldownUntilEligible = Math.max(state.cooldownUntilEligible,
+          state.eligibleCount + INVITATION_COOLDOWN);
+        result.invitationRetired = true;
+      }
       evaluate(state, options, result);
     }
     return result;
@@ -720,62 +761,65 @@
     var candidate = input.candidate || null;
     var invitation = input.invitation || null;
     var activeCount = input.activeCount || 0;
+    /* Three connected states of one activity — guided discovery
+     * (invitation), independent exploration (open-ended earned
+     * sequence with replenishing future slots), recognized
+     * discovery (exact core + structured completion slots) — plus
+     * paused variants where structure stays visible but nothing
+     * is actionable or promised. Future positions are always
+     * visible when pattern play is enabled: there is always
+     * somewhere for the next earned stamp to go. */
     var base = {
-      context: 'raw', choices: choices, expectedNext: null,
-      showFork: false, showBonusTarget: false, showEmptySlots: false,
+      context: 'exploration', state: 'exploration', choices: choices,
+      expectedNext: null, showFork: false, showBonusTarget: false,
+      showEmptySlots: true, slots: 2, slotsInactive: false,
       showExamples: false, groupCandidate: false,
       showEraser: false, eraserCue: false
     };
     if (input.completion) {
-      base.context = 'completion';
+      base.context = 'completion'; base.state = 'completion';
+      base.showEmptySlots = false; base.slots = 0;
       return base;
     }
     if (!input.enabled) {
       base.context = activeCount ? 'raw' : 'none';
+      base.state = 'off';
+      base.showEmptySlots = false; base.slots = 0;
       return base;
     }
-    if (input.forced) {
-      /* A pause, not a failure: earned progress stays visible
-       * (grouped if recognized), but no invitation, fork, empty
-       * continuation, bonus target or eraser is suggested. */
-      base.context = 'forced';
-      base.groupCandidate = !!candidate;
-      return base;
-    }
-    if (choices.length < 2) {
-      /* No meaningful choice freezes the attempt exactly like a
-       * forced step: no invitation, fork, prompt or eraser. */
-      base.context = 'no-choice';
-      base.groupCandidate = !!candidate;
-      return base;
-    }
-    base.showEraser = activeCount > 0;
+    var paused = !!input.forced || choices.length < 2;
     if (candidate) {
       base.groupCandidate = true;
-      base.expectedNext = candidate.expectedNext || null;
+      base.state = 'recognized';
+      base.slots = Math.max(0, 3 * candidate.p - candidate.span);
       if (candidate.span > candidate.matched) {
-        /* A mismatch is a valid choice, not an error: keep every
-         * earned symbol in order, group only the recognizable
-         * prefix, and show no completion prompt or fork that
-         * would imply a false repetition. The eraser is the
-         * quiet repair affordance. */
+        /* Mismatch/remainder: recognized prefix grouped, earned
+         * remainder in actual order, then open future slots. No
+         * completion prompt or fork implying false repetition. */
         base.context = 'mismatch';
-        base.eraserCue = true;
+        base.slots = 2;
+        base.slotsInactive = paused;
+        base.showEraser = !paused && activeCount > 0;
+        base.eraserCue = !paused;
         return base;
       }
-      if (candidate.expectedNext &&
+      base.expectedNext = candidate.expectedNext || null;
+      if (!paused && candidate.expectedNext &&
           choices.indexOf(candidate.expectedNext) !== -1) {
         base.context = 'recognized';
         base.showFork = true;
         base.showBonusTarget = true;
-        base.showEmptySlots = true;
+        base.showEraser = activeCount > 0;
         return base;
       }
-      /* The required symbol is not genuinely on offer: hide that
-       * continuation prompt, its fork and bonus target; keep the
-       * earned history and the real choices, with no error cue.
-       * Chosen wins still enter discovery. */
-      base.context = 'unavailable';
+      /* Paused or required symbol unavailable: structure and
+       * completion positions stay visible, inactive, with no
+       * fork, bonus promise or advertised continuation. */
+      base.context = paused ? (input.forced ? 'forced' : 'no-choice')
+        : 'unavailable';
+      base.expectedNext = null;
+      base.slotsInactive = true;
+      base.showEraser = !paused && activeCount > 0;
       return base;
     }
     if (invitation) {
@@ -784,22 +828,30 @@
       var attainable = remaining.every(function (stamp) {
         return choices.indexOf(stamp) !== -1;
       });
-      base.expectedNext = invitation.expectedNext || null;
-      if (attainable) {
+      base.state = 'guided';
+      base.showExamples = true;
+      base.slots = remaining.length;
+      if (!paused && attainable) {
         base.context = 'invitation';
+        base.expectedNext = invitation.expectedNext || null;
         base.showFork = true;
         base.showBonusTarget = true;
-        base.showEmptySlots = true;
-        base.showExamples = true;
+        base.showEraser = activeCount > 0;
         return base;
       }
-      /* An invitation whose remaining symbols cannot be earned is
-       * not shown at all — no impossible prompt. Raw history and
-       * the real choices remain. */
-      base.context = 'unavailable';
+      base.context = paused ? (input.forced ? 'forced' : 'no-choice')
+        : 'unavailable';
+      base.slotsInactive = true;
+      base.showEraser = !paused && activeCount > 0;
       return base;
     }
-    base.context = activeCount ? 'raw' : 'none';
+    /* Independent exploration: earned sequence (possibly empty)
+     * plus two replenishing trailing slots. Open-ended — the
+     * slots promise a place, never a bonus or a hidden answer. */
+    base.context = paused ? (input.forced ? 'forced' : 'no-choice')
+      : 'exploration';
+    base.slotsInactive = paused;
+    base.showEraser = !paused && activeCount > 0;
     return base;
   }
 
@@ -863,7 +915,9 @@
       stamp: choice.stamp,
       mode: choice.mode === 'super' ? 'super' : 'normal',
       a: choice.a, b: choice.b,
-      operation: choice.operation || null
+      operation: choice.operation || null,
+      expectedNext: choice.expectedNext || null,
+      invitationKey: choice.invitationKey || null
     } : null;
     return state.pendingChoice;
   }

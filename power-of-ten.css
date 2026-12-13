@@ -1016,3 +1016,56 @@ body.pattern-choices .choice-label { text-align: left; line-height: 1.08; }
   display: inline-flex; align-items: center; gap: 3px;
 }
 .victory-bars .lt-icon { width: 17px; height: 17px; }
+
+/* ---- Continuous discovery: exploration slots, paused structure,
+ * entry opportunity, in-problem pattern strip ---- */
+.pattern-exploration, .pattern-future {
+  display: inline-flex; flex-wrap: wrap; gap: 6px;
+  justify-content: center; align-items: center; max-width: 100%;
+}
+.pattern-empty {
+  outline: 2px dashed rgba(123, 47, 190, .65);
+  outline-offset: -2px; border-radius: 50%;
+  background: rgba(255, 255, 255, .55);
+}
+.pattern-empty.inactive {
+  outline-color: rgba(120, 110, 130, .45);
+  opacity: .55; filter: saturate(.4);
+}
+.pattern-strip {
+  max-width: 600px; margin: 6px auto 0; padding: 0 8px;
+  box-sizing: border-box;
+}
+.pattern-strip .victory-shelf { margin: 0 auto; }
+.pattern-strip .victory-collected,
+.pattern-strip .pattern-fork { display: none !important; }
+.pattern-strip .pattern-active { margin-top: 2px; }
+body.pattern-entry .quantities,
+body.pattern-entry #choice-row,
+body.pattern-entry .caption-bar { opacity: .35; pointer-events: none; }
+body.pattern-entry #celebrate-banner { margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .pattern-empty { outline-style: dashed; }
+}
+
+/* Banked credit vs pattern being built: one shelf, two regions.
+ * Collected/forced credit sits in its own tinted tray; a divider
+ * and spacing separate it from the building region below. */
+.shelf-banked {
+  background: rgba(20, 145, 155, .10);
+  border: 1px solid rgba(20, 145, 155, .25);
+  border-radius: 12px;
+  padding: 3px 6px;
+}
+.shelf-building {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 2px dashed rgba(185, 126, 6, .45);
+}
+.shelf-building:empty { display: none; }
+.pattern-strip .shelf-banked { display: none; }
+.pattern-strip .shelf-building {
+  margin-top: 0; padding-top: 0; border-top: 0;
+}
+
+.shelf-banked.empty { display: none; }

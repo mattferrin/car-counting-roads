@@ -53,7 +53,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   /* ---- motifs: consonant, resolved, 1-2.4s, beat-aligned ---- */
   for (const motif of Q.MOTIFS) {
     const dur = Q.motifDurationMs(motif);
-    assert(dur >= 1200 && dur <= 2400, motif.id + ' duration ' + dur);
+    assert(dur >= 2450 && dur <= 3050, motif.id + ' duration ' + dur);
     const events = Q.motifEvents(motif);
     assert(events.length >= 8, motif.id + ' is a phrase, not a blip');
     for (const ev of events) {
@@ -65,7 +65,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     }
     const cadence = events.filter(e => e.kind === 'cadence');
     assert(cadence.length >= 3, motif.id + ' resolves with a chord');
-    assert(Math.max(...events.map(e => e.atMs)) >= dur - motif.stepMs,
+    assert(Math.max(...events.map(e => e.atMs)) >= dur - 400,
       motif.id + ' landing at the end');
   }
   const personalities = new Set(Q.MOTIFS.map(m => m.personality));

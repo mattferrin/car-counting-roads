@@ -2499,6 +2499,7 @@
         ready: collectionReady, priority: priority, lifeGen: lifeGen,
         math: { a: solution.a, b: solution.b, op: '−',
           answer: answer },
+        achievement: win ? win.achievement : null,
         personality: powerQuiet ? 'triumphant' : undefined });
     }
     // The banner just pushed the content down — the answer caption may
@@ -3130,6 +3131,41 @@
     if (name) name.textContent = 'See the ' + T.things;
   }
 
+  /* Entry/resume pattern opportunity: fresh entry, quest
+   * navigation return, difficulty transition into pattern play,
+   * or resume after a completed problem. Restores the actionable
+   * building interface with genuine stamp choices; records and
+   * celebrates nothing. The board underneath is not a problem to
+   * preserve in these flows — choosing starts the exact planned
+   * first problem. */
+  var patternEntry = false;
+  function showPatternEntry() {
+    if (!powerTen || !powerTen.entryOpportunity()) return false;
+    patternEntry = true;
+    solved = true;
+    if (modePickerEl) modePickerEl.hidden = true;
+    document.body.classList.add('pattern-entry');
+    if (celebrateBanner) {
+      celebrateBanner.hidden = false;
+      celebrateBanner.classList.add('show');
+    }
+    cheerEl.hidden = false;
+    cheerEl.textContent = 'Build a pattern! Pick a mystery to earn its stamp.';
+    newMysteryBtn.hidden = false;
+    newMysteryBtn.disabled = false;
+    newMysteryBtn.classList.add('show');
+    if (superMysteryBtn && profile.mentalAnswer) {
+      superMysteryBtn.hidden = false;
+      superMysteryBtn.disabled = false;
+      superMysteryBtn.classList.add('show');
+    }
+    if (normalMysteryBtn) {
+      normalMysteryBtn.hidden = true;
+      normalMysteryBtn.disabled = true;
+    }
+    return true;
+  }
+
   function showModePicker() {
     if (!modePickerEl) return;
     // The picker is visible in the static HTML, so it is already the
@@ -3215,6 +3251,8 @@
       try { window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); }
       catch (e) { window.scrollTo(0, 0); }
     }
+    patternEntry = false;
+    document.body.classList.remove('pattern-entry');
     if (powerTen) powerTen.clear(a, b);
     $all('.difference-stage, .stars').forEach(function (node) { node.remove(); });
     leftSide.classList.remove('difference-found');
@@ -3416,7 +3454,10 @@
       b.setAttribute('aria-pressed', String(b.dataset.level === level));
     });
     store('level', level);
-    if (startNew && !animating) newRandomProblem(false);
+    if (startNew && !animating) {
+      newRandomProblem(false);
+      if (level !== 'easy') showPatternEntry();
+    }
   }
 
   /* ---------- boot ---------- */
@@ -3682,6 +3723,10 @@
     buildChoices();
     renderWho();
     var restoredPowerStage = history.state && history.state.powerStage;
+    var lastDone = powerTen && powerTen.lastCompleted();
+    var resumeCompleted = !!(specific && lastDone &&
+      lastDone.a === specific.a && lastDone.b === specific.b &&
+      !(powerTen.patternState() && powerTen.patternState().pendingChoice));
     if (specific && restoredPowerStage !== 'challenge') {
       newProblem(specific.a, specific.b, { powerFollowUp: restoredPowerStage === 'follow-up' });
     } else newRandomProblem(false);
@@ -3689,7 +3734,13 @@
     // First screen of the visit: pick how to play, before anything
     // is countable — the chest is the draw, and the choice is the
     // game. Once picked, the mode sticks for the visit.
-    showModePicker();
+    /* Fresh entry / navigation return (no problem in the URL)
+     * and completed-problem resume present the pattern building
+     * opportunity; an unfinished specific problem is preserved
+     * exactly, with pattern context in its strip. */
+    if ((!specific || resumeCompleted) && showPatternEntry()) {
+      /* entry choices replace the mode picker */
+    } else showModePicker();
 
     // Warm up the voice list (some browsers load it late).
     if ('speechSynthesis' in window) {

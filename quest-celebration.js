@@ -230,7 +230,19 @@
     motif.notes.forEach(function (n) { end = Math.max(end, n[1] + n[2]); });
     return end + 1; /* the landing chord gets its own beat */
   }
-  function motifDurationMs(motif) { return Math.round(motifBeats(motif) * motif.stepMs); }
+  /* Duration experiment: phrases land in the ~2.5-3s window so
+   * the math can be appreciated, by normalizing each motif's
+   * beat to its phrase length — coherent tempo, not a stretched
+   * tail or idle hold. Dance duration derives from the same
+   * value, so movement and music stay synchronized. */
+  function motifStepMs(motif) {
+    var index = MOTIFS.indexOf(motif);
+    var target = 2520 + (Math.max(0, index) % 5) * 110;
+    return target / motifBeats(motif);
+  }
+  function motifDurationMs(motif) {
+    return Math.round(motifBeats(motif) * motifStepMs(motif));
+  }
   /* When the last scheduled note (cadence tail included) has
    * actually finished ringing — the true end of the motif. */
   function motifEndMs(motif) {
@@ -247,11 +259,12 @@
    * so tests and offline renders hear exactly what the game
    * plays, aligned to the dance beats. */
   function motifEvents(motif) {
+    var step = motifStepMs(motif);
     var events = motif.notes.map(function (n) {
-      return { freq: degreeFreq(motif, n[0]), atMs: Math.round(n[1] * motif.stepMs),
-        durMs: Math.round(n[2] * motif.stepMs * 1.15), kind: 'note' };
+      return { freq: degreeFreq(motif, n[0]), atMs: Math.round(n[1] * step),
+        durMs: Math.round(n[2] * step * 1.15), kind: 'note' };
     });
-    var landAt = Math.round((motifBeats(motif) - 1) * motif.stepMs);
+    var landAt = Math.round((motifBeats(motif) - 1) * step);
     motif.cadence.forEach(function (d, i) {
       events.push({ freq: degreeFreq(motif, d), atMs: landAt + i * 45,
         durMs: 750, kind: 'cadence' });
@@ -731,6 +744,46 @@
         stage.appendChild(flake);
       }
     }
+    /* Achievement component: the actual earned stamp (truthful,
+     * never randomized) rides with the performance; on pattern
+     * completion the actual repeating units replay rhythmically
+     * across the stage. Presentation only — no ledger events. */
+    var achievement = opts.achievement || null;
+    if (achievement && achievement.stamp) {
+      var STAMP_ART = { star: 'victories/star', regroup: 'victories/regroup',
+        chest: 'victories/chest', hundred: 'victories/hundred',
+        power: 'victories/power', transfer: 'victories/transfer',
+        shell: 'victories/shell', pattern: 'victories/pattern' };
+      stage.dataset.achievementStamp = achievement.stamp;
+      if (achievement.completion && achievement.completion.core) {
+        stage.dataset.achievementCore =
+          achievement.completion.core.join(',');
+        var units = doc.createElement('span');
+        units.className = 'qc-achievement-units';
+        for (var u = 0; u < 3; u++) {
+          var unit = doc.createElement('span');
+          unit.className = 'qc-achievement-unit';
+          unit.style.animationDelay = (u * 0.45) + 's';
+          achievement.completion.core.forEach(function (stamp, i) {
+            var tok = doc.createElement('span');
+            tok.className = 'qc-achievement-token';
+            tok.dataset.stamp = stamp;
+            tok.style.animationDelay = (u * 0.45 + i * 0.12) + 's';
+            tok.innerHTML = propHtml(STAMP_ART[stamp] || STAMP_ART.star);
+            unit.appendChild(tok);
+          });
+          units.appendChild(unit);
+        }
+        stage.appendChild(units);
+      } else {
+        var carried = doc.createElement('span');
+        carried.className = 'qc-achievement-stamp';
+        carried.dataset.stamp = achievement.stamp;
+        carried.innerHTML = propHtml(
+          STAMP_ART[achievement.stamp] || STAMP_ART.star);
+        stage.appendChild(carried);
+      }
+    }
     stage.appendChild(prop);
     stage.appendChild(actorEl);
     return stage;
@@ -754,6 +807,7 @@
     var startTimer = null;
     var seasonalTimer = null;
     var seasonalDone = false;
+    var lastAchievement = null;
     var lifeGen = null;
 
     function stopSounding() {
@@ -1025,13 +1079,15 @@
         return null;
       }
       var theme = opts.theme === 'mermaids' ? 'mermaids' : 'cars';
+      lastAchievement = opts.achievement || null;
       var composition = selector.next(theme, { personality: opts.personality });
       current = composition;
       var accent = getSeasonalAccent();
       var still = !!(hooks.reducedMotion && hooks.reducedMotion());
       stage = buildStage(doc, composition, {
         still: still,
-        accentIcons: accent && accent.icons
+        accentIcons: accent && accent.icons,
+        achievement: opts.achievement || null
       });
       /* While pattern/fusion is the focal point, the stage does
        * not compete for space or attention; it appears when its
@@ -1112,7 +1168,7 @@
         personality: current.personality, durationMs: current.durationMs,
         combo: [actor.id, secondary.art, dance, current.motif].join('|') };
       selector.note(current);
-      var fresh = buildStage(doc, current, { still: true });
+      var fresh = buildStage(doc, current, { still: true, achievement: lastAchievement });
       fresh.classList.add('qc-playing');
       stage.parentNode.replaceChild(fresh, stage);
       stage = fresh;

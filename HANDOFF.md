@@ -320,3 +320,68 @@ choices into view even at 375x360, so the cue is a safety net).
 Not verified: Tesla/iOS/physical devices, literal listening,
 child comprehension — Ayan playtesting is the gate. Deployed to
 /test/ only; production/Ayan/Aliya pointers unchanged.
+
+## 2026-12-13 — Pattern Victories: continuous child-directed discovery (test only)
+
+Pattern building is now one continuous activity in three states —
+guided invitation, independent exploration, recognized discovery —
+derived by the single `derivePresentation` model. Future positions
+are always visible while pattern play is enabled: guided shows
+example units plus outlined continuation, exploration shows the
+earned sequence in actual order plus two replenishing trailing
+slots (promising a place, never a bonus or hidden answer), and
+recognized shows grouped repeating units plus structured completion
+slots. Paused states (forced Power/transfer, unfinished problem,
+unavailable expected stamp) keep the structure visible with
+inactive slots and no fork/bonus advertisement. During an
+unfinished problem the shelf rides in a compact pattern strip above
+the board (banked tray hidden there), so context persists without
+misleading actionability; the same shelf node moves back into the
+banner at completion — never cloned.
+
+Fresh entry (and quest-navigation return, completed-problem resume,
+and switching into a pattern-enabled difficulty) presents the
+pattern opportunity with genuine planned stamp choices and no
+manufactured victory or post-victory lifecycle; choosing a stamp
+starts its exact pre-drawn problem. Unfinished specific problems
+are preserved with their pending choice.
+
+Invitations are responsive: every eligible stamp appends
+chronologically; a first departure is preserved with the invitation
+retained for recovery (AB|AB|□□ → AC → ACA fresh matching
+continuation → ACAB pays once); two consecutive meaningful
+departures retire the examples into exploration with sequence,
+collection controls and future slots preserved and no immediate
+replacement invitation (existing cooldown). Departure accounting
+captures invitation identity + expected stamp at problem selection
+and persists it in the pending choice; forced/ineligible/peeked/
+unavailable outcomes never count. Matching resets the count.
+
+Collecting a middle stamp collapses the sequence with a restrained
+FLIP animation coordinated with the pickup-mitten transfer
+(ABCAB□□ → collect C → ABAB□□, recognition revealed); collection
+is available in guided, exploration and recognized states.
+
+Banked credit vs building: the shelf now has two regions — a
+tinted tray for collected denominations/stamps (including forced
+Power/transfer credit, which still counts and fuses visibly) above
+a dashed divider, and the pattern being built below it — so
+non-optional credit no longer reads as filling pattern slots.
+
+Celebrations reflect achievement: the win transaction passes an
+authoritative achievement context (earned stamp, completion core,
+before/after) into quest-celebration; ordinary wins carry the
+actual earned stamp in the randomized stage, completions replay
+the three actual repeating units rhythmically. Motif phrases are
+normalized to about 2.5–3.0s with dance and the guaranteed seasonal
+slot synchronized; fusion stages are not lengthened. Presentation
+only — no ledger events or duplicate transfers.
+
+Evidence: `continuous-discovery/` (390px screenshots + qa.log:
+entry both quests, invitation, departure, retirement, recognized,
+unfinished strip, banked/building separation, middle collect
+before/after, ordinary + completion celebration, long sequence,
+completed resume; no overflow). Not verified: Tesla/iOS/physical
+devices, literal listening, child comprehension — Ayan playtesting
+is the gate. Deployed to /test/ only; production/Ayan/Aliya
+pointers unchanged.

@@ -162,24 +162,29 @@ function assertInvariants(state, label) {
   const base = { enabled: true, forced: false, completion: false,
     candidate: null, invitation: null, activeCount: 0, choices: [A, B, C] };
   // No pattern, no invitation (incl. cooldown, zero active):
-  // no fork, no empty continuation, no bonus target.
+  // independent exploration — two replenishing future slots, no
+  // fork, no bonus target, no promised answer.
   let p = PV.derivePresentation(base);
-  assert.equal(p.context, 'none');
-  assert(!p.showFork && !p.showBonusTarget && !p.showEmptySlots,
-    'no decorative arrows with nothing underway');
+  assert.equal(p.context, 'exploration');
+  assert.equal(p.state, 'exploration');
+  assert(!p.showFork && !p.showBonusTarget && p.showEmptySlots && p.slots === 2,
+    'future positions always visible, nothing promised');
   p = PV.derivePresentation({ ...base, activeCount: 3 });
-  assert.equal(p.context, 'raw');
-  assert(!p.showFork && !p.groupCandidate, 'raw history, no invented grouping');
+  assert.equal(p.context, 'exploration');
+  assert(!p.showFork && !p.groupCandidate && p.slots === 2,
+    'earned history plus trailing slots, no invented grouping');
   // Generated invitation, attainable: examples + fork + bonus.
   p = PV.derivePresentation({ ...base, invitation: invitation([A, B], 0) });
   assert.equal(p.context, 'invitation');
   assert(p.showFork && p.showExamples && p.showBonusTarget && p.showEmptySlots);
-  // Invitation whose remaining symbol is unavailable: not shown.
+  // Invitation whose remaining symbol is unavailable: structure
+  // stays visible inactive; no fork/bonus/impossible promise.
   p = PV.derivePresentation({ ...base, choices: [B, C],
     invitation: invitation([A, B], 0) });
   assert.equal(p.context, 'unavailable');
-  assert(!p.showFork && !p.showExamples && !p.showBonusTarget,
-    'no impossible invitation prompt');
+  assert(!p.showFork && p.showExamples && !p.showBonusTarget &&
+    p.showEmptySlots && p.slotsInactive,
+    'paused structure visible, nothing advertised');
   // Recognized, expected attainable: fork to all genuine choices.
   p = PV.derivePresentation({ ...base, activeCount: 4,
     candidate: candidate(4, 4, A) });
@@ -190,24 +195,25 @@ function assertInvariants(state, label) {
   p = PV.derivePresentation({ ...base, activeCount: 4, choices: [B, C],
     candidate: candidate(4, 4, A) });
   assert.equal(p.context, 'unavailable');
-  assert(!p.showFork && !p.showBonusTarget && !p.showEmptySlots);
+  assert(!p.showFork && !p.showBonusTarget && p.showEmptySlots && p.slotsInactive);
   assert(p.groupCandidate, 'earned history stays grouped');
   // Mismatch: no completion prompt, no fork, eraser cue.
   p = PV.derivePresentation({ ...base, activeCount: 5,
     candidate: candidate(4, 5, null) });
   assert.equal(p.context, 'mismatch');
-  assert(!p.showFork && !p.showBonusTarget && !p.showEmptySlots);
+  assert(!p.showFork && !p.showBonusTarget && p.showEmptySlots && p.slots === 2);
   assert(p.showEraser && p.eraserCue, 'subtle repair affordance');
   // Forced (Power / transfer / no meaningful choice): pause.
   p = PV.derivePresentation({ ...base, forced: true, activeCount: 4,
     candidate: candidate(4, 4, A), invitation: invitation([A, B], 0) });
   assert.equal(p.context, 'forced');
-  assert(!p.showFork && !p.showExamples && !p.showEraser && !p.showBonusTarget);
+  assert(!p.showFork && !p.showEraser && !p.showBonusTarget &&
+    p.showEmptySlots && p.slotsInactive);
   assert(p.groupCandidate, 'earned progress preserved, compact');
   p = PV.derivePresentation({ ...base, choices: [A], activeCount: 4,
     candidate: candidate(4, 4, A) });
   assert.equal(p.context, 'no-choice');
-  assert(!p.showFork && !p.showBonusTarget && !p.showEraser,
+  assert(!p.showFork && !p.showBonusTarget && !p.showEraser && p.slotsInactive,
     'no-choice freezes with no eraser either');
   // Completion: structure + bonus, never branches.
   p = PV.derivePresentation({ ...base, completion: true, activeCount: 0,
@@ -737,7 +743,11 @@ function boot(quest, options) {
   const opts = options || {};
   const html = fs.readFileSync(quest + '-quest.html', 'utf8');
   const path = opts.path || '/test/';
-  const query = opts.query || '?theme=cars&powerReward=0';
+  /* Default boot is an unfinished specific problem (preserved);
+   * entry tests pass an explicit query without operands. */
+  const query = opts.query || (quest === 'addition'
+    ? '?theme=cars&powerReward=0&a=47&b=26&level=medium'
+    : '?theme=cars&powerReward=0&a=84&b=27&level=medium');
   const dom = new JSDOM(html, {
     url: 'https://example.org' + path + quest + '-quest.html' + query,
     runScripts: 'outside-only', pretendToBeVisual: true
@@ -864,8 +874,10 @@ function startSession(pattern, wins) {
         quest + ': star, regroup and chest choices all offered');
       assert(shelf(game).querySelector('.pattern-fork').hidden,
         quest + ': no fork with no pattern underway (cooldown)');
-      assert.equal(shelf(game).dataset.presentation, 'none',
-        quest + ': truthful empty presentation state');
+      assert.equal(shelf(game).dataset.presentation, 'exploration',
+        quest + ': exploration with future slots during cooldown');
+      assert.equal(shelf(game).querySelectorAll('.pattern-empty').length, 2,
+        quest + ': two replenishing future slots');
       assert(!shelf(game).querySelector('.pattern-bonus-target'),
         quest + ': no bonus target with nothing underway');
       const sequence = [B, A, B, A];
@@ -964,7 +976,7 @@ function startSession(pattern, wins) {
   // ordinary win and the frozen attempt resumes.
   {
     const game = boot('addition', {
-      query: '?theme=cars&powerReward=1',
+      query: '?theme=cars&powerReward=1&a=47&b=26&level=medium',
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
@@ -1066,7 +1078,7 @@ function startSession(pattern, wins) {
   }
   {
     const game = boot('addition', {
-      query: '?theme=cars&powerReward=1',
+      query: '?theme=cars&powerReward=1&a=47&b=26&level=medium',
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
@@ -1088,11 +1100,12 @@ function startSession(pattern, wins) {
     try {
       game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
-      assert.equal(shelf(game).dataset.presentation, 'raw');
+      assert.equal(shelf(game).dataset.presentation, 'exploration');
       assert(shelf(game).querySelector('.pattern-fork').hidden,
-        'raw history gets no decorative arrows');
+        'exploration gets no decorative arrows');
       assert(!shelf(game).querySelector('.pattern-bonus-target'));
-      assert(!shelf(game).querySelector('.pattern-empty'));
+      assert.equal(shelf(game).querySelectorAll('.pattern-empty').length, 2,
+        'trailing future slots after earned history');
       assert(!shelf(game).querySelector('.pattern-unit'),
         'no invented brackets around raw history');
       assert.equal(shelf(game).querySelectorAll('.pattern-token').length, 3);
@@ -1143,8 +1156,8 @@ function startSession(pattern, wins) {
       assert.equal(shelf(game).dataset.presentation, 'mismatch');
       assert(shelf(game).querySelector('.pattern-fork').hidden);
       assert(!shelf(game).querySelector('.pattern-bonus-target'));
-      assert(!shelf(game).querySelector('.pattern-empty'),
-        'no misleading completion prompt');
+      assert.equal(shelf(game).querySelectorAll('.pattern-empty').length, 2,
+        'generic future slots, no misleading completion prompt');
       const stamps = [...shelf(game).querySelectorAll('.pattern-token')]
         .map(el => el.dataset.stamp);
       assert.deepEqual(stamps, [A, B, A, B, B], 'actual order preserved');
@@ -1179,7 +1192,8 @@ function startSession(pattern, wins) {
         'unavailable expected stamp hides its prompt');
       assert(shelf(game).querySelector('.pattern-fork').hidden);
       assert(!shelf(game).querySelector('.pattern-bonus-target'));
-      assert(!shelf(game).querySelector('.pattern-empty'));
+      assert(shelf(game).querySelector('.pattern-empty.inactive'),
+        'paused completion slots visible but inactive');
       assert(choiceButton(game, A) && choiceButton(game, B),
         'real choices remain, equally offered');
       shelf(game).querySelector('.pattern-eraser').click();
@@ -1404,7 +1418,7 @@ function startSession(pattern, wins) {
     // Theme switch surface: mermaids theme keeps the same truthful
     // presentation state and fork.
     const game = boot('addition', {
-      query: '?theme=mermaids&powerReward=0',
+      query: '?theme=mermaids&powerReward=0&a=47&b=26&level=medium',
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
@@ -1627,6 +1641,89 @@ function startSession(pattern, wins) {
         shelf(game).querySelector('.victory-denom.denom-5'),
         'fusion settles after resize');
       assert.equal(shelf(game).dataset.total, '5');
+    } finally { game.close(); }
+  }
+
+  // ---- continuous discovery: departures, recovery, retirement ----
+  {
+    const A2 = 'star', B2 = 'regroup', C2 = 'chest';
+    function invited() {
+      const st = PV.createState();
+      st.invitation = { core: [A2, B2], offeredSeq: 0, eligibleAtOffer: 0, departures: 0 };
+      st.cooldownUntilEligible = 0;
+      return st;
+    }
+    function chosen(st, stamp, expected) {
+      PV.setPendingChoice(st, { stamp, mode: stamp === C2 ? 'super' : 'normal',
+        a: 1, b: 2, operation: 'addition',
+        expectedNext: expected || null,
+        invitationKey: st.invitation
+          ? st.invitation.core.join(',') + '@' + st.invitation.offeredSeq : null });
+      return PV.recordWin(st, { stamp, eligible: true },
+        { alphabet: [A2, B2, C2] });
+    }
+    // ACAB: departure preserved, fresh matching continuation pays once.
+    let st = invited();
+    chosen(st, A2, A2);
+    let r = chosen(st, C2, B2);
+    assert.equal(st.invitation.departures, 1, 'first departure counted, invitation retained');
+    assert.deepEqual(PV.activeEvents(st).map(e => e.stamp), [A2, C2],
+      'departure appends chronologically');
+    chosen(st, A2, A2);
+    assert.equal(st.invitation.departures, 0, 'matching resets departure count');
+    r = chosen(st, B2, B2);
+    assert(r.completion && r.completion.kind === 'invitation',
+      'ACAB exact eligible continuation earns invitation bonus');
+    assert.equal(PV.totals(st).bonuses, 1, 'exactly one bonus');
+    // ACC: two consecutive departures retire into exploration.
+    st = invited();
+    chosen(st, A2, A2); chosen(st, C2, B2);
+    r = chosen(st, C2, A2);
+    assert(r.invitationRetired, 'second consecutive departure retires examples');
+    assert.equal(st.invitation, null);
+    assert.deepEqual(PV.activeEvents(st).map(e => e.stamp), [A2, C2, C2],
+      'sequence preserved after retirement, nothing auto-collected');
+    assert(st.cooldownUntilEligible > st.eligibleCount,
+      'no immediate replacement invitation');
+    // Forced/ineligible win is not a departure.
+    st = invited();
+    chosen(st, A2, A2);
+    PV.recordWin(st, { stamp: B2, eligible: false }, { alphabet: [A2, B2, C2] });
+    assert.equal(st.invitation.departures, 0, 'forced win leaves departure count unchanged');
+    assert.deepEqual(PV.activeEvents(st).map(e => e.stamp), [A2],
+      'forced stamp banked, pattern frozen');
+    // Middle collection collapse reveals recognition: ABCAB -> ABAB.
+    st = PV.createState(); st.cooldownUntilEligible = 999;
+    [A2, B2, C2, A2, B2].forEach(stamp =>
+      PV.recordWin(st, { stamp, eligible: true }, {}));
+    const middle = PV.activeEvents(st)[2];
+    PV.erase(st, middle.id, {});
+    assert.deepEqual(PV.activeEvents(st).map(e => e.stamp), [A2, B2, A2, B2],
+      'middle collection collapses sequence with no hole');
+    assert(PV.candidateInfo(st), 'collapse reveals AB|AB recognition');
+  }
+  // ---- entry/resume + banked/building separation in real UI ----
+  for (const quest of ['addition', 'cancellation']) {
+    const game = boot(quest, {
+      query: '?theme=cars&powerReward=0&level=medium',
+      session: startSession(patternSeed([], { cooldown: 0 }), 0)
+    });
+    try {
+      assert(game.d.body.classList.contains('pattern-entry'),
+        quest + ': fresh entry presents pattern opportunity');
+      assert(!game.d.querySelector('#celebrate-banner').hidden,
+        quest + ': entry banner visible');
+      assert(choiceButton(game, A) && choiceButton(game, B) && choiceButton(game, C),
+        quest + ': genuine stamp choices at entry');
+      assert(shelf(game).querySelector('.shelf-banked .victory-collected'),
+        quest + ': banked credit region separate');
+      assert(shelf(game).querySelector('.shelf-building .pattern-building'),
+        quest + ': building region separate from banked credit');
+      assert.equal(shelf(game).dataset.total, '0',
+        quest + ': entry manufactures no victory');
+      await chooseAndSolve(game, A);
+      assert.equal(shelf(game).dataset.active, '1',
+        quest + ': first chosen stamp lands in building sequence');
     } finally { game.close(); }
   }
 
