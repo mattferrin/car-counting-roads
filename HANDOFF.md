@@ -250,3 +250,21 @@ plus preview grid, offline WAV renders of all motifs and the
 seasonal sequence. Not verified: literal listening, Tesla/iOS
 devices, child comprehension. Deployed to /test/ only;
 production/Ayan/Aliya pointers unchanged.
+
+## Christmas variety (2026-12-13, test only)
+
+Matt asked for the greatest amount of different Christmas pictures
+falling instead of the alternating snowflake/tree pair. Every
+falling/riding pool now draws from all eleven supplied Christmas
+assets (bell, candy, cookie, elf, present, reindeer, santa,
+sleigh, snowflake, snowman, tree) in shuffled bags — the whole
+set shows before any icon repeats, never back-to-back: ambient
+fall (14 narrow / 18 wide, slightly larger), quest seasonal-accent
+stage particles (eight different per celebration, shuffled),
+move-burst riders (rotate across bursts via a persistent queue),
+and solve snowfall (shuffled per burst). Vocabulary rule,
+reduced-motion silence, fusion-focus dimming and the guaranteed
+seasonal-music slot unchanged. Validation: full suite per
+AGENTS.md, headless Chromium at 390px (ambient 14 flakes / 11
+distinct, accent 8/8 distinct, no overflow). Deployed to /test/
+only; production/Ayan/Aliya pointers unchanged.

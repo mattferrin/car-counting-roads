@@ -31,7 +31,9 @@ page load; `HolidayFX.init('christmas')` turns it back on.)
 
 ## What Christmas does, and where the eye goes
 
-- **Everywhere (ambient):** slow snowfall + a twinkle-light garland
+- **Everywhere (ambient):** slow falling Christmas icons — all
+  eleven from the list below, shuffled so the whole set is in the
+  air at once (14 on a narrow phone, 18 wider) — + a twinkle-light garland
   along the top edge. Both are `pointer-events: none`, so they can
   never block a tap. During play the snow falls *behind* the panels
   and the equation bar — visible around the edges and between the
@@ -42,8 +44,11 @@ page load; `HolidayFX.init('christmas')` turns it back on.)
   twinkling Christmas light at its top edge, in the garland's
   colours, lit only while it is the kids' turn. The button they tap
   flashes its light. The "?" keeps a dashed gold outline — the goal.
-- **Every move (Quests):** two extra flakes (❄️/🎄) ride the game's
-  own arrival burst, flying the same direction.
+- **Every move (Quests):** two extra Christmas icons ride the game's
+  own arrival burst, flying the same direction, rotating through
+  all eleven across bursts instead of the same pair every time.
+  The quest seasonal-accent stage particles likewise show eight
+  different icons per celebration, shuffled.
 - **A row collides or a ten regroups (Quests):** the game's double
   burst becomes a Christmas explosion — extra 🎄🎅⛄🦌🎁🛷🧝🔔🍬🍪
   flakes at the burst point, a snowfall, and a two-note bell chime
@@ -108,9 +113,11 @@ the holiday layer wired in and pass.
 1. In `holiday-effects.js`, add one pack to `PACKS`:
    ```js
    valentines: {
-     snowChar: '\u2764',                 // ambient falling character
-     moveChars: ['\u2764\uFE0F', '\u2728'],
-     solveChars: ['\u2764\uFE0F', '\uD83C\uDF39', '\u2B50', '\u2728'],
+     snowIcon: 'holidays/valentines/heart',  // fallback single icon
+     ambientIcons: [ /* full falling set, Little Treasures names */ ],
+     accentIcons: [ /* quest seasonal stage particles */ ],
+     moveIcons: [ /* burst riders, rotated across bursts */ ],
+     solveIcons: [ /* solve snowfall */ ],
      jingle: [ /* notes in Hz, 0 = rest */ ],
      jingleStep: 0.16
    }

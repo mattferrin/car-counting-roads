@@ -37,27 +37,32 @@
 
   var ACTIVE_HOLIDAY = 'christmas';
 
+  /* Matt's full Christmas list, as supplied local SVG assets.
+   * EVERY falling/riding pool draws from all eleven — ambient
+   * snowfall, quest seasonal accent, move-burst riders and the
+   * solve snowfall alike — shuffled in bags so the whole set
+   * shows before any icon repeats. No generic stars or sparkles
+   * anywhere in this layer: a five-pointed yellow star could
+   * just be a star to a kid. The candy and cookie assets are
+   * real artwork now, not emoji stand-ins. Christmas lights
+   * are CSS dots, not emoji. */
+  var CHRISTMAS_ICONS = ['holidays/christmas/snowflake',
+    'holidays/christmas/tree', 'holidays/christmas/santa',
+    'holidays/christmas/snowman', 'holidays/christmas/reindeer',
+    'holidays/christmas/present', 'holidays/christmas/sleigh',
+    'holidays/christmas/elf', 'holidays/christmas/bell',
+    'holidays/christmas/candy', 'holidays/christmas/cookie'];
+
   var PACKS = {
     christmas: {
-      /* Falling snow: the supplied snowflake asset. */
+      /* Fallback single icon; the ambient layer uses the full set. */
       snowIcon: 'holidays/christmas/snowflake',
-      accentIcons: ['holidays/christmas/snowflake',
-        'holidays/christmas/tree'],
+      ambientIcons: CHRISTMAS_ICONS.slice(),
+      accentIcons: CHRISTMAS_ICONS.slice(),
       /* Extra Christmas art riding on each existing move burst. */
-      moveIcons: ['holidays/christmas/snowflake',
-        'holidays/christmas/tree'],
-      /* Solve / regroup / round-number snowfall — Matt's Christmas
-       * list only, as supplied local SVG assets. No generic stars
-       * or sparkles anywhere in this layer: a five-pointed yellow
-       * star could just be a star to a kid. The candy and cookie
-       * assets are real artwork now, not emoji stand-ins.
-       * Christmas lights are CSS dots, not emoji. */
-      solveIcons: ['holidays/christmas/snowflake',
-        'holidays/christmas/tree', 'holidays/christmas/santa',
-        'holidays/christmas/snowman', 'holidays/christmas/reindeer',
-        'holidays/christmas/present', 'holidays/christmas/sleigh',
-        'holidays/christmas/elf', 'holidays/christmas/bell',
-        'holidays/christmas/candy', 'holidays/christmas/cookie'],
+      moveIcons: CHRISTMAS_ICONS.slice(),
+      /* Solve / regroup / round-number snowfall. */
+      solveIcons: CHRISTMAS_ICONS.slice(),
       /* Jingle Bells opening: E E E, E E E, E G C D E. 0 is a rest. */
       jingle: [659, 659, 659, 0, 659, 659, 659, 0, 659, 784, 523, 587, 659],
       jingleStep: 0.16,
@@ -112,18 +117,52 @@
     }
   }
 
+  /* Shuffled-bag drawing: every icon in the pool appears once
+   * (in random order) before any repeats, and a fresh bag never
+   * starts with the icon the last bag ended on — so variety is
+   * maximal and no icon ever doubles up back-to-back. */
+  function shuffled(list) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function drawFromBag(queue, list, count) {
+    var out = [];
+    while (out.length < count) {
+      if (!queue.length) {
+        var bag = shuffled(list);
+        if (out.length && bag.length > 1 && bag[0] === out[out.length - 1]) {
+          var t = bag[0]; bag[0] = bag[1]; bag[1] = t;
+        }
+        for (var i = 0; i < bag.length; i++) queue.push(bag[i]);
+      }
+      out.push(queue.shift());
+    }
+    return out;
+  }
+  /* Persistent queues so rotation continues across bursts
+   * instead of restarting from the same pair every time. */
+  var moveQueue = [];
+  var solveQueue = [];
+
   /* ---------- ambient: snowfall + twinkle lights ---------- */
 
   function buildAmbient(pack) {
     if (reducedMotion) return;
     var snow = el('div', 'holiday-snow');
     snow.setAttribute('aria-hidden', 'true');
-    var count = (typeof window.innerWidth === 'number' && window.innerWidth < 400) ? 10 : 14;
+    /* Enough flakes that even a narrow phone shows all eleven
+     * icons falling at once (14 narrow / 18 wide). */
+    var count = (typeof window.innerWidth === 'number' && window.innerWidth < 400) ? 14 : 18;
+    var icons = drawFromBag([], pack.ambientIcons || [pack.snowIcon], count);
     for (var i = 0; i < count; i++) {
-      var f = iconEl('holiday-flake', pack.snowIcon);
+      var f = iconEl('holiday-flake', icons[i]);
       f.style.left = (Math.random() * 100).toFixed(1) + '%';
-      f.style.fontSize = (10 + Math.random() * 8).toFixed(0) + 'px';
-      f.style.opacity = (0.45 + Math.random() * 0.45).toFixed(2);
+      f.style.fontSize = (15 + Math.random() * 9).toFixed(0) + 'px';
+      f.style.opacity = (0.55 + Math.random() * 0.4).toFixed(2);
       f.style.setProperty('--fall', (9 + Math.random() * 7).toFixed(1) + 's');
       f.style.setProperty('--delay', (-Math.random() * 14).toFixed(1) + 's');
       f.style.setProperty('--sway', ((Math.random() * 70) - 35).toFixed(0) + 'px');
@@ -143,8 +182,9 @@
     if (!activePack || reducedMotion) return;
     var host = el('div', 'holiday-stars');
     host.setAttribute('aria-hidden', 'true');
+    var icons = drawFromBag(solveQueue, chars, count);
     for (var i = 0; i < count; i++) {
-      var s = iconEl(null, chars[i % chars.length]);
+      var s = iconEl(null, icons[i]);
       s.style.left = (4 + Math.random() * 92).toFixed(1) + 'vw';
       s.style.top = (-4 - Math.random() * 10).toFixed(1) + 'vh';
       s.style.fontSize = (18 + Math.random() * 10).toFixed(0) + 'px';
@@ -226,8 +266,8 @@
     if (activePack && isQuestPage()) {
       /* The full holiday music, guaranteed its own sequenced
        * slot after the victory motif — on Christmas Day and
-       * every day the pack is active. Stage particles stay
-       * subtle: snowflake and tree only. */
+       * every day the pack is active. Stage particles draw
+       * from the full eleven-icon set, shuffled per stage. */
       QuestCelebration.setSeasonalAccent({
         name: activeHoliday,
         icons: activePack.accentIcons || [activePack.snowIcon],
@@ -301,8 +341,12 @@
     if (!activePack || reducedMotion || !host || !origin) return;
     var n = count || 2;
     var list = chars || activePack.moveIcons;
+    /* Riders rotate through the full set across bursts (the
+     * queue persists), never the same pair every time. */
+    var queue = (list === activePack.solveIcons) ? solveQueue : moveQueue;
+    var icons = drawFromBag(queue, list, n);
     for (var i = 0; i < n; i++) {
-      var s = iconEl('holiday-burst', list[i % list.length]);
+      var s = iconEl('holiday-burst', icons[i]);
       s.style.left = origin.style.left || '0px';
       s.style.top = origin.style.top || '0px';
       var dx = origin.style.getPropertyValue('--dx');
@@ -320,7 +364,7 @@
    * means a whole row collided (subtraction) or a ten regrouped
    * (addition) — the maths at its biggest. Extra Christmas flakes at
    * the burst point, a snowfall, and a two-note bell. Single bursts
-   * stay small: they only get the two-flake sparkle above. */
+   * stay small: they only get the two riders above. */
   function onExplosion(host, origin) {
     if (!activePack || reducedMotion) return;
     onMoveBurst(host, origin, 6, activePack.solveIcons);
@@ -439,6 +483,8 @@
     if (document.body) delete document.body.dataset.holiday;
     activePack = null;
     activeHoliday = null;
+    moveQueue = [];
+    solveQueue = [];
     registerSeasonalAccent();
     if (!holiday || !PACKS[holiday]) return false; /* off, or unknown: do nothing */
     activeHoliday = holiday;

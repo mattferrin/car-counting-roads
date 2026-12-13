@@ -81,12 +81,12 @@
 .qc-accent-flake {
   position: absolute;
   top: -14px;
-  width: 16px;
-  height: 16px;
+  width: 21px;
+  height: 21px;
   opacity: 0;
   z-index: 2;
 }
-.qc-accent-flake .lt-icon { width: 16px; height: 16px; display: block; }
+.qc-accent-flake .lt-icon { width: 21px; height: 21px; display: block; }
 
 /* Paused until the performance beat; still = final pose. */
 .qc-stage .qc-actor-inner,

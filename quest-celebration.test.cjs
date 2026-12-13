@@ -305,6 +305,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert(read('holiday-effects.js').includes("name: activeHoliday"),
     'seasonal slot is holiday-generic for future packs');
 
+  /* Seasonal accent: eight different icons ride one stage,
+   * shuffled per celebration — never an alternating pair. */
+  {
+    const dom = new JSDOM('<!doctype html><body></body>',
+      { runScripts: 'outside-only' });
+    dom.window.eval(read('little-treasures.js'));
+    dom.window.eval(read('quest-celebration.js'));
+    const christmas = ['snowflake', 'tree', 'santa', 'snowman',
+      'reindeer', 'present', 'sleigh', 'elf', 'bell', 'candy', 'cookie']
+      .map(n => 'holidays/christmas/' + n);
+    const stage = dom.window.QuestCelebration.buildStage(
+      dom.window.document, combos[0],
+      { accentIcons: christmas });
+    const flakes = [...stage.querySelectorAll('.qc-accent-flake')];
+    assert.equal(flakes.length, 8, 'eight seasonal accent particles');
+    const icons = flakes.map(f => {
+      const use = f.querySelector('use');
+      return use ? use.getAttribute('href') : f.innerHTML;
+    });
+    assert.equal(new Set(icons).size, 8,
+      'all eight accent icons are different in one celebration');
+    dom.window.close();
+  }
+
   /* ---- wiring: both quests share the module and lifecycle ---- */
   for (const game of ['addition', 'cancellation']) {
     const html = read(game + '-quest.html');

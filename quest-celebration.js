@@ -606,12 +606,19 @@
     /* Seasonal particles ride inside the stage, in time with
      * the performance, instead of a separate snowfall. */
     if (opts.accentIcons && opts.accentIcons.length && !opts.still) {
+      /* Shuffled per celebration: eight different seasonal
+       * icons ride the stage, never an alternating pair. */
+      var accentPool = opts.accentIcons.slice();
+      for (var k = accentPool.length - 1; k > 0; k--) {
+        var j = Math.floor(Math.random() * (k + 1));
+        var tmp = accentPool[k]; accentPool[k] = accentPool[j]; accentPool[j] = tmp;
+      }
       for (var i = 0; i < 8; i++) {
         var flake = doc.createElement('span');
         flake.className = 'qc-accent-flake';
         flake.style.left = (6 + i * 12) + '%';
         flake.style.animationDelay = (i * 0.14) + 's';
-        flake.innerHTML = propHtml(opts.accentIcons[i % opts.accentIcons.length]);
+        flake.innerHTML = propHtml(accentPool[i % accentPool.length]);
         stage.appendChild(flake);
       }
     }

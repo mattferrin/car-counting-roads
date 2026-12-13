@@ -54,7 +54,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const { d } = boot(false);
     assert.equal(d.body.dataset.holiday, 'christmas', 'switch defaults to christmas');
     assert.ok(d.querySelector('.holiday-snow'), 'snow container exists');
-    assert.ok(d.querySelectorAll('.holiday-flake').length >= 10, 'a dozenish flakes fall');
+    assert.ok(d.querySelectorAll('.holiday-flake').length >= 14, 'enough flakes for the full set');
+    const ambientIcons = new Set([...d.querySelectorAll('.holiday-flake use')]
+      .map(u => u.getAttribute('href')));
+    assert.equal(ambientIcons.size, 11,
+      'all eleven Christmas icons fall at once, not an alternating pair');
     assert.equal(d.querySelectorAll('.holiday-light').length, 16, 'a string of lights');
   }
 
@@ -159,6 +163,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert.ok(all.length > 0, 'the pack has particles');
     all.forEach(c => assert.ok(approved.indexOf(c) !== -1, c + ' is on the Christmas list'));
     banned.forEach(c => assert.ok(all.indexOf(c) === -1, 'no generic star/sparkle in the holiday layer'));
+    /* Maximum variety: every falling/riding pool is the full
+     * eleven-icon set — ambient, accent, move and solve alike. */
+    for (const pool of ['ambientIcons', 'accentIcons', 'moveIcons', 'solveIcons']) {
+      assert.deepEqual([...pack[pool]].sort(), [...approved].sort(),
+        pool + ' is the full eleven-icon Christmas set');
+    }
   }
 
   /* 10. Christmas explosion: one burst batch sparkles; a second batch
@@ -311,5 +321,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert.ok(topper.classList.contains('parked'), 'parked on the canonical page too');
   }
 
-  console.log('16 holiday-effects cases passed: switch, reduced motion, solve, move-burst, round-number, off-inert, vocabulary, explosion, tree-topper anchor, orbit-then-park, pop-in survival, banner-shift survival, continuous orbit, canonical page.');
+  /* 17. Burst riders rotate through all eleven across bursts:
+   * six separate-host bursts draw twelve riders from the
+   * shuffled bag, so the first eleven are all different —
+   * never the same snowflake+tree pair every time. Separate
+   * hosts keep the double-burst explosion out of this case. */
+  {
+    const { d } = boot(false);
+    const riders = [];
+    for (let b = 0; b < 6; b++) {
+      const host = d.createElement('div');
+      d.body.appendChild(host);
+      const burst = d.createElement('span');
+      burst.className = 'arrival-burst';
+      burst.style.left = '40px'; burst.style.top = '30px';
+      host.appendChild(burst);
+      await tick();
+      host.querySelectorAll('.holiday-burst use')
+        .forEach(u => riders.push(u.getAttribute('href')));
+    }
+    assert.equal(riders.length, 12, 'two riders per burst');
+    assert.equal(new Set(riders.slice(0, 11)).size, 11,
+      'first eleven riders are all different icons');
+    assert.notEqual(riders[11], riders[10], 'no back-to-back repeat across the bag boundary');
+  }
+
+  console.log('17 holiday-effects cases passed: switch, reduced motion, solve, move-burst, round-number, off-inert, vocabulary, explosion, tree-topper anchor, orbit-then-park, pop-in survival, banner-shift survival, continuous orbit, canonical page, full-set variety.');
 })().catch(e => { console.error(e); process.exit(1); });
