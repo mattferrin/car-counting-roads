@@ -117,8 +117,12 @@
     (rail || row).after(panel);
 
     /* Choreography overlay: actual connecting lines and group
-     * outlines, drawn in viewport coordinates above the board.
-     * Pointer-events none; recomputed on resize/scroll. */
+     * outlines, drawn in DOCUMENT coordinates above the board.
+     * The overlay is absolutely positioned at the document origin,
+     * so scrolling carries lines and boxes with the cars/tiles
+     * they annotate — no scroll handler, no lag, no misalignment
+     * in either direction. Pointer-events none; recomputed only
+     * on resize (layout change), never on scroll. */
     var overlay = doc.createElement('div');
     overlay.className = 'power-ten-overlay';
     overlay.setAttribute('aria-hidden', 'true');
@@ -162,6 +166,7 @@
     var exitButton = panel.querySelector('[data-power-exit]');
     var token = 0;
     var lineSpecs = [];
+    var boxSpecs = [];
     var followTimer = null;
 
     var COLORS = { base: '#1668d6', operand: '#b36608', gold: '#925006', purple: '#6633a1', green: '#17864e', tan: '#b36608' };
@@ -238,6 +243,24 @@
     };
 
     /* ---- geometry: lines and group boxes ---- */
+    /* All geometry is in document coordinates: viewport rects plus
+     * the current scroll offset, captured once at draw time. The
+     * absolutely-positioned overlay then scrolls with the page. */
+    function docRect(r) {
+      var sx = root.scrollX || 0, sy = root.scrollY || 0;
+      return { left: r.left + sx, top: r.top + sy, right: r.right + sx,
+        bottom: r.bottom + sy, width: r.width, height: r.height };
+    }
+    function sizeOverlay() {
+      var de = doc.documentElement;
+      var w = de.clientWidth || root.innerWidth || 0;
+      overlay.style.height = '0px';
+      var h = Math.max(de.scrollHeight || 0, doc.body ? doc.body.scrollHeight : 0);
+      overlay.style.width = w + 'px';
+      overlay.style.height = h + 'px';
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      return { width: w, height: h };
+    }
     function rectOf(target) {
       if (target && target.rect) return target.rect;
       var els = Array.isArray(target) ? target.filter(Boolean) : (target ? [target] : []);
@@ -249,7 +272,7 @@
       var rects = els.map(function (el) {
           var visual = el.classList && el.classList.contains('obj') && el.firstElementChild
             ? el.firstElementChild : el;
-          return visual.getBoundingClientRect();
+          return docRect(visual.getBoundingClientRect());
         })
         .filter(function (r) { return r.width || r.height; });
       if (!rects.length) return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
@@ -268,7 +291,7 @@
         var range = doc.createRange();
         range.selectNodeContents(el);
         var r = range.getBoundingClientRect();
-        if (r.width || r.height) return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+        if (r.width || r.height) return docRect(r);
       } catch (e) {}
       return rectOf(el);
     }
@@ -287,8 +310,8 @@
      *  group-to-tile  car group -> panel tile, via margin + approach
      *  group-to-group facing edges (separation / transfer trail) */
     function routePoints(spec, lane) {
-      var panelR = panel.getBoundingClientRect();
-      var vw = root.innerWidth || panelR.right + 12;
+      var panelR = docRect(panel.getBoundingClientRect());
+      var vw = doc.documentElement.clientWidth || root.innerWidth || panelR.right + 12;
       var marginL = 6 + lane * 7, marginR = vw - 6 - lane * 7;
       if (spec.kind === 'eq-to-group') {
         var eq = textRect(spec.from), grp = expand(rectOf(spec.to), 6);
@@ -317,7 +340,7 @@
         var pts = [[startX, g.bottom + 2], [startX, gapY], [chanX, gapY]];
         var tcx = tile.left + tile.width / 2, tcy = tile.top + tile.height / 2;
         if (spec.approach === 'top') {
-          var capR = caption.getBoundingClientRect();
+          var capR = docRect(caption.getBoundingClientRect());
           var appY = Math.max(capR.bottom + 4, tile.top - 16) + lane * 6;
           pts.push([chanX, appY], [tcx, appY], [tcx, tile.top - 3]);
         } else if (spec.approach === 'side') {
@@ -346,7 +369,7 @@
     function drawLines(specs) {
       lineSpecs = specs || [];
       while (svg.firstChild) svg.removeChild(svg.firstChild);
-      svg.setAttribute('viewBox', '0 0 ' + root.innerWidth + ' ' + root.innerHeight);
+      sizeOverlay();
       var lanes = {};
       lineSpecs.forEach(function (spec) {
         var laneKey = spec.kind || 'group-to-group';
@@ -382,11 +405,15 @@
       box.style.width = (r.width + 10) + 'px';
       box.style.height = (r.height + 10) + 'px';
       box.style.borderColor = color;
+      sizeOverlay();
       overlay.appendChild(box);
+      boxSpecs.push({ target: target, el: box });
       return box;
     }
     function clearArt() {
       lineSpecs = [];
+      boxSpecs = [];
+      overlay.style.height = '0px';
       while (svg.firstChild) svg.removeChild(svg.firstChild);
       overlay.querySelectorAll('.power-ten-groupbox, .power-ten-flight-num').forEach(function (n) { n.remove(); });
       doc.querySelectorAll('.power-ten-separated, .power-ten-related').forEach(function (n) {
@@ -404,11 +431,25 @@
       redrawQueued = true;
       root.requestAnimationFrame(function () {
         redrawQueued = false;
-        if (challenge && lineSpecs.length) drawLines(lineSpecs);
+        if (!challenge) return;
+        /* Layout changed (rotation, iOS toolbar): reposition the
+         * boxes as well as the lines against the new layout.
+         * Scrolling needs no redraw — document coordinates move
+         * with the page. */
+        boxSpecs.forEach(function (spec) {
+          var r = rectOf(spec.target);
+          if (!r) return;
+          spec.el.style.left = (r.left - 5) + 'px';
+          spec.el.style.top = (r.top - 5) + 'px';
+          spec.el.style.width = (r.width + 10) + 'px';
+          spec.el.style.height = (r.height + 10) + 'px';
+        });
+        if (lineSpecs.length) drawLines(lineSpecs);
+        else sizeOverlay();
       });
     }
     root.addEventListener('resize', redraw);
-    root.addEventListener('scroll', redraw, { passive: true });
+    if (root.visualViewport) root.visualViewport.addEventListener('resize', redraw);
 
     function anchors() {
       if (hooks.anchors) return hooks.anchors(challenge);
@@ -551,7 +592,7 @@
             (kids.length ? Array.from(kids) : [wrap]).forEach(function (k) {
               var visual = k.classList && k.classList.contains('obj') && k.firstElementChild
                 ? k.firstElementChild : k;
-              var r = visual.getBoundingClientRect();
+              var r = docRect(visual.getBoundingClientRect());
               if (r.width || r.height) rects.push(r);
             });
           });
@@ -740,8 +781,8 @@
     }
 
     async function flyResultToEquation(A, t) {
-      var from = result.getBoundingClientRect();
-      var to = A.eqResult ? A.eqResult.getBoundingClientRect() : null;
+      var from = docRect(result.getBoundingClientRect());
+      var to = A.eqResult ? docRect(A.eqResult.getBoundingClientRect()) : null;
       if (!to || (!from.width && !to.width) || reduced()) { await wait(500); return; }
       var num = doc.createElement('span');
       num.className = 'power-ten-flight-num';
@@ -750,6 +791,7 @@
       num.style.top = from.top + 'px';
       num.style.width = Math.max(from.width, 36) + 'px';
       num.style.height = Math.max(from.height, 36) + 'px';
+      sizeOverlay();
       overlay.appendChild(num);
       var dx = (to.left + to.width / 2) - (from.left + from.width / 2);
       var dy = (to.top + to.height / 2) - (from.top + from.height / 2);
@@ -844,7 +886,7 @@
       if (invitation.showModal) invitation.showModal();
       else invitation.setAttribute('open', '');
       hooks.reward();
-      play.focus();
+      play.focus({ preventScroll: true });
     }
 
     return {

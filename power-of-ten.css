@@ -276,12 +276,19 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
 .power-ten[data-disclose="bridge"] .power-ten-lesson { grid-template-columns: minmax(180px, 300px); justify-content: center; }
 .power-ten-complete { background: #eefaf0; border-color: #8ecba2; }
 body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
+/* Document-coordinate overlay: absolutely positioned at the
+ * document origin and sized to the document by JS, so lines and
+ * group boxes scroll with the cars/tiles they annotate. Fixed
+ * positioning here was the scroll-misalignment bug. */
 .power-ten-overlay {
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
   z-index: 90;
   pointer-events: none;
-  overflow: hidden;
+  overflow: visible;
 }
 .power-ten-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .power-ten-line {
@@ -297,7 +304,7 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
 @keyframes power-ten-line-draw { to { stroke-dashoffset: 0; } }
 @keyframes power-ten-line-fade { from { opacity: 0; } to { opacity: .95; } }
 .power-ten-groupbox {
-  position: fixed;
+  position: absolute;
   border: 3px solid;
   border-radius: 10px;
   pointer-events: none;
@@ -309,7 +316,7 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
 .power-ten-finalbox { box-shadow: 0 0 0 4px #d9ffe0, 0 0 26px #37ad72aa; }
 .power-ten-followbox { border-style: solid; opacity: .9; }
 .power-ten-flight-num {
-  position: fixed;
+  position: absolute;
   z-index: 95;
   display: grid;
   place-items: center;

@@ -1413,6 +1413,7 @@
   }
 
   function focusMeeting() {
+    if (powerTen && powerTen.active()) return;
     var seam = meetingPoint();
     var available = window.innerHeight;
     if (seam.height && seam.bottom > available - 65) {

@@ -614,6 +614,25 @@ function assertHorizontalGrammar(stage) {
       assert(fs.readFileSync('power-of-ten.css', 'utf8')
         .includes('.power-ten[data-beat="question2"]) .side .bignum'),
         'side counts masked during Q2 so the label cannot answer it');
+      // Scroll misalignment regression: overlay/boxes/flight numeral
+      // are document-anchored (absolute), geometry adds the scroll
+      // offset once, and nothing redraws or auto-scrolls on scroll.
+      const scrollCss = fs.readFileSync("power-of-ten.css", "utf8");
+      const scrollJs = fs.readFileSync("power-of-ten.js", "utf8");
+      assert(/\.power-ten-overlay \{[^}]*position: absolute/.test(scrollCss),
+        'overlay is document-anchored, not fixed');
+      assert(/\.power-ten-groupbox \{[^}]*position: absolute/.test(scrollCss),
+        'group boxes are document-anchored, not fixed');
+      assert(/\.power-ten-flight-num \{[^}]*position: absolute/.test(scrollCss),
+        'flight numeral is document-anchored, not fixed');
+      assert(scrollJs.includes('root.scrollY'), 'geometry converts to document coordinates');
+      assert(!scrollJs.includes("addEventListener('scroll'"),
+        'no scroll handler: document coordinates scroll with the page');
+      assert(scrollJs.includes("visualViewport.addEventListener('resize', redraw)"),
+        'resize (incl. iOS toolbar) repositions lines and boxes');
+      const questJs = fs.readFileSync(add ? 'addition-quest.js' : 'cancellation-quest.js', 'utf8');
+      assert(/function (ensureCaptionClear|focusMeeting)\(\) \{[^}]*powerTen\.active/.test(questJs),
+        'ordinary auto-scroll never yanks the page mid-Power');
       assert.equal(count(grid), spec.anchor);
       assert.equal(count(source), spec.remainder);
       assert.deepEqual(filledParts(0), [String(spec.distance), String(spec.distance)]);
@@ -650,13 +669,13 @@ function assertHorizontalGrammar(stage) {
       assert.deepEqual(game.answerFlights, [], 'no numeral flight before the cars move');
       assert(panel.querySelector('.power-ten-result').classList.contains('power-ten-result-bounce-strong'),
         'final result celebrates stronger after operand dance');
-      const powerCss = fs.readFileSync('power-of-ten.css', 'utf8');
+      const powerCss = fs.readFileSync("power-of-ten.css", "utf8");
       assert(powerCss.includes('.power-ten-remainder .power-ten-dip { animation-name: power-ten-dip-in-card; }') &&
         powerCss.includes('@keyframes power-ten-rise-in-card') &&
         powerCss.includes('translateY(-7px)') &&
         powerCss.includes('padding: 10px 6px 12px'),
         'final operand dance is contained within its equation card');
-      const powerJs = fs.readFileSync('power-of-ten.js', 'utf8');
+      const powerJs = fs.readFileSync("power-of-ten.js", "utf8");
       assert(powerJs.indexOf('await wait(1200);') > powerJs.indexOf("classList.add('power-ten-resolved')") &&
         powerJs.indexOf('await wait(1200);') < powerJs.indexOf('if (hooks.finished) hooks.finished();'),
         'demonstration conclusion holds before ordinary banner releases');

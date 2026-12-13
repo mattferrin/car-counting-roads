@@ -1318,6 +1318,10 @@
    * from their slots. The zero-height guard keeps the jsdom suites
    * (all rects 0) out of this entirely. */
   function ensureCaptionClear() {
+    /* Never auto-scroll mid-Power-of-Ten: the demonstration's
+     * lines/boxes are document-anchored, but yanking the page
+     * under the child's finger reads as snap-back. */
+    if (powerTen && powerTen.active()) return;
     if (!captionBar) return;
     var capR = captionBar.getBoundingClientRect();
     var row = document.querySelector('.quantity-equation-row');
