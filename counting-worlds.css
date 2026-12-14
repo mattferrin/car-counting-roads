@@ -17,6 +17,10 @@
 .level-card span{display:block;font-size:14px;line-height:1.5;color:#3a565e;font-weight:500}
 .level-card[aria-pressed="true"]{border-color:#1668d6;background:#eaf3fd;box-shadow:0 5px 18px #294b5814,0 0 0 2px #1668d6}
 .level-card:focus-visible{outline:3px solid #1668d6;outline-offset:3px}
+/* Immediate tap acknowledgment: the next page may take a beat to
+ * arrive, but the accepted tap must visibly land at once. */
+.level-card:active,.choose-world:active{transform:scale(.98);filter:brightness(.97)}
+@media (prefers-reduced-motion: reduce){.level-card:active,.choose-world:active{transform:none}}
 /* Kid-route splash: the profile's world, large, with a gentle bob
  * (still under reduced motion). It moves on by itself; the bob is
  * decoration only, never the signal to proceed. */

@@ -19,7 +19,7 @@
      release-check.js (release.json SHA check).
      Audio files are intentionally unversioned (63 shared clips;
      re-downloading them every deploy would be wasteful). -->
-<link rel="stylesheet" href="addition-quest.css?v=29"><link rel="stylesheet" href="little-treasures.css">
+<link rel="stylesheet" href="counting-base.css"><link rel="stylesheet" href="addition-quest.css?v=29"><link rel="stylesheet" href="little-treasures.css">
 <link rel="stylesheet" href="storybook.css?v=32">
 <link rel="stylesheet" href="quantity-annotations.css">
 <link rel="stylesheet" href="power-of-ten.css">
@@ -163,6 +163,27 @@
         else _el.setAttribute('src', _el.getAttribute('src').replace('classic-e-mermaid.png', 'berry-star.png'));
       }
     }
+
+    // Deferred game scripts mean this picker can be tapped before
+    // quest init attaches its listeners. Remember that first choice
+    // (last tap wins) and acknowledge it in place; init consumes it
+    // only if the picker is still the entry screen, so a pattern or
+    // Power entry that replaces the picker is never overridden.
+    window.__earlyModeChoice = null;
+    [['mode-normal', 'normal'], ['mode-super', 'super']].forEach(function (pair) {
+      var btn = document.getElementById(pair[0]);
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        if (window.__questInputReady) return;
+        window.__earlyModeChoice = pair[1];
+        document.querySelectorAll('.mode-choice').forEach(function (other) {
+          other.removeAttribute('data-early-choice');
+          other.removeAttribute('aria-pressed');
+        });
+        btn.setAttribute('data-early-choice', 'true');
+        btn.setAttribute('aria-pressed', 'true');
+      });
+    });
   } catch (e) {}
   </script>
 
@@ -256,21 +277,24 @@
 
 <!-- Each script's URL is versioned by content hash at deploy time (see
      the cache-busting note in <head>). release-check.js
-     runs first so its release.json fetch starts before the game boots. -->
-<script src="little-treasures.js"></script><script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1"></script><script src="addition-engine.js?v=16"></script>
-<script src="addition-layout.js?v=17"></script>
-<script src="theme-switch.js?v=1"></script>
-<script src="prediction-engine.js?v=2"></script>
-<script src="addition-moves.js?v=1"></script>
-<script src="profiles.js?v=1"></script>
-<script src="grouping.js?v=1"></script>
-<script src="quest-grouping.js"></script>
-<script src="quest-geometry.js"></script>
-<script src="quantity-annotations.js"></script>
-<script src="pattern-victories.js"></script>
-<script src="power-of-ten.js"></script>
-<script src="quest-celebration.js"></script>
-<script src="addition-quest.js?v=29"></script>
-<script src="holiday-effects.js?v=2"></script>
+     runs first so its release.json fetch starts before the game boots.
+     The remaining scripts defer in their existing order: the static
+     mode picker can paint and scroll while they load, and deferred
+     execution still completes before DOMContentLoaded/init. -->
+<script src="release-check.js?v=1"></script><script src="quest-clip-preload.js"></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="little-treasures-quest.js" defer></script><script src="no-zoom.js?v=1" defer></script><script src="addition-engine.js?v=16" defer></script>
+<script src="addition-layout.js?v=17" defer></script>
+<script src="theme-switch.js?v=1" defer></script>
+<script src="prediction-engine.js?v=2" defer></script>
+<script src="addition-moves.js?v=1" defer></script>
+<script src="profiles.js?v=1" defer></script>
+<script src="grouping.js?v=1" defer></script>
+<script src="quest-grouping.js" defer></script>
+<script src="quest-geometry.js" defer></script>
+<script src="quantity-annotations.js" defer></script>
+<script src="pattern-victories.js" defer></script>
+<script src="power-of-ten.js" defer></script>
+<script src="quest-celebration.js" defer></script>
+<script src="addition-quest.js?v=29" defer></script>
+<script src="little-treasures-holiday.js" defer></script><script src="holiday-effects.js?v=2" defer></script>
 </body>
 </html>

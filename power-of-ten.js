@@ -2502,6 +2502,7 @@
     var lineSpecs = [];
     var boxSpecs = [];
     var followTimer = null;
+    var trailNodes = null;
 
     var COLORS = { base: '#1668d6', operand: '#b36608', gold: '#925006', purple: '#6633a1', green: '#17864e', tan: '#b36608' };
     var ONES = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
@@ -2712,6 +2713,34 @@
     }
     function drawLines(specs) {
       lineSpecs = specs || [];
+      /* The transfer trail redraws every animation frame. Reuse its
+       * path and endpoint dots and skip overlay sizing after the
+       * first frame: recreating SVG nodes and forcing a document
+       * layout (sizeOverlay writes height, reads scrollHeight) at
+       * frame rate is pure thrash, and the geometry contract is the
+       * same — only d/cx/cy move. Any non-trail draw rebuilds. */
+      var trailSpec = lineSpecs.length === 1 && lineSpecs[0].trail
+        ? lineSpecs[0] : null;
+      if (trailSpec && trailNodes && trailNodes.path.parentNode === svg) {
+        var trailPts = routePoints(trailSpec, 0);
+        if (trailPts) {
+          trailNodes.path.setAttribute('d', trailPts.map(function (pt, i) {
+            return (i ? 'L' : 'M') + Math.round(pt[0] * 10) / 10 + ' ' +
+              Math.round(pt[1] * 10) / 10;
+          }).join(' '));
+          trailNodes.path.setAttribute('stroke',
+            trailSpec.color || COLORS.base);
+          [trailPts[0], trailPts[trailPts.length - 1]].forEach(
+            function (pt, i) {
+              trailNodes.dots[i].setAttribute('cx', pt[0]);
+              trailNodes.dots[i].setAttribute('cy', pt[1]);
+              trailNodes.dots[i].setAttribute('fill',
+                trailSpec.color || COLORS.base);
+            });
+        }
+        return;
+      }
+      trailNodes = null;
       while (svg.firstChild) svg.removeChild(svg.firstChild);
       sizeOverlay();
       var lanes = {};
@@ -2730,13 +2759,15 @@
         path.setAttribute('stroke', spec.color || COLORS.base);
         path.setAttribute('pathLength', '100');
         svg.appendChild(path);
-        [pts[0], pts[pts.length - 1]].forEach(function (pt) {
+        var dots = [pts[0], pts[pts.length - 1]].map(function (pt) {
           var dot = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
           dot.setAttribute('cx', pt[0]); dot.setAttribute('cy', pt[1]); dot.setAttribute('r', '3');
           dot.setAttribute('fill', spec.color || COLORS.base);
           dot.setAttribute('class', 'power-ten-line-dot' + (spec.trail ? ' trail' : ''));
           svg.appendChild(dot);
+          return dot;
         });
+        if (spec.trail) trailNodes = { path: path, dots: dots };
       });
     }
     function boxAround(target, color, dashed, cls) {
@@ -2756,6 +2787,7 @@
     }
     function clearArt() {
       lineSpecs = [];
+      trailNodes = null;
       boxSpecs = [];
       overlay.style.height = '0px';
       while (svg.firstChild) svg.removeChild(svg.firstChild);
@@ -2948,14 +2980,26 @@
        * capsule. Instead, redraw the dashed trail every frame
        * from the flying group itself to its destination, so both
        * ends always connect and nothing lingers after arrival. */
+      /* Cancellation's move sleeps through its decomposition beat
+       * before the flight exists, so "no flying element yet" is not
+       * "flight finished": keep ticking until a flight has been
+       * seen once. The move promise cancels this loop on completion
+       * either way, so a flight that never starts cannot leak it. */
+      var seenFlight = false;
       var tick = function () {
         var flying = Array.from(doc.querySelectorAll('.flying, .garage-flight'));
         if (!flying.length) {
+          if (!seenFlight) {
+            followTimer = root.requestAnimationFrame(tick);
+            return;
+          }
           while (svg.firstChild) svg.removeChild(svg.firstChild);
           lineSpecs = [];
+          trailNodes = null;
           followTimer = null;
           return;
         }
+        seenFlight = true;
         if (originRect) {
           var rects = [];
           flying.forEach(function (wrap) {

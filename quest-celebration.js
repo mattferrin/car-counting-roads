@@ -888,6 +888,7 @@
     var stage = null;
     var echo = null;
     var downCue = null;
+    var downCueFrame = 0;
     var lastUserScrollAt = 0;
     var audioHandles = [];
     var current = null;
@@ -924,14 +925,36 @@
       audioEpoch++;
       stopSounding();
     }
+    /* The down cue is viewport-relative, so it must track actual
+     * scrolling — including momentum after finger-lift, keyboard,
+     * scrollbar and programmatic scroll — not just wheel/touchmove.
+     * Measurement is coalesced to one animation frame; a burst of
+     * scroll events never measures every banner button per event.
+     * Only wheel/touchmove count as user-scroll intent: a scroll
+     * event alone may be the game's own framing. */
+    function scheduleDownCueRefresh() {
+      if (!downCue || downCueFrame) return;
+      var run = function () { downCueFrame = 0; refreshDownCue(); };
+      if (root.requestAnimationFrame) {
+        downCueFrame = root.requestAnimationFrame(run);
+      } else {
+        downCueFrame = root.setTimeout(run, 0);
+      }
+    }
     if (root.addEventListener) {
       ['wheel', 'touchmove'].forEach(function (type) {
         root.addEventListener(type, function () {
           lastUserScrollAt = Date.now();
-          refreshDownCue();
+          scheduleDownCueRefresh();
         }, { passive: true });
       });
-      root.addEventListener('resize', function () { refreshDownCue(); });
+      root.addEventListener('scroll', scheduleDownCueRefresh,
+        { passive: true });
+      root.addEventListener('resize', scheduleDownCueRefresh);
+      if (root.visualViewport && root.visualViewport.addEventListener) {
+        root.visualViewport.addEventListener('resize',
+          scheduleDownCueRefresh);
+      }
     }
     function userScrolledRecently() {
       var questAt = root.__lastUserScrollAt || 0;

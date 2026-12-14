@@ -42,7 +42,7 @@ function bootAdd(a, b, reduced) {
   w.matchMedia = () => ({ matches: reduced !== false }); // reduced motion unless asked
   w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
   const style = d.createElement('style');
-  style.textContent = read('addition-quest.css') + '\n' + read('storybook.css');
+  style.textContent = read('counting-base.css') + '\n' + read('addition-quest.css') + '\n' + read('storybook.css');
   d.head.append(style);
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = {
@@ -63,7 +63,7 @@ function bootSub(a, b, reduced) {
   w.matchMedia = () => ({ matches: reduced !== false }); // reduced motion unless asked
   w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
   const style = d.createElement('style');
-  style.textContent = read('cancellation-quest.css') + '\n' + read('storybook.css');
+  style.textContent = read('counting-base.css') + '\n' + read('cancellation-quest.css') + '\n' + read('storybook.css');
   d.head.append(style);
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = {

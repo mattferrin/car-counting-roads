@@ -44,3 +44,9 @@ body[data-theme=mermaids] .route-plate{fill:#e5f8f5}
 body[data-theme=mermaids] .garage-result.negative{background:#ffe5f0;color:#a02b69}
 @media(prefers-reduced-motion:reduce){.garage-flash{animation:none}}
 @media(max-width:360px){.cancellation-garage .pill{padding:5px 7px;font-size:13px}.cancellation-garage .eqbar{padding:6px}.cancellation-garage .toggles{gap:6px}}
+/* Footer dock stays in flow below the board (formerly inherited from
+ * cancellation-quest.css; this page no longer loads that sheet). */
+.cancellation-garage .quest-footer{position:static;transform:none;margin:14px auto 0}
+.cancellation-garage .quest-footer .footer-nav{padding:4px;border-radius:14px}
+.cancellation-garage .quest-footer .footer-home{flex-direction:row;min-height:44px;padding:4px;border-radius:10px}
+.cancellation-garage .quest-footer svg{padding:3px}

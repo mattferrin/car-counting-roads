@@ -42,7 +42,7 @@ function boot(theme, a, b, level, reduced) {
   w.matchMedia = () => ({ matches: reduced !== false }); // reduced motion unless asked
   w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
   const style = d.createElement('style');
-  style.textContent = read('addition-quest.css') + '\n' + read('storybook.css');
+  style.textContent = read('counting-base.css') + '\n' + read('addition-quest.css') + '\n' + read('storybook.css');
   d.head.append(style);
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = {
@@ -428,7 +428,7 @@ function groupRows(t, k) {
   // --- Choice-row geometry, read from the stylesheets (real pixels
   // are measured in the headless screenshot pass) ---
   {
-    const css = read('addition-quest.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = (read('counting-base.css') + '\n' + read('addition-quest.css')).replace(/\/\*[\s\S]*?\*\//g, '');
     const story = read('storybook.css').replace(/\/\*[\s\S]*?\*\//g, '');
     const row = /\.choice-row\s*\{[^}]*\}/.exec(css)[0];
     assert(/display:\s*flex/.test(row), 'choice row is a flex row');

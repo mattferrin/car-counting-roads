@@ -99,6 +99,9 @@
   var historyRevealTimers = [];
   var animating = false;
   var phase = 'ready';
+  var lastGridWidths = null;
+  var resizeFrame = 0;
+  var pendingResize = false;
   var cancelPlayback = null;
   var solved = false;
   // Answer prediction: a correct guess is remembered (with how much
@@ -351,13 +354,24 @@
     var ctx = ensureAudioCtx();
     if (!ctx || ctx.state === 'closed') return [];
     var jobs = [];
-    ['boy', 'girl'].forEach(function (kind) {
-      CLIP_FRAGS.forEach(function (f) { jobs.push(loadClip(ctx, kind, f)); });
-    });
-    jobs.push(loadClip(ctx, 'girl', 'answer'));
+    /* Decode in likely-first-use order when the early fetcher ran:
+     * both voices' tens/ones first, hundreds last. Without it (an
+     * older cached page, or sound turned on after a muted start),
+     * fall back to the complete historical clip set. */
+    var order = window.QuestClipPreload && window.QuestClipPreload.order;
+    if (order && order.length) {
+      order.forEach(function (key) {
+        var split = key.indexOf(':');
+        jobs.push(loadClip(ctx, key.slice(0, split), key.slice(split + 1)));
+      });
+    } else {
+      ['boy', 'girl'].forEach(function (kind) {
+        CLIP_FRAGS.forEach(function (f) { jobs.push(loadClip(ctx, kind, f)); });
+      });
+      jobs.push(loadClip(ctx, 'girl', 'answer'));
+    }
     return jobs;
   }
-
   /* The boot gate (Nov 8): the game opens only once the voices have
    * actually loaded — the toggle used to say "getting ready" from
    * first paint while nothing was loading at all (the old preload
@@ -410,10 +424,26 @@
     if (clipBuffers[key] !== undefined) return Promise.resolve(clipBuffers[key]);
     if (clipLoads[key]) return clipLoads[key];
     if (typeof fetch !== 'function') return Promise.resolve(null);
-    clipLoads[key] = fetch('audio/' + kind + '/' + frag + '.mp3').then(function (r) {
-      if (!r.ok) { var e = new Error('missing clip ' + key); e.missing = true; throw e; }
-      return r.arrayBuffer();
-    }).then(function (buf) { return ctx.decodeAudioData(buf); })
+    function fetchBuffer() {
+      return fetch('audio/' + kind + '/' + frag + '.mp3').then(function (r) {
+        if (!r.ok) { var e = new Error('missing clip ' + key); e.missing = true; throw e; }
+        return r.arrayBuffer();
+      });
+    }
+    var early = window.QuestClipPreload &&
+      window.QuestClipPreload.take(kind, frag);
+    var fetched = early ? early.then(function (result) {
+      if (result && result.buffer) return result.buffer;
+      if (result && result.missing) {
+        var e = new Error('missing clip ' + key); e.missing = true; throw e;
+      }
+      /* A transient early-fetch failure gets one direct retry here;
+       * it is not cached as a missing clip. */
+      return fetchBuffer();
+    }) : fetchBuffer();
+    clipLoads[key] = fetched.then(function (buf) {
+      return ctx.decodeAudioData(buf);
+    })
     .then(function (decoded) { delete clipLoads[key]; clipBuffers[key] = decoded; return decoded; })
     .catch(function (err) {
       delete clipLoads[key];
@@ -933,11 +963,53 @@
   function selectedObjects(amount) {
     return [leftGrid, rightGrid].flatMap(function (grid) { return pickedNodes(grid, amount); });
   }
+  /* Resize invalidation is keyed to the geometry the board actually
+   * uses: grid width. A height-only resize (the iOS toolbar
+   * collapsing while a child scrolls to read a retained annotation)
+   * changes no slot, band or annotation coordinate, so it must not
+   * clear teaching state, rebuild both pools, or re-ask a Power
+   * question. A real width change is coalesced to one animation
+   * frame; if it arrives mid-move it is remembered and applied once
+   * when the phase settles, never dropped and never laid out against
+   * the move's preview state. Height-sensitive surfaces (Power
+   * lesson lines, celebration cue) keep their own handlers. */
+  function gridWidths() {
+    return [leftGrid ? leftGrid.clientWidth : 0,
+      rightGrid ? rightGrid.clientWidth : 0];
+  }
+  function rememberGridWidths() { lastGridWidths = gridWidths(); }
+  function applyResize(force) {
+    if (!solution || !leftGrid || !rightGrid) return;
+    var widths = gridWidths();
+    if (!force && lastGridWidths &&
+        widths[0] === lastGridWidths[0] &&
+        widths[1] === lastGridWidths[1]) return;
+    if (animating) { pendingResize = true; return; }
+    pendingResize = false;
+    lastGridWidths = widths;
+    layoutPools(false);
+    if (displayedAnnotation) displayedAnnotation.settle();
+    if (powerTen) powerTen.refresh('resize');
+  }
+  function flushPendingResize() {
+    if (pendingResize && !animating) applyResize(true);
+  }
+  function scheduleResize() {
+    if (resizeFrame) return;
+    var run = function () { resizeFrame = 0; applyResize(false); };
+    if (window.requestAnimationFrame) {
+      resizeFrame = window.requestAnimationFrame(run);
+    } else {
+      resizeFrame = setTimeout(run, 0);
+    }
+  }
+
   function setPhase(value) {
     phase = value; animating = value !== 'ready' && value !== 'complete';
     document.body.dataset.phase = phase;
     updateChoiceState();
     paintStatus();
+    if (!animating) flushPendingResize();
   }
 
   /* Moves remain: in guided mode the engine's fixed list decides; in
@@ -3773,12 +3845,7 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && keypadOpen) closeKeypad();
     });
-    window.addEventListener('resize', function () {
-      if (animating) return;
-      layoutPools(false);
-      if (displayedAnnotation) displayedAnnotation.settle();
-      if (powerTen) powerTen.refresh('resize');
-    });
+    window.addEventListener('resize', scheduleResize);
     document.addEventListener('visibilitychange', function () { if (document.hidden) { stopSpeech(); if (celebration) celebration.cancelAudio(); } });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A
@@ -3818,6 +3885,17 @@
       /* entry choices replace the mode picker */
     } else showModePicker();
 
+    /* Consume a mode tap made while deferred scripts were loading.
+     * Only when the picker survived entry presentation: pattern,
+     * transfer and Power entries replace it truthfully and must not
+     * be overridden by a tap on a screen they superseded. */
+    if (window.__earlyModeChoice && modePickerEl && !modePickerEl.hidden) {
+      chooseMode(window.__earlyModeChoice);
+    }
+    window.__earlyModeChoice = null;
+    window.__questInputReady = true;
+
+    rememberGridWidths();
     // Warm up the voice list (some browsers load it late).
     if ('speechSynthesis' in window) {
       window.speechSynthesis.getVoices();

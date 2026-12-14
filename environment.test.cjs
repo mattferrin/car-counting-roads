@@ -151,7 +151,7 @@ function mermaidRefs(d) {
   // QuestProfiles.getProfile(window.__questProfile).
   for (const game of ['addition', 'cancellation']) {
     const html = fs.readFileSync(path.join(__dirname, `${game}-quest.html`), 'utf8');
-    assert(html.includes('<script src="profiles.js?v=1"></script>'),
+    assert(html.includes('<script src="profiles.js?v=1" defer></script>'),
       `${game}: quest page loads profiles.js`);
     const questScript = html.indexOf(`${game === 'addition' ? 'addition' : 'cancellation'}-quest.js`);
     assert(html.indexOf('profiles.js') < questScript,

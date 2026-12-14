@@ -23,49 +23,148 @@ for (const asset of manifest.assets) {
     asset.sha256, rel + ' is byte-exact');
 }
 
-/* 2. Sprite fidelity: one symbol per asset, unique scoped ids,
- * inner geometry identical once id scoping is undone. */
-const spriteSource = read('little-treasures.js');
-const names = JSON.parse(spriteSource.match(/var NAMES = (\[[^\]]*\]);/)[1]);
-assert.equal(names.length, 58, 'sprite carries all 58 assets');
-const sprite = JSON.parse(
-  spriteSource.match(/var SPRITE = ("(?:[^"\\]|\\.)*");/)[1]);
-const symbolIds = [...sprite.matchAll(/<symbol id="([^"]+)"/g)]
-  .map(m => m[1]);
-assert.equal(new Set(symbolIds).size, 58, 'symbol ids unique');
-const allIds = [...sprite.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
-assert.equal(new Set(allIds).size, allIds.length,
-  'no duplicated id anywhere in the sprite');
-for (const name of names) {
-  const id = 'lt-' + name.replace(/\//g, '-');
-  const symbol = sprite.match(new RegExp(
-    '<symbol id="' + id + '" viewBox="([^"]*)">([\\s\\S]*?)</symbol>'));
-  assert(symbol, name + ' has a symbol');
-  const asset = read('art/little-treasures/' + name + '.svg').trim();
-  const assetViewBox = asset.match(/viewBox="([^"]*)"/)[1];
-  assert.equal(symbol[1], assetViewBox, name + ' viewBox preserved');
-  let inner = asset.replace(/^<svg\b[^>]*>/, '').replace(/<\/svg>$/, '');
-  const unscoped = symbol[2].split(id + '-').join('');
-  assert.equal(unscoped, inner,
-    name + ' geometry/colors exact apart from id scoping');
+/* 2. Sprite fidelity: the legacy full sprite and the three
+ * consumer subsets each carry exact symbols; subsets are disjoint
+ * and together cover all 58 assets exactly once. */
+function parseSprite(file) {
+  const source = read(file);
+  return {
+    names: JSON.parse(source.match(/var NAMES = (\[[^\]]*\]);/)[1]),
+    sprite: JSON.parse(
+      source.match(/var SPRITE = ("(?:[^"\\]|\\.)*");/)[1])
+  };
+}
+function assertSpriteFidelity(file, parsed) {
+  const symbolIds = [...parsed.sprite.matchAll(/<symbol id="([^"]+)"/g)]
+    .map(m => m[1]);
+  assert.equal(symbolIds.length, parsed.names.length,
+    file + ': one symbol per named asset');
+  assert.equal(new Set(symbolIds).size, symbolIds.length,
+    file + ': symbol ids unique');
+  const allIds = [...parsed.sprite.matchAll(/\bid="([^"]+)"/g)]
+    .map(m => m[1]);
+  assert.equal(new Set(allIds).size, allIds.length,
+    file + ': no duplicated id anywhere in the sprite');
+  for (const name of parsed.names) {
+    const id = 'lt-' + name.replace(/\//g, '-');
+    const symbol = parsed.sprite.match(new RegExp(
+      '<symbol id="' + id + '" viewBox="([^"]*)">([\\s\\S]*?)</symbol>'));
+    assert(symbol, file + ': ' + name + ' has a symbol');
+    const asset = read('art/little-treasures/' + name + '.svg').trim();
+    const assetViewBox = asset.match(/viewBox="([^"]*)"/)[1];
+    assert.equal(symbol[1], assetViewBox,
+      file + ': ' + name + ' viewBox preserved');
+    let inner = asset.replace(/^<svg\b[^>]*>/, '').replace(/<\/svg>$/, '');
+    const unscoped = symbol[2].split(id + '-').join('');
+    assert.equal(unscoped, inner,
+      file + ': ' + name +
+        ' geometry/colors exact apart from id scoping');
+  }
+}
+const legacy = parseSprite('little-treasures.js');
+assert.equal(legacy.names.length, 58,
+  'legacy standalone sprite carries all 58 assets');
+assertSpriteFidelity('little-treasures.js', legacy);
+const subsets = {
+  holiday: parseSprite('little-treasures-holiday.js'),
+  controls: parseSprite('little-treasures-controls.js'),
+  quest: parseSprite('little-treasures-quest.js')
+};
+for (const [id, parsed] of Object.entries(subsets)) {
+  assertSpriteFidelity('little-treasures-' + id + '.js', parsed);
+}
+assert(subsets.holiday.names.every(n => n.startsWith('holidays/')),
+  'holiday subset contains only holiday artwork');
+assert(subsets.controls.names.every(n => n.startsWith('controls/')),
+  'controls subset contains only control artwork');
+assert(subsets.quest.names.every(n =>
+  !n.startsWith('holidays/') && !n.startsWith('controls/')),
+  'quest subset contains neither holiday nor control artwork');
+const partitioned = Object.values(subsets).flatMap(x => x.names);
+assert.equal(partitioned.length, 58, 'subsets cover all assets');
+assert.equal(new Set(partitioned).size, 58, 'subsets are disjoint');
+assert.deepEqual([...partitioned].sort(), [...legacy.names].sort(),
+  'subsets and legacy sprite name the same canonical assets');
+
+/* Registry merge: subsets can arrive in any order, registration is
+ * idempotent, and a captured registry object sees later names. */
+{
+  const dom = new JSDOM('<!doctype html><body></body>', {
+    url: 'https://example.test/', runScripts: 'outside-only'
+  });
+  const w = dom.window;
+  w.eval(read('little-treasures-registry.js'));
+  const captured = w.LittleTreasures;
+  w.eval(read('little-treasures-controls.js'));
+  assert(captured.has('controls/check'));
+  assert(!captured.has('holidays/christmas/tree'));
+  w.eval(read('little-treasures-holiday.js'));
+  w.eval(read('little-treasures-holiday.js'));
+  assert(captured.has('holidays/christmas/tree'),
+    'captured registry sees a later subset');
+  assert.equal(w.document.querySelectorAll('#lt-sprite-holiday').length, 1,
+    'duplicate subset registration injects once');
+  assert.equal(w.document.querySelectorAll('#lt-sprite-controls').length, 1,
+    'each subset has its own holder');
+  assert.equal(captured.names.length,
+    subsets.controls.names.length + subsets.holiday.names.length,
+    'registry names are the union of loaded subsets');
 }
 
-/* 3. Page wiring: sprite script + icon CSS on every page that
- * renders icons or holiday particles, script before consumers. */
-for (const page of ['addition-quest.html', 'cancellation-quest.html',
-    'addition-play.html', 'cancellation-garage.html', 'index.html',
-    'games.html']) {
+/* 3. Page wiring: each page loads only the subsets its consumers
+ * can show, deferred and before those consumers. The legacy full
+ * sprite stays in the tree for previous-release pages but no current
+ * page references it. */
+const expectedSubsets = {
+  'index.html': ['holiday'],
+  'games.html': ['holiday'],
+  'addition-play.html': ['controls', 'holiday'],
+  'cancellation-garage.html': ['holiday'],
+  'addition-quest.html': ['controls', 'quest', 'holiday'],
+  'cancellation-quest.html': ['controls', 'quest', 'holiday']
+};
+for (const [page, expected] of Object.entries(expectedSubsets)) {
   const html = read(page);
   assert(html.includes('href="little-treasures.css"'),
     page + ' links icon CSS');
-  const spriteAt = html.indexOf('src="little-treasures.js"');
-  assert(spriteAt !== -1, page + ' loads the sprite');
-  for (const consumer of ['holiday-effects.js', 'power-of-ten.js',
-      'addition-quest.js', 'cancellation-quest.js', 'game.js']) {
-    const at = html.indexOf('src="' + consumer);
-    if (at !== -1) assert(spriteAt < at,
-      page + ': sprite loads before ' + consumer);
+  assert(!html.includes('src="little-treasures.js"'),
+    page + ' does not load the legacy full sprite');
+  const registryAt = html.indexOf('src="little-treasures-registry.js"');
+  assert(registryAt !== -1, page + ' loads the registry');
+  for (const id of ['holiday', 'controls', 'quest']) {
+    const file = 'little-treasures-' + id + '.js';
+    const at = html.indexOf('src="' + file + '"');
+    if (expected.includes(id)) {
+      assert(at !== -1, page + ' loads ' + file);
+      assert(registryAt < at, page + ': registry before ' + file);
+      assert(html.includes('src="' + file + '" defer'),
+        page + ': ' + file + ' is deferred');
+    } else {
+      assert.equal(at, -1, page + ' does not load unused ' + file);
+    }
   }
+  const holidayAt = html.indexOf('src="little-treasures-holiday.js"');
+  const holidayFxAt = html.indexOf('src="holiday-effects.js');
+  assert(holidayAt < holidayFxAt,
+    page + ': holiday artwork before holiday effects');
+  for (const consumer of ['power-of-ten.js', 'addition-quest.js',
+      'cancellation-quest.js', 'game.js']) {
+    const at = html.indexOf('src="' + consumer);
+    if (at !== -1) {
+      assert(html.indexOf('src="little-treasures-controls.js"') < at,
+        page + ': controls artwork before ' + consumer);
+    }
+  }
+}
+assert(read('games.html').indexOf('src="games.js') <
+  read('games.html').indexOf('src="little-treasures-registry.js"'),
+  'games: capacity wiring is not gated behind holiday artwork');
+for (const page of ['addition-quest.html', 'cancellation-quest.html',
+    'cancellation-garage.html']) {
+  const html = read(page);
+  assert(html.indexOf('src="release-check.js') <
+    html.indexOf('src="little-treasures-registry.js"'),
+    page + ': release check starts before artwork/game scripts');
 }
 
 /* 4. No native decorative emoji in rendered source (comments and
@@ -73,7 +172,8 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html',
 const emoji = /[\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\u23F3]/u;
 for (const file of fs.readdirSync(root)) {
   if (!/\.(js|html|css)$/.test(file) || file.endsWith('.test.cjs') ||
-      file === 'little-treasures.js') continue;
+      file.startsWith('little-treasures-') && file !==
+        'little-treasures-registry.js') continue;
   const stripped = read(file)
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '')
@@ -106,10 +206,12 @@ function bootQuest(page, seed) {
 for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
   const w = bootQuest(page);
   const d = w.document;
-  assert(d.querySelector('#lt-sprite symbol#lt-victories-star'),
-    page + ': sprite injected once');
-  assert.equal(d.querySelectorAll('#lt-sprite').length, 1,
-    page + ': exactly one sprite');
+  assert(d.querySelector('#lt-sprite-quest symbol#lt-victories-star'),
+    page + ': quest sprite injected');
+  assert.equal(d.querySelectorAll('[id^="lt-sprite-"]').length, 3,
+    page + ': exactly one holder per loaded subset');
+  assert.equal(w.LittleTreasures.names.length, 58,
+    page + ': all subsets registered');
   const sound = d.querySelector('#sound-toggle');
   assert(sound.querySelector('use[href^="#lt-controls-"]'),
     page + ': sound toggle carries a control icon');

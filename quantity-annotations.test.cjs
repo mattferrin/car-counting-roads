@@ -32,8 +32,11 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
   w.SpeechSynthesisUtterance = function () {};
   w.speechSynthesis = { getVoices: () => [], cancel() {}, speak: u => { spoken.push(u.text || ''); queueMicrotask(() => u.onend?.()); } };
   w.addEventListener('error', e => errors.push(e.error || e.message));
+  w.__gridWidth = 160;
   for (const grid of d.querySelectorAll('.grid')) {
-    Object.defineProperty(grid, 'clientWidth', { value: 160 });
+    Object.defineProperty(grid, 'clientWidth', {
+      configurable: true, get: () => w.__gridWidth
+    });
   }
   w.Element.prototype.getBoundingClientRect = function () {
     const side = d.querySelector('.quantities').dataset.annotationSide;
@@ -273,12 +276,32 @@ function assertHorizontalGrammar(stage) {
     assert(!previous.isConnected, 'a new problem clears the prior relationship');
     assert(!game.d.querySelector('.quantity-annotation-rail'), 'reset clears the shared equation');
   });
-  await press('addition', 3, 2, 2, 'cars', false, game => {
+  await press('addition', 3, 2, 2, 'cars', false, async game => {
     const grid = game.d.querySelector('#left-grid');
     const event = game.observations[0].event;
+    const scene = grid.querySelector('.scene');
+    // Height-only resize (toolbar collapse while scrolling): board
+    // geometry is width-derived, so teaching state and scene nodes
+    // survive untouched.
     game.w.dispatchEvent(new game.w.Event('resize'));
-    assert(!grid.querySelector('.quantity-annotations'), 'resize clears the persistent layer');
-    assert(!game.d.querySelector('.quantity-annotation-rail'), 'resize clears its detached equation');
+    await new Promise(resolve => game.w.requestAnimationFrame(resolve));
+    assert(grid.querySelector('.quantity-annotations'),
+      'height-only resize keeps the persistent layer');
+    assert(game.d.querySelector('.quantity-annotation-rail'),
+      'height-only resize keeps its detached equation');
+    assert.equal(grid.querySelector('.scene'), scene,
+      'height-only resize does not rebuild the board');
+    // A real width change still invalidates exactly once, coalesced
+    // across a burst of resize events.
+    game.w.__gridWidth = 180;
+    for (let i = 0; i < 10; i++) {
+      game.w.dispatchEvent(new game.w.Event('resize'));
+    }
+    await new Promise(resolve => game.w.requestAnimationFrame(resolve));
+    assert(!grid.querySelector('.quantity-annotations'), 'width resize clears the persistent layer');
+    assert(!game.d.querySelector('.quantity-annotation-rail'), 'width resize clears its detached equation');
+    assert.notEqual(grid.querySelector('.scene'), scene,
+      'width resize rebuilds the board once');
     const objects = [...grid.querySelectorAll('.obj')];
     const samePosition = objects[0].getBoundingClientRect();
     objects.forEach(node => { node.getBoundingClientRect = () => samePosition; });
@@ -352,6 +375,9 @@ function assertHorizontalGrammar(stage) {
       const observer = new game.w.MutationObserver(() => {
         if (!game.d.querySelector('.quantity-annotations[data-state="complete"]')) return;
         observer.disconnect();
+        // A genuine width change mid-choreography is remembered and
+        // applied when the phase settles, not dropped.
+        game.w.__gridWidth = 180;
         game.w.dispatchEvent(new game.w.Event('resize'));
       });
       observer.observe(game.d.querySelector('#left-grid'), { subtree: true, attributes: true, attributeFilter: ['data-state'] });
@@ -359,6 +385,7 @@ function assertHorizontalGrammar(stage) {
       await waitFor(move);
       move().click();
       await waitFor(() => game.d.body.dataset.phase === 'complete');
+      await new Promise(resolve => game.w.requestAnimationFrame(resolve));
       assert.deepEqual(game.observations.map(stage => stage.labels), [[], [90, 10, 100]]);
       assert.equal(game.d.querySelectorAll('#left-grid .obj').length, 100);
       assert.equal(!!game.d.querySelector('.quantity-annotation-rail'), false);
