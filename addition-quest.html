@@ -63,13 +63,15 @@
     </section>
   </header>
 
-  <!-- The celebration banner: big cheer + big New Mystery button, right
-       under the equation bar — impossible to miss when solved. -->
-  <div class="celebrate-banner" id="celebrate-banner" hidden>
-    <p class="cheer" id="cheer" hidden></p>
-    <button type="button" class="new-mystery" id="new-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-celebrations-sparkles"></use></svg>New Mystery</button>
-    <button type="button" class="super-mystery" id="super-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-celebrations-glowing-star"></use></svg>Super Mystery</button>
-    <button type="button" class="normal-mystery" id="normal-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-eyes"></use></svg>See the cars</button>
+  <div data-quest-banner-home>
+    <!-- The celebration banner: big cheer + big New Mystery button, right
+         under the equation bar — impossible to miss when solved. -->
+    <div class="celebrate-banner" id="celebrate-banner" hidden>
+      <p class="cheer" id="cheer" hidden></p>
+      <button type="button" class="new-mystery" id="new-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-celebrations-sparkles"></use></svg>New Mystery</button>
+      <button type="button" class="super-mystery" id="super-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-celebrations-glowing-star"></use></svg>Super Mystery</button>
+      <button type="button" class="normal-mystery" id="normal-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-eyes"></use></svg>See the cars</button>
+    </div>
   </div>
   <!-- v2: the instant cheer for a correct guess — a fixed pop, filled in by JS. -->
   <p class="guess-cheer" id="guess-cheer" hidden aria-live="polite"></p>
@@ -226,6 +228,7 @@
       <p class="super-peek-sub" id="super-peek-sub">Guess it right to open the treasure!</p>
       <button type="button" class="super-peek-btn" id="super-peek-btn"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-eyes"></use></svg>Peek at the cars</button>
     </div>
+    <div class="pattern-strip" id="quest-pattern-strip" hidden></div>
     <!-- One centered row of choice buttons, directly under the
          equation card and above the panels: badge only (numeral +
          grouped icons), no landmark pictures, names or scenery.

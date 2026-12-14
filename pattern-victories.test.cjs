@@ -1071,8 +1071,8 @@ function startSession(pattern, wins) {
   }
 
   // Genuine choices become reservations while Power and transfer stay mandatory.
-  {
-    const game = boot('addition', {
+  for (const quest of ['addition', 'cancellation']) {
+    const game = boot(quest, {
       query: '?theme=cars&powerReward=1&a=47&b=26&level=medium',
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
@@ -1080,14 +1080,22 @@ function startSession(pattern, wins) {
       game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       const next = game.d.querySelector('#new-mystery');
+      const banner = game.d.querySelector('#celebrate-banner');
+      const home = game.d.querySelector('[data-quest-banner-home]');
+      const strip = game.d.querySelector('#quest-pattern-strip');
+      const panel = game.d.querySelector('.power-ten');
+      assert.equal(banner.parentNode, home);
       const chosen = choiceButton(game, B);
       assert(chosen && !chosen.disabled);
       assert.equal(shelf(game).dataset.active, '4');
       chosen.click();
-      await waitFor(() => !game.d.querySelector('.power-ten').hidden);
+      await waitFor(() => !panel.hidden);
+      assert.equal(panel.nextElementSibling, banner, 'the banner follows the lesson');
+      assert(!strip.hidden, 'the active pattern remains visible during Power');
+      assert(!home.contains(strip), 'the pattern occupies its own space');
       const reserved = sessionOf(game).journey.reservation;
       assert.equal(reserved.stamp, B);
-      const spec = game.w.PowerOfTen.plan('addition', ...operands(game));
+      const spec = game.w.PowerOfTen.plan(quest, ...operands(game));
       const pick = v => [...game.d.querySelectorAll('.power-ten-choices button')]
         .find(n => n.dataset.value === String(v)).click();
       await waitFor(() => game.d.querySelector('.power-ten').dataset.beat === 'question1');
@@ -1097,11 +1105,15 @@ function startSession(pattern, wins) {
       await waitFor(() => !next.hidden && !next.disabled, 'Power celebration releases transfer');
       assert.deepEqual(sessionOf(game).journey.reservation, reserved);
       next.click();
+      assert.equal(banner.parentNode, home, 'transfer restores the ordinary banner home');
+      assert(panel.hidden && !strip.hidden);
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.active, '4', 'forced stamps bank directly');
       assert.deepEqual(sessionOf(game).journey.reservation, reserved);
       next.click();
       assert.deepEqual(operands(game), [reserved.a, reserved.b]);
+      assert.equal(banner.parentNode, home, 'reserved mystery uses the ordinary banner home');
+      assert(strip.querySelector('.pattern-pending-preview'), 'the reserved pattern preview returns');
       await solveByGuess(game);
       assert.equal(sessionOf(game).journey.reservation, null);
       assert.equal(sessionOf(game).wins, 8);

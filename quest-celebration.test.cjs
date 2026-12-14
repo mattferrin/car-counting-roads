@@ -490,16 +490,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       read('quest-celebration.js').replace(/\/\*[\s\S]*?\*\//g, '')),
       'no native emoji in celebration code');
   }
-  /* Continuation standardization: guided Power moves the banner
-   * after the lesson in BOTH operations; ordinary restores it. */
-  assert(read('addition-quest.js').includes("powerPanel.after(celebrateBanner)"),
-    'addition guided continuation follows the lesson');
-  assert(read('cancellation-quest.js').includes("$('.power-ten').after(celebrateBanner)"),
-    'subtraction guided continuation follows the lesson');
-  assert(read('addition-quest.js').includes('bannerHome.parent.insertBefore'),
-    'addition ordinary continuation returns home');
-  assert(read('cancellation-quest.js').includes('choiceRowEl.before(celebrateBanner)'),
-    'subtraction ordinary continuation returns home');
+  /* The pattern and banner have explicit homes on both pages. */
+  for (const game of ['addition', 'cancellation']) {
+    const layout = new JSDOM(read(game + '-quest.html'));
+    const d = layout.window.document;
+    const strip = d.querySelector('#quest-pattern-strip');
+    const home = d.querySelector('[data-quest-banner-home]');
+    assert(strip.matches('main > .pattern-strip[hidden]'));
+    assert(home.contains(d.querySelector('#celebrate-banner')));
+    assert(!home.contains(strip), 'the pattern stays outside the celebration home');
+    assert(strip.compareDocumentPosition(d.querySelector('#choice-row')) &
+      layout.window.Node.DOCUMENT_POSITION_FOLLOWING);
+    layout.window.close();
+  }
+  const garageCss = read('cancellation-quest.css');
+  assert.match(garageCss, /\.garage-controls > :is\(\.choice-row, \.celebrate-banner\) \{ grid-area: 1 \/ 1; \}/);
+  assert.doesNotMatch(garageCss, /\.garage-controls\s*>\s*\*/);
   /* Power completion is awaited; tones share the quest context. */
   const power = read('power-of-ten.js');
   assert(power.includes('await hooks.finished()'), 'power completion awaited');

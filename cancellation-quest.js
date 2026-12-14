@@ -132,7 +132,6 @@
   var exercise = null, committedWin = null;
   var celebration = null; // shared QuestCelebration controller
   var superCheerTimers = [];
-  var bannerHome = null; // celebrateBanner's ordinary DOM home
   var moveToken = 0;        // guards delayed move visuals (signal/ring cleanup) against a stale move — CQ's flightToken (AQ precedent)
   var reserveHistory, displayedAnnotation;
   var audioCtx = null;
@@ -3517,7 +3516,6 @@
     if (celebrateBanner) {
       celebrateBanner.classList.remove('show');
       celebrateBanner.hidden = true;
-      choiceRowEl.before(celebrateBanner);
     }
     cheerEl.hidden = true;
     hideGuessCheer();
@@ -3558,7 +3556,6 @@
     } else setIntroCaption();
     if (opts.powerChallenge && powerTen) {
       powerTen.start(PowerOfTen.plan('cancellation', a, b));
-      $('.power-ten').after(celebrateBanner);
       layoutPools(false);
       setCaption([]);
       updateChoiceState();
@@ -3790,10 +3787,6 @@
           };
         }
       }, 'power-ten:cancellation:' + scope);
-    }
-    if (celebrateBanner) {
-      bannerHome = { parent: celebrateBanner.parentNode,
-        next: celebrateBanner.nextSibling };
     }
     if (window.QuestCelebration && celebrateBanner) {
       celebration = QuestCelebration.createController({

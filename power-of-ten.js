@@ -359,6 +359,7 @@
      * celebration banner (hidden while solving), the chip is the
      * only trace during a problem. ---- */
     var banner = doc.querySelector('#celebrate-banner');
+    var bannerHome = doc.querySelector('[data-quest-banner-home]');
     var bannerButton = doc.querySelector('#new-mystery');
     var shelf = doc.createElement('div');
     shelf.className = 'victory-shelf';
@@ -379,10 +380,7 @@
      * sequence and its future slots stay visible without implying
      * the choices are actionable yet. At completion/entry it
      * returns to the banner. */
-    var patternStrip = doc.createElement('div');
-    patternStrip.className = 'pattern-strip';
-    patternStrip.hidden = true;
-    if (banner && banner.parentNode) banner.parentNode.insertBefore(patternStrip, banner);
+    var patternStrip = doc.querySelector('#quest-pattern-strip');
     /* The crossing-a-ten (regroup stamp) next-problem choice. It
      * sits between New Mystery and the mode switch so the fork
      * arrows land left / centre / right on the three truthful
@@ -3449,6 +3447,8 @@
       start: function (spec) {
         token++;
         challenge = spec;
+        // Preserve the completed lesson and board above its celebration.
+        panel.after(banner);
         hideChoiceFork();
         eraserArmed = false;
         resetPresentationBeats();
@@ -3476,6 +3476,7 @@
       /* Reset presentation before drawing an authorized exercise. */
       clear: function () {
         token++;
+        if (banner.parentNode !== bannerHome) bannerHome.prepend(banner);
         shelfAnimGen++;
         doc.querySelectorAll('.victory-flight').forEach(function (n) { n.remove(); });
         hideChoiceFork();

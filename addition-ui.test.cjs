@@ -65,7 +65,8 @@ const E=require('./addition-engine');
   // The celebration banner sits directly under the sticky equation bar
   // and holds the ONLY New Mystery button; the old bottom placement
   // is gone.
-  assert(d.querySelector('.eqbar + #celebrate-banner'), 'celebration banner directly under the equation bar');
+  assert(d.querySelector('.eqbar + [data-quest-banner-home] > #celebrate-banner'),
+    'the celebration home sits directly under the equation bar');
   assert(d.querySelector('#celebrate-banner').contains(d.querySelector('#new-mystery')));
   assert.equal(d.querySelectorAll('#new-mystery').length,1);
   assert(!d.querySelector('.celebrate'), 'old bottom celebrate div removed');

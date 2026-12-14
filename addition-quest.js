@@ -146,7 +146,6 @@
   var exercise = null, committedWin = null;
   var celebration = null; // shared QuestCelebration controller
   var superCheerTimers = [];
-  var bannerHome = null; // celebrateBanner's ordinary DOM home
   var flightToken = 0;  // each move takes a token; a stale burst (from a
   // previous move's timer) checks it and stands down.
   var rmHoldNodes = []; // reduced-motion static highlight: the nodes held
@@ -3584,11 +3583,6 @@
     if (celebrateBanner) {
       celebrateBanner.classList.remove('show');
       celebrateBanner.hidden = true;
-      /* Continuation returns to its ordinary upper home after a
-       * guided Power lesson moved it below the demonstration. */
-      if (bannerHome && bannerHome.parent) {
-        bannerHome.parent.insertBefore(celebrateBanner, bannerHome.next);
-      }
     }
     cheerEl.hidden = true;
     hideGuessCheer();
@@ -3628,8 +3622,6 @@
     setIntroCaption();
     if (opts.powerChallenge && powerTen) {
       powerTen.start(PowerOfTen.plan('addition', a, b));
-      var powerPanel = $('.power-ten');
-      powerPanel.after(celebrateBanner);
       setCaption([]);
       updateChoiceState();
     } else if (chosenMode === 'super' && !(authorized && authorized.assisted)) {
@@ -3869,10 +3861,6 @@
           function stageIsPowerStart(cars, sp) { return cars.length === sp.operand; }
         }
       }, 'power-ten:addition:' + scope);
-    }
-    if (celebrateBanner) {
-      bannerHome = { parent: celebrateBanner.parentNode,
-        next: celebrateBanner.nextSibling };
     }
     if (window.QuestCelebration && celebrateBanner) {
       celebration = QuestCelebration.createController({

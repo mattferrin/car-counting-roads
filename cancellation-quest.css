@@ -771,7 +771,8 @@ body.super-hidden :is(.cancelled-grid, .cancel-seam span, .cq-bonds) { visibilit
 /* Winning replaces the move controls in their existing space. */
 .page:has(.stacked-garages .garage-floor) .eqbar { margin-bottom: 8px; }
 .garage-controls { display: grid; min-height: 136px; align-items: center; }
-.garage-controls > * { grid-area: 1 / 1; }
+/* Only movement and its replacement celebration share the reserved row. */
+.garage-controls > :is(.choice-row, .celebrate-banner) { grid-area: 1 / 1; }
 .garage-controls .celebrate-banner { margin-top: 0; }
 .page:has(.power-ten:not([hidden])) .garage-controls { min-height: 0; }
 .page:has(.power-ten:not([hidden])) .stacked-garages + .quantity-equation-row {
