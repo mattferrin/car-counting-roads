@@ -216,7 +216,7 @@ function assertHorizontalGrammar(stage) {
       assert.equal(game.flightStarts[0].annotation, true);
       composition = open.event;
     });
-    await press('cancellation', sum, 2, 2, theme, false, game => {
+    await press('cancellation', sum, 2, 2, theme, false, async game => {
       assert.deepEqual(game.observations.map(stage => [stage.state, stage.labels]), [['whole', [5]], ['complete', [5, 3, 2]]]);
       const [whole, complete] = game.observations;
       assert.equal(whole.layer, complete.layer);
@@ -242,7 +242,9 @@ function assertHorizontalGrammar(stage) {
       assert.deepEqual(game.flightStarts[1].ids, [0, 1]);
       assert.equal(game.d.querySelectorAll('#left-grid .obj').length, addend);
       assert.equal(game.d.querySelectorAll('#right-grid .obj').length, 0);
+      await waitFor(() => !game.d.querySelector('#new-mystery').disabled);
       game.d.querySelector('#new-mystery').click();
+      await waitFor(() => !retained.isConnected);
       assert(!retained.isConnected && !complete.rail.isConnected, 'reset clears the spatial mark and equation');
     });
   }
@@ -269,9 +271,10 @@ function assertHorizontalGrammar(stage) {
     assert(!previous.isConnected, 'a new move clears the previous relationship synchronously');
     await waitFor(() => game.d.body.dataset.phase === 'complete');
   });
-  await press('addition', 3, 2, 2, 'cars', false, game => {
+  await press('addition', 3, 2, 2, 'cars', false, async game => {
     const previous = game.d.querySelector('.quantity-annotations[data-state="complete"]');
     assert(previous);
+    await waitFor(() => !game.d.querySelector('#new-mystery').disabled);
     game.d.querySelector('#new-mystery').click();
     assert(!previous.isConnected, 'a new problem clears the prior relationship');
     assert(!game.d.querySelector('.quantity-annotation-rail'), 'reset clears the shared equation');
@@ -317,7 +320,7 @@ function assertHorizontalGrammar(stage) {
     ['addition', 10, 90, 'mermaids', [90, 10, 100]],
     ['cancellation', 100, 20, 'mermaids', [100, 90, 10]]
   ]) {
-    await press(quest, left, right, 10, theme, false, game => {
+    await press(quest, left, right, 10, theme, false, async game => {
       const [initial, complete] = game.observations;
       assert.deepEqual(game.observations.map(s => s.state),
         quest === 'addition' ? ['parts', 'complete'] : ['whole', 'complete']);
@@ -343,6 +346,7 @@ function assertHorizontalGrammar(stage) {
       assert.deepEqual(game.flightStarts[0].ids, transferred);
       if (quest === 'addition') {
         assert.equal(game.d.querySelector('.quantity-annotations[data-state="complete"]'), complete.layer);
+        await waitFor(() => !game.d.querySelector('#new-mystery').disabled);
         game.d.querySelector('#new-mystery').click();
         assert(!complete.reservation.isConnected);
       } else {
@@ -470,6 +474,7 @@ function assertHorizontalGrammar(stage) {
       await waitFor(() => available().length || d.body.dataset.phase === 'complete');
       available().at(-1)?.click();
     }
+    await waitFor(() => !d.querySelector('#new-mystery').disabled);
   }
 
   function sameProblem(add, first, second) {
@@ -562,18 +567,18 @@ function assertHorizontalGrammar(stage) {
       await waitFor(() => nextBtn.dataset.powerNext === 'true');
       assert.equal(d.body.dataset.phase, 'complete');
       assert(!d.querySelector('dialog.power-ten-invitation'), 'no modal invitation');
-      assert(nextBtn.classList.contains('power-next') && nextBtn.textContent.includes('Power Mystery'),
-        'banner button itself becomes the gold Power Mystery');
+      assert(nextBtn.classList.contains('power-next') && nextBtn.dataset.patternStamp,
+        'banner offers a reservation before Power');
       assert(!d.querySelector('.power-ordinary-instead'),
         'Power is non-optional: no ordinary alternative');
       assert(!d.querySelector('[data-power-exit]'),
         'Power is non-optional: no exit control');
-      assert(d.querySelector('#super-mystery').hidden &&
-        d.querySelector('#normal-mystery').hidden,
-        'mode switches stand down while Power is pending');
+      assert(d.querySelector('#super-mystery').dataset.patternStamp === 'chest',
+        'the chest choice reserves a truthful mystery before Power');
       assert(d.querySelector('#celebrate-banner').classList.contains('show'),
         'banner stays visible: Power arrives in-flow');
       assert.equal(shelf.dataset.total, '1', 'the qualifying win already earned its token');
+      await waitFor(() => !nextBtn.disabled);
       nextBtn.click();
       const start = operands(d);
       nextBtn.click();
@@ -742,7 +747,8 @@ function assertHorizontalGrammar(stage) {
       assert.equal(next.dataset.powerNext, 'false', 'never back-to-back Power');
       assert.equal(d.body.dataset.phase, 'complete');
       assert(d.querySelector('#celebrate-banner').classList.contains('show'));
-      assert(!next.hidden && !next.disabled && next.classList.contains('show'));
+      await waitFor(() => !next.disabled);
+      assert(!next.hidden && next.classList.contains('show'));
       const completedBoard = [...grid.querySelectorAll('.obj')];
       // Game timers are capped at 25 ms in this harness. Let any old
       // automatic continuation run before checking the completed lesson.
@@ -776,6 +782,7 @@ function assertHorizontalGrammar(stage) {
       assert.equal(shelf.dataset.total, '3', 'transfer earns its own token');
       await waitFor(() => shelf.querySelector('.victory-token.stamp-transfer'));
       assert(shelf.querySelector('.victory-token.stamp-transfer'), 'transfer token carries the hollow bolt');
+      await waitFor(() => !nextBtn.disabled);
       d.querySelector('#new-mystery').click();
       assert(panel.hidden);
       assert(!d.body.classList.contains('power-identity-transfer'), 'echo identity clears after transfer');
@@ -828,8 +835,9 @@ function assertHorizontalGrammar(stage) {
       d.querySelector('#new-mystery').click();
       assert(!d.querySelector('.power-ten').hidden, 'Power lesson starts');
       assert(!d.querySelector('[data-power-exit]'), 'no lesson exit');
-      assert.equal(session().pending, false, 'offer consumed by starting');
-      assert.equal(session().powerCount, 1, 'starting spends the Power');
+      assert.equal(session().pending, true, 'Power remains due through instruction');
+      assert.equal(session().powerCount, 0, 'starting does not complete Power');
+      assert.equal(session().journey.obligation.kind, 'power');
       untouched.forEach(key => assert.equal(w.sessionStorage.getItem(key), '{"wins":7}',
         'session state is scoped per environment+profile'));
       assert.deepEqual(game.errors, []);

@@ -199,9 +199,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert(d.querySelector('.qc-stage'));
     controller.cancel();
     assert(!d.querySelector('.qc-stage'), 'cancel removes the stage');
-    /* Super gets no stage: the chest payoff stays special. */
-    assert.equal(controller.present({ kind: 'super', theme: 'cars' }), null);
-    assert(!d.querySelector('.qc-stage'));
+    /* Super's chest payoff is followed by the shared character stage. */
+    const superWin = controller.present({ kind: 'super', theme: 'cars',
+      achievement: { stamp: 'chest' } });
+    assert(superWin.actor && superWin.secondary);
+    assert(d.querySelector('.qc-stage .qc-achievement-stamp[data-stamp="chest"]'));
     /* Muted: stage still performs, silently. */
     sound = false;
     const before = ctx.made.length;
@@ -318,13 +320,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     controller.cancel();
     assert(!d.body.classList.contains('qc-pattern-dance'),
       'backdrop restored when the celebration clears');
-    /* Super: no stage, seasonal slot still guaranteed. */
-    controller.cancel();
-    const beforeSuper = ctx.made.length;
-    assert.equal(controller.present({ kind: 'super', theme: 'cars' }), null);
-    await sleep(2300);
-    assert(ctx.made.length > beforeSuper,
-      'seasonal slot happens even after Super chest');
+    /* Super sequences the shared motif and the seasonal slot after the chest. */
+    freqs.length = 0;
+    controller.present({ kind: 'super', theme: 'cars', achievement: { stamp: 'chest' } });
+    await sleep(350);
+    const superMotif = freqs.length;
+    assert(superMotif > 0, 'Super plays the shared motif');
+    await controller.done();
+    assert.equal(freqs.length - superMotif, jingle.filter(Boolean).length,
+      'Super plays the seasonal slot once after the motif');
     /* Rapid continuation cancels the pending seasonal slot:
      * the child is never trapped by holiday music. */
     controller.cancel();

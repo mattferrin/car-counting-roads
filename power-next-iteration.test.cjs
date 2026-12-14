@@ -13,7 +13,7 @@ const sandbox = { window: { location: { pathname: '/test/', search: '' },
 sandbox.window.window = sandbox.window;
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync('power-of-ten.js', 'utf8'), sandbox);
-const P = sandbox.window.PowerOfTen;
+const P = { ...sandbox.window.PowerOfTen, ...require('./quest-progression.js') };
 assert(P, 'PowerOfTen exported');
 
 function lcg(seed) {
@@ -29,9 +29,9 @@ function lcg(seed) {
   assert.equal(s.pending, false, 'no Power after 1 win');
   s = P.cadenceWin(s, 'ordinary', false, rand);
   assert.equal(s.pending, true, 'first Power after 2 ordinary wins');
-  P.cadenceStart(s);
-  assert.equal(s.powerCount, 1);
+  assert.equal(s.powerCount, 0, 'an outstanding offer has earned no Power stamp');
   s = P.cadenceWin(s, 'power', false, rand);
+  assert.equal(s.powerCount, 1);
   assert.equal(s.pending, false, 'never back-to-back');
   assert(s.interval >= 5 && s.interval <= 7, 'interval 6±1: ' + s.interval);
   s = P.cadenceWin(s, 'transfer', false, rand);
@@ -51,7 +51,6 @@ function lcg(seed) {
     m.dueIn = 1; m.sincePower = 99;
     m = P.cadenceWin(m, 'ordinary', false, rand);
     assert.equal(m.pending, true);
-    P.cadenceStart(m);
     m = P.cadenceWin(m, 'power', false, rand);
     m = P.cadenceWin(m, 'transfer', false, rand);
   }
@@ -65,7 +64,6 @@ function lcg(seed) {
     g = P.cadenceWin(g, 'ordinary', true, rand);
     assert.equal(g.pending, i === 4, 'gentle first Power after 4 wins');
   }
-  P.cadenceStart(g);
   g = P.cadenceWin(g, 'power', true, rand);
   assert(g.interval >= 8 && g.interval <= 12, 'gentle interval 10±2: ' + g.interval);
   // Interval distribution stays in bounds over many draws.
@@ -160,12 +158,13 @@ for (const op of ['addition', 'cancellation']) {
   assert(css.includes('power-echo-faded'), 'echo fades after bridging move');
   assert(css.includes('.new-mystery.power-next'), 'gold Power Mystery button');
   assert(js.includes('sessionStorage'), 'session-based state');
+  assert(js.includes('return spec && transferProblem(problem.operation, spec'), 'same-need transfer planner');
   for (const quest of ['addition-quest.js', 'cancellation-quest.js']) {
     const src = fs.readFileSync(quest, 'utf8');
     assert(src.includes('powerPending()'), quest + ' starts Power in-flow');
     assert(!src.includes('convertPowerExit'), quest + ' has no Power exit bypass');
-    assert(src.includes('recordWin(solution, winKind)'), quest + ' records one token per win');
-    assert(src.includes('transferProblem('), quest + ' same-need transfer');
+    assert(src.includes('powerTen.commitExercise(exercise.id'), quest + ' submits verified exercise completion');
+    assert(!src.includes('transferProblem('), quest + ' cannot choose the owed transfer');
   }
 }
 

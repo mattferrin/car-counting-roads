@@ -237,62 +237,6 @@
       tens: Math.floor((total % 100) / 10), ones: total % 10, total: total };
   }
 
-  /* Power cadence, as a pure state machine over session state.
-   * First Power is offered on the banner after >= 2 ordinary wins
-   * (4 for the gentle profile); after a Power, the next is offered
-   * 6±1 wins later (10±2 gentle) — the transfer win counts in that
-   * span, and the guard below also enforces >= 2 ordinary wins
-   * after the transfer and never back-to-back. At most 2 Powers
-   * start per session. Power is non-optional (Matt, Dec 13):
-   * once offered there is no decline, skip or exit path — the
-   * lesson and its required transfer are how you proceed. */
-  function cadenceConfig(gentle) {
-    return gentle
-      ? { firstDue: 4, intervalBase: 10, intervalSpread: 2, maxPower: 2 }
-      : { firstDue: 2, intervalBase: 6, intervalSpread: 1, maxPower: 2 };
-  }
-  function freshSession(gentle) {
-    var config = cadenceConfig(gentle);
-    return { wins: 0, powerCount: 0, dueIn: config.firstDue,
-      interval: config.intervalBase, pending: false, sincePower: 99,
-      collection: [] };
-  }
-  function nextInterval(gentle, rand) {
-    var config = cadenceConfig(gentle);
-    var r = rand || Math.random;
-    return config.intervalBase +
-      Math.floor(r() * (config.intervalSpread * 2 + 1)) - config.intervalSpread;
-  }
-  /* Record one completed problem. kind: 'ordinary' | 'power' |
-   * 'transfer' | 'super' | 'converted'. Mutates and returns state;
-   * state.pending says the NEXT problem (this banner's button) is
-   * a Power Mystery. force: test-only override (true/false/null). */
-  function cadenceWin(state, kind, gentle, rand, force) {
-    var config = cadenceConfig(gentle);
-    state.wins++;
-    state.pending = false;
-    if (kind === 'power') {
-      state.sincePower = 0;
-      state.interval = nextInterval(gentle, rand);
-      state.dueIn = state.interval;
-    } else {
-      state.sincePower++;
-      state.dueIn--;
-      if (state.dueIn <= 0 && state.powerCount < config.maxPower &&
-          (state.powerCount === 0 || state.sincePower >= 3)) {
-        state.pending = true;
-      }
-    }
-    if (force === true && kind !== 'power' && kind !== 'transfer') state.pending = true;
-    if (force === false) state.pending = false;
-    return state;
-  }
-  function cadenceStart(state) {
-    state.pending = false;
-    state.powerCount++;
-    return state;
-  }
-
   function hasOnesRegrouping(operation, a, b) {
     return operation === 'addition' ? a % 10 + b % 10 >= 10 : a % 10 < b % 10;
   }
@@ -343,48 +287,20 @@
      * per-quest observations. */
     var gentle = !!hooks.gentle;
     var sessionKey = hooks.sessionKey || (storageKey + ':session');
-    var session = freshSession(gentle);
-    try {
-      var storedSession = JSON.parse(root.sessionStorage.getItem(sessionKey));
-      if (storedSession && Array.isArray(storedSession.collection) &&
-          Number.isInteger(storedSession.wins)) {
-        session = Object.assign(freshSession(gentle), storedSession);
-      }
-    } catch (e) {}
-    /* Pattern Victories ledger (pattern-victories.js): stable
-     * earned-event ids with active|collected status. session.wins
-     * keeps its cadence meaning (completed arithmetic problems;
-     * bonuses never invoke cadenceWin). session.collection stays
-     * as the collected stamps, derived from the ledger, so older
-     * readers and rollback keep working. Legacy saved stamp
-     * arrays migrate to collected wins with no retroactive bonus. */
-    var PV = root.PatternVictories || null;
-    if (PV) {
-      session.pattern = PV.normalizeState(session.pattern, session.collection);
-      /* A child's established pattern outranks any stored
-       * invitation; never show both. */
-      if (session.pattern.candidate && session.pattern.invitation) {
-        session.pattern.invitation = null;
-      }
+    var PV = root.PatternVictories;
+    function loadSession() {
+      try {
+        var stored = JSON.parse(root.sessionStorage.getItem(sessionKey));
+        return stored && Array.isArray(stored.collection) && Number.isInteger(stored.wins)
+          ? stored : null;
+      } catch (e) { return null; }
     }
-    if (testVictories !== null && testVictories !== undefined && testVictories !== '') {
+    var initial = loadSession() || root.QuestProgression.freshSession(gentle);
+    if (!initial.journey && testVictories !== null && testVictories !== undefined && testVictories !== '') {
       var seed = Math.max(0, Math.min(999, Math.floor(Number(testVictories)) || 0));
-      session.collection = [];
-      for (var seedIndex = 0; seedIndex < seed; seedIndex++) {
-        session.collection.push(gentle ? 'shell' : 'star');
-      }
-      if (PV) session.pattern = PV.migrateLegacy(session.collection);
-      session.wins = Math.max(session.wins, seed);
-    }
-    function syncCollection() {
-      if (PV && session.pattern) {
-        session.collection = PV.collectedEvents(session.pattern)
-          .map(function (e) { return e.stamp; });
-      }
-    }
-    function saveSession() {
-      syncCollection();
-      try { root.sessionStorage.setItem(sessionKey, JSON.stringify(session)); } catch (e) {}
+      initial.collection = Array(seed).fill(gentle ? 'shell' : 'star');
+      initial.pattern = PV.migrateLegacy(initial.collection);
+      initial.wins = Math.max(initial.wins, seed);
     }
     function currentLevel() {
       return hooks.level ? hooks.level() : 'medium';
@@ -401,8 +317,41 @@
     function patternOptions() {
       return { alphabet: patternEnabled() ? PATTERN_ALPHABET : null, rand: Math.random };
     }
-    if (PV && patternEnabled()) PV.reconcile(session.pattern, patternOptions());
-    saveSession();
+    function allowLaterTen(level) {
+      return !gentle && (level || currentLevel()) !== 'easy';
+    }
+    var storageAvailable = true;
+    function persist(next) {
+      try { root.sessionStorage.setItem(sessionKey, JSON.stringify(next)); }
+      catch (e) { storageAvailable = false; }
+    }
+    var progression = root.QuestProgression.create({
+      ledger: PV, initial: initial, operation: operation, mentalAnswer: hooks.mentalAnswer,
+      legacyProblem: hooks.legacyProblem && Object.assign({ operation: operation, level: currentLevel() }, hooks.legacyProblem),
+      gentle: gentle, forcePower: testReward === '1' ? true : testReward === '0' ? false : null,
+      load: function () { return storageAvailable ? loadSession() : progression.snapshot(); },
+      get storageAvailable() { return storageAvailable; },
+      save: persist, patternOptions: patternOptions,
+      stampFor: function (problem, kind) {
+        return gentle ? 'shell' : stampFor(problem.operation, problem.a, problem.b, kind);
+      },
+      planPower: function (op, previous) {
+        var override = hooks.forcedPower && op === operation && hooks.forcedPower();
+        return override || freshProblem(op, previous, allowLaterTen(previous.level));
+      },
+      planTransfer: function (problem) {
+        var spec = plan(problem.operation, problem.a, problem.b);
+        return spec && transferProblem(problem.operation, spec, allowLaterTen(problem.level));
+      }
+    });
+    var session = progression.snapshot();
+    function updateSession() { session = progression.snapshot(); }
+    function offerPattern() { progression.offerPattern(); updateSession(); }
+    function obligation(kind) {
+      var owed = session.journey.obligation;
+      return owed && owed.kind === kind ? owed : null;
+    }
+    function awaitingPresentation() { return !!session.journey.presentation; }
 
     /* ---- banner furniture: victory shelf,
      * header count chip, identity badge. All injected here so both
@@ -417,6 +366,10 @@
     shelf.setAttribute('aria-label', 'Victory collection');
     /* Persistent live region announcing fusion results; shelf
      * re-renders would destroy a region inside it. */
+    var reservationPrompt = doc.createElement('p');
+    reservationPrompt.className = 'quest-reservation-prompt';
+    reservationPrompt.textContent = 'Pick a stamp for after Power and practice.';
+    reservationPrompt.hidden = true;
     var fusionLive = doc.createElement('span');
     fusionLive.className = 'fusion-live visually-hidden';
     fusionLive.setAttribute('aria-live', 'polite');
@@ -442,7 +395,7 @@
     regroupButton.hidden = true;
     regroupButton.disabled = true;
     if (banner && bannerButton) {
-      bannerButton.before(shelf);
+      bannerButton.before(reservationPrompt, shelf);
       shelf.after(fusionLive);
       bannerButton.after(regroupButton);
     }
@@ -455,82 +408,18 @@
      * rapid tap / navigation can never mutate the current shelf. */
     var plannedChoices = null;
     var choiceButtons = {};
-    var lastWinKind = typeof session.lastWinKind === 'string'
-      ? session.lastWinKind : null;
     var eraserArmed = false;
     var eraserCued = false;
     var shelfAnimGen = 0;
     var completionShown = null;
-    /* Pattern-completion gate: while the completed pattern is
-     * being celebrated (outline/dance/notes, rosette, collapse,
-     * fusion, collection, seasonal slot), NO continuation —
-     * above all the Power Mystery offer — is presented. The
-     * celebration finishes 100% first; only then does the next
-     * thing appear. Matt's playtest: completing a pattern on a
-     * Power-triggering win went straight to Power and the dance
-     * never happened. */
-    var completionGate = false;
-    var gateRestore = null;
-    var gatePresentationDone = false;
-    var gateHoldDone = true;
-    var gateTimer = null;
     function gateButtons() {
-      return [bannerButton, regroupButton, superButton, normalButton]
-        .filter(Boolean);
+      return [bannerButton, regroupButton, superButton, normalButton].filter(Boolean);
     }
     function applyCompletionGate() {
-      if (!completionGate) return;
-      gateButtons().forEach(function (b) { b.disabled = true; });
-    }
-    function setCompletionGate(on) {
-      if (on && !completionGate) {
-        completionGate = true;
-        gatePresentationDone = false;
-        gateHoldDone = true;
-        gateRestore = gateButtons().map(function (b) {
-          return [b, b.disabled];
-        });
-        doc.body.classList.add('pattern-completion-gated');
-        applyCompletionGate();
-        /* Stall guard: never trap the child behind a stuck beat. */
-        if (gateTimer) root.clearTimeout(gateTimer);
-        gateTimer = root.setTimeout(function () {
-          gateTimer = null; releaseCompletionGate();
-        }, 30000);
-      } else if (!on && completionGate) {
-        releaseCompletionGate();
-      }
-    }
-    function maybeReleaseCompletionGate() {
-      if (completionGate && gatePresentationDone && gateHoldDone) {
-        releaseCompletionGate();
-      }
-    }
-    function releaseCompletionGate() {
-      if (!completionGate) return;
-      completionGate = false;
-      if (gateTimer) { root.clearTimeout(gateTimer); gateTimer = null; }
-      doc.body.classList.remove('pattern-completion-gated');
-      if (gateRestore) {
-        gateRestore.forEach(function (pair) { pair[0].disabled = pair[1]; });
-        gateRestore = null;
-      }
-      renderBannerOffer();
-    }
-    /* The quest hands over the celebration lifecycle's done
-     * promise (stage + guaranteed seasonal slot); the gate
-     * releases only when both the shelf choreography and that
-     * promise have finished. */
-    function holdCompletionGate(promise) {
-      if (!completionGate || !promise || !promise.then) return;
-      gateHoldDone = false;
-      promise.then(function () {
-        gateHoldDone = true;
-        maybeReleaseCompletionGate();
-      }, function () {
-        gateHoldDone = true;
-        maybeReleaseCompletionGate();
-      });
+      var presentation = session.journey.presentation;
+      doc.body.classList.toggle('pattern-completion-gated',
+        !!presentation && presentation.celebration === 'pattern');
+      if (presentation) gateButtons().forEach(function (button) { button.disabled = true; });
     }
     /* The one derived presentation state (PV.derivePresentation),
      * plus presentation-only lags: the collected row and chip may
@@ -546,6 +435,19 @@
     chip.className = 'victory-chip';
     var eqbar = doc.querySelector('.eqbar');
     if (eqbar) eqbar.appendChild(chip);
+    var reservationBadge = doc.createElement('span');
+    reservationBadge.className = 'quest-reservation';
+    reservationBadge.hidden = true;
+    if (eqbar) eqbar.appendChild(reservationBadge);
+    function renderReservation() {
+      var reserved = session.journey.reservation;
+      var active = session.journey.active;
+      reservationBadge.hidden = !reserved || !!(active && active.kind === 'reserved' && active.assisted);
+      if (!reservationBadge.hidden) {
+        var text = active && active.kind === 'reserved' ? 'Stamp to earn' : 'Saved for after practice';
+        reservationBadge.replaceChildren(tokenEl(reserved.stamp), doc.createTextNode(text));
+      }
+    }
     var identityBadge = doc.createElement('span');
     identityBadge.className = 'power-identity-badge';
     identityBadge.setAttribute('aria-hidden', 'true');
@@ -605,7 +507,7 @@
      * and was never chosen as a pattern stamp. The attempt
      * freezes and resumes unchanged afterwards. */
     function forcedContext() {
-      return !!session.pending || lastWinKind === 'power';
+      return !!(session.journey.obligation || (session.journey.reservation && !session.journey.active));
     }
     function denomEl(size) {
       var el = doc.createElement('span');
@@ -1138,7 +1040,7 @@
         Object.keys(plannedChoices).forEach(function (stamp) {
           var button = choiceButtons[stamp];
           if (button && button.isConnected && !button.hidden &&
-              !button.disabled && button.dataset.patternStamp === stamp &&
+              (!button.disabled || awaitingPresentation()) && button.dataset.patternStamp === stamp &&
               choices.indexOf(stamp) === -1) choices.push(stamp);
         });
       }
@@ -1146,7 +1048,7 @@
       var invitation = PV ? PV.invitationInfo(session.pattern) : null;
       var presentation = PV ? PV.derivePresentation({
         enabled: patternEnabled(),
-        forced: forcedContext(),
+        forced: forcedContext() && !plannedChoices,
         completion: !!completionShown,
         preview: !!pendingPreviewInfo(),
         candidate: candidate,
@@ -1157,6 +1059,9 @@
         showBonusTarget: false, showEmptySlots: false,
         showExamples: false, groupCandidate: false,
         showEraser: false, eraserCue: false, expectedNext: null };
+      if (session.journey.obligation || session.journey.active || awaitingPresentation()) {
+        presentation.showEraser = false;
+      }
       presentation.candidate = candidate;
       presentation.invitation = invitation;
       currentPresentation = presentation;
@@ -1165,7 +1070,7 @@
     function shelfToBanner() {
       patternStrip.hidden = true;
       if (banner && bannerButton && shelf.parentNode !== banner) {
-        bannerButton.before(shelf);
+        bannerButton.before(reservationPrompt, shelf);
         shelf.after(fusionLive);
       }
     }
@@ -1584,7 +1489,7 @@
       }
       var ordered = [bannerButton, regroupButton, superButton, normalButton]
         .filter(function (button) {
-          return button && !button.hidden && !button.disabled &&
+          return button && !button.hidden && (!button.disabled || awaitingPresentation()) &&
             button.dataset.patternStamp &&
             plannedChoices[button.dataset.patternStamp];
         })
@@ -1723,6 +1628,7 @@
       }, 120);
     }
     root.addEventListener('resize', onForkLayoutChange);
+    if (root.visualViewport) root.visualViewport.addEventListener('resize', onForkLayoutChange);
     /* Toggling reduced motion mid-beat settles to committed
      * state instead of leaving timers running against the new
      * preference. */
@@ -1750,9 +1656,11 @@
      * state can be derived from the actual choices, and so
      * redraws (erase, resize, animation) never re-randomize. */
     function planChoices(avoid, entry) {
-      if (!patternEnabled() || forcedContext() || !bannerButton) {
+      var reservable = obligation('power') && !session.journey.active &&
+        !session.journey.reservation && obligation('power').operation === operation;
+      if (!patternEnabled() || (forcedContext() && !reservable) || !bannerButton) {
         hideChoiceFork();
-        if (lastWinKind === 'power') {
+        if (obligation('transfer') || session.journey.reservation) {
           /* Transfer next is a forced step: no mode switch may
            * skip it or smuggle an unplanned eligible stamp in. */
           if (superButton) { superButton.hidden = true; superButton.disabled = true; }
@@ -1760,9 +1668,8 @@
         }
         return null;
       }
-      var mode = hooks.chosenMode ? hooks.chosenMode() : 'normal';
-      var chestAvailable = hooks.mentalAnswer !== false &&
-        (entry || mode === 'super' || (superButton && !superButton.hidden));
+      var mode = !reservable && hooks.chosenMode ? hooks.chosenMode() : 'normal';
+      var chestAvailable = hooks.mentalAnswer !== false;
       var starAvailable = mode !== 'super' || (normalButton && !normalButton.hidden);
       var wanted = [];
       if (starAvailable) wanted.push('star');
@@ -1779,7 +1686,7 @@
         if (problem) {
           plannedChoices[stamp] = { stamp: stamp,
             mode: stamp === 'chest' ? 'super' : 'normal',
-            a: problem.a, b: problem.b, operation: operation };
+            a: problem.a, b: problem.b, operation: operation, level: currentLevel() };
         }
       });
       var available = Object.keys(plannedChoices);
@@ -1807,6 +1714,9 @@
         regroupButton.disabled = true;
       }
       if (choiceButtons.chest) {
+        choiceButtons.chest.hidden = false;
+        choiceButtons.chest.disabled = false;
+        choiceButtons.chest.classList.add('show');
         decorateChoiceButton(choiceButtons.chest, 'chest',
           mode === 'super' ? 'New Mystery' : 'Super Mystery');
       }
@@ -1829,8 +1739,7 @@
     function presentEntryOpportunity() {
       if (!patternEnabled() || forcedContext()) return false;
       shelfToBanner();
-      PV.ensureInvitation(session.pattern, patternOptions());
-      saveSession();
+      offerPattern();
       var planned = planChoices(null, true);
       if (!planned) return false;
       /* Choices must be visible before deriving presentation,
@@ -1845,12 +1754,9 @@
       renderFork();
       return true;
     }
-    /* Start the exact pre-drawn problem behind a stamp choice.
-     * The pending choice is recorded only after the quest has
-     * actually started that problem, so recordWin can verify the
-     * operands and stamp that were advertised. */
+    /* Carry the exact pre-drawn choice into the session transaction. */
     function startChoice(stamp) {
-      if (!plannedChoices || !plannedChoices[stamp] || !hooks.startChoice) return false;
+      if (awaitingPresentation() || !plannedChoices || !plannedChoices[stamp] || !hooks.startChoice) return false;
       var choice = plannedChoices[stamp];
       /* Capture the opportunity context at selection: only a
        * genuinely presented invitation continuation counts for
@@ -1862,21 +1768,12 @@
           expectedNext: pres.expectedNext,
           invitationKey: pres.invitation.key });
       }
-      hideChoiceFork();
-      eraserArmed = false;
-      resetPresentationBeats();
-      shelfAnimGen++;
-      renderShelf(null);
-      var started = hooks.startChoice(choice);
-      if (!started) return false;
-      PV.setPendingChoice(session.pattern, choice);
-      saveSession();
-      /* The chosen stamp now previews inside the exact hole it
-       * will fill, in the in-problem strip, for the whole
-       * problem — continuity includes this problem. */
-      shelfToStrip();
-      renderShelf(null);
-      return true;
+      if (obligation('power')) {
+        if (!progression.reserve(choice)) return false;
+        updateSession();
+        return hooks.startRequired();
+      }
+      return hooks.startChoice(choice);
     }
     function startChoiceForButton(which) {
       if (!plannedChoices) return false;
@@ -1952,7 +1849,6 @@
      * the completion focal point has passed. */
     function resetPresentationBeats() {
       completionShown = null;
-      if (completionGate) releaseCompletionGate();
       collectedOverride = null;
       chipOverride = null;
       fusionShown = null;
@@ -1961,8 +1857,7 @@
     function settlePresentation() {
       resetPresentationBeats();
       if (PV && patternEnabled() && !forcedContext()) {
-        PV.ensureInvitation(session.pattern, patternOptions());
-        saveSession();
+        offerPattern();
       }
       renderShelf(null);
       renderFork();
@@ -2156,7 +2051,7 @@
     /* Completion choreography, presentation only — payment and
      * persistence were committed atomically in the ledger. Each
      * meaningful event gets its own perceptual moment, sequenced
-     * on animation completion, never overlapping timers:
+     * on animation completion:
      *   1. the final earned symbol visibly arrives in the
      *      completed structure (discovery: three earned units;
      *      generated: two ghost examples + earned continuation);
@@ -2166,9 +2061,7 @@
      *      bonus transfer upward (awaited flights; examples fade
      *      in place, never enter the collection, no stamp shown
      *      at full opacity in both views);
-     *   4. fusion waves, then settle to the committed quantity.
-     * Next-problem controls stay live throughout; starting one
-     * settles instantly. */
+     *   4. fusion waves, then settle to the committed quantity. */
     async function runCompletion(gen, arrival) {
       try {
         await runCompletionInner(gen, arrival);
@@ -2262,6 +2155,7 @@
       await runFusion(gen, shown.beforeCollected, shown.afterCollected);
     }
     function eraseStamp(eventId, originRect) {
+      if (awaitingPresentation()) return null;
       if (!PV || gentle || !patternEnabled() || forcedContext() ||
           completionShown) return null;
       if (!derivePresentation().showEraser && !pendingPreviewInfo()) {
@@ -2275,7 +2169,9 @@
       var eraseOptions = patternOptions();
       eraseOptions.allowInvitationCompletion =
         !!currentPresentation && currentPresentation.context === 'invitation';
-      var result = PV.erase(session.pattern, eventId, eraseOptions);
+      var result = progression.repair(eventId, operation, eraseOptions.allowInvitationCompletion);
+      if (!result) return null;
+      updateSession();
       if (!result.erasedId) return result;
       var gen = ++shelfAnimGen;
       eraserArmed = false;
@@ -2283,7 +2179,6 @@
       doc.querySelectorAll('.victory-flight').forEach(function (n) {
         n.remove();
       });
-      saveSession();
       var after = snapshotCollected();
       var erasedStamp = null;
       session.pattern.events.forEach(function (e) {
@@ -2340,11 +2235,8 @@
         ? flyToken(erasedStamp, originRect, collectedRow, gen, null)
         : Promise.resolve();
       if (result.completion) {
-        setCompletionGate(true);
-        var completionReady = runCompletion(gen, arrival).then(function () {
-          gatePresentationDone = true;
-          maybeReleaseCompletionGate();
-        });
+        applyCompletionGate();
+        var completionReady = runCompletion(gen, arrival);
         /* Collection-induced completion gets the same separate
          * celebration display: the quest presents the pattern
          * stage after the shelf beat and hands back its done
@@ -2352,11 +2244,10 @@
          * slot finish, exactly like an arithmetic completion. */
         if (hooks.onPatternCompletion) {
           var lc = session.lastCompleted || {};
-          var hold = hooks.onPatternCompletion({
+          hooks.onPatternCompletion({
+            id: session.journey.presentation.id,
             ready: completionReady,
-            achievement: { stamp: erasedStamp,
-              completion: { core: result.completion.core.slice(),
-                kind: result.completion.kind } },
+            achievement: session.journey.presentation.achievement,
             math: (typeof lc.a === 'number' && typeof lc.b === 'number')
               ? { a: lc.a, b: lc.b,
                   op: operation === 'cancellation' ? '-' : '+',
@@ -2364,7 +2255,6 @@
                     ? lc.a - lc.b : lc.a + lc.b }
               : null
           });
-          if (hold && hold.then) holdCompletionGate(hold);
         }
       }
       else runFusionAfterArrival(gen, before.collected,
@@ -2451,13 +2341,15 @@
      * way forward. While a pattern completion is celebrating,
      * the offer does not appear at all (completion gate). */
     function renderBannerOffer() {
-      var pending = !!session.pending;
+      renderReservation();
+      var pending = !!obligation('power') && !session.journey.active;
       /* Transfer next is the other forced continuation: a single
        * button carrying the transfer bolt it will bank in the
        * tray — never a pattern stamp implying a slot fill, and
        * never above active holes (the pattern is paused). */
-      var transferNext = !pending && lastWinKind === 'power';
-      if (pending) {
+      var transferNext = !!obligation('transfer') && !session.journey.active;
+      if ((pending && !plannedChoices) || transferNext ||
+          (session.journey.reservation && !session.journey.active && !pending)) {
         hideChoiceFork();
         [superButton, normalButton, regroupButton].forEach(function (b) {
           if (b) { b.hidden = true; b.disabled = true; }
@@ -2472,7 +2364,9 @@
             : transferNext
               ? iconHtml('controls/transfer-bolt', 'lt-inline') +
                 'New Mystery'
-              : iconHtml('celebrations/sparkles', 'lt-inline') +
+              : session.journey.reservation
+                ? iconHtml('victories/' + session.journey.reservation.stamp, 'lt-inline') + 'Saved Mystery'
+                : iconHtml('celebrations/sparkles', 'lt-inline') +
                 'New Mystery';
           delete bannerButton.dataset.patternStamp;
           if (transferNext) {
@@ -2487,7 +2381,9 @@
         bannerButton.dataset.transferNext =
           transferNext ? 'true' : 'false';
       }
-      doc.body.classList.toggle('power-pending', pending);
+      reservationPrompt.hidden = !(pending && plannedChoices) ||
+        !!(session.journey.presentation && session.journey.presentation.celebration === 'pattern');
+      doc.body.classList.toggle('power-pending', pending && !plannedChoices);
       doc.body.classList.toggle('transfer-next', transferNext);
       applyCompletionGate();
     }
@@ -2497,7 +2393,6 @@
     var parts = [0, 1].map(function (part) { return panel.querySelectorAll('[data-part="' + part + '"]'); });
     var choices = panel.querySelector('.power-ten-choices');
     var challenge, stage, playing, observed, assisted;
-    var countedProblem, lastSpec, lastWin;
     var token = 0;
     var lineSpecs = [];
     var boxSpecs = [];
@@ -3303,78 +3198,34 @@
      * problems with separate tokens. Every kind counts — ordinary,
      * Power, transfer, super, guessed, peeked, exit-converted —
      * and wrong attempts never remove one. */
-    function recordWin(problem, kind) {
-      if (problem && problem === countedProblem && lastWin) return lastWin;
-      countedProblem = problem;
-      var stamp = gentle ? 'shell' : stampFor(operation, problem.a, problem.b, kind);
-      /* Before/after snapshots drive the presentation sequence;
-       * the ledger transaction itself is atomic. */
-      var before = PV && !gentle ? snapshotCollected() : null;
-      var achievementBefore = PV && !gentle ? {
-        candidate: PV.candidateInfo(session.pattern),
-        invitation: PV.invitationInfo(session.pattern)
-      } : null;
-      /* Eligibility is the meaningful-choice gate. A stamp enters
-       * the active pattern only when the child genuinely chose
-       * that outcome in advance: a planned star/regroup category
-       * whose exact pre-drawn problem was played and earned the
-       * advertised stamp, or a Super Mystery solved without
-       * peeking (the chest was the chosen opportunity). Power,
-       * transfer, peeked/fallback and unplanned wins collect directly and freeze
-       * any active attempt unchanged. */
-      var eligible = false;
-      if (!gentle && PV && patternEnabled() &&
-          (kind === 'super' || kind === 'ordinary')) {
-        /* Super included: only the exact pre-drawn chest problem
-         * behind the banner choice is a genuinely chosen stamp.
-         * Mode-picker, reload and other unplanned
-         * Super wins bank directly like any non-chosen outcome. */
-        eligible = PV.pendingMatches(session.pattern, operation,
-          problem.a, problem.b, stamp);
-      }
-      var result = PV
-        ? PV.recordWin(session.pattern, { stamp: stamp, eligible: eligible },
-            patternOptions())
-        : null;
-      if (!PV) session.collection.push(stamp);
-      var force = testReward === '1' ? true : testReward === '0' ? false : null;
-      /* Cadence counts completed arithmetic problems only. A
-       * pattern bonus (inside PV.recordWin) never invokes it. */
-      cadenceWin(session, kind, gentle, Math.random, force);
-      lastWinKind = kind;
-      session.lastWinKind = kind;
-      session.lastCompleted = { operation: operation,
-        a: problem.a, b: problem.b, stamp: stamp,
-        eventId: result && result.event ? result.event.id : null };
+    function commitExercise(id, outcome) {
+      var win = progression.complete(id, Object.assign({ operation: operation }, outcome));
+      updateSession();
+      if (!win) return null;
       eraserArmed = false;
-      saveSession();
       renderBannerOffer();
-      var totals = PV ? PV.totals(session.pattern)
-        : { total: session.collection.length, collected: session.collection.length, active: 0 };
-      var after = PV && !gentle ? snapshotCollected() : null;
-      lastWin = { stamp: stamp, kind: kind, total: totals.total,
-        collected: totals.collected, active: totals.active,
-        eligible: eligible,
-        eventId: result && result.event ? result.event.id : null,
-        completion: result ? result.completion : null,
-        bankedIds: result ? result.bankedIds : [],
-        before: before, after: after,
-        a: problem.a, b: problem.b,
-        achievement: {
-          stamp: stamp, eligible: eligible, kind: kind,
-          completion: result && result.completion ? {
-            core: result.completion.core.slice(),
-            kind: result.completion.kind } : null,
-          invitationRetired: !!(result && result.invitationRetired),
-          before: achievementBefore,
-          after: PV && !gentle ? {
-            candidate: PV.candidateInfo(session.pattern),
-            invitation: PV.invitationInfo(session.pattern)
-          } : null
-        },
-        pending: !!session.pending,
-        bundled: totals.collected > 0 && totals.collected % 10 === 0 };
-      return lastWin;
+      return win;
+    }
+
+    function authorize(a, b, opts) {
+      var exercise = progression.start({
+        operation: operation, a: a, b: b, level: currentLevel(),
+        kind: opts.powerChallenge ? 'power' : opts.powerFollowUp ? 'transfer'
+          : opts.reserved ? 'reserved' : 'ordinary',
+        mode: opts.mode, choice: opts.choice, resume: opts.resume, replace: opts.replace
+      });
+      updateSession();
+      return exercise;
+    }
+
+    function finishPresentation(id, status) {
+      if (!progression.settle(id, status)) return false;
+      updateSession();
+      gateButtons().forEach(function (button) { button.disabled = button.hidden; });
+      renderBannerOffer();
+      renderShelf(null);
+      renderFork();
+      return true;
     }
 
     /* Present the win in the banner. State is already committed;
@@ -3422,12 +3273,12 @@
             rosetteVisible: reduced(), phase: 'structure'
           };
           collectedOverride = {
-            value: before.collected + completionShown.bankedStamps.length,
-            stamps: before.collectedStamps.concat(completionShown.bankedStamps)
+            value: before.collected + completionShown.bankedStamps.length + (win.repair ? 1 : 0),
+            stamps: before.collectedStamps.concat(completionShown.bankedStamps, win.repair ? [win.stamp] : [])
           };
           /* Arithmetic increment now; the bonus increment lands
            * with the rosette reveal. */
-          chipOverride = reduced() ? after.total : before.total + 1;
+          chipOverride = reduced() ? after.total : before.total + (win.repair ? 0 : 1);
         } else if (after.collected > before.collected) {
           /* Banked / forced / swept stamps are in flight into the
            * collection; show the before quantity until they land. */
@@ -3436,11 +3287,11 @@
           chipOverride = after.total;
         }
       }
-      if (PV && patternEnabled() && !forcedContext() && !completionShown) {
-        PV.ensureInvitation(session.pattern, patternOptions());
-        saveSession();
+      if (PV && patternEnabled() && (!forcedContext() || obligation('power')) && !completionShown) {
+        offerPattern();
       }
       planChoices({ a: win.a, b: win.b });
+      renderBannerOffer();
       renderShelf(null);
       renderFork();
       if (win.completion) {
@@ -3465,7 +3316,7 @@
       if (target && target.classList.contains('victory-token')) {
         target.classList.add('arriving');
       }
-      var arrival = flyToken(win.stamp, origin, target, gen, function () {
+      var arrival = win.repair ? Promise.resolve() : flyToken(win.stamp, origin, target, gen, function () {
         if (target) target.classList.remove('arriving');
         if (win.bundled && gentle && !win.completion) {
           renderShelf('bundling');
@@ -3479,14 +3330,7 @@
        * fusion presentation. Never gates continuation. */
       var presentationDone = arrival;
       if (win.completion) {
-        /* Gate every continuation (Power above all) until the
-         * full completion celebration finishes; the quest adds
-         * its celebration/seasonal hold via holdCompletionGate. */
-        setCompletionGate(true);
-        presentationDone = runCompletion(gen, arrival).then(function () {
-          gatePresentationDone = true;
-          maybeReleaseCompletionGate();
-        });
+        presentationDone = runCompletion(gen, arrival);
       } else if (!gentle && PV && patternEnabled() && before && after &&
           after.collected > before.collected) {
         /* Swept older stamps travel up too, so automatic
@@ -3519,9 +3363,13 @@
       },
       active: function () { return !!challenge; },
       record: record,
-      recordWin: recordWin,
+      authorize: authorize,
+      commitExercise: commitExercise,
+      finishPresentation: finishPresentation,
+      awaitingPresentation: awaitingPresentation,
+      changeMode: function (id, mode) { progression.changeMode(id, mode); updateSession(); },
+      journey: progression.journey,
       presentWin: presentWin,
-      holdCompletionGate: holdCompletionGate,
       startChoice: startChoice,
       startChoiceForButton: startChoiceForButton,
       plannedChoices: function () {
@@ -3535,7 +3383,7 @@
         return currentPresentation
           ? JSON.parse(JSON.stringify(currentPresentation)) : null;
       },
-      powerPending: function () { return !!session.pending; },
+      powerPending: function () { return !!obligation('power'); },
       lastCompleted: function () {
         return session.lastCompleted
           ? JSON.parse(JSON.stringify(session.lastCompleted)) : null;
@@ -3546,12 +3394,19 @@
        * anything. Returns false when pattern play is unavailable
        * or a forced step owns the next problem. */
       entryOpportunity: presentEntryOpportunity,
+      continuationEntry: function () {
+        shelfToBanner();
+        renderShelf(null);
+        renderBannerOffer();
+      },
       /* Entry/resume with Power pending: present the Power
        * Mystery itself (shelf in banner, frozen attempt visible,
        * no alternative). Returns false when nothing is pending. */
       powerEntry: function () {
-        if (!session.pending) return false;
+        if (!obligation('power')) return false;
         shelfToBanner();
+        offerPattern();
+        planChoices(null, true);
         renderShelf(null);
         renderFork();
         renderBannerOffer();
@@ -3565,10 +3420,10 @@
        * as an ordinary problem. Returns false when no transfer
        * is owed. */
       transferNext: function () {
-        return !session.pending && lastWinKind === 'power';
+        return !!obligation('transfer');
       },
       transferEntry: function () {
-        if (session.pending || lastWinKind !== 'power') return false;
+        if (!obligation('transfer')) return false;
         hideChoiceFork();
         [superButton, normalButton, regroupButton].forEach(function (b) {
           if (b) { b.hidden = true; b.disabled = true; }
@@ -3579,25 +3434,14 @@
         renderBannerOffer();
         return true;
       },
-      lastPowerSpec: function () { return lastSpec; },
       sessionState: function () { return JSON.parse(JSON.stringify(session)); },
       beginTransfer: function () { setIdentity('transfer'); },
       noteMove: function (bridging) { if (bridging) fadeEcho(); },
-      assist: function () {
+      assist: function (id) {
         assisted = true;
-        /* Peeking at a Super Mystery dissolves the contingent
-         * chest preview at once: the chest is no longer earnable,
-         * so it must not keep sitting in the hole. The fallback
-         * win banks on solving, pattern unchanged, and the peek
-         * never counts as a departure. */
-        var pending = PV && session.pattern &&
-          session.pattern.pendingChoice;
-        if (pending && (pending.mode === 'super' ||
-            pending.stamp === 'chest')) {
-          PV.setPendingChoice(session.pattern, null);
-          saveSession();
-          /* The pattern pauses at once: no preview, examples or
-           * holes claim the fallback win fills a slot — it banks. */
+        if (progression.assist(id)) {
+          updateSession();
+          renderReservation();
           shelfToStrip();
           renderShelf(null);
         }
@@ -3605,15 +3449,12 @@
       start: function (spec) {
         token++;
         challenge = spec;
-        lastSpec = spec;
         hideChoiceFork();
         eraserArmed = false;
         resetPresentationBeats();
         shelfAnimGen++;
         doc.querySelectorAll('.victory-flight').forEach(function (n) { n.remove(); });
         renderShelf(null);
-        cadenceStart(session);
-        saveSession();
         setIdentity('power');
         renderBannerOffer();
         stage = 0;
@@ -3632,31 +3473,14 @@
         choices.replaceChildren();
         establish(token);
       },
-      /* clear(a, b): a new problem starts. Pattern presentation
-       * resets (fork, eraser, completion, in-flight clones) and
-       * the pending planned choice is dropped — unless the new
-       * problem is exactly the planned one (reload of the same
-       * problem, or the planned start itself), in which case the
-       * advertised choice survives to be verified at recordWin. */
-      clear: function (a, b) {
+      /* Reset presentation before drawing an authorized exercise. */
+      clear: function () {
         token++;
         shelfAnimGen++;
         doc.querySelectorAll('.victory-flight').forEach(function (n) { n.remove(); });
         hideChoiceFork();
         eraserArmed = false;
         resetPresentationBeats();
-        /* Drop a stale pending choice BEFORE rendering, so its
-         * preview never shows in a problem it does not belong
-         * to; a matching pending choice (reload of the same
-         * problem, or the planned start itself) keeps its
-         * preview in the strip. */
-        if (PV && session.pattern && session.pattern.pendingChoice) {
-          var pending = session.pattern.pendingChoice;
-          if (!(pending.operation === operation && pending.a === a && pending.b === b)) {
-            PV.setPendingChoice(session.pattern, null);
-            saveSession();
-          }
-        }
         shelfToStrip();
         renderShelf(null);
         if (challenge) doc.querySelectorAll('.stars').forEach(function (burst) { burst.remove(); });
@@ -3720,7 +3544,5 @@
     ordinaryProblem: ordinaryProblem, transferProblem: transferProblem,
     stampFor: stampFor, denominations: denominations,
     planCategoryProblem: planCategoryProblem,
-    patternChoicesForLevel: patternChoicesForLevel,
-    freshSession: freshSession, cadenceWin: cadenceWin,
-    cadenceStart: cadenceStart };
+    patternChoicesForLevel: patternChoicesForLevel };
 })(window);

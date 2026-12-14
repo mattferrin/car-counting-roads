@@ -9,9 +9,9 @@
  *
  * Presentation only: this module never records a victory, never
  * touches problem generation, pattern eligibility or cadence, and
- * its randomness is a private seeded stream. Decorative
- * performance never blocks the next problem; starting one cancels
- * obsolete animation and already-scheduled audio cleanly.
+ * its randomness is a private seeded stream. A required presentation
+ * reports a visible beat to the progression model. Starting another
+ * exercise clears obsolete animation and scheduled audio.
  *
  * Audio: motifs schedule on the QUEST's existing AudioContext
  * (supplied by the quest, which owns gesture unlock / iOS
@@ -898,15 +898,15 @@
     var donePromise = Promise.resolve();
     var doneResolve = null;
     var doneTimer = null;
-    function finishDone(gen) {
+    function finishDone(gen, status) {
       if (gen != null && gen !== generation) return;
       if (doneTimer) { root.clearTimeout(doneTimer); doneTimer = null; }
-      if (doneResolve) { var resolve = doneResolve; doneResolve = null; resolve(); }
+      if (doneResolve) { var resolve = doneResolve; doneResolve = null; resolve(status || 'finished'); }
     }
-    function finishDoneAfter(gen, ms) {
+    function finishDoneAfter(gen, ms, status) {
       if (doneTimer) root.clearTimeout(doneTimer);
       doneTimer = root.setTimeout(function () {
-        doneTimer = null; finishDone(gen);
+        doneTimer = null; finishDone(gen, status);
       }, Math.max(0, ms));
     }
     var lastAchievement = null;
@@ -995,8 +995,9 @@
     function refreshDownCue() {
       if (!downCue || !root.innerHeight) return;
       var bottom = choicesBottomDoc();
-      var below = bottom != null &&
-        bottom > (root.scrollY || 0) + root.innerHeight - 8;
+      var viewport = root.visualViewport;
+      var edge = viewport ? viewport.pageTop + viewport.height : (root.scrollY || 0) + root.innerHeight;
+      var below = bottom != null && bottom > edge - 8;
       downCue.hidden = !below;
     }
     function ensureDownCue() {
@@ -1039,6 +1040,7 @@
       var bannerR = hooks.banner.getBoundingClientRect();
       if (!bannerR.height) return Promise.resolve(null);
       var scrollY = root.scrollY || 0;
+      var viewportH = root.visualViewport ? root.visualViewport.height : root.innerHeight;
       var panelR = kind === 'power' ? rect('.power-ten') : null;
       var eqR = rect('.eqbar');
       /* The meaningful board portion is the completed/answer
@@ -1049,7 +1051,7 @@
       var focalTop = (panelR ? panelR.top
         : eqR ? eqR.top : bannerR.top) + scrollY;
       var plan = planFraming({
-        viewportH: root.innerHeight, scrollY: scrollY,
+        viewportH: viewportH, scrollY: scrollY,
         userScrolled: userScrolledRecently(),
         focalTop: focalTop,
         focalBottom: bannerR.bottom + scrollY,
@@ -1063,13 +1065,22 @@
           !doc.body.classList.contains('qc-board-partial')) {
         var echoH = 34;
         plan = planFraming({
-          viewportH: root.innerHeight, scrollY: scrollY,
+          viewportH: viewportH, scrollY: scrollY,
           userScrolled: userScrolledRecently(),
           focalTop: focalTop,
           focalBottom: bannerR.bottom + scrollY + echoH,
           choicesBottom: choicesBottomDoc(),
           boardBottom: boardR ? boardR.bottom + scrollY + echoH : null
         });
+      }
+      if (stage && !userScrolledRecently()) {
+        var stageR = stage.getBoundingClientRect();
+        var targetY = plan.scrollTo == null ? scrollY : plan.scrollTo;
+        var top = stageR.top + scrollY, bottom = stageR.bottom + scrollY;
+        if (stageR.height && (top < targetY || bottom > targetY + viewportH - 12)) {
+          plan.scrollTo = Math.max(0, Math.round(top - 85));
+          plan.boardPartial = true;
+        }
       }
       if (doc.body) {
         doc.body.classList.toggle('qc-board-partial', !!plan.boardPartial);
@@ -1121,10 +1132,8 @@
     function cancel() {
       generation++;
       clearStage();
-      /* Cancellation is a completion of the presentation from
-       * the sequencer's point of view: anything gated on done()
-       * (the Power offer after a pattern completion) releases. */
-      finishDone(null);
+      /* A cancelled performance has no presentation receipt. */
+      finishDone(null, 'cancelled');
     }
 
     function runningContext() {
@@ -1183,14 +1192,9 @@
       return true;
     }
 
-    /* Present the decorative performance for a completed win.
-     * opts: { kind, theme, ready (promise for collection/pattern/
-     * fusion presentation), priority (pattern/fusion must finish
-     * first), personality, lifeGen }. Continuation controls are
-     * already live; this never gates them. Returns the
-     * composition, or null when this win kind gets no stage
-     * (Super chest keeps its own payoff; its seasonal slot is
-     * still scheduled, after collection and the chest cheer). */
+    /* Stage a completed win after its collection or pattern beat.
+     * The returned composition describes the staged subject.
+     * presentRequired() observes the meaningful beat. */
     function present(opts) {
       opts = opts || {};
       cancel();
@@ -1198,7 +1202,7 @@
       donePromise = new Promise(function (resolve) { doneResolve = resolve; });
       /* Stall guard: a gated continuation (Power after pattern
        * completion) can never be held hostage by a stuck beat. */
-      finishDoneAfter(gen, 30000);
+      finishDoneAfter(gen, 30000, 'timed-out');
       lifeGen = opts.lifeGen != null ? opts.lifeGen : null;
       var ready = opts.ready && typeof opts.ready.then === 'function'
         ? opts.ready : Promise.resolve();
@@ -1236,8 +1240,7 @@
         });
         stage.classList.add('qc-waiting');
         echo = buildMathEcho(doc, opts.math);
-        if (echo) hooks.banner.appendChild(echo);
-        hooks.banner.appendChild(stage);
+        placeStage(stage, echo);
         if (doc && doc.body) doc.body.classList.add('qc-pattern-dance');
         var pStarted = false;
         var startPattern = function () {
@@ -1277,23 +1280,6 @@
           });
         return current;
       }
-      if (opts.kind === 'super') {
-        echo = buildMathEcho(doc, opts.math);
-        if (echo) hooks.banner.appendChild(echo);
-        Promise.race([ready.catch(function () {}),
-          new Promise(function (res) { root.setTimeout(res, 30000); })])
-          .then(function () {
-            if (gen !== generation) return null;
-            return frameComposition(gen, opts.kind);
-          })
-          .then(function () {
-            if (gen !== generation) return;
-            applyEmphasis(opts.math);
-            /* After the chest cheer tail (~1.75s), never inside it. */
-            if (!scheduleSeasonal(gen, 1950)) finishDone(gen);
-          });
-        return null;
-      }
       var theme = opts.theme === 'mermaids' ? 'mermaids' : 'cars';
       lastAchievement = opts.achievement || null;
       var composition = selector.next(theme, { personality: opts.personality });
@@ -1310,8 +1296,7 @@
        * own beat begins. */
       if (opts.priority) stage.classList.add('qc-waiting');
       echo = buildMathEcho(doc, opts.math);
-      if (echo) hooks.banner.appendChild(echo);
-      hooks.banner.appendChild(stage);
+      placeStage(stage, echo);
 
       var started = false;
       function start() {
@@ -1365,6 +1350,106 @@
       return composition;
     }
 
+    function placeStage(node, mathEcho) {
+      var anchor = hooks.banner.querySelector('.quest-reservation-prompt, .victory-shelf, #new-mystery');
+      hooks.banner.insertBefore(node, anchor);
+      if (mathEcho) hooks.banner.insertBefore(mathEcho, node);
+    }
+
+    function visible(node) {
+      if (!node || !node.isConnected || doc.hidden) return false;
+      var rect = node.getBoundingClientRect();
+      var viewport = root.visualViewport;
+      var top = viewport ? viewport.offsetTop : 0;
+      var left = viewport ? viewport.offsetLeft : 0;
+      var height = viewport ? viewport.height : root.innerHeight;
+      var width = viewport ? viewport.width : root.innerWidth;
+      return rect.height > 0 && rect.width > 0 &&
+        Math.min(rect.bottom, top + height) - Math.max(rect.top, top) >= rect.height * 0.65 &&
+        Math.min(rect.right, left + width) - Math.max(rect.left, left) >= rect.width * 0.65;
+    }
+
+    /* Model receipts are acknowledged only after a visible beat. A completed
+     * animation, even one that was interrupted offscreen, carries no receipt. */
+    async function presentRequired(opts, acknowledge) {
+      var done = false;
+      var explicitFallback = opts.fallback;
+      var pattern = !!(opts.achievement && opts.achievement.completion);
+      var finished;
+      if (!explicitFallback) {
+        try {
+          present(opts);
+          var requiredArt = stage.querySelectorAll(pattern
+            ? '.qc-pattern-token' : '.qc-actor, .qc-prop, .qc-achievement-stamp');
+          explicitFallback = !requiredArt.length || Array.from(requiredArt).some(function (item) {
+            var use = item.querySelector('use');
+            var href = use && use.getAttribute('href');
+            return !href || !doc.getElementById(href.slice(1));
+          });
+          finished = donePromise.then(function (status) { done = status; });
+        } catch (error) {
+          explicitFallback = true;
+        }
+      }
+      var visibleFor = 0;
+      var last = Date.now();
+      var startedAt = last;
+      var status = await new Promise(function (resolve) {
+        function check() {
+          var now = Date.now();
+          if (visible(stage) && stage.classList.contains('qc-playing')) {
+            visibleFor += Math.min(now - last, 65);
+          } else {
+            visibleFor = 0;
+          }
+          last = now;
+          if (visibleFor >= 450 && (!pattern || done === 'finished')) {
+            resolve('presented');
+          } else if (explicitFallback || done ||
+              (stage && stage.classList.contains('qc-playing') && !stage.getBoundingClientRect().height) ||
+              now - startedAt > (pattern ? 25000 : 3800)) {
+            resolve('fallback');
+          } else {
+            root.setTimeout(check, 50);
+          }
+        }
+        check();
+      });
+      if (status === 'fallback') {
+        cancel();
+        var fallback = doc.createElement('div');
+        fallback.className = 'qc-stage qc-static-fallback';
+        fallback.setAttribute('role', 'status');
+        var achievement = opts.achievement || {};
+        var stamp = achievement.stamp;
+        fallback.textContent = pattern
+          ? 'Pattern complete! ' + achievement.completion.core.join(' · ')
+          : 'You earned a ' + (stamp || 'victory') + ' stamp!';
+        placeStage(fallback, null);
+        await new Promise(function (resolve) {
+          var timer;
+          function foreground() {
+            root.clearTimeout(timer);
+            if (doc.hidden) return;
+            fallback.classList.toggle('qc-fallback-in-view', !visible(fallback));
+            timer = root.setTimeout(function () {
+              if (doc.hidden) return;
+              doc.removeEventListener('visibilitychange', foreground);
+              resolve();
+            }, 500);
+          }
+          doc.addEventListener('visibilitychange', foreground);
+          foreground();
+        });
+        fallback.classList.remove('qc-fallback-in-view');
+        stage = fallback;
+      }
+      acknowledge(status);
+      if (pattern && finished) await finished;
+      refreshDownCue();
+      return status;
+    }
+
     /* Theme switch mid-celebration: a compatible composition in
      * the other world, shown still — no dance/motif replay, no
      * reward. The guaranteed seasonal slot survives the switch. */
@@ -1407,6 +1492,7 @@
 
     return {
       present: present,
+      presentRequired: presentRequired,
       /* Resolves when this presentation is 100% finished:
        * performance plus the guaranteed seasonal slot. The
        * Power offer after a pattern completion gates on it. */

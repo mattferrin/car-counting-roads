@@ -715,3 +715,22 @@ body.qc-pattern-dance .holiday-snow { opacity: .22; }
   86% { transform: translate(62px, 10px) scale(1.05, .93) rotate(8deg); }
   100% { transform: translate(68px, 2px) rotate(0); }
 }
+
+.qc-static-fallback {
+  display: grid;
+  place-items: center;
+  padding: .5rem;
+  text-align: center;
+  font-weight: 800;
+}
+.qc-fallback-in-view {
+  position: fixed;
+  inset: auto .75rem max(.75rem, env(safe-area-inset-bottom));
+  z-index: 20;
+  pointer-events: none;
+}
+.quest-resume-link {
+  display: inline-block;
+  margin: .5rem;
+  font-weight: 800;
+}

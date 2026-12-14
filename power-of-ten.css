@@ -1059,6 +1059,7 @@ body.pattern-choices .choice-label { text-align: left; line-height: 1.08; }
   opacity: .55; filter: saturate(.4);
 }
 .pattern-strip {
+  pointer-events: none;
   max-width: 600px; margin: 6px auto 0; padding: 0 8px;
   box-sizing: border-box;
 }
@@ -1264,4 +1265,19 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
 .celebrate-banner .new-mystery.transfer-next {
   background: linear-gradient(180deg, #fff3cf, #f3d98b);
   border-color: #a98a35; color: #5c4300;
+}
+
+.quest-reservation:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .2rem .5rem;
+  border: 1px dashed currentColor;
+  border-radius: .75rem;
+  font-size: .8rem;
+}
+.quest-reservation .victory-token { width: 1.4rem; height: 1.4rem; }
+.quest-reservation-prompt:not([hidden]) {
+  margin: .45rem 0 .2rem;
+  font-weight: 700;
 }

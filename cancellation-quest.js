@@ -129,6 +129,7 @@
   var chestBurstTimer = null, chestSpillTimer = null, flashTimer = null; // the staged beats of the super win
   var keypadValue = '';
   var speechToken = 0;      // invalidates in-flight speech
+  var exercise = null, committedWin = null;
   var celebration = null; // shared QuestCelebration controller
   var superCheerTimers = [];
   var bannerHome = null; // celebrateBanner's ordinary DOM home
@@ -1075,6 +1076,7 @@
   }
 
   function renderNextMove() {
+    if (!solution) return;
     renderCancelled();
     if (!clipsReady && soundOn) { nextChip.textContent = 'Getting the voices ready…'; return; }
     if (solved || !movesRemain()) {
@@ -1489,7 +1491,7 @@
     $all('.level-pill, .test-problem').forEach(function (b) { b.disabled = animating || !clipsReady || keypadOpen || !!(powerTen && powerTen.active()); });
     if (themeControl) themeControl.refresh();
     newMysteryBtn.disabled = animating || !solved ||
-      document.body.classList.contains('pattern-completion-gated');
+      !!(powerTen && powerTen.awaitingPresentation());
     updatePredictionControl();
   }
 
@@ -2365,13 +2367,14 @@
         vibrate(amount);
       }
       stepIndex++;
+      var st = solution.states[stepIndex];
+      commitSolvedExercise(st);
       $('.cancel-seam b').textContent = solution.b - toSt.right;
       if (!boundary || reduced) snapRoll(toSt.left, toSt.right, false);
       if (annotation) annotation.follow();
       await layoutPools(!reduced, P.settle);
       if (boundary && !reduced) snapRoll(toSt.left, toSt.right, true);
       if (annotation) annotation.settle();
-      var st = solution.states[stepIndex];
       renderNextMove();
       // The history records the exact sequence played, in order —
       // child, auto and demo moves alike, never a canonical path.
@@ -2418,12 +2421,53 @@
    * system in quest-celebration.js, used identically by both
    * quests. The original combinations survive as curated
    * compositions and as each theme's opening delight. */
+  function commitSolvedExercise(st) {
+    if (!powerTen || !exercise || committedWin || !E.isSolved(st)) return;
+    committedWin = powerTen.commitExercise(exercise.id, {
+      a: solution.a, b: solution.b, answer: st.left, remaining: st.right,
+      mental: !!(prediction && prediction.super)
+    });
+  }
+
+  function presentRequired(info) {
+    if (!celebration) {
+      if (info.id) {
+        var label = info.achievement.completion ? 'Pattern complete!' :
+          'You earned a ' + info.achievement.stamp + ' stamp!';
+        var fallback = el('div', 'qc-stage qc-static-fallback', label);
+        celebrateBanner.insertBefore(fallback, celebrateBanner.querySelector('.victory-shelf'));
+        return new Promise(function (resolve) {
+          setTimeout(function () {
+            powerTen.finishPresentation(info.id, 'fallback');
+            resolve();
+          }, 500);
+        });
+      }
+      return Promise.resolve();
+    }
+    if (!info.id) {
+      celebration.present(info);
+      return celebration.done();
+    }
+    return celebration.presentRequired(info, function (status) {
+      powerTen.finishPresentation(info.id, status);
+    });
+  }
+
   async function celebrate(opts) {
+    try {
+      await showVictory(opts);
+    } catch (error) {
+      if (!committedWin) throw error;
+      presentCommitted(committedWin, true);
+    }
+  }
+
+  async function showVictory(opts) {
     var powerQuiet = !!(opts && opts.power);
-    /* Authoritative celebration lifecycle (quest-celebration.js):
-     * math is complete; narration, accounting, collection and
-     * only then the decorative performance follow in order.
-     * Continuation controls never wait for decorative beats. */
+    var win = committedWin;
+    var winKind = win ? win.kind : powerQuiet ? 'power'
+      : (prediction && prediction.super) ? 'super' : 'ordinary';
     var lifeGen = window.QuestCelebration
       ? QuestCelebration.lifecycle.begin(powerQuiet ? 'power' : 'ordinary') : null;
     function lifeMark(phase) {
@@ -2500,26 +2544,10 @@
       // The spoken answer alone never names zero ones on a round ten.
       if (answer !== 0 && answer % 10 === 0) zeroOnesVoice = speakLine(E.tensAndZeroOnes(answer) + '.', 'girl');
     }
-    /* Victory collection + in-flow Power: record this win exactly
-     * once (token, cadence, gold banner button if Power is due).
-     * No modal and no chest bait between the child and the next
-     * win — the banner button itself becomes the Power Mystery. */
-    /* The zero-ones phrase finishes before any victory music:
-     * narration and melody never talk over each other. Bounded,
-     * so a stuck voice can never hold the victory hostage. */
     if (zeroOnesVoice) await waitFor(zeroOnesVoice, 3500);
-    lifeMark('accounting');
-    var winKind = (powerQuiet || powerChallenge) ? 'power'
-      : powerFollowUp ? 'transfer'
-      : (prediction && prediction.super) ? 'super'
-      : 'ordinary';
-    var win = powerTen ? powerTen.recordWin(solution, winKind) : null;
     lifeMark('collection');
     if (prediction && prediction.super) {
-      /* Super keeps its chest payoff and its own cheer; no second
-       * full stage celebration is layered over it. Timers are
-       * stored so rapid continuation cannot carry cheers into
-       * the next problem. */
+      /* The chest cheer has its own beat before the character motif. */
       cheerSound();
       superCheerTimers.push(setTimeout(cheerSound, 550));
       superCheerTimers.push(setTimeout(cheerSound, 1100));
@@ -2561,27 +2589,14 @@
     var collectionReady = (win && powerTen)
       ? powerTen.presentWin(win, (prediction && prediction.super) ? superChestEl : eqQ)
       : Promise.resolve();
-    lifeMark('continuation');
-    if (celebration) {
-      /* Pattern completion / fusion outrank the decorative
-       * surprise: the stage waits for that presentation. Super
-       * gets no stage, but its guaranteed seasonal slot is
-       * scheduled inside present() after collection + cheer. */
-      var priority = !!(win && (win.completion || win.bundled ||
-        (win.before && win.after && win.after.collected > win.before.collected)));
-      celebration.present({ kind: winKind, theme: theme,
-        ready: collectionReady, priority: priority, lifeGen: lifeGen,
-        math: { a: solution.a, b: solution.b, op: '−',
-          answer: answer },
-        achievement: win ? win.achievement : null,
-        personality: powerQuiet ? 'triumphant' : undefined });
-      /* Pattern completion finishes 100% — dance, rosette,
-       * collapse, fusion, collection, seasonal slot — before
-       * any continuation (above all Power Mystery) appears. */
-      if (win && win.completion && powerTen && powerTen.holdCompletionGate) {
-        powerTen.holdCompletionGate(celebration.done());
-      }
-    }
+    var ready = winKind === 'super'
+      ? Promise.all([collectionReady, new Promise(function (resolve) { setTimeout(resolve, 1700); })])
+      : collectionReady;
+    presentRequired({ id: win && win.id, kind: winKind, theme: theme,
+      ready: ready, priority: !!(win && win.completion), lifeGen: lifeGen,
+      math: { a: solution.a, b: solution.b, op: "−", answer: answer },
+      achievement: win ? win.achievement : null,
+      personality: powerQuiet ? 'triumphant' : undefined });
     // The banner just pushed the content down — the answer caption may
     // have slid behind the footer on a tall problem. (The zero-move
     // solve reaches here without any onChoice, so this is its only
@@ -3167,10 +3182,9 @@
 
   function startSuperMystery() {
     if (!solved || animating || !profile.mentalAnswer) return;
+    if (powerTen && powerTen.startChoice('chest')) return;
     if (powerTen && (powerTen.powerPending() ||
         (powerTen.transferNext && powerTen.transferNext()))) return; /* Power + transfer are non-optional */
-    /* Pattern Victories: play the exact planned chest problem. */
-    if (powerTen && powerTen.startChoice('chest')) return;
     chosenMode = 'super';
     newRandomProblem(false);
     // newProblem's tail already turned the new problem super (the mode
@@ -3253,63 +3267,89 @@
    * never an ordinary problem or mode picker that would let the
    * lesson be deferred by navigation. The frozen pattern and
    * banked collection ride in the banner shelf as usual. */
-  function showPowerEntry() {
-    if (!powerTen || !powerTen.powerEntry || !powerTen.powerEntry()) return false;
+  function openContinuation(message) {
     solved = true;
     if (modePickerEl) modePickerEl.hidden = true;
-    if (celebrateBanner) {
-      celebrateBanner.hidden = false;
-      celebrateBanner.classList.add('show');
-    }
+    celebrateBanner.hidden = false;
+    celebrateBanner.classList.add('show');
     cheerEl.hidden = false;
-    cheerEl.textContent = 'Power Mystery time!';
+    cheerEl.textContent = message;
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
-    [superMysteryBtn, normalMysteryBtn].forEach(function (b) {
-      if (b) { b.hidden = true; b.disabled = true; }
-    });
-    return true;
   }
 
-  /* Entry/resume with the required transfer still owed: the
-   * lesson is complete but its transfer has not been played.
-   * Present the single transfer continuation itself — banked
-   * tray, paused pattern, no invitation, holes or stamp choices
-   * — so reload/navigation can never skip the transfer, replay
-   * the lesson as an ordinary problem, or imply the child chose
-   * a pattern stamp. The board underneath is the completed
-   * Power problem, so the one button generates its transfer. */
-  function showTransferEntry() {
-    if (!powerTen || !powerTen.transferNext || !powerTen.transferNext()) {
-      return false;
-    }
-    var done = powerTen.lastCompleted && powerTen.lastCompleted();
-    if (!done || done.operation !== 'cancellation') return false;
-    chosenMode = 'normal';
-    if (!solution || solution.a !== done.a || solution.b !== done.b) {
-      newProblem(done.a, done.b, { powerChallenge: true });
-    } else {
-      powerChallenge = true;
-    }
-    if (!powerTen.transferEntry || !powerTen.transferEntry()) return false;
-    patternEntry = true;
-    solved = true;
+  function continuationProblem() {
+    var journey = powerTen.journey();
+    return journey.active || (journey.obligation && journey.obligation.problem) ||
+      journey.reservation;
+  }
+
+  function startRequired() {
+    if (!powerTen || powerTen.awaitingPresentation()) return false;
+    var journey = powerTen.journey();
+    var problem = continuationProblem();
+    if (!problem) return false;
+    if (problem.operation !== 'cancellation') return false;
+    var kind = journey.active ? journey.active.kind
+      : journey.obligation ? journey.obligation.kind : 'reserved';
+    if (problem.level && E.LEVELS[problem.level]) level = problem.level;
     if (modePickerEl) modePickerEl.hidden = true;
-    document.body.classList.add('pattern-entry');
-    if (celebrateBanner) {
-      celebrateBanner.hidden = false;
-      celebrateBanner.classList.add('show');
+    return newProblem(problem.a, problem.b, { powerChallenge: kind === 'power',
+      powerFollowUp: kind === 'transfer', reserved: kind === 'reserved',
+      resume: !!journey.active, mode: problem.mode });
+  }
+
+  function showJourney() {
+    if (!powerTen) return false;
+    var journey = powerTen.journey();
+    var problem = continuationProblem();
+    var operation = journey.presentation ? journey.presentation.operation : problem && problem.operation;
+    if (operation && operation !== 'cancellation') {
+      openContinuation('Your mystery is waiting in the other quest.');
+      var link = el('a', 'quest-resume-link', operation === 'addition' ? 'Continue Addition Quest' : 'Continue Subtraction Quest');
+      link.href = operation + '-quest.html';
+      newMysteryBtn.before(link);
+      newMysteryBtn.hidden = true;
+      newMysteryBtn.disabled = true;
+      return true;
     }
-    cheerEl.hidden = false;
-    cheerEl.textContent = 'Power complete! One more mystery.';
-    newMysteryBtn.hidden = false;
-    newMysteryBtn.disabled = false;
-    newMysteryBtn.classList.add('show');
-    [superMysteryBtn, normalMysteryBtn].forEach(function (b) {
-      if (b) { b.hidden = true; b.disabled = true; }
-    });
-    return true;
+    if (journey.presentation) {
+      var presentation = journey.presentation;
+      if (presentation.type === 'arithmetic') {
+        presentCommitted(presentation.win, false);
+      } else {
+        if (powerTen.lastCompleted() && powerTen.lastCompleted().operation === operation) {
+          var completed = powerTen.lastCompleted();
+          newProblem(completed.a, completed.b, { display: true });
+        }
+        openContinuation('You completed the pattern!');
+        presentRequired({ id: presentation.id, kind: 'ordinary', theme: theme,
+          achievement: presentation.achievement, priority: true,
+          ready: powerTen.presentWin(presentation.replay, null) });
+      }
+      return true;
+    }
+    if (journey.active) return startRequired();
+    if (problem) {
+      var done = powerTen.lastCompleted();
+      if (done && done.operation === operation) newProblem(done.a, done.b, { display: true });
+      openContinuation(journey.obligation && journey.obligation.kind === 'power'
+        ? 'Power Mystery time!' : 'Your next mystery is ready.');
+      if (!powerTen.powerEntry() && !powerTen.transferEntry()) powerTen.continuationEntry();
+      return true;
+    }
+    return false;
+  }
+
+  function presentCommitted(win, fallback) {
+    if (!fallback) newProblem(win.a, win.b, { display: true });
+    var answer = solution.answer;
+    openContinuation(win.a + ' − ' + win.b + ' = ' + answer + ' — you did it!');
+    var ready = fallback ? Promise.resolve() : powerTen.presentWin(win, eqQ);
+    presentRequired({ id: win.id, kind: win.kind, theme: theme, ready: ready,
+      fallback: fallback, priority: !!win.completion, achievement: win.achievement,
+      math: { a: win.a, b: win.b, op: "−", answer: answer } });
   }
 
   function showModePicker() {
@@ -3329,6 +3369,7 @@
   function chooseMode(mode) {
     if (!modePickerEl || chosenMode) return;
     chosenMode = mode;
+    if (powerTen && exercise) powerTen.changeMode(exercise.id, mode);
     modePickerEl.hidden = true;
     if (mode === 'super') applySuperToCurrentProblem();
     updateChoiceState();
@@ -3336,7 +3377,7 @@
 
   function revealSuperObjects() {
     if (!superHidden) return;
-    if (powerTen) powerTen.assist();
+    if (powerTen) powerTen.assist(exercise && exercise.id);
     // Peeking turns this into an ordinary quest from here on: the
     // normal rewards, the normal "?" and normal play by hand. Nothing
     // is lost for asking for help — the super prize was only for
@@ -3390,7 +3431,18 @@
   }
 
   function newProblem(a, b, opts) {
-    if (animating) return;
+    if (animating) return false;
+    opts = opts || {};
+    var requestedMode = opts.mode || chosenMode;
+    if (b === 0) requestedMode = 'normal';
+    var authorized = powerTen && !opts.display
+      ? powerTen.authorize(a, b, Object.assign({}, opts, { mode: requestedMode })) : null;
+    if (powerTen && !opts.display && !authorized) return false;
+    exercise = authorized;
+    committedWin = null;
+    if (authorized && (opts.resume || opts.choice || opts.reserved ||
+        opts.powerChallenge || opts.powerFollowUp)) chosenMode = authorized.mode;
+    if (opts.powerChallenge || opts.powerFollowUp) chosenMode = 'normal';
     /* A fresh problem's focal point is the top equation; if the
      * child is scrolled down from the last celebration, frame it. */
     if (window.scrollY > 40 && !(opts && opts.powerChallenge)) {
@@ -3399,7 +3451,7 @@
     }
     patternEntry = false;
     document.body.classList.remove('pattern-entry');
-    if (powerTen) powerTen.clear(a, b);
+    if (powerTen) powerTen.clear();
     $all('.difference-stage, .stars').forEach(function (node) { node.remove(); });
     leftSide.classList.remove('difference-found');
     powerFollowUp = !!(opts && opts.powerFollowUp);
@@ -3479,49 +3531,41 @@
     refreshChoices();
     updateChoiceState();
     updatePredictionControl();
+    if (opts.display) {
+      stepIndex = solution.states.length - 1;
+      var st = solution.states[stepIndex];
+      solved = true;
+      renderSide('left', st.left, false);
+      renderSide('right', st.right, false);
+      layoutPools(false);
+      leftSide.classList.add('done', 'difference-found');
+      renderEquation();
+      $('.cancel-seam b').textContent = b;
+      setPhase('complete');
+      return true;
+    }
     syncUrl();
     if (solution.moves.length === 0) {
-      // e.g. 7 − 0: nothing to cancel; the answer is already there.
       solved = true;
+      commitSolvedExercise(solution.states[0]);
       setPhase('celebrating');
       celebrate().finally(function () { setPhase('complete'); });
-      return;
+      return true;
     }
     if (opts.announce) {
       setPhase('narrating');
       sayCounts().finally(function () { setPhase('ready'); });
-    } else {
-      setIntroCaption();
+    } else setIntroCaption();
+    if (opts.powerChallenge && powerTen) {
+      powerTen.start(PowerOfTen.plan('cancellation', a, b));
+      $('.power-ten').after(celebrateBanner);
+      layoutPools(false);
+      setCaption([]);
+      updateChoiceState();
+    } else if (chosenMode === 'super' && !opts.announce && !(authorized && authorized.assisted)) {
+      applySuperToCurrentProblem();
     }
-    // The visit's mode sticks: a New Mystery after a super problem is
-    // a super problem again (the banner's switch is the way back) —
-    // but never mid-narration, which would hide what is being said.
-    if (chosenMode === 'super' && !opts.announce) applySuperToCurrentProblem();
-  }
-
-  function startPowerOfTen() {
-    var next = PowerOfTen.freshProblem('cancellation', solution, profileName !== 'aliya' && level !== 'easy');
-    if (/\/test\//.test(location.pathname)) {
-      var forced = forcedPowerProblem;
-      var m = forced && forced.match(/^(\d+)-(\d+)$/);
-      if (m && PowerOfTen.plan('cancellation', Number(m[1]), Number(m[2]))) next = { a: Number(m[1]), b: Number(m[2]) };
-    }
-    chosenMode = 'normal';
-    if (modePickerEl) modePickerEl.hidden = true;
-    newProblem(next.a, next.b, { powerChallenge: true });
-    powerTen.start(PowerOfTen.plan('cancellation', next.a, next.b));
-    // The same victory controls follow the lesson so revealing them
-    // cannot move the already completed board or its brackets.
-    $('.power-ten').after(celebrateBanner);
-    layoutPools(false);
-    setCaption([]);
-    updateChoiceState();
-  }
-
-  function finishPowerOfTen() {
-    var spec = (powerTen && powerTen.lastPowerSpec()) || PowerOfTen.plan('cancellation', solution.a, solution.b);
-    var next = PowerOfTen.transferProblem('cancellation', spec, profileName !== 'aliya' && level !== 'easy');
-    newProblem(next.a, next.b, { powerFollowUp: true });
+    return true;
   }
 
   /* The subtraction mirror: stage 0 outlines the loose ones
@@ -3575,7 +3619,8 @@
   }
 
   function setLevel(l, startNew) {
-    if (animating) return;
+    if (animating || (powerTen && (powerTen.awaitingPresentation() ||
+        (exercise && exercise.choice && !solved) || powerTen.journey().reservation))) return;
     /* No difficulty-switch bypass around a pending/active Power
      * or its required transfer. */
     if (powerChallenge || powerFollowUp ||
@@ -3587,8 +3632,9 @@
     });
     store('level', level);
     if (startNew && !animating) {
-      newRandomProblem(false);
-      if (level !== 'easy') showPatternEntry();
+      var problem = PowerOfTen.ordinaryProblem('cancellation', E, level);
+      newProblem(problem.a, problem.b, { replace: true });
+      if (level !== 'easy' && !exercise) showPatternEntry();
     }
   }
 
@@ -3685,6 +3731,7 @@
          * for truthful category planning and starts the exact
          * pre-drawn problem behind a stamp choice. */
         engine: E,
+        legacyProblem: specific,
         level: function () { return level; },
         mentalAnswer: profile.mentalAnswer,
         chosenMode: function () { return chosenMode; },
@@ -3693,19 +3740,20 @@
          * celebration display (pattern dances centre-stage)
          * after the shelf beat; done promise gates continuation. */
         onPatternCompletion: function (info) {
-          if (!celebration) return null;
-          celebration.present({ kind: 'ordinary', theme: theme,
-            ready: info.ready, priority: true,
-            math: info.math, achievement: info.achievement,
-            personality: 'triumphant' });
-          return celebration.done();
+          return presentRequired({ id: info.id, kind: 'ordinary', theme: theme,
+            ready: info.ready, priority: true, math: info.math,
+            achievement: info.achievement, personality: 'triumphant' });
         },
         startChoice: function (choice) {
-          if (animating || !solved) return false;
-          chosenMode = choice.mode;
-          newProblem(choice.a, choice.b, { announce: false });
-          if (choice.mode === 'super') applySuperToCurrentProblem();
-          return true;
+          return !animating && solved && newProblem(choice.a, choice.b, { choice: choice });
+        },
+        startRequired: startRequired,
+        forcedPower: function () {
+          if (!/\/test\//.test(location.pathname)) return null;
+          var match = forcedPowerProblem && forcedPowerProblem.match(/^(\d+)-(\d+)$/);
+          if (!match) return null;
+          var a = Number(match[1]), b = Number(match[2]);
+          return PowerOfTen.plan('cancellation', a, b) && { a: a, b: b };
         },
         reducedMotion: reducedMotion,
         move: async function (button, amount) {
@@ -3746,14 +3794,6 @@
     if (celebrateBanner) {
       bannerHome = { parent: celebrateBanner.parentNode,
         next: celebrateBanner.nextSibling };
-    }
-    if (celebrateBanner) {
-      /* Picking up a stamp starts a repair/completion
-       * presentation; it outranks the decorative performance. */
-      celebrateBanner.addEventListener('click', function (e) {
-        if (celebration && e.target.closest &&
-            e.target.closest('.pattern-pickup')) celebration.cancel();
-      });
     }
     if (window.QuestCelebration && celebrateBanner) {
       celebration = QuestCelebration.createController({
@@ -3809,15 +3849,21 @@
       });
     });
     newMysteryBtn.addEventListener('click', function () {
-      if (animating || !solved) return;
-      if (powerChallenge) finishPowerOfTen();
-      else if (powerTen && powerTen.powerPending()) startPowerOfTen();
-      else if (powerTen && powerTen.startChoiceForButton('new')) return;
-      else newRandomProblem(false);
+      if (animating || !solved || (powerTen && powerTen.awaitingPresentation())) return;
+      if (powerTen && powerTen.startChoiceForButton('new')) return;
+      if (powerTen && continuationProblem()) { startRequired(); return; }
+      newRandomProblem(false);
     });
-    if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () { if (!animating && solved) startSuperMystery(); });
-    if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () { if (!animating && solved && !(powerTen && (powerTen.powerPending() ||
-        (powerTen.transferNext && powerTen.transferNext())))) { if (powerTen && powerTen.startChoice('star')) return; chosenMode = 'normal'; newRandomProblem(false); } });
+    if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () {
+      if (!animating && solved && !(powerTen && powerTen.awaitingPresentation())) startSuperMystery();
+    });
+    if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () {
+      if (animating || !solved || (powerTen && powerTen.awaitingPresentation())) return;
+      if (powerTen && powerTen.startChoice('star')) return;
+      if (powerTen && continuationProblem()) return;
+      chosenMode = 'normal';
+      newRandomProblem(false);
+    });
     if (modeNormalBtn) modeNormalBtn.addEventListener('click', function () { chooseMode('normal'); });
     if (modeSuperBtn) modeSuperBtn.addEventListener('click', function () { chooseMode('super'); });
     if (superPeekBtn) superPeekBtn.addEventListener('click', function () { revealSuperObjects(); });
@@ -3860,30 +3906,25 @@
     $('.world-line').textContent = THEMES[theme].label + ' · Subtraction Quest';
     buildChoices();
     renderWho();
-    var restoredPowerStage = history.state && history.state.powerStage;
-    var lastDone = powerTen && powerTen.lastCompleted();
-    var resumeCompleted = !!(specific && lastDone &&
-      lastDone.a === specific.a && lastDone.b === specific.b &&
-      !(powerTen.patternState() && powerTen.patternState().pendingChoice));
-    if (specific && restoredPowerStage !== 'challenge') {
-      newProblem(specific.a, specific.b, { powerFollowUp: restoredPowerStage === 'follow-up' });
-    } else newRandomProblem(false);
-
-    // First screen of the visit: pick how to play, before anything
-    // is countable — the chest is the draw, and the choice is the
-    // game. Once picked, the mode sticks for the visit.
-    /* Fresh entry / navigation return (no problem in the URL)
-     * and completed-problem resume present the pattern building
-     * opportunity; an unfinished specific problem is preserved
-     * exactly, with pattern context in its strip. */
-    if (showPowerEntry()) {
-      /* pending Power replaces entry choices and the mode picker */
-    } else if ((!specific || resumeCompleted) &&
-        restoredPowerStage !== 'follow-up' && showTransferEntry()) {
-      /* owed transfer replaces entry choices and the mode picker */
-    } else if ((!specific || resumeCompleted) && showPatternEntry()) {
-      /* entry choices replace the mode picker */
-    } else showModePicker();
+    if (!showJourney()) {
+      var lastDone = powerTen && powerTen.lastCompleted();
+      var resumeCompleted = !!(specific && lastDone && lastDone.operation === 'cancellation' &&
+        lastDone.a === specific.a && lastDone.b === specific.b);
+      if (resumeCompleted) newProblem(lastDone.a, lastDone.b, { display: true });
+      if ((!specific || resumeCompleted) && showPatternEntry()) {
+        /* The next board is authorized by the chosen stamp. */
+      } else if (resumeCompleted) {
+        openContinuation(lastDone.a + ' − ' + lastDone.b + ' = ' + solution.answer + ' — you did it!');
+        powerTen.continuationEntry();
+      } else {
+        if (specific) newProblem(specific.a, specific.b);
+        else newRandomProblem(false);
+        showModePicker();
+      }
+    }
+    window.addEventListener('pageshow', function (event) {
+      if (event.persisted && powerTen) location.reload();
+    });
 
     /* Consume a mode tap made while deferred scripts were loading.
      * Only when the picker survived entry presentation: pattern,
