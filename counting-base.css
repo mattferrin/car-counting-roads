@@ -27,6 +27,16 @@
   --tap-lift: 0 6px 14px rgba(20, 40, 70, .16);
   --tap-shadow: var(--tap-edge), var(--tap-lift);
   --tap-edge-pressed: 0 1px 0 rgba(35, 63, 84, .28);
+  /* One segmented-slider language for every slider (theme switch,
+   * capacity picker): raised track, tinted thumb with identity
+   * border, bare unselected segments, muted -> identity label.
+   * Only the stop count differs between sliders. */
+  --slider-track-bg: rgba(255, 255, 255, .65);
+  --slider-track-border: #eadfc8;
+  --slider-thumb-bg: #dbeafe;
+  --slider-thumb-border: #1668d6;
+  --slider-ink: #1668d6;
+  --slider-muted: #6b7a80;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -41,7 +51,7 @@ body {
 /* The mermaid world is a mid-tone sea blue, not a dark slab: the two
  * themes keep the same visual weight — light sky vs sea, both light
  * enough that the white cards and controls read the same way. */
-body[data-theme="mermaids"] { background: linear-gradient(180deg,#0a6d99 0%,#1a8fb8 34%,#127a9e 55%,#e8d29a 78%,#d9bd7a 100%); --right: #d63384; }
+body[data-theme="mermaids"] { background: linear-gradient(180deg,#0a6d99 0%,#1a8fb8 34%,#127a9e 55%,#e8d29a 78%,#d9bd7a 100%); --right: #d63384; --slider-thumb-bg: #d2f2f2; --slider-thumb-border: #0e7d8c; --slider-ink: #0e7d8c; }
 button { font-family: inherit; }
 button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outline-offset: 2px; }
 

@@ -114,6 +114,32 @@ has(story, '.pill.theme-pill', 'box-shadow: none;', 'storybook.css (track carrie
 has(capacity, '.capacity-picker', 'box-shadow:var(--tap-shadow)', 'play-capacity.css');
 has(capacity, '.capacity-picker button[aria-checked=false]',
     'background:transparent;box-shadow:none', 'play-capacity.css');
+/* One slider language: both sliders consume the same tokens and
+ * geometry; only the stop count differs. */
+for (const token of ['--slider-track-bg:', '--slider-track-border:',
+  '--slider-thumb-bg:', '--slider-thumb-border:', '--slider-ink:',
+  '--slider-muted:'])
+  ok(base.includes(token), 'counting-base.css defines ' + token);
+for (const [file, css, track, thumb] of [
+  ['storybook.css', story, '.eqbar .theme-switch', '.theme-switch .theme-highlight'],
+  ['play-capacity.css', capacity, '.capacity-picker', '.capacity-picker .capacity-highlight']]) {
+  const sp = file === 'storybook.css' ? ' ' : '';
+  has(css, track, 'background:' + sp + 'var(--slider-track-bg)', file);
+  has(css, track, 'border:' + sp + '1px solid var(--slider-track-border)', file);
+  has(css, track, 'border-radius:' + sp + '999px', file);
+  has(css, track, 'padding:' + sp + '3px', file);
+  has(css, thumb, 'background:' + sp + 'var(--slider-thumb-bg)', file);
+  has(css, thumb, 'border:' + sp + '2px solid var(--slider-thumb-border)', file);
+  has(css, thumb, 'border-radius:' + sp + '999px', file);
+}
+has(story, '.pill.theme-pill', 'min-height: 36px', 'storybook.css');
+has(story, '.pill.theme-pill', 'font-size: 15px; font-weight: 800', 'storybook.css');
+has(capacity, '.capacity-picker button', 'min-height:36px', 'play-capacity.css');
+has(capacity, '.capacity-picker button', 'font:800 15px', 'play-capacity.css');
+has(capacity, '.capacity-picker button[aria-checked=true]',
+    'color:var(--slider-ink)', 'play-capacity.css');
+ok(!worlds.includes('.home-capacity button{'),
+   'counting-worlds: no card-specific capacity button treatment');
 for (const [file, css] of quests) {
   for (const sel of ['.history-toggle', '.keypad-key', '.mode-choice-normal', '.super-peek-btn']) {
     has(css, sel, 'box-shadow: var(--tap-shadow);', file);
@@ -130,7 +156,7 @@ has(qc, '.qc-down-cue:active', 'var(--tap-edge-pressed)', 'quest-celebration.css
 /* Play SVG plates carry the edge as a drop-shadow, both sheets. */
 for (const [file, css] of [['counting-worlds.css', worlds], ['cancellation-garage.css', garage]])
   ok(css.includes('.route-plate{') &&
-     css.includes('filter:drop-shadow(0 3px 0 rgba(35,63,84,.30))'),
+     css.includes('filter:drop-shadow(0 4px 0 rgba(35,63,84,.28)) drop-shadow(0 6px 14px rgba(20,40,70,.16))'),
      file + ': route plate has the bottom edge');
 ok(worlds.includes('.route[aria-disabled="true"] .route-plate{filter:none}'),
    'counting-worlds: disabled route plate is flat');

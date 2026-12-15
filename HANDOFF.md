@@ -1,5 +1,35 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Slider consistency + Free Play grammar (2026-12-14, TEST ONLY, uncommitted)
+
+Matt: theme slider (Ayan/Aliya) and capacity slider (count up to)
+treated inconsistently; Free Play buttons not raised the standard way.
+
+- One slider language via tokens in counting-base.css
+  (`--slider-track-bg/border`, `--slider-thumb-bg/border`,
+  `--slider-ink/muted`; mermaids overrides thumb/ink teal). Both
+  sliders: pill track (999px, 3px padding, tap-shadow), tinted
+  thumb with 2px identity border, 36px segments, 15px/800 labels,
+  muted unselected / identity selected, bare unselected segments.
+  Track height 44px both (theme 36→44, capacity 54→44); sound pill
+  min-height 44 to match the toggles row. Only difference left:
+  stop count (2 vs 3) and width (210 vs 240). Capacity thumb now
+  carries the theme tint; theme preview colours preserved.
+- Stale `.home-capacity button` rules in counting-worlds.css
+  (boxed buttons, dead aria-pressed selected state) removed —
+  chooser-card capacity is the same slider as in Play.
+- Free Play route plates (both Play sheets): edge 3px→standard
+  4px `rgba(35,63,84,.28)` + lift drop-shadow, matching
+  --tap-shadow; active squash 1px, disabled flat (unchanged).
+  Garage plate stroke 2.5→2 to match Addition Play.
+- Audit inventory: theme slider, sound pill (Addition Play),
+  SVG route plates, capacity slider, All-games footer,
+  chooser choose-world cards — all now standard raised treatment.
+- interaction-grammar contracts updated (266 checks): slider
+  tokens/geometry both sheets, plate filter string.
+- Shots: workspace/pattern-unified-quest-work/shots-slider-play/
+  (before/after, both Play pages + games, both themes, 390/820).
+
 ## Alignment polish + down-cue (2026-12-14, TEST ONLY, uncommitted)
 
 Matt iPhone screenshot (mermaids addition Power): plus medallion
