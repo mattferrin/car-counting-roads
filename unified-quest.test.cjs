@@ -1,0 +1,468 @@
+'use strict';
+/* Unified mixed-operation Quest: two-page jsdom harness.
+ * Boots the real quest pages with shared storage snapshots: one
+ * page commits an exact exercise and records window.__questForward,
+ * the other page boots from the snapshot and must resume that exact
+ * problem — no redraw, no duplicate, no resume link. Math.random is
+ * pinned to 0 before scripts load, so the scheduler's switch draw
+ * (probability 0.5 after one problem) always switches; problem
+ * planning still draws truthful category problems (scan fallback).
+ * Run: NODE_PATH=<jsdom> node unified-quest.test.cjs */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { JSDOM, VirtualConsole } = require('jsdom');
+const PV = require('./pattern-victories.js');
+
+const SESSION_KEY = 'counting-worlds:quest-profile:/test/:default';
+const ALIYA_SESSION_KEY = 'counting-worlds:quest-profile:/aliya/:aliya';
+
+function snapshotStorage(w) {
+  const dump = (store) => {
+    const out = {};
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i);
+      out[key] = store.getItem(key);
+    }
+    return out;
+  };
+  return { session: dump(w.sessionStorage), local: dump(w.localStorage) };
+}
+
+function boot(quest, options = {}) {
+  const path = options.path || '/test/';
+  const query = options.query || '?theme=cars&powerReward=0';
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {}); // jsdom cannot navigate; __questForward records it
+  const dom = new JSDOM(fs.readFileSync(quest + '-quest.html', 'utf8'), {
+    url: 'https://example.org' + path + quest + '-quest.html' + query,
+    runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc,
+  });
+  const w = dom.window, d = w.document;
+  Object.defineProperty(d, 'readyState', { value: 'complete' });
+  w.matchMedia = () => ({ matches: true, addEventListener() {} });
+  const timer = w.setTimeout.bind(w);
+  w.setTimeout = (fn, ms, ...args) => timer(fn, ms > 10000 ? ms : Math.min(ms, 25), ...args);
+  w.SpeechSynthesisUtterance = function () {};
+  w.speechSynthesis = { getVoices: () => [], cancel() {},
+    speak: (u) => queueMicrotask(() => u.onend && u.onend()) };
+  w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
+  w.Math.random = () => 0; // scheduler always switches after one problem
+  w.__questProfile = path.includes('/aliya/') ? 'aliya'
+    : path.includes('/ayan/') ? 'ayan' : 'default';
+  if (options.storage) {
+    for (const [k, v] of Object.entries(options.storage.session || {})) {
+      w.sessionStorage.setItem(k, v);
+    }
+    for (const [k, v] of Object.entries(options.storage.local || {})) {
+      w.localStorage.setItem(k, v);
+    }
+  }
+  if (options.session) {
+    w.sessionStorage.setItem(options.sessionKey || SESSION_KEY,
+      JSON.stringify(options.session));
+  }
+  if (options.local) {
+    for (const [k, v] of Object.entries(options.local)) w.localStorage.setItem(k, v);
+  }
+  for (const script of d.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
+  }
+  return { dom, w, d, quest, close: () => dom.window.close(),
+    snapshot: () => snapshotStorage(w) };
+}
+
+async function waitFor(predicate, label) {
+  for (let i = 0; i < 1250; i++) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.fail('did not reach expected state: ' + (label || ''));
+}
+function sessionOf(game, key) {
+  return JSON.parse(game.w.sessionStorage.getItem(key || SESSION_KEY));
+}
+function operands(game) {
+  return [Number(game.d.querySelector('#eq-a').textContent),
+    Number(game.d.querySelector('#eq-b').textContent)];
+}
+async function solveByGuess(game) {
+  const { d } = game;
+  const [a, b] = operands(game);
+  const answer = game.quest === 'addition' ? a + b : a - b;
+  if (d.querySelector('#keypad-sheet').hidden) {
+    await waitFor(() => d.querySelector('#eq-q').getAttribute('aria-disabled') === 'false',
+      'guess entry enabled');
+    d.querySelector('#eq-q').click();
+  }
+  for (const digit of String(answer)) {
+    d.querySelector('.keypad-key[data-digit="' + digit + '"]').click();
+  }
+  d.querySelector('.keypad-key[data-digit="ok"]').click();
+  await waitFor(() => d.body.dataset.phase === 'complete', 'problem complete');
+  const key = game.w.__questProfile === 'aliya' ? ALIYA_SESSION_KEY : SESSION_KEY;
+  if (sessionOf(game, key)?.journey?.presentation?.celebration === 'character') {
+    await waitFor(() => !sessionOf(game, key).journey.presentation,
+      'character celebration settles');
+  }
+  return [a, b];
+}
+async function solveByMoves(game) {
+  const { d } = game;
+  for (let i = 0; i < 80 && d.body.dataset.phase !== 'complete'; i++) {
+    await waitFor(() => d.querySelectorAll('.choice-btn:not(:disabled)').length ||
+      d.body.dataset.phase === 'complete', 'move available');
+    const available = [...d.querySelectorAll('.choice-btn:not(:disabled)')];
+    if (available.length) available.at(-1).click();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.equal(d.body.dataset.phase, 'complete', 'solved by moves');
+  const key = game.w.__questProfile === 'aliya' ? ALIYA_SESSION_KEY : SESSION_KEY;
+  if (sessionOf(game, key)?.journey?.presentation) {
+    await waitFor(() => !sessionOf(game, key).journey.presentation,
+      'presentation settles');
+  }
+}
+function choiceButton(game, stamp) {
+  return game.d.querySelector(
+    '#celebrate-banner button[data-pattern-stamp="' + stamp + '"]');
+}
+function baseSession(overrides = {}) {
+  return { wins: 0, powerCount: 0, dueIn: 99, interval: 6, pending: false,
+    sincePower: 99, collection: [], pattern: PV.createState(),
+    operationRun: { operation: null, count: 0 }, nextOrdinaryOperation: null,
+    ...overrides };
+}
+
+(async () => {
+  let checks = 0;
+
+  // Source contract: both engines on both pages before power-of-ten,
+  // and no resume-link string anywhere in the quest layer.
+  for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
+    const html = fs.readFileSync(page, 'utf8');
+    for (const engine of ['addition-engine.js', 'cancellation-engine.js']) {
+      assert(html.includes(engine), page + ' loads ' + engine);
+      assert(html.indexOf(engine) < html.indexOf('power-of-ten.js'),
+        page + ': ' + engine + ' before power-of-ten.js');
+    }
+  }
+  for (const src of ['addition-quest.js', 'cancellation-quest.js', 'power-of-ten.js']) {
+    assert(!fs.readFileSync(src, 'utf8').includes('quest-resume-link'),
+      src + ': no quest-resume-link');
+    assert(!fs.readFileSync(src, 'utf8').includes('waiting in the other quest'),
+      src + ': no waiting-in-the-other-quest copy');
+  }
+  checks++;
+
+  // planCategoryProblem cross-operation truthfulness, both engines.
+  {
+    const game = boot('addition', { query: '?theme=cars&powerReward=0&a=47&b=26' });
+    try {
+      const POT = game.w.PowerOfTen;
+      const engines = { addition: game.w.AdditionEngine,
+        cancellation: game.w.CancellationEngine };
+      for (const op of ['addition', 'cancellation']) {
+        for (const level of ['medium', 'big']) {
+          for (const stamp of ['star', 'regroup', 'chest']) {
+            const p = POT.planCategoryProblem(op, engines[op], level, stamp, () => 0.37, null);
+            assert(p, `${op} ${level} ${stamp} planned`);
+            if (op === 'cancellation') assert(p.a >= p.b && p.b >= 1, 'subtraction bounds');
+            else assert(p.a >= 1 && p.b >= 1, 'addition bounds');
+            if (stamp !== 'chest') {
+              assert.equal(POT.stampFor(op, p.a, p.b, 'ordinary'), stamp,
+                `${op} ${level} planned ${stamp} really earns ${stamp}`);
+            }
+          }
+        }
+      }
+    } finally { game.close(); }
+    checks++;
+  }
+
+  // Cross-operation banner choice: exact resume on the other page,
+  // sign badge + aria, double-tap and reload never duplicate.
+  {
+    const game = boot('addition', { query: '?theme=cars&powerReward=0&a=47&b=26' });
+    let storage, activeId, planned;
+    try {
+      const picker = game.d.querySelector('#mode-picker');
+      if (picker && !picker.hidden) game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      const star = choiceButton(game, 'star');
+      assert(star, 'star choice offered after the win');
+      assert.equal(star.dataset.operation, 'cancellation',
+        'scheduler switched the next ordinary operation');
+      assert(star.querySelector('.operation-badge-cancellation'),
+        'stamp choice carries the minus badge');
+      assert.match(star.getAttribute('aria-label'), /taking away/,
+        'stamp choice aria names taking away');
+      for (const stamp of ['regroup', 'chest']) {
+        const btn = choiceButton(game, stamp);
+        assert.equal(btn.dataset.operation, 'cancellation', stamp + ' also subtraction');
+        assert(btn.querySelector('.operation-badge'), stamp + ' carries a sign badge');
+      }
+      planned = sessionOf(game).nextOrdinaryOperation;
+      assert.equal(planned, 'cancellation', 'next operation persisted before the tap');
+      star.click();
+      assert.equal(game.w.__questForward, 'cancellation-quest.html?theme=cars',
+        'foreign choice forwards with theme only, no a/b in URL');
+      assert(star.disabled, 'banner buttons disabled synchronously');
+      const session = sessionOf(game);
+      assert.equal(session.journey.active.operation, 'cancellation');
+      assert.equal(session.journey.active.choice.stamp, 'star');
+      activeId = session.journey.active.id;
+      planned = { a: session.journey.active.a, b: session.journey.active.b };
+      star.click(); // double tap
+      assert.equal(sessionOf(game).journey.active.id, activeId,
+        'double tap never duplicates the committed exercise');
+      assert.equal(sessionOf(game).wins, 1, 'no extra win from the double tap');
+      storage = game.snapshot();
+    } finally { game.close(); }
+
+    const arrived = boot('cancellation', { storage });
+    try {
+      assert.equal(arrived.w.__questForward, undefined, 'arrival page stays');
+      assert.deepEqual(operands(arrived), [planned.a, planned.b],
+        'exact planned problem resumed, not redrawn');
+      assert.equal(sessionOf(arrived).journey.active.id, activeId,
+        'same exercise id across the forward');
+      const cue = arrived.d.querySelector('.operation-cue');
+      assert(cue && !cue.hidden, 'arrival cue shown on operation switch');
+      assert.match(cue.textContent, /Now taking away/, 'cue announces taking away');
+      assert.equal(cue.dataset.operation, 'cancellation');
+      await solveByGuess(arrived);
+      assert.equal(sessionOf(arrived).wins, 2, 'resumed win counted exactly once');
+      storage = arrived.snapshot();
+    } finally { arrived.close(); }
+
+    const reloaded = boot('cancellation', { storage });
+    try {
+      assert.equal(sessionOf(reloaded).wins, 2, 'reload never replays the win');
+      assert.equal(sessionOf(reloaded).pattern.events.length, 2,
+        'exactly two victory events after reload');
+    } finally { reloaded.close(); }
+    checks++;
+  }
+
+  // Reservation contrast: Power banner choices plan the other
+  // operation; after transfer the Saved Mystery forwards to it.
+  {
+    const session = baseSession({ wins: 1, dueIn: 5, pending: true,
+      operationRun: { operation: 'addition', count: 1 },
+      nextOrdinaryOperation: 'addition',
+      lastCompleted: { id: 'seed:1', operation: 'addition', a: 47, b: 26, stamp: 'star' },
+      journey: { sessionId: 'seed', nextId: 10, active: null,
+        obligation: { kind: 'power', operation: 'addition',
+          problem: { operation: 'addition', a: 27, b: 8 } },
+        reservation: null, presentation: null, reservationOperation: 'cancellation' } });
+    const game = boot('addition', { session });
+    let storage;
+    try {
+      assert.equal(game.w.__questForward, undefined, 'Power page stays');
+      const star = choiceButton(game, 'star');
+      assert(star, 'reservation choices offered at the Power banner');
+      assert.equal(star.dataset.operation, 'cancellation',
+        'reservation planned in the contrast operation');
+      assert(star.querySelector('.operation-badge-cancellation'),
+        'reservation choice carries the minus badge');
+      star.click();
+      const after = sessionOf(game);
+      assert.equal(after.journey.reservation.operation, 'cancellation',
+        'contrast reservation committed');
+      assert.equal(after.journey.active.kind, 'power', 'Power lesson starts next');
+      assert.equal(after.journey.active.operation, 'addition',
+        'Power stays in the triggering operation');
+      storage = game.snapshot();
+      // Craft the post-Power state (lesson solving is covered by the
+      // Power suites): transfer owed, contrast reservation saved.
+      const crafted = JSON.parse(storage.session[SESSION_KEY]);
+      crafted.journey.active = null;
+      crafted.journey.obligation = { kind: 'transfer', operation: 'addition',
+        problem: { operation: 'addition', a: 37, b: 6 } };
+      crafted.wins = 2;
+      crafted.lastCompleted = { id: 'seed:2', operation: 'addition', a: 27, b: 8, stamp: 'power' };
+      storage.session[SESSION_KEY] = JSON.stringify(crafted);
+    } finally { game.close(); }
+
+    const transfer = boot('addition', { storage });
+    try {
+      const banner = transfer.d.querySelector('#new-mystery');
+      await waitFor(() => !banner.hidden && !banner.disabled, 'transfer continuation offered');
+      banner.click();
+      assert.deepEqual(operands(transfer), [37, 6], 'transfer problem starts');
+      await solveByGuess(transfer);
+      const saved = transfer.d.querySelector('#new-mystery');
+      await waitFor(() => /Saved Mystery/.test(saved.textContent), 'Saved Mystery offered');
+      assert(saved.querySelector('.operation-badge-cancellation'),
+        'Saved Mystery carries the minus badge');
+      assert.match(saved.getAttribute('aria-label'), /taking away/,
+        'Saved Mystery aria names taking away');
+      const reserved = sessionOf(transfer).journey.reservation;
+      saved.click();
+      assert.equal(transfer.w.__questForward, 'cancellation-quest.html?theme=cars',
+        'Saved Mystery forwards to the contrast page');
+      const active = sessionOf(transfer).journey.active;
+      assert.equal(active.kind, 'reserved');
+      assert.deepEqual([active.a, active.b], [reserved.a, reserved.b],
+        'exact reserved problem committed before forwarding');
+      storage = transfer.snapshot();
+    } finally { transfer.close(); }
+
+    const arrived = boot('cancellation', { storage });
+    try {
+      const active = sessionOf(arrived).journey.active;
+      assert.deepEqual(operands(arrived), [active.a, active.b],
+        'reserved problem resumed exactly on arrival');
+      await solveByGuess(arrived);
+      assert.equal(sessionOf(arrived).journey.reservation, null,
+        'reservation consumed exactly once');
+    } finally { arrived.close(); }
+    checks++;
+  }
+
+  // Gentle/Easy alternation (Aliya): no pattern choices, the plain
+  // New Mystery alternates operations across pages, theme preserved.
+  {
+    const game = boot('addition', { path: '/aliya/',
+      query: '?theme=mermaids&powerReward=0&a=5&b=3' });
+    let storage;
+    try {
+      await solveByMoves(game);
+      const banner = game.d.querySelector('#new-mystery');
+      await waitFor(() => !banner.hidden && !banner.disabled, 'gentle continuation');
+      banner.click();
+      assert.equal(game.w.__questForward, 'cancellation-quest.html?theme=mermaids',
+        'gentle ordinary alternates to subtraction, theme preserved');
+      assert.equal(sessionOf(game, ALIYA_SESSION_KEY).journey.active.operation,
+        'cancellation', 'gentle foreign ordinary committed before forwarding');
+      storage = game.snapshot();
+    } finally { game.close(); }
+    const arrived = boot('cancellation', { path: '/aliya/',
+      query: '?theme=mermaids&powerReward=0', storage });
+    try {
+      assert.equal(arrived.w.__questForward, undefined, 'gentle arrival stays');
+      const cue = arrived.d.querySelector('.operation-cue');
+      assert(cue && !cue.hidden && /Now taking away/.test(cue.textContent),
+        'gentle arrival cue names taking away');
+      await solveByMoves(arrived);
+      const banner = arrived.d.querySelector('#new-mystery');
+      await waitFor(() => !banner.hidden && !banner.disabled, 'gentle continuation back');
+      banner.click();
+      assert.equal(arrived.w.__questForward, 'addition-quest.html?theme=mermaids',
+        'gentle ordinary alternates back to addition');
+    } finally { arrived.close(); }
+    checks++;
+  }
+
+  // Super Mystery hidden across the forward: chest choice in the
+  // other operation arrives hidden and earns the chest.
+  {
+    const game = boot('addition', { query: '?theme=cars&powerReward=0&a=47&b=26' });
+    let storage;
+    try {
+      const picker = game.d.querySelector('#mode-picker');
+      if (picker && !picker.hidden) game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      const chest = choiceButton(game, 'chest');
+      assert.equal(chest.dataset.operation, 'cancellation', 'chest planned as subtraction');
+      chest.click();
+      assert.equal(game.w.__questForward, 'cancellation-quest.html?theme=cars');
+      const active = sessionOf(game).journey.active;
+      assert.equal(active.mode, 'super', 'super mode committed across the forward');
+      storage = game.snapshot();
+    } finally { game.close(); }
+    const arrived = boot('cancellation', { storage });
+    try {
+      assert(arrived.d.body.classList.contains('super-hidden'),
+        'super problem arrives hidden on the other page');
+      await solveByGuess(arrived);
+      const events = sessionOf(arrived).pattern.events;
+      assert.equal(events.at(-1).stamp, 'chest', 'hidden cross-operation win earns chest');
+    } finally { arrived.close(); }
+    checks++;
+  }
+
+  // Config disabled mid-session: outstanding foreign work is
+  // honoured, then the Quest runs single-operation.
+  {
+    const session = baseSession({ wins: 1,
+      operationRun: { operation: 'cancellation', count: 1 },
+      nextOrdinaryOperation: 'cancellation',
+      lastCompleted: { id: 'seed:1', operation: 'addition', a: 47, b: 26, stamp: 'star' },
+      journey: { sessionId: 'seed', nextId: 10,
+        active: { id: 'seed:9', kind: 'ordinary', operation: 'cancellation',
+          a: 84, b: 27, level: 'medium', choice: null, mode: 'normal', assisted: false },
+        obligation: null, reservation: null, presentation: null,
+        reservationOperation: null } });
+    const local = { 'quest-config:/test/:default': JSON.stringify(
+      { quest: { addition: true, cancellation: false },
+        play: { addition: true, cancellation: true } }) };
+    const game = boot('cancellation', { session, local });
+    let storage;
+    try {
+      assert.equal(game.w.__questForward, undefined,
+        'outstanding subtraction honoured despite config disabling it');
+      assert.deepEqual(operands(game), [84, 27], 'outstanding problem resumed');
+      await solveByGuess(game);
+      const star = choiceButton(game, 'star');
+      assert.equal(star.dataset.operation, 'addition',
+        'next ordinary is the only enabled operation');
+      star.click();
+      assert.equal(game.w.__questForward, 'addition-quest.html?theme=cars');
+      storage = game.snapshot();
+    } finally { game.close(); }
+    const arrived = boot('addition', { storage });
+    try {
+      await solveByGuess(arrived);
+      const star = choiceButton(arrived, 'star');
+      assert.equal(star.dataset.operation, 'addition',
+        'single-operation Quest stays on addition');
+      assert(star.querySelector('.operation-badge-addition'),
+        'plus badge on the single-operation choice');
+      star.click();
+      assert.equal(arrived.w.__questForward, undefined,
+        'single-operation choice starts in place');
+      await waitFor(() => arrived.d.body.dataset.phase !== 'complete',
+        'next addition problem started');
+    } finally { arrived.close(); }
+    checks++;
+  }
+
+  // Boot forwards: foreign outstanding work and a disabled page
+  // operation both forward before any picker, with no resume link.
+  {
+    const session = baseSession({ wins: 1,
+      journey: { sessionId: 'seed', nextId: 10,
+        active: { id: 'seed:9', kind: 'ordinary', operation: 'cancellation',
+          a: 84, b: 27, level: 'medium', choice: null, mode: 'normal', assisted: false },
+        obligation: null, reservation: null, presentation: null,
+        reservationOperation: null } });
+    const game = boot('addition', { session });
+    try {
+      assert.equal(game.w.__questForward, 'cancellation-quest.html?theme=cars',
+        'foreign active forwards at boot');
+      assert.equal(game.d.querySelector('.quest-resume-link'), null,
+        'no resume link is ever rendered');
+      assert.equal(sessionOf(game).journey.active.id, 'seed:9',
+        'boot forward does not duplicate or replace the active exercise');
+    } finally { game.close(); }
+
+    const disabled = boot('cancellation', {
+      local: { 'quest-config:/test/:default': JSON.stringify(
+        { quest: { addition: true, cancellation: false },
+          play: { addition: true, cancellation: true } }) } });
+    try {
+      assert.equal(disabled.w.__questForward, 'addition-quest.html?theme=cars',
+        'disabled page operation with nothing outstanding forwards at boot');
+      assert.equal(disabled.d.querySelector('#mode-picker').hidden, true,
+        'no picker flashes before the boot forward');
+    } finally { disabled.close(); }
+    checks++;
+  }
+
+  console.log('Unified quest passed: ' + checks + ' groups — source contract, ' +
+    'cross-operation planning truthfulness, banner-choice exact resume, ' +
+    'reservation contrast, gentle alternation, super-hidden forward, ' +
+    'config-disable honouring outstanding work, boot forwards.');
+})().catch((e) => { console.error(e); process.exitCode = 1; });

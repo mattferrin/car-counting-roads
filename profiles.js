@@ -43,10 +43,19 @@
   // picks it (default/general profile only). ayan plays Medium
   // (problems 10-50), aliya plays Easy (problems 2-20); the ranges
   // are the engines' LEVELS.
+  /* questOperations / playOperations are the profile CEILINGS: the
+   * operations this profile may ever be offered. A grown-up's stored
+   * config (below) can only narrow within the ceiling, never widen
+   * it. Today every profile's ceiling is both operations — the mixed
+   * Quest is the default everywhere, including /ayan/ and /aliya/. */
+  var OPERATIONS = ['addition', 'cancellation'];
   var profiles = {
-    ayan: { mentalAnswer: true, strategic: true, objectives: 'cycle', theme: 'cars', level: 'medium' },
-    aliya: { mentalAnswer: false, strategic: false, objectives: 'none', theme: 'mermaids', level: 'easy' },
-    default: { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars', level: null },
+    ayan: { mentalAnswer: true, strategic: true, objectives: 'cycle', theme: 'cars', level: 'medium',
+      questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] },
+    aliya: { mentalAnswer: false, strategic: false, objectives: 'none', theme: 'mermaids', level: 'easy',
+      questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] },
+    default: { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars', level: null,
+      questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] },
   };
 
   function isKnown(name) {
@@ -116,13 +125,91 @@
     return 'medium';
   }
 
+  // ---- grown-up operation config -------------------------------------
+  // A parent may narrow which operations the Quest mixes and which
+  // Free Play cards show, per environment + profile. Defaults are
+  // all-on: no stored config means the full mixed Quest and both
+  // Play cards, zero extra effort. The config lives in localStorage
+  // under configStorageKeyFor(); writing it never touches the
+  // sessionStorage victory session.
+  function environmentFor(pathname) {
+    pathname = pathname || '';
+    if (pathname.indexOf('/ayan/') !== -1) return '/ayan/';
+    if (pathname.indexOf('/aliya/') !== -1) return '/aliya/';
+    if (pathname.indexOf('/test/') !== -1) return '/test/';
+    return '/';
+  }
+
+  function configStorageKeyFor(pathname, profileName) {
+    var name = isKnown(profileName) ? profileName : 'default';
+    return 'quest-config:' + environmentFor(pathname) + ':' + name;
+  }
+
+  function ceilingFor(profileName, group) {
+    var prof = getProfile(profileName);
+    var ceiling = group === 'play' ? prof.playOperations : prof.questOperations;
+    var ops = OPERATIONS.filter(function (op) {
+      return Array.isArray(ceiling) && ceiling.indexOf(op) !== -1;
+    });
+    return ops.length ? ops : OPERATIONS.slice();
+  }
+
+  /* Normalize a raw stored config (object, JSON string, or junk)
+   * into a FRESH {quest:{addition,cancellation},play:{...}} object.
+   * Corrupt/missing -> all true. A group with both false -> both
+   * true (a quest with no operations is not a choice we honour).
+   * The result is intersected with the profile ceiling; if that
+   * intersection is empty the ceiling itself wins. The shared
+   * profile object is never mutated. */
+  function normalizeConfig(raw, profileName) {
+    var parsed = raw;
+    if (typeof raw === 'string') {
+      try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) parsed = {};
+    var out = {};
+    ['quest', 'play'].forEach(function (group) {
+      var ceiling = ceilingFor(profileName, group);
+      var stored = parsed[group] && typeof parsed[group] === 'object' ? parsed[group] : {};
+      var flags = {};
+      OPERATIONS.forEach(function (op) {
+        flags[op] = ceiling.indexOf(op) !== -1 && stored[op] !== false;
+      });
+      if (!OPERATIONS.some(function (op) { return flags[op]; })) {
+        OPERATIONS.forEach(function (op) { flags[op] = ceiling.indexOf(op) !== -1; });
+      }
+      out[group] = flags;
+    });
+    return out;
+  }
+
+  // Stored JSON (or null/junk) -> normalized config for a profile.
+  function resolveConfig(profileName, storedJson) {
+    return normalizeConfig(storedJson, profileName);
+  }
+
+  function enabledOperations(config, group) {
+    var flags = config && config[group] ? config[group] : {};
+    var ops = OPERATIONS.filter(function (op) { return flags[op] !== false; });
+    return ops.length ? ops : OPERATIONS.slice();
+  }
+  function enabledQuestOperations(config) { return enabledOperations(config, 'quest'); }
+  function enabledPlayOperations(config) { return enabledOperations(config, 'play'); }
+
+
   return {
     profiles: profiles,
+    OPERATIONS: OPERATIONS.slice(),
     resolveProfile: resolveProfile,
     getProfile: getProfile,
     storageKeyFor: storageKeyFor,
     levelStorageKeyFor: levelStorageKeyFor,
     isKnownLevel: isKnownLevel,
     resolveLevel: resolveLevel,
+    configStorageKeyFor: configStorageKeyFor,
+    normalizeConfig: normalizeConfig,
+    resolveConfig: resolveConfig,
+    enabledQuestOperations: enabledQuestOperations,
+    enabledPlayOperations: enabledPlayOperations,
   };
 });

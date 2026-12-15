@@ -14,6 +14,13 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
   const w = dom.window;
   const d = w.document;
   if (path === '/aliya/') w.__questProfile = 'aliya';
+  /* Pin to the single operation under test via the grown-up
+   * config; the mixed journey is unified-quest.test.cjs. */
+  w.localStorage.setItem(
+    'quest-config:' + path + ':' + (path === '/aliya/' ? 'aliya' : 'default'),
+    JSON.stringify({ quest: { addition: quest === 'addition',
+      cancellation: quest === 'cancellation' },
+      play: { addition: true, cancellation: true } }));
   const observations = [];
   const follows = [];
   const waits = [];

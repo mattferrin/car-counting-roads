@@ -7,7 +7,72 @@
   function newJourney(obligation = null) {
     return { sessionId: (root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID()
       : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)), nextId: 1,
-      active: null, obligation, reservation: null, presentation: null };
+      active: null, obligation, reservation: null, presentation: null,
+      reservationOperation: obligation && obligation.kind === 'power'
+        ? obligation.operation : null };
+  }
+
+  /* ---- mixed-operation scheduler ------------------------------------
+   * The Quest is one journey across both operations. Ordinary (and
+   * reserved) problems alternate between addition and cancellation
+   * under a bounded-run policy; Power and its transfer always stay
+   * in the triggering operation, and the stamp reserved at the
+   * Power banner is planned in the CONTRAST operation, so the child
+   * returns from Power to the other kind of mystery. Transitions
+   * happen only when an ordinary/reserved problem starts — never
+   * mid-problem, never mid-Power.
+   *
+   * Policy (both operations enabled): after 1 consecutive problem
+   * in an operation the next ordinary switches with probability
+   * 0.5; after 2 it switches for certain. So an ordinary run is at
+   * most 2, each operation appears at least once in every 3
+   * ordinary problems, and the long-run share is ~50/50. With a
+   * single enabled operation every ordinary problem is that one.
+   * operationRun counts ALL kinds (ordinary, Power, transfer,
+   * super, reserved): Power + transfer extend the triggering run,
+   * which is exactly why the reserved contrast problem (or, with no
+   * reservation, the forced switch after transfer) lands. */
+  var OPERATIONS = ['addition', 'cancellation'];
+  function normalizeEnabled(enabled) {
+    var ops = OPERATIONS.filter(op => Array.isArray(enabled) && enabled.includes(op));
+    return ops.length ? ops : OPERATIONS.slice();
+  }
+  function otherOperation(op) {
+    return op === 'addition' ? 'cancellation' : 'addition';
+  }
+  function chooseNextOperation({ enabled, lastOperation, runCount, rand } = {}) {
+    var ops = normalizeEnabled(enabled);
+    if (ops.length === 1) return ops[0];
+    if (!ops.includes(lastOperation)) return ops[0];
+    var switchProbability = runCount >= 2 ? 1 : 0.5;
+    var r = rand || Math.random;
+    return r() < switchProbability ? otherOperation(lastOperation) : lastOperation;
+  }
+  /* Fill scheduler fields on a (possibly legacy) session in place.
+   * Legacy sessions derive the run from lastCompleted (one problem)
+   * or start empty; nextOrdinaryOperation starts null (the entry
+   * operation decides the first ordinary problem); an existing
+   * Power obligation without a reservationOperation reserves in
+   * its own operation, exactly as it did before mixing. */
+  function normalizeScheduler(state) {
+    var run = state.operationRun;
+    if (!run || !OPERATIONS.includes(run.operation) ||
+        !Number.isInteger(run.count) || run.count < 1) {
+      var last = state.lastCompleted;
+      state.operationRun = last && OPERATIONS.includes(last.operation)
+        ? { operation: last.operation, count: 1 }
+        : { operation: null, count: 0 };
+    }
+    if (!OPERATIONS.includes(state.nextOrdinaryOperation)) {
+      state.nextOrdinaryOperation = null;
+    }
+    var journey = state.journey;
+    if (journey && !OPERATIONS.includes(journey.reservationOperation)) {
+      journey.reservationOperation = journey.obligation &&
+        journey.obligation.kind === 'power'
+        ? journey.obligation.operation : null;
+    }
+    return state;
   }
 
   function validProblem(problem) {
@@ -47,7 +112,8 @@
     var config = cadenceConfig(gentle);
     return { wins: 0, powerCount: 0, dueIn: config.firstDue,
       interval: config.intervalBase, pending: false, sincePower: 99,
-      collection: [] };
+      collection: [], operationRun: { operation: null, count: 0 },
+      nextOrdinaryOperation: null };
   }
   function nextInterval(gentle, rand) {
     var config = cadenceConfig(gentle);
@@ -82,6 +148,9 @@
   }
   function create(options) {
     const { ledger, stampFor, planPower, planTransfer, patternOptions, save, load } = options;
+    const rand = options.rand || Math.random;
+    const enabledOperations = () => normalizeEnabled(
+      options.enabledOperations ? options.enabledOperations() : OPERATIONS);
     const fresh = () => freshSession(options.gentle);
     let state = Object.assign(fresh(), copy(options.initial || {}));
     state.pattern = ledger.normalizeState(state.pattern, state.collection);
@@ -117,7 +186,7 @@
     function refresh() {
       if (!load) return;
       const latest = load();
-      if (latest && latest.journey) state = latest;
+      if (latest && latest.journey) state = normalizeScheduler(latest);
       else if (state.journey && !latest && options.storageAvailable) {
         // The victory session was reset while this document was in history.
         state = fresh();
@@ -203,7 +272,8 @@
         if (!validChoice(choice) || journey.active || journey.presentation ||
             journey.reservation || !journey.obligation ||
             journey.obligation.kind !== 'power' ||
-            journey.obligation.operation !== choice.operation) return null;
+            (journey.reservationOperation || journey.obligation.operation) !==
+              choice.operation) return null;
         journey.reservation = copy(choice);
         return journey.reservation;
       });
@@ -268,10 +338,33 @@
         } else if (exercise.kind === 'reserved') {
           journey.reservation = null;
         }
-        cadenceWin(next, kind, options.gentle, Math.random, options.forcePower);
+        cadenceWin(next, kind, options.gentle, rand, options.forcePower);
+        /* Scheduler: every completed kind extends (or resets) the
+         * operation run. A just-created Power obligation fixes the
+         * reservation operation now — the contrast operation when
+         * both are enabled, else the Power operation itself — so
+         * the stamp choices on this banner already plan the return
+         * trip. Otherwise an existing reservation owns the next
+         * ordinary operation; failing that, the bounded-run policy
+         * chooses. The choice is persisted, so replans and reloads
+         * never re-roll it. */
+        normalizeScheduler(next);
+        next.operationRun = next.operationRun.operation === operation
+          ? { operation, count: next.operationRun.count + 1 }
+          : { operation, count: 1 };
         if (next.pending && !journey.obligation) {
           journey.obligation = { kind: 'power', operation, problem: null, level: exercise.level };
           preparePower(next, journey, exercise);
+          const enabled = enabledOperations();
+          journey.reservationOperation = enabled.length > 1 && enabled.includes(operation)
+            ? otherOperation(operation) : operation;
+        } else if (journey.reservation) {
+          next.nextOrdinaryOperation = journey.reservation.operation;
+        } else {
+          if (exercise.kind === 'reserved') journey.reservationOperation = null;
+          next.nextOrdinaryOperation = chooseNextOperation({
+            enabled: enabledOperations(), lastOperation: operation,
+            runCount: next.operationRun.count, rand });
         }
         next.lastWinKind = kind;
         next.lastCompleted = { id, operation, a, b, stamp, eventId: result.event.id,
@@ -280,16 +373,19 @@
         const after = collected(ledger, next.pattern);
         const win = { id: journey.sessionId + ':' + result.event.id, exerciseId: id, stamp, kind, a, b,
           operation, level: exercise.level, ...totals, eligible, eventId: result.event.id,
-          completion: result.completion, bankedIds: result.bankedIds,
+          completion: result.completion, discovery: result.discovery || null,
+          bankedIds: result.bankedIds,
           before, after, pending: next.pending,
           bundled: totals.collected > 0 && totals.collected % 10 === 0,
           achievement: { stamp, eligible, kind,
             completion: completionSubject(result.completion),
+            discovery: discoverySubject(result.discovery),
             invitationRetired: !!result.invitationRetired,
             before: achievementBefore, after: patternContext(next.pattern) } };
         journey.active = null;
         journey.presentation = { id: win.id, operation, type: 'arithmetic',
-          celebration: win.completion ? 'pattern' : 'character', win };
+          celebration: win.completion ? 'pattern'
+            : win.discovery ? 'pattern-discovery' : 'character', win };
         return win;
       });
     }
@@ -302,6 +398,15 @@
       return completion ? { core: completion.core.slice(), kind: completion.kind } : null;
     }
 
+    /* Discovery subject for the celebration stage: the two units
+     * the child just formed, identified by their exact events. */
+    function discoverySubject(discovery) {
+      return discovery ? { core: discovery.core.slice(), p: discovery.p,
+        startId: discovery.startId, ids: discovery.ids.slice(),
+        key: discovery.key, matched: discovery.matched,
+        span: discovery.span } : null;
+    }
+
     function repair(eventId, operation, allowInvitationCompletion) {
       return transact((next, journey) => {
         if (journey.presentation || journey.active || journey.obligation || journey.reservation) return null;
@@ -309,12 +414,22 @@
         const erased = next.pattern.events.find(event => event.id === eventId);
         const result = ledger.erase(next.pattern, eventId,
           { ...patternOptions(), allowInvitationCompletion });
-        if (result.completion) {
-          const bonus = result.completion.bonusId;
-          if (!bonus) throw new Error('Pattern completion has no bonus');
-          journey.presentation = { id: journey.sessionId + ':' + bonus, operation, type: 'repair',
-            celebration: 'pattern', achievement: { completion: completionSubject(result.completion) },
-            replay: { repair: true, stamp: erased.stamp, completion: result.completion,
+        if (result.completion || result.discovery) {
+          const bonus = result.completion && result.completion.bonusId;
+          if (result.completion && !bonus) {
+            throw new Error('Pattern completion has no bonus');
+          }
+          journey.presentation = {
+            id: result.completion ? journey.sessionId + ':' + bonus
+              : journey.sessionId + ':' + eventId + ':discovery',
+            operation, type: 'repair',
+            celebration: result.completion ? 'pattern' : 'pattern-discovery',
+            achievement: { stamp: erased.stamp,
+              completion: completionSubject(result.completion),
+              discovery: discoverySubject(result.discovery) },
+            replay: { repair: true, stamp: erased.stamp,
+              completion: result.completion,
+              discovery: result.discovery || null,
               before, after: collected(ledger, next.pattern) } };
         }
         return result;
@@ -330,6 +445,66 @@
       });
     }
 
+    /* Config changed under a stored next operation: retarget only
+     * when nothing is outstanding (active / obligation / reservation
+     * / presentation are always honoured as committed) and the
+     * stored next operation is now disabled. */
+    function retargetNextOperation(enabled) {
+      refresh(); normalizeScheduler(state);
+      const ops0 = normalizeEnabled(enabled);
+      const j0 = state.journey;
+      if (j0.active || j0.obligation || j0.reservation || j0.presentation ||
+          !state.nextOrdinaryOperation || ops0.includes(state.nextOrdinaryOperation)) {
+        return null;
+      }
+      return transact((next, journey) => {
+        normalizeScheduler(next);
+        const ops = normalizeEnabled(enabled);
+        if (journey.active || journey.obligation || journey.reservation ||
+            journey.presentation) return null;
+        if (!next.nextOrdinaryOperation || ops.includes(next.nextOrdinaryOperation)) {
+          return null;
+        }
+        next.nextOrdinaryOperation = ops[0];
+        return next.nextOrdinaryOperation;
+      });
+    }
+
+    /* The next ordinary operation, persisted. A stored enabled
+     * choice is reused verbatim (replans never re-roll); the first
+     * ordinary problem of a session is the entry operation when
+     * enabled, else the first enabled operation. While anything is
+     * outstanding the stored value is reported unchanged. */
+    function ensureNextOperation(entryOperation, enabled) {
+      refresh(); normalizeScheduler(state);
+      const ops0 = normalizeEnabled(enabled);
+      const j0 = state.journey;
+      if (j0.active || j0.obligation || j0.reservation || j0.presentation) {
+        return state.nextOrdinaryOperation || ops0[0];
+      }
+      if (state.nextOrdinaryOperation && ops0.includes(state.nextOrdinaryOperation)) {
+        return state.nextOrdinaryOperation;
+      }
+      return transact((next, journey) => {
+        normalizeScheduler(next);
+        const ops = normalizeEnabled(enabled);
+        if (journey.active || journey.obligation || journey.reservation ||
+            journey.presentation) {
+          return next.nextOrdinaryOperation || ops[0];
+        }
+        if (next.nextOrdinaryOperation && ops.includes(next.nextOrdinaryOperation)) {
+          return next.nextOrdinaryOperation;
+        }
+        next.nextOrdinaryOperation = ops.includes(entryOperation) ? entryOperation : ops[0];
+        return next.nextOrdinaryOperation;
+      });
+    }
+
+    function nextOrdinaryOperation() {
+      refresh();
+      return state.nextOrdinaryOperation || null;
+    }
+
     function offerPattern() {
       return transact(next => {
         ledger.ensureInvitation(next.pattern, patternOptions());
@@ -337,14 +512,16 @@
       });
     }
 
+    normalizeScheduler(state);
     if (patternOptions().alphabet) ledger.reconcile(state.pattern, patternOptions());
     preparePower(state, state.journey, state.lastCompleted || { a: 0, b: 0 });
     commit(state);
     return Object.freeze({ snapshot: () => copy(state), journey: () => copy(state.journey), required: () => copy(required() || null),
-      start, reserve, changeMode, assist, complete, repair, settle, offerPattern });
+      start, reserve, changeMode, assist, complete, repair, settle, offerPattern,
+      retargetNextOperation, ensureNextOperation, nextOrdinaryOperation });
   }
 
-  const api = { create, freshSession, cadenceWin };
+  const api = { create, freshSession, cadenceWin, chooseNextOperation };
   root.QuestProgression = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);

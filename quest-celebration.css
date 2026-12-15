@@ -102,6 +102,10 @@
 .qc-stage.qc-playing .qc-accent-flake { animation-play-state: running; }
 .qc-stage.qc-still .qc-actor-inner,
 .qc-stage.qc-still .qc-prop-inner,
+.qc-stage.qc-still .qc-achievement-stamp,
+.qc-stage.qc-still .qc-pattern-unit,
+.qc-stage.qc-still .qc-pattern-token,
+.qc-stage.qc-still .qc-pattern-plus,
 .qc-stage.qc-still .qc-accent-flake { animation: none; }
 .qc-stage.qc-still .qc-accent-flake { display: none; }
 
@@ -430,11 +434,12 @@ body.qc-round-ten #eq-q.math-emphasis {
   color: #5a3a00;
   font-size: 17px;
   font-weight: 800;
-  box-shadow: 0 10px 26px rgba(20, 40, 70, .35);
+  box-shadow: var(--tap-shadow);
   cursor: pointer;
   animation: qc-down-bob 1.2s ease-in-out infinite;
 }
 .qc-down-cue[hidden] { display: none; }
+.qc-down-cue:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
 .qc-down-chevron {
   width: 14px;
   height: 14px;
@@ -545,9 +550,8 @@ body.qc-round-ten #eq-q.math-emphasis {
   width: 46px; height: 46px; z-index: 4; box-sizing: border-box;
   padding: 4px; border-radius: 50%;
   background: radial-gradient(circle, #fff8e1 0 62%, #ffe9a8 100%);
-  border: 2.5px solid #b97e06;
-  box-shadow: 0 3px 8px rgba(20, 8, 40, .35),
-    0 0 0 3px rgba(255, 217, 77, .45);
+  border: 1.5px solid #b97e06;
+  box-shadow: none;
   animation: qc-achievement-bob var(--qc-dur, 2600ms) ease-in-out;
 }
 .qc-stage:has(.qc-achievement-stamp) .qc-actor,
@@ -658,6 +662,55 @@ body.qc-pattern-dance .holiday-snow { opacity: .22; }
   .qc-pattern-token { width: 27px; height: 27px; flex-basis: 27px; }
   .qc-pattern-rosette { width: 33px; height: 33px; flex-basis: 33px; }
   .qc-pattern-unit { padding: 5px 6px; gap: 4px; }
+}
+/* Individual stamp medallion on the pattern stage (both phases):
+ * units shift right into the space beside the medallion zone and
+ * can never slide under it. Wide patterns shrink in two steps
+ * (cells = pattern tokens + rosette) so a core-6 discovery or
+ * completion fits a 390px stage beside the medallion; the
+ * largest step also wraps units rather than shrinking stamps to
+ * illegibility. */
+.qc-pattern-stage:has(.qc-achievement-stamp) .qc-pattern-units {
+  left: calc(50% + 32px);
+  max-width: calc(100% - 72px);
+}
+.qc-pattern-cells-9 .qc-pattern-units { gap: 10px; }
+.qc-pattern-cells-9 .qc-pattern-token {
+  width: 26px; height: 26px; flex-basis: 26px;
+}
+.qc-pattern-cells-9 .qc-pattern-rosette {
+  width: 31px; height: 31px; flex-basis: 31px;
+}
+.qc-pattern-cells-9 .qc-pattern-unit { padding: 5px 6px; gap: 4px; }
+.qc-pattern-cells-13 .qc-pattern-units {
+  gap: 8px; flex-wrap: wrap; justify-content: center;
+  row-gap: 6px;
+}
+.qc-pattern-cells-13 .qc-pattern-token {
+  width: 22px; height: 22px; flex-basis: 22px;
+}
+.qc-pattern-cells-13 .qc-pattern-rosette {
+  width: 27px; height: 27px; flex-basis: 27px;
+}
+.qc-pattern-cells-13 .qc-pattern-unit { padding: 4px 5px; gap: 3px; }
+.qc-pattern-cells-13 .qc-pattern-plus { font-size: 18px; }
+@media (max-width: 430px) {
+  .qc-pattern-cells-9 .qc-pattern-units { gap: 7px; }
+  .qc-pattern-cells-9 .qc-pattern-token {
+    width: 20px; height: 20px; flex-basis: 20px;
+  }
+  .qc-pattern-cells-9 .qc-pattern-rosette {
+    width: 25px; height: 25px; flex-basis: 25px;
+  }
+  .qc-pattern-cells-9 .qc-pattern-unit { padding: 4px 5px; gap: 3px; }
+  .qc-pattern-cells-13 .qc-pattern-units { gap: 6px; row-gap: 5px; }
+  .qc-pattern-cells-13 .qc-pattern-token {
+    width: 18px; height: 18px; flex-basis: 18px;
+  }
+  .qc-pattern-cells-13 .qc-pattern-rosette {
+    width: 23px; height: 23px; flex-basis: 23px;
+  }
+  .qc-pattern-cells-13 .qc-pattern-unit { padding: 4px 5px; gap: 3px; }
 }
 
 

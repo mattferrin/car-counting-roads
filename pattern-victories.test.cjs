@@ -427,6 +427,163 @@ for (const [core, label] of [
   assertInvariants(three.state, label);
 }
 
+
+// ---- pattern-discovery milestone: two units, exactly once ----
+for (const [core, label] of [
+  [[A, B], 'AB'], [[A, A, B], 'AAB'], [[A, A, B, B], 'AABB'],
+  [[A, A, B, B, B], 'AABBB'], [[A, A, A, B, B, B], 'AAABBB'],
+  [[A, B, C], 'ABC']
+]) {
+  const p = core.length;
+  const { state, results } = play([...core, ...core]);
+  for (const r of results.slice(0, -1)) {
+    assert(!r.discovery, label + ': no discovery before two complete units');
+    assert(!r.completion, label + ': no completion before two units');
+  }
+  const d = results.at(-1).discovery;
+  assert(d, label + ': discovery exactly at two complete units');
+  assert.deepEqual(d.core, core, label + ': discovery core');
+  assert.equal(d.p, p, label + ': discovery p');
+  assert.deepEqual(d.ids, PV.activeEvents(state).map(e => e.id),
+    label + ': discovery ids are the first two units\' events');
+  assert.equal(d.key, d.ids.join(','), label + ': discovery key');
+  assert.equal(d.startId, d.ids[0], label + ': discovery startId');
+  assert.equal(d.matched, 2 * p, label + ': discovery matched');
+  assert.equal(d.span, 2 * p, label + ': discovery span');
+  const info = PV.candidateInfo(state);
+  assert.deepEqual(info.ids, d.ids, label + ': candidateInfo exposes ids');
+  assert.equal(info.key, d.key, label + ': candidateInfo exposes key');
+  const t = PV.totals(state);
+  assert.equal(t.bonuses, 0, label + ': discovery pays no bonus');
+  assert.equal(t.collected, 0, label + ': discovery collects nothing');
+  assert.equal(t.active, 2 * p, label + ': both units stay active');
+  assert.equal(state.generatedLevel, 0,
+    label + ': discovery does not advance generated level');
+  assert.deepEqual(state.celebratedDiscoveries, [d.key],
+    label + ': discovery key remembered');
+  assertInvariants(state, label + '-discovery');
+}
+{
+  // Extending or mismatching the same two units never re-emits;
+  // completion supersedes discovery on the final win.
+  const { state, results } = play([A, B, A, B]);
+  assert(results.at(-1).discovery, 'ABAB discovers');
+  const extend = PV.recordWin(state, { stamp: A, eligible: true }, {});
+  assert(!extend.discovery, 'extending the third unit does not re-emit');
+  const complete = PV.recordWin(state, { stamp: B, eligible: true }, {});
+  assert(complete.completion, 'third unit completes');
+  assert(!complete.discovery, 'completion supersedes discovery');
+  assert.equal(state.celebratedDiscoveries.length, 1,
+    'only the original discovery was celebrated');
+  // The same core built from new events is a new discovery.
+  const again = [A, B, A, B].map(stamp =>
+    PV.recordWin(state, { stamp, eligible: true }, {}));
+  assert(again.at(-1).discovery, 'same core, new ids: discovers again');
+  assert.notEqual(again.at(-1).discovery.key,
+    results.at(-1).discovery.key, 'new events, new key');
+  assert.equal(state.celebratedDiscoveries.length, 2);
+}
+{
+  const { state } = play([A, B, A, B]);
+  const mismatch = PV.recordWin(state, { stamp: C, eligible: true }, {});
+  assert(!mismatch.discovery, 'mismatch does not re-emit');
+  const extend = PV.recordWin(state, { stamp: A, eligible: true }, {});
+  assert(!extend.discovery, 'post-mismatch extension does not re-emit');
+}
+{
+  // Repair assembling the first two units emits; repair reviving
+  // the same two units does not.
+  const assembled = play([A, B, C, A, B]);
+  assert(!assembled.results.some(r => r.discovery),
+    'no discovery before the repair');
+  const chest = PV.activeEvents(assembled.state)[2];
+  const repaired = PV.erase(assembled.state, chest.id, {});
+  assert(repaired.discovery, 'erase-assembled ABAB discovers');
+  assert.deepEqual(repaired.discovery.core, [A, B]);
+  assert.equal(PV.totals(assembled.state).bonuses, 0,
+    'erase discovery pays no bonus');
+  const revived = play([A, B, A, B, C]);
+  assert(revived.results[3].discovery, 'ABAB discovered before mismatch');
+  const extra = PV.activeEvents(revived.state).at(-1);
+  const back = PV.erase(revived.state, extra.id, {});
+  assert(!back.discovery,
+    'erasing back to the same two units does not re-emit');
+  assert.deepEqual(activeStamps(revived.state), [A, B, A, B]);
+  // Repair completing three units: completion, no discovery.
+  const completing = play([A, B, C, A, B, A, B]);
+  const mid = PV.activeEvents(completing.state)[2];
+  const done = PV.erase(completing.state, mid.id, {});
+  assert(done.completion, 'erase-assembled ABABAB completes');
+  assert(!done.discovery, 'erase completion supersedes discovery');
+}
+{
+  // Reconcile consumes a stored structure silently: boot/resume
+  // never celebrates it, and a later extension does not either.
+  const raw = PV.createState();
+  [A, B, A, B].forEach((stamp, i) => raw.events.push({
+    id: 'v' + (i + 1), seq: i + 1, stamp, kind: 'arithmetic',
+    status: 'active', eligible: true, collectedSeq: null
+  }));
+  raw.nextSeq = 5;
+  raw.eligibleCount = 4;
+  const state = PV.normalizeState(raw, []);
+  const reconciled = PV.reconcile(state, {});
+  assert(!reconciled.discovery, 'reconcile emits no discovery');
+  assert.deepEqual(state.celebratedDiscoveries, ['v1,v2,v3,v4'],
+    'reconcile consumes the discovery key');
+  const extend = PV.recordWin(state, { stamp: A, eligible: true }, {});
+  assert(!extend.discovery, 'stored discovery never emits late');
+}
+{
+  // Normalize round-trip preserves celebrated keys (and sanitizes).
+  const { state } = play([A, B, A, B]);
+  const restored = PV.normalizeState(
+    JSON.parse(JSON.stringify(state)), []);
+  assert.deepEqual(restored.celebratedDiscoveries,
+    state.celebratedDiscoveries, 'celebrated keys round-trip');
+  const extend = PV.recordWin(restored, { stamp: A, eligible: true }, {});
+  assert(!extend.discovery, 'restored discovery does not re-emit');
+  const junk = PV.normalizeState({
+    events: [], celebratedDiscoveries: [42, 'keep', null, 'also']
+  }, []);
+  assert.deepEqual(junk.celebratedDiscoveries, ['keep', 'also'],
+    'celebrated keys sanitize to strings');
+  const many = PV.normalizeState({
+    events: [],
+    celebratedDiscoveries: Array.from({ length: 70 }, (_, i) => 'k' + i)
+  }, []);
+  assert.equal(many.celebratedDiscoveries.length, 64,
+    'celebrated keys bounded at 64');
+  assert.equal(many.celebratedDiscoveries[0], 'k6',
+    'oldest celebrated keys drop first');
+}
+{
+  // Invitation progress is not a discovery (examples are not
+  // earned units); a departure-formed candidate still discovers.
+  const guided = PV.createState();
+  guided.invitation = { core: [A, B], offeredSeq: 0, eligibleAtOffer: 0,
+    departures: 0 };
+  const progress = PV.recordWin(guided, { stamp: A, eligible: true }, {});
+  assert(!progress.discovery, 'invitation progress emits no discovery');
+  assert.equal(PV.invitationProgress(guided).length, 1);
+  const departed = PV.createState();
+  departed.invitation = { core: [C, A], offeredSeq: 0,
+    eligibleAtOffer: 0, departures: 0 };
+  const results = [B, A, B, A].map(stamp =>
+    PV.recordWin(departed, { stamp, eligible: true }, {}));
+  assert(results.at(-1).discovery,
+    'departure-formed BABA discovers');
+  assert.deepEqual(results.at(-1).discovery.core, [B, A]);
+  assert.equal(departed.invitation, null,
+    'the child\'s own candidate retires the invitation');
+  // Caller options are never mutated with the emit flag.
+  const frozen = Object.freeze({});
+  const { state } = play([A, B, A]);
+  const formed = PV.recordWin(state, { stamp: B, eligible: true }, frozen);
+  assert(formed.discovery, 'discovery forms with frozen options');
+  assert(!('emitDiscovery' in frozen), 'options object untouched');
+}
+
 // ---- identical stamps / false repeats: no bonus, bounded ----
 {
   const { state } = play(Array(30).fill(A));
@@ -842,6 +999,19 @@ function boot(quest, options) {
   if (opts.session) {
     w.sessionStorage.setItem(opts.sessionKey ||
       'counting-worlds:quest-profile:/test/:default', JSON.stringify(opts.session));
+  }
+  /* Pin this suite to the single operation it exercises, via the
+   * grown-up config: pattern mechanics are per-quest here; the
+   * mixed-operation journey is covered by unified-quest.test.cjs. */
+  {
+    const env = path.includes('/aliya/') ? '/aliya/'
+      : path.includes('/ayan/') ? '/ayan/'
+      : path.includes('/test/') ? '/test/' : '/';
+    const profile = path.includes('/aliya/') ? 'aliya'
+      : path.includes('/ayan/') ? 'ayan' : 'default';
+    w.localStorage.setItem('quest-config:' + env + ':' + profile, JSON.stringify({
+      quest: { addition: quest === 'addition', cancellation: quest === 'cancellation' },
+      play: { addition: true, cancellation: true } }));
   }
   for (const script of d.querySelectorAll('script[src]')) {
     const filename = new URL(script.src).pathname.split('/').pop();
@@ -2645,6 +2815,129 @@ function startSession(pattern, wins) {
         !shelf(game).querySelector('.pattern-empty') &&
         !shelf(game).querySelector('.pattern-example'),
         'Aliya gentle has no pattern layer to misread');
+    } finally { game.close(); }
+  }
+
+
+  // Discovery milestone end-to-end (both quests): ABA + chosen B
+  // forms BABA-style two units — shelf structure outlined, gate
+  // holds continuation, separate stage dances two units with the
+  // forming stamp medallion, no bonus, then choices return.
+  for (const quest of ['addition', 'cancellation']) {
+    const game = boot(quest, {
+      session: startSession(patternSeed([A, B, A]), 3)
+    });
+    try {
+      const picker = game.d.querySelector('#mode-picker');
+      if (picker && !picker.hidden) game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      const seen = { structure: false, stage: false, gate: false,
+        medallion: false, rosette: false };
+      const record = () => {
+        if (shelf(game).querySelector('.pattern-discovery-structure')) {
+          seen.structure = true;
+        }
+        const stage = game.d.querySelector(
+          '.qc-pattern-stage[data-pattern-phase="discovery"]');
+        if (stage) {
+          seen.stage = true;
+          if (stage.querySelector(
+            '.qc-achievement-stamp[data-stamp="' + B + '"]')) {
+            seen.medallion = true;
+          }
+          if (stage.querySelector('.qc-pattern-rosette')) {
+            seen.rosette = true;
+          }
+        }
+        if (game.d.body.classList.contains('pattern-completion-gated')) {
+          seen.gate = true;
+        }
+      };
+      const observer = new game.w.MutationObserver(record);
+      observer.observe(game.d.body, { childList: true, subtree: true,
+        attributes: true, attributeFilter: ['class'] });
+      const poll = setInterval(record, 2);
+      await chooseAndSolve(game, B);
+      await waitFor(() => !sessionOf(game).journey.presentation &&
+        choiceButton(game, A) && !choiceButton(game, A).disabled,
+        quest + ': discovery gate releases continuation');
+      clearInterval(poll);
+      observer.disconnect();
+      record();
+      assert(seen.structure,
+        quest + ': first two units outlined as a discovery structure');
+      assert(seen.stage, quest + ': discovery stage dances separately');
+      assert(seen.medallion,
+        quest + ': forming stamp rides in the stage medallion');
+      assert(!seen.rosette, quest + ': discovery stage has no rosette');
+      assert(seen.gate, quest + ': continuation gated during discovery');
+      assert(!game.d.body.classList.contains('pattern-completion-gated'),
+        quest + ': gate lifted after the discovery celebration');
+      assert.equal(shelf(game).dataset.active, '4',
+        quest + ': both units stay active after discovery');
+      assert.equal(sessionOf(game).pattern.events
+        .filter(e => e.kind === 'bonus').length, 0,
+        quest + ': discovery pays no bonus');
+      assert.equal(sessionOf(game).pattern.celebratedDiscoveries.length, 1,
+        quest + ': discovery key persisted');
+      assert(!shelf(game).querySelector('.pattern-discovery-structure'),
+        quest + ': outline clears when the beat ends');
+    } finally { game.close(); }
+  }
+
+  // Erase-assembled discovery in the real UI: AB C AB, pick up
+  // the chest, ABAB is discovered — gate, stage and medallion
+  // (the picked-up stamp), total preserved, no bonus.
+  {
+    const game = boot('addition', {
+      session: startSession(patternSeed([A, B, C, A, B]), 5)
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      const seen = { structure: false, stage: false, gate: false,
+        medallion: false };
+      const record = () => {
+        if (shelf(game).querySelector('.pattern-discovery-structure')) {
+          seen.structure = true;
+        }
+        const stage = game.d.querySelector(
+          '.qc-pattern-stage[data-pattern-phase="discovery"]');
+        if (stage) {
+          seen.stage = true;
+          if (stage.querySelector(
+            '.qc-achievement-stamp[data-stamp="' + C + '"]')) {
+            seen.medallion = true;
+          }
+        }
+        if (game.d.body.classList.contains('pattern-completion-gated')) {
+          seen.gate = true;
+        }
+      };
+      const observer = new game.w.MutationObserver(record);
+      observer.observe(game.d.body, { childList: true, subtree: true,
+        attributes: true, attributeFilter: ['class'] });
+      const poll = setInterval(record, 2);
+      const totalBefore = Number(shelf(game).dataset.total);
+      shelf(game).querySelector('.pattern-eraser').click();
+      const tokens = [...shelf(game).querySelectorAll('.pattern-token')];
+      tokens[2].click();
+      await waitFor(() => !sessionOf(game).journey.presentation &&
+        choiceButton(game, A) && !choiceButton(game, A).disabled,
+        'erase discovery gate releases continuation');
+      clearInterval(poll);
+      observer.disconnect();
+      record();
+      assert(seen.structure, 'erase-assembled units outlined');
+      assert(seen.stage, 'erase discovery stage dances');
+      assert(seen.medallion, 'picked-up stamp rides in the medallion');
+      assert(seen.gate, 'continuation gated during erase discovery');
+      assert.equal(Number(shelf(game).dataset.total), totalBefore,
+        'erase discovery preserves the total');
+      assert.equal(shelf(game).dataset.active, '4');
+      assert.equal(sessionOf(game).pattern.events
+        .filter(e => e.kind === 'bonus').length, 0,
+        'erase discovery pays no bonus');
     } finally { game.close(); }
   }
 

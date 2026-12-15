@@ -350,5 +350,129 @@ function mermaidRefs(d) {
     checks++;
   }
 
+
+  // Grown-ups disclosure on games.html (every environment): collapsed
+  // by default, four checkboxes, defaults all-on = one mixed Quest
+  // card and both Play cards. Narrowing the config re-renders cards
+  // and writes only the env+profile localStorage key — sessionStorage
+  // (the victory session) is never touched. The gate/splash above is
+  // unchanged by any of this.
+  {
+    const gamesHtml = fs.readFileSync(path.join(__dirname, 'games.html'), 'utf8');
+    assert(gamesHtml.includes('<details class="parent-settings"><summary>Grown-ups</summary>'),
+      'games: collapsed Grown-ups disclosure in static HTML');
+    assert(!gamesHtml.includes('<details class="parent-settings" open'),
+      'games: disclosure starts collapsed');
+    assert(gamesHtml.indexOf('profiles.js') < gamesHtml.indexOf('games.js'),
+      'games: profiles.js loads before games.js');
+    for (const card of ['addition-quest', 'addition-play', 'cancellation-quest', 'cancellation-play']) {
+      assert(gamesHtml.includes(`data-card="${card}"`), `games: card tagged ${card}`);
+    }
+    const loadGames = (envPath, seed) => {
+      const dom = boot('games.html', envPath);
+      const w = dom.window;
+      if (seed) seed(w);
+      w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
+      for (const f of ['profiles.js', 'play-capacity.js', 'games.js']) {
+        w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
+      }
+      return dom;
+    };
+    const visibleCards = (d) => [...d.querySelectorAll('[data-card]')]
+      .filter((c) => !c.hidden)
+      .map((c) => [c.dataset.card, c.querySelector('h2').textContent]);
+    // Defaults (test env): one mixed Quest card + both Play cards.
+    {
+      const dom = loadGames('/test');
+      const d = dom.window.document;
+      assert.equal(d.querySelector('.parent-settings').open, false,
+        'games: Grown-ups collapsed on load');
+      assert.deepEqual(visibleCards(d),
+        [['addition-quest', 'Quest'], ['addition-play', 'Addition Play'],
+         ['cancellation-play', 'Subtraction Play']],
+        'games: defaults show one mixed Quest card and both Play cards');
+      const questCard = d.querySelector('[data-card="addition-quest"]');
+      assert(/adding and taking away/i.test(questCard.querySelector('p').textContent),
+        'games: mixed Quest copy names adding and taking away');
+      assert([...questCard.querySelectorAll('.choose-world')]
+        .every((a) => a.getAttribute('href').startsWith('addition-quest.html')),
+        'games: mixed Quest links enter addition-quest.html');
+      const boxes = [...d.querySelectorAll('input[data-config-group]')];
+      assert.equal(boxes.length, 4, 'games: four config checkboxes');
+      assert(boxes.every((b) => b.checked), 'games: all checkboxes on by default');
+      // Uncheck Quest Subtraction -> single-op Quest, original title.
+      const questSub = d.querySelector(
+        'input[data-config-group="quest"][data-config-operation="cancellation"]');
+      questSub.checked = false;
+      questSub.dispatchEvent(new dom.window.Event('change'));
+      assert.deepEqual(visibleCards(d),
+        [['addition-quest', 'Addition Quest'], ['addition-play', 'Addition Play'],
+         ['cancellation-play', 'Subtraction Play']],
+        'games: quest single-op shows only that card, original title');
+      assert.equal(dom.window.localStorage.getItem('quest-config:/test/:default'),
+        JSON.stringify({ quest: { addition: true, cancellation: false },
+          play: { addition: true, cancellation: true } }),
+        'games: config written to env+profile key');
+      assert.equal(dom.window.sessionStorage.getItem('victory-session-sentinel'),
+        'untouched', 'games: config write never touches sessionStorage');
+      // Unchecking the last quest operation reverts with a note.
+      const questAdd = d.querySelector(
+        'input[data-config-group="quest"][data-config-operation="addition"]');
+      questAdd.checked = false;
+      questAdd.dispatchEvent(new dom.window.Event('change'));
+      assert.equal(questAdd.checked, true, 'games: last quest checkbox reverts');
+      assert(/at least one/i.test(d.querySelector('.parent-settings-note').textContent),
+        'games: revert explains itself in the aria-live note');
+      // Play config hides play cards independently.
+      const playAdd = d.querySelector(
+        'input[data-config-group="play"][data-config-operation="addition"]');
+      playAdd.checked = false;
+      playAdd.dispatchEvent(new dom.window.Event('change'));
+      assert.equal(d.querySelector('[data-card="addition-play"]').hidden, true,
+        'games: play addition off hides Addition Play');
+      assert.equal(d.querySelector('[data-card="cancellation-play"]').hidden, false,
+        'games: Subtraction Play stays');
+      dom.window.close();
+    }
+    // Config isolation: /ayan/ writes Ayan's key only; a stored
+    // subtraction-only quest shows the Subtraction Quest card alone.
+    {
+      const dom = loadGames('/ayan', (w) => {
+        w.localStorage.setItem('quest-config:/ayan/:ayan', JSON.stringify(
+          { quest: { addition: false, cancellation: true },
+            play: { addition: true, cancellation: true } }));
+      });
+      const d = dom.window.document;
+      assert.deepEqual(visibleCards(d),
+        [['addition-play', 'Addition Play'],
+         ['cancellation-quest', 'Subtraction Quest'],
+         ['cancellation-play', 'Subtraction Play']],
+        'games /ayan/: stored subtraction-only quest shows that card alone');
+      const playSub = d.querySelector(
+        'input[data-config-group="play"][data-config-operation="cancellation"]');
+      playSub.checked = false;
+      playSub.dispatchEvent(new dom.window.Event('change'));
+      assert(dom.window.localStorage.getItem('quest-config:/ayan/:ayan'),
+        'games /ayan/: writes Ayan config key');
+      assert.equal(dom.window.localStorage.getItem('quest-config:/test/:default'), null,
+        'games /ayan/: never writes the test config key');
+      assert.equal(dom.window.sessionStorage.getItem('victory-session-sentinel'),
+        'untouched', 'games /ayan/: sessionStorage untouched');
+      dom.window.close();
+    }
+    // Corrupt stored config heals to all-on mixed Quest.
+    {
+      const dom = loadGames('/aliya', (w) => {
+        w.localStorage.setItem('quest-config:/aliya/:aliya', '{corrupt');
+      });
+      assert.deepEqual(visibleCards(dom.window.document),
+        [['addition-quest', 'Quest'], ['addition-play', 'Addition Play'],
+         ['cancellation-play', 'Subtraction Play']],
+        'games /aliya/: corrupt config heals to mixed Quest');
+      dom.window.close();
+    }
+    checks++;
+  }
+
   console.log(`Environments: ${checks} checks passed; Classic E at /, /test/ and /ayan/, Berry Star at /aliya/, no (Test) titles, profiles resolve at first paint, aliya never sees the mode picker, the gate is the level-card picker / kid splash, the game list is games.html, the board is addition-play.html.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

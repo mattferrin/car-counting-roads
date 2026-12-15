@@ -465,6 +465,144 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     w.close();
   }
 
+
+  /* ---- pattern-discovery stage + individual stamp medallion ---- */
+  {
+    const dom = new JSDOM('<!DOCTYPE html><body><div id="celebrate-banner"></div>' +
+      '<svg><symbol id="car-gold" viewBox="0 0 44 26"></symbol>' +
+      '<symbol id="mermaid-teal" viewBox="0 0 460 266"></symbol></svg></body>',
+      { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
+    const w = dom.window, d = w.document;
+    w.eval(read('little-treasures.js'));
+    w.eval(read('quest-celebration.js'));
+    const QC = w.QuestCelebration;
+    /* Discovery: two earned units, no ghost, no plus, no rosette,
+     * the forming stamp in its medallion. */
+    const discovery = QC.buildPatternStage(d,
+      { stamp: 'regroup', discovery: { core: ['star', 'regroup'] } }, {});
+    assert.equal(discovery.dataset.patternPhase, 'discovery');
+    assert.equal(discovery.dataset.cells, '4');
+    assert.equal(discovery.dataset.achievementStamp, 'regroup');
+    assert.equal(discovery.querySelectorAll('.qc-pattern-unit').length, 2,
+      'discovery dances exactly two units');
+    assert.equal(discovery.querySelectorAll('.qc-pattern-ghost').length, 0,
+      'discovery has no ghost examples');
+    assert.equal(discovery.querySelectorAll('.qc-pattern-plus').length, 0,
+      'discovery has no plus');
+    assert.equal(discovery.querySelectorAll('.qc-pattern-rosette').length, 0,
+      'discovery earns no rosette');
+    assert.deepEqual(
+      [...discovery.querySelectorAll('.qc-pattern-token')].map(t => t.dataset.stamp),
+      ['star', 'regroup', 'star', 'regroup']);
+    const medallion = discovery.querySelector(
+      '.qc-achievement-stamp[data-stamp="regroup"]');
+    assert(medallion, 'forming stamp rides in the medallion');
+    assert(medallion.querySelector('use[href="#lt-victories-regroup"]'),
+      'medallion is the supplied stamp artwork');
+    /* Completion keeps three units + rosette and gains the medallion. */
+    const completion = QC.buildPatternStage(d,
+      { stamp: 'star',
+        completion: { core: ['star', 'regroup'], kind: 'invitation' } }, {});
+    assert.equal(completion.dataset.patternPhase, 'completion');
+    assert.equal(completion.dataset.cells, '7');
+    assert.equal(completion.querySelectorAll('.qc-pattern-unit').length, 3);
+    assert.equal(completion.querySelectorAll('.qc-pattern-ghost').length, 2);
+    assert.equal(completion.querySelectorAll('.qc-pattern-plus').length, 1);
+    assert.equal(completion.querySelectorAll('.qc-pattern-rosette').length, 1);
+    assert(completion.querySelector('.qc-achievement-stamp[data-stamp="star"]'),
+      'completing stamp rides in the medallion');
+    /* Shrink steps: core-6 discovery (12 cells) and completion
+     * (19 cells) carry their step classes. */
+    const core6 = ['star', 'regroup', 'chest', 'star', 'regroup', 'star'];
+    const bigDiscovery = QC.buildPatternStage(d,
+      { stamp: 'star', discovery: { core: core6 } }, {});
+    assert.equal(bigDiscovery.dataset.cells, '12');
+    assert(bigDiscovery.classList.contains('qc-pattern-cells-9'));
+    const bigCompletion = QC.buildPatternStage(d,
+      { stamp: 'star', completion: { core: core6, kind: 'discovery' } }, {});
+    assert.equal(bigCompletion.dataset.cells, '19');
+    assert(bigCompletion.classList.contains('qc-pattern-cells-13'));
+    const css = read('quest-celebration.css');
+    assert(css.includes('.qc-pattern-stage:has(.qc-achievement-stamp) .qc-pattern-units'),
+      'units shift right beside the medallion');
+    assert(css.includes('.qc-pattern-cells-9 .qc-pattern-token') &&
+      css.includes('.qc-pattern-cells-13 .qc-pattern-token'),
+      'two shrink steps for wide patterns');
+    assert(css.includes('.qc-stage.qc-still .qc-achievement-stamp'),
+      'still stage holds the medallion without animation');
+
+    /* Muted + reduced discovery: gentle/magical motif even when
+     * triumphant was requested, still stage, theme switch keeps
+     * the pattern, done resolves. */
+    const ctx = fakeCtx();
+    const controller = QC.createController({
+      banner: d.getElementById('celebrate-banner'),
+      soundOn: () => false, audioContext: () => ctx,
+      reducedMotion: () => true, seed: 11 });
+    const comp = controller.present({ kind: 'ordinary', theme: 'cars',
+      ready: Promise.resolve(), personality: 'triumphant',
+      achievement: { stamp: 'regroup',
+        discovery: { core: ['star', 'regroup'] } } });
+    assert(comp && comp.pattern && comp.phase === 'discovery',
+      'discovery returns a pattern performance');
+    assert(['magical', 'gentle'].includes(comp.personality),
+      'discovery motif is magical/gentle, ignoring triumphant: ' +
+      comp.personality);
+    const stage = d.querySelector('.qc-stage.qc-pattern-stage');
+    assert(stage && stage.classList.contains('qc-still'),
+      'reduced motion discovery is still');
+    assert(!stage.querySelector('.qc-actor'), 'no competing actor');
+    assert(stage.querySelector('.qc-achievement-stamp[data-stamp="regroup"]'));
+    await sleep(300);
+    assert(stage.classList.contains('qc-playing'),
+      'muted/reduced discovery still performs');
+    assert.equal(ctx.made.length, 0, 'muted discovery schedules no audio');
+    controller.themeChanged('mermaids');
+    assert(d.querySelector('.qc-stage.qc-pattern-stage.qc-still'),
+      'theme switch keeps the discovery stage still');
+    assert.equal(d.querySelectorAll('.qc-pattern-unit').length, 2,
+      'theme switch keeps the two discovered units');
+    await controller.done();
+    controller.cancel();
+    w.close();
+  }
+  {
+    /* presentRequired waits for the discovery beat (medallion is
+     * required art) and its fallback names the discovery. In
+     * jsdom the stage has no layout height, so the visible-beat
+     * check falls back — after the stage starts, never instantly. */
+    const dom = new JSDOM('<!DOCTYPE html><body><div id="celebrate-banner"></div>' +
+      '<svg><symbol id="car-gold" viewBox="0 0 44 26"></symbol></svg></body>',
+      { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
+    const w = dom.window, d = w.document;
+    w.eval(read('little-treasures.js'));
+    w.eval(read('quest-celebration.js'));
+    const QC = w.QuestCelebration;
+    const controller = QC.createController({
+      banner: d.getElementById('celebrate-banner'),
+      soundOn: () => false, audioContext: () => fakeCtx(),
+      reducedMotion: () => true, seed: 5 });
+    let acknowledged = null;
+    const startedAt = Date.now();
+    const status = await controller.presentRequired({
+      kind: 'ordinary', theme: 'cars', ready: Promise.resolve(),
+      achievement: { stamp: 'regroup',
+        discovery: { core: ['star', 'regroup'] } }
+    }, s => { acknowledged = s; });
+    assert.equal(status, 'fallback', 'layout-less stage falls back');
+    assert.equal(acknowledged, 'fallback');
+    assert(Date.now() - startedAt >= 900,
+      'presentRequired waits for the discovery beat, not instantly: ' +
+      (Date.now() - startedAt) + 'ms');
+    const fallback = d.querySelector('.qc-static-fallback');
+    assert(fallback && fallback.textContent.includes('Pattern discovered!'),
+      'fallback names the discovery, not a completion');
+    assert(!fallback.textContent.includes('complete'),
+      'discovery fallback never claims completion');
+    controller.cancel();
+    w.close();
+  }
+
   /* ---- wiring: both quests share the module and lifecycle ---- */
   for (const game of ['addition', 'cancellation']) {
     const html = read(game + '-quest.html');

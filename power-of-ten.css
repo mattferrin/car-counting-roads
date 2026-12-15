@@ -9,12 +9,12 @@
   background: linear-gradient(135deg, #ffd94d, #f2a007);
   color: #3a2400;
   border: 3px solid #302067;
-  box-shadow: 0 8px 22px rgba(242, 160, 7, .55), 0 0 0 3px #ffedc6;
-  animation: power-next-pulse 1.4s ease-in-out infinite;
+  box-shadow: var(--tap-edge), 0 8px 22px rgba(242, 160, 7, .55), 0 0 0 3px #ffedc6;
+  animation: power-next-pulse 1.4s ease-in-out infinite, tap-cue 1.2s ease-in-out 5s 2;
 }
 @keyframes power-next-pulse {
-  0%, 100% { box-shadow: 0 8px 22px rgba(242, 160, 7, .55), 0 0 0 3px #ffedc6; }
-  50% { box-shadow: 0 8px 30px rgba(242, 160, 7, .85), 0 0 0 7px rgba(255, 217, 77, .55); }
+  0%, 100% { box-shadow: var(--tap-edge), 0 8px 22px rgba(242, 160, 7, .55), 0 0 0 3px #ffedc6; }
+  50% { box-shadow: var(--tap-edge), 0 8px 30px rgba(242, 160, 7, .85), 0 0 0 7px rgba(255, 217, 77, .55); }
 }
 /* While Power is pending the mode switch stands down: Power is
  * non-optional, the only continuation on this banner. */
@@ -25,7 +25,7 @@ body.transfer-next #celebrate-banner :is(#super-mystery, #normal-mystery, #regro
  * continuation is presented — the Power offer appears only
  * after the celebration has finished 100%. Visibility (not
  * display) keeps the layout from jumping when choices return. */
-body.pattern-completion-gated #celebrate-banner :is(#new-mystery, #regroup-mystery, #super-mystery, #normal-mystery, .qc-down-cue) {
+body.pattern-completion-gated #celebrate-banner :is(#new-mystery, #regroup-mystery, #super-mystery, #normal-mystery, .qc-down-cue, .pattern-fork) {
   visibility: hidden !important;
 }
 
@@ -105,7 +105,7 @@ body.power-identity-transfer.power-echo-faded .quantities::before { opacity: 0; 
   font: 800 13px system-ui, sans-serif;
   color: #925006;
   background: #ffedc6;
-  border: 1.5px solid #e8c53a;
+  border: 1.5px solid transparent; box-shadow: none;
   border-radius: 999px;
   padding: 1px 8px;
   pointer-events: none;
@@ -202,7 +202,9 @@ body.power-identity-transfer.power-echo-faded .quantities::before { opacity: 0; 
   100% { transform: scale(1); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .celebrate-banner .new-mystery.power-next,
+  .celebrate-banner .new-mystery.power-next {
+    animation: tap-cue-static .01s linear 5s 1 forwards;
+  }
   .victory-ten-bar.just-bundled,
   .victory-row.bundling .victory-token,
   .power-ten-micro-win.pop { animation: none; }
@@ -227,7 +229,7 @@ body.power-identity-transfer.power-echo-faded .quantities::before { opacity: 0; 
   padding: 6px 10px 9px;
   margin: 2px 0 0;
   text-align: center;
-  box-shadow: 0 2px 9px #38275019;
+  box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
 }
 body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
 .page:has(.power-ten:not([hidden])) .eqbar { margin-bottom: 8px; }
@@ -253,7 +255,8 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
 .power-ten-title { display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; }
 .power-ten-title h2 { grid-column: 2; font-size: 16px; margin: 0; }
 .power-ten button { font: inherit; font-weight: 800; border-radius: 8px; cursor: pointer; }
-.power-ten-title button { min-height: 32px; border: 1px solid #c9bad8; background: white; color: #492078; }
+.power-ten-title button { min-height: 32px; border: 1px solid #c9bad8; background: white; color: #492078; box-shadow: var(--tap-shadow); }
+.power-ten-title button:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
 
 .power-ten-lesson {
   display: grid;
@@ -333,7 +336,7 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
   min-width: 58px;
   min-height: 46px;
 }
-.power-ten-choices button:disabled { opacity: .7; }
+.power-ten-choices button:disabled { opacity: .7; box-shadow: var(--tap-edge-pressed); filter: saturate(.5); }
 .power-ten[data-stage="bridge"] .power-ten-choices,
 .power-ten[data-stage="2"] .power-ten-choices { display: none; }
 .power-ten-result { display: inline-block; min-width: 2ch; }
@@ -361,7 +364,7 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
 .choice-btn.need-choice {
   outline: 3px dashed #b36608;
   outline-offset: 2px;
-  box-shadow: 0 0 0 5px #ffedc6, 0 0 14px #e8a33d80;
+  box-shadow: var(--tap-edge), 0 0 0 5px #ffedc6, 0 0 14px #e8a33d80;
 }
 [data-need-mark] { outline: 2px solid; outline-offset: -1px; border-radius: 5px; }
 [data-need-mark="reach"] { outline-color: #b36608; outline-style: dashed; }
@@ -387,7 +390,9 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
   min-width: 72px;
   min-height: 64px;
   padding: 4px 6px;
+  box-shadow: var(--tap-shadow);
 }
+.power-ten-choices button:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
 .power-ten-choices .choice-num { font-size: 24px; line-height: 1; }
 [data-power-mark="operand"] { outline-color: #695478; outline-style: dashed; }
 .power-ten-choices [data-retry] {
@@ -808,7 +813,7 @@ body.fusion-focus .burst {
 }
 .pattern-active.eraser-armed .pattern-token {
   cursor: pointer; outline: 2px dashed rgba(185, 126, 6, .75);
-  outline-offset: 1.5px;
+  outline-offset: 1.5px; box-shadow: var(--tap-edge);
 }
 .pattern-example {
   width: 26px; height: 26px; flex: 0 0 26px; font-size: 11.5px;
@@ -858,15 +863,17 @@ body.fusion-focus .burst {
   flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%;
   cursor: pointer; display: grid; place-items: center; padding: 0;
   background: #fff; border: 2px solid #a98a35;
-  box-shadow: 0 2px 6px rgba(146, 80, 6, .3);
+  box-shadow: var(--tap-shadow);
 }
+.pattern-eraser:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
+.pattern-eraser:disabled { box-shadow: var(--tap-edge-pressed); filter: saturate(.5); cursor: default; }
 .pattern-eraser svg { width: 28px; height: 22px; }
 .pattern-eraser .eraser-body { fill: #ffb3c8; stroke: #7a3a52; stroke-width: 1.8; stroke-linejoin: round; }
 .pattern-eraser .eraser-sleeve { fill: #7b2fbe; opacity: .45; }
 .pattern-eraser .eraser-line { stroke: #7a6a4d; stroke-width: 2; stroke-linecap: round; fill: none; }
 .pattern-eraser.armed {
   background: #ffd94d; border-color: #7a5200;
-  box-shadow: 0 0 0 3px #ffedc6, 0 4px 10px rgba(146, 80, 6, .45);
+  box-shadow: var(--tap-edge), 0 0 0 3px #ffedc6, 0 4px 10px rgba(146, 80, 6, .45);
 }
 .pattern-eraser.cue { animation: pattern-eraser-cue .9s ease 2; }
 @keyframes pattern-eraser-cue {
@@ -901,8 +908,12 @@ body.pattern-choices #celebrate-banner :is(.new-mystery, .super-mystery, .normal
   font-size: 15px; line-height: 1.12; color: #5a3a00;
   background: linear-gradient(135deg, #ffffff, #ffedc6);
   border: 3px solid #b97e06; border-radius: 18px;
-  box-shadow: 0 5px 14px rgba(146, 80, 6, .35);
-  animation: none;
+  box-shadow: var(--tap-edge), 0 5px 14px rgba(146, 80, 6, .35);
+  animation: tap-cue 1.2s ease-in-out 5s 2;
+}
+body.pattern-choices #celebrate-banner :is(.new-mystery, .super-mystery, .normal-mystery):active {
+  box-shadow: var(--tap-edge-pressed), 0 5px 14px rgba(146, 80, 6, .35);
+  filter: brightness(.97);
 }
 body.pattern-choices #celebrate-banner :is(.new-mystery, .super-mystery, .normal-mystery)[hidden] {
   display: none;
@@ -945,6 +956,7 @@ body.pattern-choices-2 #celebrate-banner :is(.new-mystery, .super-mystery, .norm
   border-radius: 16px;
   padding: 6px 8px;
   box-sizing: border-box;
+  box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
 }
 .victory-token, .victory-token.stamp-power, .victory-token.stamp-transfer,
 .victory-token.stamp-chest, .victory-token.stamp-shell,
@@ -991,7 +1003,7 @@ body.pattern-choices .choice-token { width: 32px; height: 32px; flex-basis: 32px
 .pattern-pickup .pickup-icon { width: 34px; height: 34px; }
 .pattern-pickup.armed {
   background: #d9f4f1; border-color: #0e6e76;
-  box-shadow: 0 0 0 3px #bfe9e4, 0 4px 10px rgba(14, 110, 118, .4);
+  box-shadow: var(--tap-edge), 0 0 0 3px #bfe9e4, 0 4px 10px rgba(14, 110, 118, .4);
 }
 .victory-chip .lt-icon { width: 15px; height: 15px; vertical-align: -3px; }
 .power-ten-micro-win .lt-icon { width: 18px; height: 18px; }
@@ -1102,6 +1114,7 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
   border: 1px solid rgba(20, 145, 155, .25);
   border-radius: 12px;
   padding: 3px 6px;
+  box-shadow: none;
 }
 .shelf-building {
   margin-top: 8px;
@@ -1214,6 +1227,44 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
   }
 }
 
+/* Discovery structure: the first two complete units enclosed as
+ * one discovered object. Gentler than completion — outline and
+ * glow only, no shake, no rosette, no layout shift (outline and
+ * shadow, never padding). Reduced motion keeps outline + hold. */
+.pattern-discovery-structure {
+  display: inline-flex; flex-wrap: wrap; gap: 14px;
+  align-items: center; justify-content: center;
+  border-radius: 20px; box-sizing: border-box;
+  outline: 3px solid rgba(20, 145, 155, .75);
+  outline-offset: 3px;
+  background: rgba(217, 244, 241, .45);
+  box-shadow: 0 0 0 4px rgba(20, 145, 155, .18),
+    0 0 18px rgba(20, 145, 155, .35);
+}
+.pattern-discovery-structure.celebrating-structure {
+  outline-color: rgba(14, 110, 118, .95);
+  background: rgba(217, 244, 241, .7);
+  box-shadow: 0 0 0 5px rgba(20, 145, 155, .28),
+    0 0 26px rgba(20, 145, 155, .55);
+}
+.pattern-row.stacked .pattern-discovery-structure,
+.pattern-row.stacked-narrow .pattern-discovery-structure {
+  flex-direction: column; flex-wrap: nowrap;
+  align-items: flex-start; gap: 6px;
+}
+.pattern-paused-sequence .pattern-discovery-structure { gap: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .pattern-discovery-structure.celebrating-structure {
+    animation: pattern-discovery-glow .85s ease-in-out;
+  }
+  @keyframes pattern-discovery-glow {
+    0%, 100% { box-shadow: 0 0 0 4px rgba(20, 145, 155, .18),
+      0 0 18px rgba(20, 145, 155, .35); }
+    50% { box-shadow: 0 0 0 7px rgba(20, 145, 155, .32),
+      0 0 32px rgba(20, 145, 155, .65); }
+  }
+}
+
 /* ---- Child-perspective paused pattern ----
  * When the next problem is not a genuine pattern choice (Power
  * offered, required transfer next, an unplanned or peeked
@@ -1280,4 +1331,92 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
 .quest-reservation-prompt:not([hidden]) {
   margin: .45rem 0 .2rem;
   font-weight: 700;
+}
+
+/* Mixed Quest sign badge: always on stamp choices, reservation
+ * choices and the Saved Mystery, so adding vs taking away is
+ * visible before the tap. Shape + sign, not colour alone. */
+.operation-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%;
+  font-weight: 900; font-size: 17px; line-height: 1;
+  border: 2px solid currentColor; box-sizing: border-box;
+}
+.operation-badge-addition { background: #e3f2e4; color: #1c6b34; }
+.operation-badge-cancellation { background: #fdeeda; color: #9a4a00; }
+.quest-reservation .operation-badge { width: 19px; height: 19px; font-size: 14px; }
+/* In the three-across pattern choices the badge rides the button's
+ * corner instead of taking inline width, so stamp + label keep the
+ * room they had before mixing (390px: "New Mystery" must not
+ * truncate). */
+body.pattern-choices #celebrate-banner :is(.new-mystery, .super-mystery,
+  .normal-mystery) { position: relative; }
+body.pattern-choices #celebrate-banner :is(.new-mystery, .super-mystery,
+  .normal-mystery) .operation-badge {
+  position: absolute; left: -5px; top: -5px; z-index: 2;
+  width: 22px; height: 22px; font-size: 15px;
+  box-shadow: 0 1px 4px rgba(35, 63, 84, .3);
+}
+
+/* Operation arrival cue: brief, non-blocking, never gates input. */
+.operation-cue {
+  position: fixed; left: 50%; top: 18%; transform: translateX(-50%);
+  z-index: 60; pointer-events: none;
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 20px; border-radius: 999px;
+  background: rgba(255, 255, 255, .94);
+  border: 3px solid #6b5ca5; color: #342b5e;
+  box-shadow: 0 10px 30px rgba(40, 30, 90, .28);
+  font-weight: 900; font-size: 22px;
+  opacity: 0; transition: opacity .18s ease;
+}
+.operation-cue[hidden] { display: none; }
+.operation-cue.show { opacity: 1; }
+.operation-cue-sign { font-size: 40px; line-height: 1; }
+.operation-cue[data-operation="addition"] .operation-cue-sign { color: #1c6b34; }
+.operation-cue[data-operation="cancellation"] .operation-cue-sign { color: #9a4a00; }
+.operation-cue-visual { display: inline-flex; align-items: center; gap: 8px; }
+.operation-cue-group { display: inline-flex; gap: 4px; align-items: center; }
+.operation-cue-dot {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #4a90d9; border: 2px solid #245a8f; box-sizing: border-box;
+}
+body[data-theme="mermaids"] .operation-cue-dot {
+  background: #37b8a5; border-color: #17705f; border-radius: 60% 40% 60% 40%;
+}
+.operation-cue-group.cue-converge-left { animation: cue-converge-left .8s ease both; }
+.operation-cue-group.cue-converge-right { animation: cue-converge-right .8s ease both; }
+.operation-cue-group.cue-converge-right .operation-cue-dot { background: #f2b705; border-color: #9a7400; }
+@keyframes cue-converge-left { from { transform: translateX(-14px); } to { transform: translateX(4px); } }
+@keyframes cue-converge-right { from { transform: translateX(14px); } to { transform: translateX(-4px); } }
+.operation-cue-pair {
+  position: relative; width: 30px; height: 14px; display: inline-block;
+  background:
+    radial-gradient(circle 6px at 7px 7px, #b9c4d0 98%, transparent),
+    radial-gradient(circle 6px at 23px 7px, #f2c14e 98%, transparent);
+  opacity: .55;
+}
+.operation-cue-pair::after {
+  content: ""; position: absolute; left: -2px; right: -2px; top: 50%;
+  border-top: 3px solid #c0392b; transform: rotate(-18deg);
+}
+.operation-cue-group.cue-remainder .operation-cue-dot {
+  background: #ffd94d; border-color: #9a7400;
+  box-shadow: 0 0 0 3px rgba(255, 217, 77, .45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .operation-cue { transition: opacity .3s ease; }
+  .operation-cue-group.cue-converge-left,
+  .operation-cue-group.cue-converge-right { animation: none; }
+}
+.operation-cue.reduced-motion .operation-cue-group { animation: none; }
+
+/* Interaction grammar, reduced motion: pattern-choice idle cue is a
+ * still gold ring after the same 5s delay. This sheet loads after
+ * the quest sheets, so it must restate the static variant for the
+ * pattern-choice selector it animates above. */
+@media (prefers-reduced-motion: reduce) {
+  body.pattern-choices #celebrate-banner :is(.new-mystery, .super-mystery, .normal-mystery) {
+    animation: tap-cue-static .01s linear 5s 1 forwards;
+  }
 }

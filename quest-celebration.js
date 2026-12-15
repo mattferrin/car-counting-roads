@@ -801,15 +801,17 @@
     return stage;
   }
 
-  /* The pattern-completion stage: the separate celebration
-   * display where the PATTERN ITSELF is the actor. The actual
-   * completed units dance rhythmically centre-stage with the
-   * musical motif — no character, no prop backdrop competing
-   * (that is what "focus only on the pattern" means; the stage
-   * itself absolutely still happens). Ghost example units stay
-   * ghosted on a generated completion; earned units are solid;
-   * the rosette joins as the final beat. Seasonal particles
-   * ride subdued. Presentation only. */
+  /* The pattern stage: the separate celebration display where
+   * the PATTERN ITSELF is the actor, in both phases — discovery
+   * (the first two complete units, recognized but unpaid: no
+   * ghost examples, no plus, no rosette) and completion (three
+   * units, ghost examples still ghosted on a generated
+   * completion, rosette as the final beat). The actual units
+   * dance rhythmically centre-stage with the musical motif — no
+   * character, no prop backdrop competing (that is what "focus
+   * only on the pattern" means; the stage itself absolutely
+   * still happens). Seasonal particles ride subdued.
+   * Presentation only. */
   var STAMP_ART_ALL = { star: 'victories/star',
     regroup: 'victories/regroup', chest: 'victories/chest',
     hundred: 'victories/hundred', power: 'victories/power',
@@ -818,14 +820,26 @@
   function buildPatternStage(doc, achievement, opts) {
     opts = opts || {};
     var completion = achievement && achievement.completion;
-    var core = (completion && completion.core) || [];
+    var discovery = !completion && achievement && achievement.discovery;
+    var subject = completion || discovery;
+    var phase = completion ? 'completion' : 'discovery';
+    var core = (subject && subject.core) || [];
+    var unitCount = completion ? 3 : 2;
+    var cells = unitCount * core.length + (completion ? 1 : 0);
     var stage = doc.createElement('div');
-    stage.className = 'qc-stage qc-pattern-stage qc-theme-' +
-      (opts.theme === 'mermaids' ? 'mermaids' : 'cars') +
+    stage.className = 'qc-stage qc-pattern-stage qc-pattern-' + phase +
+      (cells >= 13 ? ' qc-pattern-cells-13'
+        : cells >= 9 ? ' qc-pattern-cells-9' : '') +
+      ' qc-theme-' + (opts.theme === 'mermaids' ? 'mermaids' : 'cars') +
       (opts.still ? ' qc-still' : '');
     stage.dataset.patternStage = 'true';
+    stage.dataset.patternPhase = phase;
     stage.dataset.achievementCore = core.join(',');
     stage.dataset.completionKind = completion ? completion.kind : '';
+    stage.dataset.cells = String(cells);
+    if (achievement && achievement.stamp) {
+      stage.dataset.achievementStamp = achievement.stamp;
+    }
     stage.dataset.motif = opts.motif || '';
     stage.setAttribute('aria-hidden', 'true');
     stage.style.setProperty('--qc-dur',
@@ -845,9 +859,21 @@
         stage.appendChild(flake);
       }
     }
+    /* The individual earned stamp rides in its own left medallion
+     * zone in both phases — the win that formed/completed the
+     * pattern is part of the achievement, never overlapping the
+     * units (they shift right when the medallion is present). */
+    if (achievement && achievement.stamp) {
+      var medallion = doc.createElement('span');
+      medallion.className = 'qc-achievement-stamp';
+      medallion.dataset.stamp = achievement.stamp;
+      medallion.innerHTML = propHtml(
+        STAMP_ART_ALL[achievement.stamp] || STAMP_ART_ALL.star);
+      stage.appendChild(medallion);
+    }
     var units = doc.createElement('span');
     units.className = 'qc-pattern-units';
-    for (var u = 0; u < 3; u++) {
+    for (var u = 0; u < unitCount; u++) {
       var ghost = completion && completion.kind === 'invitation' && u < 2;
       var unit = doc.createElement('span');
       unit.className = 'qc-pattern-unit' + (ghost ? ' qc-pattern-ghost' : '');
@@ -862,16 +888,18 @@
       });
       units.appendChild(unit);
     }
-    var plus = doc.createElement('span');
-    plus.className = 'qc-pattern-plus';
-    plus.textContent = '+';
-    units.appendChild(plus);
-    var rosette = doc.createElement('span');
-    rosette.className = 'qc-pattern-token qc-pattern-rosette';
-    rosette.dataset.stamp = 'pattern';
-    rosette.style.animationDelay = '1.5s';
-    rosette.innerHTML = propHtml(STAMP_ART_ALL.pattern);
-    units.appendChild(rosette);
+    if (completion) {
+      var plus = doc.createElement('span');
+      plus.className = 'qc-pattern-plus';
+      plus.textContent = '+';
+      units.appendChild(plus);
+      var rosette = doc.createElement('span');
+      rosette.className = 'qc-pattern-token qc-pattern-rosette';
+      rosette.dataset.stamp = 'pattern';
+      rosette.style.animationDelay = '1.5s';
+      rosette.innerHTML = propHtml(STAMP_ART_ALL.pattern);
+      units.appendChild(rosette);
+    }
     stage.appendChild(units);
     return stage;
   }
@@ -1217,20 +1245,29 @@
        * entirely was an over-correction: "focus only on the
        * pattern" means the pattern is the actor, not that the
        * celebration display disappears. */
-      if (opts.achievement && opts.achievement.completion) {
+      if (opts.achievement &&
+          (opts.achievement.completion || opts.achievement.discovery)) {
+        var pCompletion = opts.achievement.completion;
+        var pSubject = pCompletion || opts.achievement.discovery;
         var pTheme = opts.theme === 'mermaids' ? 'mermaids' : 'cars';
         lastAchievement = opts.achievement;
-        var pMotif = selector.nextMotif(
-          opts.personality ? [opts.personality]
-            : ['triumphant', 'magical']);
+        /* Discovery is gentler than completion: magical/gentle
+         * motif even when the caller asked for triumphant (the
+         * repair hook does); completion is unchanged. */
+        var pMotif = selector.nextMotif(pCompletion
+          ? (opts.personality ? [opts.personality]
+              : ['triumphant', 'magical'])
+          : ['magical', 'gentle']);
         var pComp = { motif: pMotif.id,
           personality: pMotif.personality,
           durationMs: motifDurationMs(pMotif) };
-        current = { pattern: true, theme: pTheme,
+        current = { pattern: true,
+          phase: pCompletion ? 'completion' : 'discovery',
+          theme: pTheme,
           motif: pComp.motif, personality: pComp.personality,
           durationMs: pComp.durationMs,
-          core: opts.achievement.completion.core.slice(),
-          kind: opts.achievement.completion.kind };
+          core: pSubject.core.slice(),
+          kind: pCompletion ? pCompletion.kind : 'discovery' };
         var pAccent = getSeasonalAccent();
         var pStill = !!(hooks.reducedMotion && hooks.reducedMotion());
         stage = buildPatternStage(doc, opts.achievement, {
@@ -1374,13 +1411,15 @@
     async function presentRequired(opts, acknowledge) {
       var done = false;
       var explicitFallback = opts.fallback;
-      var pattern = !!(opts.achievement && opts.achievement.completion);
+      var pattern = !!(opts.achievement &&
+        (opts.achievement.completion || opts.achievement.discovery));
       var finished;
       if (!explicitFallback) {
         try {
           present(opts);
           var requiredArt = stage.querySelectorAll(pattern
-            ? '.qc-pattern-token' : '.qc-actor, .qc-prop, .qc-achievement-stamp');
+            ? '.qc-pattern-token, .qc-achievement-stamp'
+            : '.qc-actor, .qc-prop, .qc-achievement-stamp');
           explicitFallback = !requiredArt.length || Array.from(requiredArt).some(function (item) {
             var use = item.querySelector('use');
             var href = use && use.getAttribute('href');
@@ -1423,7 +1462,9 @@
         var achievement = opts.achievement || {};
         var stamp = achievement.stamp;
         fallback.textContent = pattern
-          ? 'Pattern complete! ' + achievement.completion.core.join(' · ')
+          ? (achievement.completion
+              ? 'Pattern complete! ' + achievement.completion.core.join(' · ')
+              : 'Pattern discovered! ' + achievement.discovery.core.join(' · '))
           : 'You earned a ' + (stamp || 'victory') + ' stamp!';
         placeStage(fallback, null);
         await new Promise(function (resolve) {

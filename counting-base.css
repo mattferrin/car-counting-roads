@@ -20,6 +20,13 @@
   --good: #1d9e57;
   --shadow: 0 6px 18px rgba(20, 40, 70, .14);
   --radius: 18px;
+  /* Interaction grammar (Increment 3): pressable = a thick bottom
+   * edge that squashes on press; flat = picture. Colour/glow stays
+   * reserved for the next action. Shadow/outline only — no layout. */
+  --tap-edge: 0 4px 0 rgba(35, 63, 84, .28);
+  --tap-lift: 0 6px 14px rgba(20, 40, 70, .16);
+  --tap-shadow: var(--tap-edge), var(--tap-lift);
+  --tap-edge-pressed: 0 1px 0 rgba(35, 63, 84, .28);
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -54,7 +61,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
   position: static;
   background: rgba(255, 255, 255, .96);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
   padding: 6px 12px;
   text-align: center;
 }
@@ -86,11 +93,28 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
 .pill {
   border: 2px solid #d7e3ef; background: #f2f7fc; color: var(--ink);
   border-radius: 999px; padding: 5px 11px; font-size: 14px; font-weight: 700; cursor: pointer;
-  min-height: 28px;
+  min-height: 28px; box-shadow: var(--tap-shadow);
 }
+.pill:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
 .pill.sound { min-width: 46px; }
 /* Before audio has provably played once this session the toggle reads
  * "Getting sound ready…": dimmed so it looks pending, but still
  * tappable to retry. */
 .pill.sound.ready { opacity: .72; }
-.pill:disabled { opacity: .45; cursor: default; }
+.pill:disabled { opacity: .45; cursor: default; box-shadow: var(--tap-edge-pressed); }
+
+/* Idle attention cue: after a delay, two gold outline rings expand
+ * and fade — "this is the thing to tap" without reading. Finite
+ * (applied with iteration count 2 at each call site), outline only.
+ * Reduced motion gets tap-cue-static instead: the ring simply
+ * appears, still, after the same delay (explicit at each call site,
+ * never relying on a global reduced-motion collapse). */
+@keyframes tap-cue {
+  0% { outline: 3px solid rgba(242, 183, 5, 0); outline-offset: 2px; }
+  25% { outline-color: rgba(242, 183, 5, .95); }
+  100% { outline: 3px solid rgba(242, 183, 5, 0); outline-offset: 7px; }
+}
+@keyframes tap-cue-static {
+  from { outline: 3px solid rgba(242, 183, 5, 0); outline-offset: 3px; }
+  to { outline: 3px solid rgba(242, 183, 5, .9); outline-offset: 3px; }
+}

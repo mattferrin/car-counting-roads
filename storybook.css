@@ -23,9 +23,9 @@ body[data-theme="mermaids"] {
     linear-gradient(180deg, #94d7dc 0%, #68b5c4 56%, #e5d4a6 100%);
   background-attachment: fixed;
 }
-.eqbar { background: #fffaf0; border: 1px solid #ffffff; box-shadow: 0 4px 18px #294b5818; }
+.eqbar { background: #fffaf0; border: 1px solid #ffffff; box-shadow: 0 1px 0 rgba(35, 63, 84, .08); }
 .eqbar .world-line { color: #3a5560; letter-spacing: .02em; font-weight: 700; margin: 0 0 6px; }
-.side { box-shadow: 0 4px 16px #294b5818; }
+.side { box-shadow: 0 1px 0 rgba(35, 63, 84, .08); }
 .landmark { background: var(--world-paper); border: 2px solid #fffdf5;
   box-shadow: 0 3px 0 #c4a975, 0 5px 12px #193f4920; }
 .landmark .art { display: grid; place-items: center; height: 28px; width: 28px; }
@@ -54,14 +54,16 @@ body[data-theme="mermaids"] .landmark { background: #f6fcf5;
 .eqbar .toggles { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; }
 /* Two equal halves, so the sliding highlight always lands exactly on a
  * pill — the same segmented-slider language as the capacity picker. */
-.eqbar .theme-switch { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; width: 210px; max-width: 100%; background: rgba(255,255,255,.65); border: 1px solid #eadfc8; border-radius: 999px; padding: 2px; touch-action: none; isolation: isolate; }
+.eqbar .theme-switch { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; width: 210px; max-width: 100%; background: rgba(255,255,255,.65); border: 1px solid #eadfc8; border-radius: 999px; padding: 2px; touch-action: none; isolation: isolate; box-shadow: var(--tap-shadow); }
 /* The highlight glides under the finger (or snaps on tap) and carries the
  * selected pill's tint and border, so the pills themselves stay flat. */
 .theme-switch .theme-highlight { position: absolute; z-index: -1; left: 2px; top: 2px; bottom: 2px; width: calc((100% - 4px) / 2); border-radius: 999px; background: #dbeafe; border: 2px solid #1668d6; box-shadow: 0 2px 7px #234b6025; transform: translateX(calc(var(--theme-preview, var(--theme-step, 0)) * 100%)); transition: transform .24s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
 .theme-switch.is-dragging .theme-highlight { transition: none; }
 .theme-switch[data-preview="mermaids"] .theme-highlight { background: #d2f2f2; border-color: #0e7d8c; }
 @media (prefers-reduced-motion: reduce) { .theme-switch .theme-highlight { transition: none; } }
-.pill.theme-pill { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; background: transparent; border: 2px solid transparent; color: #6b7a80; }
+.pill.theme-pill { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; background: transparent; border: 2px solid transparent; color: #6b7a80; box-shadow: none; }
+.pill.theme-pill[aria-pressed="false"] { border-color: rgba(35, 63, 84, .18); background: rgba(255, 255, 255, .55); }
+.pill.theme-pill:active { box-shadow: none; filter: brightness(.97); }
 .pill.theme-pill svg { filter: none; opacity: .65; }
 .pill.theme-pill[data-theme="cars"][aria-pressed="true"] { color: #1668d6; }
 .pill.theme-pill[data-theme="mermaids"][aria-pressed="true"] { color: #0e7d8c; }
@@ -85,7 +87,7 @@ body[data-theme="mermaids"] .landmark { background: #f6fcf5;
   display: grid; grid-template-columns: 1fr; gap: 8px;
   padding: 8px; border: 1px solid #ffffff35; border-radius: 27px;
   background: #234b60;
-  box-shadow: 0 8px 0 #18394c24, 0 12px 32px #153a4b40;
+  box-shadow: 0 12px 32px #153a4b40;
 }
 .footer-nav a {
   display: flex; flex-direction: column; align-items: center;
@@ -96,7 +98,7 @@ body[data-theme="mermaids"] .landmark { background: #f6fcf5;
 }
 .footer-nav .footer-home {
   background: linear-gradient(145deg, #287bd2, #1556a1); color: #fff;
-  box-shadow: inset 0 1px 0 #ffffff35;
+  box-shadow: inset 0 1px 0 #ffffff35, var(--tap-shadow);
 }
 .footer-nav svg {
   order: -1; flex: none; width: 38px; height: 38px; padding: 6px;
@@ -104,7 +106,7 @@ body[data-theme="mermaids"] .landmark { background: #f6fcf5;
 }
 .footer-nav a:hover { filter: brightness(1.08); }
 .footer-nav a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.footer-nav a:active { transform: scale(.97); }
+.footer-nav a:active { transform: scale(.97); filter: brightness(.97); box-shadow: inset 0 1px 0 #ffffff35, var(--tap-edge-pressed); }
 body[data-theme="mermaids"] .footer-nav { background: #184c5a; }
 body[data-theme="mermaids"] .footer-home { background: linear-gradient(145deg, #138c97, #086576); }
 @media (max-width: 360px) {

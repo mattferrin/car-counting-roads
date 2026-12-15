@@ -312,7 +312,33 @@
      * directly and any active attempt freezes unchanged. */
     function patternEnabled() {
       return !!PV && patternChoicesForLevel(currentLevel(), gentle).length >= 2 &&
-        !!hooks.engine;
+        !!(hooks.engine || hooks.engines);
+    }
+    /* Mixed Quest: both engines ride on both pages (hooks.engines),
+     * so the next ordinary/reserved problem can be planned in the
+     * other operation exactly as drawn. hooks.engine stays the page
+     * operation's engine for older callers. */
+    function enabledOps() {
+      var ops = hooks.enabledOperations ? hooks.enabledOperations() : null;
+      var list = ['addition', 'cancellation'].filter(function (op) {
+        return !ops || ops.indexOf(op) !== -1;
+      });
+      return list.length ? list : ['addition', 'cancellation'];
+    }
+    function engineFor(op) {
+      return (hooks.engines && hooks.engines[op]) ||
+        (op === operation ? hooks.engine : null);
+    }
+    function operationBadge(op) {
+      var badge = doc.createElement('span');
+      badge.className = 'operation-badge operation-badge-' + op;
+      badge.dataset.operation = op;
+      badge.setAttribute('aria-hidden', 'true');
+      badge.textContent = op === 'addition' ? '+' : '\u2212';
+      return badge;
+    }
+    function operationWords(op) {
+      return op === 'addition' ? 'adding' : 'taking away';
     }
     function patternOptions() {
       return { alphabet: patternEnabled() ? PATTERN_ALPHABET : null, rand: Math.random };
@@ -329,6 +355,8 @@
       ledger: PV, initial: initial, operation: operation, mentalAnswer: hooks.mentalAnswer,
       legacyProblem: hooks.legacyProblem && Object.assign({ operation: operation, level: currentLevel() }, hooks.legacyProblem),
       gentle: gentle, forcePower: testReward === '1' ? true : testReward === '0' ? false : null,
+      enabledOperations: function () { return enabledOps(); },
+      rand: hooks.rand,
       load: function () { return storageAvailable ? loadSession() : progression.snapshot(); },
       get storageAvailable() { return storageAvailable; },
       save: persist, patternOptions: patternOptions,
@@ -410,13 +438,18 @@
     var eraserCued = false;
     var shelfAnimGen = 0;
     var completionShown = null;
+    var discoveryShown = null;
     function gateButtons() {
       return [bannerButton, regroupButton, superButton, normalButton].filter(Boolean);
+    }
+    function isPatternCelebration(presentation) {
+      return !!presentation && (presentation.celebration === 'pattern' ||
+        presentation.celebration === 'pattern-discovery');
     }
     function applyCompletionGate() {
       var presentation = session.journey.presentation;
       doc.body.classList.toggle('pattern-completion-gated',
-        !!presentation && presentation.celebration === 'pattern');
+        isPatternCelebration(presentation));
       if (presentation) gateButtons().forEach(function (button) { button.disabled = true; });
     }
     /* The one derived presentation state (PV.derivePresentation),
@@ -443,7 +476,8 @@
       reservationBadge.hidden = !reserved || !!(active && active.kind === 'reserved' && active.assisted);
       if (!reservationBadge.hidden) {
         var text = active && active.kind === 'reserved' ? 'Stamp to earn' : 'Saved for after practice';
-        reservationBadge.replaceChildren(tokenEl(reserved.stamp), doc.createTextNode(text));
+        reservationBadge.replaceChildren(operationBadge(reserved.operation),
+          tokenEl(reserved.stamp), doc.createTextNode(text));
       }
     }
     var identityBadge = doc.createElement('span');
@@ -452,6 +486,53 @@
     identityBadge.innerHTML = iconHtml('controls/power-bolt');
     identityBadge.hidden = true;
     doc.body.appendChild(identityBadge);
+    /* Operation arrival cue: when a problem starts in a different
+     * operation than the last completed one, a brief non-blocking
+     * sign cue names the switch — groups converging under + for
+     * adding, pairs crossed out under \u2212 with the remainder lit
+     * for taking away. It never gates input (pointer-events none),
+     * announces through its live region, and settles to a static
+     * fade under reduced motion. No new audio. */
+    var operationCue = doc.createElement('div');
+    operationCue.className = 'operation-cue';
+    operationCue.hidden = true;
+    operationCue.setAttribute('aria-live', 'polite');
+    operationCue.setAttribute('role', 'status');
+    doc.body.appendChild(operationCue);
+    var operationCueTimer = null;
+    function showOperationCue(op) {
+      var last = session.lastCompleted;
+      if (!last || !last.operation || last.operation === op) return false;
+      var dots = function (cls, count) {
+        var group = '<span class="operation-cue-group ' + cls + '">';
+        for (var i = 0; i < count; i++) group += '<span class="operation-cue-dot"></span>';
+        return group + '</span>';
+      };
+      var visual = op === 'addition'
+        ? dots('cue-converge-left', 3) + dots('cue-converge-right', 2)
+        : '<span class="operation-cue-group cue-pairs">' +
+            '<span class="operation-cue-pair"></span>' +
+            '<span class="operation-cue-pair"></span></span>' +
+            dots('cue-remainder', 2);
+      operationCue.dataset.operation = op;
+      operationCue.classList.toggle('reduced-motion', !!reduced());
+      operationCue.innerHTML = '<span class="operation-cue-sign" aria-hidden="true">' +
+        (op === 'addition' ? '+' : '\u2212') + '</span>' +
+        '<span class="operation-cue-visual" aria-hidden="true">' + visual + '</span>' +
+        '<span class="operation-cue-text">Now ' + operationWords(op) + '</span>';
+      operationCue.hidden = false;
+      /* Restart the entrance even on a rapid second switch. */
+      operationCue.classList.remove('show');
+      void operationCue.offsetWidth;
+      operationCue.classList.add('show');
+      if (operationCueTimer) root.clearTimeout(operationCueTimer);
+      operationCueTimer = root.setTimeout(function () {
+        operationCueTimer = null;
+        operationCue.classList.remove('show');
+        operationCue.hidden = true;
+      }, 900);
+      return true;
+    }
     var microWin = doc.createElement('span');
     microWin.className = 'power-ten-micro-win';
     microWin.setAttribute('aria-hidden', 'true');
@@ -561,7 +642,7 @@
      * The Super chest preview is contingent: peeking dissolves
      * it (see assist) and the fallback win banks as before. */
     function pendingPreviewInfo() {
-      if (gentle || !PV || !patternEnabled() || completionShown ||
+      if (gentle || !PV || !patternEnabled() || completionShown || discoveryShown ||
           forcedContext() || plannedChoices) return null;
       var pending = session.pattern && session.pattern.pendingChoice;
       if (!pending || ['star', 'regroup', 'chest'].indexOf(pending.stamp) === -1) {
@@ -694,6 +775,21 @@
       if (withBonus) row.appendChild(bonusWrapEl());
       return row;
     }
+    /* Discovery structure: the first two complete units enclosed
+     * as one discovered object (gentler than completion: outline
+     * and glow, no shake, no rosette — the pattern is recognized,
+     * not yet paid). */
+    function discoveryStructureEl(children) {
+      var wrap = doc.createElement('div');
+      wrap.className = 'pattern-discovery-structure' +
+        (discoveryShown && discoveryShown.celebrating
+          ? ' celebrating-structure' : '');
+      wrap.dataset.discovery = discoveryShown ? discoveryShown.key : '';
+      wrap.dataset.celebrating = discoveryShown && discoveryShown.celebrating
+        ? 'true' : 'false';
+      children.forEach(function (child) { wrap.appendChild(child); });
+      return wrap;
+    }
     function rawTokensEl(events, extraClass) {
       var row = doc.createElement('div');
       row.className = 'pattern-raw' + (extraClass ? ' ' + extraClass : '');
@@ -741,6 +837,8 @@
         (eraserArmed ? ' eraser-armed' : '');
       area.dataset.context = context;
       area.setAttribute('role', 'group');
+      var discoveryActive = !!(discoveryShown && candidate &&
+        candidate.key && discoveryShown.key === candidate.key);
       var label = 'Pattern stamps';
       if (context === 'completion') label = 'Pattern complete: one extra victory';
       else if (candidate && presentation.groupCandidate &&
@@ -761,6 +859,11 @@
           (preview.contingent ? ' if solved without peeking' : '') +
           ', not earned yet';
         area.dataset.pendingPreview = preview.stamp;
+      }
+      if (discoveryActive) {
+        label = 'Pattern discovered: repeating ' + candidate.core.map(
+          function (s) { return STAMP_LABELS[s] || s; }).join(', ');
+        area.dataset.discovery = discoveryShown.key;
       }
       area.setAttribute('aria-label', label);
       if (candidate && presentation.groupCandidate) {
@@ -785,6 +888,7 @@
         area.classList.add('pattern-paused');
         area.dataset.paused = 'true';
         area.setAttribute('aria-label',
+          (discoveryActive ? 'Pattern discovered. ' : '') +
           'Pattern paused: earned stamps waiting while this ' +
           'problem collects separately');
         var pausedRow = doc.createElement('div');
@@ -809,11 +913,23 @@
             pausedRow.appendChild(prefixRow);
           }
           var pausedSpan = active.slice(candidate.startIndex);
+          var pausedUnits = [];
           for (var ps = 0; ps < pausedSpan.length; ps += candidate.p) {
             var chunk = pausedSpan.slice(ps, ps + candidate.p);
-            pausedRow.appendChild(unitEl(
+            pausedUnits.push(unitEl(
               chunk.map(function (e) { return e.stamp; }),
               chunk.map(pausedToken), 'paused-unit'));
+          }
+          if (discoveryActive && pausedUnits.length >= 2) {
+            pausedRow.appendChild(discoveryStructureEl(
+              pausedUnits.slice(0, 2)));
+            pausedUnits.slice(2).forEach(function (unit) {
+              pausedRow.appendChild(unit);
+            });
+          } else {
+            pausedUnits.forEach(function (unit) {
+              pausedRow.appendChild(unit);
+            });
           }
         } else {
           var pausedRaw = doc.createElement('span');
@@ -951,10 +1067,18 @@
         var prefix = active.slice(0, candidate.startIndex);
         if (prefix.length) row.appendChild(rawTokensEl(prefix, 'pattern-prefix'));
         var spanEvents = active.slice(candidate.startIndex);
+        var discoveryRows = [];
         for (var u = 0; u < 2; u++) {
-          row.appendChild(unitRowEl(unitEl(candidate.core,
+          discoveryRows.push(unitRowEl(unitEl(candidate.core,
             spanEvents.slice(u * candidate.p, (u + 1) * candidate.p)
               .map(function (e) { return activeTokenButton(e); })), false));
+        }
+        if (discoveryActive) {
+          row.appendChild(discoveryStructureEl(discoveryRows));
+        } else {
+          discoveryRows.forEach(function (unitRow) {
+            row.appendChild(unitRow);
+          });
         }
         var fragmentCount = Math.max(0, candidate.matched - 2 * candidate.p);
         if (context !== 'mismatch') {
@@ -1431,6 +1555,7 @@
       [superButton, normalButton, bannerButton, regroupButton].forEach(function (button) {
         if (button && button.dataset.patternStamp) {
           delete button.dataset.patternStamp;
+          delete button.dataset.operation;
           button.removeAttribute('aria-label');
         }
       });
@@ -1450,17 +1575,23 @@
       delete shelf.dataset.choices;
       delete shelf.dataset.plannedChoices;
     }
-    function decorateChoiceButton(button, stamp, label) {
+    function decorateChoiceButton(button, stamp, label, op) {
       if (!button) return;
+      var choiceOp = op || operation;
       button.replaceChildren();
+      /* The sign badge is always on a stamp choice: in the mixed
+       * Quest the child must be able to see whether this mystery
+       * adds or takes away before picking its stamp. */
+      button.appendChild(operationBadge(choiceOp));
       button.appendChild(tokenEl(stamp, 'choice-token'));
       var text = doc.createElement('span');
       text.className = 'choice-label';
       text.textContent = label;
       button.appendChild(text);
       button.dataset.patternStamp = stamp;
-      button.setAttribute('aria-label', label + ': earns a ' +
-        (STAMP_LABELS[stamp] || stamp) + ' stamp' +
+      button.dataset.operation = choiceOp;
+      button.setAttribute('aria-label', label + ': ' + operationWords(choiceOp) +
+        ', earns a ' + (STAMP_LABELS[stamp] || stamp) + ' stamp' +
         (stamp === 'chest' ? ' if solved without peeking' : ''));
     }
     /* The fork connects the continuation unit to the actual
@@ -1621,7 +1752,7 @@
          * wipe converge transforms and restart stage emphasis,
          * so only the fork geometry is refreshed; the sequencer
          * re-renders at the next stage boundary. */
-        if (!fusionShown && !completionShown) renderShelf(null);
+        if (!fusionShown && !completionShown && !discoveryShown) renderShelf(null);
         renderFork();
       }, 120);
     }
@@ -1634,7 +1765,7 @@
       var motionQuery = root.matchMedia('(prefers-reduced-motion: reduce)');
       if (motionQuery && motionQuery.addEventListener) {
         motionQuery.addEventListener('change', function () {
-          if (completionShown || fusionShown || collectedOverride) {
+          if (completionShown || discoveryShown || fusionShown || collectedOverride) {
             shelfAnimGen++;
             doc.querySelectorAll('.victory-flight').forEach(function (n) {
               n.remove();
@@ -1654,8 +1785,15 @@
      * state can be derived from the actual choices, and so
      * redraws (erase, resize, animation) never re-randomize. */
     function planChoices(avoid, entry) {
+      /* Reservable on any page: the reserved stamp is planned in
+       * the journey's reservationOperation (the contrast operation
+       * when both are enabled), which may be this page's operation
+       * or the other one. Ordinary choices plan in the scheduler's
+       * persisted next operation — retargeted first if a grown-up
+       * just disabled it, ensured from the entry operation on a
+       * fresh session — and a replan reuses that persisted choice. */
       var reservable = obligation('power') && !session.journey.active &&
-        !session.journey.reservation && obligation('power').operation === operation;
+        !session.journey.reservation;
       if (!patternEnabled() || (forcedContext() && !reservable) || !bannerButton) {
         hideChoiceFork();
         if (obligation('transfer') || session.journey.reservation) {
@@ -1666,6 +1804,17 @@
         }
         return null;
       }
+      var nextOp;
+      if (reservable) {
+        nextOp = session.journey.reservationOperation ||
+          obligation('power').operation;
+      } else {
+        progression.retargetNextOperation(enabledOps());
+        updateSession();
+        nextOp = progression.ensureNextOperation(operation, enabledOps());
+        updateSession();
+      }
+      if (!engineFor(nextOp)) { hideChoiceFork(); return null; }
       var mode = !reservable && hooks.chosenMode ? hooks.chosenMode() : 'normal';
       var chestAvailable = hooks.mentalAnswer !== false;
       var starAvailable = mode !== 'super' || (normalButton && !normalButton.hidden);
@@ -1677,14 +1826,20 @@
       plannedChoices = {};
       choiceButtons = {};
       wanted.forEach(function (stamp) {
-        var avoids = [avoid].concat(Object.keys(plannedChoices)
-          .map(function (key) { return plannedChoices[key]; }));
-        var problem = planCategoryProblem(operation, hooks.engine,
+        /* Avoid repeating the just-won numbers only within the
+         * same operation — the same pair in the other operation is
+         * a different mystery. */
+        var avoids = Object.keys(plannedChoices)
+          .map(function (key) { return plannedChoices[key]; });
+        if (avoid && (!avoid.operation || avoid.operation === nextOp)) {
+          avoids.unshift(avoid);
+        }
+        var problem = planCategoryProblem(nextOp, engineFor(nextOp),
           currentLevel(), stamp, Math.random, avoids);
         if (problem) {
           plannedChoices[stamp] = { stamp: stamp,
             mode: stamp === 'chest' ? 'super' : 'normal',
-            a: problem.a, b: problem.b, operation: operation, level: currentLevel() };
+            a: problem.a, b: problem.b, operation: nextOp, level: currentLevel() };
         }
       });
       var available = Object.keys(plannedChoices);
@@ -1699,14 +1854,14 @@
       if (plannedChoices.regroup) choiceButtons.regroup = regroupButton;
       if (choiceButtons.star) {
         decorateChoiceButton(choiceButtons.star, 'star',
-          mode === 'super' ? 'See them' : 'New Mystery');
+          mode === 'super' ? 'See them' : 'New Mystery', nextOp);
       }
       if (choiceButtons.regroup) {
         regroupButton.hidden = false;
         regroupButton.disabled = false;
         regroupButton.classList.add('show');
         decorateChoiceButton(regroupButton, 'regroup',
-          mode === 'super' ? 'See them' : 'Mystery');
+          mode === 'super' ? 'See them' : 'Mystery', nextOp);
       } else {
         regroupButton.hidden = true;
         regroupButton.disabled = true;
@@ -1716,7 +1871,7 @@
         choiceButtons.chest.disabled = false;
         choiceButtons.chest.classList.add('show');
         decorateChoiceButton(choiceButtons.chest, 'chest',
-          mode === 'super' ? 'New Mystery' : 'Super Mystery');
+          mode === 'super' ? 'New Mystery' : 'Super Mystery', nextOp);
       }
       doc.body.classList.add('pattern-choices');
       doc.body.classList.toggle('pattern-choices-2', available.length === 2);
@@ -1790,7 +1945,7 @@
     function setEraserArmed(armed) {
       if (eraserArmed === !!armed && !armed) return;
       eraserArmed = !!armed && patternEnabled() && !forcedContext() &&
-        !completionShown;
+        !completionShown && !discoveryShown;
       if (fusionShown) {
         /* Re-rendering would wipe converge transforms; update the
          * eraser in place, tokens refresh at the next stage. */
@@ -1847,6 +2002,7 @@
      * the completion focal point has passed. */
     function resetPresentationBeats() {
       completionShown = null;
+      discoveryShown = null;
       collectedOverride = null;
       chipOverride = null;
       fusionShown = null;
@@ -1978,6 +2134,7 @@
         return;
       }
       completionShown = null;
+      discoveryShown = null;
       collectedOverride = null;
       chipOverride = null;
       fusionShown = { before: beforeCollected, after: afterCollected,
@@ -2152,10 +2309,55 @@
       if (gen !== shelfAnimGen || completionShown !== shown) return;
       await runFusion(gen, shown.beforeCollected, shown.afterCollected);
     }
+    /* Discovery choreography, presentation only — the two units
+     * stay active and unpaid; only recognition is celebrated.
+     * The final stamp arrives, the shelf frames, the first two
+     * units glow as one discovered structure with two gentle
+     * notes and a hold (outline + hold under reduced motion, no
+     * shake), then any banked stamps fuse as usual. The separate
+     * celebration stage follows via the quest's ready promise,
+     * exactly like completion; the gate holds continuation until
+     * stage + seasonal slot finish. */
+    async function runDiscovery(gen, arrival, beforeCollected, afterCollected) {
+      try {
+        await runDiscoveryInner(gen, arrival, beforeCollected, afterCollected);
+      } catch (e) {
+        if (gen === shelfAnimGen) settlePresentation();
+      }
+    }
+    async function runDiscoveryInner(gen, arrival, beforeCollected, afterCollected) {
+      var shown = discoveryShown;
+      if (!shown) return;
+      doc.body.classList.add('fusion-focus');
+      await arrival;
+      if (gen !== shelfAnimGen || discoveryShown !== shown) return;
+      await frameFocal([shelf]);
+      if (gen !== shelfAnimGen || discoveryShown !== shown) return;
+      shown.celebrating = true;
+      fusionLive.textContent = 'Pattern discovered: repeating ' +
+        shown.core.map(function (stamp) {
+          return STAMP_LABELS[stamp] || stamp;
+        }).join(', ') + '.';
+      renderShelf(null);
+      renderFork();
+      [784, 988].forEach(function (freq, i) {
+        tone(freq, i * 180, 420, 'triangle', 0.05);
+      });
+      await beatWait(reduced() ? 650 : 850);
+      if (gen !== shelfAnimGen || discoveryShown !== shown) return;
+      discoveryShown = null;
+      if (afterCollected > beforeCollected) {
+        await runFusion(gen, beforeCollected, afterCollected);
+      } else {
+        doc.body.classList.remove('fusion-focus');
+        renderShelf(null);
+        renderFork();
+      }
+    }
     function eraseStamp(eventId, originRect) {
       if (awaitingPresentation()) return null;
       if (!PV || gentle || !patternEnabled() || forcedContext() ||
-          completionShown) return null;
+          completionShown || discoveryShown) return null;
       if (!derivePresentation().showEraser && !pendingPreviewInfo()) {
         return null;
       }
@@ -2223,6 +2425,10 @@
         };
         chipOverride = before.total;
         if (reduced()) MUSIC.chord(true);
+      } else if (result.discovery) {
+        discoveryShown = Object.assign({}, result.discovery,
+          { celebrating: false });
+        chipOverride = after.total;
       } else {
         chipOverride = after.total;
       }
@@ -2232,19 +2438,21 @@
       var arrival = (originRect && collectedRow && erasedStamp)
         ? flyToken(erasedStamp, originRect, collectedRow, gen, null)
         : Promise.resolve();
-      if (result.completion) {
+      if (result.completion || result.discovery) {
         applyCompletionGate();
-        var completionReady = runCompletion(gen, arrival);
-        /* Collection-induced completion gets the same separate
-         * celebration display: the quest presents the pattern
-         * stage after the shelf beat and hands back its done
-         * promise so the gate holds until stage + seasonal
-         * slot finish, exactly like an arithmetic completion. */
-        if (hooks.onPatternCompletion) {
+        var milestoneReady = result.completion
+          ? runCompletion(gen, arrival)
+          : runDiscovery(gen, arrival, before.collected, after.collected);
+        /* Collection-induced completion/discovery gets the same
+         * separate celebration display: the quest presents the
+         * pattern stage after the shelf beat and hands back its
+         * done promise so the gate holds until stage + seasonal
+         * slot finish, exactly like an arithmetic milestone. */
+        if (hooks.onPatternMilestone) {
           var lc = session.lastCompleted || {};
-          hooks.onPatternCompletion({
+          hooks.onPatternMilestone({
             id: session.journey.presentation.id,
-            ready: completionReady,
+            ready: milestoneReady,
             achievement: session.journey.presentation.achievement,
             math: (typeof lc.a === 'number' && typeof lc.b === 'number')
               ? { a: lc.a, b: lc.b,
@@ -2367,7 +2575,18 @@
                 : iconHtml('celebrations/sparkles', 'lt-inline') +
                 'New Mystery';
           delete bannerButton.dataset.patternStamp;
-          if (transferNext) {
+          delete bannerButton.dataset.operation;
+          if (session.journey.reservation && !pending && !transferNext) {
+            /* The Saved Mystery carries its sign too: it may take
+             * the child to the other operation's page. */
+            var savedOp = session.journey.reservation.operation;
+            bannerButton.prepend(operationBadge(savedOp));
+            bannerButton.dataset.operation = savedOp;
+            bannerButton.setAttribute('aria-label',
+              'Saved Mystery: ' + operationWords(savedOp) + ', earns a ' +
+              (STAMP_LABELS[session.journey.reservation.stamp] ||
+                session.journey.reservation.stamp) + ' stamp');
+          } else if (transferNext) {
             bannerButton.setAttribute('aria-label',
               'New Mystery: required transfer problem, earns a ' +
               'transfer bolt in the collection');
@@ -2380,7 +2599,7 @@
           transferNext ? 'true' : 'false';
       }
       reservationPrompt.hidden = !(pending && plannedChoices) ||
-        !!(session.journey.presentation && session.journey.presentation.celebration === 'pattern');
+        isPatternCelebration(session.journey.presentation);
       doc.body.classList.toggle('power-pending', pending && !plannedChoices);
       doc.body.classList.toggle('transfer-next', transferNext);
       applyCompletionGate();
@@ -3197,7 +3416,9 @@
      * Power, transfer, super, guessed, peeked, exit-converted —
      * and wrong attempts never remove one. */
     function commitExercise(id, outcome) {
-      var win = progression.complete(id, Object.assign({ operation: operation }, outcome));
+      var win = progression.complete(id,
+        Object.assign({ operation: operation }, outcome,
+          outcome && outcome.operation ? { operation: outcome.operation } : {}));
       updateSession();
       if (!win) return null;
       eraserArmed = false;
@@ -3206,14 +3427,68 @@
     }
 
     function authorize(a, b, opts) {
+      opts = opts || {};
       var exercise = progression.start({
-        operation: operation, a: a, b: b, level: currentLevel(),
+        operation: (opts.choice && opts.choice.operation) || opts.operation || operation,
+        a: a, b: b, level: currentLevel(),
         kind: opts.powerChallenge ? 'power' : opts.powerFollowUp ? 'transfer'
           : opts.reserved ? 'reserved' : 'ordinary',
         mode: opts.mode, choice: opts.choice, resume: opts.resume, replace: opts.replace
       });
       updateSession();
+      if (exercise && opts.cue !== false) showOperationCue(exercise.operation);
       return exercise;
+    }
+
+    /* Commit an exact planned choice as the active exercise
+     * without drawing it on this page — the cross-operation path:
+     * the quest commits, then forwards to the other quest page,
+     * which resumes this exact problem. Idempotent: an already
+     * active identical ordinary exercise is returned as-is, so a
+     * double tap or reload can never duplicate it. */
+    function commitChoice(choice) {
+      if (!choice) return null;
+      var active = session.journey.active;
+      if (active && active.kind === 'ordinary' &&
+          active.operation === choice.operation &&
+          active.a === choice.a && active.b === choice.b) return active;
+      var exercise = progression.start({
+        operation: choice.operation, a: choice.a, b: choice.b,
+        level: choice.level || currentLevel(), kind: 'ordinary',
+        mode: choice.mode, choice: choice
+      });
+      updateSession();
+      return exercise;
+    }
+
+    /* Commit an exact required exercise (active resume / Power /
+     * transfer obligation / reservation) without drawing it here,
+     * for the foreign-operation forward. No arrival cue on the
+     * page being left; the destination page cues on resume. */
+    function authorizeExact(request) {
+      if (!request) return null;
+      var exercise = progression.start(Object.assign({}, request, {
+        level: request.level || currentLevel()
+      }));
+      updateSession();
+      return exercise;
+    }
+
+    /* Plan the next non-pattern ordinary problem (Easy / gentle /
+     * entry / Super fallback) in the scheduler's persisted next
+     * operation, exactly as drawn. The quest either draws it here
+     * or commits it and forwards. */
+    function planOrdinary(mode) {
+      progression.retargetNextOperation(enabledOps());
+      updateSession();
+      var nextOp = progression.ensureNextOperation(operation, enabledOps());
+      updateSession();
+      var engine = engineFor(nextOp);
+      if (!engine) { nextOp = operation; engine = hooks.engine; }
+      if (!engine) return null;
+      var problem = ordinaryProblem(nextOp, engine, currentLevel());
+      return { operation: nextOp, a: problem.a, b: problem.b,
+        level: currentLevel(), mode: mode || 'normal' };
     }
 
     function finishPresentation(id, status) {
@@ -3249,6 +3524,7 @@
       var before = win.before;
       var after = win.after;
       completionShown = null;
+      discoveryShown = null;
       fusionShown = null;
       collectedOverride = null;
       chipOverride = null;
@@ -3277,6 +3553,14 @@
           /* Arithmetic increment now; the bonus increment lands
            * with the rosette reveal. */
           chipOverride = reduced() ? after.total : before.total + (win.repair ? 0 : 1);
+        } else if (win.discovery) {
+          discoveryShown = Object.assign({}, win.discovery,
+            { celebrating: false });
+          if (after.collected > before.collected) {
+            collectedOverride = { value: before.collected,
+              stamps: before.collectedStamps };
+          }
+          chipOverride = after.total;
         } else if (after.collected > before.collected) {
           /* Banked / forced / swept stamps are in flight into the
            * collection; show the before quantity until they land. */
@@ -3285,10 +3569,10 @@
           chipOverride = after.total;
         }
       }
-      if (PV && patternEnabled() && (!forcedContext() || obligation('power')) && !completionShown) {
+      if (PV && patternEnabled() && (!forcedContext() || obligation('power')) && !completionShown && !discoveryShown) {
         offerPattern();
       }
-      planChoices({ a: win.a, b: win.b });
+      planChoices({ a: win.a, b: win.b, operation: win.operation });
       renderBannerOffer();
       renderShelf(null);
       renderFork();
@@ -3329,6 +3613,25 @@
       var presentationDone = arrival;
       if (win.completion) {
         presentationDone = runCompletion(gen, arrival);
+      } else if (win.discovery && discoveryShown && before && after) {
+        /* Any stamps the bound swept into the collection on this
+         * win travel up too, landing before the discovery hold
+         * and fusion, exactly as in the plain fusion branch. */
+        var discoveryArrivals = [arrival];
+        var discoveryRow = shelf.querySelector('.victory-collected');
+        var discoveryArea = shelf.querySelector('.pattern-active');
+        (win.bankedIds || []).forEach(function (id) {
+          if (id === win.eventId || !discoveryRow || !discoveryArea) return;
+          var stamp = null;
+          session.pattern.events.forEach(function (e) {
+            if (e.id === id) stamp = e.stamp;
+          });
+          if (stamp) discoveryArrivals.push(flyToken(stamp,
+            discoveryArea.getBoundingClientRect(), discoveryRow, gen, null));
+        });
+        presentationDone = runDiscovery(gen,
+          Promise.all(discoveryArrivals),
+          before.collected, after.collected);
       } else if (!gentle && PV && patternEnabled() && before && after &&
           after.collected > before.collected) {
         /* Swept older stamps travel up too, so automatic
@@ -3362,6 +3665,23 @@
       active: function () { return !!challenge; },
       record: record,
       authorize: authorize,
+      commitChoice: commitChoice,
+      authorizeExact: authorizeExact,
+      planOrdinary: planOrdinary,
+      nextOperation: function () { return progression.nextOrdinaryOperation(); },
+      ensureNextOperation: function (entryOp, enabled) {
+        var next = progression.ensureNextOperation(entryOp || operation,
+          enabled || enabledOps());
+        updateSession();
+        return next;
+      },
+      retargetNextOperation: function (enabled) {
+        var next = progression.retargetNextOperation(enabled || enabledOps());
+        updateSession();
+        return next;
+      },
+      enabledOperations: enabledOps,
+      showOperationCue: showOperationCue,
       commitExercise: commitExercise,
       finishPresentation: finishPresentation,
       awaitingPresentation: awaitingPresentation,
@@ -3498,12 +3818,12 @@
       refresh: function (reason) {
         if (!challenge) {
           if (reason === 'resize' &&
-              (completionShown || fusionShown || collectedOverride)) {
+              (completionShown || discoveryShown || fusionShown || collectedOverride)) {
             /* Rotation / toolbar collapse (including resize caused
              * by the sequence's own framing scroll) must not kill
              * the choreography; only fork geometry refreshes. */
             renderFork();
-          } else if (completionShown || fusionShown || collectedOverride) {
+          } else if (completionShown || discoveryShown || fusionShown || collectedOverride) {
             shelfAnimGen++;
             doc.querySelectorAll('.victory-flight').forEach(function (n) {
               n.remove();

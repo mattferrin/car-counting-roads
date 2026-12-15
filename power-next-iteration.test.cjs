@@ -183,6 +183,11 @@ function boot(extra) {
   w.speechSynthesis = { getVoices: () => [], cancel() {},
     speak: u => queueMicrotask(() => u.onend && u.onend()) };
   w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
+  /* Pin to addition via the grown-up config: this suite exercises
+   * the addition Power flow; mixing is unified-quest.test.cjs. */
+  w.localStorage.setItem('quest-config:/test/:default', JSON.stringify({
+    quest: { addition: true, cancellation: false },
+    play: { addition: true, cancellation: true } }));
   for (const script of d.querySelectorAll('script[src]')) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));

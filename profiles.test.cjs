@@ -56,11 +56,14 @@ checks++;
 // Level lives in the profile: ayan Medium, aliya Easy, default null
 // (the parent picks it on the landing page).
 assert.deepEqual(P.getProfile('ayan'),
-  { mentalAnswer: true, strategic: true, objectives: 'cycle', theme: 'cars', level: 'medium' }, 'ayan profile');
+  { mentalAnswer: true, strategic: true, objectives: 'cycle', theme: 'cars', level: 'medium',
+    questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] }, 'ayan profile');
 assert.deepEqual(P.getProfile('aliya'),
-  { mentalAnswer: false, strategic: false, objectives: 'none', theme: 'mermaids', level: 'easy' }, 'aliya profile');
+  { mentalAnswer: false, strategic: false, objectives: 'none', theme: 'mermaids', level: 'easy',
+    questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] }, 'aliya profile');
 assert.deepEqual(P.getProfile('default'),
-  { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars', level: null }, 'default profile');
+  { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars', level: null,
+    questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] }, 'default profile');
 for (const bad of ['unknown', 'Ayan', '', null, undefined, 0, {}]) {
   assert.deepEqual(P.getProfile(bad), P.getProfile('default'), `getProfile(${JSON.stringify(bad)}) -> default`);
 }
@@ -145,5 +148,63 @@ assert.equal(P.isKnownLevel('big'), true, 'big is a known level');
 assert.equal(P.isKnownLevel('hard'), false, 'hard is not a level name — the third level is Big');
 assert.equal(P.isKnownLevel(null), false, 'null is not a known level');
 checks++;
+
+// (11) Grown-up operation config: ceilings, storage key, normalize /
+// resolve / enabled. Defaults all-on; corrupt or both-off groups
+// heal to all-on within the ceiling; the shared profile object is
+// never mutated and every result is a fresh object.
+{
+  assert.equal(P.configStorageKeyFor('/ayan/games.html', 'ayan'),
+    'quest-config:/ayan/:ayan', 'config key ayan');
+  assert.equal(P.configStorageKeyFor('/aliya/games.html', 'aliya'),
+    'quest-config:/aliya/:aliya', 'config key aliya');
+  assert.equal(P.configStorageKeyFor('/test/games.html', 'default'),
+    'quest-config:/test/:default', 'config key test');
+  assert.equal(P.configStorageKeyFor('/games.html', 'default'),
+    'quest-config:/:default', 'config key prod');
+  assert.equal(P.configStorageKeyFor('/car-counting-roads/ayan/games.html', 'ayan'),
+    'quest-config:/ayan/:ayan', 'config key nested ayan');
+  const keys = new Set([
+    P.configStorageKeyFor('/', 'default'), P.configStorageKeyFor('/test/', 'default'),
+    P.configStorageKeyFor('/ayan/', 'ayan'), P.configStorageKeyFor('/aliya/', 'aliya'),
+    P.configStorageKeyFor('/test/', 'ayan'),
+  ]);
+  assert.equal(keys.size, 5, 'config keys distinct per environment + profile');
+  const ALL = { quest: { addition: true, cancellation: true },
+    play: { addition: true, cancellation: true } };
+  for (const bad of [null, undefined, '', '{corrupt', '42', '[]', 42, true, []]) {
+    assert.deepEqual(P.normalizeConfig(bad, 'ayan'), ALL,
+      `normalizeConfig(${JSON.stringify(bad)}) -> all on`);
+    assert.deepEqual(P.resolveConfig('aliya', bad), ALL,
+      `resolveConfig(${JSON.stringify(bad)}) -> all on`);
+  }
+  assert.deepEqual(
+    P.normalizeConfig({ quest: { addition: false, cancellation: false } }, 'default'),
+    ALL, 'both-off quest group heals to both on');
+  assert.deepEqual(
+    P.normalizeConfig({ play: { addition: false, cancellation: false } }, 'default'),
+    ALL, 'both-off play group heals to both on');
+  const narrowed = P.resolveConfig('default',
+    JSON.stringify({ quest: { cancellation: false }, play: { addition: false } }));
+  assert.deepEqual(narrowed, { quest: { addition: true, cancellation: false },
+    play: { addition: false, cancellation: true } }, 'stored narrowing honoured');
+  assert.deepEqual(P.enabledQuestOperations(narrowed), ['addition'],
+    'enabled quest operations canonical');
+  assert.deepEqual(P.enabledPlayOperations(narrowed), ['cancellation'],
+    'enabled play operations canonical');
+  assert.deepEqual(P.enabledQuestOperations(ALL), ['addition', 'cancellation'],
+    'enabled quest both, canonical order');
+  assert.deepEqual(P.enabledQuestOperations(null), ['addition', 'cancellation'],
+    'enabled quest of junk -> both');
+  const fresh1 = P.normalizeConfig(null, 'default');
+  const fresh2 = P.normalizeConfig(null, 'default');
+  assert.notEqual(fresh1, fresh2, 'normalize returns fresh objects');
+  fresh1.quest.addition = false;
+  assert.equal(P.profiles.default.questOperations.includes('addition'), true,
+    'mutating a normalized config never touches the shared profile');
+  assert.deepEqual(P.normalizeConfig(null, 'default'), ALL,
+    'profile ceiling unchanged after config mutation');
+  checks++;
+}
 
 console.log(`Profiles passed: ${checks} cases — resolveProfile, getProfile, storageKeyFor, profile table, level resolution.`);

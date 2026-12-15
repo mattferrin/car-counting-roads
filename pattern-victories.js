@@ -73,6 +73,7 @@
       invitationCount: 0,
       lastInvitationKey: null,
       paidPatterns: [],       // joined id keys, bounded
+      celebratedDiscoveries: [], // first-two-unit id keys already celebrated, bounded
       pendingChoice: null     // { stamp, mode, a, b, operation }
     };
   }
@@ -179,6 +180,8 @@
     state.lastInvitationKey = typeof raw.lastInvitationKey === 'string' ? raw.lastInvitationKey : null;
     state.paidPatterns = Array.isArray(raw.paidPatterns)
       ? raw.paidPatterns.filter(function (k) { return typeof k === 'string'; }).slice(-24) : [];
+    state.celebratedDiscoveries = Array.isArray(raw.celebratedDiscoveries)
+      ? raw.celebratedDiscoveries.filter(function (k) { return typeof k === 'string'; }).slice(-64) : [];
     if (raw.pendingChoice && typeof raw.pendingChoice.stamp === 'string' &&
         isWhole(raw.pendingChoice.a) && isWhole(raw.pendingChoice.b)) {
       state.pendingChoice = {
@@ -333,9 +336,11 @@
     while (matched < 3 * p && start + matched < stamps.length &&
            stamps[start + matched] === core[matched % p]) matched++;
     var span = stamps.length - start;
+    var ids = active.slice(start, start + 2 * p)
+      .map(function (e) { return e.id; });
     return {
       core: core, startIndex: start, startId: active[start].id, p: p,
-      matched: matched, span: span,
+      matched: matched, span: span, ids: ids, key: ids.join(','),
       valid: span <= Math.min(MAX_ACTIVE, 3 * p + 1)
     };
   }
@@ -593,6 +598,38 @@
     }
   }
 
+  /* Pattern-discovery milestone: the first time a candidate's
+   * first two complete units exist as these exact earned events,
+   * that discovery is celebrated once. The key is the two units'
+   * event ids, so extending the same candidate, mismatching, or
+   * reviving the same two units after repair never re-emits,
+   * while the same core built from new events is a new discovery.
+   * Recording the key and emitting are separate: reconcile and
+   * the post-completion re-evaluation consume silently (the
+   * structure was already on screen / completion superseded it),
+   * only a win or a non-completing repair that forms the two
+   * units emits. No bonus, collection or progression change. */
+  function noteDiscovery(state, options, result) {
+    if (!state.candidate || !result) return;
+    var info = candidateInfo(state);
+    if (!info || !info.key) return;
+    if (!Array.isArray(state.celebratedDiscoveries)) {
+      state.celebratedDiscoveries = [];
+    }
+    if (state.celebratedDiscoveries.indexOf(info.key) !== -1) return;
+    state.celebratedDiscoveries.push(info.key);
+    if (state.celebratedDiscoveries.length > 64) {
+      state.celebratedDiscoveries = state.celebratedDiscoveries.slice(-64);
+    }
+    if (options && options.emitDiscovery) {
+      result.discovery = {
+        core: info.core.slice(), p: info.p, startId: info.startId,
+        ids: info.ids.slice(), key: info.key,
+        matched: info.matched, span: info.span
+      };
+    }
+  }
+
   /* Re-evaluate candidate / invitation / bounds after the active
    * sequence changed without a completion. */
   function evaluate(state, options, result) {
@@ -629,9 +666,16 @@
       enforceBound(state, result);
     }
     ensureInvitation(state, options);
+    /* Only once the final candidate has settled (bounds, retry,
+     * invitation) is the discovery judged, so a transient
+     * candidate that banking immediately retires never emits. */
+    noteDiscovery(state, options, result);
   }
 
   function checkCompletion(state, options, result, endingAtEndOnly) {
+    /* Completion supersedes discovery: the post-bonus
+     * re-evaluation consumes any leftover candidate silently. */
+    var silentOptions = Object.assign({}, options, { emitDiscovery: false });
     var active = activeEvents(state);
     var discovery = discoveryCompletion(state, active, endingAtEndOnly);
     if (discovery) {
@@ -640,7 +684,7 @@
       result.completion = awardBonus(state, discovery, 'discovery', prefixIds);
       if (result.completion) {
         result.bankedIds.push.apply(result.bankedIds, result.completion.bankedIds);
-        evaluate(state, options, result);
+        evaluate(state, silentOptions, result);
         return true;
       }
     }
@@ -655,7 +699,7 @@
     if (invitation) {
       result.completion = awardBonus(state, invitation, 'invitation', []);
       if (result.completion) {
-        evaluate(state, options, result);
+        evaluate(state, silentOptions, result);
         return true;
       }
     }
@@ -667,7 +711,9 @@
    * Never pays a bonus for a stored sequence. */
   function reconcile(state, options) {
     var result = { bankedIds: [] };
-    evaluate(state, options || {}, result);
+    /* Boot/resume never celebrates a stored structure; consume
+     * its discovery key so a later win does not emit it either. */
+    evaluate(state, Object.assign({}, options, { emitDiscovery: false }), result);
     return result;
   }
 
@@ -725,7 +771,9 @@
           state.eligibleCount + INVITATION_COOLDOWN);
         result.invitationRetired = true;
       }
-      evaluate(state, options, result);
+      /* A win that forms the first two units emits the discovery
+       * (copy options; never mutate the caller's object). */
+      evaluate(state, Object.assign({}, options, { emitDiscovery: true }), result);
     }
     return result;
   }
@@ -747,7 +795,9 @@
     result.erasedId = event.id;
     result.bankedIds.push(event.id);
     if (!checkCompletion(state, options, result, false)) {
-      evaluate(state, options, result);
+      /* A repair that assembles the first two units emits the
+       * discovery, exactly like a win that forms them. */
+      evaluate(state, Object.assign({}, options, { emitDiscovery: true }), result);
     }
     return result;
   }

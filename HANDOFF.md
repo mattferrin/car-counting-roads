@@ -1,5 +1,225 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Reading-independent interaction grammar (2026-12-14, TEST ONLY)
+
+Increment 3 of the unified-quest handoff, built on Increments 1–2
+(same working tree). One rule everywhere, shadow/outline only, zero
+layout shift: **pressable = thick bottom edge that squashes on press;
+flat = picture.** Colour/glow stays reserved for the next action.
+
+Tokens in `counting-base.css` (`--tap-edge`, `--tap-lift`,
+`--tap-shadow`, `--tap-edge-pressed`). Tier 2 (edge + `:active`
+pressed edge + brightness .97, existing transforms kept):
+choose-world, level-card, pill, footer-home (dock slab removed),
+theme-switch track (unselected theme pill gets border + white-ish
+fill, no own edge), capacity-picker track (unselected stops get
+inset ring + white-ish fill), history-toggle, keypad-key,
+mode-choice-normal, super-peek-btn, pattern-eraser,
+power-ten-choices, qc-down-cue — plus the same treatment for the
+other plainly-pressable grown-up controls (parent-settings
+summary/checkbox rows at 44px, parents summary/mini, power-ten
+title button, home-capacity buttons, eraser-armed pattern tokens).
+Tier 1 gradient/glow buttons (banner mysteries, choice-btn,
+predictable "?", power-next, mode-choice-super, pattern choices)
+prepend `--tap-edge` in base and inside banner-pulse / super-pulse /
+choice-glow / power-next-pulse keyframes so the pulse never eats the
+edge; `q-bounce`/`q-point` animation strings are byte-identical.
+
+Inverse/flatten: keypad-close is now a real pill (border, edge,
+padding trimmed 8/12 → 6/10 so outer size is unchanged);
+`.quest-resume-link` was deleted in Increment 2 (dead CSS remains in
+quest-celebration.css, no markup/JS — left alone). Containers flat
+(`0 1px 0 rgba(35,63,84,.08)` or none) in the winning sheet: eqbar,
+side, caption-bar, choose-game (level-card re-adds the edge),
+celebrate-banner, keypad-card, victory-shelf + banked tray,
+super-peek, power-ten panel. Badges flat: plus/minus-badge tint, no
+shadow; size/history/who tags explicit no border/shadow; choice-num
+and victory-chip borders made transparent (geometry kept, tint
+kept); free-total/garage-result backgrounds transparent (negative
+text still contrasts on the cream eqbar); keypad-display is an
+inset well; qc-achievement-stamp drops ring+shadow, keeps art and a
+thin border; super-chest-mini stops bobbing inside super-peek (the
+mode-choice chest still bobs). Pattern tokens keep dashed/ghost.
+Non-predictable "?" no longer pulses (flat dashed picture);
+predictable keeps q-bounce, locked unchanged. Disabled choice-btn
+stops glowing, flattens to the pressed edge, desaturates; disabled
+keypad/power keys flatten. Play route plates get
+`drop-shadow(0 3px 0 …)` in both counting-worlds and
+cancellation-garage, flat when disabled, 1px squash on press.
+
+Idle attention cue: `@keyframes tap-cue` once in counting-base
+(gold outline ring, offset 2→7px, fade), applied as a second finite
+animation (2 iterations) after a delay — choice-btn 6s, banner
+mysteries + pattern choices + power-next 5s, mode-choice-normal 6s,
+choose-world/level-card 8s; not on Play routes or secondary
+controls. Reduced motion gets `tap-cue-static` explicitly at every
+call site: a still gold ring appearing after the same delay,
+forwards — not the global RM collapse. Ring overflow checked:
+banner/choice outlines overlap gaps/neighbours visually but nothing
+clips them (no overflow-hidden ancestor on those paths; choose-game
+padding absorbs the choose-world ring). Holiday layer still loads
+last: its complete-state eqbar/banner festive glow overriding the
+flatten at solve is the documented exception. No grammar built on
+dead `.landmark`.
+
+Tests: new `interaction-grammar.test.cjs` CSS contract (171 checks:
+tokens once, tier1/tier2 selectors, flatten list in winning sheet,
+keypad pill, disabled, tap-cue once + delayed finite + RM static,
+plates both sheets, parent settings, no landmark grammar). No
+existing test needed changes. Full suite green: `test.cjs`,
+`test-themes.cjs`, and all 56 `*.test.cjs` pass. Visual QA: headless Chromium
+390×844, after-only (HEAD worktree would lack Increments 1–2):
+gate, games + parent settings open, both quests pattern-entry /
+ready / banner (solved via keypad guess), keypad, mode picker
+(unhidden for the shot — pattern entry bypasses it), both Play
+pages; shots + computed-style facts in
+`~/workspace/pattern-unified-quest-work/shots-grammar/`. Verified
+computed: edge shadow on pressables, flat containers, non-predictable
+"?" animation none vs predictable q-bounce, choice-btn
+`choice-glow, tap-cue` delays `0s, 6s`, banner/pattern tap-cue 5s,
+RM tap-cue-static forwards, plate drop-shadow + disabled none, no
+horizontal overflow (docW 390 everywhere). The Increment 2 operation
+badge initially widened the three-across pattern choices and
+truncated their labels at 390px; it now rides each button's corner
+(absolute, no inline width), restoring stamp + label room. Not
+verified: physical devices /
+Tesla / iOS, child comprehension — Ayan/Aliya playtesting is the
+gate. Pointers unchanged; `/test/` only. Not committed by the
+implementing agent; working tree only.
+
+## Unified mixed-operation Quest + grown-up config + operation cue (2026-12-14, TEST ONLY)
+
+Increment 2 of the unified-quest handoff, built on Increment 1
+(pattern discovery, same working tree). The Quest is now ONE
+journey across addition and subtraction in every environment,
+including `/ayan/` and `/aliya/`; the dedicated-environment
+splash, hardcoded level/theme and no-picker flow are unchanged.
+One Quest card on `games.html` (mixed copy, enters
+`addition-quest.html`); transitions happen only when an
+ordinary/reserved problem starts, by committing the exact planned
+exercise into the shared session and `location.replace`-ing to the
+other quest page with only `?theme=` in the URL (recorded as
+`window.__questForward`). There is no resume link any more:
+outstanding foreign work auto-forwards (presentation without
+settling, anything else committed exactly first).
+
+Scheduler (`quest-progression.js`, pure `chooseNextOperation`):
+both operations enabled, the next ordinary switches with
+probability 0.5 after 1 consecutive problem and 1.0 after 2 — max
+ordinary run 2, each operation at least once in every 3 ordinary
+problems, ~50/50 long-run (seeded simulation in
+`quest-progression.test.cjs`). `operationRun` counts all kinds;
+Power stays in the triggering operation, its transfer likewise,
+and the stamp reserved at the Power banner is planned in the
+contrast operation (`journey.reservationOperation`, fixed when
+the Power obligation is created). `nextOrdinaryOperation` is
+persisted, so replans/reloads never re-roll; the first ordinary
+problem is the entry operation. Legacy sessions migrate: run
+derived from `lastCompleted`, next unset, an existing Power
+reserves in its own operation as before.
+
+Grown-up config (`profiles.js` + collapsed "Grown-ups" disclosure
+at the bottom of `games.html` everywhere): four checkboxes (Quest
+Addition/Subtraction, Free Play Addition/Subtraction), defaults
+all-on = zero extra effort. Stored per environment + profile
+under `quest-config:<env>:<profile>` in localStorage; writing it
+never touches the sessionStorage victory session. Corrupt or
+both-off groups heal to all-on within the profile ceiling
+(`questOperations`/`playOperations`, both operations for every
+profile today). Unchecking the last box in a group reverts with
+an aria-live note. Quest single-operation shows only that quest
+card with its original title; Play config hides Play cards.
+Disabling an operation mid-session honours outstanding work
+(active/obligation/reservation/presentation) exactly, then the
+scheduler retargets the stored next operation and runs
+single-operation. A disabled page operation with nothing
+outstanding forwards at boot before any picker.
+
+Operation cue: every stamp-choice button (including reservation
+choices) and the Saved Mystery always carry a +/− sign badge and
+an aria-label naming adding/taking away. On starting a problem
+whose operation differs from the last completed one, a shared
+non-blocking `.operation-cue` (injected by `power-of-ten.js`,
+~900ms, pointer-events none, static fade under reduced motion,
+aria-live "Now adding" / "Now taking away") shows groups
+converging under + or pairs crossed out under − with the
+remainder lit. No new audio files; the cue never gates input.
+Sound toggle dual-writes `aq-sound`/`cq-sound` so the choice is
+already right on arrival across pages.
+
+Both engines load on both quest pages (before `power-of-ten.js`);
+cross-operation choices are planned with the other engine exactly
+as drawn (truthful stamp categories, avoid-numbers only within
+the same operation), and Super Mystery arrives hidden across the
+forward. Non-pattern paths (Easy/gentle New Mystery, Super
+fallback, entry, level switch) plan through the same scheduler
+(`planOrdinary`) and commit-then-forward when foreign.
+
+Tests: config unit tests (`profiles.test.cjs`), scheduler
+simulation + complete/reserve/retarget/migration
+(`quest-progression.test.cjs`), games disclosure/cards/isolation
+(`environment.test.cjs`), and a new two-page jsdom harness
+(`unified-quest.test.cjs`, shared storage snapshots capturing
+`__questForward`): cross-operation banner choice exact resume,
+reservation contrast end-to-end, gentle/Easy alternation,
+super-hidden cross-operation, config-disable honouring
+outstanding work, double-tap/reload exactly-once, boot forwards
+with no resume link, both-engines source contract. The
+single-quest integration suites (pattern-victories,
+power-next-iteration, quantity-annotations) pin their operation
+through the grown-up config in their boot helpers — their intent
+is per-quest mechanics; mixing is covered by the new harness.
+
+Not verified: physical devices / Tesla / iOS, literal listening,
+child comprehension of the cue and the mixed journey — Ayan and
+Aliya playtesting is the gate. Pointers unchanged; `/test/` only.
+Not committed by the implementing agent; working tree only.
+
+## Pattern-discovery milestone + individual stamp (2026-12-14, TEST ONLY)
+
+Increment 1 of the unified-quest handoff. Forming the first two
+complete units of a spontaneous pattern is now its own celebrated
+milestone, distinct from completion: the two units are outlined
+on the shelf as one discovered structure (gentle teal glow, two
+notes, no shake, no rosette), then the separate celebration stage
+dances exactly those two units with a magical/gentle motif, then
+the guaranteed seasonal slot — continuation gated throughout,
+exactly like completion. No bonus, no collection, no generated-
+level change: both units stay active and the third unit still
+earns the one bonus on completion.
+
+Semantics (`pattern-victories.js`): a discovery is keyed by the
+first two units' exact event ids (`celebratedDiscoveries`,
+persisted, bounded at 64), so extending, mismatching or reviving
+the same two units never re-celebrates, while the same core built
+from new events discovers again. Only a win or a non-completing
+repair (mitten pickup) that forms the two units emits
+`result.discovery`; reconcile/boot and the post-completion
+re-evaluation consume the key silently, and completion supersedes
+discovery (a completing win/repair never also discovers).
+Invitation progress is not a discovery (ghost examples are not
+earned units); a departure-formed candidate discovers normally.
+`quest-progression.js` carries `discovery` on the win and
+achievement, celebration `'pattern-discovery'`, and repair
+presentations for discovery as well as completion (unique
+`:discovery` presentation id, erased stamp as the achievement).
+
+Individual stamp: the stamp that formed/completed the pattern —
+or the picked-up stamp on a repair — now rides in the left
+medallion zone of the pattern stage in BOTH phases; units shift
+right beside it and shrink in two steps (cells >= 9, >= 13, the
+largest also wrapping) so a core-6 pattern fits a 390px stage.
+Discovery stage: two units, no ghost/plus/rosette. Completion
+stage unchanged otherwise (three units, ghost examples, rosette
+final beat). Shelf hook renamed `onPatternCompletion` ->
+`onPatternMilestone` (both quests symmetric: priority, fallback
+labels, journey label).
+
+Not verified: physical devices / Tesla / iOS, literal listening,
+child comprehension — Ayan playtesting is the gate. Pointers
+unchanged; `/test/` only. Not committed by the implementing
+agent; working tree only.
+
 ## Completion stage: pattern is the actor (2026-12-13, TEST ONLY)
 
 Matt's playtest corrections: (1) the completion outline seemed

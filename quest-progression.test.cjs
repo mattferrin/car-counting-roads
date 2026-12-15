@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const ledger = require('./pattern-victories.js');
-const { create } = require('./quest-progression.js');
+const { create, chooseNextOperation } = require('./quest-progression.js');
 
 function fixture(operation, options = {}) {
   const a = operation === 'addition' ? 7 : 12;
@@ -11,14 +11,19 @@ function fixture(operation, options = {}) {
     if (options.gentle) return 'shell';
     if (kind === 'power' || kind === 'transfer') return kind;
     if (kind === 'super') return 'chest';
-    return (operation === 'addition' ? problem.a % 10 + problem.b % 10 >= 10
+    return (problem.operation === 'addition' ? problem.a % 10 + problem.b % 10 >= 10
       : problem.a % 10 < problem.b % 10) ? 'regroup' : 'star';
   };
   let saved = options.initial || null;
   function reload() {
     return create({ ledger, initial: saved || { dueIn: options.dueAt || 1 }, operation, stampFor,
       gentle: !!options.gentle,
-      planPower: () => lesson, planTransfer: () => practice,
+      /* Existing fixtures pin the single operation they exercise;
+       * mixed-operation tests pass both explicitly. */
+      enabledOperations: () => options.enabled || [operation],
+      rand: options.rand,
+      planPower: () => ({ a: lesson.a, b: lesson.b }),
+      planTransfer: () => ({ a: practice.a, b: practice.b }),
       patternOptions: () => ({ alphabet: options.gentle ? null : ['star','regroup','chest'],
         rand: () => 0.25 }),
       load: () => saved, save: state => { saved = structuredClone(state); },
@@ -26,7 +31,7 @@ function fixture(operation, options = {}) {
     });
   }
   const outcome = (problem, mental = false) => ({ ...problem, remaining: 0, mental,
-    answer: operation === 'addition' ? problem.a + problem.b : problem.a - problem.b });
+    answer: problem.operation === 'addition' ? problem.a + problem.b : problem.a - problem.b });
   return { reload, lesson, practice, outcome, reset: () => { saved = null; } };
 }
 
@@ -168,10 +173,101 @@ test('a repair commits and restores exactly one pattern bonus with no arithmetic
   assert.equal(ledger.totals(saved.pattern).bonuses, 1);
   assert.equal(saved.journey.presentation.type, 'repair');
   assert.equal(saved.journey.presentation.celebration, 'pattern');
+  assert.equal(saved.journey.presentation.achievement.stamp, 'chest',
+    'repair completion carries the erased stamp for the medallion');
+  assert.equal(saved.journey.presentation.achievement.discovery, null);
   assert.equal(model.repair(id, 'addition', true), null);
   assert.equal(model.settle(saved.journey.presentation.id, 'fallback'), true);
   assert.equal(model.repair(id, 'addition', true).erasedId, null);
   assert.equal(ledger.totals(model.snapshot().pattern).bonuses, 1);
+});
+
+
+test('a discovery win persists, reloads and settles exactly once', () => {
+  const initial = seededAttempt(['star', 'regroup', 'star']);
+  initial.dueIn = 99;
+  const f = fixture('addition', { dueAt: 99, initial });
+  let model = f.reload();
+  const problem = { operation: 'addition', a: 9, b: 2 };
+  const exercise = model.start({ ...problem, kind: 'ordinary',
+    choice: { ...problem, stamp: 'regroup', mode: 'normal' } });
+  const win = model.complete(exercise.id, f.outcome(exercise));
+  assert.deepEqual(win.discovery.core, ['star', 'regroup']);
+  assert.equal(win.discovery.key, win.discovery.ids.join(','));
+  assert.equal(win.completion, null, 'discovery pays no bonus');
+  assert.deepEqual(win.achievement.discovery.core, ['star', 'regroup']);
+  assert.equal(win.achievement.stamp, 'regroup',
+    'the forming stamp rides as the individual achievement');
+  assert.equal(win.achievement.completion, null);
+  model = f.reload();
+  const saved = model.snapshot();
+  assert.equal(saved.journey.presentation.celebration, 'pattern-discovery');
+  assert.deepEqual(saved.journey.presentation.win.discovery.core,
+    ['star', 'regroup'], 'discovery survives reload in the presentation');
+  assert.equal(ledger.totals(saved.pattern).bonuses, 0);
+  assert.equal(ledger.totals(saved.pattern).active, 4,
+    'both discovered units stay active');
+  assert.equal(model.start({ ...problem, kind: 'ordinary' }), null,
+    'no continuation while the discovery presentation is owed');
+  assert.equal(model.settle(win.id, 'presented'), true);
+  model = f.reload();
+  assert.equal(model.snapshot().journey.presentation, null);
+  assert.equal(model.settle(win.id, 'presented'), false,
+    'discovery settles exactly once');
+});
+
+test('discovery and Power commit together; Power waits for the gate', () => {
+  const f = fixture('addition', { dueAt: 1,
+    initial: seededAttempt(['star', 'regroup', 'star']) });
+  let model = f.reload();
+  const problem = { operation: 'addition', a: 9, b: 2 };
+  const exercise = model.start({ ...problem, kind: 'ordinary',
+    choice: { ...problem, stamp: 'regroup', mode: 'normal' } });
+  const win = model.complete(exercise.id, f.outcome(exercise));
+  assert(win.discovery, 'the win discovers the pattern');
+  model = f.reload();
+  const saved = model.snapshot();
+  assert.equal(saved.journey.presentation.celebration, 'pattern-discovery');
+  assert.equal(saved.journey.obligation.kind, 'power',
+    'Power obligation commits with the discovery');
+  assert.equal(model.start({ ...f.lesson, kind: 'power' }), null,
+    'Power cannot preempt the discovery celebration');
+  assert.equal(model.settle(win.id, 'fallback'), true);
+  assert(model.start({ ...f.lesson, kind: 'power' }),
+    'Power starts once the discovery presentation settles');
+});
+
+test('a repair assembling two units commits a discovery presentation', () => {
+  const initial = seededAttempt(['star', 'regroup', 'chest', 'star', 'regroup']);
+  initial.dueIn = 99;
+  const f = fixture('addition', { dueAt: 99, initial });
+  let model = f.reload();
+  const id = model.snapshot().pattern.events[2].id;
+  const result = model.repair(id, 'addition', true);
+  assert(result.discovery, 'repair discovers ABAB');
+  assert.equal(result.completion, null);
+  model = f.reload();
+  const saved = model.snapshot();
+  assert.equal(saved.wins, 5, 'repair is not an arithmetic victory');
+  assert.equal(ledger.totals(saved.pattern).bonuses, 0);
+  assert.equal(saved.journey.presentation.type, 'repair');
+  assert.equal(saved.journey.presentation.celebration, 'pattern-discovery');
+  assert.equal(saved.journey.presentation.id,
+    saved.journey.sessionId + ':' + id + ':discovery');
+  assert.equal(saved.journey.presentation.achievement.stamp, 'chest',
+    'the erased stamp is the individual achievement');
+  assert.deepEqual(saved.journey.presentation.achievement.discovery.core,
+    ['star', 'regroup']);
+  assert.equal(saved.journey.presentation.achievement.completion, null);
+  assert.deepEqual(saved.journey.presentation.replay.discovery.core,
+    ['star', 'regroup'], 'replay carries the discovery for presentWin');
+  assert.equal(saved.journey.presentation.replay.stamp, 'chest');
+  assert.equal(model.repair(id, 'addition', true), null,
+    'no second repair while the discovery is owed');
+  assert.equal(model.settle(saved.journey.presentation.id, 'presented'), true);
+  assert.equal(model.repair(id, 'addition', true).erasedId, null,
+    'the erased stamp cannot be repaired twice');
+  assert.equal(ledger.totals(model.snapshot().pattern).bonuses, 0);
 });
 
 test('quest source can submit engine outcomes but cannot mutate the pattern ledger', () => {
@@ -186,4 +282,194 @@ test('quest source can submit engine outcomes but cannot mutate the pattern ledg
   }
   assert.doesNotMatch(read('power-of-ten.js'), /PV\.(recordWin|erase|setPendingChoice)\(/);
   assert.doesNotMatch(read('quest-celebration.js'), /\.recordWin\(|sessionStorage/);
+});
+
+
+// ---- mixed-operation scheduler ----
+test('chooseNextOperation: bounded run policy', () => {
+  const both = ['addition', 'cancellation'];
+  assert.equal(chooseNextOperation({ enabled: ['cancellation'],
+    lastOperation: 'addition', runCount: 1, rand: () => 0 }), 'cancellation',
+    'single enabled always wins');
+  assert.equal(chooseNextOperation({ enabled: both,
+    lastOperation: 'addition', runCount: 2, rand: () => 0.999 }), 'cancellation',
+    'after 2 consecutive the switch is certain');
+  assert.equal(chooseNextOperation({ enabled: both,
+    lastOperation: 'cancellation', runCount: 5, rand: () => 0.999 }), 'addition',
+    'long runs (Power + transfer) also switch for certain');
+  assert.equal(chooseNextOperation({ enabled: both,
+    lastOperation: 'addition', runCount: 1, rand: () => 0.49 }), 'cancellation',
+    'after 1, rand below 0.5 switches');
+  assert.equal(chooseNextOperation({ enabled: both,
+    lastOperation: 'addition', runCount: 1, rand: () => 0.5 }), 'addition',
+    'after 1, rand at 0.5 stays');
+  assert.equal(chooseNextOperation({ enabled: both,
+    lastOperation: null, runCount: 0, rand: () => 0 }), 'addition',
+    'no last operation -> first enabled');
+  assert.equal(chooseNextOperation({ enabled: [],
+    lastOperation: 'addition', runCount: 2, rand: () => 0 }), 'cancellation',
+    'empty enabled falls back to both');
+});
+
+test('scheduler simulation: max ordinary run 2, each op in every 3, ~50/50', () => {
+  let seed = 123456789;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const both = ['addition', 'cancellation'];
+  let last = 'addition', run = 1, maxRun = 1, additions = 1;
+  const sequence = ['addition'];
+  for (let i = 0; i < 20000; i++) {
+    const next = chooseNextOperation({ enabled: both, lastOperation: last, runCount: run, rand });
+    run = next === last ? run + 1 : 1;
+    maxRun = Math.max(maxRun, run);
+    last = next;
+    if (next === 'addition') additions++;
+    sequence.push(next);
+  }
+  assert.equal(maxRun, 2, 'ordinary run never exceeds 2');
+  for (let i = 0; i + 2 < sequence.length; i++) {
+    const window = sequence.slice(i, i + 3);
+    assert(window.includes('addition') && window.includes('cancellation'),
+      'each operation appears in every 3 ordinary problems');
+  }
+  const share = additions / sequence.length;
+  assert(share > 0.45 && share < 0.55, 'long-run share ~50/50, got ' + share);
+});
+
+test('mixed journey: Power reserves the contrast operation, exactly once', () => {
+  const f = fixture('addition', { enabled: ['addition', 'cancellation'], rand: () => 0 });
+  let model = f.reload();
+  assert.equal(model.ensureNextOperation('addition', ['addition', 'cancellation']),
+    'addition', 'first ordinary is the entry operation');
+  const first = model.start({ kind: 'ordinary', operation: 'addition', a: 7, b: 0 });
+  const firstWin = model.complete(first.id, f.outcome(first));
+  let snap = model.snapshot();
+  assert.equal(snap.journey.obligation.kind, 'power');
+  assert.equal(snap.journey.obligation.operation, 'addition',
+    'Power stays in the triggering operation');
+  assert.equal(snap.journey.reservationOperation, 'cancellation',
+    'reservation is planned in the contrast operation');
+  assert.deepEqual(snap.operationRun, { operation: 'addition', count: 1 });
+  model = f.reload();
+  assert.equal(model.settle(firstWin.id, 'presented'), true);
+  assert.equal(model.reserve({ operation: 'addition', a: 8, b: 1, mode: 'normal', stamp: 'star' }),
+    null, 'same-operation reservation rejected when both enabled');
+  const choice = { operation: 'cancellation', a: 9, b: 1, mode: 'normal', stamp: 'star' };
+  assert.deepEqual(model.reserve(choice), choice, 'contrast reservation accepted');
+  assert.equal(model.reserve(choice), null, 'reservation exactly once');
+  const power = model.start({ ...f.lesson, kind: 'power' });
+  const powerWin = model.complete(power.id, f.outcome(power));
+  assert.equal(model.snapshot().nextOrdinaryOperation, 'cancellation',
+    'reservation owns the next ordinary operation');
+  model = f.reload();
+  assert.equal(model.settle(powerWin.id, 'presented'), true);
+  const transfer = model.start({ ...f.practice, kind: 'transfer' });
+  assert.equal(transfer.operation, 'addition', 'transfer stays in the Power operation');
+  const transferWin = model.complete(transfer.id, f.outcome(transfer));
+  assert.equal(model.snapshot().nextOrdinaryOperation, 'cancellation');
+  assert.deepEqual(model.snapshot().operationRun, { operation: 'addition', count: 3 },
+    'ordinary + Power + transfer all count in the run');
+  assert.equal(model.settle(transferWin.id, 'presented'), true);
+  const reserved = model.start({ ...choice, kind: 'reserved' });
+  assert.equal(reserved.operation, 'cancellation');
+  const reservedWin = model.complete(reserved.id, f.outcome(reserved));
+  assert.equal(model.complete(reserved.id, f.outcome(reserved)), null,
+    'reserved win exactly once');
+  assert.equal(reservedWin.eligible, true);
+  snap = model.snapshot();
+  assert.equal(snap.journey.reservation, null);
+  assert.deepEqual(snap.operationRun, { operation: 'cancellation', count: 1 });
+  assert.equal(snap.nextOrdinaryOperation, 'addition',
+    'rand 0 switches after one contrast problem');
+  assert.deepEqual(snap.pattern.events.map(e => e.stamp),
+    ['star', 'power', 'transfer', 'star']);
+});
+
+test('gentle journey without reservation still contrasts after transfer', () => {
+  const f = fixture('addition', { gentle: true,
+    enabled: ['addition', 'cancellation'], rand: () => 0.99 });
+  let model = f.reload();
+  const first = model.start({ kind: 'ordinary', operation: 'addition', a: 7, b: 0 });
+  const w1 = model.complete(first.id, f.outcome(first));
+  assert.equal(model.snapshot().journey.reservationOperation, 'cancellation');
+  assert.equal(model.settle(w1.id, 'presented'), true);
+  const power = model.start({ ...f.lesson, kind: 'power' });
+  const w2 = model.complete(power.id, f.outcome(power));
+  assert.equal(model.settle(w2.id, 'presented'), true);
+  const transfer = model.start({ ...f.practice, kind: 'transfer' });
+  const w3 = model.complete(transfer.id, f.outcome(transfer));
+  assert.equal(model.snapshot().nextOrdinaryOperation, 'cancellation',
+    'run of 3 forces the switch even with rand staying');
+  assert.equal(model.settle(w3.id, 'presented'), true);
+});
+
+test('ensure/retarget: persisted next, config change, outstanding honoured', () => {
+  let enabled = ['addition', 'cancellation'];
+  // A live enabled getter, so config can change mid-session:
+  let saved = null;
+  const ledger2 = ledger;
+  const make = () => create({ ledger: ledger2,
+    initial: saved || { dueIn: 99 }, operation: 'addition',
+    stampFor: (p, k) => k === 'power' || k === 'transfer' ? k : 'star',
+    enabledOperations: () => enabled, rand: () => 0,
+    planPower: () => ({ a: 7, b: 5 }), planTransfer: () => ({ a: 17, b: 4 }),
+    patternOptions: () => ({ alphabet: ['star', 'regroup'], rand: () => 0.25 }),
+    load: () => saved, save: st => { saved = structuredClone(st); },
+    storageAvailable: true });
+  let model = make();
+  assert.equal(model.ensureNextOperation('cancellation', enabled), 'cancellation',
+    'entry operation ensured');
+  model = make();
+  assert.equal(model.ensureNextOperation('addition', enabled), 'cancellation',
+    'persisted next reused, never re-rolled');
+  assert.equal(model.retargetNextOperation(['addition']), 'addition',
+    'disabled stored next retargets when nothing outstanding');
+  assert.equal(model.snapshot().nextOrdinaryOperation, 'addition');
+  const active = model.start({ kind: 'ordinary', operation: 'cancellation', a: 9, b: 1 });
+  assert(active, 'outstanding foreign active can start');
+  assert.equal(model.retargetNextOperation(['addition']), null,
+    'retarget refuses while active is outstanding');
+  assert.equal(model.snapshot().nextOrdinaryOperation, 'addition');
+  const win = model.complete(active.id,
+    { operation: 'cancellation', a: 9, b: 1, answer: 8, remaining: 0, mental: false });
+  assert(win);
+  assert.equal(model.snapshot().nextOrdinaryOperation, 'addition',
+    'single enabled operation owns the next ordinary');
+  enabled = ['cancellation'];
+  assert.equal(model.retargetNextOperation(enabled), null,
+    'retarget refuses while presentation is outstanding');
+  assert.equal(model.settle(win.id, 'presented'), true);
+  assert.equal(model.retargetNextOperation(enabled), 'cancellation',
+    'after settling, the disabled next retargets');
+});
+
+test('legacy migration: run from lastCompleted, Power reservation defaults', () => {
+  const journey = { sessionId: 'legacy', nextId: 5, active: null,
+    obligation: { kind: 'power', operation: 'addition',
+      problem: { operation: 'addition', a: 7, b: 5 } },
+    reservation: null, presentation: null };
+  const f = fixture('addition', { enabled: ['addition', 'cancellation'],
+    initial: { wins: 1, powerCount: 0, dueIn: 5, interval: 6, pending: true,
+      sincePower: 99, collection: [], journey,
+      lastCompleted: { id: 'x', operation: 'cancellation', a: 12, b: 5, stamp: 'star' } } });
+  const model = f.reload();
+  const snap = model.snapshot();
+  assert.deepEqual(snap.operationRun, { operation: 'cancellation', count: 1 },
+    'legacy run derived from lastCompleted');
+  assert.equal(snap.nextOrdinaryOperation, null, 'legacy next starts unset');
+  assert.equal(snap.journey.reservationOperation, 'addition',
+    'existing Power without reservationOperation reserves in its own operation');
+  assert.equal(model.reserve({ operation: 'cancellation', a: 9, b: 1, mode: 'normal', stamp: 'star' }),
+    null, 'legacy Power reservation stays same-operation');
+  assert(model.reserve({ operation: 'addition', a: 8, b: 1, mode: 'normal', stamp: 'star' }),
+    'legacy same-operation reservation accepted');
+
+  const f2 = fixture('cancellation', { enabled: ['addition', 'cancellation'],
+    initial: { wins: 2, powerCount: 0, dueIn: 0, interval: 6, pending: true,
+      sincePower: 99, collection: [],
+      lastCompleted: { id: 'y', operation: 'cancellation', a: 12, b: 5, stamp: 'star' } } });
+  const snap2 = f2.reload().snapshot();
+  assert.equal(snap2.journey.obligation.kind, 'power');
+  assert.equal(snap2.journey.reservationOperation, 'cancellation',
+    'pre-journey legacy Power migrates reservationOperation to its operation');
+  assert.deepEqual(snap2.operationRun, { operation: 'cancellation', count: 1 });
 });

@@ -2423,7 +2423,7 @@
   function commitSolvedExercise(st) {
     if (!powerTen || !exercise || committedWin || !E.isSolved(st)) return;
     committedWin = powerTen.commitExercise(exercise.id, {
-      a: solution.a, b: solution.b, answer: st.left, remaining: st.right,
+      operation: exercise.operation, a: solution.a, b: solution.b, answer: st.left, remaining: st.right,
       mental: !!(prediction && prediction.super)
     });
   }
@@ -2432,6 +2432,7 @@
     if (!celebration) {
       if (info.id) {
         var label = info.achievement.completion ? 'Pattern complete!' :
+          info.achievement.discovery ? 'Pattern discovered!' :
           'You earned a ' + info.achievement.stamp + ' stamp!';
         var fallback = el('div', 'qc-stage qc-static-fallback', label);
         celebrateBanner.insertBefore(fallback, celebrateBanner.querySelector('.victory-shelf'));
@@ -2592,7 +2593,7 @@
       ? Promise.all([collectionReady, new Promise(function (resolve) { setTimeout(resolve, 1700); })])
       : collectionReady;
     presentRequired({ id: win && win.id, kind: winKind, theme: theme,
-      ready: ready, priority: !!(win && win.completion), lifeGen: lifeGen,
+      ready: ready, priority: !!(win && (win.completion || win.discovery)), lifeGen: lifeGen,
       math: { a: solution.a, b: solution.b, op: "−", answer: answer },
       achievement: win ? win.achievement : null,
       personality: powerQuiet ? 'triumphant' : undefined });
@@ -3235,6 +3236,7 @@
    * first problem. */
   var patternEntry = false;
   function showPatternEntry() {
+    if (window.__questForward) return false;
     if (!powerTen || !powerTen.entryOpportunity()) return false;
     patternEntry = true;
     solved = true;
@@ -3284,14 +3286,103 @@
       journey.reservation;
   }
 
+  /* ---- unified mixed-operation Quest ----
+   * One journey across both operations: the scheduler (in
+   * quest-progression.js, via power-of-ten.js) decides the next
+   * ordinary operation; this page draws its own operation and
+   * commits-then-forwards the other. The forward target is
+   * recorded as window.__questForward (the __gateForward
+   * convention) because jsdom cannot navigate; the URL carries
+   * only the theme — never a/b, the committed exercise in the
+   * shared session is the exact problem to resume. */
+  var PAGE_OPERATION = 'cancellation';
+  var bootSpecific = null;
+  function enabledQuestOperations() {
+    if (!window.QuestProfiles) return ['addition', 'cancellation'];
+    var stored = null;
+    try {
+      stored = localStorage.getItem(window.QuestProfiles.configStorageKeyFor(
+        location.pathname, profileName));
+    } catch (e) {}
+    return window.QuestProfiles.enabledQuestOperations(
+      window.QuestProfiles.resolveConfig(profileName, stored));
+  }
+  function disableBannerButtons() {
+    [newMysteryBtn, superMysteryBtn, normalMysteryBtn,
+     document.querySelector('#regroup-mystery')].forEach(function (b) {
+      if (b) b.disabled = true;
+    });
+    if (modePickerEl) modePickerEl.hidden = true;
+  }
+  function forwardToOperation(op) {
+    disableBannerButtons();
+    window.__questForward = op + '-quest.html?theme=' + theme;
+    try { location.replace(window.__questForward); } catch (e) {}
+    return true;
+  }
+  /* A planned stamp choice in the other operation: disable the
+   * banner synchronously (double-tap safe), commit the exact
+   * choice as the active exercise, then forward. The destination
+   * page resumes it verbatim — stamp, mode and numbers. */
+  function startPlannedChoice(choice) {
+    if (choice.operation === PAGE_OPERATION) {
+      return !animating && solved &&
+        newProblem(choice.a, choice.b, { choice: choice });
+    }
+    if (animating || !solved || !powerTen) return false;
+    disableBannerButtons();
+    var committed = powerTen.commitChoice(choice);
+    if (!committed) return false;
+    return forwardToOperation(choice.operation);
+  }
+  /* A planned non-pattern ordinary problem (Easy / gentle /
+   * entry / Super fallback / level switch): draw it here, or
+   * commit it as the active ordinary exercise and forward. */
+  function startPlannedOrdinary(planned, opts) {
+    opts = opts || {};
+    if (!planned) return false;
+    if (planned.operation === PAGE_OPERATION) {
+      return newProblem(planned.a, planned.b,
+        Object.assign({}, opts, { mode: planned.mode }));
+    }
+    if (!powerTen) return false;
+    disableBannerButtons();
+    var committed = powerTen.authorizeExact({
+      kind: 'ordinary', operation: planned.operation,
+      a: planned.a, b: planned.b, level: planned.level,
+      mode: planned.mode, replace: !!opts.replace });
+    if (!committed) return false;
+    return forwardToOperation(planned.operation);
+  }
+
   function startRequired() {
-    if (!powerTen || powerTen.awaitingPresentation()) return false;
+    if (!powerTen) return false;
     var journey = powerTen.journey();
+    if (powerTen.awaitingPresentation()) {
+      /* A presentation owed in the other operation forwards
+       * without settling it — the destination presents it. */
+      var pres = journey.presentation;
+      if (pres && pres.operation && pres.operation !== PAGE_OPERATION) {
+        return forwardToOperation(pres.operation);
+      }
+      return false;
+    }
     var problem = continuationProblem();
     if (!problem) return false;
-    if (problem.operation !== 'cancellation') return false;
     var kind = journey.active ? journey.active.kind
       : journey.obligation ? journey.obligation.kind : 'reserved';
+    if (problem.operation !== PAGE_OPERATION) {
+      /* Commit the exact required exercise first (active resume /
+       * Power or transfer obligation / reservation), then forward
+       * — never a resume link, never a redraw. */
+      disableBannerButtons();
+      var committed = powerTen.authorizeExact({
+        kind: kind, operation: problem.operation,
+        a: problem.a, b: problem.b, level: problem.level,
+        mode: problem.mode, resume: !!journey.active });
+      if (!committed) return false;
+      return forwardToOperation(problem.operation);
+    }
     if (problem.level && E.LEVELS[problem.level]) level = problem.level;
     if (modePickerEl) modePickerEl.hidden = true;
     return newProblem(problem.a, problem.b, { powerChallenge: kind === 'power',
@@ -3304,14 +3395,12 @@
     var journey = powerTen.journey();
     var problem = continuationProblem();
     var operation = journey.presentation ? journey.presentation.operation : problem && problem.operation;
-    if (operation && operation !== 'cancellation') {
-      openContinuation('Your mystery is waiting in the other quest.');
-      var link = el('a', 'quest-resume-link', operation === 'addition' ? 'Continue Addition Quest' : 'Continue Subtraction Quest');
-      link.href = operation + '-quest.html';
-      newMysteryBtn.before(link);
-      newMysteryBtn.hidden = true;
-      newMysteryBtn.disabled = true;
-      return true;
+    if (operation && operation !== PAGE_OPERATION) {
+      /* Outstanding work in the other operation auto-forwards —
+       * presentation without settling, anything else committed
+       * exactly first (startRequired). */
+      if (journey.presentation) return forwardToOperation(operation);
+      return startRequired();
     }
     if (journey.presentation) {
       var presentation = journey.presentation;
@@ -3322,7 +3411,10 @@
           var completed = powerTen.lastCompleted();
           newProblem(completed.a, completed.b, { display: true });
         }
-        openContinuation('You completed the pattern!');
+        openContinuation(presentation.achievement &&
+          presentation.achievement.discovery &&
+          !presentation.achievement.completion
+          ? 'You discovered a pattern!' : 'You completed the pattern!');
         presentRequired({ id: presentation.id, kind: 'ordinary', theme: theme,
           achievement: presentation.achievement, priority: true,
           ready: powerTen.presentWin(presentation.replay, null) });
@@ -3338,6 +3430,21 @@
       if (!powerTen.powerEntry() && !powerTen.transferEntry()) powerTen.continuationEntry();
       return true;
     }
+    /* Nothing outstanding: a grown-up-disabled page operation, or
+     * a persisted next operation elsewhere, forwards before the
+     * picker/entry ever shows. A specific ?a=&b= deep link is an
+     * explicit entry request and stays (unless its operation is
+     * disabled). Outstanding work above is always honoured first,
+     * even in a now-disabled operation. */
+    var enabled = enabledQuestOperations();
+    powerTen.retargetNextOperation(enabled);
+    if (enabled.indexOf(PAGE_OPERATION) === -1) {
+      return forwardToOperation(enabled[0]);
+    }
+    var nextOp = powerTen.nextOperation();
+    if (!bootSpecific && nextOp && nextOp !== PAGE_OPERATION) {
+      return forwardToOperation(nextOp);
+    }
     return false;
   }
 
@@ -3347,12 +3454,13 @@
     openContinuation(win.a + ' − ' + win.b + ' = ' + answer + ' — you did it!');
     var ready = fallback ? Promise.resolve() : powerTen.presentWin(win, eqQ);
     presentRequired({ id: win.id, kind: win.kind, theme: theme, ready: ready,
-      fallback: fallback, priority: !!win.completion, achievement: win.achievement,
+      fallback: fallback, priority: !!(win.completion || win.discovery), achievement: win.achievement,
       math: { a: win.a, b: win.b, op: "−", answer: answer } });
   }
 
   function showModePicker() {
     if (!modePickerEl) return;
+    if (window.__questForward) { modePickerEl.hidden = true; return; }
     // The picker is visible in the static HTML, so it is already the
     // first paint. Hide it here when there is no choice to make —
     // the problem already solved itself (zero moves) or a mode was
@@ -3582,8 +3690,13 @@
   }
 
   function newRandomProblem(announce) {
+    if (powerTen && powerTen.planOrdinary) {
+      return startPlannedOrdinary(
+        powerTen.planOrdinary(chosenMode === 'super' ? 'super' : 'normal'),
+        { announce: announce });
+    }
     var p = window.PowerOfTen ? PowerOfTen.ordinaryProblem('cancellation', E, level) : E.randomProblem(level, undefined, 'no-regroup');
-    newProblem(p.a, p.b, { announce: announce });
+    return newProblem(p.a, p.b, { announce: announce });
   }
 
   /* ---------- theme / level / sound ---------- */
@@ -3629,8 +3742,13 @@
     });
     store('level', level);
     if (startNew && !animating) {
-      var problem = PowerOfTen.ordinaryProblem('cancellation', E, level);
-      newProblem(problem.a, problem.b, { replace: true });
+      var planned = powerTen && powerTen.planOrdinary
+        ? powerTen.planOrdinary(chosenMode === 'super' ? 'super' : 'normal') : null;
+      if (planned) startPlannedOrdinary(planned, { replace: true });
+      else {
+        var problem = PowerOfTen.ordinaryProblem('cancellation', E, level);
+        newProblem(problem.a, problem.b, { replace: true });
+      }
       if (level !== 'easy' && !exercise) showPatternEntry();
     }
   }
@@ -3707,6 +3825,7 @@
     mountChest();
 
     var specific = parseParams();
+    bootSpecific = specific;
     /* Learning profile (P2): the first-paint inline script resolved
      * it from the serving path (and, under /test/, an adult's stored
      * choice) into window.__questProfile before any game script ran;
@@ -3728,21 +3847,25 @@
          * for truthful category planning and starts the exact
          * pre-drawn problem behind a stamp choice. */
         engine: E,
+        engines: { addition: window.AdditionEngine,
+          cancellation: window.CancellationEngine },
+        enabledOperations: function () { return enabledQuestOperations(); },
         legacyProblem: specific,
         level: function () { return level; },
         mentalAnswer: profile.mentalAnswer,
         chosenMode: function () { return chosenMode; },
         canStartChoice: function () { return solved && !animating; },
-        /* Collection-induced pattern completion: same separate
-         * celebration display (pattern dances centre-stage)
-         * after the shelf beat; done promise gates continuation. */
-        onPatternCompletion: function (info) {
+        /* Collection-induced pattern milestone (discovery or
+         * completion): same separate celebration display
+         * (pattern dances centre-stage) after the shelf beat;
+         * done promise gates continuation. */
+        onPatternMilestone: function (info) {
           return presentRequired({ id: info.id, kind: 'ordinary', theme: theme,
             ready: info.ready, priority: true, math: info.math,
             achievement: info.achievement, personality: 'triumphant' });
         },
         startChoice: function (choice) {
-          return !animating && solved && newProblem(choice.a, choice.b, { choice: choice });
+          return startPlannedChoice(choice);
         },
         startRequired: startRequired,
         forcedPower: function () {
@@ -3799,7 +3922,11 @@
     }
     if (profileName !== 'default' && profile.theme) theme = profile.theme;
     if (!profile.mentalAnswer) chosenMode = 'normal';
-    soundOn = read('sound', 'on') !== 'off';
+    var storedSound = read('sound', null);
+    if (storedSound == null) {
+      try { storedSound = localStorage.getItem('aq-sound'); } catch (e) {}
+    }
+    soundOn = storedSound !== 'off';
     var soundBtn = $('#sound-toggle');
     updateSoundToggle();
     // The loading gate: the choice buttons stay off the page until the voices
@@ -3820,6 +3947,9 @@
       }
       soundOn = !soundOn;
       store('sound', soundOn ? 'on' : 'off');
+      /* Dual-write: the unified Quest crosses pages, so the sound
+       * choice must already be right on arrival. */
+      try { localStorage.setItem('aq-sound', soundOn ? 'on' : 'off'); } catch (e) {}
       if (!soundOn) {
         stopSpeech();
         if (celebration) celebration.cancelAudio();
