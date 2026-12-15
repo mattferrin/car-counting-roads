@@ -231,6 +231,14 @@ function baseSession(overrides = {}) {
       assert(cue && !cue.hidden, 'arrival cue shown on operation switch');
       assert.match(cue.textContent, /Now taking away/, 'cue announces taking away');
       assert.equal(cue.dataset.operation, 'cancellation');
+      const minusBadge = arrived.d.querySelector('.minus-badge');
+      assert(minusBadge && minusBadge.textContent.includes('\u2212'),
+        'subtraction board carries its operator medallion on the seam');
+      assert(minusBadge.classList.contains('operator-pulse'),
+        'medallion pulses in sync with the switch cue');
+      assert(fs.readFileSync('power-of-ten.js', 'utf8')
+        .includes('operationCueTimer = root.setTimeout(dismissCue, 2400)'),
+        'cue stays readable for 2.4s, dismissing on first tap');
       await solveByGuess(arrived);
       assert.equal(sessionOf(arrived).wins, 2, 'resumed win counted exactly once');
       storage = arrived.snapshot();

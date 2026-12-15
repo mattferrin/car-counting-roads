@@ -78,7 +78,8 @@ body[data-holiday] .holiday-stars span {
  * Each landmark button gets one tiny twinkling Christmas light at its
  * top edge, in the same colours as the garland, lit only while it is
  * the kids' turn. The button they tap flashes its light. No layout
- * change, no art change. The "?" keeps its dashed gold outline. */
+ * change, no art change. The "?" keeps its own single gold
+ * border — no dashed holiday outline outside the raised edge. */
 body[data-holiday="christmas"] .landmark { position: relative; }
 body[data-holiday="christmas"][data-phase="ready"] .landmark::after {
   content: ''; position: absolute; top: -5px; left: 50%;
@@ -97,9 +98,6 @@ body[data-holiday="christmas"][data-phase="moving"] .landmark[data-flight-target
   transform: translateX(-50%);
   background: #f4d35e; box-shadow: 0 0 12px #f4d35e;
   animation: holiday-twinkle .5s ease-in-out infinite;
-}
-body[data-holiday="christmas"][data-phase="ready"] #eq-q {
-  outline: 2px dashed rgba(201, 138, 4, .75); outline-offset: 2px; border-radius: 6px;
 }
 
 /* ---- tree topper: a little Christmas tree circles the answer, then parks beside it ----

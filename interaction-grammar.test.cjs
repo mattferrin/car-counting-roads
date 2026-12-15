@@ -74,11 +74,13 @@ has(story, '.quest-footer', 'position: fixed; z-index: 40; left: auto; right: 10
 has(story, '.quest-footer', 'bottom: calc(12px + env(safe-area-inset-bottom)); transform: none;', 'storybook.css');
 has(story, '.quest-footer', 'width: auto;', 'storybook.css');
 has(story, '.page:has(.quest-footer)', 'padding-bottom: calc(76px + env(safe-area-inset-bottom));', 'storybook.css');
-has(story, '.footer-nav', 'padding: 4px;', 'storybook.css');
-has(story, '.footer-nav', 'border-radius: 16px;', 'storybook.css');
+has(story, '.footer-nav', 'padding: 0;', 'storybook.css');
+has(story, '.footer-nav', 'background: transparent;', 'storybook.css');
+has(story, '.footer-nav', 'box-shadow: none;', 'storybook.css');
 has(story, '.footer-nav a', 'flex-direction: row;', 'storybook.css');
 has(story, '.footer-nav a', 'min-height: 44px;', 'storybook.css');
-has(story, '.footer-nav a', 'padding: 6px 12px;', 'storybook.css');
+has(story, '.footer-nav a', 'padding: 6px 14px;', 'storybook.css');
+has(story, '.footer-nav a', 'border-radius: 999px; border: none;', 'storybook.css');
 has(story, '.footer-nav svg', 'width: 22px; height: 22px; padding: 3px;', 'storybook.css');
 ok(!story.includes('154px'), 'storybook: big-dock bottom padding gone');
 ok(!/\.quest-footer\s*\{[^}]*left:\s*50%/.test(story),
@@ -189,9 +191,10 @@ for (const [file, css] of quests) {
 isFlat(power, '.victory-shelf', 'power-of-ten.css');
 ok(bodies(power, '.shelf-banked').some(b => b.includes('box-shadow: none;')),
    'power-of-ten.css: banked tray has no shadow');
-/* Badges are pictures. */
-has(quests[0][1], '.plus-badge', 'box-shadow: none;', 'addition-quest.css');
-has(quests[1][1], '.minus-badge', 'box-shadow: none;', 'cancellation-quest.css');
+/* Operator medallions are prominent pictures, not buttons:
+ * saturated colour + ambient shadow, never a tap edge. */
+has(quests[0][1], '.plus-badge', 'box-shadow: 0 3px 10px rgba(20, 83, 45, .45);', 'addition-quest.css');
+has(quests[1][1], '.minus-badge', 'box-shadow: 0 3px 10px rgba(122, 60, 0, .45);', 'cancellation-quest.css');
 for (const [file, css] of quests) {
   has(css, '.caption-bar .who-tag', 'border: none; box-shadow: none;', file);
   has(css, '.history-tag', 'border: none; box-shadow: none;', file);
@@ -270,12 +273,12 @@ for (const [file, css] of quests) {
   has(css, '.choice-btn', 'position: relative;', file);
   has(css, '.choice-btn::before', 'inset: -4px;', file);
   has(css, '.choice-btn::before', 'border-radius: 20px;', file);
-  has(css, '.choice-btn', '0 0 10px 2px rgba(242, 183, 5, .8)', file);
+  has(css, '.choice-btn', '0 0 12px 1px rgba(242, 183, 5, .55)', file);
   const glow = /@keyframes choice-glow \{[^}]*\}[^}]*\}/.exec(css);
-  ok(glow && glow[0].includes('0 0 10px 2px rgba(242, 183, 5, .8)') &&
-     glow[0].includes('0 0 16px 5px rgba(242, 183, 5, .95)') &&
-     !glow[0].includes('24px 9px'),
-     file + ': choice-glow halo shrunk (rest 10px/2px, peak 16px/5px)');
+  ok(glow && glow[0].includes('0 0 12px 1px rgba(242, 183, 5, .55)') &&
+     glow[0].includes('0 0 18px 3px rgba(242, 183, 5, .8)') &&
+     !glow[0].includes('0 0 0 3px #fff'),
+     file + ': choice-glow is ambient only, no white ring boundary');
   has(css, '.equation .q.predictable::before', 'inset: -6px -4px;', file);
   has(css, '.guess-invite', 'pointer-events: none;', file);
   has(css, '.guess-invite.invite-active', 'pointer-events: auto;', file);
@@ -285,6 +288,48 @@ for (const [file, css] of quests) {
 }
 has(base, '.equation .q:focus-visible', 'outline: 3px solid #1668d6;', 'counting-base.css');
 has(base, '.equation .q:focus-visible', 'outline-offset: 2px;', 'counting-base.css');
+
+/* ---- One boundary per button + Power choice contrast ----
+ * The tap edge sits under the button's own border; no lighter
+ * outer ring creates a second boundary the edge doesn't reach.
+ * Power choices: soft light fill + accent border + accent
+ * numeral (the dark fill + brown numeral was unreadable once
+ * the choice-num chip went transparent). */
+for (const [file, css] of quests) {
+  ok(!css.includes('0 0 0 3px #fff'),
+     file + ': no white ring second boundary on choice/? buttons');
+  ok(!/banner-pulse|super-pulse/.test(css) ||
+     !/@keyframes (banner|super)-pulse \{[^}]*0 0 0 6px/.test(css),
+     file + ': pulse keyframes glow only, no expanding ring');
+  has(css, '.equation .q.predictable',
+      'box-shadow: var(--tap-edge), 0 0 12px 2px rgba(242, 183, 5, .65);', file);
+}
+{
+  const btn = bodies(power, '.power-ten-choices button').join(' ');
+  ok(btn.includes('color: var(--power-accent);') &&
+     btn.includes('background: linear-gradient(135deg, #ffffff, var(--power-soft));') &&
+     btn.includes('border: 3px solid var(--power-accent);') &&
+     btn.includes('border-radius: 16px;') &&
+     !btn.includes('background: var(--power-accent);'),
+     'power-of-ten: choices are soft-fill accent-border, not dark accent fill');
+  has(power, '.power-ten-choices .choice-num',
+      'color: var(--power-accent);', 'power-of-ten.css');
+  const retry = bodies(power, '.power-ten-choices [data-retry]').join(' ');
+  ok(retry.includes('background: #ffffff;') &&
+     retry.includes('border-style: dashed;') &&
+     retry.includes('color: var(--power-accent);'),
+     'power-of-ten: retry is white dashed accent, distinct from soft base');
+  const need = bodies(power, '.choice-btn.need-choice').join(' ');
+  ok(need.includes('border-color: #b36608;') &&
+     need.includes('border-style: dashed;') &&
+     !need.includes('outline:') && !need.includes('0 0 0 5px'),
+     'power-of-ten: need cue is the border itself, no outer dashed ring');
+  const ringFree = ['.celebrate-banner .new-mystery.power-next',
+    '.pattern-eraser.armed', '.pattern-pickup.armed']
+    .every(sel => !bodies(power, sel).join(' ').includes('0 0 0 3px'));
+  ok(ringFree && !power.includes('0 0 0 7px rgba(255, 217, 77'),
+     'power-of-ten: power-next/armed buttons have no ring boundary');
+}
 
 /* ---- Parent settings: grown-up but clearly pressable ---- */
 has(worlds, '.parent-settings summary', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
@@ -297,4 +342,30 @@ for (const [file, css] of allSheets)
   ok(!/\.landmark[^{]*\{[^}]*(tap-shadow|tap-edge|tap-cue)/.test(css),
      file + ': no tap grammar on .landmark');
 
+// Operator medallions + switch cue contracts.
+{
+  const add = quests[0][1], sub = quests[1][1];
+  ok(/\.plus-badge \{[^}]*width: 46px; height: 46px/.test(add) &&
+     add.includes('#1c7a38') && /\.plus-badge \{[^}]*color: #ffffff/.test(add) &&
+     /\.plus-badge \{[^}]*pointer-events: none/.test(add),
+     'plus medallion: 46px saturated green, white sign, not pressable');
+  ok(/\.minus-badge \{[^}]*width: 46px; height: 46px/.test(sub) &&
+     sub.includes('#c25e00') && /\.minus-badge \{[^}]*color: #ffffff/.test(sub) &&
+     /\.minus-badge \{[^}]*pointer-events: none/.test(sub),
+     'minus medallion: 46px saturated orange, white sign, not pressable');
+  ok(!/\.(plus|minus)-badge \{[^}]*--tap-edge/.test(add + sub),
+     'medallions carry no tap edge (sign grammar preserved)');
+  ok(read('addition-quest.html').includes('class="plus-badge"') &&
+     read('cancellation-quest.html').includes('class="minus-badge"'),
+     'both boards carry operator medallion markup');
+  ok(add.includes('.equation .op-sign { color: #1c7a38') &&
+     sub.includes('.equation .op-sign { color: #c25e00'),
+     'equation operator colour matches its medallion');
+  ok(power.includes('animation: operator-pulse 2.4s ease') &&
+     /prefers-reduced-motion[\s\S]*operator-pulse \{ animation: none/.test(power),
+     'switch pulse syncs with 2.4s cue; reduced motion static');
+  ok(/\.operation-cue \{[^}]*font-size: clamp\(20px, 6vw, 27px\)/.test(power) &&
+     /\.operation-cue \{[^}]*pointer-events: none/.test(power),
+     'cue text larger and non-blocking');
+}
 console.log(`Interaction grammar passed: ${checks} checks (tokens, tier1/tier2 edges, flatten list, keypad pill, disabled, idle cue + RM static, plates, parent settings, no landmark grammar).`);

@@ -38,11 +38,20 @@ body[data-theme="mermaids"] .side { background: rgba(232,248,250,.94); }
 .side .caption { font-size: 14px; font-weight: 700; color: var(--soft-ink); margin: 0 0 4px; min-height: 1.2em; }
 .side .caption .t { color: var(--tens); } .side .caption .o { color: var(--ones); }
 .side .caption .h { color: var(--huns); }
+/* Operator medallion: the most prominent sign on the board, so an
+ * operation switch inside mixed Quest is unmistakable. Saturated
+ * operation colour + size carry the emphasis; it is a sign, not a
+ * button — no tap edge, no squash, pointer-events none. */
 .plus-badge {
-  position: absolute; left: 50%; top: 34px; transform: translateX(-50%);
-  width: 34px; height: 34px; border-radius: 50%; background: #eef3f8; box-shadow: none;
-  display: grid; place-items: center; font-size: 24px; font-weight: 800; color: var(--soft-ink); z-index: 5;
+  position: absolute; left: calc(50% - 8px); top: 24px; transform: translateX(-50%);
+  width: 46px; height: 46px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #2fa84f, #1c7a38 70%);
+  border: 3px solid #14532d; box-sizing: border-box;
+  box-shadow: 0 3px 10px rgba(20, 83, 45, .45);
+  display: grid; place-items: center; font-size: 32px; font-weight: 900;
+  color: #ffffff; z-index: 5; pointer-events: none;
 }
+.equation .op-sign { color: #1c7a38; font-weight: 900; }
 .grid { display: flex; flex-direction: column; gap: 6px; min-height: 34px; }
 .ten-row {
   display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px;
@@ -112,7 +121,7 @@ body[data-audio="loading"] .choice-row { display: none; }
   position: relative;
   flex: 0 1 84px; height: 96px; min-width: 0;
   background: #fff; border: 3px solid #f2b705; border-radius: 16px;
-  box-shadow: var(--tap-edge), 0 0 0 3px #fff, 0 0 10px 2px rgba(242, 183, 5, .8);
+  box-shadow: var(--tap-edge), 0 0 12px 1px rgba(242, 183, 5, .55);
   cursor: pointer; padding: 4px 2px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   animation: choice-glow 2.4s ease-in-out infinite, tap-cue 1.2s ease-in-out 6s 2;
@@ -134,8 +143,8 @@ body[data-audio="loading"] .choice-row { display: none; }
  * they stay tappable and stable (the old scale pulse broke
  * Playwright actionability and made four buttons jitter at once). */
 @keyframes choice-glow {
-  0%, 100% { box-shadow: var(--tap-edge), 0 0 0 3px #fff, 0 0 10px 2px rgba(242, 183, 5, .8); }
-  50% { box-shadow: var(--tap-edge), 0 0 0 3px #fff, 0 0 16px 5px rgba(242, 183, 5, .95); }
+  0%, 100% { box-shadow: var(--tap-edge), 0 0 12px 1px rgba(242, 183, 5, .55); }
+  50% { box-shadow: var(--tap-edge), 0 0 18px 3px rgba(242, 183, 5, .8); }
 }
 @keyframes choice-boom { 0% { transform: scale(1); } 30% { transform: scale(1.22) rotate(-3deg); } 60% { transform: scale(1.1) rotate(2deg); } 100% { transform: scale(1); } }
 @media (max-width: 340px) {
@@ -203,7 +212,7 @@ body[data-audio="loading"] .choice-row { display: none; }
 }
 @keyframes banner-pulse {
   0%, 100% { box-shadow: var(--tap-edge), 0 8px 22px rgba(255, 93, 143, .45); }
-  50% { box-shadow: var(--tap-edge), 0 8px 34px rgba(255, 93, 143, .85), 0 0 0 6px rgba(255, 191, 71, .5); }
+  50% { box-shadow: var(--tap-edge), 0 8px 34px rgba(255, 93, 143, .85); }
 }
 @keyframes banner-in { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .stars { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
@@ -440,7 +449,7 @@ main { text-align: center; }
 .equation .q.predictable {
   cursor: pointer; position: relative;
   border-style: solid; border-color: #f2b705; background: #ffe066; color: #7a5200;
-  box-shadow: var(--tap-edge), 0 0 0 3px #fff, 0 0 16px 5px rgba(242, 183, 5, .8);
+  box-shadow: var(--tap-edge), 0 0 12px 2px rgba(242, 183, 5, .65);
   animation: q-bounce 2s ease-in-out infinite;
 }
 /* v3/v4 — a pointing finger INSIDE the "?" box, low on its right side:
@@ -626,7 +635,7 @@ main { text-align: center; }
   filter: drop-shadow(0 0 8px rgba(242, 183, 5, .9)); animation: chest-bob 2.2s ease-in-out infinite; }
 @keyframes super-pulse {
   0%, 100% { box-shadow: var(--tap-edge), 0 8px 22px rgba(123, 47, 190, .45); }
-  50% { box-shadow: var(--tap-edge), 0 8px 34px rgba(123, 47, 190, .85), 0 0 0 6px rgba(242, 183, 5, .55); }
+  50% { box-shadow: var(--tap-edge), 0 8px 34px rgba(123, 47, 190, .85); }
 }
 .super-peek {
   text-align: center; background: linear-gradient(135deg, #f3e8ff, #fff7d6);

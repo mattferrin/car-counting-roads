@@ -1,5 +1,54 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Button boundaries, Power contrast/markers, operator medallions (2026-12-14, TEST ONLY)
+
+Matt's screenshot: Power choice buttons dark brown, numerals barely
+visible. Root cause: the guess-polish round made `.choice-num`
+background transparent globally; Power choices had a dark accent
+fill, so the brown numeral sat on dark brown/purple. Power choices
+now use the transfer-button language — soft white-to-accent fill,
+3px accent border, accent numeral (stage 0 gold `#925006` on
+cream, stage 1 purple `#6633a1` on lavender); retry is white with
+dashed accent border. Audit: `.choice-num` only occurs on white
+transfer buttons and Power choices; no other dark context.
+
+One-boundary family: white `0 0 0 3px #fff` rings removed from
+`.choice-btn` and predictable `?`; glows are ambient only (no
+expanding ring in choice/banner/super/power-next pulses); the
+holiday dashed outline outside `#eq-q` removed; need-choice's
+dashed cue is now the button's own border; armed pattern buttons
+lost outer rings; footer dock slab removed so the All-games pill
+stands alone. Tap edge + squash, hit-area `::before`s, box sizes,
+`q-bounce`/`q-point`, `choice-glow` name all preserved.
+
+Power micro-celebration: the 950ms star/check is now two persistent
+earned-marker slots in the Power title (dashed faint slot → soft
+fill, solid stage-accent border, star/check, 1.4s pop, stays for
+the lesson; reset on start/clear; wrong/retry earns nothing;
+reduced motion: appears, no pop, stays).
+
+Operator medallions: plus/minus badges are 46px saturated signs
+(addition green `#1c7a38`, subtraction orange `#c25e00`, white
+sign, darker ring, ambient shadow, `pointer-events:none`, no tap
+edge — prominence by colour/size, grammar preserved). Subtraction
+had NO badge markup (orphaned CSS); `.minus-badge` now rides the
+cancel seam between the stacked panels (seam 21→36px, label
+shifted right of the medallion). Equation `.op-sign` coloured to
+match. On operation switch the medallion pulses (two beats, 2.4s,
+scale property; reduced motion static) in sync with the cue.
+Operation cue: 900ms → 2.4s, larger clamp text, gentle fade,
+non-blocking, dismisses early on first pointerdown.
+
+Tests: interaction-grammar 231 checks (one-boundary, Power
+contrast pairing, medallion/cue contracts), quantity-annotations
+marker persistence/reset/wrong-earns-nothing, unified-quest
+minus-badge + pulse + 2.4s cue. Visual QA headless 390 + 820 both
+themes: ready boards both quests, Power stage 0/1 (subtraction
+mermaids stage 1 marker earned, purple choices), switch cue
+mid-display (`shots-button-polish/`, facts/facts2.json).
+Pointers unchanged; `/test/` only. Not committed by the
+implementing agent; working tree only.
+
 ## Guess control + transfer-button hit-area polish (2026-12-14, TEST ONLY)
 
 Matt: the guess invite under the "?" felt like the whole thing

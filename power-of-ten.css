@@ -9,12 +9,12 @@
   background: linear-gradient(135deg, #ffd94d, #f2a007);
   color: #3a2400;
   border: 3px solid #302067;
-  box-shadow: var(--tap-edge), 0 8px 22px rgba(242, 160, 7, .55), 0 0 0 3px #ffedc6;
+  box-shadow: var(--tap-edge), 0 8px 22px rgba(242, 160, 7, .55);
   animation: power-next-pulse 1.4s ease-in-out infinite, tap-cue 1.2s ease-in-out 5s 2;
 }
 @keyframes power-next-pulse {
-  0%, 100% { box-shadow: var(--tap-edge), 0 8px 22px rgba(242, 160, 7, .55), 0 0 0 3px #ffedc6; }
-  50% { box-shadow: var(--tap-edge), 0 8px 30px rgba(242, 160, 7, .85), 0 0 0 7px rgba(255, 217, 77, .55); }
+  0%, 100% { box-shadow: var(--tap-edge), 0 8px 22px rgba(242, 160, 7, .55); }
+  50% { box-shadow: var(--tap-edge), 0 8px 32px rgba(242, 160, 7, .9); }
 }
 /* While Power is pending the mode switch stands down: Power is
  * non-optional, the only continuation on this banner. */
@@ -188,18 +188,54 @@ body.power-identity-transfer.power-echo-faded .quantities::before { opacity: 0; 
   z-index: 120;
   pointer-events: none;
 }
+/* Earned markers: two slots in the title corner, one per Power
+ * question. Unearned = faint dashed slot; earned = soft fill,
+ * solid stage-accent border, full-colour star/check, and it
+ * stays. The pop celebrates; the marker is the record. */
 .power-ten-micro-win {
   grid-column: 3;
   justify-self: end;
+  display: inline-flex;
+  gap: 5px;
   font-size: 17px;
   color: #b97e06;
 }
-.power-ten-micro-win[hidden] { display: none; }
-.power-ten-micro-win.pop { animation: power-ten-micro-pop .9s ease; }
+.power-ten-marker {
+  display: inline-grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 2px dashed #d8c9a8;
+  background: rgba(255, 255, 255, .55);
+  opacity: .45;
+  filter: grayscale(.7);
+  position: relative;
+}
+.power-ten-marker .lt-icon { grid-area: 1 / 1; }
+.power-ten-marker .lt-icon:last-child {
+  position: absolute; right: -3px; bottom: -3px;
+  width: 11px; height: 11px;
+  background: #ffffff; border-radius: 50%;
+}
+.power-ten-marker[data-marker="0"].earned {
+  border: 2px solid var(--power-gold, #925006);
+  background: var(--power-gold-soft, #ffedc6);
+  opacity: 1;
+  filter: none;
+}
+.power-ten-marker[data-marker="1"].earned {
+  border: 2px solid var(--power-purple, #6633a1);
+  background: var(--power-purple-soft, #eee1ff);
+  opacity: 1;
+  filter: none;
+}
+.power-ten-marker.pop { animation: power-ten-micro-pop 1.4s ease; }
 @keyframes power-ten-micro-pop {
-  0% { transform: scale(.4); opacity: 0; }
-  35% { transform: scale(1.45); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
+  0% { transform: scale(.4) rotate(-14deg); }
+  30% { transform: scale(1.5) rotate(6deg); }
+  55% { transform: scale(1.18) rotate(-3deg); }
+  100% { transform: scale(1) rotate(0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .celebrate-banner .new-mystery.power-next {
@@ -207,7 +243,7 @@ body.power-identity-transfer.power-echo-faded .quantities::before { opacity: 0; 
   }
   .victory-ten-bar.just-bundled,
   .victory-row.bundling .victory-token,
-  .power-ten-micro-win.pop { animation: none; }
+  .power-ten-marker.pop { animation: none; }
   body.power-identity-transfer .quantities,
   body.power-identity-transfer .quantities::before { transition: none; }
 }
@@ -252,7 +288,7 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
   color: inherit;
 }
 .power-ten-playing #eq-q:not(.revealed) > * { display: none; }
-.power-ten-title { display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; }
+.power-ten-title { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; }
 .power-ten-title h2 { grid-column: 2; font-size: 16px; margin: 0; }
 .power-ten button { font: inherit; font-weight: 800; border-radius: 8px; cursor: pointer; }
 .power-ten-title button { min-height: 32px; border: 1px solid #c9bad8; background: white; color: #492078; box-shadow: var(--tap-shadow); }
@@ -328,10 +364,16 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
 .power-ten [data-state="future"] { background: #eeebf0; color: #776b81; }
 .power-ten-answer-flight { position: absolute; z-index: 120; pointer-events: none; font-weight: 900; }
 .power-ten-choices { display: flex; justify-content: center; gap: 10px; min-height: 46px; }
+/* Power choices speak the transfer-button language: soft light
+ * fill, one accent border as the only boundary, accent numeral.
+ * (The old dark accent fill relied on the .choice-num light chip
+ * for contrast; with the chip gone the brown numeral vanished
+ * into the brown button.) */
 .power-ten-choices button {
-  color: white;
-  background: var(--power-accent);
-  border: 1px solid var(--power-accent);
+  color: var(--power-accent);
+  background: linear-gradient(135deg, #ffffff, var(--power-soft));
+  border: 3px solid var(--power-accent);
+  border-radius: 16px;
   font-size: 24px;
   min-width: 58px;
   min-height: 46px;
@@ -361,10 +403,13 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
    The completing choice button shares the outline; the subtraction
    loose ones share the reach outline, and the ten about to open
    gets a dashed green outline. */
+/* The need cue is the button's own border turning dashed dark
+ * gold — one boundary with the tap edge under it, not a second
+ * dashed outline floating outside the raised edge. */
 .choice-btn.need-choice {
-  outline: 3px dashed #b36608;
-  outline-offset: 2px;
-  box-shadow: var(--tap-edge), 0 0 0 5px #ffedc6, 0 0 14px #e8a33d80;
+  border-color: #b36608;
+  border-style: dashed;
+  box-shadow: var(--tap-edge), 0 0 14px 1px rgba(232, 163, 61, .55);
 }
 [data-need-mark] { outline: 2px solid; outline-offset: -1px; border-radius: 5px; }
 [data-need-mark="reach"] { outline-color: #b36608; outline-style: dashed; }
@@ -393,10 +438,11 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
   box-shadow: var(--tap-shadow);
 }
 .power-ten-choices button:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
-.power-ten-choices .choice-num { font-size: 24px; line-height: 1; }
+.power-ten-choices .choice-num { font-size: 24px; line-height: 1; color: var(--power-accent); }
 [data-power-mark="operand"] { outline-color: #695478; outline-style: dashed; }
 .power-ten-choices [data-retry] {
-  background: var(--power-soft);
+  background: #ffffff;
+  border-style: dashed;
   color: var(--power-accent);
   text-decoration: none;
 }
@@ -873,7 +919,7 @@ body.fusion-focus .burst {
 .pattern-eraser .eraser-line { stroke: #7a6a4d; stroke-width: 2; stroke-linecap: round; fill: none; }
 .pattern-eraser.armed {
   background: #ffd94d; border-color: #7a5200;
-  box-shadow: var(--tap-edge), 0 0 0 3px #ffedc6, 0 4px 10px rgba(146, 80, 6, .45);
+  box-shadow: var(--tap-edge), 0 4px 10px rgba(146, 80, 6, .45);
 }
 .pattern-eraser.cue { animation: pattern-eraser-cue .9s ease 2; }
 @keyframes pattern-eraser-cue {
@@ -1003,10 +1049,10 @@ body.pattern-choices .choice-token { width: 32px; height: 32px; flex-basis: 32px
 .pattern-pickup .pickup-icon { width: 34px; height: 34px; }
 .pattern-pickup.armed {
   background: #d9f4f1; border-color: #0e6e76;
-  box-shadow: var(--tap-edge), 0 0 0 3px #bfe9e4, 0 4px 10px rgba(14, 110, 118, .4);
+  box-shadow: var(--tap-edge), 0 4px 10px rgba(14, 110, 118, .4);
 }
 .victory-chip .lt-icon { width: 15px; height: 15px; vertical-align: -3px; }
-.power-ten-micro-win .lt-icon { width: 18px; height: 18px; }
+.power-ten-micro-win .lt-icon { width: 15px; height: 15px; }
 body.power-identity-power .quantities::before,
 body.power-identity-transfer .quantities::before {
   content: "";
@@ -1367,12 +1413,13 @@ body.pattern-choices #celebrate-banner :is(.new-mystery, .super-mystery,
   background: rgba(255, 255, 255, .94);
   border: 3px solid #6b5ca5; color: #342b5e;
   box-shadow: 0 10px 30px rgba(40, 30, 90, .28);
-  font-weight: 900; font-size: 22px;
-  opacity: 0; transition: opacity .18s ease;
+  font-weight: 900; font-size: clamp(20px, 6vw, 27px);
+  max-width: 94vw; box-sizing: border-box; white-space: nowrap;
+  opacity: 0; transition: opacity .35s ease;
 }
 .operation-cue[hidden] { display: none; }
 .operation-cue.show { opacity: 1; }
-.operation-cue-sign { font-size: 40px; line-height: 1; }
+.operation-cue-sign { font-size: clamp(36px, 11vw, 50px); line-height: 1; }
 .operation-cue[data-operation="addition"] .operation-cue-sign { color: #1c6b34; }
 .operation-cue[data-operation="cancellation"] .operation-cue-sign { color: #9a4a00; }
 .operation-cue-visual { display: inline-flex; align-items: center; gap: 8px; }
@@ -1404,8 +1451,23 @@ body[data-theme="mermaids"] .operation-cue-dot {
   background: #ffd94d; border-color: #9a7400;
   box-shadow: 0 0 0 3px rgba(255, 217, 77, .45);
 }
+/* Operator medallion pulse on switch arrival, synced with the
+ * 2.4s cue: two clear beats, then it settles as the permanent
+ * sign. Scale property, so each badge keeps its own translate. */
+.plus-badge.operator-pulse, .minus-badge.operator-pulse {
+  animation: operator-pulse 2.4s ease;
+}
+@keyframes operator-pulse {
+  0% { scale: 1; }
+  14% { scale: 1.38; }
+  30% { scale: 1.08; }
+  46% { scale: 1.3; }
+  68% { scale: 1.05; }
+  100% { scale: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .operation-cue { transition: opacity .3s ease; }
+  .plus-badge.operator-pulse, .minus-badge.operator-pulse { animation: none; }
+  .operation-cue { transition: opacity .35s ease; }
   .operation-cue-group.cue-converge-left,
   .operation-cue-group.cue-converge-right { animation: none; }
 }

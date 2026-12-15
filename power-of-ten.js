@@ -525,21 +525,60 @@
       operationCue.classList.remove('show');
       void operationCue.offsetWidth;
       operationCue.classList.add('show');
+      /* The cue stays long enough to actually read (2.4s), fades
+       * gently, never blocks input, and dismisses early on the
+       * first meaningful tap. The board's operator medallion
+       * pulses in sync so the eye lands where the sign lives. */
+      var badge = doc.querySelector('.plus-badge, .minus-badge');
+      if (badge) {
+        badge.classList.remove('operator-pulse');
+        void badge.offsetWidth;
+        badge.classList.add('operator-pulse');
+      }
       if (operationCueTimer) root.clearTimeout(operationCueTimer);
-      operationCueTimer = root.setTimeout(function () {
+      var dismissCue = function () {
+        if (operationCueTimer) root.clearTimeout(operationCueTimer);
         operationCueTimer = null;
+        doc.removeEventListener('pointerdown', dismissCue, true);
         operationCue.classList.remove('show');
-        operationCue.hidden = true;
-      }, 900);
+        if (badge) badge.classList.remove('operator-pulse');
+        root.setTimeout(function () { operationCue.hidden = true; }, 380);
+      };
+      doc.addEventListener('pointerdown', dismissCue, true);
+      operationCueTimer = root.setTimeout(dismissCue, 2400);
       return true;
     }
+    /* Persistent earned markers: one slot per Power question in
+     * the title's right corner. A correct piece fills its slot
+     * (gold, then purple) and it STAYS for the rest of the lesson
+     * — the celebration pops, the record remains. Reset on every
+     * new lesson and on clear; a wrong/retry tap earns nothing
+     * (advance only runs on a correct answer). */
     var microWin = doc.createElement('span');
     microWin.className = 'power-ten-micro-win';
     microWin.setAttribute('aria-hidden', 'true');
-    microWin.innerHTML = iconHtml('celebrations/star') +
-      iconHtml('controls/check');
-    microWin.hidden = true;
+    microWin.dataset.earned = '0';
+    microWin.innerHTML = [0, 1].map(function (i) {
+      return '<span class="power-ten-marker" data-marker="' + i + '">' +
+        iconHtml('celebrations/star') + iconHtml('controls/check') + '</span>';
+    }).join('');
     panel.querySelector('.power-ten-title').appendChild(microWin);
+    function resetMarkers() {
+      microWin.dataset.earned = '0';
+      microWin.querySelectorAll('.power-ten-marker').forEach(function (m) {
+        m.classList.remove('earned', 'pop');
+      });
+    }
+    function earnMarker(index) {
+      var marker = microWin.querySelector('[data-marker="' + index + '"]');
+      if (!marker || marker.classList.contains('earned')) return;
+      marker.classList.add('earned');
+      microWin.dataset.earned =
+        String(microWin.querySelectorAll('.power-ten-marker.earned').length);
+      marker.classList.remove('pop');
+      void marker.offsetWidth;
+      marker.classList.add('pop');
+    }
 
     /* Little Treasures artwork: every stamp, tile and control in
      * this module renders the supplied local SVG (sprite injected
@@ -3143,15 +3182,11 @@
 
     async function advance(button, answer) {
       playing = true;
-      /* Micro-win: each correct Power question earns its own small
-       * star/check and bright tone, so progress inside the problem
-       * is celebrated, not only the final answer. */
-      microWin.hidden = false;
-      microWin.classList.remove('pop');
-      void microWin.offsetWidth;
-      microWin.classList.add('pop');
+      /* Micro-win: each correct Power question fills its marker
+       * slot in the title (pop + bright tone) and the marker stays
+       * earned for the remainder of the lesson. */
+      earnMarker(stage);
       tone(1047, 0, 320, 'triangle', 0.06);
-      root.setTimeout(function () { microWin.hidden = true; }, reduced() ? 400 : 950);
       var t = token;
       var lesson = challenge;
       var answeredStage = stage;
@@ -3779,6 +3814,7 @@
         renderBannerOffer();
         stage = 0;
         playing = false;
+        resetMarkers();
         panel.hidden = false;
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
         panel.querySelector('h2').innerHTML = iconHtml('controls/power-bolt', 'lt-inline') + ' Power of Ten';
@@ -3806,6 +3842,7 @@
         renderShelf(null);
         if (challenge) doc.querySelectorAll('.stars').forEach(function (burst) { burst.remove(); });
         challenge = null;
+        resetMarkers();
         setIdentity(null);
         renderBannerOffer();
         observed = assisted = false;

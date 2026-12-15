@@ -626,7 +626,12 @@ function assertHorizontalGrammar(stage) {
       assert.equal(grid.querySelectorAll(add ? '.power-ten-slot' : '.obj[data-power-mark="reach"]').length, spec.distance);
       const before = game.flightStarts.length;
       const spokenBeforePower = game.spoken.length;
+      const markers = () => [...panel.querySelectorAll('.power-ten-marker')];
+      assert.equal(panel.querySelector('.power-ten-micro-win').dataset.earned, '0',
+        'markers start unearned');
       pick(spec.distance + 1);
+      assert.equal(panel.querySelector('.power-ten-micro-win').dataset.earned, '0',
+        'wrong answer earns no marker');
       assert(panel.classList.contains('power-ten-hint'), 'wrong answer points back at the need cues');
       assert(choices.querySelector('[data-retry]'), 'wrong answer feedback is soft and brief');
       assert(activeParts().every(n => n.dataset.part === '0'));
@@ -646,6 +651,10 @@ function assertHorizontalGrammar(stage) {
       assert.equal(d.querySelector('#captions').textContent, '',
         'counting narration does not answer the pending question');
       assert.equal(panel.dataset.beat, 'question2');
+      assert(markers()[0].classList.contains('earned') &&
+        !markers()[1].classList.contains('earned') &&
+        panel.querySelector('.power-ten-micro-win').dataset.earned === '1',
+        'first marker fills and persists into question 2 (no hide timeout)');
       assert.equal(game.spoken.length, spokenBeforePower,
         'no sayCounts/speech during Power stages answers Q2 (both quests)');
       assert(fs.readFileSync('power-of-ten.css', 'utf8')
@@ -725,6 +734,9 @@ function assertHorizontalGrammar(stage) {
           'no ordinary annotation labels during Power');
       }
       assert.equal(panel.querySelector('.power-ten-result').textContent, String(spec.answer));
+      assert(markers().every(m => m.classList.contains('earned')) &&
+        panel.querySelector('.power-ten-micro-win').dataset.earned === '2',
+        'second marker fills; both stay earned through the final beat');
       assert.equal(d.querySelector('#eq-q').textContent.replace(/\D/g, ''), String(spec.answer));
       assert.deepEqual(game.answerFlights, [], 'no numeral flight before the cars move');
       assert(panel.querySelector('.power-ten-result').classList.contains('power-ten-result-bounce-strong'),
@@ -768,6 +780,8 @@ function assertHorizontalGrammar(stage) {
       assert.equal(panel.querySelector('.power-ten-result').textContent, String(spec.answer));
       next.click();
       assert(panel.hidden);
+      assert.equal(panel.querySelector('.power-ten-micro-win').dataset.earned, '0',
+        'markers reset when the lesson clears');
       const followUp = operands(d);
       const followSpec = w.PowerOfTen.plan(op, ...followUp);
       assert(followSpec, 'the follow-up requires regrouping');
