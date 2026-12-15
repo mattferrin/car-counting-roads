@@ -352,14 +352,14 @@ for (const [file, css] of allSheets)
 // Operator medallions + switch cue contracts.
 {
   const add = quests[0][1], sub = quests[1][1];
-  ok(/\.plus-badge \{[^}]*width: 46px; height: 46px/.test(add) &&
+  ok(/\.plus-badge \{[^}]*width: 38px; height: 38px/.test(add) &&
      add.includes('#1c7a38') && /\.plus-badge \{[^}]*color: #ffffff/.test(add) &&
      /\.plus-badge \{[^}]*pointer-events: none/.test(add),
-     'plus medallion: 46px saturated green, white sign, not pressable');
-  ok(/\.minus-badge \{[^}]*width: 46px; height: 46px/.test(sub) &&
+     'plus medallion: 38px saturated green, white sign, not pressable');
+  ok(/\.minus-badge \{[^}]*width: 38px; height: 38px/.test(sub) &&
      sub.includes('#c25e00') && /\.minus-badge \{[^}]*color: #ffffff/.test(sub) &&
      /\.minus-badge \{[^}]*pointer-events: none/.test(sub),
-     'minus medallion: 46px saturated orange, white sign, not pressable');
+     'minus medallion: 38px saturated orange, white sign, not pressable');
   ok(!/\.(plus|minus)-badge \{[^}]*--tap-edge/.test(add + sub),
      'medallions carry no tap edge (sign grammar preserved)');
   ok(read('addition-quest.html').includes('class="plus-badge"') &&
