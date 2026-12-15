@@ -5,9 +5,9 @@
 .capacity-picker button{min-width:0;min-height:44px;padding:6px 12px;border:0;border-radius:13px;background:transparent;color:#50666e;font:800 16px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer}
 .capacity-picker button[aria-checked=true]{color:#174e67}.capacity-picker button:focus-visible{outline:3px solid #1668d6;outline-offset:-3px}.capacity-picker button:disabled{cursor:default;opacity:.6}
 .play-limit{display:flex;justify-content:center;margin:8px 0 0}.home-capacity.capacity-picker{margin-top:18px;display:grid;float:none;border:1px solid #d5ded0;padding:4px;gap:0}.home-capacity.capacity-picker button{background:transparent;border:0;color:#50666e;min-width:0}.home-capacity.capacity-picker button[aria-checked=true]{color:#174e67}
-/* Unselected stops still read as tappable: white-ish fill + inset
- * ring, no geometry change (inset shadow, no border). */
-.capacity-picker button[aria-checked=false]{background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(35,63,84,.18)}
+/* Unselected stops stay bare on the track (same slider language
+ * as the theme switch): track + thumb carry the affordance. */
+.capacity-picker button[aria-checked=false]{background:transparent;box-shadow:none}
 .capacity-picker button:active{filter:brightness(.97)}
 body[data-theme=mermaids] .capacity-picker{background:#bbddd8;border-color:#a7cfcd}
 /* Animate children, opacity and filters; never replace a positioned unit's transform. */

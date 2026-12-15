@@ -109,11 +109,11 @@ for (const [file, css] of [['cancellation-quest.css', quests[1][1]],
 }
 has(story, '.eqbar .theme-switch', 'box-shadow: var(--tap-shadow);', 'storybook.css');
 has(story, '.pill.theme-pill[aria-pressed="false"]',
-    'border-color: rgba(35, 63, 84, .18); background: rgba(255, 255, 255, .55);', 'storybook.css');
+    'border-color: transparent; background: transparent;', 'storybook.css');
 has(story, '.pill.theme-pill', 'box-shadow: none;', 'storybook.css (track carries the edge)');
 has(capacity, '.capacity-picker', 'box-shadow:var(--tap-shadow)', 'play-capacity.css');
 has(capacity, '.capacity-picker button[aria-checked=false]',
-    'background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(35,63,84,.18)', 'play-capacity.css');
+    'background:transparent;box-shadow:none', 'play-capacity.css');
 for (const [file, css] of quests) {
   for (const sel of ['.history-toggle', '.keypad-key', '.mode-choice-normal', '.super-peek-btn']) {
     has(css, sel, 'box-shadow: var(--tap-shadow);', file);

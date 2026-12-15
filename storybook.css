@@ -62,7 +62,10 @@ body[data-theme="mermaids"] .landmark { background: #f6fcf5;
 .theme-switch[data-preview="mermaids"] .theme-highlight { background: #d2f2f2; border-color: #0e7d8c; }
 @media (prefers-reduced-motion: reduce) { .theme-switch .theme-highlight { transition: none; } }
 .pill.theme-pill { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; background: transparent; border: 2px solid transparent; color: #6b7a80; box-shadow: none; }
-.pill.theme-pill[aria-pressed="false"] { border-color: rgba(35, 63, 84, .18); background: rgba(255, 255, 255, .55); }
+/* Unselected segment stays bare on the track: the raised track +
+ * sliding thumb carry the affordance; a rectangle around the
+ * unselected label is noise on an already-raised surface. */
+.pill.theme-pill[aria-pressed="false"] { border-color: transparent; background: transparent; }
 .pill.theme-pill:active { box-shadow: none; filter: brightness(.97); }
 .pill.theme-pill svg { filter: none; opacity: .65; }
 .pill.theme-pill[data-theme="cars"][aria-pressed="true"] { color: #1668d6; }
