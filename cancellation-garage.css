@@ -16,7 +16,7 @@ body[data-theme=mermaids] .garage-shell.gold{fill:#fff0f7}
 .garage-edge{fill:none;stroke:#eff3df;stroke-width:1.2;stroke-dasharray:3 5;stroke-linecap:round}
 .garage-road-hit{fill:none;stroke:transparent;stroke-width:24;pointer-events:stroke}
 .garage-route{cursor:pointer}.route-target{fill:transparent}
-.route-plate{fill:#fffaf0;stroke:rgba(35,63,84,.38);stroke-width:2;filter:drop-shadow(0 5px 0 rgba(35,63,84,.52)) drop-shadow(0 8px 16px rgba(20,40,70,.24))}.garage-route[aria-disabled=true] .route-plate{filter:none}.garage-route:not([aria-disabled=true]):active .route-plate{filter:drop-shadow(0 1px 0 rgba(35,63,84,.30))}
+.route-plate{fill:#fffaf0;stroke:rgba(35,63,84,.38);stroke-width:2}.route-plate-edge{fill:rgba(35,63,84,.55)}.route-face{transition:transform .08s ease}.garage-route[aria-disabled=true] .route-plate-edge{opacity:.18}.garage-route:not([aria-disabled=true]):active .route-face{transform:translateY(4px)}
 .route-unit{pointer-events:none}
 .route-action{font-size:20px;font-weight:850;text-anchor:middle;fill:#22303c;pointer-events:none}
 .garage-route[aria-disabled=true]{filter:saturate(.4);cursor:default}

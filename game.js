@@ -103,7 +103,7 @@
       if(n===1)preview=svgUse(side,p.x+p.w/2-9,p.y+29,18,14);
       else if(p.w>100)for(let i=0;i<10;i++)preview+=svgUse(side,p.x+8+i*13.5,p.y+32,12.5,10);
       else for(let i=0;i<10;i++)preview+=svgUse(side,p.x+5+(i%5)*10.4,p.y+28+Math.floor(i/5)*10.5,10,9);
-      r.querySelector('.route-sign').innerHTML='<rect class="route-plate" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="13"/><text class="route-label '+(n===10?'place-ten':'place-one')+'" x="'+(p.x+p.w/2)+'" y="'+(p.y+22)+'">'+label+'</text>'+preview;
+      r.querySelector('.route-sign').innerHTML='<rect class="route-plate-edge" x="'+p.x+'" y="'+(p.y+6)+'" width="'+p.w+'" height="'+p.h+'" rx="13"/><g class="route-face"><rect class="route-plate" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="13"/><text class="route-label '+(n===10?'place-ten':'place-one')+'" x="'+(p.x+p.w/2)+'" y="'+(p.y+22)+'">'+label+'</text>'+preview+'</g>';
       updateRoute(r);
     }
   }

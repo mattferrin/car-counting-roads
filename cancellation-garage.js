@@ -66,7 +66,7 @@
       const path=el('path',{d:geo.d,'pointer-events':'none',class:'garage-road',id:'road-'+i}),edge=el('path',{d:geo.d,'pointer-events':'none',class:'garage-edge'});$('roads').append(path,edge);
       const button=el('g',{class:'garage-route',role:'button',tabindex:'0','data-kind':kind,'data-amount':n,'data-route':i});
       const action=kind==='entry'?'+'+n+' ↓':kind==='exit'?'−'+n+' ↓':(kind==='up'?'↑ ':'↓ ')+n;
-      button.innerHTML=`<rect class="route-target" x="-34" y="-34" width="68" height="68" rx="17"/><rect class="route-plate" x="-31" y="-31" width="62" height="62" rx="16"/><g aria-hidden="true">${buttonUnits(source,n,0,0)}</g><text class="route-action" x="0" y="24">${action}</text>`;
+      button.innerHTML=`<rect class="route-target" x="-34" y="-34" width="68" height="74" rx="17"/><rect class="route-plate-edge" x="-31" y="-25" width="62" height="62" rx="16"/><g class="route-face"><rect class="route-plate" x="-31" y="-31" width="62" height="62" rx="16"/><g aria-hidden="true">${buttonUnits(source,n,0,0)}</g><text class="route-action" x="0" y="24">${action}</text></g>`;
       button.setAttribute('transform',`translate(${geo.x} ${geo.y})`);
       const label=kind==='entry'?'Add to '+blue:kind==='exit'?'Take away from '+gold:kind==='up'?gold+' to '+blue:blue+' to '+gold;
       button.setAttribute('aria-label',label+', '+n+' '+(n===1?things.slice(0,-1):things));

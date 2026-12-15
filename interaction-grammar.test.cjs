@@ -156,11 +156,11 @@ has(qc, '.qc-down-cue:active', 'var(--tap-edge-pressed)', 'quest-celebration.css
 /* Play SVG plates carry the edge as a drop-shadow, both sheets. */
 for (const [file, css] of [['counting-worlds.css', worlds], ['cancellation-garage.css', garage]])
   ok(css.includes('.route-plate{') &&
-     css.includes('filter:drop-shadow(0 5px 0 rgba(35,63,84,.52)) drop-shadow(0 8px 16px rgba(20,40,70,.24))'),
-     file + ': route plate has the bottom edge');
-ok(worlds.includes('.route[aria-disabled="true"] .route-plate{filter:none}'),
+     css.includes('.route-plate-edge{fill:rgba(35,63,84,.55)}'),
+     file + ': route plate has a drawn bottom edge (no filter reliance)');
+ok(worlds.includes('.route[aria-disabled="true"] .route-plate-edge{opacity:.18}'),
    'counting-worlds: disabled route plate is flat');
-ok(garage.includes('.garage-route[aria-disabled=true] .route-plate{filter:none}'),
+ok(garage.includes('.garage-route[aria-disabled=true] .route-plate-edge{opacity:.18}'),
    'cancellation-garage: disabled route plate is flat');
 
 /* ---- Tier 1: edge prepended inside pulse keyframes + base ---- */
