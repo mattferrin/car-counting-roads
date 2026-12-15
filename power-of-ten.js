@@ -334,7 +334,11 @@
       badge.className = 'operation-badge operation-badge-' + op;
       badge.dataset.operation = op;
       badge.setAttribute('aria-hidden', 'true');
-      badge.textContent = op === 'addition' ? '+' : '\u2212';
+      /* SVG bars, not a text glyph: font metrics sit +/\u2212 low in
+       * the circle; drawn bars centre exactly at every size. */
+      badge.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+        '<path d="' + (op === 'addition' ? 'M12 5v14M5 12h14' : 'M5 12h14') +
+        '" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg>';
       return badge;
     }
     function operationWords(op) {

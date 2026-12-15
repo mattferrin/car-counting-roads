@@ -71,9 +71,16 @@ ok(!story.includes('0 8px 0 #18394c24'), 'storybook: dock container slab removed
 
 /* ---- All-games: one compact bottom-right pill, every page/state ---- */
 has(story, '.quest-footer', 'position: fixed; z-index: 40; left: auto; right: 10px;', 'storybook.css');
-has(story, '.quest-footer', 'bottom: calc(12px + env(safe-area-inset-bottom)); transform: none;', 'storybook.css');
+has(story, '.quest-footer', 'bottom: calc(12px + env(safe-area-inset-bottom));', 'storybook.css');
+has(story, '.quest-footer', 'transform: translateZ(0);', 'storybook.css');
 has(story, '.quest-footer', 'width: auto;', 'storybook.css');
-has(story, '.page:has(.quest-footer)', 'padding-bottom: calc(76px + env(safe-area-inset-bottom));', 'storybook.css');
+has(story, 'body:has(> .quest-footer) .page', 'padding-bottom: calc(76px + env(safe-area-inset-bottom));', 'storybook.css');
+for (const f of ['addition-quest.html','cancellation-quest.html','addition-play.html','cancellation-garage.html']) {
+  const html = read(f);
+  const foot = html.indexOf('class="quest-footer"');
+  const mainEnd = html.indexOf('</main>');
+  ok(foot > mainEnd, f + ': All-games footer is a direct body child, outside .page');
+}
 has(story, '.footer-nav', 'padding: 0;', 'storybook.css');
 has(story, '.footer-nav', 'background: transparent;', 'storybook.css');
 has(story, '.footer-nav', 'box-shadow: none;', 'storybook.css');
@@ -364,6 +371,14 @@ for (const [file, css] of allSheets)
   ok(power.includes('animation: operator-pulse 2.4s ease') &&
      /prefers-reduced-motion[\s\S]*operator-pulse \{ animation: none/.test(power),
      'switch pulse syncs with 2.4s cue; reduced motion static');
+  ok(/\.plus-badge \{[^}]*left: 50%;/.test(add) && !add.includes('calc(50% - 8px)'),
+     'plus medallion centred on the true seam (equal flex panels)');
+  ok(read('addition-quest.html').includes('M12 5v14M5 12h14') &&
+     read('cancellation-quest.html').includes('M5 12h14'),
+     'medallion signs are drawn SVG bars, geometrically centred');
+  has(power, '.operation-badge svg', 'width: 58%', 'power-of-ten.css');
+  ok(/\.quest-reservation:not\(\[hidden\]\) \{[^}]*display: flex;[^}]*margin: 8px auto 2px;[^}]*white-space: nowrap;/.test(power),
+     'reservation chip is a centred row with breathing room below toggles');
   ok(/\.operation-cue \{[^}]*font-size: clamp\(20px, 6vw, 27px\)/.test(power) &&
      /\.operation-cue \{[^}]*pointer-events: none/.test(power),
      'cue text larger and non-blocking');

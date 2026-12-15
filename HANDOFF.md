@@ -1,5 +1,53 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Alignment polish + down-cue (2026-12-14, TEST ONLY, uncommitted)
+
+Matt iPhone screenshot (mermaids addition Power): plus medallion
+off-seam, glyph low in circle, reservation chip overlapping
+toggles; then 'Choices' down-cue showing with New Mystery visible
+and All games overlapping it; minus glyph also low.
+
+- Plus medallion: `left: calc(50% - 8px)` guess removed — panels
+  are equal flex halves, seam is the quantities centre, `left:50%`.
+  Measured badge centre − seam centre: −8px → 0.00px at 390/820,
+  both themes/quests. Minus was already 0/0 on cancel seam.
+- Signs are drawn SVG bars (plus/minus medallions + small
+  operation-badge), not text glyphs. Measured glyph centre −
+  circle centre 0.00/0.00 both signs, medallion and badge.
+- Reservation chip root cause: inline-flex appended after history;
+  with history display:none (Power/banner) it sat 0px under the
+  toggles and their tap-shadow overlapped its dashed border. Now
+  centred flex row, margin 8px auto 2px, nowrap (one line,
+  38→31px tall). Real Power state gap 0 → 8px.
+- Down cue: relabelled 'More below'. Framing bottom-align now
+  reserves 76px pill clearance (was 8px, parking choices under
+  All games). Cue shows only when choice row is essentially
+  below the fold (top > edge−24, bottom beyond pill zone), hides
+  at max scroll when choices are on screen, refreshes on scroll /
+  resize / visualViewport resize+scroll / banner ResizeObserver /
+  settled ladder (350/900/1800ms). Settled nudge scrolls choices
+  clear of pills after banner growth, never against user scroll.
+  Click lands choices 84px above viewport bottom. Banner bottom
+  padding 8→14px. Verified headless: hidden when visible
+  (390/820), shown below fold (390x420), click scrolls + hides,
+  no cue/All-games overlap with banner buttons at settled,
+  click-landing and bottom positions.
+- All-games pill wandered mid-scroll on iOS (scroll to bottom,
+  back up: pill over lower panel). No transformed/filtered
+  ancestor exists; footer was a fixed descendant of the scrolling
+  .page column, which iOS Safari repaints late in momentum
+  scroll. Footer is now a direct body child on all four game
+  pages (selectors body:has(> .quest-footer) ...), translateZ(0)
+  layer promotion; down-cue likewise appended to body. Headless:
+  pill viewport rect constant (right 10, bottom 12) at top /
+  bottom / mid / up positions, both quests + both Play pages +
+  banner state; ancestors BODY/HTML, transform/filter none.
+  iOS device confirmation still owed.
+- Sweep: chip one-line; no other misalignment found in ready /
+  banner / Power states at 390/820 both themes (pattern strip,
+  Power markers, equation, footer pill checked in screenshots
+  shots-alignment/).
+
 ## Button boundaries, Power contrast/markers, operator medallions (2026-12-14, TEST ONLY)
 
 Matt's screenshot: Power choice buttons dark brown, numerals barely

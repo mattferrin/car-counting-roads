@@ -1365,8 +1365,14 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
 }
 
 .quest-reservation:not([hidden]) {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 8px auto 2px;
   align-items: center;
+  justify-content: center;
+  white-space: nowrap;
   gap: .3rem;
   padding: .2rem .5rem;
   border: 1px dashed currentColor;
@@ -1388,6 +1394,7 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
   font-weight: 900; font-size: 17px; line-height: 1;
   border: 2px solid currentColor; box-sizing: border-box;
 }
+.operation-badge svg { width: 58%; height: 58%; display: block; }
 .operation-badge-addition { background: #e3f2e4; color: #1c6b34; }
 .operation-badge-cancellation { background: #fdeeda; color: #9a4a00; }
 .quest-reservation .operation-badge { width: 19px; height: 19px; font-size: 14px; }

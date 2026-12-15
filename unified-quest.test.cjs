@@ -232,7 +232,7 @@ function baseSession(overrides = {}) {
       assert.match(cue.textContent, /Now taking away/, 'cue announces taking away');
       assert.equal(cue.dataset.operation, 'cancellation');
       const minusBadge = arrived.d.querySelector('.minus-badge');
-      assert(minusBadge && minusBadge.textContent.includes('\u2212'),
+      assert(minusBadge && minusBadge.querySelector('svg path[d="M5 12h14"]'),
         'subtraction board carries its operator medallion on the seam');
       assert(minusBadge.classList.contains('operator-pulse'),
         'medallion pulses in sync with the switch cue');

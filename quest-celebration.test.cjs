@@ -413,6 +413,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       focalTop: 6, focalBottom: 520, choicesBottom: 430, boardBottom: 900 });
     assert.equal(plan.downCue, true,
       'down cue appears when choices genuinely sit below the fold');
+    /* Bottom pills own ~66px: framing bottom-aligns clear of
+     * them, not 8px from the viewport edge under All games. */
+    plan = Q.planFraming({ viewportH: 560, scrollY: 0,
+      focalTop: 67, focalBottom: 598, choicesBottom: 584, boardBottom: 900 });
+    assert.equal(plan.scrollTo, 114,
+      'bottom-align reserves pill clearance: ' + plan.scrollTo);
+    assert.equal(plan.downCue, false, 'choices clear of pills after framing');
+    const qcSrc = read('quest-celebration.js');
+    assert(qcSrc.includes('More below'), 'down cue labelled More below');
+    assert(qcSrc.includes("visualViewport.addEventListener('scroll'"),
+      'down cue refreshes on visualViewport scroll');
+    assert(qcSrc.includes('ResizeObserver'),
+      'down cue refreshes when banner layout settles');
+    assert(qcSrc.includes('settleChoicesClearOfPills'),
+      'settled choices nudged clear of fixed pills');
     /* Math echo model: established grouping vocabulary. */
     assert.deepEqual(Q.mathEchoModel({ a: 47, b: 26, op: '+', answer: 73 }).tiles,
       [50, 10, 10, 1, 1, 1], '73 echoes as 50+10+10+1+1+1');

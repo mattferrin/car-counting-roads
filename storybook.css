@@ -82,10 +82,15 @@ body[data-theme="mermaids"] .landmark { background: #f6fcf5;
  * shrink of a big centred dock; the dock and the per-page static
  * variants are gone.) Page bottom padding reserves its height so
  * scrolled-to-end content is never underneath it. */
-.page:has(.quest-footer) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+body:has(> .quest-footer) .page { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 .quest-footer {
   position: fixed; z-index: 40; left: auto; right: 10px;
-  bottom: calc(12px + env(safe-area-inset-bottom)); transform: none;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  /* Direct body child (never inside .page): iOS Safari repaints
+   * fixed descendants of the scrolling column late during
+   * momentum scroll, so the pill wandered up into the board.
+   * translateZ(0) keeps it on its own composited layer. */
+  transform: translateZ(0);
   width: auto; margin: 0; padding: 0;
 }
 /* No dock slab around the pill: the pill is the one raised
@@ -123,16 +128,16 @@ body[data-theme="mermaids"] .footer-home { background: linear-gradient(145deg, #
 /* Circle landmark bubbles: perfect circles in varied sizes, subtly
  * zigzagged, overlapping in different amounts and directions — a cluster
  * of bubbles, not a neat row. Each circle holds its icon and name. */
-.page:has(.quest-footer) .landmark {
+body:has(> .quest-footer) .page .landmark {
   aspect-ratio: 1; min-height: 0; justify-content: center;
   padding: 0; gap: 2px; border-radius: 50%;
   border: 3px solid #fff; box-shadow: 0 4px 10px rgba(25,63,73,.18);
 }
-.page:has(.quest-footer) .landmark .art {
+body:has(> .quest-footer) .page .landmark .art {
   flex: none; width: clamp(28px, 9vw, 48px); height: clamp(28px, 9vw, 48px);
 }
-.page:has(.quest-footer) .landmark .art img { width: 100%; height: 100%; border-radius: 10px; }
-.page:has(.quest-footer) .landmark .name {
+body:has(> .quest-footer) .page .landmark .art img { width: 100%; height: 100%; border-radius: 10px; }
+body:has(> .quest-footer) .page .landmark .name {
   font-size: 10px; line-height: 1.1;
 }
 /* Varied sizes, a barely-there zigzag, different overlaps and layering
@@ -155,7 +160,7 @@ body[data-theme="mermaids"] .footer-home { background: linear-gradient(145deg, #
 .landmark:disabled { opacity: 1; filter: saturate(.55); cursor: default; }
 
 /* Larger squares need a gentler invitation pulse to keep their gutters clear. */
-.page:has(.quest-footer) .landmark.nudge { animation-name: square-landmark-nudge; }
+body:has(> .quest-footer) .page .landmark.nudge { animation-name: square-landmark-nudge; }
 @keyframes square-landmark-nudge {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.015); }

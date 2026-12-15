@@ -590,6 +590,10 @@
     var vh = input.viewportH || 0;
     var scrollY = input.scrollY || 0;
     var margin = 8;
+    /* The fixed All-games / down-cue pills own the bottom ~66px
+     * of the viewport: bottom-aligning 8px from the edge parks
+     * the choice row underneath them. Reserve pill clearance. */
+    var bottomMargin = 76;
     if (!vh || input.focalTop == null || input.focalBottom == null) {
       return { mode: 'unmeasured', scrollTo: null, downCue: false,
         boardPartial: false };
@@ -600,16 +604,16 @@
       ? input.boardBottom : input.focalBottom;
     if (input.userScrolled) {
       return { mode: 'user-scroll', scrollTo: null,
-        downCue: choicesBottom > scrollY + vh - margin,
+        downCue: choicesBottom > scrollY + vh - bottomMargin,
         boardPartial: boardBottom > scrollY + vh - margin };
     }
-    var avail = vh - margin * 2;
+    var avail = vh - margin - bottomMargin;
     var height = input.focalBottom - input.focalTop;
     var dest;
     var mode;
     if (height <= avail) {
       /* Whole composition fits: move only enough to include it. */
-      var lo = input.focalBottom - vh + margin;
+      var lo = input.focalBottom - vh + bottomMargin;
       var hi = input.focalTop - margin;
       dest = Math.max(0, Math.min(Math.max(scrollY, lo), Math.max(0, hi)));
       mode = boardBottom - input.focalTop <= avail ? 'fit' : 'board-partial';
@@ -619,8 +623,8 @@
        * fold, bottom-align instead so stage + choices are seen
        * and the equation still peeks from the top. */
       dest = Math.max(0, input.focalTop - margin);
-      if (choicesBottom > dest + vh - margin) {
-        dest = Math.max(0, input.focalBottom - vh + margin);
+      if (choicesBottom > dest + vh - bottomMargin) {
+        dest = Math.max(0, input.focalBottom - vh + bottomMargin);
         mode = 'choices-below';
       } else {
         mode = 'board-partial';
@@ -628,7 +632,7 @@
     }
     return { mode: mode,
       scrollTo: Math.abs(dest - scrollY) > 4 ? Math.round(dest) : null,
-      downCue: choicesBottom > dest + vh - margin,
+      downCue: choicesBottom > dest + vh - bottomMargin,
       boardPartial: boardBottom > dest + vh - margin };
   }
 
@@ -917,6 +921,7 @@
     var echo = null;
     var downCue = null;
     var downCueFrame = 0;
+    var downCueObserver = null;
     var lastUserScrollAt = 0;
     var audioHandles = [];
     var current = null;
@@ -982,6 +987,8 @@
       if (root.visualViewport && root.visualViewport.addEventListener) {
         root.visualViewport.addEventListener('resize',
           scheduleDownCueRefresh);
+        root.visualViewport.addEventListener('scroll',
+          scheduleDownCueRefresh);
       }
     }
     function userScrolledRecently() {
@@ -1007,26 +1014,81 @@
         doc.body.classList.add('qc-round-ten');
       }
     }
-    function choicesBottomDoc() {
+    function choicesRectDoc() {
       if (!hooks.banner || !hooks.banner.querySelectorAll) return null;
-      var bottom = null;
+      var top = null, bottom = null;
       hooks.banner.querySelectorAll('button').forEach(function (b) {
         if (b.hidden || b.disabled || b.classList.contains('qc-down-cue') ||
             b.classList.contains('pattern-pickup')) return;
         var r = b.getBoundingClientRect();
         if (!r.height) return;
+        var docTop = r.top + (root.scrollY || 0);
         var docBottom = r.bottom + (root.scrollY || 0);
+        if (top == null || docTop < top) top = docTop;
         if (bottom == null || docBottom > bottom) bottom = docBottom;
       });
-      return bottom;
+      return bottom == null ? null : { top: top, bottom: bottom };
     }
+    function choicesBottomDoc() {
+      var rect = choicesRectDoc();
+      return rect ? rect.bottom : null;
+    }
+    /* Pill clearance: choices count as visible only when their
+     * bottom clears the fixed bottom pills (~66px + gap). The cue
+     * shows only when no part of the choice row is clear of that
+     * zone yet — if a button already peeks above the pills it is
+     * discoverable, and a fixed cue would only overlap it. At max
+     * scroll with choices on screen the cue hides rather than
+     * offering a click that cannot move anything. */
+    var PILL_CLEARANCE = 76;
     function refreshDownCue() {
       if (!downCue || !root.innerHeight) return;
-      var bottom = choicesBottomDoc();
+      var rect = choicesRectDoc();
       var viewport = root.visualViewport;
-      var edge = viewport ? viewport.pageTop + viewport.height : (root.scrollY || 0) + root.innerHeight;
-      var below = bottom != null && bottom > edge - 8;
+      var edge = viewport ? viewport.pageTop + viewport.height
+        : (root.scrollY || 0) + root.innerHeight;
+      var below = !!rect && rect.bottom > edge - PILL_CLEARANCE &&
+        rect.top > edge - 24;
+      if (below && doc && doc.documentElement) {
+        var maxScroll = Math.max(0,
+          doc.documentElement.scrollHeight - root.innerHeight);
+        if ((root.scrollY || 0) >= maxScroll - 2 &&
+            rect.bottom <= edge - 4) below = false;
+      }
       downCue.hidden = !below;
+    }
+    /* Layout keeps settling after framing (stage, echo, shelf,
+     * buttons enabling, fonts): re-measure on a short ladder so
+     * the cue never outlives the state that justified it. */
+    function scheduleSettledDownCueRefresh() {
+      [350, 900, 1800].forEach(function (ms) {
+        root.setTimeout(scheduleDownCueRefresh, ms);
+      });
+      [900, 1800].forEach(function (ms) {
+        root.setTimeout(settleChoicesClearOfPills, ms);
+      });
+    }
+    /* Framing measures before the banner finishes growing
+     * (stage/echo/shelf), so the settled choice row can land
+     * under the fixed All-games pill. Once settled, nudge just
+     * enough to clear the pills — never against a deliberate
+     * user scroll, and only while the banner is showing. */
+    function settleChoicesClearOfPills() {
+      if (!downCue || !root.innerHeight || userScrolledRecently()) return;
+      if (!hooks.banner || !hooks.banner.classList ||
+          !hooks.banner.classList.contains('show')) return;
+      var rect = choicesRectDoc();
+      if (!rect) return;
+      var edge = (root.scrollY || 0) + root.innerHeight;
+      if (rect.bottom <= edge - PILL_CLEARANCE || rect.top >= edge) return;
+      var dest = Math.max(0, rect.bottom - root.innerHeight + 84);
+      if (dest <= (root.scrollY || 0) + 2) return;
+      try {
+        root.scrollTo({ top: dest,
+          behavior: hooks.reducedMotion && hooks.reducedMotion()
+            ? 'auto' : 'smooth' });
+      } catch (e) { root.scrollTo(0, dest); }
+      root.setTimeout(scheduleDownCueRefresh, 600);
     }
     function ensureDownCue() {
       if (downCue) return downCue;
@@ -1036,19 +1098,26 @@
       downCue.hidden = true;
       downCue.setAttribute('aria-label', 'Scroll down to the next choices');
       downCue.innerHTML = '<span class="qc-down-chevron" aria-hidden="true"></span>' +
-        '<span>Choices</span>';
+        '<span>More below</span>';
       downCue.addEventListener('click', function () {
         var bottom = choicesBottomDoc();
         if (bottom == null || !root.innerHeight) return;
-        var dest = Math.max(0, bottom - root.innerHeight + 16);
+        var dest = Math.max(0, bottom - root.innerHeight + 84);
         try {
           root.scrollTo({ top: dest,
             behavior: hooks.reducedMotion && hooks.reducedMotion()
               ? 'auto' : 'smooth' });
         } catch (e) { root.scrollTo(0, dest); }
         root.setTimeout(refreshDownCue, 500);
+        root.setTimeout(refreshDownCue, 950);
       });
-      hooks.banner.appendChild(downCue);
+      /* Body child, like the All-games footer: fixed elements
+       * inside the scrolling column repaint late on iOS. */
+      doc.body.appendChild(downCue);
+      if (root.ResizeObserver && hooks.banner) {
+        downCueObserver = new root.ResizeObserver(scheduleDownCueRefresh);
+        downCueObserver.observe(hooks.banner);
+      }
       return downCue;
     }
     /* Measure the settled layout and frame the focal composition
@@ -1115,6 +1184,7 @@
         doc.body.dataset.framingMode = plan.mode;
       }
       ensureDownCue();
+      scheduleSettledDownCueRefresh();
       if (plan.scrollTo == null) { refreshDownCue(); return Promise.resolve(plan); }
       var reduced = hooks.reducedMotion && hooks.reducedMotion();
       var beforeScroll = lastUserScrollAt;
@@ -1145,6 +1215,7 @@
       stage = null;
       if (echo && echo.parentNode) echo.parentNode.removeChild(echo);
       echo = null;
+      if (downCueObserver) { downCueObserver.disconnect(); downCueObserver = null; }
       if (downCue && downCue.parentNode) downCue.parentNode.removeChild(downCue);
       downCue = null;
       clearEmphasis();

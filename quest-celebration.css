@@ -331,7 +331,7 @@
   padding: 0;
 }
 .page:has(#celebrate-banner.show) .celebrate-banner {
-  padding: 6px 10px 8px;
+  padding: 6px 10px 14px;
   margin-top: 6px;
 }
 .page:has(#celebrate-banner.show) .celebrate-banner .cheer {
