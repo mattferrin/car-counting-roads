@@ -57,12 +57,18 @@ game-card style (range + grade hint per card), themed from the profile
 level and moves forward to the game list (`games.html`) at once via
 `location.replace`, so Back never returns the child to the gate; the
 gate shows again on every fresh arrival, with the current level marked.
-There is no profile picker and no text links on the gate — only the
-level cards. On `/ayan/` / `/aliya/` there is no selection at all — a
-brief themed
-splash (cars for Ayan, mermaids for Aliya) moves forward by itself
-after about 1.5 seconds, or sooner on any tap. The game list has no
-picker, no profile switcher, and no link back to the gate; the Quest
+Below the level cards / splash sits the collapsed Grown-ups disclosure
+(`parent-settings.js`, checkboxes for Quest/Free Play ×
+Addition/Subtraction, remembered per environment + profile): the parent
+config lives on this first page, deliberately not on the game list
+where the kids are. There is no profile picker and no text links on
+the gate. On `/ayan/` / `/aliya/` there is no level selection at all —
+a brief themed splash (cars for Ayan, mermaids for Aliya) moves forward
+by itself after about 1.5 seconds, or sooner on any tap outside
+Grown-ups; tapping Grown-ups pauses the splash (auto-forward cancelled)
+until a tap outside the box forwards. The game list has no
+picker, no profile switcher, no parent settings, and no link back to
+the gate; the Quest
 and Play pages' home links point at `games.html`, and the Addition
 Play board lives on its own page (`addition-play.html`). The only way
 back to the gate is a fresh navigation to the index URL. Precedence at
@@ -100,7 +106,8 @@ with `NODE_PATH` pointing at a jsdom install for the jsdom suites.
 `environment.test.cjs` covers the four environments (Classic E at `/`,
 `/test/` and `/ayan/`, Berry Star at `/aliya/`, no "(Test)" titles;
 profiles resolve at first paint and the aliya picker stays hidden;
-the gate is the level-card picker / kid splash, the game list is
+the gate is the level-card picker / kid splash plus the collapsed
+Grown-ups disclosure, the game list is
 `games.html`, the board is `addition-play.html`).
 After a deploy, verify the live `release.json` files at `/`, `/test/`,
 `/ayan/` and `/aliya/` name the expected SHAs.

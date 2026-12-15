@@ -68,6 +68,36 @@ has(base, '.pill', 'box-shadow: var(--tap-shadow);', 'counting-base.css');
 has(base, '.pill:active', 'box-shadow: var(--tap-edge-pressed); filter: brightness(.97);', 'counting-base.css');
 has(story, '.footer-nav .footer-home', 'var(--tap-shadow)', 'storybook.css');
 ok(!story.includes('0 8px 0 #18394c24'), 'storybook: dock container slab removed');
+
+/* ---- All-games: one compact bottom-right pill, every page/state ---- */
+has(story, '.quest-footer', 'position: fixed; z-index: 40; left: auto; right: 10px;', 'storybook.css');
+has(story, '.quest-footer', 'bottom: calc(12px + env(safe-area-inset-bottom)); transform: none;', 'storybook.css');
+has(story, '.quest-footer', 'width: auto;', 'storybook.css');
+has(story, '.page:has(.quest-footer)', 'padding-bottom: calc(76px + env(safe-area-inset-bottom));', 'storybook.css');
+has(story, '.footer-nav', 'padding: 4px;', 'storybook.css');
+has(story, '.footer-nav', 'border-radius: 16px;', 'storybook.css');
+has(story, '.footer-nav a', 'flex-direction: row;', 'storybook.css');
+has(story, '.footer-nav a', 'min-height: 44px;', 'storybook.css');
+has(story, '.footer-nav a', 'padding: 6px 12px;', 'storybook.css');
+has(story, '.footer-nav svg', 'width: 22px; height: 22px; padding: 3px;', 'storybook.css');
+ok(!story.includes('154px'), 'storybook: big-dock bottom padding gone');
+ok(!/\.quest-footer\s*\{[^}]*left:\s*50%/.test(story),
+   'storybook: footer is not a centred dock');
+/* No page/state variant may restyle the footer: the banner-state
+ * block and the cancellation sheets' static/full-width overrides
+ * are deleted, leaving storybook as the only footer sheet. */
+ok(!qc.includes('#celebrate-banner.show) .quest-footer') &&
+   !qc.includes('#celebrate-banner.show) .footer-nav'),
+   'quest-celebration: no banner-state footer block');
+for (const [file, css] of [['cancellation-quest.css', quests[1][1]],
+                           ['cancellation-garage.css', garage],
+                           ['addition-quest.css', quests[0][1]],
+                           ['counting-worlds.css', worlds],
+                           ['power-of-ten.css', power]]) {
+  const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  ok(!/quest-footer|footer-nav|footer-home/.test(bare),
+     file + ': no footer override (shared corner pill only)');
+}
 has(story, '.eqbar .theme-switch', 'box-shadow: var(--tap-shadow);', 'storybook.css');
 has(story, '.pill.theme-pill[aria-pressed="false"]',
     'border-color: rgba(35, 63, 84, .18); background: rgba(255, 255, 255, .55);', 'storybook.css');
@@ -167,8 +197,8 @@ for (const [file, css] of quests) {
   has(css, '.history-tag', 'border: none; box-shadow: none;', file);
   const num = bodies(css, '.choice-num')[0] || '';
   ok(num.includes('border: 1.5px solid transparent;') && num.includes('box-shadow: none;') &&
-     num.includes('background: #fff7d6;'),
-     file + ': choice-num keeps tint, border visually removed (geometry kept)');
+     num.includes('background: transparent;') && num.includes('font-size: 22px;'),
+     file + ': choice-num is plain 22px text, no nested chip inside the button');
 }
 has(quests[0][1], '.side .who .size-badge', 'border: none; box-shadow: none;', 'addition-quest.css');
 ok(worlds.includes('.free-play .free-total{background:transparent'),
@@ -233,6 +263,28 @@ ok(worlds.includes('animation:tap-cue-static .01s linear 8s 1 forwards'),
 ok(!worlds.includes('.route{cursor:pointer;outline:none;animation') &&
    !/\.route[^{]*\{[^}]*tap-cue/.test(worlds) && !/\.garage-route[^{]*\{[^}]*tap-cue/.test(garage),
    'Play routes get no idle cue');
+
+/* ---- Guess control + choice hit areas: the bordered box is the
+ * button, gap included; glow halo stays inside the row gap ---- */
+for (const [file, css] of quests) {
+  has(css, '.choice-btn', 'position: relative;', file);
+  has(css, '.choice-btn::before', 'inset: -4px;', file);
+  has(css, '.choice-btn::before', 'border-radius: 20px;', file);
+  has(css, '.choice-btn', '0 0 10px 2px rgba(242, 183, 5, .8)', file);
+  const glow = /@keyframes choice-glow \{[^}]*\}[^}]*\}/.exec(css);
+  ok(glow && glow[0].includes('0 0 10px 2px rgba(242, 183, 5, .8)') &&
+     glow[0].includes('0 0 16px 5px rgba(242, 183, 5, .95)') &&
+     !glow[0].includes('24px 9px'),
+     file + ': choice-glow halo shrunk (rest 10px/2px, peak 16px/5px)');
+  has(css, '.equation .q.predictable::before', 'inset: -6px -4px;', file);
+  has(css, '.guess-invite', 'pointer-events: none;', file);
+  has(css, '.guess-invite.invite-active', 'pointer-events: auto;', file);
+  has(css, '.guess-invite.invite-active', 'cursor: pointer;', file);
+  has(css, '.guess-invite.invite-active',
+      'box-shadow: inset 0 -2px 0 rgba(242, 183, 5, .45);', file);
+}
+has(base, '.equation .q:focus-visible', 'outline: 3px solid #1668d6;', 'counting-base.css');
+has(base, '.equation .q:focus-visible', 'outline-offset: 2px;', 'counting-base.css');
 
 /* ---- Parent settings: grown-up but clearly pressable ---- */
 has(worlds, '.parent-settings summary', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');

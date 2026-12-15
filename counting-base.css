@@ -88,6 +88,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
   padding: 2px .18em;
 }
 .equation .q.revealed { border-style: solid; background: #fff1a8; animation: answer-pop .7s ease; }
+.equation .q:focus-visible { outline: 3px solid #1668d6; outline-offset: 2px; }
 .d-hun { color: var(--huns); } .d-tens { color: var(--tens); } .d-ones { color: var(--ones); }
 .eqbar .toggles { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .pill {

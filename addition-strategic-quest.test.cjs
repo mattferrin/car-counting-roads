@@ -442,7 +442,7 @@ function groupRows(t, k) {
     assert(!css.includes('choice-pulse'), 'the infinite scale pulse is gone');
     assert(css.includes('choice-glow'), 'the glow-only pulse replaces it');
     const num = /\.choice-num\s*\{[^}]*\}/.exec(css)[0];
-    assert(/font-size:\s*20px/.test(num), 'badge numeral is 20px');
+    assert(/font-size:\s*22px/.test(num), 'badge numeral is 22px');
     assert(!css.includes('.landmark-strip') && !css.includes('.landmark'),
       'addition-quest.css carries no landmark rules at all');
     // Phase rules retargeted to the new names (storybook is shared

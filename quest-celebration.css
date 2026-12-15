@@ -473,31 +473,9 @@ body.qc-round-ten #eq-q.math-emphasis {
   .qc-down-cue { animation: none; }
 }
 
-/* The fixed All-games dock must not cover the completed board
- * or the stage: at completion it shrinks to a compact pill in
- * the corner, still tappable, out of the composition's way. */
-.page:has(#celebrate-banner.show) .quest-footer {
-  left: auto;
-  right: 10px;
-  transform: none;
-  width: auto;
-}
-.page:has(#celebrate-banner.show) .footer-nav {
-  padding: 4px;
-  border-radius: 16px;
-}
-.page:has(#celebrate-banner.show) .footer-nav a {
-  flex-direction: row;
-  min-height: 44px;
-  padding: 6px 12px;
-  gap: 7px;
-  border-radius: 12px;
-}
-.page:has(#celebrate-banner.show) .footer-nav svg {
-  width: 22px;
-  height: 22px;
-  padding: 3px;
-}
+/* All-games is the compact bottom-right corner pill in every state
+ * (storybook.css base); no banner-state variant. The down-cue keeps
+ * the opposite corner so the two never collide. */
 .qc-down-cue { left: 12px; transform: none; }
 @keyframes qc-down-bob {
   0%, 100% { transform: translateY(0); }

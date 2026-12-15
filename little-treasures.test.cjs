@@ -218,8 +218,8 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
   assert(!emoji.test(sound.textContent),
     page + ': sound toggle text is emoji-free');
   const invite = d.querySelector('#guess-invite');
-  assert(invite.querySelector('use[href="#lt-controls-point-up"]'),
-    page + ': guess invite uses point-up asset');
+  assert(!invite.querySelector('use[href="#lt-controls-point-up"]'),
+    page + ': guess invite carries no off-axis point-up icon (the in-box finger does the job)');
   const ok = d.querySelector('#keypad-ok');
   assert(ok.querySelector('use[href="#lt-controls-check"]'),
     page + ': keypad confirm uses check asset');

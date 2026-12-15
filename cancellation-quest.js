@@ -1340,7 +1340,7 @@
     html += '<span class="choice-num">' + k + '</span>';
     if (!g.tens) {
       var maxRow = Math.max.apply(null, g.rows);
-      var px = badgeIconPx(maxRow, 16);
+      var px = badgeIconPx(maxRow, 20);
       g.rows.forEach(function (n) {
         html += '<span class="badge-row"' + (n >= 8 ? ' style="gap:2px"' : '') + '>';
         for (var i = 0; i < n; i++) html += badgeIconHtml(px);
@@ -2657,18 +2657,21 @@
     updateGuessInvite();
   }
 
-  /* v2: the visible invite — a pill under the equation that says,
-   * in words a tired child can read at a glance, to tap the "?".
-   * It shows only at the start of a problem (before anything has
-   * moved or been guessed); afterwards it stays in place but
-   * invisible, so the page never shifts when it goes away. The pill
-   * is the invite a sighted child sees at a glance — a tap target
-   * under the equation, not a caption line. */
+  /* v2: the visible invite under the equation that says, in words
+   * a tired child can read at a glance, to tap the "?". It shows
+   * only at the start of a problem (before anything has moved or
+   * been guessed); afterwards it stays in place but invisible, so
+   * the page never shifts when it goes away. While shown it is
+   * part of the guess control: tapping the invite opens the
+   * keypad exactly like tapping the "?" (openKeypad's guards cover
+   * locked/animating/super). It stays aria-hidden with no tabindex
+   * — the "?" itself is the accessible control. */
   function updateGuessInvite() {
     if (!guessInvite) return;
     var show = !(powerTen && powerTen.active()) && profile.mentalAnswer && !!solution && !solved && !prediction && !predictionLocked &&
       stepIndex === 0 && clipsReady && !superHidden;
     guessInvite.classList.toggle('invite-hidden', !show);
+    guessInvite.classList.toggle('invite-active', show);
   }
 
   /* Place-value slots under the keypad digits (P1 scaffolding): each
@@ -3995,8 +3998,12 @@
       renderHistory();
     });
     // Answer prediction: the "?" opens the keypad (tap, Enter or
-    // Space); the keypad's own buttons type, confirm and dismiss.
+    // Space), and so does its invite line while shown; the keypad's
+    // own buttons type, confirm and dismiss.
     eqQ.addEventListener('click', openKeypad);
+    if (guessInvite) guessInvite.addEventListener('click', function () {
+      if (guessInvite.classList.contains('invite-active')) openKeypad();
+    });
     eqQ.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKeypad(); }
     });

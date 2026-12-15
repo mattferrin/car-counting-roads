@@ -113,7 +113,7 @@ function animationNames(decls) {
   // The choice row, badge and history rules are all present.
   assert(/\.choice-row\s*\{[^}]*display:\s*flex/.test(CSS), 'choice row is a flex row');
   assert(/\.choice-btn\s*\{[^}]*flex:\s*0 1 84px/.test(CSS), 'choice button is 84px');
-  assert(/\.choice-num\s*\{[^}]*font-size:\s*20px/.test(CSS), 'badge numeral is 20px');
+  assert(/\.choice-num\s*\{[^}]*font-size:\s*22px/.test(CSS), 'badge numeral is 22px');
   assert(/\.history-line\s*\{/.test(CSS), 'history lines are styled');
   assert(CSS.includes('body[data-audio="loading"] .choice-row'), 'loading gate hides the choice row');
   assert(CSS.includes('body.super-hidden .choice-row'), 'super mode hides the choice row');
@@ -764,7 +764,7 @@ function flyingAnims(t) {
     assert(!CSS.includes('choice-pulse'), 'the infinite scale pulse is gone');
     assert(CSS.includes('choice-glow'), 'the glow-only pulse replaces it');
     const num = /\.choice-num\s*\{[^}]*\}/.exec(CSS)[0];
-    assert(/font-size:\s*20px/.test(num), 'badge numeral is 20px');
+    assert(/font-size:\s*22px/.test(num), 'badge numeral is 22px');
     assert(!CSS.includes('.landmark-strip') && !CSS.includes('.landmark'),
       'addition-quest.css carries no landmark rules at all');
     for (const theme of ['cars', 'mermaids']) {

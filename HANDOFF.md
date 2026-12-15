@@ -1,5 +1,86 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Guess control + transfer-button hit-area polish (2026-12-14, TEST ONLY)
+
+Matt: the guess invite under the "?" felt like the whole thing
+should be clickable, and the bordered transfer-choice boxes should
+be buttons right out to their borders. Both quests symmetric. The
+invite is now part of the guess control while shown
+(`invite-active` toggled with the same show boolean; click opens
+the keypad through the existing guards, handler re-checks the
+class so a hidden invite is a no-op) — plain text with only a gold
+underline, no pill; active padding exactly offset by negative
+margins, block height unchanged. It stays `aria-hidden`, no
+tabindex — the "?" is the accessible control, now with a
+`:focus-visible` ring in counting-base and a `::before` hit
+extension (`inset:-6px -4px`) only while predictable. The
+invite's off-axis point-up icon is removed; the in-box finger
+does the job. Choice buttons: `::before` hit area `inset:-4px`
+closes the 8px row gap without overlap, glow halo shrunk (rest
+10px/2px, peak 16px/5px) so neighbouring halos separate,
+`.choice-num` is plain 22px text (nested chip background gone),
+badge icon cap 16→20px (k=1 and large-k badges verified to fit).
+Tests: quest-prediction invite-active + invite-tap-opens-keypad
+both quests + hidden no-op, interaction-grammar hit-area/glow
+contract (211 checks), little-treasures icon removal. Visual QA
+headless 390 + 820 both quests ready board: underline invite,
+invite tap opens keypad, halos separated, docW = viewport
+(`~/workspace/pattern-unified-quest-work/shots-guess-polish/`).
+Pointers unchanged; `/test/` only. Not committed by the
+implementing agent; working tree only.
+
+## All-games button unified (2026-12-14, TEST ONLY)
+
+Matt liked the compact bottom-right All-games pill and noticed it
+wasn't the form everywhere. Audit: same markup on all four game
+pages, four CSS forms — Addition Quest banner-hidden was a big
+fixed bottom-centre dock (180×116) overlaying the caption,
+banner-shown shrank to the corner pill; Subtraction Quest solving
+was an in-flow centred pill below the fold and banner-shown an
+accidental in-flow full-width bar; Addition Play had the big dock;
+Garage an in-flow compact pill. Fix is CSS-only, mostly deletions:
+the corner pill is now the `storybook.css` base (fixed, right 10px,
+bottom 12px + safe-area inset, row link min-height 44px, 22px icon,
+`--tap-shadow` kept), page bottom padding 154px → 76px + safe-area
+so scrolled-to-end content clears it. Deleted: the
+quest-celebration banner-state footer block, cancellation-quest's
+static footer override (and its 14px page-padding override, which
+would have defeated the reserved space), and both garage footer
+override blocks. `storybook.css` is now the only sheet that styles
+the footer; `interaction-grammar.test.cjs` contracts that (189
+checks). Stacking: footer z-40 stays under keypad z-90 and mode
+picker z-200; the down-cue keeps bottom-left, opposite corner.
+Visual QA headless 390×844, both quests banner shown + hidden,
+both Play pages: identical 136×54 pill at right 10 / bottom 12,
+no caption overlap, no full-width bar, docW 390 everywhere
+(`~/workspace/pattern-unified-quest-work/shots-all-games/`).
+
+Continue-placement audit conclusion: leave alone. The banner slot
+is consistent; the Power continuation sitting below is deliberate
+(lesson composition), and a fixed bottom continue would be a
+redesign, not a consistency fix. Pointers unchanged; `/test/` only.
+
+## Grown-ups config moved to the gate (2026-12-14, TEST ONLY)
+
+Matt's correction: the parent-only selection belongs on the first
+page (where Easy/Medium/Big are chosen), not on the game list where
+the kids are. The collapsed Grown-ups disclosure now sits in
+`index.html` inside `#gate`, below the level cards on the general
+route and below the splash on `/ayan/` + `/aliya/`; wiring extracted
+to `parent-settings.js` (profiles.js + parent-settings.js defer on
+the gate, before the holiday layer). `games.html` has no disclosure
+and `games.js` only reads the stored config to render cards (mixed
+Quest / single-op / Play hiding unchanged). Config semantics
+unchanged: same four checkboxes, env+profile localStorage key,
+defaults all-on, last-in-group uncheck reverts with the aria-live
+note, sessionStorage never touched. Gate behaviour: on the general
+route, using Grown-ups never forwards and a level tap still stores +
+forwards; on a kid splash, tapping Grown-ups cancels the ~1.5s
+auto-forward (click/toggle pause, click-to-forward ignores clicks
+inside the disclosure), a "Tap outside this box when you're done."
+hint shows only on kid routes, and tapping outside forwards.
+Pointers unchanged; `/test/` only.
+
 ## Reading-independent interaction grammar (2026-12-14, TEST ONLY)
 
 Increment 3 of the unified-quest handoff, built on Increments 1–2

@@ -50,9 +50,11 @@ body[data-theme="mermaids"] .road{stroke:#3b9eb0;stroke-width:31;stroke-opacity:
 .free-play .count-band.speaking,.free-play .ones-band.speaking{stroke:#ffc845;stroke-width:3}
 .free-play .parked-unit.speaking{filter:drop-shadow(0 0 4px #ffc845)}
 
-/* Grown-ups disclosure (games.html): collapsed by default so the
- * child sees only adventures; a parent can narrow the Quest mix
- * and Free Play cards. Quiet styling, big tap targets. */
+/* Grown-ups disclosure (index.html gate, below the level cards /
+ * kid splash): collapsed by default; a parent can narrow the Quest
+ * mix and Free Play cards on the first page, so the settings are
+ * not available on the game list where the kids are. Quiet
+ * styling, big tap targets. */
 .parent-settings{margin:26px 0 0;padding:14px 18px;border:1px solid #d8e2dc;border-radius:18px;background:#ffffffb8;color:#33565e}
 .parent-settings summary{cursor:pointer;font-weight:800;font-size:15px;color:#1e3f4d;display:flex;align-items:center;min-height:44px;padding:8px 14px;margin:-4px -6px 0;background:#f2f7fc;border:2px solid #d7e3ef;border-radius:999px;box-shadow:var(--tap-shadow)}.parent-settings summary:active{box-shadow:var(--tap-edge-pressed);filter:brightness(.97)}
 .parent-settings summary:focus-visible{outline:3px solid #1668d6;outline-offset:3px}
@@ -62,6 +64,8 @@ body[data-theme="mermaids"] .road{stroke:#3b9eb0;stroke-width:31;stroke-opacity:
 .parent-settings label{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:650;min-height:44px;cursor:pointer;padding:6px 12px;background:rgba(255,255,255,.65);border:1px solid #d8e2dc;border-radius:12px;box-shadow:var(--tap-shadow)}.parent-settings label:active{box-shadow:var(--tap-edge-pressed);filter:brightness(.97)}
 .parent-settings input[type="checkbox"]{width:22px;height:22px;accent-color:#1668d6}
 .parent-settings-note{min-height:1.2em;font-weight:700;color:#9a4a00}
+.parent-settings-done{font-weight:700;color:#1e3f4d}
+#gate .parent-settings{text-align:left}
 
 /* Reduced motion: the idle cue is a still gold ring appearing after
  * the same 8s delay, not an expanding animation. */

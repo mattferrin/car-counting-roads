@@ -109,14 +109,21 @@ body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 1
  * to tap until audio is ready (see startPreloadGate in the quest JS). */
 body[data-audio="loading"] .choice-row { display: none; }
 .choice-btn {
+  position: relative;
   flex: 0 1 84px; height: 96px; min-width: 0;
   background: #fff; border: 3px solid #f2b705; border-radius: 16px;
-  box-shadow: var(--tap-edge), 0 0 0 3px #fff, 0 0 16px 5px rgba(242, 183, 5, .8);
+  box-shadow: var(--tap-edge), 0 0 0 3px #fff, 0 0 10px 2px rgba(242, 183, 5, .8);
   cursor: pointer; padding: 4px 2px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   animation: choice-glow 2.4s ease-in-out infinite, tap-cue 1.2s ease-in-out 6s 2;
 }
 .choice-btn:active { transform: scale(.94); filter: brightness(.97); }
+/* The whole bordered box is the button, gap included: the hit area
+ * extends 4px past the border on every side, exactly closing the
+ * 8px row gap so neighbouring buttons meet without overlapping. */
+.choice-btn::before {
+  content: ''; position: absolute; inset: -4px; border-radius: 20px;
+}
 .choice-btn:disabled { opacity: .55; cursor: default; animation: none; box-shadow: var(--tap-edge-pressed); filter: saturate(.5); }
 /* The collision thump: the tapped button booms at the burst. */
 .choice-btn.boom { animation: choice-boom .5s ease; }
@@ -127,8 +134,8 @@ body[data-audio="loading"] .choice-row { display: none; }
  * they stay tappable and stable (the old scale pulse broke
  * Playwright actionability and made four buttons jitter at once). */
 @keyframes choice-glow {
-  0%, 100% { box-shadow: var(--tap-edge), 0 0 0 3px #fff, 0 0 16px 5px rgba(242, 183, 5, .8); }
-  50% { box-shadow: var(--tap-edge), 0 0 0 3px #fff, 0 0 24px 9px rgba(242, 183, 5, .95); }
+  0%, 100% { box-shadow: var(--tap-edge), 0 0 0 3px #fff, 0 0 10px 2px rgba(242, 183, 5, .8); }
+  50% { box-shadow: var(--tap-edge), 0 0 0 3px #fff, 0 0 16px 5px rgba(242, 183, 5, .95); }
 }
 @keyframes choice-boom { 0% { transform: scale(1); } 30% { transform: scale(1.22) rotate(-3deg); } 60% { transform: scale(1.1) rotate(2deg); } 100% { transform: scale(1); } }
 @media (max-width: 340px) {
@@ -443,6 +450,12 @@ main { text-align: center; }
  * further right (right: 0, 16px) so the thumb sits clear of the "?"
  * with a small gap — it hints toward the circle without touching
  * the dot, the hook, or the border. */
+/* The box plus a small margin is one target: the hit area extends
+ * past the border so a tap just outside the box still guesses.
+ * Only while predictable — a plain placeholder invites nothing. */
+.equation .q.predictable::before {
+  content: ''; position: absolute; inset: -6px -4px;
+}
 .equation .q.predictable::after {
   content: ''; position: absolute; right: 0; bottom: 1px;
   width: 18px; height: 18px; pointer-events: none;
@@ -508,12 +521,15 @@ main { text-align: center; }
   font-size: clamp(38px, 11vw, 56px); font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 0 #fff, 0 6px 18px rgba(0,0,0,.25);
 }
-/* v2/v4 — the visible guess invite: plain instruction text under the
- * equation, NOT a button. v4: the bright yellow pill (background,
- * border, shadow) made it look tappable although it never was — a
- * false affordance next to the "?", the one real guess control. Now
- * it is small, calm, dark text with no background, border, shadow
- * or radius, so only the "?" reads as tappable.
+/* v2/v4 — the visible guess invite under the equation. v4 removed
+ * the bright yellow pill: it looked tappable although it never was.
+ * Now the invite IS part of the guess control — while shown
+ * (.invite-active) tapping it opens the keypad, same as tapping
+ * the "?" — but it stays plain text with only a gold underline, no
+ * pill, background, border or radius, so the "?" box and its
+ * invite read as one control, not two buttons. The active padding
+ * is exactly offset by negative margins, so the block height (and
+ * everything below it) never shifts between states.
  * .invite-hidden keeps its space (visibility, not display), so the
  * page never shifts when the invite goes away after the first
  * move or guess. */
@@ -522,6 +538,11 @@ main { text-align: center; }
   font-size: 14px; font-weight: 700; color: var(--soft-ink);
   background: none; border: none; border-radius: 0; box-shadow: none;
   cursor: default; pointer-events: none;
+}
+.guess-invite.invite-active {
+  pointer-events: auto; cursor: pointer;
+  padding: 5px 12px; margin: -3px auto -1px;
+  box-shadow: inset 0 -2px 0 rgba(242, 183, 5, .45);
 }
 .guess-invite.invite-hidden { visibility: hidden; }
 /* v2 — the instant cheer: a fixed pop over the game, never in the
@@ -707,8 +728,8 @@ body.super-hidden .guess-invite { visibility: hidden; }
  * star hides too, so a guessed-here star can never leak a guess. */
 .choice-badge { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .choice-num {
-  font-size: 20px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums;
-  color: #7a5200; background: #fff7d6; border: 1.5px solid transparent; border-radius: 8px; padding: 0 8px;
+  font-size: 22px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums;
+  color: #7a5200; background: transparent; border: 1.5px solid transparent; border-radius: 8px; padding: 0 8px;
   box-shadow: none;
 }
 .badge-row { display: flex; gap: 3px; justify-content: center; align-items: center; }
