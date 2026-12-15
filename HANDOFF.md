@@ -1043,3 +1043,5 @@ completed resume; no overflow). Not verified: Tesla/iOS/physical
 devices, literal listening, child comprehension — Ayan playtesting
 is the gate. Deployed to /test/ only; production/Ayan/Aliya
 pointers unchanged.
+
+<!-- deploy retry: Pages step failed after tests passed -->
