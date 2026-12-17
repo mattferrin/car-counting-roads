@@ -174,4 +174,22 @@ for (let i = 4; i <= 8; i++) assert.deepEqual(L.plan(s, i).left.slice(40, 43).ma
   assert(w1.left.every(o => o.id < 150), 'the top hundred and the five tens above it survive a bottom-hundred cancel');
   assert(w1.left.filter(o => o.group === 'ten').length === 150, 'the surviving groups are still fifteen ten-rows');
 }
+// Beat order: denomination chunks are intact groups even in a
+// mixed/borrow move, where display order slices across rows.
+{
+  const sol = { a: 44, b: 37, moves: [35],
+    states: [{ left: 44, right: 37 }, { left: 9, right: 2 }] };
+  const beat = L.removingBeatIds(sol, 0);
+  assert.deepEqual(beat.left.slice(0, 10), [30,31,32,33,34,35,36,37,38,39]);
+  assert.deepEqual(beat.left.slice(10, 20), [20,21,22,23,24,25,26,27,28,29]);
+  assert.deepEqual(beat.left.slice(20, 30), [10,11,12,13,14,15,16,17,18,19]);
+  assert.deepEqual(beat.left.slice(30), [40,41,42,43,9],
+    'ones: tail segment, then the opened ten segment');
+  assert.deepEqual([...beat.left].sort((x,y)=>x-y),
+    [...L.removingIds(sol, 0).left].sort((x,y)=>x-y), 'same set as display order');
+  assert.deepEqual(beat.right.slice(30), [32,33,34,35,36]);
+  const borrow = { a: 43, b: 28, moves: [15],
+    states: [{ left: 43, right: 28 }, { left: 28, right: 13 }] };
+  assert.deepEqual(L.removingBeatIds(borrow, 0).left.slice(10), [40,41,42,28,29]);
+}
 console.log(`Layout: ${states} states verified; counts, identity, bottom-cancel stability, alignment, regrouping and 999 edge cases passed.`);

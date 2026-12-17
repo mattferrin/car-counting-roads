@@ -80,11 +80,13 @@ function boot(a, b, theme) {
    const filename = new URL(script.src).pathname.split('/').pop();
    if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
   }
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
   return { w, pending, watchdogs, close: () => dom.window.close() };
 }
 async function settle(t, errors = false) {
-  for (let i = 0; i < 40 && !['ready','complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 200 && !['ready','complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush(); const u = t.pending.shift(); if (u) (errors ? u.onerror : u.onend)();
+    await new Promise(r => setTimeout(r, 10));
   }
   await flush();
   assert(['ready','complete'].includes(t.w.document.body.dataset.phase));

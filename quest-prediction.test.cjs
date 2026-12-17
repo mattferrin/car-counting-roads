@@ -82,7 +82,7 @@ function boot(game, theme, a, b) {
     ...(game === 'cancellation' ? ['cancellation-board.js'] : []),
     'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
     'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js',
-    'quest-celebration.js', game + '-quest.js']) w.eval(read(f));
+    'quest-celebration.js', 'counting-plan.js', 'counting-presentation.js', game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, close: () => w.close() };
 }
 
@@ -390,7 +390,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     const aqSrc = read('addition-quest.js');
     assert(aqSrc.includes('auto: { signal: 0, telegraph: 140, direct: 440, directTen: 440, directHundred: 440, regroupHold: 140, settle: 140, rollStepMin: 16 }'), 'addition auto flights are 440ms');
     assert(aqSrc.includes('normal: { signal: 260, telegraph: 300, direct: 600, directTen: 700, directHundred: 900, regroupHold: 240, settle: 300, rollStepMin: 50 }'), 'addition manual flights are slower than auto');
-    assert(read('addition-quest.js').includes('if (silentAuto)'), 'addition auto-play has the voice-free guard');
+    assert(read('addition-quest.js').includes('silentAuto || document.hidden'), 'addition auto-play has the voice-free guard');
     assert(read('addition-quest.js').includes('setTimeout(hideGuessCheer, isSuper ? 2400 : 1800)'), 'cheer steps aside by itself so the moves stay visible');
     checks++;
     t.close();
@@ -413,7 +413,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     const cqSrc = read('cancellation-quest.js');
     assert(cqSrc.includes('auto: { signal: 0, telegraph: 140, flight: 460, pairHold: 140, settle: 140 }'), 'subtraction auto flights are 460ms');
     assert(cqSrc.includes('normal: { signal: 280, telegraph: 300, flight: 610, pairHold: 250, settle: 300 }'), 'subtraction manual flights are slower than auto');
-    assert(read('cancellation-quest.js').includes('if (silentAuto)'), 'subtraction auto-play has the voice-free guard');
+    assert(read('cancellation-quest.js').includes('silentAuto || document.hidden'), 'subtraction auto-play has the voice-free guard');
     assert(read('cancellation-quest.js').includes('setTimeout(hideGuessCheer, isSuper ? 2400 : 1800)'), 'subtraction cheer steps aside by itself too');
     // A fresh problem, played by hand, still counts out loud.
     d.querySelector('#new-mystery').click();

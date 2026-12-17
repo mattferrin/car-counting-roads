@@ -52,6 +52,7 @@ function boot(a, b, reduced, strategic) {
     if (filename === 'strategic-moves.js' && !strategic) continue;
     w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8'));
   }
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 
@@ -70,8 +71,9 @@ function resolveAnims(t, pred) {
   }
 }
 async function settle(t) {
-  for (let i = 0; i < 60 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 200 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush(); drainSpeech(t); resolveAnims(t);
+    await sleep(10);
   }
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
@@ -120,16 +122,24 @@ async function playOneMove(t, a, b, moveIndex) {
   const wraps = flying(t);
   assert.equal(wraps.length, 2);
   const nodesBySide = {};
+  const beatExpected = JSON.parse(JSON.stringify(t.w.CancellationLayout.removingBeatIds(sol, moveIndex)));
   for (const [i, side] of ['left', 'right'].entries()) {
     const nodes = [...wraps[i].querySelectorAll('.obj')];
     nodesBySide[side] = nodes;
-    assert.deepEqual(nodes.map(n => Number(n.dataset.id)), expected[side]);
+    // Flown in denomination-beat order; the set is removingIds'.
+    assert.deepEqual(nodes.map(n => Number(n.dataset.id)), beatExpected[side]);
+    assert.deepEqual([...beatExpected[side]].sort((x, y) => x - y),
+      [...expected[side]].sort((x, y) => x - y));
+  }
+  // Flights start on their counting beat, after the starting counts.
+  for (let i = 0; i < 200 && flightAnims(t).length < 2; i++) {
+    drainSpeech(t); await sleep(10); await flush();
   }
   const flights = flightAnims(t);
   assert.equal(flights.length, 2);
   for (const flight of flights) {
-    assert.equal(flight.options.duration, 610);
-    assert.equal(flight.options.delay, 300);
+    assert.equal(flight.options.duration, amount === 100 ? 700 : amount === 10 ? 540 : 460);
+    assert.equal(flight.options.delay, 0);
     assert.match(flight.keyframes.at(-1).transform, /^translate\([^)]*\)$/);
   }
   // Nothing is cancelled yet mid-flight: survivors + flyers still add up.
@@ -137,13 +147,15 @@ async function playOneMove(t, a, b, moveIndex) {
   // Let both flights land together: the paired hold keeps both groups
   // visible as two distinct groups before anything is removed.
   const burstsBefore = d.querySelectorAll('.burst').length;
-  resolveAnims(t, r => r.options.duration === 610);
-  await flush();
+  resolveAnims(t, r => r.options.duration === (amount === 100 ? 700 : amount === 10 ? 540 : 460));
+  for (let i = 0; i < 200 && !d.querySelector('.cq-bonds:not(.cq-bonds--settled)'); i++) {
+    drainSpeech(t); await sleep(10); await flush();
+  }
   assert.equal(flying(t).length, 2, 'wrappers hold at the meeting point after landing');
   const holds = flightAnims(t);
   assert.equal(holds.length, 2, 'one paired-hold animation per group');
-  assert.equal(holds[0].options.duration, t.w.CancellationQuestAnimation.pairHoldFor(amount, false),
-    'paired hold scales with the rows to read');
+  assert.equal(holds[0].options.duration, 250,
+    'final beat holds the landed pair briefly');
   assert.equal(holds[0].keyframes[0].transform, holds[0].keyframes[1].transform,
     'hold keeps the end position, it does not move the groups again');
   const heldBonds = d.querySelector('.cq-bonds:not(.cq-bonds--settled)');

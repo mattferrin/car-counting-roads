@@ -29,6 +29,7 @@ function boot(a,b,mode='speech',rangeName='easy') {
  const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'addition-quest.html'),'utf8'),{url:'https://example.org/test/addition-quest.html?theme=cars',runScripts:'outside-only'});
  const w=dom.window, pending=[],watchdogs=[];
  Object.defineProperty(w.document,'readyState',{value:'complete'});
+ Object.defineProperty(w.document,'hidden',{value:false});
  w.matchMedia=()=>({matches:true});
  w.HTMLElement.prototype.animate=function(){return {finished:Promise.resolve()}};
  const timer=w.setTimeout.bind(w);
@@ -40,7 +41,10 @@ function boot(a,b,mode='speech',rangeName='easy') {
  w.__questProfile='default';
  seedQuest(w,{path:'/test/',quest:'addition',range:RANGES[rangeName],
   active:{operation:'addition',a,b,mode:null}});
- for(const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
+ for(const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-presentation.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
+ // Counting sequence logic runs at full fidelity; its visual floors
+ // are zeroed so settle() is not a real-time wait per beat.
+ for(const mode of Object.values(w.CountingPresentation.TIMING)){mode.initialMs=0;mode.beatFloorMs=0;}
  return {w,pending,watchdogs,close:()=>dom.window.close()};
 }
 async function settleBanner(t){
@@ -54,8 +58,9 @@ async function settleBanner(t){
  }
 }
 async function settle(t, errors=false){
- for(let i=0;i<40 && !['ready','complete'].includes(t.w.document.body.dataset.phase);i++) {
+ for(let i=0;i<200 && !['ready','complete'].includes(t.w.document.body.dataset.phase);i++) {
    await flush(); const u=t.pending.shift(); if(u)(errors?u.onerror:u.onend)();
+   await new Promise(r=>setTimeout(r,10));
  }
  await flush(); assert(['ready','complete'].includes(t.w.document.body.dataset.phase));
 }
@@ -113,21 +118,16 @@ const E=require('./addition-engine');
    assert(btn.disabled);assert(d.querySelector('.theme-pill').disabled);
    assert(d.querySelector('.choice-btn').disabled, 'choice buttons locked while a move is in flight');
    assert.equal(d.querySelectorAll('.obj.speaking').length,played.moves[i]);
-   // No pre-move amount announcement: nothing is spoken at the moment of
-   // the tap — the first spoken fragment comes only after the flight,
-   // and it is the new count itself.
+   // Synchronized counting: the first spoken word establishes the
+   // starting count (or continues the sequence) as movement begins.
    assert.equal(t.pending.length,0);
    assert(!d.querySelector('#new-mystery').classList.contains('show'));
-   await flush();
+   for(let w=0;w<100 && !t.pending.length;w++){await flush();await new Promise(r=>setTimeout(r,10));}
    assert(t.pending.length>0);
-   const WORDS=['zero','one','two','three','four','five','six','seven','eight','nine'];
-   const st1=played.states[i+1], pv=E.placeValue(st1.left);
-   const expectedLeft = i===played.moves.length-1 ? 'The answer is'
-     : played.moves[i]===10 || Math.floor(played.states[i].left/10)!==Math.floor(st1.left/10)
-     ? WORDS[pv.tens]+(pv.tens===1?' ten':' tens')
-     : WORDS[pv.ones]+(pv.ones===1?' one':' ones');
+   // First words: establish ones 7, continue ones to 9 (no repeat
+   // of 8), establish tens 5, establish ones 0. No answer narration.
+   const expectedLeft = ['seven','nine','five','zero'][i];
    assert.equal(t.pending[0].text,expectedLeft);
-   if(i===0) assert.equal(t.pending[0].text,'eight ones');
    await settle(t);
    assert.equal(+d.querySelector('#left-num').textContent,played.states[i+1].left);
    assert.equal(+d.querySelector('#right-num').textContent,played.states[i+1].right);
@@ -242,14 +242,21 @@ const E=require('./addition-engine');
   await settle(t);
   const sol=E.solve(a,b);
   d.querySelector('.choice-btn').click(); await flush();
-  // The regrouping move names the destination's full new value (first
-  // for 69+4 where the destination is left, second for 4+69 — the second
-  // phrase only queues once the first finishes, so drive it).
-  assert(d.querySelector('#captions').textContent.includes('seven tens'));
-  const seen=[...t.pending.map(u=>u.text)];
-  if(t.pending[0]){ t.pending.shift().onend(); await flush(); }
-  seen.push(...t.pending.map(u=>u.text));
-  assert(seen.includes('seven tens'), 'regroup names seven tens, heard: '+seen.join(', '));
+  // The regrouping move counts ones through ten: 9,4 -> 10,3 (or
+  // mirrored), and the caption names the composed ten.
+  assert(!d.querySelector('#captions').textContent.includes('became'),
+    'boundary note is not revealed before the beat');
+  const seen=[];
+  for(let w=0;w<100 && seen.length<4;w++){
+    await flush();
+    const u=t.pending.shift();
+    if(u){seen.push(u.text);u.onend();}
+    await new Promise(r=>setTimeout(r,10));
+  }
+  assert.deepEqual(seen, a===69 ? ['nine','four','ten','three'] : ['four','nine','three','ten'],
+    'regroup counts through ten, heard: '+seen.join(', '));
+  assert(d.querySelector('#captions').textContent.includes('10 ones became 1 ten'),
+    'boundary note captioned at the final beat');
   await settle(t);
   for(let i=1;i<sol.moves.length;i++){d.querySelector('.choice-btn').click();await settle(t);}
   assert.equal(d.querySelector('#eq-q').textContent,'73');

@@ -8,7 +8,7 @@
  * before the deferred game scripts execute, and queues the clip
  * fetches. It releases them only once the quest script itself has
  * downloaded (or at DOMContentLoaded): on a slow connection the
- * 696 KB of clips must never compete with the code that makes the
+ * 81 KB of counting clips must never compete with the code that makes the
  * game usable — measured locally, ungated early fetching delayed
  * quest startup by seconds at 400 kbps. Released at that point, the
  * bytes still arrive while the quest initializes and decodes, in
@@ -16,9 +16,9 @@
  * path; the boot gate, narration and fallback semantics are unchanged.
  *
  * Fetch order is by likely first use, interleaving the two voices:
- * tens and ones fragments (the first move speaks one changing place
- * from each side), the answer phrase, zero, then hundreds. A bounded
- * queue and low fetch priority keep the 63 small requests from
+ * the standalone counting words zero..ten (the first move counts
+ * with them, alternating voices). A bounded
+ * queue and low fetch priority keep the 22 small requests from
  * competing with anything more important that is still loading.
  * Promises never reject: a missing clip is reported as missing, a
  * transient failure as an error the quest may retry directly.
@@ -30,18 +30,9 @@
 (function (root) {
   'use strict';
 
-  var FRAGS = [];
-  var places = ['tens', 'ones'];
-  for (var p = 0; p < places.length; p++) {
-    for (var n = 0; n <= 9; n++) FRAGS.push(places[p] + '-' + n);
-  }
   var ORDER = [];
-  FRAGS.forEach(function (frag) {
-    ORDER.push(['boy', frag], ['girl', frag]);
-  });
-  ORDER.push(['girl', 'answer'], ['boy', 'zero'], ['girl', 'zero']);
-  for (var h = 0; h <= 9; h++) {
-    ORDER.push(['boy', 'hundreds-' + h], ['girl', 'hundreds-' + h]);
+  for (var n = 0; n <= 10; n++) {
+    ORDER.push(['boy', 'count-' + n], ['girl', 'count-' + n]);
   }
 
   var MAX_IN_FLIGHT = 12;

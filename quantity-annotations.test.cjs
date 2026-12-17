@@ -256,10 +256,13 @@ function assertHorizontalGrammar(stage) {
         assert.deepEqual(stage.counts, [sum, 2]);
         assert.deepEqual(wholeIds.filter(id => stage.ids.includes(id)), wholeIds);
       }
-      assert.deepEqual(game.flightStarts.map(flight => flight.annotation), [true, true]);
+      // Two one-beats, each side flying its own object per beat,
+      // brackets present throughout.
+      assert.deepEqual(game.flightStarts.map(flight => flight.annotation),
+        [true, true, true, true]);
       assert(!game.d.querySelector('[data-bond-member]'));
-      assert.deepEqual(game.flightStarts[0].ids, wholeIds.slice(-2));
-      assert.deepEqual(game.flightStarts[1].ids, [0, 1]);
+      assert.deepEqual(game.flightStarts.map(f => f.ids),
+        [[wholeIds.at(-2)], [0], [wholeIds.at(-1)], [1]]);
       assert.equal(game.d.querySelectorAll('#left-grid .obj').length, addend);
       assert.equal(game.d.querySelectorAll('#right-grid .obj').length, 0);
       await waitFor(() => !game.d.querySelector('#new-mystery').disabled);
@@ -360,7 +363,7 @@ function assertHorizontalGrammar(stage) {
         assert.equal(r.width, 29);
         assert.equal(r.height, 18);
       });
-      assert.equal(game.waits.length, 1);
+      assert.equal(game.waits.length, 0, 'counting has no mandatory reading hold');
       assert(game.flightStarts.every(f => f.annotation && f.reservation === complete.reservation));
       const transferred = complete.event.parts[1].ids;
       assert.deepEqual(game.flightStarts[0].ids, transferred);
@@ -386,7 +389,7 @@ function assertHorizontalGrammar(stage) {
   await press('addition', 90, 11, 10, 'mermaids', false, async game => {
     const reservation = game.d.querySelector('.quantity-annotation-sequence');
     assert(reservation?.querySelector('.quantity-annotations[data-state="complete"]'));
-    assert.equal(game.waits.length, 1, 'the one bond has a reading interval before narration can scroll');
+    assert.equal(game.waits.length, 0, 'bond retained without a mandatory reading hold');
     const next = game.d.querySelector('.choice-btn[data-choice-k="1"]');
     assert(!next.disabled);
     next.click();
@@ -455,7 +458,7 @@ function assertHorizontalGrammar(stage) {
       } else {
         assert.deepEqual(game.observations.map(s => s.state), ['whole', 'complete']);
         assert(game.d.querySelector('.quantity-annotations[data-state="complete"]'));
-        assert.equal(game.waits.length, reduced ? 0 : 1);
+        assert.equal(game.waits.length, 0, 'no reading hold in any motion mode');
       }
     });
   }
@@ -474,7 +477,7 @@ function assertHorizontalGrammar(stage) {
       await waitFor(() => game.d.body.dataset.phase === 'complete');
       assert.deepEqual(game.observations.slice(0, states.length).map(stage => stage.state), states);
       assert.equal(game.waits.length, 0, 'auto does not use the normal reading hold');
-      assert.equal(!!game.d.querySelector('.quantity-annotation-rail'), quest === 'cancellation');
+      assert.equal(!!game.d.querySelector('.quantity-annotation-rail'), true, 'brackets retained with count labels after auto');
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
@@ -817,6 +820,7 @@ function assertHorizontalGrammar(stage) {
       assert(!d.querySelector('[data-power-mark], .power-ten-slot:not(.need-slot)'));
       if (!reduced) {
         const flights = game.flightStarts.slice(before);
+        // Power demonstration flights stay whole-group (secrecy).
         assert.deepEqual(flights.map(f => f.ids.length), add ? [spec.distance, spec.remainder]
           : [spec.distance, spec.distance, spec.remainder, spec.remainder]);
         assert.deepEqual(flights[add ? 0 : 1].ids, selected);

@@ -26,12 +26,13 @@ function boot(a,b,mode='speech') {
    const filename = new URL(script.src).pathname.split('/').pop();
    if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
   }
+ for(const mode of Object.values(w.CountingPresentation.TIMING)){mode.initialMs=0;mode.beatFloorMs=0;}
  return {w,pending,watchdogs,close:()=>dom.window.close()};
 }
 async function settle(t, errors=false){
  // Real time per iteration: a decomposition beat waits ~350 ms inside
  // the move, and flush-only iterations would never span it.
- for(let i=0;i<60 && !['ready','complete'].includes(t.w.document.body.dataset.phase);i++) {
+ for(let i=0;i<200 && !['ready','complete'].includes(t.w.document.body.dataset.phase);i++) {
    await flush(); const u=t.pending.shift(); if(u)(errors?u.onerror:u.onend)(); await sleep(30);
  }
  await flush(); assert(['ready','complete'].includes(t.w.document.body.dataset.phase));
@@ -118,14 +119,17 @@ async function settle(t, errors=false){
   assert(d.querySelector('#new-mystery').classList.contains('show'));
   t.close(); checks++;
  }
- // Count highlights follow speech start/end, and controls stay locked throughout.
- // (No amount is announced before the move: the rows just light up and fly,
- // so the first spoken fragment after a tap is the new count itself.)
+ // Counting highlights follow each word: seven, three -> six, two,
+ // controls locked throughout.
  const t=boot(78,35),d=t.w.document;
  d.querySelector('.choice-btn').click(); await flush();
- assert.equal(t.pending[0].text,'six tens');assert(d.querySelector('#left-num .d-tens.speaking'));
+ assert.equal(t.pending[0].text,'seven');assert(d.querySelector('#left-num .d-tens.speaking'));
  t.pending.shift().onend();await flush();
- assert.equal(t.pending[0].text,'two tens');assert(d.querySelector('#right-num .d-tens.speaking'));assert(d.querySelector('.choice-btn').disabled);
+ assert.equal(t.pending[0].text,'three');assert(d.querySelector('#right-num .d-tens.speaking'));assert(d.querySelector('.choice-btn').disabled);
+ t.pending.shift().onend();await flush();
+ assert.equal(t.pending[0].text,'six');
+ t.pending.shift().onend();await flush();
+ assert.equal(t.pending[0].text,'two');
  await settle(t);assert.equal(d.querySelectorAll('.speaking').length,0);t.close();
  console.log(`UI: ${checks} move/recovery cases passed; duplicate taps, identity, speech highlights, locks, completion, banner placement and failures verified.`);
 })().catch(e=>{console.error(e);process.exitCode=1});

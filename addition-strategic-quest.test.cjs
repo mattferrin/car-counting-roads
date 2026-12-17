@@ -42,6 +42,7 @@ function boot(theme, a, b, rangeName, reduced) {
   });
   const w = dom.window, d = w.document, pending = [];
   Object.defineProperty(d, 'readyState', { value: 'complete' });
+  Object.defineProperty(d, 'hidden', { value: false });
   w.matchMedia = () => ({ matches: reduced !== false }); // reduced motion unless asked
   w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
   const style = d.createElement('style');
@@ -55,7 +56,8 @@ function boot(theme, a, b, rangeName, reduced) {
   w.__questProfile = 'default';
   seedQuest(w, {path:'/test/', quest:'addition', range:RANGES[rangeName || 'medium'],
     active:{operation:'addition', a, b, mode:null}});
-  for (const f of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','addition-quest.js']) w.eval(read(f));
+  for (const f of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-presentation.js','addition-quest.js']) w.eval(read(f));
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
   return { w, d, pending, close: () => w.close() };
 }
 
@@ -411,11 +413,14 @@ function groupRows(t, k) {
     clickChoice(t, 10); await drive(t);
     clickChoice(t, 20); await drive(t);
     clickChoice(t, 5);
-    // No drive() yet: wait until the final move lands and the
-    // celebration starts, without pumping speech — the phase stalls
-    // at 'celebrating' while the answer waits to be spoken.
-    for (let i = 0; i < 200 && t.d.body.dataset.phase !== 'celebrating'; i++) await sleep(20);
-    assert.equal(t.d.body.dataset.phase, 'celebrating', 'final move reaches celebrating');
+    // Pump the counting words until the final move lands and the
+    // celebration starts; toggle inside that window.
+    for (let i = 0; i < 400 && !['celebrating','complete'].includes(t.d.body.dataset.phase); i++) {
+      const u = t.pending.shift(); if (u) u.onend();
+      await sleep(20);
+    }
+    assert(['celebrating','complete'].includes(t.d.body.dataset.phase),
+      'final move reaches celebrating (no answer narration stalls it)');
     const toggle = d.querySelector('#history-toggle');
     toggle.click();
     assert(d.querySelector('#history').classList.contains('expanded'), 'toggle expands on the FIRST tap during the celebrate window');

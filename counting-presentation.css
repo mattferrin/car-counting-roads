@@ -1,0 +1,93 @@
+/* Synchronized counting labels: side-colored count pairs retained
+ * beside the participating objects until the next mathematical
+ * action. Left chips carry the left (blue) side colour, right
+ * chips the right (gold/pink) side colour, in both themes. */
+.counting-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+}
+.counting-chip {
+  position: absolute;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  min-width: 23px;
+  height: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 2px solid;
+  background: rgba(255, 255, 255, .94);
+  font: 800 13px/1.25 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  opacity: .88;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.counting-chip.count-left { border-color: var(--left, #1668d6); color: var(--left, #1668d6); }
+.counting-chip.count-right { border-color: var(--right, #c98a04); color: var(--right, #c98a04); }
+body[data-theme="mermaids"] .counting-chip { background: rgba(240, 251, 252, .95); }
+.counting-chip .counting-chip-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  opacity: .85;
+}
+.counting-chip.count-current {
+  opacity: 1;
+  font-size: 15px;
+  height: 25px;
+  z-index: 2;
+  box-shadow: 0 2px 10px rgba(20, 40, 70, .28);
+  animation: counting-chip-pop .28s ease;
+}
+@keyframes counting-chip-pop {
+  0% { transform: scale(.7); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+/* Zero is completion: gold, ringed, and unmistakable muted. */
+.counting-chip.count-zero {
+  background: #ffd94d;
+  border-color: #b8860b;
+  color: #5c4300;
+  opacity: 1;
+}
+.counting-chip.count-zero::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  border: 3px solid rgba(255, 190, 40, .85);
+  animation: counting-zero-ring .9s ease-out 2;
+  pointer-events: none;
+}
+@keyframes counting-zero-ring {
+  0% { transform: scale(.75); opacity: 1; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+.counting-labels[data-complete="true"] .counting-chip { opacity: .92; }
+.counting-labels[data-complete="true"] .counting-chip.count-zero { opacity: 1; }
+
+/* Anticipation: both starting quantities emphasized, with the
+ * direction each will change. */
+.bignum.count-anticipate {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+  border-radius: 8px;
+}
+.bignum[data-count-direction]::after {
+  font-size: .45em;
+  vertical-align: super;
+  margin-left: 2px;
+}
+.bignum[data-count-direction="up"]::after { content: "▲"; }
+.bignum[data-count-direction="down"]::after { content: "▼"; }
+
+@media (prefers-reduced-motion: reduce) {
+  .counting-chip { transition: none; }
+  .counting-chip.count-current { animation: none; }
+  .counting-chip.count-zero::after { animation: none; opacity: .7; }
+}
+body.super-hidden .counting-labels { display: none; }

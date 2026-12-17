@@ -132,10 +132,20 @@
   var celebration = null; // shared QuestCelebration controller
   var superCheerTimers = [];
   var moveToken = 0;        // guards delayed move visuals (signal/ring cleanup) against a stale move — CQ's flightToken (AQ precedent)
+  // Synchronized counting: retained label view, previous move's
+  // continuation, lifecycle token (see Addition Quest).
+  var countingView = null;
+  var lastCounting = null;
+  var countingToken = 0;
+  function clearCounting() {
+    countingToken++;
+    if (countingView) {
+      countingView.clearDirections(leftNum, rightNum);
+      countingView.remove(); countingView = null;
+    }
+  }
   var reserveHistory, displayedAnnotation;
   var audioCtx = null;
-  var leftZeroTensSaid = false, rightZeroTensSaid = false;
-  var prevLeftTens = null, prevRightTens = null;
 
   var eqA, eqB, eqQ, leftNum, rightNum, leftCap, rightCap, leftGrid, rightGrid,
       leftSide, rightSide, captionBar, nextChip, newMysteryBtn, cheerEl, celebrateBanner,
@@ -160,6 +170,8 @@
   var clipSources = [];   // live buffer sources, so stopSpeech can cut them
   var audioProven = false;   // true once audio has really played this session
   var audioDegraded = false; // true when a fragment never started / watchdog fired
+  var sequenceClipFailed = false;
+  var audioNeverStarted = false; // start/watchdog failure: do not re-stall every move // a clip load failed/hung this sequence: speech fallback without repeated load waits
   var clipsReady = false;    // true once the load-time clip preload has settled (or there is nothing to load)
   var unlockPromise = null;  // in-flight (or cached) gesture unlock
   var unlockRefused = false; // the last unlock was refused: retry on the next tap, not per fragment
@@ -220,7 +232,7 @@
   function resetUnlock() { unlockRefused = false; unlockPromise = null; }
 
   /* Warm the clips, but only once the context is actually running:
-   * sweeping 63 fetches on a suspended or refused context just
+   * sweeping 22 fetches on a suspended or refused context just
    * re-fires them on every fragment when they fail. The unlock's
    * own success calls this; a tap with a running context calls it
    * too, so a transient failure retries on the next tap. */
@@ -250,7 +262,7 @@
   }
   function markProven() {
     if (audioProven && !audioDegraded) return;
-    audioProven = true; audioDegraded = false;
+    audioProven = true; audioDegraded = false; audioNeverStarted = false;
     updateSoundToggle();
     paintStatus();
   }
@@ -272,11 +284,12 @@
     if (powerTen && powerTen.active()) { status.textContent = ''; return; }
     status.textContent = !clipsReady && soundOn ? 'Getting the voices ready…' :
       phase === 'narrating' ? (audioProven ? 'Listen to the count…' : 'Counting out loud — if you can\'t hear it, check the device volume.') :
-      phase === 'moving' ? 'Watch them move together…' : phase === 'celebrating' ? 'You found the answer!' : '';
+      phase === 'moving' ? 'Count with them…' : phase === 'celebrating' ? 'You found the answer!' : '';
   }
 
   function stopSpeech() {
     speechToken++;
+    cancelSpokenLine();
     if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
     clipSources.forEach(function (s) { try { s.stop(); } catch (e) {} });
     clipSources = [];
@@ -284,62 +297,18 @@
     clearEmphasis();
   }
 
-  /* Fragment names for a count, mirroring E.describeCount exactly. */
-  function fragmentsFor(n, sayZeroTens) {
-    var pv = E.placeValue(n);
-    var frags = [];
-    if (pv.hundreds > 0) frags.push('hundreds-' + pv.hundreds);
-    if (pv.tens > 0) frags.push('tens-' + pv.tens);
-    else if (pv.ones > 0 && sayZeroTens && pv.hundreds === 0) frags.push('tens-0');
-    if (pv.tens > 0) { if (pv.ones > 0) frags.push('ones-' + pv.ones); }
-    else if (pv.ones > 0) frags.push('ones-' + pv.ones);
-    if (frags.length === 0) frags.push('zero');
-    return frags;
-  }
-
-  /* The word each clip says, so the fallback speech and the captions can
-   * be built from the same fragments the clips play. */
+  /* The word each counting clip says, so fallback speech uses the
+   * same standalone count words (zero..ten) the clips play. The
+   * denomination is shown on the initial label and in the caption,
+   * never spoken between counts. */
   var FRAG_WORDS = {
-    'zero': 'zero',
-    'tens-0': 'zero tens', 'tens-1': 'one ten', 'tens-2': 'two tens', 'tens-3': 'three tens',
-    'tens-4': 'four tens', 'tens-5': 'five tens', 'tens-6': 'six tens', 'tens-7': 'seven tens',
-    'tens-8': 'eight tens', 'tens-9': 'nine tens',
-    'ones-0': 'zero ones', 'ones-1': 'one one', 'ones-2': 'two ones', 'ones-3': 'three ones',
-    'ones-4': 'four ones', 'ones-5': 'five ones', 'ones-6': 'six ones', 'ones-7': 'seven ones',
-    'ones-8': 'eight ones', 'ones-9': 'nine ones',
-    'hundreds-0': 'zero hundreds', 'hundreds-1': 'one hundred', 'hundreds-2': 'two hundreds',
-    'hundreds-3': 'three hundreds', 'hundreds-4': 'four hundreds', 'hundreds-5': 'five hundreds',
-    'hundreds-6': 'six hundreds', 'hundreds-7': 'seven hundreds', 'hundreds-8': 'eight hundreds',
-    'hundreds-9': 'nine hundreds',
-    'answer': 'The answer is'
+    'count-0': 'zero', 'count-1': 'one', 'count-2': 'two', 'count-3': 'three',
+    'count-4': 'four', 'count-5': 'five', 'count-6': 'six', 'count-7': 'seven',
+    'count-8': 'eight', 'count-9': 'nine', 'count-10': 'ten'
   };
-  function fragsText(frags) { return frags.map(function (f) { return FRAG_WORDS[f]; }).join(', '); }
 
-  /* Only the place that just changed — the changing place is what the
-   * children should be counting, not the places that stayed the same.
-   * A tens move speaks only the tens, a ones move only the ones, a
-   * hundred move only the hundreds; when a place runs out it is named
-   * once ("zero tens" / "zero ones" / "zero hundreds"). The full count
-   * is still always visible in the panels, and the answer is spoken
-   * in full. */
-  function changingFragments(n, amount) {
-    var pv = E.placeValue(n);
-    if (amount === 100) {
-      if (pv.hundreds > 0) return ['hundreds-' + pv.hundreds];
-      return ['hundreds-0'];
-    }
-    if (amount === 10) {
-      if (pv.tens > 0) return ['tens-' + pv.tens];
-      return ['tens-0'];
-    }
-    if (pv.ones > 0) return ['ones-' + pv.ones];
-    return ['ones-0'];
-  }
-
-  var CLIP_FRAGS = ['tens-0', 'tens-1', 'tens-2', 'tens-3', 'tens-4', 'tens-5', 'tens-6', 'tens-7', 'tens-8', 'tens-9',
-    'ones-0', 'ones-1', 'ones-2', 'ones-3', 'ones-4', 'ones-5', 'ones-6', 'ones-7', 'ones-8', 'ones-9',
-    'hundreds-0', 'hundreds-1', 'hundreds-2', 'hundreds-3', 'hundreds-4', 'hundreds-5', 'hundreds-6', 'hundreds-7', 'hundreds-8', 'hundreds-9',
-    'zero'];
+  var CLIP_FRAGS = ['count-0', 'count-1', 'count-2', 'count-3', 'count-4', 'count-5',
+    'count-6', 'count-7', 'count-8', 'count-9', 'count-10'];
 
   /* Fetch + decode every clip in the background; playback uses whatever
    * is ready and falls back to device speech for the rest. Runs at page
@@ -367,7 +336,6 @@
       ['boy', 'girl'].forEach(function (kind) {
         CLIP_FRAGS.forEach(function (f) { jobs.push(loadClip(ctx, kind, f)); });
       });
-      jobs.push(loadClip(ctx, 'girl', 'answer'));
     }
     return jobs;
   }
@@ -485,62 +453,19 @@
     for (var i = 0; i < 7; i++) wave.appendChild(document.createElement('i'));
     numEl.appendChild(wave);
   }
-  /* Which objects a fragment names: N hundreds are the first N*100
-   * objects; N tens are the N rows of ten AFTER any complete
-   * hundreds — a hundred already holds ten tens of its own, so the
-   * "additional tens" start past it; N ones are the last N single
-   * objects. A "zero tens" names no objects. Kept as DOM-order
-   * slicing on purpose (checked Dec 2026 against the bottom-cancel
-   * layout): DOM order is id order is display order, so the slices
-   * name by VALUE, while the rowbands name physical grouping — and
-   * the two diverge exactly once, after a ten breaks: "three tens"
-   * for 31 lights the first 30 ids, two intact tens plus the broken
-   * ten's ten ones (a row of ten), which is value-coherent with the
-   * spoken place value even though that row's band now reads as
-   * ones. The highlight answers "how much is three tens", the band
-   * answers "is this row still one ten" — different questions. */
-  function objectsForFrag(grid, frag) {
-    var m = frag.match(/^(hundreds|tens|ones)-(\d)$/);
-    if (!m) return [];
-    var n = Number(m[2]);
-    if (n === 0) return [];
-    var nodes = $all('.obj', grid);
-    if (m[1] === 'ones') return nodes.slice(-n);
-    if (m[1] === 'hundreds') return nodes.slice(0, n * 100);
-    var hundreds = Math.floor(nodes.length / 100);
-    return nodes.slice(hundreds * 100, hundreds * 100 + n * 10);
-  }
-
+  /* One counting word's emphasis: the side's denomination digit,
+   * its waveform, and the beat's actual objects, in the side
+   * colour. */
   function emphasize(p, frag) {
     clearEmphasis();
-    var side = p.answer ? 'left' : p.kind === 'boy' ? 'left' : 'right';
-    var grid = side === 'left' ? leftGrid : rightGrid;
-    if (frag === 'answer') {
-      // The whole answer first: the full number, and every object left in
-      // the pool — then its tens, then its ones, in that order.
-      eqQ.classList.add('speaking');
-      eqQ.classList.add('speak-' + side);
-      attachWave(eqQ, side);
-      $all('.obj', grid).forEach(function (n) { n.classList.add('speaking'); });
-      var answerLine = $('.left-voice', captionBar);
-      if (answerLine) answerLine.classList.add('speaking');
-      return;
-    }
-    var num = p.answer ? eqQ : p.kind === 'boy' ? leftNum : rightNum;
-    var cls = frag.indexOf('hundreds') === 0 ? '.d-hun' : frag.indexOf('tens') === 0 ? '.d-tens' : '.d-ones';
-    var cap = p.kind === 'boy' ? leftCap : rightCap;
-    var digit = $(cls, num) || (frag === 'tens-0' ? $('.t', cap) : null) || num;
+    var side = p.countSide;
+    var num = side === 'left' ? leftNum : rightNum;
+    var cls = p.denomination === 100 ? '.d-hun' : p.denomination === 10 ? '.d-tens' : '.d-ones';
+    var digit = $(cls, num) || num;
     digit.classList.add('speaking');
     digit.classList.add('speak-' + side);
-    // The waveform underlines the speaking digit itself; when the
-    // speaking place has no digit on screen (zero tens), it underlines
-    // the whole number instead. The side class puts the glow/outline
-    // and the waveform in that side's own colour.
     attachWave(num.contains(digit) ? digit : num, side);
-    var line = $((p.kind === 'girl' && !p.answer) ? '.right-voice' : '.left-voice', captionBar);
-    if (line) line.classList.add('speaking');
-    // And the actual objects this place names, in that side's pool.
-    objectsForFrag(grid, frag).forEach(function (n) { n.classList.add('speaking'); });
+    (p.objects || []).forEach(function (n) { n.classList.add('speaking'); });
   }
 
   // Each short recorded fragment completes via onended. Synthesized
@@ -561,11 +486,13 @@
     return new Promise(function (resolve) {
       var finished = false, started = false, src = null, utterance = null;
       var watchdog = setTimeout(function () {
+        audioNeverStarted = true;
         markDegraded();
         finish(true);
       }, WATCHDOG_MS);
       var startTimer = setTimeout(function () {
         if (started || finished) return;
+        audioNeverStarted = true;
         markDegraded();
         finish(true);
       }, START_WAIT_MS);
@@ -605,17 +532,24 @@
       }
       (async function () {
         var ctx = null, buffer = null;
-        if (audioDegraded) {
-          // Degraded: use only a clip that is already buffered — never
-          // wait on a load or a resume, and never queue speech that may
-          // never start. The words are already on screen.
+        if (audioDegraded || sequenceClipFailed) {
+          // Degraded / clip load already failed this sequence: use
+          // only a buffered clip, never wait on another load. Speech
+          // fallback still runs when not degraded.
           ctx = audioCtx;
           if (ctx && ctx.state === 'running') buffer = clipBuffers[p.kind + ':' + frag] || null;
         } else {
           try {
             ctx = await unlockAudio();
-            if (ctx && ctx.state === 'running') buffer = await waitFor(loadClip(ctx, p.kind, frag), LOAD_WAIT_MS);
-          } catch (e) { buffer = null; }
+            if (ctx && ctx.state === 'running') {
+              buffer = await waitFor(loadClip(ctx, p.kind, frag), LOAD_WAIT_MS);
+              // Transient/hung load (not a cached HTTP miss): do not
+              // pay the load wait again for every remaining word.
+              if (!buffer && clipBuffers[p.kind + ':' + frag] === undefined) {
+                sequenceClipFailed = true;
+              }
+            }
+          } catch (e) { buffer = null; sequenceClipFailed = true; }
         }
         if (finished || !soundOn || token !== speechToken) { finish(false); return; }
         if (ctx && ctx.state === 'running' && buffer) {
@@ -647,28 +581,6 @@
     var girl = pick(/samantha|victoria|karen|moira|zira|susan|aria|jenny|google uk english female/i,
       all.filter(function (v) { return v !== boy; })[0] || boy);
     return { boy: boy, girl: girl };
-  }
-
-  /* Play phrases in order: [{kind, frags, text}]. Captions are set by
-   * the caller at the same time, so words and screen agree. */
-  async function playPhrases(list) {
-    if (silentAuto) {
-      // v2: auto-play after a correct guess is voice-free — no clips,
-      // no speech, no waiting on either. The count is still SEEN:
-      // the changing digits flash in their side's colour, then clear.
-      list.forEach(function (p) { p.frags.forEach(function (f) { emphasize(p, f); }); });
-      setTimeout(clearEmphasis, 220);
-      return;
-    }
-    audioDegraded = false; // each narration gets one honest attempt;
-    // a fragment that never starts degrades only the rest of this move
-    var token = speechToken;
-    for (var p of list) {
-      for (var frag of p.frags) {
-        if (token !== speechToken) return;
-        await playFragment(p, frag, token);
-      }
-    }
   }
 
   /* One short line of plain words, spoken aloud (not a recorded
@@ -703,8 +615,11 @@
         spokenLine = { utterance: u, resolve: finish };
         u.onend = u.onerror = finish;
         window.speechSynthesis.speak(u);
-        // Never let a line that never ends linger or block music.
-        setTimeout(finish, 5000);
+        setTimeout(function () {
+          if (spokenLine && spokenLine.utterance === u) cancelSpokenLine();
+          finish();
+        }, 5000);
+        // The timeout above terminates playback, not just the promise.
       } catch (e) { finish(); }
     });
   }
@@ -714,18 +629,6 @@
     spokenLine = null;
     if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
     if (line.resolve) line.resolve();
-  }
-
-  /* Whether this side gets the one-time "zero tens" transition phrase:
-   * its tens have just run out and this is the first time. */
-  function zeroTensFlag(n, side) {
-    var pv = E.placeValue(n);
-    var said = side === 'left' ? leftZeroTensSaid : rightZeroTensSaid;
-    var prev = side === 'left' ? prevLeftTens : prevRightTens;
-    var say = pv.tens === 0 && pv.ones > 0 && !said && prev !== null && prev > 0;
-    if (say) { if (side === 'left') leftZeroTensSaid = true; else rightZeroTensSaid = true; }
-    if (side === 'left') prevLeftTens = pv.tens; else prevRightTens = pv.tens;
-    return say;
   }
 
   /* ---------- little sounds (WebAudio, no files) ---------- */
@@ -805,6 +708,7 @@
   }
 
   function clearMoveAnnotation() {
+    clearCounting(); // retained count labels end at this next action
     if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     displayedAnnotation = null;
   }
@@ -986,6 +890,7 @@
     if (animating) { pendingResize = true; return; }
     pendingResize = false;
     lastGridWidths = widths;
+    clearCounting(); lastCounting = null;
     layoutPools(false);
     if (displayedAnnotation) displayedAnnotation.settle();
     if (powerTen) powerTen.refresh('resize');
@@ -1211,67 +1116,35 @@
    * No name tags on the lines: the voices don't belong to the kids,
    * and the two lines are told apart by colour and order, left then
    * right. (The answer is still spoken — and captioned — in full.) */
-  function sayCounts(amount, landingNotes) {
-    var st = solution.states[stepIndex];
-    var lz = zeroTensFlag(st.left, 'left');
-    var rz = zeroTensFlag(st.right, 'right');
-    var leftFrags, rightFrags;
-    if (amount === 1 || amount === 10 || amount === 100) {
-      leftFrags = changingFragments(st.left, amount);
-      rightFrags = changingFragments(st.right, amount);
-    } else {
-      leftFrags = fragmentsFor(st.left, lz);
-      rightFrags = fragmentsFor(st.right, rz);
-    }
-    var leftText = fragsText(leftFrags);
-    var rightText = fragsText(rightFrags);
-    /* Regrouping landing (P1): a ones-group removal that lands the
-     * left side exactly on a multiple of 10 is an instructional
-     * event — the ones are gone, the value is whole tens with zero
-     * ones, and the next ones must come out of a ten. Whole-ten
-     * moves never fire it, and it fires once per landing, never
-     * repetitively. The stepIndex guard keeps the problem-start
-     * announcement (sayCounts() at step 0) from firing it: no move
-     * has landed yet. The undefined amount is the move path's
-     * regrouping call (a move of 1 that changed the tens digit),
-     * which is itself a landing on a multiple of 10. */
-    var regroupLanding = stepIndex > 0 && (amount === undefined || amount % 10 !== 0) &&
-      st.left % 10 === 0 && st.left > 0;
-    var lines = [
-      { cls: 'left-voice', text: leftText + '.', spokenOnly: true },
-      { cls: 'right-voice', text: rightText + '.', spokenOnly: true }
-    ];
-    var regroupNote = regroupLanding ? E.tensAndZeroOnes(st.left) + '. Now take ones from a ten.' : null;
-    if (regroupLanding) lines.push({ cls: 'note', text: regroupNote });
-    // Boundary landings (hierarchical bridging): the captioned notes
-    // computed in playMove — a half-ten, five tens, or a hundred
-    // breaking into tens, per pile. Captioned, never spoken, like the
-    // regroup note (only its forward instruction is spoken).
-    (landingNotes || []).forEach(function (text) { lines.push({ cls: 'note', text: text }); });
-    setCaption(lines);
-    // The counting lines just replaced the instruction lines (and the
-    // regroup note can add a third) — re-check the clearance now that
-    // the narration is starting. stepIndex > 0 keeps the boot
-    // announcement (step 0) from scrolling the equation away.
-    return playPhrases([
-      { kind: 'boy', frags: leftFrags, text: leftText },
-      { kind: 'girl', frags: rightFrags, text: rightText }
-    ]).then(function () {
-      /* The regroup note is captioned, never spoken in full: the
-       * "40 is 4 tens, 0 ones" explanation stays on screen — the
-       * caption bar is visible by design (aria-live) — and the
-       * unsolicited spoken explanation was disliked. Only the
-       * forward instruction is spoken, because the next ones must
-       * come out of a ten and that move is the hard part. Skipped
-       * during silent auto-play, like the rest of the note. */
-      if (regroupLanding && !silentAuto) speakLine('Now take ones from a ten.', 'girl');
+  function speakCountWord(side, count, denomination, objects, celebrateZero) {
+    if (!soundOn || silentAuto || document.hidden) return Promise.resolve();
+    return playFragment({
+      kind: side === 'left' ? 'boy' : 'girl',
+      countSide: side, denomination: denomination, objects: objects || []
+    }, 'count-' + count, speechToken).then(function () {
+      if (celebrateZero && soundOn && !document.hidden) popSound();
     });
   }
 
-  function speakAnswer(answer) {
-    var phrase = E.describeCount(answer, false);
-    return playPhrases([{ kind: 'girl', answer: true, frags: ['answer'].concat(fragmentsFor(answer, false)), text: 'The answer is ' + phrase + '!' }]);
+  /* Visible counting caption + boundary notes (captioned, never
+   * spoken). The regroup note names the opened ten; the old spoken
+   * "Now take ones from a ten" instruction is gone — the counting
+   * sequence itself establishes the ten available ones. */
+  function countingCaptionLines(plan, amount, landingNotes, uptoBeat, initialSegment) {
+    var lines = [{ cls: 'note counting-caption',
+      text: window.CountingPlan.caption(plan, uptoBeat, initialSegment) + '.' }];
+    if (uptoBeat !== undefined && uptoBeat < plan.beats.length - 1) return lines;
+    var st = plan.end;
+    if (amount % 10 !== 0 && st.left % 10 === 0 && st.left > 0 &&
+        st.right > 0 && st.right < 10) {
+      lines.push({ cls: 'note', text: E.tensAndZeroOnes(st.left) + '. Now take ones from a ten.' });
+    }
+    (landingNotes || []).forEach(function (text) {
+      lines.push({ cls: 'note', text: text });
+    });
+    return lines;
   }
+
 
   /* ---------- strategic choice badges ----------
    * groupRows(k): split a quantity into rows as equal as possible,
@@ -1616,7 +1489,7 @@
   function glowFor(amount) {
     return amount >= 100 ? 'glow-hun' : amount >= 10 ? 'glow-ten' : 'glow-one';
   }
-  function liftObjects(side, nodes, slots, board, timing, holdMs) {
+  function liftObjects(side, nodes, slots, board, timing, holdMs, defer) {
     var grid = side === 'left' ? leftGrid : rightGrid;
     var origin = board.getBoundingClientRect();
     var archive = historyGrid(side);
@@ -1645,23 +1518,34 @@
       node.style.width = dest.width + 'px';
       node.style.height = dest.height + 'px';
       wrap.appendChild(node);
-      var anim = QuestGeometry.aimObject(node, dest.left - target.left, dest.top - target.top, timing);
-      if (anim) adjustments.push(anim);
     });
 
     var endTransform = 'translate(' + dx + 'px,' + dy + 'px)';
-    var landed = Promise.resolve();
-    if (timing && wrap.animate) {
-      var flight = wrap.animate([
-        { transform: 'translate(0px,0px)' },
-        { transform: endTransform }
-      ], timing);
-      landed = Promise.all([flight].concat(adjustments).map(function (anim) {
-        return anim.finished.catch(function () {});
-      }));
-    } else {
-      wrap.style.transform = endTransform;
+    var resolveLanded;
+    var landed = new Promise(function (res) { resolveLanded = res; });
+    var started = false;
+    function start() {
+      if (started) return;
+      started = true;
+      nodes.forEach(function (node, i) {
+        var dest = targets[i];
+        var anim = QuestGeometry.aimObject(node, dest.left - target.left, dest.top - target.top, timing);
+        if (anim) adjustments.push(anim);
+      });
+      if (timing && wrap.animate) {
+        var flight = wrap.animate([
+          { transform: 'translate(0px,0px)' },
+          { transform: endTransform }
+        ], timing);
+        Promise.all([flight].concat(adjustments).map(function (anim) {
+          return anim.finished.catch(function () {});
+        })).then(resolveLanded);
+      } else {
+        wrap.style.transform = endTransform;
+        resolveLanded();
+      }
     }
+    if (!defer) start();
     var finished = landed.then(function () {
       if (!holdMs || !wrap.isConnected || !wrap.animate) return;
       return wrap.animate([{ transform: endTransform }, { transform: endTransform }],
@@ -1680,7 +1564,7 @@
       adjustments.forEach(function (animation) { if (animation.cancel) animation.cancel(); });
       wrap.remove();
     }
-    return { landed: landed, finished: finished, preserve: preserve };
+    return { landed: landed, finished: finished, preserve: preserve, start: start };
   }
 
   /* ---------- animation redesign (DECISION.md, 2026-12-06) ----------
@@ -2240,10 +2124,11 @@
     // it) -> paired hold at the meeting point -> joint cancel into
     // the burst -> settle (two-phase FLIP) -> history line. The
     // button's role ends at the tap: both groups fly to the gap
-    // midpoint, never to the button. No amount is announced: the
-    // matching objects just light up in place for a beat, then fly.
-    // The counting afterwards still names the new totals, tens then
-    // ones. Reduced motion is a distinct variant, not a speed-up.
+    // midpoint, never to the button. Anticipation emphasizes both
+    // starting quantities, the exact matching objects and each
+    // side's direction while the starting counts are spoken; then
+    // denomination units cancel in a staggered counting sequence.
+    // Reduced motion is a distinct variant, not a speed-up.
     var token = ++moveToken;
     var P = phasesFor(auto, amount);
     var fromSt = solution.states[stepIndex];
@@ -2286,6 +2171,18 @@
     // at the settle beat, so the ten tens read as the hundred's
     // replacement rather than a miscount.
     if (hundredBreak) boundary = true;
+    // Synchronized counting plan: the one shared mathematical
+    // sequence movement, digits, labels and voices all follow.
+    // Power moves keep their secrecy; super-hidden moves have
+    // nothing visible to count.
+    var counting = !powerAmount && !superHidden &&
+      window.CountingPlan && window.CountingPresentation &&
+      window.CancellationLayout && CancellationLayout.removingBeatIds;
+    var countPlan = counting ? window.CountingPlan.plan({
+      operation: 'subtraction', left: fromSt.left, right: fromSt.right,
+      amount: amount
+    }) : null;
+    var countToken = ++countingToken;
     var signal = null, ring = null, bonds = null;
     var annotation = null;
     var retainAnnotation = false;
@@ -2300,7 +2197,7 @@
         QuestGrouping.cancellationBond(solution, stepIndex, 'left', true);
       if (event) {
         annotation = quantities.move(event, leftGrid, null, null, { membershipLanes: true });
-        if (annotation.begin() && !reduced) await sleep(quantities.previewMs(auto));
+        if (annotation.begin() && !reduced && !counting) await sleep(quantities.previewMs(auto));
       }
       var decompSizes = genuineBoundaries(groupingDiff(fromSt.left, toSt.left), amount);
       if (!decompSizes.length && boundary) decompSizes = hundredBreak ? [100] : [10];
@@ -2328,41 +2225,174 @@
         await sleep(holdMs);
         if (separated) clearSeparationTransition(picked.left);
       }
-      if (annotation) await annotation.finish(sleep, auto, !reduced);
+      if (annotation) await annotation.finish(sleep, auto, !reduced && !counting);
 
       var slots = reserveHistory(amount);
-      var timing = reduced ? null : { duration: P.flight, delay: P.telegraph, easing: 'ease-in-out', fill: 'both' };
-      var flights = ['left', 'right'].map(function (side) {
-        return liftObjects(side, picked[side], slots, board, timing, P.pairHold);
-      });
       var seam = meetingPoint();
       var cx = seam.left + seam.width / 2, cy = seam.top + seam.height / 2;
-      if (!reduced) {
-        ring = powerAmount ? null : showDestRing({ left: cx - 20, top: cy - 20, width: 40, height: 40 });
-        // While a place is opening, hold both operands on the same
-        // arithmetic beat. A rolling zero beside the old caption
-        // made the lower operand disappear before the pairs met.
-        if (!boundary) startRoll(fromSt.left, toSt.left, fromSt.right, toSt.right, P.telegraph, P.flight, false);
-        whooshSound();
-        if (annotation) annotation.follow(true);
-      }
-      await Promise.all(flights.map(function (flight) { return flight.landed; }));
-      if (!reduced) {
-        if (!boundary) {
-          stopRoll();
-          renderSide('left', toSt.left, true);
-          renderSide('right', toSt.right, true);
+      if (countPlan) {
+        // Beat identity from the layout's removal order, so every
+        // ten beat is one intact row even in mixed/borrow moves;
+        // history slots partition the same way, keeping each
+        // cancellation pair in one shared slot.
+        var beatIdSets = CancellationLayout.removingBeatIds(solution, stepIndex);
+        var nodesById = {};
+        ['left', 'right'].forEach(function (side) {
+          var grid = side === 'left' ? leftGrid : rightGrid;
+          nodesById[side] = new Map($all('.obj', grid).map(function (n) {
+            return [Number(n.dataset.id), n];
+          }));
+        });
+        var beatPicked = countPlan.beats.map(function (beat, i) {
+          var out = {};
+          ['left', 'right'].forEach(function (side) {
+            var ids = window.CountingPlan.partitionIds(countPlan, beatIdSets[side])[i];
+            out[side] = ids.map(function (id) { return nodesById[side].get(id); }).filter(Boolean);
+          });
+          return out;
+        });
+        var beatSlots = window.CountingPlan.partitionIds(countPlan, slots);
+        function rectOfNodes(nodes) {
+          var rects = nodes.map(function (n) { return n.getBoundingClientRect(); });
+          if (!rects.length) return null;
+          return {
+            left: Math.min.apply(null, rects.map(function (r) { return r.left; })),
+            right: Math.max.apply(null, rects.map(function (r) { return r.right; })),
+            top: Math.min.apply(null, rects.map(function (r) { return r.top; })),
+            bottom: Math.max.apply(null, rects.map(function (r) { return r.bottom; }))
+          };
         }
-        bonds = showBonds(board, picked, slots);
-      }
-      removeDestRing(ring, token); ring = null;
-      await Promise.all(flights.map(function (flight) { return flight.finished; }));
-      flights.forEach(function (flight) { flight.preserve(); });
-      removeBonds(bonds); bonds = null;
-      if (!reduced) {
-        if (amount >= 10 || hundredBreak) { bigBurstAtPoint(cx, cy, hundredBreak ? 100 : amount, btn); boomSound(); }
-        else { burstAtPoint(cx, cy, ['celebrations/sparkles', 'celebrations/star']); popSound(); }
-        vibrate(amount);
+        var beatAnchors = beatPicked.map(function (pickedBeat) {
+          return { left: rectOfNodes(pickedBeat.left), right: rectOfNodes(pickedBeat.right) };
+        });
+        // Lift every beat at anticipation (highlighted in place);
+        // each pair flies on its counting beat.
+        var beatFlights = countPlan.beats.map(function (beat, i) {
+          var duration = auto ? (beat.denomination === 100 ? 340 : 300)
+            : beat.denomination === 100 ? 700 : beat.denomination === 10 ? 540 : 460;
+          var timing = reduced ? null
+            : { duration: duration, delay: 0, easing: 'ease-in-out', fill: 'both' };
+          var hold = beat.final ? (auto ? 140 : 250) : 0;
+          return ['left', 'right'].map(function (side) {
+            return liftObjects(side, beatPicked[i][side], beatSlots[i], board, timing, hold, true);
+          });
+        });
+        if (!reduced) {
+          ring = showDestRing({ left: cx - 20, top: cy - 20, width: 40, height: 40 });
+          if (annotation) annotation.follow(true);
+        }
+        countingView = window.CountingPresentation.createView({
+          board: board,
+          obstacles: function () {
+            return $all('.quantity-annotation-label, .quantity-annotation-rail-label, .bignum')
+              .map(function (n) { return n.getBoundingClientRect(); });
+          }
+        });
+        countingView.setDirections(countPlan, leftNum, rightNum);
+        var currentBeat = 0;
+        var beatsDone = {};
+        var countingMode = (auto || silentAuto) ? 'auto'
+          : reduced ? (soundOn ? 'reduced' : 'muted')
+          : soundOn ? 'voice' : 'muted';
+        if (!audioNeverStarted) audioDegraded = false; // preload failure still gets speech fallback
+        sequenceClipFailed = false;
+        var countingCompleted = await window.CountingPresentation.run({
+          plan: countPlan,
+          mode: countingMode,
+          speechEvents: window.CountingPlan.speech(countPlan, auto ? null : lastCounting),
+          isCancelled: function () { return countToken !== countingToken; },
+          speak: function (side, count, denomination) {
+            var beat = countPlan.beats[Math.min(currentBeat, countPlan.beats.length - 1)];
+            return speakCountWord(side, count, denomination,
+              beatPicked[beat.index][side], beat.celebrateZero[side]);
+          },
+          onInitial: function (segment) {
+            currentBeat = segment.beats[0].index;
+            setCaption(countingCaptionLines(countPlan, amount, landingNotes,
+              currentBeat - 1, segment.beats[0].segmentIndex));
+            countingView.revealInitial(segment, beatAnchors[currentBeat]);
+            [leftNum, rightNum].forEach(function (num) { num.classList.add('speaking'); });
+          },
+          onBeat: function (beat) {
+            currentBeat = beat.index;
+            beatsDone[beat.index] = true;
+            setCaption(countingCaptionLines(countPlan, amount, landingNotes, beat.index));
+            beatFlights[beat.index].forEach(function (flight) { flight.start(); });
+            if (!reduced) whooshSound();
+            // Digits change with the movement, full quantities.
+            renderSide('left', beat.after.left, true);
+            renderSide('right', beat.after.right, true);
+            countingView.revealBeat(beat, beatAnchors[beat.index]);
+            beatPicked[beat.index].left.concat(beatPicked[beat.index].right)
+              .forEach(function (n) { n.classList.add('speaking'); });
+          }
+        });
+        if (!countingCompleted) {
+          // Cancelled (pagehide/navigation): start every remaining
+          // beat flight and reveal its pair so the move completes
+          // deliberately instead of awaiting unstarted flights.
+          countPlan.beats.forEach(function (beat) {
+            if (beatsDone[beat.index]) return;
+            beatsDone[beat.index] = true;
+            beatFlights[beat.index].forEach(function (flight) { flight.start(); });
+            renderSide('left', beat.after.left, true);
+            renderSide('right', beat.after.right, true);
+            countingView.revealBeat(beat, beatAnchors[beat.index]);
+          });
+          setCaption(countingCaptionLines(countPlan, amount, landingNotes));
+        }
+        lastCounting = (auto || !countingCompleted || !soundOn ||
+          document.hidden || audioDegraded) ? null : countPlan.continuation;
+        var allFlights = beatFlights.reduce(function (all, pair) { return all.concat(pair); }, []);
+        await Promise.all(allFlights.map(function (flight) { return flight.landed; }));
+        if (!reduced) {
+          var flatPicked = {
+            left: beatPicked.reduce(function (all, b) { return all.concat(b.left); }, []),
+            right: beatPicked.reduce(function (all, b) { return all.concat(b.right); }, [])
+          };
+          bonds = showBonds(board, flatPicked, slots);
+        }
+        removeDestRing(ring, token); ring = null;
+        await Promise.all(allFlights.map(function (flight) { return flight.finished; }));
+        allFlights.forEach(function (flight) { flight.preserve(); });
+        removeBonds(bonds); bonds = null;
+        if (!reduced) {
+          if (amount >= 10 || hundredBreak) { bigBurstAtPoint(cx, cy, hundredBreak ? 100 : amount, btn); boomSound(); }
+          else { burstAtPoint(cx, cy, ['celebrations/sparkles', 'celebrations/star']); popSound(); }
+          vibrate(amount);
+        }
+      } else {
+        // Power / super-hidden: one whole-group flight, digits
+        // rolling as before, no counting labels or voices.
+        lastCounting = null;
+        var timing = reduced ? null : { duration: P.flight, delay: P.telegraph, easing: 'ease-in-out', fill: 'both' };
+        var flights = ['left', 'right'].map(function (side) {
+          return liftObjects(side, picked[side], slots, board, timing, P.pairHold);
+        });
+        if (!reduced) {
+          ring = powerAmount ? null : showDestRing({ left: cx - 20, top: cy - 20, width: 40, height: 40 });
+          if (!boundary) startRoll(fromSt.left, toSt.left, fromSt.right, toSt.right, P.telegraph, P.flight, false);
+          whooshSound();
+          if (annotation) annotation.follow(true);
+        }
+        await Promise.all(flights.map(function (flight) { return flight.landed; }));
+        if (!reduced) {
+          if (!boundary) {
+            stopRoll();
+            renderSide('left', toSt.left, true);
+            renderSide('right', toSt.right, true);
+          }
+          bonds = showBonds(board, picked, slots);
+        }
+        removeDestRing(ring, token); ring = null;
+        await Promise.all(flights.map(function (flight) { return flight.finished; }));
+        flights.forEach(function (flight) { flight.preserve(); });
+        removeBonds(bonds); bonds = null;
+        if (!reduced) {
+          if (amount >= 10 || hundredBreak) { bigBurstAtPoint(cx, cy, hundredBreak ? 100 : amount, btn); boomSound(); }
+          else { burstAtPoint(cx, cy, ['celebrations/sparkles', 'celebrations/star']); popSound(); }
+          vibrate(amount);
+        }
       }
       stepIndex++;
       var st = solution.states[stepIndex];
@@ -2390,17 +2420,18 @@
         setPhase('narrating');
         setCaption([]);
       } else {
-        setPhase('narrating');
-        // Regrouping changes two digits; name the full value in that case.
-        var prev = solution.states[stepIndex - 1];
-        await sayCounts(amount === 1 && Math.floor(prev.left / 10) !== Math.floor(st.left / 10) ? undefined : amount, landingNotes);
-        // A wrong guess locked the "?" until one ordinary move was
-        // done — this was that move, so guessing opens up again.
+        // Counting already happened with the movement; there is no
+        // disconnected post-move narration. A wrong guess locked
+        // the "?" until one ordinary move was done — this was it.
         if (predictionLocked) { predictionLocked = false; updatePredictionControl(); }
       }
       retainAnnotation = !!annotation;
       displayedAnnotation = annotation;
     } finally {
+      if (countingView) {
+        countingView.finish();
+        countingView.clearDirections(leftNum, rightNum);
+      }
       if (annotation && !retainAnnotation) annotation.remove();
       if (signal && token === moveToken) signal.remove();
       removeDestRing(ring, token);
@@ -2537,14 +2568,10 @@
     }
     hideGuessCheer(); // the instant cheer hands over to the final banner
     hideTreasureChest(true); // the chest hands over too — it never outlives the finish, whatever the timers did
-    var zeroOnesVoice;
+    // No redundant answer narration: the counting sequence ended
+    // at zero remaining, and the solved equation and answer
+    // caption carry the result visually.
     lifeMark('narration');
-    if (!silentAuto && !powerQuiet) {
-      await speakAnswer(answer);
-      // The spoken answer alone never names zero ones on a round ten.
-      if (answer !== 0 && answer % 10 === 0) zeroOnesVoice = speakLine(E.tensAndZeroOnes(answer) + '.', 'girl');
-    }
-    if (zeroOnesVoice) await waitFor(zeroOnesVoice, 3500);
     lifeMark('collection');
     if (prediction && prediction.super) {
       /* The chest cheer has its own beat before the character motif. */
@@ -2752,6 +2779,7 @@
   }
 
   function submitGuess() {
+    lastCounting = null; // a guess interrupts the counting sequence
     if (evaluatingGuess || !keypadOpen) return;
     var guess = P.parseGuess(keypadValue);
     if (guess == null) return;
@@ -3610,6 +3638,7 @@
     powerChallenge = !!(opts && opts.powerChallenge);
     if (powerFollowUp && powerTen) powerTen.beginTransfer();
     clearMoveAnnotation();
+    lastCounting = null;
     opts = opts || {};
     // A new problem is a clean slate for Super Mystery too.
     superMode = false;
@@ -3642,10 +3671,6 @@
     historyLines = [{ left: a, right: b, moveK: 0, origin: 'start', predicted: false, revealed: false }];
     clearHistoryRevealTimers();
     renderHistory();
-    leftZeroTensSaid = false; rightZeroTensSaid = false;
-    // Seed with the starting tens so the one-time "zero tens" phrase is
-    // spoken even when the tens run out on the very first move.
-    prevLeftTens = E.placeValue(a).tens; prevRightTens = E.placeValue(b).tens;
     leftSide.classList.remove('done');
     newMysteryBtn.classList.remove('show');
     newMysteryBtn.hidden = true;
@@ -3703,16 +3728,15 @@
       celebrate().finally(function () { setPhase('complete'); });
       return true;
     }
-    if (opts.announce) {
-      setPhase('narrating');
-      sayCounts().finally(function () { setPhase('ready'); });
-    } else setIntroCaption();
+    // No problem-start announcement: the first move's counting
+    // sequence establishes the starting quantities as it begins.
+    setIntroCaption();
     if (opts.powerChallenge && powerTen) {
       powerTen.start(PowerOfTen.plan('cancellation', a, b));
       layoutPools(false);
       setCaption([]);
       updateChoiceState();
-    } else if (chosenMode === 'super' && !opts.announce && !(authorized && authorized.assisted)) {
+    } else if (chosenMode === 'super' && !(authorized && authorized.assisted)) {
       applySuperToCurrentProblem();
     }
     return true;
@@ -3752,6 +3776,7 @@
   /* ---------- theme / sound ---------- */
   function setTheme(t, keepProblem) {
     if (animating) return;
+    clearCounting(); lastCounting = null;
     theme = THEMES[t] ? t : 'cars';
     document.body.dataset.theme = theme;
     $('.world-line').textContent = THEMES[theme].label + ' · Subtraction Quest';
@@ -3935,10 +3960,11 @@
     document.body.dataset.audio = soundOn ? 'loading' : 'ready';
     if (!soundOn) clipsReady = true;
     soundBtn.addEventListener('click', function () {
+      lastCounting = null; // sound change re-establishes the next sequence
       if (soundOn && audioDegraded) {
         // Retry, not mute: re-unlock, clear the degraded flag, re-warm
         // the clips. The next tap after this one mutes as usual.
-        audioDegraded = false;
+        audioDegraded = false; audioNeverStarted = false;
         resetUnlock();
         updateSoundToggle();
         unlockAudio();
@@ -3956,7 +3982,7 @@
         // Muting ends the wait: there is no audio to load any more.
         if (!clipsReady) { clipsReady = true; document.body.dataset.audio = 'ready'; updateChoiceState(); renderNextMove(); paintStatus(); }
       }
-      else { audioDegraded = false; resetUnlock(); unlockAudio(); warmClips(); }
+      else { audioDegraded = false; audioNeverStarted = false; resetUnlock(); unlockAudio(); warmClips(); }
       updateSoundToggle();
     });
 
@@ -4009,7 +4035,8 @@
       if (e.key === 'Escape' && keypadOpen) closeKeypad();
     });
     window.addEventListener('resize', scheduleResize);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { stopSpeech(); if (celebration) celebration.cancelAudio(); } });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } });
+    window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A
     // refused unlock gets a fresh attempt here, so it may already be

@@ -1,8 +1,7 @@
 /* NODE_PATH=/tmp/cq-test-deps/node_modules node test/cancellation-highlight.test.cjs
- * Per-fragment highlights: when the voice says "two tens" the two tens
- * themselves glow; "seven ones" glows the seven ones. The answer is
- * highlighted whole first, then its tens, then its ones — never ones
- * before tens. Mermaid objects are the shared mermaid SVG symbols
+ * Per-word counting highlights: each count word glows its side's
+ * denomination digit and the beat's actual objects. No answer
+ * narration follows the final zero. Mermaid objects are the shared mermaid SVG symbols
  * (viewBox 460x266), not emoji: the theme buttons show the same Classic E
  * icons (the shared mermaid asset on Aliya's, car symbol on Ayan's), not emoji.
  */
@@ -35,6 +34,7 @@ function boot(a, b, theme, reduced) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
   }
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 function resolveAnims(t, pred) {
@@ -43,10 +43,11 @@ function resolveAnims(t, pred) {
   }
 }
 async function settle(t) {
-  for (let i = 0; i < 80 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 200 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush();
     const u = t.pending.shift(); if (u && u.onend) u.onend();
     resolveAnims(t);
+    await new Promise(r => setTimeout(r, 10));
   }
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
@@ -76,10 +77,11 @@ const speakingObjs = (t, side) => t.w.document.querySelectorAll('#' + side + '-g
 // the fragments in between.
 async function playMove(t) {
   t.w.document.querySelector('.choice-btn').click();
-  for (let i = 0; i < 120 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 200 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush();
     const u = t.pending.shift(); if (u && u.onend) u.onend();
     resolveAnims(t);
+    await new Promise(r => setTimeout(r, 10));
   }
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
@@ -87,48 +89,54 @@ async function playMove(t) {
 
 (async () => {
   let checks = 0;
-  // 1. After a ten-move on 78-35, "six tens" glows the six tens (60 cars)
-  //    and "two tens" glows the two tens (20 cars) — objects, not digits.
+  // 1. Ten-move on 78-35 counts tens: seven, three -> six, two.
+  //    Each word glows its side's tens digit and the beat's ten.
   let t = boot(78, 35);
   await settle(t);
   let d = t.w.document;
   d.querySelector('.choice-btn').click();
   await advanceUntilSpeech(t);
-  assert.equal(t.pending[0] && t.pending[0].text, 'six tens');
-  assert(d.querySelector('#left-num .d-tens.speaking'), 'six-tens digit glows');
-  assert.equal(speakingObjs(t, 'left'), 60, '"six tens" glows 60 blue cars');
-  assert.equal(speakingObjs(t, 'right'), 0, 'other side stays dark');
-  fireNext(t); await flush();
-  assert.equal(t.pending[0] && t.pending[0].text, 'two tens');
-  assert(d.querySelector('#right-num .d-tens.speaking'), 'two-tens digit glows');
-  assert.equal(speakingObjs(t, 'right'), 20, '"two tens" glows 20 gold cars');
-  assert.equal(speakingObjs(t, 'left'), 0, 'previous side clears');
-  fireNext(t); await settle(t);
+  assert.equal(t.pending[0] && t.pending[0].text, 'seven');
+  assert(d.querySelector('#left-num .d-tens.speaking'), 'left tens digit glows');
+  assert.equal(d.querySelectorAll('.obj.speaking').length, 10, 'the beat ten glows');
+  assert.equal(fireNext(t), 'seven'); await flush();
+  await advanceUntilSpeech(t);
+  assert.equal(t.pending[0] && t.pending[0].text, 'three');
+  assert(d.querySelector('#right-num .d-tens.speaking'), 'right tens digit glows');
+  assert.equal(fireNext(t), 'three'); await flush();
+  await advanceUntilSpeech(t);
+  assert.equal(t.pending[0] && t.pending[0].text, 'six');
+  assert.equal(fireNext(t), 'six'); await flush();
+  await advanceUntilSpeech(t);
+  assert.equal(t.pending[0] && t.pending[0].text, 'two');
+  assert.equal(fireNext(t), 'two');
+  await settle(t);
   assert.equal(d.querySelector('#left-num').textContent, '68');
   assert.equal(d.querySelector('#right-num').textContent, '25');
+  assert(d.querySelector('.counting-chip.count-zero') === null, 'no zero yet');
   checks++;
   t.close();
 
-  // 2. The answer is highlighted whole first, then its tens, then its
-  //    ones — never the ones place before the tens place. (9-5 = 4.)
+  // 2. Final move counts to zero and stops: no answer narration.
   t = boot(9, 5);
   await settle(t);
   d = t.w.document;
   for (let i = 0; i < 4; i++) await playMove(t);
   d.querySelector('.choice-btn').click(); // fifth one-move solves it
-  await advanceUntilSpeech(t);
-  assert.equal(t.pending[0] && t.pending[0].text, 'The answer is');
-  assert(d.querySelector('#eq-q.speaking'), 'whole answer glows first');
-  assert.equal(d.querySelectorAll('#eq-q .speaking').length, 0, 'no single digit glows yet');
-  assert.equal(speakingObjs(t, 'left'), 4, 'whole answer glows: all 4 cars left');
-  fireNext(t); await flush();
-  assert.equal(t.pending[0] && t.pending[0].text, 'four ones');
-  assert(d.querySelector('#eq-q .d-ones.speaking'), 'then the ones digit glows');
-  assert(!d.querySelector('#eq-q.speaking'), 'whole-answer glow clears');
-  assert.equal(speakingObjs(t, 'left'), 4, '"four ones" glows the 4 cars');
-  fireNext(t); await settle(t);
+  const heard = [];
+  for (let i = 0; i < 200 && d.body.dataset.phase !== 'complete'; i++) {
+    await flush();
+    const u = t.pending.shift();
+    if (u) { heard.push(u.text); if (u.onend) u.onend(); }
+    resolveAnims(t);
+    await new Promise(r => setTimeout(r, 10));
+  }
+  await settle(t);
+  assert.deepEqual(heard, ['four', 'zero'],
+    'continuing sequence counts straight to zero, no answer speech');
   assert.equal(d.querySelector('#eq-q').textContent, '4');
   assert.equal(d.body.dataset.phase, 'complete');
+  assert(d.querySelector('.counting-chip.count-zero'), 'zero chip retained at completion');
   checks++;
   t.close();
 

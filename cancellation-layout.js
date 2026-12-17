@@ -217,5 +217,25 @@
     return out;
   }
 
-  return { plan: plan, orderedLists: orderedLists, removingIds: removingIds };
+  /* Ids the next move removes, in denomination-beat order: the
+   * removal order itself — whole tens (bottom group first, each
+   * group intact and left-to-right), then ones (tail segment, then
+   * the opened ten's segment). Synchronized counting partitions
+   * this order into beats, so a ten beat is exactly one intact
+   * row even in a mixed/borrow move (44 - 37 by 35), where display
+   * order would slice across rows. Same set as removingIds. */
+  function removingBeatIds(solution, step) {
+    if (!solution || !solution.moves || step < 0 || step >= solution.moves.length) return { left: [], right: [] };
+    var out = {};
+    ['left', 'right'].forEach(function (side) {
+      var s = stateAt(solution, step, side);
+      var removed = [];
+      removeFromSide(s, solution.moves[step], removed);
+      out[side] = removed;
+    });
+    return out;
+  }
+
+  return { plan: plan, orderedLists: orderedLists, removingIds: removingIds,
+    removingBeatIds: removingBeatIds };
 });

@@ -147,7 +147,7 @@ for (const [page, expected] of Object.entries(expectedSubsets)) {
   const holidayFxAt = html.indexOf('src="holiday-effects.js');
   assert(holidayAt < holidayFxAt,
     page + ': holiday artwork before holiday effects');
-  for (const consumer of ['power-of-ten.js', 'addition-quest.js',
+  for (const consumer of ['power-of-ten.js', 'counting-plan.js', 'counting-presentation.js', 'addition-quest.js',
       'cancellation-quest.js', 'game.js']) {
     const at = html.indexOf('src="' + consumer);
     if (at !== -1) {

@@ -1,11 +1,8 @@
 /* NODE_PATH=/home/hatch/workspace/cancellation-quest/node_modules node regrouping-speech.test.cjs
- * P2: the regrouping explanation is captioned, never spoken (Addition),
- * and only its forward instruction is spoken (Subtraction). The child
- * disliked the unsolicited spoken explanation of forming a ten; the
- * visuals + the visible caption carry it instead. Preserved: ordinary
- * counting narration, the celebration's spoken zero-ones, wrong-guess
- * feedback, and the captions themselves (profiles-quest asserts the
- * caption text; this file asserts what is — and is not — spoken).
+ * Synchronized counting speech: only count words are spoken, in
+ * alternating voices, through regrouping boundaries. Explanations
+ * ("10 ones became 1 ten", "Now take ones from a ten") are visible
+ * captions, never spoken; there is no answer narration after zero.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -41,6 +38,8 @@ function aqBoot(a, b, theme, reduced = true) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename)) w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // optional annotation/treasure layers omitted, as before
   }
+  Object.defineProperty(w.document, 'hidden', { value: false });
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 async function aqSettle(t) {
@@ -60,10 +59,11 @@ function aqClick(t, k) {
 async function aqCollect(t, k) {
   aqClick(t, k);
   const heard = [];
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 400; i++) {
     await flush();
     const u = t.pending.shift();
     if (u) { heard.push(u.text); if (u.onend) u.onend(); continue; }
+    await new Promise(r => setTimeout(r, 10));
     if (['ready', 'complete'].includes(t.w.document.body.dataset.phase)) {
       await flush();
       if (!t.pending[0]) return heard;
@@ -98,6 +98,8 @@ function cqBoot(a, b, theme, reduced) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
   }
+  Object.defineProperty(w.document, 'hidden', { value: false });
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 function cqResolveAnims(t, pred) {
@@ -108,11 +110,12 @@ function cqResolveAnims(t, pred) {
 async function cqCollect(t) {
   t.w.document.querySelector('.choice-btn').click();
   const heard = [];
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 400; i++) {
     await flush();
     const u = t.pending.shift();
     if (u) { heard.push(u.text); if (u.onend) u.onend(); }
     cqResolveAnims(t);
+    await new Promise(r => setTimeout(r, 10));
     if (['ready', 'complete'].includes(t.w.document.body.dataset.phase)) {
       await flush();
       if (!t.pending[0]) return heard;
@@ -121,10 +124,11 @@ async function cqCollect(t) {
   throw new Error('CQ speech collection did not settle: ' + JSON.stringify(heard));
 }
 async function cqSettle(t) {
-  for (let i = 0; i < 80 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 200 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush();
     const u = t.pending.shift(); if (u && u.onend) u.onend();
     cqResolveAnims(t);
+    await new Promise(r => setTimeout(r, 10));
   }
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
@@ -141,8 +145,8 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     await aqSettle(t);
     for (let i = 0; i < 3; i++) await aqDrainMove(t, 1);
     const heard = await aqCollect(t, 1);
-    assert.deepEqual(heard, ['three tens', 'one one'],
-      'AQ regroup landing speaks only the counts, no explanation');
+    assert.deepEqual(heard, ['ten', 'one'],
+      'AQ regroup landing counts through ten, no explanation');
     assert(!heard.some((x) => /became/.test(x)), 'AQ regroup note is never spoken');
     assert(captions(t).includes('10 ones became 1 ten — 30 is 3 tens, 0 ones.'),
       'AQ regroup note stays in the visible caption');
@@ -151,14 +155,14 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     t.close();
   }
 
-  // 2. AQ solving regroup (69+1 = 70): the celebration's spoken
-  //    zero-ones is preserved — only the mid-move explanation is gone.
+  // 2. AQ solving regroup (69+1 = 70): counts to ten,zero and
+  //    stops — no answer narration.
   {
     const t = aqBoot(69, 1), d = t.w.document;
     await aqSettle(t);
     const heard = await aqCollect(t, 1);
-    assert.deepEqual(heard, ['The answer is', 'seven tens', '70 is 7 tens, 0 ones.'],
-      'AQ answer still speaks its zero ones at the celebration');
+    assert.deepEqual(heard, ['nine', 'one', 'ten', 'zero'],
+      'AQ solving regroup counts through ten to zero, then silence');
     assert(!heard.some((x) => /became/.test(x)), 'AQ regroup note is never spoken, even at the answer');
     assert.equal(d.body.dataset.phase, 'complete');
     checks++;
@@ -166,15 +170,14 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
   }
 
   // 3. CQ regroup landing, non-solving (42-5, 2nd one-move lands 40):
-  //    the explanation clause stays caption-only; only the forward
-  //    instruction ("what to do next") is spoken.
+  //    counts to zero; the forward instruction is caption-only.
   {
     const t = cqBoot(42, 5), d = t.w.document;
     await cqSettle(t);
     await cqCollect(t); // 42 -> 41
     const heard = await cqCollect(t); // 41 -> 40, regroup landing
-    assert.deepEqual(heard, ['zero ones', 'three ones', 'Now take ones from a ten.'],
-      'CQ regroup landing speaks the counts plus the forward instruction only');
+    assert.deepEqual(heard, ['zero', 'three'],
+      'CQ regroup landing speaks only the counts');
     assert(!heard.some((x) => /4 tens, 0 ones/.test(x)), 'CQ zero-ones explanation is never spoken');
     assert(captions(t).includes('40 is 4 tens, 0 ones. Now take ones from a ten.'),
       'CQ regroup note stays in the visible caption, in full');
@@ -183,5 +186,33 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     t.close();
   }
 
-  console.log(`Regrouping speech: ${checks} cases passed; explanations are captioned, not spoken (CQ keeps its forward instruction).`);
+  // 4. Pagehide mid-counting: the move completes deliberately in
+  //    both quests instead of hanging on unstarted beats.
+  {
+    const t = aqBoot(26, 5), d = t.w.document;
+    await aqSettle(t);
+    aqClick(t, 1);
+    await flush();
+    t.w.dispatchEvent(new t.w.Event('pagehide'));
+    await aqSettle(t);
+    assert.equal(d.querySelector('#left-num').textContent, '27', 'AQ pagehide move completes');
+    assert.equal(d.querySelectorAll('.counting-chip').length, 4, 'AQ retained pair complete');
+    checks++;
+    t.close();
+  }
+  {
+    const t = cqBoot(78, 35), d = t.w.document;
+    await cqSettle(t);
+    d.querySelector('.choice-btn').click();
+    await flush();
+    t.w.dispatchEvent(new t.w.Event('pagehide'));
+    await cqSettle(t);
+    assert.equal(d.querySelector('#left-num').textContent, '68', 'CQ pagehide move completes, no hang');
+    assert.equal(d.querySelector('#right-num').textContent, '25');
+    assert.equal(d.querySelectorAll('.counting-chip').length, 4, 'CQ retained pair complete');
+    checks++;
+    t.close();
+  }
+
+  console.log(`Regrouping speech: ${checks} cases passed; only count words spoken, explanations captioned.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

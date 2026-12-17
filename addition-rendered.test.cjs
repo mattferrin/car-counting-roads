@@ -148,14 +148,16 @@ function boot(a, b, theme, reduced = true) {
   w.__questProfile = 'default';
   seedQuest(w, {path:'/test/', quest:'addition', range:{lower:10,upper:50},
     active:{operation:'addition', a, b, mode:null}});
-  for (const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','addition-quest.js']) {
+  for (const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-presentation.js','addition-quest.js']) {
     w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
   }
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 async function settle(t, errors) {
-  for (let i = 0; i < 40 && !['ready','complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 200 && !['ready','complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush(); const u = t.pending.shift(); if (u) (errors ? u.onerror : u.onend)();
+    await new Promise(r => setTimeout(r, 10));
   }
   await flush();
   assert(['ready','complete'].includes(t.w.document.body.dataset.phase));
@@ -398,7 +400,7 @@ function flyingAnims(t) {
     // flight ends the phase advances to narrating and the status
     // becomes 'Listen to the count…'. During the flight the status
     // names the move, not a place.
-    assert.equal(d.querySelector('#progress-status').textContent, 'Watch them move over…',
+    assert.equal(d.querySelector('#progress-status').textContent, 'Count with them…',
       'progress status reports the move while it flies');
     // Anticipation, at t = 0 (checked before the flush lands the move):
     // the destination ring over the already-computed slots.
@@ -414,8 +416,8 @@ function flyingAnims(t) {
     await flush();
     const flyAnims = flyingAnims(t);
     assert.equal(flyAnims.length, 1, 'ten-move: ONE flight animation, not three phases');
-    assert.equal(flyAnims[0].opts.duration, 700, 'direct arc runs on the tens budget (700ms)');
-    assert.equal(flyAnims[0].opts.delay, 300, '300ms telegraph before the direct arc');
+    assert.equal(flyAnims[0].opts.duration, 520, 'ten beat flies on the counting budget (520ms)');
+    assert.equal(flyAnims[0].opts.delay, 0, 'flight starts on its counting beat, no telegraph delay');
     assert.equal(flyAnims[0].opts.easing, 'ease-in-out', 'eased arc, not a steady spline');
     // One non-countable signal pulse, button -> source objects.
     const signalAnims = t.anims.filter(a => a.el.classList && a.el.classList.contains('signal'));
@@ -473,8 +475,8 @@ function flyingAnims(t) {
     await flush();
     const flyAnims = flyingAnims(t);
     assert.equal(flyAnims.length, 1, 'one-move: ONE flight animation');
-    assert.equal(flyAnims[0].opts.duration, 600, 'one-move flies a short direct arc (600ms), never the loop toll');
-    assert.equal(flyAnims[0].opts.delay, 300, '300ms telegraph before the direct arc');
+    assert.equal(flyAnims[0].opts.duration, 440, 'one beat flies a short direct arc (440ms), never the loop toll');
+    assert.equal(flyAnims[0].opts.delay, 0, 'flight starts on its counting beat');
     // The direct arc is three keyframes, source -> lifted mid -> the
     // next free ones square, at full size and never fading.
     assertDirectArc(flyAnims[0].kf, destCentre(t, counting, 0, 'left'), 'button one-move direct arc');
@@ -595,8 +597,8 @@ function flyingAnims(t) {
     await flush();
     const flyAnims = flyingAnims(t);
     assert.equal(flyAnims.length, 1, 'hundred-move: ONE flight animation');
-    assert.equal(flyAnims[0].opts.duration, 900, 'direct arc runs on the hundreds budget (900ms)');
-    assert.equal(flyAnims[0].opts.delay, 300, '300ms telegraph before the direct arc');
+    assert.equal(flyAnims[0].opts.duration, 700, 'hundred beat flies on the counting budget (700ms)');
+    assert.equal(flyAnims[0].opts.delay, 0, 'flight starts on its counting beat');
     assert.equal(flyAnims[0].opts.easing, 'ease-in-out', 'eased arc, not a steady spline');
     // The strategic rewrite plays 100, not the engine's first 10, so
     // the expected slots come from the rewritten move/state.
@@ -723,14 +725,14 @@ function flyingAnims(t) {
     const btn1 = d.querySelector('.choice-btn');
     btn1.click();
     assert.equal(d.querySelectorAll('#left-grid .obj.speaking').length, 0, 'next tap clears the old hold');
-    assert(!d.querySelector('#left-num').classList.contains('speaking'), 'next tap clears the destination highlight');
+    assert(d.querySelector('#left-num').classList.contains('count-anticipate'),
+      'next tap re-establishes anticipation on the starting quantities');
     assert.equal(d.querySelectorAll('.obj.speaking').length, 1, 'next tap highlights the new moving set');
     await settle(t);
     checks++; t.close();
   }
-  // Auto-demo (correct guess, 47+26): same beats, collapsed — direct
-  // flights at 440ms with the 140ms telegraph restored, and no
-  // button-origin signal anywhere (no button was tapped).
+  // Auto-demo (correct guess, 47+26): counting beats collapsed —
+  // direct flights at 300ms on their beat, no button-origin signal.
   {
     const t = boot(47, 26, undefined, false), d = t.w.document;
     await settle(t);
@@ -743,8 +745,8 @@ function flyingAnims(t) {
     assert.equal(d.querySelectorAll('.signal').length, 0, 'no signal element in auto-demo');
     const flyAnims = flyingAnims(t);
     assert(flyAnims.length >= 3, `auto-demo flies each remaining move (${flyAnims.length} flights)`);
-    assert(flyAnims.every(a => a.opts.duration === 440), 'auto flights run at 440ms');
-    assert(flyAnims.every(a => a.opts.delay === 140), 'auto telegraph restored to 140ms');
+    assert(flyAnims.every(a => a.opts.duration === 300), 'auto beat flights run at 300ms');
+    assert(flyAnims.every(a => a.opts.delay === 0), 'auto flights start on their beat');
     assert.equal(d.querySelectorAll('#left-grid .obj').length + d.querySelectorAll('#right-grid .obj').length, 73,
       'objects conserved through auto-completion');
     checks++; t.close();
