@@ -786,7 +786,14 @@ function assertHorizontalGrammar(stage) {
       const followSpec = w.PowerOfTen.plan(op, ...followUp);
       assert(followSpec, 'the follow-up requires regrouping');
       assert.equal(followSpec.distance, spec.distance, 'transfer keeps the same need');
-      assert.notEqual(followSpec.remainder, spec.remainder, 'transfer changes the remainder');
+      /* Need 8 forces operand 9 and remainder 1, so a same-need
+       * transfer cannot change the remainder in that one case. */
+      if (spec.distance < 8) {
+        assert.notEqual(followSpec.remainder, spec.remainder,
+          'transfer changes the remainder');
+      } else {
+        assert.equal(followSpec.remainder, 1);
+      }
       assert(!sameProblem(add, start, followUp), 'the follow-up must be different');
       assert(d.body.classList.contains('power-identity-transfer'), 'transfer echo identity on');
       assert(!d.body.classList.contains('power-identity-power'));
