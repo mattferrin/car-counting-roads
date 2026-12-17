@@ -80,7 +80,7 @@ function boot(a, b, theme) {
    const filename = new URL(script.src).pathname.split('/').pop();
    if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
   }
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
   return { w, pending, watchdogs, close: () => dom.window.close() };
 }
 async function settle(t, errors = false) {

@@ -29,8 +29,8 @@ function boot(game,theme,a,b,range={lower:0,upper:100}){
  w.speechSynthesis={getVoices:()=>[],cancel(){pending.length=0;},speak:u=>{pending.push(u);u.onstart?.();}};
  w.__questProfile='default';
  seedQuest(w,{path:'/test/',quest:game,range,active:{operation:game,a,b,mode:null}});
- for(const f of ['little-treasures.js','quest-celebration.js','profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js',game+'-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js','theme-switch.js','prediction-engine.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-presentation.js',game+'-quest.js'])w.eval(read(f));
- for(const mode of Object.values(w.CountingPresentation.TIMING)){mode.initialMs=0;mode.beatFloorMs=0;}
+ for(const f of ['little-treasures.js','quest-celebration.js','profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js',game+'-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js','theme-switch.js','prediction-engine.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js',game+'-quest.js'])w.eval(read(f));
+ for(const mode of Object.values(w.CountingPresentation.TIMING)){for(const k of Object.keys(mode))mode[k]=0;}
  return {w,d,pending,close:()=>w.close()};
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));

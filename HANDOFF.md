@@ -1,5 +1,61 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Counting redesign: vertical garages, trails, corridor, whole-number voices (2026-12-17, TEST ONLY)
+
+Matt's counting-redesign handoff, implemented for /test/ only;
+production/Ayan/Aliya pointers unchanged (1923d17).
+
+- Both Quests always vertical stacked garages; choices above,
+  equation/history, pattern strip, rewards, celebrations,
+  parent/profile config, Power secrecy, independent fast silent
+  verification, reduced motion and mute preserved. Top garage
+  objects above its counting lane at the seam edge; bottom lane at
+  its seam edge, objects below (display projection mirrors the
+  bottom garage; logical layout/IDs unchanged).
+- Object counting chips removed. Aligned trails: current whole
+  quantities equally large/bold seated in the current cell, old
+  quantities shrink into uniform aligned trails, simultaneous
+  directional roll, gold zero. Outward interval brackets (above
+  top trail, below bottom) span actual endpoints (5 steps = 6
+  endpoints), segment brackets at denomination boundaries, wrap
+  with repeated-endpoint continuity, capped at 3 rows x 10 steps.
+  No number line or empty cells.
+- Subtraction pairs meet in the shared central cancellation
+  corridor, bond, cancel in sync with the numeric beat, persist
+  coupled/desaturated/crossed exactly once; corridor expands
+  during pairing, contracts to compact persistent pairs, wraps
+  10 per row. Addition transfer conserved; stable IDs/grouping.
+- Whole-number speech (Matt override): tens moves count whole
+  quantities by tens, ones by ones, mixed segments at their step
+  size; no tens/ones answer announcement. Synthesized locally
+  with Piper (en_US-ryan-high male / en_US-lessac-high female,
+  length_scale 0.85), one sprite per voice 0..200
+  (audio/<voice>/numbers-<md5[:8]>.mp3 content-hashed, ~1.2 MB each, manifest
+  counting-numbers.js; scripts/generate-counting-numbers.py).
+  Raw registers measured too close (median F0 176 vs 192 Hz), so
+  sprites are pitch-shifted apart (boy -4, girl +3 semitones,
+  rubberband, duration preserved): measured F0 144 vs 232 Hz
+  (ratio 1.61), RMS matched 0.117/0.117, mean slice duration
+  0.918/0.903 s (scripts/analyze-counting-numbers.py). Playback
+  adds continuation/closure detune (+70/-50 cents) and subtle
+  panning (-0.22/+0.22). Sprites lazy-load in the background and
+  never gate choices; first move awaits in-flight sprite bounded,
+  then whole-number device-speech fallback. Ears gate: voices not
+  auditioned here.
+- One event sequence (selection ~900 ms, pairing ~1400 ms,
+  counting floor 850 ms/pair, settle ~1200 ms; spoken pair short
+  gap 125 ms, long gap 600 ms, post-clip, never overlapping).
+  Muted/reduced keep cadence; auto verification compressed/silent.
+  Voice move durations are speech-bound: by-1 ~6.1 s, by-5 ~14.1 s,
+  mixed 35 ~22.1 s (analytic from manifest durations); playtest
+  may revisit pacing.
+- Validation: full suite (test.cjs, test-themes.cjs, all 61
+  *.test.cjs with jsdom), rendered Chromium screenshots both
+  quests/themes at 320/360/390 incl. dense/near-100, crossing
+  ten, mixed, zero, corridor, super-hidden, muted/reduced.
+  Headless screenshots are not iPhone proof; Matt/kid playtest
+  in /test/ is the gate before any promotion.
+
 ## Parent-owned configuration (2026-12-17, TEST ONLY)
 
 Supersedes every level-picker / capacity-slider / per-mode operation

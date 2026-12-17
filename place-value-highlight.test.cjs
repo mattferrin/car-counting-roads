@@ -60,7 +60,7 @@ function aqBoot(a, b, theme, reduced = true) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename)) w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // optional annotation/treasure layers omitted, as before
   }
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 async function aqSettle(t) {
@@ -126,7 +126,7 @@ function cqBoot(a, b, theme, reduced) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
   }
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 function cqResolveAnims(t, pred) {
@@ -174,33 +174,38 @@ async function cqPlayMove(t) {
   let checks = 0;
   const beatGlow = t => t.w.document.querySelectorAll('.obj.speaking').length;
 
-  // 1. AQ 100+24: tens count zero,two -> one,one; the beat ten glows.
+  // 1. AQ 100+24: whole quantities count by tens,
+  //    one hundred,twenty-four -> one hundred ten,fourteen.
   {
     const t = aqBoot(100, 24), d = t.w.document;
     await aqSettle(t);
     assert.equal(bands(t, 'left'), 1, '100+24: one hundred-band at boot');
     assert.equal(bands(t, 'right'), 0, '100+24: no hundred-band on the 24 side');
     aqClick(t, 10);
-    assert.equal((await aqSpeech(t)).text, 'zero', 'tens establish at zero');
-    assert(d.querySelector('#left-num .d-tens.speaking'), 'tens digit glows');
+    assert.equal((await aqSpeech(t)).text, 'one hundred');
+    assert(d.querySelector('#left-num.speaking'), 'whole quantity glows');
     assert.equal(beatGlow(t), 10, 'the moving ten glows');
-    assert.equal(aqFire(t), 'zero');
-    assert.equal((await aqSpeech(t)).text, 'two');
-    assert.equal(aqFire(t), 'two');
-    assert.equal((await aqSpeech(t)).text, 'one');
-    assert.equal(aqFire(t), 'one');
-    assert.equal((await aqSpeech(t)).text, 'one');
+    assert.equal(aqFire(t), 'one hundred');
+    assert.equal((await aqSpeech(t)).text, 'twenty-four');
+    assert.equal(aqFire(t), 'twenty-four');
+    assert.equal((await aqSpeech(t)).text, 'one hundred ten');
+    assert.equal(aqFire(t), 'one hundred ten');
+    assert.equal((await aqSpeech(t)).text, 'fourteen');
     aqFire(t); await aqSettle(t);
     assert.equal(+d.querySelector('#left-num').textContent, 110);
     assert.equal(+d.querySelector('#right-num').textContent, 14);
     // Continuing tens sequence: no repeated starting pair.
     aqClick(t, 10);
-    assert.equal((await aqSpeech(t)).text, 'two', 'continuing tens count straight on');
+    assert.equal((await aqSpeech(t)).text, 'one hundred twenty',
+      'continuing tens count straight on, no repeated pair');
     aqFire(t);
-    assert.equal((await aqSpeech(t)).text, 'zero', 'zero tens remaining');
+    assert.equal((await aqSpeech(t)).text, 'four');
     aqFire(t); await aqSettle(t);
     assert.equal(+d.querySelector('#left-num').textContent, 120);
-    assert(d.querySelector('.counting-chip.count-zero'), 'zero chip retained');
+    assert.equal(d.querySelectorAll('.counting-chip').length, 0, 'no object chips');
+    assert.deepEqual(
+      [...d.querySelectorAll('#left-lane .count-bracket')].map(b => b.textContent),
+      ['10', '10'], 'each ten-move keeps its interval bracket');
     checks++;
     t.close();
   }
@@ -220,8 +225,9 @@ async function cqPlayMove(t) {
       await new Promise(r => setTimeout(r, 10));
     }
     await aqSettle(t);
-    assert.deepEqual(heard, ['six', 'four', 'seven', 'three', 'eight', 'two',
-      'nine', 'one', 'ten', 'zero'], 'ones count through ten to zero');
+    assert.deepEqual(heard, ['ninety-six', 'four', 'ninety-seven', 'three',
+      'ninety-eight', 'two', 'ninety-nine', 'one', 'one hundred', 'zero'],
+      'whole quantities count through the hundred to zero');
     assert.equal(bands(t, 'left'), 1, '100: one hundred-band once the hundred forms');
     const band = d.querySelector('#left-grid .hundred-band');
     assert.equal(parseFloat(band.style.top), -1, '100: band starts 1px above row 0');
@@ -231,19 +237,19 @@ async function cqPlayMove(t) {
     t.close();
   }
 
-  // 3. AQ 100+100: one hundred beat, one,one -> two,zero.
+  // 3. AQ 100+100: one hundred beat, whole quantities to two hundred,zero.
   {
     const t = aqBoot(100, 100), d = t.w.document;
     await aqSettle(t);
     assert.equal(bands(t, 'left'), 1);
     assert.equal(bands(t, 'right'), 1);
     aqClick(t, 100);
-    assert.equal((await aqSpeech(t)).text, 'one');
-    assert(d.querySelector('#left-num .d-hun.speaking'), 'hundreds digit glows');
+    assert.equal((await aqSpeech(t)).text, 'one hundred');
+    assert(d.querySelector('#left-num.speaking'), 'whole quantity glows');
     assert.equal(beatGlow(t), 100, 'the moving hundred glows');
     aqFire(t);
-    assert.equal((await aqSpeech(t)).text, 'one'); aqFire(t);
-    assert.equal((await aqSpeech(t)).text, 'two'); aqFire(t);
+    assert.equal((await aqSpeech(t)).text, 'one hundred'); aqFire(t);
+    assert.equal((await aqSpeech(t)).text, 'two hundred'); aqFire(t);
     assert.equal((await aqSpeech(t)).text, 'zero'); aqFire(t);
     await aqSettle(t);
     assert.equal(bands(t, 'left'), 2, '200: two hundred-bands');
@@ -270,9 +276,10 @@ async function cqPlayMove(t) {
       }
       await cqSettle(t);
     }
-    assert.deepEqual(heard, ['two', 'three', 'one', 'two', 'zero', 'one',
-      'ten', 'one', 'nine', 'zero'],
-      'tens to zero, then ten tens established from the opened hundred');
+    assert.deepEqual(heard, ['one hundred twenty-four', 'thirty',
+      'one hundred fourteen', 'twenty', 'one hundred four', 'ten',
+      'ninety-four', 'zero'],
+      'whole quantities count down by tens through the opened hundred');
     assert.equal(d.querySelector('#left-num').textContent, '94');
     assert.equal(bands(t, 'left'), 0, '94: hundred-band gone once opened');
     assert.equal(d.body.dataset.phase, 'complete');
@@ -280,18 +287,18 @@ async function cqPlayMove(t) {
     t.close();
   }
 
-  // 5. CQ 200-100: hundred beat, zero,zero completion.
+  // 5. CQ 200-100: hundred beat to one hundred,zero completion.
   {
     const t = cqBoot(200, 100), d = t.w.document;
     await cqSettle(t);
     assert.equal(bands(t, 'left'), 2);
     assert.equal(bands(t, 'right'), 1);
     d.querySelector('.choice-btn').click();
-    assert.equal((await cqSpeech(t)).text, 'two');
-    assert(d.querySelector('#left-num .d-hun.speaking'), 'hundreds digit glows');
+    assert.equal((await cqSpeech(t)).text, 'two hundred');
+    assert(d.querySelector('#left-num.speaking'), 'whole quantity glows');
     cqFire(t);
-    assert.equal((await cqSpeech(t)).text, 'one'); cqFire(t);
-    assert.equal((await cqSpeech(t)).text, 'one'); cqFire(t);
+    assert.equal((await cqSpeech(t)).text, 'one hundred'); cqFire(t);
+    assert.equal((await cqSpeech(t)).text, 'one hundred'); cqFire(t);
     assert.equal((await cqSpeech(t)).text, 'zero'); cqFire(t);
     await cqSettle(t);
     assert.equal(bands(t, 'left'), 1, '100: one band left');
@@ -305,7 +312,7 @@ async function cqPlayMove(t) {
     const t = aqBoot(100, 24, 'mermaids'), d = t.w.document;
     await aqSettle(t);
     aqClick(t, 10);
-    assert.equal((await aqSpeech(t)).text, 'zero', 'mermaids tens establish at zero');
+    assert.equal((await aqSpeech(t)).text, 'one hundred', 'mermaids whole-number counting');
     assert.equal(beatGlow(t), 10, 'mermaids beat ten glows');
     aqFire(t); await aqDrainSpeech(t);
     checks++;
@@ -315,7 +322,7 @@ async function cqPlayMove(t) {
     const t = cqBoot(124, 30, 'mermaids'), d = t.w.document;
     await cqSettle(t);
     d.querySelector('.choice-btn').click();
-    assert.equal((await cqSpeech(t)).text, 'two', 'mermaids tens establish at two');
+    assert.equal((await cqSpeech(t)).text, 'one hundred twenty-four', 'mermaids whole-number counting');
     cqFire(t); await cqSettle(t);
     checks++;
     t.close();
@@ -340,5 +347,5 @@ async function cqPlayMove(t) {
     t.close();
   }
 
-  console.log(`Place-value highlight: ${checks} cases passed; count words glow their digit and beat objects, hundreds are banded, zero is retained.`);
+  console.log(`Place-value highlight: ${checks} cases passed; whole-number words glow their quantity and beat objects, hundreds are banded, zero is prominent.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

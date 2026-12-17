@@ -148,10 +148,10 @@ function boot(a, b, theme, reduced = true) {
   w.__questProfile = 'default';
   seedQuest(w, {path:'/test/', quest:'addition', range:{lower:10,upper:50},
     active:{operation:'addition', a, b, mode:null}});
-  for (const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-presentation.js','addition-quest.js']) {
+  for (const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','addition-quest.js']) {
     w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
   }
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 async function settle(t, errors) {
@@ -269,12 +269,27 @@ function assertDirectArc(frames, end, what) {
  * can be checked against the real slots. Slots sit centred in their
  * row (SLOT_DY = 4px of the 8px slack above them), like production. */
 
+/* Stacked display projection (mirrors addition-quest.js): each
+ * garage compacts to the rows held; the bottom (right) garage is
+ * mirrored so its ones row sits at the seam edge. */
+function displayPos(side, count, layoutRows, pos) {
+  let dy = pos.y === layoutRows - 1 ? Math.floor(count / 10) : pos.y;
+  const rows = Math.max(1, Math.floor(count / 10) + (count % 10 ? 1 : 0));
+  if (side === 'right') dy = rows - 1 - dy;
+  // Exact completions clamp into the destination grid (staging
+  // lands on the row being completed, never one row outside it).
+  dy = Math.max(0, Math.min(rows - 1, dy));
+  return { id: pos.id, x: pos.x, y: dy };
+}
 function destCentre(t, sol, step, side) {
   const L = t.w.AdditionLayout;
   const moving = Array.from(L.movingIds(sol, step));
   const plan = L.plan(sol, step + 1);
-  const slots = plan[side].filter(p => moving.includes(p.id));
-  const box = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [plan.rows - 1] }).bounds(slots);
+  const count = plan[side].length;
+  const slots = plan[side].filter(p => moving.includes(p.id))
+    .map(p => displayPos(side, count, plan.rows, p));
+  const labelRows = side === 'left' && count % 10 ? [Math.floor(count / 10)] : [];
+  const box = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: labelRows }).bounds(slots);
   return [box.left + box.width / 2, box.top + box.height / 2];
 }
 function flyingAnims(t) {
@@ -332,27 +347,48 @@ function flyingAnims(t) {
     assert.equal(to.x, 7, 'one-move lands in the next free ones square');
     checks++; t.close();
   }
-  // Slots are centred in their rows (Play parity): the object box is
-  // rowHeight-8 tall inside a rowHeight row, so its translate carries
-  // +4px — every object sits on its band centre, never 4px high.
+  // Stacked display projection: logical dataset rows are unchanged,
+  // but each garage compacts to the rows it holds — top garage ones
+  // on the lowest display row (seam edge), bottom garage mirrored
+  // so its ones row is highest (seam edge), tens below. Objects in
+  // one logical row share a display y centred on a geometry row.
   for (const theme of ['cars', 'mermaids']) {
     const t = boot(47, 26, theme), d = t.w.document;
     await settle(t);
-    const geometry = t.w.QuestGeometry.create(250, theme, { onesLabelRows: [7] });
+    const geometry = t.w.QuestGeometry.create(250, theme);
+    const rowTops = new Set();
+    for (let y = 0; y < 12; y++) rowTops.add(geometry.slot(0, y).top.toFixed(2));
+    // The top garage's ones row carries the label gap below its tens.
+    const labelled = t.w.QuestGeometry.create(250, theme, { onesLabelRows: [4] });
+    for (let y = 0; y < 12; y++) rowTops.add(labelled.slot(0, y).top.toFixed(2));
     for (const side of ['left', 'right']) {
       const nodes = Array.from(d.querySelectorAll('#' + side + '-grid .obj'));
       assert(nodes.length > 0, `${theme} ${side}: objects rendered`);
+      const byLogicalRow = new Map();
       nodes.forEach(n => {
         const m = /translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px\s*\)/.exec(n.style.transform || '');
         assert(m, `${theme} ${side}: object has a translate transform`);
-        const slot = geometry.slot(+n.dataset.x, +n.dataset.y);
-        const expectY = slot.top;
+        const slot = geometry.slot(+n.dataset.x, 0);
         assert(Math.abs(parseFloat(m[1]) - slot.left) < 0.01, 'object x follows the five divider');
-        assert(Math.abs(parseFloat(m[2]) - expectY) < 0.01,
-          `${theme} ${side}: object y ${m[2]} == row ${n.dataset.y} centred (${expectY.toFixed(2)})`);
+        assert(rowTops.has(parseFloat(m[2]).toFixed(2)),
+          `${theme} ${side}: object y ${m[2]} centres on a display row`);
         assert(Math.abs(parseFloat(n.style.height) - slot.height) < 0.01,
           `${theme} ${side}: slot is rowHeight-8 tall (${n.style.height})`);
+        if (!byLogicalRow.has(n.dataset.y)) byLogicalRow.set(n.dataset.y, new Set());
+        byLogicalRow.get(n.dataset.y).add(parseFloat(m[2]));
       });
+      for (const ys of byLogicalRow.values()) {
+        assert.equal(ys.size, 1, `${theme} ${side}: one logical row, one display y`);
+      }
+      const logical = [...byLogicalRow.keys()].map(Number).sort((x, y) => x - y);
+      const display = logical.map(y => [...byLogicalRow.get(String(y))][0]);
+      if (side === 'left') {
+        assert(display.every((y, i) => i === 0 || y > display[i - 1]),
+          `${theme} top garage: tens above, ones lowest at the seam`);
+      } else {
+        assert(display.every((y, i) => i === 0 || y < display[i - 1]),
+          `${theme} bottom garage mirrored: ones highest at the seam, tens below`);
+      }
     }
     checks++; t.close();
   }
@@ -407,8 +443,10 @@ function flyingAnims(t) {
     const ringEl = d.querySelector('.dest-ring');
     assert(ringEl, 'destination ring shown at t=0');
     assert(!ringEl.classList.contains('regroup-ring'), 'ten-move ring is the plain destination style');
+    const planAfter = t.w.AdditionLayout.plan(sol, 1);
     const expectedRing = t.w.QuestGeometry.create(250, 'cars').bounds(
-      t.w.AdditionLayout.plan(sol, 1).right.filter(p => tenIds.includes(p.id)));
+      planAfter.right.filter(p => tenIds.includes(p.id))
+        .map(p => displayPos('right', planAfter.right.length, planAfter.rows, p)));
     assert.equal(parseFloat(ringEl.style.left), expectedRing.left, 'ring left equals destSlotsRect');
     assert.equal(parseFloat(ringEl.style.top), expectedRing.top, 'ring top equals destSlotsRect');
     assert.equal(parseFloat(ringEl.style.width), expectedRing.width, 'ring width equals destSlotsRect');
@@ -429,13 +467,13 @@ function flyingAnims(t) {
     // ending in the destination panel — no loop around the button,
     // so no waypoint burst and no button boom. This 10-move crosses
     // fifty (45 -> 55: the fifth ten arrives), so it is a
-    // fifty-composition, not an ordinary transfer: the arc ends on
-    // the staging row one below the final row (row 5, centre y
-    // 144.375 in the stubbed grid), the ring is the fifty style,
+    // fifty-composition, not an ordinary transfer: in the mirrored
+    // bottom garage the arc ends on the staging row one toward the
+    // seam from the final row (display row 0), the ring is fifty,
     // and the composition beat — not an arrival burst — marks the
     // fifty forming.
     assert(ringEl.classList.contains('fifty-ring'), 'crossing-fifty ten-move rings in the double fifty style');
-    assertDirectArc(flyAnims[0].kf, [125, t.w.QuestGeometry.create(250, 'cars').row(5) + 26.25 / 2], 'button ten-move direct arc');
+    assertDirectArc(flyAnims[0].kf, [125, t.w.QuestGeometry.create(250, 'cars').row(0) + 26.25 / 2], 'button ten-move direct arc');
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'ten-move has no waypoint burst');
     assert(!btn.classList.contains('boom'), 'button does not boom without a loop');
     assert.equal(d.querySelectorAll('.arrival-burst').length, 0, 'composition beat fires no arrival burst: the boundary forming is the one focal effect');
@@ -626,7 +664,8 @@ function flyingAnims(t) {
     const sol = E.solve(69, 4), L = t.w.AdditionLayout;
     const counting = countingSol(sol);
     const R = Math.floor(sol.total / 10) + 1;
-    const lastSlot = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [R - 1] }).slot(9, R - 1);
+    // Display: 69 compacts to six ten rows + ones row 6 (label gap).
+    const lastSlot = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [6] }).slot(9, 6);
     const btn = d.querySelector('.choice-btn');
     assert.equal(Number(btn.dataset.choiceK), 1, 'first choice button is the always-offered 1');
     t.anims.length = 0;
@@ -650,7 +689,11 @@ function flyingAnims(t) {
     // arc ends in the next free ones square, not the ten row.
     const flyAnims = flyingAnims(t);
     assert.equal(flyAnims.length, 1, 'regroup move: ONE flight animation');
-    assertDirectArc(flyAnims[0].kf, [lastSlot.left + lastSlot.width / 2, lastSlot.top + lastSlot.height / 2], 'regroup one-move direct arc');
+    // The completing one stages IN the ones row (display row 6 of
+    // 0-6), completing it, then fuses into the ten — never one row
+    // outside the destination grid.
+    const stageSlot = t.w.QuestGeometry.create(250, 'cars').slot(9, 6);
+    assertDirectArc(flyAnims[0].kf, [stageSlot.left + stageSlot.width / 2, stageSlot.top + stageSlot.height / 2], 'regroup one-move direct arc');
     // The composition hold is real time (240ms); wait it out, then settle.
     await new Promise(r => setTimeout(r, 350));
     await settle(t);
@@ -690,6 +733,37 @@ function flyingAnims(t) {
       'solving composition focal mark still present 900ms after it appeared (old 450ms clear would have removed it)');
     await settle(t);
     assert.equal(+d.querySelector('#left-num').textContent, 100);
+    checks++; t.close();
+  }
+  // Exact completions stage inside the destination grid: ten
+  // (47+3 -> 50, and bottom-mirrored 3+47), hundred (96+4), fifty
+  // by tens (40+10). Every flight's landing centre must lie within
+  // the destination grid's box.
+  for (const [a, b, amount] of [[47, 3, 3], [3, 47, 3], [96, 4, 4], [40, 10, 10]]) {
+    const t = boot(a, b, undefined, false), d = t.w.document;
+    await settle(t);
+    const btn = [...d.querySelectorAll('.choice-btn')]
+      .find(x => Number(x.dataset.choiceK) === amount);
+    assert(btn, `${a}+${b} offers the exact-completion move ${amount}`);
+    t.anims.length = 0;
+    btn.click();
+    await flush();
+    const sol = E.solve(a, b);
+    const grid = d.querySelector('#' + sol.destSide + '-grid');
+    const gridH = parseFloat(grid.style.height);
+    assert(gridH > 0, 'destination grid has a height');
+    const flyAnims = flyingAnims(t);
+    assert(flyAnims.length >= 1, `${a}+${b} by ${amount} flies`);
+    for (const anim of flyAnims) {
+      const last = translateOf(anim.kf[anim.kf.length - 1]);
+      assert(last[0] >= 0 && last[0] <= 250,
+        `${a}+${b} by ${amount}: landing x ${last[0]} inside grid`);
+      assert(last[1] >= 0 && last[1] <= gridH,
+        `${a}+${b} by ${amount}: landing y ${last[1]} inside grid height ${gridH}`);
+    }
+    await driveTo(t, null, 15000);
+    assert.equal(+d.querySelector('#' + sol.destSide + '-num').textContent,
+      Math.max(a, b) + amount);
     checks++; t.close();
   }
   // Reduced motion is a real no-motion variant: a move records zero

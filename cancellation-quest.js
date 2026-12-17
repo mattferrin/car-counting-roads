@@ -137,12 +137,29 @@
   var countingView = null;
   var lastCounting = null;
   var countingToken = 0;
+  /* Persistent counting lanes (see Addition Quest): a new tap
+   * cancels a stale sequence but never erases the trail. */
+  function ensureCountingView() {
+    if (!countingView && window.CountingPresentation) {
+      countingView = window.CountingPresentation.createView({
+        board: leftGrid.closest('.quantities'),
+        lanes: { left: $('#left-lane'), right: $('#right-lane') },
+        numbers: { left: leftNum, right: rightNum }
+      });
+    }
+    return countingView;
+  }
   function clearCounting() {
     countingToken++;
-    if (countingView) {
-      countingView.clearDirections(leftNum, rightNum);
-      countingView.remove(); countingView = null;
-    }
+    if (countingView) countingView.clearDirections(leftNum, rightNum);
+  }
+  function resetCounting(left, right) {
+    var view = ensureCountingView();
+    if (view) view.reset(left, right);
+  }
+  function syncCounting(left, right) {
+    var view = ensureCountingView();
+    if (view) view.sync(left, right);
   }
   var reserveHistory, displayedAnnotation;
   var audioCtx = null;
@@ -189,7 +206,6 @@
   var LOAD_WAIT_MS = 1200;   // longest a fragment waits on its clip
   var START_WAIT_MS = 2500;  // longest a fragment waits to actually start
   var WATCHDOG_MS = 8000;    // last resort only, for audio that started but never ended
-  var PRELOAD_WAIT_MS = 8000; // longest the game waits for the voices to load before opening anyway
 
   function ensureAudioCtx() {
     try {
@@ -232,7 +248,7 @@
   function resetUnlock() { unlockRefused = false; unlockPromise = null; }
 
   /* Warm the clips, but only once the context is actually running:
-   * sweeping 22 fetches on a suspended or refused context just
+   * sweeping sprite fetches on a suspended or refused context just
    * re-fires them on every fragment when they fail. The unlock's
    * own success calls this; a tap with a running context calls it
    * too, so a transient failure retries on the next tap. */
@@ -297,47 +313,20 @@
     clearEmphasis();
   }
 
-  /* The word each counting clip says, so fallback speech uses the
-   * same standalone count words (zero..ten) the clips play. The
-   * denomination is shown on the initial label and in the caption,
-   * never spoken between counts. */
-  var FRAG_WORDS = {
-    'count-0': 'zero', 'count-1': 'one', 'count-2': 'two', 'count-3': 'three',
-    'count-4': 'four', 'count-5': 'five', 'count-6': 'six', 'count-7': 'seven',
-    'count-8': 'eight', 'count-9': 'nine', 'count-10': 'ten'
-  };
+  /* Whole-number counting speech: one synthesized sprite per voice
+   * (audio/<voice>/numbers-<content-hash>.mp3, 0..200) sliced
+   * by the generated
+   * manifest in counting-numbers.js. A fragment is 'num-<value>';
+   * denomination is step size only, never spoken. */
 
-  var CLIP_FRAGS = ['count-0', 'count-1', 'count-2', 'count-3', 'count-4', 'count-5',
-    'count-6', 'count-7', 'count-8', 'count-9', 'count-10'];
-
-  /* Fetch + decode every clip in the background; playback uses whatever
-   * is ready and falls back to device speech for the rest. Runs at page
-   * load: creating the context then leaves it suspended on iOS, which
-   * is fine for decoding — only playing needs the resume a tap gives.
-   * Idempotent: loadClip dedups, so calling it again after a transient
-   * failure simply retries what is missing. Returns the per-clip
-   * promises so the boot gate can wait for them to settle. */
+  /* Lazy sprite preload in the background; never gates choices. */
   function preloadClips() {
     if (typeof fetch !== 'function') return [];
     var ctx = ensureAudioCtx();
     if (!ctx || ctx.state === 'closed') return [];
-    var jobs = [];
-    /* Decode in likely-first-use order when the early fetcher ran:
-     * both voices' tens/ones first, hundreds last. Without it (an
-     * older cached page, or sound turned on after a muted start),
-     * fall back to the complete historical clip set. */
-    var order = window.QuestClipPreload && window.QuestClipPreload.order;
-    if (order && order.length) {
-      order.forEach(function (key) {
-        var split = key.indexOf(':');
-        jobs.push(loadClip(ctx, key.slice(0, split), key.slice(split + 1)));
-      });
-    } else {
-      ['boy', 'girl'].forEach(function (kind) {
-        CLIP_FRAGS.forEach(function (f) { jobs.push(loadClip(ctx, kind, f)); });
-      });
-    }
-    return jobs;
+    return ['boy', 'girl'].map(function (kind) {
+      return loadClip(ctx, kind, 'numbers');
+    });
   }
   /* The boot gate (Nov 8): the game opens only once the voices have
    * actually loaded — the toggle used to say "getting ready" from
@@ -374,19 +363,58 @@
   function startPreloadGate() {
     if (preloadGateArmed) return;
     preloadGateArmed = true;
-    if (typeof fetch !== 'function' || !ensureAudioCtx()) { onClipsReady(true); return; }
-    var jobs = preloadClips();
-    var settled = false;
-    var timer = setTimeout(function () { done(); }, PRELOAD_WAIT_MS);
-    function done() {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      onClipsReady(anyDecoded());
+    var preloads = preloadClips();
+    onClipsReady(true);
+    /* Honesty: if both sprites fail AND there is no device speech
+     * to fall back to, nothing can sound — mark degraded (retry on
+     * the toggle) instead of leaving "Sound on" up silently. With
+     * device speech present the fallback is real, so no degrade. */
+    if (preloads.length && soundOn &&
+        (!window.speechSynthesis ||
+         typeof window.SpeechSynthesisUtterance !== 'function')) {
+      Promise.all(preloads).then(function (buffers) {
+        if (soundOn && buffers.every(function (b) { return !b; })) {
+          audioNeverStarted = true;
+          markDegraded();
+        }
+      });
     }
-    Promise.all(jobs).then(done);
+  }
+  function loadNumberClip(ctx, kind, value) {
+    var manifest = window.CountingNumbers;
+    var entry = manifest && manifest[kind] && manifest[kind][value];
+    if (!entry) return Promise.resolve(null);
+    return loadClip(ctx, kind, 'numbers').then(function (sprite) {
+      if (!sprite) return null;
+      var key = kind + ':num-' + value;
+      if (clipBuffers[key]) return clipBuffers[key];
+      var rate = sprite.sampleRate;
+      var start = Math.max(0, Math.floor(entry[0] * rate));
+      var length = Math.min(sprite.length - start,
+        Math.ceil(entry[1] * rate));
+      if (length <= 0) return null;
+      var slice = ctx.createBuffer(sprite.numberOfChannels, length, rate);
+      for (var ch = 0; ch < sprite.numberOfChannels; ch++) {
+        slice.copyToChannel(
+          sprite.getChannelData(ch).subarray(start, start + length), ch);
+      }
+      clipBuffers[key] = slice;
+      return slice;
+    }).catch(function () { return null; });
   }
   function loadClip(ctx, kind, frag) {
+    if (frag === 'numbers') {
+      /* Content-hashed sprite filename from the manifest, so a
+       * regenerated sprite never pairs stale bytes with new
+       * offsets. */
+      var files = window.CountingNumbers && CountingNumbers.files;
+      if (files && files[kind]) frag = files[kind];
+    }
+    if (frag.indexOf('num-') === 0) {
+      var cached = clipBuffers[kind + ':' + frag];
+      if (cached) return Promise.resolve(cached);
+      return loadNumberClip(ctx, kind, Number(frag.slice(4)));
+    }
     var key = kind + ':' + frag;
     if (clipBuffers[key] !== undefined) return Promise.resolve(clipBuffers[key]);
     if (clipLoads[key]) return clipLoads[key];
@@ -438,33 +466,27 @@
    * plays. It is attached in emphasize() — which fires on clip start /
    * speech onstart — and removed by clearEmphasis() on end, so it is
    * exactly synchronized with the audio, never on a timer. It sits
-   * under the speaking digit itself, or under the whole number when
-   * the speaking place has no digit on screen (the "zero tens"
-   * caption fallback) — never under the caption or the objects. */
+   * under the whole speaking quantity — never under the caption
+   * or the objects. */
   function attachWave(numEl, side) {
     if (!numEl || numEl.querySelector('.voice-wave')) return;
     var wave = document.createElement('span');
     wave.className = 'voice-wave';
-    // The wave carries its own side colour: when it underlines the
-    // whole number (the "zero tens" case) its host is the number, not
-    // the speaking digit, so it cannot inherit the digit's colour.
+    // The wave carries its own side colour.
     wave.classList.add('speak-' + side);
     wave.setAttribute('aria-hidden', 'true');
     for (var i = 0; i < 7; i++) wave.appendChild(document.createElement('i'));
     numEl.appendChild(wave);
   }
-  /* One counting word's emphasis: the side's denomination digit,
-   * its waveform, and the beat's actual objects, in the side
-   * colour. */
+  /* One counting word's emphasis: the side's whole quantity, its
+   * waveform, and the beat's actual objects, in the side colour. */
   function emphasize(p, frag) {
     clearEmphasis();
     var side = p.countSide;
     var num = side === 'left' ? leftNum : rightNum;
-    var cls = p.denomination === 100 ? '.d-hun' : p.denomination === 10 ? '.d-tens' : '.d-ones';
-    var digit = $(cls, num) || num;
-    digit.classList.add('speaking');
-    digit.classList.add('speak-' + side);
-    attachWave(num.contains(digit) ? digit : num, side);
+    num.classList.add('speaking');
+    num.classList.add('speak-' + side);
+    attachWave(num, side);
     (p.objects || []).forEach(function (n) { n.classList.add('speaking'); });
   }
 
@@ -518,15 +540,27 @@
         markProven();
       }
       function speechFallback() {
-        if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') { finish(false); return; }
+        if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') {
+          /* Sprite missing/failed and no device speech: nothing
+           * will sound, so say so — never "Sound on" silently. */
+          audioNeverStarted = true;
+          markDegraded();
+          finish(false);
+          return;
+        }
         try {
-          utterance = new window.SpeechSynthesisUtterance(FRAG_WORDS[frag]);
+          utterance = new window.SpeechSynthesisUtterance(
+            window.CountingPlan ? CountingPlan.numberWord(p.value) : String(p.value));
           var vs = pickVoices();
           utterance.lang = 'en-US'; utterance.rate = 0.88;
           utterance.pitch = p.kind === 'boy' ? 0.85 : 1.3;
           if (vs[p.kind]) utterance.voice = vs[p.kind];
           utterance.onstart = utterance.onboundary = function () { if (!finished) { markStarted(); emphasize(p, frag); } };
-          utterance.onend = utterance.onerror = function () { finish(false); };
+          utterance.onend = function () { finish(false); };
+          utterance.onerror = function () {
+            if (!started) { audioNeverStarted = true; markDegraded(); }
+            finish(false);
+          };
           window.speechSynthesis.speak(utterance);
         } catch (e) { finish(true); }
       }
@@ -555,7 +589,19 @@
         if (ctx && ctx.state === 'running' && buffer) {
           try {
             src = ctx.createBufferSource(); src.buffer = buffer;
-            src.connect(ctx.destination); clipSources.push(src);
+            try {
+              if (src.detune) src.detune.value = p.countSide === 'left' ? 70 : -50;
+            } catch (e) {}
+            var out = ctx.destination;
+            try {
+              if (ctx.createStereoPanner) {
+                var panner = ctx.createStereoPanner();
+                panner.pan.value = p.countSide === 'left' ? -0.22 : 0.22;
+                panner.connect(ctx.destination);
+                out = panner;
+              }
+            } catch (e) {}
+            src.connect(out); clipSources.push(src);
             src.onended = function () { finish(false); };
             src.start(); markStarted(); emphasize(p, frag);
             return;
@@ -708,44 +754,152 @@
   }
 
   function clearMoveAnnotation() {
-    clearCounting(); // retained count labels end at this next action
+    clearCounting(); // stale sequence ends; the trail persists
     if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     displayedAnnotation = null;
   }
 
-  function historyGrid(side) { return $('#' + side + '-cancelled'); }
-
+  /* Shared central cancellation space. Cancelled pairs live in the
+   * corridor between the counting lanes, coupled by slot: the left
+   * object above, its right partner below, a bond between them and
+   * a cross over the pair once cancelled. The corridor expands
+   * while pairs meet (full-size objects, long bonds) and contracts
+   * afterwards to the compact space the persistent pairs need —
+   * never a large fixed empty corridor, never clipping a pair.
+   * Large counts wrap compactly in ten-column pair rows. */
+  var corridorExpanded = false;
+  var corridorRows = 0;
+  function corridorEl() { return $('#corridor-pairs'); }
+  function historyGrid(side) { return corridorEl(); }
+  function corridorMetrics() {
+    var host = corridorEl();
+    var width = (host && host.clientWidth) || leftGrid.clientWidth || 300;
+    var cellW = width / 10;
+    var objW = cellW * 0.92;
+    var fullH = theme === 'mermaids' ? objW * 266 / 460 : objW * 26 / 44;
+    var rows = Math.max(1, corridorRows);
+    var scale = corridorExpanded
+      ? (rows > 6 ? 0.8 : 1)
+      : (rows <= 3 ? 0.85 : rows <= 6 ? 0.7 : 0.55);
+    var objH = Math.max(9, fullH * scale);
+    var bond = corridorExpanded ? 16 : 6;
+    return {
+      width: width, cellW: cellW, objW: objW, objH: objH, bond: bond,
+      pairH: objH * 2 + bond + 4, rows: corridorRows
+    };
+  }
+  function corridorSlotBox(side, slot, metrics) {
+    var m = metrics || corridorMetrics();
+    return {
+      left: slot.x * m.cellW + (m.cellW - m.objW) / 2,
+      top: slot.y * m.pairH + 2 + (side === 'right' ? m.objH + m.bond : 0),
+      width: m.objW, height: m.objH
+    };
+  }
+  function pairKey(slot) { return slot.x + ',' + slot.y; }
+  function ensurePairMarks(slot) {
+    var host = corridorEl();
+    if (!host) return;
+    var key = pairKey(slot);
+    if (host.querySelector('.pair-bond[data-pair="' + key + '"]')) return;
+    var bond = el('div', 'pair-bond');
+    bond.dataset.pair = key;
+    bond.setAttribute('aria-hidden', 'true');
+    var cross = el('div', 'pair-cross');
+    cross.dataset.pair = key;
+    cross.setAttribute('aria-hidden', 'true');
+    cross.textContent = '\u00d7';
+    cross.hidden = true;
+    host.appendChild(bond);
+    host.appendChild(cross);
+  }
+  function markPairCancelled(slot) {
+    ensurePairMarks(slot);
+    var host = corridorEl();
+    if (!host) return;
+    var key = pairKey(slot);
+    var bond = host.querySelector('.pair-bond[data-pair="' + key + '"]');
+    var cross = host.querySelector('.pair-cross[data-pair="' + key + '"]');
+    if (bond) bond.classList.add('cancelled');
+    if (cross) cross.hidden = false;
+  }
+  function layoutCorridor() {
+    var host = corridorEl();
+    if (!host) return;
+    var m = corridorMetrics();
+    host.style.height = (corridorRows ? corridorRows * m.pairH : 0) + 'px';
+    host.dataset.expanded = corridorExpanded ? 'true' : 'false';
+    host.dataset.rows = String(corridorRows);
+    var rowCounts = {};
+    $all('.obj', host).forEach(function (node) {
+      var slot = {
+        x: Number(node.dataset.historyX), y: Number(node.dataset.historyY)
+      };
+      if (!isFinite(slot.x) || !isFinite(slot.y)) return;
+      var box = corridorSlotBox(node.dataset.side || 'left', slot, m);
+      node.style.left = '0px';
+      node.style.top = '0px';
+      node.style.width = box.width + 'px';
+      node.style.height = box.height + 'px';
+      node.style.transform =
+        'translate(' + box.left + 'px,' + box.top + 'px)';
+      if (node.dataset.side === 'left') {
+        rowCounts[slot.y] = (rowCounts[slot.y] || 0) + 1;
+      }
+    });
+    $all('.pair-bond', host).forEach(function (bond) {
+      var parts = bond.dataset.pair.split(',');
+      var x = Number(parts[0]), y = Number(parts[1]);
+      bond.style.left = ((x + 0.5) * m.cellW) + 'px';
+      bond.style.top = (y * m.pairH + 2 + m.objH) + 'px';
+      bond.style.height = m.bond + 'px';
+    });
+    $all('.pair-cross', host).forEach(function (cross) {
+      var parts = cross.dataset.pair.split(',');
+      var x = Number(parts[0]), y = Number(parts[1]);
+      cross.style.left = (x * m.cellW) + 'px';
+      cross.style.top = (y * m.pairH) + 'px';
+      cross.style.width = m.cellW + 'px';
+      cross.style.height = m.pairH + 'px';
+      cross.style.fontSize = Math.min(30, m.pairH * 0.72) + 'px';
+    });
+    $all('.corridor-preserved-group', host).forEach(function (n) {
+      n.remove();
+    });
+    function band(startRow, rowSpan) {
+      var node = el('div', 'corridor-preserved-group');
+      node.style.left = '0px';
+      node.style.top = (startRow * m.pairH) + 'px';
+      node.style.width = m.width + 'px';
+      node.style.height = (rowSpan * m.pairH) + 'px';
+      host.appendChild(node);
+    }
+    Object.keys(rowCounts).forEach(function (row) {
+      if (rowCounts[row] === 10) band(Number(row), 1);
+    });
+    for (var y = 0; y + 10 <= corridorRows; y += 10) {
+      var full = true;
+      for (var k = 0; k < 10; k++) if (rowCounts[y + k] !== 10) full = false;
+      if (full) band(y, 10);
+    }
+  }
+  function setCorridorExpanded(expanded, slots) {
+    corridorExpanded = !!expanded;
+    if (slots && slots.length) {
+      corridorRows = Math.max(corridorRows,
+        Math.max.apply(null, slots.map(function (slot) {
+          return slot.y + 1;
+        })));
+      slots.forEach(ensurePairMarks);
+    }
+    layoutCorridor();
+  }
   function placeObject(node, box) {
     node.style.left = '0px';
     node.style.top = '0px';
     node.style.width = box.width + 'px';
     node.style.height = box.height + 'px';
     node.style.transform = 'translate(' + box.left + 'px,' + box.top + 'px)';
-  }
-
-  function layoutHistory(side, geometry) {
-    var grid = historyGrid(side);
-    var rows = [];
-    $all('.obj', grid).forEach(function (node) {
-      var x = Number(node.dataset.historyX), y = Number(node.dataset.historyY);
-      placeObject(node, CancellationBoard.historicalSlot(geometry, side, { x: x, y: y }));
-      rows[y] = (rows[y] || 0) + 1;
-    });
-    $all('.preserved-group', grid).forEach(function (node) { node.remove(); });
-    function band(start, count) {
-      var box = geometry.rows(start, count);
-      var node = el('div', 'preserved-group' + (count === 100 / 10 ? ' hundred' : ''));
-      node.style.top = (side === 'left' ? -box.top - box.height : box.top) + 'px';
-      node.style.width = box.width + 'px';
-      node.style.height = box.height + 'px';
-      grid.appendChild(node);
-    }
-    rows.forEach(function (count, row) {
-      if (count === 10) band(row, 1);
-    });
-    for (var y = 0; y + 10 <= rows.length; y += 10) {
-      if (rows.slice(y, y + 10).every(function (count) { return count === 10; })) band(y, 10);
-    }
   }
 
   function geometryFor(grid) {
@@ -761,12 +915,12 @@
       var geometry = geometryFor(grid);
       var rowCount = CancellationBoard.rowCount(positions);
       var projection = CancellationBoard.activeGeometry(geometry, side, rowCount);
-      var original = side === 'left' ? solution.a : solution.b;
-      // A partly filled active row and a partly filled cancelled row
-      // can coexist. Reserve that split before the first move.
-      var floorRows = Math.max(1, Math.ceil(original / 10)) + (solution.b && original ? 1 : 0);
-      grid.parentElement.style.height = (geometry.rows(0, floorRows).height + 14) + 'px';
-      layoutHistory(side, geometry);
+      /* The garage floor holds only active objects now; cancelled
+       * pairs live in the central corridor, so no history space is
+       * reserved inside either garage. */
+      var floorRows = Math.max(1, rowCount);
+      grid.parentElement.style.height =
+        (geometry.rows(0, floorRows).height + 8) + 'px';
       var width = geometry.objectWidth, height = geometry.objectHeight;
       grid.style.height = geometry.rows(0, Math.max(1, rowCount)).height + 'px';
       grid.classList.toggle('empty', positions.length === 0);
@@ -832,7 +986,7 @@
         }
       });
     });
-    drawPreservedBonds();
+    layoutCorridor();
     // The borrow cue tracks the current state; every layout is a
     // current-state layout here, so it simply repaints (and clears
     // itself when the state no longer needs to borrow).
@@ -1116,12 +1270,13 @@
    * No name tags on the lines: the voices don't belong to the kids,
    * and the two lines are told apart by colour and order, left then
    * right. (The answer is still spoken — and captioned — in full.) */
-  function speakCountWord(side, count, denomination, objects, celebrateZero) {
+  function speakCountWord(side, value, denomination, objects, celebrateZero) {
     if (!soundOn || silentAuto || document.hidden) return Promise.resolve();
     return playFragment({
       kind: side === 'left' ? 'boy' : 'girl',
-      countSide: side, denomination: denomination, objects: objects || []
-    }, 'count-' + count, speechToken).then(function () {
+      countSide: side, denomination: denomination, value: value,
+      objects: objects || []
+    }, 'num-' + value, speechToken).then(function () {
       if (celebrateZero && soundOn && !document.hidden) popSound();
     });
   }
@@ -1492,12 +1647,13 @@
   function liftObjects(side, nodes, slots, board, timing, holdMs, defer) {
     var grid = side === 'left' ? leftGrid : rightGrid;
     var origin = board.getBoundingClientRect();
-    var archive = historyGrid(side);
+    var archive = corridorEl();
     var archiveRect = archive.getBoundingClientRect();
-    var geometry = geometryFor(grid);
+    var metrics = corridorMetrics();
     var sources = nodes.map(function (n) { return n.getBoundingClientRect(); });
     var targets = slots.map(function (slot) {
-      return QuestGeometry.inViewport(CancellationBoard.historicalSlot(geometry, side, slot), archiveRect);
+      return QuestGeometry.inViewport(
+        corridorSlotBox(side, slot, metrics), archiveRect);
     });
     var wrap = el('div', 'flying garage-flight telegraph ' + glowFor(nodes.length));
     var first = sources[0], target = targets[0];
@@ -1556,13 +1712,19 @@
         var slot = slots[i];
         node.dataset.historyX = slot.x;
         node.dataset.historyY = slot.y;
+        node.dataset.side = side;
         node.classList.remove('speaking');
+        node.classList.add('cancelled');
         delete node.dataset.powerMark;
+        node.style.transition = '';
         archive.appendChild(node);
-        placeObject(node, CancellationBoard.historicalSlot(geometry, side, slot));
+        markPairCancelled(slot);
       });
-      adjustments.forEach(function (animation) { if (animation.cancel) animation.cancel(); });
+      adjustments.forEach(function (animation) {
+        if (animation.cancel) animation.cancel();
+      });
       wrap.remove();
+      layoutCorridor();
     }
     return { landed: landed, finished: finished, preserve: preserve, start: start };
   }
@@ -1984,96 +2146,6 @@
   function removeDestRing(ring, token) {
     if (ring && token === moveToken) ring.remove();
   }
-  var SVGNS = 'http://www.w3.org/2000/svg';
-
-  function showBonds(board, picked, slots, settled) {
-    var host = el('div', 'cq-bonds' + (settled ? ' cq-bonds--settled' : ''));
-    var svg = document.createElementNS(SVGNS, 'svg');
-    var origin = board.getBoundingClientRect();
-    svg.setAttribute('class', 'cq-bonds-svg');
-    svg.setAttribute('width', '100%');
-    svg.setAttribute('height', '100%');
-    svg.setAttribute('aria-hidden', 'true');
-    host.appendChild(svg);
-    board.appendChild(host);
-
-    // A farther row's bond passes through nearer rows. Layer the
-    // connectors behind the artwork and dim them together so shared
-    // columns do not get darker as more pairs are preserved.
-    var mask = document.createElementNS(SVGNS, 'mask');
-    var maskId = settled ? 'cq-preserved-pair-mask' : 'cq-held-pair-mask';
-    mask.setAttribute('id', maskId);
-    mask.setAttribute('maskUnits', 'userSpaceOnUse');
-    mask.setAttribute('x', '0');
-    mask.setAttribute('y', '0');
-    mask.setAttribute('width', '100%');
-    mask.setAttribute('height', '100%');
-    function maskRect(x, y, width, height, fill) {
-      var rect = document.createElementNS(SVGNS, 'rect');
-      rect.setAttribute('x', x);
-      rect.setAttribute('y', y);
-      rect.setAttribute('width', width);
-      rect.setAttribute('height', height);
-      rect.setAttribute('fill', fill);
-      mask.appendChild(rect);
-    }
-    maskRect(0, 0, '100%', '100%', 'white');
-    $all('.cancelled-grid .obj, .garage-flight .obj', board).forEach(function (node) {
-      var box = node.getBoundingClientRect();
-      maskRect(box.left - origin.left, box.top - origin.top, box.width, box.height, 'black');
-    });
-    svg.appendChild(mask);
-    var links = document.createElementNS(SVGNS, 'g');
-    links.setAttribute('class', 'cq-bond-lines');
-    links.setAttribute('mask', 'url(#' + maskId + ')');
-    svg.appendChild(links);
-
-    var firstRow = settled ? 0 : Math.min.apply(null, slots.map(function (slot) { return slot.y; }));
-    var rowMarks = new Set();
-    picked.left.forEach(function (node, i) {
-      var upper = node.getBoundingClientRect();
-      var lower = picked.right[i].getBoundingClientRect();
-      var x = upper.left + upper.width / 2 - origin.left;
-      var link = document.createElementNS(SVGNS, 'path');
-      link.setAttribute('class', 'cq-bond-link');
-      link.setAttribute('d', 'M' + x + ' ' + (upper.bottom - origin.top) + ' V' + (lower.top - origin.top));
-      links.appendChild(link);
-      if (!settled && slots[i].y !== firstRow && !rowMarks.has(slots[i].y)) {
-        rowMarks.add(slots[i].y);
-        [upper, lower].forEach(function (box) {
-          var marker = document.createElementNS(SVGNS, 'text');
-          marker.setAttribute('class', 'cq-bond-rank');
-          marker.setAttribute('x', origin.width - 13);
-          marker.setAttribute('y', box.top - origin.top + box.height * .72);
-          marker.textContent = slots[i].y - firstRow + 1;
-          svg.appendChild(marker);
-        });
-      }
-    });
-    return host;
-  }
-
-  function drawPreservedBonds() {
-    var board = leftGrid.closest('.quantities');
-    removeBonds($('.cq-bonds--settled', board));
-    var left = [], right = [];
-    function slotKey(node) { return node.dataset.historyX + ',' + node.dataset.historyY; }
-    var partners = new Map($all('.obj', historyGrid('right')).map(function (node) {
-      return [slotKey(node), node];
-    }));
-    $all('.obj', historyGrid('left')).forEach(function (node) {
-      var partner = partners.get(slotKey(node));
-      if (!partner) return;
-      left.push(node);
-      right.push(partner);
-    });
-    if (left.length) showBonds(board, { left: left, right: right }, null, true);
-  }
-
-  function removeBonds(bonds) {
-    if (bonds) bonds.remove();
-  }
-
   /* ---------- one cancellation tap ---------- */
   // opts.auto: the move plays itself (after a correct prediction) —
   // no button is tapped, so the two groups fly to meet each other
@@ -2183,7 +2255,7 @@
       amount: amount
     }) : null;
     var countToken = ++countingToken;
-    var signal = null, ring = null, bonds = null;
+    var signal = null, ring = null;
     var annotation = null;
     var retainAnnotation = false;
     var quantities = window.QuantityAnnotations;
@@ -2252,42 +2324,52 @@
           return out;
         });
         var beatSlots = window.CountingPlan.partitionIds(countPlan, slots);
-        function rectOfNodes(nodes) {
-          var rects = nodes.map(function (n) { return n.getBoundingClientRect(); });
-          if (!rects.length) return null;
-          return {
-            left: Math.min.apply(null, rects.map(function (r) { return r.left; })),
-            right: Math.max.apply(null, rects.map(function (r) { return r.right; })),
-            top: Math.min.apply(null, rects.map(function (r) { return r.top; })),
-            bottom: Math.max.apply(null, rects.map(function (r) { return r.bottom; }))
-          };
-        }
-        var beatAnchors = beatPicked.map(function (pickedBeat) {
-          return { left: rectOfNodes(pickedBeat.left), right: rectOfNodes(pickedBeat.right) };
-        });
-        // Lift every beat at anticipation (highlighted in place);
-        // each pair flies on its counting beat.
-        var beatFlights = countPlan.beats.map(function (beat, i) {
-          var duration = auto ? (beat.denomination === 100 ? 340 : 300)
-            : beat.denomination === 100 ? 700 : beat.denomination === 10 ? 540 : 460;
-          var timing = reduced ? null
-            : { duration: duration, delay: 0, easing: 'ease-in-out', fill: 'both' };
-          var hold = beat.final ? (auto ? 140 : 250) : 0;
-          return ['left', 'right'].map(function (side) {
-            return liftObjects(side, beatPicked[i][side], beatSlots[i], board, timing, hold, true);
+        /* Selection speaks first with the corridor still at its
+         * persistent size — expanding empty space before the
+         * starting pair is spoken would push the bottom trail off
+         * short viewports for ~2 s. Expansion, the re-frame scroll
+         * and the lift all happen at pairing: pairs then travel to
+         * their corridor slots and bond, and cancel one
+         * denomination beat at a time in sync with the numeric
+         * step. */
+        var beatFlights = [];
+        var pairingStarted = false;
+        function startPairing() {
+          if (pairingStarted) return;
+          pairingStarted = true;
+          setCorridorExpanded(true, slots);
+          /* Frame seam + bottom lane after expansion, before any
+           * flight rect is captured. */
+          focusMeeting();
+          if (annotation) annotation.follow(true);
+          beatFlights = countPlan.beats.map(function (beat, i) {
+            var duration = auto ? 110
+              : beat.denomination === 100 ? 700 : beat.denomination === 10 ? 540 : 460;
+            var timing = reduced ? null
+              : { duration: duration, delay: 0, easing: 'ease-in-out', fill: 'both' };
+            return ['left', 'right'].map(function (side) {
+              return liftObjects(side, beatPicked[i][side], beatSlots[i],
+                board, timing, 0, true);
+            });
           });
-        });
+          beatFlights.forEach(function (pair) {
+            pair.forEach(function (flight) { flight.start(); });
+          });
+          if (!reduced) whooshSound();
+        }
+        function cancelBeat(beat) {
+          beatSlots[beat.index].forEach(markPairCancelled);
+          beatPicked[beat.index].left.concat(beatPicked[beat.index].right)
+            .forEach(function (n) {
+              n.classList.add('cancelled');
+              n.classList.add('speaking');
+            });
+        }
         if (!reduced) {
           ring = showDestRing({ left: cx - 20, top: cy - 20, width: 40, height: 40 });
           if (annotation) annotation.follow(true);
         }
-        countingView = window.CountingPresentation.createView({
-          board: board,
-          obstacles: function () {
-            return $all('.quantity-annotation-label, .quantity-annotation-rail-label, .bignum')
-              .map(function (n) { return n.getBoundingClientRect(); });
-          }
-        });
+        countingView = ensureCountingView();
         countingView.setDirections(countPlan, leftNum, rightNum);
         var currentBeat = 0;
         var beatsDone = {};
@@ -2310,52 +2392,48 @@
             currentBeat = segment.beats[0].index;
             setCaption(countingCaptionLines(countPlan, amount, landingNotes,
               currentBeat - 1, segment.beats[0].segmentIndex));
-            countingView.revealInitial(segment, beatAnchors[currentBeat]);
+            countingView.revealInitial(segment, countPlan);
             [leftNum, rightNum].forEach(function (num) { num.classList.add('speaking'); });
           },
+          onPairing: function () { startPairing(); },
           onBeat: function (beat) {
             currentBeat = beat.index;
             beatsDone[beat.index] = true;
             setCaption(countingCaptionLines(countPlan, amount, landingNotes, beat.index));
-            beatFlights[beat.index].forEach(function (flight) { flight.start(); });
-            if (!reduced) whooshSound();
-            // Digits change with the movement, full quantities.
+            /* The pair cancels exactly on the numeric step: cross,
+             * desaturation, both whole quantities and the trail all
+             * change together. */
+            cancelBeat(beat);
             renderSide('left', beat.after.left, true);
             renderSide('right', beat.after.right, true);
-            countingView.revealBeat(beat, beatAnchors[beat.index]);
-            beatPicked[beat.index].left.concat(beatPicked[beat.index].right)
-              .forEach(function (n) { n.classList.add('speaking'); });
+            countingView.revealBeat(beat);
           }
         });
         if (!countingCompleted) {
           // Cancelled (pagehide/navigation): start every remaining
           // beat flight and reveal its pair so the move completes
           // deliberately instead of awaiting unstarted flights.
+          startPairing();
           countPlan.beats.forEach(function (beat) {
             if (beatsDone[beat.index]) return;
             beatsDone[beat.index] = true;
-            beatFlights[beat.index].forEach(function (flight) { flight.start(); });
+            cancelBeat(beat);
             renderSide('left', beat.after.left, true);
             renderSide('right', beat.after.right, true);
-            countingView.revealBeat(beat, beatAnchors[beat.index]);
+            countingView.revealBeat(beat);
           });
           setCaption(countingCaptionLines(countPlan, amount, landingNotes));
         }
         lastCounting = (auto || !countingCompleted || !soundOn ||
           document.hidden || audioDegraded) ? null : countPlan.continuation;
+        startPairing();
         var allFlights = beatFlights.reduce(function (all, pair) { return all.concat(pair); }, []);
         await Promise.all(allFlights.map(function (flight) { return flight.landed; }));
-        if (!reduced) {
-          var flatPicked = {
-            left: beatPicked.reduce(function (all, b) { return all.concat(b.left); }, []),
-            right: beatPicked.reduce(function (all, b) { return all.concat(b.right); }, [])
-          };
-          bonds = showBonds(board, flatPicked, slots);
-        }
         removeDestRing(ring, token); ring = null;
         await Promise.all(allFlights.map(function (flight) { return flight.finished; }));
         allFlights.forEach(function (flight) { flight.preserve(); });
-        removeBonds(bonds); bonds = null;
+        /* Contract to the persistent pairs' compact space. */
+        setCorridorExpanded(false);
         if (!reduced) {
           if (amount >= 10 || hundredBreak) { bigBurstAtPoint(cx, cy, hundredBreak ? 100 : amount, btn); boomSound(); }
           else { burstAtPoint(cx, cy, ['celebrations/sparkles', 'celebrations/star']); popSound(); }
@@ -2365,6 +2443,7 @@
         // Power / super-hidden: one whole-group flight, digits
         // rolling as before, no counting labels or voices.
         lastCounting = null;
+        setCorridorExpanded(true, slots);
         var timing = reduced ? null : { duration: P.flight, delay: P.telegraph, easing: 'ease-in-out', fill: 'both' };
         var flights = ['left', 'right'].map(function (side) {
           return liftObjects(side, picked[side], slots, board, timing, P.pairHold);
@@ -2382,12 +2461,11 @@
             renderSide('left', toSt.left, true);
             renderSide('right', toSt.right, true);
           }
-          bonds = showBonds(board, picked, slots);
         }
         removeDestRing(ring, token); ring = null;
         await Promise.all(flights.map(function (flight) { return flight.finished; }));
         flights.forEach(function (flight) { flight.preserve(); });
-        removeBonds(bonds); bonds = null;
+        setCorridorExpanded(false);
         if (!reduced) {
           if (amount >= 10 || hundredBreak) { bigBurstAtPoint(cx, cy, hundredBreak ? 100 : amount, btn); boomSound(); }
           else { burstAtPoint(cx, cy, ['celebrations/sparkles', 'celebrations/star']); popSound(); }
@@ -2435,7 +2513,10 @@
       if (annotation && !retainAnnotation) annotation.remove();
       if (signal && token === moveToken) signal.remove();
       removeDestRing(ring, token);
-      removeBonds(bonds);
+      if (!countPlan && solution && solution.states[stepIndex]) {
+        syncCounting(solution.states[stepIndex].left,
+          solution.states[stepIndex].right);
+      }
       clearBoundaryMarks(); // a decomposition beat's marks never outlive its move
       stopRoll();
       if (btn) btn.removeAttribute('data-flight-target');
@@ -3655,7 +3736,10 @@
     closeKeypad();
     solution = E.solve(a, b);
     reserveHistory = CancellationBoard.history();
-    ['left', 'right'].forEach(function (side) { historyGrid(side).replaceChildren(); });
+    corridorExpanded = false;
+    corridorRows = 0;
+    if (corridorEl()) corridorEl().replaceChildren();
+    layoutCorridor();
     $('.cancel-seam b').textContent = '0';
     stepIndex = 0;
     animating = false;
@@ -3702,6 +3786,7 @@
     renderSide('left', solution.a, false);
     renderSide('right', solution.b, false);
     layoutPools(false);
+    resetCounting(solution.a, solution.b);
     setPhase('ready');
     renderNextMove();
     refreshChoices();
@@ -3714,6 +3799,7 @@
       renderSide('left', st.left, false);
       renderSide('right', st.right, false);
       layoutPools(false);
+      resetCounting(st.left, st.right);
       leftSide.classList.add('done', 'difference-found');
       renderEquation();
       $('.cancel-seam b').textContent = b;
@@ -3788,11 +3874,19 @@
       renderSide('left', st.left, true);
       renderSide('right', st.right, true);
       var T = THEMES[theme];
-      [leftGrid, historyGrid('left'), rightGrid, historyGrid('right')].forEach(function (grid, i) {
+      [leftGrid, rightGrid].forEach(function (grid, i) {
         $all('.obj', grid).forEach(function (node) {
-          paintObject(node, i < 2 ? T.leftSym : T.rightSym, theme === 'mermaids' ? null : T.emoji);
+          paintObject(node, i === 0 ? T.leftSym : T.rightSym,
+            theme === 'mermaids' ? null : T.emoji);
         });
       });
+      if (corridorEl()) {
+        $all('.obj', corridorEl()).forEach(function (node) {
+          paintObject(node,
+            node.dataset.side === 'right' ? T.rightSym : T.leftSym,
+            theme === 'mermaids' ? null : T.emoji);
+        });
+      }
       layoutPools(false);
       if (displayedAnnotation) displayedAnnotation.settle();
     }
@@ -3929,7 +4023,7 @@
             remainderCars: rightCars.length === spec.operand
               ? rightCars.filter(function (n) { return selected.indexOf(n) === -1; })
               : rightCars.slice(),
-            bridgingCars: $all('#left-cancelled .obj'),
+            bridgingCars: $all('#corridor-pairs .obj[data-side="left"]'),
             anchorCars: leftCars,
             finalCars: leftCars
           };

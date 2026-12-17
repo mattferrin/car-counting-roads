@@ -27,6 +27,7 @@ function boot(a, b, reduced, strategic) {
   for (const grid of w.document.querySelectorAll('.grid')) Object.defineProperty(grid, 'clientWidth', {value: 200});
   w.Element.prototype.getBoundingClientRect = function () {
     const boxes = {'left-grid': [50, 110, 200, 100], 'right-grid': [50, 340, 200, 90],
+      'corridor-pairs': [50, 235, 200, 60],
       'left-cancelled': [50, 235, 200, 0], 'right-cancelled': [50, 265, 200, 0]};
     if (boxes[this.id]) return rect(...boxes[this.id]);
     if (this.matches('.quantities')) return rect(10, 65, 280, 420);
@@ -52,7 +53,7 @@ function boot(a, b, reduced, strategic) {
     if (filename === 'strategic-moves.js' && !strategic) continue;
     w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8'));
   }
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 
@@ -99,7 +100,16 @@ async function playOneMove(t, a, b, moveIndex) {
   const centerX = (Math.min(...pickedRects.map(r => r.left)) + Math.max(...pickedRects.map(r => r.right))) / 2;
   const centerY = (Math.min(...pickedRects.map(r => r.top)) + Math.max(...pickedRects.map(r => r.bottom))) / 2;
   d.querySelector('.choice-btn').click();
-  await flush(); drainSpeech(t); await flush();
+  await flush();
+  if (moveIndex === 0 && t.pending.length) {
+    // Selection is still speaking: the corridor must not expand
+    // empty or lift objects until pairing.
+    assert.notEqual(d.querySelector('#corridor-pairs').dataset.expanded, 'true',
+      'corridor does not expand during selection speech');
+    assert.equal(flying(t).length, 0,
+      'objects stay in their garages during selection');
+  }
+  drainSpeech(t); await flush();
   assert.equal(d.body.dataset.phase, 'moving');
   // Anticipation beat: one non-countable signal pulse (never for
   // 1-moves) and the destination ring at the gap midpoint.
@@ -119,91 +129,79 @@ async function playOneMove(t, a, b, moveIndex) {
   assert(ring, 'destination ring marks the meeting point');
   assert.equal(ring.style.left, '130px');
   assert.equal(ring.style.top, '230px', 'ring is centered on the horizontal seam');
+  // Pairing: after the starting pair, every pair flies to its
+  // corridor slot (one wrapper per beat per side) while the
+  // corridor is expanded; beats then cancel in sync with speech.
+  for (let i = 0; i < 200 && flightAnims(t).length < 2; i++) {
+    drainSpeech(t); await sleep(10); await flush();
+  }
+  const flights = flightAnims(t);
+  assert(flights.length >= 2, 'pair flights started in the pairing phase');
   const wraps = flying(t);
-  assert.equal(wraps.length, 2);
+  assert(wraps.length >= 2, 'beat wrappers lifted at pairing');
   const nodesBySide = {};
   const beatExpected = JSON.parse(JSON.stringify(t.w.CancellationLayout.removingBeatIds(sol, moveIndex)));
-  for (const [i, side] of ['left', 'right'].entries()) {
-    const nodes = [...wraps[i].querySelectorAll('.obj')];
+  for (const side of ['left', 'right']) {
+    // Wrappers are created beat by beat, left then right per beat;
+    // collect this side's objects across its beat wrappers.
+    const nodes = wraps.flatMap((w, i) =>
+      (i % 2 === (side === 'left' ? 0 : 1)) ? [...w.querySelectorAll('.obj')] : []);
     nodesBySide[side] = nodes;
     // Flown in denomination-beat order; the set is removingIds'.
     assert.deepEqual(nodes.map(n => Number(n.dataset.id)), beatExpected[side]);
     assert.deepEqual([...beatExpected[side]].sort((x, y) => x - y),
       [...expected[side]].sort((x, y) => x - y));
   }
-  // Flights start on their counting beat, after the starting counts.
-  for (let i = 0; i < 200 && flightAnims(t).length < 2; i++) {
-    drainSpeech(t); await sleep(10); await flush();
-  }
-  const flights = flightAnims(t);
-  assert.equal(flights.length, 2);
+
   for (const flight of flights) {
     assert.equal(flight.options.duration, amount === 100 ? 700 : amount === 10 ? 540 : 460);
     assert.equal(flight.options.delay, 0);
     assert.match(flight.keyframes.at(-1).transform, /^translate\([^)]*\)$/);
   }
-  // Nothing is cancelled yet mid-flight: survivors + flyers still add up.
-  assert.equal(ids(t, 'left').length + wraps[0].querySelectorAll('.obj').length, sol.states[moveIndex].left);
-  // Let both flights land together: the paired hold keeps both groups
-  // visible as two distinct groups before anything is removed.
+  const corridor = d.querySelector('#corridor-pairs');
+  assert.equal(corridor.dataset.expanded, 'true',
+    'corridor expands during pairing');
+  const totalPairs = b - sol.states[moveIndex + 1].right;
+  assert.equal(corridor.querySelectorAll('.pair-bond').length, totalPairs,
+    'one bond per pair, previous pairs included');
+  // Nothing is lost mid-flight: survivors + flyers still add up.
+  const flyingLeft = flying(t).reduce((n, w) => n + w.querySelectorAll('.obj').length, 0);
+  assert.equal(ids(t, 'left').length + ids(t, 'right').length + flyingLeft,
+    sol.states[moveIndex].left + sol.states[moveIndex].right,
+    'object conservation mid-flight');
   const burstsBefore = d.querySelectorAll('.burst').length;
-  resolveAnims(t, r => r.options.duration === (amount === 100 ? 700 : amount === 10 ? 540 : 460));
-  for (let i = 0; i < 200 && !d.querySelector('.cq-bonds:not(.cq-bonds--settled)'); i++) {
-    drainSpeech(t); await sleep(10); await flush();
-  }
-  assert.equal(flying(t).length, 2, 'wrappers hold at the meeting point after landing');
-  const holds = flightAnims(t);
-  assert.equal(holds.length, 2, 'one paired-hold animation per group');
-  assert.equal(holds[0].options.duration, 250,
-    'final beat holds the landed pair briefly');
-  assert.equal(holds[0].keyframes[0].transform, holds[0].keyframes[1].transform,
-    'hold keeps the end position, it does not move the groups again');
-  const heldBonds = d.querySelector('.cq-bonds:not(.cq-bonds--settled)');
-  assert(heldBonds, 'one transient layer links all landed pairs');
-  assert.equal(heldBonds.querySelectorAll('.cq-bond-link').length, amount);
-  for (const link of heldBonds.querySelectorAll('.cq-bond-link')) {
-    assert.match(link.getAttribute('d'), /^M[\d.]+ [\d.-]+ V[\d.-]+$/, 'one continuous vertical path');
-  }
-  assert.equal(d.querySelectorAll('.cq-bond-rank').length, 2 * (Math.ceil(amount / 10) - 1));
-  assert(!d.querySelector('.dest-ring'), 'the ring yields to the bonds during the hold');
-  for (let i = 0; i < amount; i++) {
-    const upper = nodesBySide.left[i].getBoundingClientRect();
-    const lower = nodesBySide.right[i].getBoundingClientRect();
-    assert(Math.abs(upper.left - lower.left) < 0.01, 'paired columns align');
-    assert(upper.bottom <= 235 && lower.top >= 265, 'pairs reach the adjacent owner regions');
-  }
-  resolveAnims(t, r => r.el.classList.contains('flying'));
-  await flush();
-  assert.equal(flying(t).length, 0, 'wrappers removed together after the hold');
-  assert(!heldBonds.isConnected, 'the active pairing layer is removed with the wrappers');
-  assert.equal(d.querySelectorAll('.cq-bonds--settled .cq-bond-link').length,
-    b - sol.states[moveIndex + 1].right, 'all preserved pairs stay linked');
-  assert(!d.querySelector('.dest-ring'), 'destination ring removed after landing');
-  // The collision fires at the gap midpoint: burst spans for every move,
-  // and the button thump for big moves (ones keep the small burst only).
-  // A big collision is a double (hundred: triple) burst on a timer;
-  // how many waves have fired by now is timing, but each wave is
-  // exactly 14 spans at the meeting point.
-  const burstCount = d.querySelectorAll('.burst').length - burstsBefore;
-  assert(burstCount >= 14 && burstCount % 14 === 0, 'burst fires at the meeting point');
-  const burstSpan = d.querySelector('.burst');
-  assert.equal(burstSpan.style.left, '150px', 'burst is centred on the gap midpoint, not the button');
-  assert.equal(burstSpan.style.top, '250px');
-  if (amount >= 10) assert(d.querySelector('.choice-btn.boom'), 'button thumps at the collision');
-  resolveAnims(t); await flush(); drainSpeech(t);
+  resolveAnims(t);
+  await flush(); drainSpeech(t);
   await settle(t);
+  assert.equal(flying(t).length, 0, 'wrappers removed after preservation');
+  assert.equal(corridor.dataset.expanded, 'false',
+    'corridor contracts to persistent pairs after the move');
+  assert(parseFloat(corridor.style.height) > 0, 'persistent pairs keep their space');
+  assert.equal(corridor.querySelectorAll('.pair-cross:not([hidden])').length,
+    totalPairs, 'every pair crossed exactly once');
+  assert(!d.querySelector('.dest-ring'), 'destination ring removed after landing');
+  const burstCount = d.querySelectorAll('.burst').length - burstsBefore;
+  assert(burstCount >= 14 && burstCount % 14 === 0, 'burst fires at completion');
   const st = sol.states[moveIndex + 1];
   assert.equal(+d.querySelector('#left-num').textContent, st.left);
   assert.equal(+d.querySelector('#right-num').textContent, st.right);
   assert.deepEqual(ids(t, 'left'), preLeft.filter(id => !expected.left.includes(id)), 'left survivors keep identity');
   assert.deepEqual(ids(t, 'right'), preRight.filter(id => !expected.right.includes(id)), 'right survivors keep identity');
   ['left', 'right'].forEach(side => {
-    const preserved = [...d.querySelectorAll('#' + side + '-cancelled .obj')];
-    assert.equal(preserved.length, b - st.right);
-    for (const node of nodesBySide[side]) assert(preserved.includes(node), 'same node preserved in its own garage');
+    const preserved = [...d.querySelectorAll('#corridor-pairs .obj[data-side="' + side + '"]')];
+    assert.equal(preserved.length, totalPairs, side + ' pairs preserved in corridor');
+    for (const node of nodesBySide[side]) assert(preserved.includes(node), 'same node preserved, coupled');
+    assert(preserved.every(n => n.classList.contains('cancelled')),
+      side + ' preserved objects desaturated/cancelled');
     const slots = preserved.map(n => n.dataset.historyX + ',' + n.dataset.historyY);
     assert.equal(new Set(slots).size, slots.length, 'no preserved positions overlap');
   });
+  // Coupled pairs share a history slot across sides.
+  const leftSlots = [...d.querySelectorAll('#corridor-pairs .obj[data-side="left"]')]
+    .map(n => n.dataset.historyX + ',' + n.dataset.historyY).sort();
+  const rightSlots = [...d.querySelectorAll('#corridor-pairs .obj[data-side="right"]')]
+    .map(n => n.dataset.historyX + ',' + n.dataset.historyY).sort();
+  assert.deepEqual(leftSlots, rightSlots, 'pairs share slots exactly once');
   return st;
 }
 
@@ -303,11 +301,12 @@ async function playOneMove(t, a, b, moveIndex) {
     await settle(t);
     assert.equal(flying(t).length, 0);
     assert.equal(d.querySelectorAll('.dest-ring, .signal, .burst').length, 0);
-    assert.equal(d.querySelectorAll('.cq-bonds').length, 1);
-    assert.equal(d.querySelectorAll('.cq-bonds--settled .cq-bond-link').length, 10 * move);
-    assert.equal(d.querySelectorAll('#left-cancelled .obj').length, 10 * move);
-    assert.equal(d.querySelectorAll('#right-cancelled .obj').length, 10 * move);
-    assert.equal(d.querySelectorAll('.garage-floor .obj').length, original.length);
+    assert.equal(d.querySelectorAll('#corridor-pairs .pair-bond').length, 10 * move);
+    assert.equal(d.querySelectorAll('#corridor-pairs .pair-cross:not([hidden])').length, 10 * move);
+    assert.equal(d.querySelectorAll('#corridor-pairs .obj[data-side="left"]').length, 10 * move);
+    assert.equal(d.querySelectorAll('#corridor-pairs .obj[data-side="right"]').length, 10 * move);
+    assert.equal(d.querySelectorAll('.obj').length, original.length,
+      'no object lost or duplicated across garages + corridor');
     assert(original.every(node => node.isConnected));
   }
   t.close(); checks++;
@@ -407,15 +406,16 @@ async function playOneMove(t, a, b, moveIndex) {
     d.querySelector('.choice-btn').click();
     await settle(t);
   }
-  assert.equal(d.querySelectorAll('.cq-bonds--settled .cq-bond-link').length, 3);
+  assert.equal(d.querySelectorAll('#corridor-pairs .pair-bond').length, 3);
   // Banner buttons release after the celebration beat.
   for (let i = 0; i < 100 && (d.querySelector('#new-mystery').hidden || d.querySelector('#new-mystery').disabled); i++) {
     await flush(); drainSpeech(t); resolveAnims(t); await sleep(30);
   }
   d.querySelector('#new-mystery').click();
   await flush(); drainSpeech(t); resolveAnims(t); await settle(t);
-  assert.equal(d.querySelectorAll('.cq-bonds').length, 0);
+  assert.equal(d.querySelectorAll('#corridor-pairs .pair-bond').length, 0,
+  'reset clears corridor pairs');
   t.close(); checks++;
 
-  console.log(`Flight: ${checks} moves passed; matching objects fly vertically, pair by column and preserve identities in their own garages.`);
+  console.log(`Flight: ${checks} moves passed; matching objects pair in the shared corridor, cancel in sync and preserve identities coupled.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

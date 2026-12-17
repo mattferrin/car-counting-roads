@@ -73,7 +73,7 @@ function bootAdd(a, b, reduced) {
   for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js',
     'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js',
     'grouping.js', 'quest-geometry.js', 'pattern-victories.js', 'quest-progression.js',
-    'power-of-ten.js', 'counting-plan.js', 'counting-presentation.js', 'addition-quest.js']) {
+    'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'addition-quest.js']) {
     w.eval(read(name));
   }
   return { w, pending, watchdogs, anims, close: () => w.close() };
@@ -112,7 +112,7 @@ function bootSub(a, b, reduced) {
   for (const name of ['profiles.js', 'quest-range.js', 'cancellation-engine.js', 'addition-engine.js',
     'cancellation-layout.js', 'theme-switch.js', 'prediction-engine.js', 'strategic-moves.js',
     'grouping.js', 'quest-geometry.js', 'cancellation-board.js', 'pattern-victories.js',
-    'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-presentation.js', 'cancellation-quest.js']) {
+    'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'cancellation-quest.js']) {
     w.eval(read(name));
   }
   return { w, pending, watchdogs, anims, close: () => w.close() };
@@ -304,7 +304,10 @@ const SLOT_DY = 4;
     assert.equal(flights.length, 3, '7+3 counts three ones, one flight per beat');
     assert(flights.every(f => f.kf.length === 3), '7+3: direct arcs');
     const end = translateOf(flights[2].kf[2]);
-    const stageBox = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [1] }).bounds([{ x: 9, y: 1 }]);
+    // Stacked display: the ones row is display row 0 at the seam
+    // edge; the last one stages in it (square 10, in-grid), then
+    // the ten fuses — never one row outside the destination grid.
+    const stageBox = t.w.QuestGeometry.create(250, 'cars').bounds([{ x: 9, y: 0 }]);
     assert(Math.abs(end[0] - (stageBox.left + stageBox.width / 2)) < 1.5 && Math.abs(end[1] - (stageBox.top + stageBox.height / 2)) < 1.5,
       `7+3 last one ends on staging square 10 (got ${end.map(v => v.toFixed(1))})`);
     await drive(t);
@@ -348,11 +351,12 @@ const SLOT_DY = 4;
     const fly = (await waitFlights(t, 1))[0];
     assert(fly, '40+10 flies the real objects');
     const end = translateOf(fly.kf[2]);
-    // Staged row 5 (the one ten, shifted down one row): centre y = 5*ROW_H + SLOT_DY + (ROW_H-8)/2.
-    const slot = t.w.QuestGeometry.create(250, 'cars').slot(0, 5);
+    // Staging clamps into the destination grid: row 4, the fifty's
+    // last row — never row 5 outside the compact 0-4 grid.
+    const slot = t.w.QuestGeometry.create(250, 'cars').slot(0, 4);
     const wantY = slot.top + slot.height / 2;
     assert(Math.abs(end[0] - 125) < 1.5 && Math.abs(end[1] - wantY) < 1.5,
-      `40+10 flight ends one row below the final row (got ${end.map(v => v.toFixed(1))}, want 125,${wantY.toFixed(1)})`);
+      `40+10 flight ends in-grid on the final row (got ${end.map(v => v.toFixed(1))}, want 125,${wantY.toFixed(1)})`);
     await drive(t);
     assert.equal(leftNum(t), '50', '30+20 lands on 50');
     checks++;
@@ -372,11 +376,12 @@ const SLOT_DY = 4;
     const fly = (await waitFlights(t, 1))[0];
     assert(fly, '90+10 flies the real objects');
     const end = translateOf(fly.kf[2]);
-    // Staged row 10 (the one ten, shifted down one row): centre y = 10*ROW_H + SLOT_DY + (ROW_H-8)/2.
-    const slot = t.w.QuestGeometry.create(250, 'cars').slot(0, 10);
+    // Staging clamps into the destination grid: row 9, the
+    // hundred's last row — never row 10 outside the 0-9 grid.
+    const slot = t.w.QuestGeometry.create(250, 'cars').slot(0, 9);
     const wantY = slot.top + slot.height / 2;
     assert(Math.abs(end[0] - 125) < 1.5 && Math.abs(end[1] - wantY) < 1.5,
-      `90+10 flight ends one row below the final row (got ${end.map(v => v.toFixed(1))}, want 125,${wantY.toFixed(1)})`);
+      `90+10 flight ends in-grid on the final row (got ${end.map(v => v.toFixed(1))}, want 125,${wantY.toFixed(1)})`);
     await drive(t);
     assert.equal(leftNum(t), '100', '80+20 lands on 100');
     checks++;

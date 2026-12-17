@@ -151,6 +151,18 @@
   function drawMembership(grid, marks, paths, members, shown) {
     var origin = grid.getBoundingClientRect();
     if (!origin.width) return false;
+    /* Cancelled members now live in the shared corridor between
+     * the counting lanes; a spatial outline spanning garage +
+     * corridor crosses the trail and clips its labels at the
+     * viewport edges. The rail equation carries the relationship
+     * instead once any shown member sits in the corridor. */
+    var corridorShown = members.some(function (nodes, i) {
+      if (!(i === 0 ? shown.whole : shown.parts)) return false;
+      return nodes.some(function (node) {
+        return node && node.closest && node.closest('#corridor-pairs');
+      });
+    });
+    if (corridorShown) return false;
     var partEnd = -Infinity;
     marks.forEach(function (mark, i) {
       if (!(i === 0 ? shown.whole : shown.parts)) return;
@@ -180,7 +192,7 @@
       paths[i].setAttribute('d', path);
       place(mark.label, labelRect(origin.left + labelLeft, origin.top + y - LABEL_HEIGHT / 2, width), origin);
       if (moving) mark.label.dataset.cancelled = String(members[i].every(function (node) {
-        return !!node.closest('.cancelled-grid');
+        return !!node.closest('#corridor-pairs, .cancelled-grid');
       }));
     });
     return true;
@@ -365,7 +377,7 @@
       }
       if (rail) {
         layer.dataset.placement = 'rail';
-        outlineMembers(!retained);
+        outlineMembers(!retained && !membershipLanes);
         setSpatialVisible(false);
         return true;
       }

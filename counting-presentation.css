@@ -1,93 +1,250 @@
-/* Synchronized counting labels: side-colored count pairs retained
- * beside the participating objects until the next mathematical
- * action. Left chips carry the left (blue) side colour, right
- * chips the right (gold/pink) side colour, in both themes. */
-.counting-labels {
-  position: absolute;
-  inset: 0;
-  z-index: 7;
-  pointer-events: none;
-}
-.counting-chip {
-  position: absolute;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 3px;
-  min-width: 23px;
-  height: 22px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  border: 2px solid;
-  background: rgba(255, 255, 255, .94);
-  font: 800 13px/1.25 system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  opacity: .88;
-  transition: opacity .18s ease, transform .18s ease;
-}
-.counting-chip.count-left { border-color: var(--left, #1668d6); color: var(--left, #1668d6); }
-.counting-chip.count-right { border-color: var(--right, #c98a04); color: var(--right, #c98a04); }
-body[data-theme="mermaids"] .counting-chip { background: rgba(240, 251, 252, .95); }
-.counting-chip .counting-chip-tag {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .02em;
-  opacity: .85;
-}
-.counting-chip.count-current {
-  opacity: 1;
-  font-size: 15px;
-  height: 25px;
-  z-index: 2;
-  box-shadow: 0 2px 10px rgba(20, 40, 70, .28);
-  animation: counting-chip-pop .28s ease;
-}
-@keyframes counting-chip-pop {
-  0% { transform: scale(.7); }
-  60% { transform: scale(1.18); }
-  100% { transform: scale(1); }
-}
-/* Zero is completion: gold, ringed, and unmistakable muted. */
-.counting-chip.count-zero {
-  background: #ffd94d;
-  border-color: #b8860b;
-  color: #5c4300;
-  opacity: 1;
-}
-.counting-chip.count-zero::after {
-  content: "";
-  position: absolute;
-  inset: -6px;
-  border-radius: 999px;
-  border: 3px solid rgba(255, 190, 40, .85);
-  animation: counting-zero-ring .9s ease-out 2;
-  pointer-events: none;
-}
-@keyframes counting-zero-ring {
-  0% { transform: scale(.75); opacity: 1; }
-  100% { transform: scale(1.45); opacity: 0; }
-}
-.counting-labels[data-complete="true"] .counting-chip { opacity: .92; }
-.counting-labels[data-complete="true"] .counting-chip.count-zero { opacity: 1; }
+/* Unified vertical garages + counting lanes, shared by both Quests.
+ * Loaded after each quest sheet, so these rules win the stacked
+ * layout over the legacy side-by-side panels. The top garage holds
+ * its objects above its counting display at the lower (seam) edge;
+ * the bottom garage holds its counting display at the upper (seam)
+ * edge with objects below. Interval brackets point outward: above
+ * the top trail, below the bottom trail. No object counting chips,
+ * no number line, no empty cells. */
 
-/* Anticipation: both starting quantities emphasized, with the
- * direction each will change. */
+.quantities.stacked-garages {
+  --garage-gutter: clamp(18px, 6vw, 34px);
+  flex-direction: column;
+  gap: 0;
+  margin-top: 8px;
+}
+.stacked-garages .side {
+  flex: none;
+  padding: 5px var(--garage-gutter);
+  position: relative;
+}
+.stacked-garages .side.left { border-radius: 18px 18px 5px 5px; }
+.stacked-garages .side.right { border-radius: 5px 5px 18px 18px; }
+.stacked-garages .garage-heading {
+  display: flex; align-items: center; gap: 6px; min-height: 26px;
+}
+.stacked-garages .garage-heading .who { gap: 0; font-size: 14px; }
+.stacked-garages .garage-heading .caption {
+  margin: 0 0 0 3px; transform: none; font-size: 12px; min-height: 0;
+}
+.stacked-garages .garage-floor { position: relative; }
+
+/* The seam between garages: operator medallion (+ transfer tally in
+ * addition, the cancellation corridor in subtraction). */
+.quest-seam {
+  min-height: 40px; flex: none; display: grid; place-items: center;
+  position: relative; z-index: 3;
+  color: var(--ink); font-size: 11px; font-weight: 650;
+}
+.quest-seam::before {
+  content: ""; position: absolute; top: 50%;
+  inset-inline: calc(var(--garage-gutter) + 3px);
+  border-top: 1px dashed #63818d; opacity: .62;
+}
+.quest-seam .plus-badge, .quest-seam .minus-badge {
+  position: relative; left: auto; top: auto; transform: none;
+}
+.quest-seam .seam-tally {
+  position: relative; transform: translateX(94px);
+  text-shadow: 0 0 2px var(--card), 0 0 4px var(--card), 0 0 4px var(--card);
+}
+.quest-seam .seam-tally b { font-variant-numeric: tabular-nums; }
+@media (max-width: 359px) {
+  .quest-seam .seam-tally { transform: translateX(78px); }
+}
+
+/* ---- Counting lanes ---- */
+.count-lane {
+  position: relative;
+  padding: 1px 0 3px;
+  --lane: var(--left);
+}
+.count-lane[data-side="right"] { --lane: var(--right); }
+/* Latest row nearest the seam on both sides: top lane rows stack
+ * downward in chronological order, bottom lane rows reverse so the
+ * current row is uppermost. Columns still align step for step. */
+.count-lane[data-position="bottom"] {
+  display: flex; flex-direction: column-reverse;
+}
+.count-lane.count-truncated::before {
+  content: "⋯"; position: absolute; left: -14px; top: 2px;
+  color: var(--soft-ink); font-weight: 800; font-size: 13px;
+}
+.count-row { display: flex; flex-direction: column; }
+.count-lane[data-position="bottom"] .count-row {
+  flex-direction: column-reverse;
+}
+.count-trail {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr)) 18px;
+  align-items: center;
+  height: 38px;
+}
+.count-cell {
+  text-align: center;
+  font-size: 13px; font-weight: 600; line-height: 1;
+  color: var(--lane);
+  font-variant-numeric: tabular-nums;
+  position: relative;
+  white-space: nowrap;
+}
+.count-cell.count-continuity { opacity: .72; text-decoration: underline dotted; }
+.count-cell.count-current-cell { z-index: 2; }
+.count-cell .bignum.count-current-num {
+  display: inline-block;
+  font-size: clamp(24px, 7vw, 30px);
+  font-weight: 850; line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, .78);
+  border-radius: 8px; padding: 0 3px;
+}
+body[data-theme="mermaids"] .count-cell .bignum.count-current-num {
+  background: rgba(240, 251, 252, .85);
+}
+.quantities[data-count-digits="3"] .count-cell .bignum.count-current-num {
+  font-size: clamp(18px, 5.6vw, 23px);
+  padding: 0 2px; letter-spacing: -0.5px;
+}
+.quantities[data-count-digits="3"] .count-cell { font-size: 11.5px; }
+/* Zero is completion: gold, ringed, unmistakable muted. */
+.count-cell.count-zero .bignum.count-current-num {
+  background: #ffd94d; color: #5c4300;
+  box-shadow: 0 0 0 3px rgba(255, 190, 40, .85);
+}
+.count-arrow {
+  grid-column: 12; text-align: center;
+  font-size: 19px; font-weight: 800; line-height: 1;
+}
+.count-arrow-up { color: #237e48; }
+.count-arrow-down { color: #bd4540; }
+
+/* Interval brackets on a doubled grid so their ends land on trail
+ * endpoint centres. Top lane: line above the trail, ticks reaching
+ * down, label above. Bottom lane mirrored. */
+.count-brackets {
+  display: grid;
+  grid-template-columns: repeat(22, minmax(0, 1fr)) 18px;
+  height: 22px; align-items: start;
+}
+/* The top label sits above its bracket line: give the row room for
+ * it inside the lane, or the garage floor above clips it. */
+.count-lane[data-position="top"] .count-brackets { height: 25px; }
+.count-bracket {
+  height: 7px; position: relative;
+  border: 1.5px solid var(--lane);
+  opacity: .75;
+}
+.count-lane[data-position="top"] .count-bracket {
+  border-bottom: 0; margin-top: 16px;
+}
+.count-lane[data-position="bottom"] .count-bracket {
+  border-top: 0; margin-top: 1px;
+}
+.count-bracket b {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  font-size: 11px; font-weight: 750; color: var(--lane);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.count-lane[data-position="top"] .count-bracket b { top: -16px; }
+.count-lane[data-position="bottom"] .count-bracket b { top: 8px; }
+
+/* Directional roll: incoming quantity slides with its direction of
+ * change while the previous quantity shrinks into the trail. Both
+ * lanes animate on the same beat. */
+@keyframes count-roll-up {
+  from { transform: translateY(13px); opacity: .25; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes count-roll-down {
+  from { transform: translateY(-13px); opacity: .25; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes count-shrink {
+  from { transform: scale(1.55); opacity: .95; }
+  to { transform: scale(1); opacity: 1; }
+}
+.bignum.count-roll-up { animation: count-roll-up .34s ease; }
+.bignum.count-roll-down { animation: count-roll-down .34s ease; }
+.count-cell.count-shrink { animation: count-shrink .34s ease; }
+
+/* Selection emphasis on both starting quantities. */
 .bignum.count-anticipate {
-  outline: 2px solid currentColor;
-  outline-offset: 1px;
+  outline: 2px solid currentColor; outline-offset: 1px; border-radius: 8px;
+}
+
+/* ---- Shared central cancellation space (subtraction) ---- */
+.cancel-corridor {
+  position: relative; z-index: 2;
+  margin: 2px 0; padding: 0 var(--garage-gutter) 4px;
+  background: rgba(99, 129, 141, .14);
   border-radius: 8px;
 }
-.bignum[data-count-direction]::after {
-  font-size: .45em;
-  vertical-align: super;
-  margin-left: 2px;
+body[data-theme="mermaids"] .cancel-corridor {
+  background: rgba(14, 125, 140, .16);
 }
-.bignum[data-count-direction="up"]::after { content: "▲"; }
-.bignum[data-count-direction="down"]::after { content: "▼"; }
+.cancel-corridor .quest-seam { min-height: 36px; margin-bottom: 7px; }
+.cancel-corridor .seam-tally {
+  background: var(--card); border-radius: 999px; padding: 1px 8px;
+  z-index: 4;
+}
+.corridor-pairs {
+  position: relative;
+  transition: height .45s ease;
+}
+.corridor-pairs .obj {
+  position: absolute; left: 0; top: 0; z-index: 2; padding: 0 1px;
+  transition: transform .45s ease, opacity .3s ease, filter .3s ease;
+}
+.corridor-pairs .obj svg { width: 100%; height: 100%; display: block; }
+/* Cancelled pairs persist coupled, desaturated and crossed —
+ * exactly once, never vanishing, never active again. */
+.corridor-pairs .obj.cancelled {
+  opacity: .45; filter: saturate(.3);
+}
+.pair-bond {
+  position: absolute; z-index: 1; width: 2.5px; margin-left: -1px;
+  background: #526a7b; border-radius: 2px;
+  transition: top .45s ease, height .45s ease, opacity .3s ease;
+}
+.pair-bond.cancelled { opacity: .55; }
+.pair-cross[hidden] { display: none; }
+.pair-cross {
+  position: absolute; z-index: 3; display: grid; place-items: center;
+  color: #526473; font-weight: 800; pointer-events: none;
+  transition: top .45s ease, height .45s ease;
+}
+.corridor-preserved-group {
+  position: absolute; z-index: 0; border: 1.5px solid rgba(82, 106, 123, .5);
+  border-radius: 9px; pointer-events: none;
+  transition: top .45s ease, height .45s ease;
+}
+
+/* Super Mystery secrecy: nothing countable shows, lanes included. */
+/* display:none, not visibility: a hidden-but-sized corridor would
+ * leak the cancelled-row count through its height. */
+body.super-hidden .count-lane,
+body.super-hidden .corridor-pairs,
+body.super-hidden .quest-seam .seam-tally { display: none; }
+
+@media (max-width: 359px) {
+  .count-trail { grid-template-columns: repeat(11, minmax(0, 1fr)) 14px; }
+  .count-brackets { grid-template-columns: repeat(22, minmax(0, 1fr)) 14px; }
+  .count-cell { font-size: 12px; }
+  .count-cell .bignum.count-current-num {
+    font-size: clamp(20px, 6.4vw, 24px); padding: 0 2px;
+  }
+  .quantities[data-count-digits="3"] .count-cell { font-size: 10.5px; }
+  .quantities[data-count-digits="3"] .count-cell .bignum.count-current-num {
+    font-size: 16.5px;
+  }
+  .cancel-corridor .seam-tally { font-size: 10px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .counting-chip { transition: none; }
-  .counting-chip.count-current { animation: none; }
-  .counting-chip.count-zero::after { animation: none; opacity: .7; }
+  .bignum.count-roll-up, .bignum.count-roll-down,
+  .count-cell.count-shrink { animation: none; }
+  .corridor-pairs, .corridor-pairs .obj,
+  .pair-bond, .pair-cross, .corridor-preserved-group {
+    transition: none;
+  }
 }
-body.super-hidden .counting-labels { display: none; }

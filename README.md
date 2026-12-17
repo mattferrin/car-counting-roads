@@ -14,11 +14,11 @@ Subtraction’s celebration starts with the difference revealed by cancellation.
 The complementary design principle for future Addition Quest work is to
 celebrate the sum revealed by combining the quantities.
 
-Switch between cars and mermaids with the theme toggle in the equation bar; sound has its own separate toggle. Every object is one real car/mermaid in rows of ten; counts are spoken in tens and ones.
+Switch between cars and mermaids with the theme toggle in the equation bar; sound has its own separate toggle. Every object is one real car/mermaid in rows of ten; Quest counting speaks whole quantities in two alternating voices ("forty-seven, twenty-six, forty-eight, twenty-five") over aligned counting trails in stacked garages.
 
 Moves are made by tapping a landmark — eight per theme in two strips hugging the panels (Castle, Magic Tree, Sunny Hill, Race Track above; Volcano, Car Wash, Gas Station, Bridge below; mermaids: Palace, Whirlpool, Turtle Rock, Dolphin Cove above; Coral Reef, Giant Shell, Shipwreck, Treasure Chest below).
 
-Static HTML, SVG, CSS, and JavaScript. No dependencies, external images, analytics, or build step. Voices are local MP3 clips in `audio/boy/` and `audio/girl/`; the 100 edge ("ten tens") falls back to device speech.
+Static HTML, SVG, CSS, and JavaScript. No dependencies, external images, analytics, or build step. Voices are local MP3 clips in `audio/boy/` and `audio/girl/`; whole-number counting 0–200 is one synthesized sprite per voice (content-hashed `numbers-<hash>.mp3`, manifest `counting-numbers.js`, regenerate with `scripts/generate-counting-numbers.py`), lazy-loaded and never gating play, with whole-number device speech as fallback.
 
 ## Run and check
 

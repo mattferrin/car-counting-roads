@@ -19,7 +19,7 @@
      release-check.js (release.json SHA check).
      Audio files are intentionally unversioned (22 shared counting clips;
      re-downloading them every deploy would be wasteful). -->
-<link rel="stylesheet" href="counting-base.css"><link rel="stylesheet" href="cancellation-quest.css?v=31"><link rel="stylesheet" href="little-treasures.css">
+<link rel="stylesheet" href="counting-base.css"><link rel="stylesheet" href="cancellation-quest.css?v=33"><link rel="stylesheet" href="little-treasures.css">
 <link rel="stylesheet" href="storybook.css?v=32">
 <link rel="stylesheet" href="quantity-annotations.css">
 <link rel="stylesheet" href="counting-presentation.css">
@@ -256,27 +256,35 @@
       </div>
       <div class="choice-row" id="choice-row" aria-label="Choose how much to cancel from both sides"></div>
     </div>
+    <!-- Always vertical stacked garages with a shared central
+         cancellation space between the counting lanes: pairs meet
+         there, bond, cancel in sync with the numeric step, and
+         persist coupled/crossed. The corridor expands while pairing
+         and contracts to the persistent pairs afterwards. -->
     <section class="quantities stacked-garages" aria-label="The two quantities">
       <div class="side left" id="side-left">
         <div class="garage-heading">
           <div class="who"><span class="dot"></span><span class="who-label">Blue cars</span></div>
-          <div class="bignum" id="left-num">84</div>
           <p class="caption" id="left-cap">8 tens · 4 ones</p>
         </div>
         <div class="garage-floor">
           <div class="grid" id="left-grid" aria-label="Active minuend"></div>
-          <div class="cancelled-grid" id="left-cancelled" aria-label="Cancelled from the minuend"></div>
         </div>
+        <div class="count-lane" id="left-lane" data-side="left" data-position="top"><div class="bignum" id="left-num">84</div></div>
       </div>
-      <div class="cancel-seam" aria-hidden="true"><div class="minus-badge" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg></div><span>Cancelled <b>0</b> from each</span></div>
+      <div class="cancel-corridor" id="cancel-corridor">
+        <div class="quest-seam cancel-seam" aria-hidden="true"><div class="minus-badge"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg></div><span class="seam-tally">Cancelled <b>0</b> from each</span></div>
+        <div class="corridor-pairs" id="corridor-pairs" aria-label="Cancelled pairs"></div>
+        <div class="cancelled-grid" id="left-cancelled" hidden></div>
+        <div class="cancelled-grid" id="right-cancelled" hidden></div>
+      </div>
       <div class="side right" id="side-right">
+        <div class="count-lane" id="right-lane" data-side="right" data-position="bottom"><div class="bignum" id="right-num">27</div></div>
         <div class="garage-floor">
           <div class="grid" id="right-grid" aria-label="Active subtrahend"></div>
-          <div class="cancelled-grid" id="right-cancelled" aria-label="Cancelled from the subtrahend"></div>
         </div>
         <div class="garage-heading">
           <div class="who"><span class="dot"></span><span class="who-label">Gold cars</span></div>
-          <div class="bignum" id="right-num">27</div>
           <p class="caption" id="right-cap">2 tens · 7 ones</p>
         </div>
       </div>
@@ -327,12 +335,13 @@
 <script src="cancellation-board.js" defer></script>
 <script src="quantity-annotations.js" defer></script>
 <script src="counting-plan.js" defer></script>
+<script src="counting-numbers.js" defer></script>
 <script src="counting-presentation.js" defer></script>
 <script src="pattern-victories.js" defer></script>
 <script src="quest-progression.js" defer></script>
 <script src="power-of-ten.js" defer></script>
 <script src="quest-celebration.js" defer></script>
-<script src="cancellation-quest.js?v=31" defer></script>
+<script src="cancellation-quest.js?v=33" defer></script>
 <script src="little-treasures-holiday.js" defer></script><script src="holiday-effects.js?v=2" defer></script>
 </body>
 </html>

@@ -154,12 +154,31 @@
   var countingView = null;
   var lastCounting = null;
   var countingToken = 0;
+  /* The counting lanes are persistent for the whole problem: the
+   * trail is the counting history, so a new tap cancels any stale
+   * sequence but never erases the trail. Only a new problem (or a
+   * Power/super continuity break) resets it. */
+  function ensureCountingView() {
+    if (!countingView && window.CountingPresentation) {
+      countingView = window.CountingPresentation.createView({
+        board: leftGrid.closest('.quantities'),
+        lanes: { left: $('#left-lane'), right: $('#right-lane') },
+        numbers: { left: leftNum, right: rightNum }
+      });
+    }
+    return countingView;
+  }
   function clearCounting() {
     countingToken++;
-    if (countingView) {
-      countingView.clearDirections(leftNum, rightNum);
-      countingView.remove(); countingView = null;
-    }
+    if (countingView) countingView.clearDirections(leftNum, rightNum);
+  }
+  function resetCounting(left, right) {
+    var view = ensureCountingView();
+    if (view) view.reset(left, right);
+  }
+  function syncCounting(left, right) {
+    var view = ensureCountingView();
+    if (view) view.sync(left, right);
   }
 
   /* ---------- voices: pre-recorded clips, two distinct voices ---------- */
@@ -195,7 +214,6 @@
   var LOAD_WAIT_MS = 1200;   // longest a fragment waits on its clip
   var START_WAIT_MS = 2500;  // longest a fragment waits to actually start
   var WATCHDOG_MS = 8000;    // last resort only, for audio that started but never ended
-  var PRELOAD_WAIT_MS = 8000; // longest the game waits for the voices to load before opening anyway
 
   function ensureAudioCtx() {
     try {
@@ -238,7 +256,7 @@
   function resetUnlock() { unlockRefused = false; unlockPromise = null; }
 
   /* Warm the clips, but only once the context is actually running:
-   * sweeping 22 fetches on a suspended or refused context just
+   * sweeping sprite fetches on a suspended or refused context just
    * re-fires them on every fragment when they fail. The unlock's
    * own success calls this; a tap with a running context calls it
    * too, so a transient failure retries on the next tap. */
@@ -303,18 +321,13 @@
     clearEmphasis();
   }
 
-  /* The word each counting clip says, so fallback speech uses the
-   * same standalone count words (zero..ten) the clips play. The
-   * denomination is shown on the initial label and in the caption,
-   * never spoken between counts. */
-  var FRAG_WORDS = {
-    'count-0': 'zero', 'count-1': 'one', 'count-2': 'two', 'count-3': 'three',
-    'count-4': 'four', 'count-5': 'five', 'count-6': 'six', 'count-7': 'seven',
-    'count-8': 'eight', 'count-9': 'nine', 'count-10': 'ten'
-  };
-
-  var CLIP_FRAGS = ['count-0', 'count-1', 'count-2', 'count-3', 'count-4', 'count-5',
-    'count-6', 'count-7', 'count-8', 'count-9', 'count-10'];
+  /* Whole-number counting speech: one synthesized sprite per voice
+   * (audio/<voice>/numbers-<content-hash>.mp3, 0..200) sliced
+   * by the generated
+   * manifest in counting-numbers.js. A fragment is 'num-<value>';
+   * the denomination is the step size, shown in the caption and
+   * bracket, never spoken between numbers. Device-speech fallback
+   * says the same whole-number words. */
 
   /* Fetch + decode every clip in the background; playback uses whatever
    * is ready and falls back to device speech for the rest. Runs at page
@@ -323,27 +336,20 @@
    * Idempotent: loadClip dedups, so calling it again after a transient
    * failure simply retries what is missing. Returns the per-clip
    * promises so the boot gate can wait for them to settle. */
+  /* Lazy sprite preload: both voices' number sprites fetch/decode
+   * in the background (low priority, after the quest script) and
+   * never gate the choice row — a sprite is ~20x the old clip set,
+   * so gating on it would tax slow connections. The first move
+   * awaits an in-flight sprite bounded by LOAD_WAIT_MS, then falls
+   * back to whole-number device speech for that move. Silent:
+   * decoding a suspended context makes no sound. */
   function preloadClips() {
     if (typeof fetch !== 'function') return [];
     var ctx = ensureAudioCtx();
     if (!ctx || ctx.state === 'closed') return [];
-    var jobs = [];
-    /* Decode in likely-first-use order when the early fetcher ran:
-     * both voices' tens/ones first, hundreds last. Without it (an
-     * older cached page, or sound turned on after a muted start),
-     * fall back to the complete historical clip set. */
-    var order = window.QuestClipPreload && window.QuestClipPreload.order;
-    if (order && order.length) {
-      order.forEach(function (key) {
-        var split = key.indexOf(':');
-        jobs.push(loadClip(ctx, key.slice(0, split), key.slice(split + 1)));
-      });
-    } else {
-      ['boy', 'girl'].forEach(function (kind) {
-        CLIP_FRAGS.forEach(function (f) { jobs.push(loadClip(ctx, kind, f)); });
-      });
-    }
-    return jobs;
+    return ['boy', 'girl'].map(function (kind) {
+      return loadClip(ctx, kind, 'numbers');
+    });
   }
   /* The boot gate (Nov 8): the game opens only once the voices have
    * actually loaded — the toggle used to say "getting ready" from
@@ -379,19 +385,65 @@
   function startPreloadGate() {
     if (preloadGateArmed) return;
     preloadGateArmed = true;
-    if (typeof fetch !== 'function' || !ensureAudioCtx()) { onClipsReady(true); return; }
-    var jobs = preloadClips();
-    var settled = false;
-    var timer = setTimeout(function () { done(); }, PRELOAD_WAIT_MS);
-    function done() {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      onClipsReady(anyDecoded());
+    /* The number sprites lazy-load in the background; the game opens
+     * at once and the first counting sequence awaits them bounded,
+     * degrading to device speech — never a loading gate on ~1.4 MB. */
+    var preloads = preloadClips();
+    onClipsReady(true);
+    /* Honesty: if both sprites fail AND there is no device speech
+     * to fall back to, nothing can sound — mark degraded (retry on
+     * the toggle) instead of leaving "Sound on" up silently. With
+     * device speech present the fallback is real, so no degrade. */
+    if (preloads.length && soundOn &&
+        (!window.speechSynthesis ||
+         typeof window.SpeechSynthesisUtterance !== 'function')) {
+      Promise.all(preloads).then(function (buffers) {
+        if (soundOn && buffers.every(function (b) { return !b; })) {
+          audioNeverStarted = true;
+          markDegraded();
+        }
+      });
     }
-    Promise.all(jobs).then(done);
+  }
+  /* Slice one whole number out of its voice sprite. The sprite
+   * buffer is cached under kind+':numbers'; each number's slice is
+   * copied once into its own buffer so the existing playback,
+   * watchdog and cancellation paths are unchanged. */
+  function loadNumberClip(ctx, kind, value) {
+    var manifest = window.CountingNumbers;
+    var entry = manifest && manifest[kind] && manifest[kind][value];
+    if (!entry) return Promise.resolve(null);
+    return loadClip(ctx, kind, 'numbers').then(function (sprite) {
+      if (!sprite) return null;
+      var key = kind + ':num-' + value;
+      if (clipBuffers[key]) return clipBuffers[key];
+      var rate = sprite.sampleRate;
+      var start = Math.max(0, Math.floor(entry[0] * rate));
+      var length = Math.min(sprite.length - start,
+        Math.ceil(entry[1] * rate));
+      if (length <= 0) return null;
+      var slice = ctx.createBuffer(sprite.numberOfChannels, length, rate);
+      for (var ch = 0; ch < sprite.numberOfChannels; ch++) {
+        slice.copyToChannel(
+          sprite.getChannelData(ch).subarray(start, start + length), ch);
+      }
+      clipBuffers[key] = slice;
+      return slice;
+    }).catch(function () { return null; });
   }
   function loadClip(ctx, kind, frag) {
+    if (frag === 'numbers') {
+      /* Content-hashed sprite filename from the manifest, so a
+       * regenerated sprite never pairs stale bytes with new
+       * offsets. */
+      var files = window.CountingNumbers && CountingNumbers.files;
+      if (files && files[kind]) frag = files[kind];
+    }
+    if (frag.indexOf('num-') === 0) {
+      var cached = clipBuffers[kind + ':' + frag];
+      if (cached) return Promise.resolve(cached);
+      return loadNumberClip(ctx, kind, Number(frag.slice(4)));
+    }
     var key = kind + ':' + frag;
     if (clipBuffers[key] !== undefined) return Promise.resolve(clipBuffers[key]);
     if (clipLoads[key]) return clipLoads[key];
@@ -443,33 +495,29 @@
    * plays. It is attached in emphasize() — which fires on clip start /
    * speech onstart — and removed by clearEmphasis() on end, so it is
    * exactly synchronized with the audio, never on a timer. It sits
-   * under the speaking digit itself, or under the whole number when
-   * the speaking place has no digit on screen (the "zero tens"
-   * caption fallback) — never under the caption or the objects. */
+   * under the whole speaking quantity — never under the caption
+   * or the objects. */
   function attachWave(numEl, side) {
     if (!numEl || numEl.querySelector('.voice-wave')) return;
     var wave = document.createElement('span');
     wave.className = 'voice-wave';
-    // The wave carries its own side colour: when it underlines the
-    // whole number (the "zero tens" case) its host is the number, not
-    // the speaking digit, so it cannot inherit the digit's colour.
+    // The wave carries its own side colour.
     wave.classList.add('speak-' + side);
     wave.setAttribute('aria-hidden', 'true');
     for (var i = 0; i < 7; i++) wave.appendChild(document.createElement('i'));
     numEl.appendChild(wave);
   }
-  /* One counting word's emphasis: the side's denomination digit,
-   * its waveform, and the beat's actual objects, in the side
-   * colour. */
+  /* One counting word's emphasis: the side's whole quantity, its
+   * waveform, and the beat's actual objects, in the side colour. */
   function emphasize(p, frag) {
     clearEmphasis();
     var side = p.countSide;
     var num = side === 'left' ? leftNum : rightNum;
-    var cls = p.denomination === 100 ? '.d-hun' : p.denomination === 10 ? '.d-tens' : '.d-ones';
-    var digit = $(cls, num) || num;
-    digit.classList.add('speaking');
-    digit.classList.add('speak-' + side);
-    attachWave(num.contains(digit) ? digit : num, side);
+    /* Whole-number speech emphasizes the whole quantity, not one
+     * denomination digit. */
+    num.classList.add('speaking');
+    num.classList.add('speak-' + side);
+    attachWave(num, side);
     (p.objects || []).forEach(function (n) { n.classList.add('speaking'); });
   }
 
@@ -523,15 +571,27 @@
         markProven();
       }
       function speechFallback() {
-        if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') { finish(false); return; }
+        if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') {
+          /* Sprite missing/failed and no device speech: nothing
+           * will sound, so say so — never "Sound on" silently. */
+          audioNeverStarted = true;
+          markDegraded();
+          finish(false);
+          return;
+        }
         try {
-          utterance = new window.SpeechSynthesisUtterance(FRAG_WORDS[frag]);
+          utterance = new window.SpeechSynthesisUtterance(
+            window.CountingPlan ? CountingPlan.numberWord(p.value) : String(p.value));
           var vs = pickVoices();
           utterance.lang = 'en-US'; utterance.rate = 0.88;
           utterance.pitch = p.kind === 'boy' ? 0.85 : 1.3;
           if (vs[p.kind]) utterance.voice = vs[p.kind];
           utterance.onstart = utterance.onboundary = function () { if (!finished) { markStarted(); emphasize(p, frag); } };
-          utterance.onend = utterance.onerror = function () { finish(false); };
+          utterance.onend = function () { finish(false); };
+          utterance.onerror = function () {
+            if (!started) { audioNeverStarted = true; markDegraded(); }
+            finish(false);
+          };
           window.speechSynthesis.speak(utterance);
         } catch (e) { finish(true); }
       }
@@ -560,7 +620,22 @@
         if (ctx && ctx.state === 'running' && buffer) {
           try {
             src = ctx.createBufferSource(); src.buffer = buffer;
-            src.connect(ctx.destination); clipSources.push(src);
+            /* Prosody: first voice continuation (slight rise, placed
+             * left), second voice closure (slight fall, placed
+             * right). Subtle enough never to blur the number. */
+            try {
+              if (src.detune) src.detune.value = p.countSide === 'left' ? 70 : -50;
+            } catch (e) {}
+            var out = ctx.destination;
+            try {
+              if (ctx.createStereoPanner) {
+                var panner = ctx.createStereoPanner();
+                panner.pan.value = p.countSide === 'left' ? -0.22 : 0.22;
+                panner.connect(ctx.destination);
+                out = panner;
+              }
+            } catch (e) {}
+            src.connect(out); clipSources.push(src);
             src.onended = function () { finish(false); };
             src.start(); markStarted(); emphasize(p, frag);
             return;
@@ -766,11 +841,46 @@
     }
   }
 
-  function geometryFor(grid, stagingTens) {
-    var destination = solution.destSide === 'left' ? leftGrid : rightGrid;
-    var labelRows = grid === destination ? Array.from(regroupLabelRows) : [];
-    if (!stagingTens) labelRows.push(Math.floor(solution.total / 10));
-    return QuestGeometry.create(grid.clientWidth, theme, { onesLabelRows: labelRows });
+  /* Stacked-garage display geometry. The layout plan's logical
+   * rows reserve the whole total in both pools (ones anchored at
+   * y = R-1); the stacked display compacts each garage to the rows
+   * it actually holds and mirrors the bottom garage so its ones
+   * row sits at the seam edge with tens below, while the top
+   * garage's tens stack above its ones row at the seam edge.
+   * Identities and logical (x, y) are unchanged — only the
+   * projection to display rows differs. */
+  function displayRowCount(count) {
+    return Math.max(1, Math.floor(count / 10) + (count % 10 ? 1 : 0));
+  }
+  function displayOnesRow(side, count) {
+    var tens = Math.floor(count / 10);
+    if (side !== 'right') return tens;
+    var rows = count % 10 ? displayRowCount(count) : tens + 1;
+    return rows - 1 - tens;
+  }
+  function displaySlot(side, count, layoutRows, pos) {
+    var dy = pos.y === layoutRows - 1 ? Math.floor(count / 10) : pos.y;
+    if (side === 'right') dy = displayRowCount(count) - 1 - dy;
+    /* Exact completions stage on the pre-move ones row, which the
+     * post-move count projects one row past the compact grid
+     * (47+3 -> 50: row 5 of 0-4; bottom mirror row -1). Clamp into
+     * the destination grid: staging lands on the row being
+     * completed, never outside it. */
+    dy = Math.max(0, Math.min(displayRowCount(count) - 1, dy));
+    return { id: pos.id, x: pos.x, y: dy };
+  }
+  function displaySlots(side, count, layoutRows, slots) {
+    return slots.map(function (pos) {
+      return displaySlot(side, count, layoutRows, pos);
+    });
+  }
+  function geometryFor(grid, stagingTens, count, side) {
+    var labelRows = [];
+    if (!stagingTens && count != null && side === 'left' && count % 10) {
+      labelRows.push(Math.floor(count / 10));
+    }
+    return QuestGeometry.create(grid.clientWidth, theme,
+      { onesLabelRows: labelRows });
   }
 
   /* ---------- group boundaries (Unified Reversible Mathematical
@@ -957,10 +1067,14 @@
     var tens = $all('.rowband.ten', grid);
     var hundreds = $all('.hundred-band', grid);
     var ones = $('.rowband.one', grid);
+    /* Bottom garage is mirrored: its newest ten is the first ten
+     * band in display order, nearest the ones row at the seam. */
+    var bottom = grid === rightGrid;
     sizes.forEach(function (s) {
       if (s === 100) push(hundreds[hundreds.length - 1]);
-      else if (s === 10 || s === 50) push(tens[tens.length - 1]);
-      else if (s === 5) push(ones);
+      else if (s === 10 || s === 50) {
+        push(bottom ? tens[0] : tens[tens.length - 1]);
+      } else if (s === 5) push(ones);
     });
     return out;
   }
@@ -979,9 +1093,11 @@
       var grid = side === 'left' ? leftGrid : rightGrid;
       var byId = new Map($all('.obj', grid).map(function (n) { return [Number(n.dataset.id), n]; }));
       var positions = layout[side];
-      var geometry = geometryFor(grid);
+      var display = displaySlots(side, positions.length, layout.rows, positions);
+      var displayRows = displayRowCount(positions.length);
+      var geometry = geometryFor(grid, false, positions.length, side);
       var width = geometry.objectWidth, height = geometry.objectHeight;
-      grid.style.height = geometry.rows(0, layout.rows).height + 'px';
+      grid.style.height = geometry.rows(0, displayRows).height + 'px';
       grid.classList.toggle('empty', positions.length === 0);
       // Storybook scene (A★): repaint the backdrop + one band per row
       // from the current plan, behind the objects. A row holding ten
@@ -993,9 +1109,9 @@
       var deco = grid.querySelectorAll('.scene, .rowband, .hundred-band');
       for (var di = 0; di < deco.length; di++) deco[di].remove();
       var perRow = {};
-      positions.forEach(function (p) { perRow[p.y] = (perRow[p.y] || 0) + 1; });
+      display.forEach(function (p) { perRow[p.y] = (perRow[p.y] || 0) + 1; });
       var decoHtml = SCENE_SVG[theme];
-      for (var ry = 0; ry < layout.rows; ry++) {
+      for (var ry = 0; ry < displayRows; ry++) {
         var bandCls = perRow[ry] === 10 ? 'ten' : perRow[ry] ? 'one' : 'empty';
         // A row holding a complete group (a ten) or the ones
         // remainder (a five, complete or in progress) is a group
@@ -1012,17 +1128,21 @@
       // breaking apart; the ten-bands stay visible inside it, so the
       // constituent rows stay countable.
       for (var hb = 0; hb * 100 + 100 <= positions.length; hb++) {
-        var hundred = geometry.rows(hb * 10, 10);
+        var hTop = displaySlot(side, positions.length, layout.rows,
+          { x: 0, y: hb * 10 }).y;
+        var hBottom = displaySlot(side, positions.length, layout.rows,
+          { x: 0, y: hb * 10 + 9 }).y;
+        var hundred = geometry.rows(Math.min(hTop, hBottom), 10);
         decoHtml += '<div class="hundred-band group-boundary" style="top:' + (hundred.top - 1) + 'px;height:' + (hundred.height + 2) + 'px"></div>';
       }
       grid.insertAdjacentHTML('afterbegin', decoHtml);
 
-      positions.forEach(function (pos) {
+      positions.forEach(function (pos, posIndex) {
         var n = byId.get(pos.id);
         if (!n) return;
         grid.appendChild(n); // keep DOM order canonical, so slices name the right objects
         var old = n.style.transform;
-        var slot = geometry.slot(pos.x, pos.y);
+        var slot = geometry.slot(display[posIndex].x, display[posIndex].y);
         var target = 'translate(' + slot.left + 'px,' + slot.top + 'px)';
         n.style.width = width + 'px'; n.style.height = height + 'px';
         if (n.classList.contains('emoji')) n.style.fontSize = Math.max(10, Math.round(Math.min(width, height) * 0.9)) + 'px';
@@ -1042,7 +1162,7 @@
     // The need cue tracks the current state only: a preview layout
     // for the next state clears it (the flying cars own those
     // slots), the settle layout repaints it for the new state.
-    if (step == null) paintNeedSlots(layout.rows);
+    if (step == null) paintNeedSlots();
     else $all('.need-slot').forEach(function (node) { node.remove(); });
     return Promise.all(jobs);
   }
@@ -1208,6 +1328,8 @@
   /* How much has moved over so far, in place-value words. */
   function renderMoved() {
     var moved = solution.small - solution.states[stepIndex][solution.sourceSide];
+    var seam = $('#moved-tally-seam');
+    if (seam) seam.innerHTML = moved > 0 ? 'Moved <b>' + moved + '</b>' : '';
     if (moved > 0) {
       movedTally.textContent = 'Moved over: ' + E.captionCount(moved);
       movedTally.hidden = false;
@@ -1402,12 +1524,13 @@
    * presentation lifecycle. Never plays while hidden, muted or
    * in silent auto-play; a cancelled fragment resolves through
    * stopSpeech so visual counting continues uninterrupted. */
-  function speakCountWord(side, count, denomination, objects, celebrateZero) {
+  function speakCountWord(side, value, denomination, objects, celebrateZero) {
     if (!soundOn || silentAuto || document.hidden) return Promise.resolve();
     return playFragment({
       kind: side === 'left' ? 'boy' : 'girl',
-      countSide: side, denomination: denomination, objects: objects || []
-    }, 'count-' + count, speechToken).then(function () {
+      countSide: side, denomination: denomination, value: value,
+      objects: objects || []
+    }, 'num-' + value, speechToken).then(function () {
       if (celebrateZero && soundOn && !document.hidden) popSound();
     });
   }
@@ -1582,15 +1705,17 @@
     var need = (10 - st[solution.destSide] % 10) % 10;
     return need && need <= source ? need : 0;
   }
-  function paintNeedSlots(rows) {
+  function paintNeedSlots() {
     $all('.need-slot').forEach(function (node) { node.remove(); });
     var need = ordinaryNeed();
     if (!need) return;
     var st = solution.states[stepIndex];
     var destination = solution.destSide === 'left' ? leftGrid : rightGrid;
-    var geometry = geometryFor(destination);
+    var geometry = geometryFor(destination, false,
+      st[solution.destSide], solution.destSide);
+    var onesRow = displayOnesRow(solution.destSide, st[solution.destSide]);
     for (var x = st[solution.destSide] % 10; x < 10; x++) {
-      var slot = geometry.slot(x, rows - 1);
+      var slot = geometry.slot(x, onesRow);
       var node = el('span', 'power-ten-slot need-slot');
       node.setAttribute('aria-hidden', 'true');
       Object.assign(node.style, { left: slot.left + 'px', top: slot.top + 'px',
@@ -1732,8 +1857,12 @@
    * bottom-anchored at y = R-1 in both pools at every state, so this
    * is stable for the whole problem. */
   function onesRowRect(grid) {
-    var geometry = geometryFor(grid);
-    var y = Math.floor(solution.total / 10);
+    /* The ring sits on the ones row as it stands before the move —
+     * where the existing ones are — not the post-move row count
+     * (a completed ten would shift it a row past them). */
+    var current = solution.states[stepIndex][solution.destSide];
+    var geometry = geometryFor(grid, false, current, solution.destSide);
+    var y = displayOnesRow(solution.destSide, current);
     return QuestGeometry.inViewport(geometry.bounds([{ x: 0, y: y }, { x: 9, y: y }]),
       grid.getBoundingClientRect());
   }
@@ -2085,18 +2214,19 @@
       // Reserve the annotation lane before clearing the footer and
       // capturing flight geometry. The lane stays through both bonds.
       if (!annotation || !annotation.clearOfFooter()) ensureCaptionClear();
-      var dstGeometry = geometryFor(dstGrid);
+      var dstGeometry = geometryFor(dstGrid, false, nextState[dstSide], dstSide);
       var dstOrigin = dstGrid.getBoundingClientRect();
       var movingSet = new Set(moving);
       var movingSlots = nextPlan[dstSide].filter(function (p) { return movingSet.has(p.id); });
-      var targetRect = QuestGeometry.inViewport(dstGeometry.bounds(movingSlots), dstOrigin);
+      var targetRect = QuestGeometry.inViewport(dstGeometry.bounds(
+        displaySlots(dstSide, nextState[dstSide], nextPlan.rows, movingSlots)), dstOrigin);
       // Stage approaching objects in distinct slots before the fuse. If
       // a mixed move regroups, stage the completing ones on the ones row
       // and land its whole tens directly in their planned slots.
       // A full ten can use its original staging position in the
       // empty ones row. The new clearance is for horizontal bonds.
       var stagingGeometry = isComposition && amount % 10 === 0
-        ? geometryFor(dstGrid, true) : dstGeometry;
+        ? geometryFor(dstGrid, true, nextState[dstSide], dstSide) : dstGeometry;
       var staging = isComposition && stagingRectFor({
         gridLeft: dstOrigin.left, gridTop: dstOrigin.top, geometry: stagingGeometry,
         rows: nextPlan.rows, prevDst: prevState[dstSide], amount: amount, sizes: compSizes,
@@ -2113,7 +2243,24 @@
           return i < 0 ? p : { id: p.id, x: prevState[dstSide] % 10 + i, y: nextPlan.rows - 1 };
         });
       }
-      var flightRect = staging || QuestGeometry.inViewport(dstGeometry.bounds(flightSlots), dstOrigin);
+      /* Project logical flight slots to stacked display rows
+       * (compact + bottom-mirrored) before any rect is read. */
+      flightSlots = displaySlots(dstSide, nextState[dstSide],
+        nextPlan.rows, flightSlots);
+      /* A composition's staging row may be one the compact pre-move
+       * grid has not grown yet (tens completing a fifty/hundred):
+       * grow the destination floor now so staging lands inside the
+       * grid element, not over the counting lane below it. The
+       * settle layout sets the final height either way. */
+      if (isComposition) {
+        var needH = dstGeometry.rows(0,
+          displayRowCount(nextState[dstSide])).height;
+        if (needH > (parseFloat(dstGrid.style.height) || 0)) {
+          dstGrid.style.height = needH + 'px';
+        }
+      }
+      var flightRect = QuestGeometry.inViewport(
+        flightGeometry.bounds(flightSlots), dstOrigin);
       var annotationLayer = annotation && annotation.begin();
       if (annotationLayer) annotation.follow(true);
       var srcById = new Map($all('.obj', srcGrid).map(function (n) { return [Number(n.dataset.id), n]; }));
@@ -2195,14 +2342,7 @@
         if (ids.length >= 10) trailSparkles([beatWrap]);
       }
       if (countPlan) {
-        var board = leftGrid.closest('.quantities');
-        countingView = window.CountingPresentation.createView({
-          board: board,
-          obstacles: function () {
-            return $all('.quantity-annotation-label, .quantity-annotation-rail-label, .bignum')
-              .map(function (n) { return n.getBoundingClientRect(); });
-          }
-        });
+        countingView = ensureCountingView();
         countingView.setDirections(countPlan, leftNum, rightNum);
         ensureCaptionClear();
         var currentBeat = 0;
@@ -2211,14 +2351,6 @@
         var beatObjects = beatIds.map(function (ids) {
           return ids.map(function (id) { return srcById.get(id); }).filter(Boolean);
         });
-        function anchorsFor(beatIndex) {
-          var ids = beatIds[Math.min(beatIndex, beatIds.length - 1)];
-          var srcRect = rectOfIds(ids);
-          var dstRect2 = destRectOfIds(ids);
-          return srcSide === 'left'
-            ? { left: srcRect, right: dstRect2 }
-            : { left: dstRect2, right: srcRect };
-        }
         var countingMode = (auto || silentAuto) ? 'auto'
           : rm ? (soundOn ? 'reduced' : 'muted')
           : soundOn ? 'voice' : 'muted';
@@ -2239,10 +2371,18 @@
             currentBeat = firstBeat.index;
             setCaption(countingCaptionLines(countPlan, amount, nextState[dstSide],
               firstBeat.index - 1, firstBeat.segmentIndex));
-            countingView.revealInitial(segment, anchorsFor(firstBeat.index));
+            countingView.revealInitial(segment, countPlan);
             // Starting quantities emphasized in both panels.
             [leftNum, rightNum].forEach(function (num) {
               num.classList.add('speaking');
+            });
+          },
+          onPairing: function () {
+            /* Pairing hold: selected objects and destination ring
+             * stay emphasized while the transfer is contemplated. */
+            moving.forEach(function (id) {
+              var n = srcById.get(id);
+              if (n) n.classList.add('speaking');
             });
           },
           onBeat: function (beat) {
@@ -2250,19 +2390,16 @@
             beatsDone[beat.index] = true;
             setCaption(countingCaptionLines(countPlan, amount, nextState[dstSide], beat.index));
             startBeatFlight(beat.index);
-            // Digits change with the movement. On a composition
-            // move the destination's final digit waits for the
-            // fuse: ten ones are established first, then compose.
-            var holdDest = isComposition && beat.final;
+            /* Both whole quantities change together on the beat,
+             * including a composition beat: ten ones are established
+             * as the whole quantity first, then the objects fuse. */
             applyRoll(srcSide, beat.after[srcSide]);
-            applyRoll(dstSide, holdDest ? beat.before[dstSide] : beat.after[dstSide]);
+            applyRoll(dstSide, beat.after[dstSide]);
             (srcSide === 'left' ? leftCap : rightCap).innerHTML =
               captionHtml(beat.after[srcSide]);
-            if (!holdDest) {
-              (dstSide === 'left' ? leftCap : rightCap).innerHTML =
-                captionHtml(beat.after[dstSide]);
-            }
-            countingView.revealBeat(beat, anchorsFor(beat.index));
+            (dstSide === 'left' ? leftCap : rightCap).innerHTML =
+              captionHtml(beat.after[dstSide]);
+            countingView.revealBeat(beat);
             beatObjects[beat.index].forEach(function (n) {
               n.classList.add('speaking');
             });
@@ -2277,9 +2414,8 @@
             beatsDone[beat.index] = true;
             startBeatFlight(beat.index);
             applyRoll(srcSide, beat.after[srcSide]);
-            applyRoll(dstSide, (isComposition && beat.final)
-              ? beat.before[dstSide] : beat.after[dstSide]);
-            countingView.revealBeat(beat, anchorsFor(beat.index));
+            applyRoll(dstSide, beat.after[dstSide]);
+            countingView.revealBeat(beat);
           });
           setCaption(countingCaptionLines(countPlan, amount, nextState[dstSide]));
         }
@@ -2446,6 +2582,12 @@
       if (countingView) {
         countingView.finish();
         countingView.clearDirections(leftNum, rightNum);
+      }
+      if (!countPlan && solution && solution.states[stepIndex]) {
+        /* Power/super move: re-establish the trail endpoint without
+         * disclosing a counted interval. */
+        syncCounting(solution.states[stepIndex].left,
+          solution.states[stepIndex].right);
       }
       if (annotation && !retainAnnotation) annotation.remove();
       if (roll) roll.stop();
@@ -3720,6 +3862,7 @@
     renderSide('left', solution.a, false);
     renderSide('right', solution.b, false);
     layoutPools(false);
+    resetCounting(solution.a, solution.b);
     renderWho();
     renderTotal();
     renderMoved();
@@ -3734,6 +3877,7 @@
       renderSide('left', st.left, false);
       renderSide('right', st.right, false);
       layoutPools(false);
+      resetCounting(st.left, st.right);
        (solution.destSide === 'left' ? leftSide : rightSide).classList.add('done');
       renderEquation();
       renderMoved();
@@ -3769,8 +3913,10 @@
     var destination = solution.destSide === 'left' ? leftGrid : rightGrid;
     var source = solution.sourceSide === 'left' ? leftGrid : rightGrid;
     if (stage === 0) {
-      var y = AdditionLayout.plan(solution, stepIndex).rows - 1;
-      powerTen.slots(destination, geometryFor(destination), y, spec.base % 10, 10);
+      var y = displayOnesRow(solution.destSide, spec.base);
+      powerTen.slots(destination,
+        geometryFor(destination, false, spec.base, solution.destSide),
+        y, spec.base % 10, 10);
       powerTen.mark($all('.obj', source), 'operand');
     } else {
       powerTen.mark($all('.rowband.ten', destination), 'ten');

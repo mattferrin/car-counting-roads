@@ -11,14 +11,13 @@
  * a time (35 = three tens, then five ones).
  *
  * Each beat names the full quantities before/after (what the
- * panels show), the count of the beat's denomination on each
- * side before/after (what the voices say and the spatial labels
- * show, always 0..10), the direction each side moves, any
- * grouping transition, and whether a side reaches zero. Counting
- * denomination units — not full quantities — is what makes the
- * existing voices sufficient: "seventy-four" was never recorded,
- * but seven tens are seven countable rows, and the panel and the
- * caption carry the full quantity beside the count.
+ * panels, trails and voices all say), the count of the beat's
+ * denomination on each side before/after (grouping semantics,
+ * always 0..10), the direction each side moves, any grouping
+ * transition, and whether a side reaches zero. Denomination
+ * decomposition sets the step size; the spoken and displayed
+ * quantities are always whole numbers — a tens move counts
+ * 70, 30 -> 80, 20 -> 90, 10 -> 100, 0, never "seven, three".
  *
  * Grouping transitions never narrate a digit wrapping to zero as
  * a decreasing quantity. Addition reaching a boundary establishes
@@ -28,12 +27,14 @@
  * The count therefore passes through ten, never 9 -> 0 while the
  * quantity grows or 0 -> 9 while it shrinks.
  *
- * Speech is only the count words, alternating left voice then
+ * Speech is only whole-number words, alternating left voice then
  * right voice, with no denomination words, conjunctions or
- * explanations between counts: 5 + 3 speaks "five, three, six,
- * two, seven, one, eight, zero". Starting quantities are spoken
- * when a sequence is established; a consecutive move continuing
- * the same denomination sequence does not repeat them.
+ * explanations between numbers: 18 + 12 by ones speaks "eighteen,
+ * twelve, nineteen, eleven, twenty, ten". The starting pair is
+ * spoken when a sequence is established; a consecutive move that
+ * starts exactly where the last ended does not repeat it, and a
+ * denomination segment change mid-move does not re-speak the
+ * shared endpoint.
  */
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) module.exports = factory();
@@ -43,6 +44,28 @@
 
   var WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six',
     'seven', 'eight', 'nine', 'ten'];
+  var ONES_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six',
+    'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
+    'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  var TENS_WORDS = ['', '', 'twenty', 'thirty', 'forty', 'fifty',
+    'sixty', 'seventy', 'eighty', 'ninety'];
+
+  /* The whole-number word(s) for a quantity: "seventy-four",
+   * "one hundred twenty-three". Used for device-speech fallback
+   * text; recorded/synthesized clips carry the same words. */
+  function numberWord(n) {
+    if (n < 20) return ONES_WORDS[n];
+    if (n < 100) {
+      var rest = n % 10;
+      return TENS_WORDS[Math.floor(n / 10)] +
+        (rest ? '-' + ONES_WORDS[rest] : '');
+    }
+    var hundreds = Math.floor(n / 100);
+    var tail = n % 100;
+    return ONES_WORDS[hundreds] + ' hundred' +
+      (tail ? ' ' + numberWord(tail) : '');
+  }
+
   var DENOMINATIONS = [100, 10, 1];
   var NAMES = { 1: 'ones', 10: 'tens', 100: 'hundreds' };
 
@@ -233,52 +256,44 @@
   }
 
   /* Whether this plan continues the previous counting sequence:
-   * same operation, same denomination as the previous move ended
-   * on, quantities exactly where that move left them, counts
-   * unchanged, and no grouping transition at either seam (a
-   * composed ten or an opened ten is a new establishment and its
-   * starting quantities are spoken again). */
+   * same operation and quantities exactly where the previous move
+   * left them. Whole-number speech then needs no repeated starting
+   * pair, whatever denomination either move counted by — the last
+   * spoken pair already named these quantities. */
   function continues(previous, p) {
     if (!previous || !p || previous.operation !== p.operation) return false;
-    var first = p.segments[0];
-    if (previous.denomination !== first.denomination) return false;
-    if (previous.values.left !== p.start.left ||
-        previous.values.right !== p.start.right) return false;
-    if (previous.counts.left !== first.initialCounts.left ||
-        previous.counts.right !== first.initialCounts.right) return false;
-    if (previous.endedWithGrouping) return false;
-    if (first.beats[0].grouping.some(function (g) { return g.type === 'decompose'; })) {
-      return false;
-    }
-    return true;
+    return previous.values.left === p.start.left &&
+      previous.values.right === p.start.right;
   }
 
-  /* The exact spoken sequence: count words only, left voice then
-   * right voice for every pair. Initial pairs establish each
-   * denomination segment; the first segment's initial pair is
-   * skipped only when the move continues the previous sequence.
+  /* The exact spoken sequence: whole quantities only, left voice
+   * then right voice for every pair. The starting pair establishes
+   * the sequence (skipped when the previous move ended on exactly
+   * these quantities); each beat speaks its resulting pair. A
+   * denomination segment change mid-move speaks no extra initial
+   * pair — the shared endpoint was the previous beat's pair.
    * Each event: { kind: 'initial'|'beat', segmentIndex, beatIndex
-   * (null for initial), side, count, word, denomination }. */
+   * (null for initial), side, count, word, denomination } where
+   * count is the whole quantity and denomination the step size. */
   function speech(p, previous) {
     var events = [];
-    var skipFirstInitial = continues(previous, p);
-    p.segments.forEach(function (segment, segmentIndex) {
-      if (!(segmentIndex === 0 && skipFirstInitial)) {
-        ['left', 'right'].forEach(function (side) {
-          var count = segment.initialCounts[side];
-          events.push({
-            kind: 'initial', segmentIndex: segmentIndex, beatIndex: null,
-            side: side, count: count, word: WORDS[count],
-            denomination: segment.denomination
-          });
+    if (!continues(previous, p)) {
+      ['left', 'right'].forEach(function (side) {
+        var count = p.start[side];
+        events.push({
+          kind: 'initial', segmentIndex: 0, beatIndex: null,
+          side: side, count: count, word: numberWord(count),
+          denomination: p.segments[0].denomination
         });
-      }
+      });
+    }
+    p.segments.forEach(function (segment, segmentIndex) {
       segment.beats.forEach(function (beat) {
         ['left', 'right'].forEach(function (side) {
-          var count = beat.countsAfter[side];
+          var count = beat.after[side];
           events.push({
             kind: 'beat', segmentIndex: segmentIndex, beatIndex: beat.index,
-            side: side, count: count, word: WORDS[count],
+            side: side, count: count, word: numberWord(count),
             denomination: segment.denomination
           });
         });
@@ -287,24 +302,25 @@
     return events;
   }
 
-  /* The visible caption for the whole sequence, e.g.
-   * "Counting ones: 5, 3 → 6, 2 → 7, 1 → 8, 0". Mixed amounts
-   * name each denomination segment in turn. */
+  /* The visible caption for the whole sequence, whole quantities
+   * at the segment's step size, e.g. "Counting by ones: 18, 12
+   * \u2192 19, 11 \u2192 20, 10" or "Counting by tens: 70, 30
+   * \u2192 80, 20". Mixed amounts name each segment in turn. */
   function caption(p, uptoBeatIndex, initialSegmentIndex) {
     var parts = [];
     p.segments.forEach(function (segment, segmentIndex) {
       if (uptoBeatIndex !== undefined &&
           segment.beats[0].index > uptoBeatIndex &&
           segmentIndex !== initialSegmentIndex) return;
-      var pairs = [segment.initialCounts.left + ', ' + segment.initialCounts.right];
+      var pairs = [segment.start.left + ', ' + segment.start.right];
       segment.beats.forEach(function (beat) {
         if (uptoBeatIndex === undefined || beat.index <= uptoBeatIndex) {
-          pairs.push(beat.countsAfter.left + ', ' + beat.countsAfter.right);
+          pairs.push(beat.after.left + ', ' + beat.after.right);
         }
       });
-      parts.push('Counting ' + segment.name + ': ' + pairs.join(' → '));
+      parts.push('Counting by ' + segment.name + ': ' + pairs.join(' \u2192 '));
     });
-    return parts.join(' · ');
+    return parts.join(' \u00b7 ');
   }
 
   /* Partition object identities into per-beat groups. Addition
@@ -329,6 +345,7 @@
     continues: continues,
     partitionIds: partitionIds,
     WORDS: WORDS.slice(),
+    numberWord: numberWord,
     NAMES: NAMES
   };
 });

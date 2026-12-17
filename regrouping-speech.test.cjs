@@ -39,7 +39,7 @@ function aqBoot(a, b, theme, reduced = true) {
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename)) w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // optional annotation/treasure layers omitted, as before
   }
   Object.defineProperty(w.document, 'hidden', { value: false });
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 async function aqSettle(t) {
@@ -99,7 +99,7 @@ function cqBoot(a, b, theme, reduced) {
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
   }
   Object.defineProperty(w.document, 'hidden', { value: false });
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 function cqResolveAnims(t, pred) {
@@ -145,8 +145,8 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     await aqSettle(t);
     for (let i = 0; i < 3; i++) await aqDrainMove(t, 1);
     const heard = await aqCollect(t, 1);
-    assert.deepEqual(heard, ['ten', 'one'],
-      'AQ regroup landing counts through ten, no explanation');
+    assert.deepEqual(heard, ['thirty', 'one'],
+      'AQ regroup landing counts whole quantities through ten, no explanation');
     assert(!heard.some((x) => /became/.test(x)), 'AQ regroup note is never spoken');
     assert(captions(t).includes('10 ones became 1 ten — 30 is 3 tens, 0 ones.'),
       'AQ regroup note stays in the visible caption');
@@ -155,14 +155,14 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     t.close();
   }
 
-  // 2. AQ solving regroup (69+1 = 70): counts to ten,zero and
+  // 2. AQ solving regroup (69+1 = 70): counts to seventy,zero and
   //    stops — no answer narration.
   {
     const t = aqBoot(69, 1), d = t.w.document;
     await aqSettle(t);
     const heard = await aqCollect(t, 1);
-    assert.deepEqual(heard, ['nine', 'one', 'ten', 'zero'],
-      'AQ solving regroup counts through ten to zero, then silence');
+    assert.deepEqual(heard, ['sixty-nine', 'one', 'seventy', 'zero'],
+      'AQ solving regroup counts whole quantities to zero, then silence');
     assert(!heard.some((x) => /became/.test(x)), 'AQ regroup note is never spoken, even at the answer');
     assert.equal(d.body.dataset.phase, 'complete');
     checks++;
@@ -176,7 +176,7 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     await cqSettle(t);
     await cqCollect(t); // 42 -> 41
     const heard = await cqCollect(t); // 41 -> 40, regroup landing
-    assert.deepEqual(heard, ['zero', 'three'],
+    assert.deepEqual(heard, ['forty', 'three'],
       'CQ regroup landing speaks only the counts');
     assert(!heard.some((x) => /4 tens, 0 ones/.test(x)), 'CQ zero-ones explanation is never spoken');
     assert(captions(t).includes('40 is 4 tens, 0 ones. Now take ones from a ten.'),
@@ -196,7 +196,9 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     t.w.dispatchEvent(new t.w.Event('pagehide'));
     await aqSettle(t);
     assert.equal(d.querySelector('#left-num').textContent, '27', 'AQ pagehide move completes');
-    assert.equal(d.querySelectorAll('.counting-chip').length, 4, 'AQ retained pair complete');
+    assert.equal(d.querySelectorAll('.counting-chip').length, 0, 'AQ no object chips');
+    assert.equal(d.querySelectorAll('#left-lane .count-cell').length, 2,
+      'AQ trail retained through pagehide');
     checks++;
     t.close();
   }
@@ -209,7 +211,9 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     await cqSettle(t);
     assert.equal(d.querySelector('#left-num').textContent, '68', 'CQ pagehide move completes, no hang');
     assert.equal(d.querySelector('#right-num').textContent, '25');
-    assert.equal(d.querySelectorAll('.counting-chip').length, 4, 'CQ retained pair complete');
+    assert.equal(d.querySelectorAll('.counting-chip').length, 0, 'CQ no object chips');
+    assert.equal(d.querySelectorAll('#left-lane .count-cell').length, 2,
+      'CQ trail retained through pagehide');
     checks++;
     t.close();
   }

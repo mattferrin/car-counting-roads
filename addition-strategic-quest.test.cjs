@@ -56,8 +56,8 @@ function boot(theme, a, b, rangeName, reduced) {
   w.__questProfile = 'default';
   seedQuest(w, {path:'/test/', quest:'addition', range:RANGES[rangeName || 'medium'],
     active:{operation:'addition', a, b, mode:null}});
-  for (const f of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-presentation.js','addition-quest.js']) w.eval(read(f));
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
+  for (const f of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','addition-quest.js']) w.eval(read(f));
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
   return { w, d, pending, close: () => w.close() };
 }
 

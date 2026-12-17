@@ -1,39 +1,30 @@
-/* Early voice-clip fetch for the two quests.
+/* Early number-sprite fetch for the two quests.
  *
- * The recorded voices are the one startup resource that can keep the
- * choice row hidden for seconds, yet historically fetching began at
- * the very end of quest init — after every script had parsed and the
- * first problem, Power shelf and celebration controller had rendered.
- * This tiny classic script runs immediately after release-check.js,
- * before the deferred game scripts execute, and queues the clip
- * fetches. It releases them only once the quest script itself has
- * downloaded (or at DOMContentLoaded): on a slow connection the
- * 81 KB of counting clips must never compete with the code that makes the
- * game usable — measured locally, ungated early fetching delayed
- * quest startup by seconds at 400 kbps. Released at that point, the
- * bytes still arrive while the quest initializes and decodes, in
- * first-use order. The quest decodes through its existing loadClip
- * path; the boot gate, narration and fallback semantics are unchanged.
- *
- * Fetch order is by likely first use, interleaving the two voices:
- * the standalone counting words zero..ten (the first move counts
- * with them, alternating voices). A bounded
- * queue and low fetch priority keep the 22 small requests from
- * competing with anything more important that is still loading.
+ * Whole-number counting uses one sprite per voice
+ * (audio/<voice>/numbers-<content-hash>.mp3, 0..200). This tiny
+ * classic script
+ * runs immediately after release-check.js, before the deferred
+ * game scripts execute, and queues both sprite fetches. It
+ * releases them only once the quest script itself has downloaded
+ * (or at DOMContentLoaded): on a slow connection the sprites must
+ * never compete with the code that makes the game usable —
+ * measured locally, ungated early fetching delayed quest startup
+ * by seconds at 400 kbps. They never gate the choice row; the
+ * first counting sequence awaits an in-flight sprite bounded,
+ * then degrades to whole-number device speech. The quest decodes
+ * through its existing loadClip path.
  * Promises never reject: a missing clip is reported as missing, a
  * transient failure as an error the quest may retry directly.
  *
- * Clip URLs are deliberately unversioned and shared by both quests,
- * so early fetching has no mixed-release hazard: the bytes at these
- * paths are stable artwork, not release-specific code.
+ * Sprite filenames carry a content hash (kept in sync with
+ * counting-numbers.js by scripts/generate-counting-numbers.py), so
+ * a regenerated sprite is never served stale against a new
+ * manifest, and both quests share the same hashed URLs.
  */
 (function (root) {
   'use strict';
 
-  var ORDER = [];
-  for (var n = 0; n <= 10; n++) {
-    ORDER.push(['boy', 'count-' + n], ['girl', 'count-' + n]);
-  }
+  var ORDER = [['boy', 'numbers-f579cab3'], ['girl', 'numbers-6fa5520f']];
 
   var MAX_IN_FLIGHT = 12;
   var jobs = Object.create(null);

@@ -178,7 +178,7 @@ function assertRetainedRelationship(game, complete) {
   assert.deepEqual([...layer.querySelectorAll('.quantity-annotation-label')].map(n => +n.textContent),
     [complete.event.whole.value, ...complete.event.parts.map(part => part.value)]);
   const [whole, stationary, moving] = [...layer.querySelectorAll('.quantity-member-cue')];
-  for (const [i, selector] of ['#left-grid', '#left-cancelled'].entries()) {
+  for (const [i, selector] of ['#left-grid', '#corridor-pairs'].entries()) {
     for (const id of complete.event.parts[i].ids) {
       const node = complete.positions.find(entry => entry[0] === id)[1];
       assert.equal(node.closest(selector)?.id, selector.slice(1), 'part follows its actual member');
@@ -271,17 +271,26 @@ function assertHorizontalGrammar(stage) {
       assert(!retained.isConnected && !complete.rail.isConnected, 'reset clears the spatial mark and equation');
     });
   }
-  // The new ten settles below two existing tens without changing
-  // the operands or displacing the tens above it.
+  // The new ten settles with two existing tens without changing
+  // the operands or displacing them. In the stacked garages the
+  // spatial labels may not fit beside the seam, in which case the
+  // rail equation carries the relationship (placement 'rail').
   for (const [a, b, theme] of [[28, 2, 'cars'], [2, 28, 'mermaids']]) {
     await press('addition', a, b, 2, theme, false, game => {
       const [staged, ten] = game.observations;
-      assert.deepEqual(game.observations.map(stage => [stage.state, stage.labels]), [
-        ['parts', []], ['complete', [8, 2, 10]]
-      ]);
+      assert.deepEqual(game.observations.map(stage => stage.state),
+        ['parts', 'complete']);
       assert.equal(staged.layer, ten.layer);
       assert.deepEqual(staged.event, ten.event);
-      assertHorizontalGrammar(ten);
+      assert.deepEqual(ten.railLabels, [8, 2, 10],
+        'rail equation completes either way');
+      if (ten.placement === 'spatial') {
+        assert.deepEqual(ten.labels, [8, 2, 10]);
+        assertHorizontalGrammar(ten);
+      } else {
+        assert.equal(ten.placement, 'rail');
+        assert.deepEqual(ten.labels, [], 'spatial labels stay hidden in rail mode');
+      }
       assert.deepEqual(staged.positions.slice(0, 20), ten.positions.slice(0, 20), 'previous tens do not move');
     });
   }
@@ -744,9 +753,9 @@ function assertHorizontalGrammar(stage) {
       assert.equal(count(source), 0);
       assert.equal(grid.querySelectorAll('.rowband.ten').length, Math.floor(spec.answer / 10));
       if (!add) {
-        const cancelled = [...d.querySelectorAll('#left-cancelled .obj')];
+        const cancelled = [...d.querySelectorAll('#corridor-pairs .obj[data-side="left"]')];
         assert.equal(cancelled.length, spec.operand);
-        assert.equal(d.querySelectorAll('#right-cancelled .obj').length, spec.operand);
+        assert.equal(d.querySelectorAll('#corridor-pairs .obj[data-side="right"]').length, spec.operand);
         // Ordinary quantity annotations stay out of Power: the
         // panel bond/equations carry the relationships there.
         assert(!d.querySelector('.quantity-annotations'),

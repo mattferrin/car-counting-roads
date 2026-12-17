@@ -54,46 +54,38 @@ function boot(page, opts) {
     const t = boot('addition-quest.html', { hold: true });
     const preload = t.w.QuestClipPreload;
     assert.equal(preload.started, true);
-    assert.equal(preload.order.length, 22, 'all 22 counting clips are queued');
-    assert.equal(new Set(preload.order).size, 22, 'no clip is queued twice');
-    assert.deepEqual(Array.from(preload.order.slice(0, 6)), [
-      'boy:count-0', 'girl:count-0', 'boy:count-1',
-      'girl:count-1', 'boy:count-2', 'girl:count-2'
-    ], 'both voices interleave from the first fragments');
-    assert.equal(preload.order[preload.order.length - 1], 'girl:count-10',
-      'counting words run zero..ten in both voices');
+    assert.deepEqual(Array.from(preload.order), ['boy:numbers-f579cab3', 'girl:numbers-6fa5520f'],
+      'one whole-number sprite per voice is queued');
     assert.equal(t.requests.length, 0,
-      'clips do not compete with game scripts before release');
+      'sprites do not compete with game scripts before release');
     preload.release();
-    assert.equal(t.requests.length, 12,
-      'fetch concurrency is bounded after release');
-    const first = preload.take('boy', 'count-0');
+    assert.deepEqual(t.requests,
+      ['audio/boy/numbers-f579cab3.mp3', 'audio/girl/numbers-6fa5520f.mp3'],
+      'both sprites fetch lazily after release');
+    const first = preload.take('boy', 'numbers-f579cab3');
     assert(first, 'quest can take an in-flight fetch');
-    assert.equal(preload.take('boy', 'count-0'), null,
+    assert.equal(preload.take('boy', 'numbers-f579cab3'), null,
       'handoff is one-shot so buffers are not retained twice');
-    t.pending.get('audio/boy/count-0.mp3')({
-      ok: true, arrayBuffer: async () => ({ clip: 'boy:count-0' })
+    t.pending.get('audio/boy/numbers-f579cab3.mp3')({
+      ok: true, arrayBuffer: async () => ({ clip: 'boy:numbers' })
     });
-    assert.equal((await first).buffer.clip, 'boy:count-0');
-    await flush();
-    assert.equal(t.requests.length, 13,
-      'settling one fetch admits exactly one queued fetch');
+    assert.equal((await first).buffer.clip, 'boy:numbers');
     t.close();
   }
 
   {
     const t = boot('cancellation-quest.html', {
-      fail: 'girl/count-3', missing: 'boy/count-4'
+      fail: 'girl/numbers', missing: 'boy/numbers'
     });
     const preload = t.w.QuestClipPreload;
     preload.release();
-    assert.equal((await preload.take('girl', 'count-3')).error, true,
+    assert.equal((await preload.take('girl', 'numbers-6fa5520f')).error, true,
       'transient failure is reported, not rejected');
-    assert.equal((await preload.take('boy', 'count-4')).missing, true,
+    assert.equal((await preload.take('boy', 'numbers-f579cab3')).missing, true,
       'HTTP miss is distinguished from transient failure');
     await flush();
-    assert.equal(t.requests.length, 22,
-      'queue eventually fetches the complete clip set');
+    assert.equal(t.requests.length, 2,
+      'queue fetches exactly the two sprites');
     t.close();
   }
 

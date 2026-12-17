@@ -41,10 +41,10 @@ function boot(a,b,mode='speech',rangeName='easy') {
  w.__questProfile='default';
  seedQuest(w,{path:'/test/',quest:'addition',range:RANGES[rangeName],
   active:{operation:'addition',a,b,mode:null}});
- for(const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-presentation.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
+ for(const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
  // Counting sequence logic runs at full fidelity; its visual floors
  // are zeroed so settle() is not a real-time wait per beat.
- for(const mode of Object.values(w.CountingPresentation.TIMING)){mode.initialMs=0;mode.beatFloorMs=0;}
+ for(const mode of Object.values(w.CountingPresentation.TIMING)){for(const k of Object.keys(mode))mode[k]=0;}
  return {w,pending,watchdogs,close:()=>dom.window.close()};
 }
 async function settleBanner(t){
@@ -124,9 +124,9 @@ const E=require('./addition-engine');
    assert(!d.querySelector('#new-mystery').classList.contains('show'));
    for(let w=0;w<100 && !t.pending.length;w++){await flush();await new Promise(r=>setTimeout(r,10));}
    assert(t.pending.length>0);
-   // First words: establish ones 7, continue ones to 9 (no repeat
-   // of 8), establish tens 5, establish ones 0. No answer narration.
-   const expectedLeft = ['seven','nine','five','zero'][i];
+   // First words are whole quantities: establish 47, then continue
+   // without repeating the last pair (49, 60, 71). No answer narration.
+   const expectedLeft = ['forty-seven','forty-nine','sixty','seventy-one'][i];
    assert.equal(t.pending[0].text,expectedLeft);
    await settle(t);
    assert.equal(+d.querySelector('#left-num').textContent,played.states[i+1].left);
@@ -137,10 +137,11 @@ const E=require('./addition-engine');
    assert.equal(d.querySelectorAll('#left-grid .obj').length+d.querySelectorAll('#right-grid .obj').length,73);
    // History grows one line per move, in order, with the move noted.
    assert.equal(d.querySelectorAll('#history-list .history-line').length,i+2, 'history grows one line per move');
-   // Captions are tens/ones words only — no fused number names.
+   // Captions count whole quantities by denomination step.
    const cap=d.querySelector('#captions').textContent;
-   assert(!/forty|fifty|sixty|seventy|eighty|ninety|twenty|thirty|eleven|twelve/.test(cap),`fused number word in captions: ${cap}`);
-   assert(/tens|ones/.test(cap));
+   assert(/Counting by (ones|tens): \d+, \d+/.test(cap) ||
+     (i===played.moves.length-1 && /The answer is/.test(cap)),
+     `whole-quantity caption: ${cap}`);
    checks++;
   }
   assert.equal(d.querySelector('#eq-q').textContent,'73');
@@ -242,8 +243,8 @@ const E=require('./addition-engine');
   await settle(t);
   const sol=E.solve(a,b);
   d.querySelector('.choice-btn').click(); await flush();
-  // The regrouping move counts ones through ten: 9,4 -> 10,3 (or
-  // mirrored), and the caption names the composed ten.
+  // The regrouping move counts whole quantities through the ten:
+  // 69,4 -> 70,3 (or mirrored), caption names the composed ten.
   assert(!d.querySelector('#captions').textContent.includes('became'),
     'boundary note is not revealed before the beat');
   const seen=[];
@@ -253,8 +254,8 @@ const E=require('./addition-engine');
     if(u){seen.push(u.text);u.onend();}
     await new Promise(r=>setTimeout(r,10));
   }
-  assert.deepEqual(seen, a===69 ? ['nine','four','ten','three'] : ['four','nine','three','ten'],
-    'regroup counts through ten, heard: '+seen.join(', '));
+  assert.deepEqual(seen, a===69 ? ['sixty-nine','four','seventy','three'] : ['four','sixty-nine','three','seventy'],
+    'regroup counts whole quantities through ten, heard: '+seen.join(', '));
   assert(d.querySelector('#captions').textContent.includes('10 ones became 1 ten'),
     'boundary note captioned at the final beat');
   await settle(t);

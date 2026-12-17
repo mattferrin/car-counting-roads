@@ -34,7 +34,7 @@ function boot(a, b, theme, reduced) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
   }
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { mode.initialMs = 0; mode.beatFloorMs = 0; }
+  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 function resolveAnims(t, pred) {
@@ -89,31 +89,33 @@ async function playMove(t) {
 
 (async () => {
   let checks = 0;
-  // 1. Ten-move on 78-35 counts tens: seven, three -> six, two.
-  //    Each word glows its side's tens digit and the beat's ten.
+  // 1. Ten-move on 78-35 counts whole quantities by tens:
+  //    seventy-eight, thirty-five -> sixty-eight, twenty-five.
+  //    Each word glows its side's whole quantity and the beat's ten.
   let t = boot(78, 35);
   await settle(t);
   let d = t.w.document;
   d.querySelector('.choice-btn').click();
   await advanceUntilSpeech(t);
-  assert.equal(t.pending[0] && t.pending[0].text, 'seven');
-  assert(d.querySelector('#left-num .d-tens.speaking'), 'left tens digit glows');
+  assert.equal(t.pending[0] && t.pending[0].text, 'seventy-eight');
+  assert(d.querySelector('#left-num.speaking'), 'left whole quantity glows');
   assert.equal(d.querySelectorAll('.obj.speaking').length, 10, 'the beat ten glows');
-  assert.equal(fireNext(t), 'seven'); await flush();
+  assert.equal(fireNext(t), 'seventy-eight'); await flush();
   await advanceUntilSpeech(t);
-  assert.equal(t.pending[0] && t.pending[0].text, 'three');
-  assert(d.querySelector('#right-num .d-tens.speaking'), 'right tens digit glows');
-  assert.equal(fireNext(t), 'three'); await flush();
+  assert.equal(t.pending[0] && t.pending[0].text, 'thirty-five');
+  assert(d.querySelector('#right-num.speaking'), 'right whole quantity glows');
+  assert.equal(fireNext(t), 'thirty-five'); await flush();
   await advanceUntilSpeech(t);
-  assert.equal(t.pending[0] && t.pending[0].text, 'six');
-  assert.equal(fireNext(t), 'six'); await flush();
+  assert.equal(t.pending[0] && t.pending[0].text, 'sixty-eight');
+  assert.equal(fireNext(t), 'sixty-eight'); await flush();
   await advanceUntilSpeech(t);
-  assert.equal(t.pending[0] && t.pending[0].text, 'two');
-  assert.equal(fireNext(t), 'two');
+  assert.equal(t.pending[0] && t.pending[0].text, 'twenty-five');
+  assert.equal(fireNext(t), 'twenty-five');
   await settle(t);
   assert.equal(d.querySelector('#left-num').textContent, '68');
   assert.equal(d.querySelector('#right-num').textContent, '25');
-  assert(d.querySelector('.counting-chip.count-zero') === null, 'no zero yet');
+  assert.equal(d.querySelectorAll('.counting-chip').length, 0, 'no object chips');
+  assert(d.querySelector('#right-lane .count-zero') === null, 'no zero yet');
   checks++;
   t.close();
 
@@ -136,7 +138,7 @@ async function playMove(t) {
     'continuing sequence counts straight to zero, no answer speech');
   assert.equal(d.querySelector('#eq-q').textContent, '4');
   assert.equal(d.body.dataset.phase, 'complete');
-  assert(d.querySelector('.counting-chip.count-zero'), 'zero chip retained at completion');
+  assert(d.querySelector('#right-lane .count-cell.count-zero'), 'zero prominent in the trail at completion');
   checks++;
   t.close();
 

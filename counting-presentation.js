@@ -1,34 +1,42 @@
-/* Synchronized counting presentation — the shared lifecycle both
- * Quest controllers drive from one CountingPlan.
+/* Unified vertical counting presentation — the shared lifecycle and
+ * counting lanes both Quest controllers drive from one CountingPlan.
  *
- * One coordinated sequence owns anticipation, per-beat movement
- * hooks, digit changes, spatial count labels and alternating
- * voices. Controllers supply only what differs: how a denomination
- * unit moves (transfer flight vs cancellation flight), how a count
- * word is played in a side's voice, and how panel digits are
- * written. Nothing here calculates mathematics.
+ * One mathematical event sequence owns selection, pairing, every
+ * counting beat and settle, for visuals and voices together:
+ *   selection — starting quantities + exact objects emphasized, the
+ *               starting whole-number pair spoken (first voice,
+ *               short pause, second voice, long pause);
+ *   pairing   — subtraction pairs travel to the shared central
+ *               cancellation space and bond; addition holds the
+ *               selected transfer against its destination ring;
+ *   beats     — both whole quantities change simultaneously on each
+ *               denomination beat, old quantities shrink into aligned
+ *               trails, the spoken whole-number pair follows;
+ *   settle    — the completed interval rests before landing/fusion.
+ * Pauses are measured after a clip completes, never from its start,
+ * clips never overlap, and muted/reduced-motion runs keep the same
+ * cadence on the visual clock. Silent auto-play (independent-answer
+ * verification) compresses every phase and never speaks.
  *
- * Labels: two side-colored chips per pair on opposite corners of
- * the participating objects (left chip at the left group's top-left
- * corner, right chip at the right group's top-right), revealed
- * progressively, current pair emphasized, previous pairs retained
- * readable until the next mathematical action. Placement is
- * collision-aware against already-placed chips and the board; a
- * chip that cannot sit on its corner steps down its own side's
- * lane rather than obscuring objects or the other side.
+ * The lanes replace object counting chips entirely. Each garage's
+ * counting display sits at its seam edge: the top garage's trail is
+ * at its lower edge with interval brackets above the trail
+ * (outward), the bottom garage's trail is at its upper edge with
+ * brackets below it. Corresponding steps share grid columns, so the
+ * trails align step for step. A bracket spans the actual counted
+ * interval endpoints — five steps span six endpoints — and its label
+ * is the quantity counted across that interval so far. Rows wrap at
+ * segment (transfer) boundaries where practical; a wrapped row
+ * repeats its starting endpoint as continuity, never a new count.
+ * Only the last few rows are kept, so the trail cannot grow without
+ * bound; the current segment is always fully visible.
  *
- * Zero is a celebration, not just another count: a zero chip gets
- * the gold zero treatment with a radiating ring, and the side's
- * panel number is emphasized, so "zero remaining" reads as
- * completion with or without sound.
- *
- * Timing: the voices set the rhythm when sound is on (each word
- * awaited, never overlapped); muted and reduced-motion keep the
- * same sequence on a visual clock; silent auto-play (after a
- * correct independent answer) compresses to fast visual beats.
- * Audio failure degrades to the visual clock — a word that never
- * starts resolves through the controller's bounded playback and
- * the beat floor keeps counting uninterrupted.
+ * Current whole quantities are the panels' own bignum elements,
+ * seated in the current trail cell: equally large and bold on both
+ * sides, rolling directionally (up increment, down decrement) while
+ * the previous quantity shrinks into the trail. Zero is gold and
+ * ringed. Nothing here calculates mathematics — CountingPlan owns
+ * every quantity, step size and direction.
  */
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) module.exports = factory();
@@ -36,157 +44,261 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var TIMING = {
-    voice: { initialMs: 0, beatFloorMs: 540 },
-    muted: { initialMs: 380, beatFloorMs: 460 },
-    reduced: { initialMs: 380, beatFloorMs: 460 },
-    auto: { initialMs: 60, beatFloorMs: 120 }
+  /* Slow, deliberate prototype timing, tuned to speech: selection
+   * ~900 ms, pairing ~1400 ms, counting ~850 ms per pair, settle
+   * ~1200 ms. Spoken pair: first voice, 125 ms, second voice,
+   * 600 ms — both pauses post-clip. Floors are minima: a longer
+   * clip pair extends its phase, it never overlaps the next. */
+  var SLOW = {
+    initialMs: 900, pairingMs: 1400, beatFloorMs: 850, settleMs: 1200,
+    shortGapMs: 125, longGapMs: 600
   };
+  var TIMING = {
+    voice: Object.assign({}, SLOW),
+    muted: Object.assign({}, SLOW),
+    reduced: Object.assign({}, SLOW),
+    auto: {
+      initialMs: 60, pairingMs: 120, beatFloorMs: 120, settleMs: 60,
+      shortGapMs: 0, longGapMs: 0
+    }
+  };
+  var MAX_STEPS_PER_ROW = 10;
+  var MAX_ROWS = 3;
 
   function sleep(ms) {
     return ms > 0 ? new Promise(function (res) { setTimeout(res, ms); })
       : Promise.resolve();
   }
 
-  function intersects(a, b) {
-    return a.left < b.right - 1 && a.right > b.left + 1 &&
-      a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  /* Pure trail geometry. endpoints: [{left,right}, ...] — endpoint 0
+   * is the problem start, each beat appends one. brackets:
+   * [{fromStep,toStep,label,denomination}] over endpoint indices.
+   * Rows hold at most maxSteps steps (maxSteps+1 endpoints); a
+   * bracket that would overflow a partly-filled row wraps whole to
+   * the next row, whose first cell repeats the bracket's starting
+   * endpoint. A bracket longer than a row (the denomination plan's
+   * segments are at most nine beats, so this is defensive) splits
+   * across rows with its label on the final piece. Only the last
+   * maxRows rows survive; omittedSteps reports what collapsed. */
+  function trailLayout(endpoints, brackets, maxSteps, maxRows) {
+    maxSteps = maxSteps || MAX_STEPS_PER_ROW;
+    maxRows = maxRows || MAX_ROWS;
+    var rows = [];
+    var row = null;
+    function openRow(startStep) {
+      row = { startStep: startStep, endStep: startStep, brackets: [] };
+      rows.push(row);
+      return row;
+    }
+    if (!endpoints.length) return { rows: [], omittedSteps: 0 };
+    openRow(0);
+    var sorted = (brackets || []).slice().sort(function (a, b) {
+      return a.fromStep - b.fromStep || a.toStep - b.toStep;
+    });
+    sorted.forEach(function (bracket) {
+      var from = bracket.fromStep;
+      var to = bracket.toStep;
+      if (to <= from) return;
+      if (from > row.endStep) {
+        if (from - row.startStep > maxSteps) openRow(from);
+        else row.endStep = from;
+      }
+      if (to - row.startStep > maxSteps && row.endStep > row.startStep) {
+        openRow(from);
+      }
+      var pieceFrom = from;
+      while (pieceFrom < to) {
+        var pieceTo = Math.min(to, row.startStep + maxSteps);
+        if (pieceTo <= pieceFrom) { openRow(pieceFrom); continue; }
+        row.brackets.push({
+          fromStep: pieceFrom, toStep: pieceTo,
+          label: pieceTo === to ? bracket.label : '',
+          denomination: bracket.denomination,
+          complete: pieceTo === to && pieceFrom === from
+        });
+        row.endStep = Math.max(row.endStep, pieceTo);
+        pieceFrom = pieceTo;
+        if (pieceFrom < to) openRow(pieceFrom);
+      }
+    });
+    var last = endpoints.length - 1;
+    if (last > row.endStep) {
+      if (last - row.startStep > maxSteps) openRow(last);
+      else row.endStep = last;
+    }
+    var omittedSteps = 0;
+    if (rows.length > maxRows) {
+      var dropped = rows.splice(0, rows.length - maxRows);
+      omittedSteps = dropped[dropped.length - 1].endStep;
+    }
+    return { rows: rows, omittedSteps: omittedSteps };
   }
 
-  /* A label view over one board (.quantities). anchors(side, beat)
-   * returns the viewport rect of that side's participating objects
-   * for the beat (null beat = the segment's initial pair), or null
-   * when unavailable (jsdom, hidden) — labels then line up in a
-   * lane along the top of each side instead of disappearing. */
+  /* The lane view. options: { board, lanes: {left,right},
+   * numbers: {left,right} }. Lanes are persistent DOM in each garage
+   * at its seam edge (data-position="top"|"bottom"); the bignum
+   * elements seat into the current cell on every render. Without
+   * lanes (unit tests, degraded markup) lanes are created inside
+   * the board so counting still renders. */
   function createView(options) {
     var board = options.board;
     var doc = board.ownerDocument;
-    var layer = doc.createElement('div');
-    layer.className = 'counting-labels';
-    layer.setAttribute('aria-hidden', 'true');
-    board.appendChild(layer);
-    var placed = [];
-    var chips = [];
-    var laneY = { left: 0, right: 0 };
+    var lanes = options.lanes || {};
+    var numbers = options.numbers || {};
+    ['left', 'right'].forEach(function (side) {
+      if (!lanes[side]) {
+        lanes[side] = doc.createElement('div');
+        lanes[side].className = 'count-lane';
+        lanes[side].dataset.side = side;
+        lanes[side].dataset.position = side === 'left' ? 'top' : 'bottom';
+        board.appendChild(lanes[side]);
+      }
+      if (!numbers[side]) {
+        numbers[side] = doc.createElement('div');
+        numbers[side].className = 'bignum';
+      }
+    });
 
-    function boardRect() { return board.getBoundingClientRect(); }
+    var endpoints = [];
+    var brackets = [];
+    var directions = { left: 0, right: 0 };
+    var moveSeq = 0;
+    var activeBracketKey = null;
+    var rollSide = null;
 
-    function place(chip, side, anchor) {
-      var boardBox = boardRect();
-      var width = chip.offsetWidth || 30;
-      var height = chip.offsetHeight || 24;
-      var x, y;
-      if (anchor && boardBox.width) {
-        // Opposite corners: left chip hangs off the group's top-left,
-        // right chip off its top-right.
-        x = side === 'left'
-          ? anchor.left - boardBox.left - width + 10
-          : anchor.right - boardBox.left - 10;
-        y = anchor.top - boardBox.top - height + 8;
-      } else {
-        x = side === 'left' ? 4 : Math.max(4, boardBox.width - width - 4);
-        y = laneY[side];
-        laneY[side] += height + 4;
-      }
-      // Collision-aware candidate search around the corner: step
-      // down, then up, then inward, always clamped inside the board
-      // so retained chips never spill over the rail or off-screen.
-      var inward = side === 'left' ? 1 : -1;
-      var obstacles = typeof options.obstacles === 'function'
-        ? options.obstacles() || [] : [];
-      var chosen = null;
-      for (var ring = 0; ring < 16 && !chosen; ring++) {
-        var offsets = ring === 0 ? [[0, 0]] : [
-          [0, ring * (height + 3)],
-          [0, -ring * (height + 3)],
-          [inward * ring * (width + 3), 0],
-          [inward * ring * (width + 3), ring * (height + 3)],
-          [inward * ring * (width + 3), -ring * (height + 3)]
-        ];
-        for (var i = 0; i < offsets.length; i++) {
-          var cx = x + offsets[i][0];
-          var cy = y + offsets[i][1];
-          if (boardBox.width) {
-            cx = Math.min(Math.max(2, cx), Math.max(2, boardBox.width - width - 2));
+    function current() { return endpoints[endpoints.length - 1] || null; }
+
+    function render() {
+      var layout = trailLayout(endpoints, brackets);
+      var cur = current();
+      if (cur) {
+        /* Widest quantity anywhere in the visible trail, not just
+         * the current cell: a 100 -> 99 trail still carries a
+         * three-digit history cell that must fit its column. */
+        var digits = 1;
+        layout.rows.forEach(function (row) {
+          for (var st = row.startStep; st <= row.endStep; st++) {
+            digits = Math.max(digits,
+              String(endpoints[st].left).length,
+              String(endpoints[st].right).length);
           }
-          if (boardBox.height) {
-            cy = Math.min(Math.max(2, cy), Math.max(2, boardBox.height - height - 2));
-          }
-          var rect = { left: cx, top: cy, right: cx + width, bottom: cy + height };
-          var boardBox2 = boardBox;
-          var blocked = placed.some(function (p) { return intersects(rect, p); }) ||
-            obstacles.some(function (o) {
-              return intersects(rect, {
-                left: o.left - boardBox2.left, top: o.top - boardBox2.top,
-                right: o.right - boardBox2.left, bottom: o.bottom - boardBox2.top
-              });
-            });
-          if (!blocked) {
-            chosen = rect;
-            break;
-          }
-        }
-      }
-      if (!chosen) {
-        chosen = {
-          left: Math.min(Math.max(2, x), Math.max(2, boardBox.width - width - 2)),
-          top: Math.min(Math.max(2, y), Math.max(2, boardBox.height - height - 2)),
-          right: 0, bottom: 0
-        };
-        chosen.right = chosen.left + width;
-        chosen.bottom = chosen.top + height;
-      }
-      chip.style.left = chosen.left + 'px';
-      chip.style.top = chosen.top + 'px';
-      // The zero ring extends past the chip; reserve its space too.
-      if (chip.classList.contains('count-zero')) {
-        placed.push({
-          left: chosen.left - 6, top: chosen.top - 6,
-          right: chosen.right + 6, bottom: chosen.bottom + 6
         });
-      } else placed.push(chosen);
-    }
-
-    function addChip(side, count, anchor, denomination, initial, celebrateZero) {
-      var chip = doc.createElement('span');
-      // Gold zero is completion (denomination exhausted / exercise
-      // done), never an initial or re-established zero.
-      chip.className = 'counting-chip count-' + side + ' count-current' +
-        (celebrateZero ? ' count-zero' : '') + (initial ? ' count-initial' : '');
-      chip.dataset.side = side;
-      chip.dataset.count = String(count);
-      var num = doc.createElement('span');
-      num.className = 'counting-chip-num';
-      num.textContent = String(count);
-      chip.appendChild(num);
-      if (initial && side === 'left' && denomination) {
-        var tag = doc.createElement('span');
-        tag.className = 'counting-chip-tag';
-        tag.textContent = denomination === 1 ? 'ones'
-          : denomination === 10 ? 'tens' : 'hundreds';
-        chip.appendChild(tag);
+        board.dataset.countDigits = String(digits);
       }
-      layer.appendChild(chip);
-      place(chip, side, anchor);
-      chips.push(chip);
-      return chip;
+      ['left', 'right'].forEach(function (side) {
+        var lane = lanes[side];
+        lane.dataset.direction = directions[side] > 0 ? 'up'
+          : directions[side] < 0 ? 'down' : '';
+        lane.classList.toggle('count-truncated', layout.omittedSteps > 0);
+        if (numbers[side].parentNode) {
+          numbers[side].parentNode.removeChild(numbers[side]);
+        }
+        lane.innerHTML = '';
+        layout.rows.forEach(function (row, rowIndex) {
+          var rowEl = doc.createElement('div');
+          rowEl.className = 'count-row';
+          var bracketRow = doc.createElement('div');
+          bracketRow.className = 'count-brackets';
+          bracketRow.setAttribute('aria-hidden', 'true');
+          row.brackets.forEach(function (bracket) {
+            var el = doc.createElement('div');
+            el.className = 'count-bracket';
+            el.dataset.fromStep = String(bracket.fromStep);
+            el.dataset.toStep = String(bracket.toStep);
+            el.dataset.denomination = String(bracket.denomination || '');
+            /* Endpoint centres: step i sits in trail column i+1 of
+             * 11, so on the doubled bracket grid its centre is
+             * column (i-start)*2+2. Five steps span six endpoints. */
+            el.style.gridColumn =
+              ((bracket.fromStep - row.startStep) * 2 + 2) + ' / ' +
+              ((bracket.toStep - row.startStep) * 2 + 2);
+            var label = doc.createElement('b');
+            label.textContent = bracket.label === '' || bracket.label == null
+              ? '' : String(bracket.label);
+            el.appendChild(label);
+            bracketRow.appendChild(el);
+          });
+          var trailRow = doc.createElement('div');
+          trailRow.className = 'count-trail';
+          for (var step = row.startStep; step <= row.endStep; step++) {
+            var isCurrent = step === endpoints.length - 1;
+            var cell = doc.createElement('span');
+            cell.className = 'count-cell' +
+              (isCurrent ? ' count-current-cell' : '') +
+              (rowIndex > 0 && step === row.startStep
+                ? ' count-continuity' : '') +
+              (rollSide && step === endpoints.length - 2
+                ? ' count-shrink' : '');
+            cell.dataset.step = String(step);
+            cell.style.gridColumn = String(step - row.startStep + 1);
+            if (isCurrent) {
+              if (endpoints[step][side] === 0) {
+                cell.classList.add('count-zero');
+              }
+              var num = numbers[side];
+              num.classList.add('count-current-num');
+              num.classList.remove('count-roll-up', 'count-roll-down');
+              if (rollSide && rollSide[side]) {
+                void num.offsetWidth;
+                num.classList.add(rollSide[side] > 0
+                  ? 'count-roll-up' : 'count-roll-down');
+              }
+              cell.appendChild(num);
+            } else {
+              cell.setAttribute('aria-hidden', 'true');
+              cell.textContent = String(endpoints[step][side]);
+            }
+            trailRow.appendChild(cell);
+          }
+          if (rowIndex === layout.rows.length - 1 && directions[side]) {
+            var arrow = doc.createElement('span');
+            arrow.className = 'count-arrow ' + (directions[side] > 0
+              ? 'count-arrow-up' : 'count-arrow-down');
+            arrow.setAttribute('aria-hidden', 'true');
+            arrow.textContent = directions[side] > 0 ? '↑' : '↓';
+            trailRow.appendChild(arrow);
+          }
+          rowEl.appendChild(bracketRow);
+          rowEl.appendChild(trailRow);
+          lane.appendChild(rowEl);
+        });
+        if (!layout.rows.length) lane.appendChild(numbers[side]);
+      });
     }
 
-    function emphasize(pair) {
-      chips.forEach(function (chip) { chip.classList.remove('count-current'); });
-      pair.forEach(function (chip) { chip.classList.add('count-current'); });
-    }
-
-    return {
-      layer: layer,
-      /* Anticipation: direction arrows on both panel numbers. */
+    var view = {
+      lanes: lanes,
+      /* A fresh problem (or a continuity break): one endpoint, no
+       * brackets, no direction yet. */
+      reset: function (left, right) {
+        endpoints = [{ left: left, right: right }];
+        brackets = [];
+        directions = { left: 0, right: 0 };
+        activeBracketKey = null;
+        rollSide = null;
+        render();
+      },
+      /* Reconcile after a non-counting move (Power secrecy, peek):
+       * re-establish the current quantity without disclosing an
+       * interval. A matching current endpoint is left untouched. */
+      sync: function (left, right) {
+        var cur = current();
+        if (!cur || cur.left !== left || cur.right !== right) {
+          view.reset(left, right);
+        }
+      },
       setDirections: function (plan, leftNum, rightNum) {
+        directions = {
+          left: plan.beats[0].direction.left,
+          right: plan.beats[0].direction.right
+        };
         [['left', leftNum], ['right', rightNum]].forEach(function (pair) {
           if (!pair[1]) return;
           pair[1].dataset.countDirection =
-            plan.beats[0].direction[pair[0]] > 0 ? 'up' : 'down';
+            directions[pair[0]] > 0 ? 'up' : 'down';
           pair[1].classList.add('count-anticipate');
         });
+        render();
       },
       clearDirections: function (leftNum, rightNum) {
         [leftNum, rightNum].forEach(function (num) {
@@ -195,76 +307,137 @@
           num.classList.remove('count-anticipate');
         });
       },
-      revealInitial: function (segment, anchors) {
-        var pair = [
-          addChip('left', segment.initialCounts.left,
-            anchors && anchors.left, segment.denomination, true),
-          addChip('right', segment.initialCounts.right,
-            anchors && anchors.right, segment.denomination, true)
-        ];
-        emphasize(pair);
-        return pair;
+      /* Selection: the starting endpoint is already the trail's
+       * current cell; if the trail is stale (Power/super), it
+       * re-establishes rather than miscounting. */
+      revealInitial: function (segment, plan) {
+        if (plan && segment === plan.segments[0]) {
+          moveSeq++;
+          var cur = current();
+          if (!cur || cur.left !== plan.start.left ||
+              cur.right !== plan.start.right) {
+            endpoints = [{ left: plan.start.left, right: plan.start.right }];
+            brackets = [];
+            activeBracketKey = null;
+          }
+        }
+        rollSide = null;
+        render();
       },
-      revealBeat: function (beat, anchors) {
-        var pair = [
-          addChip('left', beat.countsAfter.left, anchors && anchors.left, null, false,
-            beat.celebrateZero && beat.celebrateZero.left),
-          addChip('right', beat.countsAfter.right, anchors && anchors.right, null, false,
-            beat.celebrateZero && beat.celebrateZero.right)
-        ];
-        emphasize(pair);
-        return pair;
+      /* One beat: the controller has already written both whole
+       * quantities; append the shared endpoint and grow the segment
+       * bracket to span the interval counted so far. */
+      revealBeat: function (beat) {
+        var cur = current();
+        if (!cur || cur.left !== beat.before.left ||
+            cur.right !== beat.before.right) {
+          endpoints = [{ left: beat.before.left, right: beat.before.right }];
+          brackets = [];
+          activeBracketKey = null;
+        }
+        var fromStep = endpoints.length - 1;
+        endpoints.push({ left: beat.after.left, right: beat.after.right });
+        var key = moveSeq + ':' + beat.segmentIndex;
+        var bracket = activeBracketKey === key
+          ? brackets[brackets.length - 1] : null;
+        if (!bracket || bracket.key !== key) {
+          bracket = {
+            key: key, fromStep: fromStep, toStep: fromStep,
+            label: 0, denomination: beat.denomination
+          };
+          brackets.push(bracket);
+          activeBracketKey = key;
+        }
+        bracket.toStep = endpoints.length - 1;
+        bracket.label =
+          (bracket.toStep - bracket.fromStep) * beat.denomination;
+        rollSide = { left: beat.direction.left, right: beat.direction.right };
+        render();
       },
       finish: function () {
-        chips.forEach(function (chip) { chip.classList.remove('count-current'); });
-        layer.dataset.complete = 'true';
+        board.dataset.countComplete = 'true';
+        render();
       },
-      remove: function () { layer.remove(); }
+      /* Test/degraded teardown: empty the lanes, keep the numbers. */
+      remove: function () {
+        ['left', 'right'].forEach(function (side) {
+          lanes[side].innerHTML = '';
+          lanes[side].appendChild(numbers[side]);
+        });
+      },
+      snapshot: function () {
+        return {
+          endpoints: endpoints.map(function (e) {
+            return { left: e.left, right: e.right };
+          }),
+          brackets: brackets.map(function (b) {
+            return {
+              fromStep: b.fromStep, toStep: b.toStep,
+              label: b.label, denomination: b.denomination
+            };
+          }),
+          directions: { left: directions.left, right: directions.right }
+        };
+      }
     };
+    return view;
   }
 
-  /* Run one plan. Hooks (all optional except speak when voiced):
-   *   onInitial(segment, spoken)  — reveal initial pair, telegraph
-   *   onBeat(beat)                — start this unit's movement,
-   *                                 write digits, reveal its pair
-   *   speak(side, count, denomination) -> Promise, resolves when
-   *                                 the word ends or is cancelled
-   *   isCancelled()               — stale lifecycle check
-   * mode: 'voice' | 'muted' | 'reduced' | 'auto'. In voice/reduced
-   * with sound, words are awaited in exact speech order; other
-   * modes never call speak. Returns a promise resolving true when
-   * the sequence completed, false when cancelled mid-sequence. */
+  /* Run one plan as one event sequence. Hooks (all optional except
+   * speak when voiced):
+   *   onInitial(segment, spoken) — selection for this segment
+   *   onPairing(plan)            — pairs meet / transfer is held
+   *   onBeat(beat)               — both quantities change together
+   *   onSettle(plan)             — completed interval rests
+   *   speak(side, value, denomination) -> Promise resolving when
+   *                                the clip ends or is cancelled;
+   *                                value is the WHOLE quantity
+   *   isCancelled()              — stale lifecycle check
+   * mode: 'voice' | 'muted' | 'reduced' | 'auto'. Resolves true on
+   * completion, false when cancelled (pagehide/navigation) — the
+   * controller then finishes the move deliberately. */
   async function run(options) {
     var plan = options.plan;
     var mode = options.mode || 'voice';
     var timing = TIMING[mode] || TIMING.voice;
     var voiced = (mode === 'voice' || mode === 'reduced') &&
       typeof options.speak === 'function';
-    var speech = voiced && options.speechEvents
-      ? options.speechEvents : [];
+    var speech = voiced && options.speechEvents ? options.speechEvents : [];
     var speechAt = 0;
     function cancelled() {
       return typeof options.isCancelled === 'function' && options.isCancelled();
     }
-    async function speakPair(kind, segmentIndex, beatIndex, established) {
+    /* One spoken pair: first voice, short post-clip pause, second
+     * voice, long post-clip pause. The phase floor runs from the
+     * pair's start, so muted runs keep the cadence and a long clip
+     * pair extends rather than overlaps. */
+    async function speakPair(kind, segmentIndex, beatIndex, floorMs) {
       var started = Date.now();
       if (voiced) {
+        var pair = [];
         while (speechAt < speech.length &&
             speech[speechAt].kind === kind &&
             speech[speechAt].segmentIndex === segmentIndex &&
             speech[speechAt].beatIndex === beatIndex) {
-          var event = speech[speechAt++];
+          pair.push(speech[speechAt++]);
+        }
+        /* A silent initial (segment change, or a continuation move
+         * whose starting pair was just spoken) adds no floor: the
+         * previous pair's long post-clip pause is the reset, and a
+         * silent floor stacked on it would double-count the gap.
+         * Muted runs keep every floor — that is their cadence. */
+        if (!pair.length) return !cancelled();
+        for (var i = 0; i < pair.length; i++) {
           if (cancelled()) return false;
-          await options.speak(event.side, event.count, event.denomination);
+          await options.speak(pair[i].side, pair[i].count,
+            pair[i].denomination);
+          if (cancelled()) return false;
+          await sleep(i === 0 && pair.length > 1
+            ? timing.shortGapMs : timing.longGapMs);
+          if (cancelled()) return false;
         }
       }
-      // A continuing sequence still reveals its initial pair (the
-      // retained labels were cleared at the tap) but does not pay
-      // the full establishment hold again.
-      var floor = kind === 'initial'
-        ? (established === false ? Math.min(60, timing.initialMs) : timing.initialMs)
-        : timing.beatFloorMs;
-      var remaining = floor - (Date.now() - started);
+      var remaining = floorMs - (Date.now() - started);
       if (remaining > 0) await sleep(remaining);
       return !cancelled();
     }
@@ -275,20 +448,31 @@
         speech[speechAt].kind === 'initial' &&
         speech[speechAt].segmentIndex === s;
       if (options.onInitial) options.onInitial(segment, willSpeakInitial);
-      var established = s > 0 || !options.speechEvents ||
-        options.speechEvents.some(function (e) {
-          return e.kind === 'initial' && e.segmentIndex === s;
-        });
-      if (!await speakPair('initial', s, null, established)) return false;
+      if (cancelled()) return false;
+      var initialFloor = s === 0 ? timing.initialMs : timing.beatFloorMs;
+      if (!await speakPair('initial', s, null, initialFloor)) return false;
+      if (s === 0) {
+        if (options.onPairing) options.onPairing(plan);
+        if (cancelled()) return false;
+        await sleep(timing.pairingMs);
+        if (cancelled()) return false;
+      }
       for (var b = 0; b < segment.beats.length; b++) {
         var beat = segment.beats[b];
         if (cancelled()) return false;
         if (options.onBeat) options.onBeat(beat);
-        if (!await speakPair('beat', s, beat.index)) return false;
+        if (!await speakPair('beat', s, beat.index, timing.beatFloorMs)) {
+          return false;
+        }
       }
     }
+    if (options.onSettle) options.onSettle(plan);
+    await sleep(timing.settleMs);
     return !cancelled();
   }
 
-  return { createView: createView, run: run, TIMING: TIMING };
+  return {
+    createView: createView, run: run, TIMING: TIMING,
+    trailLayout: trailLayout
+  };
 });

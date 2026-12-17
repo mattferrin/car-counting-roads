@@ -22,7 +22,7 @@ function pairs(p) {
   const p = CP.plan({ operation: 'addition', left: 5, right: 3, amount: 3, destSide: 'left' });
   assert.deepEqual(pairs(p), [[5, 3], [6, 2], [7, 1], [8, 0]]);
   assert.equal(words(p), 'five, three, six, two, seven, one, eight, zero');
-  assert.equal(CP.caption(p), 'Counting ones: 5, 3 → 6, 2 → 7, 1 → 8, 0');
+  assert.equal(CP.caption(p), 'Counting by ones: 5, 3 → 6, 2 → 7, 1 → 8, 0');
   assert.equal(p.beats.length, 3);
   assert.ok(p.beats.every((b) => b.denomination === 1));
   assert.equal(p.beats[2].completeAfter, true);
@@ -69,7 +69,7 @@ function pairs(p) {
   assert.ok(thirty.beats.every((b) => b.denomination === 10));
   // Ten tens established before composing the hundred; zero tens left.
   assert.deepEqual(pairs(thirty), [[7, 3], [8, 2], [9, 1], [10, 0]]);
-  assert.equal(words(thirty), 'seven, three, eight, two, nine, one, ten, zero');
+  assert.equal(words(thirty), 'seventy, thirty, eighty, twenty, ninety, ten, one hundred, zero');
   assert.deepEqual(thirty.beats[2].grouping, [{ type: 'compose', size: 100, side: 'left' }]);
   assert.deepEqual(thirty.end, { left: 100, right: 0 });
 
@@ -81,7 +81,7 @@ function pairs(p) {
   assert.equal(hundred.beats.length, 1);
   assert.equal(hundred.beats[0].denomination, 100);
   assert.deepEqual(pairs(hundred), [[1, 1], [2, 0]]);
-  assert.equal(words(hundred), 'one, one, two, zero');
+  assert.equal(words(hundred), 'one hundred, one hundred, two hundred, zero');
 }
 
 /* --- mixed amounts: one denomination at a time, tens then ones -------- */
@@ -89,12 +89,19 @@ function pairs(p) {
   const p = CP.plan({ operation: 'addition', left: 44, right: 37, amount: 35, destSide: 'left' });
   assert.deepEqual(p.segments.map((s) => [s.denomination, s.units]), [[10, 3], [1, 5]]);
   assert.deepEqual(p.end, { left: 79, right: 2 });
-  // Each segment establishes its own starting counts.
+  // Whole-number speech: one starting pair, then every beat pair;
+  // a denomination segment change never re-speaks the shared endpoint.
   const speech = CP.speech(p);
   const initials = speech.filter((e) => e.kind === 'initial');
-  assert.deepEqual(initials.map((e) => [e.denomination, e.side, e.count]),
-    [[10, 'left', 4], [10, 'right', 3], [1, 'left', 4], [1, 'right', 7]]);
-  assert.match(CP.caption(p), /^Counting tens: 4, 3 → .* · Counting ones: 4, 7 → /);
+  assert.deepEqual(initials.map((e) => [e.side, e.count]),
+    [['left', 44], ['right', 37]]);
+  assert.equal(words(p),
+    'forty-four, thirty-seven, fifty-four, twenty-seven, ' +
+    'sixty-four, seventeen, seventy-four, seven, seventy-five, six, ' +
+    'seventy-six, five, seventy-seven, four, seventy-eight, three, ' +
+    'seventy-nine, two');
+  assert.match(CP.caption(p),
+    /^Counting by tens: 44, 37 → .* · Counting by ones: 74, 7 → /);
 }
 
 /* --- regrouping: composition establishes ten, never wraps to zero ----- */
@@ -118,8 +125,10 @@ function pairs(p) {
   assert.deepEqual(pairs(p),
     [[10, 9], [9, 8], [8, 7], [7, 6], [6, 5], [5, 4], [4, 3], [3, 2], [2, 1], [1, 0]]);
   assert.equal(words(p),
-    'ten, nine, nine, eight, eight, seven, seven, six, six, five, ' +
-    'five, four, four, three, three, two, two, one, one, zero');
+    'forty, nineteen, thirty-nine, eighteen, thirty-eight, seventeen, ' +
+    'thirty-seven, sixteen, thirty-six, fifteen, thirty-five, fourteen, ' +
+    'thirty-four, thirteen, thirty-three, twelve, thirty-two, eleven, ' +
+    'thirty-one, ten');
   assert.deepEqual(p.beats[0].grouping, [{ type: 'decompose', size: 10, side: 'left' }]);
   assert.deepEqual(p.end, { left: 31, right: 10 });
 }
@@ -175,18 +184,18 @@ function pairs(p) {
   assert.equal(words(second, first.continuation), 'seven, one');
   const third = CP.plan({ operation: 'addition', left: 7, right: 1, amount: 1, destSide: 'left' });
   assert.equal(words(third, second.continuation), 'eight, zero');
-  // A denomination change re-establishes.
+  // A denomination change still continues whole-number counting:
+  // the last spoken pair already named these quantities.
   const tens = CP.plan({ operation: 'addition', left: 20, right: 30, amount: 10, destSide: 'left' });
   const ones = CP.plan({ operation: 'addition', left: 30, right: 20, amount: 1, destSide: 'left' });
-  assert.equal(CP.continues(tens.continuation, ones), false);
-  // The shrinking source at exactly 20 establishes ten available ones.
-  assert.equal(words(ones, tens.continuation), 'zero, ten, one, nine');
-  // A grouping seam re-establishes (ten composed, ones restart at zero).
+  assert.equal(CP.continues(tens.continuation, ones), true);
+  assert.equal(words(ones, tens.continuation), 'thirty-one, nineteen');
+  // A grouping seam likewise continues without repeating the pair.
   const compose = CP.plan({ operation: 'addition', left: 8, right: 5, amount: 2, destSide: 'left' });
   const after = CP.plan({ operation: 'addition', left: 10, right: 3, amount: 3, destSide: 'left' });
-  assert.equal(CP.continues(compose.continuation, after), false);
+  assert.equal(CP.continues(compose.continuation, after), true);
   assert.equal(words(after, compose.continuation),
-    'zero, three, one, two, two, one, three, zero');
+    'eleven, two, twelve, one, thirteen, zero');
   // Stale or foreign continuations never suppress the establishment.
   assert.equal(CP.continues(null, second), false);
   assert.equal(CP.continues(first.continuation,
@@ -222,8 +231,13 @@ function pairs(p) {
             assert.equal(beat.after.left - beat.before.left, beat.denomination);
             assert.equal(beat.before.right - beat.after.right, beat.denomination);
           }
-          // No denomination word or conjunction is ever spoken.
-          for (const e of CP.speech(p)) assert.ok(CP.WORDS.includes(e.word));
+          // Whole numbers only: every spoken word names its quantity,
+          // with no denomination word or conjunction between numbers.
+          for (const e of CP.speech(p)) {
+            assert.equal(e.word, CP.numberWord(e.count));
+            assert.ok(!/\b(tens|ones|hundreds)\b/.test(e.word) ||
+              e.count >= 100);
+          }
         }
         if (amount <= Math.min(left, right)) {
           const p = CP.plan({ operation: 'subtraction', left, right, amount });
@@ -253,8 +267,8 @@ function pairs(p) {
   const tens = CP.plan({ operation: 'subtraction', left: 41, right: 17, amount: 10 });
   assert.equal(tens.beats[0].celebrateZero.right, true, 'zero tens stops counting tens');
   // Progressive caption reveals pairs only up to the current beat.
-  assert.equal(CP.caption(done, 0), 'Counting ones: 5, 3 → 6, 2');
-  assert.equal(CP.caption(done), 'Counting ones: 5, 3 → 6, 2 → 7, 1 → 8, 0');
+  assert.equal(CP.caption(done, 0), 'Counting by ones: 5, 3 → 6, 2');
+  assert.equal(CP.caption(done), 'Counting by ones: 5, 3 → 6, 2 → 7, 1 → 8, 0');
 }
 
 assert.throws(() => CP.plan({ operation: 'addition', left: 5, right: 3, amount: 4, destSide: 'left' }),
@@ -270,8 +284,8 @@ assert.throws(() => CP.plan({ operation: 'addition', left: 5, right: 3, amount: 
   const tens = CP.plan({ operation: 'subtraction', left: 41, right: 17, amount: 10 });
   assert.equal(tens.beats[0].celebrateZero.right, true, 'zero tens stops counting tens');
   // Progressive caption reveals pairs only up to the current beat.
-  assert.equal(CP.caption(done, 0), 'Counting ones: 5, 3 → 6, 2');
-  assert.equal(CP.caption(done), 'Counting ones: 5, 3 → 6, 2 → 7, 1 → 8, 0');
+  assert.equal(CP.caption(done, 0), 'Counting by ones: 5, 3 → 6, 2');
+  assert.equal(CP.caption(done), 'Counting by ones: 5, 3 → 6, 2 → 7, 1 → 8, 0');
 }
 
 assert.throws(() => CP.plan({ operation: 'addition', left: 5, right: 3, amount: 1 }), /destSide/);
