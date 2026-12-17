@@ -272,7 +272,7 @@ function assembleFour(srcDir, outDir, shas) {
     // (6) Real repo end to end: assemble the canonical root as all four
     // slices with distinct SHAs, verify, and prove the source is untouched.
     const before = {};
-    for (const f of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'quest-celebration-preview.html', 'site.webmanifest', 'strategic-moves.js', 'profiles.js', 'games.js']) {
+    for (const f of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'quest-celebration-preview.html', 'site.webmanifest', 'strategic-moves.js', 'profiles.js', 'games.js', 'parent-settings.js', 'quest-range.js']) {
       before[f] = sha12(fs.readFileSync(path.join(root, f)));
     }
     const outReal = path.join(tmp, 'outReal');
@@ -305,22 +305,33 @@ function assembleFour(srcDir, outDir, shas) {
           }
         }
         // Page links keep their meaningful query params, and the
-        // split holds after assembly: the gate is the level choice
-        // with no game list, the game list links at the board page
-        // with no way back to the gate.
+        // split holds after assembly: the gate is Start/splash plus
+        // the Grown-ups parent configuration with no game list, the
+        // game list links at the board page with no way back to the
+        // gate and no capacity/difficulty controls.
         if (page === 'index.html') {
-          assert(pageHtml.includes('Choose a level'), `${sub || 'prod'}/index.html: the gate carries the level choice`);
+          assert(pageHtml.includes('Start playing'), `${sub || 'prod'}/index.html: the gate carries Start`);
+          assert(pageHtml.includes('Grown-ups'), `${sub || 'prod'}/index.html: the gate carries the parent configuration`);
+          assert(pageHtml.includes('data-range-handle="lower"') && pageHtml.includes('data-range-handle="upper"'),
+            `${sub || 'prod'}/index.html: dual-handle range survives assembly`);
           assert(!pageHtml.includes('Choose an adventure'), `${sub || 'prod'}/index.html: the gate carries no game list`);
+          assert(!pageHtml.includes('data-level='), `${sub || 'prod'}/index.html: no level cards`);
         }
         if (page === 'games.html') {
           assert(pageHtml.includes('addition-quest.html?theme=cars'), 'page link query preserved');
-          assert(pageHtml.includes('addition-play.html?theme=cars'), 'board page link preserved');
+          assert(pageHtml.includes('addition-play.html?theme=cars"'), 'board page link is theme-only');
+          assert(!pageHtml.includes('max='), `${sub || 'prod'}/games.html: no capacity in card links`);
+          assert(!pageHtml.includes('data-max='), `${sub || 'prod'}/games.html: no capacity picker`);
           assert(!pageHtml.includes('index.html'), `${sub || 'prod'}/games.html: no link back to the gate`);
         }
       }
       // Non-HTML, non-manifest files are byte-identical to source.
       assert.equal(sha12(fs.readFileSync(path.join(dir, 'strategic-moves.js'))), before['strategic-moves.js'],
         `${sub || 'prod'}: gameplay JS byte-identical`);
+      for (const f of ['profiles.js', 'games.js', 'parent-settings.js', 'quest-range.js']) {
+        assert.equal(sha12(fs.readFileSync(path.join(dir, f))), before[f],
+          `${sub || 'prod'}: parent-config JS byte-identical: ${f}`);
+      }
     }
     // The /aliya/ runtime branch still swaps the mermaid on assembled
     // HTML: the ?h rides along with the swap, as the old ?v=1 did. The
@@ -345,22 +356,28 @@ function assembleFour(srcDir, outDir, shas) {
         `${url}: first-paint profile resolves after assembly`);
       dom.window.close();
     }
-    // The assembled test slice renders the split, too: the gate shows
-    // the level cards with Medium marked and no game cards, and the
-    // kid slices show the splash with no picker.
+    // The assembled test slice renders the split, too: the gate
+    // shows Start plus the collapsed Grown-ups configuration and no
+    // game cards, the game list cards start hidden until games.js
+    // applies the parent configuration, and the kid slices show
+    // the splash with no Start button.
     {
       const testGate = new JSDOM(fs.readFileSync(path.join(outReal, 'test', 'index.html'), 'utf8'),
         { url: 'https://example.test/test/index.html', runScripts: 'dangerously' });
       const gd = testGate.window.document;
-      assert.equal(gd.querySelector('#level-picker').hidden, false, 'assembled test gate: level picker shows');
-      assert.equal(gd.querySelector('#level-picker button[data-level="medium"]').getAttribute('aria-pressed'), 'true',
-        'assembled test gate: Medium is marked');
+      assert.equal(gd.querySelector('#gate-start-wrap').hidden, false, 'assembled test gate: Start shows');
+      assert.equal(gd.querySelector('#gate-splash').hidden, true, 'assembled test gate: no splash for General');
+      assert(gd.querySelector('.parent-settings'), 'assembled test gate: Grown-ups configuration present');
+      assert.equal(gd.querySelector('.parent-settings').open, false, 'assembled test gate: Grown-ups collapsed');
       assert.equal(gd.querySelector('article.choose-game'), null, 'assembled test gate: no game cards');
+      assert.equal(gd.querySelector('[data-level]'), null, 'assembled test gate: no level cards');
       testGate.window.close();
       const testGames = new JSDOM(fs.readFileSync(path.join(outReal, 'test', 'games.html'), 'utf8'),
         { url: 'https://example.test/test/games.html', runScripts: 'dangerously' });
       const td = testGames.window.document;
-      assert.equal(td.querySelectorAll('article.choose-game').length, 4, 'assembled test games: four game cards');
+      assert.equal(td.querySelectorAll('article.choose-game').length, 4, 'assembled test games: four game cards in markup');
+      assert([...td.querySelectorAll('article.choose-game')].every((c) => c.hidden),
+        'assembled test games: cards hidden until games.js applies the parent configuration');
       assert.equal(td.querySelectorAll('a[href*="index.html"]').length, 0, 'assembled test games: no link to index.html');
       testGames.window.close();
       for (const sub of ['ayan', 'aliya']) {
@@ -368,7 +385,8 @@ function assembleFour(srcDir, outDir, shas) {
           { url: `https://example.test/${sub}/index.html`, runScripts: 'dangerously' });
         const kd = kidGate.window.document;
         assert.equal(kd.querySelector('#gate-splash').hidden, false, `assembled ${sub} gate: the splash shows`);
-        assert.equal(kd.querySelector('#level-picker').hidden, true, `assembled ${sub} gate: no level picker`);
+        assert.equal(kd.querySelector('#gate-start-wrap').hidden, true, `assembled ${sub} gate: no Start button`);
+        assert(kd.querySelector('.parent-settings'), `assembled ${sub} gate: Grown-ups configuration present`);
         kidGate.window.close();
       }
     }

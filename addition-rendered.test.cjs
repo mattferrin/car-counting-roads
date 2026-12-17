@@ -65,6 +65,7 @@ const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
 const E = require('./addition-engine');
+const {seedQuest} = require('./quest-test-harness.cjs');
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
 
 /* ---------- CSS audit ---------- */
@@ -122,9 +123,9 @@ function animationNames(decls) {
 
 /* ---------- jsdom boot (stubbed clientWidth so transforms are real) ---------- */
 function boot(a, b, theme, reduced = true) {
-  const q = `?a=${a}&b=${b}` + (theme ? `&theme=${theme}` : '');
+  const q = theme ? `?theme=${theme}` : '';
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname,'addition-quest.html'),'utf8'),
-    { url: `https://example.org/${q}`, runScripts: 'outside-only' });
+    { url: `https://example.org/test/addition-quest.html${q}`, runScripts: 'outside-only' });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
   Object.defineProperty(w.document, 'readyState', { value: 'complete' });
   // iPhone portrait: the loop-radius clamp and the flight geometry are
@@ -144,7 +145,10 @@ function boot(a, b, theme, reduced = true) {
   for (const id of ['left-grid', 'right-grid']) {
     Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
-  for (const name of ['addition-engine.js','addition-layout.js','quest-geometry.js','theme-switch.js','prediction-engine.js','addition-moves.js','addition-quest.js']) {
+  w.__questProfile = 'default';
+  seedQuest(w, {path:'/test/', quest:'addition', range:{lower:10,upper:50},
+    active:{operation:'addition', a, b, mode:null}});
+  for (const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','addition-quest.js']) {
     w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
   }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
@@ -180,7 +184,7 @@ function guess(t, str) {
 }
 
 /* The counting path: move 1 (always offered) until the source is
- * empty. Addition has no guided mode left — every known level offers
+ * empty. Addition has no guided mode left — every parent range offers
  * the strategic choices — so playthroughs that used to follow the
  * guided engine moves now follow this path, and the layout plan is
  * checked against its states. */
@@ -278,8 +282,8 @@ function flyingAnims(t) {
 (async () => {
   let checks = 0;
   // Rendered counts at every state, both directions, both themes.
-  // The boot URL carries no level, so these all play at the default
-  // (Medium) level: strategic choices, driven here by tapping the
+  // The seeded parent range is 10–50 (the migrated Medium range):
+  // strategic choices, driven here by tapping the
   // always-offered 1 until the source is empty, so every
   // intermediate state is checked.
   for (const [a, b, theme] of [[47,26,'cars'],[47,26,'mermaids'],[26,47,'cars'],[30,30,'cars'],[69,4,'cars'],[4,69,'cars'],[100,47,'cars']]) {

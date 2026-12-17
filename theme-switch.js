@@ -1,5 +1,5 @@
 /* Shared two-stop theme control (cars / mermaids): tap, arrow keys, or
- * drag the highlight across with a finger, like the capacity picker.
+ * drag the highlight across with a finger.
  * The highlight tint follows the finger: it takes the mermaid tint once
  * the drag crosses the midpoint, so the switch previews where it will land.
  * A tap still works exactly as before; a drag never changes the theme

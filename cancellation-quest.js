@@ -81,7 +81,6 @@
   var profileName = 'default';
   var profile = { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars' };
   var themeControl = null;
-  var level = 'medium';
   var soundOn = true;
   var solution = null;      // engine result for the current problem
   var stepIndex = 0;        // next move to play
@@ -91,7 +90,7 @@
    * waived the paper play-test (DECISION.md §5) and approved building
    * straight to test. */
   var STRATEGIC_ENABLED = true;
-  var powerTen, powerFollowUp, powerChallenge, forcedPowerProblem;
+  var powerTen, powerFollowUp, powerChallenge;
   var strategicMode = false; // decided once per problem in newProblem, never flips mid-problem
   var originalR = 0; // b at problem start — the denominator for value-remaining prediction
   var strategicOffers = []; // current offered moves, derived from the current state
@@ -1487,7 +1486,7 @@
     // The step-0 nudge lives on the row, not the buttons: the row is
     // what invites the first tap, and it never moves.
     if (choiceRowEl) choiceRowEl.classList.toggle('nudge', clipsReady && !animating && !solved && stepIndex === 0);
-    $all('.level-pill, .test-problem').forEach(function (b) { b.disabled = animating || !clipsReady || keypadOpen || !!(powerTen && powerTen.active()); });
+    $all('.mode-picker button').forEach(function (b) { b.disabled = animating || !clipsReady || keypadOpen || !!(powerTen && powerTen.active()); });
     if (themeControl) themeControl.refresh();
     newMysteryBtn.disabled = animating || !solved ||
       !!(powerTen && powerTen.awaitingPresentation());
@@ -2464,6 +2463,7 @@
   }
 
   async function showVictory(opts) {
+    refreshProfile();
     var powerQuiet = !!(opts && opts.power);
     var win = committedWin;
     var winKind = win ? win.kind : powerQuiet ? 'power'
@@ -2636,6 +2636,7 @@
   }
 
   function canPredict() {
+    refreshProfile();
     /* Mental-answer entry is a profile capability: when it is off
      * (Aliya) there is no guess to make — the "?" stays a plain
      * answer placeholder, the keypad never opens, and no prediction
@@ -2667,9 +2668,11 @@
    * locked/animating/super). It stays aria-hidden with no tabindex
    * — the "?" itself is the accessible control. */
   function updateGuessInvite() {
+    refreshProfile();
     if (!guessInvite) return;
     var show = !(powerTen && powerTen.active()) && profile.mentalAnswer && !!solution && !solved && !prediction && !predictionLocked &&
       stepIndex === 0 && clipsReady && !superHidden;
+    guessInvite.hidden = false;
     guessInvite.classList.toggle('invite-hidden', !show);
     guessInvite.classList.toggle('invite-active', show);
   }
@@ -3166,6 +3169,7 @@
   }
 
   function updateSuperUI() {
+    refreshProfile();
     var T = THEMES[theme];
     if (superPeekEl) superPeekEl.hidden = !superHidden;
     if (superPeekLine) superPeekLine.innerHTML =
@@ -3184,6 +3188,7 @@
   }
 
   function startSuperMystery() {
+    refreshProfile();
     if (!solved || animating || !profile.mentalAnswer) return;
     if (powerTen && powerTen.startChoice('chest')) return;
     if (powerTen && (powerTen.powerPending() ||
@@ -3203,6 +3208,7 @@
    * switch and newProblem's tail all funnel through here, so a visit's
    * mode sticks across New Mystery without ever re-drawing. */
   function applySuperToCurrentProblem() {
+    refreshProfile();
     if (!solution || solved || superHidden || !profile.mentalAnswer) return;
     if (solution.moves.length === 0) return;
     superMode = true;
@@ -3239,6 +3245,7 @@
    * first problem. */
   var patternEntry = false;
   function showPatternEntry() {
+    refreshProfile();
     if (window.__questForward) return false;
     if (!powerTen || !powerTen.entryOpportunity()) return false;
     patternEntry = true;
@@ -3299,16 +3306,38 @@
    * only the theme — never a/b, the committed exercise in the
    * shared session is the exact problem to resume. */
   var PAGE_OPERATION = 'cancellation';
-  var bootSpecific = null;
+  function parentConfig() {
+    if (!window.QuestProfiles) return null;
+    return window.QuestProfiles.loadConfig(location.pathname).config;
+  }
+  function guidedEnabled() {
+    var config = parentConfig();
+    return !!config && !config.needsResolution && config.modes.guided;
+  }
+  function independentAnswersEnabled() {
+    var config = parentConfig();
+    return !!config && window.QuestProfiles.effectiveIndependentAnswers(config, profileName);
+  }
+  function refreshProfile() {
+    if (window.QuestProfiles && window.QuestProfiles.getProfile) {
+      var base = window.QuestProfiles.getProfile(profileName);
+      profile = Object.assign({}, base, { mentalAnswer: independentAnswersEnabled() ||
+        !!(typeof exercise !== 'undefined' && exercise && exercise.mode === 'super' && !solved) });
+    }
+    return profile;
+  }
   function enabledQuestOperations() {
-    if (!window.QuestProfiles) return ['addition', 'cancellation'];
-    var stored = null;
-    try {
-      stored = localStorage.getItem(window.QuestProfiles.configStorageKeyFor(
-        location.pathname, profileName));
-    } catch (e) {}
-    return window.QuestProfiles.enabledQuestOperations(
-      window.QuestProfiles.resolveConfig(profileName, stored));
+    var config = parentConfig();
+    if (!config || config.needsResolution || !config.modes.guided) return [];
+    return window.QuestProfiles.enabledOperations(config);
+  }
+  function forwardToLandingOrGames() {
+    var config = parentConfig();
+    var target = config && config.needsResolution ? 'index.html' : 'games.html';
+    disableBannerButtons();
+    window.__questForward = target;
+    try { location.replace(target); } catch (e) {}
+    return true;
   }
   function disableBannerButtons() {
     [newMysteryBtn, superMysteryBtn, normalMysteryBtn,
@@ -3338,8 +3367,8 @@
     if (!committed) return false;
     return forwardToOperation(choice.operation);
   }
-  /* A planned non-pattern ordinary problem (Easy / gentle /
-   * entry / Super fallback / level switch): draw it here, or
+  /* A planned non-pattern ordinary problem (gentle /
+   * entry / Super fallback): draw it here, or
    * commit it as the active ordinary exercise and forward. */
   function startPlannedOrdinary(planned, opts) {
     opts = opts || {};
@@ -3352,7 +3381,7 @@
     disableBannerButtons();
     var committed = powerTen.authorizeExact({
       kind: 'ordinary', operation: planned.operation,
-      a: planned.a, b: planned.b, level: planned.level,
+      a: planned.a, b: planned.b, range: planned.range,
       mode: planned.mode, replace: !!opts.replace });
     if (!committed) return false;
     return forwardToOperation(planned.operation);
@@ -3381,12 +3410,11 @@
       disableBannerButtons();
       var committed = powerTen.authorizeExact({
         kind: kind, operation: problem.operation,
-        a: problem.a, b: problem.b, level: problem.level,
+        a: problem.a, b: problem.b, range: problem.range,
         mode: problem.mode, resume: !!journey.active });
       if (!committed) return false;
       return forwardToOperation(problem.operation);
     }
-    if (problem.level && E.LEVELS[problem.level]) level = problem.level;
     if (modePickerEl) modePickerEl.hidden = true;
     return newProblem(problem.a, problem.b, { powerChallenge: kind === 'power',
       powerFollowUp: kind === 'transfer', reserved: kind === 'reserved',
@@ -3424,7 +3452,16 @@
       }
       return true;
     }
-    if (journey.active) return startRequired();
+    if (journey.active) {
+      var started = startRequired();
+      /* A committed exercise whose mode was never chosen (reload
+       * before picking) still offers the independent-answer choice
+       * when the parent currently allows it; a committed Super is
+       * honoured by refreshProfile even if it no longer does. */
+      if (started && journey.active.kind === 'ordinary' && !journey.active.choice &&
+          journey.active.mode == null) showModePicker();
+      return started;
+    }
     if (problem) {
       var done = powerTen.lastCompleted();
       if (done && done.operation === operation) newProblem(done.a, done.b, { display: true });
@@ -3433,19 +3470,20 @@
       if (!powerTen.powerEntry() && !powerTen.transferEntry()) powerTen.continuationEntry();
       return true;
     }
-    /* Nothing outstanding: a grown-up-disabled page operation, or
-     * a persisted next operation elsewhere, forwards before the
-     * picker/entry ever shows. A specific ?a=&b= deep link is an
-     * explicit entry request and stays (unless its operation is
-     * disabled). Outstanding work above is always honoured first,
-     * even in a now-disabled operation. */
+    /* Nothing outstanding: unresolved legacy choices go back to
+     * the landing page for explicit parent resolution; guided
+     * challenges off goes to the game list; a disabled page
+     * operation or persisted next operation forwards before the
+     * picker/entry shows. Outstanding work above is always
+     * honoured first, even if settings changed after commitment. */
+    if (!guidedEnabled()) return forwardToLandingOrGames();
     var enabled = enabledQuestOperations();
     powerTen.retargetNextOperation(enabled);
     if (enabled.indexOf(PAGE_OPERATION) === -1) {
       return forwardToOperation(enabled[0]);
     }
     var nextOp = powerTen.nextOperation();
-    if (!bootSpecific && nextOp && nextOp !== PAGE_OPERATION) {
+    if (nextOp && nextOp !== PAGE_OPERATION) {
       return forwardToOperation(nextOp);
     }
     return false;
@@ -3462,7 +3500,8 @@
   }
 
   function showModePicker() {
-    if (!modePickerEl) return;
+    refreshProfile();
+    if (!modePickerEl || !profile.mentalAnswer) { if (modePickerEl) modePickerEl.hidden = true; return; }
     if (window.__questForward) { modePickerEl.hidden = true; return; }
     // The picker is visible in the static HTML, so it is already the
     // first paint. Hide it here when there is no choice to make —
@@ -3477,6 +3516,8 @@
   }
 
   function chooseMode(mode) {
+    refreshProfile();
+    if (mode === 'super' && !profile.mentalAnswer) mode = 'normal';
     if (!modePickerEl || chosenMode) return;
     chosenMode = mode;
     if (powerTen && exercise) powerTen.changeMode(exercise.id, mode);
@@ -3510,7 +3551,7 @@
 
   /* ---------- problem lifecycle ---------- */
   function syncUrl() {
-    var q = '?theme=' + theme + '&a=' + solution.a + '&b=' + solution.b + '&level=' + level;
+    var q = '?theme=' + theme;
     var powerStage = powerChallenge ? 'challenge' : powerFollowUp ? 'follow-up' : null;
     try { history.replaceState(powerStage ? { powerStage: powerStage } : null, '', q); } catch (e) {}
   }
@@ -3524,6 +3565,7 @@
   }
 
   function setIntroCaption() {
+    refreshProfile();
     if (superHidden) {
       setCaption([{ cls: 'note', text: 'Super Mystery! The ' + THEMES[theme].things + ' are hiding — guess it in your head and open the treasure chest!' }]);
       return;
@@ -3595,7 +3637,7 @@
     // must show choices); only close-number problems stay guided,
     // on the one-unit engine moves.
     strategicMode = STRATEGIC_ENABLED && profile.strategic && !!SM && solution.moves.length > 0 &&
-      SM.isStrategicEligible(a, b, level);
+      SM.isStrategicEligible(a, b);
     originalR = b;
     historyLines = [{ left: a, right: b, moveK: 0, origin: 'start', predicted: false, revealed: false }];
     clearHistoryRevealTimers();
@@ -3693,16 +3735,21 @@
   }
 
   function newRandomProblem(announce) {
+    refreshProfile();
+    if (!guidedEnabled()) return forwardToLandingOrGames();
+    if (!profile.mentalAnswer && !(exercise && exercise.mode === 'super' && !solved)) chosenMode = 'normal';
     if (powerTen && powerTen.planOrdinary) {
       return startPlannedOrdinary(
-        powerTen.planOrdinary(chosenMode === 'super' ? 'super' : 'normal'),
-        { announce: announce });
+        powerTen.planOrdinary(chosenMode === 'super' ? 'super' : 'normal'));
     }
-    var p = window.PowerOfTen ? PowerOfTen.ordinaryProblem('cancellation', E, level) : E.randomProblem(level, undefined, 'no-regroup');
-    return newProblem(p.a, p.b, { announce: announce });
+    var config = parentConfig();
+    var p = window.PowerOfTen
+      ? PowerOfTen.ordinaryProblem('cancellation', config.range, { gentle: profileName === 'aliya' })
+      : E.randomProblem(config.range, undefined, profileName === 'aliya' ? 'no-regroup' : undefined);
+    return p && newProblem(p.a, p.b, { announce: announce });
   }
 
-  /* ---------- theme / level / sound ---------- */
+  /* ---------- theme / sound ---------- */
   function setTheme(t, keepProblem) {
     if (animating) return;
     theme = THEMES[t] ? t : 'cars';
@@ -3731,60 +3778,17 @@
     if (solution) syncUrl();
   }
 
-  function setLevel(l, startNew) {
-    if (animating || (powerTen && (powerTen.awaitingPresentation() ||
-        (exercise && exercise.choice && !solved) || powerTen.journey().reservation))) return;
-    /* No difficulty-switch bypass around a pending/active Power
-     * or its required transfer. */
-    if (powerChallenge || powerFollowUp ||
-        (powerTen && (powerTen.powerPending() ||
-          (powerTen.transferNext && powerTen.transferNext())))) return;
-    level = E.LEVELS[l] ? l : 'easy';
-    $all('.level-pill').forEach(function (b) {
-      b.setAttribute('aria-pressed', String(b.dataset.level === level));
-    });
-    store('level', level);
-    if (startNew && !animating) {
-      var planned = powerTen && powerTen.planOrdinary
-        ? powerTen.planOrdinary(chosenMode === 'super' ? 'super' : 'normal') : null;
-      if (planned) startPlannedOrdinary(planned, { replace: true });
-      else {
-        var problem = PowerOfTen.ordinaryProblem('cancellation', E, level);
-        newProblem(problem.a, problem.b, { replace: true });
-      }
-      if (level !== 'easy' && !exercise) showPatternEntry();
-    }
-  }
-
   /* ---------- boot ---------- */
   function parseParams() {
+    /* Theme is the only URL entry choice. Parent configuration
+     * (operations, modes, independent answers, starting range)
+     * comes only from the landing page's stored configuration;
+     * level/a/b/powerProblem and any other URL values are ignored. */
     var q = new URLSearchParams(location.search);
     var t = q.get('theme');
     if (THEMES[t]) theme = t; else theme = read('theme', 'cars');
     if (!THEMES[theme]) theme = 'cars';
-    var l = q.get('level');
-    if (window.QuestProfiles) {
-      // Level precedence: the profile's hardcoded level (ayan/aliya) >
-      // the stored parent choice (namespaced per environment) > the
-      // ?level= URL param > Medium. The URL param can never override
-      // a kid's level. Falls back to the old behaviour when
-      // profiles.js did not load.
-      var _storedLevel = null;
-      try { _storedLevel = localStorage.getItem(window.QuestProfiles.levelStorageKeyFor(location.pathname)); } catch (e) {}
-      level = window.QuestProfiles.resolveLevel(window.__questProfile || 'default', _storedLevel, l);
-    } else {
-      level = E.LEVELS[l] ? l : read('level', 'medium');
-    }
-    if (!E.LEVELS[level]) level = 'easy';
-    window.__questLevel = level;
-    forcedPowerProblem = q.get('powerProblem');
-    var a = q.has('a') && q.get('a').trim() !== '' ? Number(q.get('a')) : NaN;
-    var b = q.has('b') && q.get('b').trim() !== '' ? Number(q.get('b')) : NaN;
-    var specific = null;
-    if (Number.isFinite(a) && Number.isFinite(b)) {
-      try { E.validate(a, b); specific = { a: a, b: b }; } catch (e) { specific = null; }
-    }
-    return specific;
+    return null;
   }
 
   function init() {
@@ -3827,8 +3831,7 @@
     superChestMiniEl = $('#super-chest-mini');
     mountChest();
 
-    var specific = parseParams();
-    bootSpecific = specific;
+    parseParams();
     /* Learning profile (P2): the first-paint inline script resolved
      * it from the serving path (and, under /test/, an adult's stored
      * choice) into window.__questProfile before any game script ran;
@@ -3839,23 +3842,24 @@
      * no profiles.js (old cached page) the default keeps today's
      * behaviour exactly. */
     profileName = (typeof window.__questProfile === 'string' && window.__questProfile) || 'default';
-    if (window.QuestProfiles && window.QuestProfiles.getProfile) profile = window.QuestProfiles.getProfile(profileName);
+    refreshProfile();
     if (window.PowerOfTen && window.QuestProfiles && choiceRowEl && superChestEl) {
       var scope = QuestProfiles.storageKeyFor(location.pathname) + ':' + profileName;
       powerTen = PowerOfTen.create(choiceRowEl, 'cancellation', {
         keepFinalAnnotations: true,
         gentle: profileName === 'aliya',
         sessionKey: 'counting-worlds:' + scope,
-        /* Pattern Victories: the quest supplies the engine/level
+        /* Pattern Victories: the quest supplies the engine/range
          * for truthful category planning and starts the exact
          * pre-drawn problem behind a stamp choice. */
         engine: E,
         engines: { addition: window.AdditionEngine,
           cancellation: window.CancellationEngine },
         enabledOperations: function () { return enabledQuestOperations(); },
-        legacyProblem: specific,
-        level: function () { return level; },
-        mentalAnswer: profile.mentalAnswer,
+        legacyProblem: null,
+        range: function () { var config = parentConfig(); return config ? config.range : { lower: 0, upper: 20 }; },
+        guidedEnabled: function () { return guidedEnabled(); },
+        mentalAnswer: function () { return independentAnswersEnabled(); },
         chosenMode: function () { return chosenMode; },
         canStartChoice: function () { return solved && !animating; },
         /* Collection-induced pattern milestone (discovery or
@@ -3871,13 +3875,6 @@
           return startPlannedChoice(choice);
         },
         startRequired: startRequired,
-        forcedPower: function () {
-          if (!/\/test\//.test(location.pathname)) return null;
-          var match = forcedPowerProblem && forcedPowerProblem.match(/^(\d+)-(\d+)$/);
-          if (!match) return null;
-          var a = Number(match[1]), b = Number(match[2]);
-          return PowerOfTen.plan('cancellation', a, b) && { a: a, b: b };
-        },
         reducedMotion: reducedMotion,
         move: async function (button, amount) {
           var priorStep = stepIndex;
@@ -3964,16 +3961,6 @@
     });
 
     themeControl = window.ThemeSwitch.create(document.querySelector('.theme-switch'), { value: theme, isBusy: function () { return animating || !clipsReady; }, onChange: function (t) { setTheme(t); } });
-    $all('.level-pill').forEach(function (b) {
-      b.addEventListener('click', function () { setLevel(b.dataset.level, true); });
-    });
-    $all('.test-problem').forEach(function (b) {
-      b.addEventListener('click', function () {
-        if (animating || powerFollowUp || powerTen && (powerTen.active() || powerTen.powerPending() ||
-            (powerTen.transferNext && powerTen.transferNext()))) return;
-        newProblem(parseInt(b.dataset.a, 10), parseInt(b.dataset.b, 10), { announce: false });
-      });
-    });
     newMysteryBtn.addEventListener('click', function () {
       if (animating || !solved || (powerTen && powerTen.awaitingPresentation())) return;
       if (powerTen && powerTen.startChoiceForButton('new')) return;
@@ -4030,25 +4017,14 @@
     document.addEventListener('pointerdown', function () { if (soundOn) { if (unlockRefused) resetUnlock(); unlockAudio(); } });
 
     document.body.dataset.theme = theme;
-    $all('.level-pill').forEach(function (b) {
-      b.setAttribute('aria-pressed', String(b.dataset.level === level));
-    });
     $('.world-line').textContent = THEMES[theme].label + ' · Subtraction Quest';
     buildChoices();
     renderWho();
     if (!showJourney()) {
-      var lastDone = powerTen && powerTen.lastCompleted();
-      var resumeCompleted = !!(specific && lastDone && lastDone.operation === 'cancellation' &&
-        lastDone.a === specific.a && lastDone.b === specific.b);
-      if (resumeCompleted) newProblem(lastDone.a, lastDone.b, { display: true });
-      if ((!specific || resumeCompleted) && showPatternEntry()) {
+      if (showPatternEntry()) {
         /* The next board is authorized by the chosen stamp. */
-      } else if (resumeCompleted) {
-        openContinuation(lastDone.a + ' − ' + lastDone.b + ' = ' + solution.answer + ' — you did it!');
-        powerTen.continuationEntry();
       } else {
-        if (specific) newProblem(specific.a, specific.b);
-        else newRandomProblem(false);
+        newRandomProblem(false);
         showModePicker();
       }
     }

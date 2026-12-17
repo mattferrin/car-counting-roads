@@ -4,12 +4,13 @@ const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
 const E = require('./cancellation-engine');
+const { seedQuest } = require('./quest-test-harness.cjs');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function boot(a, b, reduced, strategic) {
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'cancellation-quest.html'), 'utf8'),
-    { url: `https://example.org/?a=${a}&b=${b}`, runScripts: 'outside-only' });
+    { url: 'https://example.org/test/cancellation-quest.html?theme=cars', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
   Object.defineProperty(w.document, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: !!reduced });
@@ -43,11 +44,14 @@ function boot(a, b, reduced, strategic) {
   w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  const scripts = ['cancellation-engine.js', 'cancellation-layout.js', 'cancellation-board.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js'];
-  if (strategic) scripts.push('strategic-moves.js');
-  scripts.push('cancellation-quest.js');
-  for (const name of scripts)
-    w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+  seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
+    independentAnswers: true, active: { operation: 'cancellation', a, b, mode: null } });
+  for (const script of w.document.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename)) continue; // optional annotation/treasure layers omitted, as before
+    if (filename === 'strategic-moves.js' && !strategic) continue;
+    w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8'));
+  }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 
@@ -165,7 +169,11 @@ async function playOneMove(t, a, b, moveIndex) {
   assert(!d.querySelector('.dest-ring'), 'destination ring removed after landing');
   // The collision fires at the gap midpoint: burst spans for every move,
   // and the button thump for big moves (ones keep the small burst only).
-  assert.equal(d.querySelectorAll('.burst').length, burstsBefore + 14, 'burst fires at the meeting point');
+  // A big collision is a double (hundred: triple) burst on a timer;
+  // how many waves have fired by now is timing, but each wave is
+  // exactly 14 spans at the meeting point.
+  const burstCount = d.querySelectorAll('.burst').length - burstsBefore;
+  assert(burstCount >= 14 && burstCount % 14 === 0, 'burst fires at the meeting point');
   const burstSpan = d.querySelector('.burst');
   assert.equal(burstSpan.style.left, '150px', 'burst is centred on the gap midpoint, not the button');
   assert.equal(burstSpan.style.top, '250px');
@@ -388,7 +396,12 @@ async function playOneMove(t, a, b, moveIndex) {
     await settle(t);
   }
   assert.equal(d.querySelectorAll('.cq-bonds--settled .cq-bond-link').length, 3);
+  // Banner buttons release after the celebration beat.
+  for (let i = 0; i < 100 && (d.querySelector('#new-mystery').hidden || d.querySelector('#new-mystery').disabled); i++) {
+    await flush(); drainSpeech(t); resolveAnims(t); await sleep(30);
+  }
   d.querySelector('#new-mystery').click();
+  await flush(); drainSpeech(t); resolveAnims(t); await settle(t);
   assert.equal(d.querySelectorAll('.cq-bonds').length, 0);
   t.close(); checks++;
 

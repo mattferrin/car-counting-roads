@@ -1,5 +1,14 @@
 /* Answer prediction — DOM integration tests for both quests.
- * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node quest-prediction.test.cjs
+ * Run:  NODE_PATH=/tmp/jsdom-deps/node_modules node quest-prediction.test.cjs
+ * Parent configuration is seeded as a v2 config (guided + free,
+ * independent answers on, single-operation pinning, a range covering
+ * the problem — the migrated Easy/Medium/Big band where one covers
+ * it); each specific problem is an already-committed active exercise
+ * whose mode is already picked ('normal', so no mode picker), and
+ * URLs carry only the theme. The strategic-moves modules are
+ * omitted, so play is guided one engine move at a time, as this
+ * suite drives it. Power cadence is seeded far away (dueIn) so no
+ * Power obligation interrupts a prediction scenario.
  * Covers, in both games and both themes: the "?" opens a keypad, the
  * keypad builds a number (digits, backspace, three-digit cap, empty
  * confirm does nothing, dismiss closes it), a correct guess flies into
@@ -32,13 +41,23 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const { seedQuest } = require('./quest-test-harness.cjs');
 const tick = () => new Promise(setImmediate);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// The migrated level bands; a problem no band covers (a zero operand)
+// gets a plain range that covers it.
+function rangeFor(a, b) {
+  for (const range of [{ lower: 2, upper: 20 }, { lower: 10, upper: 50 }, { lower: 20, upper: 100 }]) {
+    if (a >= range.lower && a <= range.upper && b >= range.lower && b <= range.upper) return range;
+  }
+  return { lower: 0, upper: Math.max(a, b) };
+}
+
 function boot(game, theme, a, b) {
   const dom = new JSDOM(read(game + '-quest.html'), {
-    url: `https://example.test/${game}-quest.html?theme=${theme}&a=${a}&b=${b}`,
-    runScripts: 'outside-only'
+    url: `https://example.test/test/${game}-quest.html?theme=${theme}`,
+    runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document, pending = [];
   Object.defineProperty(d, 'readyState', { value: 'complete' });
@@ -52,7 +71,18 @@ function boot(game, theme, a, b) {
     getVoices: () => [], cancel() { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); }
   };
-  for (const f of [game + '-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', game + '-quest.js']) w.eval(read(f));
+  w.__questProfile = 'default'; // the first-paint inline script's job
+  seedQuest(w, {
+    path: '/test/', quest: game, range: rangeFor(a, b),
+    independentAnswers: true,
+    active: { operation: game, a, b, mode: 'normal' }
+  });
+  for (const f of ['little-treasures.js', 'profiles.js', 'quest-range.js',
+    'addition-engine.js', 'cancellation-engine.js', game + '-layout.js',
+    ...(game === 'cancellation' ? ['cancellation-board.js'] : []),
+    'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
+    'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js',
+    'quest-celebration.js', game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, close: () => w.close() };
 }
 
@@ -60,6 +90,9 @@ function boot(game, theme, a, b) {
 // want='complete' waits past the resting-ready beat between a correct
 // guess and its auto-completion (the game sits at 'ready' for ~250ms
 // while the guess celebration shows, before the moves start).
+// A complete phase is only resting once the win presentation has
+// been acknowledged and the banner buttons re-enable — until then
+// New Mystery is disabled and a click would do nothing.
 async function drive(t, maxMs, want) {
   const start = Date.now(), limit = maxMs || 30000;
   while (Date.now() - start < limit) {
@@ -68,8 +101,10 @@ async function drive(t, maxMs, want) {
     if (u) u.onend();
     await tick();
     const phase = t.d.body.dataset.phase;
-    if (want) { if (phase === want && !t.pending.length) return phase; }
-    else if ((phase === 'ready' || phase === 'complete') && !t.pending.length) return phase;
+    const resting = phase === 'ready' ||
+      (phase === 'complete' && !t.d.querySelector('#new-mystery').disabled);
+    if (want) { if (phase === want && resting && !t.pending.length) return phase; }
+    else if (resting && !t.pending.length) return phase;
   }
   throw Error('Quest failed to settle: ' + t.d.body.dataset.phase);
 }

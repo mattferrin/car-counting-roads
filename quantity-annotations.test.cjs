@@ -2,25 +2,38 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
+const { seedQuest } = require('./quest-test-harness.cjs');
 
 function rect(left, top, width, height) {
   return { left, top, width, height, right: left + width, bottom: top + height };
 }
 
+/* reward seeds Power cadence through the session, not a URL:
+ * 1 = Power due after this win (dueIn 1), 0 = parked far off
+ * (dueIn 99), null = the natural first-offer cadence (2 ordinary
+ * wins, 4 for gentle Aliya). */
 function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) {
   const dom = new JSDOM(fs.readFileSync(`${quest}-quest.html`, 'utf8'), {
-    url: `https://example.org${path}?a=${a}&b=${b}&theme=${theme}&powerReward=${reward}`, runScripts: 'outside-only', pretendToBeVisual: true
+    url: `https://example.org${path}${quest}-quest.html?theme=${theme}`, runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window;
   const d = w.document;
-  if (path === '/aliya/') w.__questProfile = 'aliya';
-  /* Pin to the single operation under test via the grown-up
-   * config; the mixed journey is unified-quest.test.cjs. */
-  w.localStorage.setItem(
-    'quest-config:' + path + ':' + (path === '/aliya/' ? 'aliya' : 'default'),
-    JSON.stringify({ quest: { addition: quest === 'addition',
-      cancellation: quest === 'cancellation' },
-      play: { addition: true, cancellation: true } }));
+  // Mirror the first-paint inline profile resolution.
+  w.__questProfile = path.includes('/aliya/') ? 'aliya'
+    : path.includes('/ayan/') ? 'ayan' : 'default';
+  /* Pin to the single operation under test via the v2 parent
+   * config (guided + free, independent answers on — Aliya's
+   * ceiling keeps them off — and a range covering the seeded
+   * problem); the mixed journey is unified-quest.test.cjs. The
+   * specific problem is an already-committed active exercise;
+   * mode null shows the picker. */
+  seedQuest(w, { path, quest,
+    range: path === '/aliya/' ? { lower: 2, upper: 20 }
+      : { lower: 0, upper: Math.max(50, a, b) },
+    independentAnswers: true,
+    dueIn: reward === 1 ? 1 : reward === 0 ? 99
+      : path === '/aliya/' ? 4 : 2,
+    active: { operation: quest, a, b, mode: null } });
   const observations = [];
   const follows = [];
   const waits = [];
@@ -466,13 +479,16 @@ function assertHorizontalGrammar(stage) {
     } finally { game.close(); }
   }
   function operands(d) {
-    const params = new URL(d.URL).searchParams;
-    return ['a', 'b'].map(key => Number(params.get(key)));
+    // URLs carry only the theme; the equation shows the problem.
+    return [Number(d.querySelector('#eq-a').textContent),
+      Number(d.querySelector('#eq-b').textContent)];
   }
-  // Ordinary Medium draws may regroup now (that is the point); the
-  // Power of Ten flows around them are what these assertions guard.
+  // Ordinary range-aware draws may regroup (that is the point);
+  // the Power of Ten flows around them are what these assertions
+  // guard. Both operands stay inside the configured range.
   function assertOrdinaryProblem(add, [a, b]) {
     assert(a > 0 && b > 0, 'ordinary draw is a real problem: ' + a + ', ' + b);
+    assert(a <= 50 && b <= 50, 'ordinary draw inside the seeded range: ' + a + ', ' + b);
     if (!add) assert(b <= a, 'subtraction draw stays non-negative: ' + a + ', ' + b);
   }
   async function solveByMoves(d) {
@@ -816,7 +832,8 @@ function assertHorizontalGrammar(stage) {
       assert(!d.body.classList.contains('power-identity-transfer'), 'echo identity clears after transfer');
       assertOrdinaryProblem(add, operands(d));
       await guess(game, add ? operands(d)[0] + operands(d)[1] : operands(d)[0] - operands(d)[1]);
-      assert.equal(nextBtn.dataset.powerNext, 'true', 'test force restores the offer after the follow-up');
+      assert.equal(nextBtn.dataset.powerNext, 'false',
+        'cadence interval has not elapsed after Power + transfer: no immediate re-offer');
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
@@ -872,7 +889,7 @@ function assertHorizontalGrammar(stage) {
     } finally { game.close(); }
   }
   {
-    // Aliya/Easy: gentle in-flow Power — first-ten only, lower
+    // Aliya (migrated Easy range 2-20): gentle in-flow Power — first-ten only, lower
     // cadence (first offer after 4 wins), shell tokens, no stamps.
     const game = boot('cancellation', 12, 2, 'mermaids', true, '/aliya/', null);
     const { d, w } = game;
@@ -898,42 +915,78 @@ function assertHorizontalGrammar(stage) {
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
-  // Ordinary play regrouping: Medium/Big mix ones-regrouping into
-  // everyday draws (about two in five, any tens digit, including
-  // exact-ten addition with no leftover); Easy never regroups.
+  // Ordinary play regrouping is range-aware: at every migrated
+  // range (Easy 2-20, Medium 10-50, Big 20-100) non-gentle draws
+  // mix ones-regrouping into everyday problems (about two in
+  // five, any tens digit, including exact-ten addition with no
+  // leftover) — the Easy range included, since star and regroup
+  // are both attainable there. Gentle (Aliya) draws never
+  // regroup, and pattern invitations suspend for gentle play.
   {
     const game = boot('addition', 8, 5, 'cars');
     try {
-      const engines = { addition: require('./addition-engine.js'),
-        cancellation: require('./cancellation-engine.js') };
+      const ranges = { easy: { lower: 2, upper: 20 },
+        medium: { lower: 10, upper: 50 }, big: { lower: 20, upper: 100 } };
       const onesRegroup = (add, a, b) => add ? a % 10 + b % 10 >= 10 : b % 10 > a % 10;
       const anyRegroup = (add, a, b) => [1, 10, 100].some(place => {
         const x = Math.floor(a / place) % 10, y = Math.floor(b / place) % 10;
         return add ? x + y >= 10 : x < y;
       });
       for (const [op, add] of [['addition', true], ['cancellation', false]]) {
-        for (let i = 0; i < 200; i++) {
-          const p = game.w.PowerOfTen.ordinaryProblem(op, engines[op], 'easy');
-          assert(!anyRegroup(add, p.a, p.b), `easy ${op} regrouped: ${p.a}, ${p.b}`);
+        // Pattern categories are per-operation attainable stamps:
+        // star + regroup at the Easy range, none for gentle play,
+        // and chest is never a genuine category.
+        assert.deepEqual(
+          [...game.w.QuestRange.patternCategories(op, ranges.easy)],
+          ['star', 'regroup'], `easy ${op} can offer pattern categories`);
+        assert.deepEqual(
+          [...game.w.QuestRange.patternCategories(op, ranges.easy, { gentle: true })],
+          [], `gentle ${op} offers no pattern categories`);
+        assert.deepEqual(
+          [...game.w.QuestRange.attainableCategories(op, ranges.easy, { gentle: true })],
+          ['star'], `gentle ${op} attains star only`);
+        for (const range of Object.values(ranges)) {
+          assert(!game.w.QuestRange.patternCategories(op, range).includes('chest'),
+            'chest never counts as a pattern category');
+          assert(!game.w.QuestRange.attainableCategories(op, range).includes('chest'),
+            'chest is never an attainable category');
         }
-        for (const level of ['medium', 'big']) {
+        // A range where only one genuine category exists suspends
+        // the invitation for that operation.
+        assert.deepEqual(
+          [...game.w.QuestRange.patternCategories(op, { lower: 2, upper: 3 })],
+          [], `star-only range suspends ${op} pattern categories`);
+        for (let i = 0; i < 200; i++) {
+          const p = game.w.PowerOfTen.ordinaryProblem(op, ranges.easy, { gentle: true });
+          assert(p.a >= 2 && p.a <= 20 && p.b >= 2 && p.b <= 20,
+            `gentle easy ${op} draw inside range: ${p.a}, ${p.b}`);
+          if (!add) assert(p.b <= p.a, 'gentle subtraction stays non-negative');
+          assert(!anyRegroup(add, p.a, p.b), `gentle easy ${op} regrouped: ${p.a}, ${p.b}`);
+        }
+        for (const [name, range] of Object.entries(ranges)) {
           let regrouping = 0, exactTen = 0, beyondFirstTen = 0;
           const draws = 600;
           for (let i = 0; i < draws; i++) {
-            const p = game.w.PowerOfTen.ordinaryProblem(op, engines[op], level);
+            const p = game.w.PowerOfTen.ordinaryProblem(op, range);
+            assert(p.a >= range.lower && p.a <= range.upper &&
+              p.b >= range.lower && p.b <= range.upper,
+              `${name} ${op} draw inside range: ${p.a}, ${p.b}`);
+            if (!add) assert(p.b <= p.a, `${name} subtraction stays non-negative`);
             if (onesRegroup(add, p.a, p.b)) {
               regrouping++;
               if (add && p.a % 10 + p.b % 10 === 10) exactTen++;
               if (Math.max(p.a, p.b) >= 30) beyondFirstTen++;
             } else {
               assert(!anyRegroup(add, p.a, p.b),
-                `non-regrouping ${level} ${op} draw regrouped at a higher place: ${p.a}, ${p.b}`);
+                `non-regrouping ${name} ${op} draw regrouped at a higher place: ${p.a}, ${p.b}`);
             }
           }
           const share = regrouping / draws;
-          assert(share > 0.28 && share < 0.52, `${level} ${op} regrouping share ${share}`);
-          assert(beyondFirstTen > 20, `${level} ${op} regrouping beyond the first ten`);
-          if (add) assert(exactTen > 5, `${level} addition exact-ten draws occur`);
+          assert(share > 0.28 && share < 0.52, `${name} ${op} regrouping share ${share}`);
+          if (name !== 'easy') {
+            assert(beyondFirstTen > 20, `${name} ${op} regrouping beyond the first ten`);
+          }
+          if (add) assert(exactTen > 5, `${name} addition exact-ten draws occur`);
         }
       }
     } finally { game.close(); }

@@ -1,8 +1,9 @@
 /* Strategic Arithmetic (Phase 4) — DOM integration tests for
  * Addition Quest only, test-only.
  * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node addition-strategic-quest.test.cjs
- * Covers: strategic gating (every known level strategic, Easy
- * included; NO close-number gate — 91+89 Big is strategic); choice play on 35+45
+ * Covers: strategic gating (every parent range strategic, the
+ * migrated Easy range included; NO close-number gate — 91+89 at
+ * range 20–100 is strategic); choice play on 35+45
  * (offers {1,5,10,30} under flexible hierarchical movement, then {1,5} at 5+75,
  * full path 10→20→5 solves with history
  * [35+45, 25+55, 5+75, 0+80] and every line back-filled =80 bottom-up);
@@ -19,7 +20,7 @@
  * via TOP with history intact, wrong guess locks ? until one move,
  * value-remaining tiers); Super Mystery (numbers/badges/history hidden
  * in place while hidden, peek restores, super solve auto-demos the TOP
- * path); strategic Easy play (47+26, TOP path 1→2→20→3); groupRows unit cases.
+ * path); strategic small-range play (47+26, TOP path 1→2→20→3); groupRows unit cases.
  * Offer range is 1–4 (cap 4). The source is the SMALLER side and the
  * destination the bigger side; the sum is conserved, not a difference. */
 'use strict';
@@ -28,13 +29,15 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const AM = require('./addition-moves.js'); // V5 offer-rule pins, API-level
+const {seedQuest} = require('./quest-test-harness.cjs');
+const RANGES={easy:{lower:2,upper:20},medium:{lower:10,upper:50},big:{lower:20,upper:100}};
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const tick = () => new Promise(setImmediate);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function boot(theme, a, b, level, reduced) {
+function boot(theme, a, b, rangeName, reduced) {
   const dom = new JSDOM(read('addition-quest.html'), {
-    url: `https://example.test/addition-quest.html?theme=${theme}&a=${a}&b=${b}&level=${level || 'medium'}`,
+    url: `https://example.test/test/addition-quest.html?theme=${theme}`,
     runScripts: 'outside-only'
   });
   const w = dom.window, d = w.document, pending = [];
@@ -49,7 +52,10 @@ function boot(theme, a, b, level, reduced) {
     getVoices: () => [], cancel() { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); }
   };
-  for (const f of ['addition-engine.js', 'addition-layout.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'addition-quest.js']) w.eval(read(f));
+  w.__questProfile = 'default';
+  seedQuest(w, {path:'/test/', quest:'addition', range:RANGES[rangeName || 'medium'],
+    active:{operation:'addition', a, b, mode:null}});
+  for (const f of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','addition-quest.js']) w.eval(read(f));
   return { w, d, pending, close: () => w.close() };
 }
 
@@ -176,11 +182,11 @@ function groupRows(t, k) {
     checks++;
   }
 
-  // --- Gating: every known level strategic, no close-number gate ---
+  // --- Gating: every parent range strategic, no close-number gate ---
   {
     const t = boot('cars', 35, 45, 'medium'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 5, 10, 30], '35+45 Medium offers {1,5,10,30} ascending on four choice buttons');
+    assert.deepEqual(choiceKs(t), [1, 5, 10, 30], '35+45 at range 10–50 offers {1,5,10,30} ascending on four choice buttons');
     assert.equal(d.querySelectorAll('button.choice-btn').length, 4, '4 offers render exactly 4 buttons — no non-options');
     noLandmarks(t);
     assert(d.querySelector('#captions').textContent.includes('glowing button'), 'strategic intro names the glowing buttons');
@@ -199,19 +205,19 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 35, 45, 'easy'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 5, 10, 30], 'Easy 35+45 offers the same {1,5,10,30} as Medium — Easy offers choices too');
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 4, 'Easy: 4 offers render exactly 4 buttons');
-    assert(d.querySelector('.choice-btn .choice-badge'), 'Easy first button carries a badge');
-    assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '1', 'Easy first badge numeral is 1 (the always-offered safe step)');
+    assert.deepEqual(choiceKs(t), [1, 5, 10, 30], '35+45 at range 2–20 offers the same {1,5,10,30} as 10–50 — small ranges offer choices too');
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 4, 'range 2–20: 4 offers render exactly 4 buttons');
+    assert(d.querySelector('.choice-btn .choice-badge'), 'range 2–20 first button carries a badge');
+    assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '1', 'range 2–20 first badge numeral is 1 (the always-offered safe step)');
     noLandmarks(t);
     checks++;
     t.close();
   }
   {
-    // Addition has NO close-number gate: 91+89 Big is strategic.
+    // Addition has NO close-number gate: 91+89 at range 20–100 is strategic.
     const t = boot('cars', 91, 89, 'big'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 4, 9, 10], '91+89 Big offers {1,4,9,10} — close numbers stay strategic in addition');
+    assert.deepEqual(choiceKs(t), [1, 4, 9, 10], '91+89 offers {1,4,9,10} — close numbers stay strategic in addition');
     noLandmarks(t);
     checks++;
     t.close();
@@ -219,13 +225,13 @@ function groupRows(t, k) {
   {
     const t = boot('mermaids', 47, 26, 'big'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 3, 10, 20], '47+26 Big mermaids offers {1,3,10,20} — MAKETEN 3 crosses only five');
+    assert.deepEqual(choiceKs(t), [1, 3, 10, 20], '47+26 mermaids offers {1,3,10,20} — MAKETEN 3 crosses only five');
     assert(d.querySelector('button.choice-btn svg use').getAttribute('href') === '#mermaid-teal', 'mermaid badge icons are the left-side mermaid symbol');
     checks++;
     t.close();
   }
 
-  // --- 4-offer state: 100+87 (typed, Big) — 4 choice buttons ---
+  // --- 4-offer state: 100+87 (committed, range 20–100) — 4 choice buttons ---
   {
     const t = boot('cars', 100, 87, 'big'), d = t.d;
     await drive(t);
@@ -518,6 +524,7 @@ function groupRows(t, k) {
     await drive(t, 30000, 'complete');
     assert(d.querySelector('#cheer').textContent.includes('just in time'), 'late guess at 5+75 (5/35 left) gets the just-in-time cheer');
     assert(starCount(t) > 26, 'even the late strategic guess earns more than 26 stars');
+    await sleep(1500); // history back-fill lands with the presentation
     assert.deepEqual(historyEqs(t).slice(0, 2), ['35 + 45 = 80', '25 + 55 = 80'], 'late-guess history keeps the child-played moves');
     checks++;
     t.close();
@@ -577,13 +584,13 @@ function groupRows(t, k) {
     t.close();
   }
 
-  // --- Strategic Easy play: 47+26, path 1→2→20→3 solves ---
-  // Easy is strategic now, so the old guided-Easy regression is
-  // replaced by playing the TOP path on Easy.
+  // --- Strategic small-range play: 47+26, path 1→2→20→3 solves ---
+  // Small ranges are strategic, so the old guided regression is
+  // replaced by playing the TOP path at range 2–20.
   {
     const t = boot('cars', 47, 26, 'easy'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 3, 10, 20], 'Easy 47+26 offers {1,3,10,20} — MAKETEN 3 crosses only five');
+    assert.deepEqual(choiceKs(t), [1, 3, 10, 20], '47+26 at range 2–20 offers {1,3,10,20} — MAKETEN 3 crosses only five');
     clickChoice(t, 1); await drive(t);
     assert.equal(d.querySelector('#left-num').textContent, '48', 'after moving 1, the destination holds 48');
     assert.equal(d.querySelector('#right-num').textContent, '25', 'after moving 1, the source holds 25');
@@ -599,9 +606,9 @@ function groupRows(t, k) {
     assert.deepEqual(choiceKs(t), [1, 3], 'at 70+3 the offers are {1,3}');
     clickChoice(t, 3);
     await drive(t, 30000, 'complete');
-    assert.equal(t.d.body.dataset.phase, 'complete', 'Easy 1→2→20→3 solves');
+    assert.equal(t.d.body.dataset.phase, 'complete', '1→2→20→3 solves');
     await sleep(1500);
-    assert.deepEqual(historyEqs(t), ['47 + 26 = 73', '48 + 25 = 73', '50 + 23 = 73', '70 + 3 = 73', '73 + 0 = 73'], 'Easy history back-fills =73');
+    assert.deepEqual(historyEqs(t), ['47 + 26 = 73', '48 + 25 = 73', '50 + 23 = 73', '70 + 3 = 73', '73 + 0 = 73'], 'history back-fills =73');
     checks++;
     t.close();
   }

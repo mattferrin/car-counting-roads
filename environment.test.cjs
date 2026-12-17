@@ -8,27 +8,24 @@
  * only its inline scripts running (jsdom never loads the external scripts
  * without resources:'usable'), so this is the page exactly as it first
  * paints. The quest pages also resolve their profile at first paint
- * (window.__questProfile): 'ayan' under /ayan/, 'aliya' under /aliya/,
- * the stored choice under /test/, 'default' elsewhere. For the aliya
- * profile the mode picker is hidden before first paint (Aliya never
- * sees the Treasure Chest choice) and the theme is forced to mermaids,
- * even over ?theme=cars.
+ * (window.__questProfile) from the serving path alone: 'ayan' under
+ * /ayan/, 'aliya' under /aliya/, 'default' elsewhere — a stored /test/
+ * profile choice is never honoured. When effective independent answers
+ * are off (Aliya always; a new general setup by default) the mode
+ * picker and guess invite are hidden before first paint.
  *
- * The landing gate is index.html and nothing else: it holds the level
- * picker (big game-card-style level cards for the General setup), the
- * kid-route splash, and below them the collapsed Grown-ups parent
- * config — never the game cards, and no profile picker or text links
- * anywhere. The config is deliberately not on games.html, where the
- * kids are; the game list only reads it. The game list lives on games.html, and the
- * Addition Play board on addition-play.html; no page the child can
- * reach links back to the gate. A level tap stores the choice and
- * moves forward to games.html at once; the forward decision is
- * recorded as window.__gateForward, because jsdom cannot perform the
- * location.replace itself. A stale stored /test/ profile choice is
- * cleared on the gate, so /test/ always plays the General setup.
- * The gate is themed from the profile (cars for General and Ayan,
- * mermaids for Aliya) using the body[data-theme] backgrounds and
- * the profile's own art.
+ * The landing gate is index.html and nothing else: Start button for
+ * the General setup, themed splash on kid routes, and below them the
+ * collapsed Grown-ups parent configuration — never the game cards,
+ * no level cards, no profile picker or text links anywhere. The
+ * config is deliberately not on games.html, where the kids are; the
+ * game list only reads it and shows enabled modes/operations. The
+ * game list lives on games.html, and the Addition Play board on
+ * addition-play.html; no page the child can reach links back to the
+ * gate. Start / splash tap forwards to games.html; the forward
+ * decision is recorded as window.__gateForward, because jsdom cannot
+ * perform the location.replace itself. The gate is themed from the
+ * profile (cars for General and Ayan, mermaids for Aliya).
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -44,7 +41,7 @@ const ENVS = [
 ];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function boot(page, envPath, query = '', storedProfile, storedLevel) {
+function boot(page, envPath, query = '', storedProfile, storedLevel, seed) {
   const html = fs.readFileSync(path.join(__dirname, page), 'utf8');
   // The kid-route splash calls location.replace after ~1.5s; jsdom
   // cannot navigate, so that surfaces as a jsdomError. The gate
@@ -60,6 +57,7 @@ function boot(page, envPath, query = '', storedProfile, storedLevel) {
       if (storedProfile !== undefined) {
         window.localStorage.setItem('quest-profile:/test/', storedProfile);
       }
+      if (seed) seed(window);
       if (storedLevel !== undefined) {
         const levelKey = envPath === '/test' ? 'quest-level:/test/'
           : envPath === '/ayan' ? 'quest-level:/ayan/'
@@ -118,34 +116,42 @@ function mermaidRefs(d) {
     checks++;
   }
 
-  // First-paint profile under /test/: the stored choice wins when it
-  // names a known profile, an invalid stored value falls back to
-  // default, and a pinned environment ignores the stored choice.
+  // First-paint profile is environment-only: a stored /test/ choice
+  // is never honoured, and the picker/guess invite follow effective
+  // independent answers (off for a new general setup, on for Ayan
+  // and for an existing general setup with a legacy level).
   for (const game of ['addition', 'cancellation']) {
-    const stored = boot(`${game}-quest.html`, '/test', '', 'aliya');
-    assert.equal(stored.window.__questProfile, 'aliya', `${game}: /test/ honours a stored aliya choice`);
-    assert.equal(stored.window.document.querySelector('#mode-picker').hidden, true,
-      `${game}: /test/ stored aliya hides the picker at first paint`);
-    assert(stored.window.document.querySelector('#mode-normal-name').textContent.includes('See the mermaids'),
-      `${game}: /test/ stored aliya names the mermaids`);
-    stored.window.close();
-    const forced = boot(`${game}-quest.html`, '/test', '?theme=cars', 'aliya');
-    assert.equal(forced.window.document.body.dataset.theme, 'mermaids',
-      `${game}: /test/ stored aliya forces the mermaid theme over ?theme=cars`);
-    assert.equal(forced.window.document.querySelector('#mode-picker').hidden, true,
-      `${game}: /test/ stored aliya hides the picker even with ?theme=cars`);
-    forced.window.close();
-    const storedAyan = boot(`${game}-quest.html`, '/test', '', 'ayan');
-    assert.equal(storedAyan.window.__questProfile, 'ayan', `${game}: /test/ honours a stored ayan choice`);
-    assert.equal(storedAyan.window.document.querySelector('#mode-picker').hidden, false,
-      `${game}: /test/ stored ayan keeps the picker`);
-    storedAyan.window.close();
-    const invalid = boot(`${game}-quest.html`, '/test', '', 'mermaids');
-    assert.equal(invalid.window.__questProfile, 'default', `${game}: /test/ invalid stored choice falls back to default`);
-    invalid.window.close();
-    const pinned = boot(`${game}-quest.html`, '/ayan', '', 'aliya');
-    assert.equal(pinned.window.__questProfile, 'ayan', `${game}: /ayan/ ignores a stored aliya choice`);
-    pinned.window.close();
+    for (const storedProfile of ['aliya', 'ayan', 'mermaids']) {
+      const stored = boot(`${game}-quest.html`, '/test', '?theme=cars', storedProfile);
+      assert.equal(stored.window.__questProfile, 'default',
+        `${game}: /test/ ignores stored ${storedProfile}`);
+      assert.equal(stored.window.document.body.dataset.theme, 'cars',
+        `${game}: /test/ stored ${storedProfile} does not force a theme`);
+      assert.equal(stored.window.document.querySelector('#mode-picker').hidden, true,
+        `${game}: new general setup hides the picker at first paint`);
+      assert.equal(stored.window.document.querySelector('#guess-invite').hidden, true,
+        `${game}: new general setup hides the guess invite at first paint`);
+      stored.window.close();
+    }
+    const ayan = boot(`${game}-quest.html`, '/ayan', '');
+    assert.equal(ayan.window.__questProfile, 'ayan', `${game}: /ayan/ is ayan`);
+    assert.equal(ayan.window.document.querySelector('#mode-picker').hidden, false,
+      `${game}: Ayan keeps the picker (independent answers on)`);
+    ayan.window.close();
+    const legacy = boot(`${game}-quest.html`, '/test', '', undefined, 'big');
+    assert.equal(legacy.window.document.querySelector('#mode-picker').hidden, false,
+      `${game}: existing general setup keeps independent answers`);
+    legacy.window.close();
+    const unresolved = boot(`${game}-quest.html`, '/test', '', undefined, undefined, (w) => {
+      w.localStorage.setItem('quest-config:/test/:default', JSON.stringify(
+        { quest: { addition: true, cancellation: false },
+          play: { addition: false, cancellation: true } }));
+    });
+    assert.equal(unresolved.window.document.querySelector('#mode-picker').hidden, true,
+      `${game}: unresolved legacy config hides the picker at first paint`);
+    assert.equal(unresolved.window.document.querySelector('#guess-invite').hidden, true,
+      `${game}: unresolved legacy config hides the guess invite`);
+    unresolved.window.close();
     checks++;
   }
 
@@ -174,17 +180,21 @@ function mermaidRefs(d) {
     assert(gamesHtml.includes('Choose an adventure'), 'games: the game list lives here');
     assert(!gamesHtml.includes('level-picker') && !gamesHtml.includes('profile-picker'),
       'games: no picker and no profile switcher');
+    assert(!gamesHtml.includes('data-max=') && !gamesHtml.includes('play-capacity'),
+      'games: no capacity picker');
+    assert(!gateHtml.includes('data-level='),
+      'gate: no level cards');
     assert(!gamesHtml.includes('index.html'), 'games: no link back to the gate');
     const playHtml = fs.readFileSync(path.join(__dirname, 'addition-play.html'), 'utf8');
     assert(playHtml.includes('id="game"'), 'addition-play: the board lives here');
     assert(!playHtml.includes('Choose an adventure'), 'addition-play: no game list');
-    assert(!playHtml.includes('level-picker'), 'addition-play: no level picker');
+    assert(!playHtml.includes('level-picker') && !playHtml.includes('data-max='), 'addition-play: no level/capacity picker');
     checks++;
   }
 
-  // The game-selection page: the four game cards, the Addition Play
-  // card linking at the board page, no picker, no switcher, and no
-  // link back to the index / level gate.
+  // The game-selection page: four game cards in markup (hidden
+  // until games.js applies the parent configuration), theme-only
+  // links, no picker, no switcher, no link back to the gate.
   {
     const dom = boot('games.html', '');
     const d = dom.window.document;
@@ -196,11 +206,13 @@ function mermaidRefs(d) {
     assert.equal(d.querySelector('#profile-picker'), null, 'games: no profile picker element');
     assert.equal(d.querySelector('#gate-splash'), null, 'games: no splash element');
     assert.equal(d.querySelectorAll('a[href*="index.html"]').length, 0, 'games: no link to index.html');
+    assert(cards.every((c) => c.hidden),
+      'games: cards hidden at first paint until games.js applies the parent configuration');
     const playCard = cards[1];
     const links = [...playCard.querySelectorAll('.choose-world')].map((a) => a.getAttribute('href'));
-    assert.deepEqual(links, ['addition-play.html?theme=cars&max=20', 'addition-play.html?theme=mermaids&max=20'],
-      'games: Addition Play links point at the board page');
-    assert.equal(d.querySelectorAll('.home-capacity').length, 2, 'games: the two Play cards keep their capacity pickers');
+    assert.deepEqual(links, ['addition-play.html?theme=cars', 'addition-play.html?theme=mermaids'],
+      'games: Addition Play links are theme-only');
+    assert.equal(d.querySelectorAll('[data-max]').length, 0, 'games: no capacity pickers');
     dom.window.close();
     checks++;
   }
@@ -216,6 +228,7 @@ function mermaidRefs(d) {
     assert.equal(d.querySelector('.footer-home').getAttribute('href'), 'games.html',
       'addition-play: home link points at the game list');
     assert.equal(d.querySelector('#level-picker'), null, 'addition-play: no level picker');
+    assert.equal(d.querySelector('[data-max]'), null, 'addition-play: no capacity picker');
     assert.equal(d.querySelector('.choose-games'), null, 'addition-play: no game cards');
     assert(fs.readFileSync(path.join(__dirname, 'addition-play.html'), 'utf8').includes('<script src="profiles.js?v=1" defer></script>'),
       'addition-play: the board page loads profiles.js');
@@ -224,9 +237,7 @@ function mermaidRefs(d) {
   }
 
   // There is no profile picker on the gate anywhere: no element, no
-  // text links. A stale stored /test/ profile choice (from the
-  // removed picker) is cleared on the gate, so /test/ always shows
-  // the level cards for the General setup.
+  // text links, and nothing writes a profile choice.
   for (const envPath of ['', '/test', '/ayan', '/aliya']) {
     const dom = boot('index.html', envPath);
     const d = dom.window.document;
@@ -238,14 +249,14 @@ function mermaidRefs(d) {
     checks++;
   }
   for (const storedProfile of ['ayan', 'aliya']) {
-    // A stale stored kid profile on /test/ changes nothing: the gate
-    // clears it and still shows the level cards, themed cars.
+    // A stale stored kid profile on /test/ changes nothing: the
+    // General Start gate shows, themed cars, no splash.
     const dom = boot('index.html', '/test', '', storedProfile);
     const d = dom.window.document;
-    assert.equal(d.querySelector('#level-picker').hidden, false,
-      `gate /test/ stale ${storedProfile}: level cards still shown`);
-    assert.equal(dom.window.localStorage.getItem('quest-profile:/test/'), null,
-      `gate /test/ stale ${storedProfile}: stored profile choice is cleared`);
+    assert.equal(d.querySelector('#gate-start-wrap').hidden, false,
+      `gate /test/ stale ${storedProfile}: Start still shown`);
+    assert.equal(d.querySelector('#gate-splash').hidden, true,
+      `gate /test/ stale ${storedProfile}: no kid splash`);
     assert.equal(d.body.dataset.theme, 'cars', `gate /test/ stale ${storedProfile}: gate is themed cars`);
     assert.equal(dom.window.__gateForward, undefined,
       `gate /test/ stale ${storedProfile}: nothing has moved forward yet`);
@@ -253,68 +264,47 @@ function mermaidRefs(d) {
     checks++;
   }
 
-  // The gate level picker: big game-card-style level cards on / and
-  // /test/ for the General setup only. Three cards (Easy / Medium /
-  // Big), each carrying its number range and a grade hint; the current
-  // level is marked and the choice persists under the namespaced key.
-  // Tapping a card stores the level and moves forward to games.html
-  // at once. The gate is themed from the profile (cars here) and
-  // shows the car's art. On /ayan/ and /aliya/ there is a splash
-  // instead; on /test/ the cards always show.
+  // The General gate: Start button plus collapsed Grown-ups, themed
+  // cars with car art. Start forwards to games.html at once. A
+  // stored legacy level migrates to its range in the configuration
+  // (parent-settings rendering is covered by level-picker.test.cjs);
+  // ?level= never overrides anything.
   {
-    const dom = boot('index.html', '');
+    const dom = boot('index.html', '', '?level=big');
     const d = dom.window.document;
-    assert.equal(d.querySelector('#gate-title').textContent, 'Choose a level', 'gate /: heading names the choice');
+    assert.equal(d.querySelector('#gate-title').textContent, 'Let’s play!', 'gate /: heading');
     assert.equal(d.body.dataset.theme, 'cars', 'gate /: General gate is themed cars');
     assert.equal(d.querySelector('#gate-art-cars').hidden, false, 'gate /: car art shows');
     assert.equal(d.querySelector('#gate-art-mermaids').hidden, true, 'gate /: mermaid art hidden');
-    const picker = d.querySelector('#level-picker');
-    assert(picker && picker.hidden === false, 'gate /: level picker is shown');
-    const btns = [...picker.querySelectorAll('button[data-level]')];
-    assert.deepEqual(btns.map((b) => b.getAttribute('data-level')), ['easy', 'medium', 'big'],
-      'gate /: picker offers Easy / Medium / Big');
-    assert(btns.every((b) => b.classList.contains('choose-game') && b.classList.contains('level-card')),
-      'gate /: each level is a big game-card-style card');
-    const text = picker.textContent;
-    assert(text.includes('Numbers 2–20') && text.includes('Preschool'), 'gate /: Easy carries its range and grade hint');
-    assert(text.includes('Numbers 10–50') && text.includes('1st grade'), 'gate /: Medium carries its range and grade hint');
-    assert(text.includes('Numbers 20–100') && text.includes('2nd grade and up'), 'gate /: Big carries its range and grade hint');
-    const medium = picker.querySelector('button[data-level="medium"]');
-    assert.equal(medium.getAttribute('aria-pressed'), 'true', 'gate /: Medium is current with no stored choice');
+    assert.equal(d.querySelector('#gate-start-wrap').hidden, false, 'gate /: Start shows');
+    assert.equal(d.querySelector('#gate-splash').hidden, true, 'gate /: no splash');
+    assert.equal(d.querySelector('[data-level]'), null, 'gate /: no level cards');
     assert.equal(dom.window.__gateForward, undefined, 'gate /: nothing has moved forward yet');
-    const big = picker.querySelector('button[data-level="big"]');
-    big.click();
-    assert.equal(dom.window.localStorage.getItem('quest-level:/'), 'big', 'gate /: picking Big persists the namespaced choice');
-    assert.equal(big.getAttribute('aria-pressed'), 'true', 'gate /: picked card is pressed');
-    assert.equal(medium.getAttribute('aria-pressed'), 'false', 'gate /: previous choice is unpressed');
-    assert.equal(dom.window.localStorage.getItem('quest-level:/test/'), null, 'gate /: no level choice leaks into /test/');
-    assert.equal(dom.window.__gateForward, 'games.html', 'gate /: picking Big moves forward to games.html');
-    assert.equal(d.querySelector('#level-locked'), null, 'gate /: no locked text element for the General setup');
+    d.querySelector('#gate-start').click();
+    assert.equal(dom.window.__gateForward, 'games.html', 'gate /: Start moves forward to games.html');
     checks++;
     dom.window.close();
   }
   {
-    // /test/ with a stored Big level marks Big; the picker still shows for General.
+    // /test/ is the General setup too, splash-free.
     const dom = boot('index.html', '/test', '', undefined, 'big');
     const d = dom.window.document;
-    const picker = d.querySelector('#level-picker');
-    assert(picker && picker.hidden === false, 'gate /test/: level picker is shown for General');
-    assert.equal(picker.querySelector('button[data-level="big"]').getAttribute('aria-pressed'), 'true',
-      'gate /test/: stored Big is marked');
-    assert.equal(dom.window.localStorage.getItem('quest-level:/test/'), 'big', 'gate /test/: stored Big stays stored');
+    assert.equal(d.querySelector('#gate-start-wrap').hidden, false, 'gate /test/: Start shows for General');
+    assert.equal(d.querySelector('#gate-splash').hidden, true, 'gate /test/: no splash');
     dom.window.close();
     checks++;
   }
   for (const envPath of ['/ayan', '/aliya']) {
     const dom = boot('index.html', envPath);
     const d = dom.window.document;
-    assert.equal(d.querySelector('#level-picker').hidden, true, `gate ${envPath}: no level cards`);
-    assert.equal(d.querySelector('#level-locked'), null, `gate ${envPath}: no locked level text element`);
+    assert.equal(d.querySelector('[data-level]'), null, `gate ${envPath}: no level cards`);
+    assert.equal(d.querySelector('#gate-start-wrap').hidden, true, `gate ${envPath}: no Start button`);
     assert.equal(d.querySelector('#profile-picker'), null, `gate ${envPath}: no profile picker element`);
     assert.equal(d.querySelector('#gate-header').hidden, true, `gate ${envPath}: no chooser header — the splash is the whole gate`);
     const splash = d.querySelector('#gate-splash');
     assert(splash && splash.hidden === false, `gate ${envPath}: the splash shows`);
     assert.equal(dom.window.localStorage.getItem('quest-level:/test/'), null, `gate ${envPath}: no level choice is written`);
+    assert(d.querySelector('.parent-settings'), `gate ${envPath}: Grown-ups configuration present`);
     dom.window.close();
     checks++;
   }
@@ -354,14 +344,14 @@ function mermaidRefs(d) {
 
 
   // Grown-ups disclosure on the gate (index.html, every
-  // environment): collapsed by default below the level cards / kid
-  // splash, four checkboxes, defaults all-on. It is deliberately
+  // environment): collapsed by default below Start / the kid
+  // splash, one shared configuration (operations, modes,
+  // independent answers, dual-handle range). It is deliberately
   // NOT on games.html — the parent config lives on the first page,
   // not where the kids are; the game list only reads the stored
-  // config and renders cards (one mixed Quest card and both Play
-  // cards by default). Narrowing the config on the gate writes only
-  // the env+profile localStorage key — sessionStorage (the victory
-  // session) is never touched.
+  // config and renders enabled modes/operations. Writing the
+  // config touches only the env+profile localStorage key —
+  // sessionStorage (the victory session) is never touched.
   {
     const gateHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
     assert(gateHtml.includes('<details class="parent-settings"><summary>Grown-ups</summary>'),
@@ -369,37 +359,36 @@ function mermaidRefs(d) {
     assert(!gateHtml.includes('<details class="parent-settings" open'),
       'gate: disclosure starts collapsed');
     assert(gateHtml.indexOf('id="gate-splash"') < gateHtml.indexOf('parent-settings'),
-      'gate: disclosure sits after the level picker / splash inside #gate');
-    assert(gateHtml.indexOf('profiles.js') < gateHtml.indexOf('parent-settings.js'),
-      'gate: profiles.js loads before parent-settings.js');
-    assert(gateHtml.indexOf('parent-settings.js') < gateHtml.indexOf('holiday-effects.js'),
+      'gate: disclosure sits after Start / splash inside #gate');
+    assert(gateHtml.indexOf('src="profiles.js') < gateHtml.indexOf('src="quest-range.js') &&
+           gateHtml.indexOf('src="quest-range.js') < gateHtml.indexOf('src="parent-settings.js'),
+      'gate: profiles.js and quest-range.js load before parent-settings.js');
+    assert(gateHtml.indexOf('src="parent-settings.js') < gateHtml.indexOf('src="holiday-effects.js'),
       'gate: parent-settings.js loads before the holiday layer');
     const gamesHtml = fs.readFileSync(path.join(__dirname, 'games.html'), 'utf8');
     assert(!gamesHtml.includes('parent-settings') && !gamesHtml.includes('Grown-ups'),
       'games: no Grown-ups disclosure where the kids are');
-    assert(!gamesHtml.includes('data-config-group'),
+    assert(!gamesHtml.includes('data-operation') && !gamesHtml.includes('data-mode='),
       'games: no config checkboxes');
-    assert(gamesHtml.indexOf('profiles.js') < gamesHtml.indexOf('games.js'),
+    assert(gamesHtml.indexOf('src="profiles.js') < gamesHtml.indexOf('src="games.js'),
       'games: profiles.js loads before games.js');
     for (const card of ['addition-quest', 'addition-play', 'cancellation-quest', 'cancellation-play']) {
       assert(gamesHtml.includes(`data-card="${card}"`), `games: card tagged ${card}`);
     }
     const loadGate = (envPath, seed) => {
-      const dom = boot('index.html', envPath);
+      const dom = boot('index.html', envPath, '', undefined, undefined, seed);
       const w = dom.window;
-      if (seed) seed(w);
       w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
-      for (const f of ['profiles.js', 'parent-settings.js']) {
+      for (const f of ['profiles.js', 'quest-range.js', 'parent-settings.js']) {
         w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
       }
       return dom;
     };
     const loadGames = (envPath, seed) => {
-      const dom = boot('games.html', envPath);
+      const dom = boot('games.html', envPath, '', undefined, undefined, seed);
       const w = dom.window;
-      if (seed) seed(w);
       w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
-      for (const f of ['profiles.js', 'play-capacity.js', 'games.js']) {
+      for (const f of ['profiles.js', 'games.js']) {
         w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
       }
       return dom;
@@ -407,54 +396,47 @@ function mermaidRefs(d) {
     const visibleCards = (d) => [...d.querySelectorAll('[data-card]')]
       .filter((c) => !c.hidden)
       .map((c) => [c.dataset.card, c.querySelector('h2').textContent]);
-    const box = (d, group, op) => d.querySelector(
-      `input[data-config-group="${group}"][data-config-operation="${op}"]`);
-    // General gate (test env): defaults all-on, using Grown-ups
-    // never forwards, a level tap still stores + forwards.
+    const opBox = (d, op) => d.querySelector(`[data-operation="${op}"]`);
+    const modeBox = (d, mode) => d.querySelector(`[data-mode="${mode}"]`);
+    const storedCfg = (w, key) => JSON.parse(w.localStorage.getItem(key));
+    // General gate (test env): new defaults, using Grown-ups never
+    // forwards, Start still forwards afterwards.
     {
       const dom = loadGate('/test');
       const d = dom.window.document;
       assert.equal(d.querySelector('.parent-settings').open, false,
         'gate: Grown-ups collapsed on load');
-      const boxes = [...d.querySelectorAll('input[data-config-group]')];
-      assert.equal(boxes.length, 4, 'gate: four config checkboxes');
-      assert(boxes.every((b) => b.checked), 'gate: all checkboxes on by default');
+      assert.ok(opBox(d, 'addition').checked && opBox(d, 'cancellation').checked,
+        'gate: both operations on by default');
+      assert.ok(modeBox(d, 'guided').checked && modeBox(d, 'free').checked,
+        'gate: both modes on by default');
+      assert.equal(d.querySelector('[data-independent-answers]').checked, false,
+        'gate: new general independent answers off');
+      assert.equal(d.querySelector('[data-range-output="lower"]').textContent, '0');
+      assert.equal(d.querySelector('[data-range-output="upper"]').textContent, '20');
       assert.equal(d.querySelector('.parent-settings-done').hidden, true,
         'gate: done-hint hidden on the general route');
-      // Uncheck Quest Subtraction -> config written, no forward.
-      box(d, 'quest', 'cancellation').click();
-      assert.equal(box(d, 'quest', 'cancellation').checked, false,
-        'gate: quest subtraction unchecked');
-      assert.equal(dom.window.localStorage.getItem('quest-config:/test/:default'),
-        JSON.stringify({ quest: { addition: true, cancellation: false },
-          play: { addition: true, cancellation: true } }),
-        'gate: config written to env+profile key');
+      opBox(d, 'cancellation').click();
+      assert.equal(opBox(d, 'cancellation').checked, false);
+      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').operations,
+        { addition: true, cancellation: false }, 'gate: config written to env+profile key');
       assert.equal(dom.window.localStorage.getItem('quest-config:/ayan/:ayan'), null,
         'gate: config never leaks into the ayan key');
       assert.equal(dom.window.sessionStorage.getItem('victory-session-sentinel'),
         'untouched', 'gate: config write never touches sessionStorage');
       assert.equal(dom.window.__gateForward, undefined,
         'gate: using Grown-ups does not forward');
-      // Unchecking the last quest operation reverts with a note.
-      box(d, 'quest', 'addition').click();
-      assert.equal(box(d, 'quest', 'addition').checked, true,
-        'gate: last quest checkbox reverts');
+      opBox(d, 'addition').click();
+      assert.equal(opBox(d, 'addition').checked, true,
+        'gate: last operation checkbox reverts');
       assert(/at least one/i.test(d.querySelector('.parent-settings-note').textContent),
         'gate: revert explains itself in the aria-live note');
-      assert.equal(dom.window.__gateForward, undefined,
-        'gate: revert does not forward either');
-      // Play config writes independently.
-      box(d, 'play', 'addition').click();
-      assert.equal(dom.window.localStorage.getItem('quest-config:/test/:default'),
-        JSON.stringify({ quest: { addition: true, cancellation: false },
-          play: { addition: false, cancellation: true } }),
-        'gate: play config written independently');
-      // A level tap still stores the level and forwards at once.
-      d.querySelector('button[data-level="easy"]').click();
-      assert.equal(dom.window.localStorage.getItem('quest-level:/test/'), 'easy',
-        'gate: level tap still stores the level after Grown-ups use');
+      modeBox(d, 'free').click();
+      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes,
+        { guided: true, free: false }, 'gate: modes written to the shared config');
+      d.querySelector('#gate-start').click();
       assert.equal(dom.window.__gateForward, 'games.html',
-        'gate: level tap still forwards after Grown-ups use');
+        'gate: Start still forwards after Grown-ups use');
       dom.window.close();
     }
     // Games defaults: one mixed Quest card + both Play cards, and
@@ -472,24 +454,46 @@ function mermaidRefs(d) {
       assert(/adding and taking away/i.test(questCard.querySelector('p').textContent),
         'games: mixed Quest copy names adding and taking away');
       assert([...questCard.querySelectorAll('.choose-world')]
-        .every((a) => a.getAttribute('href').startsWith('addition-quest.html')),
-        'games: mixed Quest links enter addition-quest.html');
+        .every((a) => a.getAttribute('href').startsWith('addition-quest.html?theme=')),
+        'games: mixed Quest links enter addition-quest.html theme-only');
       dom.window.close();
     }
-    // Games reflect the config stored from the gate: quest
-    // addition-only + play subtraction-only.
+    // Games reflect the shared config: guided-only single operation,
+    // free-only both operations, unresolved forwards to the gate.
+    {
+      const dom = loadGames('/test', (w) => {
+        w.localStorage.setItem('quest-config:/test/:default', JSON.stringify(
+          { version: 2, operations: { addition: true, cancellation: false },
+            modes: { guided: true, free: false }, independentAnswers: false,
+            range: { lower: 0, upper: 20 } }));
+      });
+      assert.deepEqual(visibleCards(dom.window.document),
+        [['addition-quest', 'Addition Quest']],
+        'games: guided-only single operation shows only its Quest');
+      assert.equal(dom.window.sessionStorage.getItem('victory-session-sentinel'),
+        'untouched', 'games: reading config never touches sessionStorage');
+      dom.window.close();
+    }
+    {
+      const dom = loadGames('/test', (w) => {
+        w.localStorage.setItem('quest-config:/test/:default', JSON.stringify(
+          { version: 2, operations: { addition: true, cancellation: true },
+            modes: { guided: false, free: true }, independentAnswers: false,
+            range: { lower: 0, upper: 20 } }));
+      });
+      assert.deepEqual(visibleCards(dom.window.document),
+        [['addition-play', 'Addition Play'], ['cancellation-play', 'Subtraction Play']],
+        'games: free-only keeps both Play entries, hides Quest');
+      dom.window.close();
+    }
     {
       const dom = loadGames('/test', (w) => {
         w.localStorage.setItem('quest-config:/test/:default', JSON.stringify(
           { quest: { addition: true, cancellation: false },
             play: { addition: false, cancellation: true } }));
       });
-      assert.deepEqual(visibleCards(dom.window.document),
-        [['addition-quest', 'Addition Quest'],
-         ['cancellation-play', 'Subtraction Play']],
-        'games: stored config renders single-op Quest and hides Play cards');
-      assert.equal(dom.window.sessionStorage.getItem('victory-session-sentinel'),
-        'untouched', 'games: reading config never touches sessionStorage');
+      assert.equal(dom.window.__gamesForward, 'index.html',
+        'games: unresolved legacy config forwards to the landing page');
       dom.window.close();
     }
     // Kid splash: tapping Grown-ups pauses the splash (no forward,
@@ -502,14 +506,14 @@ function mermaidRefs(d) {
         'gate /ayan/: splash shows with Grown-ups below it');
       assert.equal(d.querySelector('.parent-settings-done').hidden, false,
         'gate /ayan/: done-hint shows on the kid route');
+      assert.equal(d.querySelector('[data-range-output="lower"]').textContent, '10');
+      assert.equal(d.querySelector('[data-range-output="upper"]').textContent, '50');
       d.querySelector('.parent-settings summary').click();
       assert.equal(dom.window.__gateForward, undefined,
         'gate /ayan/: opening Grown-ups does not forward');
-      box(d, 'play', 'cancellation').click();
-      assert.equal(dom.window.localStorage.getItem('quest-config:/ayan/:ayan'),
-        JSON.stringify({ quest: { addition: true, cancellation: true },
-          play: { addition: true, cancellation: false } }),
-        'gate /ayan/: writes Ayan config key');
+      opBox(d, 'cancellation').click();
+      assert.deepEqual(storedCfg(dom.window, 'quest-config:/ayan/:ayan').operations,
+        { addition: true, cancellation: false }, 'gate /ayan/: writes Ayan config key');
       assert.equal(dom.window.localStorage.getItem('quest-config:/test/:default'), null,
         'gate /ayan/: never writes the test config key');
       assert.equal(dom.window.sessionStorage.getItem('victory-session-sentinel'),
@@ -523,22 +527,21 @@ function mermaidRefs(d) {
       dom.window.close();
     }
     // Config isolation on the game list: /ayan/ reads Ayan's key; a
-    // stored subtraction-only quest shows the Subtraction Quest
-    // card alone.
+    // stored subtraction-only config shows Subtraction Quest + Play.
     {
       const dom = loadGames('/ayan', (w) => {
         w.localStorage.setItem('quest-config:/ayan/:ayan', JSON.stringify(
-          { quest: { addition: false, cancellation: true },
-            play: { addition: true, cancellation: true } }));
+          { version: 2, operations: { addition: false, cancellation: true },
+            modes: { guided: true, free: true }, independentAnswers: true,
+            range: { lower: 10, upper: 50 } }));
       });
       assert.deepEqual(visibleCards(dom.window.document),
-        [['addition-play', 'Addition Play'],
-         ['cancellation-quest', 'Subtraction Quest'],
+        [['cancellation-quest', 'Subtraction Quest'],
          ['cancellation-play', 'Subtraction Play']],
-        'games /ayan/: stored subtraction-only quest shows that card alone');
+        'games /ayan/: stored subtraction-only config shows its Quest and Play');
       dom.window.close();
     }
-    // Corrupt stored config heals to all-on mixed Quest.
+    // Corrupt stored config heals to profile defaults.
     {
       const dom = loadGames('/aliya', (w) => {
         w.localStorage.setItem('quest-config:/aliya/:aliya', '{corrupt');
@@ -552,5 +555,5 @@ function mermaidRefs(d) {
     checks++;
   }
 
-  console.log(`Environments: ${checks} checks passed; Classic E at /, /test/ and /ayan/, Berry Star at /aliya/, no (Test) titles, profiles resolve at first paint, aliya never sees the mode picker, the gate is the level-card picker / kid splash plus Grown-ups, the game list is games.html, the board is addition-play.html.`);
+  console.log(`Environments: ${checks} checks passed; Classic E at /, /test/ and /ayan/, Berry Star at /aliya/, no (Test) titles, environment-only profiles at first paint, independent-off picker/invite hidden, the gate is Start / kid splash plus Grown-ups parent configuration, the game list shows enabled modes/operations, the board is addition-play.html.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

@@ -1,22 +1,31 @@
-/* Addition Play: connected ten- and one-unit roads, shared Quest presentation.
- * This file is the board only: the chooser (game cards + capacity pickers)
- * lives on games.html and its wiring in games.js. A bare visit shows the
- * board at the default theme and capacity. */
+/* Addition Play: connected ten- and one-unit roads, shared Quest
+ * presentation. Parent configuration sets one upper bound; each
+ * operand independently ranges 0..upper (total up to 200). There
+ * is no child-facing capacity selector and URLs cannot override
+ * the parent bound. */
 (function(root){
   'use strict';
-  const params=new URLSearchParams(root.location?.search),rawMax=params.get('max'),requested=Number(rawMax);
-  let LIMIT=/^\d+$/.test(rawMax)&&requested>=10&&requested<=100?requested:20;
-  const initial=()=>({blue:10,gold:0});
+  const params=new URLSearchParams(root.location?.search);
+  function normalizeUpper(raw){
+    return Number.isInteger(raw)&&raw>=0&&raw<=100?raw:20;
+  }
+  const initial=upper=>({blue:Math.min(10,normalizeUpper(upper)),gold:0,max:normalizeUpper(upper)});
+  function valid(state){
+    return !!state&&Number.isInteger(state.max)&&state.max>=0&&state.max<=100&&
+      Number.isInteger(state.blue)&&Number.isInteger(state.gold)&&
+      state.blue>=0&&state.gold>=0&&state.blue<=state.max&&state.gold<=state.max;
+  }
   function canMove(state,kind,n){
-    if(![1,10].includes(n))return false;
-    if(kind==='entry')return state.blue+state.gold+n<=LIMIT;
-    if(kind==='top')return state.blue>=n;
-    if(kind==='bottom'||kind==='exit')return state.gold>=n;
+    if(!valid(state)||![1,10].includes(n))return false;
+    if(kind==='entry')return state.blue+n<=state.max;
+    if(kind==='top')return state.blue>=n&&state.gold+n<=state.max;
+    if(kind==='bottom')return state.gold>=n&&state.blue+n<=state.max;
+    if(kind==='exit')return state.gold>=n;
     return false;
   }
   function move(state,kind,n){
     if(!canMove(state,kind,n))return state;
-    return {blue:state.blue+(kind==='entry'||kind==='bottom'?n:kind==='top'?-n:0),gold:state.gold+(kind==='top'?n:kind==='bottom'||kind==='exit'?-n:0)};
+    return {...state,blue:state.blue+(kind==='entry'||kind==='bottom'?n:kind==='top'?-n:0),gold:state.gold+(kind==='top'?n:kind==='bottom'||kind==='exit'?-n:0)};
   }
   function layout(state){
     const rows=Math.max(1,Math.ceil(Math.max(state.blue,state.gold)/10));
@@ -26,12 +35,18 @@
     const tens=Math.floor(count/10),row=index<tens*10?Math.floor(index/10):geometry.rows-1;
     return {x:(side==='blue'?73:225)+(index%10+.5)*12.2,y:geometry.unitY+row*24};
   }
-  if(typeof module!=='undefined'&&module.exports)module.exports={LIMIT,initial,canMove,move,layout,unitPosition};
+  if(typeof module!=='undefined'&&module.exports)module.exports={initial,valid,canMove,move,layout,unitPosition,normalizeUpper};
   if(!root.document)return;
+  const parentConfig=root.QuestProfiles?root.QuestProfiles.loadConfig(root.location.pathname).config:null;
+  if(parentConfig&&!root.QuestProfiles.isEnabled(parentConfig,'addition','free')){
+    root.__playForward=parentConfig.needsResolution?'index.html':'games.html';
+    try{root.location.replace(root.__playForward);}catch(e){}
+    return;
+  }
+  const UPPER=parentConfig?parentConfig.range.upper:20;
   const doc=root.document,$=id=>doc.getElementById(id),NS='http://www.w3.org/2000/svg';
-  LIMIT=[20,50,100].find(n=>n>=LIMIT)||100;
   $('game').hidden=false;
-  let theme=params.get('theme')==='mermaids'?'mermaids':'cars',state=initial(),busy=false,generation=0,serial=0,animation=0,capacityControl=null,themeControl=null;
+  let theme=params.get('theme')==='mermaids'?'mermaids':'cars',state=initial(UPPER),busy=false,generation=0,serial=0,animation=0,themeControl=null;
   /* Spoken narration (CountingVoice): the digit being counted glows
    * in the equation and the matching garage caption glows with it.
    * The stored preference lives under 'cp-sound'; stop() silences
@@ -63,7 +78,7 @@
   $('sound-toggle').addEventListener('click',()=>{const on=narrator?narrator.setSound(!narrator.isOn()):!soundOn;soundOn=on;try{root.localStorage.setItem('cp-sound',on?'on':'off');}catch(e){}paintSoundButton();if(on&&narrator)narrator.preload();});
   doc.addEventListener('visibilitychange',()=>{if(doc.hidden&&narrator)narrator.stop();});
   paintSoundButton();if(narrator&&narrator.isOn())narrator.preload();
-  let ids={blue:Array.from({length:10},()=>++serial),gold:[]},currentPositions=new Map();
+  let ids={blue:Array.from({length:state.blue},()=>++serial),gold:[]},currentPositions=new Map();
   const names=()=>theme==='mermaids'?['Teal','Pink','mermaids']:['Blue','Gold','cars'];
   const sym=side=>theme==='mermaids'?'mermaid-'+(side==='blue'?'teal':'pink'):'car-'+(side==='blue'?'blue':'gold');
   const numberMarkup=n=>String(n).split('').map((digit,i,a)=>'<span class="d-'+(a.length-i>2?'hun':a.length-i===2?'tens':'ones')+'">'+digit+'</span>').join('');
@@ -135,7 +150,7 @@
       });
       $('garages').appendChild(garage);
     }
-    capacityControl?.refresh();
+    
     themeControl?.refresh();
   }
   function finish(next,nextIds,oldPositions,movingSet,token,moveDesc){
@@ -147,7 +162,7 @@
       if(from&&!movingSet.has(id)&&(from.x!==to.x||from.y!==to.y))tweens.push({obj,from,to});
     }
     const ready=()=>{
-      if(token!==generation)return;busy=false;capacityControl?.refresh();themeControl?.refresh();
+      if(token!==generation)return;busy=false;themeControl?.refresh();
       routeNodes.forEach(updateRoute);
       $('map').setAttribute('aria-busy','false');
       const [left,right]=names();$('feedback').textContent=left+' '+state.blue+', '+right+' '+state.gold+'. '+(state.blue+state.gold)+' altogether.';
@@ -202,20 +217,9 @@
     const title=theme==='mermaids'?"Aliya's Mermaid World":"Ayan's Car World";
     doc.title=title+' · Addition Play';$('world-line').textContent=title+' · Addition Play';
     $('game').querySelector('.equation').setAttribute('aria-label',names()[0]+' plus '+names()[1]+' equals total');
-    root.history.replaceState(null,'','?'+new URLSearchParams({theme,max:String(LIMIT)}));
+    root.history.replaceState(null,'','?'+new URLSearchParams({theme}));
     buildTracks();render();
   }
-  async function changeCapacity(next){
-    if(busy)return;
-    const excess=Math.max(0,state.blue+state.gold-next),removed=new Set([...ids.blue,...ids.gold].sort((a,b)=>b-a).slice(0,excess));
-    if(!excess){LIMIT=next;root.history.replaceState(null,'','?'+new URLSearchParams({theme,max:String(LIMIT)}));render();return;}
-    busy=true;narrator?.stop();render();
-    await root.PlayCapacity.dissolve([...doc.querySelectorAll('.parked-unit')].filter(n=>removed.has(Number(n.dataset.unit))));
-    const old=new Map(currentPositions),kept={blue:ids.blue.filter(id=>!removed.has(id)),gold:ids.gold.filter(id=>!removed.has(id))};
-    LIMIT=next;root.history.replaceState(null,'','?'+new URLSearchParams({theme,max:String(LIMIT)}));
-    finish({blue:kept.blue.length,gold:kept.gold.length},kept,old,new Set(),++generation,null);
-  }
-  capacityControl=root.PlayCapacity.create($('play-capacity'),{value:LIMIT,isBusy:()=>busy,onChange:changeCapacity});
   themeControl=root.ThemeSwitch.create(doc.querySelector('.theme-switch'),{value:theme,isBusy:()=>busy,onChange:value=>{setTheme(value);}});
   setTheme(theme);
 })(typeof window==='undefined'?globalThis:window);

@@ -8,12 +8,17 @@
  * the theme alone. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require('jsdom');
 const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
+const {seedParentConfig}=require('./quest-test-harness.cjs');
 const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
- const dom=new JSDOM(read('addition-play.html'),{url:'https://example.test/test/addition-play.html?theme=cars&max=20',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
+ const dom=new JSDOM(read('addition-play.html'),{url:'https://example.test/test/addition-play.html?theme=cars&max=100&a=100&b=100&level=big',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
  let clock=0;w.requestAnimationFrame=cb=>{queueMicrotask(()=>cb(clock+=100));return clock;};
  w.matchMedia=()=>({matches:true});w.CountingVoice={createNarrator:()=>({isOn:()=>false,preload(){},stop(){},speakMove(){return Promise.resolve();}})};
- w.eval(read('play-controls.js'));w.eval(read('play-capacity.js'));w.eval(read('theme-switch.js'));w.eval(read('game.js'));
+ seedParentConfig(w,{path:'/test/',range:{lower:0,upper:20}});
+ w.eval(read('play-controls.js'));w.eval(read('profiles.js'));w.eval(read('theme-switch.js'));w.eval(read('game.js'));
+ assert.equal(new URL(w.location).search,'?theme=cars','boot strips inert max/a/b/level, theme is the only URL choice');
+ assert.equal(d.querySelector('#left').textContent,'10','parent upper 20, not URL max, sets the board');
+ assert.equal(d.querySelector('#play-capacity'),null,'no capacity picker');
  await tick();
  const sw=d.querySelector('.theme-switch');
  const cars=d.querySelector('.theme-pill[data-theme="cars"]'),mermaids=d.querySelector('.theme-pill[data-theme="mermaids"]');

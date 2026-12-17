@@ -78,8 +78,8 @@
  * tests; it no longer drives selection.
  *
  * NO close-number gate for addition: transfer is the addition
- * strategy on every problem shape, so strategic mode is gated only
- * by level (every known level, Easy included). Guided paths,
+ * strategy on every problem shape, so strategic mode has no
+ * difficulty gate. Guided paths,
  * eligibility, Power of Ten exercises, narration, grouping
  * visuals, history, accessibility and rewards live outside this
  * module and are untouched by the policy.
@@ -441,16 +441,13 @@
     return selectMoves(state, config).top;
   }
 
-  /* Level gating lives here so the UI just calls it: strategic mode
-   * on every known level (Easy included — the default level is
-   * Medium and there is no level UI, so Easy must offer choices
-   * too). There is NO
+  /* Eligibility lives here so the UI just calls it: strategic mode
+   * has no difficulty gate. There is NO
    * close-number gate for addition (see the header): transfer is the
    * addition strategy on every problem shape, so no problem is gated
    * out of strategic mode on its numbers. No child name is hardcoded
    * anywhere. */
-  function isStrategicEligible(a, b, level) {
-    if (level !== 'easy' && level !== 'medium' && level !== 'big') return false;
+  function isStrategicEligible(a, b) {
     if (!isWhole(a) || !isWhole(b) || a < 0 || b < 0) return false;
     if (a > MAX_OPERAND || b > MAX_OPERAND) return false;
     return true;

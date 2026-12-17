@@ -1,35 +1,40 @@
-/* Quest profiles — which capabilities a quest offers, by player, and
- * which level it plays at.
+/* Parent-owned configuration and Quest profiles.
  *
- * A profile is capabilities, objectives, and (for the kids) a
- * hardcoded level. The default/general profile has no level: the
- * parent picks one on the landing page and it is remembered per
- * environment. The serving path decides which profile a visit gets;
- * under /test/ a stored choice may override the default, so Matt can
- * preview either child's quest there.
+ * One normalized, versioned configuration is shared by every entry
+ * point and isolated by environment + profile:
  *
- *   ayan    mentalAnswer + strategic moves, objectives cycle, cars, Medium
- *   aliya   no mental answer, no strategic moves, no objectives, mermaids, Easy
- *   default mentalAnswer + strategic moves, no objectives, cars, parent-chosen level
+ *   {
+ *     version: 2,
+ *     operations: { addition: true, cancellation: true },
+ *     modes: { guided: true, free: true },
+ *     independentAnswers: false,
+ *     range: { lower: 0, upper: 20 }
+ *   }
  *
- * Level precedence (resolveLevel): the profile's hardcoded level
- * (ayan/aliya) > the stored parent choice > the ?level= URL param >
- * 'medium'. The URL param can never override a kid's level.
+ * "Guided" is Quest; "free" is Free Play. The same operations apply
+ * in both enabled modes. Quest ordinary problems start with both
+ * operands in the inclusive range (positive; subtraction first >=
+ * second). Free Play permits each operand independently from zero
+ * through range.upper. URLs never override this configuration.
  *
- * The first-paint inline script in each quest page inlines the same
- * path check (it cannot wait for this file) and exposes the resolved
- * profile NAME as window.__questProfile; game code then calls
- * QuestProfiles.getProfile(window.__questProfile) for the object and
- * QuestProfiles.resolveLevel(...) for the level.
- * Keep the two in sync: resolveProfile() below is the definition, the
- * inline copy is its mirror.
+ * Profiles retain only personalized pedagogy/theme ceilings:
+ *   ayan    strategic + objectives cycle, cars, default 10-50,
+ *           independent answers on
+ *   aliya   guided-only capabilities (no independent answers, no
+ *           strategic moves), mermaids, default 2-20
+ *   default strategic, cars, new default 0-20, independent off
  *
- * Storage is namespaced per environment path (storageKeyFor,
- * levelStorageKeyFor), so a /test/ choice can never leak into /ayan/
- * or /aliya/ — each path has its own key.
+ * Legacy migration: a stored Easy/Medium/Big choice becomes
+ * 2-20 / 10-50 / 20-100. The old per-mode operation matrix becomes
+ * the shared operations when both rows match. If the rows differ,
+ * no shared operations+modes value can represent it without either
+ * broadening one mode or eliminating an operation somewhere, so the
+ * normalized result carries needsResolution with the exact legacy
+ * matrix. Entry points must not start play from that draft; the
+ * landing page asks the parent to explicitly confirm a replacement.
  *
- * Works in browsers and in Node (for tests):
- *   <script src="profiles.js">  -> window.QuestProfiles
+ * Works in browsers and in Node:
+ *   <script src="profiles.js"> -> window.QuestProfiles
  *   const P = require('./profiles.js');
  */
 (function (root, factory) {
@@ -39,99 +44,49 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  // level: the profile's hardcoded level, or null when the parent
-  // picks it (default/general profile only). ayan plays Medium
-  // (problems 10-50), aliya plays Easy (problems 2-20); the ranges
-  // are the engines' LEVELS.
-  /* questOperations / playOperations are the profile CEILINGS: the
-   * operations this profile may ever be offered. A grown-up's stored
-   * config (below) can only narrow within the ceiling, never widen
-   * it. Today every profile's ceiling is both operations — the mixed
-   * Quest is the default everywhere, including /ayan/ and /aliya/. */
+  var CONFIG_VERSION = 2;
   var OPERATIONS = ['addition', 'cancellation'];
+  var MODES = ['guided', 'free'];
+  var LEVEL_RANGES = {
+    easy: { lower: 2, upper: 20 },
+    medium: { lower: 10, upper: 50 },
+    big: { lower: 20, upper: 100 }
+  };
+
+  /* mentalAnswer is a ceiling, not the effective setting: Aliya's
+   * guided-only profile can never offer independent answers, while
+   * Ayan/general follow the parent configuration. strategic and
+   * objectives are likewise personalized pedagogy, not parent
+   * configuration. questOperations/playOperations remain as the
+   * (currently both-operations) ceilings for older callers. */
   var profiles = {
-    ayan: { mentalAnswer: true, strategic: true, objectives: 'cycle', theme: 'cars', level: 'medium',
+    ayan: { mentalAnswer: true, strategic: true, objectives: 'cycle', theme: 'cars',
+      defaultRange: { lower: 10, upper: 50 }, defaultIndependentAnswers: true,
       questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] },
-    aliya: { mentalAnswer: false, strategic: false, objectives: 'none', theme: 'mermaids', level: 'easy',
+    aliya: { mentalAnswer: false, strategic: false, objectives: 'none', theme: 'mermaids',
+      defaultRange: { lower: 2, upper: 20 }, defaultIndependentAnswers: false,
       questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] },
-    default: { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars', level: null,
-      questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] },
+    default: { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars',
+      defaultRange: { lower: 0, upper: 20 }, defaultIndependentAnswers: false,
+      questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] }
   };
 
   function isKnown(name) {
     return typeof name === 'string' && Object.prototype.hasOwnProperty.call(profiles, name);
   }
+  function profileName(name) { return isKnown(name) ? name : 'default'; }
+  function getProfile(name) { return profiles[profileName(name)]; }
 
-  // Pure: pathname + the stored /test/ override (if any) -> profile NAME.
-  // '/ayan/' -> 'ayan'; '/aliya/' -> 'aliya'; '/test/' -> the stored
-  // override when it names a known profile, else 'default'; anything
-  // else (production '/') -> 'default'. Nested paths count: the check
-  // is "contains", the same as the theme branch in the pages.
   function resolveProfile(pathname, storedOverride) {
     pathname = pathname || '';
     if (pathname.indexOf('/ayan/') !== -1) return 'ayan';
     if (pathname.indexOf('/aliya/') !== -1) return 'aliya';
-    if (pathname.indexOf('/test/') !== -1) return isKnown(storedOverride) ? storedOverride : 'default';
+    /* The retired /test/ stored profile override is never honoured:
+     * profile is a function of the serving environment alone. */
+    void storedOverride;
     return 'default';
   }
 
-  // The profile object for a name; unknown names fall back to default.
-  function getProfile(name) {
-    return profiles[isKnown(name) ? name : 'default'];
-  }
-
-  // localStorage key for the stored profile choice, namespaced per
-  // environment path so a choice made in one environment can never leak
-  // into another. Only /test/ reads a stored override today; the other
-  // paths still get their own key so a future stored choice stays
-  // scoped to its own environment.
-  function storageKeyFor(pathname) {
-    pathname = pathname || '';
-    if (pathname.indexOf('/ayan/') !== -1) return 'quest-profile:/ayan/';
-    if (pathname.indexOf('/aliya/') !== -1) return 'quest-profile:/aliya/';
-    if (pathname.indexOf('/test/') !== -1) return 'quest-profile:/test/';
-    return 'quest-profile:/';
-  }
-
-  // localStorage key for the stored parent level choice, namespaced
-  // per environment path exactly like storageKeyFor: a choice made on
-  // /test/ never leaks into production, and the kid routes never get
-  // a choice written (they have no picker) — but each path still gets
-  // its own key so a stored value stays scoped to its environment.
-  function levelStorageKeyFor(pathname) {
-    pathname = pathname || '';
-    if (pathname.indexOf('/ayan/') !== -1) return 'quest-level:/ayan/';
-    if (pathname.indexOf('/aliya/') !== -1) return 'quest-level:/aliya/';
-    if (pathname.indexOf('/test/') !== -1) return 'quest-level:/test/';
-    return 'quest-level:/';
-  }
-
-  function isKnownLevel(name) {
-    return name === 'easy' || name === 'medium' || name === 'big';
-  }
-
-  // The level a visit plays at, given the resolved profile NAME, the
-  // stored parent choice (may be null) and the ?level= URL param (may
-  // be null). Precedence: the profile's hardcoded level > the stored
-  // parent choice > the URL param > 'medium'. A kid profile's level
-  // can never be overridden by a stored choice or a URL — resolveLevel
-  // returns it before looking at either. Unknown profile names fall
-  // back to default (no hardcoded level).
-  function resolveLevel(profileName, storedLevel, urlLevel) {
-    var prof = getProfile(profileName);
-    if (prof.level) return prof.level;
-    if (isKnownLevel(storedLevel)) return storedLevel;
-    if (isKnownLevel(urlLevel)) return urlLevel;
-    return 'medium';
-  }
-
-  // ---- grown-up operation config -------------------------------------
-  // A parent may narrow which operations the Quest mixes and which
-  // Free Play cards show, per environment + profile. Defaults are
-  // all-on: no stored config means the full mixed Quest and both
-  // Play cards, zero extra effort. The config lives in localStorage
-  // under configStorageKeyFor(); writing it never touches the
-  // sessionStorage victory session.
   function environmentFor(pathname) {
     pathname = pathname || '';
     if (pathname.indexOf('/ayan/') !== -1) return '/ayan/';
@@ -139,77 +94,232 @@
     if (pathname.indexOf('/test/') !== -1) return '/test/';
     return '/';
   }
-
-  function configStorageKeyFor(pathname, profileName) {
-    var name = isKnown(profileName) ? profileName : 'default';
-    return 'quest-config:' + environmentFor(pathname) + ':' + name;
+  function storageKeyFor(pathname) { return 'quest-profile:' + environmentFor(pathname); }
+  function levelStorageKeyFor(pathname) { return 'quest-level:' + environmentFor(pathname); }
+  function configStorageKeyFor(pathname, name) {
+    return 'quest-config:' + environmentFor(pathname) + ':' + profileName(name);
+  }
+  function isKnownLevel(name) {
+    return name === 'easy' || name === 'medium' || name === 'big';
   }
 
-  function ceilingFor(profileName, group) {
-    var prof = getProfile(profileName);
-    var ceiling = group === 'play' ? prof.playOperations : prof.questOperations;
-    var ops = OPERATIONS.filter(function (op) {
-      return Array.isArray(ceiling) && ceiling.indexOf(op) !== -1;
-    });
-    return ops.length ? ops : OPERATIONS.slice();
+  function clone(value) { return JSON.parse(JSON.stringify(value)); }
+  function parse(raw) {
+    if (typeof raw !== 'string') return raw;
+    try { return JSON.parse(raw); } catch (e) { return null; }
   }
-
-  /* Normalize a raw stored config (object, JSON string, or junk)
-   * into a FRESH {quest:{addition,cancellation},play:{...}} object.
-   * Corrupt/missing -> all true. A group with both false -> both
-   * true (a quest with no operations is not a choice we honour).
-   * The result is intersected with the profile ceiling; if that
-   * intersection is empty the ceiling itself wins. The shared
-   * profile object is never mutated. */
-  function normalizeConfig(raw, profileName) {
-    var parsed = raw;
-    if (typeof raw === 'string') {
-      try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) parsed = {};
+  function isObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+  function clampInteger(value, fallback) {
+    var n = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(n)) n = fallback;
+    return Math.max(0, Math.min(100, Math.round(n)));
+  }
+  function normalizeFlags(raw, keys, defaults) {
     var out = {};
-    ['quest', 'play'].forEach(function (group) {
-      var ceiling = ceilingFor(profileName, group);
-      var stored = parsed[group] && typeof parsed[group] === 'object' ? parsed[group] : {};
-      var flags = {};
-      OPERATIONS.forEach(function (op) {
-        flags[op] = ceiling.indexOf(op) !== -1 && stored[op] !== false;
-      });
-      if (!OPERATIONS.some(function (op) { return flags[op]; })) {
-        OPERATIONS.forEach(function (op) { flags[op] = ceiling.indexOf(op) !== -1; });
-      }
-      out[group] = flags;
+    keys.forEach(function (key) {
+      out[key] = isObject(raw) && typeof raw[key] === 'boolean' ? raw[key] : defaults[key];
     });
+    if (!keys.some(function (key) { return out[key]; })) {
+      keys.forEach(function (key) { out[key] = defaults[key]; });
+    }
     return out;
   }
-
-  // Stored JSON (or null/junk) -> normalized config for a profile.
-  function resolveConfig(profileName, storedJson) {
-    return normalizeConfig(storedJson, profileName);
+  function normalizeRange(raw, fallback, guided) {
+    var source = isObject(raw) ? raw : {};
+    var lower = clampInteger(source.lower, fallback.lower);
+    var upper = clampInteger(source.upper, fallback.upper);
+    if (lower > upper) lower = upper;
+    if (guided && upper < 1) {
+      upper = 1;
+      if (lower > upper) lower = upper;
+    }
+    return { lower: lower, upper: upper };
   }
 
-  function enabledOperations(config, group) {
-    var flags = config && config[group] ? config[group] : {};
+  function defaultConfig(name) {
+    var prof = getProfile(name);
+    return {
+      version: CONFIG_VERSION,
+      operations: { addition: true, cancellation: true },
+      modes: { guided: true, free: true },
+      independentAnswers: !!prof.defaultIndependentAnswers,
+      range: clone(prof.defaultRange)
+    };
+  }
+
+  function legacyRow(raw, group) {
+    var source = isObject(raw) && isObject(raw[group]) ? raw[group] : {};
+    var row = {
+      addition: source.addition !== false,
+      cancellation: source.cancellation !== false
+    };
+    if (!row.addition && !row.cancellation) {
+      row.addition = true;
+      row.cancellation = true;
+    }
+    return row;
+  }
+  function sameRow(a, b) {
+    return a.addition === b.addition && a.cancellation === b.cancellation;
+  }
+
+  /* Normalize v2, migrate the legacy shape, or return the profile
+   * default. legacy may be { level: 'easy'|'medium'|'big' } — the
+   * stored level for this environment, read by loadConfig(). A
+   * kid profile's own default range wins over any legacy level key
+   * in its environment (there was never a picker there). */
+  function normalizeConfig(raw, name, legacy) {
+    var prof = getProfile(name);
+    var defaults = defaultConfig(name);
+    var parsed = parse(raw);
+    var legacyLevel = legacy && isKnownLevel(legacy.level) ? legacy.level : null;
+    if (profileName(name) === 'default' && legacyLevel) {
+      defaults.range = clone(LEVEL_RANGES[legacyLevel]);
+      /* An existing general setup had independent answering through
+       * the old default profile; only a brand-new general setup gets
+       * the new off default. A legacy operation config below also
+       * proves an existing setup. */
+      defaults.independentAnswers = true;
+    }
+
+    if (!isObject(parsed)) return defaults;
+
+    if (parsed.version === CONFIG_VERSION) {
+      var modes = normalizeFlags(parsed.modes, MODES, defaults.modes);
+      var out = {
+        version: CONFIG_VERSION,
+        operations: normalizeFlags(parsed.operations, OPERATIONS, defaults.operations),
+        modes: modes,
+        independentAnswers: prof.mentalAnswer &&
+          (typeof parsed.independentAnswers === 'boolean'
+            ? parsed.independentAnswers : defaults.independentAnswers),
+        range: normalizeRange(parsed.range, defaults.range, modes.guided)
+      };
+      if (isObject(parsed.needsResolution) &&
+          isObject(parsed.needsResolution.quest) &&
+          isObject(parsed.needsResolution.play)) {
+        out.needsResolution = {
+          quest: legacyRow(parsed.needsResolution, 'quest'),
+          play: legacyRow(parsed.needsResolution, 'play')
+        };
+      }
+      return out;
+    }
+
+    /* Legacy per-mode operation config (no version). Its presence
+     * means this is an existing setup, so general independent
+     * answering stays as the old default profile offered it. */
+    if (isObject(parsed.quest) || isObject(parsed.play)) {
+      var quest = legacyRow(parsed, 'quest');
+      var play = legacyRow(parsed, 'play');
+      var migrated = clone(defaults);
+      migrated.independentAnswers = !!prof.mentalAnswer &&
+        (profileName(name) === 'ayan' || profileName(name) === 'default');
+      migrated.operations = {
+        addition: quest.addition || play.addition,
+        cancellation: quest.cancellation || play.cancellation
+      };
+      migrated.modes = { guided: true, free: true };
+      migrated.range = normalizeRange(migrated.range, defaults.range, true);
+      if (!sameRow(quest, play)) {
+        migrated.needsResolution = { quest: quest, play: play };
+      }
+      return migrated;
+    }
+
+    return defaults;
+  }
+
+  function resolveConfig(name, storedJson, legacy) {
+    return normalizeConfig(storedJson, name, legacy);
+  }
+
+  function enabledOperations(config) {
+    var flags = config && config.operations ? config.operations : {};
     var ops = OPERATIONS.filter(function (op) { return flags[op] !== false; });
     return ops.length ? ops : OPERATIONS.slice();
   }
-  function enabledQuestOperations(config) { return enabledOperations(config, 'quest'); }
-  function enabledPlayOperations(config) { return enabledOperations(config, 'play'); }
+  function enabledModes(config) {
+    var flags = config && config.modes ? config.modes : {};
+    var modes = MODES.filter(function (mode) { return flags[mode] !== false; });
+    return modes.length ? modes : MODES.slice();
+  }
+  function enabledQuestOperations(config) {
+    return config && config.modes && config.modes.guided === false
+      ? [] : enabledOperations(config);
+  }
+  function enabledPlayOperations(config) {
+    return config && config.modes && config.modes.free === false
+      ? [] : enabledOperations(config);
+  }
+  function isEnabled(config, operation, mode) {
+    if (!config || config.needsResolution) return false;
+    if (OPERATIONS.indexOf(operation) === -1 || MODES.indexOf(mode) === -1) return false;
+    return enabledOperations(config).indexOf(operation) !== -1 &&
+      enabledModes(config).indexOf(mode) !== -1;
+  }
+  function effectiveIndependentAnswers(config, name) {
+    return !!(config && !config.needsResolution && config.modes &&
+      config.modes.guided !== false && config.independentAnswers &&
+      getProfile(name).mentalAnswer);
+  }
 
+  function storageOrNull(storage) {
+    if (storage) return storage;
+    try { return (typeof localStorage !== 'undefined' && localStorage) || null; } catch (e) { return null; }
+  }
+  /* The one read path for every entry point. The profile comes from
+   * the serving path alone (the retired /test/ stored override is
+   * never honoured), and both the config and the legacy level are
+   * read under this environment's keys only. */
+  function loadConfig(pathname, storage) {
+    var store = storageOrNull(storage);
+    var name = resolveProfile(pathname, null);
+    var stored = null;
+    var level = null;
+    try { stored = store && store.getItem(configStorageKeyFor(pathname, name)); } catch (e) {}
+    try { level = store && store.getItem(levelStorageKeyFor(pathname)); } catch (e) {}
+    return {
+      profileName: name,
+      profile: getProfile(name),
+      config: normalizeConfig(stored, name, { level: level }),
+      configKey: configStorageKeyFor(pathname, name)
+    };
+  }
+  function saveConfig(pathname, name, config, storage) {
+    var store = storageOrNull(storage);
+    var normalized = normalizeConfig(config, name);
+    try {
+      if (store) store.setItem(configStorageKeyFor(pathname, name), JSON.stringify(normalized));
+    } catch (e) {}
+    return normalized;
+  }
 
   return {
-    profiles: profiles,
+    CONFIG_VERSION: CONFIG_VERSION,
     OPERATIONS: OPERATIONS.slice(),
+    MODES: MODES.slice(),
+    LEVEL_RANGES: clone(LEVEL_RANGES),
+    profiles: profiles,
     resolveProfile: resolveProfile,
     getProfile: getProfile,
+    environmentFor: environmentFor,
     storageKeyFor: storageKeyFor,
     levelStorageKeyFor: levelStorageKeyFor,
-    isKnownLevel: isKnownLevel,
-    resolveLevel: resolveLevel,
     configStorageKeyFor: configStorageKeyFor,
+    isKnownLevel: isKnownLevel,
+    defaultConfig: defaultConfig,
     normalizeConfig: normalizeConfig,
     resolveConfig: resolveConfig,
+    enabledOperations: enabledOperations,
+    enabledModes: enabledModes,
     enabledQuestOperations: enabledQuestOperations,
     enabledPlayOperations: enabledPlayOperations,
+    isEnabled: isEnabled,
+    effectiveIndependentAnswers: effectiveIndependentAnswers,
+    loadConfig: loadConfig,
+    saveConfig: saveConfig
   };
 });

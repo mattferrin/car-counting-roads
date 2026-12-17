@@ -11,13 +11,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
+const { seedQuest } = require('./quest-test-harness.cjs');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
 /* ---------- Addition Quest harness (from place-value-highlight.test.cjs) ---------- */
 function aqBoot(a, b, theme, reduced = true) {
-  const q = `?a=${a}&b=${b}` + (theme ? `&theme=${theme}` : '');
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'addition-quest.html'), 'utf8'),
-    { url: `https://example.org/${q}`, runScripts: 'outside-only' });
+    { url: `https://example.org/test/addition-quest.html?theme=${theme || 'cars'}`, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
   Object.defineProperty(w.document, 'readyState', { value: 'complete' });
   Object.defineProperty(w, 'innerWidth', { value: 390, configurable: true });
@@ -35,8 +35,11 @@ function aqBoot(a, b, theme, reduced = true) {
   for (const id of ['left-grid', 'right-grid']) {
     Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
-  for (const name of ['addition-engine.js', 'addition-layout.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'addition-quest.js']) {
-    w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+  seedQuest(w, { path: '/test/', quest: 'addition', range: { lower: 0, upper: 100 },
+    independentAnswers: true, active: { operation: 'addition', a, b, mode: null } });
+  for (const script of w.document.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename)) w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // optional annotation/treasure layers omitted, as before
   }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
@@ -73,9 +76,9 @@ async function aqDrainMove(t, k) {
 }
 
 /* ---------- Cancellation Quest harness (from place-value-highlight.test.cjs) ---------- */
-function cqBoot(query, reduced) {
+function cqBoot(a, b, theme, reduced) {
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'cancellation-quest.html'), 'utf8'),
-    { url: `https://example.org/?${query}`, runScripts: 'outside-only' });
+    { url: `https://example.org/test/cancellation-quest.html?theme=${theme || 'cars'}`, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
   Object.defineProperty(w.document, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: !!reduced });
@@ -89,8 +92,12 @@ function cqBoot(query, reduced) {
   w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'cancellation-board.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'cancellation-quest.js'])
-    w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+  seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
+    independentAnswers: true, active: { operation: 'cancellation', a, b, mode: null } });
+  for (const script of w.document.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
+  }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 function cqResolveAnims(t, pred) {
@@ -162,7 +169,7 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
   //    the explanation clause stays caption-only; only the forward
   //    instruction ("what to do next") is spoken.
   {
-    const t = cqBoot('a=42&b=5'), d = t.w.document;
+    const t = cqBoot(42, 5), d = t.w.document;
     await cqSettle(t);
     await cqCollect(t); // 42 -> 41
     const heard = await cqCollect(t); // 41 -> 40, regroup landing

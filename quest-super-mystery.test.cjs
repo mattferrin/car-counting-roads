@@ -1,12 +1,21 @@
 /* Super Mystery — DOM integration tests for both quests.
- * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node quest-super-mystery.test.cjs
+ * Run:  NODE_PATH=/tmp/jsdom-deps/node_modules node quest-super-mystery.test.cjs
+ * Parent configuration is seeded as a v2 config (guided + free,
+ * independent answers on, single-operation pinning, a range covering
+ * the problem — the migrated Easy/Medium/Big band where one covers
+ * it); each specific problem is an already-committed active exercise
+ * with mode null, so the first-visit mode picker shows exactly as it
+ * does on a real first visit, and URLs carry only the theme. The
+ * strategic-moves modules are omitted, so play is guided one engine
+ * move at a time, as this suite drives it. Power cadence is seeded
+ * far away (dueIn) so no Power obligation interrupts a scenario.
  * Covers, in both games and both themes: the celebration banner offers
  * a distinct Super Mystery button next to the unchanged New Mystery
  * button; starting one hides every countable thing (objects, panel
  * numbers, tens/ones captions, next-move chip, landmark strips /
  * choice row) while
- * keeping the layout, opens the keypad by itself at the SAME
- * difficulty, and never leaks the answer; a locked treasure chest
+ * keeping the layout, opens the keypad by itself in the SAME
+ * configured range, and never leaks the answer; a locked treasure chest
  * waits in the peek banner while the child thinks; a correct guess
  * without peeking opens the big chest on screen — lid swings, gold
  * light, treasure bursts OUT of the chest — with its own sound, and
@@ -17,8 +26,10 @@
  * continues as an ordinary quest with every normal prediction reward
  * still available and no chest at all; an ordinary (non-super)
  * correct guess never opens the chest; theme switching while
- * hidden keeps the objects hidden; zero-move problems offer no
- * Super Mystery; and the Play games are untouched. v27 adds the
+ * hidden keeps the objects hidden; a zero-move problem offers no
+ * picker (it solved itself), though the settled banner still offers
+ * Super Mystery for the NEXT problem; and the Play games are
+ * untouched. v27 adds the
  * first-visit mode picker (See them / Treasure Chest, before the
  * problem is playable), a picked mode that sticks across New Mystery
  * with the banner offering the OTHER mode as the switch, and a staged
@@ -36,13 +47,23 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const { seedQuest, seedParentConfig } = require('./quest-test-harness.cjs');
 const tick = () => new Promise(setImmediate);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function boot(game, theme, a, b) {
+// The migrated level bands; a problem no band covers (a zero operand)
+// gets a plain range that covers it.
+function rangeFor(a, b) {
+  for (const range of [{ lower: 2, upper: 20 }, { lower: 10, upper: 50 }, { lower: 20, upper: 100 }]) {
+    if (a >= range.lower && a <= range.upper && b >= range.lower && b <= range.upper) return range;
+  }
+  return { lower: 0, upper: Math.max(a, b) };
+}
+
+function boot(game, theme, a, b, range) {
   const dom = new JSDOM(read(game + '-quest.html'), {
-    url: `https://example.test/${game}-quest.html?theme=${theme}&a=${a}&b=${b}`,
-    runScripts: 'outside-only'
+    url: `https://example.test/test/${game}-quest.html?theme=${theme}`,
+    runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document, pending = [];
   Object.defineProperty(d, 'readyState', { value: 'complete' });
@@ -56,10 +77,25 @@ function boot(game, theme, a, b) {
     getVoices: () => [], cancel() { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); }
   };
-  for (const f of ['little-treasures.js', game + '-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', game + '-quest.js']) w.eval(read(f));
+  w.__questProfile = 'default'; // the first-paint inline script's job
+  seedQuest(w, {
+    path: '/test/', quest: game, range: range || rangeFor(a, b),
+    independentAnswers: true,
+    active: { operation: game, a, b, mode: null }
+  });
+  for (const f of ['little-treasures.js', 'profiles.js', 'quest-range.js',
+    'addition-engine.js', 'cancellation-engine.js', game + '-layout.js',
+    ...(game === 'cancellation' ? ['cancellation-board.js'] : []),
+    'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
+    'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js',
+    'quest-celebration.js', game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, close: () => w.close() };
 }
 
+// Pump speech and real time until the game rests at ready/complete.
+// A complete phase is only resting once the win presentation has
+// been acknowledged and the banner buttons re-enable — until then
+// New/Super Mystery are disabled and a click would do nothing.
 async function drive(t, maxMs, want) {
   const start = Date.now(), limit = maxMs || 30000;
   while (Date.now() - start < limit) {
@@ -68,8 +104,10 @@ async function drive(t, maxMs, want) {
     if (u) u.onend();
     await tick();
     const phase = t.d.body.dataset.phase;
-    if (want) { if (phase === want && !t.pending.length) return phase; }
-    else if ((phase === 'ready' || phase === 'complete') && !t.pending.length) return phase;
+    const resting = phase === 'ready' ||
+      (phase === 'complete' && !t.d.querySelector('#new-mystery').disabled);
+    if (want) { if (phase === want && resting && !t.pending.length) return phase; }
+    else if (resting && !t.pending.length) return phase;
   }
   throw Error('Quest failed to settle: ' + t.d.body.dataset.phase);
 }
@@ -150,7 +188,7 @@ async function startSuper(t, game) {
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     const { p, answer } = await startSuper(t, 'addition');
-    assert(p.a >= 10 && p.a <= 50 && p.b >= 10 && p.b <= 50, `super uses the same medium difficulty (the default level, got ${p.a}+${p.b})`);
+    assert(p.a >= 10 && p.a <= 50 && p.b >= 10 && p.b <= 50, `super draws from the same configured range (10–50, got ${p.a}+${p.b})`);
     assert(d.body.classList.contains('super-hidden'), 'body carries super-hidden');
     assert.equal(vis(t, '#left-grid .obj'), 'hidden', 'cars are hidden');
     assert.equal(vis(t, '#left-num'), 'hidden', 'panel numbers are hidden');
@@ -214,7 +252,7 @@ async function startSuper(t, game) {
     assert(!d.querySelector('#new-mystery').hidden, 'New Mystery is offered again too');
     const nm2 = d.querySelector('#normal-mystery');
     assert(!nm2.hidden && !nm2.disabled, 'the Normal switch is offered after a super solve');
-    assert(nm2.textContent.includes('cars'), 'the Normal switch names what you will see');
+    assert(nm2.textContent.includes('See them'), 'the Normal switch names what you will see');
     checks++;
     t.close();
   }
@@ -335,25 +373,33 @@ async function startSuper(t, game) {
     t.close();
   }
 
-  // --- Zero-move problems offer no Super Mystery ---
+  // --- Zero-move problems: no picker, Super offered for the next one ---
   // The picker starts VISIBLE in the static HTML (v28 first paint), so
   // the hidden assertion below proves init hides it when the problem
   // solved itself — it used to pass trivially, when it started hidden.
+  // The banner buttons are for the NEXT problem, so once the win
+  // presentation settles the pattern choices replan and Super Mystery
+  // (the chest choice) is offered again — there was nothing to hide
+  // in the solved problem, but the next one can still be super. The
+  // ranges keep both pattern categories attainable so the fork plans.
   {
-    const t = boot('addition', 'cars', 47, 0), d = t.d;
+    const t = boot('addition', 'cars', 47, 0, { lower: 0, upper: 50 }), d = t.d;
     await drive(t);
     assert.equal(t.d.body.dataset.phase, 'complete', '47+0 solves itself');
     assert.equal(d.querySelector('#mode-picker').hidden, true, 'no mode picker when the problem solved itself');
-    assert.equal(d.querySelector('#super-mystery').hidden, true, 'no Super Mystery when there was nothing to hide');
     assert(!d.querySelector('#new-mystery').hidden, 'New Mystery is still offered');
+    assert(!d.querySelector('#super-mystery').hidden && !d.querySelector('#super-mystery').disabled,
+      'Super Mystery is offered for the next problem after a zero-move solve');
     checks++;
     t.close();
   }
   {
-    const t = boot('cancellation', 'cars', 7, 0), d = t.d;
+    const t = boot('cancellation', 'cars', 7, 0, { lower: 0, upper: 20 }), d = t.d;
     await drive(t);
     assert.equal(t.d.body.dataset.phase, 'complete', '7-0 solves itself');
-    assert.equal(d.querySelector('#super-mystery').hidden, true, 'no Super Mystery for a zero-move subtraction');
+    assert.equal(d.querySelector('#mode-picker').hidden, true, 'no mode picker when the subtraction solved itself');
+    assert(!d.querySelector('#super-mystery').hidden && !d.querySelector('#super-mystery').disabled,
+      'Super Mystery is offered for the next problem after a zero-move subtraction');
     checks++;
     t.close();
   }
@@ -460,16 +506,25 @@ async function startSuper(t, game) {
   // Only the inline first-paint script runs here (jsdom never loads
   // the external scripts without resources:'usable'), so this is the
   // page exactly as it first paints: picker visible, theme applied,
-  // and no countable objects in the DOM yet.
+  // and no countable objects in the DOM yet. The parent config is
+  // seeded in beforeParse, as a real visit would already have it in
+  // localStorage: with independent answers on the picker paints;
+  // with them off (the new general default) it must never flash.
   for (const game of ['addition', 'cancellation']) {
     const key = game === 'addition' ? 'aq-theme' : 'cq-theme';
-    const firstPaint = (url, storedTheme) => new JSDOM(read(game + '-quest.html'), {
+    const firstPaint = (url, storedTheme, independentAnswers = true) => new JSDOM(read(game + '-quest.html'), {
       url,
       runScripts: 'dangerously',
-      beforeParse(window) { if (storedTheme) window.localStorage.setItem(key, storedTheme); },
+      beforeParse(window) {
+        if (storedTheme) window.localStorage.setItem(key, storedTheme);
+        seedParentConfig(window, {
+          path: '/test/', quest: game, range: { lower: 10, upper: 50 },
+          independentAnswers
+        });
+      },
     });
     {
-      const dom = firstPaint(`https://example.test/${game}-quest.html?theme=mermaids&a=47&b=26`);
+      const dom = firstPaint(`https://example.test/test/${game}-quest.html?theme=mermaids`);
       const d = dom.window.document;
       assert.equal(d.querySelector('#mode-picker').hidden, false, game + ': picker visible before quest scripts load');
       assert.equal(d.body.dataset.theme, 'mermaids', game + ': first-paint theme follows ?theme=');
@@ -479,7 +534,7 @@ async function startSuper(t, game) {
       checks++;
     }
     {
-      const dom = firstPaint(`https://example.test/${game}-quest.html?a=47&b=26`, 'mermaids');
+      const dom = firstPaint(`https://example.test/test/${game}-quest.html`, 'mermaids');
       const d = dom.window.document;
       assert.equal(d.body.dataset.theme, 'mermaids', game + ': first-paint theme follows the stored theme');
       assert(d.querySelector('#mode-normal-name').textContent.includes('See the mermaids'), game + ': stored-theme picker names the mermaids');
@@ -487,10 +542,18 @@ async function startSuper(t, game) {
       checks++;
     }
     {
-      const dom = firstPaint(`https://example.test/${game}-quest.html?theme=bogus&a=47&b=26`, 'bogus');
+      const dom = firstPaint(`https://example.test/test/${game}-quest.html?theme=bogus`, 'bogus');
       const d = dom.window.document;
       assert.equal(d.body.dataset.theme, 'cars', game + ': unknown theme falls back to cars on first paint');
       assert(d.querySelector('#mode-normal-name').textContent.includes('See the cars'), game + ': fallback picker names the cars');
+      dom.window.close();
+      checks++;
+    }
+    {
+      const dom = firstPaint(`https://example.test/test/${game}-quest.html?theme=mermaids`, null, false);
+      const d = dom.window.document;
+      assert.equal(d.querySelector('#mode-picker').hidden, true, game + ': independent answers off hides the picker before first paint');
+      assert.equal(d.querySelector('#guess-invite').hidden, true, game + ': independent answers off hides the guess invite before first paint');
       dom.window.close();
       checks++;
     }

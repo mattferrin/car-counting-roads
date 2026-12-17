@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),E=require('./cancellation-garage-engine.js');
 let moves=0,layouts=0;
-for(const max of [20,50,100])for(let blue=0;blue<=max;blue++)for(let gold=0;gold<=max;gold++){
+for(const max of [0,1,9,20,37,50,100])for(let blue=0;blue<=max;blue++)for(let gold=0;gold<=max;gold++){
   const s={blue,gold,max},original=JSON.stringify(s),g=E.geometry(s),matched=Math.min(blue,gold);
   assert.ok(g.blueHeight>=230&&g.goldHeight>=230,'minimum height reserves clear road spacing');
   for(const kind of ['entry','exit','up','down'])for(const n of [1,10]){
@@ -27,10 +27,11 @@ for(const max of [20,50,100])for(let blue=0;blue<=max;blue++)for(let gold=0;gold
     }
   }
 }
-for(const bad of [null,'',0,-1,21,999,'20.5','20x','Infinity'])assert.equal(E.capacity(bad),20);
+for(const good of [0,1,9,20,37,50,99,100])assert.equal(E.capacity(good),good);
+for(const bad of [null,'',-1,101,999,'20.5','20','Infinity',1.5,NaN])assert.equal(E.capacity(bad),20);
 for(const bad of [0,5,NaN,-1,Infinity,1.5])assert.equal(E.canMove({blue:10,gold:10,max:20},'entry',bad),false);
 // Every subtraction example must be reachable through the actual one-unit roads.
-for(const max of [20,50,100])for(let a=0;a<=max;a++)for(let b=0;b<=max;b++){
+for(const max of [0,1,9,20,37,50,100])for(let a=0;a<=max;a++)for(let b=0;b<=max;b++){
  let s={blue:0,gold:0,max};
  for(let i=0;i<b;i++){s=E.move(s,'entry',1);s=E.move(s,'down',1);}
  for(let i=0;i<a;i++)s=E.move(s,'entry',1);

@@ -12,6 +12,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const PV = require('./pattern-victories.js');
+const { seedQuest } = require('./quest-test-harness.cjs');
+
+/* Migrated legacy level ranges; parent configuration now carries
+ * the range itself, and URLs carry only the theme. */
+const RANGES = { easy: { lower: 2, upper: 20 },
+  medium: { lower: 10, upper: 50 }, big: { lower: 20, upper: 100 } };
 
 const SESSION_KEY = 'counting-worlds:quest-profile:/test/:default';
 const ALIYA_SESSION_KEY = 'counting-worlds:quest-profile:/aliya/:aliya';
@@ -30,7 +36,8 @@ function snapshotStorage(w) {
 
 function boot(quest, options = {}) {
   const path = options.path || '/test/';
-  const query = options.query || '?theme=cars&powerReward=0';
+  const theme = options.theme || (path.includes('/aliya/') ? 'mermaids' : 'cars');
+  const query = '?theme=' + theme;
   const vc = new VirtualConsole();
   vc.on('jsdomError', () => {}); // jsdom cannot navigate; __questForward records it
   const dom = new JSDOM(fs.readFileSync(quest + '-quest.html', 'utf8'), {
@@ -50,19 +57,30 @@ function boot(quest, options = {}) {
   w.__questProfile = path.includes('/aliya/') ? 'aliya'
     : path.includes('/ayan/') ? 'ayan' : 'default';
   if (options.storage) {
+    /* Arrival/reload: the snapshot already carries the v2 parent
+     * config and the committed journey; never reseed over it. */
     for (const [k, v] of Object.entries(options.storage.session || {})) {
       w.sessionStorage.setItem(k, v);
     }
     for (const [k, v] of Object.entries(options.storage.local || {})) {
       w.localStorage.setItem(k, v);
     }
-  }
-  if (options.session) {
-    w.sessionStorage.setItem(options.sessionKey || SESSION_KEY,
-      JSON.stringify(options.session));
-  }
-  if (options.local) {
-    for (const [k, v] of Object.entries(options.local)) w.localStorage.setItem(k, v);
+  } else {
+    /* Both operations enabled (the mixed journey is the point of
+     * this suite) unless a case pins one via options.operations;
+     * guided+free, independent answers on (Aliya's ceiling keeps
+     * them off), a range covering the seeded problem, and Power
+     * cadence parked via dueIn unless a session/obligation says
+     * otherwise. A specific problem is a committed active
+     * exercise; mode null shows the picker. */
+    seedQuest(w, { path,
+      operations: options.operations || { addition: true, cancellation: true },
+      range: options.range ||
+        (path.includes('/aliya/') ? RANGES.easy : RANGES.medium),
+      independentAnswers: options.independentAnswers !== false,
+      session: options.session || baseSession(),
+      sessionKey: options.sessionKey,
+      active: options.active });
   }
   for (const script of d.querySelectorAll('script[src]')) {
     const filename = new URL(script.src).pathname.split('/').pop();
@@ -155,26 +173,46 @@ function baseSession(overrides = {}) {
   }
   checks++;
 
-  // planCategoryProblem cross-operation truthfulness, both engines.
+  // Range-aware category planning, cross-operation truthfulness:
+  // every migrated range (Easy included) can offer both genuine
+  // categories when star+regroup are attainable in it; chest is
+  // an ordinary-distribution Super problem, never a genuine
+  // category; gentle (Aliya) offers none.
   {
-    const game = boot('addition', { query: '?theme=cars&powerReward=0&a=47&b=26' });
+    const game = boot('addition', {
+      active: { operation: 'addition', a: 47, b: 26, mode: null } });
     try {
       const POT = game.w.PowerOfTen;
-      const engines = { addition: game.w.AdditionEngine,
-        cancellation: game.w.CancellationEngine };
+      const QR = game.w.QuestRange;
       for (const op of ['addition', 'cancellation']) {
-        for (const level of ['medium', 'big']) {
+        for (const [name, range] of Object.entries(RANGES)) {
+          assert.deepEqual([...POT.patternCategories(op, range, false)],
+            ['star', 'regroup'], `${op} ${name} range offers both categories`);
+          assert.deepEqual([...QR.patternCategories(op, range)],
+            ['star', 'regroup'], `${op} ${name} QuestRange agrees`);
+          assert(!POT.patternCategories(op, range, false).includes('chest'),
+            'chest is never a genuine category');
+          assert.deepEqual([...POT.patternCategories(op, range, true)], [],
+            `${op} ${name} gentle offers no pattern categories`);
           for (const stamp of ['star', 'regroup', 'chest']) {
-            const p = POT.planCategoryProblem(op, engines[op], level, stamp, () => 0.37, null);
-            assert(p, `${op} ${level} ${stamp} planned`);
-            if (op === 'cancellation') assert(p.a >= p.b && p.b >= 1, 'subtraction bounds');
-            else assert(p.a >= 1 && p.b >= 1, 'addition bounds');
+            const p = POT.planCategoryProblem(op, range, stamp,
+              { rand: () => 0.37 });
+            assert(p, `${op} ${name} ${stamp} planned`);
+            assert(p.a >= range.lower && p.a <= range.upper &&
+              p.b >= range.lower && p.b <= range.upper,
+              `${op} ${name} ${stamp} operands inside the range`);
+            if (op === 'cancellation') assert(p.a >= p.b, 'subtraction bounds');
             if (stamp !== 'chest') {
               assert.equal(POT.stampFor(op, p.a, p.b, 'ordinary'), stamp,
-                `${op} ${level} planned ${stamp} really earns ${stamp}`);
+                `${op} ${name} planned ${stamp} really earns ${stamp}`);
             }
           }
         }
+        // A range where only one genuine category is attainable
+        // suspends invitations; chest cannot rescue it.
+        const narrow = { lower: 2, upper: 3 };
+        assert.deepEqual([...POT.patternCategories(op, narrow, false)], [],
+          `${op} narrow range suspends pattern categories`);
       }
     } finally { game.close(); }
     checks++;
@@ -183,7 +221,8 @@ function baseSession(overrides = {}) {
   // Cross-operation banner choice: exact resume on the other page,
   // sign badge + aria, double-tap and reload never duplicate.
   {
-    const game = boot('addition', { query: '?theme=cars&powerReward=0&a=47&b=26' });
+    const game = boot('addition', {
+      active: { operation: 'addition', a: 47, b: 26, mode: null } });
     let storage, activeId, planned;
     try {
       const picker = game.d.querySelector('#mode-picker');
@@ -329,11 +368,12 @@ function baseSession(overrides = {}) {
     checks++;
   }
 
-  // Gentle/Easy alternation (Aliya): no pattern choices, the plain
-  // New Mystery alternates operations across pages, theme preserved.
+  // Gentle alternation (Aliya, migrated Easy range 2-20): no
+  // pattern choices, the plain New Mystery alternates operations
+  // across pages, theme preserved.
   {
     const game = boot('addition', { path: '/aliya/',
-      query: '?theme=mermaids&powerReward=0&a=5&b=3' });
+      active: { operation: 'addition', a: 5, b: 3, mode: 'normal' } });
     let storage;
     try {
       await solveByMoves(game);
@@ -346,8 +386,7 @@ function baseSession(overrides = {}) {
         'cancellation', 'gentle foreign ordinary committed before forwarding');
       storage = game.snapshot();
     } finally { game.close(); }
-    const arrived = boot('cancellation', { path: '/aliya/',
-      query: '?theme=mermaids&powerReward=0', storage });
+    const arrived = boot('cancellation', { path: '/aliya/', storage });
     try {
       assert.equal(arrived.w.__questForward, undefined, 'gentle arrival stays');
       const cue = arrived.d.querySelector('.operation-cue');
@@ -366,7 +405,8 @@ function baseSession(overrides = {}) {
   // Super Mystery hidden across the forward: chest choice in the
   // other operation arrives hidden and earns the chest.
   {
-    const game = boot('addition', { query: '?theme=cars&powerReward=0&a=47&b=26' });
+    const game = boot('addition', {
+      active: { operation: 'addition', a: 47, b: 26, mode: null } });
     let storage;
     try {
       const picker = game.d.querySelector('#mode-picker');
@@ -400,18 +440,16 @@ function baseSession(overrides = {}) {
       lastCompleted: { id: 'seed:1', operation: 'addition', a: 47, b: 26, stamp: 'star' },
       journey: { sessionId: 'seed', nextId: 10,
         active: { id: 'seed:9', kind: 'ordinary', operation: 'cancellation',
-          a: 84, b: 27, level: 'medium', choice: null, mode: 'normal', assisted: false },
+          a: 44, b: 27, range: RANGES.medium, choice: null, mode: 'normal', assisted: false },
         obligation: null, reservation: null, presentation: null,
         reservationOperation: null } });
-    const local = { 'quest-config:/test/:default': JSON.stringify(
-      { quest: { addition: true, cancellation: false },
-        play: { addition: true, cancellation: true } }) };
-    const game = boot('cancellation', { session, local });
+    const game = boot('cancellation', { session,
+      operations: { addition: true, cancellation: false } });
     let storage;
     try {
       assert.equal(game.w.__questForward, undefined,
         'outstanding subtraction honoured despite config disabling it');
-      assert.deepEqual(operands(game), [84, 27], 'outstanding problem resumed');
+      assert.deepEqual(operands(game), [44, 27], 'outstanding problem resumed');
       await solveByGuess(game);
       const star = choiceButton(game, 'star');
       assert.equal(star.dataset.operation, 'addition',
@@ -443,7 +481,7 @@ function baseSession(overrides = {}) {
     const session = baseSession({ wins: 1,
       journey: { sessionId: 'seed', nextId: 10,
         active: { id: 'seed:9', kind: 'ordinary', operation: 'cancellation',
-          a: 84, b: 27, level: 'medium', choice: null, mode: 'normal', assisted: false },
+          a: 44, b: 27, range: RANGES.medium, choice: null, mode: 'normal', assisted: false },
         obligation: null, reservation: null, presentation: null,
         reservationOperation: null } });
     const game = boot('addition', { session });
@@ -457,9 +495,7 @@ function baseSession(overrides = {}) {
     } finally { game.close(); }
 
     const disabled = boot('cancellation', {
-      local: { 'quest-config:/test/:default': JSON.stringify(
-        { quest: { addition: true, cancellation: false },
-          play: { addition: true, cancellation: true } }) } });
+      operations: { addition: true, cancellation: false } });
     try {
       assert.equal(disabled.w.__questForward, 'addition-quest.html?theme=cars',
         'disabled page operation with nothing outstanding forwards at boot');

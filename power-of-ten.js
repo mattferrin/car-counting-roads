@@ -22,11 +22,7 @@
       remainder: operand - distance, answer: add ? base + operand : base - operand };
   }
 
-  // The test URL controls only the reward draw. A qualifying win is still required.
-  var testParams = /\/test\//.test(root.location.pathname)
-    ? new URLSearchParams(root.location.search) : null;
-  var testReward = testParams && testParams.get('powerReward');
-  var testVictories = testParams && testParams.get('victories');
+  /* URLs never override parent configuration or rewards. */
 
   function hasRegrouping(operation, a, b) {
     while (a || b) {
@@ -37,37 +33,15 @@
     return false;
   }
 
-  /* Ordinary play: Easy stays gentle (no regrouping anywhere), but
-   * Medium and Big mix regrouping into everyday problems — about
-   * two in five — so crossing a ten is practised in normal play and
-   * not only inside the earned Power of Ten adventure. The regrouping
-   * draws target the ones place (addition: mostly past ten, sometimes
-   * exactly ten with no leftover; subtraction: borrowing), at any
-   * tens digit, so 36 + 7 and 43 − 7 occur, not just 7 + 5. The
-   * other draws keep the old no-regrouping constraint at every
-   * place, so the mix is deliberate rather than whatever the level
-   * ranges happen to produce. */
-  var REGROUPING_SHARE = 0.4;
-  function ordinaryProblem(operation, engine, level, rand) {
-    var r = rand || Math.random;
-    if ((level === 'medium' || level === 'big') && r() < REGROUPING_SHARE) {
-      var objective = operation === 'addition'
-        ? (r() < 0.25 ? 'make-ten' : 'regroup')
-        : 'cross-ten';
-      for (var draw = 0; draw < 10; draw++) {
-        var targeted = engine.randomProblem(level, r, objective);
-        if (hasOnesRegrouping(operation, targeted.a, targeted.b)) return targeted;
-      }
-      // A targeted draw that never lands falls through to the
-      // no-regrouping draw below rather than looping forever.
-    }
-    for (var attempt = 0; attempt < 40; attempt++) {
-      var problem = engine.randomProblem(level, r);
-      if (!hasRegrouping(operation, problem.a, problem.b)) return problem;
-    }
-    // Keep the constraint even on a run of rejected draws.
-    var minimum = (engine.LEVELS[level] || engine.LEVELS.easy).minA;
-    return { a: minimum, b: minimum };
+  /* Ordinary play delegates to quest-range.js: exact enumeration
+   * of the configured inclusive range, positive operands,
+   * subtraction first >= second, preferred regrouping mix
+   * renormalized over attainable categories, and a legal fallback
+   * when no preferred category exists. No fixed bands, no
+   * rejection sampling, no fabricated problems. */
+  function ordinaryProblem(operation, range, options) {
+    if (!root.QuestRange) return null;
+    return root.QuestRange.ordinaryProblem(operation, range, options || {});
   }
 
   /* Power numbers run slightly easier than ordinary regrouping:
@@ -166,66 +140,23 @@
     return 'star';
   }
 
-  /* Pattern Victories choice planning. Normal vs Super alone is
-   * not a truthful stamp choice: an ordinary draw is randomly
-   * star/regroup, and a peeked Super falls back to an ordinary
-   * stamp. So the banner offers explicitly planned normal problem
-   * categories instead — a plain problem that earns the star stamp
-   * and a crossing-a-ten problem that earns the regroup (10)
-   * stamp — each pre-drawn here, previewed by its stamp on the
-   * button, and used exactly as drawn when chosen (no redraw
-   * after promising a stamp). Draws come from ordinaryProblem
-   * itself, so level ranges, the no-regrouping constraint on plain
-   * problems, and the targeted regrouping mix are exactly the
-   * existing pedagogy, conditioned on the category the child
-   * picked. A deterministic scan of the level band guarantees a
-   * truthful problem even on a pathological run of draws.
-   * The chest category plans an ordinary-distribution problem to
-   * be played hidden (Super): solving without peeking earns the
-   * chest; peeking earns whatever ordinary stamp the numbers
-   * carry, which the ledger banks without breaking the pattern.
-   * Easy offers no regroup category (gentle play never regroups),
-   * so pattern choices exist only at Medium/Big. */
+  /* Pattern Victories choice planning. The banner offers explicitly
+   * planned categories — star (plain, no regrouping) and regroup
+   * (crossing a ten) — each pre-drawn exactly as chosen. Chest is
+   * an ordinary-distribution problem played independently; it is
+   * not a genuine arithmetic category and never substitutes for a
+   * missing star/regroup category. When fewer than two genuine
+   * categories are attainable for the planned operation, pattern
+   * invitations suspend for that opportunity and existing pattern
+   * state/credit is preserved. */
   var PATTERN_ALPHABET = ['star', 'regroup'];
-  function patternChoicesForLevel(level, gentle) {
-    if (gentle || (level !== 'medium' && level !== 'big')) return [];
-    return PATTERN_ALPHABET.slice();
+  function patternCategories(operation, range, gentle) {
+    if (!root.QuestRange) return [];
+    return root.QuestRange.patternCategories(operation, range, { gentle: !!gentle });
   }
-  function planCategoryProblem(operation, engine, level, stamp, rand, avoid) {
-    var r = rand || Math.random;
-    if (!engine || !engine.LEVELS || !engine.LEVELS[level]) return null;
-    if (stamp !== 'star' && stamp !== 'regroup' && stamp !== 'chest') return null;
-    if (stamp === 'regroup' && level === 'easy') return null;
-    function acceptable(p) {
-      if (!p || !Number.isInteger(p.a) || !Number.isInteger(p.b)) return false;
-      var avoids = Array.isArray(avoid) ? avoid : avoid ? [avoid] : [];
-      if (avoids.some(function (other) {
-        return other && p.a === other.a && p.b === other.b;
-      })) return false;
-      if (operation === 'addition' ? (p.a < 1 || p.b < 1) : (p.b < 1 || p.b > p.a)) return false;
-      if (stamp === 'chest') return true;
-      return stampFor(operation, p.a, p.b, 'ordinary') === stamp;
-    }
-    for (var draw = 0; draw < 80; draw++) {
-      var drawn = ordinaryProblem(operation, engine, level, r);
-      if (acceptable(drawn)) return { a: drawn.a, b: drawn.b };
-    }
-    var band = engine.LEVELS[level];
-    var span = band.maxA - band.minA + 1;
-    var offset = Math.floor(r() * span);
-    for (var i = 0; i < span; i++) {
-      var a = band.minA + (offset + i) % span;
-      var bMax = operation === 'addition' ? band.maxA : a;
-      var bMin = operation === 'addition' ? band.minA : 1;
-      for (var b = bMin; b <= bMax; b++) {
-        var candidate = { a: a, b: b };
-        /* A planned star keeps the full no-regrouping constraint
-         * ordinary plain problems carry, at every place. */
-        if (stamp === 'star' && hasRegrouping(operation, a, b)) continue;
-        if (acceptable(candidate)) return candidate;
-      }
-    }
-    return null;
+  function planCategoryProblem(operation, range, stamp, options) {
+    if (!root.QuestRange) return null;
+    return root.QuestRange.planCategoryProblem(operation, range, stamp, options || {});
   }
 
   /* Collection denominations: rows of ten bundle into a ten-bar,
@@ -296,23 +227,51 @@
       } catch (e) { return null; }
     }
     var initial = loadSession() || root.QuestProgression.freshSession(gentle);
-    if (!initial.journey && testVictories !== null && testVictories !== undefined && testVictories !== '') {
-      var seed = Math.max(0, Math.min(999, Math.floor(Number(testVictories)) || 0));
-      initial.collection = Array(seed).fill(gentle ? 'shell' : 'star');
-      initial.pattern = PV.migrateLegacy(initial.collection);
-      initial.wins = Math.max(initial.wins, seed);
+    function currentRange() {
+      var range = hooks.range ? hooks.range() : null;
+      return root.QuestRange ? root.QuestRange.normalizeRange(range)
+        : { lower: 0, upper: 20 };
     }
-    function currentLevel() {
-      return hooks.level ? hooks.level() : 'medium';
+    function mentalAnswerEnabled() {
+      return typeof hooks.mentalAnswer === 'function'
+        ? hooks.mentalAnswer() !== false : hooks.mentalAnswer !== false;
     }
-    /* Pattern play needs two genuinely attainable stamp choices:
-     * Medium/Big normal categories. The gentle profile (uniform
-     * shells) and Easy (no regrouping) get no pattern UI, no
-     * invitation, and no meaningless bonus; their wins bank
-     * directly and any active attempt freezes unchanged. */
+    function guidedEnabled() {
+      return typeof hooks.guidedEnabled === 'function'
+        ? hooks.guidedEnabled() !== false : hooks.guidedEnabled !== false;
+    }
+    /* The pattern system exists for every non-gentle profile so an
+     * earned sequence remains visible/paused and committed credit
+     * is preserved. Whether an invitation/fork may be offered is a
+     * separate per-operation feasibility question. */
     function patternEnabled() {
-      return !!PV && patternChoicesForLevel(currentLevel(), gentle).length >= 2 &&
-        !!(hooks.engine || hooks.engines);
+      return !!PV && !gentle && !!(hooks.engine || hooks.engines);
+    }
+    function patternOfferable(nextOp) {
+      return patternEnabled() && guidedEnabled() &&
+        patternCategories(nextOp, currentRange(), gentle).length >= 2;
+    }
+    function nextPatternOperation() {
+      var journey = session && session.journey;
+      var ops = enabledOps();
+      if (journey && journey.obligation && journey.obligation.kind === 'power' &&
+          !journey.active && !journey.reservation && !journey.presentation) {
+        if (progression && progression.retargetReservationOperation) {
+          progression.retargetReservationOperation(ops);
+          updateSession();
+          journey = session.journey;
+        }
+        var planned = journey.reservationOperation || journey.obligation.operation;
+        return ops.indexOf(planned) !== -1 ? planned : ops[0];
+      }
+      if (progression && progression.retargetNextOperation) {
+        progression.retargetNextOperation(ops);
+        updateSession();
+      }
+      if (session && ops.indexOf(session.nextOrdinaryOperation) !== -1) {
+        return session.nextOrdinaryOperation;
+      }
+      return ops.indexOf(operation) !== -1 ? operation : ops[0];
     }
     /* Mixed Quest: both engines ride on both pages (hooks.engines),
      * so the next ordinary/reserved problem can be planned in the
@@ -323,7 +282,7 @@
       var list = ['addition', 'cancellation'].filter(function (op) {
         return !ops || ops.indexOf(op) !== -1;
       });
-      return list.length ? list : ['addition', 'cancellation'];
+      return list;
     }
     function engineFor(op) {
       return (hooks.engines && hooks.engines[op]) ||
@@ -347,8 +306,15 @@
     function patternOptions() {
       return { alphabet: patternEnabled() ? PATTERN_ALPHABET : null, rand: Math.random };
     }
-    function allowLaterTen(level) {
-      return !gentle && (level || currentLevel()) !== 'easy';
+    function invitationOptions() {
+      return { alphabet: patternOfferable(nextPatternOperation()) ? PATTERN_ALPHABET : null,
+        rand: Math.random };
+    }
+    function allowLaterTen() {
+      /* Preserve the old Easy first-ten Power policy by range:
+       * starting numbers through 20 stay on the first ten; larger
+       * ranges may cross a later ten. Gentle always first-ten. */
+      return !gentle && currentRange().upper > 20;
     }
     var storageAvailable = true;
     function persist(next) {
@@ -356,24 +322,24 @@
       catch (e) { storageAvailable = false; }
     }
     var progression = root.QuestProgression.create({
-      ledger: PV, initial: initial, operation: operation, mentalAnswer: hooks.mentalAnswer,
-      legacyProblem: hooks.legacyProblem && Object.assign({ operation: operation, level: currentLevel() }, hooks.legacyProblem),
-      gentle: gentle, forcePower: testReward === '1' ? true : testReward === '0' ? false : null,
+      ledger: PV, initial: initial, operation: operation, mentalAnswer: mentalAnswerEnabled,
+      legacyProblem: hooks.legacyProblem && Object.assign({ operation: operation, range: currentRange() }, hooks.legacyProblem),
+      gentle: gentle, forcePower: null,
       enabledOperations: function () { return enabledOps(); },
       rand: hooks.rand,
       load: function () { return storageAvailable ? loadSession() : progression.snapshot(); },
       get storageAvailable() { return storageAvailable; },
-      save: persist, patternOptions: patternOptions,
+      save: persist, patternOptions: patternOptions, invitationOptions: invitationOptions,
       stampFor: function (problem, kind) {
         return gentle ? 'shell' : stampFor(problem.operation, problem.a, problem.b, kind);
       },
       planPower: function (op, previous) {
         var override = hooks.forcedPower && op === operation && hooks.forcedPower();
-        return override || freshProblem(op, previous, allowLaterTen(previous.level));
+        return override || freshProblem(op, previous, allowLaterTen());
       },
       planTransfer: function (problem) {
         var spec = plan(problem.operation, problem.a, problem.b);
-        return spec && transferProblem(problem.operation, spec, allowLaterTen(problem.level));
+        return spec && transferProblem(problem.operation, spec, allowLaterTen());
       }
     });
     var session = progression.snapshot();
@@ -1866,7 +1832,7 @@
        * fresh session — and a replan reuses that persisted choice. */
       var reservable = obligation('power') && !session.journey.active &&
         !session.journey.reservation;
-      if (!patternEnabled() || (forcedContext() && !reservable) || !bannerButton) {
+      if (!guidedEnabled() || (forcedContext() && !reservable) || !bannerButton) {
         hideChoiceFork();
         if (obligation('transfer') || session.journey.reservation) {
           /* Transfer next is a forced step: no mode switch may
@@ -1878,17 +1844,23 @@
       }
       var nextOp;
       if (reservable) {
+        if (progression.retargetReservationOperation) {
+          progression.retargetReservationOperation(enabledOps());
+          updateSession();
+        }
         nextOp = session.journey.reservationOperation ||
           obligation('power').operation;
+        if (enabledOps().indexOf(nextOp) === -1) nextOp = enabledOps()[0];
       } else {
         progression.retargetNextOperation(enabledOps());
         updateSession();
         nextOp = progression.ensureNextOperation(operation, enabledOps());
         updateSession();
       }
-      if (!engineFor(nextOp)) { hideChoiceFork(); return null; }
+      if (!engineFor(nextOp) || !patternOfferable(nextOp)) { hideChoiceFork(); return null; }
       var mode = !reservable && hooks.chosenMode ? hooks.chosenMode() : 'normal';
-      var chestAvailable = hooks.mentalAnswer !== false;
+      if (!mentalAnswerEnabled()) mode = 'normal';
+      var chestAvailable = mentalAnswerEnabled();
       var starAvailable = mode !== 'super' || (normalButton && !normalButton.hidden);
       var wanted = [];
       if (starAvailable) wanted.push('star');
@@ -1906,16 +1878,16 @@
         if (avoid && (!avoid.operation || avoid.operation === nextOp)) {
           avoids.unshift(avoid);
         }
-        var problem = planCategoryProblem(nextOp, engineFor(nextOp),
-          currentLevel(), stamp, Math.random, avoids);
+        var problem = planCategoryProblem(nextOp, currentRange(), stamp,
+          { rand: Math.random, avoid: avoids, gentle: gentle });
         if (problem) {
           plannedChoices[stamp] = { stamp: stamp,
             mode: stamp === 'chest' ? 'super' : 'normal',
-            a: problem.a, b: problem.b, operation: nextOp, level: currentLevel() };
+            a: problem.a, b: problem.b, operation: nextOp, range: currentRange() };
         }
       });
       var available = Object.keys(plannedChoices);
-      if (available.length < 2) { hideChoiceFork(); return null; }
+      if (!plannedChoices.star || !plannedChoices.regroup) { hideChoiceFork(); return null; }
       if (mode === 'super') {
         if (plannedChoices.chest) choiceButtons.chest = bannerButton;
         if (plannedChoices.star) choiceButtons.star = normalButton;
@@ -1962,7 +1934,7 @@
      * planned stamp choices, without recording or celebrating
      * anything. Shared by fresh entry/resume. */
     function presentEntryOpportunity() {
-      if (!patternEnabled() || forcedContext()) return false;
+      if (!patternOfferable(nextPatternOperation()) || forcedContext()) return false;
       shelfToBanner();
       offerPattern();
       var planned = planChoices(null, true);
@@ -1980,9 +1952,29 @@
       return true;
     }
     /* Carry the exact pre-drawn choice into the session transaction. */
+    function plannedChoiceStillValid(choice) {
+      if (!choice || !guidedEnabled() || !patternOfferable(choice.operation)) return false;
+      if (enabledOps().indexOf(choice.operation) === -1) return false;
+      if (choice.mode === 'super' && !mentalAnswerEnabled()) return false;
+      if (!root.QuestRange || !root.QuestRange.isLegalOrdinary(
+          choice.operation, choice.a, choice.b, currentRange())) return false;
+      return choice.stamp === 'chest' ||
+        stampFor(choice.operation, choice.a, choice.b, 'ordinary') === choice.stamp;
+    }
     function startChoice(stamp) {
       if (awaitingPresentation() || !plannedChoices || !plannedChoices[stamp] || !hooks.startChoice) return false;
       var choice = plannedChoices[stamp];
+      if (!plannedChoiceStillValid(choice)) {
+        /* Planned-but-untapped choices are not committed. If the
+         * parent configuration changed since planning, replan
+         * under the live configuration and start the same stamp
+         * only if it is still genuinely offered. */
+        var replanned = planChoices(null);
+        renderShelf(null);
+        renderFork();
+        if (!replanned || !replanned[stamp]) return false;
+        choice = replanned[stamp];
+      }
       /* Capture the opportunity context at selection: only a
        * genuinely presented invitation continuation counts for
        * departure/recovery accounting later. */
@@ -3505,11 +3497,32 @@
       return win;
     }
 
+    function newOrdinaryAllowed(op, a, b, mode, choice) {
+      var active = session.journey.active;
+      var reservation = session.journey.reservation;
+      if (active && active.operation === op && active.a === a && active.b === b) return true;
+      if (reservation && reservation.operation === op &&
+          reservation.a === a && reservation.b === b) return true;
+      if (!guidedEnabled() || enabledOps().indexOf(op) === -1) return false;
+      if (mode === 'super' && !mentalAnswerEnabled()) return false;
+      if (!root.QuestRange || !root.QuestRange.isLegalOrdinary(op, a, b, currentRange())) return false;
+      if (choice) {
+        if (!patternOfferable(op)) return false;
+        if (choice.stamp !== 'chest' &&
+            stampFor(op, a, b, 'ordinary') !== choice.stamp) return false;
+      }
+      return true;
+    }
     function authorize(a, b, opts) {
       opts = opts || {};
+      var authorizeOp = (opts.choice && opts.choice.operation) || opts.operation || operation;
+      var authorizeKind = opts.powerChallenge ? 'power' : opts.powerFollowUp ? 'transfer'
+        : opts.reserved ? 'reserved' : 'ordinary';
+      if (authorizeKind === 'ordinary' &&
+          !newOrdinaryAllowed(authorizeOp, a, b, opts.mode, opts.choice)) return null;
       var exercise = progression.start({
         operation: (opts.choice && opts.choice.operation) || opts.operation || operation,
-        a: a, b: b, level: currentLevel(),
+        a: a, b: b, range: opts.range || currentRange(),
         kind: opts.powerChallenge ? 'power' : opts.powerFollowUp ? 'transfer'
           : opts.reserved ? 'reserved' : 'ordinary',
         mode: opts.mode, choice: opts.choice, resume: opts.resume, replace: opts.replace
@@ -3531,9 +3544,10 @@
       if (active && active.kind === 'ordinary' &&
           active.operation === choice.operation &&
           active.a === choice.a && active.b === choice.b) return active;
+      if (!newOrdinaryAllowed(choice.operation, choice.a, choice.b, choice.mode, choice)) return null;
       var exercise = progression.start({
         operation: choice.operation, a: choice.a, b: choice.b,
-        level: choice.level || currentLevel(), kind: 'ordinary',
+        range: choice.range || currentRange(), kind: 'ordinary',
         mode: choice.mode, choice: choice
       });
       updateSession();
@@ -3546,18 +3560,21 @@
      * page being left; the destination page cues on resume. */
     function authorizeExact(request) {
       if (!request) return null;
+      if ((!request.kind || request.kind === 'ordinary') &&
+          !newOrdinaryAllowed(request.operation, request.a, request.b, request.mode, request.choice)) return null;
       var exercise = progression.start(Object.assign({}, request, {
-        level: request.level || currentLevel()
+        range: request.range || currentRange()
       }));
       updateSession();
       return exercise;
     }
 
-    /* Plan the next non-pattern ordinary problem (Easy / gentle /
-     * entry / Super fallback) in the scheduler's persisted next
+    /* Plan the next non-pattern ordinary problem (gentle / suspended
+     * pattern / entry / Super fallback) in the scheduler's persisted next
      * operation, exactly as drawn. The quest either draws it here
      * or commits it and forwards. */
     function planOrdinary(mode) {
+      if (!guidedEnabled()) return null;
       progression.retargetNextOperation(enabledOps());
       updateSession();
       var nextOp = progression.ensureNextOperation(operation, enabledOps());
@@ -3565,9 +3582,10 @@
       var engine = engineFor(nextOp);
       if (!engine) { nextOp = operation; engine = hooks.engine; }
       if (!engine) return null;
-      var problem = ordinaryProblem(nextOp, engine, currentLevel());
+      var problem = ordinaryProblem(nextOp, currentRange(), { gentle: gentle });
+      if (!problem) return null;
       return { operation: nextOp, a: problem.a, b: problem.b,
-        level: currentLevel(), mode: mode || 'normal' };
+        range: currentRange(), mode: mode === 'super' && mentalAnswerEnabled() ? 'super' : 'normal' };
     }
 
     function finishPresentation(id, status) {
@@ -3946,5 +3964,5 @@
     ordinaryProblem: ordinaryProblem, transferProblem: transferProblem,
     stampFor: stampFor, denominations: denominations,
     planCategoryProblem: planCategoryProblem,
-    patternChoicesForLevel: patternChoicesForLevel };
+    patternCategories: patternCategories };
 })(window);

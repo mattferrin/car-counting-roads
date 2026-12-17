@@ -8,6 +8,12 @@ const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
 const PV = require('./pattern-victories.js');
 const Grouping = require('./grouping.js');
+const { seedQuest } = require('./quest-test-harness.cjs');
+
+/* Migrated legacy level ranges; parent configuration now carries
+ * the range itself, and URLs carry only the theme. */
+const RANGES = { easy: { lower: 2, upper: 20 },
+  medium: { lower: 10, upper: 50 }, big: { lower: 20, upper: 100 } };
 
 function lcg(seed) {
   let state = seed >>> 0;
@@ -280,8 +286,9 @@ function assertInvariants(state, label) {
     candidate: candidate(4, 4, A) });
   assert.equal(p.context, 'completion');
   assert(!p.showFork && !p.showEraser);
-  // Disabled (Easy / gentle): frozen attempt reads paused, raw
-  // earned stamps only — no holes claim the Easy win fills one.
+  // Disabled (gentle, or a range that cannot offer both genuine
+  // categories): frozen attempt reads paused, raw earned stamps
+  // only — no holes claim the suspended win fills one.
   p = PV.derivePresentation({ ...base, enabled: false, activeCount: 4,
     candidate: candidate(4, 4, A) });
   assert.equal(p.context, 'raw');
@@ -921,19 +928,24 @@ for (const target of [5, 10, 50, 100]) {
 }
 
 // ---- truthful category planning (shared stamp classification) ----
+// Range-aware planning: every migrated range (Easy 2-20 included)
+// offers both genuine categories when star+regroup are attainable
+// in it; chest is an ordinary-distribution Super problem, never a
+// genuine category and never a substitute for a missing one;
+// gentle (Aliya) offers none; a range attaining only one genuine
+// category suspends invitations for that operation.
 {
   const sandbox = { window: { location: { pathname: '/test/', search: '' },
     addEventListener() {}, sessionStorage: { getItem: () => null, setItem() {} } },
     console, URLSearchParams, setTimeout, Promise };
   sandbox.window.window = sandbox.window;
+  sandbox.self = sandbox.window;
   vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync('quest-range.js', 'utf8'), sandbox);
   vm.runInContext(fs.readFileSync('pattern-victories.js', 'utf8'), sandbox);
   vm.runInContext(fs.readFileSync('power-of-ten.js', 'utf8'), sandbox);
   const P = sandbox.window.PowerOfTen;
-  const engines = {
-    addition: require('./addition-engine.js'),
-    cancellation: require('./cancellation-engine.js')
-  };
+  const QR = sandbox.window.QuestRange;
   function hasRegrouping(op, a, b) {
     while (a || b) {
       if (op === 'addition' ? a % 10 + b % 10 >= 10 : a % 10 < b % 10) return true;
@@ -942,36 +954,58 @@ for (const target of [5, 10, 50, 100]) {
     return false;
   }
   for (const op of ['addition', 'cancellation']) {
-    for (const level of ['medium', 'big']) {
+    for (const [name, range] of Object.entries(RANGES)) {
       const rand = lcg(op === 'addition' ? 31 : 37);
+      assert.deepEqual([...P.patternCategories(op, range, false)], [A, B],
+        op + ' ' + name + ' range offers both genuine categories');
+      assert.deepEqual([...QR.patternCategories(op, range)], [A, B],
+        op + ' ' + name + ' QuestRange agrees');
+      assert(!P.patternCategories(op, range, false).includes(C),
+        'chest is never a genuine category');
+      assert.deepEqual([...P.patternCategories(op, range, true)], [],
+        op + ' ' + name + ' gentle profile has no pattern alphabet');
       for (const stamp of [A, B]) {
         for (let i = 0; i < 120; i++) {
-          const p = P.planCategoryProblem(op, engines[op], level, stamp, rand);
-          assert(p, op + ' ' + level + ' plans a ' + stamp + ' problem');
-          assert.equal(P.stampFor(op, p.a, p.b, 'ordinary'), stamp,
-            op + ' planned ' + stamp + ' really earns it: ' + p.a + ',' + p.b);
-          const band = engines[op].LEVELS[level];
-          assert(p.a >= band.minA && p.a <= band.maxA, 'level band preserved');
-          if (op === 'addition') assert(p.b >= band.minA && p.b <= band.maxA);
-          else assert(p.b >= 1 && p.b <= p.a);
+          const planned = P.planCategoryProblem(op, range, stamp, { rand });
+          assert(planned, op + ' ' + name + ' plans a ' + stamp + ' problem');
+          assert.equal(P.stampFor(op, planned.a, planned.b, 'ordinary'), stamp,
+            op + ' planned ' + stamp + ' really earns it: ' +
+            planned.a + ',' + planned.b);
+          assert(planned.a >= range.lower && planned.a <= range.upper &&
+            planned.b >= range.lower && planned.b <= range.upper,
+            op + ' ' + name + ' operands inside the configured range');
+          if (op === 'cancellation') assert(planned.a >= planned.b);
           if (stamp === A) {
-            assert(!hasRegrouping(op, p.a, p.b),
+            assert(!hasRegrouping(op, planned.a, planned.b),
               'planned star keeps the no-regrouping constraint');
           }
         }
       }
-      const chest = P.planCategoryProblem(op, engines[op], level, C, rand);
+      const chest = P.planCategoryProblem(op, range, C, { rand });
       assert(chest, 'chest (Super) problem planned from ordinary distribution');
+      assert(chest.a >= range.lower && chest.a <= range.upper &&
+        chest.b >= range.lower && chest.b <= range.upper,
+        'chest operands inside the configured range');
     }
-    assert.equal(P.planCategoryProblem(op, engines[op], 'easy', B, lcg(1)), null,
-      'Easy never plans a regrouping category');
+    // Only one genuine category attainable: invitations suspend,
+    // the missing category plans nothing, chest cannot rescue it.
+    const starOnly = { lower: 2, upper: 3 };
+    assert.deepEqual([...P.patternCategories(op, starOnly, false)], [],
+      op + ' star-only range suspends pattern categories');
+    assert.deepEqual([...QR.attainableCategories(op, starOnly)], [A],
+      op + ' star-only range attains star alone');
+    assert.equal(P.planCategoryProblem(op, starOnly, B, { rand: lcg(1) }), null,
+      op + ' star-only range never plans a regrouping category');
+    assert(P.planCategoryProblem(op, starOnly, C, { rand: lcg(1) }),
+      op + ' chest still plans an ordinary problem, without ' +
+      'counting as the missing category');
   }
-  assert.deepEqual([...P.patternChoicesForLevel('medium', false)], [A, B]);
-  assert.deepEqual([...P.patternChoicesForLevel('big', false)], [A, B]);
-  assert.deepEqual([...P.patternChoicesForLevel('easy', false)], [],
-    'Easy has no meaningful pattern alphabet');
-  assert.deepEqual([...P.patternChoicesForLevel('medium', true)], [],
-    'gentle profile has no pattern alphabet');
+  // Regroup-only range (9+9): likewise suspended, no star planned.
+  assert.deepEqual(
+    [...P.patternCategories('addition', { lower: 9, upper: 9 }, false)], [],
+    'regroup-only range suspends pattern categories');
+  assert.equal(P.planCategoryProblem('addition', { lower: 9, upper: 9 }, A,
+    { rand: lcg(1) }), null, 'regroup-only range never plans a star');
 }
 
 // ---- DOM integration: real choices in both quests ----
@@ -994,13 +1028,24 @@ function boot(quest, options) {
   const opts = options || {};
   const html = fs.readFileSync(quest + '-quest.html', 'utf8');
   const path = opts.path || '/test/';
-  /* Default boot is an unfinished specific problem (preserved);
-   * entry tests pass an explicit query without operands. */
-  const query = opts.query || (quest === 'addition'
-    ? '?theme=cars&powerReward=0&a=47&b=26&level=medium'
-    : '?theme=cars&powerReward=0&a=84&b=27&level=medium');
+  const aliya = path.includes('/aliya/');
+  /* URLs carry only the theme. Parent configuration and the
+   * committed exercise are seeded through the real storage
+   * surfaces: v2 config (guided+free, independent answers on
+   * unless a case tests them off — Aliya's ceiling keeps them
+   * off regardless — and a range covering the seeded problem),
+   * pinned to the single operation this suite exercises (the
+   * mixed-operation journey is unified-quest.test.cjs), plus a
+   * session whose Power cadence is parked at dueIn 99 unless a
+   * case sets dueIn/obligation. The default boot is a specific
+   * already-committed problem with mode null, so the picker
+   * shows; problem: null boots at the entry/continuation banner
+   * with nothing active; an obligation boots at the mandatory
+   * Power/transfer continuation. */
+  const theme = opts.theme || (aliya ? 'mermaids' : 'cars');
+  const range = opts.range || (aliya ? RANGES.easy : RANGES.medium);
   const dom = new JSDOM(html, {
-    url: 'https://example.org' + path + quest + '-quest.html' + query,
+    url: 'https://example.org' + path + quest + '-quest.html?theme=' + theme,
     runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document;
@@ -1013,25 +1058,28 @@ function boot(quest, options) {
     speak: u => queueMicrotask(() => u.onend && u.onend()) };
   w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
   // Mirror the first-paint inline profile resolution.
-  w.__questProfile = path.includes('/aliya/') ? 'aliya'
+  w.__questProfile = aliya ? 'aliya'
     : path.includes('/ayan/') ? 'ayan' : 'default';
-  if (opts.session) {
-    w.sessionStorage.setItem(opts.sessionKey ||
-      'counting-worlds:quest-profile:/test/:default', JSON.stringify(opts.session));
+  const session = opts.session || startSession(patternSeed([]), 0);
+  if (opts.dueIn !== undefined) session.dueIn = opts.dueIn;
+  if (opts.obligation) {
+    session.journey = { sessionId: 'seed', nextId: 10, active: null,
+      obligation: opts.obligation, reservation: null,
+      presentation: null, reservationOperation: null };
   }
-  /* Pin this suite to the single operation it exercises, via the
-   * grown-up config: pattern mechanics are per-quest here; the
-   * mixed-operation journey is covered by unified-quest.test.cjs. */
-  {
-    const env = path.includes('/aliya/') ? '/aliya/'
-      : path.includes('/ayan/') ? '/ayan/'
-      : path.includes('/test/') ? '/test/' : '/';
-    const profile = path.includes('/aliya/') ? 'aliya'
-      : path.includes('/ayan/') ? 'ayan' : 'default';
-    w.localStorage.setItem('quest-config:' + env + ':' + profile, JSON.stringify({
-      quest: { addition: quest === 'addition', cancellation: quest === 'cancellation' },
-      play: { addition: true, cancellation: true } }));
+  let active = null;
+  if (opts.active !== undefined) {
+    active = opts.active;
+  } else if (!opts.obligation && opts.problem !== null) {
+    const problem = opts.problem || (aliya ? { a: 5, b: 3 }
+      : quest === 'addition' ? { a: 47, b: 26 } : { a: 44, b: 27 });
+    active = { operation: quest, a: problem.a, b: problem.b,
+      mode: opts.mode !== undefined ? opts.mode : (aliya ? 'normal' : null) };
   }
+  seedQuest(w, { path, quest, range,
+    independentAnswers: opts.independentAnswers !== false,
+    session, sessionKey: opts.sessionKey,
+    active: active || undefined });
   for (const script of d.querySelectorAll('script[src]')) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
@@ -1264,7 +1312,7 @@ function startSession(pattern, wins) {
   // Genuine choices become reservations while Power and transfer stay mandatory.
   for (const quest of ['addition', 'cancellation']) {
     const game = boot(quest, {
-      query: '?theme=cars&powerReward=1&a=47&b=26&level=medium',
+      dueIn: 1, // this win makes Power due
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
@@ -1320,10 +1368,12 @@ function startSession(pattern, wins) {
     ['addition', '/aliya/', 'counting-worlds:quest-profile:/aliya/:aliya']
   ]) {
     const session = startSession(patternSeed([A, B]), 2);
-    session.pending = true;
     const game = boot(quest, {
       path, session, sessionKey: key,
-      query: '?theme=' + (path === '/aliya/' ? 'mermaids' : 'cars')
+      obligation: { kind: 'power', operation: quest,
+        problem: { operation: quest,
+          ...(quest === 'cancellation' ? { a: 31, b: 3 }
+            : path === '/aliya/' ? { a: 8, b: 5 } : { a: 27, b: 8 }) } }
     });
     try {
       const nm = game.d.querySelector('#new-mystery');
@@ -1351,11 +1401,7 @@ function startSession(pattern, wins) {
     const pattern = patternSeed([B, A, B, A, B]);
     const session = startSession(pattern, 5);
     session.dueIn = 2; // banked win, then completion win triggers Power
-    const game = boot(quest, {
-      query: '?theme=cars&a=' + (quest === 'addition' ? '47&b=26' : '84&b=27') +
-        '&level=medium',
-      session
-    });
+    const game = boot(quest, { session });
     try {
       const picker = game.d.querySelector('#mode-picker');
       if (picker && !picker.hidden) game.d.querySelector('#mode-normal').click();
@@ -1401,9 +1447,7 @@ function startSession(pattern, wins) {
     });
     const session = startSession(pattern, 5);
     session.dueIn = 2;
-    const game = boot('addition', {
-      query: '?theme=cars&a=47&b=26&level=medium', session
-    });
+    const game = boot('addition', { session });
     try {
       game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
@@ -1464,7 +1508,7 @@ function startSession(pattern, wins) {
   // Aliya gentle profile: shells only, no pattern machinery.
   {
     const game = boot('cancellation', {
-      path: '/aliya/', query: '?theme=mermaids&powerReward=0',
+      path: '/aliya/',
       sessionKey: 'counting-worlds:quest-profile:/aliya/:aliya',
       session: { wins: 0, powerCount: 0, dueIn: 4, interval: 10,
         pending: false, sincePower: 99, collection: [] }
@@ -1498,7 +1542,7 @@ function startSession(pattern, wins) {
   }
   {
     const game = boot('addition', {
-      query: '?theme=cars&powerReward=1&a=47&b=26&level=medium',
+      dueIn: 1, // this win makes Power due
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
@@ -1675,7 +1719,9 @@ function startSession(pattern, wins) {
     const session = startSession(pattern, 6);
     session.lastWinKind = 'power';
     session.lastCompleted = { operation: 'addition', a: 28, b: 3, stamp: 'power' };
-    const game = boot('addition', { session });
+    const game = boot('addition', { session,
+      obligation: { kind: 'transfer', operation: 'addition',
+        problem: { operation: 'addition', a: 38, b: 4 } } });
     try {
       // The banner after the Power win (transfer next) is the
       // forced step: shelf state is already derived that way.
@@ -1894,7 +1940,7 @@ function startSession(pattern, wins) {
     // Theme switch surface: mermaids theme keeps the same truthful
     // presentation state and fork.
     const game = boot('addition', {
-      query: '?theme=mermaids&powerReward=0&a=47&b=26&level=medium',
+      theme: 'mermaids',
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
@@ -1982,23 +2028,30 @@ function startSession(pattern, wins) {
     } finally { game.close(); }
   }
   {
-    // Easy: no pattern layer, no fusion lag — settled immediately.
+    // Migrated Easy range (2-20) is pattern-capable: star and
+    // regroup are both attainable in it, so the pattern layer,
+    // regroup choice and staged fusion all run there — only
+    // gentle (Aliya) or a range attaining one genuine category
+    // suspends them.
     const pattern = patternSeed([], { collected: [A, A, A, A] });
     const game = boot('addition', {
-      query: '?theme=cars&powerReward=0&level=easy',
-      session: startSession(pattern, 4), timerCap: 100000
+      range: RANGES.easy, problem: { a: 14, b: 6 },
+      session: startSession(pattern, 4), reduced: false
     });
     try {
       game.d.querySelector('#mode-normal').click();
-      await solveByGuess(game);
+      await solveByGuess(game, false);
       assert.equal(shelf(game).dataset.collected, '5');
-      assert.equal(shelf(game).dataset.presentationCollected, '5',
-        'Easy collected row settles immediately');
-      assert(!shelf(game).querySelector('.pattern-fusion'),
-        'no fusion beat in Easy');
-      assert(shelf(game).querySelector('.pattern-fork').hidden);
-      assert(game.d.querySelector('#regroup-mystery').hidden,
-        'no regroup choice in Easy');
+      await waitFor(() => shelf(game).querySelector('.pattern-fusion'),
+        'Easy-range banked win fuses in stages like any range');
+      assert(choiceButton(game, A) && choiceButton(game, B),
+        'star and regroup choices offered in the Easy range');
+      assert(!shelf(game).querySelector('.pattern-fork').hidden,
+        'fork to the genuine choices in the Easy range');
+      await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
+        shelf(game).querySelector('.victory-denom.denom-5'),
+        'Easy-range fusion settles to a clean five tile');
+      assert.equal(shelf(game).dataset.presentationCollected, '5');
     } finally { game.close(); }
   }
 
@@ -2178,7 +2231,7 @@ function startSession(pattern, wins) {
   // ---- entry/resume + banked/building separation in real UI ----
   for (const quest of ['addition', 'cancellation']) {
     const game = boot(quest, {
-      query: '?theme=cars&powerReward=0&level=medium',
+      problem: null,
       session: startSession(patternSeed([], { cooldown: 0 }), 0)
     });
     try {
@@ -2240,7 +2293,7 @@ function startSession(pattern, wins) {
     ];
     for (const { active, want, label } of cases) {
       const game = boot('addition', {
-        query: '?theme=cars&powerReward=0&level=medium',
+        problem: null,
         session: startSession(invitedSeed(active), active.length)
       });
       try {
@@ -2275,7 +2328,7 @@ function startSession(pattern, wins) {
     // holes inactive — not just two empty circles.
     {
       const game = boot('addition', {
-        query: '?theme=cars&powerReward=0&level=medium',
+        problem: null,
         session: startSession(invitedSeed([A]), 1)
       });
       try {
@@ -2305,7 +2358,7 @@ function startSession(pattern, wins) {
     // Exploration after retirement: sequence + trailing holes.
     {
       const game = boot('addition', {
-        query: '?theme=cars&powerReward=0&level=medium',
+        problem: null,
         session: startSession(patternSeed([A, C, C]), 3)
       });
       try {
@@ -2316,7 +2369,7 @@ function startSession(pattern, wins) {
     // Collection-induced completion: first pick guided too.
     {
       const game = boot('addition', {
-        query: '?theme=cars&powerReward=0&level=medium',
+        problem: null,
         session: startSession(
           patternSeed([A, B, C, A, B, A, B], { cooldown: 0 }), 7)
       });
@@ -2337,7 +2390,7 @@ function startSession(pattern, wins) {
     // Recognized partial third unit fills slot by slot in place.
     {
       const game = boot('addition', {
-        query: '?theme=cars&powerReward=0&level=medium',
+        problem: null,
         session: startSession(patternSeed([A, B, A, B, A]), 5)
       });
       try {
@@ -2372,7 +2425,7 @@ function startSession(pattern, wins) {
       cooldown: 0
     });
     const entry = (quest, pattern, wins) => boot(quest, {
-      query: '?theme=cars&powerReward=0&level=medium',
+      problem: null,
       session: startSession(pattern, wins || 0)
     });
 
@@ -2548,11 +2601,14 @@ function startSession(pattern, wins) {
     {
       const session = startSession(patternSeed([A, B, A, B]), 4);
       session.lastWinKind = 'power';
-      const game = boot('addition', { session });
+      const game = boot('addition', { session,
+        active: { kind: 'transfer', operation: 'addition', a: 38, b: 4,
+          mode: 'normal',
+          obligation: { kind: 'transfer', operation: 'addition',
+            problem: { operation: 'addition', a: 38, b: 4 } } } });
       try {
         assert(!shelf(game).querySelector('.pattern-pending-preview'),
           'transfer step shows no preview');
-        game.d.querySelector('#mode-normal').click();
         await solveByGuess(game);
         assert(!shelf(game).querySelector('.pattern-pending-preview'),
           'no preview appears for the forced win');
@@ -2568,7 +2624,9 @@ function startSession(pattern, wins) {
         expectedNext: B,
         invitationKey: pattern.invitation.core.join(',') + '@0' };
       const game = boot('addition', {
-        session: startSession(pattern, 0)
+        session: startSession(pattern, 0),
+        active: { operation: 'addition', a: 47, b: 26, mode: 'normal',
+          choice: pattern.pendingChoice }
       });
       try {
         const preview = game.d.querySelector(
@@ -2662,7 +2720,7 @@ function startSession(pattern, wins) {
       ['chosen problem preview', { choices: [], preview: true,
           activeCount: 1, invitation: invitation([A, B], 1) },
         'invitation', false, false, false, false, true, 2],
-      ['Easy frozen attempt', { enabled: false, activeCount: 2 },
+      ['suspended range frozen attempt', { enabled: false, activeCount: 2 },
         'raw', false, true, false, false, false, 0],
       ['Aliya gentle', { enabled: false, activeCount: 0 },
         'none', false, false, false, false, false, 0],
@@ -2707,8 +2765,10 @@ function startSession(pattern, wins) {
     session.lastCompleted = { operation: quest, a, b, stamp: 'power',
       eventId: null };
     const game = boot(quest, {
-      query: '?theme=cars&powerReward=0&a=' + a + '&b=' + b + '&level=medium',
-      session
+      session,
+      obligation: { kind: 'transfer', operation: quest,
+        problem: { operation: quest,
+          ...(quest === 'addition' ? { a: 38, b: 4 } : { a: 41, b: 4 }) } }
     });
     try {
       const nm = game.d.querySelector('#new-mystery');
@@ -2775,7 +2835,9 @@ function startSession(pattern, wins) {
     session.lastCompleted = { operation: 'addition', a: 28, b: 3,
       stamp: 'power', eventId: null };
     const game = boot('addition', {
-      query: '?theme=cars&powerReward=0&a=28&b=3&level=medium', session
+      session,
+      obligation: { kind: 'transfer', operation: 'addition',
+        problem: { operation: 'addition', a: 38, b: 4 } }
     });
     try {
       const paused = shelf(game).querySelector('.pattern-paused');
@@ -2804,8 +2866,9 @@ function startSession(pattern, wins) {
   // Power entry also offers genuine reservations after navigation.
   {
     const session = startSession(patternSeed([A]), 3);
-    session.pending = true;
-    const game = boot('addition', { query: '?level=medium', session });
+    const game = boot('addition', { session,
+      obligation: { kind: 'power', operation: 'addition',
+        problem: { operation: 'addition', a: 27, b: 8 } } });
     try {
       assert.equal(game.d.querySelector('#new-mystery').dataset.powerNext, 'true');
       assert(choiceButton(game, A) && choiceButton(game, B));
@@ -2814,26 +2877,34 @@ function startSession(pattern, wins) {
     } finally { game.close(); }
   }
 
-  // Easy with a frozen attempt and Aliya gentle: no pattern
-  // promise of any kind; wins bank.
+  // An attempt earned before moving to the migrated Easy range
+  // (2-20) keeps its pattern promise there — both genuine
+  // categories are attainable in that range. Aliya gentle, by
+  // contrast, has no pattern layer at all.
   {
     const game = boot('addition', {
-      query: '?theme=cars&powerReward=0&a=47&b=26&level=easy',
+      range: RANGES.easy, problem: { a: 14, b: 6 },
       session: startSession(patternSeed([A, B]), 2)
     });
     try {
-      assert.equal(shelf(game).dataset.paused, 'true',
-        'Easy frozen attempt reads paused');
-      assert(!shelf(game).querySelector('.pattern-empty') &&
-        !shelf(game).querySelector('.pattern-example'),
-        'Easy shows no holes or examples');
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game);
+      assert.equal(shelf(game).dataset.paused, 'false',
+        'Easy-range attempt is live, not frozen');
+      assert.equal(shelf(game).dataset.active, '2',
+        'earned sequence preserved in the Easy range');
+      assert(shelf(game).querySelector('.pattern-empty:not(.inactive)'),
+        'Easy range shows active future holes');
+      assert(!shelf(game).querySelector('.pattern-fork').hidden,
+        'Easy range forks to the genuine choices');
+      assert(choiceButton(game, A) && choiceButton(game, B),
+        'star and regroup choices offered in the Easy range');
     } finally { game.close(); }
   }
   {
     const session = startSession(patternSeed([], { collected: ['shell'] }), 1);
     const game = boot('addition', {
       path: '/aliya/',
-      query: '?theme=mermaids&powerReward=0&level=easy',
       session,
       sessionKey: 'counting-worlds:quest-profile:/aliya/:aliya'
     });

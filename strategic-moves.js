@@ -395,13 +395,10 @@
     return diff >= 1 && diff <= 3 && b >= 20;
   }
 
-  /* Level gating lives here so the UI just calls it: strategic mode
-   * on every known level (Easy included — the default level is
-   * Medium and there is no level UI, so Easy must offer choices
-   * too), and never on close-number problems.
+  /* Eligibility lives here so the UI just calls it: strategic mode
+   * has no difficulty gate, and never on close-number problems.
    * No child name is hardcoded anywhere. */
-  function isStrategicEligible(a, b, level) {
-    if (level !== 'easy' && level !== 'medium' && level !== 'big') return false;
+  function isStrategicEligible(a, b) {
     return !isCloseNumberProblem(a, b);
   }
 

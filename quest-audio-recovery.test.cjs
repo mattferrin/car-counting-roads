@@ -1,6 +1,11 @@
 'use strict';
 /* Quest audio recovery — first-load race + speaking indicator.
- * Run: NODE_PATH=/tmp/cq-test-deps/node_modules node quest-audio-recovery.test.cjs
+ * Run: NODE_PATH=/tmp/jsdom-deps/node_modules node quest-audio-recovery.test.cjs
+ * Specific problems are seeded as already-committed active exercises
+ * under a v2 parent configuration (guided + free, independent answers
+ * on, single-operation pinning, range covering the problem); URLs
+ * carry no problem. The strategic-moves modules are omitted, so play
+ * is guided one engine move at a time, as this suite drives it.
  * jsdom harness in the style of cancellation-ui.test.cjs, with a mock
  * AudioContext (suspended until resume() resolves), a controllable
  * fetch, and speech that either speaks, starts-but-never-ends, or
@@ -26,13 +31,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
+const {seedQuest} = require('./quest-test-harness.cjs');
 const flush = async () => { for (let i = 0; i < 14; i++) await new Promise(setImmediate); };
 const deferred = () => { let resolve, reject; const promise = new Promise((res, rej) => { resolve = res; reject = rej; }); return { promise, resolve, reject }; };
 
 function boot(game, a, b, opts) {
   opts = opts || {};
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, game + '-quest.html'), 'utf8'),
-    { url: `https://example.org/${game}-quest.html?a=${a}&b=${b}`, runScripts: 'outside-only' });
+    { url: `https://example.org/test/${game}-quest.html?theme=cars`, runScripts: 'outside-only' });
   const w = dom.window, d = w.document;
   const starts = [], requests = [], spoken = [], spokenAll = [], cancels = [];
   const startTimers = [], watchdogs = [], fetchDeferreds = new Map(), contexts = [];
@@ -78,7 +84,10 @@ function boot(game, a, b, opts) {
     speak(u) { spoken.push(u); spokenAll.push(u); if (opts.speech !== 'stuck') u.onstart && u.onstart(); },
   };
   if (opts.soundOff) w.localStorage.setItem(game === 'cancellation' ? 'cq-sound' : 'aq-sound', 'off');
-  for (const name of [game + '-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', game + '-quest.js']) w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+  w.__questProfile = 'default';
+  seedQuest(w, {path: '/test/', quest: game, range: {lower: 0, upper: 100},
+    active: {operation: game, a, b, mode: null}});
+  for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', game + '-quest.js']) w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
   return {
     w, d, starts, requests, spoken, spokenAll, cancels, startTimers, watchdogs, fetchDeferreds,
     resolveResume() { const ctx = contexts[contexts.length - 1]; if (ctx && ctx._resumeResolve) ctx._resumeResolve(); },

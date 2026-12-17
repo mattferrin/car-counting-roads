@@ -1,0 +1,298 @@
+/* Shared range-aware Quest feasibility and ordinary-problem choice.
+ *
+ * The mathematical contract:
+ *   - Both initial operands of a newly generated ordinary Quest
+ *     problem lie in the inclusive configured range.
+ *   - Ordinary movement operands are positive, so an effective
+ *     lower bound of 0 still starts at 1. Quest therefore requires
+ *     upper >= 1 (parent configuration enforces that invariant).
+ *   - Subtraction keeps first operand >= second operand.
+ *   - Results and intermediate quantities are not bounded by the
+ *     starting range.
+ *
+ * Feasibility is decided by exact enumeration of the at most
+ * 100x100 starting pairs. There is no rejection sampling: a
+ * category is offered only when an enumerated problem genuinely
+ * earns it, preferred-category weights are renormalized over the
+ * categories that are actually attainable, and a legal fallback is
+ * chosen from the enumerated legal set when no preferred category
+ * exists. Equal and narrow ranges therefore cannot deadlock.
+ *
+ * Categories preserve the existing pedagogy:
+ *   star    no regrouping at any place and no hundred crossing
+ *   regroup ones-place regrouping and no hundred crossing
+ *           (addition make-ten is the ones-sum-exactly-10 subset;
+ *            subtraction cross-ten is the same ones condition)
+ *   chest   an ordinary-distribution problem played independently;
+ *           attainable exactly when an ordinary problem is
+ * Gentle play prefers star only. Other play prefers star/regroup
+ * 60/40, with addition regroup split make-ten/past-ten 25/75.
+ * Pattern invitations need both star and regroup attainable for
+ * the operation being planned; otherwise they suspend for that
+ * opportunity without touching pattern state or arithmetic credit
+ * (callers own that state). Chest never counts as a category.
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.QuestRange = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var OPERATIONS = ['addition', 'cancellation'];
+  var REGROUPING_SHARE = 0.4;
+  var MAKE_TEN_SHARE_OF_REGROUPING = 0.25;
+
+  function isOperation(operation) { return OPERATIONS.indexOf(operation) !== -1; }
+  function clampInteger(value, fallback) {
+    var n = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(n)) n = fallback;
+    return Math.max(0, Math.min(100, Math.round(n)));
+  }
+  function normalizeRange(range) {
+    var source = range && typeof range === 'object' ? range : {};
+    var lower = clampInteger(source.lower, 0);
+    var upper = clampInteger(source.upper, 20);
+    if (lower > upper) lower = upper;
+    return { lower: lower, upper: upper };
+  }
+  /* Positive ordinary operands: the first usable starting value. */
+  function effectiveLower(range) {
+    return Math.max(1, normalizeRange(range).lower);
+  }
+  function isLegalOrdinary(operation, a, b, range) {
+    if (!isOperation(operation) || !Number.isInteger(a) || !Number.isInteger(b)) return false;
+    var normalized = normalizeRange(range);
+    if (a < Math.max(1, normalized.lower) || a > normalized.upper) return false;
+    if (b < Math.max(1, normalized.lower) || b > normalized.upper) return false;
+    return operation === 'addition' || a >= b;
+  }
+  function legalProblems(operation, range) {
+    var normalized = normalizeRange(range);
+    var first = Math.max(1, normalized.lower);
+    var out = [];
+    if (!isOperation(operation) || normalized.upper < first) return out;
+    for (var a = first; a <= normalized.upper; a++) {
+      var bMax = operation === 'addition' ? normalized.upper : a;
+      for (var b = first; b <= bMax; b++) out.push({ a: a, b: b });
+    }
+    return out;
+  }
+
+  function hasRegrouping(operation, a, b) {
+    var x = a;
+    var y = b;
+    while (x || y) {
+      if (operation === 'addition' ? x % 10 + y % 10 >= 10 : x % 10 < y % 10) return true;
+      x = Math.floor(x / 10);
+      y = Math.floor(y / 10);
+    }
+    return false;
+  }
+  function hasOnesRegrouping(operation, a, b) {
+    return operation === 'addition' ? a % 10 + b % 10 >= 10 : a % 10 < b % 10;
+  }
+  function crossesHundred(operation, a, b) {
+    return operation === 'addition'
+      ? Math.floor(Math.max(a, b) / 100) < Math.floor((a + b) / 100)
+      : a >= 100 && a - b < 100;
+  }
+  /* The stamp an ordinary (non-Super, non-Power) win earns. This is
+   * the same priority power-of-ten.js uses for ordinary wins. */
+  function ordinaryStamp(operation, a, b) {
+    if (crossesHundred(operation, a, b)) return 'hundred';
+    if (hasOnesRegrouping(operation, a, b)) return 'regroup';
+    return 'star';
+  }
+  function categoryOf(operation, a, b) {
+    if (ordinaryStamp(operation, a, b) === 'star' && !hasRegrouping(operation, a, b)) {
+      return 'star';
+    }
+    if (ordinaryStamp(operation, a, b) === 'regroup') return 'regroup';
+    return 'other';
+  }
+  function isMakeTen(operation, a, b) {
+    return operation === 'addition' && a % 10 + b % 10 === 10;
+  }
+
+  function avoidSet(avoid) {
+    var list = Array.isArray(avoid) ? avoid : avoid ? [avoid] : [];
+    var set = {};
+    list.forEach(function (p) {
+      if (p && Number.isInteger(p.a) && Number.isInteger(p.b)) set[p.a + ',' + p.b] = true;
+    });
+    return set;
+  }
+  var poolCache = {};
+  function pools(operation, range, avoid) {
+    var avoided = avoidSet(avoid);
+    var normalized = normalizeRange(range);
+    var cacheKey = operation + ':' + normalized.lower + ':' + normalized.upper;
+    var full = poolCache[cacheKey];
+    if (!full) {
+      full = { legal: legalProblems(operation, normalized), star: [], regroup: [],
+        makeTen: [], pastTen: [], other: [] };
+      full.legal.forEach(function (p) {
+        var category = categoryOf(operation, p.a, p.b);
+        full[category].push(p);
+        if (category === 'regroup') {
+          if (isMakeTen(operation, p.a, p.b)) full.makeTen.push(p);
+          else full.pastTen.push(p);
+        }
+      });
+      poolCache[cacheKey] = full;
+    }
+    /* Avoiding a repeat is a preference, never a feasibility
+     * filter: in a narrow range the only genuine category problem
+     * may be the avoided one, and it must still be offered. */
+    var out = {};
+    Object.keys(full).forEach(function (key) {
+      var preferred = full[key].filter(function (p) {
+        return !avoided[p.a + ',' + p.b];
+      });
+      out[key] = preferred.length ? preferred : full[key];
+    });
+    return out;
+  }
+  function attainableCategories(operation, range, options) {
+    var gentle = !!(options && options.gentle);
+    var found = pools(operation, range);
+    var categories = [];
+    if (found.star.length) categories.push('star');
+    if (!gentle && found.regroup.length) categories.push('regroup');
+    return categories;
+  }
+  /* Pattern choices are genuine only when both stamps can be
+   * planned in the operation being offered. With mixed operations
+   * this is evaluated per opportunity: one operation may support a
+   * fork while the other suspends it. */
+  function patternCategories(operation, range, options) {
+    if (!isOperation(operation) || (options && options.gentle)) return [];
+    return attainableCategories(operation, range, options).length >= 2
+      ? ['star', 'regroup'] : [];
+  }
+
+  function pick(list, rand, operation) {
+    if (!list.length) return null;
+    var r = rand || Math.random;
+    if (operation === 'cancellation') {
+      /* Preserve the old subtraction shape: first operand uniform
+       * over values present in the pool, then second uniform for
+       * that first operand, rather than uniform over pairs. */
+      var byFirst = {};
+      var firsts = [];
+      list.forEach(function (p) {
+        if (!byFirst[p.a]) { byFirst[p.a] = []; firsts.push(p.a); }
+        byFirst[p.a].push(p);
+      });
+      var first = firsts[Math.min(firsts.length - 1, Math.floor(r() * firsts.length))];
+      var group = byFirst[first];
+      var chosen = group[Math.min(group.length - 1, Math.floor(r() * group.length))];
+      return { a: chosen.a, b: chosen.b };
+    }
+    var index = Math.floor(r() * list.length);
+    if (index < 0) index = 0;
+    if (index >= list.length) index = list.length - 1;
+    return { a: list[index].a, b: list[index].b };
+  }
+  function weightedPick(entries, rand, operation) {
+    var available = entries.filter(function (entry) { return entry.pool.length && entry.weight > 0; });
+    if (!available.length) return null;
+    var total = available.reduce(function (sum, entry) { return sum + entry.weight; }, 0);
+    var r = rand || Math.random;
+    var draw = r() * total;
+    for (var i = 0; i < available.length; i++) {
+      draw -= available[i].weight;
+      if (draw < 0 || i === available.length - 1) return pick(available[i].pool, r, operation);
+    }
+    return pick(available[available.length - 1].pool, r, operation);
+  }
+
+  /* One ordinary problem from the preferred pedagogical mix,
+   * renormalized over attainable categories. If neither preferred
+   * category exists (for example 100+100, or gentle 9+9), any legal
+   * enumerated problem is the truthful fallback. Null only when the
+   * range itself has no positive legal problem (Quest upper < 1),
+   * which parent configuration prevents. */
+  function ordinaryProblem(operation, range, options) {
+    options = options || {};
+    var found = pools(operation, range, options.avoid);
+    if (!found.legal.length) return null;
+    var chosen;
+    if (options.gentle) {
+      chosen = pick(found.star, options.rand, operation);
+    } else if (operation === 'addition') {
+      /* Renormalize hierarchically: star/regroup first (60/40 when
+       * both attainable), then make-ten/past-ten within regroup
+       * (25/75 when both attainable). Flat weights would shrink the
+       * regroup share when only one regroup sub-pool exists. */
+      var branch = weightedPick([
+        { pool: found.star, weight: 1 - REGROUPING_SHARE },
+        { pool: found.regroup, weight: REGROUPING_SHARE }
+      ], options.rand, operation);
+      chosen = branch && categoryOf(operation, branch.a, branch.b) === 'regroup'
+        ? weightedPick([
+            { pool: found.makeTen, weight: MAKE_TEN_SHARE_OF_REGROUPING },
+            { pool: found.pastTen, weight: 1 - MAKE_TEN_SHARE_OF_REGROUPING }
+          ], options.rand, operation)
+        : branch;
+    } else {
+      chosen = weightedPick([
+        { pool: found.star, weight: 1 - REGROUPING_SHARE },
+        { pool: found.regroup, weight: REGROUPING_SHARE }
+      ], options.rand, operation);
+    }
+    return chosen || pick(found.legal, options.rand, operation);
+  }
+
+  /* A problem that genuinely earns the requested stamp, or null.
+   * Chest uses the ordinary distribution (its stamp is earned by
+   * independent solving, and peeking falls back to the ordinary
+   * stamp these numbers carry). */
+  function planCategoryProblem(operation, range, stamp, options) {
+    options = options || {};
+    if (stamp === 'chest') return ordinaryProblem(operation, range, options);
+    if (stamp !== 'star' && stamp !== 'regroup') return null;
+    if (stamp === 'regroup' && options.gentle) return null;
+    var found = pools(operation, range, options.avoid);
+    return pick(found[stamp], options.rand, operation);
+  }
+
+  /* Deterministic, valid examples for the parent range control.
+   * Examples use positive Quest operands when upper >= 1; a
+   * Free-Play-only 0-0 range illustrates 0. */
+  function illustrativeProblems(range, operations) {
+    var normalized = normalizeRange(range);
+    var ops = OPERATIONS.filter(function (op) {
+      return !Array.isArray(operations) || operations.indexOf(op) !== -1;
+    });
+    return ops.map(function (operation) {
+      if (normalized.upper < 1) return { operation: operation, a: 0, b: 0 };
+      var first = Math.max(1, normalized.lower);
+      var span = normalized.upper - first;
+      var a = first + Math.round(span * 0.65);
+      var b = first + Math.round(span * 0.35);
+      if (operation === 'cancellation' && b > a) b = a;
+      return { operation: operation, a: a, b: b };
+    });
+  }
+
+  return {
+    OPERATIONS: OPERATIONS.slice(),
+    REGROUPING_SHARE: REGROUPING_SHARE,
+    normalizeRange: normalizeRange,
+    effectiveLower: effectiveLower,
+    isLegalOrdinary: isLegalOrdinary,
+    legalProblems: legalProblems,
+    hasRegrouping: hasRegrouping,
+    hasOnesRegrouping: hasOnesRegrouping,
+    crossesHundred: crossesHundred,
+    ordinaryStamp: ordinaryStamp,
+    categoryOf: categoryOf,
+    attainableCategories: attainableCategories,
+    patternCategories: patternCategories,
+    ordinaryProblem: ordinaryProblem,
+    planCategoryProblem: planCategoryProblem,
+    illustrativeProblems: illustrativeProblems
+  };
+});

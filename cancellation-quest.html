@@ -108,9 +108,9 @@
   try {
     // Profile: which quest this visit plays (see profiles.js, mirrored
     // here so it resolves at first paint with no script-src dependency).
-    // /ayan/ -> 'ayan', /aliya/ -> 'aliya', /test/ -> the stored choice
-    // under 'quest-profile:/test/' when it names a known profile,
-    // everywhere else -> 'default'. Game code reads
+    // /ayan/ -> 'ayan', /aliya/ -> 'aliya', everywhere else
+    // (including /test/) -> 'default'. Profile is environment-only;
+    // no stored or URL override. Game code reads
     // window.__questProfile and QuestProfiles.getProfile(...) for the
     // capabilities. When it is 'aliya' the theme below is forced to
     // mermaids and the mode picker is hidden at first paint — Aliya
@@ -120,12 +120,6 @@
     var _p = 'default';
     if (location.pathname.indexOf('/ayan/') !== -1) _p = 'ayan';
     else if (location.pathname.indexOf('/aliya/') !== -1) _p = 'aliya';
-    else if (location.pathname.indexOf('/test/') !== -1) {
-      try {
-        var _stored = localStorage.getItem('quest-profile:/test/');
-        if (_stored === 'ayan' || _stored === 'aliya' || _stored === 'default') _p = _stored;
-      } catch (e) {}
-    }
     window.__questProfile = _p;
     var _t = new URLSearchParams(location.search).get('theme');
     if (_t !== 'cars' && _t !== 'mermaids') { try { _t = localStorage.getItem('cq-theme'); } catch (e) { _t = null; } }
@@ -140,9 +134,37 @@
         ? '<svg class="mode-mermaid-art" viewBox="0 0 460 266" aria-hidden="true"><use href="#mermaid-teal"></use></svg>'
         : '<svg class="lt-icon mode-car-icon" aria-hidden="true" focusable="false"><use href="#lt-worlds-car"></use></svg>';
     if (_name) _name.textContent = 'See the ' + (_t === 'mermaids' ? 'mermaids' : 'cars');
-    // Aliya never sees the mode picker: her profile has no mental-answer
-    // (Treasure Chest) mode, so hide it here, before first paint.
-    if (_p === 'aliya') { var _picker = document.getElementById('mode-picker'); if (_picker) _picker.hidden = true; }
+    // Independent answers off (including Aliya's guided-only ceiling,
+    // guided mode off, or unresolved legacy choices) hides the mode
+    // picker before first paint, so Treasure Chest never flashes.
+    // This mirrors profiles.js defaults/migration for first paint.
+    var _independent = _p === 'ayan';
+    try {
+      var _env = location.pathname.indexOf('/test/') !== -1 ? '/test/'
+        : location.pathname.indexOf('/ayan/') !== -1 ? '/ayan/'
+        : location.pathname.indexOf('/aliya/') !== -1 ? '/aliya/' : '/';
+      var _rawConfig = localStorage.getItem('quest-config:' + _env + ':' + _p);
+      var _config = _rawConfig ? JSON.parse(_rawConfig) : null;
+      if (_config && _config.version === 2) {
+        _independent = !!(_config.modes && _config.modes.guided &&
+          _config.independentAnswers && !_config.needsResolution);
+      } else if (_config && (_config.quest || _config.play)) {
+        var _row = function (group) {
+          var source = _config[group] || {};
+          var row = { addition: source.addition !== false, cancellation: source.cancellation !== false };
+          if (!row.addition && !row.cancellation) { row.addition = true; row.cancellation = true; }
+          return row;
+        };
+        var _questRow = _row('quest'), _playRow = _row('play');
+        _independent = _questRow.addition === _playRow.addition &&
+          _questRow.cancellation === _playRow.cancellation;
+      } else if (_p === 'default') {
+        _independent = ['easy','medium','big'].indexOf(localStorage.getItem('quest-level:' + _env)) !== -1;
+      }
+      if (_p === 'aliya') _independent = false;
+    } catch (e) {}
+    window.__questIndependentAnswers = _independent;
+    if (!_independent) { var _picker = document.getElementById('mode-picker'); if (_picker) _picker.hidden = true; var _invite = document.getElementById('guess-invite'); if (_invite) _invite.hidden = true; }
     // Environment: under /aliya/ Aliya's mermaid (Berry Star) replaces
     // Classic E everywhere it appears - the SVG symbols and the theme
     // button. Everywhere else Classic E stays. The branch is runtime so
@@ -292,7 +314,7 @@
      The remaining scripts defer in their existing order: the static
      mode picker can paint and scroll while they load, and deferred
      execution still completes before DOMContentLoaded/init. -->
-<script src="release-check.js?v=1"></script><script src="quest-clip-preload.js"></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="little-treasures-quest.js" defer></script><script src="no-zoom.js?v=1" defer></script><script src="cancellation-engine.js?v=16" defer></script><script src="addition-engine.js?v=16" defer></script>
+<script src="release-check.js?v=1"></script><script src="quest-clip-preload.js"></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="little-treasures-quest.js" defer></script><script src="no-zoom.js?v=1" defer></script><script src="quest-range.js" defer></script><script src="cancellation-engine.js?v=16" defer></script><script src="addition-engine.js?v=16" defer></script>
 <script src="cancellation-layout.js?v=16" defer></script>
 <script src="theme-switch.js?v=1" defer></script>
 <script src="prediction-engine.js?v=2" defer></script>

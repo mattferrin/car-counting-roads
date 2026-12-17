@@ -40,13 +40,14 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const {seedQuest} = require('./quest-test-harness.cjs');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- Addition boot (addition-rendered pattern + grouping.js) ----- */
 function bootAdd(a, b, reduced) {
   const dom = new JSDOM(read('addition-quest.html'), {
-    url: `https://example.org/?a=${a}&b=${b}&level=medium`,
+    url: 'https://example.org/test/addition-quest.html?theme=cars',
     runScripts: 'outside-only'
   });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
@@ -66,8 +67,13 @@ function bootAdd(a, b, reduced) {
   for (const id of ['left-grid', 'right-grid']) {
     Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
-  for (const name of ['addition-engine.js', 'addition-layout.js', 'quest-geometry.js', 'grouping.js',
-    'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'addition-quest.js']) {
+  w.__questProfile = 'default';
+  seedQuest(w, {path:'/test/', quest:'addition', range:{lower:10,upper:50},
+    active:{operation:'addition', a, b, mode:null}});
+  for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js',
+    'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js',
+    'grouping.js', 'quest-geometry.js', 'pattern-victories.js', 'quest-progression.js',
+    'power-of-ten.js', 'addition-quest.js']) {
     w.eval(read(name));
   }
   return { w, pending, watchdogs, anims, close: () => w.close() };
@@ -76,7 +82,7 @@ function bootAdd(a, b, reduced) {
 /* ---------- Subtraction boot (cancellation-flight pattern + grouping.js) - */
 function bootSub(a, b, reduced) {
   const dom = new JSDOM(read('cancellation-quest.html'), {
-    url: `https://example.org/?a=${a}&b=${b}&level=medium`,
+    url: 'https://example.org/test/cancellation-quest.html?theme=cars',
     runScripts: 'outside-only'
   });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
@@ -100,8 +106,13 @@ function bootSub(a, b, reduced) {
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'cancellation-board.js', 'quest-geometry.js', 'grouping.js',
-    'theme-switch.js', 'prediction-engine.js', 'cancellation-quest.js']) {
+  w.__questProfile = 'default';
+  seedQuest(w, {path:'/test/', quest:'cancellation', range:{lower:10,upper:50},
+    active:{operation:'cancellation', a, b, mode:null}});
+  for (const name of ['profiles.js', 'quest-range.js', 'cancellation-engine.js', 'addition-engine.js',
+    'cancellation-layout.js', 'theme-switch.js', 'prediction-engine.js', 'strategic-moves.js',
+    'grouping.js', 'quest-geometry.js', 'cancellation-board.js', 'pattern-victories.js',
+    'quest-progression.js', 'power-of-ten.js', 'cancellation-quest.js']) {
     w.eval(read(name));
   }
   return { w, pending, watchdogs, anims, close: () => w.close() };

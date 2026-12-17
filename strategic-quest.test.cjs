@@ -1,8 +1,8 @@
 /* Strategic Arithmetic (Phase 2) — DOM integration tests for
  * Subtraction Quest only, test-only.
  * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node strategic-quest.test.cjs
- * Covers: strategic gating (every known level strategic, Easy
- * included; close-number 91-89 Big guided); choice play on 32-27 (offers
+ * Covers: strategic gating (every parent range strategic, the legacy
+ * Easy range 2-20 included; close-number 91-89 guided); choice play on 32-27 (offers
  * {1,2,10,20} under flexible hierarchical movement, then {1,5,10,20} at 30-25,
  * full path 2→20→5 solves with history
  * [32-27, 30-25, 10-5, 5-0] and every line back-filled =5 bottom-up);
@@ -28,14 +28,15 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const SM = require('./strategic-moves.js'); // V5 offer-rule pins, API-level
+const { seedQuest } = require('./quest-test-harness.cjs');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const tick = () => new Promise(setImmediate);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function boot(theme, a, b, level, reduced) {
+function boot(theme, a, b, legacyRange, reduced) {
   const dom = new JSDOM(read('cancellation-quest.html'), {
-    url: `https://example.test/cancellation-quest.html?theme=${theme}&a=${a}&b=${b}&level=${level || 'medium'}`,
-    runScripts: 'outside-only'
+    url: `https://example.test/test/cancellation-quest.html?theme=${theme}`,
+    runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document, pending = [];
   Object.defineProperty(d, 'readyState', { value: 'complete' });
@@ -49,7 +50,13 @@ function boot(theme, a, b, level, reduced) {
     getVoices: () => [], cancel() { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); }
   };
-  for (const f of ['cancellation-engine.js', 'cancellation-layout.js', 'cancellation-board.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'strategic-moves.js', 'cancellation-quest.js']) w.eval(read(f));
+  const ranges = { easy: { lower: 2, upper: 20 }, medium: { lower: 10, upper: 50 }, big: { lower: 20, upper: 100 } };
+  seedQuest(w, { path: '/test/', quest: 'cancellation', range: ranges[legacyRange] || ranges.medium,
+    independentAnswers: true, active: { operation: 'cancellation', a, b, mode: null } });
+  for (const script of d.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename)) w.eval(read(filename)); // optional annotation/treasure layers omitted, as before
+  }
   return { w, d, pending, close: () => w.close() };
 }
 
@@ -174,11 +181,11 @@ function groupRows(t, k) {
     checks++;
   }
 
-  // --- Gating: every known level strategic, close-number guided ---
+  // --- Gating: every parent range strategic, close-number guided ---
   {
     const t = boot('cars', 32, 27, 'medium'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 2, 10, 20], '32-27 Medium offers {1,2,10,20} ascending on four choice buttons — R10 7 would skip 30');
+    assert.deepEqual(choiceKs(t), [1, 2, 10, 20], '32-27 in the legacy Medium range 10-50 offers {1,2,10,20} ascending on four choice buttons — R10 7 would skip 30');
     assert.equal(d.querySelectorAll('button.choice-btn').length, 4, '4 offers render exactly 4 buttons — no non-options');
     noLandmarks(t);
     assert(d.querySelector('#next-chip').textContent.includes('glowing button'), 'next-move chip names the choice, not one move');
@@ -197,10 +204,10 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 32, 27, 'easy'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 2, 10, 20], 'Easy 32-27 offers the same {1,2,10,20} as Medium — Easy offers choices too');
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 4, 'Easy: 4 offers render exactly 4 buttons');
-    assert(d.querySelector('.choice-btn .choice-badge'), 'Easy first button carries a badge');
-    assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '1', 'Easy first badge numeral is 1 (the always-offered safe step)');
+    assert.deepEqual(choiceKs(t), [1, 2, 10, 20], '32-27 committed under the legacy Easy range 2-20 offers the same {1,2,10,20} — narrow ranges offer choices too');
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 4, 'narrow range: 4 offers render exactly 4 buttons');
+    assert(d.querySelector('.choice-btn .choice-badge'), 'narrow-range first button carries a badge');
+    assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '1', 'narrow-range first badge numeral is 1 (the always-offered safe step)');
     noLandmarks(t);
     checks++;
     t.close();
@@ -208,7 +215,7 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 91, 89, 'big'), d = t.d;
     await drive(t);
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, '91-89 Big (close-number) stays guided: one button');
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, '91-89 (close-number) stays guided: one button');
     assert.deepEqual(choiceKs(t), [10], 'close-number guided button shows the first engine move (10)');
     noLandmarks(t);
     checks++;
@@ -217,13 +224,13 @@ function groupRows(t, k) {
   {
     const t = boot('mermaids', 47, 26, 'big'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 6, 10, 20], '47-26 Big mermaids offers {1,6,10,20} — R10 6 crosses only five');
+    assert.deepEqual(choiceKs(t), [1, 6, 10, 20], '47-26 mermaids offers {1,6,10,20} — R10 6 crosses only five');
     assert(d.querySelector('button.choice-btn svg use').getAttribute('href') === '#mermaid-teal', 'mermaid badge icons are the left-side mermaid symbol');
     checks++;
     t.close();
   }
 
-  // --- 4-offer state: 838-360 (typed, Big) — 4 choice buttons ---
+  // --- 4-offer state: committed 838-360 — 4 choice buttons ---
   {
     const t = boot('cars', 838, 360, 'big'), d = t.d;
     await drive(t);
@@ -563,7 +570,7 @@ function groupRows(t, k) {
   }
 
   // --- Regression: guided close-number plays exactly the old unit path ---
-  // Easy is strategic now, so the guided regression runs on 25-23,
+  // Narrow ranges are strategic now, so the guided regression runs on 25-23,
   // which stays guided through the close-number gate (diff 2,
   // subtrahend 23). Engine moves [10,10,1,1,1]. This also
   // regression-tests the guided button rebuild: the single button

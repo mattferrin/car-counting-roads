@@ -6,10 +6,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
+const { seedQuest } = require('./quest-test-harness.cjs');
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function boot(a,b,mode='speech') {
- const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'cancellation-quest.html'),'utf8'),{url:`https://example.org/?a=${a}&b=${b}`,runScripts:'outside-only'});
+ const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'cancellation-quest.html'),'utf8'),{url:'https://example.org/test/cancellation-quest.html?theme=cars',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window, pending=[],watchdogs=[];
  Object.defineProperty(w.document,'readyState',{value:'complete'});
  w.matchMedia=()=>({matches:false}); // normal motion: flights, signal and ring are observable mid-move
@@ -20,7 +21,11 @@ function boot(a,b,mode='speech') {
   w.SpeechSynthesisUtterance=function(text){this.text=text};
   w.speechSynthesis={getVoices:()=>[],cancel:()=>{pending.length=0},speak:u=>{pending.push(u);u.onstart?.()}};
  }
- for(const name of ['cancellation-engine.js','cancellation-layout.js','cancellation-board.js','quest-geometry.js','theme-switch.js','prediction-engine.js','cancellation-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
+ seedQuest(w,{path:'/test/',quest:'cancellation',range:{lower:0,upper:100},independentAnswers:true,active:{operation:'cancellation',a,b,mode:null}});
+ for (const script of w.document.querySelectorAll('script[src]')) {
+   const filename = new URL(script.src).pathname.split('/').pop();
+   if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
+  }
  return {w,pending,watchdogs,close:()=>dom.window.close()};
 }
 async function settle(t, errors=false){
@@ -102,6 +107,10 @@ async function settle(t, errors=false){
   assert(d.querySelector('#celebrate-banner').hidden);
   assert(d.querySelector('#new-mystery').hidden && d.querySelector('#new-mystery').disabled);
   for(let i=0;i<sol.moves.length;i++){ d.querySelector('.choice-btn').click(); await settle(t); }
+  // The banner buttons release after the celebration beat.
+  for(let i=0;i<100 && (d.querySelector('#new-mystery').hidden || d.querySelector('#new-mystery').disabled);i++){
+    await flush(); const u=t.pending.shift(); if(u && u.onend) u.onend(); await sleep(30);
+  }
   assert.equal(d.querySelector('#eq-q').textContent,'43');
   assert.equal(d.querySelector('#celebrate-banner').hidden,false);
   assert(d.querySelector('#celebrate-banner').classList.contains('show'));

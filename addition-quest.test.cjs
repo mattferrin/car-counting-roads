@@ -137,10 +137,11 @@ check(problems === 10201, 'exhaustive sweep covered 10,201 problems, got ' + pro
 check(maxMoves === 18, 'longest solution is 18 moves (100+99 / 99+100), got ' + maxMoves);
 
 // --- Random generation stays in bounds, both draws independent --------------
-for (const level of ['easy', 'medium', 'big']) {
+for (const range of [{lower:0,upper:20},{lower:2,upper:20},{lower:10,upper:50},{lower:20,upper:100},{lower:5,upper:5},{lower:0,upper:1}]) {
+  const level = range.lower + '-' + range.upper;
   for (let i = 0; i < 200; i++) {
-    const p = E.randomProblem(level, Math.random);
-    const cfg = E.LEVELS[level];
+    const p = E.randomProblem(range, Math.random);
+    const cfg = { minA: Math.max(1, range.lower), maxA: range.upper };
     check(p.a >= cfg.minA && p.a <= cfg.maxA, `${level}: a in range (got ${p.a})`);
     check(p.b >= cfg.minA && p.b <= cfg.maxA, `${level}: b in range (got ${p.b})`);
     check(Math.min(p.a, p.b) >= 1, `${level}: smaller >= 1 (got ${p.a}+${p.b})`);

@@ -10,11 +10,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
+const { seedQuest } = require('./quest-test-harness.cjs');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
-function boot(query, reduced) {
+function boot(a, b, theme, reduced) {
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'cancellation-quest.html'), 'utf8'),
-    { url: `https://example.org/?${query}`, runScripts: 'outside-only' });
+    { url: `https://example.org/test/cancellation-quest.html?theme=${theme || 'cars'}`, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
   Object.defineProperty(w.document, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: !!reduced });
@@ -28,8 +29,12 @@ function boot(query, reduced) {
   w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'cancellation-board.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'cancellation-quest.js'])
-    w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+  seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
+    independentAnswers: true, active: { operation: 'cancellation', a, b, mode: null } });
+  for (const script of w.document.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
+  }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 function resolveAnims(t, pred) {
@@ -84,7 +89,7 @@ async function playMove(t) {
   let checks = 0;
   // 1. After a ten-move on 78-35, "six tens" glows the six tens (60 cars)
   //    and "two tens" glows the two tens (20 cars) — objects, not digits.
-  let t = boot('a=78&b=35');
+  let t = boot(78, 35);
   await settle(t);
   let d = t.w.document;
   d.querySelector('.choice-btn').click();
@@ -106,7 +111,7 @@ async function playMove(t) {
 
   // 2. The answer is highlighted whole first, then its tens, then its
   //    ones — never the ones place before the tens place. (9-5 = 4.)
-  t = boot('a=9&b=5');
+  t = boot(9, 5);
   await settle(t);
   d = t.w.document;
   for (let i = 0; i < 4; i++) await playMove(t);
@@ -132,7 +137,7 @@ async function playMove(t) {
   // a tens boundary holds for the decomposition beat, then both
   // digits change together; both sides roll together, same unit,
   // same beat.
-  t = boot('a=78&b=35');
+  t = boot(78, 35);
   await settle(t);
   const hook = t.w.CancellationQuestAnimation;
   assert(hook, 'animation test hook is exposed');
@@ -175,7 +180,7 @@ async function playMove(t) {
   //     write the final digits when the flight ends — they change
   //     together only at the snap after the decomposition beat
   //     (settle FLIP). Drive startRoll with synthetic timestamps.
-  t = boot('a=70&b=1');
+  t = boot(70, 1);
   await settle(t);
   d = t.w.document;
   const hookB = t.w.CancellationQuestAnimation;
@@ -206,7 +211,7 @@ async function playMove(t) {
 
   // 3. Mermaids use the shared Classic E symbols, cars are still SVG cars; the
   //    theme buttons show the new mermaid icons, not emoji.
-  t = boot('theme=mermaids&a=84&b=27');
+  t = boot(84, 27, 'mermaids');
   await settle(t);
   d = t.w.document;
   const aliyaBtn = d.querySelector('.theme-pill[data-theme="mermaids"]');
@@ -227,7 +232,7 @@ async function playMove(t) {
       use && (use.getAttribute('href') === '#mermaid-teal' || use.getAttribute('href') === '#mermaid-pink');
   }), 'every mermaid is the shared Classic E symbol (460x266, teal/pink)');
   t.close();
-  t = boot('a=84&b=27');
+  t = boot(84, 27);
   await settle(t);
   d = t.w.document;
   const cars = [...d.querySelectorAll('#left-grid .obj, #right-grid .obj')];

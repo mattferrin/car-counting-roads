@@ -2,9 +2,7 @@
 /* A calm, spacious chooser: theme choices stay large even on a small phone. */
 #gate,#games{max-width:640px;margin:auto;padding:28px 18px 40px;color:var(--world-ink)}
 .home-welcome{text-align:center;margin:0 0 24px}.home-welcome p{font-size:12px;font-weight:750;letter-spacing:.04em;margin:0 0 10px}.home-welcome h1{font-size:clamp(27px,7vw,38px);line-height:1.12;margin:0 0 10px;letter-spacing:-.8px;font-weight:800;color:#1e3f4d}.home-welcome span{font-size:14px;line-height:1.5;color:#33565e;font-weight:600}
-.choose-games{display:grid;gap:18px}.choose-game{position:relative;overflow:hidden;padding:20px;border:1px solid #fff9;border-radius:24px;background:#fffaf0;box-shadow:0 1px 0 rgba(35, 63, 84, .08)}.choose-game .card-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.choose-game>:not(.card-art){position:relative;z-index:1}.choose-game h2{font-size:22px;line-height:1.2;margin:0 0 8px;font-weight:800;color:#1e3f4d}.choose-game>p{font-size:14px;line-height:1.5;color:#3a565e;font-weight:500;margin:0 0 18px}.choose-worlds{display:grid;grid-template-columns:1fr 1fr;gap:12px}.choose-world{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;border-radius:17px;text-decoration:none;font-size:16px;font-weight:800;box-shadow:var(--tap-shadow);animation:tap-cue 1.2s ease-in-out 8s 2}.choose-world.cars{background:#cfe0f8;color:#135eb0;border:1px solid #a3c4ec}.choose-world.mermaids{background:#c0e5df;color:#076878;border:1px solid #93cfca}.choose-world:focus-visible,.home-capacity button:focus-visible{outline:3px solid #1668d6;outline-offset:3px}/* Chooser-card capacity is the same slider as in Play
- * (play-capacity.css); no card-specific button treatment. */
-/* The landing gate: the level choices are big cards in the same
+.choose-games{display:grid;gap:18px}.choose-game{position:relative;overflow:hidden;padding:20px;border:1px solid #fff9;border-radius:24px;background:#fffaf0;box-shadow:0 1px 0 rgba(35, 63, 84, .08)}.choose-game .card-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.choose-game>:not(.card-art){position:relative;z-index:1}.choose-game h2{font-size:22px;line-height:1.2;margin:0 0 8px;font-weight:800;color:#1e3f4d}.choose-game>p{font-size:14px;line-height:1.5;color:#3a565e;font-weight:500;margin:0 0 18px}.choose-worlds{display:grid;grid-template-columns:1fr 1fr;gap:12px}.choose-world{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;border-radius:17px;text-decoration:none;font-size:16px;font-weight:800;box-shadow:var(--tap-shadow);animation:tap-cue 1.2s ease-in-out 8s 2}.choose-world.cars{background:#cfe0f8;color:#135eb0;border:1px solid #a3c4ec}.choose-world.mermaids{background:#c0e5df;color:#076878;border:1px solid #93cfca}.choose-world:focus-visible{outline:3px solid #1668d6;outline-offset:3px}/* The landing gate: the level choices are big cards in the same
  * game-card style as the games page (same .choose-game shell, same
  * decorative art), so the gate feels like the same world. A card is
  * a <button>, so it resets the button defaults and carries its
@@ -73,3 +71,36 @@ body[data-theme="mermaids"] .road{stroke:#3b9eb0;stroke-width:31;stroke-opacity:
 @media (prefers-reduced-motion: reduce){
   .choose-world,.level-card{animation:tap-cue-static .01s linear 8s 1 forwards}
 }
+
+/* Parent-owned configuration: one landing-page setup for operations,
+ * learning modes, independent answers and starting-number range. */
+.gate-start-wrap{text-align:center;margin:8px 0 24px}
+.gate-start{min-width:min(320px,100%);min-height:64px;border:1px solid #93cfca;border-radius:20px;background:#c0e5df;color:#075f6d;font:800 20px/1.2 inherit;cursor:pointer;box-shadow:var(--tap-shadow)}
+body[data-theme="cars"] .gate-start{background:#cfe0f8;color:#135eb0;border-color:#a3c4ec}
+.gate-start:active{transform:scale(.98);filter:brightness(.97);box-shadow:var(--tap-edge-pressed)}
+.gate-start:focus-visible{outline:3px solid #1668d6;outline-offset:3px}
+.gate-start:disabled{opacity:.55;cursor:default;transform:none}
+.parent-settings fieldset{display:block}
+.parent-settings fieldset>label{margin:0 10px 10px 0;vertical-align:top}
+.parent-settings label span{display:flex;flex-direction:column;gap:2px}
+.parent-settings label small{font-size:12px;line-height:1.35;color:#5b737b;font-weight:600}
+.parent-independent{margin:14px 0 0}
+.parent-independent-note{font-weight:650}
+.parent-resolution{margin:14px 0;padding:14px;border:2px solid #e6a756;border-radius:16px;background:#fff8ec}
+.parent-resolution-confirm{min-height:48px;padding:10px 18px;border:1px solid #a3c4ec;border-radius:14px;background:#eaf3fd;color:#135eb0;font:800 15px/1.2 inherit;cursor:pointer;box-shadow:var(--tap-shadow)}
+.parent-resolution-confirm:focus-visible{outline:3px solid #1668d6;outline-offset:3px}
+.range-values{display:flex;justify-content:space-between;max-width:520px;margin:14px auto 4px;font-weight:800;color:#1e3f4d}
+.range-values output{display:inline-block;min-width:2.2em;text-align:center;padding:3px 8px;border-radius:999px;background:#eaf3fd}
+.range-line{position:relative;height:64px;max-width:520px;margin:0 24px;touch-action:none}
+.range-track,.range-fill{position:absolute;top:25px;height:10px;border-radius:999px;pointer-events:none}
+.range-track{left:0;right:0;background:#d7e3ef;border:1px solid #b9cddd}
+.range-fill{background:#2f7fe0}
+body[data-theme="mermaids"] .range-fill{background:#0b8798}
+.range-handle{position:absolute;top:30px;width:44px;height:44px;margin:-22px 0 0 -22px;border:3px solid #fff;border-radius:50%;background:#1668d6;box-shadow:0 3px 0 rgba(35,63,84,.35),0 5px 12px rgba(35,63,84,.25);cursor:grab;touch-action:none;z-index:1}
+body[data-theme="mermaids"] .range-handle{background:#0b8798}
+.range-handle:active{cursor:grabbing;transform:scale(.96)}
+.range-handle:focus-visible{outline:3px solid #1668d6;outline-offset:3px}
+.range-tick{position:absolute;top:56px;transform:translateX(-50%);font-size:11px;font-weight:750;color:#5b737b;pointer-events:none}
+.range-tick-0{left:0;transform:none}.range-tick-50{left:50%}.range-tick-100{left:100%;transform:translateX(-100%)}
+.parent-range-examples{font-weight:800;color:#1e3f4d;text-align:center}
+@media(max-width:360px){.parent-settings{padding:12px}.parent-settings fieldset>label{margin-right:6px}}

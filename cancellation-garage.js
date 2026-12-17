@@ -3,12 +3,18 @@
   'use strict';
   const E=root.CancellationGarage,doc=root.document,$=id=>doc.getElementById(id),NS='http://www.w3.org/2000/svg';
   const params=new URLSearchParams(root.location.search);
-  let theme=params.get('theme')==='mermaids'?'mermaids':'cars',max=E.capacity(params.get('max'));
-  function startCount(key,fallback){const raw=params.get(key);return raw!==null&&/^\d+$/.test(raw)&&Number(raw)<=max?Number(raw):fallback;}
-  let state={blue:startCount('a',10),gold:startCount('b',0),max},serial=0,busy=false;
+  const parentConfig=root.QuestProfiles?root.QuestProfiles.loadConfig(root.location.pathname).config:null;
+  if(parentConfig&&!root.QuestProfiles.isEnabled(parentConfig,'cancellation','free')){
+    root.__playForward=parentConfig.needsResolution?'index.html':'games.html';
+    try{root.location.replace(root.__playForward);}catch(e){}
+    return;
+  }
+  let theme=params.get('theme')==='mermaids'?'mermaids':'cars';
+  const max=E.capacity(parentConfig?parentConfig.range.upper:20);
+  let state={blue:Math.min(10,max),gold:0,max},serial=0,busy=false;
   let ids={blue:Array.from({length:state.blue},()=>++serial),gold:Array.from({length:state.gold},()=>++serial)};
   const nodes=new Map(),positions=new Map(),routes=[];
-  let capacityControl=null,themeControl=null;
+  let themeControl=null;
   const specs=[['entry',10],['entry',1],['down',10],['down',1],['up',10],['up',1],['exit',10],['exit',1]];
   const names=()=>theme==='cars'?['Blue','Gold','cars']:['Teal','Pink','mermaids'];
   const symbol=side=>theme==='cars'?'car-'+side:'mermaid-'+(side==='blue'?'teal':'pink');
@@ -99,7 +105,7 @@
     for(const side of ['blue','gold']){$('num-'+side).textContent=state[side];$('cap-'+side).textContent=caption(state[side]);}
     updateControls();
   }
-  function updateControls(){routes.forEach(r=>root.PlayControls.update(r.button,E.canMove(state,r.kind,r.n),busy,[r.button],[r.hit]));$('garage-map').setAttribute('aria-busy',String(busy));capacityControl?.refresh();themeControl?.refresh();}
+  function updateControls(){routes.forEach(r=>root.PlayControls.update(r.button,E.canMove(state,r.kind,r.n),busy,[r.button],[r.hit]));$('garage-map').setAttribute('aria-busy',String(busy));themeControl?.refresh();}
   function unitNode(id,side){
     let n=nodes.get(id);if(!n){n=el('g',{'data-id':id});n.append(el('rect',{x:-11,y:-9,width:22,height:18,rx:5,class:'unit-halo'}));const icon=el('svg',{x:-10,y:-7,width:20,height:14,viewBox:theme==='mermaids'?'0 0 460 266':'0 0 44 26'});icon.append(el('use'));n.append(icon);nodes.set(id,n);$('units').append(n);}
     n.querySelector('use').setAttribute('href','#'+symbol(side));n.dataset.side=side;return n;
@@ -163,23 +169,9 @@
       const [blue,gold]=names();$('feedback').textContent=`${blue} ${state.blue} minus ${gold} ${state.gold} equals ${state.blue-state.gold}.`;
     }finally{busy=false;updateControls();}
   }
-  function updateURL(){const u=new URL(root.location.href);u.searchParams.set('theme',theme);u.searchParams.set('max',max);u.searchParams.delete('a');u.searchParams.delete('b');root.history.replaceState(null,'',u);}
-  async function changeCapacity(next){
-    const before={...state},old=new Map(positions),removed=[];
-    const kept={blue:ids.blue.slice(0,next),gold:ids.gold.slice(0,next)};
-    for(const side of ['blue','gold'])ids[side].slice(next).forEach(id=>removed.push(nodes.get(id)));
-    if(!removed.length){max=next;state={...state,max};render();updateURL();return;}
-    busy=true;updateControls();
-    try{
-      await root.PlayCapacity.dissolve(removed);
-      max=next;ids=kept;state={blue:ids.blue.length,gold:ids.gold.length,max};
-      await animate(null,[],old,before);updateURL();
-      $('feedback').textContent='Limit '+max+'. '+names()[0]+' '+state.blue+', '+names()[1]+' '+state.gold+'.';
-    }finally{busy=false;updateControls();}
-  }
-  capacityControl=root.PlayCapacity.create($('play-capacity'),{value:max,isBusy:()=>busy,onChange:changeCapacity});
+  function updateURL(){const u=new URL(root.location.href);u.search='?'+new URLSearchParams({theme});root.history.replaceState(null,'',u);}
   themeControl=root.ThemeSwitch.create(doc.querySelector('.theme-switch'),{value:theme,isBusy:()=>busy,onChange:value=>{theme=value;build();render();updateURL();}});
-  build();render();
+  $('game').hidden=false;updateURL();build();render();
   // Read-only state receipt for regression tests and troubleshooting.
   root.CancellationGarageView={snapshot:()=>({...state,difference:state.blue-state.gold,busy,theme})};
 })(window);

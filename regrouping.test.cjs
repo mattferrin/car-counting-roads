@@ -48,14 +48,15 @@ const SUB_TESTS = {
   'no-regroup': (a, b) => (b % 10) <= (a % 10)
 };
 
-for (const level of ['easy', 'medium', 'big']) {
+for (const range of [{lower:2,upper:20},{lower:10,upper:50},{lower:20,upper:100}]) {
+  const level = range.lower + '-' + range.upper;
   for (const [objective, test] of Object.entries(ADD_TESTS)) {
     const rand = lcg(1234 + level.length + objective.length);
     let hits = 0;
     const N = 200;
     for (let i = 0; i < N; i++) {
-      const p = A.randomProblem(level, rand, objective);
-      const cfg = A.LEVELS[level];
+      const p = A.randomProblem(range, rand, objective);
+      const cfg = { minA: range.lower, maxA: range.upper };
       check(p.a >= cfg.minA && p.a <= cfg.maxA && p.b >= cfg.minA && p.b <= cfg.maxA,
         `addition ${level}/${objective} draw stays in range: ${p.a}+${p.b}`);
       if (test(p.a, p.b)) hits++;
@@ -67,9 +68,9 @@ for (const level of ['easy', 'medium', 'big']) {
     let hits = 0;
     const N = 200;
     for (let i = 0; i < N; i++) {
-      const p = C.randomProblem(level, rand, objective);
-      const cfg = C.LEVELS[level];
-      check(p.a >= cfg.minA && p.a <= cfg.maxA && p.b >= 1 && p.b <= p.a,
+      const p = C.randomProblem(range, rand, objective);
+      const cfg = { minA: range.lower, maxA: range.upper };
+      check(p.a >= cfg.minA && p.a <= cfg.maxA && p.b >= cfg.minA && p.b <= cfg.maxA && p.b <= p.a,
         `subtraction ${level}/${objective} draw stays in range: ${p.a}-${p.b}`);
       if (test(p.a, p.b)) hits++;
     }
@@ -79,20 +80,20 @@ for (const level of ['easy', 'medium', 'big']) {
 
 // --- bounded fallback: a rand that can never match still returns -----
 {
-  const never = () => 0; // addition easy always draws 2+2 (ones sum 4)
-  const p = A.randomProblem('easy', never, 'make-ten');
-  check(p.a === 2 && p.b === 2, 'addition falls back to the last draw, never loops: ' + p.a + '+' + p.b);
-  const q = C.randomProblem('easy', never, 'cross-ten'); // always 2-1
-  check(q.a === 2 && q.b === 1, 'subtraction falls back to the last draw, never loops: ' + q.a + '-' + q.b);
+  const never = () => 0;
+  const p = A.randomProblem({lower:2,upper:2}, never, 'make-ten');
+  check(p.a === 2 && p.b === 2, 'unattainable addition objective falls back legally: ' + p.a + '+' + p.b);
+  const q = C.randomProblem({lower:2,upper:2}, never, 'cross-ten');
+  check(q.a === 2 && q.b === 2, 'unattainable subtraction objective falls back legally: ' + q.a + '-' + q.b);
 }
 
 // --- unknown objective / no objective draw unguided ------------------
 {
-  const p = A.randomProblem('medium', lcg(7), 'not-an-objective');
+  const p = A.randomProblem({lower:10,upper:50}, lcg(7), 'not-an-objective');
   check(Number.isInteger(p.a) && Number.isInteger(p.b), 'unknown addition objective draws unguided');
-  const q = C.randomProblem('medium', lcg(7), 'not-an-objective');
+  const q = C.randomProblem({lower:10,upper:50}, lcg(7), 'not-an-objective');
   check(q.b >= 1 && q.b <= q.a, 'unknown subtraction objective draws unguided');
-  const r = A.randomProblem('easy');
+  const r = A.randomProblem({lower:2,upper:20});
   check(r.a >= 2 && r.a <= 20, 'no-objective call keeps the old signature');
 }
 

@@ -16,14 +16,13 @@ const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const base = read('counting-base.css');
 const worlds = read('counting-worlds.css');
 const story = read('storybook.css');
-const capacity = read('play-capacity.css');
 const garage = read('cancellation-garage.css');
 const power = read('power-of-ten.css');
 const qc = read('quest-celebration.css');
 const quests = [['addition-quest.css', read('addition-quest.css')],
                 ['cancellation-quest.css', read('cancellation-quest.css')]];
 const allSheets = [['counting-base.css', base], ['counting-worlds.css', worlds],
-  ['storybook.css', story], ['play-capacity.css', capacity],
+  ['storybook.css', story],
   ['cancellation-garage.css', garage], ['power-of-ten.css', power],
   ['quest-celebration.css', qc], ...quests];
 
@@ -61,9 +60,14 @@ for (const [file, css] of allSheets.slice(1))
 
 /* ---- Tier 2: edge + squash ---- */
 has(worlds, '.choose-world', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
-has(worlds, '.level-card', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
-ok(worlds.includes('.level-card:active,.choose-world:active{transform:scale(.98);filter:brightness(.97);box-shadow:var(--tap-edge-pressed)}'),
-   'counting-worlds: choose-world/level-card squash keeps scale, adds pressed edge');
+has(worlds, '.gate-start', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
+has(worlds, '.gate-start', 'min-height:64px', 'counting-worlds.css');
+ok(worlds.includes('.choose-world:active{transform:scale(.98);filter:brightness(.97);box-shadow:var(--tap-edge-pressed)}') ||
+   worlds.includes('.level-card:active,.choose-world:active{transform:scale(.98);filter:brightness(.97);box-shadow:var(--tap-edge-pressed)}'),
+   'counting-worlds: choose-world squash keeps scale, adds pressed edge');
+has(worlds, '.gate-start:active', 'box-shadow:var(--tap-edge-pressed)', 'counting-worlds.css');
+has(worlds, '.gate-start:focus-visible', 'outline:3px solid #1668d6', 'counting-worlds.css');
+has(worlds, '.gate-start:disabled', 'opacity:.55', 'counting-worlds.css (unresolved draft flattens Start)');
 has(base, '.pill', 'box-shadow: var(--tap-shadow);', 'counting-base.css');
 has(base, '.pill:active', 'box-shadow: var(--tap-edge-pressed); filter: brightness(.97);', 'counting-base.css');
 has(story, '.footer-nav .footer-home', 'var(--tap-shadow)', 'storybook.css');
@@ -111,33 +115,29 @@ has(story, '.eqbar .theme-switch', 'box-shadow: var(--tap-shadow);', 'storybook.
 has(story, '.pill.theme-pill[aria-pressed="false"]',
     'border-color: transparent; background: transparent;', 'storybook.css');
 has(story, '.pill.theme-pill', 'box-shadow: none;', 'storybook.css (track carries the edge)');
-has(capacity, '.capacity-picker', 'box-shadow:var(--tap-shadow)', 'play-capacity.css');
-has(capacity, '.capacity-picker button[aria-checked=false]',
-    'background:transparent;box-shadow:none', 'play-capacity.css');
-/* One slider language: both sliders consume the same tokens and
- * geometry; only the stop count differs. */
+/* The capacity picker is retired: no sheet, no markup, no grammar.
+ * The theme switch is the one remaining segmented slider and keeps
+ * the shared slider tokens/geometry. */
+for (const f of ['index.html','games.html','addition-play.html','cancellation-garage.html',
+                 'addition-quest.html','cancellation-quest.html']) {
+  const html = read(f);
+  ok(!html.includes('play-capacity') && !html.includes('capacity-picker') &&
+     !html.includes('data-max='),
+     f + ': no capacity picker markup or sheet');
+}
 for (const token of ['--slider-track-bg:', '--slider-track-border:',
   '--slider-thumb-bg:', '--slider-thumb-border:', '--slider-ink:',
   '--slider-muted:'])
   ok(base.includes(token), 'counting-base.css defines ' + token);
-for (const [file, css, track, thumb] of [
-  ['storybook.css', story, '.eqbar .theme-switch', '.theme-switch .theme-highlight'],
-  ['play-capacity.css', capacity, '.capacity-picker', '.capacity-picker .capacity-highlight']]) {
-  const sp = file === 'storybook.css' ? ' ' : '';
-  has(css, track, 'background:' + sp + 'var(--slider-track-bg)', file);
-  has(css, track, 'border:' + sp + '1px solid var(--slider-track-border)', file);
-  has(css, track, 'border-radius:' + sp + '999px', file);
-  has(css, track, 'padding:' + sp + '3px', file);
-  has(css, thumb, 'background:' + sp + 'var(--slider-thumb-bg)', file);
-  has(css, thumb, 'border:' + sp + '2px solid var(--slider-thumb-border)', file);
-  has(css, thumb, 'border-radius:' + sp + '999px', file);
-}
+has(story, '.eqbar .theme-switch', 'background: var(--slider-track-bg)', 'storybook.css');
+has(story, '.eqbar .theme-switch', 'border: 1px solid var(--slider-track-border)', 'storybook.css');
+has(story, '.eqbar .theme-switch', 'border-radius: 999px', 'storybook.css');
+has(story, '.eqbar .theme-switch', 'padding: 3px', 'storybook.css');
+has(story, '.theme-switch .theme-highlight', 'background: var(--slider-thumb-bg)', 'storybook.css');
+has(story, '.theme-switch .theme-highlight', 'border: 2px solid var(--slider-thumb-border)', 'storybook.css');
+has(story, '.theme-switch .theme-highlight', 'border-radius: 999px', 'storybook.css');
 has(story, '.pill.theme-pill', 'min-height: 36px', 'storybook.css');
 has(story, '.pill.theme-pill', 'font-size: 15px; font-weight: 800', 'storybook.css');
-has(capacity, '.capacity-picker button', 'min-height:36px', 'play-capacity.css');
-has(capacity, '.capacity-picker button', 'font:800 15px', 'play-capacity.css');
-has(capacity, '.capacity-picker button[aria-checked=true]',
-    'color:var(--slider-ink)', 'play-capacity.css');
 ok(!worlds.includes('.home-capacity button{'),
    'counting-worlds: no card-specific capacity button treatment');
 for (const [file, css] of quests) {
@@ -211,8 +211,8 @@ isFlat(story, '.eqbar', 'storybook.css');
 isFlat(base, '.eqbar', 'counting-base.css');
 isFlat(story, '.side', 'storybook.css');
 isFlat(worlds, '.choose-game', 'counting-worlds.css');
-has(worlds, '.level-card', 'box-shadow:var(--tap-shadow)',
-    'counting-worlds.css (level-card re-adds the edge over flat choose-game)');
+has(worlds, '.gate-start', 'box-shadow:var(--tap-shadow)',
+    'counting-worlds.css (Start re-adds the edge over the flat gate)');
 for (const [file, css] of quests) {
   isFlat(css, '.side', file);
   isFlat(css, '.caption-bar', file);
@@ -292,7 +292,6 @@ ok(power.includes('animation: tap-cue 1.2s ease-in-out 5s 2;'),
 ok(power.includes('animation: tap-cue-static .01s linear 5s 1 forwards;'),
    'power-of-ten: RM pattern/power cue is static after 5s');
 has(worlds, '.choose-world', 'animation:tap-cue 1.2s ease-in-out 8s 2', 'counting-worlds.css');
-has(worlds, '.level-card', 'animation:tap-cue 1.2s ease-in-out 8s 2', 'counting-worlds.css');
 ok(worlds.includes('animation:tap-cue-static .01s linear 8s 1 forwards'),
    'counting-worlds: RM cue is static after 8s');
 /* Not on Play routes or secondary controls. */
@@ -369,6 +368,26 @@ has(worlds, '.parent-settings summary', 'box-shadow:var(--tap-shadow)', 'countin
 has(worlds, '.parent-settings summary', 'min-height:44px', 'counting-worlds.css');
 has(worlds, '.parent-settings label', 'min-height:44px', 'counting-worlds.css');
 has(worlds, '.parent-settings label', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
+has(worlds, '.parent-settings summary:active', 'box-shadow:var(--tap-edge-pressed)', 'counting-worlds.css');
+has(worlds, '.parent-settings label:active', 'box-shadow:var(--tap-edge-pressed)', 'counting-worlds.css');
+has(worlds, '.parent-settings summary:focus-visible', 'outline:3px solid #1668d6', 'counting-worlds.css');
+has(worlds, '.parent-resolution-confirm', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
+has(worlds, '.parent-resolution-confirm', 'min-height:48px', 'counting-worlds.css');
+has(worlds, '.parent-resolution-confirm:focus-visible', 'outline:3px solid #1668d6', 'counting-worlds.css');
+/* Dual-handle range: 44px touch handles with a drawn bottom edge,
+ * track/fill/ticks are pictures (pointer-events none), the line
+ * itself owns the drag (touch-action none). */
+has(worlds, '.range-line', 'touch-action:none', 'counting-worlds.css');
+has(worlds, '.range-handle', 'width:44px;height:44px', 'counting-worlds.css');
+has(worlds, '.range-handle', 'border-radius:50%', 'counting-worlds.css');
+has(worlds, '.range-handle', 'box-shadow:0 3px 0 rgba(35,63,84,.35)', 'counting-worlds.css (handle edge)');
+has(worlds, '.range-handle', 'touch-action:none', 'counting-worlds.css');
+has(worlds, '.range-handle:active', 'transform:scale(.96)', 'counting-worlds.css');
+has(worlds, '.range-handle:focus-visible', 'outline:3px solid #1668d6', 'counting-worlds.css');
+ok(worlds.includes('.range-track,.range-fill{position:absolute;top:25px;height:10px;border-radius:999px;pointer-events:none}'),
+   'counting-worlds: range track/fill are pictures, not pressable');
+has(worlds, '.range-tick', 'pointer-events:none', 'counting-worlds.css');
+has(worlds, '.range-values output', 'border-radius:999px', 'counting-worlds.css');
 
 /* ---- No grammar built on dead .landmark ---- */
 for (const [file, css] of allSheets)
@@ -409,4 +428,4 @@ for (const [file, css] of allSheets)
      /\.operation-cue \{[^}]*pointer-events: none/.test(power),
      'cue text larger and non-blocking');
 }
-console.log(`Interaction grammar passed: ${checks} checks (tokens, tier1/tier2 edges, flatten list, keypad pill, disabled, idle cue + RM static, plates, parent settings, no landmark grammar).`);
+console.log(`Interaction grammar passed: ${checks} checks (tokens, tier1/tier2 edges, flatten list, keypad pill, disabled, idle cue + RM static, plates, gate Start, parent settings + range handles, no capacity picker, no landmark grammar).`);

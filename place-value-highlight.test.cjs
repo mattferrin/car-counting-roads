@@ -12,6 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
+const { seedQuest } = require('./quest-test-harness.cjs');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
 /* Which objects glow, per side: id + row (dataset.y). */
@@ -36,9 +37,8 @@ function disjoint(a, b, what) {
 
 /* ---------- Addition Quest harness (from addition-rendered.test.cjs) ---------- */
 function aqBoot(a, b, theme, reduced = true) {
-  const q = `?a=${a}&b=${b}` + (theme ? `&theme=${theme}` : '');
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'addition-quest.html'), 'utf8'),
-    { url: `https://example.org/${q}`, runScripts: 'outside-only' });
+    { url: `https://example.org/test/addition-quest.html?theme=${theme || 'cars'}`, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
   Object.defineProperty(w.document, 'readyState', { value: 'complete' });
   Object.defineProperty(w, 'innerWidth', { value: 390, configurable: true });
@@ -56,8 +56,11 @@ function aqBoot(a, b, theme, reduced = true) {
   for (const id of ['left-grid', 'right-grid']) {
     Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
-  for (const name of ['addition-engine.js', 'addition-layout.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'addition-quest.js']) {
-    w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+  seedQuest(w, { path: '/test/', quest: 'addition', range: { lower: 0, upper: 100 },
+    independentAnswers: true, active: { operation: 'addition', a, b, mode: null } });
+  for (const script of w.document.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename)) w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // optional annotation/treasure layers omitted, as before
   }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
@@ -100,9 +103,9 @@ async function aqDrainSpeech(t) {
 }
 
 /* ---------- Cancellation Quest harness (from cancellation-highlight.test.cjs) ---------- */
-function cqBoot(query, reduced) {
+function cqBoot(a, b, theme, reduced) {
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'cancellation-quest.html'), 'utf8'),
-    { url: `https://example.org/?${query}`, runScripts: 'outside-only' });
+    { url: `https://example.org/test/cancellation-quest.html?theme=${theme || 'cars'}`, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, pending = [], watchdogs = [], anims = [];
   Object.defineProperty(w.document, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: !!reduced });
@@ -116,8 +119,12 @@ function cqBoot(query, reduced) {
   w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  for (const name of ['cancellation-engine.js', 'cancellation-layout.js', 'cancellation-board.js', 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'cancellation-quest.js'])
-    w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+  seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
+    independentAnswers: true, active: { operation: 'cancellation', a, b, mode: null } });
+  for (const script of w.document.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
+  }
   return { w, pending, watchdogs, anims, close: () => dom.window.close() };
 }
 function cqResolveAnims(t, pred) {
@@ -338,7 +345,7 @@ async function cqPlayMove(t) {
   // 6. CQ 124-30: tens after the hundred, then zero tens — a tens
   //    place running out names no objects at all.
   {
-    const t = cqBoot('a=124&b=30'), d = t.w.document;
+    const t = cqBoot(124, 30), d = t.w.document;
     await cqSettle(t);
     assert.equal(bands(t, 'left'), 1, '124-30: one hundred-band at boot');
     assert.equal(bands(t, 'right'), 0, '124-30: no hundred-band on the 30 side');
@@ -379,7 +386,7 @@ async function cqPlayMove(t) {
   //    opened ten lives in the tail) — hundred, tens, ones disjoint
   //    and covering every object exactly once.
   {
-    const t = cqBoot('a=129&b=5'), d = t.w.document;
+    const t = cqBoot(129, 5), d = t.w.document;
     await cqSettle(t);
     assert.equal(bands(t, 'left'), 1, '129-5: one hundred-band at boot');
     for (let i = 0; i < 4; i++) await cqPlayMove(t);
@@ -410,7 +417,7 @@ async function cqPlayMove(t) {
 
   // 8. CQ 200-100: two bands at boot; the hundred-cancel leaves one.
   {
-    const t = cqBoot('a=200&b=100'), d = t.w.document;
+    const t = cqBoot(200, 100), d = t.w.document;
     await cqSettle(t);
     assert.equal(bands(t, 'left'), 2, '200-100: two hundred-bands at boot');
     assert.equal(bands(t, 'right'), 1, '200-100: one hundred-band on the 100 side');
@@ -431,7 +438,7 @@ async function cqPlayMove(t) {
   // 9. CQ 120-10 = 110: the answer names the hundred, then the one
   //    ten after it — never the first row of the hundred.
   {
-    const t = cqBoot('a=120&b=10'), d = t.w.document;
+    const t = cqBoot(120, 10), d = t.w.document;
     await cqSettle(t);
     d.querySelector('.choice-btn').click(); // solving ten-move
     assert.equal((await cqSpeech(t)).text, 'The answer is', '110: answer spoken whole first');
@@ -461,7 +468,7 @@ async function cqPlayMove(t) {
     t.close();
   }
   {
-    const t = cqBoot('theme=mermaids&a=124&b=30'), d = t.w.document;
+    const t = cqBoot(124, 30, 'mermaids'), d = t.w.document;
     await cqSettle(t);
     assert.equal(bands(t, 'left'), 1, 'mermaids 124-30: one hundred-band at boot');
     d.querySelector('.choice-btn').click();
@@ -483,7 +490,7 @@ async function cqPlayMove(t) {
     t.close();
   }
   for (const [a, b] of [[9, 9], [10, 10], [19, 19], [20, 20], [99, 99], [100, 100], [101, 1], [109, 9], [199, 99], [200, 100]]) {
-    const t = cqBoot(`a=${a}&b=${b}`);
+    const t = cqBoot(a, b);
     await cqSettle(t);
     assert.equal(bands(t, 'left'), Math.floor(a / 100), `CQ ${a}-${b}: left bands`);
     assert.equal(bands(t, 'right'), Math.floor(b / 100), `CQ ${a}-${b}: right bands`);

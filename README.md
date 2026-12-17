@@ -6,7 +6,7 @@ Live: https://mattferrin.github.io/car-counting-roads/
 
 ## Games
 
-- **Addition Play** (`addition-play.html`): the free-play map. Drive cars/mermaids between the Blue and Gold sides over connected roads and tunnels, up to 20 by default (`?max=50` or `?max=100`). The landing gate (`index.html`) picks the level first; the game list (`games.html`) links here.
+- **Addition Play** (`addition-play.html`): the free-play map. Drive cars/mermaids between the Blue and Gold sides over connected roads and tunnels. Each side independently ranges from zero through the parent-configured upper bound. The landing page (`index.html`) holds the grown-up setup; the game list (`games.html`) links here.
 - **Addition Quest** (`addition-quest.html`): move the smaller pile into the bigger one, tens first then ones, until one side is empty. The total never changes.
 - **Subtraction Quest** (`cancellation-quest.html`): cancel the same amount from both sides until one side is empty. What is left is the answer.
 
@@ -104,33 +104,37 @@ Cancellation keeps a fifty divider in the meeting pattern if either selected
 group spans one, and draws the bonds from the paired objects' actual row
 centres. Logical grouping and annotation membership still come from layout IDs.
 
-## Subtraction Play and live limits
+## Parent configuration and Free Play limits
 
-The landing gate (`index.html`) now offers the level choice first (big
-level cards for the General setup; a themed splash on the kid routes),
-and the game list (`games.html`) offers Addition Quest, Addition Play,
-Subtraction Quest and Subtraction Play. Quests follow steps; Play lets children explore.
+The landing page (`index.html`) holds one grown-up configuration:
+what to practice (Addition / Subtraction), how to learn (guided
+challenges / free exploration), whether to offer independent answers
+for extra rewards, and a 0–100 starting-number range. Quest starts
+with both positive numbers inside the selected range; Free Play
+permits each number independently from zero through the upper bound.
+The game list (`games.html`) shows only the enabled modes and
+operations, retaining separate Addition Play / Subtraction Play
+entries when both are enabled. There are no child-facing difficulty
+or capacity selectors, and URLs cannot override the parent setup
+(theme is the only URL entry choice).
 
-Subtraction Play (`cancellation-garage.html?theme=cars|mermaids&max=20|50|100`)
+Subtraction Play (`cancellation-garage.html?theme=cars|mermaids`)
 uses stacked garages and mirrored matching pairs to show positive, zero and
 negative differences. Eight roads let children add, remove and transfer ones
 or tens. It is intentionally silent. Garages grow with their contents, with
 a minimum height that keeps roads clear of neighboring buttons.
 
-Both Play games share a sliding 20/50/100 capacity selector. Lowering the limit
-dissolves excess objects into embers and smoke, then updates the equation.
-Addition limits the total; subtraction limits each garage independently.
-Reduced motion skips the effect. Addition retains narration for normal moves.
-
 Current release status, verification, shared consumers and remaining work:
 [HANDOFF.md](HANDOFF.md). The canonical source is the repo root; the site deploys it as production, test, Ayan and Aliya environments (see AGENTS.md).
 
 Quest profiles (`profiles.js`): the quest a visit plays is decided by the
-serving path — `/ayan/` plays Ayan's profile, `/aliya/` plays Aliya's,
-`/test/` plays the choice picked on the landing gate (picker shows only under
-`/test/`), everywhere else plays the default. Aliya never sees the mode
-picker: it is hidden at first paint and her theme is forced to mermaids.
+serving path alone — `/ayan/` plays Ayan's profile, `/aliya/` plays Aliya's,
+everywhere else (including `/test/`) plays the default. Ayan defaults to
+10–50 with independent answers; Aliya defaults to 2–20 guided-only and
+never sees the mode picker (hidden at first paint, theme forced to
+mermaids); a new general setup defaults to 0–20 with independent
+answers off.
 
 Additional checks: `node cancellation-garage.test.cjs`,
 `NODE_PATH=<jsdom install>/node_modules node cancellation-garage-ui.test.cjs`,
-and `NODE_PATH=<jsdom install>/node_modules node play-capacity.test.cjs`.
+and `node parent-config.test.cjs`.

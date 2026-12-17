@@ -41,51 +41,51 @@ compares the running page's own embedded release SHA against fresh
 per-environment, including `/ayan/`); it never reloads after interaction and never
 reloads when the fetch fails.
 
-Quest profiles (`profiles.js`): each quest resolves a profile at first
-paint from the serving path — `/ayan/` plays `ayan`, `/aliya/` plays
-`aliya`, everywhere else plays `default`. (The stored-choice override
-under `quest-profile:/test/` is still honoured by the quest pages if
-one exists, but nothing writes it any more — the gate has no profile
-picker and clears any stale stored choice on load.) The level lives
-in the profile:
-`ayan` plays Medium, `aliya` plays Easy, `default` plays the parent's
-level, picked once on the landing gate and remembered per environment
-under `quest-level:<env>`. The gate (`index.html`) is a gate, not the
-game list: for the General setup it shows only big level cards in the
-game-card style (range + grade hint per card), themed from the profile
-(cars for General and Ayan, mermaids for Aliya), and one tap stores the
-level and moves forward to the game list (`games.html`) at once via
-`location.replace`, so Back never returns the child to the gate; the
-gate shows again on every fresh arrival, with the current level marked.
-Below the level cards / splash sits the collapsed Grown-ups disclosure
-(`parent-settings.js`, checkboxes for Quest/Free Play ×
-Addition/Subtraction, remembered per environment + profile): the parent
-config lives on this first page, deliberately not on the game list
-where the kids are. There is no profile picker and no text links on
-the gate. On `/ayan/` / `/aliya/` there is no level selection at all —
-a brief themed splash (cars for Ayan, mermaids for Aliya) moves forward
-by itself after about 1.5 seconds, or sooner on any tap outside
-Grown-ups; tapping Grown-ups pauses the splash (auto-forward cancelled)
-until a tap outside the box forwards. The game list has no
-picker, no profile switcher, no parent settings, and no link back to
-the gate; the Quest
-and Play pages' home links point at `games.html`, and the Addition
-Play board lives on its own page (`addition-play.html`). The only way
-back to the gate is a fresh navigation to the index URL. Precedence at
-quest boot:
-profile-hardcoded level > stored parent choice > `?level=` > Medium,
-so a URL can never override a kid's level. The resolved NAME is exposed as
-`window.__questProfile`; game code reads the capabilities via
-`QuestProfiles.getProfile(window.__questProfile)`. The first-paint
-inline script in each quest page inlines the same path check (no
-script-src dependency before first paint). For the `aliya` profile the
-picker is hidden at first paint — Aliya never sees the Treasure Chest
-choice — and the theme is forced to mermaids; Ayan keeps the picker
-and Classic E. Profile storage keys are namespaced per environment
-path, so a `/test/` choice can never leak into `/ayan/` or `/aliya/`.
-The gate records its forward decision as `window.__gateForward`
-(the same first-paint-state convention as `window.__questProfile`).
-The release checker (`release-check.js`) runs only on the four game
+Quest profiles and parent configuration (`profiles.js`): each visit
+resolves a profile from the serving path alone — `/ayan/` plays
+`ayan`, `/aliya/` plays `aliya`, everywhere else (including `/test/`)
+plays `default`. No stored or URL profile override is honoured.
+Profiles carry personalized pedagogy and defaults: Ayan starts at
+10–50 with independent answers, strategic movement and cars; Aliya
+starts at 2–20, guided-only (no independent answers, strategic
+movement or objectives) with mermaids; a new general setup starts at
+0–20 with independent answers off. The landing page (`index.html`)
+is the only parent-configuration surface: its collapsed Grown-ups
+disclosure (`parent-settings.js`) holds one normalized, versioned
+configuration per environment + profile — operations (Addition /
+Subtraction), learning modes (guided challenges / free exploration),
+independent answers (visible only with guided challenges; Aliya's
+ceiling keeps it off), and a 0–100 dual-handle starting-number range.
+At least one operation and one mode are required, guided challenges
+require upper bound ≥ 1, and changes save automatically. Legacy
+Easy/Medium/Big levels migrate to 2–20 / 10–50 / 20–100; legacy
+per-mode operation restrictions migrate only when representable in
+the shared operations × modes shape, otherwise the landing page
+requires explicit parent resolution before anything is playable from
+the draft. General routes show a Start button; kid routes show a
+themed splash that forwards after about 1.5 seconds or on a tap
+outside Grown-ups, and opening Grown-ups pauses the splash until a
+tap outside forwards. The game list (`games.html`) shows only
+enabled modes/operations, with no difficulty or capacity controls
+and no parent settings. Quest ordinary problems start with both
+positive operands inside the configured inclusive range (subtraction
+first ≥ second); results and mandatory Power/transfer obligations
+are not range-bound. Free Play permits each operand independently
+from zero through the upper bound. URLs carry only the theme entry
+choice; level/range/mode/operation/max/problem URL values never
+override parent configuration. Already-committed Quest exercises,
+presentations, reservations and Power/transfer obligations are
+honoured across settings changes; new settings apply to subsequent
+ordinary opportunities. Pattern invitations suspend for an operation
+when fewer than two genuine categories (star/regroup) are attainable
+in the range, preserving pattern state and credit. The resolved
+profile name is exposed as `window.__questProfile`; first-paint
+inline scripts mirror profile and independent-answer visibility so
+the Treasure Chest picker and guess invite never flash when off.
+Profile/config storage keys are namespaced per environment path, so
+a `/test/` choice can never leak into `/ayan/` or `/aliya/`. The
+gate records its forward decision as `window.__gateForward`. The
+release checker (`release-check.js`) runs only on the four game
 pages — the gate and the game list carry no game state to heal, so
 they load neither it nor a version tag.
 
@@ -106,8 +106,8 @@ with `NODE_PATH` pointing at a jsdom install for the jsdom suites.
 `environment.test.cjs` covers the four environments (Classic E at `/`,
 `/test/` and `/ayan/`, Berry Star at `/aliya/`, no "(Test)" titles;
 profiles resolve at first paint and the aliya picker stays hidden;
-the gate is the level-card picker / kid splash plus the collapsed
-Grown-ups disclosure, the game list is
+the gate is the Start button / kid splash plus the collapsed
+Grown-ups parent configuration, the game list is
 `games.html`, the board is `addition-play.html`).
 After a deploy, verify the live `release.json` files at `/`, `/test/`,
 `/ayan/` and `/aliya/` name the expected SHAs.

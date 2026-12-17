@@ -1,5 +1,21 @@
 # Counting Worlds reliability handoff — 2026-12-05
 
+## Parent-owned configuration (2026-12-17, TEST ONLY)
+
+Supersedes every level-picker / capacity-slider / per-mode operation
+checkbox description below. One normalized, versioned parent
+configuration on the landing page (operations, guided/free modes,
+independent answers, 0-100 dual-handle starting range) is shared by
+Quest and Free Play, isolated by environment + profile. Legacy
+levels migrate to ranges (Easy 2-20, Medium 10-50, Big 20-100);
+unrepresentable legacy per-mode operation restrictions require
+explicit parent resolution. Quest ordinary operands are positive
+and inside the inclusive range; Free Play operands are independently
+0..upper. No child difficulty/capacity controls; URLs carry theme
+only. Committed Quest work is honoured across settings changes;
+pattern invitations suspend below two attainable genuine categories
+per operation. See AGENTS.md for the current architecture contract.
+
 ## Slider consistency + Free Play grammar (2026-12-14, TEST ONLY, uncommitted)
 
 Matt: theme slider (Ayan/Aliya) and capacity slider (count up to)

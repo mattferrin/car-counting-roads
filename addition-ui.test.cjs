@@ -12,17 +12,21 @@ const {assertNavigation}=require('./ui-contracts.cjs');
  * numbers, the celebration banner sits directly under the equation bar
  * with the only New Mystery button, and the nav (test banner, footer
  * back-home link) is the same as on every other test page — no top
- * game-nav row. Every known level offers the strategic choices (Easy
- * included — the boot level is easy and plays strategic); a short
- * smoke check at the end boots Medium and checks the offered set.
+ * game-nav row. Strategic choices are offered at every parent
+ * range (the boot range is the migrated Easy 2–20 and plays
+ * strategic); a short smoke check at the end boots the migrated
+ * Medium range 10–50 and checks the offered set. Specific problems
+ * are seeded as committed exercises; URLs carry only the theme.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
+const {seedQuest} = require('./quest-test-harness.cjs');
+const RANGES={easy:{lower:2,upper:20},medium:{lower:10,upper:50},big:{lower:20,upper:100}};
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
-function boot(a,b,mode='speech',level='easy') {
- const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'addition-quest.html'),'utf8'),{url:`https://example.org/?a=${a}&b=${b}&level=${level}`,runScripts:'outside-only'});
+function boot(a,b,mode='speech',rangeName='easy') {
+ const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'addition-quest.html'),'utf8'),{url:'https://example.org/test/addition-quest.html?theme=cars',runScripts:'outside-only'});
  const w=dom.window, pending=[],watchdogs=[];
  Object.defineProperty(w.document,'readyState',{value:'complete'});
  w.matchMedia=()=>({matches:true});
@@ -33,8 +37,21 @@ function boot(a,b,mode='speech',level='easy') {
   w.SpeechSynthesisUtterance=function(text){this.text=text};
   w.speechSynthesis={getVoices:()=>[],cancel:()=>{pending.length=0},speak:u=>{pending.push(u);u.onstart?.()}};
  }
- for(const name of ['addition-engine.js','addition-layout.js','quest-geometry.js','theme-switch.js','prediction-engine.js','addition-moves.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
+ w.__questProfile='default';
+ seedQuest(w,{path:'/test/',quest:'addition',range:RANGES[rangeName],
+  active:{operation:'addition',a,b,mode:null}});
+ for(const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
  return {w,pending,watchdogs,close:()=>dom.window.close()};
+}
+async function settleBanner(t){
+ // The victory presentation gates the banner buttons until the
+ // celebration settles; pump speech + real time until they enable.
+ const d=t.w.document;
+ for(let i=0;i<80 && d.querySelector('#new-mystery').disabled;i++){
+  await new Promise(r=>setTimeout(r,50));
+  const u=t.pending.shift(); if(u)u.onend();
+  await flush();
+ }
 }
 async function settle(t, errors=false){
  for(let i=0;i<40 && !['ready','complete'].includes(t.w.document.body.dataset.phase);i++) {
@@ -74,7 +91,7 @@ const E=require('./addition-engine');
   assertNavigation(d);
   assert.equal(d.querySelectorAll('.eqbar .theme-pill').length,2);
   assert(d.querySelector('.eqbar #sound-toggle'), 'sound toggle in the equation bar');
-  // The choice row: strategic choices on every level — 47+26 offers
+  // The choice row: strategic choices at every range — 47+26 offers
   // {1,3,10,20} (MAKETEN 3 crosses only five), badge only, no landmark
   // pictures, names or scenery. The playthrough below drives the path
   // 1→2→20→3.
@@ -131,8 +148,15 @@ const E=require('./addition-engine');
   assert(d.querySelector('#cheer').textContent.includes('47 + 26 = 73'));
   assert.equal(d.querySelector('#celebrate-banner').hidden,false);
   assert(d.querySelector('#celebrate-banner').classList.contains('show'));
+  await settleBanner(t);
   assert(!d.querySelector('#new-mystery').hidden && !d.querySelector('#new-mystery').disabled);
   assert(d.querySelector('#new-mystery').classList.contains('show'));
+  // Range 2–20 attains both genuine categories, so the banner is
+  // the star/regroup/chest fork (independent answers seeded on).
+  assert.deepEqual(['new-mystery','regroup-mystery','super-mystery'].map(id=>d.querySelector('#'+id).dataset.patternStamp),
+   ['star','regroup','chest'], 'banner fork offers star, regroup and chest');
+  assert(['regroup-mystery','super-mystery'].every(id=>!d.querySelector('#'+id).hidden && !d.querySelector('#'+id).disabled),
+   'fork buttons enable with New Mystery after the presentation');
   assert.equal(d.body.dataset.phase,'complete');
   assert.equal(d.querySelector('#moved-tally').textContent,'Moved over: 2 tens · 6 ones');
   t.close();
@@ -282,12 +306,12 @@ const E=require('./addition-engine');
   assert.equal(d.querySelector('#left-num').textContent,'10');assert(!d.querySelector('.choice-btn').disabled);
   t.close(); checks++;
  }
- // --- Strategic smoke: Medium 35+45 offers {1,5,10,30}; 10→20→5 solves ---
+ // --- Strategic smoke: range 10–50, 35+45 offers {1,5,10,30}; 10→20→5 solves ---
  {
   const t=boot(35,45,'speech','medium'),d=t.w.document;
   await settle(t);
   const ks=[...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK));
-  assert.deepEqual(ks,[1,5,10,30], 'Medium 35+45 offers {1,5,10,30}');
+  assert.deepEqual(ks,[1,5,10,30], '35+45 offers {1,5,10,30}');
   assert(d.querySelector('#captions').textContent.includes('glowing button'), 'strategic intro names the glowing buttons');
   d.querySelector('.choice-btn[data-choice-k="10"]').click(); await settle(t);
   assert.equal(d.querySelector('#left-num').textContent,'25', 'taking 10 leaves 25 on the source');

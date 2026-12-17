@@ -5,6 +5,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
+const { seedQuest } = require('./quest-test-harness.cjs');
+const { freshSession } = require('./quest-progression.js');
+const PV = require('./pattern-victories.js');
 
 // ---- pure module, loaded against a stub window ----
 const sandbox = { window: { location: { pathname: '/test/', search: '' },
@@ -169,9 +172,9 @@ for (const op of ['addition', 'cancellation']) {
 }
 
 // ---- DOM: seed bundle at 10 and 100, session reset, token once ----
-function boot(extra) {
+function boot(victories = 0) {
   const dom = new JSDOM(fs.readFileSync('addition-quest.html', 'utf8'), {
-    url: 'https://example.org/test/?a=34&b=4&theme=cars&powerReward=0' + extra,
+    url: 'https://example.org/test/addition-quest.html?theme=cars',
     runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document;
@@ -183,15 +186,27 @@ function boot(extra) {
   w.speechSynthesis = { getVoices: () => [], cancel() {},
     speak: u => queueMicrotask(() => u.onend && u.onend()) };
   w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
-  /* Pin to addition via the grown-up config: this suite exercises
-   * the addition Power flow; mixing is unified-quest.test.cjs. */
-  w.localStorage.setItem('quest-config:/test/:default', JSON.stringify({
-    quest: { addition: true, cancellation: false },
-    play: { addition: true, cancellation: true } }));
+  /* Pin to addition via the v2 parent config (guided + free,
+   * independent answers on, range covering 34 + 4): this suite
+   * exercises the addition Power flow; mixing is
+   * unified-quest.test.cjs. The specific problem is seeded as an
+   * already-committed active exercise (mode null shows the
+   * picker), prior victories as the session collection, and a
+   * far-off dueIn keeps Power out of these bundle checks. */
+  const session = freshSession(false);
+  session.wins = victories;
+  session.collection = Array.from({ length: victories }, () => 'star');
+  session.pattern = PV.normalizeState(null, session.collection);
+  session.dueIn = 99;
+  w.__questProfile = 'default'; // mirror first-paint profile resolution
+  seedQuest(w, { path: '/test/', quest: 'addition',
+    range: { lower: 0, upper: 50 }, session,
+    active: { operation: 'addition', a: 34, b: 4, mode: null } });
   for (const script of d.querySelectorAll('script[src]')) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
   }
+  d.querySelector('#mode-normal').click();
   return { dom, w, d, close: () => dom.window.close() };
 }
 async function waitFor(predicate) {
@@ -213,7 +228,7 @@ async function guess38(game) {
 (async () => {
   // New session starts at zero.
   {
-    const game = boot('');
+    const game = boot();
     try {
       assert.equal(game.d.querySelector('.victory-shelf').dataset.total, '0');
       assert.equal(game.d.querySelector('.victory-chip').hidden, true);
@@ -245,7 +260,7 @@ async function guess38(game) {
   // Seed 9 -> win collects into a ten denomination (no ten-bay
   // row is forced on the active pattern area).
   {
-    const game = boot('&victories=9');
+    const game = boot(9);
     try {
       assert.equal(game.d.querySelector('.victory-shelf').dataset.total, '9');
       await guess38(game);
@@ -262,7 +277,7 @@ async function guess38(game) {
   }
   // Seed 99 -> win makes a hundred bundle (unit logic, live DOM).
   {
-    const game = boot('&victories=99');
+    const game = boot(99);
     try {
       await guess38(game);
       const shelf = game.d.querySelector('.victory-shelf');

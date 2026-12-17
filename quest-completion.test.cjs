@@ -1,19 +1,40 @@
 'use strict';
+/* Quest completion — final flights, surviving objects, restart.
+ * Specific problems are seeded as already-committed active exercises
+ * under a v2 parent configuration (guided + free, independent answers
+ * on, single-operation pinning, range covering the problem); URLs
+ * carry only the theme. The strategic-moves modules are omitted, so
+ * play is guided one engine move at a time, as this suite drives it. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require('jsdom');
+const {seedQuest}=require('./quest-test-harness.cjs');
 const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
 const tick=()=>new Promise(setImmediate);
-function boot(game,theme,a,b){
- const dom=new JSDOM(read(game+'-quest.html'),{url:`https://example.test/${game}-quest.html?theme=${theme}&a=${a}&b=${b}`,runScripts:'outside-only'}),w=dom.window,d=w.document,pending=[];
+function boot(game,theme,a,b,range={lower:0,upper:100}){
+ // pretendToBeVisual: the win presentation is acknowledged only after
+ // a visible beat, which a hidden jsdom document would defer forever.
+ const dom=new JSDOM(read(game+'-quest.html'),{url:`https://example.test/test/${game}-quest.html?theme=${theme}`,runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document,pending=[];
  Object.defineProperty(d,'readyState',{value:'complete'});w.matchMedia=()=>({matches:true});
  w.HTMLElement.prototype.animate=()=>({finished:Promise.resolve()});
+ // jsdom rects are all zero; the win presentation is acknowledged
+ // only after a visible beat, so give the celebration stage a real
+ // in-viewport rect (everything else keeps jsdom's zero rect).
+ const zeroRect=w.HTMLElement.prototype.getBoundingClientRect;
+ w.HTMLElement.prototype.getBoundingClientRect=function(){
+  return this.classList&&this.classList.contains('qc-stage')
+   ? {x:0,y:0,top:0,left:0,right:320,bottom:200,width:320,height:200}
+   : zeroRect.call(this);
+ };
  const style=d.createElement('style');style.textContent=read(game+'-quest.css')+'\n'+read('storybook.css');d.head.append(style);
  w.SpeechSynthesisUtterance=function(text){this.text=text;};
  w.speechSynthesis={getVoices:()=>[],cancel(){pending.length=0;},speak:u=>{pending.push(u);u.onstart?.();}};
- for(const f of ['little-treasures.js','quest-celebration.js',game+'-engine.js',game+'-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js','theme-switch.js','prediction-engine.js',game+'-quest.js'])w.eval(read(f));
+ w.__questProfile='default';
+ seedQuest(w,{path:'/test/',quest:game,range,active:{operation:game,a,b,mode:null}});
+ for(const f of ['little-treasures.js','quest-celebration.js','profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js',game+'-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js','theme-switch.js','prediction-engine.js','pattern-victories.js','quest-progression.js','power-of-ten.js',game+'-quest.js'])w.eval(read(f));
  return {w,d,pending,close:()=>w.close()};
 }
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function settle(t){
- for(let i=0;i<80;i++){
+ for(let i=0;i<600;i++){
   await tick();
   if(['narrating','celebrating'].includes(t.d.body.dataset.phase)){
    // Addition hides its landmark strips; Subtraction hides its one
@@ -26,7 +47,14 @@ async function settle(t){
    }
   }
   const u=t.pending.shift();if(u)u.onend();
-  if(['ready','complete'].includes(t.d.body.dataset.phase)&&!t.pending.length)return;
+  if(t.d.body.dataset.phase==='ready'&&!t.pending.length)return;
+  if(t.d.body.dataset.phase==='complete'&&!t.pending.length){
+   // The win presentation gates New Mystery until it is
+   // acknowledged after its visible beat; wait that out in real
+   // time rather than declaring completion early.
+   if(!t.d.querySelector('#new-mystery').disabled)return;
+   await sleep(10);
+  }
  }
  throw Error('Quest failed to settle: '+t.d.body.dataset.phase);
 }
@@ -69,7 +97,9 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
   t.close();cases++;
  }
  for (const theme of ['cars', 'mermaids']) {
-  const t = boot('cancellation', theme, 7, 0), {d, w} = t;
+  // Range 0-20 covers 7-0 and keeps the repeated New Mystery draws
+  // small, as the dance-variety loop expects.
+  const t = boot('cancellation', theme, 7, 0, {lower: 0, upper: 20}), {d, w} = t;
   const stage = () => d.querySelector('#celebrate-banner .difference-stage');
   const actor = () => stage().querySelector('.difference-actor');
   try {

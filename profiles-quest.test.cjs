@@ -6,7 +6,8 @@
  * plays guided only (one choice button even where strategic would offer
  * several), and never hears a "tap ? to guess" invite; the ayan
  * profile keeps the picker, the "?", the keypad and Super Mystery;
- * the default (no profile resolved) keeps today's behaviour; the
+ * the default profile with independent answers offered by the
+ * parent keeps the picker/keypad; the
  * keypad labels each typed digit with its place (tens/ones) without
  * revealing the answer; a ones-group move landing exactly on a tens
  * boundary names the regroup ("10 ones became 1 ten — 40 is 4 tens,
@@ -21,13 +22,15 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const { seedQuest } = require('./quest-test-harness.cjs');
 const tick = () => new Promise(setImmediate);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function boot(game, profile, a, b, level) {
+function boot(game, profile, a, b) {
+  const envPath = profile === 'aliya' ? '/aliya/' : profile === 'ayan' ? '/ayan/' : '/test/';
   const dom = new JSDOM(read(game + '-quest.html'), {
-    url: `https://example.test/${game}-quest.html?a=${a}&b=${b}&level=${level || 'easy'}`,
-    runScripts: 'outside-only'
+    url: `https://example.test${envPath}${game}-quest.html?theme=${profile === 'aliya' ? 'mermaids' : 'cars'}`,
+    runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document, pending = [];
   Object.defineProperty(d, 'readyState', { value: 'complete' });
@@ -42,9 +45,17 @@ function boot(game, profile, a, b, level) {
     speak: u => { pending.push(u); u.onstart && u.onstart(); }
   };
   // First paint resolved the profile before any game script ran.
-  if (profile) w.__questProfile = profile;
+  w.__questProfile = profile || 'default';
+  // Parent configuration + the specific problem as an
+  // already-committed exercise (URLs carry theme only now).
+  seedQuest(w, {
+    path: envPath, quest: game,
+    independentAnswers: profile !== 'aliya',
+    range: { lower: 0, upper: 100 },
+    active: { operation: game, a, b, mode: null }
+  });
   const moves = game === 'addition' ? 'addition-moves.js' : 'strategic-moves.js';
-  for (const f of ['little-treasures.js', 'quest-celebration.js', game + '-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'profiles.js', moves, game + '-quest.js']) w.eval(read(f));
+  for (const f of ['little-treasures.js', 'quest-celebration.js', 'profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', moves, 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, close: () => w.close() };
 }
 
@@ -191,7 +202,7 @@ async function playChoice(t, k) {
     t.close();
   }
 
-  // --- Default (no profile resolved): today's behaviour, unchanged ---
+  // --- Default profile, parent offers independent answers ---
   {
     const t = boot('addition', null, 36, 7), d = t.d;
     await drive(t);

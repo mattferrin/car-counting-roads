@@ -1,8 +1,8 @@
-/* Each garage has its own capacity. Every a,b in 0..max is reachable. */
+/* Each operand independently ranges 0..max, where max is the parent-configured upper bound (0..100). Every pair is reachable. */
 (function(root){
   'use strict';
-  function capacity(raw){return /^(20|50|100)$/.test(String(raw))?Number(raw):20;}
-  function valid(s){return s&&[20,50,100].includes(s.max)&&Number.isInteger(s.blue)&&Number.isInteger(s.gold)&&s.blue>=0&&s.gold>=0&&s.blue<=s.max&&s.gold<=s.max;}
+  function capacity(raw){return Number.isInteger(raw)&&raw>=0&&raw<=100?raw:20;}
+  function valid(s){return s&&Number.isInteger(s.max)&&s.max>=0&&s.max<=100&&Number.isInteger(s.blue)&&Number.isInteger(s.gold)&&s.blue>=0&&s.gold>=0&&s.blue<=s.max&&s.gold<=s.max;}
   function canMove(s,kind,n){
     if(!valid(s)||![1,10].includes(n))return false;
     if(kind==='entry')return s.blue+n<=s.max;

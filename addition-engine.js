@@ -23,11 +23,16 @@
  *   const E = require('./addition-engine.js');
  */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.AdditionEngine = api;
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
+
+  var QuestRange = root.QuestRange || null;
+  if (!QuestRange && typeof require === 'function') {
+    try { QuestRange = require('./quest-range.js'); } catch (e) {}
+  }
 
   var PLACES = [10, 1];
   var ONES_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
@@ -151,10 +156,10 @@
    *   regroup    — the ones digits combine past 10 (7 + 6).
    *   exact-ten  — the answer is a multiple of 10 (26 + 14 = 40).
    *   no-regroup — the ones digits combine to less than 10.
-   * randomProblem draws as usual and retries a bounded number of
-   * times (40) for a matching draw, then falls back to the last draw
-   * — a targeted objective must never loop forever or change the
-   * level ranges. An unknown objective draws unguided. */
+   * randomProblem selects a matching enumerated problem only
+   * when the objective is attainable in the configured range;
+   * otherwise it uses another legal category. An unknown
+   * objective draws from the ordinary range-aware mix. */
   var OBJECTIVES = {
     'make-ten': function (a, b) { return (a % 10) + (b % 10) === 10; },
     'regroup': function (a, b) { return (a % 10) + (b % 10) > 10; },
@@ -162,29 +167,27 @@
     'no-regroup': function (a, b) { return (a % 10) + (b % 10) < 10; }
   };
 
-  function randomProblem(level, rand, objective) {
-    var cfg = LEVELS[level] || LEVELS.easy;
-    var r = rand || Math.random;
-    function draw() { return cfg.minA + Math.floor(r() * (cfg.maxA - cfg.minA + 1)); }
+  /* Range-aware ordinary generation, delegated to the shared
+   * exact-feasibility logic in quest-range.js. Both operands are
+   * positive and inside the inclusive configured range; subtraction
+   * keeps a >= b. A targeted objective is selected only when it is
+   * attainable in the range; otherwise another legal category is
+   * used. No fixed difficulty bands and no rejection sampling. */
+  function randomProblem(range, rand, objective) {
+    if (!QuestRange) throw new Error('QuestRange is required for ordinary problem generation.');
     var test = objective && OBJECTIVES[objective];
-    if (!test) return { a: draw(), b: draw() };
-    var p = null;
-    for (var i = 0; i < 40; i++) {
-      p = { a: draw(), b: draw() };
-      if (test(p.a, p.b)) return p;
+    if (test) {
+      var matching = QuestRange.legalProblems('addition', range).filter(function (p) {
+        return test(p.a, p.b);
+      });
+      if (matching.length) {
+        var r = rand || Math.random;
+        var index = Math.min(matching.length - 1, Math.floor(r() * matching.length));
+        return { a: matching[index].a, b: matching[index].b };
+      }
     }
-    return p;
+    return QuestRange.ordinaryProblem('addition', range, { rand: rand });
   }
-
-  /* Difficulty bands for random problems — same bands as Cancellation
-   * Quest. a and b are INDEPENDENT draws in the band (b is not capped
-   * by a); the smaller of the two is always >= 1, so every random
-   * problem needs at least one move. */
-  var LEVELS = {
-    easy: { label: 'Easy', minA: 2, maxA: 20 },
-    medium: { label: 'Medium', minA: 10, maxA: 50 },
-    big: { label: 'Big', minA: 20, maxA: 100 }
-  };
 
   /* A state is solved when the source (smaller) side has reached zero.
    * With no solution given, fall back to "the smaller side is zero". */
@@ -196,7 +199,7 @@
 
   return {
     PLACES: PLACES,
-    LEVELS: LEVELS,
+    OBJECTIVES: OBJECTIVES,
     validate: validate,
     decomposeMoves: decomposeMoves,
     solve: solve,

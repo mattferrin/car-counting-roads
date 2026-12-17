@@ -1,74 +1,249 @@
-/* Grown-ups config wiring (index.html gate only): a collapsed
- * disclosure below the level cards / kid splash lets a parent narrow
- * which operations the unified Quest mixes and which Free Play cards
- * show, per environment + profile (profiles.js). It lives on the
- * first page, where Easy/Medium/Big are chosen, so it is not
- * available on the game list or anywhere the kids are playing.
- * Defaults are all-on — no stored config, no extra effort. Writing
- * the config touches localStorage only, never the sessionStorage
- * victory session: an outstanding problem is always honoured, the
- * new mix applies from the next ordinary problem the scheduler
- * plans. The game list (games.js) only reads the stored config and
- * renders its cards from it.
- * Loads after profiles.js; defer keeps it after the DOM parses. */
+/* Parent configuration wiring (index.html landing page only).
+ *
+ * One normalized, versioned configuration (profiles.js) is shared
+ * by Quest and Free Play and isolated by environment + profile.
+ * Changes save automatically, except a legacy per-mode setup that
+ * cannot be represented without broadening access or eliminating
+ * an operation: that draft is not saved as effective until the
+ * parent explicitly confirms the shared choices.
+ *
+ * Writing the configuration touches localStorage only, never the
+ * sessionStorage victory session. Already-committed Quest work is
+ * therefore honoured; new settings apply to subsequent ordinary
+ * opportunities. The game list and game pages only read it.
+ */
 (function (root) {
   'use strict';
   if (!root.document) return;
   var doc = root.document;
   var QP = root.QuestProfiles;
+  var QR = root.QuestRange;
   var settings = doc.querySelector('.parent-settings');
   if (!QP || !settings) return;
-  /* The profile comes from the serving path alone (null override):
-   * /ayan/ configures Ayan, /aliya/ Aliya, everywhere else the
-   * general setup — the same resolution the quest pages use, minus
-   * the retired /test/ stored override. */
-  var profileName = QP.resolveProfile(root.location.pathname, null);
-  var profile = QP.getProfile(profileName);
-  var configKey = QP.configStorageKeyFor(root.location.pathname, profileName);
-  var stored = null;
-  try { stored = root.localStorage.getItem(configKey); } catch (e) {}
-  var config = QP.resolveConfig(profileName, stored);
+
+  var loaded = QP.loadConfig(root.location.pathname);
+  var profileName = loaded.profileName;
+  var profile = loaded.profile;
+  var config = loaded.config;
+  var resolving = !!config.needsResolution;
+
   var note = settings.querySelector('.parent-settings-note');
-  var boxes = Array.prototype.slice.call(
-    settings.querySelectorAll('input[data-config-group]'));
-  /* On a kid splash route there is no level tap to move forward
-   * with: opening Grown-ups pauses the splash (gate inline script),
-   * and tapping outside the box is how the parent hands the device
-   * over. Say so, but only there — the general gate has level cards
-   * for that. */
+  var resolution = settings.querySelector('.parent-resolution');
+  var resolutionCopy = settings.querySelector('.parent-resolution-copy');
+  var resolutionConfirm = settings.querySelector('.parent-resolution-confirm');
+  var independentWrap = settings.querySelector('.parent-independent');
+  var independentBox = settings.querySelector('[data-independent-answers]');
+  var independentNote = settings.querySelector('.parent-independent-note');
+  var examples = settings.querySelector('.parent-range-examples');
+  var rangeLine = settings.querySelector('[data-range-line]');
+  var rangeFill = settings.querySelector('.range-fill');
+  var operationBoxes = Array.prototype.slice.call(settings.querySelectorAll('[data-operation]'));
+  var modeBoxes = Array.prototype.slice.call(settings.querySelectorAll('[data-mode]'));
+  var handles = {};
+  Array.prototype.slice.call(settings.querySelectorAll('[data-range-handle]')).forEach(function (handle) {
+    handles[handle.dataset.rangeHandle] = handle;
+  });
+  var outputs = {};
+  Array.prototype.slice.call(settings.querySelectorAll('[data-range-output]')).forEach(function (output) {
+    outputs[output.dataset.rangeOutput] = output;
+  });
+
   var doneHint = settings.querySelector('.parent-settings-done');
   if (doneHint && (profileName === 'ayan' || profileName === 'aliya')) {
     doneHint.hidden = false;
   }
 
-  function renderBoxes() {
-    boxes.forEach(function (box) {
-      var group = box.dataset.configGroup;
-      var op = box.dataset.configOperation;
-      box.checked = !!config[group][op];
-      var ceiling = group === 'play' ? profile.playOperations : profile.questOperations;
-      box.disabled = !ceiling || ceiling.indexOf(op) === -1;
-    });
+  function operationNames(row) {
+    var names = [];
+    if (row.addition) names.push('Addition');
+    if (row.cancellation) names.push('Subtraction');
+    return names.join(' and ') || 'nothing';
   }
-  boxes.forEach(function (box) {
+  function setNote(text) { if (note) note.textContent = text || ''; }
+
+  function render() {
+    operationBoxes.forEach(function (box) {
+      box.checked = !!config.operations[box.dataset.operation];
+    });
+    modeBoxes.forEach(function (box) {
+      box.checked = !!config.modes[box.dataset.mode];
+    });
+    if (independentWrap) independentWrap.hidden = !config.modes.guided;
+    if (independentBox) {
+      independentBox.checked = !!config.independentAnswers;
+      independentBox.disabled = !profile.mentalAnswer;
+    }
+    if (independentNote) {
+      independentNote.hidden = !!profile.mentalAnswer;
+      independentNote.textContent = profile.mentalAnswer ? '' :
+        'Aliya’s guided-only setup does not offer independent answers.';
+    }
+    ['lower', 'upper'].forEach(function (which) {
+      var value = config.range[which];
+      if (outputs[which]) outputs[which].textContent = String(value);
+      var handle = handles[which];
+      if (handle) {
+        handle.style.left = value + '%';
+        handle.setAttribute('aria-valuenow', String(value));
+        handle.setAttribute('aria-valuetext', String(value));
+        handle.setAttribute('aria-valuemin', which === 'upper'
+          ? String(Math.max(config.range.lower, config.modes.guided ? 1 : 0)) : '0');
+        handle.setAttribute('aria-valuemax', which === 'lower'
+          ? String(config.range.upper) : '100');
+      }
+    });
+    if (rangeFill) {
+      rangeFill.style.left = config.range.lower + '%';
+      rangeFill.style.width = (config.range.upper - config.range.lower) + '%';
+    }
+    if (examples) {
+      if (!config.modes.guided) {
+        examples.textContent = 'Free Play numbers: 0 to ' + config.range.upper + ' on each side.';
+      } else {
+        var ops = QP.enabledOperations(config);
+        var problems = QR ? QR.illustrativeProblems(config.range, ops) : [];
+        var rendered = problems.map(function (p) {
+          return p.a + (p.operation === 'addition' ? ' + ' : ' \u2212 ') + p.b;
+        }).join(' \u00b7 ');
+        examples.textContent = rendered ? 'Examples: ' + rendered : '';
+      }
+    }
+    if (resolution) resolution.hidden = !resolving;
+    if (resolving && resolutionCopy) {
+      resolutionCopy.textContent =
+        'Before: guided challenges offered ' + operationNames(config.needsResolution.quest) +
+        '; free exploration offered ' + operationNames(config.needsResolution.play) + '.';
+    }
+    settings.dataset.resolutionPending = resolving ? 'true' : 'false';
+    var start = doc.getElementById('gate-start');
+    if (start) start.disabled = resolving;
+  }
+
+  function save() {
+    if (resolving) {
+      render();
+      return;
+    }
+    config = QP.saveConfig(root.location.pathname, profileName, config);
+    render();
+  }
+  function update(mutator) {
+    var next = JSON.parse(JSON.stringify(config));
+    mutator(next);
+    config = QP.normalizeConfig(next, profileName);
+    /* normalizeConfig preserves needsResolution from the draft, so a
+     * parent can adjust every field before explicit confirmation. */
+    if (resolving && !config.needsResolution) {
+      config.needsResolution = JSON.parse(JSON.stringify(next.needsResolution));
+    }
+    save();
+  }
+
+  operationBoxes.forEach(function (box) {
     box.addEventListener('change', function () {
-      var group = box.dataset.configGroup;
-      var op = box.dataset.configOperation;
-      var next = JSON.parse(JSON.stringify(config));
-      next[group][op] = box.checked;
-      if (!next[group].addition && !next[group].cancellation) {
-        /* Never leave a group empty: revert and say why. */
+      var op = box.dataset.operation;
+      if (!box.checked && QP.enabledOperations(config).length === 1) {
         box.checked = true;
-        if (note) note.textContent = group === 'quest'
-          ? 'Keep at least one kind of Quest mystery on.'
-          : 'Keep at least one Free Play game on.';
+        setNote('Keep at least one thing to practice on.');
         return;
       }
-      config = QP.normalizeConfig(next, profileName);
-      try { root.localStorage.setItem(configKey, JSON.stringify(config)); } catch (e) {}
-      if (note) note.textContent = '';
-      renderBoxes();
+      setNote('');
+      update(function (next) { next.operations[op] = box.checked; });
     });
   });
-  renderBoxes();
+  modeBoxes.forEach(function (box) {
+    box.addEventListener('change', function () {
+      var mode = box.dataset.mode;
+      if (!box.checked && QP.enabledModes(config).length === 1) {
+        box.checked = true;
+        setNote('Keep at least one way to learn on.');
+        return;
+      }
+      setNote('');
+      update(function (next) {
+        next.modes[mode] = box.checked;
+        if (next.modes.guided && next.range.upper < 1) next.range.upper = 1;
+      });
+    });
+  });
+  if (independentBox) {
+    independentBox.addEventListener('change', function () {
+      setNote('');
+      update(function (next) { next.independentAnswers = independentBox.checked; });
+    });
+  }
+  if (resolutionConfirm) {
+    resolutionConfirm.addEventListener('click', function () {
+      resolving = false;
+      delete config.needsResolution;
+      setNote('Saved. These choices now apply to guided challenges and free exploration.');
+      save();
+    });
+  }
+
+  function setRange(which, value) {
+    value = Math.max(0, Math.min(100, Math.round(value)));
+    update(function (next) {
+      if (which === 'lower') {
+        next.range.lower = Math.min(value, next.range.upper);
+      } else {
+        var minimum = Math.max(next.range.lower, next.modes.guided ? 1 : 0);
+        next.range.upper = Math.max(value, minimum);
+      }
+    });
+  }
+  function valueAt(clientX) {
+    var rect = rangeLine.getBoundingClientRect();
+    if (!rect.width) return config.range.lower;
+    return Math.max(0, Math.min(100, Math.round((clientX - rect.left) / rect.width * 100)));
+  }
+  Object.keys(handles).forEach(function (which) {
+    var handle = handles[which];
+    var drag = null;
+    handle.addEventListener('pointerdown', function (event) {
+      if (event.button !== undefined && event.button !== 0) return;
+      drag = event.pointerId;
+      try { handle.setPointerCapture(event.pointerId); } catch (e) {}
+      event.preventDefault();
+    });
+    handle.addEventListener('pointermove', function (event) {
+      if (drag === null || event.pointerId !== drag) return;
+      setRange(which, valueAt(event.clientX));
+    });
+    function endDrag(event) {
+      if (drag === null || event.pointerId !== drag) return;
+      drag = null;
+    }
+    handle.addEventListener('pointerup', endDrag);
+    handle.addEventListener('pointercancel', endDrag);
+    handle.addEventListener('keydown', function (event) {
+      var current = config.range[which];
+      var next = null;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = current + 1;
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next = current - 1;
+      else if (event.key === 'PageUp') next = current + 10;
+      else if (event.key === 'PageDown') next = current - 10;
+      else if (event.key === 'Home') next = which === 'upper' && config.modes.guided ? 1 : 0;
+      else if (event.key === 'End') next = 100;
+      if (next === null) return;
+      event.preventDefault();
+      setRange(which, next);
+    });
+  });
+  if (rangeLine) {
+    rangeLine.addEventListener('pointerdown', function (event) {
+      if (event.target && event.target.dataset && event.target.dataset.rangeHandle) return;
+      var value = valueAt(event.clientX);
+      var which = Math.abs(value - config.range.lower) <= Math.abs(value - config.range.upper)
+        ? 'lower' : 'upper';
+      setRange(which, value);
+      if (handles[which]) handles[which].focus();
+    });
+  }
+
+  if (resolving) {
+    settings.open = true;
+    if (root.__pauseGateSplash) root.__pauseGateSplash();
+  }
+  render();
 })(typeof window === 'undefined' ? globalThis : window);

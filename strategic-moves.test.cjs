@@ -152,15 +152,15 @@ check(S.isCloseNumberProblem(25, 22), true, '25-22 is close-number (diff 3, subt
 check(S.isCloseNumberProblem(24, 21), true, '24-21 is close-number (diff 3, subtrahend 21)');
 check(S.isCloseNumberProblem(23, 20), true, '23-20 is close-number (diff 3, subtrahend 20, the floor)');
 check(S.isCloseNumberProblem(24, 20), false, '24-20 is NOT close-number (diff 4)');
-/* --- Level eligibility --- */
-check(S.isStrategicEligible(32, 27, 'medium'), true, '32-27 medium is strategic-eligible');
-check(S.isStrategicEligible(32, 27, 'big'), true, '32-27 big is strategic-eligible');
-check(S.isStrategicEligible(32, 27, 'easy'), true, '32-27 easy is strategic-eligible (Easy offers choices too)');
-check(S.isStrategicEligible(91, 89, 'medium'), false, '91-89 medium is gated out (close number)');
-check(S.isStrategicEligible(91, 89, 'big'), false, '91-89 big is gated out (close number)');
-check(S.isStrategicEligible(9, 6, 'easy'), true, '9-6 easy is strategic-eligible');
-check(S.isStrategicEligible(9, 6, 'medium'), true, '9-6 medium is strategic-eligible (small subtrahend, not gated)');
-check(S.isStrategicEligible(32, 27, 'hard'), false, 'unknown level is never strategic');
+/* --- Eligibility --- */
+check(S.isStrategicEligible(32, 27), true, '32-27 medium is strategic-eligible');
+check(S.isStrategicEligible(32, 27), true, '32-27 big is strategic-eligible');
+check(S.isStrategicEligible(32, 27), true, '32-27 easy is strategic-eligible (Easy offers choices too)');
+check(S.isStrategicEligible(91, 89), false, '91-89 medium is gated out (close number)');
+check(S.isStrategicEligible(91, 89), false, '91-89 big is gated out (close number)');
+check(S.isStrategicEligible(9, 6), true, '9-6 easy is strategic-eligible');
+check(S.isStrategicEligible(9, 6), true, '9-6 medium is strategic-eligible (small subtrahend, not gated)');
+check(S.isStrategicEligible(32, 27), true, 'eligibility has no level argument');
 
 /* --- Independent candidate table (test-side reimplementation) --- */
 var ALLOWED_KINDS = ['FINISH', 'L10', 'R10', 'HUND', 'LHUND', 'RHUND', 'UNIT10', 'LTEN', 'RTEN', 'L5', 'R5', 'UNIT1'];

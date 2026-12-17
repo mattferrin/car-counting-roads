@@ -151,6 +151,10 @@
     const rand = options.rand || Math.random;
     const enabledOperations = () => normalizeEnabled(
       options.enabledOperations ? options.enabledOperations() : OPERATIONS);
+    const mentalAnswerEnabled = () => typeof options.mentalAnswer === 'function'
+      ? options.mentalAnswer() !== false : options.mentalAnswer !== false;
+    const invitationOptions = () => options.invitationOptions
+      ? options.invitationOptions() : patternOptions();
     const fresh = () => freshSession(options.gentle);
     let state = Object.assign(fresh(), copy(options.initial || {}));
     state.pattern = ledger.normalizeState(state.pattern, state.collection);
@@ -170,7 +174,7 @@
           !sameProblem(state.lastCompleted, legacyChoice)) {
         state.journey.active = { id: state.journey.sessionId + ':' + state.journey.nextId++,
           kind: 'ordinary', operation: legacyChoice.operation, a: legacyChoice.a, b: legacyChoice.b,
-          mode: legacyChoice.mode, level: options.legacyProblem.level, choice: legacyChoice, assisted: false };
+          mode: legacyChoice.mode, level: options.legacyProblem.level, range: options.legacyProblem.range || legacyChoice.range || null, choice: legacyChoice, assisted: false };
       } else {
         ledger.setPendingChoice(state.pattern, null);
       }
@@ -221,17 +225,25 @@
     function validChoice(choice) {
       return validProblem(choice) && !!patternOptions().alphabet &&
         ['star', 'regroup', 'chest'].includes(choice.stamp) &&
-        ((choice.mode === 'super' && choice.stamp === 'chest' && options.mentalAnswer !== false) ||
+        ((choice.mode === 'super' && choice.stamp === 'chest' && mentalAnswerEnabled()) ||
           (choice.mode === 'normal' && choice.stamp !== 'chest')) &&
         choice.stamp === stampFor(choice, choice.mode === 'super' ? 'super' : 'ordinary');
     }
 
     function start(request) {
       return transact((next, journey) => {
-        if (!validProblem(request) || journey.presentation ||
-            (options.mentalAnswer === false && (request.mode === 'super' ||
-              (request.choice && request.choice.mode === 'super')))) return null;
+        if (!validProblem(request) || journey.presentation) return null;
         const { active, obligation, reservation } = journey;
+        /* Already-committed work is honoured across settings
+         * changes: an exact active resume or reserved exercise
+         * starts even if independent answers, the operation, the
+         * range or pattern offerability changed after commitment.
+         * Only genuinely new Super starts are gated. */
+        const committed = (active && sameProblem(active, request) &&
+            active.kind === request.kind) ||
+          (request.kind === 'reserved' && reservation && sameProblem(reservation, request));
+        if (!committed && !mentalAnswerEnabled() && (request.mode === 'super' ||
+            (request.choice && request.choice.mode === 'super'))) return null;
         if (active) {
           if (request.resume && sameProblem(active, request) && active.kind === request.kind) return active;
           if (active.kind !== 'ordinary' || active.choice ||
@@ -259,7 +271,7 @@
             (request.kind !== 'reserved' && !validChoice(choice)))) return null;
         const id = journey.sessionId + ':' + journey.nextId++;
         journey.active = { id, kind: request.kind, operation: request.operation,
-          a: request.a, b: request.b, level: request.level, choice,
+          a: request.a, b: request.b, level: request.level, range: request.range || (choice && choice.range) || null, choice,
           mode: choice ? choice.mode : (request.mode || 'normal'), assisted: false };
         ledger.setPendingChoice(next.pattern, choice);
         return journey.active;
@@ -282,7 +294,7 @@
       return transact((next, journey) => {
         const active = journey.active;
         if (!active || active.id !== id || active.choice || active.kind !== 'ordinary' ||
-            active.assisted || !['normal', 'super'].includes(mode) || (mode === 'super' && options.mentalAnswer === false)) return null;
+            active.assisted || !['normal', 'super'].includes(mode) || (mode === 'super' && !mentalAnswerEnabled())) return null;
         active.mode = mode;
         return active;
       });
@@ -324,14 +336,16 @@
         const stamp = stampFor(exercise, kind);
         const before = collected(ledger, next.pattern);
         const achievementBefore = patternContext(next.pattern);
+        /* A committed choice keeps its arithmetic/pattern credit
+         * even if invitations have since suspended for the range. */
         const eligible = !!exercise.choice && !exercise.assisted &&
-          !!patternOptions().alphabet && ledger.pendingMatches(next.pattern, operation, a, b, stamp);
+          ledger.pendingMatches(next.pattern, operation, a, b, stamp);
         const result = ledger.recordWin(next.pattern, { stamp, eligible }, patternOptions());
         if (kind === 'power') {
           const problem = planTransfer(exercise);
           if (!validProblem(Object.assign({ operation }, problem))) throw new Error('Missing required transfer');
           journey.obligation = { kind: 'transfer', operation,
-            problem: Object.assign({ operation }, problem), level: exercise.level };
+            problem: Object.assign({ operation }, problem), level: exercise.level, range: exercise.range || null };
         } else if (kind === 'transfer') {
           journey.obligation = null;
         } else if (exercise.kind === 'reserved') {
@@ -352,7 +366,7 @@
           ? { operation, count: next.operationRun.count + 1 }
           : { operation, count: 1 };
         if (next.pending && !journey.obligation) {
-          journey.obligation = { kind: 'power', operation, problem: null, level: exercise.level };
+          journey.obligation = { kind: 'power', operation, problem: null, level: exercise.level, range: exercise.range || null };
           preparePower(next, journey, exercise);
           const enabled = enabledOperations();
           journey.reservationOperation = enabled.length > 1 && enabled.includes(operation)
@@ -367,11 +381,11 @@
         }
         next.lastWinKind = kind;
         next.lastCompleted = { id, operation, a, b, stamp, eventId: result.event.id,
-          level: exercise.level, mode: exercise.mode };
+          level: exercise.level, range: exercise.range || null, mode: exercise.mode };
         const totals = ledger.totals(next.pattern);
         const after = collected(ledger, next.pattern);
         const win = { id: journey.sessionId + ':' + result.event.id, exerciseId: id, stamp, kind, a, b,
-          operation, level: exercise.level, ...totals, eligible, eventId: result.event.id,
+          operation, level: exercise.level, range: exercise.range || null, ...totals, eligible, eventId: result.event.id,
           completion: result.completion, discovery: result.discovery || null,
           bankedIds: result.bankedIds,
           before, after, pending: next.pending,
@@ -472,6 +486,34 @@
       });
     }
 
+    /* An uncommitted Power-banner reservation opportunity follows
+     * live parent configuration: if its planned operation was
+     * disabled after the obligation was created, retarget to an
+     * enabled operation (contrast first). The Power/transfer
+     * obligation and any committed reservation are untouched. */
+    function retargetReservationOperation(enabled) {
+      refresh(); normalizeScheduler(state);
+      const ops0 = normalizeEnabled(enabled);
+      const j0 = state.journey;
+      const planned0 = j0.reservationOperation ||
+        (j0.obligation && j0.obligation.operation);
+      if (!j0.obligation || j0.obligation.kind !== 'power' || j0.active ||
+          j0.reservation || j0.presentation || !planned0 || ops0.includes(planned0)) {
+        return null;
+      }
+      return transact((next, journey) => {
+        normalizeScheduler(next);
+        const ops = normalizeEnabled(enabled);
+        if (!journey.obligation || journey.obligation.kind !== 'power' ||
+            journey.active || journey.reservation || journey.presentation) return null;
+        const planned = journey.reservationOperation || journey.obligation.operation;
+        if (!planned || ops.includes(planned)) return null;
+        journey.reservationOperation =
+          ops.find(op => op !== journey.obligation.operation) || ops[0];
+        return journey.reservationOperation;
+      });
+    }
+
     /* The next ordinary operation, persisted. A stored enabled
      * choice is reused verbatim (replans never re-roll); the first
      * ordinary problem of a session is the entry operation when
@@ -508,8 +550,12 @@
     }
 
     function offerPattern() {
+      /* invitationOptions may retarget the next operation (its own
+       * transact); evaluate it before opening this transact so the
+       * retarget is not overwritten by a stale copy. */
+      var options = invitationOptions();
       return transact(next => {
-        ledger.ensureInvitation(next.pattern, patternOptions());
+        ledger.ensureInvitation(next.pattern, options);
         return true;
       });
     }
@@ -520,7 +566,7 @@
     commit(state);
     return Object.freeze({ snapshot: () => copy(state), journey: () => copy(state.journey), required: () => copy(required() || null),
       start, reserve, changeMode, assist, complete, repair, settle, offerPattern,
-      retargetNextOperation, ensureNextOperation, nextOrdinaryOperation });
+      retargetNextOperation, retargetReservationOperation, ensureNextOperation, nextOrdinaryOperation });
   }
 
   const api = { create, freshSession, cadenceWin, chooseNextOperation };
