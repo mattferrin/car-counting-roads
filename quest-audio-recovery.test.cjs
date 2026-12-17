@@ -41,6 +41,7 @@ function boot(game, a, b, opts) {
   const starts = [], requests = [], spoken = [], spokenAll = [], cancels = [];
   const startTimers = [], watchdogs = [], fetchDeferreds = new Map(), contexts = [];
   let failFetch = !!opts.failFetch;
+  let speechMode = opts.speech;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   Object.defineProperty(d, 'hidden', { value: false });
   w.matchMedia = () => ({ matches: true });
@@ -52,8 +53,9 @@ function boot(game, a, b, opts) {
     // context (a real context resolves every pending resume together),
     // so the unlock and a blip racing it share one promise.
     class Context {
-      constructor() { contexts.push(this); this.state = 'suspended'; this.destination = {}; this._resume = null; }
+      constructor() { contexts.push(this); this.state = 'suspended'; this.destination = {}; this._resume = null; this.resumeCalls = 0; }
       resume() {
+        this.resumeCalls++;
         if (this.state === 'running') return Promise.resolve();
         if (!this._resume) {
           this._resume = new Promise((res) => {
@@ -98,7 +100,7 @@ function boot(game, a, b, opts) {
   w.speechSynthesis = {
     getVoices: () => [],
     cancel() { cancels.push(1); },
-    speak(u) { spoken.push(u); spokenAll.push(u); if (opts.speech !== 'stuck') u.onstart && u.onstart(); },
+    speak(u) { spoken.push(u); spokenAll.push(u); if (speechMode !== 'stuck') u.onstart && u.onstart(); },
   };
   }
   if (opts.soundOff) w.localStorage.setItem(game === 'cancellation' ? 'cq-sound' : 'aq-sound', 'off');
@@ -108,9 +110,10 @@ function boot(game, a, b, opts) {
   for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', game + '-quest.js']) w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
   for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
   return {
-    w, d, starts, requests, spoken, spokenAll, cancels, startTimers, watchdogs, fetchDeferreds,
+    w, d, starts, requests, spoken, spokenAll, cancels, startTimers, watchdogs, fetchDeferreds, contexts,
     resolveResume() { const ctx = contexts[contexts.length - 1]; if (ctx && ctx._resumeResolve) ctx._resumeResolve(); },
     setFailFetch(v) { failFetch = v; },
+    setSpeech(v) { speechMode = v; },
     close: () => dom.window.close(),
   };
 }
@@ -364,9 +367,10 @@ async function firstTapRace(game, a, b, landmark) {
     t.close(); checks++;
   }
 
-  // (e2) A hung sprite load never gates play: the start timer
-  // finishes the fragment whose clip never lands, and the fetch
-  // landing late caches but starts nothing.
+  // (e2) A hung sprite load never gates play and does not consume
+  // the fragment's start budget: no start timer runs while the load
+  // wait is in flight; after the bounded load wait the fragment
+  // falls back to device speech and the move completes.
   {
     const t = boot('cancellation', 78, 35, { audio: true, speech: 'speaking', holdFetch: true });
     const d = t.d;
@@ -377,13 +381,15 @@ async function firstTapRace(game, a, b, landmark) {
     t.resolveResume();
     await flush();
     assert.equal(t.starts.length, 0, 'clip waits for its held fetch');
-    assert.equal(t.startTimers.length, 1, 'start timer armed while the load hangs');
-    t.startTimers[0]();
-    await flush();
+    assert.equal(t.startTimers.length, 0,
+      'start budget is not consumed by the sprite load wait');
+    await new Promise(r => setTimeout(r, 1400)); // LOAD_WAIT_MS expires
+    assert(t.spokenAll.length >= 1, 'bounded load wait falls back to device speech');
+    for (const def of t.fetchDeferreds.values()) def.resolve({ ok: true, arrayBuffer: async () => ({}) });
+    await settle(t);
     assert.equal(d.body.dataset.phase, 'ready', 'hung load releases the move');
-    t.fetchDeferreds.get('audio/boy/numbers-f579cab3.mp3').resolve({ ok: true, arrayBuffer: async () => ({}) });
-    await flush();
-    assert.equal(t.starts.length, 0, 'late fetch starts no clip');
+    assert(t.starts.length >= 1,
+      'sprite landing mid-move voices remaining numbers via slice');
     t.close(); checks++;
   }
 
@@ -497,6 +503,146 @@ async function firstTapRace(game, a, b, landmark) {
     assert.equal(d.body.dataset.phase, 'ready', game + ': move completes visually');
     assert.equal(d.querySelector('#sound-toggle').textContent, RETRY,
       game + ': still honestly degraded after the move');
+    t.close(); checks++;
+  }
+
+  // (k) Degraded is per-move, not permanent: a first move whose
+  // sprite fails and whose device speech never starts degrades that
+  // move only; the next tap retries honestly and the voices play.
+  // (Matt playtest: voices ran once, then stopped for good.)
+  for (const game of ['cancellation', 'addition']) {
+    const t = boot(game, 78, 35, { audio: true, speech: 'stuck', failFetch: true });
+    const d = t.d;
+    await flush();
+    d.querySelector('.choice-btn').click();
+    await flush();
+    t.resolveResume();
+    await flush();
+    assert.equal(t.spokenAll.length, 1, game + ': first move falls back to speech');
+    assert.equal(t.startTimers.length, 1, game + ': start timer armed for the utterance');
+    t.startTimers[0]();
+    await settle(t);
+    assert.equal(d.querySelector('#sound-toggle').textContent, RETRY,
+      game + ': never-started move degrades honestly');
+    assert.equal(t.starts.length, 0, game + ': no clips while sprites fail');
+    t.setFailFetch(false);
+    d.querySelector('.choice-btn').click();
+    await flush();
+    assert(t.starts.length >= 1,
+      game + ': next move retries and the voice plays (not latched silent)');
+    await settle(t);
+    assert.equal(d.querySelector('#sound-toggle').textContent, 'Sound on',
+      game + ': proven audio clears degraded');
+    t.close(); checks++;
+  }
+
+  // (l) Context interrupted/suspended after a successful move
+  // (iOS route change, lock, call): the next tap re-resumes instead
+  // of trusting the cached unlock and falling back to speech.
+  for (const game of ['cancellation', 'addition']) {
+    const t = boot(game, 78, 35, { audio: true, speech: 'speaking' });
+    const d = t.d;
+    await flush();
+    d.querySelector('.choice-btn').click();
+    await flush();
+    t.resolveResume();
+    await settle(t);
+    const played = t.starts.length;
+    assert(played > 0, game + ': first move voices play');
+    const ctx = t.contexts[t.contexts.length - 1];
+    ctx.state = 'suspended'; ctx._resume = null; ctx._resumeResolve = null;
+    d.querySelector('.choice-btn').click();
+    await flush();
+    t.resolveResume();
+    await flush();
+    assert(t.starts.length > played,
+      game + ': interrupted context re-resumes and voices play again');
+    assert.equal(t.spokenAll.length, 0, game + ': no speech fallback after interruption');
+    await settle(t);
+    t.close(); checks++;
+  }
+
+  // (m) Operation switch (unified Quest forwards across pages):
+  // the destination page re-fetches/re-decodes both sprites, so a
+  // quick first tap races the load wait, falls back to device
+  // speech, and — if that never starts — degrades. Once the
+  // sprites land, the next move must voice again, both directions.
+  // (Matt: addition voices, subtraction silent after switching.)
+  for (const [from, to] of [['addition', 'cancellation'],
+                            ['cancellation', 'addition']]) {
+    const a = boot(from, 47, 26, { audio: true, speech: 'speaking' });
+    await flush();
+    a.d.querySelector('.choice-btn').click();
+    await flush();
+    a.resolveResume();
+    await settle(a);
+    assert(a.starts.length > 0, from + ': voices play before the switch');
+    a.close();
+    const b = boot(to, 78, 35,
+      { audio: true, speech: 'stuck', holdFetch: true });
+    b.d.querySelector('.choice-btn').click(); // tap before sprites land
+    await flush();
+    b.resolveResume();
+    await new Promise(r => setTimeout(r, 1400)); // load wait expires
+    assert.equal(b.spokenAll.length, 1,
+      to + ': first tap after switch falls back to device speech');
+    assert.equal(b.startTimers.length, 1, to + ': utterance start timer armed');
+    b.startTimers[0](); // device speech never starts
+    await settle(b);
+    assert.equal(b.d.querySelector('#sound-toggle').textContent, RETRY,
+      to + ': that move degrades honestly');
+    for (const def of b.fetchDeferreds.values()) {
+      def.resolve({ ok: true, arrayBuffer: async () => ({}) });
+    }
+    await flush(); // sprites decoded now
+    b.d.querySelector('.choice-btn').click();
+    await flush();
+    assert(b.starts.length >= 1,
+      to + ': voices recover on the next move after the switch');
+    await settle(b);
+    assert.equal(b.d.querySelector('#sound-toggle').textContent, 'Sound on',
+      to + ': proven audio clears degraded after switch');
+    b.close(); checks++;
+  }
+
+  // (n) Refused unlock latches per move: resume never lands, device
+  // speech works — fragments share the refusal instead of each
+  // re-racing resume (800 ms stall per word).
+  {
+    const t = boot('cancellation', 78, 35, { audio: true, speech: 'speaking', failFetch: true });
+    const d = t.d;
+    await flush();
+    d.querySelector('.choice-btn').click();
+    // RESUME_WAIT_MS (800) expires with context still suspended.
+    await new Promise(r => setTimeout(r, 1000));
+    await settle(t);
+    assert(t.spokenAll.length > 1, 'speech fallback carries the move');
+    const ctx = t.contexts[t.contexts.length - 1];
+    assert(ctx.resumeCalls <= 2,
+      'refused resume is not re-raced per fragment (calls=' + ctx.resumeCalls + ')');
+    t.close(); checks++;
+  }
+
+  // (o) Speech recovery while sprites still fail: degraded clears
+  // per move, so device speech gets a fresh attempt next move.
+  {
+    const t = boot('cancellation', 78, 35, { audio: true, speech: 'stuck', failFetch: true });
+    const d = t.d;
+    await flush();
+    d.querySelector('.choice-btn').click();
+    await flush();
+    t.resolveResume();
+    await flush();
+    t.startTimers[0]();
+    await settle(t);
+    assert.equal(d.querySelector('#sound-toggle').textContent, RETRY);
+    const spokenBefore = t.spokenAll.length;
+    t.setSpeech('speaking');
+    d.querySelector('.choice-btn').click();
+    await flush();
+    assert(t.spokenAll.length > spokenBefore,
+      'next move retries device speech instead of staying latched silent');
+    await settle(t);
     t.close(); checks++;
   }
 

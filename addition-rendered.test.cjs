@@ -467,13 +467,14 @@ function flyingAnims(t) {
     // ending in the destination panel — no loop around the button,
     // so no waypoint burst and no button boom. This 10-move crosses
     // fifty (45 -> 55: the fifth ten arrives), so it is a
-    // fifty-composition, not an ordinary transfer: in the mirrored
-    // bottom garage the arc ends on the staging row one toward the
-    // seam from the final row (display row 0), the ring is fifty,
+    // fifty-composition, not an ordinary transfer: the staging row
+    // toward the seam is the ones row in display space, so staging
+    // there would cover the ones — the arc ends on the final row
+    // (display row 1), the ring is fifty,
     // and the composition beat — not an arrival burst — marks the
     // fifty forming.
     assert(ringEl.classList.contains('fifty-ring'), 'crossing-fifty ten-move rings in the double fifty style');
-    assertDirectArc(flyAnims[0].kf, [125, t.w.QuestGeometry.create(250, 'cars').row(0) + 26.25 / 2], 'button ten-move direct arc');
+    assertDirectArc(flyAnims[0].kf, [125, t.w.QuestGeometry.create(250, 'cars').row(1) + 26.25 / 2], 'button ten-move direct arc');
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'ten-move has no waypoint burst');
     assert(!btn.classList.contains('boom'), 'button does not boom without a loop');
     assert.equal(d.querySelectorAll('.arrival-burst').length, 0, 'composition beat fires no arrival burst: the boundary forming is the one focal effect');
@@ -739,7 +740,7 @@ function flyingAnims(t) {
   // (47+3 -> 50, and bottom-mirrored 3+47), hundred (96+4), fifty
   // by tens (40+10). Every flight's landing centre must lie within
   // the destination grid's box.
-  for (const [a, b, amount] of [[47, 3, 3], [3, 47, 3], [96, 4, 4], [40, 10, 10]]) {
+  for (const [a, b, amount] of [[47, 3, 3], [3, 47, 3], [96, 4, 4], [40, 10, 10], [47, 26, 10], [80, 40, 20], [67, 30, 30]]) {
     const t = boot(a, b, undefined, false), d = t.w.document;
     await settle(t);
     const btn = [...d.querySelectorAll('.choice-btn')]
@@ -752,16 +753,22 @@ function flyingAnims(t) {
     const grid = d.querySelector('#' + sol.destSide + '-grid');
     const gridH = parseFloat(grid.style.height);
     assert(gridH > 0, 'destination grid has a height');
+    await driveTo(t, null, 20000);
     const flyAnims = flyingAnims(t);
     assert(flyAnims.length >= 1, `${a}+${b} by ${amount} flies`);
-    for (const anim of flyAnims) {
-      const last = translateOf(anim.kf[anim.kf.length - 1]);
+    const landings = flyAnims.map(anim =>
+      translateOf(anim.kf[anim.kf.length - 1]));
+    for (const last of landings) {
       assert(last[0] >= 0 && last[0] <= 250,
         `${a}+${b} by ${amount}: landing x ${last[0]} inside grid`);
       assert(last[1] >= 0 && last[1] <= gridH,
         `${a}+${b} by ${amount}: landing y ${last[1]} inside grid height ${gridH}`);
     }
-    await driveTo(t, null, 15000);
+    // Staged tens never land on top of each other (80+20 both
+    // clamped onto one row before the display-collision fix).
+    const landingKeys = landings.map(p => p.map(Math.round).join(','));
+    assert.equal(new Set(landingKeys).size, landingKeys.length,
+      `${a}+${b} by ${amount}: flight landings are distinct, none covering another`);
     assert.equal(+d.querySelector('#' + sol.destSide + '-num').textContent,
       Math.max(a, b) + amount);
     checks++; t.close();

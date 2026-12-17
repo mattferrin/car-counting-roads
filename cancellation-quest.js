@@ -186,12 +186,14 @@
   var clipLoads = {};     // "boy:tens-8" -> in-flight fetch/decode, shared
   var clipSources = [];   // live buffer sources, so stopSpeech can cut them
   var audioProven = false;   // true once audio has really played this session
-  var audioDegraded = false; // true when a fragment never started / watchdog fired
+  var audioDegraded = false; // per-move gate: fragment never started / watchdog fired
+  var audioDegradedShown = false; // toggle honesty: cleared only when audio proves itself
   var sequenceClipFailed = false;
   var audioNeverStarted = false; // start/watchdog failure: do not re-stall every move // a clip load failed/hung this sequence: speech fallback without repeated load waits
   var clipsReady = false;    // true once the load-time clip preload has settled (or there is nothing to load)
   var unlockPromise = null;  // in-flight (or cached) gesture unlock
   var unlockRefused = false; // the last unlock was refused: retry on the next tap, not per fragment
+  var unlockSettled = false; // the cached unlock promise has settled (safe to re-resume if interrupted)
 
   /* First-load audio, hardened (Nov 8): the first tap in a fresh
    * in-app browser used to race an unawaited resume() against a
@@ -226,9 +228,19 @@
    * instead of each re-racing the resume — and the next tap retries
    * it (resetUnlock, called from the tap and the sound retry). */
   function unlockAudio() {
+    /* A context that was running can be interrupted later (iOS
+     * route change, lock, call): the cached unlock must not be
+     * trusted then, or every later fragment sees a non-running
+     * context and falls back to device speech. Re-resume. */
+    if (audioCtx && audioCtx.state === 'running') unlockRefused = false;
+    if (unlockPromise && audioCtx && audioCtx.state !== 'running' &&
+        unlockSettled && !unlockRefused) {
+      unlockPromise = null;
+    }
     if (unlockPromise) return unlockPromise;
     if (unlockRefused) return Promise.resolve(audioCtx);
-    unlockPromise = (async function () {
+    unlockSettled = false;
+    var attempt = (async function () {
       var ctx = ensureAudioCtx();
       if (!ctx) return null;
       if (ctx.state !== 'running') {
@@ -238,14 +250,22 @@
       }
       return ctx;
     })().then(function (ctx) {
+      if (unlockPromise !== attempt) return ctx; // superseded attempt
+      unlockSettled = true;
       if (!ctx || ctx.state !== 'running') unlockRefused = true;
       else warmClips();
       return ctx;
-    }, function () { unlockPromise = null; unlockRefused = true; return null; });
+    }, function () {
+      if (unlockPromise === attempt) {
+        unlockPromise = null; unlockSettled = true; unlockRefused = true;
+      }
+      return null;
+    });
+    unlockPromise = attempt;
     return unlockPromise;
   }
 
-  function resetUnlock() { unlockRefused = false; unlockPromise = null; }
+  function resetUnlock() { unlockRefused = false; unlockPromise = null; unlockSettled = false; }
 
   /* Warm the clips, but only once the context is actually running:
    * sweeping sprite fetches on a suspended or refused context just
@@ -267,23 +287,24 @@
   function updateSoundToggle() {
     var toggle = $('#sound-toggle');
     if (!toggle) return;
-    var icon = !soundOn || audioDegraded ? 'controls/sound-off'
+    var icon = !soundOn || audioDegradedShown ? 'controls/sound-off'
       : clipsReady ? 'controls/sound-on' : 'controls/hourglass';
     var label = !soundOn ? 'Sound off — tap to turn on' :
-      audioDegraded ? 'Sound isn\'t playing — tap to retry' :
+      audioDegradedShown ? 'Sound isn\'t playing — tap to retry' :
       clipsReady ? 'Sound on' : 'Getting sound ready…';
     toggle.innerHTML = iconHtml(icon, 'lt-inline') + label;
     toggle.setAttribute('aria-pressed', String(soundOn));
-    toggle.classList.toggle('ready', soundOn && !clipsReady && !audioDegraded);
+    toggle.classList.toggle('ready', soundOn && !clipsReady && !audioDegradedShown);
   }
   function markProven() {
-    if (audioProven && !audioDegraded) return;
-    audioProven = true; audioDegraded = false; audioNeverStarted = false;
+    audioProven = true; audioDegraded = false;
+    audioDegradedShown = false; audioNeverStarted = false;
     updateSoundToggle();
     paintStatus();
   }
   function markDegraded() {
-    if (audioDegraded) return;
+    audioDegradedShown = true;
+    if (audioDegraded) { updateSoundToggle(); return; }
     audioDegraded = true;
     updateSoundToggle();
   }
@@ -380,19 +401,25 @@
       });
     }
   }
-  function loadNumberClip(ctx, kind, value) {
+  /* Synchronous slice from an already-decoded sprite, or null.
+   * The degraded / clip-failed path uses this too: a sprite that
+   * landed after an earlier fragment failed must still voice the
+   * remaining (new, never-sliced) numbers instead of silence. */
+  function sliceNumberClip(ctx, kind, value) {
     var manifest = window.CountingNumbers;
     var entry = manifest && manifest[kind] && manifest[kind][value];
-    if (!entry) return Promise.resolve(null);
-    return loadClip(ctx, kind, 'numbers').then(function (sprite) {
-      if (!sprite) return null;
-      var key = kind + ':num-' + value;
-      if (clipBuffers[key]) return clipBuffers[key];
-      var rate = sprite.sampleRate;
-      var start = Math.max(0, Math.floor(entry[0] * rate));
-      var length = Math.min(sprite.length - start,
-        Math.ceil(entry[1] * rate));
-      if (length <= 0) return null;
+    var files = manifest && manifest.files;
+    var sprite = files && files[kind] &&
+      clipBuffers[kind + ':' + files[kind]];
+    if (!entry || !sprite) return null;
+    var key = kind + ':num-' + value;
+    if (clipBuffers[key]) return clipBuffers[key];
+    var rate = sprite.sampleRate;
+    var start = Math.max(0, Math.floor(entry[0] * rate));
+    var length = Math.min(sprite.length - start,
+      Math.ceil(entry[1] * rate));
+    if (length <= 0) return null;
+    try {
       var slice = ctx.createBuffer(sprite.numberOfChannels, length, rate);
       for (var ch = 0; ch < sprite.numberOfChannels; ch++) {
         slice.copyToChannel(
@@ -400,6 +427,15 @@
       }
       clipBuffers[key] = slice;
       return slice;
+    } catch (e) { return null; }
+  }
+  function loadNumberClip(ctx, kind, value) {
+    var manifest = window.CountingNumbers;
+    if (!manifest || !manifest[kind] || !manifest[kind][value]) {
+      return Promise.resolve(null);
+    }
+    return loadClip(ctx, kind, 'numbers').then(function (sprite) {
+      return sprite ? sliceNumberClip(ctx, kind, value) : null;
     }).catch(function () { return null; });
   }
   function loadClip(ctx, kind, frag) {
@@ -512,17 +548,26 @@
         markDegraded();
         finish(true);
       }, WATCHDOG_MS);
-      var startTimer = setTimeout(function () {
-        if (started || finished) return;
-        audioNeverStarted = true;
-        markDegraded();
-        finish(true);
-      }, START_WAIT_MS);
+      /* The start budget runs from the playback attempt, not from
+       * fragment entry: unlock + sprite load waits are already
+       * bounded separately, and charging them against the start
+       * budget made a slow first sprite (or slow device speech)
+       * degrade audio for every later move. */
+      var startTimer = null;
+      function armStartTimer() {
+        if (startTimer || started || finished) return;
+        startTimer = setTimeout(function () {
+          if (started || finished) return;
+          audioNeverStarted = true;
+          markDegraded();
+          finish(true);
+        }, START_WAIT_MS);
+      }
       function finish(abort) {
         if (finished) return;
         finished = true;
         clearTimeout(watchdog);
-        clearTimeout(startTimer);
+        if (startTimer) clearTimeout(startTimer);
         if (abort) {
           if (src) { try { src.stop(); } catch (e) {} }
           if (utterance && window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
@@ -536,7 +581,7 @@
       function markStarted() {
         if (started || finished) return;
         started = true;
-        clearTimeout(startTimer);
+        if (startTimer) clearTimeout(startTimer);
         markProven();
       }
       function speechFallback() {
@@ -561,6 +606,7 @@
             if (!started) { audioNeverStarted = true; markDegraded(); }
             finish(false);
           };
+          armStartTimer();
           window.speechSynthesis.speak(utterance);
         } catch (e) { finish(true); }
       }
@@ -571,7 +617,12 @@
           // only a buffered clip, never wait on another load. Speech
           // fallback still runs when not degraded.
           ctx = audioCtx;
-          if (ctx && ctx.state === 'running') buffer = clipBuffers[p.kind + ':' + frag] || null;
+          if (ctx && ctx.state === 'running') {
+            buffer = clipBuffers[p.kind + ':' + frag] ||
+              (frag.indexOf('num-') === 0
+                ? sliceNumberClip(ctx, p.kind, Number(frag.slice(4)))
+                : null);
+          }
         } else {
           try {
             ctx = await unlockAudio();
@@ -2376,7 +2427,12 @@
         var countingMode = (auto || silentAuto) ? 'auto'
           : reduced ? (soundOn ? 'reduced' : 'muted')
           : soundOn ? 'voice' : 'muted';
-        if (!audioNeverStarted) audioDegraded = false; // preload failure still gets speech fallback
+        /* Degraded is per-move anti-stall, never a permanent latch:
+         * every move gets one honest attempt (bounded waits, then
+         * it re-degrades for the rest of that move only). */
+        if (countingMode === 'voice' || countingMode === 'reduced') {
+          audioDegraded = false; // gate only; toggle stays honest until proven
+        }
         sequenceClipFailed = false;
         var countingCompleted = await window.CountingPresentation.run({
           plan: countPlan,
@@ -4055,10 +4111,10 @@
     if (!soundOn) clipsReady = true;
     soundBtn.addEventListener('click', function () {
       lastCounting = null; // sound change re-establishes the next sequence
-      if (soundOn && audioDegraded) {
+      if (soundOn && audioDegradedShown) {
         // Retry, not mute: re-unlock, clear the degraded flag, re-warm
         // the clips. The next tap after this one mutes as usual.
-        audioDegraded = false; audioNeverStarted = false;
+        audioDegraded = false; audioDegradedShown = false; audioNeverStarted = false;
         resetUnlock();
         updateSoundToggle();
         unlockAudio();
@@ -4076,7 +4132,7 @@
         // Muting ends the wait: there is no audio to load any more.
         if (!clipsReady) { clipsReady = true; document.body.dataset.audio = 'ready'; updateChoiceState(); renderNextMove(); paintStatus(); }
       }
-      else { audioDegraded = false; audioNeverStarted = false; resetUnlock(); unlockAudio(); warmClips(); }
+      else { audioDegraded = false; audioDegradedShown = false; audioNeverStarted = false; resetUnlock(); unlockAudio(); warmClips(); }
       updateSoundToggle();
     });
 

@@ -178,6 +178,15 @@
         partEnd = y;
       }
       var labelLeft = whole ? gutter : gutter - width;
+      /* Stacked garages run nearly viewport-wide, so the outer
+       * gutter labels can clip off-screen (Matt iPhone: only the
+       * '0' of '30' visible). Clamp fully inside the viewport;
+       * overlapping the grid edge beats being unreadable. */
+      var viewW = (grid.ownerDocument.defaultView || {}).innerWidth;
+      if (viewW) {
+        labelLeft = Math.max(2 - origin.left,
+          Math.min(labelLeft, viewW - 2 - width - origin.left));
+      }
       var path = rects.map(function (r, index) {
         var l = r.left - origin.left + 1, t = r.top - origin.top;
         var rr = r.right - origin.left - 1, b = r.bottom - origin.top;
@@ -334,8 +343,14 @@
       var origin = grid.getBoundingClientRect();
       var labels = [];
       var partsTop = boxes.reduce(function (top, box) { return Math.min(top, box.top); }, Infinity);
+      function clampLabel(label) {
+        var w = label.right - label.left;
+        label.left = Math.max(2, Math.min(label.left, root.innerWidth - 2 - w));
+        label.right = label.left + w;
+        return label;
+      }
       if (!boxes.every(function (box) {
-        var label = partLabel(box, origin, axes, partsTop);
+        var label = clampLabel(partLabel(box, origin, axes, partsTop));
         if (!fits(label)) return false;
         labels.push(label);
         obstacles.push(label);
@@ -345,6 +360,7 @@
       var placement;
       if (wholeBox) {
         placement = wholePlacement(wholeBox, origin, axes);
+        placement.label = clampLabel(placement.label);
         if (!fits(placement.label)) return false;
       }
       boxes.forEach(function (box, i) {

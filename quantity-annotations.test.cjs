@@ -114,6 +114,13 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
           const allLabels = [...layer.querySelectorAll('.quantity-annotation-label')];
           const labels = allLabels.filter(n => n.style.display !== 'none');
           const rects = labels.map(n => rect(...['left', 'top', 'width', 'height'].map(key => parseFloat(n.style[key]))));
+          // Visible spatial labels are fully inside the viewport
+          // (Matt iPhone: left gutter label clipped to just '0').
+          rects.forEach(a => {
+            const absLeft = a.left + grid.getBoundingClientRect().left;
+            assert(absLeft >= 0 && absLeft + a.width <= w.innerWidth,
+              'annotation label inside viewport: ' + absLeft);
+          });
           rects.forEach((a, i) => rects.slice(0, i).forEach(b => {
             assert(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
           }));
