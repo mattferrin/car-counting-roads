@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
+const MANIFEST = require('./counting-numbers');
 const source = fs.readFileSync(
   path.join(__dirname, 'quest-clip-preload.js'), 'utf8');
 const flush = async () => {
@@ -54,19 +55,17 @@ function boot(page, opts) {
     const t = boot('addition-quest.html', { hold: true });
     const preload = t.w.QuestClipPreload;
     assert.equal(preload.started, true);
-    assert.deepEqual(Array.from(preload.order), ['boy:numbers-f579cab3', 'girl:numbers-6fa5520f'],
+    assert.deepEqual(Array.from(preload.order), ['boy:' + MANIFEST.files.boy, 'girl:' + MANIFEST.files.girl],
       'one whole-number sprite per voice is queued');
-    assert.equal(t.requests.length, 0,
-      'sprites do not compete with game scripts before release');
-    preload.release();
     assert.deepEqual(t.requests,
-      ['audio/boy/numbers-f579cab3.mp3', 'audio/girl/numbers-6fa5520f.mp3'],
-      'both sprites fetch lazily after release');
-    const first = preload.take('boy', 'numbers-f579cab3');
+      ['audio/boy/' + MANIFEST.files.boy + '.mp3',
+       'audio/girl/' + MANIFEST.files.girl + '.mp3'],
+      'both sprites fetch eagerly at page load');
+    const first = preload.take('boy', MANIFEST.files.boy);
     assert(first, 'quest can take an in-flight fetch');
-    assert.equal(preload.take('boy', 'numbers-f579cab3'), null,
+    assert.equal(preload.take('boy', MANIFEST.files.boy), null,
       'handoff is one-shot so buffers are not retained twice');
-    t.pending.get('audio/boy/numbers-f579cab3.mp3')({
+    t.pending.get('audio/boy/' + MANIFEST.files.boy + '.mp3')({
       ok: true, arrayBuffer: async () => ({ clip: 'boy:numbers' })
     });
     assert.equal((await first).buffer.clip, 'boy:numbers');
@@ -79,9 +78,9 @@ function boot(page, opts) {
     });
     const preload = t.w.QuestClipPreload;
     preload.release();
-    assert.equal((await preload.take('girl', 'numbers-6fa5520f')).error, true,
+    assert.equal((await preload.take('girl', MANIFEST.files.girl)).error, true,
       'transient failure is reported, not rejected');
-    assert.equal((await preload.take('boy', 'numbers-f579cab3')).missing, true,
+    assert.equal((await preload.take('boy', MANIFEST.files.boy)).missing, true,
       'HTTP miss is distinguished from transient failure');
     await flush();
     assert.equal(t.requests.length, 2,

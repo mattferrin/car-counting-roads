@@ -24,7 +24,7 @@
 (function (root) {
   'use strict';
 
-  var ORDER = [['boy', 'numbers-f579cab3'], ['girl', 'numbers-6fa5520f']];
+  var ORDER = [['boy', 'numbers-ef79dab0'], ['girl', 'numbers-e6bdbe46']];
 
   var MAX_IN_FLIGHT = 12;
   var jobs = Object.create(null);
@@ -66,7 +66,7 @@
           pump();
         }
         try {
-          root.fetch('audio/' + kind + '/' + frag + '.mp3', { priority: 'low' })
+          root.fetch('audio/' + kind + '/' + frag + '.mp3', { priority: 'high', cache: 'force-cache' })
             .then(function (response) {
               if (!response.ok) {
                 done({ missing: true });
@@ -106,7 +106,8 @@
      * where resource timing is unavailable; this script's listener
      * registers before the quest's, so fetching still starts just
      * before init renders. */
-    if (root.PerformanceObserver) {
+    release(); /* eager: voices load reliably even if the page slows */
+    if (false && root.PerformanceObserver) {
       try {
         observer = new root.PerformanceObserver(function (list) {
           var name = questScriptName();

@@ -190,7 +190,9 @@
   var audioDegradedShown = false; // toggle honesty: cleared only when audio proves itself
   var sequenceClipFailed = false;
   var audioNeverStarted = false; // start/watchdog failure: do not re-stall every move // a clip load failed/hung this sequence: speech fallback without repeated load waits
-  var clipsReady = false;    // true once the load-time clip preload has settled (or there is nothing to load)
+  var clipsReady = false;
+  var spritesReady = false; // both number sprites decoded
+  var spriteRetryTimer = null, spriteRetryDelay = 1000;    // true once the load-time clip preload has settled (or there is nothing to load)
   var unlockPromise = null;  // in-flight (or cached) gesture unlock
   var unlockRefused = false; // the last unlock was refused: retry on the next tap, not per fragment
   var unlockSettled = false; // the cached unlock promise has settled (safe to re-resume if interrupted)
@@ -205,7 +207,7 @@
    * speech; a fragment whose audio never starts finishes promptly
    * instead of hanging the move. */
   var RESUME_WAIT_MS = 800;  // longest an unlock may hold up narration
-  var LOAD_WAIT_MS = 1200;   // longest a fragment waits on its clip
+  var LOAD_WAIT_MS = 20000;  // a tap waits generously for its sprite: loading must never become silence
   var START_WAIT_MS = 2500;  // longest a fragment waits to actually start
   var WATCHDOG_MS = 8000;    // last resort only, for audio that started but never ended
 
@@ -287,17 +289,18 @@
   function updateSoundToggle() {
     var toggle = $('#sound-toggle');
     if (!toggle) return;
-    var icon = !soundOn || audioDegradedShown ? 'controls/sound-off'
-      : clipsReady ? 'controls/sound-on' : 'controls/hourglass';
+    var icon = !soundOn ? 'controls/sound-off'
+      : audioDegradedShown ? 'controls/sound-off'
+      : spritesReady ? 'controls/sound-on' : 'controls/hourglass';
     var label = !soundOn ? 'Sound off — tap to turn on' :
       audioDegradedShown ? 'Sound isn\'t playing — tap to retry' :
-      clipsReady ? 'Sound on' : 'Getting sound ready…';
+      spritesReady ? 'Sound on' : 'Getting sound ready…';
     toggle.innerHTML = iconHtml(icon, 'lt-inline') + label;
     toggle.setAttribute('aria-pressed', String(soundOn));
-    toggle.classList.toggle('ready', soundOn && !clipsReady && !audioDegradedShown);
+    toggle.classList.toggle('ready', soundOn && !spritesReady && !audioDegradedShown);
   }
   function markProven() {
-    audioProven = true; audioDegraded = false;
+    audioProven = true; audioDegraded = false; spritesReady = true;
     audioDegradedShown = false; audioNeverStarted = false;
     updateSoundToggle();
     paintStatus();
@@ -319,7 +322,7 @@
     var status = $('#progress-status');
     if (!status) return;
     if (powerTen && powerTen.active()) { status.textContent = ''; return; }
-    status.textContent = !clipsReady && soundOn ? 'Getting the voices ready…' :
+    status.textContent = !spritesReady && soundOn ? 'Getting the voices ready…' :
       phase === 'narrating' ? (audioProven ? 'Listen to the count…' : 'Counting out loud — if you can\'t hear it, check the device volume.') :
       phase === 'moving' ? 'Count with them…' : phase === 'celebrating' ? 'You found the answer!' : '';
   }
@@ -341,13 +344,53 @@
    * denomination is step size only, never spoken. */
 
   /* Lazy sprite preload in the background; never gates choices. */
+  function spritesDecoded() {
+    var files = window.CountingNumbers && CountingNumbers.files;
+    return !!(files && clipBuffers['boy:' + files.boy] &&
+      clipBuffers['girl:' + files.girl]);
+  }
   function preloadClips() {
     if (typeof fetch !== 'function') return [];
     var ctx = ensureAudioCtx();
     if (!ctx || ctx.state === 'closed') return [];
-    return ['boy', 'girl'].map(function (kind) {
+    var loads = ['boy', 'girl'].map(function (kind) {
       return loadClip(ctx, kind, 'numbers');
     });
+    ['boy', 'girl'].forEach(function (kind) {
+      loadClip(ctx, kind, 'victory-got-it');
+      loadClip(ctx, kind, 'victory-answer-is');
+    });
+    Promise.all(loads).then(function () {
+      if (spritesDecoded()) {
+        spritesReady = true; audioDegradedShown = false;
+        spriteRetryDelay = 1000;
+        if (spriteRetryTimer) { clearTimeout(spriteRetryTimer); spriteRetryTimer = null; }
+        updateSoundToggle(); paintStatus();
+      } else if (soundOn) {
+        scheduleSpriteRetry();
+      }
+    });
+    return loads;
+  }
+  /* Persistent retry with backoff until both sprites decode.
+   * A failed/slow load is a loading state, never a mute: it
+   * retries on its own, on gesture, and on visibility return,
+   * without the user touching the toggle. Muted users are not
+   * forced to load. */
+  function scheduleSpriteRetry() {
+    if (spriteRetryTimer || spritesReady || !soundOn) return;
+    spriteRetryTimer = setTimeout(function () {
+      spriteRetryTimer = null;
+      if (!soundOn || spritesReady) return;
+      spriteRetryDelay = Math.min(spriteRetryDelay * 2, 15000);
+      preloadClips();
+    }, spriteRetryDelay);
+  }
+  function retrySpritesNow() {
+    if (spritesReady) return;
+    if (spriteRetryTimer) { clearTimeout(spriteRetryTimer); spriteRetryTimer = null; }
+    spriteRetryDelay = 1000;
+    preloadClips();
   }
   /* The boot gate (Nov 8): the game opens only once the voices have
    * actually loaded — the toggle used to say "getting ready" from
@@ -385,6 +428,7 @@
     if (preloadGateArmed) return;
     preloadGateArmed = true;
     var preloads = preloadClips();
+    if (!preloads.length) spritesReady = true; // no audio/fetch: speech fallback
     onClipsReady(true);
     /* Honesty: if both sprites fail AND there is no device speech
      * to fall back to, nothing can sound — mark degraded (retry on
@@ -472,16 +516,19 @@
        * it is not cached as a missing clip. */
       return fetchBuffer();
     }) : fetchBuffer();
-    clipLoads[key] = fetched.then(function (buf) {
+    var loadTimeout = new Promise(function (_, reject) {
+      setTimeout(function () { reject(new Error('clip load timeout')); }, 12000);
+    });
+    clipLoads[key] = Promise.race([fetched.then(function (buf) {
       return ctx.decodeAudioData(buf);
-    })
+    }), loadTimeout])
     .then(function (decoded) { delete clipLoads[key]; clipBuffers[key] = decoded; return decoded; })
     .catch(function (err) {
       delete clipLoads[key];
       // Only a real HTTP miss is cached as missing. A transient
       // network/decode failure clears the entry, so the next tap
       // retries instead of staying silent until refresh.
-      if (err && err.missing) clipBuffers[key] = false;
+      if (err && err.missing && frag.indexOf('numbers-') !== 0) clipBuffers[key] = false;
       return null;
     });
     return clipLoads[key];
@@ -543,11 +590,8 @@
     if (!soundOn || token !== speechToken) return Promise.resolve();
     return new Promise(function (resolve) {
       var finished = false, started = false, src = null, utterance = null;
-      var watchdog = setTimeout(function () {
-        audioNeverStarted = true;
-        markDegraded();
-        finish(true);
-      }, WATCHDOG_MS);
+      var watchdog = null; // armed only once audio actually starts:
+      // a slow sprite load must never be cut by the watchdog
       /* The start budget runs from the playback attempt, not from
        * fragment entry: unlock + sprite load waits are already
        * bounded separately, and charging them against the start
@@ -566,7 +610,7 @@
       function finish(abort) {
         if (finished) return;
         finished = true;
-        clearTimeout(watchdog);
+        if (watchdog) clearTimeout(watchdog);
         if (startTimer) clearTimeout(startTimer);
         if (abort) {
           if (src) { try { src.stop(); } catch (e) {} }
@@ -581,6 +625,8 @@
       function markStarted() {
         if (started || finished) return;
         started = true;
+        watchdog = setTimeout(function () { markDegraded(); finish(true); },
+          WATCHDOG_MS);
         if (startTimer) clearTimeout(startTimer);
         markProven();
       }
@@ -598,7 +644,8 @@
             window.CountingPlan ? CountingPlan.numberWord(p.value) : String(p.value));
           var vs = pickVoices();
           utterance.lang = 'en-US'; utterance.rate = 0.88;
-          utterance.pitch = p.kind === 'boy' ? 0.85 : 1.3;
+          utterance.pitch = (p.kind === 'boy' ? 0.9 : 1.15) *
+            Math.pow(2, (p.detuneCents || 0) / 1200);
           if (vs[p.kind]) utterance.voice = vs[p.kind];
           utterance.onstart = utterance.onboundary = function () { if (!finished) { markStarted(); emphasize(p, frag); } };
           utterance.onend = function () { finish(false); };
@@ -641,24 +688,31 @@
           try {
             src = ctx.createBufferSource(); src.buffer = buffer;
             try {
-              if (src.detune) src.detune.value = p.countSide === 'left' ? 70 : -50;
+              if (src.detune) src.detune.value =
+              typeof p.detuneCents === 'number' ? p.detuneCents
+                : (p.countSide === 'left' ? 70 : -50);
             } catch (e) {}
             var out = ctx.destination;
             try {
               if (ctx.createStereoPanner) {
                 var panner = ctx.createStereoPanner();
-                panner.pan.value = p.countSide === 'left' ? -0.22 : 0.22;
+                panner.pan.value = typeof p.pan === 'number' ? p.pan
+                  : (p.countSide === 'left' ? -0.4 : 0.4);
                 panner.connect(ctx.destination);
                 out = panner;
               }
             } catch (e) {}
-            src.connect(out); clipSources.push(src);
+            if (p.gain && ctx.createGain) {
+              var gainNode = ctx.createGain(); gainNode.gain.value = p.gain;
+              src.connect(gainNode); gainNode.connect(out);
+            } else src.connect(out);
+            clipSources.push(src);
             src.onended = function () { finish(false); };
             src.start(); markStarted(); emphasize(p, frag);
             return;
           } catch (e) { finish(true); return; }
         }
-        if (audioDegraded) { finish(false); return; }
+        if (audioDegraded || p.noSpeechFallback) { finish(false); return; }
         speechFallback();
       })();
     });
@@ -1321,15 +1375,62 @@
    * No name tags on the lines: the voices don't belong to the kids,
    * and the two lines are told apart by colour and order, left then
    * right. (The answer is still spoken — and captioned — in full.) */
-  function speakCountWord(side, value, denomination, objects, celebrateZero) {
+  function speakCountWord(side, value, denomination, objects, celebrateZero, voiceOpts) {
     if (!soundOn || silentAuto || document.hidden) return Promise.resolve();
     return playFragment({
       kind: side === 'left' ? 'boy' : 'girl',
       countSide: side, denomination: denomination, value: value,
+      detuneCents: voiceOpts && voiceOpts.detuneCents,
+      pan: voiceOpts && voiceOpts.pan,
       objects: objects || []
     }, 'num-' + value, speechToken).then(function () {
       if (celebrateZero && soundOn && !document.hidden) popSound();
     });
+  }
+
+
+  /* Spoken arithmetic victory (Matt, 2026-12-17): exact Q1 voices,
+   * never device TTS. "You got it!" (warm delight) -> "The answer
+   * is..." (rising anticipation, other voice) -> "<answer>!"
+   * (joyful resolution, first voice, pitch/energy lift on the
+   * sprite number). Gender assignments reverse on alternating
+   * victories, persisted per quest+profile. Asymmetrical pauses
+   * make the answer the climax; celebration music is presented
+   * only after this resolves, so nothing competes. Exactly once
+   * per solved problem; clips unavailable = silence, not TTS.
+   * Mute/skip/cancellation honoured via soundOn + speechToken. */
+  var victoryNarratedKey = null;
+  async function narrateVictory(answer) {
+    if (!soundOn || document.hidden) return;
+    var key = (exercise && exercise.id) || (solution.a + ':' + solution.b);
+    if (victoryNarratedKey === key) return;
+    victoryNarratedKey = key;
+    var flipKey = 'victory-voice-flip:' + profileName;
+    var flip = read(flipKey, '0') === '1';
+    store(flipKey, flip ? '0' : '1');
+    var first = flip ? 'boy' : 'girl';
+    var second = flip ? 'girl' : 'boy';
+    var token = speechToken;
+    function clip(kind, frag, opts) {
+      opts = opts || {};
+      return playFragment({
+        kind: kind, countSide: kind === 'boy' ? 'left' : 'right',
+        denomination: 1, value: answer, objects: opts.objects || [],
+        detuneCents: opts.detuneCents || 0,
+        pan: kind === 'boy' ? -0.4 : 0.4, gain: opts.gain || 1,
+        noSpeechFallback: true
+      }, frag, token);
+    }
+    await clip(first, 'victory-got-it');
+    if (!soundOn || token !== speechToken) return;
+    await new Promise(function (r) { setTimeout(r, 350); });
+    if (!soundOn || token !== speechToken) return;
+    await clip(second, 'victory-answer-is');
+    if (!soundOn || token !== speechToken) return;
+    await new Promise(function (r) { setTimeout(r, 550); });
+    if (!soundOn || token !== speechToken) return;
+    await clip(first, 'num-' + answer,
+      { detuneCents: 140, gain: 1.25, objects: [eqQ] });
   }
 
   /* Visible counting caption + boundary notes (captioned, never
@@ -2439,10 +2540,10 @@
           mode: countingMode,
           speechEvents: window.CountingPlan.speech(countPlan, auto ? null : lastCounting),
           isCancelled: function () { return countToken !== countingToken; },
-          speak: function (side, count, denomination) {
+          speak: function (side, count, denomination, voiceOpts) {
             var beat = countPlan.beats[Math.min(currentBeat, countPlan.beats.length - 1)];
             return speakCountWord(side, count, denomination,
-              beatPicked[beat.index][side], beat.celebrateZero[side]);
+              beatPicked[beat.index][side], beat.celebrateZero[side], voiceOpts);
           },
           onInitial: function (segment) {
             currentBeat = segment.beats[0].index;
@@ -2705,9 +2806,10 @@
     }
     hideGuessCheer(); // the instant cheer hands over to the final banner
     hideTreasureChest(true); // the chest hands over too — it never outlives the finish, whatever the timers did
-    // No redundant answer narration: the counting sequence ended
-    // at zero remaining, and the solved equation and answer
-    // caption carry the result visually.
+    // Victory narration first: answer climax lands before banner,
+    // cheer and music, so nothing competes and no enabled button
+    // sits dead while voices play.
+    await narrateVictory(answer);
     lifeMark('narration');
     lifeMark('collection');
     if (prediction && prediction.super) {
@@ -4111,6 +4213,15 @@
     if (!soundOn) clipsReady = true;
     soundBtn.addEventListener('click', function () {
       lastCounting = null; // sound change re-establishes the next sequence
+      if (soundOn && !spritesReady && !audioDegradedShown) {
+        /* Still loading: a click hurries the load, it never mutes.
+         * Muting is only offered once voices are actually ready
+         * (or honestly degraded), so loading cannot be converted
+         * into silence by an impatient tap. */
+        resetUnlock(); unlockAudio(); retrySpritesNow();
+        updateSoundToggle();
+        return;
+      }
       if (soundOn && audioDegradedShown) {
         // Retry, not mute: re-unlock, clear the degraded flag, re-warm
         // the clips. The next tap after this one mutes as usual.
@@ -4132,7 +4243,7 @@
         // Muting ends the wait: there is no audio to load any more.
         if (!clipsReady) { clipsReady = true; document.body.dataset.audio = 'ready'; updateChoiceState(); renderNextMove(); paintStatus(); }
       }
-      else { audioDegraded = false; audioDegradedShown = false; audioNeverStarted = false; resetUnlock(); unlockAudio(); warmClips(); }
+      else { audioDegraded = false; audioDegradedShown = false; audioNeverStarted = false; resetUnlock(); unlockAudio(); retrySpritesNow(); }
       updateSoundToggle();
     });
 
@@ -4185,13 +4296,13 @@
       if (e.key === 'Escape' && keypadOpen) closeKeypad();
     });
     window.addEventListener('resize', scheduleResize);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else if (soundOn) { if (unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } });
     window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A
     // refused unlock gets a fresh attempt here, so it may already be
     // running by the time the button is tapped.
-    document.addEventListener('pointerdown', function () { if (soundOn) { if (unlockRefused) resetUnlock(); unlockAudio(); } });
+    document.addEventListener('pointerdown', function () { if (soundOn) { if (unlockRefused) resetUnlock(); unlockAudio(); if (!spritesReady) retrySpritesNow(); } });
 
     document.body.dataset.theme = theme;
     $('.world-line').textContent = THEMES[theme].label + ' · Subtraction Quest';

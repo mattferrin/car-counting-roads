@@ -13,9 +13,16 @@
  *               denomination beat, old quantities shrink into aligned
  *               trails, the spoken whole-number pair follows;
  *   settle    — the completed interval rests before landing/fusion.
- * Pauses are measured after a clip completes, never from its start,
- * clips never overlap, and muted/reduced-motion runs keep the same
- * cadence on the visual clock. Silent auto-play (independent-answer
+ * Counting runs on a fixed beat grid (Matt-approved Q1 sample,
+ * 2026-12-17): each spoken pair starts on a 2.0 s pulse, the
+ * left/top voice on the beat and the right/bottom voice on the
+ * +0.85 s offbeat; clips never overlap, so an overrunning
+ * clip delays the next onset minimally and the grid re-locks.
+ * Pitch contour mirrors direction (0.7 semitone per step,
+ * centred and capped): an increasing quantity ascends, a
+ * decreasing one descends, both descend in subtraction. Voices
+ * sit left/right in stereo. Muted/reduced-motion runs keep the
+ * same grid on the visual clock. Silent auto-play (independent-answer
  * verification) compresses every phase and never speaks.
  *
  * The lanes replace object counting chips entirely. Each garage's
@@ -44,13 +51,13 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  /* Slow, deliberate prototype timing, tuned to speech: selection
-   * ~900 ms, pairing ~1400 ms, counting ~850 ms per pair, settle
-   * ~1200 ms. Spoken pair: first voice, 125 ms, second voice,
-   * 600 ms — both pauses post-clip. Floors are minima: a longer
-   * clip pair extends its phase, it never overlaps the next. */
+  /* Fixed-beat grid (approved sample Q1-gentle-E1tempo): pair
+   * period 2000 ms, second voice at +850 ms, contour 70 cents
+   * per step capped at +-210. Pairing/settle holds unchanged. */
   var SLOW = {
-    initialMs: 900, pairingMs: 1400, beatFloorMs: 850, settleMs: 1200,
+    initialMs: 2000, pairingMs: 1400, beatFloorMs: 2000, settleMs: 1200,
+    pairPeriodMs: 2000, offbeatMs: 850,
+    contourCentsPerStep: 70, contourCapCents: 210,
     shortGapMs: 125, longGapMs: 600
   };
   var TIMING = {
@@ -59,6 +66,8 @@
     reduced: Object.assign({}, SLOW),
     auto: {
       initialMs: 60, pairingMs: 120, beatFloorMs: 120, settleMs: 60,
+      pairPeriodMs: 120, offbeatMs: 0,
+      contourCentsPerStep: 0, contourCapCents: 0,
       shortGapMs: 0, longGapMs: 0
     }
   };
@@ -407,38 +416,76 @@
     function cancelled() {
       return typeof options.isCancelled === 'function' && options.isCancelled();
     }
-    /* One spoken pair: first voice, short post-clip pause, second
-     * voice, long post-clip pause. The phase floor runs from the
-     * pair's start, so muted runs keep the cadence and a long clip
-     * pair extends rather than overlaps. */
+    /* Fixed beat grid state: next pair's scheduled start, and the
+     * spoken-pair index driving the pitch contour. Total pairs is
+     * known up front so the contour centres on natural pitch. */
+    var gridStart = null;
+    var pairIndex = 0;
+    var totalPairs = 0;
+    speech.forEach(function (e, i) {
+      if (i === 0 || e.kind !== speech[i - 1].kind ||
+          e.segmentIndex !== speech[i - 1].segmentIndex ||
+          e.beatIndex !== speech[i - 1].beatIndex) totalPairs++;
+    });
+    function directionFor(kind, segmentIndex, beatIndex, side) {
+      var beat = kind === 'initial'
+        ? plan.segments[segmentIndex].beats[0]
+        : plan.beats[beatIndex];
+      return beat && beat.direction ? beat.direction[side] : 0;
+    }
+    /* One pair on the grid: left voice on the beat, right voice
+     * at +offbeatMs. Onsets are scheduled from the pair start,
+     * never from clip end; an overrunning clip delays the next
+     * onset only until it finishes, then the grid re-locks to
+     * the next pulse (or to now if a whole pulse was lost).
+     * Muted runs walk the same grid silently. */
     async function speakPair(kind, segmentIndex, beatIndex, floorMs) {
-      var started = Date.now();
+      var pair = [];
       if (voiced) {
-        var pair = [];
         while (speechAt < speech.length &&
             speech[speechAt].kind === kind &&
             speech[speechAt].segmentIndex === segmentIndex &&
             speech[speechAt].beatIndex === beatIndex) {
           pair.push(speech[speechAt++]);
         }
-        /* A silent initial (segment change, or a continuation move
-         * whose starting pair was just spoken) adds no floor: the
-         * previous pair's long post-clip pause is the reset, and a
-         * silent floor stacked on it would double-count the gap.
-         * Muted runs keep every floor — that is their cadence. */
+        /* Silent initial (continuation/segment change): no pulse
+         * is spent; the previous pair already named these. */
         if (!pair.length) return !cancelled();
+      }
+      var now = Date.now();
+      if (gridStart === null || gridStart < now - timing.pairPeriodMs) {
+        gridStart = now;
+      }
+      if (gridStart > now) await sleep(gridStart - now);
+      if (cancelled()) return false;
+      var start = gridStart;
+      if (voiced) {
         for (var i = 0; i < pair.length; i++) {
           if (cancelled()) return false;
+          if (i > 0) {
+            var offbeatAt = start + timing.offbeatMs;
+            if (offbeatAt > Date.now()) await sleep(offbeatAt - Date.now());
+            if (cancelled()) return false;
+          }
+          var dir = directionFor(kind, segmentIndex, beatIndex, pair[i].side);
+          var cents = dir * (pairIndex - (totalPairs - 1) / 2) *
+            timing.contourCentsPerStep;
+          cents = Math.max(-timing.contourCapCents,
+            Math.min(timing.contourCapCents, cents));
           await options.speak(pair[i].side, pair[i].count,
-            pair[i].denomination);
-          if (cancelled()) return false;
-          await sleep(i === 0 && pair.length > 1
-            ? timing.shortGapMs : timing.longGapMs);
+            pair[i].denomination, {
+              detuneCents: Math.round(cents) || 0,
+              pan: pair[i].side === 'left' ? -0.4 : 0.4,
+              pairIndex: pairIndex
+            });
           if (cancelled()) return false;
         }
+        pairIndex++;
       }
-      var remaining = floorMs - (Date.now() - started);
-      if (remaining > 0) await sleep(remaining);
+      var endAt = start + Math.max(timing.pairPeriodMs, floorMs);
+      if (endAt > Date.now()) await sleep(endAt - Date.now());
+      gridStart = start + timing.pairPeriodMs;
+      if (gridStart < Date.now()) gridStart = Date.now();
       return !cancelled();
     }
 
@@ -455,6 +502,7 @@
         if (options.onPairing) options.onPairing(plan);
         if (cancelled()) return false;
         await sleep(timing.pairingMs);
+        gridStart = null; /* beats start a fresh pulse after pairing */
         if (cancelled()) return false;
       }
       for (var b = 0; b < segment.beats.length; b++) {

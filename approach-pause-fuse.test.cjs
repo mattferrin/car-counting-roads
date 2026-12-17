@@ -76,6 +76,11 @@ function bootAdd(a, b, reduced) {
     'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'addition-quest.js']) {
     w.eval(read(name));
   }
+  if (w.CountingPresentation) {
+    for (const mode of Object.values(w.CountingPresentation.TIMING)) {
+      for (const k of Object.keys(mode)) mode[k] = 0;
+    }
+  }
   return { w, pending, watchdogs, anims, close: () => w.close() };
 }
 
@@ -115,6 +120,11 @@ function bootSub(a, b, reduced) {
     'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'cancellation-quest.js']) {
     w.eval(read(name));
   }
+  if (w.CountingPresentation) {
+    for (const mode of Object.values(w.CountingPresentation.TIMING)) {
+      for (const k of Object.keys(mode)) mode[k] = 0;
+    }
+  }
   return { w, pending, watchdogs, anims, close: () => w.close() };
 }
 
@@ -141,7 +151,7 @@ function captions(t) { return t.w.document.querySelector('#captions').textConten
 // Counting beats start each denomination unit's flight on its beat,
 // after the starting counts: pump speech/time until n flights exist.
 async function waitFlights(t, n) {
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 900; i++) {
     const flights = t.anims.filter(a => a.el.classList && a.el.classList.contains('flying'));
     if (flights.length >= n) return flights;
     const u = t.pending.shift(); if (u) u.onend();

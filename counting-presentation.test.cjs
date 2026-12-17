@@ -13,38 +13,48 @@ const CPres = require('./counting-presentation');
   assert.deepEqual(
     [CPres.TIMING.voice.initialMs, CPres.TIMING.voice.pairingMs,
      CPres.TIMING.voice.beatFloorMs, CPres.TIMING.voice.settleMs],
-    [900, 1400, 850, 1200]);
-  assert.ok(CPres.TIMING.voice.shortGapMs >= 100 &&
-    CPres.TIMING.voice.shortGapMs <= 150);
-  assert.ok(CPres.TIMING.voice.longGapMs >= 500 &&
-    CPres.TIMING.voice.longGapMs <= 700);
+    [2000, 1400, 2000, 1200]);
+  assert.equal(CPres.TIMING.voice.pairPeriodMs, 2000,
+    'approved Q1 fixed beat: 2.0s pair period');
+  assert.equal(CPres.TIMING.voice.offbeatMs, 850,
+    'approved Q1 offbeat +0.85s');
+  assert.equal(CPres.TIMING.voice.contourCentsPerStep, 70);
+  assert.equal(CPres.TIMING.voice.contourCapCents, 210);
   assert.deepEqual(CPres.TIMING.muted, CPres.TIMING.voice,
     'muted retains the cadence');
   assert.ok(CPres.TIMING.auto.beatFloorMs <= 120,
     'independent auto verification stays fast and silent');
 
-  // Selection -> pairing -> beats -> settle, whole numbers, short
-  // gap inside a pair, long gap between pairs, post-clip measured.
+  // Selection -> pairing -> beats -> settle on the fixed grid:
+  // left voice on the beat, right at the offbeat, next pair one
+  // period later, contour ascending/descending, pan left/right.
+  // Timing scaled x0.1 (period 200, offbeat 85) for test speed.
   {
+    const savedGrid = { ...CPres.TIMING.voice };
+    Object.assign(CPres.TIMING.voice, {
+      initialMs: 200, pairingMs: 0, beatFloorMs: 200, settleMs: 0,
+      pairPeriodMs: 200, offbeatMs: 85,
+    });
     const plan = CP.plan({ operation: 'addition', left: 18, right: 12, amount: 2, destSide: 'left' });
     const events = [];
     let speaking = false;
-    let lastEnd = 0;
-    const gaps = [];
+    const onsets = [];
+    const voiceOpts = [];
+    const t0 = Date.now();
     const ok = await CPres.run({
       plan, mode: 'voice', speechEvents: CP.speech(plan),
       onInitial: seg => events.push('initial:' + seg.denomination),
       onPairing: () => events.push('pairing'),
       onBeat: beat => events.push('beat:' + beat.index),
       onSettle: () => events.push('settle'),
-      speak: async (side, value) => {
+      speak: async (side, value, denomination, opts) => {
         assert.equal(speaking, false, 'clips never overlap');
-        if (lastEnd) gaps.push(Date.now() - lastEnd);
+        onsets.push(Date.now() - t0);
+        voiceOpts.push(opts);
         speaking = true;
         events.push(side + ':' + value);
         await new Promise(r => setTimeout(r, 5));
         speaking = false;
-        lastEnd = Date.now();
       },
     });
     assert.equal(ok, true);
@@ -53,14 +63,25 @@ const CPres = require('./counting-presentation');
       'beat:0', 'left:19', 'right:11',
       'beat:1', 'left:20', 'right:10', 'settle',
     ]);
-    assert.ok(gaps[0] >= 110 && gaps[0] < 300,
-      'short intra-pair gap ~125ms, got ' + gaps[0]);
-    assert.ok(gaps[2] >= 110 && gaps[2] < 300,
-      'short gap inside the beat pair, got ' + gaps[2]);
-    assert.ok(gaps[3] >= 500 && gaps[3] < 900,
-      'long inter-pair gap ~600ms, got ' + gaps[3]);
-    assert.ok(gaps[4] >= 110 && gaps[4] < 300,
-      'short gap repeats inside the next pair, got ' + gaps[4]);
+    // Onsets: initial pair 0/85, beat pairs restart after pairing
+    // (pairingMs 0 here, grid reset) at ~200/285, ~400/485.
+    const rel = onsets.map(x => x - onsets[0]);
+    assert.ok(rel[1] >= 70 && rel[1] < 160, 'offbeat +85, got ' + rel[1]);
+    assert.ok(rel[2] >= 170 && rel[2] < 300, 'next beat ~200, got ' + rel[2]);
+    assert.ok(rel[3] - rel[2] >= 70 && rel[3] - rel[2] < 160,
+      'offbeat repeats, got ' + (rel[3] - rel[2]));
+    assert.ok(rel[4] - rel[2] >= 170 && rel[4] - rel[2] < 300,
+      'pair period 200, got ' + (rel[4] - rel[2]));
+    // Contour: left ascends, right descends, 70c/step centred.
+    const leftCents = [voiceOpts[0], voiceOpts[2], voiceOpts[4]]
+      .map(o => o.detuneCents);
+    const rightCents = [voiceOpts[1], voiceOpts[3], voiceOpts[5]]
+      .map(o => o.detuneCents);
+    assert.deepEqual(leftCents, [-70, 0, 70], 'increasing voice ascends');
+    assert.deepEqual(rightCents, [70, 0, -70], 'decreasing voice descends');
+    assert.deepEqual(voiceOpts.map(o => o.pan),
+      [-0.4, 0.4, -0.4, 0.4, -0.4, 0.4], 'boy left, girl right');
+    Object.assign(CPres.TIMING.voice, savedGrid);
   }
 
   for (const mode of ['muted', 'auto']) {
@@ -109,8 +130,8 @@ const CPres = require('./counting-presentation');
   {
     const saved = { ...CPres.TIMING.voice };
     Object.assign(CPres.TIMING.voice, {
-      initialMs: 400, pairingMs: 0, beatFloorMs: 400, settleMs: 0,
-      shortGapMs: 10, longGapMs: 50,
+      initialMs: 200, pairingMs: 0, beatFloorMs: 200, settleMs: 0,
+      pairPeriodMs: 200, offbeatMs: 85,
     });
     try {
       const plan = CP.plan({ operation: 'addition', left: 44, right: 37, amount: 35, destSide: 'left' });
@@ -122,8 +143,8 @@ const CPres = require('./counting-presentation');
         speak: async () => {},
       });
       const gaps = beatStarts.slice(1).map((t, i) => t - beatStarts[i]);
-      assert.ok(Math.max(...gaps) < 650,
-        'no silent segment floor stacked on the long gap: ' + gaps);
+      assert.ok(Math.max(...gaps) < 450,
+        'no silent segment pulse stacked on the grid: ' + gaps);
       // Continuation: starting pair already spoken, selection must
       // not sit silent for initialMs before pairing.
       const plan2 = CP.plan({ operation: 'addition', left: 79, right: 2, amount: 1, destSide: 'left' });
@@ -246,7 +267,7 @@ const CPres = require('./counting-presentation');
       assert.equal(frag, 'numbers-' + digest,
         voice + ' filename hash matches sprite bytes');
       const stat = fs.statSync(file);
-      assert.ok(stat.size > 100000 && stat.size < 1500000,
+      assert.ok(stat.size > 100000 && stat.size < 2500000,
         voice + ' sprite is one bounded file (' + stat.size + ' bytes)');
       const entries = manifest[voice];
       assert.equal(entries.length, 201, voice + ' covers 0..200');
@@ -261,8 +282,9 @@ const CPres = require('./counting-presentation');
     }
     const script = fs.readFileSync(
       path.join(__dirname, 'scripts', 'generate-counting-numbers.py'), 'utf8');
-    assert.ok(script.includes('en_US-ryan-high') &&
-      script.includes('en_US-lessac-high'), 'voice provenance documented');
+    assert.ok(script.includes('avocado_v2:qvd_02430') &&
+      script.includes('avocado_v2:qvd_01406'),
+      'approved Q1 voice provenance documented');
     const preload = fs.readFileSync(
       path.join(__dirname, 'quest-clip-preload.js'), 'utf8');
     for (const voice of ['boy', 'girl']) {
