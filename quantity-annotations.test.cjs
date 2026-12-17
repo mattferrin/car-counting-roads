@@ -953,7 +953,7 @@ function assertHorizontalGrammar(stage) {
     try {
       await waitFor(() => d.querySelector('.choice-btn:not([disabled])'));
       assert.equal(slots(), 4, '36 + 7 shows the four empty spaces');
-      assert.equal(needChoice(), undefined, 'bridging offers 1 and 2 first, neither fills the ten');
+      assert.equal(needChoice(), '4', 'flexible movement offers the filling 4 across the optional five');
       await tap(2);
       assert.equal(slots(), 2, '38 + 5 shows the two remaining spaces');
       assert.equal(needChoice(), '2', 'the filling choice shares the dashed outline');
@@ -1000,7 +1000,8 @@ function assertHorizontalGrammar(stage) {
     try {
       await waitFor(() => d.querySelector('.choice-btn:not([disabled])'));
       assert.equal(reach(), 3, '43 − 7 outlines the three loose ones');
-      assert(!d.querySelector('.choice-btn.need-choice'), 'bridging offers 1 and 2 first');
+      assert.equal(d.querySelector('.choice-btn.need-choice')?.dataset.choiceK, '3',
+        'flexible movement offers the reaching 3 across the optional five');
       await tap(2);
       assert.equal(reach(), 1, '41 − 5 outlines the one loose one');
       assert.equal(d.querySelector('.choice-btn.need-choice')?.dataset.choiceK, '1');

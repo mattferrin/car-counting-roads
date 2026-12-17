@@ -1,44 +1,35 @@
-/* Hierarchical bridging tests (addition-moves.js + strategic-moves.js).
+/* Flexible hierarchical movement tests (addition-moves.js + strategic-moves.js).
  * Run: node bridging-moves.test.cjs
- * Covers the hierarchical bridging rule that stops strategic mode's
- * grouped offers from skipping past a boundary at the move's own
- * place-value scale:
- *   - ones-based moves (k % 10 !== 0) must not pass THROUGH a multiple
- *     of 5 or 10 strictly between a side's start and landing values.
- *     Five is an enforced boundary, not just a scored landmark.
- *   - tens-based moves (k % 10 === 0, k % 100 !== 0) must not pass
- *     THROUGH a multiple of 50 or 100, evaluated at the
- *     tens-component scale (floor(value / 10) against multiples of 5
- *     and 10), with the ones digit preserved. Landing exactly ON a
- *     boundary is allowed (84 -> 104 lands on the ten-tens boundary
- *     with four ones remaining; 94 -> 104 is a legal one-ten
- *     transition), departing from one is allowed, and one unit at the
- *     active place (1, 10 or 100) can never skip a boundary.
+ * Covers the movement contract that replaced mandatory half-group
+ * bridging: half-group landmarks are optional, full-group
+ * boundaries require stopping.
+ *   - ones-based moves (k % 10 !== 0) must not skip a multiple of
+ *     10 strictly between either operand's start and landing
+ *     values. Crossing a five is allowed; landing on or departing
+ *     from a ten is legal.
+ *   - tens-based moves (k % 10 === 0, k % 100 !== 0) must not skip
+ *     a hundred, evaluated at the tens-component scale
+ *     (floor(value / 10) against multiples of 10) with the ones
+ *     digit preserved. Crossing fifty is allowed (70 -> 100,
+ *     74 -> 104); skipping the hundred is not (90 -> 110).
  *   - hundreds-based moves (k % 100 === 0) are exempt: a hundred
  *     travels as one unit.
- * The rule applies to FINISH too: a bridging-blocked FINISH is not
- * offered, the boundary move plus 1 remain offered, and FINISH
- * reappears once the state lands on the boundary. In subtraction the
- * rule applies to BOTH sides — a move removes the same k from both,
- * so a move that lands the left exactly on its boundary can still
- * blow through the right's (12-11 offering 2 takes the right 11 -> 9,
- * through 10), and either side crossing blocks the move. The same
- * both-sides check applies in addition, where a transfer moves k out
- * of the source and into the destination. The candidate tables also
- * generate the nearest tens-boundary move on each pile (DTEN / STEN
- * in addition, LTEN / RTEN in subtraction), so the legal step that
- * reaches a fifty or hundred is offered — and the generation check
- * below proves those boundary-reaching moves survive scoring, the
- * keep-rule and the four-choice cap. Guided mode already bridges
- * correctly (single-unit moves), so this file only tests the two
- * shared policy modules — plus a guided-engine check that the
- * engines' own single-unit states never violate the policy either.
- * Named examples from the task brief, exhaustive invariants over the
- * full 0..100 grids for both operations, targeted 100..999
- * subtraction boundary cases, and path-termination checks (TOP walks
- * for every problem, full BFS over all offered paths on a sampled
- * subset). The engines (addition-engine.js,
- * cancellation-engine.js) are the oracles for terminal answers. */
+ * Both operands are evaluated independently, and the rule applies
+ * to the finishing movement too: a finish that would skip a
+ * mandatory boundary is not offered, while a legal finish sits
+ * among the other choices without suppressing them. Choice
+ * priority reserves one representative per tier — one, ones
+ * reaching a ten, one intact ten, the whole hundreds component
+ * (subtraction), tens reaching a hundred, legal finishing — then
+ * fills with further landmarks and optional five/fifty amounts.
+ * Guided mode already moves in single units, so this file tests
+ * the two policy modules plus a guided-engine check that the
+ * engines' own states never violate the policy. Named examples,
+ * exhaustive invariants over the full 0..100 grids, targeted
+ * 100..999 subtraction cases, and path-termination checks (TOP
+ * walks for every problem, full BFS over all offered paths on a
+ * sampled subset). The engines are the oracles for terminal
+ * answers. */
 'use strict';
 const assert = require('node:assert/strict');
 const A = require('./addition-moves.js');
@@ -68,184 +59,146 @@ function skinds(state, config) {
   return S.selectMoves(state, config).offered.map(function (m) { return m.kind; });
 }
 
-/* Independent reimplementation of the hierarchical bridging
- * predicate, written from the definition rather than from the
- * modules' code: a ones-based move crosses a boundary iff a multiple
- * of 5 lies strictly between its endpoints; a tens-based move
- * crosses iff a multiple of 5 lies strictly between the endpoints'
- * tens components (a fifty or hundred at the value scale); a
- * hundreds-based move never crosses. */
-function crossesMultipleOfFive(from, to) {
+/* Independent reimplementation of the flexible boundary predicate,
+ * written from the definition: a ones-based move crosses iff a
+ * multiple of 10 lies strictly between its endpoints on either
+ * pile; a tens-based move crosses iff a multiple of 10 lies
+ * strictly between the endpoints' tens components (a hundred at
+ * the value scale); a hundreds-based move never crosses. Crossing
+ * a five or fifty is allowed. */
+function skipsTen(from, to) {
   var lo = Math.min(from, to);
   var hi = Math.max(from, to);
   if (lo === hi) return false;
-  return Math.floor((hi - 1) / 5) > Math.floor(lo / 5);
+  return Math.floor((hi - 1) / 10) > Math.floor(lo / 10);
 }
-function crossesTensScale(from, to) {
-  return crossesMultipleOfFive(Math.floor(from / 10), Math.floor(to / 10));
+function skipsHundred(from, to) {
+  return skipsTen(Math.floor(from / 10), Math.floor(to / 10));
 }
 function crossesBoundary(k, fromA, toA, fromB, toB) {
   if (k % 100 === 0) return false;
-  if (k % 10 === 0) return crossesTensScale(fromA, toA) || crossesTensScale(fromB, toB);
-  return crossesMultipleOfFive(fromA, toA) || crossesMultipleOfFive(fromB, toB);
+  if (k % 10 === 0) return skipsHundred(fromA, toA) || skipsHundred(fromB, toB);
+  return skipsTen(fromA, toA) || skipsTen(fromB, toB);
 }
-/* The boundary-predicate literals, so a mistake in the helper above
- * cannot silently pass the exhaustive checks that rely on it. */
-check(crossesMultipleOfFive(36, 43), true, '36 -> 43 crosses 40');
-check(crossesMultipleOfFive(36, 40), false, '36 -> 40 lands exactly on 40');
-check(crossesMultipleOfFive(36, 39), false, '36 -> 39 stops short of 40');
-check(crossesMultipleOfFive(40, 41), false, '40 -> 41 moves 1 away from a boundary');
-check(crossesMultipleOfFive(13, 17), true, '13 -> 17 crosses the 15 five');
-check(crossesMultipleOfFive(13, 15), false, '13 -> 15 lands exactly on the 15 five');
-check(crossesMultipleOfFive(6, 4), true, '6 -> 4 crosses the 5 five');
-check(crossesMultipleOfFive(6, 5), false, '6 -> 5 lands exactly on the 5 five');
-check(crossesMultipleOfFive(43, 36), true, '43 -> 36 crosses 40');
-check(crossesMultipleOfFive(43, 40), false, '43 -> 40 lands exactly on 40');
-check(crossesMultipleOfFive(40, 39), false, '40 -> 39 moves 1 away from a boundary');
-check(crossesMultipleOfFive(43, 26), true, '43 -> 26 crosses 40 and 30');
-check(crossesMultipleOfFive(99, 102), true, '99 -> 102 crosses the hundred boundary');
-check(crossesMultipleOfFive(96, 100), false, '96 -> 100 lands exactly on the hundred boundary');
-check(crossesMultipleOfFive(100, 104), false, '100 -> 104 moves away from a boundary, no five crossed');
-check(crossesMultipleOfFive(100, 105), false, '100 -> 105 lands exactly on the 105 five');
-check(crossesMultipleOfFive(100, 106), true, '100 -> 106 crosses the 105 five');
-check(crossesMultipleOfFive(100, 99), false, '100 -> 99 moves 1 away from a boundary');
-check(crossesTensScale(84, 104), false, '84 -> 104 lands on the ten-tens boundary (100), tens 8 -> 10');
-check(crossesTensScale(94, 104), false, '94 -> 104 is a one-ten transition, tens 9 -> 10');
-check(crossesTensScale(90, 110), true, '90 -> 110 skips the hundred boundary, tens 9 -> 11');
-check(crossesTensScale(40, 70), true, '40 -> 70 skips the fifty boundary, tens 4 -> 7');
-check(crossesTensScale(40, 50), false, '40 -> 50 lands on the fifty boundary, tens 4 -> 5');
-check(crossesTensScale(50, 100), false, '50 -> 100 lands on the hundred boundary, tens 5 -> 10');
-check(crossesTensScale(140, 160), true, '140 -> 160 skips the 150 fifty, tens 14 -> 16');
-check(crossesTensScale(150, 170), false, '150 -> 170 passes 160, which is not a fifty or hundred');
-check(crossesBoundary(4, 13, 17, 4, 0), true, 'a ones move of 4 crosses on the destination (13 -> 17, through 15)');
-check(crossesBoundary(20, 90, 110, 40, 20), true, 'a tens move of 20 crosses on the destination (90 -> 110, through 100)');
+/* Predicate literals, so a mistake in the helper cannot silently
+ * pass the exhaustive checks that rely on it. */
+check(skipsTen(36, 43), true, '36 -> 43 skips 40');
+check(skipsTen(36, 40), false, '36 -> 40 lands exactly on 40');
+check(skipsTen(13, 17), false, '13 -> 17 crosses only the optional five at 15');
+check(skipsTen(6, 4), false, '6 -> 4 crosses only the optional five at 5');
+check(skipsTen(43, 36), true, '43 -> 36 skips 40');
+check(skipsTen(40, 31), false, '40 -> 31 departs the ten, opening it');
+check(skipsTen(99, 102), true, '99 -> 102 skips the hundred boundary at 100');
+check(skipsTen(96, 100), false, '96 -> 100 lands exactly on the hundred boundary');
+check(skipsTen(100, 106), false, '100 -> 106 departs the boundary, crossing only 105');
+check(skipsHundred(84, 104), false, '84 -> 104 lands on the hundred boundary, tens 8 -> 10');
+check(skipsHundred(74, 104), false, '74 -> 104 crosses fifty, preserves the four ones');
+check(skipsHundred(90, 110), true, '90 -> 110 skips the hundred boundary, tens 9 -> 11');
+check(skipsHundred(40, 70), false, '40 -> 70 crosses only the optional fifty');
+check(skipsHundred(50, 100), false, '50 -> 100 lands on the hundred boundary');
+check(skipsHundred(140, 160), false, '140 -> 160 crosses only the optional 150');
+check(skipsHundred(150, 210), true, '150 -> 210 skips the hundred at 200');
+check(crossesBoundary(6, 14, 20, 7, 1), false, '14+7 moving 6 lands the ten, crosses the source five');
+check(crossesBoundary(20, 90, 110, 40, 20), true, 'a tens move of 20 skips the hundred on the destination');
 check(crossesBoundary(100, 100, 200, 100, 0), false, 'a hundreds move of 100 never crosses');
-check(crossesBoundary(10, 94, 104, 36, 26), false, 'a tens move of 10 from 94 lands on 104');
-/* Nearest tens-boundary amounts, test-side: the next multiple of 5 in
- * the tens component (up) and the previous one (down; 0 counts). */
-function tensBoundaryUp(value) {
-  var t = Math.floor(value / 10);
-  return ((Math.floor(t / 5) + 1) * 5 - t) * 10;
-}
-function tensBoundaryDown(value) {
-  var t = Math.floor(value / 10);
-  if (t === 0) return 0;
-  var prev = (t % 5 === 0) ? t - 5 : Math.floor(t / 5) * 5;
-  return (t - prev) * 10;
-}
-check(tensBoundaryUp(84), 20, 'tensBoundaryUp 84 is 20 (to 104)');
-check(tensBoundaryUp(47), 10, 'tensBoundaryUp 47 is 10 (to 57)');
-check(tensBoundaryUp(40), 10, 'tensBoundaryUp 40 is 10 (to 50)');
-check(tensBoundaryDown(87), 30, 'tensBoundaryDown 87 is 30 (to 57)');
-check(tensBoundaryDown(37), 30, 'tensBoundaryDown 37 is 30 (to 7, tens run out)');
-check(tensBoundaryDown(5), 0, 'tensBoundaryDown 5 is 0 (no tens to give up)');
+check(crossesBoundary(30, 70, 100, 40, 10), false, '70+40 moving 30 forms the hundred without a fifty stop');
 
-/* --- Named examples from the brief (addition) --- */
-deep(aks({ left: 36, right: 7 }), [1, 2], '36+7 offers 2 (source lands on 5) but never a ones-group move landing past 40 — MAKETEN 4 would jump the source five (7 -> 3, through 5)');
+/* --- Named examples (addition) --- */
+deep(aks({ left: 36, right: 7 }), [1, 2, 4], '36+7 offers MAKETEN 4 — crossing the source five is optional — but never 7 past 40');
 ok(aks({ left: 36, right: 7 }).indexOf(7) === -1, '36+7 never offers 7 (to 43, past 40)');
-deep(aks({ left: 36, right: 17 }), [1, 2, 10], '36+17 offers 2 and the boundary ten 10, but not 4 (source 17 -> 13 crosses 15) or 7 (to 43)');
-ok(aks({ left: 36, right: 17 }).indexOf(7) === -1, '36+17 never offers 7');
-deep(aks({ left: 7, right: 36 }), [1, 2], '7+36: same boundary moves as 36+7, but no intact ten — the source is 7, so TENS is 0 (transfer direction matters)');
-deep(aks({ left: 36, right: 36 }), [1, 20], '36+36 doubles FINISH is blocked (36 -> 72 crosses 40..70 and the 35 five); offers the boundary 1 (source lands on 35) and DTEN 20 (destination tens to 50)');
+deep(aks({ left: 36, right: 17 }), [1, 2, 4, 10], '36+17 offers 4 and the intact ten 10, but not 7 (to 43)');
+deep(aks({ left: 7, right: 36 }), [1, 2, 4], '7+36 mirrors 36+7, with no intact ten in the source');
+deep(aks({ left: 36, right: 36 }), [1, 4, 10, 30], '36+36 doubles FINISH is blocked (36 -> 72 skips mandatory tens)');
 ok(A.selectMoves({ left: 36, right: 36 }).offered.every(function (m) { return m.kind !== 'FINISH'; }), '36+36 offers no FINISH');
-check(A.selectMoves({ left: 36, right: 36 }).finishOnly, false, '36+36 is not a finish state while FINISH is bridging-blocked');
+check(A.selectMoves({ left: 36, right: 36 }).finishOnly, false, '36+36 finish is not offered');
 
-/* --- Both sides (addition): a move that completes the destination's
- * ten must not blow through the source's (Matt's call, 2026-12-05:
- * the whole-ten move stays available because a ten travels as one
- * unit, so the child is never stranded when the ones-group moves get
- * blocked). --- */
-deep(aks({ left: 11, right: 11 }), [1, 10], '11+11 no longer offers MAKETEN 9 (dest lands on 20, source would pass through 10 to 2), D5 4 or UNIT5 5 (same source crossing); 1 and the intact ten 10 remain');
-deep(aks({ left: 31, right: 23 }), [1, 3, 20], '31+23 no longer offers MAKETEN 9 (dest lands on 40, source would pass through 20 to 14); STRIPONES 3 (source lands on 20) and the intact ten 20 remain');
-deep(aks({ left: 17, right: 36 }), [1, 2, 10], '17+36: MAKETEN 4 is blocked now (source 17 -> 13, through 15); the source five is reached by 1, then DTEN 10');
+/* --- Both operands (addition): completing the destination ten must
+ * not skip the source ten. --- */
+deep(aks({ left: 11, right: 11 }), [1, 10], '11+11 does not offer MAKETEN 9 (source 11 -> 2 skips 10); 1 and the intact ten remain');
+deep(aks({ left: 31, right: 23 }), [1, 3, 10, 20], '31+23 does not offer MAKETEN 9 (source 23 -> 14 skips 20)');
+deep(aks({ left: 17, right: 36 }), [1, 2, 4, 10], '17+36 offers MAKETEN 4 — crossing the source five at 15 is optional');
 
-/* --- Named examples from the brief (subtraction) --- */
-deep(sks({ left: 43, right: 7 }), [1, 2], '43-7 offers 2 (right lands on 5) but not 7 (to 36) or 3 (left lands on 40, right 7 -> 4 passes through 5)');
+/* --- Named examples (subtraction) --- */
+deep(sks({ left: 43, right: 7 }), [1, 2, 3], '43-7 offers L10 3 — crossing the right five is optional — but not 7 past 40');
 ok(sks({ left: 43, right: 7 }).indexOf(7) === -1, '43-7 never offers 7');
-deep(sks({ left: 43, right: 17 }), [1, 2, 10], '43-17 offers 10 (to 33-7) and 2 (right lands on 15) but not 7 (to 36-10) or 3 (right 17 -> 14 crosses 15)');
-ok(sks({ left: 43, right: 17 }).indexOf(7) === -1, '43-17 never offers 7');
-deep(sks({ left: 46, right: 23 }), [1, 20], '46-23 doubles FINISH is blocked (46 -> 23 crosses 30 and 40); L10 6 is ALSO blocked now (right 23 -> 17 passes through 20); R10 3 is blocked too (left 46 -> 43 passes through 45); the intact ten 20 remains');
+deep(sks({ left: 43, right: 17 }), [1, 2, 3, 10], '43-17 offers 3 and the intact ten 10, but not 7');
+deep(sks({ left: 46, right: 23 }), [1, 3, 10, 20], '46-23 doubles FINISH is blocked (46 -> 23 skips 30 and 40); R10 3 crosses only the optional five');
 ok(S.selectMoves({ left: 46, right: 23 }).offered.every(function (m) { return m.kind !== 'FINISH'; }), '46-23 offers no FINISH');
-check(S.selectMoves({ left: 46, right: 23 }).finishOnly, false, '46-23 is not a finish state while FINISH is bridging-blocked');
+check(S.selectMoves({ left: 46, right: 23 }).finishOnly, false, '46-23 finish is not offered');
 
-/* --- Both sides (subtraction): a move that lands the left exactly on
- * its boundary must not blow through the right's (Matt's catch,
- * 2026-12-05: 12-11 offering 2 takes the right 11 -> 9, through 10,
- * while the left merely lands on 10). Either side crossing blocks
- * the move; the boundary move for the OTHER side plus 1 remain. --- */
-deep(sks({ left: 12, right: 11 }), [1, 10], '12-11 no longer offers L10 2 (left lands on 10, right would pass through 10 to 9); 1 and the intact ten 10 remain');
-deep(sks({ left: 48, right: 13 }), [1, 3, 10], '48-13 no longer offers L10 8 (left lands on 40, right would pass through 10 to 5); R10 3 lands the right on 10');
-deep(sks({ left: 45, right: 12 }), [1, 2, 10], '45-12 no longer offers L10 5 (left lands on 40, right would pass through 10 to 7)');
-deep(sks({ left: 17, right: 11 }), [1, 10], '17-11 no longer offers L10 7 or L5 2 (both cross the right boundary); 1 and the intact ten 10 remain');
-deep(sks({ left: 18, right: 11 }), [1, 10], '18-11 no longer offers L10 8 or L5 3 (both cross the right boundary)');
+/* --- Both operands (subtraction): landing the left on its ten must
+ * not skip the right ten. --- */
+deep(sks({ left: 12, right: 11 }), [1, 10], '12-11 does not offer L10 2 (right 11 -> 9 skips 10); 1 and the intact ten remain');
+deep(sks({ left: 48, right: 13 }), [1, 3, 10], '48-13 does not offer L10 8 (right 13 -> 5 skips 10); R10 3 lands the right on 10');
+deep(sks({ left: 45, right: 12 }), [1, 2, 10], '45-12 does not offer L10 5 (right 12 -> 7 skips 10)');
+deep(sks({ left: 17, right: 11 }), [1, 10], '17-11 does not offer L10 7 (right 11 -> 4 skips 10)');
+deep(sks({ left: 18, right: 11 }), [1, 10], '18-11 does not offer L10 8 (right 11 -> 3 skips 10)');
 
-/* --- FINISH blocked, then reappears after landing on the boundary --- */
+/* --- Finish blocked by a mandatory boundary, then legal --- */
 deep(aks({ left: 38, right: 4 }), [1, 2], '38+4 does NOT offer FINISH (would land 42, past 40)');
-check(A.selectMoves({ left: 38, right: 4 }).finishOnly, false, '38+4 is not a finish state while FINISH is bridging-blocked');
-ok(A.selectMoves({ left: 38, right: 4 }).offered.some(function (m) { return m.kind === 'MAKETEN' && m.k === 2; }), '38+4 still offers the boundary move MAKETEN 2');
-deep(aks({ left: 40, right: 2 }), [1, 2], 'after the boundary move, 40+2 offers FINISH again');
-check(A.selectMoves({ left: 40, right: 2 }).finishOnly, true, '40+2 is a finish state again');
-check(A.topMove({ left: 38, right: 4 }).k, 2, 'TOP at 38+4 plays the boundary move 2, not 1');
+check(A.selectMoves({ left: 38, right: 4 }).finishOnly, false, '38+4 finish is not offered');
+ok(A.selectMoves({ left: 38, right: 4 }).offered.some(function (m) { return m.kind === 'MAKETEN' && m.k === 2; }), '38+4 still offers MAKETEN 2');
+deep(aks({ left: 40, right: 2 }), [1, 2], 'after the boundary move, 40+2 offers FINISH');
+check(A.selectMoves({ left: 40, right: 2 }).finishOnly, true, '40+2 finish is offered');
+check(A.topMove({ left: 38, right: 4 }).k, 2, 'TOP at 38+4 plays the boundary move 2');
 deep(sks({ left: 43, right: 4 }), [1, 3], '43-4 does NOT offer FINISH (would land 39, past 40)');
-check(S.selectMoves({ left: 43, right: 4 }).finishOnly, false, '43-4 is not a finish state while FINISH is bridging-blocked');
-ok(S.selectMoves({ left: 43, right: 4 }).offered.some(function (m) { return m.kind === 'L10' && m.k === 3; }), '43-4 still offers the boundary move L10 3');
+check(S.selectMoves({ left: 43, right: 4 }).finishOnly, false, '43-4 finish is not offered');
+ok(S.selectMoves({ left: 43, right: 4 }).offered.some(function (m) { return m.kind === 'L10' && m.k === 3; }), '43-4 still offers L10 3');
 deep(sks({ left: 40, right: 1 }), [1], 'after the boundary move, 40-1 offers FINISH (coinciding with 1)');
-check(S.selectMoves({ left: 40, right: 1 }).finishOnly, true, '40-1 is a finish state again');
+check(S.selectMoves({ left: 40, right: 1 }).finishOnly, true, '40-1 finish is offered');
 
 /* --- Already-on-a-boundary states still progress; 1 always offered --- */
-deep(aks({ left: 40, right: 3 }), [1, 3], '40+3 on the boundary still offers FINISH 3');
-deep(sks({ left: 40, right: 3 }), [1, 3], '40-3 on the boundary still offers FINISH 3');
-deep(aks({ left: 40, right: 17 }), [1, 2, 10], '40+17 from a boundary offers the ones-group 2 (source lands on 15) and DTEN 10 (destination lands on 50), but not 7 (to 47, past 45)');
-deep(sks({ left: 40, right: 17 }), [1, 2, 10], '40-17 from a boundary offers the ones-group 2 (right lands on 15) and the intact ten 10, but not 7 (to 33, past 35)');
-deep(aks({ left: 40, right: 6 }), [1], '40+6 on the boundary still progresses via 1 (S5, source lands on 5); the 5 would jump the source five (6 -> 1, through 5)');
-deep(sks({ left: 40, right: 6 }), [1], '40-6 on the boundary still progresses via 1 (R5, right lands on 5); the 5 would jump the right five (6 -> 1, through 5)');
-deep(aks({ left: 50, right: 50 }), [1, 50], '50+50 doubles FINISH is a whole ten (k 50) and stays offered');
-deep(aks({ left: 100, right: 100 }), [1, 100], '100+100 doubles FINISH is a whole hundred (k 100) and stays offered');
-deep(sks({ left: 20, right: 10 }), [1, 10], '20-10 doubles FINISH is a whole ten (k 10) and stays offered');
-deep(sks({ left: 40, right: 20 }), [1, 20], '40-20 doubles FINISH is a whole ten (k 20) and stays offered');
-deep(sks({ left: 30, right: 15 }), [1, 5, 10], '30-15 doubles FINISH is blocked (30 -> 15 crosses 20); the boundary 10 and 5 remain');
-check(S.selectMoves({ left: 30, right: 15 }).finishOnly, false, '30-15 is not a finish state while FINISH is bridging-blocked');
-deep(aks({ left: 8, right: 8 }), [1, 2], '8+8 doubles FINISH is blocked (8 -> 16 crosses 10); the boundary 2 remains');
-deep(sks({ left: 14, right: 7 }), [1, 2], '14-7 doubles FINISH is blocked (14 -> 7 crosses 10); the boundary 2 remains (L10 4 would jump the right five, 7 -> 3)');
-deep(aks({ left: 20, right: 20 }), [1, 20], '20+20 doubles FINISH is a whole ten (k 20) and stays offered');
-deep(aks({ left: 25, right: 25 }), [1, 5, 10, 20], '25+25 doubles FINISH is blocked (25 -> 50 crosses 30, 40); boundary 5 and intact ten 20 remain');
+deep(aks({ left: 40, right: 3 }), [1, 3], '40+3 on the boundary offers FINISH 3');
+deep(sks({ left: 40, right: 3 }), [1, 3], '40-3 on the boundary offers FINISH 3');
+deep(aks({ left: 40, right: 17 }), [1, 2, 7, 10], '40+17 from a boundary offers the ones-to-ten 7 and the intact ten');
+deep(sks({ left: 40, right: 17 }), [1, 2, 7, 10], '40-17 from a boundary offers R10 7, opening the left ten');
+deep(aks({ left: 40, right: 6 }), [1, 5, 6], '40+6 offers the optional five 5 and legal finish 6');
+deep(sks({ left: 40, right: 6 }), [1, 5, 6], '40-6 offers the optional five 5 and legal finish 6');
+deep(aks({ left: 50, right: 50 }), [1, 5, 10, 50], '50+50 doubles FINISH 50 sits among the choices');
+deep(aks({ left: 100, right: 100 }), [1, 5, 10, 100], '100+100 whole-hundred FINISH sits among the choices');
+deep(sks({ left: 20, right: 10 }), [1, 5, 10], '20-10 offers [1,5,10]');
+deep(sks({ left: 40, right: 20 }), [1, 5, 10, 20], '40-20 offers [1,5,10,20]');
+deep(sks({ left: 30, right: 15 }), [1, 5, 10], '30-15 doubles FINISH is blocked (30 -> 15 skips 20)');
+check(S.selectMoves({ left: 30, right: 15 }).finishOnly, false, '30-15 finish is not offered');
+deep(aks({ left: 8, right: 8 }), [1, 2], '8+8 doubles FINISH is blocked (8 -> 16 skips 10)');
+deep(sks({ left: 14, right: 7 }), [1, 2, 4], '14-7 doubles FINISH is blocked (14 -> 7 skips 10); L10 4 crosses only five');
+deep(aks({ left: 20, right: 20 }), [1, 5, 10, 20], '20+20 offers the legal finish 20 among choices');
+deep(aks({ left: 25, right: 25 }), [1, 5, 10, 20], '25+25 doubles FINISH is blocked (25 -> 50 skips 30, 40)');
 
-/* --- Whole-ten moves still offered where they were (spot checks) --- */
-deep(aks({ left: 35, right: 45 }), [1, 5, 10], '35+45 still offers the boundary ten 10 (DTEN, to 55); the whole ten 30 would jump 50');
-deep(aks({ left: 100, right: 87 }), [1, 2, 10, 30], '100+87 still offers the boundary tens 30 (STEN, source tens to 50) and the intact ten 10');
-deep(aks({ left: 47, right: 26 }), [1, 10], '47+26 still offers the boundary ten 10 (DTEN, to 57) — the old 3 and 20 are both bridging-blocked now');
-deep(sks({ left: 32, right: 27 }), [1, 2, 20], '32-27 still offers the whole ten 20 (the old 7 is bridging-blocked)');
-deep(sks({ left: 845, right: 367 }), [1, 2, 10, 300], '845-367 still offers HUND 300 and RTEN 10 (right tens to 350); the old 5 and 360 are bridging-blocked (5 jumps the 840 five, 360 jumps 800 and 350)');
-deep(sks({ left: 838, right: 360 }), [1, 3, 10, 300], '838-360 still offers HUND 300 and RTEN 10 (right tens to 350); the old 8 jumps the 835 five');
+/* --- Whole-ten and hundred moves still offered (spot checks) --- */
+deep(aks({ left: 35, right: 45 }), [1, 5, 10, 30], '35+45 offers the intact ten and the fifty-crossing 30');
+deep(aks({ left: 100, right: 87 }), [1, 7, 10, 80], '100+87 offers the intact ten and the fifty-crossing 80');
+deep(aks({ left: 47, right: 26 }), [1, 3, 10, 20], '47+26 offers MAKETEN 3 across the optional five');
+deep(sks({ left: 32, right: 27 }), [1, 2, 10, 20], '32-27 offers 2, the intact ten 10, and 20; 7 is prohibited');
+deep(sks({ left: 845, right: 367 }), [1, 5, 10, 300], '845-367 offers HUND 300, preserved over the fifty-crossing 40');
+deep(sks({ left: 838, right: 360 }), [1, 8, 10, 300], '838-360 offers L10 8 across the optional five, and HUND 300');
 
 /* --- Hundred-boundary cases --- */
-deep(aks({ left: 96, right: 96 }), [1, 10], '96+96: FINISH blocked across the hundred boundary; the boundary 1 (source lands on 95) and DTEN 10 (destination tens to ten, 106) remain');
-deep(aks({ left: 95, right: 70 }), [1, 5, 10], '95+70: HALF 35 is blocked (95 -> 130 crosses 100); boundary 5 and 10 remain');
-deep(sks({ left: 196, right: 96 }), [1, 40], '196-96: boundary 1 (left lands on 195) and LTEN 40 (left tens to 150) remain');
-deep(sks({ left: 200, right: 100 }), [1, 100], '200-100: doubles FINISH with a whole-hundred k (100) stays offered');
-deep(sks({ left: 100, right: 99 }), [1, 4, 10, 40], '100-99: R5 4 stays (left 100 -> 96, right 99 -> 95); RTEN 40 and UNIT10 10 stay (R10 9 would jump the 95 five, TENS 90 would jump the 50 fifty)');
-deep(sks({ left: 200, right: 199 }), [1, 4, 40, 100], '200-199: R5 4, RTEN 40 and HUND 100 stay (R10 9 would jump the 195 five, TENS 190 would jump 150)');
-deep(sks({ left: 300, right: 299 }), [1, 4, 40, 200], '300-299: same shape at the 300 boundary');
-deep(sks({ left: 109, right: 19 }), [1, 4, 10], '109-19: L5 4 lands the left on 105 and the right on 15, and TENS 10 stays (L10 9 would jump the 105 five)');
-deep(sks({ left: 209, right: 19 }), [1, 4, 10], '209-19: same shape at the 200 boundary');
-deep(sks({ left: 999, right: 999 }), [1, 4, 40, 900], '999-999: L5 4 lands on 995, LTEN 40 lands the left tens on 950, HUND 900 stays');
+deep(aks({ left: 96, right: 96 }), [1, 4, 10], '96+96: FINISH blocked across mandatory tens; MAKETEN 4 forms the hundred');
+deep(aks({ left: 95, right: 70 }), [1, 5, 10], '95+70: no half move; 5 forms the hundred, 10 lands 105');
+deep(sks({ left: 196, right: 96 }), [1, 6, 10, 90], '196-96 offers L10 6 and the hundred-boundary 90');
+deep(sks({ left: 200, right: 100 }), [1, 5, 10, 100], '200-100: whole-hundred FINISH among choices');
+deep(sks({ left: 100, right: 99 }), [1, 9, 10, 90], '100-99 offers R10 9 and the fifty-crossing 90');
+deep(sks({ left: 200, right: 199 }), [1, 9, 10, 100], '200-199 offers R10 9 and HUND 100');
+deep(sks({ left: 300, right: 299 }), [1, 9, 10, 200], '300-299: same shape at the 300 boundary');
+deep(sks({ left: 109, right: 19 }), [1, 4, 9, 10], '109-19 offers L10 9 across the optional five at 105');
+deep(sks({ left: 209, right: 19 }), [1, 4, 9, 10], '209-19: same shape at the 200 boundary');
+deep(sks({ left: 999, right: 999 }), [1, 9, 10, 900], '999-999 offers L10 9, the intact ten, and HUND 900');
 
-/* --- Task regression table: required before/after behaviour --- */
-deep(aks({ left: 13, right: 4 }), [1, 2], '13+4 cannot finish with +4 (destination 13 -> 17 passes 15); +2, +2 is legal');
-deep(topWalkAdd(13, 4).path, [2, 2], '13+4 TOP path is 2, 2');
-deep(sks({ left: 17, right: 4 }), [1, 2], '17-4 cannot finish with -4 (left 17 -> 13 passes 15); -2, -2 is legal');
-deep(topWalkSub(17, 4).path, [2, 2], '17-4 TOP path is 2, 2');
-deep(aks({ left: 23, right: 6 }), [1], '23+6 rejects +2 initially because source 6 -> 4 skips five; only +1 (source lands on 5) is offered');
-deep(aks({ left: 40, right: 30 }), [1, 5, 10], '40+30: no tens-group move may skip fifty — TENS 30 is blocked (40 -> 70), DTEN 10 lands on 50');
-deep(aks({ left: 90, right: 40 }), [1, 5, 10], '90+40 rejects +20 initially because 90 -> 110 skips hundred; DTEN 10 lands on 100');
-deep(sks({ left: 110, right: 40 }), [1, 5, 10], '110-40 rejects -20 initially because 110 -> 90 skips hundred; LTEN 10 lands on 100');
-deep(aks({ left: 80, right: 80 }), [1, 5, 10, 20], '80+80 doubles FINISH cannot bypass boundaries (80 -> 160 skips 100 and 150); DTEN 20 lands on 100');
+/* --- Regression table: flexible behaviour --- */
+deep(aks({ left: 13, right: 4 }), [1, 2, 4], '13+4 may finish with +4 (crossing 15 is optional)');
+deep(sks({ left: 17, right: 4 }), [1, 2, 4], '17-4 may finish with -4 (crossing 15 is optional)');
+deep(aks({ left: 23, right: 6 }), [1, 2, 6], '23+6 may move 2 or finish 6 (crossing five is optional)');
+deep(aks({ left: 40, right: 30 }), [1, 5, 10, 30], '40+30 may finish 30 across the optional fifty');
+deep(aks({ left: 90, right: 40 }), [1, 5, 10], '90+40 rejects +20 (skips the hundred); 10 lands on 100');
+deep(sks({ left: 110, right: 40 }), [1, 5, 10], '110-40 rejects -20 (skips the hundred); 10 lands on 100');
+deep(aks({ left: 80, right: 80 }), [1, 5, 10, 20], '80+80 doubles FINISH cannot skip the hundred; 20 lands on 100');
 ok(A.selectMoves({ left: 80, right: 80 }).offered.every(function (m) { return m.kind !== 'FINISH'; }), '80+80 offers no FINISH');
-deep(sks({ left: 160, right: 80 }), [1, 5, 10], '160-80 doubles FINISH cannot bypass boundaries (160 -> 80 skips 150 and 100, 80 -> 0 skips 50); LTEN 10 lands on 150');
+deep(sks({ left: 160, right: 80 }), [1, 5, 10, 60], '160-80 doubles FINISH cannot skip the hundred; 60 lands on 100');
 ok(S.selectMoves({ left: 160, right: 80 }).offered.every(function (m) { return m.kind !== 'FINISH'; }), '160-80 offers no FINISH');
-ok(aks({ left: 94, right: 36 }).indexOf(10) !== -1, '94 -> 104 one-ten transition remains valid (DTEN 10 offered at 94+36)');
-deep(sks({ left: 104, right: 14 }), [1, 4, 10], '104 -> 94 one-ten subtraction remains valid (TENS 10 offered at 104-14)');
-deep(aks({ left: 84, right: 36 }), [1, 20], '84 -> 104 is a valid boundary landing on this pile (DTEN 20), independently validated on the other pile');
+ok(aks({ left: 94, right: 36 }).indexOf(10) !== -1, '94 -> 104 one-ten transition remains valid');
+deep(sks({ left: 104, right: 14 }), [1, 4, 10], '104 -> 94 one-ten subtraction remains valid');
+deep(aks({ left: 84, right: 36 }), [1, 6, 10, 20], '84 -> 104 hundred landing is offered, preserving the four ones');
 
 /* --- Guided engines never violate the policy either --- */
 (function guidedEngines() {
@@ -398,8 +351,7 @@ function bfsTerminatesSub(a, b) {
       ok(res.offered.length <= 4, 'offer count <= 4 at ' + a + '+' + b);
       ok(res.offered.some(function (m) { return m.k === 1; }), '1 is offered at ' + a + '+' + b);
       /* Every offered move: valid, strictly reduces the source, keeps
-       * the sum, and — the hierarchical bridging rule — no grouped
-       * move skips a boundary at its own scale on either pile. */
+       * the sum, and skips no mandatory boundary on either pile. */
       var prevK = -1;
       for (var j = 0; j < res.offered.length; j++) {
         var mv = res.offered[j];
@@ -419,48 +371,49 @@ function bfsTerminatesSub(a, b) {
           ' skips no boundary at its own scale (dest ' + dest + ' -> ' + (dest + mv.k) +
           ', source ' + source + ' -> ' + (source - mv.k) + ')');
         if (mv.k % 10 !== 0) {
-          /* Crisp consequence: an open interval of length 6 or more
-           * always contains a multiple of 5 strictly inside, so no
-           * offered ones-group move can have k >= 6. */
-          ok(mv.k <= 5, 'offered ones-group k <= 5 at ' + a + '+' + b + ' (got ' + mv.k + ')');
+          /* Crisp consequence: an interval of length 11 or more
+           * always contains a multiple of 10 strictly inside, so no
+           * offered ones-based move can have k >= 11. */
+          ok(mv.k <= 9, 'offered ones-based k <= 9 at ' + a + '+' + b + ' (got ' + mv.k + ')');
         } else if (mv.k % 100 !== 0) {
-          /* Same argument at the tens-component scale: an interval of
-           * 6 tens or more always contains a multiple of 5 tens
-           * strictly inside, so no offered tens-group move can have
-           * k >= 60. */
-          ok(mv.k <= 50, 'offered tens-group k <= 50 at ' + a + '+' + b + ' (got ' + mv.k + ')');
+          /* Same argument at the tens-component scale: no offered
+           * tens-based move can have k >= 110. */
+          ok(mv.k <= 90, 'offered tens-based k <= 90 at ' + a + '+' + b + ' (got ' + mv.k + ')');
         }
         if (mv.kind === 'FINISH') {
           ok(!crossesBoundary(mv.k, dest, dest + mv.k, source, source - mv.k),
             'FINISH ' + mv.k + ' at ' + a + '+' + b + ' skips no boundary at its own scale');
         }
       }
-      /* Boundary-reaching generation survives: in a non-finish state,
-       * the nearest tens-boundary move on each pile — and the nearest
-       * five/ten-boundary ones move on each pile — is offered whenever
-       * it is legal on both piles (the cap and the keep-rule must not
-       * cut it). */
-      if (!res.finishOnly) {
-        var offeredKs = {};
-        for (var q = 0; q < res.offered.length; q++) offeredKs[res.offered[q].k] = true;
-        var tensKs = [tensBoundaryUp(dest), tensBoundaryDown(source)];
-        for (var tq = 0; tq < tensKs.length; tq++) {
-          var tk = tensKs[tq];
-          if (tk < 1 || tk >= source) continue;
-          if (crossesBoundary(tk, dest, dest + tk, source, source - tk)) continue;
-          ok(offeredKs[tk], 'tens-boundary move ' + tk + ' is offered at ' + a + '+' + b);
+      /* Representative generation survives the cap: the smallest
+       * legal ones-to-ten amount, the intact ten, and the smallest
+       * legal tens-to-hundred amount are each offered (tiers 2-4
+       * reserve their slots before optional landmarks fill). */
+      var offeredKs = {};
+      for (var q = 0; q < res.offered.length; q++) offeredKs[res.offered[q].k] = true;
+      var onesTenKs = [dest % 10 === 0 ? 0 : 10 - (dest % 10), source % 10]
+        .filter(function (k) { return k >= 1 && k <= source && !crossesBoundary(k, dest, dest + k, source, source - k); });
+      if (onesTenKs.length) {
+        ok(offeredKs[Math.min.apply(null, onesTenKs)],
+          'ones-to-ten representative is offered at ' + a + '+' + b);
+      }
+      if (source >= 10) ok(offeredKs[10], 'intact ten is offered at ' + a + '+' + b);
+      /* Nearest hundred amount per operand only: the smallest legal
+       * one overall is the tier representative. */
+      var nearestHundred = [];
+      [1, -1].forEach(function (dir) {
+        for (var k2 = 10; k2 <= 100; k2 += 10) {
+          var landing = dir > 0 ? dest + k2 : source - k2;
+          if (landing < 0) break;
+          if (Math.floor(landing / 10) % 10 === 0) { nearestHundred.push(k2); break; }
         }
-        var onesKs = [
-          dest % 10 === 0 ? 0 : 10 - (dest % 10),
-          dest % 5 === 0 ? 0 : 5 - (dest % 5),
-          source % 10, source % 5
-        ];
-        for (var oq = 0; oq < onesKs.length; oq++) {
-          var okk = onesKs[oq];
-          if (okk < 1 || okk >= source) continue;
-          if (crossesBoundary(okk, dest, dest + okk, source, source - okk)) continue;
-          ok(offeredKs[okk], 'ones-boundary move ' + okk + ' is offered at ' + a + '+' + b);
-        }
+      });
+      var legalHundred = nearestHundred.filter(function (k) {
+        return k <= source && !crossesBoundary(k, dest, dest + k, source, source - k);
+      });
+      if (legalHundred.length) {
+        ok(offeredKs[Math.min.apply(null, legalHundred)],
+          'tens-to-hundred representative is offered at ' + a + '+' + b);
       }
       /* finishOnly is true exactly when FINISH is offered. */
       check(res.finishOnly, res.offered.some(function (m) { return m.kind === 'FINISH'; }),
@@ -508,37 +461,30 @@ function bfsTerminatesSub(a, b) {
           ' skips no boundary at its own scale (left ' + a + ' -> ' + (a - mv.k) +
           ', right ' + b + ' -> ' + (b - mv.k) + ')');
         if (mv.k % 10 !== 0) {
-          /* Crisp consequence (same as addition): an open interval of
-           * length 6 or more always contains a multiple of 5 strictly
-           * inside, so no offered ones-group move can have k >= 6. */
-          ok(mv.k <= 5, 'offered ones-group k <= 5 at ' + a + '-' + b + ' (got ' + mv.k + ')');
+          ok(mv.k <= 9, 'offered ones-based k <= 9 at ' + a + '-' + b + ' (got ' + mv.k + ')');
         } else if (mv.k % 100 !== 0) {
-          ok(mv.k <= 50, 'offered tens-group k <= 50 at ' + a + '-' + b + ' (got ' + mv.k + ')');
+          ok(mv.k <= 90, 'offered tens-based k <= 90 at ' + a + '-' + b + ' (got ' + mv.k + ')');
         }
         if (mv.kind === 'FINISH') {
           ok(!crossesBoundary(mv.k, a, a - mv.k, b, b - mv.k),
             'FINISH ' + mv.k + ' at ' + a + '-' + b + ' skips no boundary at its own scale');
         }
       }
-      /* Boundary-reaching generation survives (same check as
-       * addition, on the two subtraction piles). */
-      if (!res.finishOnly) {
-        var offeredKsSub = {};
-        for (var q2 = 0; q2 < res.offered.length; q2++) offeredKsSub[res.offered[q2].k] = true;
-        var tensKsSub = [tensBoundaryDown(a), tensBoundaryDown(b)];
-        for (var tq2 = 0; tq2 < tensKsSub.length; tq2++) {
-          var tk2 = tensKsSub[tq2];
-          if (tk2 < 1 || tk2 >= b) continue;
-          if (crossesBoundary(tk2, a, a - tk2, b, b - tk2)) continue;
-          ok(offeredKsSub[tk2], 'tens-boundary move ' + tk2 + ' is offered at ' + a + '-' + b);
-        }
-        var onesKsSub = [a % 10, b % 10, a % 5, b % 5];
-        for (var oq2 = 0; oq2 < onesKsSub.length; oq2++) {
-          var okk2 = onesKsSub[oq2];
-          if (okk2 < 1 || okk2 >= b) continue;
-          if (crossesBoundary(okk2, a, a - okk2, b, b - okk2)) continue;
-          ok(offeredKsSub[okk2], 'ones-boundary move ' + okk2 + ' is offered at ' + a + '-' + b);
-        }
+      /* Representative generation survives the cap (same check as
+       * addition; the whole hundreds component may take the fourth
+       * slot ahead of the tens-to-hundred representative). */
+      var offeredKsSub = {};
+      for (var q2 = 0; q2 < res.offered.length; q2++) offeredKsSub[res.offered[q2].k] = true;
+      var onesTenKsSub = [a % 10, b % 10]
+        .filter(function (k) { return k >= 1 && k <= b && !crossesBoundary(k, a, a - k, b, b - k); });
+      if (onesTenKsSub.length) {
+        ok(offeredKsSub[Math.min.apply(null, onesTenKsSub)],
+          'ones-to-ten representative is offered at ' + a + '-' + b);
+      }
+      if (b >= 10) ok(offeredKsSub[10], 'intact ten is offered at ' + a + '-' + b);
+      if (b >= 100) {
+        ok(offeredKsSub[100 * Math.floor(b / 100)],
+          'whole hundreds component is offered at ' + a + '-' + b);
       }
       check(res.finishOnly, res.offered.some(function (m) { return m.kind === 'FINISH'; }),
         'finishOnly matches the offered FINISH at ' + a + '-' + b);
@@ -580,9 +526,9 @@ function bfsTerminatesSub(a, b) {
       ok(!crossesBoundary(mv.k, a, a - mv.k, b, b - mv.k),
         'offered move ' + mv.k + ' (' + mv.kind + ') at ' + a + '-' + b + ' skips no boundary at its own scale');
       if (mv.k % 10 !== 0) {
-        ok(mv.k <= 5, 'offered ones-group k <= 5 at ' + a + '-' + b + ' (got ' + mv.k + ')');
+        ok(mv.k <= 9, 'offered ones-based k <= 9 at ' + a + '-' + b + ' (got ' + mv.k + ')');
       } else if (mv.k % 100 !== 0) {
-        ok(mv.k <= 50, 'offered tens-group k <= 50 at ' + a + '-' + b + ' (got ' + mv.k + ')');
+        ok(mv.k <= 90, 'offered tens-based k <= 90 at ' + a + '-' + b + ' (got ' + mv.k + ')');
       }
     }
     var walk = topWalkSub(a, b);
@@ -642,5 +588,5 @@ function bfsTerminatesSub(a, b) {
   }
 })();
 
-console.log(checks + ' bridging-moves checks passed (' + addStates + ' addition states, ' + subStates +
+console.log(checks + ' flexible-boundary checks passed (' + addStates + ' addition states, ' + subStates +
   ' subtraction states, ' + topWalks + ' TOP walks, ' + bfsProblems + ' BFS path-termination problems).');

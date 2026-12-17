@@ -104,7 +104,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
   {
     const t = bootAdd(41, 9, false), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 4], '41+9 offers {1,4}');
+    assert.deepEqual(choiceKs(t), [1, 4, 9], '41+9 offers {1,4,9} — legal finish across the optional five');
     clickChoice(t, 4);
     // The ring is transient (removed after the landing FLIP), so it
     // is read mid-flight, synchronously after the tap.
@@ -125,7 +125,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
   {
     const t = bootAdd(40, 30, false), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 5, 10], '40+30 offers {1,5,10}');
+    assert.deepEqual(choiceKs(t), [1, 5, 10, 30], '40+30 offers {1,5,10,30} — legal finish across the optional fifty');
     clickChoice(t, 10);
     const ring = d.querySelector('.dest-ring');
     assert(ring, 'a destination ring shows at t = 0');
@@ -161,7 +161,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
   {
     const t = bootAdd(84, 36, false), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 20], '84+36 offers {1,20} (plain 10 lands nowhere round; DTEN 20 is the boundary move)');
+    assert.deepEqual(choiceKs(t), [1, 6, 10, 20], '84+36 offers {1,6,10,20} (MAKETEN 6, intact ten, hundred landing 20)');
     clickChoice(t, 20);
     const ring = d.querySelector('.dest-ring');
     assert(ring && ring.classList.contains('regroup-ring'), 'landing the tens component on 10 is a hundred composition, even with ones left over');
@@ -223,7 +223,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
   {
     const t = bootSub(47, 42, false), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 2, 40], '47-42 offers {1,2,40} (TENS 40 strips both piles to single digits)');
+    assert.deepEqual(choiceKs(t), [1, 2, 10, 40], '47-42 offers {1,2,10,40} (intact ten plus the hundred-boundary 40)');
     clickChoice(t, 2);
     await drive(t);
     assert.equal(leftNum(t), '45', 'left pile lands on 45');
@@ -237,7 +237,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
   {
     const t = bootSub(60, 20, false), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 5, 10], '60-20 offers {1,5,10}');
+    assert.deepEqual(choiceKs(t), [1, 5, 10, 20], '60-20 offers {1,5,10,20} — legal finish among the choices');
     clickChoice(t, 10);
     await drive(t);
     assert.equal(leftNum(t), '50', 'left pile lands on 50');
@@ -251,7 +251,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
   {
     const t = bootSub(100, 40, false), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 5, 10, 20], '100-40 offers {1,5,10,20} (HALF 20 lands the left pile on 80)');
+    assert.deepEqual(choiceKs(t), [1, 5, 10, 40], '100-40 offers {1,5,10,40} — legal finish, no half move');
     clickChoice(t, 10);
     // §8 decomposition beat: the hundred-band opens before anything
     // departs — synchronously after the tap, the ring is not there yet.

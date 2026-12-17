@@ -3,11 +3,11 @@
  * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node strategic-quest.test.cjs
  * Covers: strategic gating (every known level strategic, Easy
  * included; close-number 91-89 Big guided); choice play on 32-27 (offers
- * {1,2,20} under the hierarchical bridging rule, then {1,5,10,20} at 30-25,
+ * {1,2,10,20} under flexible hierarchical movement, then {1,5,10,20} at 30-25,
  * full path 2→20→5 solves with history
  * [32-27, 30-25, 10-5, 5-0] and every line back-filled =5 bottom-up);
- * the 1-first path (1→20→1→5 also solves); V5 API pins (FINISH+1,
- * always-1, 91-89 TOP path [1,30,3,50,2,3]);
+ * the 1-first path (1→20→1→5 also solves); API pins (legal FINISH
+ * among choices, always-1, 91-89 TOP path [1,8,80]);
  * history fidelity (length = 1 + moves, exact states visited, auto
  * moves append, a different branch gives a different history);
  * choice row (1-4 buttons, one centered row, no landmark names or
@@ -141,20 +141,18 @@ function groupRows(t, k) {
     t.close();
   }
 
-  // --- V5 offer-rule pins (PHASE4-OFFER-RULE.md), API-level ---
+  // --- Flexible hierarchical offer-rule pins, API-level ---
   {
     const ks = s => SM.selectMoves(s, { maxChoices: 4 }).offered.map(o => o.k);
-    // FINISH plus 1: doubles and small remainders offer FINISH and 1;
-    // finishOnly now means "FINISH applies at this state", not
-    // "FINISH is the only offer". Bridging blocks the FINISH when its
-    // ones-group k would jump a boundary: 14-7 does NOT finish
-    // (FINISH 7 would jump 10), and L10 4 is blocked too (the right
-    // pile 7 -> 3 passes the 5 five), so R5 2 is offered instead and
-    // TOP plays 2, via 12-5, in 3 moves.
-    assert.deepEqual(ks({ left: 14, right: 7 }), [1, 2], 'doubles 14-7 does not finish under bridging — offers [1,2]');
-    assert.equal(SM.selectMoves({ left: 14, right: 7 }, { maxChoices: 4 }).finishOnly, false, 'FINISH does not apply at 14-7 under bridging');
-    assert.equal(SM.topMove({ left: 14, right: 7 }, { maxChoices: 4 }).k, 2, 'TOP plays R5 2 at 14-7, not FINISH');
-    assert.deepEqual(ks({ left: 20, right: 10 }), [1, 10], 'doubles 20-10 offers FINISH plus 1');
+    // A legal FINISH sits among the other choices; finishOnly means
+    // "FINISH is offered at this state", not "FINISH is the only
+    // offer". A finish that would skip a mandatory ten is blocked:
+    // 14-7 does NOT finish (FINISH 7 would skip 10), but L10 4 is
+    // legal — crossing the right five is optional — and TOP plays 4.
+    assert.deepEqual(ks({ left: 14, right: 7 }), [1, 2, 4], 'doubles 14-7 does not finish — offers [1,2,4]');
+    assert.equal(SM.selectMoves({ left: 14, right: 7 }, { maxChoices: 4 }).finishOnly, false, 'FINISH is not offered at 14-7');
+    assert.equal(SM.topMove({ left: 14, right: 7 }, { maxChoices: 4 }).k, 4, 'TOP plays L10 4 at 14-7, not FINISH');
+    assert.deepEqual(ks({ left: 20, right: 10 }), [1, 5, 10], 'doubles 20-10 offers the legal FINISH among choices');
     assert.deepEqual(ks({ left: 10, right: 5 }), [1, 5], 'remainder 5 offers FINISH plus 1');
     // R = 1: FINISH and 1 coincide, so the single move {1} is the whole set.
     assert.deepEqual(ks({ left: 6, right: 1 }), [1], 'R=1 offers only {1}');
@@ -163,17 +161,16 @@ function groupRows(t, k) {
     for (let L = 10; L <= 100; L++) for (let R = 1; R <= L; R++) {
       assert(ks({ left: L, right: R }).includes(1), `1 is offered at ${L}-${R}`);
     }
-    // 91-89 (close-number, guided in the UI): under the hierarchical
-    // rule the old shortcuts R10 9 and R5 4 both jump the 90 boundary,
-    // and 80 jumps the 50 tens boundary, so the strategic offers are
-    // just {1,30} (RTEN landing the right pile's tens on 60) and the
-    // TOP path is [1,30,3,50,2,3] in 6 moves.
-    assert.deepEqual(ks({ left: 91, right: 89 }), [1, 30], '91-89 offers {1,30} under bridging');
-    assert.equal(SM.optimalCompletionLength({ left: 91, right: 89 }, { maxChoices: 4 }), 6, '91-89 optimal completion is 6 moves under bridging');
+    // 91-89 (close-number, guided in the UI): R10 9 would skip the
+    // ten at 90, but crossing fifty is optional, so the intact ten,
+    // the optional fifty landmark 30, and the hundred-boundary 80
+    // are all offered; the TOP path is [1,8,80] in 3 moves.
+    assert.deepEqual(ks({ left: 91, right: 89 }), [1, 10, 30, 80], '91-89 offers {1,10,30,80}');
+    assert.equal(SM.optimalCompletionLength({ left: 91, right: 89 }, { maxChoices: 4 }), 3, '91-89 optimal completion is 3 moves');
     let st = { left: 91, right: 89 };
     const path = [];
     while (st.right > 0) { const t = SM.topMove(st, { maxChoices: 4 }); path.push(t.k); st = t.next; }
-    assert.deepEqual(path, [1, 30, 3, 50, 2, 3], '91-89 TOP path is 1→30→3→50→2→3');
+    assert.deepEqual(path, [1, 8, 80], '91-89 TOP path is 1→8→80');
     checks++;
   }
 
@@ -181,8 +178,8 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 32, 27, 'medium'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 2, 20], '32-27 Medium offers {1,2,20} ascending on three choice buttons — R10 7 is bridging-blocked');
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 3, '3 offers render exactly 3 buttons — no non-options');
+    assert.deepEqual(choiceKs(t), [1, 2, 10, 20], '32-27 Medium offers {1,2,10,20} ascending on four choice buttons — R10 7 would skip 30');
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 4, '4 offers render exactly 4 buttons — no non-options');
     noLandmarks(t);
     assert(d.querySelector('#next-chip').textContent.includes('glowing button'), 'next-move chip names the choice, not one move');
     assert.deepEqual(historyEqs(t), ['32 − 27 = ?'], 'history starts with the start line only');
@@ -200,8 +197,8 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 32, 27, 'easy'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 2, 20], 'Easy 32-27 offers the same {1,2,20} as Medium — Easy offers choices too');
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 3, 'Easy: 3 offers render exactly 3 buttons');
+    assert.deepEqual(choiceKs(t), [1, 2, 10, 20], 'Easy 32-27 offers the same {1,2,10,20} as Medium — Easy offers choices too');
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 4, 'Easy: 4 offers render exactly 4 buttons');
     assert(d.querySelector('.choice-btn .choice-badge'), 'Easy first button carries a badge');
     assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '1', 'Easy first badge numeral is 1 (the always-offered safe step)');
     noLandmarks(t);
@@ -220,7 +217,7 @@ function groupRows(t, k) {
   {
     const t = boot('mermaids', 47, 26, 'big'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 20], '47-26 Big mermaids offers {1,20} — L10 7 is blocked (right 26 -> 19 passes through 20) and L5 2 is blocked (right 26 -> 24 passes 25)');
+    assert.deepEqual(choiceKs(t), [1, 6, 10, 20], '47-26 Big mermaids offers {1,6,10,20} — R10 6 crosses only five');
     assert(d.querySelector('button.choice-btn svg use').getAttribute('href') === '#mermaid-teal', 'mermaid badge icons are the left-side mermaid symbol');
     checks++;
     t.close();
@@ -230,7 +227,7 @@ function groupRows(t, k) {
   {
     const t = boot('cars', 838, 360, 'big'), d = t.d;
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 3, 10, 300], '838-360 offers {1,3,10,300} ascending');
+    assert.deepEqual(choiceKs(t), [1, 8, 10, 300], '838-360 offers {1,8,10,300} ascending');
     assert.equal(choiceButtons(t).length, 4, '4 offers fill the one row');
     noLandmarks(t);
     checks++;
@@ -254,7 +251,7 @@ function groupRows(t, k) {
     assert.equal(d.querySelector('#left-num').textContent, '10', 'taking 20 at 30-25 reaches 10-5');
     assert.equal(d.querySelector('#right-num').textContent, '5', 'taking 20 at 30-25 reaches 10-5');
     assert.deepEqual(historyEqs(t), ['32 − 27 = ?', '30 − 25 = ?', '10 − 5 = ?'], 'history appends the 20 move');
-    assert.deepEqual(choiceKs(t), [1, 5], 'at 10-5 FINISH offers FINISH plus 1');
+    assert.deepEqual(choiceKs(t), [1, 5], 'at 10-5 the legal FINISH sits with 1');
     clickChoice(t, 5);
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', '2→20→5 solves');
@@ -278,14 +275,14 @@ function groupRows(t, k) {
     await drive(t);
     assert.equal(d.querySelector('#left-num').textContent, '31', 'taking 1 first reaches 31-26');
     assert.equal(d.querySelector('#right-num').textContent, '26', 'taking 1 first reaches 31-26');
-    assert.deepEqual(choiceKs(t), [1, 20], 'at 31-26 the offers are {1,20} — R10 6 would jump the 30 boundary (31 -> 25), so bridging blocks it');
+    assert.deepEqual(choiceKs(t), [1, 10, 20], 'at 31-26 the offers are {1,10,20} — R10 6 would skip the ten at 30');
     clickChoice(t, 20);
     await drive(t);
     assert.equal(d.querySelector('#left-num').textContent, '11', 'taking 20 at 31-26 reaches 11-6');
     assert.deepEqual(choiceKs(t), [1], 'at 11-6 the only offer is 1 itself');
     clickChoice(t, 1);
     await drive(t);
-    assert.deepEqual(choiceKs(t), [1, 5], 'at 10-5 FINISH offers FINISH plus 1');
+    assert.deepEqual(choiceKs(t), [1, 5], 'at 10-5 the legal FINISH sits with 1');
     clickChoice(t, 5);
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', '1→20→1→5 solves');
@@ -341,7 +338,7 @@ function groupRows(t, k) {
     await drive(t);
     const row = d.querySelector('#choice-row');
     assert(row, 'one choice row exists');
-    assert.equal(row.children.length, 3, 'the row holds exactly the 3 offers');
+    assert.equal(row.children.length, 4, 'the row holds exactly the 4 offers');
     assert([...row.children].every(c => c.tagName === 'BUTTON' && c.classList.contains('choice-btn')), 'every row child is a choice button');
     noLandmarks(t);
     // Clicking the row itself (not a button) moves nothing.
@@ -479,7 +476,7 @@ function groupRows(t, k) {
     assert(d.querySelector('#cheer').textContent.includes('before moving anything'), 'final cheer keeps the value-remaining wording');
     assert(starCount(t) > 26, `early strategic guess earns more than 26 stars (got ${starCount(t)})`);
     await sleep(1500);
-    assert.deepEqual(historyEqs(t), ['32 − 27 = 5', '30 − 25 = 5', '10 − 5 = 5', '5 − 0 = 5'], 'auto-completion history is the TOP path 2→20→5');
+    assert.deepEqual(historyEqs(t), ['32 − 27 = 5', '30 − 25 = 5', '25 − 20 = 5', '5 − 0 = 5'], 'auto-completion history is the TOP path 2→5→20');
     assert(historyLines(t)[0].querySelector('.history-star'), 'the guess is starred on the line where it happened');
     checks++;
     t.close();
@@ -542,7 +539,7 @@ function groupRows(t, k) {
     await drive(t, 60000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'super solve auto-demos to the end');
     await sleep(1500);
-    assert.deepEqual(historyEqs(t), ['32 − 27 = 5', '30 − 25 = 5', '10 − 5 = 5', '5 − 0 = 5'], 'super demo history is the TOP path from the start');
+    assert.deepEqual(historyEqs(t), ['32 − 27 = 5', '30 − 25 = 5', '25 − 20 = 5', '5 − 0 = 5'], 'super demo history is the TOP path from the start');
     checks++;
     t.close();
   }
@@ -555,7 +552,7 @@ function groupRows(t, k) {
     await drive(t);
     assert(!d.body.classList.contains('super-hidden'), 'peeking reveals the objects');
     assert.equal(vis(t, '#history-list .history-line .h-num'), 'visible', 'peeking restores the history numbers');
-    assert.deepEqual(choiceKs(t), [1, 2, 20], 'peeking restores the choice buttons untouched');
+    assert.deepEqual(choiceKs(t), [1, 2, 10, 20], 'peeking restores the choice buttons untouched');
     clickChoice(t, 2); await drive(t);
     clickChoice(t, 20); await drive(t);
     clickChoice(t, 5);

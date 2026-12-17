@@ -1,134 +1,96 @@
-/* Strategic Arithmetic — strategy-selection policy (addition only).
+/* Strategic Arithmetic — flexible hierarchical movement (addition only).
  *
  * Pure deterministic move selection for the Addition Quest. No DOM, no
  * audio, no rendering here. Given an addition state
  * { left: L, right: R, sourceSide } (problem operands L, R <= 100
  * each; mid-problem the destination may hold up to the total, 200),
- * offers every move that is a NAMED STRATEGY (PHASE4-OFFER-RULE.md
- * rule V5, the same rule as subtraction's strategic-moves.js, with
- * addition's kind table from DESIGN.md §2.2): a round landing (the
- * resulting state scores >= 1 on the DESIGN.md §3.1 landmark score:
- * multiples of 10 worth 2 per side, multiples of 5 worth 1 per side;
- * 0 counts as a multiple of 10), a whole place-value component
- * (TENS, whatever it scores), or the safe step of 1, which is ALWAYS
- * offered whenever a move of 1 is valid (Matt, Dec 5: "moving 1 should
- * ALWAYS be an option", players are 4 and 6). The invariant L + R
- * never changes, so when the source side reaches 0 the other side IS
- * the answer.
+ * a move transfers k from the smaller source side to the destination
+ * (ties transfer right -> left, matching addition-engine.js). The
+ * invariant L + R never changes, so when the source reaches 0 the
+ * destination IS the answer. SourceSide never changes mid-problem;
+ * if supplied it must agree with the values or selectMoves throws.
  *
- * Source / destination: the source is the SMALLER side at the start
- * of the problem; ties transfer right -> left (matches
- * addition-engine.js solve()). A move transfers k from the source to
- * the destination. The source only shrinks and the destination only
- * grows, so the source stays the smaller side for the whole problem
- * and sourceSide never changes mid-problem. If sourceSide is omitted
- * it is derived (smaller side, ties -> 'right'); if it is given it
- * must agree with the values, or selectMoves throws — a disagreement
- * is a caller bug, not a state to guess at.
- *
- * Offer range is 1-4 choices (cap 4): the kept moves are deduplicated
- * by amount keeping the higher-priority kind, capped at maxChoices
- * (default 4) keeping the highest-priority kinds first — except 1,
- * which takes the last slot and is NEVER the move cut by the cap —
- * then sorted ascending by amount for display.
- *
- * TOP (demo / auto-play move): among the offered moves, the one
- * minimizing 1 + optimalCompletionLength(nextState); ties broken by
- * kind priority, then smaller k — the same implemented-TOP rule as
- * subtraction. Fewest-clicks is NOT the objective for offer
- * generation — it only chooses which offered move the demo plays — and
- * the FINISH gate still forbids finishing early to save clicks.
- *
- * FINISH applies iff S <= 5 (S = source value), or S == D (doubles,
- * D = destination value), or the make-ten finish S <= 10 AND
- * (D + S) is a multiple of 10. When it applies the offer is FINISH
- * PLUS 1 (V5, overriding the Addition Map's FINISH-alone
- * recommendation): a source <= 5 with only "move it all" leaves a
- * 4-year-old no safe step, and the child who moves 1 just counts one
- * object over and FINISH reappears at the next state, so nothing is
- * lost. The two coincide only when S == 1, where the offer is the
- * single move {1}. TOP still plays FINISH, so demos are unchanged.
- * `finishOnly` in the return value means "FINISH applies at this
- * state" (the offer is FINISH plus 1 when S > 1), NOT "FINISH is the
- * only offer". A kind whose k equals the whole source is finishing in
- * disguise and is never offered outside FINISH.
- *
- * P0 HIERARCHICAL BRIDGING RULE: a grouped move must not skip past
- * the boundary at its own place-value scale, on EITHER pile. The
- * scale is set by the move's amount k, not by its kind label:
- *   - ones-based (k % 10 !== 0): no multiple of 5 or 10 may lie
- *     strictly between a pile's start and landing values. Five is
- *     now an enforced boundary, not just a scored landmark: 13+4
- *     cannot finish with +4 (the destination 13 -> 17 passes 15),
- *     and 23+6 cannot open with +2 (the source 6 -> 4 passes 5).
- *   - tens-based (k % 10 === 0, k % 100 !== 0): no multiple of 50 or
- *     100 may lie strictly between the piles' values — evaluated at
- *     the tens-component scale, floor(value / 10) against multiples
- *     of 5 and 10, with the ones digit preserved. 90+40 cannot open
- *     with +20 (90 -> 110 skips 100); 40+30 cannot move +30 (40 ->
- *     70 skips 50). Landing exactly on a boundary is legal (84 ->
- *     104 lands on the ten-tens boundary with four ones remaining;
- *     94 -> 104 is a legal one-ten transition), and departing from
- *     one is legal. One unit at the active place must remain legal:
- *     a single ten (or a single one) can never skip a boundary.
+ * FLEXIBLE HIERARCHICAL MOVEMENT: half-group landmarks are optional,
+ * full-group boundaries require stopping. The scale is set by k:
+ *   - ones-based (k % 10 !== 0): no multiple of 10 may lie strictly
+ *     between either pile's start and landing values. Crossing a
+ *     five is allowed; landing on or departing from a ten is legal.
+ *   - tens-based (k % 10 === 0, k % 100 !== 0): evaluated at the
+ *     tens-component scale, floor(value / 10), preserving the ones
+ *     digit: no multiple of 10 tens (a hundred) may lie strictly
+ *     between either pile's tens components. Crossing fifty is
+ *     allowed (70 -> 100 by +30, 74 -> 104 by +30); skipping the
+ *     hundred is not (90 -> 110 by +20). Landing on or departing
+ *     from the hundred boundary is legal.
  *   - hundreds-based (k % 100 === 0): whole-hundred operations are
  *     exempt; a hundred travels as one unit and is not decomposed
  *     merely because it traverses lower-place boundaries.
- * A boundary strictly between the starting and ending component
- * values blocks the grouped move. The rule applies to BOTH piles:
- * a transfer moves k out of the source and into the destination,
- * and a move that completes the destination's boundary can still
- * blow through the source's — e.g. 11+11 offering MAKETEN 9 lands
- * the destination on 20 while the source drops 11 -> 2, through 10.
- * Either side crossing blocks the move. The rule applies to FINISH
- * too: when FINISH's k would cross a boundary on either side,
- * FINISH is not offered at that state — the boundary move plus 1
- * remain offered, and FINISH reappears once a side lands on its
- * boundary. Guided mode already bridges correctly (whole tens,
- * then ones one at a time, on both sides); this rule stops
- * strategic mode's grouped offers from bypassing the boundary the
- * guided path teaches.
+ * Both operands are evaluated independently: a move that lands the
+ * destination exactly on its boundary can still skip the source's,
+ * and either side crossing blocks the move. Explicit group
+ * formation, decomposition and object identity are the quest's
+ * rendering concern; this policy only decides which amounts may be
+ * offered, and every offered amount is a whole number of ones, an
+ * intact ten, a whole number of tens, or a whole hundred.
  *
- * P1 BOUNDARY-REACHING MOVES: the candidate table also generates
- * the nearest tens-boundary move on each pile — DTEN lands the
- * destination's tens component on its next multiple of 5 or 10
- * (84 -> 104 is +20), STEN lands the source's tens component on
- * its previous multiple of 5 or 10 — so the legal step that reaches
- * a fifty or hundred is offered, not merely the moves that happen
- * to survive filtering. A farther boundary is never generated: any
- * tens move reaching it would pass the nearer one and be blocked.
- * DTEN / STEN are whole place-value components, so they are kept
- * whatever they score, and they rank above the five landmarks
- * (D5 / S5) so the four-choice cap cannot cut a boundary-reaching
- * move in favour of a midpoint one.
+ * CANDIDATES are generated from reachable landmarks on either
+ * operand, never from dedicated half, near-half, third or
+ * arbitrary-quantity strategies:
+ *   - ones reaching a ten: MAKETEN (destination up to its next ten)
+ *     and STRIPONES (source down to its previous ten);
+ *   - one intact ten (UNIT10), when the source holds one;
+ *   - tens reaching a hundred: DHUND (destination tens up to the
+ *     next hundred, ones preserved) and SHUND (source tens down to
+ *     the previous hundred, ones preserved);
+ *   - the legal finishing movement (FINISH, the whole source),
+ *     whenever it skips no mandatory boundary — finishing is a
+ *     choice among the others, not a gate that suppresses them;
+ *   - optional five/fifty landmarks: D5 / S5 (nearest five in the
+ *     direction of travel on destination / source, including
+ *     departing a five) and DTEN / STEN (nearest fifty at the tens
+ *     scale; when that landing is itself a hundred it is the
+ *     DHUND / SHUND amount, not a separate fifty).
+ * A candidate amount equal to the whole source is the finishing
+ * movement and is labelled FINISH whichever landmark generated it.
  *
- * Score-0 UNIT/HALF moves stay EXCLUDED (except 1, the safe step, and
- * FINISH): every offered move is explainable in one clause from the
- * kind table ("complete the ten", "move all the tens", "move one").
- * TENS, DTEN and STEN are the only score-0 kinds admitted, and only
- * because they are whole place-value components, never arbitrary
- * groups.
+ * CHOICE POLICY: at most four visible buttons, deduplicated by
+ * amount, displayed ascending. Selection first reserves one
+ * representative per priority tier, smallest quantity winning ties:
+ *   1. one;  2. ones movement reaching a ten;  3. one intact ten;
+ *   4. tens movement reaching a hundred;  5. legal finishing
+ *   movement. Remaining slots then fill from the other legal
+ *   candidates in the same priority order (further ten/hundred
+ *   landmarks on the other operand, then optional five/fifty
+ *   landmarks, smallest first). Reserving representatives is what
+ *   keeps smaller optional landmarks from crowding out the hundred
+ *   movement (64+28 offers 1, 6, 10, 20 — the optional five 3 is
+ *   cut, not the hundred-boundary 20).
+ * `finishOnly` means a FINISH move is among the offers; it no
+ * longer means the offer is FINISH plus 1.
  *
- * NO close-number gate for addition (Addition Map §0): the subtraction
- * gate exists because compensation / counting up beats subtract-only
- * moves on close numbers and is a different verb the game does not
- * teach. Addition has no competing verb: transfer IS the addition
- * strategy, and there is no alternative move type that beats it on any
- * problem shape. Doubles / near-doubles are handled inside the offer
- * table (doubles = FINISH, near-doubles = ordinary offers), not by
- * gating. So strategic = Medium/Big only, Easy always guided, and
- * there is deliberately no isCloseNumberProblem analogue here.
+ * TOP (demo / auto-play move): among the offered moves only, the
+ * one minimizing 1 + optimalCompletionLength(nextState); ties by
+ * kind priority, then smaller k. Fewest-clicks chooses only which
+ * offered move the demo plays, never which moves are offered.
+ * The `score` field (landmarkScore: multiples of 10 worth 2 per
+ * side, multiples of 5 worth 1, 0 counting as a multiple of 10)
+ * is retained as a descriptive landing score for callers and
+ * tests; it no longer drives selection.
  *
- * NOTE ON DUPLICATION: the score function (sideScore/landmarkScore),
- * normalizeMaxChoices, and the optimal-length/TOP machinery below are
- * near-duplicates of the same machinery in strategic-moves.js. That is
- * deliberate, not an oversight: the shared surface is ~40 lines, the
- * two modules' transition functions differ (addition transfers k from
- * a source side that varies per problem; subtraction cancels k from
- * both sides), and a shared helper module would impose a load-order
- * dependency on both quest HTML files for a saving that small. Each
- * policy module stays a single self-contained drop-in file. If a third
- * operation ever needs the same machinery, extract it then.
+ * NO close-number gate for addition: transfer is the addition
+ * strategy on every problem shape, so strategic mode is gated only
+ * by level (every known level, Easy included). Guided paths,
+ * eligibility, Power of Ten exercises, narration, grouping
+ * visuals, history, accessibility and rewards live outside this
+ * module and are untouched by the policy.
+ *
+ * NOTE ON DUPLICATION: the boundary checks, landmark amounts and
+ * optimal-length/TOP machinery are near-duplicates of
+ * strategic-moves.js. That is deliberate: the transition functions
+ * differ (addition transfers from a source side that varies per
+ * problem; subtraction cancels from both sides) and a shared helper
+ * would impose a load-order dependency on both quest pages. Each
+ * policy module stays a single self-contained drop-in file.
  *
  * Works in browsers and in Node (for tests):
  *   <script src="addition-moves.js">  -> window.AdditionMoves
@@ -143,10 +105,13 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  /* Kind priority order (DESIGN.md §2.2). Index is the tie-break rank:
-   * lower wins. FINISH is listed first but is handled separately —
-   * when it applies it is offered as FINISH plus 1. */
-  var KIND_PRIORITY = ['FINISH', 'MAKETEN', 'DTEN', 'STEN', 'D5', 'TENS', 'STRIPONES', 'S5', 'HALF', 'UNIT10', 'UNIT5', 'UNIT1'];
+  /* Kind label precedence and TOP tie-break rank: lower wins. When
+   * several landmarks generate the same amount, the label is the
+   * most specific reading of that amount (FINISH for the whole
+   * source, then ten/hundred formation, then the intact ten, then
+   * optional landmarks); the amount's selection priority is the
+   * best tier that generated it, tracked separately per candidate. */
+  var KIND_PRIORITY = ['FINISH', 'MAKETEN', 'STRIPONES', 'DHUND', 'SHUND', 'UNIT10', 'DTEN', 'STEN', 'D5', 'S5', 'UNIT1'];
   var KIND_RANK = {};
   for (var i = 0; i < KIND_PRIORITY.length; i++) KIND_RANK[KIND_PRIORITY[i]] = i;
 
@@ -216,8 +181,8 @@
 
   /* Landmark score of a resulting state (DESIGN.md §3.1): per side, 2 if
    * a multiple of 10 (0 counts), else 1 if a multiple of 5, else 0.
-   * Identical to subtraction's — the score measures round landings,
-   * whichever operation produced the state. */
+   * Identical to subtraction's. Descriptive only: selection follows
+   * the choice-policy tiers, not this score. */
   function sideScore(n) {
     if (n % 10 === 0) return 2;
     if (n % 5 === 0) return 1;
@@ -228,93 +193,106 @@
     return sideScore(left) + sideScore(right);
   }
 
-  /* Hierarchical boundary policy (see the header). True iff some
-   * multiple of 5 lies strictly between from and to — the move passes
-   * THROUGH a five or ten boundary. Landing exactly ON a boundary is
-   * allowed (the boundary is the end, not strictly between), and
-   * moving 1 away from a boundary is allowed (no multiple lies
-   * strictly between two adjacent numbers). Either direction.
-   * Multiples of 10 are multiples of 5, so this one check covers
-   * both five and ten at the ones scale. */
-  function crossesFiveBoundary(from, to) {
+  /* Flexible hierarchical boundary policy (see the header). True
+   * iff some multiple of 10 lies strictly between from and to.
+   * Landing exactly ON a ten, or departing from one, is legal;
+   * crossing a five is always allowed at this scale. */
+  function crossesTenBoundary(from, to) {
     if (from === to) return false;
     var lo = Math.min(from, to), hi = Math.max(from, to);
-    return Math.floor((hi - 1) / 5) > Math.floor(lo / 5);
+    return Math.floor((hi - 1) / 10) > Math.floor(lo / 10);
   }
 
   /* The same check at the tens-component scale: true iff the move
-   * passes THROUGH a multiple of 50 or 100 — floor(value / 10)
-   * passes a multiple of 5 or 10 strictly between the endpoints.
-   * The ones digit is preserved by construction (tens moves are
-   * multiples of 10), so only the tens component is evaluated. */
-  function crossesTensScaleBoundary(from, to) {
-    return crossesFiveBoundary(Math.floor(from / 10), Math.floor(to / 10));
+   * skips a hundred — floor(value / 10) passes a multiple of 10
+   * strictly between the endpoints. The ones digit is preserved by
+   * construction (tens moves are multiples of 10), so only the tens
+   * component is evaluated; crossing fifty is allowed. */
+  function crossesHundredBoundary(from, to) {
+    return crossesTenBoundary(Math.floor(from / 10), Math.floor(to / 10));
   }
 
-  /* Whether a grouped move of k, taking one pile fromA -> toA and the
-   * other fromB -> toB, skips a prohibited boundary at its own scale:
-   * ones-based moves are checked at the ones scale (fives and tens),
-   * tens-based moves at the tens-component scale (fifties and
-   * hundreds), and whole-hundred moves are exempt. A single unit at
-   * the active place (k 1, 10 or 100) can never satisfy either check,
-   * so it always stays legal. */
+  /* Whether a move of k, taking one pile fromA -> toA and the other
+   * fromB -> toB, skips a mandatory boundary at its own scale:
+   * ones-based moves are checked against tens, tens-based moves
+   * against hundreds, whole-hundred moves are exempt. A single unit
+   * at the active place (k 1, 10 or 100) can never skip one. */
   function moveCrossesBoundary(k, fromA, toA, fromB, toB) {
     if (k % 100 === 0) return false;
-    if (k % 10 === 0) return crossesTensScaleBoundary(fromA, toA) || crossesTensScaleBoundary(fromB, toB);
-    return crossesFiveBoundary(fromA, toA) || crossesFiveBoundary(fromB, toB);
+    if (k % 10 === 0) return crossesHundredBoundary(fromA, toA) || crossesHundredBoundary(fromB, toB);
+    return crossesTenBoundary(fromA, toA) || crossesTenBoundary(fromB, toB);
   }
 
-  /* Amount that lands floor(value / 10) exactly on its next multiple
-   * of 5 (a fifty or a hundred at the value scale), preserving the
-   * ones digit — 84 -> 104 is +20, 47 -> 57 is +10. Always 10..50. */
-  function tensBoundaryUp(value) {
+  /* Amount landing value on its next five strictly above it
+   * (departing a five counts: 20 -> 25 is 5). Always 1..5. */
+  function fiveUp(value) {
+    return value % 5 === 0 ? 5 : 5 - (value % 5);
+  }
+
+  /* Amount landing value on its previous five strictly below it
+   * (20 -> 15 is 5; a value under 5 lands on 0 by its whole self). */
+  function fiveDown(value) {
+    return value % 5 === 0 ? 5 : value % 5;
+  }
+
+  /* Amount landing floor(value / 10) on its next multiple of 5
+   * strictly above it — the nearest fifty-or-hundred landmark at
+   * the tens scale, ones preserved (47 -> 57 is 10, 74 -> 104 is
+   * 30). Always 10..50. */
+  function tensLandmarkUp(value) {
     var t = Math.floor(value / 10);
     return ((Math.floor(t / 5) + 1) * 5 - t) * 10;
   }
 
-  /* Amount that lands floor(value / 10) exactly on its previous
-   * multiple of 5 (0 counts: the tens run out), preserving the ones
-   * digit — 87 -> 57 is +30, 37 -> 7 is +30. 0 when the value has no
-   * tens to give up; otherwise 10..50. */
-  function tensBoundaryDown(value) {
+  /* Amount landing floor(value / 10) on its previous multiple of 5
+   * strictly below it, ones preserved (87 -> 57 is 30, 37 -> 7 is
+   * 30, the tens running out). 0 when there are no tens to give. */
+  function tensLandmarkDown(value) {
     var t = Math.floor(value / 10);
     if (t === 0) return 0;
     var prev = (t % 5 === 0) ? t - 5 : Math.floor(t / 5) * 5;
     return (t - prev) * 10;
   }
 
-  /* The amount each non-FINISH kind proposes at this state, or null when
-   * the kind yields nothing here. Returned in priority order. A kind
-   * yields nothing when its k is 0, or when k >= S: k == S outside
-   * FINISH is finishing in disguise and is never offered. MAKETEN/D5
-   * round the DESTINATION up (addition's mirror of subtraction's
-   * round-down landmarks); DTEN lands the destination's tens
-   * component on its next fifty/hundred; TENS/STRIPONES/S5/STEN strip
-   * the SOURCE down, STEN to its previous fifty/hundred at the tens
-   * scale. */
-  function candidateKinds(source, dest) {
-    var raw = [
-      { kind: 'MAKETEN', k: (dest % 10 === 0) ? 0 : 10 - (dest % 10) },
-      { kind: 'DTEN', k: tensBoundaryUp(dest) },
-      { kind: 'STEN', k: tensBoundaryDown(source) },
-      { kind: 'D5', k: (dest % 5 === 0) ? 0 : 5 - (dest % 5) },
-      { kind: 'TENS', k: 10 * Math.floor(source / 10) },
-      { kind: 'STRIPONES', k: source % 10 },
-      { kind: 'S5', k: source % 5 },
-      { kind: 'HALF', k: (source % 2 === 0) ? source / 2 : 0 },
-      { kind: 'UNIT10', k: 10 },
-      { kind: 'UNIT5', k: 5 },
-      { kind: 'UNIT1', k: 1 }
-    ];
-    var out = [];
-    for (var j = 0; j < raw.length; j++) {
-      if (raw[j].k >= 1 && raw[j].k < source) out.push(raw[j]);
-    }
-    return out;
+  /* Amount landing floor(value / 10) on its next multiple of 10
+   * strictly above it — the next hundred, ones preserved
+   * (74 -> 104 is 30, 47 -> 107 is 60, 100 -> 200 is 100). */
+  function hundredUp(value) {
+    var t = Math.floor(value / 10);
+    return ((Math.floor(t / 10) + 1) * 10 - t) * 10;
   }
 
-  function finishApplies(source, dest) {
-    return source <= 5 || source === dest || (source <= 10 && (dest + source) % 10 === 0);
+  /* Amount landing floor(value / 10) on its previous multiple of 10
+   * strictly below it — the previous hundred, ones preserved
+   * (87 -> 7 is 80, crossing fifty; 100 -> 0 is 100). 0 when the
+   * value holds no tens, so there is no hundred to reach. */
+  function hundredDown(value) {
+    var t = Math.floor(value / 10);
+    if (t === 0) return 0;
+    return ((t - 1) % 10 + 1) * 10;
+  }
+
+  /* Every landmark candidate at this state, with its choice-policy
+   * tier (see the header). Amounts are filtered by the caller:
+   * 1 <= k <= source and no mandatory boundary skipped on either
+   * pile. DTEN / STEN carry tier 4 when their nearest tens landmark
+   * is itself a hundred and tier 6 when it is a fifty. */
+  function candidateKinds(source, dest) {
+    var dTen = tensLandmarkUp(dest);
+    var sTen = tensLandmarkDown(source);
+    return [
+      { kind: 'UNIT1', k: 1, priority: 1 },
+      { kind: 'MAKETEN', k: (dest % 10 === 0) ? 0 : 10 - (dest % 10), priority: 2 },
+      { kind: 'STRIPONES', k: source % 10, priority: 2 },
+      { kind: 'UNIT10', k: 10, priority: 3 },
+      { kind: 'DHUND', k: hundredUp(dest), priority: 4 },
+      { kind: 'SHUND', k: hundredDown(source), priority: 4 },
+      { kind: 'FINISH', k: source, priority: 5 },
+      { kind: 'DTEN', k: dTen, priority: Math.floor((dest + dTen) / 10) % 10 === 0 ? 4 : 6 },
+      { kind: 'STEN', k: sTen, priority: sTen && Math.floor((source - sTen) / 10) % 10 === 0 ? 4 : 6 },
+      { kind: 'D5', k: fiveUp(dest), priority: 6 },
+      { kind: 'S5', k: fiveDown(source), priority: 6 }
+    ];
   }
 
   /* Apply a transfer of k from the source side; returns the next state
@@ -324,98 +302,75 @@
     return { left: left + k, right: right - k, sourceSide: 'right' };
   }
 
-  /* The offered moves for a non-terminal state, without choosing TOP.
-   * Kept separate from selectMoves so optimalCompletionLength can use
-   * it without recursing through TOP selection. Returns
-   * { offered, finishOnly }. Offered entries are
+  /* The offered moves for a non-terminal state, without choosing
+   * TOP. Kept separate from selectMoves so optimalCompletionLength
+   * can use it without recursing through TOP selection. Returns
+   * { offered, finishOnly }; offered entries are
    * { k, kind, next: { left, right, sourceSide }, score }, sorted
-   * ascending by k.
+   * ascending by k, and finishOnly is true exactly when a FINISH
+   * move is offered.
    *
-   * V5 keep-rule (PHASE4-OFFER-RULE.md §1, addition column): keep a
-   * candidate iff its resulting state scores >= 1 (a round landing)
-   * OR its kind is a whole place-value component (TENS, DTEN, STEN,
-   * whatever it scores). Deduplicate by k keeping the higher-priority
-   * kind's label. If no kept move has k == 1, append { k: 1, kind: UNIT1 }.
-   * Then cap at maxChoices by removing the lowest-priority move with
-   * k != 1: 1 takes the last slot and is never cut. On top of the
-   * keep-rule, the hierarchical bridging rule removes any candidate
-   * (and a bridging-blocked FINISH, which falls through to here)
-   * that would skip past a boundary at its own scale — see
-   * moveCrossesBoundary. */
+   * Selection (see the header): deduplicate legal candidates by
+   * amount, keeping each amount's best tier and most specific
+   * label; reserve one representative per tier 1-5 (smallest
+   * quantity first); fill any remaining slots from the other legal
+   * candidates in tier order, smallest first — optional five/fifty
+   * landmarks are tier 6 and only ever fill. */
   function computeOffered(left, right, sourceSide, maxChoices) {
     var source = sourceValue(left, right, sourceSide);
     var dest = destValue(left, right, sourceSide);
-    /* Bridging rule: a FINISH that would skip past a boundary at its
-     * own scale on EITHER side is not offered at this state — fall
-     * through to the ordinary offers (the boundary move plus 1);
-     * FINISH reappears once a side lands on its boundary. A
-     * whole-hundred FINISH (k % 100 === 0, e.g. doubles 100+100) is
-     * exempt, and a single-unit FINISH can never cross. */
-    var finishBlocked = finishApplies(source, dest) &&
-      moveCrossesBoundary(source, dest, dest + source, source, 0);
-    if (finishApplies(source, dest) && !finishBlocked) {
-      /* FINISH PLUS 1 (V5): FINISH alone only when S == 1, where the
-       * two coincide. TOP still plays FINISH, so demos are unchanged. */
-      var finishNext = applyMove(left, right, sourceSide, source);
-      var finishOffered = [{ k: source, kind: 'FINISH', next: finishNext, score: landmarkScore(finishNext.left, finishNext.right) }];
-      if (source > 1) {
-        var oneNext = applyMove(left, right, sourceSide, 1);
-        finishOffered.push({ k: 1, kind: 'UNIT1', next: oneNext, score: landmarkScore(oneNext.left, oneNext.right) });
-      }
-      finishOffered.sort(function (a, b) { return a.k - b.k; });
-      return { offered: finishOffered, finishOnly: true };
-    }
-    var candidates = candidateKinds(source, dest);
-    var scored = [];
-    for (var j = 0; j < candidates.length; j++) {
-      var c = candidates[j];
-      /* Bridging rule: a grouped move that would skip past a boundary
-       * at its own scale on EITHER side is not offered. Note MAKETEN
-       * / D5 land the destination exactly on a boundary or a five and
-       * never cross THERE — but the same k can still cross the
-       * source's boundary (11+11 offering MAKETEN 9 takes the source
-       * 11 -> 2, through 10; 23+6 offering D5 2 takes the source
-       * 6 -> 4, through 5), so the check must run on both sides; it
-       * bites MAKETEN / D5 / STRIPONES / S5 / HALF / UNIT5, and at
-       * the tens scale it bites TENS / DTEN / STEN / HALF / UNIT10
-       * (90+40 offering HALF 20 takes the destination 90 -> 110,
-       * through 100). */
+    var raw = candidateKinds(source, dest);
+    var byK = {};
+    var candidates = [];
+    for (var j = 0; j < raw.length; j++) {
+      var c = raw[j];
+      if (c.k < 1 || c.k > source) continue;
+      /* Either pile skipping its mandatory boundary blocks the
+       * move: MAKETEN can land the destination on its ten while
+       * the source skips its own (11+11 moving 9 takes the source
+       * 11 -> 2, through 10), and a tens move can form the
+       * destination's hundred while skipping the source's. */
       if (moveCrossesBoundary(c.k, dest, dest + c.k, source, source - c.k)) continue;
-      var n = applyMove(left, right, sourceSide, c.k);
-      scored.push({ k: c.k, kind: c.kind, next: n, score: landmarkScore(n.left, n.right) });
-    }
-    /* UNIT1 is always valid when FINISH does not apply at this state
-     * (then S > 5, so 1 < S) — and when FINISH applies but is blocked
-     * by the bridging rule, S >= 2 still holds (a move of 1 never
-     * crosses a boundary), so 1 < S there too — so the candidate list
-     * is never empty here. */
-    var seen = {};
-    var kept = [];
-    for (var t = 0; t < scored.length; t++) {
-      if (scored[t].score < 1 && scored[t].kind !== 'TENS' && scored[t].kind !== 'DTEN' && scored[t].kind !== 'STEN') continue;
-      if (seen[scored[t].k]) continue;
-      seen[scored[t].k] = true;
-      kept.push(scored[t]);
-    }
-    /* kept is in kind-priority order (scored is). Append 1 if absent. */
-    if (!seen[1]) {
-      var unitNext = applyMove(left, right, sourceSide, 1);
-      kept.push({ k: 1, kind: 'UNIT1', next: unitNext, score: landmarkScore(unitNext.left, unitNext.right) });
-    }
-    /* Cap: remove the lowest-priority move with k != 1 until the cap
-     * is met. Lowest priority is the end of the priority-ordered list,
-     * skipping 1 (which sits last when appended, or wherever its
-     * higher-priority label put it — hence the scan, not a pop). */
-    while (kept.length > maxChoices) {
-      var cut = -1;
-      for (var u = kept.length - 1; u >= 0; u--) {
-        if (kept[u].k !== 1) { cut = u; break; }
+      var existing = byK[c.k];
+      if (!existing) {
+        existing = byK[c.k] = { k: c.k, kind: c.kind, priority: c.priority };
+        candidates.push(existing);
+      } else {
+        if (c.priority < existing.priority) existing.priority = c.priority;
+        if (KIND_RANK[c.kind] < KIND_RANK[existing.kind]) existing.kind = c.kind;
       }
-      if (cut === -1) break; /* only 1 left; cannot cut below the cap */
-      kept.splice(cut, 1);
     }
-    kept.sort(function (a, b) { return a.k - b.k; });
-    return { offered: kept, finishOnly: false };
+    /* The safe step of 1 is always a legal candidate (a move of 1
+     * skips no boundary), so the offer is never empty here. */
+    var selected = [];
+    var chosen = {};
+    function take(move) {
+      if (!move || chosen[move.k] || selected.length >= maxChoices) return;
+      chosen[move.k] = true;
+      selected.push(move);
+    }
+    var tiers = [1, 2, 3, 4, 5];
+    for (var t = 0; t < tiers.length; t++) {
+      var best = null;
+      for (var u = 0; u < candidates.length; u++) {
+        if (candidates[u].priority !== tiers[t] || chosen[candidates[u].k]) continue;
+        if (!best || candidates[u].k < best.k) best = candidates[u];
+      }
+      take(best);
+    }
+    var fill = candidates.slice().sort(function (a, b) {
+      return a.priority - b.priority || a.k - b.k;
+    });
+    for (var f = 0; f < fill.length; f++) take(fill[f]);
+    var offered = selected.map(function (move) {
+      var n = applyMove(left, right, sourceSide, move.k);
+      return { k: move.k, kind: move.kind, next: n, score: landmarkScore(n.left, n.right) };
+    });
+    offered.sort(function (a, b) { return a.k - b.k; });
+    return {
+      offered: offered,
+      finishOnly: offered.some(function (m) { return m.kind === 'FINISH'; })
+    };
   }
 
   /* Minimum number of offered moves from this state to terminal, via

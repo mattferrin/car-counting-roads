@@ -51,7 +51,7 @@ function verifyPair(a, b, size, offered, cancellationRight = b) {
 
 verifyPair(3, 2, 5, true);
 verifyPair(23, 2, 5, true);
-verifyPair(30, 20, 50, false); // layout fixture: neither game offers 20 here
+verifyPair(30, 20, 50, true); // both games offer the legal finish 20 across the optional fifty
 verifyPair(40, 10, 50, true, 20);
 const sourceAlsoOpens = firstAddition(23, 5, 2);
 const localFive = Q.singleRelationship(Q.additionEvents(sourceAlsoOpens, 0), AL.movingIds(sourceAlsoOpens, 0));
@@ -69,7 +69,7 @@ assert.deepEqual(Q.relationshipSequence(nested, AL.movingIds(cascade, 0)), []);
 const offered = (moves, left, right) => moves.selectMoves({ left, right, sourceSide: 'right' }, { maxChoices: 4 })
   .offered.some(move => move.k === 10);
 assert(offered(AM, 90, 10));
-assert(!offered(SM, 100, 10));
+assert(offered(SM, 100, 10)); // intact ten / legal finish is offered
 assert(offered(SM, 100, 20));
 const addTen = firstAddition(90, 10, 10);
 const removeTen = firstCancellation(100, 20, 10);
