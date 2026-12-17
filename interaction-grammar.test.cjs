@@ -251,8 +251,8 @@ ok(garage.includes('.garage-result{background:transparent') &&
 for (const [file, css] of quests)
   ok(css.includes('.super-peek .super-chest-mini svg { animation: none; }'),
      file + ': chest stops bobbing inside super-peek (picture there)');
-/* Pattern tokens keep dashed/ghost language. */
-ok(power.includes('border: 1.5px dashed #a98a35;'), 'power: pattern example stays dashed');
+/* Pattern examples are dimmed dotted ghosts; future holes stay dashed. */
+ok(power.includes('border: 2px dotted #a98a35;'), 'power: pattern example stays dotted');
 ok(/\.pattern-empty \{[^}]*outline: 2px dashed/.test(power), 'power: pattern hole stays dashed');
 
 /* ---- Disabled flattens ---- */

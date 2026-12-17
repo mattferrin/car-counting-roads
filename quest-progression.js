@@ -154,7 +154,6 @@
     const fresh = () => freshSession(options.gentle);
     let state = Object.assign(fresh(), copy(options.initial || {}));
     state.pattern = ledger.normalizeState(state.pattern, state.collection);
-    if (state.pattern.candidate) state.pattern.invitation = null;
     if (!state.journey) {
       const last = state.lastCompleted;
       let obligation = null;
@@ -380,7 +379,8 @@
           achievement: { stamp, eligible, kind,
             completion: completionSubject(result.completion),
             discovery: discoverySubject(result.discovery),
-            invitationRetired: !!result.invitationRetired,
+            guidanceAdapted: !!result.guidanceAdapted,
+            explorationStarted: !!result.explorationStarted,
             before: achievementBefore, after: patternContext(next.pattern) } };
         journey.active = null;
         journey.presentation = { id: win.id, operation, type: 'arithmetic',
@@ -391,7 +391,9 @@
     }
 
     function patternContext(pattern) {
-      return { candidate: ledger.candidateInfo(pattern), invitation: ledger.invitationInfo(pattern) };
+      return { candidate: ledger.candidateInfo(pattern),
+        invitation: ledger.invitationInfo(pattern),
+        exploration: !!pattern.exploration };
     }
 
     function completionSubject(completion) {

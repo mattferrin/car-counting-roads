@@ -863,7 +863,7 @@ body.fusion-focus .burst {
 }
 .pattern-example {
   width: 26px; height: 26px; flex: 0 0 26px; font-size: 11.5px;
-  background: rgba(255, 255, 255, .35); border-style: dashed;
+  background: rgba(255, 255, 255, .35); border-style: dotted;
   border-color: #a98a35; color: #7a6a4d; box-shadow: none; opacity: .75;
 }
 /* Neutral empty continuation: evenly spaced, no centre dot, no
@@ -1017,7 +1017,7 @@ body.pattern-choices .choice-token { width: 32px; height: 32px; flex-basis: 32px
 .pattern-example {
   width: 28px; height: 28px; flex-basis: 28px;
   background: rgba(255, 255, 255, .4);
-  border: 1.5px dashed #a98a35; border-radius: 50%;
+  border: 2px dotted #a98a35; border-radius: 50%;
   opacity: 1;
 }
 .pattern-example .stamp-icon { opacity: .42; filter: saturate(.55); }

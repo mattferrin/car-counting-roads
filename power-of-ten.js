@@ -731,7 +731,7 @@
      * holes beyond the current unit sit outside the grouping as
      * plain future slots, distinct from the hole that completes
      * the unit, without revealing any missing stamp. */
-    function sequenceUnitEls(coreLength, earnedEvents, futureEls) {
+    function sequenceUnitEls(coreLength, earnedEvents, futureEls, anchorIndex) {
       var positions = earnedEvents.map(function (e) {
         return { el: activeTokenButton(e), stamp: e.stamp, hole: false };
       }).concat(futureEls.map(function (el) {
@@ -740,8 +740,15 @@
       }));
       var out = [];
       var size = Math.max(1, coreLength || 2);
-      for (var start = 0; start < positions.length; start += size) {
-        var chunk = positions.slice(start, start + size);
+      /* Phase-anchor grouping to the fresh-unit boundary: chunks
+       * end at the anchor and continue in core-length units after
+       * it, so an unrelated prefix cannot shift unit boundaries. */
+      var firstLength = typeof anchorIndex === 'number'
+        ? ((anchorIndex % size) || size) : size;
+      for (var start = 0; start < positions.length;) {
+        var chunkLength = start === 0 ? firstLength : size;
+        var chunk = positions.slice(start, start + chunkLength);
+        start += chunk.length;
         var onlyHoles = chunk.every(function (pos) { return pos.hole; });
         if (onlyHoles && chunk.length < size) {
           var trailing = doc.createElement('span');
@@ -884,17 +891,17 @@
         candidate.key && discoveryShown.key === candidate.key);
       var label = 'Pattern stamps';
       if (context === 'completion') label = 'Pattern complete: one extra victory';
-      else if (candidate && presentation.groupCandidate &&
+      else if (invitation && presentation.showExamples) {
+        label += ': pattern example ' + invitation.core.map(function (s) {
+          return STAMP_LABELS[s] || s;
+        }).join(', ');
+      } else if (candidate && presentation.groupCandidate &&
           (context === 'recognized' || context === 'mismatch' ||
           context === 'unavailable')) {
         label += ': repeating ' + candidate.core.map(function (s) {
           return STAMP_LABELS[s] || s;
         }).join(', ');
         if (context === 'mismatch') label += ', with a different stamp to repair or explore';
-      } else if (invitation && presentation.showExamples) {
-        label += ': pattern example ' + invitation.core.map(function (s) {
-          return STAMP_LABELS[s] || s;
-        }).join(', ');
       }
       if (preview) {
         label += ': ' + (STAMP_LABELS[preview.stamp] || preview.stamp) +
@@ -914,6 +921,12 @@
       }
       if (invitation && presentation.showExamples) {
         area.dataset.invitation = invitation.core.join(',');
+        area.dataset.guidanceSource = invitation.source || 'generated';
+        area.dataset.deviationCount =
+          String((invitation.deviationIds || []).length);
+      }
+      if (session.pattern && session.pattern.exploration) {
+        area.dataset.exploration = 'true';
       }
       var main = doc.createElement('div');
       main.className = 'pattern-main';
@@ -1096,7 +1109,8 @@
          * outside the unit. */
         sequenceUnitEls(invitation.core.length, active,
           futureElements(preview, presentation.slots || 2,
-            presentation.slotsInactive))
+            presentation.slotsInactive),
+          active.length - (invitation.progressIds || []).length)
           .forEach(function (el) { sequenceRow.appendChild(el); });
         if (presentation.showBonusTarget) {
           sequenceRow.appendChild(bonusWrapEl());
@@ -1107,6 +1121,19 @@
         var row = doc.createElement('div');
         row.className = 'pattern-row pattern-earned' +
           (candidate.p >= 4 ? ' stacked' : candidate.p === 3 ? ' stacked-narrow' : '');
+        if (presentation.showExamples) {
+          var candidateExamples = doc.createElement('div');
+          candidateExamples.className = 'pattern-examples-row';
+          for (var ce = 0; ce < 2; ce++) {
+            candidateExamples.appendChild(unitRowEl(unitEl(candidate.core,
+              candidate.core.map(function (stamp) {
+                var ghost = tokenEl(stamp, 'pattern-example');
+                ghost.setAttribute('aria-hidden', 'true');
+                return ghost;
+              }), 'example-unit'), false));
+          }
+          row.appendChild(candidateExamples);
+        }
         var prefix = active.slice(0, candidate.startIndex);
         if (prefix.length) row.appendChild(rawTokensEl(prefix, 'pattern-prefix'));
         var spanEvents = active.slice(candidate.startIndex);
@@ -1218,6 +1245,8 @@
         preview: !!pendingPreviewInfo(),
         candidate: candidate,
         invitation: invitation,
+        exploration: !!session.pattern.exploration,
+        explorationResponsive: !!session.pattern.explorationResponsive,
         activeCount: PV.activeEvents(session.pattern).length,
         choices: choices
       }) : { context: 'none', choices: [], showFork: false,
@@ -1958,11 +1987,21 @@
        * genuinely presented invitation continuation counts for
        * departure/recovery accounting later. */
       var pres = derivePresentation();
-      if (pres.context === 'invitation' && pres.expectedNext &&
-          plannedChoices[pres.expectedNext] && pres.invitation) {
+      if (pres.canChoose && pres.expectedNext &&
+          plannedChoices[pres.expectedNext] &&
+          pres.choices.indexOf(pres.expectedNext) !== -1 &&
+          (pres.invitation || pres.candidate)) {
+        /* The expected stamp itself is genuinely offered, even
+         * if a later symbol in the unit is unavailable and the
+         * context is therefore unavailable/no bonus target. */
         choice = Object.assign({}, choice, {
           expectedNext: pres.expectedNext,
-          invitationKey: pres.invitation.key });
+          invitationKey: pres.invitation ? pres.invitation.key : null,
+          guidanceKind: pres.invitation ? 'invitation' : 'candidate',
+          guidanceKey: pres.invitation ? pres.invitation.key
+            : pres.candidate.guidanceKey,
+          expectedAvailable: true,
+          mismatch: pres.context === 'mismatch' });
       }
       if (obligation('power')) {
         if (!progression.reserve(choice)) return false;
@@ -2411,7 +2450,8 @@
       });
       var eraseOptions = patternOptions();
       eraseOptions.allowInvitationCompletion =
-        !!currentPresentation && currentPresentation.context === 'invitation';
+        !!currentPresentation && currentPresentation.showExamples &&
+        currentPresentation.canChoose;
       var result = progression.repair(eventId, operation, eraseOptions.allowInvitationCompletion);
       if (!result) return null;
       updateSession();

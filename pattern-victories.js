@@ -12,9 +12,17 @@
  *     example units plus one empty unit; earning one exact real
  *     continuation unit earns the same one bonus. Example stamps
  *     are UI data and never enter this ledger;
- *   - bounded active history (max 18, newest-12 sweep), stale
- *     candidate retirement, invitation cooldown, and child-directed
- *     repair (erase = transfer an active stamp to collected).
+ *   - child-directed adaptive guidance: one retained deviation
+ *     keeps the invitation and can be repaired by collecting the
+ *     deviating stamp, which removes exactly its evidence; two
+ *     consecutive unrepaired deviations adopt a supported unit
+ *     (length 2..6) from the retained sequence, or enter explicit
+ *     exploration until such a unit emerges. Guidance, candidate
+ *     recognition and reward issuance stay logically distinct,
+ *     and adaptation alone never earns a reward;
+ *   - bounded active history (max 18, newest-12 sweep) and
+ *     child-directed repair (erase = transfer an active stamp
+ *     to collected). Guidance has no stale-age expiry.
  *
  * Invariants at every committed state:
  *   total = arithmetic wins + pattern bonuses
@@ -41,9 +49,7 @@
   var MIN_CORE = 2;
   var MAX_DISCOVERED_CORE = 6;
   var MAX_GENERATED_CORE = 4;
-  var INVITATION_COOLDOWN = 6;   // eligible wins after retirement/staleness (not after a bonus)
-  var INVITATION_STALE = 12;     // eligible wins, no progress
-  var INVITATION_MAX_AGE = 18;   // eligible wins, even with progress
+  var MAX_ADAPTED_CORE = 6;
   var BONUS_STAMP = 'pattern';
 
   /* Generated structures by progression level, as symbol-index
@@ -65,9 +71,10 @@
       version: 1,
       nextSeq: 1,
       events: [],
-      candidate: null,        // { core: [stamp...], startId }
-      invitation: null,       // { core, offeredSeq, eligibleAtOffer, departures }
-      cooldownUntilEligible: 0,
+      candidate: null,        // recognition only: { core, startId }
+      invitation: null,       // guidance: { core, offeredSeq, source, supportIds, deviationIds }
+      exploration: false,     // explicit child-directed exploration
+      explorationResponsive: false, // entered by two deviations
       eligibleCount: 0,
       generatedLevel: 0,
       invitationCount: 0,
@@ -152,28 +159,60 @@
           collectedSeq: ident.seq });
       });
     }
-    /* The active bound holds even for stored/corrupt state. */
-    var activeNow = activeEvents(state);
-    if (activeNow.length > MAX_ACTIVE) {
-      collectIds(state, activeNow.slice(0, activeNow.length - MAX_ACTIVE)
-        .map(function (e) { return e.id; }));
+    var activeIds = {};
+    activeEvents(state).forEach(function (e) { activeIds[e.id] = true; });
+    function retainedIds(rawIds, limit) {
+      var out = [];
+      (Array.isArray(rawIds) ? rawIds : []).forEach(function (id) {
+        if (typeof id === 'string' && activeIds[id] && out.indexOf(id) === -1) {
+          out.push(id);
+        }
+      });
+      return out.slice(-limit);
     }
     if (raw.candidate && validCore(raw.candidate.core, MAX_DISCOVERED_CORE) &&
         typeof raw.candidate.startId === 'string') {
-      state.candidate = { core: raw.candidate.core.slice(), startId: raw.candidate.startId };
+      state.candidate = { core: raw.candidate.core.slice(),
+        startId: raw.candidate.startId,
+        deviationIds: retainedIds(raw.candidate.deviationIds, 1) };
     }
-    if (raw.invitation && validCore(raw.invitation.core, MAX_GENERATED_CORE)) {
+    if (raw.invitation && validCore(raw.invitation.core, MAX_ADAPTED_CORE)) {
       state.invitation = {
         core: raw.invitation.core.slice(),
         offeredSeq: isWhole(raw.invitation.offeredSeq) ? raw.invitation.offeredSeq : 0,
-        eligibleAtOffer: isWhole(raw.invitation.eligibleAtOffer) ? raw.invitation.eligibleAtOffer : 0,
-        departures: isWhole(raw.invitation.departures)
-          ? Math.max(0, Math.min(2, raw.invitation.departures)) : 0
+        source: raw.invitation.source === 'adapted' ? 'adapted' : 'generated',
+        supportIds: retainedIds(raw.invitation.supportIds, 12),
+        /* Historical departure counts are deliberately discarded:
+         * only retained deviating events are evidence, and a
+         * committed guided state carries at most one. */
+        deviationIds: retainedIds(raw.invitation.deviationIds, 1)
       };
     }
-    state.cooldownUntilEligible = isWhole(raw.cooldownUntilEligible) ? raw.cooldownUntilEligible : 0;
     state.eligibleCount = isWhole(raw.eligibleCount) ? raw.eligibleCount
       : state.events.filter(function (e) { return e.eligible; }).length;
+    state.exploration = !!raw.exploration && !state.invitation;
+    state.explorationResponsive = !!raw.explorationResponsive && state.exploration;
+    /* Legacy retirement/staleness cooldown, or invalid stored
+     * guidance with retained stamps, becomes explicit exploration.
+     * It never expires into a generated invitation; a supported
+     * unit must emerge from the child's sequence. */
+    var invalidGuidance =
+      (raw.invitation && !state.invitation) ||
+      (raw.candidate && (!state.candidate || !candidateInfo(state)));
+    if (!state.invitation && !state.exploration &&
+        activeEvents(state).length &&
+        ((isWhole(raw.cooldownUntilEligible) &&
+          raw.cooldownUntilEligible > state.eligibleCount) ||
+         invalidGuidance)) {
+      state.exploration = true;
+    }
+    /* The active bound holds even for stored/corrupt state, but
+     * guidance support/deviation/progress and candidate matched
+     * stamps yield only when no unprotected stamp can bank. */
+    if (activeEvents(state).length > MAX_ACTIVE) {
+      var boundResult = { bankedIds: [] };
+      enforceBound(state, boundResult);
+    }
     state.generatedLevel = isWhole(raw.generatedLevel)
       ? Math.max(0, Math.min(3, raw.generatedLevel)) : 0;
     state.invitationCount = isWhole(raw.invitationCount) ? raw.invitationCount : 0;
@@ -195,7 +234,15 @@
         expectedNext: typeof raw.pendingChoice.expectedNext === 'string'
           ? raw.pendingChoice.expectedNext : null,
         invitationKey: typeof raw.pendingChoice.invitationKey === 'string'
-          ? raw.pendingChoice.invitationKey : null
+          ? raw.pendingChoice.invitationKey : null,
+        guidanceKind: raw.pendingChoice.guidanceKind === 'candidate' ||
+            raw.pendingChoice.guidanceKind === 'invitation'
+          ? raw.pendingChoice.guidanceKind : null,
+        guidanceKey: typeof raw.pendingChoice.guidanceKey === 'string'
+          ? raw.pendingChoice.guidanceKey : null,
+        expectedAvailable: typeof raw.pendingChoice.expectedAvailable === 'boolean'
+          ? raw.pendingChoice.expectedAvailable : null,
+        mismatch: !!raw.pendingChoice.mismatch
       };
     }
     return state;
@@ -322,8 +369,9 @@
    * null. Two complete exact units are required; matched counts
    * the exact prefix of the third unit before any mismatch; span
    * counts every active token from the start (mismatches included).
-   * A candidate stays repairable while span <= 3p + 1 (one extra
-   * token past the nominal display length) within the global cap. */
+   * Guidance does not expire by span/age: repair remains possible
+   * until completion, two unrepaired deviations adapt it, or the
+   * child collects the supporting stamps. */
   function candidateAt(active, start, p) {
     var stamps = stampsOf(active);
     if (start + 2 * p > stamps.length) return null;
@@ -341,7 +389,7 @@
     return {
       core: core, startIndex: start, startId: active[start].id, p: p,
       matched: matched, span: span, ids: ids, key: ids.join(','),
-      valid: span <= Math.min(MAX_ACTIVE, 3 * p + 1)
+      valid: true
     };
   }
 
@@ -357,9 +405,12 @@
   }
 
   /* Deterministic candidate choice: most contiguous matched
-   * evidence, then shorter primitive core, then latest start. A
-   * visible established candidate stays stable unless an
-   * alternative matches strictly more evidence (or it went stale). */
+   * evidence, then an exact (mismatch-free) candidate, then
+   * shorter primitive core, then latest start. A visible exact
+   * candidate stays stable unless an alternative matches strictly
+   * more evidence. Stability never lets an old mismatch candidate
+   * hide a newly exact candidate with equal evidence: recognition
+   * follows the child's latest retained sequence. */
   function chooseCandidate(state, active) {
     var candidates = allCandidates(active);
     if (!candidates.length) return null;
@@ -371,9 +422,14 @@
       });
     }
     var best = candidates.slice().sort(function (x, y) {
-      return y.matched - x.matched || x.p - y.p || y.startIndex - x.startIndex;
+      var xExact = x.span === x.matched ? 0 : 1;
+      var yExact = y.span === y.matched ? 0 : 1;
+      return y.matched - x.matched || xExact - yExact ||
+        x.p - y.p || y.startIndex - x.startIndex;
     })[0];
-    if (existing && best.matched <= existing.matched) return existing;
+    if (existing && best.matched < existing.matched) return existing;
+    if (existing && best.matched === existing.matched &&
+        existing.span === existing.matched) return existing;
     return best;
   }
 
@@ -389,9 +445,12 @@
     if (start < 0) return null;
     var info = candidateAt(active, start, state.candidate.core.length);
     if (!info || info.core.join('') !== state.candidate.core.join('')) return null;
-    info.expectedNext = info.span === info.matched && info.matched < 3 * info.p
+    info.expectedNext = info.matched < 3 * info.p
       ? info.core[info.matched % info.p] : null;
     info.emptySlots = Math.max(0, 3 * info.p - info.span);
+    info.deviationIds = (state.candidate.deviationIds || []).slice();
+    info.deviations = info.deviationIds.length;
+    info.guidanceKey = info.core.join(',') + '@' + info.startId;
     return info;
   }
 
@@ -415,13 +474,150 @@
   function invitationInfo(state) {
     if (!state.invitation) return null;
     var progressIds = invitationProgress(state);
+    var key = state.invitation.core.join(',') + '@' +
+      state.invitation.offeredSeq;
     return {
       core: state.invitation.core.slice(),
       progressIds: progressIds,
-      departures: state.invitation.departures || 0,
-      key: state.invitation.core.join(',') + '@' + state.invitation.offeredSeq,
+      source: state.invitation.source || 'generated',
+      supportIds: (state.invitation.supportIds || []).slice(),
+      deviationIds: (state.invitation.deviationIds || []).slice(),
+      deviations: (state.invitation.deviationIds || []).length,
+      key: key,
+      guidanceKey: key,
       expectedNext: state.invitation.core[progressIds.length] || null
     };
+  }
+
+  /* ---- adaptive guidance ---- */
+
+  function isRotation(core, existing) {
+    if (!core || !existing || core.length !== existing.length) return false;
+    for (var offset = 0; offset < core.length; offset++) {
+      var ok = true;
+      for (var i = 0; i < core.length; i++) {
+        if (core[i] !== existing[(offset + i) % core.length]) ok = false;
+      }
+      if (ok) return true;
+    }
+    return false;
+  }
+
+  /* A plausible repeating unit is supported by a suffix of the
+   * retained active sequence. After two unrepaired deviations
+   * (responsive adaptation/exploration), one complete unit plus
+   * at least one stamp of the next repetition is enough to guide.
+   * Spontaneous emergence preserves the existing discovery
+   * threshold: two complete earned units before adapted guidance,
+   * then one fresh unit for the bonus. The core is phase-aligned
+   * to the next predicted stamp (the suffix's last p stamps), so
+   * rotations are recognized. An exact one-unit sequence is not
+   * yet repetition evidence and never fabricates guidance. Prefer
+   * a supported rotation of the existing guidance cycle;
+   * otherwise favor the shortest meaningful supported period. */
+  function plausibleUnit(state, existingCore, responsive) {
+    var active = activeEvents(state);
+    var stamps = stampsOf(active);
+    var supported = [];
+    for (var p = MIN_CORE; p <= MAX_ADAPTED_CORE; p++) {
+      var start = stamps.length;
+      for (var i = stamps.length - 1; i >= 0; i--) {
+        if (i + p < stamps.length && stamps[i] !== stamps[i + p]) break;
+        start = i;
+      }
+      var length = stamps.length - start;
+      if (length < (responsive ? p + 1 : 2 * p)) continue;
+      var core = stamps.slice(stamps.length - p);
+      if (!isValidCore(core)) continue;
+      supported.push({
+        core: core,
+        p: p,
+        startIndex: start,
+        suffixLength: length,
+        supportIds: active.slice(Math.max(start, active.length - 2 * p))
+          .map(function (e) { return e.id; })
+      });
+    }
+    if (!supported.length) return null;
+    if (existingCore) {
+      for (var j = 0; j < supported.length; j++) {
+        if (isRotation(supported[j].core, existingCore)) return supported[j];
+      }
+    }
+    return supported[0];
+  }
+
+  function adoptAdapted(state, unit) {
+    if (!unit) return null;
+    if (state.invitation &&
+        state.invitation.core.join('') === unit.core.join('')) {
+      /* Same core and phase: retain epoch/progress, refresh the
+       * support window, and clear deviation evidence. */
+      state.invitation.supportIds = unit.supportIds.slice();
+      state.invitation.deviationIds = [];
+      state.invitation.source = 'adapted';
+    } else {
+      state.invitation = {
+        core: unit.core.slice(),
+        offeredSeq: state.nextSeq - 1,
+        source: 'adapted',
+        supportIds: unit.supportIds.slice(),
+        deviationIds: []
+      };
+    }
+    state.exploration = false;
+    state.explorationResponsive = false;
+    if (state.candidate) state.candidate.deviationIds = [];
+    state.lastInvitationKey = unit.core.join('');
+    return invitationInfo(state);
+  }
+
+  /* Candidate recognition becomes adapted guidance only when it
+   * emerges in exploration or with no guidance. Its first two
+   * earned units are support; a matching fragment remains fresh
+   * progress, so the next stamps complete the third earned unit. */
+  function adoptCandidateGuidance(state, info) {
+    if (!info) return null;
+    var active = activeEvents(state);
+    var support = active.slice(info.startIndex, info.startIndex + 2 * info.p);
+    var remainder = active.slice(info.startIndex + 2 * info.p);
+    var fragment = remainder.length < info.p && remainder.every(
+      function (e, i) { return e.stamp === info.core[i]; });
+    state.invitation = {
+      core: info.core.slice(),
+      offeredSeq: fragment && support.length
+        ? support[support.length - 1].seq : state.nextSeq - 1,
+      source: 'adapted',
+      supportIds: support.map(function (e) { return e.id; }),
+      deviationIds: []
+    };
+    state.exploration = false;
+    state.explorationResponsive = false;
+    if (state.candidate) state.candidate.deviationIds = [];
+    state.lastInvitationKey = info.core.join('');
+    return invitationInfo(state);
+  }
+
+  function enterExploration(state, responsive) {
+    state.invitation = null;
+    state.exploration = true;
+    state.explorationResponsive = !!responsive;
+    if (state.candidate) state.candidate.deviationIds = [];
+  }
+
+  function pruneGuidanceIds(state) {
+    var activeIds = {};
+    activeEvents(state).forEach(function (e) { activeIds[e.id] = true; });
+    if (state.invitation) {
+      state.invitation.supportIds = (state.invitation.supportIds || [])
+        .filter(function (id) { return activeIds[id]; });
+      state.invitation.deviationIds = (state.invitation.deviationIds || [])
+        .filter(function (id) { return activeIds[id]; });
+    }
+    if (state.candidate) {
+      state.candidate.deviationIds = (state.candidate.deviationIds || [])
+        .filter(function (id) { return activeIds[id]; });
+    }
   }
 
   /* ---- completions ---- */
@@ -502,20 +698,19 @@
     state.events.push(bonus);
     state.candidate = null;
     state.invitation = null;
+    state.exploration = false;
+    state.explorationResponsive = false;
     /* No post-completion cooldown: the first pick of the next
      * cycle must not feel unguided, so evaluate() immediately
-     * offers a fresh optional pattern alongside the continuation
-     * choices (the completion beat still owns attention first;
-     * the invitation is revealed when it settles). Bonus-farm
-     * economics are bounded by complexity progression instead:
-     * generatedLevel rises with every bonus, so cores lengthen
-     * 2 -> 3 -> 4 (plain AB revisited only every fourth
-     * invitation), and every stamp still requires a correctly
-     * solved problem. Typical generated cycle: 3-4 arithmetic
-     * wins per bonus; discovery: 6+. The cooldown mechanism
-     * remains for invitation retirement/staleness, where the
-     * child chose their own direction. */
-    state.cooldownUntilEligible = state.eligibleCount;
+     * offers fresh guidance alongside the continuation choices
+     * (the completion beat still owns attention first; guidance
+     * is revealed when it settles). Bonus-farm economics are
+     * bounded by complexity progression and support consumption:
+     * generatedLevel rises with every bonus, so generated cores
+     * lengthen 2 -> 3 -> 4 (plain AB revisited only every fourth
+     * generated invitation), adapted support is collected with
+     * the fresh unit, and every stamp requires a correctly
+     * solved problem. */
     state.generatedLevel = Math.min(3, state.generatedLevel + 1);
     return {
       kind: kind, core: completion.core.slice(), p: completion.p,
@@ -548,25 +743,28 @@
     return { core: core, key: key };
   }
 
-  /* Offer a generated invitation when the cycle is fresh: no
-   * invitation already up, no established discovery candidate
-   * (the child's own pattern takes priority), cooldown served,
-   * and at least two genuinely attainable symbols. */
+  /* Offer guidance at entry or after a completion. Existing
+   * invitation, exploration, or candidate discovery guidance is
+   * authoritative and is never replaced merely by offering.
+   * Otherwise a generated invitation needs at least two genuinely
+   * attainable symbols. */
   function ensureInvitation(state, options) {
     options = options || {};
+    if (state.invitation) return invitationInfo(state);
+    if (state.exploration) return null;
     var alphabet = (options.alphabet || []).filter(function (s, i, arr) {
       return typeof s === 'string' && s && arr.indexOf(s) === i;
     });
     if (alphabet.length < 2) return null;
-    if (state.invitation || state.candidate) return null;
-    if (state.eligibleCount < state.cooldownUntilEligible) return null;
+    if (candidateInfo(state)) return null;
     var generated = generateCore(state, alphabet, options.rand);
     if (!isValidCore(generated.core)) return null;
     state.invitation = {
       core: generated.core,
       offeredSeq: state.nextSeq - 1,
-      eligibleAtOffer: state.eligibleCount,
-      departures: 0
+      source: 'generated',
+      supportIds: [],
+      deviationIds: []
     };
     state.invitationCount++;
     state.lastInvitationKey = generated.key;
@@ -576,26 +774,65 @@
   /* ---- lifecycle evaluation ---- */
 
   function enforceBound(state, result) {
-    var active = activeEvents(state);
-    if (!state.candidate && active.length > SWEEP_KEEP) {
-      result.bankedIds.push.apply(result.bankedIds,
-        collectIds(state, active.slice(0, active.length - SWEEP_KEEP)
-          .map(function (e) { return e.id; })));
-      active = activeEvents(state);
-    }
-    while (active.length > MAX_ACTIVE) {
-      if (state.candidate && active[0].id !== state.candidate.startId) {
-        result.bankedIds.push.apply(result.bankedIds, collectIds(state, [active[0].id]));
-      } else {
-        /* Retire the incomplete attempt; bank only the oldest
-         * no-longer-useful symbols, keep the newest twelve. */
-        state.candidate = null;
-        result.bankedIds.push.apply(result.bankedIds,
-          collectIds(state, active.slice(0, active.length - SWEEP_KEEP)
-            .map(function (e) { return e.id; })));
+    pruneGuidanceIds(state);
+    function protectedIds() {
+      var ids = {};
+      if (state.invitation) {
+        (state.invitation.supportIds || []).forEach(function (id) { ids[id] = true; });
+        (state.invitation.deviationIds || []).forEach(function (id) { ids[id] = true; });
+        invitationProgress(state).forEach(function (id) { ids[id] = true; });
       }
-      active = activeEvents(state);
+      var info = candidateInfo(state);
+      if (info) {
+        activeEvents(state).slice(info.startIndex,
+          info.startIndex + info.matched)
+          .forEach(function (e) { ids[e.id] = true; });
+        (state.candidate.deviationIds || []).forEach(function (id) {
+          ids[id] = true;
+        });
+      }
+      return ids;
     }
+    function bankOldest(protectedOnly) {
+      var active = activeEvents(state);
+      var protectedMap = protectedIds();
+      for (var i = 0; i < active.length; i++) {
+        if (!!protectedMap[active[i].id] === !!protectedOnly) {
+          result.bankedIds.push.apply(result.bankedIds,
+            collectIds(state, [active[i].id]));
+          pruneGuidanceIds(state);
+          return true;
+        }
+      }
+      return false;
+    }
+    /* Automatic collection is accounting, not child direction:
+     * it never sweeps guidance support, deviation evidence, fresh
+     * progress, or the matched candidate recognition. The hard
+     * active bound still wins in impossible stored states. */
+    while (!state.candidate && activeEvents(state).length > SWEEP_KEEP &&
+           bankOldest(false)) { /* sweep unprotected oldest */ }
+    while (activeEvents(state).length > MAX_ACTIVE) {
+      if (bankOldest(false)) continue;
+      /* Hard bound in an impossible state: candidate recognition
+       * yields before invitation support/deviation/progress and
+       * candidate deviation evidence. */
+      var info = candidateInfo(state);
+      var matchedIds = info ? activeEvents(state).slice(info.startIndex,
+        info.startIndex + info.matched).map(function (e) { return e.id; }) : [];
+      var bankedMatched = false;
+      for (var mi = 0; mi < matchedIds.length; mi++) {
+        if ((state.candidate.deviationIds || []).indexOf(matchedIds[mi]) === -1) {
+          result.bankedIds.push.apply(result.bankedIds,
+            collectIds(state, [matchedIds[mi]]));
+          pruneGuidanceIds(state);
+          bankedMatched = true;
+          break;
+        }
+      }
+      if (!bankedMatched && !bankOldest(true)) break;
+    }
+    pruneGuidanceIds(state);
   }
 
   /* Pattern-discovery milestone: the first time a candidate's
@@ -630,52 +867,91 @@
     }
   }
 
-  /* Re-evaluate candidate / invitation / bounds after the active
-   * sequence changed without a completion. */
+  function refreshCandidate(state) {
+    var previous = state.candidate;
+    var chosen = chooseCandidate(state, activeEvents(state));
+    state.candidate = chosen
+      ? { core: chosen.core.slice(), startId: chosen.startId,
+          deviationIds: previous && previous.startId === chosen.startId &&
+            previous.core.join('') === chosen.core.join('')
+            ? (previous.deviationIds || []).slice() : [] }
+      : null;
+    return candidateInfo(state);
+  }
+
+  /* Re-evaluate recognition / guidance / bounds after the active
+   * sequence changed without a completion. Candidate recognition
+   * never replaces authoritative invitation guidance. In
+   * exploration or with no guidance, an exact candidate or other
+   * supported unit emerging from the child's retained sequence
+   * becomes adapted guidance. Preserve mode is reload/switch:
+   * validate and keep the stored guidance/exploration exactly,
+   * without adapting, expiring, or generating over retained
+   * support merely because state was loaded. */
   function evaluate(state, options, result) {
-    var active = activeEvents(state);
-    var chosen = chooseCandidate(state, active);
-    if (chosen) {
-      state.candidate = { core: chosen.core.slice(), startId: chosen.startId };
-      /* A distinct spontaneous candidate retires any conflicting
-       * generated suggestion; the child's pattern has priority. */
-      state.invitation = null;
-      /* Older stamps before the candidate stay active while they
-       * could still form an alternative attempt; they bank when
-       * this candidate completes, goes stale, or the bounded
-       * sweep needs the room. Banking them at recognition would
-       * irreversibly destroy the child's other pattern. */
-    } else {
-      state.candidate = null;
-    }
-    if (state.invitation) {
-      var age = state.eligibleCount - state.invitation.eligibleAtOffer;
-      var progress = invitationProgress(state).length;
-      if ((age > INVITATION_STALE && progress === 0) || age > INVITATION_MAX_AGE) {
-        state.invitation = null;
-        state.cooldownUntilEligible = Math.max(state.cooldownUntilEligible,
-          state.eligibleCount + INVITATION_COOLDOWN);
+    options = options || {};
+    pruneGuidanceIds(state);
+    var candidate = options.preserveGuidance && state.candidate &&
+        candidateInfo(state)
+      ? candidateInfo(state) : refreshCandidate(state);
+    if (!options.preserveGuidance) {
+      if (state.exploration) {
+        if (!activeEvents(state).length) {
+          /* Intentionally collecting the whole exploration
+           * sequence starts a fresh cycle; this is not restoring
+           * the superseded invitation. */
+          state.exploration = false;
+          state.explorationResponsive = false;
+        } else if (state.explorationResponsive) {
+          /* Exploration entered by two unrepaired deviations:
+           * a supported unit emerging by earning or collection
+           * becomes adapted guidance. */
+          if (candidate && candidate.span === candidate.matched) {
+            adoptCandidateGuidance(state, candidate);
+            if (result) result.guidanceAdapted = true;
+          } else {
+            var unit = plausibleUnit(state, null, true);
+            if (unit) {
+              adoptAdapted(state, unit);
+              if (result) result.guidanceAdapted = true;
+            }
+          }
+        }
+        /* Spontaneous exploration: candidate recognition is the
+         * discovery guidance itself, preserving the two-unit
+         * recognition and three-unit reward thresholds. */
+      } else if (!state.invitation && !candidate &&
+                 options.previousGuidance === 'candidate' &&
+                 activeEvents(state).length) {
+        enterExploration(state);
+        if (result) result.explorationStarted = true;
       }
     }
-    enforceBound(state, result);
-    /* Bounds may have banked the candidate's start; re-check. */
-    if (state.candidate && !candidateInfo(state)) {
-      state.candidate = null;
-      var retry = chooseCandidate(state, activeEvents(state));
-      if (retry) state.candidate = { core: retry.core.slice(), startId: retry.startId };
+    if (!options.preserveGuidance ||
+        activeEvents(state).length > MAX_ACTIVE) {
       enforceBound(state, result);
     }
+    candidate = options.preserveGuidance && state.candidate &&
+        candidateInfo(state)
+      ? candidateInfo(state) : refreshCandidate(state);
+    if (!state.invitation && !state.exploration && !candidate &&
+        options.previousGuidance === 'candidate' &&
+        activeEvents(state).length) {
+      enterExploration(state);
+      if (result) result.explorationStarted = true;
+    }
     ensureInvitation(state, options);
-    /* Only once the final candidate has settled (bounds, retry,
-     * invitation) is the discovery judged, so a transient
-     * candidate that banking immediately retires never emits. */
+    /* Only once final recognition/guidance has settled is the
+     * discovery judged, so a transient candidate that banking
+     * immediately removes never emits. */
     noteDiscovery(state, options, result);
   }
 
   function checkCompletion(state, options, result, endingAtEndOnly) {
     /* Completion supersedes discovery: the post-bonus
      * re-evaluation consumes any leftover candidate silently. */
-    var silentOptions = Object.assign({}, options, { emitDiscovery: false });
+    var silentOptions = Object.assign({}, options,
+      { emitDiscovery: false, previousGuidance: 'none' });
     var active = activeEvents(state);
     var discovery = discoveryCompletion(state, active, endingAtEndOnly);
     if (discovery) {
@@ -697,8 +973,15 @@
     var invitation = options && options.allowInvitationCompletion === false
       ? null : invitationCompletion(state, activeEvents(state));
     if (invitation) {
-      result.completion = awardBonus(state, invitation, 'invitation', []);
+      /* Adapted completion consumes its remaining retained
+       * support with the fresh unit, exactly once. Support the
+       * child already collected is not collected again; unrelated
+       * prefix/deviation stamps remain active. */
+      var supportIds = state.invitation
+        ? (state.invitation.supportIds || []).slice() : [];
+      result.completion = awardBonus(state, invitation, 'invitation', supportIds);
       if (result.completion) {
+        result.bankedIds.push.apply(result.bankedIds, result.completion.bankedIds);
         evaluate(state, silentOptions, result);
         return true;
       }
@@ -711,9 +994,15 @@
    * Never pays a bonus for a stored sequence. */
   function reconcile(state, options) {
     var result = { bankedIds: [] };
+    var previousGuidance = state.invitation ? 'invitation'
+      : state.exploration ? 'exploration'
+      : state.candidate ? 'candidate' : 'none';
     /* Boot/resume never celebrates a stored structure; consume
-     * its discovery key so a later win does not emit it either. */
-    evaluate(state, Object.assign({}, options, { emitDiscovery: false }), result);
+     * its discovery key so a later win does not emit it either.
+     * Guidance/exploration is preserved, not re-derived. */
+    evaluate(state, Object.assign({}, options,
+      { emitDiscovery: false, preserveGuidance: true,
+        previousGuidance: previousGuidance }), result);
     return result;
   }
 
@@ -728,6 +1017,10 @@
     var result = { event: null, completion: null, bankedIds: [] };
     var opportunity = state.pendingChoice;
     state.pendingChoice = null;
+    var previousGuidance = state.invitation ? 'invitation'
+      : state.explorationResponsive ? 'exploration'
+      : state.candidate ? 'candidate'
+      : state.exploration ? 'exploration' : 'none';
     var stamp = win && typeof win.stamp === 'string' && win.stamp ? win.stamp : 'star';
     var eligible = !!(win && win.eligible) && stamp !== BONUS_STAMP;
     var ident = nextId(state);
@@ -742,38 +1035,50 @@
       return result;
     }
     state.eligibleCount++;
-    /* Responsive invitation: a meaningful departure is an
-     * eligible chosen stamp different from the continuation
-     * that was genuinely on offer when the child chose (context
-     * captured in pendingChoice at selection). Matching resets
-     * the count; forced/ineligible/peeked wins never reach here
-     * and leave it unchanged. The earned stamp appends in
-     * chronological order either way — departure is exploration,
-     * never an error, and recovery stays possible. */
-    if (state.invitation && opportunity && opportunity.expectedNext &&
-        opportunity.invitationKey ===
-          state.invitation.core.join(',') + '@' + state.invitation.offeredSeq) {
-      if (stamp === opportunity.expectedNext) {
-        state.invitation.departures = 0;
-      } else {
-        state.invitation.departures = (state.invitation.departures || 0) + 1;
-      }
-    }
     if (!checkCompletion(state, options, result, true)) {
-      if (state.invitation && (state.invitation.departures || 0) >= 2) {
-        /* Two consecutive meaningful departures retire the
-         * generated examples into independent exploration: the
-         * earned sequence, collection controls and future slots
-         * stay; no stamp is auto-collected and the cooldown
-         * prevents an immediate replacement invitation. */
-        state.invitation = null;
-        state.cooldownUntilEligible = Math.max(state.cooldownUntilEligible,
-          state.eligibleCount + INVITATION_COOLDOWN);
-        result.invitationRetired = true;
+      /* Repair-aware deviation evidence: only a stamp chosen
+       * when the guidance continuation was genuinely available
+       * counts. Matching clears the current run; a different
+       * chosen stamp appends its own event id. Forced,
+       * unavailable-expected, peeked and otherwise ineligible
+       * wins neither add nor clear evidence. Completion above
+       * supersedes adaptation. */
+      var guidance = state.invitation ||
+        (!state.explorationResponsive ? state.candidate : null);
+      var guidanceKey = state.invitation
+        ? state.invitation.core.join(',') + '@' + state.invitation.offeredSeq
+        : guidance ? guidance.core.join(',') + '@' + guidance.startId : null;
+      var counted = !!(guidance && opportunity &&
+        opportunity.expectedNext && opportunity.expectedAvailable !== false &&
+        (opportunity.invitationKey === guidanceKey ||
+         opportunity.guidanceKey === guidanceKey));
+      if (counted) {
+        if (!Array.isArray(guidance.deviationIds)) guidance.deviationIds = [];
+        if (stamp === opportunity.expectedNext) {
+          guidance.deviationIds = [];
+        } else if (guidance.deviationIds.indexOf(event.id) === -1) {
+          guidance.deviationIds.push(event.id);
+        }
+      }
+      if (guidance && (guidance.deviationIds || []).length >= 2) {
+        /* Two consecutive unrepaired deviations adopt a plausible
+         * unit supported by the retained sequence, preferring a
+         * rotation of the existing cycle. If none is supported,
+         * exploration persists until one emerges; no pattern is
+         * fabricated and no previous invitation is restored. */
+        var unit = plausibleUnit(state, guidance.core, true);
+        if (unit) {
+          adoptAdapted(state, unit);
+          result.guidanceAdapted = true;
+        } else {
+          enterExploration(state, true);
+          result.explorationStarted = true;
+        }
       }
       /* A win that forms the first two units emits the discovery
        * (copy options; never mutate the caller's object). */
-      evaluate(state, Object.assign({}, options, { emitDiscovery: true }), result);
+      evaluate(state, Object.assign({}, options,
+        { emitDiscovery: true, previousGuidance: previousGuidance }), result);
     }
     return result;
   }
@@ -789,15 +1094,26 @@
     var event = null;
     state.events.forEach(function (e) { if (e.id === eventId) event = e; });
     if (!event || event.status !== 'active' || event.kind !== 'arithmetic') return result;
+    var previousGuidance = state.invitation ? 'invitation'
+      : state.explorationResponsive ? 'exploration'
+      : state.candidate ? 'candidate'
+      : state.exploration ? 'exploration' : 'none';
     event.status = 'collected';
     event.eligible = false;
     event.collectedSeq = state.nextSeq++;
     result.erasedId = event.id;
     result.bankedIds.push(event.id);
+    /* Collection preserves arithmetic credit and is never a new
+     * deviation. Removing the deviating stamp removes exactly
+     * its evidence; removing support only prunes support. Guided
+     * collection never adapts, while exploration collection may
+     * reveal a supported unit in evaluate(). */
+    pruneGuidanceIds(state);
     if (!checkCompletion(state, options, result, false)) {
       /* A repair that assembles the first two units emits the
        * discovery, exactly like a win that forms them. */
-      evaluate(state, Object.assign({}, options, { emitDiscovery: true }), result);
+      evaluate(state, Object.assign({}, options,
+        { emitDiscovery: true, previousGuidance: previousGuidance }), result);
     }
     return result;
   }
@@ -844,8 +1160,12 @@
     var choices = (input.choices || []).filter(function (s, i, arr) {
       return typeof s === 'string' && s && arr.indexOf(s) === i;
     });
-    var candidate = input.candidate || null;
     var invitation = input.invitation || null;
+    /* Responsive exploration is authoritative: a retained
+     * candidate is recognition history, not guidance, until a
+     * supported unit emerges and becomes adapted guidance. */
+    var candidate = input.explorationResponsive && !invitation
+      ? null : (input.candidate || null);
     var activeCount = input.activeCount || 0;
     var canChoose = !input.forced && choices.length >= 2;
     var preview = !!input.preview && !input.forced;
@@ -872,8 +1192,9 @@
       base.slotsInactive = true;
       return base;
     }
-    if (candidate) base.state = 'recognized';
-    else if (invitation) base.state = 'guided';
+    if (invitation) base.state = 'guided';
+    else if (candidate) base.state = 'recognized';
+    else if (input.exploration) base.state = 'exploration';
     if (!canChoose && !preview) {
       /* Paused: earned sequence only. Examples and holes would
        * claim the next problem continues the pattern when it
@@ -887,47 +1208,6 @@
       base.slotsInactive = true;
       return base;
     }
-    if (candidate) {
-      base.groupCandidate = true;
-      base.slots = Math.max(0, 3 * candidate.p - candidate.span);
-      if (candidate.span > candidate.matched) {
-        /* Mismatch/remainder: recognized prefix grouped, earned
-         * remainder in actual order, then open future slots. No
-         * bonus promise, but a genuine choice still fills the
-         * next hole, so the fork runs to every real choice. */
-        base.context = 'mismatch';
-        base.slots = 2;
-        base.slotsInactive = !canChoose;
-        base.showFork = canChoose;
-        base.showEraser = canChoose && activeCount > 0;
-        base.eraserCue = canChoose;
-        return base;
-      }
-      if (canChoose && candidate.expectedNext &&
-          choices.indexOf(candidate.expectedNext) !== -1) {
-        base.context = 'recognized';
-        base.expectedNext = candidate.expectedNext;
-        base.showFork = true;
-        base.showBonusTarget = true;
-        base.showEraser = activeCount > 0;
-        return base;
-      }
-      if (canChoose) {
-        /* Expected stamp unavailable, alternatives real: the
-         * child still chooses and the chosen stamp still fills
-         * the next hole (a departure), so holes stay active and
-         * the fork shows — only the bonus target, which this
-         * step cannot attain, is withheld. */
-        base.context = 'unavailable';
-        base.showFork = true;
-        base.showEraser = activeCount > 0;
-        return base;
-      }
-      /* Preview in progress: continuity, not actionability. */
-      base.context = 'recognized';
-      base.slotsInactive = true;
-      return base;
-    }
     if (invitation) {
       var progress = (invitation.progressIds || []).length;
       var remaining = invitation.core.slice(progress);
@@ -935,6 +1215,10 @@
         return choices.indexOf(stamp) !== -1;
       });
       base.showExamples = true;
+      base.groupCandidate = !!candidate;
+      base.expectedNext = invitation.expectedNext || null;
+      base.eraserCue = canChoose && activeCount > 0 &&
+        (invitation.deviationIds || []).length === 1;
       /* Future holes after the earned sequence: at least two
        * replenishing slots, more while a longer core still has
        * more continuation positions than that. Earned stamps
@@ -943,7 +1227,6 @@
       base.slots = Math.max(2, remaining.length);
       if (canChoose && attainable) {
         base.context = 'invitation';
-        base.expectedNext = invitation.expectedNext || null;
         base.showFork = true;
         base.showBonusTarget = true;
         base.showEraser = activeCount > 0;
@@ -953,13 +1236,58 @@
         /* Some remaining symbol is unavailable: examples stay as
          * the suggestion and the fork still runs to the real
          * choices, which fill the next hole; no bonus target is
-         * promised for a completion this step cannot reach. */
+         * promised for a completion this step cannot reach. The
+         * expected stamp is still exposed: if that stamp itself
+         * is genuinely offered, choosing another is a deviation
+         * even when a later symbol is unavailable. */
         base.context = 'unavailable';
         base.showFork = true;
         base.showEraser = activeCount > 0;
         return base;
       }
       base.context = 'invitation';
+      base.slotsInactive = true;
+      return base;
+    }
+    if (candidate) {
+      /* Candidate discovery guidance presents examples before
+       * earned stamps. One retained deviation keeps the same
+       * guidance and cues repair; it does not label an error. */
+      base.groupCandidate = true;
+      base.showExamples = true;
+      base.expectedNext = candidate.expectedNext || null;
+      base.eraserCue = canChoose && activeCount > 0 &&
+        (candidate.deviationIds || []).length === 1;
+      base.slots = Math.max(0, 3 * candidate.p - candidate.span);
+      if (candidate.span > candidate.matched) {
+        base.context = 'mismatch';
+        base.slots = 2;
+        base.slotsInactive = !canChoose;
+        base.showFork = canChoose;
+        base.showEraser = canChoose && activeCount > 0;
+        return base;
+      }
+      var candidateRemaining = [];
+      for (var ci = candidate.matched; ci < 3 * candidate.p; ci++) {
+        candidateRemaining.push(candidate.core[ci % candidate.p]);
+      }
+      var candidateAttainable = candidateRemaining.every(function (stamp) {
+        return choices.indexOf(stamp) !== -1;
+      });
+      if (canChoose && candidateAttainable) {
+        base.context = 'recognized';
+        base.showFork = true;
+        base.showBonusTarget = true;
+        base.showEraser = activeCount > 0;
+        return base;
+      }
+      if (canChoose) {
+        base.context = 'unavailable';
+        base.showFork = true;
+        base.showEraser = activeCount > 0;
+        return base;
+      }
+      base.context = 'recognized';
       base.slotsInactive = true;
       return base;
     }
@@ -1036,7 +1364,12 @@
       a: choice.a, b: choice.b,
       operation: choice.operation || null,
       expectedNext: choice.expectedNext || null,
-      invitationKey: choice.invitationKey || null
+      invitationKey: choice.invitationKey || null,
+      guidanceKind: choice.guidanceKind || null,
+      guidanceKey: choice.guidanceKey || null,
+      expectedAvailable: typeof choice.expectedAvailable === 'boolean'
+        ? choice.expectedAvailable : null,
+      mismatch: !!choice.mismatch
     } : null;
     return state.pendingChoice;
   }
@@ -1053,7 +1386,7 @@
   return {
     MAX_ACTIVE: MAX_ACTIVE,
     SWEEP_KEEP: SWEEP_KEEP,
-    INVITATION_COOLDOWN: INVITATION_COOLDOWN,
+    MAX_ADAPTED_CORE: MAX_ADAPTED_CORE,
     BONUS_STAMP: BONUS_STAMP,
     createState: createState,
     migrateLegacy: migrateLegacy,
@@ -1070,6 +1403,7 @@
     subgroups: subgroups,
     candidateInfo: candidateInfo,
     invitationInfo: invitationInfo,
+    plausibleUnit: plausibleUnit,
     invitationProgress: invitationProgress,
     ensureInvitation: ensureInvitation,
     reconcile: reconcile,

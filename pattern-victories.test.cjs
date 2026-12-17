@@ -103,7 +103,7 @@ function assertInvariants(state, label) {
       for (const core of allWords(alphabet, p)) {
         if (!oracleValid(core)) continue;
         const state = PV.createState();
-        state.cooldownUntilEligible = 9999;
+        state.exploration = true;
         let candidateAtTwo = null;
         let completionAt = null;
         [...core, ...core, ...core].forEach((stamp, i) => {
@@ -125,7 +125,7 @@ function assertInvariants(state, label) {
     [[A, B, A], 6, 9], [[A, B, C, A, B], 10, 15]
   ]) {
     const state = PV.createState();
-    state.cooldownUntilEligible = 9999;
+    state.exploration = true;
     const stream = [...core, ...core, ...core];
     stream.forEach((stamp, i) => {
       const r = PV.recordWin(state, { stamp, eligible: true }, {});
@@ -152,12 +152,14 @@ function assertInvariants(state, label) {
 
 // ---- iteration 2: one truthful presentation decision ----
 {
-  const candidate = (matched, span, expectedNext) => ({
-    core: [A, B], p: 2, matched, span, expectedNext, startIndex: 0
+  const candidate = (matched, span, expectedNext, deviationIds) => ({
+    core: [A, B], p: 2, matched, span, expectedNext, startIndex: 0,
+    deviationIds: deviationIds || []
   });
-  const invitation = (core, progress) => ({
+  const invitation = (core, progress, deviationIds) => ({
     core, progressIds: Array(progress).fill('x'),
-    expectedNext: core[progress] || null
+    expectedNext: core[progress] || null,
+    deviationIds: deviationIds || []
   });
   const base = { enabled: true, forced: false, completion: false,
     candidate: null, invitation: null, activeCount: 0, choices: [A, B, C] };
@@ -185,10 +187,10 @@ function assertInvariants(state, label) {
   p = PV.derivePresentation({ ...base, invitation: invitation([A, B], 1) });
   assert.equal(p.slots, 2, 'matching fill still leaves two holes ahead');
   p = PV.derivePresentation({ ...base,
-    invitation: invitation([A, B, A, B], 0) });
+    invitation: invitation([A, B, B, A], 0) });
   assert.equal(p.slots, 4, 'long core shows all continuation holes');
   p = PV.derivePresentation({ ...base,
-    invitation: invitation([A, B, A, B], 1) });
+    invitation: invitation([A, B, B, A], 1) });
   assert.equal(p.slots, 3, 'holes shrink as earned stamps fill them');
   // Invitation whose remaining symbol is unavailable: examples
   // stay as the suggestion, holes stay ACTIVE and the fork runs
@@ -200,11 +202,24 @@ function assertInvariants(state, label) {
   assert(p.showFork && p.showExamples && !p.showBonusTarget &&
     p.showEmptySlots && !p.slotsInactive && p.canChoose && !p.paused,
     'real choices fill holes, no bonus promised');
+  assert.equal(p.expectedNext, A,
+    'unavailable expected stamp is still identified for capture');
+  // Later symbol unavailable but expected stamp offered: still
+  // no bonus target, yet choosing another stamp is a deviation.
+  p = PV.derivePresentation({ ...base, choices: [A, B],
+    invitation: invitation([A, B, C], 0) });
+  assert.equal(p.context, 'unavailable');
+  assert.equal(p.expectedNext, A);
+  assert(p.showExamples && p.showFork && !p.showBonusTarget);
+  // One retained deviation cues repair without an error label.
+  p = PV.derivePresentation({ ...base, activeCount: 2,
+    invitation: invitation([A, B], 1, ['deviation']) });
+  assert(p.showEraser && p.eraserCue, 'one deviation cues pickup repair');
   // Recognized, expected attainable: fork to all genuine choices.
   p = PV.derivePresentation({ ...base, activeCount: 4,
     candidate: candidate(4, 4, A) });
   assert.equal(p.context, 'recognized');
-  assert(p.showFork && p.showBonusTarget && p.showEmptySlots && p.groupCandidate);
+  assert(p.showFork && p.showBonusTarget && p.showEmptySlots && p.groupCandidate && p.showExamples);
   // Recognized, expected unavailable, alternatives exist: the
   // bonus target hides, but history, active holes, fork and the
   // real choices remain — choosing departs into the next hole.
@@ -216,7 +231,7 @@ function assertInvariants(state, label) {
   // Mismatch: no bonus prompt, but the fork still runs to the
   // genuine choices that fill the next hole; eraser cue.
   p = PV.derivePresentation({ ...base, activeCount: 5,
-    candidate: candidate(4, 5, null) });
+    candidate: candidate(4, 5, A, ['deviation']) });
   assert.equal(p.context, 'mismatch');
   assert(p.showFork && !p.showBonusTarget && p.showEmptySlots && p.slots === 2);
   assert(p.showEraser && p.eraserCue, 'subtle repair affordance');
@@ -272,11 +287,13 @@ function assertInvariants(state, label) {
   assert.equal(p.context, 'raw');
   assert(p.paused && !p.showFork && !p.groupCandidate && !p.showEraser &&
     !p.showEmptySlots && p.slots === 0);
-  // Child-created pattern outranks a generated suggestion.
+  // Authoritative invitation guidance is not replaced merely
+  // because candidate recognition also exists.
   p = PV.derivePresentation({ ...base, activeCount: 4,
     candidate: candidate(4, 4, A), invitation: invitation([B, A], 0) });
-  assert.equal(p.context, 'recognized');
-  assert(!p.showExamples, 'one focal point, no competing rows');
+  assert.equal(p.context, 'invitation');
+  assert(p.showExamples && p.groupCandidate,
+    'invitation examples with candidate grouping, one guidance authority');
 }
 
 {
@@ -574,8 +591,8 @@ for (const [core, label] of [
   assert(results.at(-1).discovery,
     'departure-formed BABA discovers');
   assert.deepEqual(results.at(-1).discovery.core, [B, A]);
-  assert.equal(departed.invitation, null,
-    'the child\'s own candidate retires the invitation');
+  assert.deepEqual(departed.invitation.core, [C, A],
+    'candidate recognition alone does not replace invitation guidance');
   // Caller options are never mutated with the emit flag.
   const frozen = Object.freeze({});
   const { state } = play([A, B, A]);
@@ -629,7 +646,7 @@ for (const [core, label] of [
   // Spontaneous discovery completion: same guided next cycle.
   {
     const s2 = PV.createState();
-    s2.cooldownUntilEligible = 6; // no invitation while building
+    s2.exploration = true; // spontaneous discovery while building
     let r2 = null;
     for (const stamp of [A, B, A, B, A, B]) {
       r2 = PV.recordWin(s2, { stamp, eligible: true },
@@ -642,7 +659,7 @@ for (const [core, label] of [
   // Collection-induced completion: same guided next cycle.
   {
     const s3 = PV.createState();
-    s3.cooldownUntilEligible = 999; // no invitation while seeding
+    s3.exploration = true; // spontaneous discovery while seeding
     for (const stamp of [A, B, C, A, B, A, B]) {
       PV.recordWin(s3, { stamp, eligible: true },
         { alphabet: [A, B, C], rand });
@@ -702,7 +719,7 @@ for (const [core, label] of [
     for (let i = 0; i < 40; i++) {
       state.invitation = null;
       state.candidate = null;
-      state.cooldownUntilEligible = 0;
+      state.exploration = false;
       const invite = PV.ensureInvitation(state, { alphabet: [A, B], rand });
       assert(invite, 'level ' + level + ' invitation');
       assert(PV.isValidCore(invite.core), 'generated core valid: ' + invite.core);
@@ -730,8 +747,8 @@ for (const [core, label] of [
   assert(!r.completion, 'no bonus for an inexact sequence');
   assert.deepEqual(activeStamps(state), [A, B, A, B, C],
     'chosen C enters active history, not the collected groups');
-  assert.equal(PV.candidateInfo(state).expectedNext, null,
-    'no continuation prompt while a mismatch is in the way');
+  assert.equal(PV.candidateInfo(state).expectedNext, A,
+    'guidance continuation remains identified while mismatch is retained');
   assertInvariants(state, 'unavailable-expected');
 }
 {
@@ -797,17 +814,17 @@ for (const index of [0, 2, 4]) {
   assertInvariants(state, 'erase-' + index);
 }
 {
-  // Ignoring repair: candidate eventually retires, wins preserved,
-  // a future valid pattern can still emerge.
+  // Ignoring repair does not expire guidance by age; wins are
+  // preserved and a future valid pattern can still emerge.
   const { state } = play([A, B, A, B, C, C, C, C]);
-  assert.equal(PV.candidateInfo(state), null, 'stale candidate retired');
+  assert(PV.candidateInfo(state), 'candidate guidance does not expire by age');
   assert.equal(PV.totals(state).total, 8, 'all wins preserved');
   let completion = null;
   for (const stamp of [A, B, A, B, A, B]) {
     const r = PV.recordWin(state, { stamp, eligible: true }, {});
     if (r.completion) completion = r.completion;
   }
-  assert(completion, 'future pattern emerges after retirement');
+  assert(completion, 'future pattern emerges without expiration');
   assertInvariants(state, 'stale-retire');
 }
 
@@ -968,7 +985,9 @@ function patternSeed(active, options) {
     PV.recordWin(state, { stamp, eligible: true }, {});
   }
   state.invitation = opts.invitation || null;
-  state.cooldownUntilEligible = opts.cooldown === undefined ? 999 : opts.cooldown;
+  state.exploration = opts.exploration !== undefined ? opts.exploration
+    : !opts.invitation && opts.cooldown !== 0;
+  state.explorationResponsive = !!opts.explorationResponsive;
   return state;
 }
 function boot(quest, options) {
@@ -1122,9 +1141,9 @@ function startSession(pattern, wins) {
       assert(choiceButton(game, A) && choiceButton(game, B) && choiceButton(game, C),
         quest + ': star, regroup and chest choices all offered');
       assert(!shelf(game).querySelector('.pattern-fork').hidden,
-        quest + ': fork from the future holes to the genuine choices (cooldown)');
+        quest + ': fork from the future holes to the genuine choices (exploration)');
       assert.equal(shelf(game).dataset.presentation, 'exploration',
-        quest + ': exploration with future slots during cooldown');
+        quest + ': exploration with future slots');
       assert.equal(shelf(game).querySelectorAll('.pattern-empty').length, 2,
         quest + ': two replenishing future slots');
       assert(!shelf(game).querySelector('.pattern-bonus-target'),
@@ -1136,8 +1155,10 @@ function startSession(pattern, wins) {
         B + ',' + A, quest + ': candidate recognized after two units');
       assert.equal(shelf(game).querySelectorAll('.pattern-empty').length, 2,
         quest + ': neutral empty third unit, no answer shown');
-      assert.equal(shelf(game).querySelectorAll('.pattern-unit').length, 3,
-        quest + ': repeating units grouped');
+      assert.equal(shelf(game).querySelectorAll('.pattern-example').length, 4,
+        quest + ': two dimmed example units before earned stamps');
+      assert.equal(shelf(game).querySelectorAll('.pattern-unit').length, 5,
+        quest + ': example, earned and future units grouped');
       assert(!shelf(game).querySelector('.pattern-fork').hidden,
         quest + ': fork appears with a recognized continuation');
       assert.equal(shelf(game).dataset.presentation, 'recognized');
@@ -1913,12 +1934,12 @@ function startSession(pattern, wins) {
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized');
       const units = [...shelf(game).querySelectorAll('.pattern-unit')];
-      assert.equal(units.length, 3);
-      assert.equal(units[0].querySelectorAll('.pattern-subgroup').length, 2,
+      assert.equal(units.length, 5, 'two examples, two earned, one future');
+      assert.equal(units[2].querySelectorAll('.pattern-subgroup').length, 2,
         'AA|BB subgrouped in earned units');
-      assert.equal(units[2].querySelectorAll('.pattern-subgroup').length, 0,
+      assert.equal(units[4].querySelectorAll('.pattern-subgroup').length, 0,
         'empty unit never subgrouped');
-      assert.equal(units[2].querySelectorAll('.pattern-empty').length, 4);
+      assert.equal(units[4].querySelectorAll('.pattern-empty').length, 4);
     } finally { game.close(); }
   }
   {
@@ -2097,13 +2118,12 @@ function startSession(pattern, wins) {
     } finally { game.close(); }
   }
 
-  // ---- continuous discovery: departures, recovery, retirement ----
+  // ---- continuous discovery: deviations, recovery, exploration ----
   {
     const A2 = 'star', B2 = 'regroup', C2 = 'chest';
     function invited() {
       const st = PV.createState();
-      st.invitation = { core: [A2, B2], offeredSeq: 0, eligibleAtOffer: 0, departures: 0 };
-      st.cooldownUntilEligible = 0;
+      st.invitation = { core: [A2, B2], offeredSeq: 0, source: 'generated', supportIds: [], deviationIds: [] };
       return st;
     }
     function chosen(st, stamp, expected) {
@@ -2119,34 +2139,34 @@ function startSession(pattern, wins) {
     let st = invited();
     chosen(st, A2, A2);
     let r = chosen(st, C2, B2);
-    assert.equal(st.invitation.departures, 1, 'first departure counted, invitation retained');
+    assert.equal(st.invitation.deviationIds.length, 1, 'first deviation retained as evidence, invitation retained');
     assert.deepEqual(PV.activeEvents(st).map(e => e.stamp), [A2, C2],
       'departure appends chronologically');
     chosen(st, A2, A2);
-    assert.equal(st.invitation.departures, 0, 'matching resets departure count');
+    assert.equal(st.invitation.deviationIds.length, 0, 'matching clears deviation evidence');
     r = chosen(st, B2, B2);
     assert(r.completion && r.completion.kind === 'invitation',
       'ACAB exact eligible continuation earns invitation bonus');
     assert.equal(PV.totals(st).bonuses, 1, 'exactly one bonus');
-    // ACC: two consecutive departures retire into exploration.
+    // ACC: two consecutive unrepaired deviations with no supported
+    // unit enter responsive exploration, without fabricating one.
     st = invited();
     chosen(st, A2, A2); chosen(st, C2, B2);
     r = chosen(st, C2, A2);
-    assert(r.invitationRetired, 'second consecutive departure retires examples');
+    assert(r.explorationStarted, 'second unrepaired deviation enters exploration');
     assert.equal(st.invitation, null);
+    assert(st.exploration && st.explorationResponsive);
     assert.deepEqual(PV.activeEvents(st).map(e => e.stamp), [A2, C2, C2],
-      'sequence preserved after retirement, nothing auto-collected');
-    assert(st.cooldownUntilEligible > st.eligibleCount,
-      'no immediate replacement invitation');
+      'sequence preserved in exploration, nothing auto-collected');
     // Forced/ineligible win is not a departure.
     st = invited();
     chosen(st, A2, A2);
     PV.recordWin(st, { stamp: B2, eligible: false }, { alphabet: [A2, B2, C2] });
-    assert.equal(st.invitation.departures, 0, 'forced win leaves departure count unchanged');
+    assert.equal(st.invitation.deviationIds.length, 0, 'forced win leaves deviation evidence unchanged');
     assert.deepEqual(PV.activeEvents(st).map(e => e.stamp), [A2],
       'forced stamp banked, pattern frozen');
     // Middle collection collapse reveals recognition: ABCAB -> ABAB.
-    st = PV.createState(); st.cooldownUntilEligible = 999;
+    st = PV.createState(); st.exploration = true;
     [A2, B2, C2, A2, B2].forEach(stamp =>
       PV.recordWin(st, { stamp, eligible: true }, {}));
     const middle = PV.activeEvents(st)[2];
@@ -2194,11 +2214,16 @@ function startSession(pattern, wins) {
         ? 'ghost:' + el.dataset.stamp
         : el.classList.contains('pattern-empty') ? 'hole'
         : el.dataset.stamp);
-    const invitedSeed = active => patternSeed(active, {
-      invitation: { core: [A, B], offeredSeq: 0, eligibleAtOffer: 0,
-        departures: active.includes(C) ? 1 : 0 },
-      cooldown: 0
-    });
+    const invitedSeed = active => {
+      const seed = patternSeed(active, {
+        invitation: { core: [A, B], offeredSeq: 0, source: 'generated',
+          supportIds: [], deviationIds: [] },
+        cooldown: 0
+      });
+      const deviation = PV.activeEvents(seed).find(e => e.stamp === C);
+      if (deviation) seed.invitation.deviationIds = [deviation.id];
+      return seed;
+    };
     const cases = [
       { active: [], want: ['ghost:' + A, 'ghost:' + B,
           'ghost:' + A, 'ghost:' + B, 'hole', 'hole'],
@@ -2316,8 +2341,10 @@ function startSession(pattern, wins) {
         session: startSession(patternSeed([A, B, A, B, A]), 5)
       });
       try {
-        assert.deepEqual(orderOf(game), [A, B, A, B, A, 'hole'],
-          'recognized: partial unit filled in place, one hole left');
+        assert.deepEqual(orderOf(game),
+          ['ghost:' + A, 'ghost:' + B, 'ghost:' + A, 'ghost:' + B,
+            A, B, A, B, A, 'hole'],
+          'recognized: examples before earned, partial unit in place');
       } finally { game.close(); }
     }
   }
@@ -2601,15 +2628,15 @@ function startSession(pattern, wins) {
       ['ordinary win exploration', { activeCount: 3 },
         'exploration', true, false, true, false, false, 2],
       ['recognized', { activeCount: 4, candidate: candidate(4, 4, A) },
-        'recognized', true, false, true, true, false, 2],
+        'recognized', true, false, true, true, true, 2],
       ['departure recovery', { activeCount: 3,
           invitation: invitation([A, B], 1) },
         'invitation', true, false, true, true, true, 2],
-      ['mismatch', { activeCount: 5, candidate: candidate(4, 5, null) },
-        'mismatch', true, false, true, false, false, 2],
+      ['mismatch', { activeCount: 5, candidate: candidate(4, 5, A, ['deviation']) },
+        'mismatch', true, false, true, false, true, 2],
       ['unavailable expected (recognized)',
         { activeCount: 4, choices: [B, C], candidate: candidate(4, 4, A) },
-        'unavailable', true, false, true, false, false, 2],
+        'unavailable', true, false, true, false, true, 2],
       ['unavailable expected (invitation)',
         { choices: [B, C], invitation: invitation([A, B], 0) },
         'unavailable', true, false, true, false, true, 2],
