@@ -212,8 +212,8 @@ jobs:
           path: aliya-src
 
       - name: Assemble the four slices and verify bytes
-         env:
-             OPERATOR_MAILING_ADDRESS: ${{ secrets.OPERATOR_MAILING_ADDRESS }}
+        env:
+          OPERATOR_MAILING_ADDRESS: ${{ secrets.OPERATOR_MAILING_ADDRESS }}
         run: node test-src/scripts/assemble-pages.cjs --prod prod-src --test test-src --ayan ayan-src --aliya aliya-src --out site --prod-sha "${{ needs.verify.outputs.prod_sha }}" --test-sha "$GITHUB_SHA" --ayan-sha "${{ needs.verify.outputs.ayan_sha }}" --aliya-sha "${{ needs.verify.outputs.aliya_sha }}"
 
       # One shared artifact for both providers. Named by run id (stable
