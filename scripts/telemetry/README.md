@@ -74,6 +74,16 @@ false`, coverage, and limitations; top-N bounded. AI receives
 approved aggregates only, never the token. No automatic deployment
 from untrusted telemetry.
 
+AI-agent access: `GET https://telemetry.mathachoo.com/summary`
+(markdown; `?format=json` for JSON) is a public, credential-free,
+rate-limited aggregate summary — last four closed weeks plus the
+current partial week, same suppression and limitations as the
+authenticated report. Any AI agent (ChatGPT, coding agents) can
+fetch it directly; no token ever enters an AI context, and no manual
+export is needed. Ask the agent to fetch that URL and the public
+source repo, then analyze trends and improvement opportunities
+within the stated limitations.
+
 Hosting visibility without new tracking: Cloudflare zone Traffic
 dashboard (requests, bandwidth, estimated visitors). IP-based visitor
 estimates include bots and shared addresses; they are not players.

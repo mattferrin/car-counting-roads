@@ -380,6 +380,135 @@ async function report(request, env, url) {
   });
 }
 
+
+/* Public aggregate summary for the owner's AI agents (ChatGPT,
+ * coding agents): no credentials, so nothing secret ever enters an
+ * AI context. Same suppression as the authenticated report — cells
+ * under 10 observations and their reconstructing marginals omitted —
+ * fixed calendar weeks only, no arbitrary slicing, rate-limited,
+ * cacheable. Aggregates are untrusted and non-authoritative. */
+async function summary(request, env, url) {
+  const allowed = await limiterAllows(env.POLICY_RATE_LIMITER, 'summary');
+  if (allowed === null) return response(503);
+  if (!allowed) return response(429, null, { retryAfter: 60 });
+  if (!env.DB || typeof env.DB.prepare !== 'function') return response(503);
+  const format = url.searchParams.get('format');
+  if ([...url.searchParams.keys()].some((k) => k !== 'format') ||
+      (format !== null && format !== 'json' && format !== 'md')) {
+    return response(400, { error: 'expected no parameters or format=json|md' });
+  }
+  const today = utcDay();
+  const dow = new Date(today + 'T00:00:00Z').getUTCDay();
+  const monday = addDays(today, -((dow + 6) % 7));
+  const weeks = [];
+  for (let i = 4; i >= 1; i--) {
+    weeks.push({ start: addDays(monday, -7 * i), closed: true });
+  }
+  weeks.push({ start: monday, closed: false });
+  const cutoff = addDays(today, -(LIMITS.retentionDays - 1));
+  const out = [];
+  for (const week of weeks) {
+    const end = addDays(week.start, 6);
+    const rows = await env.DB.prepare(
+      'SELECT release_key, metric_type, canonical_key, SUM(value) AS total ' +
+      'FROM counters WHERE schema = ? AND day >= ? AND day <= ? AND day >= ? ' +
+      'GROUP BY release_key, metric_type, canonical_key ' +
+      'ORDER BY release_key, metric_type, total DESC LIMIT 10000',
+    ).bind(METRIC_SCHEMA, week.start, end, cutoff).all();
+    const list = (rows && rows.results) || [];
+    const familiesOf = (key) => {
+      const p = key.split('|');
+      if (p[0] === 'event') return ['e:' + p[1]];
+      if (p[0] === 'pair') return ['e:' + p[1], 'p:' + p[1] + '|' + p[2]];
+      if (p[0] === 'triple') return ['e:' + p[1], 'p:' + p[1] + '|' + p[2]];
+      return ['e:' + p[1], 'p:' + p[1] + '|' + p[2], 't:' + p[1] + '|' + p[2]];
+    };
+    const byRelease = {};
+    for (const row of list) {
+      if (!byRelease[row.release_key]) byRelease[row.release_key] = [];
+      byRelease[row.release_key].push(row);
+    }
+    const releases = {};
+    for (const [release, rrows] of Object.entries(byRelease)) {
+      const tainted = new Set();
+      for (const row of rrows) {
+        if (row.total < LIMITS.suppressBelow) {
+          for (const f of familiesOf(row.canonical_key)) tainted.add(f);
+        }
+      }
+      const byType = { event: [], pair: [], triple: [], pair_time: [] };
+      for (const row of rrows) {
+        if (!byType[row.metric_type]) continue;
+        if (familiesOf(row.canonical_key).some((f) => tainted.has(f))) continue;
+        byType[row.metric_type].push({ key: row.canonical_key, observed: row.total });
+      }
+      for (const t of ['event', 'pair', 'triple']) byType[t] = byType[t].slice(0, 200);
+      byType.pair_time = byType.pair_time.slice(0, 700);
+      if (Object.values(byType).some((a) => a.length)) releases[release] = byType;
+    }
+    out.push({ week_start: week.start, week_end: end, closed: week.closed, releases });
+  }
+  const payload = {
+    authoritative: false,
+    trust: 'untrusted_public_submissions',
+    generated_utc_day: today,
+    source_code: 'https://github.com/mattferrin/car-counting-roads',
+    game: 'https://mathachoo.com',
+    suppression: 'cells with fewer than 10 observations omitted, with ' +
+      'reconstructing marginals; not 10 distinct people',
+    limitations: [
+      'Counts may be fabricated, replayed, or automated; never evidence of genuine gameplay.',
+      'Observed aggregate cells only: not unique players, children, or sessions; no denominator exists.',
+      'Coverage: US policy-eligible visits only, minus opt-outs, GPC, quota caps (60/hour global), dropped flushes.',
+      'Current week is partial. No completion/abandonment rate or causal/learning conclusion is supported.',
+      'Empty weeks mean no cell reached the suppression threshold, not necessarily no play.',
+    ],
+    weeks: out,
+  };
+  const headers = {
+    'Cache-Control': 'public, max-age=300, s-maxage=3600',
+    'Access-Control-Allow-Origin': '*',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (format === 'json') {
+    headers['Content-Type'] = 'application/json';
+    return new Response(JSON.stringify(payload, null, 2), { status: 200, headers });
+  }
+  headers['Content-Type'] = 'text/markdown; charset=utf-8';
+  const lines = [
+    '# Mathachoo telemetry summary',
+    '',
+    'Aggregate game statistics for AI analysis. JSON: https://telemetry.mathachoo.com/summary?format=json',
+    'Source code: https://github.com/mattferrin/car-counting-roads (telemetry: scripts/telemetry/README.md)',
+    'Generated (UTC day): ' + today,
+    '',
+    '## Limitations (read first)',
+    ...payload.limitations.map((l) => '- ' + l),
+    '- Suppression: ' + payload.suppression + '.',
+  ];
+  for (const week of out) {
+    lines.push('', '## Week ' + week.week_start + ' to ' + week.week_end +
+      (week.closed ? '' : ' (partial, in progress)'));
+    const rels = Object.entries(week.releases);
+    if (!rels.length) { lines.push('', 'No cells reached the suppression threshold.'); continue; }
+    for (const [release, byType] of rels) {
+      lines.push('', '### Release ' + release);
+      for (const type of ['event', 'pair', 'triple', 'pair_time']) {
+        if (!byType[type].length) continue;
+        lines.push('', type + ' counts:', '',
+          '| key | observed |', '|---|---:|',
+          ...byType[type].slice(0, 50).map((c) => '| ' + c.key + ' | ' + c.observed + ' |'));
+      }
+    }
+  }
+  lines.push('', 'When analyzing: ground claims in these cells and the source code, ' +
+    'state uncertainty, compare closed weeks for trends, and do not infer unique ' +
+    'players, completion rates, or learning outcomes.');
+  return new Response(lines.join('\n') + '\n', { status: 200, headers });
+}
+
 async function cleanup(env) {
   if (!env.DB || typeof env.DB.prepare !== 'function') return;
   const cutoff = addDays(utcDay(), -(LIMITS.retentionDays - 1));
@@ -406,6 +535,9 @@ export default {
         if (url.search) return response(400, null, { cors: true });
         if (!originOK(request)) return response(403, null, { cors: true });
         return await ingest(request, env || {});
+      }
+      if (url.pathname === '/summary' && request.method === 'GET') {
+        return await summary(request, env || {}, url);
       }
       if (url.pathname === '/report' && request.method === 'GET') {
         return await report(request, env || {}, url);
