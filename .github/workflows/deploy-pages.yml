@@ -29,9 +29,39 @@ name: Deploy Pages (production, test, Ayan, Aliya)
 # snapshot's own tests. The mermaid difference between slices is a
 # runtime branch on the serving path, not a build step.
 #
+# The same verified release is additionally published to Cloudflare
+# Workers Static Assets (Worker "mathachoo", tooling under
+# scripts/cloudflare/, which the assembler excludes from every slice).
+# Structure: verify (cancellable) -> prepare (cancellable; assembles
+# and byte-verifies the four slices once, uploads one shared generic
+# artifact) -> two independent publication jobs, deploy-pages and
+# deploy-cloudflare. Neither provider depends on the other's success;
+# each downloads the exact shared artifact, holds its own stable
+# concurrency group (pages / cloudflare, cancel-in-progress: false),
+# re-checks freshness after acquiring that lock immediately before
+# publishing, and verifies its live URL against the shared artifact
+# before releasing the lock. Cloudflare stages a private copy of the
+# artifact plus _redirects/_headers; the shared artifact itself is
+# never modified. Cloudflare deployment is disabled by default: it
+# runs only when the repository variable CLOUDFLARE_DEPLOY_ENABLED is
+# exactly 'true', and then missing credentials fail visibly.
+#
 # Triggers: every push to main, plus manual dispatch. The Pages source
 # is GitHub Actions, so each push deploys. Every slice comes from the
 # canonical root source.
+#
+# Verification, preparation and publication are separate jobs. The
+# verify and prepare jobs are cancellable: a newer push to the same
+# ref cancels superseded verification/preparation instead of letting
+# it burn time (its publication jobs then never run, and the newer
+# run verifies, prepares and publishes). Prepare needs verify,
+# re-checks out the exact verified SHA and pointer snapshots,
+# assembles and byte-verifies once for both providers. Each
+# publication job needs verify+prepare, re-checks freshness
+# immediately before publishing, and publishes under its serialized
+# per-destination concurrency group with cancel-in-progress: false,
+# so an active publication is never cancelled and a superseded run
+# can never publish. Test dependencies are pinned and cached.
 
 on:
   push:
@@ -40,23 +70,23 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
-  deploy:
+  verify:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: verify-${{ github.ref }}
+      cancel-in-progress: true
+    outputs:
+      deploy: ${{ steps.fresh.outputs.deploy }}
+      prod_sha: ${{ steps.pointer.outputs.prod_sha }}
+      ayan_sha: ${{ steps.pointer.outputs.ayan_sha }}
+      aliya_sha: ${{ steps.pointer.outputs.aliya_sha }}
     steps:
       - name: Check out this ref (test source)
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           path: test-src
 
@@ -85,24 +115,6 @@ jobs:
           echo "Ayan SHA: $AYAN_SHA"
           echo "Aliya SHA: $ALIYA_SHA"
 
-      - name: Check out production snapshot
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.pointer.outputs.prod_sha }}
-          path: prod-src
-
-      - name: Check out Ayan snapshot
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.pointer.outputs.ayan_sha }}
-          path: ayan-src
-
-      - name: Check out Aliya snapshot
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.pointer.outputs.aliya_sha }}
-          path: aliya-src
-
       - name: Skip if a newer run supersedes this one
         id: fresh
         run: |
@@ -118,9 +130,17 @@ jobs:
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Install jsdom for the test suites
+      - name: Cache pinned test dependencies
         if: steps.fresh.outputs.deploy == 'true'
-        run: npm install --no-save --prefix /tmp/jsdom-deps jsdom@31.0.0
+        id: test-deps-cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/jsdom-deps
+          key: ${{ runner.os }}-test-deps-jsdom-31.0.0-fake-timers-15.2.1
+
+      - name: Install jsdom and fake-timers for the test suites
+        if: steps.fresh.outputs.deploy == 'true' && steps.test-deps-cache.outputs.cache-hit != 'true'
+        run: npm install --no-save --prefix /tmp/jsdom-deps jsdom@31.0.0 @sinonjs/fake-timers@15.2.1
 
       - name: Run the full test suite (HEAD source)
         if: steps.fresh.outputs.deploy == 'true'
@@ -129,22 +149,101 @@ jobs:
         run: |
           if [ -d test-src/test ]; then TEST_DIR=test-src/test; else TEST_DIR=test-src; fi
           echo "Test slice source: $TEST_DIR"
-          (cd "$TEST_DIR" && node test.cjs && node test-themes.cjs && for f in *.test.cjs; do node "$f" || exit 1; done)
+          if [ "$TEST_DIR" = test-src ]; then
+            (cd "$TEST_DIR" && node scripts/run-tests.cjs)
+          else
+            (cd "$TEST_DIR" && node ../scripts/run-tests.cjs --root .)
+          fi
+
+  prepare:
+    needs: verify
+    if: needs.verify.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: prepare-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Check out the verified commit (test source)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          path: test-src
+
+      - name: Check out production snapshot
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.prod_sha }}
+          path: prod-src
+
+      - name: Check out Ayan snapshot
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.ayan_sha }}
+          path: ayan-src
+
+      - name: Check out Aliya snapshot
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.aliya_sha }}
+          path: aliya-src
 
       - name: Assemble the four slices and verify bytes
-        if: steps.fresh.outputs.deploy == 'true'
-        run: node test-src/scripts/assemble-pages.cjs --prod prod-src --test test-src --ayan ayan-src --aliya aliya-src --out site --prod-sha "${{ steps.pointer.outputs.prod_sha }}" --test-sha "$GITHUB_SHA" --ayan-sha "${{ steps.pointer.outputs.ayan_sha }}" --aliya-sha "${{ steps.pointer.outputs.aliya_sha }}"
+        run: node test-src/scripts/assemble-pages.cjs --prod prod-src --test test-src --ayan ayan-src --aliya aliya-src --out site --prod-sha "${{ needs.verify.outputs.prod_sha }}" --test-sha "$GITHUB_SHA" --ayan-sha "${{ needs.verify.outputs.ayan_sha }}" --aliya-sha "${{ needs.verify.outputs.aliya_sha }}"
+
+      # One shared artifact for both providers. Named by run id (stable
+      # across attempts) with overwrite, NOT by attempt: re-running only
+      # a failed publish job increments run_attempt, and it must still
+      # find the artifact prepare uploaded in the earlier attempt.
+      # include-hidden-files: upload-artifact v4 excludes dotfiles by
+      # default, and the artifact must be byte-complete.
+      - name: Upload shared site artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-${{ github.run_id }}
+          path: site
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  deploy-pages:
+    needs: [verify, prepare]
+    if: needs.verify.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out the verified commit (test source)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          path: test-src
+
+      - name: Download shared site artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: site-${{ github.run_id }}
+          path: site
 
       - name: Re-check freshness immediately before upload
         id: fresh-late
-        if: steps.fresh.outputs.deploy == 'true'
         run: |
           git -C test-src fetch --quiet origin main
           CURRENT_HEAD="$(git -C test-src rev-parse origin/main)"
           CURRENT_PROD="$(git -C test-src show "origin/main:PRODUCTION_SHA" | tr -d '[:space:]')"
           CURRENT_AYAN="$(git -C test-src show "origin/main:AYAN_SHA" | tr -d '[:space:]')"
           CURRENT_ALIYA="$(git -C test-src show "origin/main:ALIYA_SHA" | tr -d '[:space:]')"
-          if [ "$CURRENT_HEAD" != "$GITHUB_SHA" ] || [ "$CURRENT_PROD" != "${{ steps.pointer.outputs.prod_sha }}" ] || [ "$CURRENT_AYAN" != "${{ steps.pointer.outputs.ayan_sha }}" ] || [ "$CURRENT_ALIYA" != "${{ steps.pointer.outputs.aliya_sha }}" ]; then
+          if [ "$CURRENT_HEAD" != "$GITHUB_SHA" ] || [ "$CURRENT_PROD" != "${{ needs.verify.outputs.prod_sha }}" ] || [ "$CURRENT_AYAN" != "${{ needs.verify.outputs.ayan_sha }}" ] || [ "$CURRENT_ALIYA" != "${{ needs.verify.outputs.aliya_sha }}" ]; then
             echo "A newer push landed mid-run; skipping upload+deploy (a newer run will deploy)."
             echo "deploy=false" >> "$GITHUB_OUTPUT"
           else
@@ -152,7 +251,7 @@ jobs:
           fi
 
       - name: Upload Pages artifact
-        if: steps.fresh.outputs.deploy == 'true' && steps.fresh-late.outputs.deploy == 'true'
+        if: steps.fresh-late.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
@@ -160,7 +259,101 @@ jobs:
 
       - name: Deploy to GitHub Pages
         id: deployment
-        if: steps.fresh.outputs.deploy == 'true' && steps.fresh-late.outputs.deploy == 'true'
+        if: steps.fresh-late.outputs.deploy == 'true'
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Verify GitHub Pages deployment
+        if: steps.fresh-late.outputs.deploy == 'true'
+        env:
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+        run: node test-src/scripts/cloudflare/verify-deployment.cjs "$PAGES_URL" "$GITHUB_WORKSPACE/site"
+
+  deploy-cloudflare:
+    needs: [verify, prepare]
+    if: needs.verify.outputs.deploy == 'true' && vars.CLOUDFLARE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: cloudflare
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the verified commit (test source)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          path: test-src
+
+      # Enabled but unconfigured must fail visibly, never skip silently.
+      # Only the names of missing settings are printed, never values.
+      - name: Require Cloudflare configuration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_SITE_URL: ${{ vars.CLOUDFLARE_SITE_URL }}
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN(secret)"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID(variable)"
+          [ -n "$CLOUDFLARE_SITE_URL" ] || missing="$missing CLOUDFLARE_SITE_URL(variable)"
+          if [ -n "$missing" ]; then
+            echo "CLOUDFLARE_DEPLOY_ENABLED=true but missing:$missing" >&2
+            echo "Configure them, or set CLOUDFLARE_DEPLOY_ENABLED to something other than 'true' to disable Cloudflare deployment." >&2
+            exit 1
+          fi
+
+      - name: Download shared site artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: site-${{ github.run_id }}
+          path: site
+
+      # Wrangler 4.176.0 requires Node >= 22.19.0; pin Node rather than
+      # rely on the runner image default.
+      - name: Set up Node for Wrangler
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: test-src/scripts/cloudflare/package-lock.json
+
+      - name: Install pinned Wrangler
+        working-directory: test-src/scripts/cloudflare
+        run: npm ci --ignore-scripts
+
+      - name: Stage Cloudflare copy of the verified artifact
+        run: node test-src/scripts/cloudflare/stage.cjs --site site --out cloudflare-staging
+
+      - name: Re-check freshness immediately before Cloudflare deploy
+        id: fresh-late
+        run: |
+          git -C test-src fetch --quiet origin main
+          CURRENT_HEAD="$(git -C test-src rev-parse origin/main)"
+          CURRENT_PROD="$(git -C test-src show "origin/main:PRODUCTION_SHA" | tr -d '[:space:]')"
+          CURRENT_AYAN="$(git -C test-src show "origin/main:AYAN_SHA" | tr -d '[:space:]')"
+          CURRENT_ALIYA="$(git -C test-src show "origin/main:ALIYA_SHA" | tr -d '[:space:]')"
+          if [ "$CURRENT_HEAD" != "$GITHUB_SHA" ] || [ "$CURRENT_PROD" != "${{ needs.verify.outputs.prod_sha }}" ] || [ "$CURRENT_AYAN" != "${{ needs.verify.outputs.ayan_sha }}" ] || [ "$CURRENT_ALIYA" != "${{ needs.verify.outputs.aliya_sha }}" ]; then
+            echo "A newer push landed mid-run; skipping Cloudflare deploy (a newer run will deploy)."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Credentials are scoped to this step only. The config path is
+      # absolute; assets.directory inside it resolves relative to the
+      # config file, i.e. cloudflare-staging/site.
+      - name: Deploy to Cloudflare Workers Static Assets
+        if: steps.fresh-late.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: test-src/scripts/cloudflare/node_modules/.bin/wrangler deploy --config "$GITHUB_WORKSPACE/cloudflare-staging/wrangler.jsonc"
+
+      - name: Verify Cloudflare deployment
+        if: steps.fresh-late.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_SITE_URL: ${{ vars.CLOUDFLARE_SITE_URL }}
+        run: node test-src/scripts/cloudflare/verify-deployment.cjs "$CLOUDFLARE_SITE_URL" "$GITHUB_WORKSPACE/site" --cloudflare
