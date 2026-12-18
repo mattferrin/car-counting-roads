@@ -22,8 +22,10 @@
  * single canonical source). The production tree is always the --prod
  * checkout's root, ignoring any `test/` it contains.
  *
- * Excluded from every slice: .git, .github, PRODUCTION_SHA, AYAN_SHA, ALIYA_SHA,
- * scripts/ (deployment tooling, not part of the app).
+ * Excluded from every slice: .git, .github, .gitignore, PRODUCTION_SHA,
+ * AYAN_SHA, ALIYA_SHA, scripts/ (deployment tooling, not part of the app),
+ * and credential/database/export/report files wherever they appear
+ * (.env*, .dev.vars*, *.sqlite*, *.db, *.export.sql, telemetry reports).
  *
  * Deterministic content-based asset versioning (assemble time only — the
  * source files on disk are never modified):
@@ -238,7 +240,10 @@ function splitComments(text) {
 // Deterministic transform of one HTML source file. Returns { text,
 // rewritten } where rewritten counts the asset URLs rewritten. Throws on a
 // dangling asset reference or a page with neither <head> nor <html>.
-function transformHtml(sourceText, htmlRel, sliceDir, sliceSha) {
+function transformHtml(sourceText, htmlRel, sliceDir, sliceSha, analyticsRelease = 'unattributed') {
+  if (!(analyticsRelease === 'unattributed' || /^[0-9a-f]{40}$/.test(analyticsRelease))) {
+    throw new Error(`analytics release is not a SHA or unattributed: ${analyticsRelease}`);
+  }
   if (!/^[0-9a-f]{40}$/.test(sliceSha)) throw new Error(`release SHA is not 40 hex: ${sliceSha}`);
   const refDir = path.posix.dirname(htmlRel);
   const resolve = makeResolver(sliceDir, refDir);
@@ -256,7 +261,7 @@ function transformHtml(sourceText, htmlRel, sliceDir, sliceSha) {
   // Page identity: one meta line immediately after the opening <head...>,
   // or after <html...> for a page with no <head> (visual-review.html).
   // Exactly one new line: no blank line when a newline already follows.
-  const meta = `<meta name="release-sha" content="${sliceSha}">`;
+  const meta = `<meta name="release-sha" content="${sliceSha}">\n<meta name="analytics-release" content="${analyticsRelease}">`;
   const headMatch = /<head(\s[^>]*)?>/i.exec(rewrittenText);
   const anchor = headMatch || /<html(\s[^>]*)?>/i.exec(rewrittenText);
   if (!anchor) throw new Error(`${htmlRel}: no <head> or <html> tag to carry the release-sha meta`);
@@ -323,12 +328,13 @@ function assertHtmlScope(sourceText, artifactText, label) {
   // Re-derive that exact inserted string from the source and remove its
   // one occurrence from the artifact; what remains must be the source
   // with only v/h query params changed.
-  const metaMatch = /<meta name="release-sha" content="([0-9a-f]{40})">/.exec(artifactText);
+  const metaMatch = /<meta name="release-sha" content="([0-9a-f]{40})">\n<meta name="analytics-release" content="([0-9a-f]{40}|unattributed)">/.exec(artifactText);
   if (!metaMatch) throw new Error(`${label}: deployed HTML has no release-sha meta`);
   const anchor = /<head(\s[^>]*)?>/i.exec(sourceText) || /<html(\s[^>]*)?>/i.exec(sourceText);
   if (!anchor) throw new Error(`${label}: source has no <head> or <html> tag`);
   const at = anchor.index + anchor[0].length;
   const inserted = '\n<meta name="release-sha" content="' + metaMatch[1] + '">'
+    + '\n<meta name="analytics-release" content="' + metaMatch[2] + '">'
     + (sourceText[at] === '\n' ? '' : '\n');
   const stripped = artifactText.replace(inserted, '');
   if (stripped === artifactText) {
@@ -410,7 +416,27 @@ function checkManifestAssetRefs(artifactText, manifestRel, artifactDir, label) {
   return refs;
 }
 
-const EXCLUDE_TOP = new Set(['.git', '.github', 'PRODUCTION_SHA', 'AYAN_SHA', 'ALIYA_SHA', 'scripts']);
+const EXCLUDE_TOP = new Set(['.git', '.github', '.gitignore', 'PRODUCTION_SHA', 'AYAN_SHA', 'ALIYA_SHA', 'scripts']);
+
+// Credential files, local databases, database exports, and private
+// telemetry reports must never reach a published slice, even if one is
+// accidentally created in the source tree. Matches any path segment.
+function isSensitiveFile(rel) {
+  return rel.split('/').some((segment) => {
+    const name = segment.toLowerCase();
+    return name === '.env' || name.startsWith('.env.') ||
+      name === '.dev.vars' || name.startsWith('.dev.vars.') ||
+      name === '.npmrc' || name === '.netrc' ||
+      name === '.wrangler' || name === 'node_modules' ||
+      name === '.aws' || name === '.ssh' ||
+      name === 'credentials' || name === 'credentials.json' ||
+      name.startsWith('id_rsa') || name.startsWith('id_ed25519') ||
+      /\.(pem|key|p12|pfx)$/.test(name) ||
+      /\.(sqlite3?|db)(-.+)?$/.test(name) ||
+      /\.sql$/.test(name) ||
+      /(report|export|telemetry).*\.json$/.test(name);
+  });
+}
 
 // Relative paths (forward slashes) of every regular file under dir, sorted.
 // With pruneExcludedTop (source walks), excluded top-level entries are not
@@ -436,16 +462,17 @@ function listFiles(dir, base = dir, pruneExcludedTop = false) {
 // the old staging folder, and it must never reach the production slice.
 // HTML and manifest files are transformed deterministically (content-hash
 // URLs + release-sha meta); every other file is copied byte-for-byte.
-function copyTree(src, dest, isProd, sliceSha) {
+function copyTree(src, dest, isProd, sliceSha, analyticsRelease = 'unattributed') {
   for (const rel of listFiles(src, src, true)) {
     const top = rel.split('/')[0];
     if (EXCLUDE_TOP.has(top)) continue;
+    if (isSensitiveFile(rel)) continue;
     if (isProd && top === 'test') continue;
     const from = path.join(src, rel);
     const to = path.join(dest, rel);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     if (rel.endsWith('.html')) {
-      fs.writeFileSync(to, transformHtml(fs.readFileSync(from, 'utf8'), rel, src, sliceSha).text);
+      fs.writeFileSync(to, transformHtml(fs.readFileSync(from, 'utf8'), rel, src, sliceSha, analyticsRelease).text);
     } else if (rel.endsWith('.webmanifest')) {
       fs.writeFileSync(to, transformManifest(fs.readFileSync(from, 'utf8'), rel, src).text);
     } else {
@@ -458,6 +485,7 @@ function expectedSourceFiles(sourceDir, isProd) {
   return listFiles(sourceDir, sourceDir, true).filter((rel) => {
     const top = rel.split('/')[0];
     if (EXCLUDE_TOP.has(top)) return false;
+    if (isSensitiveFile(rel)) return false;
     if (isProd && top === 'test') return false;
     return true;
   });
@@ -474,7 +502,7 @@ function writeRelease(file, environment, sha, testSha) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
 }
 
-function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha) {
+function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsRelease = 'unattributed') {
   // The production artifact directory also holds the test/, ayan/ and
   // aliya/ subdirectories; they belong to their own slices, not this one.
   const artifactFiles = listFiles(artifactDir)
@@ -496,7 +524,7 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha) {
       // file's actual bytes.
       const sourceText = fs.readFileSync(sourceFile, 'utf8');
       const artifactText = fs.readFileSync(artifactFile, 'utf8');
-      const expected = transformHtml(sourceText, rel, sourceDir, sliceSha).text;
+      const expected = transformHtml(sourceText, rel, sourceDir, sliceSha, analyticsRelease).text;
       if (artifactText !== expected) {
         throw new Error(`${label}: HTML is not the deterministic transform of its source: ${rel}`);
       }
@@ -531,7 +559,12 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha) {
   // root files: a file smuggled in from the production checkout's own
   // test/ folder would have no source at the production root and fail
   // the check.)
-  for (const bad of ['.github', 'PRODUCTION_SHA', 'AYAN_SHA', 'ALIYA_SHA', 'scripts']) {
+  for (const rel of artifactFiles) {
+    if (isSensitiveFile(rel)) {
+      throw new Error(`${label}: artifact must not contain sensitive file ${rel}`);
+    }
+  }
+  for (const bad of ['.github', '.gitignore', 'PRODUCTION_SHA', 'AYAN_SHA', 'ALIYA_SHA', 'scripts']) {
     if (fs.existsSync(path.join(artifactDir, bad))) {
       throw new Error(`${label}: artifact must not contain ${bad}`);
     }
@@ -544,12 +577,24 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha) {
 // Verify an already-assembled artifact directory against its four
 // sources. Exported for tests: assemble once, tamper, re-verify, expect a
 // loud failure.
+function analyticsReleaseFor(sliceSha, shas) {
+  /* A SHA unique to a personalized slice would label that family's
+   * activity in aggregate statistics, so only releases shared with
+   * public production or public test keep their SHA; anything else
+   * joins the common unattributed cohort. */
+  return (sliceSha === shas.prod || sliceSha === shas.test) ? sliceSha : 'unattributed';
+}
+
 function verifyArtifact(outDir, sources, shas) {
   return {
-    production: verifySlice(outDir, sources.prod, 'production', true, shas.prod),
-    test: verifySlice(path.join(outDir, 'test'), sources.test, 'test', false, shas.test),
-    ayan: verifySlice(path.join(outDir, 'ayan'), sources.ayan, 'ayan', false, shas.ayan),
-    aliya: verifySlice(path.join(outDir, 'aliya'), sources.aliya, 'aliya', false, shas.aliya),
+    production: verifySlice(outDir, sources.prod, 'production', true, shas.prod,
+      analyticsReleaseFor(shas.prod, shas)),
+    test: verifySlice(path.join(outDir, 'test'), sources.test, 'test', false, shas.test,
+      analyticsReleaseFor(shas.test, shas)),
+    ayan: verifySlice(path.join(outDir, 'ayan'), sources.ayan, 'ayan', false, shas.ayan,
+      analyticsReleaseFor(shas.ayan, shas)),
+    aliya: verifySlice(path.join(outDir, 'aliya'), sources.aliya, 'aliya', false, shas.aliya,
+      analyticsReleaseFor(shas.aliya, shas)),
   };
 }
 
@@ -583,10 +628,11 @@ function main() {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
 
-  copyTree(prodDir, outDir, true, prodSha);
-  copyTree(testDir, path.join(outDir, 'test'), false, testSha);
-  copyTree(ayanDir, path.join(outDir, 'ayan'), false, ayanSha);
-  copyTree(aliyaDir, path.join(outDir, 'aliya'), false, aliyaSha);
+  const shas = { prod: prodSha, test: testSha, ayan: ayanSha, aliya: aliyaSha };
+  copyTree(prodDir, outDir, true, prodSha, analyticsReleaseFor(prodSha, shas));
+  copyTree(testDir, path.join(outDir, 'test'), false, testSha, analyticsReleaseFor(testSha, shas));
+  copyTree(ayanDir, path.join(outDir, 'ayan'), false, ayanSha, analyticsReleaseFor(ayanSha, shas));
+  copyTree(aliyaDir, path.join(outDir, 'aliya'), false, aliyaSha, analyticsReleaseFor(aliyaSha, shas));
 
   writeRelease(path.join(outDir, 'release.json'), 'production', prodSha, testSha);
   writeRelease(path.join(outDir, 'test', 'release.json'), 'test', testSha, testSha);
@@ -617,4 +663,6 @@ module.exports = {
   verifySlice,
   copyTree,
   listFiles,
+  isSensitiveFile,
+  analyticsReleaseFor,
 };

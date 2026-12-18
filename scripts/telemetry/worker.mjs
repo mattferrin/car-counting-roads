@@ -1,0 +1,421 @@
+/* Mathachoo aggregate statistics Worker (separate from the static
+ * game Worker). Protocol v2: validated statistical observations merge
+ * directly into daily aggregate counters. No raw submission, session,
+ * stream, offset, timestamp, IP, header, or identifier is stored.
+ * Protocol v1 is permanently rejected.
+ *
+ * Fail-closed everywhere: US country (Cloudflare request.cf), current
+ * policy version, emergency switch on, release allowlisted, GPC
+ * absent, and every rate-limit binding present and answering are all
+ * required for a write. Submitted counts are untrusted and may be
+ * fabricated; reports are labelled non-authoritative and are never
+ * evidence of genuine gameplay or unique players. No console logging,
+ * no raw-record endpoint, no arbitrary queries. Static gameplay lives
+ * on a different Worker and stays available if this one is attacked,
+ * quota-exhausted, or disabled.
+ */
+import names from './registry.js';
+
+/* Only events with a real committed-transition hook (plus
+ * game.opened) may be submitted; uninstrumented registry entries are
+ * not data and fabricated cells for them are rejected. */
+const EMITTED = new Set([
+  'game.opened',
+  'addition.quest.started', 'addition.quest.resumed',
+  'addition.quest.completed', 'addition.quest.replaced',
+  'addition.quest.assisted',
+  'subtraction.quest.started', 'subtraction.quest.resumed',
+  'subtraction.quest.completed', 'subtraction.quest.replaced',
+  'subtraction.quest.assisted',
+  'pattern.completed',
+]);
+const allowedEvents = new Set(names.filter((n) => EMITTED.has(n)));
+const ORIGIN = 'https://mathachoo.com';
+const RELEASE_SHA = /^[a-f0-9]{40}$/;
+const POLICY_VERSION = 1;
+const METRIC_SCHEMA = 1;
+
+const LIMITS = Object.freeze({
+  maxBodyBytes: 8192,
+  maxCellsPerRequest: 12,
+  maxCountPerCell: 100,
+  /* Global accepted requests: 60/hour and 1,440/day, at most 12
+   * counter rows each. Pessimistically 28 billed rows per request
+   * (2 per cell + quota/overhead) = ~40k writes/day, reserving over
+   * half the free 100k/day D1 allowance for cleanup and overhead. */
+  maxRequestsPerHour: 60,
+  maxRequestsPerDay: 1440,
+  retentionDays: 30,
+  minReportTokenLength: 32,
+  suppressBelow: 10,
+});
+
+function response(status, body = null, options = {}) {
+  const headers = {
+    'Cache-Control': 'no-store',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (options.cors) {
+    headers['Access-Control-Allow-Origin'] = ORIGIN;
+    headers.Vary = 'Origin';
+  }
+  if (options.retryAfter) headers['Retry-After'] = String(options.retryAfter);
+  if (body === null) return new Response(null, { status, headers });
+  headers['Content-Type'] = 'application/json';
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+async function limiterAllows(limiter, key) {
+  if (!limiter || typeof limiter.limit !== 'function') return null;
+  try {
+    const result = await limiter.limit({ key });
+    if (!result || typeof result.success !== 'boolean') return null;
+    return result.success;
+  } catch (e) {
+    return null;
+  }
+}
+
+export function allowedReleases(env) {
+  const raw = env && env.ALLOWED_RELEASES;
+  if (typeof raw !== 'string' || raw.trim() === '') return null;
+  const parts = raw.split(',').map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 0 || parts.length > 9) return null;
+  for (const part of parts) {
+    if (part !== 'unattributed' && !RELEASE_SHA.test(part)) return null;
+  }
+  return new Set(parts);
+}
+
+function statisticsOn(env) {
+  return !!env && env.STATISTICS_ENABLED === 'true' &&
+    String(env.POLICY_VERSION || '') === String(POLICY_VERSION) &&
+    allowedReleases(env) !== null &&
+    !!env.DB && typeof env.DB.prepare === 'function' &&
+    typeof env.DB.batch === 'function' &&
+    !!env.INGEST_RATE_LIMITER &&
+    typeof env.INGEST_RATE_LIMITER.limit === 'function';
+}
+
+function countryUS(request) {
+  return !!(request.cf && request.cf.country === 'US');
+}
+function gpc(request) {
+  return request.headers.get('sec-gpc') === '1';
+}
+function originOK(request) {
+  return request.headers.get('origin') === ORIGIN;
+}
+
+const DAY_MS = 86400000;
+function utcDay(date = new Date()) {
+  return date.toISOString().slice(0, 10);
+}
+function addDays(day, n) {
+  return utcDay(new Date(Date.parse(day + 'T00:00:00Z') + n * DAY_MS));
+}
+
+/* ---- payload validation ---- */
+export function validMetrics(metrics) {
+  if (!Array.isArray(metrics) || metrics.length < 1 ||
+      metrics.length > LIMITS.maxCellsPerRequest) return null;
+  const seen = new Set();
+  const cells = [];
+  for (const tuple of metrics) {
+    if (!Array.isArray(tuple)) return null;
+    const type = tuple[0];
+    const count = tuple[tuple.length - 1];
+    if (!Number.isInteger(count) || count < 1 || count > LIMITS.maxCountPerCell) return null;
+    let key = null;
+    if (type === 'event' && tuple.length === 3 && allowedEvents.has(tuple[1])) {
+      key = 'event|' + tuple[1];
+    } else if (type === 'pair' && tuple.length === 4 &&
+        allowedEvents.has(tuple[1]) && allowedEvents.has(tuple[2])) {
+      key = 'pair|' + tuple[1] + '|' + tuple[2];
+    } else if (type === 'triple' && tuple.length === 5 &&
+        allowedEvents.has(tuple[1]) && allowedEvents.has(tuple[2]) &&
+        allowedEvents.has(tuple[3])) {
+      key = 'triple|' + tuple[1] + '|' + tuple[2] + '|' + tuple[3];
+    } else if (type === 'pair_time' && tuple.length === 5 &&
+        allowedEvents.has(tuple[1]) && allowedEvents.has(tuple[2]) &&
+        Number.isInteger(tuple[3]) && tuple[3] >= 0 && tuple[3] <= 6) {
+      key = 'pair_time|' + tuple[1] + '|' + tuple[2] + '|' + tuple[3];
+    } else {
+      return null;
+    }
+    if (seen.has(key)) return null;
+    seen.add(key);
+    cells.push({ type, key, count });
+  }
+  return cells;
+}
+
+export function validPayload(payload, releases) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const keys = Object.keys(payload).sort();
+  if (keys.join(',') !== 'metrics,policy,release,v') return null;
+  if (payload.v !== 2 || payload.policy !== POLICY_VERSION) return null;
+  if (typeof payload.release !== 'string' || !releases.has(payload.release)) return null;
+  return validMetrics(payload.metrics);
+}
+
+async function readBody(request) {
+  const declared = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > LIMITS.maxBodyBytes) return 'too-large';
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > LIMITS.maxBodyBytes) {
+      try { await reader.cancel(); } catch (e) { /* ignore */ }
+      return 'too-large';
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.byteLength; }
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
+/* ---- routes ---- */
+async function policy(request, env) {
+  const allowed = await limiterAllows(env.POLICY_RATE_LIMITER, 'policy');
+  if (allowed === null) return response(503, null, { cors: true });
+  if (!allowed) return response(429, null, { cors: true, retryAfter: 60 });
+  const on = statisticsOn(env) && countryUS(request) && !gpc(request);
+  return response(200, { policy: POLICY_VERSION, statistics: on }, { cors: true });
+}
+
+async function ingest(request, env) {
+  const cors = true;
+  if (!statisticsOn(env) || !env.DB ||
+      typeof env.DB.prepare !== 'function' || typeof env.DB.batch !== 'function') {
+    return response(503, null, { cors });
+  }
+  const allowed = await limiterAllows(env.INGEST_RATE_LIMITER, 'ingest');
+  if (allowed === null) return response(503, null, { cors });
+  if (!allowed) return response(429, null, { cors, retryAfter: 60 });
+  if (!countryUS(request) || gpc(request)) return response(403, null, { cors });
+  const contentType = (request.headers.get('content-type') || '').split(';')[0].trim();
+  if (contentType !== 'text/plain') return response(415, null, { cors });
+  let text;
+  try {
+    text = await readBody(request);
+  } catch (e) {
+    return response(400, null, { cors });
+  }
+  if (text === 'too-large') return response(413, null, { cors });
+  let payload;
+  try {
+    payload = JSON.parse(text);
+  } catch (e) {
+    return response(400, null, { cors });
+  }
+  const cells = validPayload(payload, allowedReleases(env));
+  if (!cells) return response(400, null, { cors });
+
+  const now = new Date();
+  const day = utcDay(now);
+  const hour = now.getUTCHours();
+  /* One transactional batch: quota claim first (its trigger aborts
+   * the whole batch past 60/hour or 1,440/day), then every counter
+   * merge. No partial application, no read-then-write race. */
+  const statements = [
+    env.DB.prepare(
+      'INSERT INTO quota(day, hour, requests) VALUES (?, ?, 1) ' +
+      'ON CONFLICT(day, hour) DO UPDATE SET requests = requests + 1',
+    ).bind(day, hour),
+    ...cells.map((cell) => env.DB.prepare(
+      'INSERT INTO counters(day, schema, release_key, metric_type, canonical_key, value) ' +
+      'VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(day, schema, release_key, metric_type, canonical_key) ' +
+      'DO UPDATE SET value = MIN(value + excluded.value, 1000000000)',
+    ).bind(day, METRIC_SCHEMA, payload.release, cell.type, cell.key, cell.count)),
+  ];
+  try {
+    await env.DB.batch(statements);
+  } catch (e) {
+    const message = String(e && e.message || '');
+    if (message.includes('quota')) {
+      return response(429, null, { cors, retryAfter: 3600 });
+    }
+    return response(503, null, { cors });
+  }
+  return response(204, null, { cors });
+}
+
+async function tokenOK(request, env) {
+  const expected = env.REPORT_TOKEN;
+  if (typeof expected !== 'string' ||
+      expected.length < LIMITS.minReportTokenLength || expected.length > 256) {
+    return null;
+  }
+  const header = request.headers.get('authorization') || '';
+  if (header.length > 512 || !header.startsWith('Bearer ')) return false;
+  const presented = header.slice(7);
+  const digest = async (value) => new Uint8Array(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
+  const [a, b] = await Promise.all([digest(presented), digest(expected)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+function validWeek(week) {
+  if (typeof week !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(week)) return false;
+  const start = Date.parse(week + 'T00:00:00Z');
+  if (!Number.isFinite(start) || utcDay(new Date(start)) !== week) return false;
+  if (new Date(start).getUTCDay() !== 1) return false; /* Monday */
+  const today = utcDay();
+  if (addDays(week, 6) >= today) return false; /* closed weeks only */
+  if (week < addDays(today, -(LIMITS.retentionDays - 1))) return false;
+  return true;
+}
+
+async function report(request, env, url) {
+  const authAllowed = await limiterAllows(env.REPORT_AUTH_RATE_LIMITER, 'report-auth');
+  if (authAllowed === null) return response(503);
+  if (!authAllowed) return response(429, null, { retryAfter: 60 });
+  const ok = await tokenOK(request, env);
+  if (ok === null) return response(503);
+  if (!ok) return response(401);
+  const allowed = await limiterAllows(env.REPORT_RATE_LIMITER, 'report');
+  if (allowed === null) return response(503);
+  if (!allowed) return response(429, null, { retryAfter: 60 });
+  if (!env.DB || typeof env.DB.prepare !== 'function') return response(503);
+
+  const params = [...url.searchParams.keys()];
+  if (params.some((k) => k !== 'release' && k !== 'week') ||
+      url.searchParams.getAll('release').length !== 1 ||
+      url.searchParams.getAll('week').length !== 1) {
+    return response(400, { error: 'expected one release and one week (YYYY-MM-DD, Monday)' });
+  }
+  const release = url.searchParams.get('release');
+  const week = url.searchParams.get('week');
+  const releases = allowedReleases(env);
+  if (!releases || !releases.has(release) || !validWeek(week)) {
+    return response(400, { error: 'expected one allowlisted release and one closed week within retention' });
+  }
+  const cutoff = addDays(utcDay(), -(LIMITS.retentionDays - 1));
+  const rows = await env.DB.prepare(
+    'SELECT metric_type, canonical_key, SUM(value) AS total FROM counters ' +
+    'WHERE schema = ? AND release_key = ? AND day >= ? AND day <= ? AND day >= ? ' +
+    'GROUP BY metric_type, canonical_key ORDER BY metric_type, total DESC LIMIT 10000',
+  ).bind(METRIC_SCHEMA, release, week, addDays(week, 6), cutoff).all();
+  const list = (rows && rows.results) || [];
+
+  const suppress = LIMITS.suppressBelow;
+  /* Marginal-family suppression: a small cell suppresses every cell
+   * that could reconstruct it by subtraction (event marginal over
+   * pairs/triples/durations from that event; pair marginal over its
+   * triples and duration buckets), not just itself. */
+  const familiesOf = (key) => {
+    const parts = key.split('|');
+    if (parts[0] === 'event') return ['e:' + parts[1]];
+    if (parts[0] === 'pair') return ['e:' + parts[1], 'p:' + parts[1] + '|' + parts[2]];
+    if (parts[0] === 'triple') {
+      return ['e:' + parts[1], 'p:' + parts[1] + '|' + parts[2]];
+    }
+    return ['e:' + parts[1], 'p:' + parts[1] + '|' + parts[2],
+      't:' + parts[1] + '|' + parts[2]];
+  };
+  const tainted = new Set();
+  for (const row of list) {
+    if (row.total < suppress) {
+      for (const f of familiesOf(row.canonical_key)) tainted.add(f);
+    }
+  }
+  const byType = { event: [], pair: [], triple: [], pair_time: [] };
+  for (const row of list) {
+    if (!byType[row.metric_type]) continue;
+    if (familiesOf(row.canonical_key).some((f) => tainted.has(f))) continue;
+    byType[row.metric_type].push({ key: row.canonical_key, observed: row.total });
+  }
+  for (const type of ['event', 'pair', 'triple']) {
+    byType[type] = byType[type].slice(0, 200);
+  }
+  /* Truncate durations only at histogram-group boundaries. */
+  const timeOut = [];
+  let i = 0;
+  while (i < byType.pair_time.length && timeOut.length < 700) {
+    const group = byType.pair_time[i].key.split('|').slice(0, 3).join('|');
+    let j = i;
+    while (j < byType.pair_time.length &&
+        byType.pair_time[j].key.split('|').slice(0, 3).join('|') === group) j++;
+    if (timeOut.length + (j - i) > 700) break;
+    timeOut.push(...byType.pair_time.slice(i, j));
+    i = j;
+  }
+  byType.pair_time = timeOut;
+  return response(200, {
+    authoritative: false,
+    trust: 'untrusted_public_submissions',
+    policy: POLICY_VERSION,
+    metric_schema: METRIC_SCHEMA,
+    release,
+    week_start: week,
+    week_end: addDays(week, 6),
+    suppression: 'cells with fewer than 10 observations are omitted; ' +
+      'this is not 10 distinct people and not proof of anonymity',
+    limitations: [
+      'Submissions may be fabricated, replayed, or automated.',
+      'Counts are observed aggregate cells, not unique players, children, or sessions.',
+      'Coverage is US policy-eligible visits only, minus opt-outs, GPC, quota caps, and dropped flushes.',
+      'The global 60-requests/hour cap skews coverage toward the start of each UTC hour.',
+      'No completion or abandonment rate can be derived from unrelated totals.',
+      'No causal or learning-outcome conclusion is supported.',
+    ],
+    coverage: {
+      eligible_population: 'unknown; no denominator of eligible visits exists',
+      quota: '60 accepted requests/hour, 1440/day, global',
+      suppression_threshold: suppress,
+    },
+    metrics: byType,
+  });
+}
+
+async function cleanup(env) {
+  if (!env.DB || typeof env.DB.prepare !== 'function') return;
+  const cutoff = addDays(utcDay(), -(LIMITS.retentionDays - 1));
+  /* One expired day per run bounds delete cost; hourly runs clear a
+   * backlog far faster than ingestion can create expired days. */
+  await env.DB.prepare(
+    'DELETE FROM counters WHERE day = ' +
+    '(SELECT MIN(day) FROM counters WHERE day < ?)',
+  ).bind(cutoff).run();
+  await env.DB.prepare('DELETE FROM quota WHERE day < ?')
+    .bind(addDays(utcDay(), -2)).run();
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      const url = new URL(request.url);
+      if (url.pathname === '/policy' && request.method === 'GET') {
+        if (url.search) return response(400, null, { cors: true });
+        if (!originOK(request)) return response(403, null, { cors: true });
+        return await policy(request, env || {});
+      }
+      if (url.pathname === '/events' && request.method === 'POST') {
+        if (url.search) return response(400, null, { cors: true });
+        if (!originOK(request)) return response(403, null, { cors: true });
+        return await ingest(request, env || {});
+      }
+      if (url.pathname === '/report' && request.method === 'GET') {
+        return await report(request, env || {}, url);
+      }
+      return response(404);
+    } catch (e) {
+      return response(503);
+    }
+  },
+  async scheduled(event, env) {
+    try { await cleanup(env || {}); } catch (e) { /* retry next hour */ }
+  },
+};

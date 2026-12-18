@@ -435,12 +435,12 @@
         draw();
         return;
       }
-      function track() {
+      function followFrame() {
         if (!layer.isConnected) { frame = null; return; }
         layer.style.visibility = draw() ? '' : 'hidden';
-        frame = root.requestAnimationFrame(track);
+        frame = root.requestAnimationFrame(followFrame);
       }
-      track();
+      followFrame();
     }
 
     function remove() {

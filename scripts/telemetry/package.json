@@ -1,0 +1,1 @@
+{"description":"Pinned tooling for the disabled-by-default telemetry Worker. Tooling only: scripts/ is excluded from every published slice.","devDependencies":{"typescript":"5.8.3","wrangler":"4.176.0"},"engines":{"node":">=22.19.0"},"name":"mathachoo-telemetry-tooling","private":true}

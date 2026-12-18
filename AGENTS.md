@@ -140,3 +140,19 @@ both providers together; never roll Cloudflare back by changing a
 pointer.
 
 
+Telemetry (`telemetry.js`, `telemetry-registry.js`,
+`scripts/telemetry/`): aggregate statistics protocol v2 per the
+2026-12-18 final handoff — US default-on only where server policy
+allows, GB/EU/other/unknown off, GPC and Grown-ups opt-out honored,
+no session/stream identifiers or individual histories ever, daily
+counters merged directly, v1 permanently rejected. Implemented and
+tested locally; NOT deployed or collecting: server switch
+`STATISTICS_ENABLED=false`, empty release allowlist, placeholder D1
+ID, no telemetry Worker/D1/token exists. Submitted counts are
+untrusted/fabricated, never evidence of genuine gameplay. Every rate
+limiter fails closed; credentials, raw data, reports, exports, and
+real-data fixtures never enter repo, slices, CI logs, or artifacts.
+Activation needs owner push/deploy/production approval plus real
+operator contact details in `privacy.html` (placeholder blocks
+collection); see `scripts/telemetry/README.md`. No paid services, no
+player authentication, no promoting pinned environments for tests.

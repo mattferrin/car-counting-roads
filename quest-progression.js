@@ -4,6 +4,32 @@
 
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
 
+  /* Telemetry dispatch: literal, allowlisted event names only, no
+   * payload, and never allowed to affect gameplay. Called only after
+   * a transaction has committed (see the wrappers in create()), so a
+   * failed or rejected transition emits nothing. Collection itself is
+   * disabled in telemetry.js; this is a no-op while it stays off, and
+   * a missing track global (older slices, tests) is equally fine. */
+  function emitTelemetry(operation, phase) {
+    try {
+      if (typeof globalThis.track !== 'function') return;
+      if (phase === 'pattern') { globalThis.track('pattern.completed'); return; }
+      if (operation === 'addition') {
+        if (phase === 'started') globalThis.track('addition.quest.started');
+        else if (phase === 'resumed') globalThis.track('addition.quest.resumed');
+        else if (phase === 'completed') globalThis.track('addition.quest.completed');
+        else if (phase === 'replaced') globalThis.track('addition.quest.replaced');
+        else if (phase === 'assisted') globalThis.track('addition.quest.assisted');
+      } else if (operation === 'cancellation') {
+        if (phase === 'started') globalThis.track('subtraction.quest.started');
+        else if (phase === 'resumed') globalThis.track('subtraction.quest.resumed');
+        else if (phase === 'completed') globalThis.track('subtraction.quest.completed');
+        else if (phase === 'replaced') globalThis.track('subtraction.quest.replaced');
+        else if (phase === 'assisted') globalThis.track('subtraction.quest.assisted');
+      }
+    } catch (e) { /* telemetry must never break gameplay */ }
+  }
+
   function newJourney(obligation = null) {
     return { sessionId: (root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID()
       : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)), nextId: 1,
@@ -560,12 +586,56 @@
       });
     }
 
+    /* Telemetry wrappers: emit only after the underlying transaction
+     * commits. Resume is not a new start and emits at most once per
+     * exercise per document; a rejected/duplicate transition returns
+     * null from the transaction and emits nothing; pattern completion
+     * emits only when a bonus was newly committed. */
+    let emittedResumeId = null;
+    function startWithTelemetry(request) {
+      const before = state.journey && state.journey.active
+        ? copy(state.journey.active) : null;
+      const result = start(request);
+      if (result) {
+        if (before && before.id === result.id) {
+          if (emittedResumeId !== result.id) {
+            emittedResumeId = result.id;
+            emitTelemetry(result.operation, 'resumed');
+          }
+        } else {
+          if (before) emitTelemetry(before.operation, 'replaced');
+          emitTelemetry(result.operation, 'started');
+        }
+      }
+      return result;
+    }
+    function assistWithTelemetry(id) {
+      const result = assist(id);
+      if (result) emitTelemetry(result.operation, 'assisted');
+      return result;
+    }
+    function completeWithTelemetry(id, outcome) {
+      const result = complete(id, outcome);
+      if (result) {
+        emitTelemetry(result.operation, 'completed');
+        if (result.completion) emitTelemetry(result.operation, 'pattern');
+      }
+      return result;
+    }
+    function repairWithTelemetry(eventId, operation, allowInvitationCompletion) {
+      const result = repair(eventId, operation, allowInvitationCompletion);
+      if (result && result.completion) emitTelemetry(operation, 'pattern');
+      return result;
+    }
+
     normalizeScheduler(state);
     if (patternOptions().alphabet) ledger.reconcile(state.pattern, patternOptions());
     preparePower(state, state.journey, state.lastCompleted || { a: 0, b: 0 });
     commit(state);
     return Object.freeze({ snapshot: () => copy(state), journey: () => copy(state.journey), required: () => copy(required() || null),
-      start, reserve, changeMode, assist, complete, repair, settle, offerPattern,
+      start: startWithTelemetry, reserve, changeMode,
+      assist: assistWithTelemetry, complete: completeWithTelemetry,
+      repair: repairWithTelemetry, settle, offerPattern,
       retargetNextOperation, retargetReservationOperation, ensureNextOperation, nextOrdinaryOperation });
   }
 

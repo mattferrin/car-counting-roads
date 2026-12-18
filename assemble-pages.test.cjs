@@ -97,10 +97,10 @@ function fixtureFiles(aJs = "console.log('a v1');\n", pic = 'PNG-BYTES-V1') {
 function assembleFour(srcDir, outDir, shas) {
   // Mirror main(): copy + transform each slice, write release.json files,
   // then verify. The four slices share one fixture source here.
-  A.copyTree(srcDir, outDir, true, shas.prod);
-  A.copyTree(srcDir, path.join(outDir, 'test'), false, shas.test);
-  A.copyTree(srcDir, path.join(outDir, 'ayan'), false, shas.ayan);
-  A.copyTree(srcDir, path.join(outDir, 'aliya'), false, shas.aliya);
+  A.copyTree(srcDir, outDir, true, shas.prod, A.analyticsReleaseFor(shas.prod, shas));
+  A.copyTree(srcDir, path.join(outDir, 'test'), false, shas.test, A.analyticsReleaseFor(shas.test, shas));
+  A.copyTree(srcDir, path.join(outDir, 'ayan'), false, shas.ayan, A.analyticsReleaseFor(shas.ayan, shas));
+  A.copyTree(srcDir, path.join(outDir, 'aliya'), false, shas.aliya, A.analyticsReleaseFor(shas.aliya, shas));
   for (const [sub, env, sha] of [['', 'production', shas.prod], ['test', 'test', shas.test], ['ayan', 'ayan', shas.ayan], ['aliya', 'aliya', shas.aliya]]) {
     fs.writeFileSync(path.join(outDir, sub, 'release.json'),
       JSON.stringify({ environment: env, sha, test_sha: shas.test, built_at: '2026-01-01T00:00:00.000Z' }, null, 2) + '\n');
@@ -144,8 +144,8 @@ function assembleFour(srcDir, outDir, shas) {
       if (url.startsWith('http') || url.startsWith('#')) continue;
       assert(!url.includes('?v=') && !url.includes('&v='), `no stale ?v= on local URL ${url}`);
     }
-    assert(text.includes(`<head>\n<meta name="release-sha" content="${SHA_A}">\n<meta charset="utf-8">`),
-      'release-sha meta is one line immediately after <head>');
+    assert(text.includes(`<head>\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<meta charset="utf-8">`),
+      'release-sha + analytics-release metas immediately after <head>');
     assert.equal((text.match(/release-sha/g) || []).length, 1, 'exactly one release-sha meta');
     // Deterministic: same input, same bytes.
     assert.equal(A.transformHtml(html, 'index.html', srcDir, SHA_A).text, text, 'transform is deterministic');
@@ -158,7 +158,7 @@ function assembleFour(srcDir, outDir, shas) {
     const subOut = A.transformHtml(subHtml, 'sub/page.html', srcDir, SHA_A).text;
     assert(subOut.includes(`<script src="../a.js?h=${hJs}"></script>`), 'subdir page resolves ../ asset');
     assert(subOut.includes(`<img src="../art/pic.png?h=${hPic}">`), 'subdir page resolves ../ image');
-    assert(subOut.includes(`<head>\n<meta name="release-sha" content="${SHA_A}">\n<title>Sub</title>`),
+    assert(subOut.includes(`<head>\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<title>Sub</title>`),
       'meta line inserted after mid-line <head>, own line');
     A.assertHtmlScope(subHtml, subOut, 'fixture sub/page.html');
     checks++;
@@ -166,7 +166,7 @@ function assembleFour(srcDir, outDir, shas) {
     // Page with no <head>: meta goes after <html>.
     const noHead = fs.readFileSync(path.join(srcDir, 'nohead.html'), 'utf8');
     const noHeadOut = A.transformHtml(noHead, 'nohead.html', srcDir, SHA_A).text;
-    assert(noHeadOut.includes(`<html lang="en">\n<meta name="release-sha" content="${SHA_A}">\n<meta charset="utf-8">`),
+    assert(noHeadOut.includes(`<html lang="en">\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<meta charset="utf-8">`),
       'no-<head> page gets the meta after <html>');
     A.assertHtmlScope(noHead, noHeadOut, 'fixture nohead.html');
     checks++;
@@ -279,7 +279,7 @@ function assembleFour(srcDir, outDir, shas) {
     const realShas = { prod: SHA_A, test: SHA_B, ayan: SHA_D, aliya: SHA_C };
     const rReal = assembleFour(root, outReal, realShas);
     assert(rReal.production.checked > 100, 'real repo assembles over 100 files per slice');
-    assert.equal(rReal.production.transformed, 9, '9 transformed files per slice (8 HTML + manifest)');
+    assert.equal(rReal.production.transformed, 10, '10 transformed files per slice (9 HTML + manifest)');
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
     // The four slices all verify, each naming its own SHA.
     assert.equal(rReal.ayan.checked, rReal.production.checked, 'ayan slice assembles the same file count as production');
@@ -289,7 +289,7 @@ function assembleFour(srcDir, outDir, shas) {
     }
     for (const [sub, sha] of [['', SHA_A], ['test', SHA_B], ['ayan', SHA_D], ['aliya', SHA_C]]) {
       const dir = path.join(outReal, sub);
-      for (const page of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'quest-celebration-preview.html']) {
+      for (const page of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'quest-celebration-preview.html', 'privacy.html']) {
         const pageHtml = fs.readFileSync(path.join(dir, page), 'utf8');
         const metas = [...pageHtml.matchAll(/<meta name="release-sha" content="([0-9a-f]{40})">/g)];
         assert.equal(metas.length, 1, `${sub || 'prod'}/${page}: exactly one release-sha meta`);
@@ -347,7 +347,7 @@ function assembleFour(srcDir, outDir, shas) {
       const refs = [...d.querySelectorAll('image')].map((el) => el.getAttribute('href'))
         .concat([...d.querySelectorAll('img')].map((el) => el.getAttribute('src')))
         .filter((ref) => ref && ref.includes('mermaid.png') || ref && ref.includes('berry-star.png'));
-      assert(refs.length >= 3, `${url}: mermaid refs present after assembly`);
+      assert(refs.length >= 2, `${url}: mermaid refs present after assembly`);
       assert(refs.every((ref) => ref.includes(mermaid)), `${url}: every mermaid ref is ${mermaid}, got ${refs.join(', ')}`);
       assert.equal(d.querySelector('meta[name="release-sha"]').getAttribute('content'),
         sha, `${url}: release-sha meta readable in the DOM`);

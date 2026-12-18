@@ -1,0 +1,34 @@
+# Credentials, local databases, exports, and private reports must never
+# enter the public repository or the published static slices. The
+# assembler (scripts/assemble-pages.cjs) independently refuses to copy
+# these patterns; this file is the first line of defence, not the only.
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+.npmrc
+.netrc
+.aws/
+.ssh/
+credentials
+credentials.json
+id_rsa*
+id_ed25519*
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.db
+*.db-*
+*.sql
+*report*.json
+*export*.json
+*telemetry*.json
+.wrangler/
+node_modules/
+
+# The one legitimate SQL file: schema only, no data.
+!scripts/telemetry/schema.sql
