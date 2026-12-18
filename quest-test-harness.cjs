@@ -28,7 +28,7 @@ function seedParentConfig(w, options = {}) {
     modes: options.modes || { guided: true, free: true },
     independentAnswers: options.independentAnswers !== false && profile !== 'aliya',
     range: options.range || { lower: 0, upper: 100 },
-    theme: options.theme || (profile === 'aliya' ? 'mermaids' : 'cars')
+    theme: options.theme || new URLSearchParams(w.location.search).get('theme') || (profile === 'aliya' ? 'mermaids' : 'cars')
   };
   if (options.needsResolution) config.needsResolution = options.needsResolution;
   w.localStorage.setItem(`quest-config:${env}:${profile}`, JSON.stringify(config));

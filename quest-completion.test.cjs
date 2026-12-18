@@ -95,7 +95,7 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
   assert.equal(d.querySelectorAll('.grid .obj').length,surviving,'every surviving object retained');
   assert.notEqual(t.w.getComputedStyle(d.querySelector('.equation')).display,'none');
   const next=d.querySelector('#new-mystery');assert.equal(next.hidden,false);assert.equal(next.disabled,false);assert.equal(d.querySelector('#celebrate-banner').hidden,false);
-  d.querySelector('.theme-pill:not([aria-pressed="true"])').click();strips(t,true);assert.equal(Number(d.querySelector('#eq-q').textContent),solution.answer,'theme switch retains final answer');
+  strips(t,true);assert.equal(Number(d.querySelector('#eq-q').textContent),solution.answer,'final answer retained');
   t.w.Math.random=()=>.4;next.click();await settle(t);assert.equal(d.body.dataset.phase,'ready');strips(t,false);assert.ok([...d.querySelectorAll('.landmark, .choice-btn')].every(b=>!b.disabled));assert.equal(next.hidden,true);assert.equal(d.querySelector('#eq-q').textContent,'?');
   t.close();cases++;
  }
@@ -127,14 +127,6 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
        'each theme leads with its delightful discovery');
      assert(actor().querySelector('svg'), 'discovery actor is artwork in both themes');
      if (theme === 'mermaids') assert(actor().querySelector('use[href="#lt-worlds-dolphin"]'), 'mermaid opening delight is the dolphin asset');
-     const other = theme === 'cars' ? 'mermaids' : 'cars';
-     d.querySelector('.theme-pill[data-theme="' + other + '"]').click();
-     assert(stage().classList.contains('difference-stage--still'), 'switching themes does not replay the stunt');
-     assert(actor().querySelector('svg'), 'theme switch keeps artwork actor');
-     assert(stage().dataset.composition, 'theme switch keeps a composition');
-     assert.notEqual(stage().dataset.actor, theme === 'cars' ? 'truck' : 'dolphin',
-       'theme switch re-renders in the other world');
-     d.querySelector('.theme-pill[data-theme="' + theme + '"]').click();
     }
     w.Math.random = () => .4;
     d.querySelector('#new-mystery').click();

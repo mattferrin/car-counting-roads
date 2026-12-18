@@ -45,9 +45,9 @@ async function settle(t, errors=false){
   for(let i=0;i<sol.moves.length;i++) {
    const button=d.querySelector('.choice-btn');
    const survivor=d.querySelectorAll('#left-grid .obj')[sol.moves[i]===1?0:sol.moves[i]];
-   button.click(); button.click(); d.querySelector('.theme-pill:not([aria-pressed="true"])').click(); d.querySelector('#new-mystery').click();
+   button.click(); button.click(); d.querySelector('#new-mystery').click();
    assert.equal(d.body.dataset.phase,'moving');
-   assert(button.disabled);assert(d.querySelector('.theme-pill').disabled);
+   assert(button.disabled);
    assert.equal(d.querySelectorAll('.obj.speaking').length,sol.moves[i]*2);
    // Anticipation beat, synchronously after the tap: the exact-set
    // highlight plus the destination ring for every move; the
@@ -98,7 +98,7 @@ async function settle(t, errors=false){
  for (const theme of ['cars','mermaids']) {
   const t=boot(78,35),d=t.w.document;
   await settle(t);
-  if (theme==='mermaids') { d.querySelector('[data-theme="mermaids"]').click(); await flush(); }
+  assert.equal(d.querySelector('.theme-switch'),null,'no in-game theme switch');
   const E=require('./cancellation-engine');const sol=E.solve(78,35);
   assert(d.querySelector('.garage-controls #celebrate-banner'), 'victory replaces the move controls above the garages');
   assert(d.querySelector('#celebrate-banner').contains(d.querySelector('#new-mystery')));

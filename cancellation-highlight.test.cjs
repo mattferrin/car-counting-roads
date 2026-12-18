@@ -224,14 +224,7 @@ async function playMove(t) {
   t = boot(84, 27, 'mermaids');
   await settle(t);
   d = t.w.document;
-  const aliyaBtn = d.querySelector('.theme-pill[data-theme="mermaids"]');
-  const aliyaImage = aliyaBtn.querySelector('img');
-  assert(aliyaImage && aliyaImage.getAttribute('src') === 'art/classic-e-mermaid.png?v=1', 'Aliya theme button shows Classic E, the production mermaid');
-  assert(!/🧜/.test(aliyaBtn.textContent), 'no mermaid emoji on the theme button');
-  const ayanBtn = d.querySelector('.theme-pill[data-theme="cars"]');
-  const ayanUse = ayanBtn.querySelector('svg use');
-  assert(ayanUse && ayanUse.getAttribute('href') === '#car-gold', 'Ayan theme button shows the gold camper van (single-vehicle default)');
-  assert(!/🚗/.test(ayanBtn.textContent), 'no car emoji on the theme button');
+  assert.equal(d.querySelector('.theme-switch'),null,'no in-game theme switch');
   const mermaids = [...d.querySelectorAll('#left-grid .obj, #right-grid .obj')];
   assert(mermaids.length > 0);
   assert(mermaids.every(n => !n.classList.contains('emoji') && n.textContent === ''), 'no emoji mermaid objects');

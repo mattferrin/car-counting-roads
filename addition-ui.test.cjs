@@ -93,7 +93,7 @@ const E=require('./addition-engine');
   assert(!d.querySelector('.celebrate'), 'old bottom celebrate div removed');
   assert(d.querySelector('#celebrate-banner').hidden);
   assertNavigation(d);
-  assert.equal(d.querySelectorAll('.eqbar .theme-pill').length,2);
+  assert.equal(d.querySelectorAll('.theme-switch').length,0,'no in-game theme switch');
   assert(d.querySelector('.eqbar #sound-toggle'), 'sound toggle in the equation bar');
   // The choice row: strategic choices at every range — 47+26 offers
   // {1,3,10,20} (MAKETEN 3 crosses only five), badge only, no landmark
@@ -112,9 +112,9 @@ const E=require('./addition-engine');
    const btn=choiceBtn(played.moves[i]);
    assert(btn, `strategic button shows move ${i} (${played.moves[i]}) before it is played`);
    btn.click(); btn.click(); btn.click(); // rapid triple-tap must equal one move
-   d.querySelector('.theme-pill:not([aria-pressed="true"])').click(); d.querySelector('#new-mystery').click();
+   d.querySelector('#new-mystery').click();
    assert.equal(d.body.dataset.phase,'moving');
-   assert(btn.disabled);assert(d.querySelector('.theme-pill').disabled);
+   assert(btn.disabled);
    assert(d.querySelector('.choice-btn').disabled, 'choice buttons locked while a move is in flight');
    assert.equal(d.querySelectorAll('.obj.speaking').length,played.moves[i]);
    // Synchronized counting: the first spoken word establishes the
@@ -292,15 +292,12 @@ const E=require('./addition-engine');
   await settle(t);
   const btn1=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===1);
   btn1.click(); await settle(t);
-  d.querySelector('[data-theme="mermaids"]').click(); await flush();
   assert.equal(+d.querySelector('#left-num').textContent,48);
   assert.equal(+d.querySelector('#right-num').textContent,25);
   assert.equal(d.querySelectorAll('#left-grid .obj').length,48);
   assert.equal(d.querySelectorAll('#right-grid .obj').length,25);
   // The next moves survive the theme switch — the 2 is still offered.
-  assert.deepEqual([...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK)),[1,2,10,20], 'offers survive the theme switch');
-  // Mermaid theme: the button badge uses the mermaid symbol.
-  assert(d.querySelector('.choice-btn svg use').getAttribute('href') === '#mermaid-teal', 'mermaid badge icons are the left-side mermaid symbol');
+  assert.deepEqual([...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK)),[1,2,10,20], 'offers after the move');
   checks++; t.close();
  }
  // --- Speech-failure recovery (mirror of Cancellation Quest) -----------------

@@ -362,21 +362,7 @@ async function startSuper(t, game) {
     t.close();
   }
 
-  // --- Theme switch while hidden keeps the objects hidden ---
-  {
-    const t = boot('addition', 'cars', 47, 26), d = t.d;
-    await startSuper(t, 'addition');
-    d.querySelector('.theme-pill:not([aria-pressed="true"])').click();
-    await tick();
-    assert(d.body.classList.contains('super-hidden'), 'objects stay hidden across a theme switch');
-    assert.equal(vis(t, '#left-grid .obj'), 'hidden', 'objects still hidden in the new theme');
-    assert(d.querySelector('#super-peek-line').textContent.includes('mermaids'), 'peek banner follows the new theme');
-    d.querySelector('#super-peek-btn').click();
-    await tick();
-    assert(!d.body.classList.contains('super-hidden'), 'peek still works after a theme switch');
-    checks++;
-    t.close();
-  }
+
 
   // --- Zero-move problems: no picker, Super offered for the next one ---
   // The picker starts VISIBLE in the static HTML (v28 first paint), so
