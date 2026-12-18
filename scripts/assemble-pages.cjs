@@ -241,6 +241,17 @@ function splitComments(text) {
 // rewritten } where rewritten counts the asset URLs rewritten. Throws on a
 // dangling asset reference or a page with neither <head> nor <html>.
 function transformHtml(sourceText, htmlRel, sliceDir, sliceSha, analyticsRelease = 'unattributed') {
+  /* The operator mailing address is injected from deployment
+   * configuration (OPERATOR_MAILING_ADDRESS) and never committed to
+   * this public repository. It appears only in the privacy notice.
+   * Without it, the notice says collection has not started. */
+  if (htmlRel === 'privacy.html') {
+    const address = process.env.OPERATOR_MAILING_ADDRESS;
+    const replacement = address
+      ? address.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      : 'Mailing address published before statistics collection begins.';
+    sourceText = sourceText.replace('<!--OPERATOR_MAILING_ADDRESS-->', replacement);
+  }
   if (!(analyticsRelease === 'unattributed' || /^[0-9a-f]{40}$/.test(analyticsRelease))) {
     throw new Error(`analytics release is not a SHA or unattributed: ${analyticsRelease}`);
   }
@@ -336,7 +347,16 @@ function assertHtmlScope(sourceText, artifactText, label) {
   const inserted = '\n<meta name="release-sha" content="' + metaMatch[1] + '">'
     + '\n<meta name="analytics-release" content="' + metaMatch[2] + '">'
     + (sourceText[at] === '\n' ? '' : '\n');
-  const stripped = artifactText.replace(inserted, '');
+  let stripped = artifactText.replace(inserted, '');
+  /* Privacy notice only: the deployment-injected operator address
+   * (or its pre-collection fallback) replaces the source token. */
+  if (sourceText.includes('<!--OPERATOR_MAILING_ADDRESS-->')) {
+    const address = process.env.OPERATOR_MAILING_ADDRESS;
+    const replacement = address
+      ? address.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      : 'Mailing address published before statistics collection begins.';
+    stripped = stripped.replace(replacement, '<!--OPERATOR_MAILING_ADDRESS-->');
+  }
   if (stripped === artifactText) {
     throw new Error(`${label}: deployed HTML does not contain the expected release-sha meta line`);
   }
