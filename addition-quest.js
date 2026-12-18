@@ -2515,14 +2515,6 @@
         return liftObjects(srcGrid, ids.length, ids);
       });
       var wrap = wraps[0] || null;
-      if (!rm) {
-        var ringClass = ringClassFor(compSizes);
-        ring = powerAmount ? null : showDestRing(regroup ? onesRowRect(dstGrid) : targetRect, ringClass, glow);
-        if (btn && amount !== 1 && !powerAmount) {
-          var wr0 = wrap ? wrap.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
-          showSignal(btn, btn.getBoundingClientRect(), wr0, glow, variant);
-        }
-      }
       /* A composition normally withholds the preview so the group
        * does not appear formed before the fuse. But when the move
        * grows the BOTTOM garage's row count, the new row opens at
@@ -2534,10 +2526,34 @@
        * in that case: the survivors slide down and open the row,
        * and the group still only forms at the fuse. The top
        * garage needs no such exception — its growth appends a
-       * fresh row at the seam edge below its survivors. */
+       * fresh row at the seam edge below its survivors.
+       * The preview runs BEFORE the destination ring is placed:
+       * it shrinks the top garage, pulling the bottom garage up
+       * inside the board, and the ring is a board-level outline
+       * in board coordinates — placed first, it stayed where the
+       * destination rows used to be and outlined the survivor
+       * tens instead (23 + 39 by 20). Refresh the destination
+       * geometry after the preview so the ring, the flight
+       * fallback rect and the burst centre all read the shifted
+       * grid. */
       var opensSeamRow = isComposition && dstSide === 'right' &&
         displayRowCount(nextState[dstSide]) > displayRowCount(prevState[dstSide]);
-      if (!isComposition || opensSeamRow) layoutPools(!rm, stepIndex + 1);
+      if (!isComposition || opensSeamRow) {
+        layoutPools(!rm, stepIndex + 1);
+        dstOrigin = dstGrid.getBoundingClientRect();
+        targetRect = QuestGeometry.inViewport(dstGeometry.bounds(
+          displaySlots(dstSide, nextState[dstSide], nextPlan.rows, movingSlots)), dstOrigin);
+        flightRect = QuestGeometry.inViewport(
+          flightGeometry.bounds(flightSlots), dstOrigin);
+      }
+      if (!rm) {
+        var ringClass = ringClassFor(compSizes);
+        ring = powerAmount ? null : showDestRing(regroup ? onesRowRect(dstGrid) : targetRect, ringClass, glow);
+        if (btn && amount !== 1 && !powerAmount) {
+          var wr0 = wrap ? wrap.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+          showSignal(btn, btn.getBoundingClientRect(), wr0, glow, variant);
+        }
+      }
       var status = $('#progress-status');
       if (status && !powerAmount) status.textContent = auto ? 'Finishing the rest — watch!' : 'Count with them…';
       var slotAnims = [];

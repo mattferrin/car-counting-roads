@@ -369,6 +369,39 @@ const SLOT_DY = 4;
     checks++;
     t.close();
   }
+  // 23+39 by 20 (device report 2026-12-18, on the seam-row fix):
+  // the fifty composition grows the bottom garage, so the preview
+  // runs and shrinks the top garage 23 -> 3, pulling the bottom
+  // garage up inside the board. The destination ring is placed in
+  // board coordinates, so it must be placed after the preview from
+  // fresh geometry — placed before, it stayed two rows too low,
+  // outlining the survivor tens instead of the incoming twenty's
+  // rows. jsdom rects are all zero, so stub the grid tops from
+  // their laid-out heights: right grid sits below the left grid.
+  {
+    const t = bootAdd(23, 39, false), d = t.w.document;
+    await drive(t);
+    const leftGrid = d.querySelector('#left-grid');
+    const rightGrid = d.querySelector('#right-grid');
+    const board = d.querySelector('.quantities');
+    const rect = (top, height) => ({ left: 0, top, right: 250, bottom: top + height, width: 250, height });
+    board.getBoundingClientRect = () => rect(0, 1000);
+    leftGrid.getBoundingClientRect = () => rect(0, parseFloat(leftGrid.style.height) || 0);
+    rightGrid.getBoundingClientRect = () => rect((parseFloat(leftGrid.style.height) || 0) + 100,
+      parseFloat(rightGrid.style.height) || 0);
+    clickChoice(t, 20);
+    const ring = d.querySelector('.dest-ring');
+    assert(ring, '23+39 by 20 shows a destination ring');
+    // Incoming tens land on display rows 1-2 of the bottom garage.
+    const slotTop = t.w.QuestGeometry.create(250, 'cars').slot(0, 1).top;
+    const wantTop = (parseFloat(leftGrid.style.height) || 0) + 100 + slotTop;
+    assert(Math.abs(parseFloat(ring.style.top) - wantTop) < 1.5,
+      `50-ring sits on the incoming tens' rows after the preview shift (got top=${ring.style.top}, want ${wantTop.toFixed(1)})`);
+    await drive(t);
+    assert.equal(rightNum(t), '59', '23+39 by 20 lands on 59');
+    checks++;
+    t.close();
+  }
   // 30+20: strategic offers cap at 10, so the fifty completes on
   // the second 10-move (40 -> 50); the first is an ordinary transfer.
   {
