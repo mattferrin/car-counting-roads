@@ -127,8 +127,14 @@ async function playOneMove(t, a, b, moveIndex) {
   }
   const ring = d.querySelector('.dest-ring');
   assert(ring, 'destination ring marks the meeting point');
-  assert.equal(ring.style.left, '130px');
-  assert.equal(ring.style.top, '230px', 'ring is centered on the horizontal seam');
+  // Board-hosted (counting-lane occlusion): coordinates are
+  // board-relative — seam centre (150,250) minus board origin
+  // (10,65) minus half the 40px ring — and the ring lives inside
+  // the board stacking context, below the counting lanes.
+  assert.equal(ring.parentElement, d.querySelector('.quantities'),
+    'ring is hosted in the quantities board');
+  assert.equal(ring.style.left, '120px');
+  assert.equal(ring.style.top, '165px', 'ring is centered on the horizontal seam');
   // Pairing: after the starting pair, every pair flies to its
   // corridor slot (one wrapper per beat per side) while the
   // corridor is expanded; beats then cancel in sync with speech.

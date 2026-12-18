@@ -2,7 +2,9 @@
 .quantity-annotation-sequence {
   position: absolute;
   inset: 0;
-  z-index: 6;
+  /* Mathematical callouts: above flying objects (60) and the
+   * counting lane (65) in the board's layer scale. */
+  z-index: 66;
   pointer-events: none;
 }
 

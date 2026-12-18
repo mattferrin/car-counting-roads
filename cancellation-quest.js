@@ -1673,13 +1673,29 @@
     updatePredictionControl();
   }
 
+  /* Moving/decorative overlays live INSIDE the quantities board,
+   * whose isolation makes one stacking context: the counting lanes
+   * (z-index 65, opaque panel background) then paint above flights
+   * (60), signal (61), destination ring (59) and bursts/shockwave
+   * (6), so nothing crossing between the garages can cover the
+   * trail, brackets, labels or arrows. Coordinates are
+   * board-relative; the board is the offset parent. Falls back to
+   * the page host only if the board is somehow absent. */
+  function boardOverlay() {
+    var board = leftGrid && leftGrid.closest
+      ? leftGrid.closest('.quantities') : null;
+    if (!board) return { host: pageEl, left: null, top: null };
+    var r = board.getBoundingClientRect();
+    return { host: board, left: r.left, top: r.top };
+  }
+
   /* One burst at a viewport point — the collision, drawn. Both
    * groups meet each other in the gap between the panels, so every
    * collision (tapped or auto) is at that meeting point.
    * (Coordinates are viewport-relative; burstAtPoint converts them
-   * against the page host.) */
+   * against the board host, so particles pass behind the lanes.) */
   function burstAtPoint(clientX, clientY, chars) {
-    var host = pageEl;
+    var host = boardOverlay().host;
     var hr = host.getBoundingClientRect();
     var cx = clientX - hr.left;
     var cy = clientY - hr.top;
@@ -1766,7 +1782,7 @@
 
   /* An expanding ring at the collision point — the smash, drawn. */
   function shockwaveAtPoint(clientX, clientY) {
-    var host = pageEl;
+    var host = boardOverlay().host;
     var hr = host.getBoundingClientRect();
     var s = el('span', 'shockwave');
     s.style.left = (clientX - hr.left) + 'px';
@@ -2250,7 +2266,7 @@
 
   /* Anticipation: one non-countable glow pulse travelling from the
    * tapped button to the picked objects — a single WAAPI animation
-   * on a body-level div, straight path, concurrent with the
+   * on a board-level div, straight path, concurrent with the
    * telegraph. It says "these objects, now", never how many (place
    * colour only, same mapping as the flight glow). Skipped for
    * 1-moves (button glow + object glow is causality enough) and for
@@ -2271,9 +2287,12 @@
     var tx = (left + right) / 2, ty = (top + bottom) / 2;
     var glow = glowFor(amount);
     var sig = el('div', 'signal ' + glow);
-    sig.style.left = (sx + window.scrollX) + 'px';
-    sig.style.top = (sy + window.scrollY) + 'px';
-    document.body.appendChild(sig);
+    var overlay = boardOverlay();
+    var origin = overlay.left === null
+      ? { left: -window.scrollX, top: -window.scrollY } : overlay;
+    sig.style.left = (sx - origin.left) + 'px';
+    sig.style.top = (sy - origin.top) + 'px';
+    overlay.host.appendChild(sig);
     if (!sig.animate) { setTimeout(guarded(token, function () { sig.remove(); }), durationMs); return sig; }
     var anim = sig.animate([
       { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
@@ -2285,14 +2304,17 @@
 
   /* Destination cue, concurrent, zero added ms: a brief glow ring
    * over the gap midpoint (the meeting point), shown at t = 0 and
-   * removed after the landing. Body-level, disjoint from FLIP DOM. */
+   * removed after the landing. Board-level, disjoint from FLIP DOM. */
   function showDestRing(targetRect) {
     var ring = el('div', 'dest-ring');
-    ring.style.left = (targetRect.left + window.scrollX) + 'px';
-    ring.style.top = (targetRect.top + window.scrollY) + 'px';
+    var overlay = boardOverlay();
+    var origin = overlay.left === null
+      ? { left: -window.scrollX, top: -window.scrollY } : overlay;
+    ring.style.left = (targetRect.left - origin.left) + 'px';
+    ring.style.top = (targetRect.top - origin.top) + 'px';
     ring.style.width = targetRect.width + 'px';
     ring.style.height = targetRect.height + 'px';
-    document.body.appendChild(ring);
+    overlay.host.appendChild(ring);
     return ring;
   }
   function removeDestRing(ring, token) {

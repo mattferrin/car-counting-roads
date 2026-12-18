@@ -1901,6 +1901,23 @@
     updateChoiceState();
   }
 
+  /* Moving/decorative overlays live INSIDE the quantities board,
+   * whose isolation makes one stacking context: the counting lanes
+   * (z-index 65, opaque panel background) then paint above flights
+   * (60), signal (61), destination ring/trail (55) and bursts (6),
+   * so nothing crossing between the garages can cover the trail,
+   * brackets, labels or arrows. Coordinates are board-relative;
+   * the board is the offset parent. Falls back to body coordinates
+   * only if the board is somehow absent. */
+  function boardOverlay() {
+    var board = leftGrid && leftGrid.closest
+      ? leftGrid.closest('.quantities') : null;
+    if (!board) return { host: document.body,
+      left: -window.scrollX, top: -window.scrollY };
+    var r = board.getBoundingClientRect();
+    return { host: board, left: r.left, top: r.top };
+  }
+
   /* A burst of sparkles at a point inside a host element. */
   function burstAt(host, clientX, clientY, chars, cls) {
     var hr = host.getBoundingClientRect();
@@ -1960,8 +1977,9 @@
   }
 
   /* One non-countable glow pulse travelling button -> source objects:
-   * a single WAAPI animation on a body-level div along a straight
-   * path, concurrent with the telegraph. It says "these objects, now"
+   * a single WAAPI animation on a board-level div along a straight
+   * path, concurrent with the telegraph (behind the counting
+   * lanes). It says "these objects, now"
    * — never how many. The caller skips it for 1-moves and auto-demo.
    * Removes itself on its own finished promise, never on a bare
    * setTimeout. */
@@ -1970,9 +1988,10 @@
     var from = { x: btnRect.left + btnRect.width / 2, y: btnRect.top + btnRect.height / 2 };
     var to = { x: srcRect.left + srcRect.width / 2, y: srcRect.top + srcRect.height / 2 };
     var s = el('div', 'signal ' + glow);
-    s.style.left = (from.x - 9 + window.scrollX) + 'px';
-    s.style.top = (from.y - 9 + window.scrollY) + 'px';
-    document.body.appendChild(s);
+    var overlay = boardOverlay();
+    s.style.left = (from.x - 9 - overlay.left) + 'px';
+    s.style.top = (from.y - 9 - overlay.top) + 'px';
+    overlay.host.appendChild(s);
     if (!s.animate) { s.remove(); return null; }
     var anim = s.animate([
       { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
@@ -1990,16 +2009,17 @@
    * one hundred — so it takes the same regroup style over the moved
    * tens' slots. A half-ten landing rings exactly the moved ones in
    * the solid half style; a fifty landing rings the moved tens in the
-   * double fifty style. A body-level div, never in a grid, never
+   * double fifty style. A board-level div, never in a grid, never
    * touching .obj — it cannot disturb the FLIP measurements the
    * preview relies on. */
   function showDestRing(rect, ringClass, glow) {
     var ring = el('div', 'dest-ring ' + glow + (ringClass ? ' ' + ringClass : ''));
-    ring.style.left = (rect.left + window.scrollX) + 'px';
-    ring.style.top = (rect.top + window.scrollY) + 'px';
+    var overlay = boardOverlay();
+    ring.style.left = (rect.left - overlay.left) + 'px';
+    ring.style.top = (rect.top - overlay.top) + 'px';
     ring.style.width = rect.width + 'px';
     ring.style.height = rect.height + 'px';
-    document.body.appendChild(ring);
+    overlay.host.appendChild(ring);
     return ring;
   }
 
@@ -2155,8 +2175,9 @@
     var right = Math.max.apply(null, rects.map(function (r) { return r.right; }));
     var bottom = Math.max.apply(null, rects.map(function (r) { return r.bottom; }));
     var wrap = el('div', 'flying telegraph ' + glow);
-    wrap.style.left = (left + window.scrollX) + 'px';
-    wrap.style.top = (top + window.scrollY) + 'px';
+    var overlay = boardOverlay();
+    wrap.style.left = (left - overlay.left) + 'px';
+    wrap.style.top = (top - overlay.top) + 'px';
     wrap.style.width = (right - left) + 'px';
     wrap.style.height = (bottom - top) + 'px';
     picked.forEach(function (n, i) {
@@ -2171,7 +2192,7 @@
       if (svg) { svg.style.width = '100%'; svg.style.height = '100%'; }
       wrap.appendChild(n);
     });
-    document.body.appendChild(wrap);
+    overlay.host.appendChild(wrap);
     return wrap;
   }
 
@@ -2218,9 +2239,10 @@
           if (!w || !w.isConnected) return;
           var r = w.getBoundingClientRect();
           var s = iconSpan('celebrations/sparkles', 'trail');
-          s.style.left = (r.left + Math.random() * r.width + window.scrollX) + 'px';
-          s.style.top = (r.top + Math.random() * r.height + window.scrollY) + 'px';
-          document.body.appendChild(s);
+          var overlay = boardOverlay();
+          s.style.left = (r.left + Math.random() * r.width - overlay.left) + 'px';
+          s.style.top = (r.top + Math.random() * r.height - overlay.top) + 'px';
+          overlay.host.appendChild(s);
           setTimeout(function () { s.remove(); }, 750);
         });
       }, delay);

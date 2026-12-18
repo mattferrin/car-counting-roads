@@ -11,11 +11,11 @@
 .quantities { display: flex; gap: 10px; align-items: stretch; margin-top: 8px; position: relative; }
 .side {
   flex: 1 1 0; min-width: 0;
-  background: rgba(255,251,236,.94); border: 3px solid rgba(255,255,255,.95);
+  background: #fffbec; /* opaque: the counting lane paints this exact colour over flights */ border: 3px solid rgba(255,255,255,.95);
   border-radius: 20px; box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
   padding: 6px 8px;
 }
-body[data-theme="mermaids"] .side { background: rgba(232,248,250,.94); }
+body[data-theme="mermaids"] .side { background: #e8f8fa; }
 .side .who { font-weight: 800; font-size: 15px; }
 .side .wrow { display: flex; align-items: center; gap: 6px; }
 .side .who-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -87,7 +87,7 @@ body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 1
  * the signal is one pulse, never countable dots. The ring is dashed
  * in the moving place's colour; on a regroup move it is a double
  * outline around the forming ten's ones-row slots. */
-.signal { position: absolute; z-index: 70; pointer-events: none; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #ffd94d 45%, rgba(255, 191, 71, 0) 72%); box-shadow: 0 0 14px 4px rgba(255, 191, 71, .8); will-change: transform; }
+.signal { position: absolute; z-index: 61; /* board layer scale: below the counting lane (65) */ pointer-events: none; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #ffd94d 45%, rgba(255, 191, 71, 0) 72%); box-shadow: 0 0 14px 4px rgba(255, 191, 71, .8); will-change: transform; }
 .signal.glow-ten { background: radial-gradient(circle, #fff 0%, #5b9bf5 45%, rgba(22, 104, 214, 0) 72%); box-shadow: 0 0 14px 4px rgba(22, 104, 214, .55); }
 .signal.glow-one { background: radial-gradient(circle, #fff 0%, #f5a623 45%, rgba(232, 113, 10, 0) 72%); box-shadow: 0 0 14px 4px rgba(232, 113, 10, .55); }
 .signal.glow-hun { background: radial-gradient(circle, #fff 0%, #b18cff 45%, rgba(124, 77, 255, 0) 72%); box-shadow: 0 0 14px 4px rgba(124, 77, 255, .55); }

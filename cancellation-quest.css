@@ -10,11 +10,11 @@
 .quantities { display: flex; gap: 10px; align-items: stretch; margin-top: 8px; position: relative; }
 .side {
   flex: 1 1 0; min-width: 0;
-  background: rgba(255,251,236,.94); border: 3px solid rgba(255,255,255,.95);
+  background: #fffbec; /* opaque: the counting lane paints this exact colour over flights */ border: 3px solid rgba(255,255,255,.95);
   border-radius: 20px; box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
   padding: 6px 8px;
 }
-body[data-theme="mermaids"] .side { background: rgba(232,248,250,.94); }
+body[data-theme="mermaids"] .side { background: #e8f8fa; }
 .side .who { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 15px; }
 .side .who .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--left); flex: none; }
 .side.right .who .dot { background: var(--right); }
@@ -803,7 +803,8 @@ body.super-hidden .history .h-num, body.super-hidden .history .h-ans, body.super
 body.super-hidden :is(.cancelled-grid, .cancel-seam span, .cq-bonds) { visibility: hidden; }
 .flying.garage-flight { position: absolute; inset: auto; box-shadow: none; }
 .garage-flight > .obj { position: absolute; padding: 0 1px; }
-.stacked-garages { isolation: isolate; }
+/* Board isolation (one stacking context, lane above flights) is
+ * declared once in counting-presentation.css for both quests. */
 .cq-bond-rank { fill: var(--ink); font: 800 12px/1 system-ui, sans-serif; text-anchor: middle; }
 .stacked-garages .side.done { outline: none; }
 .stacked-garages .side.done .garage-heading {

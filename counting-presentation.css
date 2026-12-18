@@ -12,6 +12,17 @@
   flex-direction: column;
   gap: 0;
   margin-top: 8px;
+  /* One stacking context for the whole board, in BOTH quests: every
+   * in-board layer (objects, corridor, seam, bonds, flights, signal,
+   * destination ring, trail, bursts) is ordered against the counting
+   * lanes here, and nothing inside can leak above page UI or below
+   * the page. Layer scale inside the board: garage objects/corridor
+   * 0-3, bursts/shockwave 6, trail/destination ring 55-59, flying
+   * objects 60, signal 61, counting lanes 65. Quantity annotations (math
+   * callouts) sit at 66, above the lane. Post-solve celebration,
+   * Power of Ten, answer/guess flyers and modals live outside the
+   * board and intentionally paint above it. */
+  isolation: isolate;
 }
 .stacked-garages .side {
   flex: none;
@@ -54,10 +65,42 @@
 }
 
 /* ---- Counting lanes ---- */
+/* The lane is protected mathematical information: historical trail,
+ * current quantity, interval brackets + labels and the direction
+ * arrow must never be covered by a flying object or a decorative
+ * effect crossing between the garages. The lane therefore paints
+ * above every in-board moving/decorative layer (flying 60, trail /
+ * destination ring 55-59, bursts 6, corridor/seam/bonds 0-3) and
+ * carries an opaque background exactly matching its side panel, so
+ * a car passing behind the lane is hidden by panel-coloured
+ * separation, not merely out-drawn glyph by glyph. The negative
+ * inline margin extends that separation across the side gutters
+ * (covering the truncation ellipsis); the matching inline padding
+ * keeps every trail column exactly where it was — no layout shift.
+ * Side panels use the same opaque colours (quest sheets), so the
+ * lane edge is invisible in both themes. */
 .count-lane {
   position: relative;
-  padding: 1px 0 3px;
+  z-index: 65;
+  margin-inline: calc(-1 * var(--garage-gutter));
+  padding: 1px var(--garage-gutter) 3px;
+  background: #fffbec;
   --lane: var(--left);
+}
+body[data-theme="mermaids"] .count-lane { background: #e8f8fa; }
+.count-lane[data-position="top"] { border-radius: 0 0 5px 5px; }
+.count-lane[data-position="bottom"] { border-radius: 5px 5px 0 0; }
+/* Celebration compaction shrinks side padding to 8px
+ * (quest-celebration.css); the lane extension must shrink with it
+ * or the opaque lane slab protrudes past the panel edge. */
+.page:has(#celebrate-banner.show) .count-lane {
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+@media (max-height: 500px) {
+  /* Short-viewport celebration makes .side a wrapping flex row;
+   * the lane keeps its own full-width row. */
+  .page:has(#celebrate-banner.show) .count-lane { flex-basis: 100%; }
 }
 .count-lane[data-side="right"] { --lane: var(--right); }
 /* Latest row nearest the seam on both sides: top lane rows stack
