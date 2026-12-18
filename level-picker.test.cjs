@@ -28,7 +28,7 @@ function boot(envPath = '/test', query = '', seed) {
   });
   const w = dom.window;
   w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
-  for (const f of ['profiles.js', 'quest-range.js', 'parent-settings.js']) w.eval(read(f));
+  for (const f of ['theme-switch.js', 'profiles.js', 'quest-range.js', 'parent-settings.js']) w.eval(read(f));
   return { w, d: w.document, close: () => w.close() };
 }
 const opBox = (d, op) => d.querySelector(`[data-operation="${op}"]`);
@@ -83,6 +83,28 @@ function examplesInRange(d, lower, upper) {
     assert.equal(w.__gateForward, undefined);
     d.querySelector('#gate-start').click();
     assert.equal(w.__gateForward, 'games.html', 'Start forwards to the game list');
+    t.close(); checks++;
+  }
+  // World choice: Cars/Mermaids segmented toggle, auto-saved with
+  // the rest of the setup and previewed on the gate immediately.
+  {
+    const t = boot('/test');
+    const { d, w } = t;
+    const cars = d.querySelector('.world-choice[data-theme="cars"]');
+    const mermaids = d.querySelector('.world-choice[data-theme="mermaids"]');
+    assert.ok(cars && mermaids, 'world toggle present in Grown-ups');
+    assert.match(cars.textContent, /Cars/); assert.match(mermaids.textContent, /Mermaids/);
+    assert.equal(cars.getAttribute('aria-pressed'), 'true', 'general defaults to Cars');
+    mermaids.click();
+    assert.equal(mermaids.getAttribute('aria-pressed'), 'true');
+    assert.equal(d.body.dataset.theme, 'mermaids', 'gate previews the chosen world');
+    assert.equal(d.getElementById('gate-art-cars').hasAttribute('hidden'), true);
+    assert.equal(d.getElementById('gate-art-mermaids').hasAttribute('hidden'), false);
+    assert.equal(stored(w, 'quest-config:/test/:default').theme, 'mermaids',
+      'world choice auto-saved in the parent configuration');
+    key(w, mermaids, 'ArrowLeft');
+    assert.equal(cars.getAttribute('aria-pressed'), 'true', 'arrow keys switch back');
+    assert.equal(stored(w, 'quest-config:/test/:default').theme, 'cars');
     t.close(); checks++;
   }
   // Checkbox invariants + auto-save + isolation.

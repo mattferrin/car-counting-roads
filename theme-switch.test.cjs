@@ -58,5 +58,21 @@ const tick=()=>new Promise(r=>setImmediate(r));
  mermaids.click();await tick();
  assert.equal(theme(),'mermaids','tapping still works after a cancelled drag');
  dom.window.close();
+ // The same interaction is reusable for a future operation switch:
+ // arbitrary two values on data-value buttons, same drag/tap/keys.
+ const host=d.createElement('div');
+ host.innerHTML='<span class="segment-highlight"></span>'+
+  '<button type="button" data-value="addition">Addition</button>'+
+  '<button type="button" data-value="cancellation">Subtraction</button>';
+ d.body.appendChild(host);
+ let operation='addition';
+ const opControl=w.SegmentedToggle.create(host,{values:['addition','cancellation'],value:operation,
+  onChange:v=>{operation=v;}});
+ host.querySelector('[data-value="cancellation"]').click();
+ assert.equal(operation,'cancellation','segmented toggle reuses for operations');
+ assert.equal(host.dataset.preview,'cancellation');
+ assert.equal(host.style.getPropertyValue('--segment-step'),'1');
+ opControl.sync('addition');
+ assert.equal(host.querySelector('[data-value="addition"]').getAttribute('aria-checked'),'true');
  console.log('Shared theme switch passed: tap, keyboard, and finger-drag switch cars/mermaids with a following highlight; drag previews without committing; cancelled drags and post-drag clicks cannot undo the choice.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

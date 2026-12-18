@@ -52,10 +52,14 @@ movement or objectives) with mermaids; a new general setup starts at
 0–20 with independent answers off. The landing page (`index.html`)
 is the only parent-configuration surface: its collapsed Grown-ups
 disclosure (`parent-settings.js`) holds one normalized, versioned
-configuration per environment + profile — operations (Addition /
-Subtraction), learning modes (guided challenges / free exploration),
-independent answers (visible only with guided challenges; Aliya's
-ceiling keeps it off), and a 0–100 dual-handle starting-number range.
+configuration per environment + profile — world (Cars / Mermaids,
+the reusable segmented toggle in `theme-switch.js`, also fit for a
+future operation switch; previews on the gate and is the game
+list's default world, both worlds stay tappable there and in game),
+operations (Addition / Subtraction), learning modes (guided
+challenges / free exploration), independent answers (visible only
+with guided challenges; Aliya's ceiling keeps it off), and a 0–100
+dual-handle starting-number range.
 At least one operation and one mode are required, guided challenges
 require upper bound ≥ 1, and changes save automatically. Legacy
 Easy/Medium/Big levels migrate to 2–20 / 10–50 / 20–100; legacy
@@ -134,3 +138,5 @@ slice; setup, enablement and rollback are documented in
 `scripts/cloudflare/README.md`. Pointer promotion/rollback moves
 both providers together; never roll Cloudflare back by changing a
 pointer.
+
+

@@ -55,5 +55,14 @@
     card('addition-play').hidden = !config.modes.free || operations.indexOf('addition') === -1;
     card('cancellation-play').hidden = !config.modes.free || operations.indexOf('cancellation') === -1;
   }
+  /* The Grown-ups world choice themes this page and marks the
+   * default world on each card; both worlds stay tappable. */
+  doc.body.dataset.theme = config.theme === 'mermaids' ? 'mermaids' : 'cars';
+  Array.prototype.slice.call(doc.querySelectorAll('.choose-world')).forEach(function (link) {
+    var isDefault = link.classList.contains(doc.body.dataset.theme);
+    link.classList.toggle('is-default', isDefault);
+    if (isDefault) link.setAttribute('aria-current', 'true');
+    else link.removeAttribute('aria-current');
+  });
   renderCards();
 })(typeof window === 'undefined' ? globalThis : window);

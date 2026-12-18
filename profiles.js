@@ -8,6 +8,7 @@
  *     operations: { addition: true, cancellation: true },
  *     modes: { guided: true, free: true },
  *     independentAnswers: false,
+ *     theme: 'cars',
  *     range: { lower: 0, upper: 20 }
  *   }
  *
@@ -47,6 +48,7 @@
   var CONFIG_VERSION = 2;
   var OPERATIONS = ['addition', 'cancellation'];
   var MODES = ['guided', 'free'];
+  var THEMES = ['cars', 'mermaids'];
   var LEVEL_RANGES = {
     easy: { lower: 2, upper: 20 },
     medium: { lower: 10, upper: 50 },
@@ -145,6 +147,7 @@
       operations: { addition: true, cancellation: true },
       modes: { guided: true, free: true },
       independentAnswers: !!prof.defaultIndependentAnswers,
+      theme: prof.theme,
       range: clone(prof.defaultRange)
     };
   }
@@ -195,6 +198,7 @@
         independentAnswers: prof.mentalAnswer &&
           (typeof parsed.independentAnswers === 'boolean'
             ? parsed.independentAnswers : defaults.independentAnswers),
+        theme: THEMES.indexOf(parsed.theme) !== -1 ? parsed.theme : defaults.theme,
         range: normalizeRange(parsed.range, defaults.range, modes.guided)
       };
       if (isObject(parsed.needsResolution) &&
@@ -301,6 +305,7 @@
     CONFIG_VERSION: CONFIG_VERSION,
     OPERATIONS: OPERATIONS.slice(),
     MODES: MODES.slice(),
+    THEMES: THEMES.slice(),
     LEVEL_RANGES: clone(LEVEL_RANGES),
     profiles: profiles,
     resolveProfile: resolveProfile,

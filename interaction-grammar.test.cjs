@@ -60,12 +60,12 @@ for (const [file, css] of allSheets.slice(1))
 
 /* ---- Tier 2: edge + squash ---- */
 has(worlds, '.choose-world', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
-has(worlds, '.gate-start', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
-has(worlds, '.gate-start', 'min-height:64px', 'counting-worlds.css');
+has(worlds, '.gate-start', 'min-height:76px', 'counting-worlds.css');
+has(worlds, '.gate-start', 'animation:gate-start-breathe', 'counting-worlds.css');
 ok(worlds.includes('.choose-world:active{transform:scale(.98);filter:brightness(.97);box-shadow:var(--tap-edge-pressed)}') ||
    worlds.includes('.level-card:active,.choose-world:active{transform:scale(.98);filter:brightness(.97);box-shadow:var(--tap-edge-pressed)}'),
    'counting-worlds: choose-world squash keeps scale, adds pressed edge');
-has(worlds, '.gate-start:active', 'box-shadow:var(--tap-edge-pressed)', 'counting-worlds.css');
+has(worlds, '.gate-start:active', 'box-shadow:0 2px 0', 'counting-worlds.css');
 has(worlds, '.gate-start:focus-visible', 'outline:3px solid #1668d6', 'counting-worlds.css');
 has(worlds, '.gate-start:disabled', 'opacity:.55', 'counting-worlds.css (unresolved draft flattens Start)');
 has(base, '.pill', 'box-shadow: var(--tap-shadow);', 'counting-base.css');
@@ -211,8 +211,10 @@ isFlat(story, '.eqbar', 'storybook.css');
 isFlat(base, '.eqbar', 'counting-base.css');
 isFlat(story, '.side', 'storybook.css');
 isFlat(worlds, '.choose-game', 'counting-worlds.css');
-has(worlds, '.gate-start', 'box-shadow:var(--tap-shadow)',
-    'counting-worlds.css (Start re-adds the edge over the flat gate)');
+has(worlds, '.gate-start', 'box-shadow:0 6px 0',
+    'counting-worlds.css (Start carries the thickest raised edge on the gate)');
+has(worlds, '.parent-settings:not([open])', 'background:transparent',
+    'counting-worlds.css (collapsed Grown-ups is quiet; the card appears on open)');
 for (const [file, css] of quests) {
   isFlat(css, '.side', file);
   isFlat(css, '.caption-bar', file);
@@ -363,13 +365,19 @@ for (const [file, css] of quests) {
      'power-of-ten: power-next/armed buttons have no ring boundary');
 }
 
-/* ---- Parent settings: grown-up but clearly pressable ---- */
-has(worlds, '.parent-settings summary', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
-has(worlds, '.parent-settings summary', 'min-height:44px', 'counting-worlds.css');
-has(worlds, '.parent-settings label', 'min-height:44px', 'counting-worlds.css');
-has(worlds, '.parent-settings label', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
-has(worlds, '.parent-settings summary:active', 'box-shadow:var(--tap-edge-pressed)', 'counting-worlds.css');
-has(worlds, '.parent-settings label:active', 'box-shadow:var(--tap-edge-pressed)', 'counting-worlds.css');
+/* ---- Parent settings: grown-up but clearly pressable ----
+ * The panel is a game-card-style cream card; the summary is its
+ * header row (whole row tappable, raised chevron affordance) and
+ * every choice is a raised card. The world toggle is a raised
+ * segmented track whose highlight carries the selection. */
+has(worlds, '.parent-settings summary', 'min-height:56px', 'counting-worlds.css');
+has(worlds, '.parent-settings-chevron', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
+has(worlds, '.parent-choice', 'min-height:58px', 'counting-worlds.css');
+has(worlds, '.parent-choice', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
+has(worlds, '.parent-settings summary:active .parent-settings-chevron', 'box-shadow:var(--tap-edge-pressed)', 'counting-worlds.css');
+has(worlds, '.parent-choice:active', 'box-shadow:var(--tap-edge-pressed)', 'counting-worlds.css');
+has(worlds, '.world-toggle', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
+has(worlds, '.world-choice', 'min-height:58px', 'counting-worlds.css');
 has(worlds, '.parent-settings summary:focus-visible', 'outline:3px solid #1668d6', 'counting-worlds.css');
 has(worlds, '.parent-resolution-confirm', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
 has(worlds, '.parent-resolution-confirm', 'min-height:48px', 'counting-worlds.css');

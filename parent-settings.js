@@ -31,6 +31,8 @@
   var resolution = settings.querySelector('.parent-resolution');
   var resolutionCopy = settings.querySelector('.parent-resolution-copy');
   var resolutionConfirm = settings.querySelector('.parent-resolution-confirm');
+  var worldToggle = settings.querySelector('.world-toggle');
+  var worldControl = null;
   var independentWrap = settings.querySelector('.parent-independent');
   var independentBox = settings.querySelector('[data-independent-answers]');
   var independentNote = settings.querySelector('.parent-independent-note');
@@ -62,12 +64,47 @@
   function setNote(text) { if (note) note.textContent = text || ''; }
 
   function render() {
-    operationBoxes.forEach(function (box) {
+    /* The world choice previews immediately on the gate (background,
+   * header art, splash, Start button) and is the default world the
+   * game list emphasises; the in-game toggle can still switch. */
+  function applyTheme(theme) {
+    var mermaids = theme === 'mermaids';
+    doc.body.dataset.theme = mermaids ? 'mermaids' : 'cars';
+    var artCars = doc.getElementById('gate-art-cars');
+    var artMermaids = doc.getElementById('gate-art-mermaids');
+    /* toggleAttribute, not .hidden: the cars art is an SVG, whose
+     * hidden property does not reflect to the attribute. */
+    if (artCars) artCars.toggleAttribute('hidden', mermaids);
+    if (artMermaids) artMermaids.toggleAttribute('hidden', !mermaids);
+    var splashCars = doc.getElementById('splash-art-cars');
+    var splashMermaids = doc.getElementById('splash-art-mermaids');
+    if (splashCars) splashCars.hidden = mermaids;
+    if (splashMermaids) splashMermaids.hidden = !mermaids;
+    var splashTitle = doc.getElementById('splash-title');
+    if (splashTitle && (profileName === 'ayan' || profileName === 'aliya')) {
+      splashTitle.textContent = (profileName === 'ayan' ? "Ayan's " : "Aliya's ") +
+        (mermaids ? 'Mermaid World' : 'Car World');
+    }
+  }
+  if (worldToggle && root.SegmentedToggle) {
+    worldControl = root.SegmentedToggle.create(worldToggle, {
+      values: QP.THEMES,
+      value: config.theme,
+      onChange: function (theme) {
+        setNote('');
+        update(function (next) { next.theme = theme; });
+      }
+    });
+  }
+
+  operationBoxes.forEach(function (box) {
       box.checked = !!config.operations[box.dataset.operation];
     });
     modeBoxes.forEach(function (box) {
       box.checked = !!config.modes[box.dataset.mode];
     });
+    if (worldControl) worldControl.sync(config.theme);
+    applyTheme(config.theme);
     if (independentWrap) independentWrap.hidden = !config.modes.guided;
     if (independentBox) {
       independentBox.checked = !!config.independentAnswers;
@@ -137,6 +174,39 @@
       config.needsResolution = JSON.parse(JSON.stringify(next.needsResolution));
     }
     save();
+  }
+
+  /* The world choice previews immediately on the gate (background,
+   * header art, splash, Start button) and is the default world the
+   * game list emphasises; the in-game toggle can still switch. */
+  function applyTheme(theme) {
+    var mermaids = theme === 'mermaids';
+    doc.body.dataset.theme = mermaids ? 'mermaids' : 'cars';
+    var artCars = doc.getElementById('gate-art-cars');
+    var artMermaids = doc.getElementById('gate-art-mermaids');
+    /* toggleAttribute, not .hidden: the cars art is an SVG, whose
+     * hidden property does not reflect to the attribute. */
+    if (artCars) artCars.toggleAttribute('hidden', mermaids);
+    if (artMermaids) artMermaids.toggleAttribute('hidden', !mermaids);
+    var splashCars = doc.getElementById('splash-art-cars');
+    var splashMermaids = doc.getElementById('splash-art-mermaids');
+    if (splashCars) splashCars.hidden = mermaids;
+    if (splashMermaids) splashMermaids.hidden = !mermaids;
+    var splashTitle = doc.getElementById('splash-title');
+    if (splashTitle && (profileName === 'ayan' || profileName === 'aliya')) {
+      splashTitle.textContent = (profileName === 'ayan' ? "Ayan's " : "Aliya's ") +
+        (mermaids ? 'Mermaid World' : 'Car World');
+    }
+  }
+  if (worldToggle && root.SegmentedToggle) {
+    worldControl = root.SegmentedToggle.create(worldToggle, {
+      values: QP.THEMES,
+      value: config.theme,
+      onChange: function (theme) {
+        setNote('');
+        update(function (next) { next.theme = theme; });
+      }
+    });
   }
 
   operationBoxes.forEach(function (box) {

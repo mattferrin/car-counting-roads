@@ -2,7 +2,7 @@
 /* A calm, spacious chooser: theme choices stay large even on a small phone. */
 #gate,#games{max-width:640px;margin:auto;padding:28px 18px 40px;color:var(--world-ink)}
 .home-welcome{text-align:center;margin:0 0 24px}.home-welcome p{font-size:12px;font-weight:750;letter-spacing:.04em;margin:0 0 10px}.home-welcome h1{font-size:clamp(27px,7vw,38px);line-height:1.12;margin:0 0 10px;letter-spacing:-.8px;font-weight:800;color:#1e3f4d}.home-welcome span{font-size:14px;line-height:1.5;color:#33565e;font-weight:600}
-.choose-games{display:grid;gap:18px}.choose-game{position:relative;overflow:hidden;padding:20px;border:1px solid #fff9;border-radius:24px;background:#fffaf0;box-shadow:0 1px 0 rgba(35, 63, 84, .08)}.choose-game .card-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.choose-game>:not(.card-art){position:relative;z-index:1}.choose-game h2{font-size:22px;line-height:1.2;margin:0 0 8px;font-weight:800;color:#1e3f4d}.choose-game>p{font-size:14px;line-height:1.5;color:#3a565e;font-weight:500;margin:0 0 18px}.choose-worlds{display:grid;grid-template-columns:1fr 1fr;gap:12px}.choose-world{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;border-radius:17px;text-decoration:none;font-size:16px;font-weight:800;box-shadow:var(--tap-shadow);animation:tap-cue 1.2s ease-in-out 8s 2}.choose-world.cars{background:#cfe0f8;color:#135eb0;border:1px solid #a3c4ec}.choose-world.mermaids{background:#c0e5df;color:#076878;border:1px solid #93cfca}.choose-world:focus-visible{outline:3px solid #1668d6;outline-offset:3px}/* The landing gate: the level choices are big cards in the same
+.choose-games{display:grid;gap:18px}.choose-game{position:relative;overflow:hidden;padding:20px;border:1px solid #fff9;border-radius:24px;background:#fffaf0;box-shadow:0 1px 0 rgba(35, 63, 84, .08)}.choose-game .card-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.choose-game>:not(.card-art){position:relative;z-index:1}.choose-game h2{font-size:22px;line-height:1.2;margin:0 0 8px;font-weight:800;color:#1e3f4d}.choose-game>p{font-size:14px;line-height:1.5;color:#3a565e;font-weight:500;margin:0 0 18px}.choose-worlds{display:grid;grid-template-columns:1fr 1fr;gap:12px}.choose-world{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;border-radius:17px;text-decoration:none;font-size:16px;font-weight:800;box-shadow:var(--tap-shadow);animation:tap-cue 1.2s ease-in-out 8s 2}.choose-world.cars{background:#cfe0f8;color:#135eb0;border:1px solid #a3c4ec}.choose-world.mermaids{background:#c0e5df;color:#076878;border:1px solid #93cfca}.choose-world:focus-visible{outline:3px solid #1668d6;outline-offset:3px}.choose-world.is-default{box-shadow:var(--tap-shadow),inset 0 0 0 2px currentColor}/* The landing gate: the level choices are big cards in the same
  * game-card style as the games page (same .choose-game shell, same
  * decorative art), so the gate feels like the same world. A card is
  * a <button>, so it resets the button defaults and carries its
@@ -49,22 +49,87 @@ body[data-theme="mermaids"] .road{stroke:#3b9eb0;stroke-width:31;stroke-opacity:
 .free-play .count-band.speaking,.free-play .ones-band.speaking{stroke:#ffc845;stroke-width:3}
 .free-play .parked-unit.speaking{filter:drop-shadow(0 0 4px #ffc845)}
 
-/* Grown-ups disclosure (index.html gate, below the level cards /
- * kid splash): collapsed by default; a parent can narrow the Quest
- * mix and Free Play cards on the first page, so the settings are
- * not available on the game list where the kids are. Quiet
- * styling, big tap targets. */
-.parent-settings{margin:26px 0 0;padding:14px 18px;border:1px solid #d8e2dc;border-radius:18px;background:#ffffffb8;color:#33565e}
-.parent-settings summary{cursor:pointer;font-weight:800;font-size:15px;color:#1e3f4d;display:flex;align-items:center;min-height:44px;padding:8px 14px;margin:-4px -6px 0;background:#f2f7fc;border:2px solid #d7e3ef;border-radius:999px;box-shadow:var(--tap-shadow)}.parent-settings summary:active{box-shadow:var(--tap-edge-pressed);filter:brightness(.97)}
-.parent-settings summary:focus-visible{outline:3px solid #1668d6;outline-offset:3px}
-.parent-settings p{font-size:13px;line-height:1.5;margin:8px 0}
-.parent-settings fieldset{border:0;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:10px 22px}
-.parent-settings legend{font-size:12px;font-weight:800;letter-spacing:.04em;color:#3a565e;padding:0;margin-bottom:6px}
-.parent-settings label{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:650;min-height:44px;cursor:pointer;padding:6px 12px;background:rgba(255,255,255,.65);border:1px solid #d8e2dc;border-radius:12px;box-shadow:var(--tap-shadow)}.parent-settings label:active{box-shadow:var(--tap-edge-pressed);filter:brightness(.97)}
-.parent-settings input[type="checkbox"]{width:22px;height:22px;accent-color:#1668d6}
-.parent-settings-note{min-height:1.2em;font-weight:700;color:#9a4a00}
+/* Grown-ups panel (index.html gate): the same visual language as
+ * the game-selection cards — cream card, pale overlapping circles,
+ * 22px-class headings, tinted raised choices — so parental settings
+ * feel like part of the same world, not a configuration form.
+ * Sections are grouped by legend; every choice is a full-width (or
+ * half-width) tappable card whose checked state is a tint + border,
+ * never colour alone (the checkbox stays visible). */
+.parent-settings{position:relative;overflow:hidden;margin:26px 0 0;padding:10px 20px 20px;border:1px solid #fff9;border-radius:24px;background:radial-gradient(circle at 12% -6%,#eff3f9 0 118px,transparent 119px),radial-gradient(circle at 96% 4%,#faf0e9 0 132px,transparent 133px),#fffaf0;box-shadow:0 1px 0 rgba(35,63,84,.08);color:#3a565e;text-align:left}
+/* Collapsed, Grown-ups is the quietest thing on the gate: no card,
+ * no circles, no raised edge — a small muted row a grown-up can
+ * find and a child has no reason to tap. Opening it restores the
+ * full polished card above. */
+.parent-settings:not([open]){background:transparent;border-color:transparent;box-shadow:none;padding:0 20px;margin-top:34px;overflow:visible}
+.parent-settings:not([open]) summary{width:fit-content;margin:0 auto;justify-content:center;min-height:44px;padding:4px 10px;gap:6px}
+.parent-settings:not([open]) .parent-settings-title{font-size:15px;font-weight:700;color:#5b737b;letter-spacing:0}
+.parent-settings:not([open]) .parent-settings-hint{display:none}
+.parent-settings:not([open]) .parent-settings-chevron{width:22px;height:22px;margin-left:0;background:transparent;border-color:transparent;box-shadow:none}
+.parent-settings:not([open]) .parent-settings-chevron::before{width:7px;height:7px;border-color:#8aa0a8}
+.parent-settings summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 2px;color:#1e3f4d}
+.parent-settings summary::-webkit-details-marker{display:none}
+.parent-settings-title{font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-.3px}
+.parent-settings-hint{margin-left:auto;font-size:12.5px;line-height:1.35;font-weight:600;color:#5b737b;text-align:right}
+.parent-settings-chevron{flex:none;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.75);border:1px solid #d7e3ef;box-shadow:var(--tap-shadow);display:grid;place-items:center;transition:transform .2s ease}
+.parent-settings-chevron::before{content:"";width:9px;height:9px;border-right:2.5px solid #33565e;border-bottom:2.5px solid #33565e;transform:rotate(45deg) translate(-1px,-1px)}
+.parent-settings[open ] .parent-settings-chevron{transform:rotate(180deg)}
+.parent-settings summary:active .parent-settings-chevron{box-shadow:var(--tap-edge-pressed)}
+.parent-settings summary:focus-visible{outline:3px solid #1668d6;outline-offset:3px;border-radius:12px}
+.parent-settings fieldset{border:0;padding:0;margin:20px 0 0;min-width:0}
+.parent-settings legend{font-size:17px;line-height:1.25;font-weight:800;letter-spacing:-.2px;color:#1e3f4d;padding:0;margin:0 0 10px}
+.parent-settings p{font-size:14px;line-height:1.5;font-weight:500;color:#3a565e;margin:8px 0}
+.parent-settings-note:empty,.parent-analytics [data-analytics-note]:empty{display:none}
+/* World choice: the existing segmented-toggle interaction (drag,
+ * tap, arrow keys; highlight follows the finger) dressed as two
+ * game-card world buttons — same tints, artwork and raised edge as
+ * .choose-world, with the sliding highlight carrying the selection. */
+.world-toggle{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:0;padding:4px;border-radius:20px;background:rgba(255,255,255,.65);border:1px solid #eadfc8;box-shadow:var(--tap-shadow);touch-action:none;isolation:isolate}
+.world-toggle .segment-highlight{position:absolute;z-index:-1;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/2);border-radius:16px;background:#cfe0f8;border:1px solid #a3c4ec;transform:translateX(calc(var(--segment-preview,var(--segment-step,0))*100%));transition:transform .24s cubic-bezier(.2,.8,.2,1),background .18s ease,border-color .18s ease;pointer-events:none}
+.world-toggle.is-dragging .segment-highlight{transition:none}
+.world-toggle[data-preview="mermaids"] .segment-highlight{background:#c0e5df;border-color:#93cfca}
+@media (prefers-reduced-motion:reduce){.world-toggle .segment-highlight,.parent-settings-chevron{transition:none}}
+.world-choice{display:flex;align-items:center;justify-content:center;gap:9px;min-height:58px;padding:8px 6px;border:0;border-radius:16px;background:transparent;font-family:inherit;font-size:16px;font-weight:800;line-height:1.2;color:#6b7a80;cursor:pointer}
+.world-choice img{width:36px;height:24px;object-fit:contain}
+.world-choice svg,.world-choice img{opacity:.72}
+.world-choice[aria-pressed="true"] svg,.world-choice[aria-pressed="true"] img{opacity:1}
+.world-choice[data-theme="cars"][aria-pressed="true"]{color:#135eb0}
+.world-choice[data-theme="mermaids"][aria-pressed="true"]{color:#076878}
+.world-choice:focus-visible{outline:3px solid #1668d6;outline-offset:2px}
+/* Choice cards */
+.parent-choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.parent-choice-stack{display:grid;gap:10px}
+.parent-choice{position:relative;display:flex;align-items:center;gap:12px;min-height:58px;padding:12px 14px;border-radius:17px;background:rgba(255,255,255,.72);border:1px solid #e3ddcf;box-shadow:var(--tap-shadow);cursor:pointer}
+.parent-choice:active{box-shadow:var(--tap-edge-pressed);filter:brightness(.98)}
+.parent-choice input[type="checkbox"]{order:3;flex:none;width:24px;height:24px;margin:0 0 0 auto;accent-color:#1668d6;cursor:pointer}
+body[data-theme="mermaids"] .parent-choice input[type="checkbox"]{accent-color:#0b8798}
+.parent-choice-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.parent-choice-copy strong{font-size:16px;line-height:1.25;font-weight:800;color:#1e3f4d}
+.parent-choice-copy small{font-size:13px;line-height:1.4;font-weight:500;color:#3a565e}
+.parent-choice:has(input:checked){background:#eaf3fd;border-color:#a3c4ec}
+body[data-theme="mermaids"] .parent-choice:has(input:checked){background:#e2f4f1;border-color:#93cfca}
+.parent-choice:has(input:focus-visible){outline:3px solid #1668d6;outline-offset:2px}
+.parent-choice:has(input:disabled){opacity:.82;cursor:default}
+.parent-operations .parent-choice{justify-content:center;gap:8px;padding:12px 30px 12px 10px}
+.parent-operations .parent-choice input[type="checkbox"]{position:absolute;top:8px;right:8px;width:20px;height:20px;margin:0}
+.parent-operations .parent-choice-copy strong{font-size:15.5px;white-space:nowrap}
+.parent-choice-medallion{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:800;line-height:1}
+.parent-choice-addition .parent-choice-medallion{background:#dff2e5;color:#14703c}
+.parent-choice-subtraction .parent-choice-medallion{background:#fdeadb;color:#b35408}
+.parent-choice-addition:has(input:checked),body[data-theme="mermaids"] .parent-choice-addition:has(input:checked){background:#e7f4ec;border-color:#9fd3ae}
+.parent-choice-subtraction:has(input:checked),body[data-theme="mermaids"] .parent-choice-subtraction:has(input:checked){background:#fdf0e2;border-color:#f0c491}
+.parent-independent{margin-left:18px;padding-left:14px;border-left:3px solid #d7e3ef}
+.parent-independent-note{font-weight:650}
+.parent-resolution{margin:16px 0 0;padding:16px;border:1px solid #e6a756;border-radius:17px;background:#fff8ec}
+.parent-resolution-confirm{min-height:48px;padding:10px 18px;border:1px solid #a3c4ec;border-radius:14px;background:#eaf3fd;color:#135eb0;font:800 15px/1.2 inherit;cursor:pointer;box-shadow:var(--tap-shadow)}
+.parent-resolution-confirm:focus-visible{outline:3px solid #1668d6;outline-offset:3px}
+.parent-settings-note{font-weight:700;color:#9a4a00}
 .parent-settings-done{font-weight:700;color:#1e3f4d}
-#gate .parent-settings{text-align:left}
+.parent-analytics .parent-choice{background:rgba(255,255,255,.55)}
+.parent-privacy-link a{color:#135eb0;font-weight:750;text-underline-offset:3px}
+body[data-theme="mermaids"] .parent-privacy-link a{color:#076878}
+@media(max-width:400px){.world-choice{gap:7px;font-size:15px}.world-choice img{width:30px;height:21px}.world-choice svg{width:30px;height:18px}.parent-settings{padding:8px 16px 18px}.parent-settings-hint{display:none}.parent-settings-chevron{margin-left:auto}}
+@media(max-width:340px){.parent-choice-grid{grid-template-columns:1fr}.parent-operations .parent-choice{justify-content:flex-start;padding-left:14px}}
 
 /* Reduced motion: the idle cue is a still gold ring appearing after
  * the same 8s delay, not an expanding animation. */
@@ -74,23 +139,31 @@ body[data-theme="mermaids"] .road{stroke:#3b9eb0;stroke-width:31;stroke-opacity:
 
 /* Parent-owned configuration: one landing-page setup for operations,
  * learning modes, independent answers and starting-number range. */
-.gate-start-wrap{text-align:center;margin:8px 0 24px}
-.gate-start{min-width:min(320px,100%);min-height:64px;border:1px solid #93cfca;border-radius:20px;background:#c0e5df;color:#075f6d;font:800 20px/1.2 inherit;cursor:pointer;box-shadow:var(--tap-shadow)}
-body[data-theme="cars"] .gate-start{background:#cfe0f8;color:#135eb0;border-color:#a3c4ec}
-.gate-start:active{transform:scale(.98);filter:brightness(.97);box-shadow:var(--tap-edge-pressed)}
+/* Start is the gate's one exciting object: saturated world colours,
+ * the world's artwork, a play medallion, a thick raised edge and a
+ * gentle breathing scale — the same tap grammar and card radius as
+ * gameplay, turned up. Everything else on the gate stays quieter,
+ * Grown-ups quietest of all (below). */
+.gate-start-wrap{text-align:center;margin:10px 0 30px}
+.gate-start{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:14px;min-width:min(340px,100%);min-height:76px;padding:14px 26px;border:2px solid #fff;border-radius:24px;background:linear-gradient(135deg,#0e7d8c,#12a3b4 55%,#d63384 130%);color:#fff;font-family:inherit;font-size:25px;font-weight:800;line-height:1.15;letter-spacing:-.3px;cursor:pointer;box-shadow:0 6px 0 rgba(10,70,84,.45),0 14px 28px rgba(14,90,110,.35);animation:gate-start-breathe 2.2s ease-in-out infinite}
+body[data-theme="cars"] .gate-start{background:linear-gradient(135deg,#1668d6,#2f9be0 55%,#f2b705 135%);box-shadow:0 6px 0 rgba(18,70,140,.45),0 14px 28px rgba(22,90,180,.35)}
+.gate-start::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.35) 48%,transparent 62%);transform:translateX(-120%);animation:gate-start-shine 3.4s ease-in-out infinite;pointer-events:none}
+@keyframes gate-start-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+@keyframes gate-start-shine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+.gate-start-art{display:grid;place-items:center;flex:none}
+.gate-start-art img{width:44px;height:27px;object-fit:contain}
+body[data-theme="cars"] .gate-start-mermaids{display:none}
+body[data-theme="mermaids"] .gate-start-cars{display:none}
+.gate-start-play{flex:none;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;box-shadow:0 3px 0 rgba(35,63,84,.25)}
+.gate-start-play::before{content:"";margin-left:4px;border-left:13px solid #1668d6;border-top:8px solid transparent;border-bottom:8px solid transparent}
+body[data-theme="mermaids"] .gate-start-play::before{border-left-color:#0e7d8c}
+.gate-start:active{transform:scale(.97);filter:brightness(.97);box-shadow:0 2px 0 rgba(35,63,84,.4),0 6px 14px rgba(35,63,84,.25);animation:none}
 .gate-start:focus-visible{outline:3px solid #1668d6;outline-offset:3px}
-.gate-start:disabled{opacity:.55;cursor:default;transform:none}
-.parent-settings fieldset{display:block}
-.parent-settings fieldset>label{margin:0 10px 10px 0;vertical-align:top}
-.parent-settings label span{display:flex;flex-direction:column;gap:2px}
-.parent-settings label small{font-size:12px;line-height:1.35;color:#5b737b;font-weight:600}
-.parent-independent{margin:14px 0 0}
-.parent-independent-note{font-weight:650}
-.parent-resolution{margin:14px 0;padding:14px;border:2px solid #e6a756;border-radius:16px;background:#fff8ec}
-.parent-resolution-confirm{min-height:48px;padding:10px 18px;border:1px solid #a3c4ec;border-radius:14px;background:#eaf3fd;color:#135eb0;font:800 15px/1.2 inherit;cursor:pointer;box-shadow:var(--tap-shadow)}
-.parent-resolution-confirm:focus-visible{outline:3px solid #1668d6;outline-offset:3px}
-.range-values{display:flex;justify-content:space-between;max-width:520px;margin:14px auto 4px;font-weight:800;color:#1e3f4d}
-.range-values output{display:inline-block;min-width:2.2em;text-align:center;padding:3px 8px;border-radius:999px;background:#eaf3fd}
+.gate-start:disabled{opacity:.55;cursor:default;transform:none;animation:none}
+.gate-start:disabled::after{animation:none}
+@media (prefers-reduced-motion:reduce){.gate-start,.gate-start::after{animation:none}}
+.range-values{display:flex;justify-content:space-between;max-width:520px;margin:14px auto 2px;font-size:14px;font-weight:800;color:#1e3f4d}
+.range-values output{display:inline-block;min-width:2.4em;text-align:center;padding:4px 10px;margin-left:6px;border-radius:999px;background:rgba(255,255,255,.8);border:1px solid #d7e3ef;font-size:16px}
 .range-line{position:relative;height:64px;max-width:520px;margin:0 24px;touch-action:none}
 .range-track,.range-fill{position:absolute;top:25px;height:10px;border-radius:999px;pointer-events:none}
 .range-track{left:0;right:0;background:#d7e3ef;border:1px solid #b9cddd}
@@ -102,5 +175,5 @@ body[data-theme="mermaids"] .range-handle{background:#0b8798}
 .range-handle:focus-visible{outline:3px solid #1668d6;outline-offset:3px}
 .range-tick{position:absolute;top:56px;transform:translateX(-50%);font-size:11px;font-weight:750;color:#5b737b;pointer-events:none}
 .range-tick-0{left:0;transform:none}.range-tick-50{left:50%}.range-tick-100{left:100%;transform:translateX(-100%)}
-.parent-range-examples{font-weight:800;color:#1e3f4d;text-align:center}
-@media(max-width:360px){.parent-settings{padding:12px}.parent-settings fieldset>label{margin-right:6px}}
+.parent-range-examples{width:fit-content;max-width:100%;margin:10px auto 0;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.72);border:1px solid #e3ddcf;font-weight:800;color:#1e3f4d;text-align:center}
+

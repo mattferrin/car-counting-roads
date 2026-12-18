@@ -279,8 +279,8 @@ function mermaidRefs(d) {
     const d = dom.window.document;
     assert.equal(d.querySelector('#gate-title').textContent, 'Let’s play!', 'gate /: heading');
     assert.equal(d.body.dataset.theme, 'cars', 'gate /: General gate is themed cars');
-    assert.equal(d.querySelector('#gate-art-cars').hidden, false, 'gate /: car art shows');
-    assert.equal(d.querySelector('#gate-art-mermaids').hidden, true, 'gate /: mermaid art hidden');
+    assert.equal(d.querySelector('#gate-art-cars').hasAttribute('hidden'), false, 'gate /: car art shows');
+    assert.equal(d.querySelector('#gate-art-mermaids').hasAttribute('hidden'), true, 'gate /: mermaid art hidden');
     assert.equal(d.querySelector('#gate-start-wrap').hidden, false, 'gate /: Start shows');
     assert.equal(d.querySelector('#gate-splash').hidden, true, 'gate /: no splash');
     assert.equal(d.querySelector('[data-level]'), null, 'gate /: no level cards');
@@ -320,8 +320,8 @@ function mermaidRefs(d) {
     const d = dom.window.document;
     assert.equal(d.body.dataset.theme, 'cars', 'gate /ayan/: splash is themed cars');
     assert.equal(d.querySelector('#splash-title').textContent, "Ayan's Car World", 'gate /ayan/: splash names his world');
-    assert.equal(d.querySelector('#splash-art-cars').hidden, false, 'gate /ayan/: car art shows');
-    assert.equal(d.querySelector('#splash-art-mermaids').hidden, true, 'gate /ayan/: mermaid art hidden');
+    assert.equal(d.querySelector('#splash-art-cars').hasAttribute('hidden'), false, 'gate /ayan/: car art shows');
+    assert.equal(d.querySelector('#splash-art-mermaids').hasAttribute('hidden'), true, 'gate /ayan/: mermaid art hidden');
     assert.equal(dom.window.__gateForward, undefined, 'gate /ayan/: nothing has moved forward yet');
     d.body.click();
     assert.equal(dom.window.__gateForward, 'games.html', 'gate /ayan/: a tap anywhere moves forward at once');
@@ -336,8 +336,8 @@ function mermaidRefs(d) {
     const d = dom.window.document;
     assert.equal(d.body.dataset.theme, 'mermaids', 'gate /aliya/: splash is themed mermaids');
     assert.equal(d.querySelector('#splash-title').textContent, "Aliya's Mermaid World", 'gate /aliya/: splash names her world');
-    assert.equal(d.querySelector('#splash-art-cars').hidden, true, 'gate /aliya/: car art hidden');
-    assert.equal(d.querySelector('#splash-art-mermaids').hidden, false, 'gate /aliya/: mermaid art shows');
+    assert.equal(d.querySelector('#splash-art-cars').hasAttribute('hidden'), true, 'gate /aliya/: car art hidden');
+    assert.equal(d.querySelector('#splash-art-mermaids').hasAttribute('hidden'), false, 'gate /aliya/: mermaid art shows');
     const mermaidImg = d.querySelector('#splash-art-mermaids img');
     assert(mermaidImg.getAttribute('src').includes('berry-star.png'), 'gate /aliya/: splash mermaid is Berry Star');
     assert.equal(dom.window.__gateForward, undefined, 'gate /aliya/: nothing has moved forward yet');
@@ -359,15 +359,17 @@ function mermaidRefs(d) {
   // sessionStorage (the victory session) is never touched.
   {
     const gateHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-    assert(gateHtml.includes('<details class="parent-settings"><summary>Grown-ups</summary>'),
+    assert(gateHtml.includes('<details class="parent-settings"><summary>') &&
+      gateHtml.includes('parent-settings-title">Grown-ups</span>'),
       'gate: collapsed Grown-ups disclosure in static HTML');
     assert(!gateHtml.includes('<details class="parent-settings" open'),
       'gate: disclosure starts collapsed');
     assert(gateHtml.indexOf('id="gate-splash"') < gateHtml.indexOf('parent-settings'),
       'gate: disclosure sits after Start / splash inside #gate');
     assert(gateHtml.indexOf('src="profiles.js') < gateHtml.indexOf('src="quest-range.js') &&
-           gateHtml.indexOf('src="quest-range.js') < gateHtml.indexOf('src="parent-settings.js'),
-      'gate: profiles.js and quest-range.js load before parent-settings.js');
+           gateHtml.indexOf('src="quest-range.js') < gateHtml.indexOf('src="parent-settings.js') &&
+      gateHtml.indexOf('src="theme-switch.js') < gateHtml.indexOf('src="parent-settings.js'),
+      'gate: profiles.js, quest-range.js and theme-switch.js load before parent-settings.js');
     assert(gateHtml.indexOf('src="parent-settings.js') < gateHtml.indexOf('src="holiday-effects.js'),
       'gate: parent-settings.js loads before the holiday layer');
     const gamesHtml = fs.readFileSync(path.join(__dirname, 'games.html'), 'utf8');

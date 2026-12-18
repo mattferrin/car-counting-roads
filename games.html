@@ -31,4 +31,17 @@
       }
     }
   } catch (e) {}
+  try {
+    var _profile = location.pathname.indexOf('/ayan/') !== -1 ? 'ayan'
+      : location.pathname.indexOf('/aliya/') !== -1 ? 'aliya' : 'default';
+    var _env = location.pathname.indexOf('/ayan/') !== -1 ? '/ayan/'
+      : location.pathname.indexOf('/aliya/') !== -1 ? '/aliya/'
+      : location.pathname.indexOf('/test/') !== -1 ? '/test/' : '/';
+    var _config = JSON.parse(localStorage.getItem('quest-config:' + _env + ':' + _profile) || 'null');
+    if (_config && (_config.theme === 'cars' || _config.theme === 'mermaids')) {
+      document.body.dataset.theme = _config.theme;
+    } else if (_profile === 'aliya') {
+      document.body.dataset.theme = 'mermaids';
+    }
+  } catch (e) {}
 </script><script src="profiles.js?v=1" defer></script><script src="games.js?v=1" defer></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-holiday.js" defer></script><script src="holiday-effects.js?v=2" defer></script></body></html>

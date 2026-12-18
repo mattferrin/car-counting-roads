@@ -22,6 +22,7 @@ test('new general, Ayan, and Aliya defaults preserve profile pedagogy', () => {
     operations: { addition: true, cancellation: true },
     modes: { guided: true, free: true },
     independentAnswers: false,
+    theme: 'cars',
     range: { lower: 0, upper: 20 }
   });
   const ayan = QP.loadConfig('/ayan/', storage()).config;
@@ -29,6 +30,11 @@ test('new general, Ayan, and Aliya defaults preserve profile pedagogy', () => {
   assert.equal(QP.effectiveIndependentAnswers(ayan, 'ayan'), true);
   const aliya = QP.loadConfig('/aliya/', storage()).config;
   assert.deepEqual(aliya.range, { lower: 2, upper: 20 });
+  assert.equal(aliya.theme, 'mermaids', 'Aliya defaults to the mermaid world');
+  assert.equal(QP.normalizeConfig({ version: 2, theme: 'mermaids' }, 'default').theme,
+    'mermaids', 'a stored world choice survives normalization');
+  assert.equal(QP.normalizeConfig({ version: 2, theme: 'space' }, 'default').theme,
+    'cars', 'an unknown world falls back to the profile default');
   assert.equal(aliya.independentAnswers, false);
   assert.equal(QP.effectiveIndependentAnswers(
     { ...aliya, independentAnswers: true }, 'aliya'), false);
