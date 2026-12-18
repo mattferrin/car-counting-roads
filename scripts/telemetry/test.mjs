@@ -472,30 +472,36 @@ test('shipped configuration keeps collection off and logging off', () => {
   assert.doesNotMatch(workerSrc, /console\./);
 });
 
-test('public summary: no auth, suppression, markdown and json', async () => {
+test('authenticated summary: auth required, suppression, markdown and json', async () => {
   const e = env();
   const week = lastMonday();
   const insert = e.DB.d.prepare(
     'INSERT INTO counters(day,schema,release_key,metric_type,canonical_key,value) VALUES (?,?,?,?,?,?)');
   insert.run(week, 1, release, 'event', 'event|game.opened', 25);
   insert.run(week, 1, release, 'event', 'event|pattern.completed', 4);
-  const md = await worker.fetch(req('https://telemetry.mathachoo.com/summary'), e);
+  assert.equal((await worker.fetch(
+    req('https://telemetry.mathachoo.com/summary'), e)).status, 401);
+  const md = await worker.fetch(req('https://telemetry.mathachoo.com/summary',
+    { headers: { Authorization: 'Bearer ' + e.REPORT_TOKEN } }), e);
   assert.equal(md.status, 200);
   assert.match(md.headers.get('content-type'), /text\/markdown/);
-  assert.equal(md.headers.get('access-control-allow-origin'), '*');
+  assert.equal(md.headers.get('cache-control'), 'no-store');
   const text = await md.text();
   assert.match(text, /event\|game\.opened \| 25/);
   assert.doesNotMatch(text, /pattern\.completed/);
   assert.match(text, /Limitations/);
-  const js = await worker.fetch(
-    req('https://telemetry.mathachoo.com/summary?format=json'), e);
+  const js = await worker.fetch(req(
+    'https://telemetry.mathachoo.com/summary?format=json',
+    { headers: { Authorization: 'Bearer ' + e.REPORT_TOKEN } }), e);
   assert.equal(js.status, 200);
   const body = await js.json();
   assert.equal(body.authoritative, false);
   assert.equal(body.weeks.length, 5);
-  assert.equal((await worker.fetch(
-    req('https://telemetry.mathachoo.com/summary?x=1'), e)).status, 400);
-  assert.equal((await worker.fetch(
-    req('https://telemetry.mathachoo.com/summary'),
-    env({ POLICY_RATE_LIMITER: undefined }))).status, 503);
+  assert.equal((await worker.fetch(req(
+    'https://telemetry.mathachoo.com/summary?x=1',
+    { headers: { Authorization: 'Bearer ' + e.REPORT_TOKEN } }), e)).status, 400);
+  assert.equal((await worker.fetch(req(
+    'https://telemetry.mathachoo.com/summary',
+    { headers: { Authorization: 'Bearer ' + e.REPORT_TOKEN } }),
+    env({ REPORT_RATE_LIMITER: undefined }))).status, 503);
 });

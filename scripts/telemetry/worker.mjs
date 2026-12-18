@@ -381,14 +381,21 @@ async function report(request, env, url) {
 }
 
 
-/* Public aggregate summary for the owner's AI agents (ChatGPT,
- * coding agents): no credentials, so nothing secret ever enters an
- * AI context. Same suppression as the authenticated report — cells
+/* Authenticated aggregate summary for the owner's AI agents (ChatGPT,
+ * coding agents): bearer-token authenticated like /report; the
+ * token stays in owner-controlled automation, never in AI context.
+ * A private Drive copy is what agents actually read. Same suppression as the authenticated report — cells
  * under 10 observations and their reconstructing marginals omitted —
  * fixed calendar weeks only, no arbitrary slicing, rate-limited,
  * cacheable. Aggregates are untrusted and non-authoritative. */
 async function summary(request, env, url) {
-  const allowed = await limiterAllows(env.POLICY_RATE_LIMITER, 'summary');
+  const authAllowed = await limiterAllows(env.REPORT_AUTH_RATE_LIMITER, 'report-auth');
+  if (authAllowed === null) return response(503);
+  if (!authAllowed) return response(429, null, { retryAfter: 60 });
+  const ok = await tokenOK(request, env);
+  if (ok === null) return response(503);
+  if (!ok) return response(401);
+  const allowed = await limiterAllows(env.REPORT_RATE_LIMITER, 'report');
   if (allowed === null) return response(503);
   if (!allowed) return response(429, null, { retryAfter: 60 });
   if (!env.DB || typeof env.DB.prepare !== 'function') return response(503);
@@ -466,8 +473,7 @@ async function summary(request, env, url) {
     weeks: out,
   };
   const headers = {
-    'Cache-Control': 'public, max-age=300, s-maxage=3600',
-    'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'no-store',
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
