@@ -85,10 +85,12 @@
   var solution = null;      // engine result for the current problem
   var stepIndex = 0;        // next move to play
   /* Strategic Arithmetic prototype (Phase 2, test-only): offer 1–4 best
-   * moves (cap 4 — no 3-cap, per Matt's correction) on Medium/Big only.
-   * B2 compensation excluded; close-number problems stay guided. Matt
-   * waived the paper play-test (DECISION.md §5) and approved building
-   * straight to test. */
+   * moves (cap 4 — no 3-cap, per Matt's correction). Compensation /
+   * counting up is not taught, but close-number problems are
+   * strategic like any other ordinary problem — strategic play is
+   * never made artificially tedious to incentivize independent
+   * answers. Matt waived the paper play-test (DECISION.md §5) and
+   * approved building straight to test. */
   var STRATEGIC_ENABLED = true;
   var powerTen, powerFollowUp, powerChallenge;
   var strategicMode = false; // decided once per problem in newProblem, never flips mid-problem
@@ -3940,12 +3942,11 @@
     animating = false;
     solved = false;
     // Strategic mode is decided once per problem and never flips
-    // mid-problem. Every known level offers the strategic choices
-    // (Easy included — there is no level UI, so the default game
-    // must show choices); only close-number problems stay guided,
-    // on the one-unit engine moves.
-    strategicMode = STRATEGIC_ENABLED && profile.strategic && !!SM && solution.moves.length > 0 &&
-      SM.isStrategicEligible(a, b);
+    // mid-problem. Every ordinary problem offers the strategic
+    // choices, close numbers included; only a guided-only profile
+    // (profile.strategic false) stays on the engine moves. The
+    // independent-answer setting does not affect eligibility.
+    strategicMode = STRATEGIC_ENABLED && profile.strategic && !!SM && solution.moves.length > 0;
     originalR = b;
     historyLines = [{ left: a, right: b, moveK: 0, origin: 'start', predicted: false, revealed: false }];
     clearHistoryRevealTimers();

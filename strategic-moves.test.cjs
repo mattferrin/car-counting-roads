@@ -11,10 +11,11 @@
  * checks over every reachable state in the random bands (a in
  * 2..100, b in 1..a — 5,049 problems), reachability and
  * shortest-path properties over the full 0..100 state grid, literal
- * offer sets, TOP-path pins, the close-number gate pins, the 1-4
- * offer cap, and the offer-count distribution over the L 10..100
- * sweep (close-gated states excluded). The independent brute-force
- * oracle for the same contract lives in
+ * offer sets (formerly excluded close-number states included),
+ * TOP-path pins, the retired close-number eligibility exports, the
+ * 1-4 offer cap, and the offer-count distribution over the full
+ * L 10..100 sweep, close-number states included. The independent
+ * brute-force oracle for the same contract lives in
  * flexible-hierarchical-moves.test.cjs. */
 'use strict';
 const assert = require('node:assert/strict');
@@ -69,6 +70,11 @@ deep(ks({ left: 14, right: 7 }), [1, 2, 4], '14-7 offers [1,2,4] — L10 4 cross
 deep(kinds({ left: 14, right: 7 }), ['UNIT1', 'R5', 'L10'], '14-7 kinds are UNIT1, R5, L10');
 deep(ks({ left: 9, right: 3 }), [1, 3], '9-3 offers [1,3]');
 deep(ks({ left: 47, right: 26 }), [1, 6, 10, 20], '47-26 offers [1,6,10,20] — R10 6 crosses only the optional five at 45');
+/* Formerly excluded close-number states are strategic like any other. */
+deep(ks({ left: 38, right: 36 }), [1, 6, 10, 30], '38-36 offers [1,6,10,30] — close numbers are not guided-only');
+deep(ks({ left: 8, right: 6 }), [1, 3, 6], '38-36 after cancelling 30 reaches 8-6, offering [1,3,6] recomputed from the new state');
+deep(ks({ left: 29, right: 27 }), [1, 7, 10, 20], '29-27 offers [1,7,10,20]');
+deep(ks({ left: 91, right: 89 }), [1, 10, 30, 80], '91-89 offers [1,10,30,80] — strategic play is enabled');
 deep(kinds({ left: 47, right: 26 }), ['R5', 'R10', 'UNIT10', 'RHUND'], '47-26: the 1 is R5');
 deep(ks({ left: 40, right: 19 }), [1, 4, 9, 10], '40-19 offers [1,4,9,10] — 9 visibly opens the left ten');
 deep(ks({ left: 41, right: 20 }), [1, 10, 20], '41-20 offers [1,10,20] — legal finish 20 among the choices');
@@ -120,7 +126,7 @@ check(S.optimalCompletionLength({ left: 7, right: 0 }), 0, 'terminal optimal len
 
 /* --- TOP-path pins --- */
 deep(topWalk(32, 27), [2, 5, 20], 'TOP path 32-27 is 2, 5, 20');
-deep(topWalk(91, 89), [1, 8, 80], 'TOP path 91-89 is 1, 8, 80 (module policy; the close-number gate keeps it guided in the quest)');
+deep(topWalk(91, 89), [1, 8, 80], 'TOP path 91-89 is 1, 8, 80 (the optimal automatic path, now reachable in the quest)');
 deep(topWalk(47, 26), [6, 20], 'TOP path 47-26 is 6, 20');
 deep(topWalk(838, 360), [300, 30, 30], 'TOP path 838-360 is 300, 30, 30');
 deep(topWalk(52, 38), [2, 6, 30], 'TOP path 52-38 is 2, 6, 30');
@@ -140,27 +146,13 @@ deep(ks({ left: 838, right: 360 }, { maxChoices: 99 }), [1, 8, 10, 300], 'maxCho
 check(S.selectMoves({ left: 838, right: 360 }, { maxChoices: 0 }).offered.length, 1, 'maxChoices below 1 clamps to 1');
 check(S.topMove({ left: 838, right: 360 }, { maxChoices: 2 }).k, 8, 'TOP under maxChoices 2 is 8 (L10)');
 
-/* --- Close-number gate pins (threshold <= 3 with subtrahend >= 20) --- */
-check(S.isCloseNumberProblem(91, 89), true, '91-89 is close-number (diff 2, subtrahend 89)');
-check(S.isCloseNumberProblem(89, 87), true, '89-87 is close-number (diff 2)');
-check(S.isCloseNumberProblem(32, 27), false, '32-27 is NOT close-number (diff 5) — the flagship stays strategic');
-check(S.isCloseNumberProblem(9, 6), false, '9-6 is NOT close-number (diff 3 but subtrahend 6 < 20)');
-check(S.isCloseNumberProblem(41, 19), false, '41-19 is NOT close-number (diff 22)');
-check(S.isCloseNumberProblem(20, 17), false, '20-17 is NOT close-number (diff 3 but subtrahend 17 < 20)');
-check(S.isCloseNumberProblem(40, 40), false, '40-40 is NOT close-number (diff 0 is equal operands, not counting up)');
-check(S.isCloseNumberProblem(25, 22), true, '25-22 is close-number (diff 3, subtrahend 22)');
-check(S.isCloseNumberProblem(24, 21), true, '24-21 is close-number (diff 3, subtrahend 21)');
-check(S.isCloseNumberProblem(23, 20), true, '23-20 is close-number (diff 3, subtrahend 20, the floor)');
-check(S.isCloseNumberProblem(24, 20), false, '24-20 is NOT close-number (diff 4)');
-/* --- Eligibility --- */
-check(S.isStrategicEligible(32, 27), true, '32-27 medium is strategic-eligible');
-check(S.isStrategicEligible(32, 27), true, '32-27 big is strategic-eligible');
-check(S.isStrategicEligible(32, 27), true, '32-27 easy is strategic-eligible (Easy offers choices too)');
-check(S.isStrategicEligible(91, 89), false, '91-89 medium is gated out (close number)');
-check(S.isStrategicEligible(91, 89), false, '91-89 big is gated out (close number)');
-check(S.isStrategicEligible(9, 6), true, '9-6 easy is strategic-eligible');
-check(S.isStrategicEligible(9, 6), true, '9-6 medium is strategic-eligible (small subtrahend, not gated)');
-check(S.isStrategicEligible(32, 27), true, 'eligibility has no level argument');
+/* --- No close-number eligibility restriction ---
+ * The retired gate helpers are gone, not merely bypassed: ordinary
+ * strategic movement has no operand-based eligibility test, so
+ * close-number states offer the same meaningful choices as any
+ * other state (pinned above and swept exhaustively below). */
+check(typeof S.isCloseNumberProblem, 'undefined', 'strategic-moves exports no isCloseNumberProblem — the close-number gate is retired');
+check(typeof S.isStrategicEligible, 'undefined', 'strategic-moves exports no isStrategicEligible — eligibility is profile-only, decided in the quest');
 
 /* --- Independent candidate table (test-side reimplementation) --- */
 var ALLOWED_KINDS = ['FINISH', 'L10', 'R10', 'HUND', 'LHUND', 'RHUND', 'UNIT10', 'LTEN', 'RTEN', 'L5', 'R5', 'UNIT1'];
@@ -259,22 +251,22 @@ function expectedOffered(L, R, maxChoices) {
 }
 
 /* --- Offer-count distribution over the ruling sweep ---
- * L in [10,100], R in [1,L], excluding close-number-gated states. */
+ * L in [10,100], R in [1,L], formerly excluded close-number states
+ * included. */
 (function distributions() {
   var dist = { 1: 0, 2: 0, 3: 0, 4: 0 };
   var sum = 0, n = 0;
   for (var L = 10; L <= 100; L++) {
     for (var R = 1; R <= L; R++) {
-      if (S.isCloseNumberProblem(L, R)) continue;
       n++;
       var len = S.selectMoves({ left: L, right: R }).offered.length;
       dist[len]++; sum += len;
     }
   }
-  check(n, 4768, 'sweep size is 4,768 (close-gated excluded)');
-  deep(dist, { 1: 163, 2: 536, 3: 928, 4: 3141 },
-    'flexible distribution is 163 / 536 / 928 / 3141 (optional half landmarks widen the offers)');
-  check((sum / n).toFixed(2), '3.48', 'mean offer count is 3.48');
+  check(n, 5005, 'sweep size is 5,005 (close-number states included)');
+  deep(dist, { 1: 163, 2: 536, 3: 956, 4: 3350 },
+    'flexible distribution is 163 / 536 / 956 / 3350 (optional half landmarks widen the offers)');
+  check((sum / n).toFixed(2), '3.50', 'mean offer count is 3.50');
 })();
 
 /* --- Exhaustive sweep: every reachable state in the random bands --- */

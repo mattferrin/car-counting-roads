@@ -2,7 +2,9 @@
  * Subtraction Quest only, test-only.
  * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node strategic-quest.test.cjs
  * Covers: strategic gating (every parent range strategic, the legacy
- * Easy range 2-20 included; close-number 91-89 guided); choice play on 32-27 (offers
+ * Easy range 2-20 and formerly excluded close numbers included;
+ * independent answers off changes nothing; the guided-only profile
+ * stays guided); choice play on 32-27 (offers
  * {1,2,10,20} under flexible hierarchical movement, then {1,5,10,20} at 30-25,
  * full path 2→20→5 solves with history
  * [32-27, 30-25, 10-5, 5-0] and every line back-filled =5 bottom-up);
@@ -19,8 +21,9 @@
  * via TOP with history intact, wrong guess locks ? until one move,
  * value-remaining tiers); Super Mystery (numbers/badges/history hidden
  * in place while hidden, peek restores, super solve auto-demos the TOP
- * path); guided close-number regression (25-23 unit path, button
- * rebuilds to the next engine move); groupRows unit cases.
+ * path); formerly excluded close-number playthroughs (38-36, 29-27,
+ * 91-89, 25-23 — choices appear, recompute after every move, and
+ * stay actionable to completion); groupRows unit cases.
  * Offer range is 1–4 (cap 4, no 3-cap, per Matt's correction). */
 'use strict';
 const assert = require('node:assert/strict');
@@ -36,9 +39,11 @@ const tick = () => new Promise(setImmediate);
 let activeVt = null;
 const sleep = ms => activeVt.advance(ms);
 
-function boot(theme, a, b, legacyRange, reduced) {
+function boot(theme, a, b, legacyRange, reduced, opts) {
+  opts = opts || {};
+  const envPath = opts.path || '/test/';
   const dom = new JSDOM(read('cancellation-quest.html'), {
-    url: `https://example.test/test/cancellation-quest.html?theme=${theme}`,
+    url: `https://example.test${envPath}cancellation-quest.html?theme=${theme}`,
     runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document, pending = [];
@@ -56,8 +61,13 @@ function boot(theme, a, b, legacyRange, reduced) {
     speak: u => { pending.push(u); u.onstart && u.onstart(); }
   };
   const ranges = { easy: { lower: 2, upper: 20 }, medium: { lower: 10, upper: 50 }, big: { lower: 20, upper: 100 } };
-  seedQuest(w, { path: '/test/', quest: 'cancellation', range: ranges[legacyRange] || ranges.medium,
-    independentAnswers: true, active: { operation: 'cancellation', a, b, mode: null } });
+  // First paint resolves the profile from the serving path before any
+  // game script runs (inline scripts do not run under outside-only).
+  w.__questProfile = envPath.includes('/aliya/') ? 'aliya' : envPath.includes('/ayan/') ? 'ayan' : 'default';
+  // World choice is parent-only now: seed it in the parent config,
+  // not just the entry URL.
+  seedQuest(w, { path: envPath, quest: 'cancellation', theme: theme, range: ranges[legacyRange] || ranges.medium,
+    independentAnswers: opts.independentAnswers !== false, active: { operation: 'cancellation', a, b, mode: null } });
   for (const script of d.querySelectorAll('script[src]')) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename)) w.eval(read(filename)); // optional annotation/treasure layers omitted, as before
@@ -174,7 +184,7 @@ function groupRows(t, k) {
     for (let L = 10; L <= 100; L++) for (let R = 1; R <= L; R++) {
       assert(ks({ left: L, right: R }).includes(1), `1 is offered at ${L}-${R}`);
     }
-    // 91-89 (close-number, guided in the UI): R10 9 would skip the
+    // 91-89 (close-number, strategic in the UI): R10 9 would skip the
     // ten at 90, but crossing fifty is optional, so the intact ten,
     // the optional fifty landmark 30, and the hundred-boundary 80
     // are all offered; the TOP path is [1,8,80] in 3 moves.
@@ -187,7 +197,7 @@ function groupRows(t, k) {
     checks++;
   }
 
-  // --- Gating: every parent range strategic, close-number guided ---
+  // --- Gating: every parent range strategic, close numbers included ---
   {
     const t = boot('cars', 32, 27, 'medium'), d = t.d;
     await drive(t);
@@ -219,11 +229,93 @@ function groupRows(t, k) {
     t.close();
   }
   {
+    // Formerly excluded close number: choices appear and stay
+    // actionable along the optimal automatic path 1, 8, 80.
     const t = boot('cars', 91, 89, 'big'), d = t.d;
     await drive(t);
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, '91-89 (close-number) stays guided: one button');
-    assert.deepEqual(choiceKs(t), [10], 'close-number guided button shows the first engine move (10)');
+    assert.deepEqual(choiceKs(t), [1, 10, 30, 80], '91-89 is strategic: offers {1,10,30,80}');
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 4, '91-89 renders exactly the 4 offers');
     noLandmarks(t);
+    clickChoice(t, 1); await drive(t);
+    assert.equal(d.querySelector('#left-num').textContent, '90', '91-89 taking 1 reaches 90-88');
+    assert.deepEqual(choiceKs(t), [1, 8, 10, 80], 'at 90-88 the offers recompute to {1,8,10,80}');
+    clickChoice(t, 8); await drive(t);
+    assert.equal(d.querySelector('#left-num').textContent, '82', '90-88 taking 8 reaches 82-80');
+    assert.deepEqual(choiceKs(t), [1, 2, 10, 80], 'at 82-80 the offers recompute to {1,2,10,80}');
+    clickChoice(t, 80);
+    await drive(t, 30000, 'complete');
+    assert.equal(t.d.body.dataset.phase, 'complete', '91-89 solves by 1, 8, 80');
+    assert.equal(eq(t).textContent, '2', '91-89 answer is 2');
+    for (const s of historyStates(t)) assert.equal(s.left - s.right, 2, 'every 91-89 move conserves the difference');
+    checks++;
+    t.close();
+  }
+  {
+    const t = boot('cars', 38, 36, 'medium'), d = t.d;
+    await drive(t);
+    assert.deepEqual(choiceKs(t), [1, 6, 10, 30], '38-36 offers {1,6,10,30}');
+    clickChoice(t, 30); await drive(t);
+    assert.equal(d.querySelector('#left-num').textContent, '8', '38-36 cancelling 30 reaches 8-6');
+    assert.equal(d.querySelector('#right-num').textContent, '6', '38-36 cancelling 30 reaches 8-6');
+    assert.deepEqual(choiceKs(t), [1, 3, 6], 'at 8-6 the offers recompute to {1,3,6}');
+    clickChoice(t, 6);
+    await drive(t, 30000, 'complete');
+    assert.equal(eq(t).textContent, '2', '38-36 answer is 2');
+    checks++;
+    t.close();
+  }
+  {
+    const t = boot('cars', 29, 27, 'medium'), d = t.d;
+    await drive(t);
+    assert.deepEqual(choiceKs(t), [1, 7, 10, 20], '29-27 offers {1,7,10,20}');
+    clickChoice(t, 20); await drive(t);
+    assert.deepEqual(choiceKs(t), [1, 2, 4, 7], 'at 9-7 the offers recompute to {1,2,4,7}');
+    clickChoice(t, 7);
+    await drive(t, 30000, 'complete');
+    assert.equal(eq(t).textContent, '2', '29-27 answer is 2');
+    checks++;
+    t.close();
+  }
+  {
+    // Offering only one initially remains correct for 11-6 under the
+    // existing candidate and boundary rules; choices recompute after
+    // that movement.
+    const t = boot('cars', 11, 6, 'medium'), d = t.d;
+    await drive(t);
+    assert.deepEqual(choiceKs(t), [1], '11-6 offers only {1} initially');
+    clickChoice(t, 1); await drive(t);
+    assert.deepEqual(choiceKs(t), [1, 5], 'at 10-5 the offers recompute to {1,5}');
+    clickChoice(t, 5);
+    await drive(t, 30000, 'complete');
+    assert.equal(eq(t).textContent, '5', '11-6 answer is 5');
+    checks++;
+    t.close();
+  }
+  {
+    const t = boot('cars', 40, 40, 'medium'), d = t.d;
+    await drive(t);
+    assert.deepEqual(choiceKs(t), [1, 5, 10, 40], '40-40 offers {1,5,10,40}');
+    checks++;
+    t.close();
+  }
+  {
+    // Independent-answer configuration does not affect ordinary
+    // strategic movement eligibility.
+    const t = boot('cars', 38, 36, 'medium', undefined, { independentAnswers: false }), d = t.d;
+    await drive(t);
+    assert.deepEqual(choiceKs(t), [1, 6, 10, 30], '38-36 with independent answers off still offers {1,6,10,30}');
+    clickChoice(t, 30); await drive(t);
+    assert.deepEqual(choiceKs(t), [1, 3, 6], 'independent answers off: offers still recompute to {1,3,6} at 8-6');
+    checks++;
+    t.close();
+  }
+  {
+    // The personalized guided-only profile is preserved: Aliya stays
+    // on the single engine-move button even for a close number.
+    const t = boot('mermaids', 38, 36, 'easy', undefined, { path: '/aliya/' }), d = t.d;
+    await drive(t);
+    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, 'guided-only profile keeps exactly one button');
+    assert.deepEqual(choiceKs(t), [10], 'guided-only button shows the first engine move (10)');
     checks++;
     t.close();
   }
@@ -578,34 +670,31 @@ function groupRows(t, k) {
     t.close();
   }
 
-  // --- Regression: guided close-number plays exactly the old unit path ---
-  // Narrow ranges are strategic now, so the guided regression runs on 25-23,
-  // which stays guided through the close-number gate (diff 2,
-  // subtrahend 23). Engine moves [10,10,1,1,1]. This also
-  // regression-tests the guided button rebuild: the single button
-  // must follow the next engine move (10 → 10 → 1), never stick.
+  // --- Regression: formerly guided close-number 25-23 is strategic ---
+  // 25-23 (diff 2, subtrahend 23) used to stay guided through the
+  // retired close-number gate, playing the engine path [10,10,1,1,1]
+  // on one button. It now offers choices that recompute after every
+  // completed movement and remain actionable to completion; taking
+  // the tens first still solves in the same states until 5-3, where
+  // the legal finish replaces the three unit moves.
   {
     const t = boot('cars', 25, 23, 'easy'), d = t.d;
     await drive(t);
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, 'close-number keeps exactly one guided button');
-    assert.deepEqual(choiceKs(t), [10], 'guided button shows the first engine move (10)');
-    d.querySelector('.choice-btn').click(); await drive(t);
-    assert.equal(d.querySelector('#left-num').textContent, '15', 'first guided move takes one ten: 25-23 → 15-13');
-    assert.equal(d.querySelector('#right-num').textContent, '13', 'first guided move takes one ten: 25-23 → 15-13');
-    assert.deepEqual(historyEqs(t), ['25 − 23 = ?', '15 − 13 = ?'], 'guided history records the unit move');
-    assert.deepEqual(choiceKs(t), [10], 'guided button rebuilds to the second ten');
-    d.querySelector('.choice-btn').click(); await drive(t);
-    assert.equal(d.querySelector('#left-num').textContent, '5', 'second guided move takes the last ten: 15-13 → 5-3');
-    assert.equal(d.querySelector('#right-num').textContent, '3', 'second guided move takes the last ten: 15-13 → 5-3');
-    assert.deepEqual(choiceKs(t), [1], 'guided button rebuilds to 1 once the tens are gone (was stuck on 10 while the game moved 1)');
-    assert.equal(d.querySelector('.choice-btn .choice-num').textContent, '1', 'guided badge numeral follows the next move');
-    d.querySelector('.choice-btn').click(); await drive(t);
-    d.querySelector('.choice-btn').click(); await drive(t);
-    d.querySelector('.choice-btn').click();
+    assert.deepEqual(choiceKs(t), [1, 3, 10, 20], '25-23 offers {1,3,10,20} — no longer guided-only');
+    clickChoice(t, 10); await drive(t);
+    assert.equal(d.querySelector('#left-num').textContent, '15', 'taking 10: 25-23 → 15-13');
+    assert.equal(d.querySelector('#right-num').textContent, '13', 'taking 10: 25-23 → 15-13');
+    assert.deepEqual(historyEqs(t), ['25 − 23 = ?', '15 − 13 = ?'], 'history records the move');
+    assert.deepEqual(choiceKs(t), [1, 3, 10], 'at 15-13 the offers recompute to {1,3,10}');
+    clickChoice(t, 10); await drive(t);
+    assert.equal(d.querySelector('#left-num').textContent, '5', 'taking the last ten: 15-13 → 5-3');
+    assert.equal(d.querySelector('#right-num').textContent, '3', 'taking the last ten: 15-13 → 5-3');
+    assert.deepEqual(choiceKs(t), [1, 3], 'at 5-3 the legal finish sits with 1');
+    clickChoice(t, 3);
     await drive(t, 30000, 'complete');
-    assert.equal(t.d.body.dataset.phase, 'complete', 'guided close-number solves by unit moves');
+    assert.equal(t.d.body.dataset.phase, 'complete', '25-23 solves strategically');
     await sleep(1500);
-    assert.deepEqual(historyEqs(t), ['25 − 23 = 2', '15 − 13 = 2', '5 − 3 = 2', '4 − 2 = 2', '3 − 1 = 2', '2 − 0 = 2'], 'guided history is the old unit path');
+    assert.deepEqual(historyEqs(t), ['25 − 23 = 2', '15 − 13 = 2', '5 − 3 = 2', '2 − 0 = 2'], 'history is the path actually played');
     checks++;
     t.close();
   }

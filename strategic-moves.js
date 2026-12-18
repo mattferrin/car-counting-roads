@@ -75,13 +75,15 @@
  * is retained as a descriptive landing score; it no longer drives
  * selection.
  *
- * Close numbers stay gated out of strategic mode by
- * isCloseNumberProblem (difference <= 3 with subtrahend >= 20):
- * compensation / counting up is a different verb the game does not
- * teach, so those problems stay on the guided path. Guided paths,
- * eligibility gates, Power of Ten exercises, narration, grouping
- * visuals, history, accessibility and rewards live outside this
- * module and are untouched by the policy.
+ * Close numbers are strategic like any other state: 38-36 offers
+ * 1, 6, 10, 30 and 91-89 offers 1, 10, 30, 80. Compensation /
+ * counting up is a different verb the game does not teach, but
+ * ordinary strategic play is never made artificially tedious to
+ * incentivize independent answers, so there is no close-number
+ * eligibility restriction. Guided-only profiles, Power of Ten
+ * exercises, narration, grouping visuals, history, accessibility
+ * and rewards live outside this module and are untouched by the
+ * policy.
  *
  * NOTE ON DUPLICATION: the boundary checks, landmark amounts and
  * optimal-length/TOP machinery are near-duplicates of
@@ -366,48 +368,10 @@
     return selectMoves(state, config).top;
   }
 
-  /* Close-number gate (DECISION.md Fix B, B2): true when the problem
-   * must stay on the one-unit guided path because compensation /
-   * counting up — not subtract-only landmark moves — is the natural
-   * strategy here. Compensation would beat subtract-only outright on
-   * these problems (91 - 89 is counting up 2; 32 - 27 is 2 moves by
-   * compensation against 3 subtract-only) and is deliberately out of
-   * scope for this prototype, so the problem is excluded from
-   * strategic mode rather than taught badly.
-   *
-   * Threshold, a deliberate deviation from the literal example in
-   * DECISION.md §2.3 B2 ("difference <= 5 with operands >= 20"): that
-   * example would have gated out the flagship 32 - 27 (difference 5),
-   * which DECISION.md treats as strategic throughout. The threshold
-   * here is difference <= 3 with subtrahend >= 20: difference <= 3 is
-   * where counting up is unambiguously the taught strategy and
-   * subtract-only demo paths run long, while difference 4-5 still has
-   * good subtract-only landmarks (32 - 27 offers 2, 10 and 20 —
-   * the boundary rule removes 7, which would skip past 30). The
-   * subtrahend floor keeps small problems strategic: 9 - 6 (diff 3)
-   * finishes in one move via FINISH anyway, and 20 - 17 (diff 3,
-   * subtrahend 17) stays strategic. Difference 0 (equal operands,
-   * e.g. 40 - 40) is not a counting-up problem — the answer is 0 by
-   * inspection — so it is not gated either. */
-  function isCloseNumberProblem(a, b) {
-    if (!isWhole(a) || !isWhole(b) || b < 0 || b > a) return false;
-    var diff = a - b;
-    return diff >= 1 && diff <= 3 && b >= 20;
-  }
-
-  /* Eligibility lives here so the UI just calls it: strategic mode
-   * has no difficulty gate, and never on close-number problems.
-   * No child name is hardcoded anywhere. */
-  function isStrategicEligible(a, b) {
-    return !isCloseNumberProblem(a, b);
-  }
-
   return {
     selectMoves: selectMoves,
     topMove: topMove,
     optimalCompletionLength: optimalCompletionLength,
-    isCloseNumberProblem: isCloseNumberProblem,
-    isStrategicEligible: isStrategicEligible,
     landmarkScore: landmarkScore
   };
 });
