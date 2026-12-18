@@ -23,7 +23,10 @@
  * reduced motion keeps the indicator static; (h) no boot gate — the
  * two number sprites lazy-load and play is open from first paint;
  * (i) completion counts to zero and stops —
- * no answer narration or answer waveform.
+ * no answer narration or answer waveform; (j) speech attribution —
+ * counting words (including counting to zero) keep the localized
+ * indicator, general victory narration has none, and the spoken
+ * answer is attributed to the equation answer, not a zero panel.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -492,6 +495,89 @@ async function firstTapRace(game, a, b, landmark) {
     assert(!d.querySelector('#eq-q.speaking'), 'answer pill does not glow for narration');
     assert(d.querySelector('#right-lane .count-cell.count-zero'), 'zero prominent in trail at completion');
     assert.equal(t.spokenAll.length, 0, 'clips only, no speech answer');
+    t.close(); checks++;
+  }
+
+  // (j) Speech attribution: counting words keep their localized
+  // indicator on the quantity being counted (including a side
+  // counted down to zero), but general victory narration —
+  // "You got it!" / "The answer is…" — carries no localized
+  // indicator at all, and the spoken answer number is attributed
+  // to the equation answer, never to a depleted zero panel.
+  // Covers addition regrouping (4 + 21), subtraction regrouping
+  // (25 − 9), and a zero answer (21 − 21).
+  for (const [game, a, b, answer] of [
+    ['addition', 4, 21, 25],
+    ['cancellation', 25, 9, 16],
+    ['cancellation', 21, 21, 0],
+  ]) {
+    const t = boot(game, a, b, { audio: true, speech: 'speaking' });
+    const d = t.d;
+    const label = game + ' ' + a + (game === 'addition' ? '+' : '−') + b;
+    const snapshots = [];
+    const seen = new Set();
+    const snapshot = (src) => {
+      if (seen.has(src)) return;
+      seen.add(src);
+      const speaking = [...d.querySelectorAll('.speaking')]
+        .map((n) => n.id || n.className);
+      snapshots.push({
+        clip: (src.buffer && src.buffer.bytes && src.buffer.bytes.path) || 'number',
+        speaking,
+        waves: [...d.querySelectorAll('.voice-wave')]
+          .map((n) => (n.parentElement && n.parentElement.id) || '?'),
+        left: d.querySelector('#left-num').textContent.trim(),
+        right: d.querySelector('#right-num').textContent.trim(),
+      });
+    };
+    await flush();
+    for (let i = 0; i < 4000 && d.body.dataset.phase !== 'complete'; i++) {
+      await flush();
+      t.starts.forEach(snapshot);
+      const s = t.starts.find((x) => x.onended && !x.ended);
+      if (s) { s.ended = true; s.onended(); continue; }
+      if (d.body.dataset.phase === 'ready') {
+        d.querySelector('.choice-btn').click();
+        t.resolveResume();
+        continue;
+      }
+      await t.vt.advance(50);
+    }
+    await settle(t);
+    t.starts.forEach(snapshot);
+    assert.equal(d.body.dataset.phase, 'complete', label + ': completes');
+    const gotIt = snapshots.findIndex((s) => s.clip.includes('victory-got-it'));
+    const answerIs = snapshots.findIndex((s) => s.clip.includes('victory-answer-is'));
+    assert(gotIt > 0 && answerIs === gotIt + 1,
+      label + ': victory narration clips play in order');
+    // Counting speech before the victory keeps its panel indicator.
+    const counting = snapshots.slice(0, gotIt);
+    assert(counting.some((s) => s.waves.includes('left-num') ||
+      s.waves.includes('right-num')),
+      label + ': counting words keep the localized indicator');
+    assert(counting.some((s) =>
+      (s.waves.includes('right-num') && s.right === '0') ||
+      (s.waves.includes('left-num') && s.left === '0')),
+      label + ': a quantity counted to zero keeps its indicator');
+    // General narration: no localized indicator anywhere.
+    for (const s of [snapshots[gotIt], snapshots[answerIs]]) {
+      assert.deepEqual(s.speaking, [],
+        label + ': ' + s.clip + ' has no speaking glow');
+      assert.deepEqual(s.waves, [],
+        label + ': ' + s.clip + ' has no waveform');
+    }
+    // The spoken answer number belongs to the equation answer.
+    const spoken = snapshots[answerIs + 1];
+    assert(spoken, label + ': answer number is spoken');
+    assert(spoken.speaking.includes('eq-q'),
+      label + ': answer indicator on the equation answer');
+    assert.deepEqual(spoken.waves, ['eq-q'],
+      label + ': answer waveform only under the equation answer');
+    assert(!spoken.speaking.includes('left-num') &&
+      !spoken.speaking.includes('right-num'),
+      label + ': no panel (zero or otherwise) claims the answer');
+    assert.equal(d.querySelector('#eq-q').textContent.trim(), String(answer),
+      label + ': equation shows the answer');
     t.close(); checks++;
   }
 

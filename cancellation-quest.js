@@ -561,16 +561,28 @@
     for (var i = 0; i < 7; i++) wave.appendChild(document.createElement('i'));
     numEl.appendChild(wave);
   }
-  /* One counting word's emphasis: the side's whole quantity, its
-   * waveform, and the beat's actual objects, in the side colour. */
+  /* Speech attribution: a localized speaking indicator belongs
+   * only to speech about a specific quantity, and the caller must
+   * say which quantity that is (p.attribution). Counting words
+   * attribute to their side's whole quantity and the beat's actual
+   * objects; the spoken answer attributes to the equation answer.
+   * General narration — congratulations, "The answer is…" — passes
+   * no attribution and gets no localized indicator, however the
+   * voice is cast: voice identity (kind/countSide, which place the
+   * voice left/right) is not quantity attribution, and must never
+   * light whichever panel that voice happens to map to (after a
+   * completion that panel is often the depleted zero). Failing
+   * closed here keeps future narration from inheriting a panel. */
   function emphasize(p, frag) {
     clearEmphasis();
-    var side = p.countSide;
-    var num = side === 'left' ? leftNum : rightNum;
+    if (!p.attribution) return;
+    var side = p.attribution.side || p.countSide;
+    var num = p.attribution.target ||
+      (side === 'left' ? leftNum : rightNum);
     num.classList.add('speaking');
     num.classList.add('speak-' + side);
     attachWave(num, side);
-    (p.objects || []).forEach(function (n) { n.classList.add('speaking'); });
+    ((p.attribution && p.attribution.objects) || []).forEach(function (n) { n.classList.add('speaking'); });
   }
 
   // Each short recorded fragment completes via onended. Synthesized
@@ -1382,7 +1394,7 @@
       countSide: side, denomination: denomination, value: value,
       detuneCents: voiceOpts && voiceOpts.detuneCents,
       pan: voiceOpts && voiceOpts.pan,
-      objects: objects || []
+      attribution: { side: side, objects: objects || [] }
     }, 'num-' + value, speechToken).then(function () {
       if (celebrateZero && soundOn && !document.hidden) popSound();
     });
@@ -1415,7 +1427,8 @@
       opts = opts || {};
       return playFragment({
         kind: kind, countSide: kind === 'boy' ? 'left' : 'right',
-        denomination: 1, value: answer, objects: opts.objects || [],
+        denomination: 1, value: answer,
+        attribution: opts.attribution || null,
         detuneCents: opts.detuneCents || 0,
         pan: kind === 'boy' ? -0.4 : 0.4, gain: opts.gain || 1,
         noSpeechFallback: true
@@ -1429,8 +1442,10 @@
     if (!soundOn || token !== speechToken) return;
     await new Promise(function (r) { setTimeout(r, 550); });
     if (!soundOn || token !== speechToken) return;
+    /* Only the answer number itself is quantity speech, and the
+     * quantity it names is the equation answer — not either panel. */
     await clip(first, 'num-' + answer,
-      { detuneCents: 140, gain: 1.25, objects: [eqQ] });
+      { detuneCents: 140, gain: 1.25, attribution: { target: eqQ } });
   }
 
   /* Visible counting caption + boundary notes (captioned, never
