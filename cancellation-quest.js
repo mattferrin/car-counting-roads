@@ -4234,7 +4234,9 @@
         reducedMotion: reducedMotion
       });
     }
-    if (profileName !== 'default' && profile.theme) theme = profile.theme;
+    var pcTheme = parentConfig();
+    if (pcTheme && THEMES[pcTheme.theme]) theme = pcTheme.theme;
+    else if (profileName !== 'default' && profile.theme) theme = profile.theme;
     if (!profile.mentalAnswer) chosenMode = 'normal';
     var storedSound = read('sound', null);
     if (storedSound == null) {

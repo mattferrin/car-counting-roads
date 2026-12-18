@@ -5,8 +5,8 @@
  * still works exactly as before; a drag never commits until the
  * finger lifts past the midpoint.
  *
- * One reusable interaction, several controls: the in-game theme
- * switch and the Grown-ups world choice use it today (values
+ * One reusable interaction, several controls: the Grown-ups world
+ * choice uses it today (values
  * cars/mermaids, buttons carrying data-theme); a future operation
  * switch (addition/cancellation, buttons carrying data-value)
  * reuses the same create() with its own values. Styling lives with
@@ -17,6 +17,7 @@
   'use strict';
   var THEME_VALUES=['cars','mermaids'];
   function create(element,options){
+    if(!element)return{refresh:function(){}};
     var values=(options.values&&options.values.length===2)?options.values.slice():THEME_VALUES.slice();
     var value=options.value,drag=null,suppressClick=false;
     var buttons=Array.from(element.querySelectorAll('[data-value],[data-theme]'));

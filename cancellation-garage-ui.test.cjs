@@ -76,7 +76,7 @@ function roadCrossings(paths){const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)
  await drive(b,'down',10);for(let i=0;i<3;i++)await drive(b,'entry',1);
  for(let i=0;i<3;i++)await drive(b,'exit',1);check(b,3,7);
  await drive(b,'up',1);check(b,4,6);await drive(b,'up',1);check(b,5,5);await drive(b,'up',1);check(b,6,4);
- const saved=Array.from(b.d.querySelectorAll('.garage-unit')).map(n=>n.dataset.id).join();b.d.querySelector('[data-theme="mermaids"]').click();check(b,6,4);assert.equal(b.snapshot().theme,'mermaids');assert.equal(Array.from(b.d.querySelectorAll('.garage-unit')).map(n=>n.dataset.id).join(),saved);assert.ok(b.d.querySelector('.route-unit use').getAttribute('href').includes('mermaid'));b.close();
+ assert.equal(b.d.querySelector('.theme-switch'),null,'no in-game theme switch');b.close();
  const c=app('?max=20&a=100&b=100',100);check(c,10,0);
  assert.equal(c.d.querySelector('#game').hidden,false,'main unhidden after the parent-config gate');
  for(let i=0;i<9;i++)await drive(c,'entry',10);

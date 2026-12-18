@@ -15,7 +15,7 @@ function app(sub,theme,upper){
  w.matchMedia=()=>({matches:true});w.requestAnimationFrame=cb=>{frames.push(()=>cb(time+=3000));return frames.length;};
  w.SVGElement.prototype.getTotalLength=()=>300;w.SVGElement.prototype.getPointAtLength=n=>({x:n,y:n});
  w.CountingVoice={createNarrator:()=>({isOn:()=>false,unlock(){unlocks++;},preload(){},stop(){},speakMove:()=>new Promise(r=>{release=r;})})};
- seedParentConfig(w,{path:'/test/',range:{lower:0,upper},...(upper===0?{modes:{guided:false,free:true}}:{})});
+ seedParentConfig(w,{path:'/test/',theme,range:{lower:0,upper},...(upper===0?{modes:{guided:false,free:true}}:{})});
  for(const f of ['play-controls.js','profiles.js','theme-switch.js',...(sub?['cancellation-garage-engine.js','cancellation-garage.js']:['game.js'])])w.eval(read(f));
  const controls=()=>[...d.querySelectorAll(sub?'.garage-route':'.route')];
  const shown=()=>controls().map(n=>n.getAttribute('aria-hidden'));

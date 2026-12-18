@@ -87,7 +87,7 @@ function mermaidRefs(d) {
       const dom = boot(page, env.path);
       const d = dom.window.document;
       const refs = mermaidRefs(d);
-      assert(refs.length >= 3, `${page} ${env.label}: expected mermaid refs, found ${refs.length}`);
+      assert(refs.length >= 2, `${page} ${env.label}: expected mermaid refs, found ${refs.length}`);
       assert(refs.every((ref) => ref.includes(env.mermaid)),
         `${page} ${env.label}: every mermaid ref is ${env.mermaid}, got ${refs.join(', ')}`);
       assert(!d.title.includes('(Test)'), `${page} ${env.label}: title carries no (Test) marker`);

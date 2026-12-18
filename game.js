@@ -46,7 +46,7 @@
   const UPPER=parentConfig?parentConfig.range.upper:20;
   const doc=root.document,$=id=>doc.getElementById(id),NS='http://www.w3.org/2000/svg';
   $('game').hidden=false;
-  let theme=params.get('theme')==='mermaids'?'mermaids':'cars',state=initial(UPPER),busy=false,generation=0,serial=0,animation=0,themeControl=null;
+  let theme=(parentConfig&&parentConfig.theme)||(params.get('theme')==='mermaids'?'mermaids':'cars'),state=initial(UPPER),busy=false,generation=0,serial=0,animation=0,themeControl=null;
   /* Spoken narration (CountingVoice): the digit being counted glows
    * in the equation and the matching garage caption glows with it.
    * The stored preference lives under 'cp-sound'; stop() silences
@@ -220,6 +220,5 @@
     root.history.replaceState(null,'','?'+new URLSearchParams({theme}));
     buildTracks();render();
   }
-  themeControl=root.ThemeSwitch.create(doc.querySelector('.theme-switch'),{value:theme,isBusy:()=>busy,onChange:value=>{setTheme(value);}});
   setTheme(theme);
 })(typeof window==='undefined'?globalThis:window);

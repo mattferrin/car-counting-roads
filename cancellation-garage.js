@@ -9,7 +9,7 @@
     try{root.location.replace(root.__playForward);}catch(e){}
     return;
   }
-  let theme=params.get('theme')==='mermaids'?'mermaids':'cars';
+  let theme=(parentConfig&&parentConfig.theme)||(params.get('theme')==='mermaids'?'mermaids':'cars');
   const max=E.capacity(parentConfig?parentConfig.range.upper:20);
   let state={blue:Math.min(10,max),gold:0,max},serial=0,busy=false;
   let ids={blue:Array.from({length:state.blue},()=>++serial),gold:Array.from({length:state.gold},()=>++serial)};
@@ -170,7 +170,6 @@
     }finally{busy=false;updateControls();}
   }
   function updateURL(){const u=new URL(root.location.href);u.search='?'+new URLSearchParams({theme});root.history.replaceState(null,'',u);}
-  themeControl=root.ThemeSwitch.create(doc.querySelector('.theme-switch'),{value:theme,isBusy:()=>busy,onChange:value=>{theme=value;build();render();updateURL();}});
   $('game').hidden=false;updateURL();build();render();
   // Read-only state receipt for regression tests and troubleshooting.
   root.CancellationGarageView={snapshot:()=>({...state,difference:state.blue-state.gold,busy,theme})};
