@@ -85,4 +85,114 @@ function seedQuest(w, options = {}) {
   return null;
 }
 
-module.exports = { envProfile, seedParentConfig, seedSession, seedQuest, sessionKey };
+/* Deterministic virtual time (@sinonjs/fake-timers), installed into one
+ * execution realm: a jsdom window (the realm game code runs in) or, for
+ * suites that require() a module directly, the Node global object.
+ *
+ * Install BEFORE evaluating game scripts in that realm, so every timer,
+ * Date.now(), performance.now() and requestAnimationFrame the game sees
+ * is virtual. Production timing constants stay untouched: a suite
+ * advances exactly the milliseconds it means to observe, including
+ * boundaries (advance(7999), assert not fired; advance(1), assert
+ * fired). External events (speech end, audio load, fetch) stay under
+ * the suite's control and are fired explicitly, independently of clock
+ * advancement. setImmediate/nextTick are NOT faked, so promise and
+ * microtask ordering is preserved and tickAsync can yield to the real
+ * event loop between timers. Do not cap, zero or drain timers: advance
+ * bounded amounts and assert intermediate states.
+ *
+ * Returns { clock, advance, runUntil, uninstall }:
+ *   advance(ms)            -> clock.tickAsync(ms)
+ *   runUntil(pred, opts)   -> advance in opts.step (default 30ms) until
+ *                             pred() is true; throws with opts.label and
+ *                             the virtual elapsed time after opts.limit
+ *                             virtual ms (default 60000). onStep, if
+ *                             given, runs after each advance (e.g. to
+ *                             complete a pending utterance).
+ *   uninstall()            -> restore the realm's real timers.
+ */
+function installVirtualTime(target, options = {}) {
+  let FakeTimers;
+  try {
+    FakeTimers = require('@sinonjs/fake-timers');
+  } catch (err) {
+    throw new Error('virtual time needs @sinonjs/fake-timers on NODE_PATH ' +
+      '(CI installs it pinned alongside jsdom): ' + err.message);
+  }
+  // jsdom without pretendToBeVisual has no rAF; provide placeholders so
+  // fake-timers can install its virtual rAF (game code that feature-
+  // detects rAF then exercises the same path a browser would).
+  if (typeof target.requestAnimationFrame !== 'function') {
+    target.requestAnimationFrame = () => 0;
+    target.cancelAnimationFrame = () => {};
+  }
+  const clock = FakeTimers.withGlobal(target).install({
+    // Start at real now so date-dependent behavior (seasonal accents)
+    // matches the calendar the suite runs on, as it did with real
+    // timers; pass options.now to pin a specific date instead.
+    now: options.now === undefined ? Date.now() : options.now,
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+      'Date', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    shouldAdvanceTime: false
+  });
+  // Advance in small synchronous chunks, yielding to the real event
+  // loop (microtasks + setImmediate) between chunks. tickAsync yields
+  // after every single timer firing, which dominates suite CPU when
+  // production choreography schedules thousands of timers/rAF frames;
+  // chunking preserves firing times exactly (fake-timers fires each
+  // timer at its scheduled virtual time) and promise ordering at
+  // chunk granularity (<=25 virtual ms).
+  const advance = async (ms) => {
+    let remaining = ms;
+    while (remaining > 0) {
+      const chunk = Math.min(remaining, 25);
+      clock.tick(chunk);
+      remaining -= chunk;
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    if (ms === 0) await new Promise((resolve) => setImmediate(resolve));
+  };
+  async function runUntil(predicate, opts = {}) {
+    const step = opts.step === undefined ? 30 : opts.step;
+    const limit = opts.limit === undefined ? 60000 : opts.limit;
+    let elapsed = 0;
+    while (!predicate()) {
+      if (elapsed >= limit) {
+        throw new Error(`virtual time: ${opts.label || 'condition'} not met ` +
+          `after ${elapsed} virtual ms (limit ${limit}ms)`);
+      }
+      await advance(step);
+      elapsed += step;
+      if (opts.onStep) opts.onStep();
+    }
+    return elapsed;
+  }
+  return { clock, advance, runUntil, uninstall: () => clock.uninstall() };
+}
+
+/* Deterministic Math.random for one realm (mulberry32). Returns a
+ * restore function. Use when a suite's outcome depends on random draws
+ * and must be repeatable; seed explicitly per scenario. */
+function seedRandom(target, seed) {
+  const original = target.Math.random;
+  let state = (seed === undefined ? 1 : seed) >>> 0;
+  target.Math.random = function () {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return () => { target.Math.random = original; };
+}
+
+/* A manually controlled promise for external events (fetch, audio)
+ * that a suite resolves/rejects explicitly, independent of the clock. */
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+module.exports = { envProfile, seedParentConfig, seedSession, seedQuest, sessionKey,
+  installVirtualTime, seedRandom, deferred };

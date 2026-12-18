@@ -2,7 +2,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
-const { seedQuest } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+let activeVt = null; // virtual time: waitFor advances the active boot's clock
 
 function rect(left, top, width, height) {
   return { left, top, width, height, right: left + width, bottom: top + height };
@@ -44,10 +45,11 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
   const errors = [];
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: reduced });
+  const vt = installVirtualTime(w); activeVt = vt;
   const timer = w.setTimeout.bind(w);
   w.setTimeout = (fn, ms, ...args) => {
     if (ms === 1500 && d.querySelector('.quantity-annotations[data-state="complete"]')) waits.push(ms);
-    return timer(fn, Math.min(ms, 25), ...args);
+    return timer(fn, ms, ...args); // production durations, virtual clock
   };
   w.SpeechSynthesisUtterance = function () {};
   w.speechSynthesis = { getVoices: () => [], cancel() {}, speak: u => { spoken.push(u.text || ''); queueMicrotask(() => u.onend?.()); } };
@@ -155,13 +157,13 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
   }
   assert(d.querySelector('link[href="quantity-annotations.css"]'));
   d.querySelector('#mode-normal').click();
-  return { w, d, observations, flightStarts, answerFlights, spoken, follows, waits, errors, close: () => w.close() };
+  return { w, d, observations, flightStarts, answerFlights, spoken, follows, waits, errors, vt, close: () => w.close() };
 }
 
 async function waitFor(predicate) {
-  for (let i = 0; i < 250; i++) {
+  for (let i = 0; i < 6000; i++) { // bounded: 300 virtual seconds
     if (predicate()) return;
-    await new Promise(resolve => setTimeout(resolve, 5));
+    await activeVt.advance(100);
   }
   assert.fail('Quest did not reach the expected state.');
 }
@@ -326,7 +328,7 @@ function assertHorizontalGrammar(stage) {
     // geometry is width-derived, so teaching state and scene nodes
     // survive untouched.
     game.w.dispatchEvent(new game.w.Event('resize'));
-    await new Promise(resolve => game.w.requestAnimationFrame(resolve));
+    await game.vt.advance(50); // let the coalesced resize frame run (virtual rAF)
     assert(grid.querySelector('.quantity-annotations'),
       'height-only resize keeps the persistent layer');
     assert(game.d.querySelector('.quantity-annotation-rail'),
@@ -339,7 +341,7 @@ function assertHorizontalGrammar(stage) {
     for (let i = 0; i < 10; i++) {
       game.w.dispatchEvent(new game.w.Event('resize'));
     }
-    await new Promise(resolve => game.w.requestAnimationFrame(resolve));
+    await game.vt.advance(50); // let the coalesced resize frame run (virtual rAF)
     assert(!grid.querySelector('.quantity-annotations'), 'width resize clears the persistent layer');
     assert(!game.d.querySelector('.quantity-annotation-rail'), 'width resize clears its detached equation');
     assert.notEqual(grid.querySelector('.scene'), scene,
@@ -428,7 +430,7 @@ function assertHorizontalGrammar(stage) {
       await waitFor(move);
       move().click();
       await waitFor(() => game.d.body.dataset.phase === 'complete');
-      await new Promise(resolve => game.w.requestAnimationFrame(resolve));
+      await game.vt.advance(50); // let the coalesced resize frame run (virtual rAF)
       assert.deepEqual(game.observations.map(stage => stage.labels), [[], [90, 10, 100]]);
       assert.equal(game.d.querySelectorAll('#left-grid .obj').length, 100);
       assert.equal(!!game.d.querySelector('.quantity-annotation-rail'), false);
@@ -804,9 +806,9 @@ function assertHorizontalGrammar(stage) {
       await waitFor(() => !next.disabled);
       assert(!next.hidden && next.classList.contains('show'));
       const completedBoard = [...grid.querySelectorAll('.obj')];
-      // Game timers are capped at 25 ms in this harness. Let any old
-      // automatic continuation run before checking the completed lesson.
-      await new Promise(resolve => setTimeout(resolve, 80));
+      // Let any old automatic continuation run (virtual time at
+      // production durations) before checking the completed lesson.
+      await game.vt.advance(2000);
       assert(!panel.hidden);
       assert.deepEqual(operands(d), start);
       assert.deepEqual([...grid.querySelectorAll('.obj')], completedBoard);

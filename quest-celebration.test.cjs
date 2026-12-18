@@ -9,7 +9,31 @@ const { JSDOM } = require('jsdom');
 const Q = require('./quest-celebration.js');
 const read = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
 const tick = () => new Promise(setImmediate);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const { installVirtualTime } = require('./quest-test-harness.cjs');
+/* Virtual time: sleep advances the active DOM block's clock by exactly
+ * ms virtual milliseconds (and the fake audio clock with it, where a
+ * block registers onAdvance). Production durations are unchanged. */
+let activeVt = null, onAdvance = null;
+const sleep = async ms => {
+  // Interleave the fake audio clock with virtual timers in 50ms
+  // steps so scheduled audio times track the virtual timeline.
+  for (let left = ms; left > 0; left -= 50) {
+    const step = Math.min(50, left);
+    if (onAdvance) onAdvance(step);
+    await activeVt.advance(step);
+  }
+};
+/* Advance virtual time until a promise settles; returns its value and
+ * the virtual milliseconds it took. */
+async function settle(promise, limit) {
+  let done = false, value;
+  promise.then(v => { done = true; value = v; });
+  for (let elapsed = 0; elapsed < (limit || 120000); elapsed += 50) {
+    if (done) return { value, elapsed };
+    await sleep(50);
+  }
+  throw new Error('promise did not settle in virtual time');
+}
 
 (async () => {
   /* ---- catalog & compatibility ---- */
@@ -161,6 +185,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       '<symbol id="mermaid-teal" viewBox="0 0 460 266"></symbol></svg></body>',
       { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
     const w = dom.window, d = w.document;
+    activeVt = installVirtualTime(w);
     w.eval(read('little-treasures.js'));
     w.eval(read('quest-celebration.js'));
     const QC = w.QuestCelebration;
@@ -235,6 +260,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       '<symbol id="mermaid-teal" viewBox="0 0 460 266"></symbol></svg></body>',
       { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
     const w = dom.window, d = w.document;
+    activeVt = installVirtualTime(w);
     w.eval(read('little-treasures.js'));
     w.eval(read('quest-celebration.js'));
     const QC = w.QuestCelebration;
@@ -242,7 +268,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     QC.setSeasonalAccent({ name: 'christmas',
       icons: ['holidays/christmas/snowflake'], notes: jingle, stepMs: 40 });
     const ctx = fakeCtx();
-    const clock = setInterval(() => { ctx.currentTime += 0.05; }, 50);
+    onAdvance = ms => { ctx.currentTime += ms / 1000; };
     const freqs = [];
     const origOsc = ctx.createOscillator.bind(ctx);
     ctx.createOscillator = () => {
@@ -312,7 +338,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const motifCount = freqs.length;
     assert(motifCount >= 8, 'musical motif plays for the pattern dance');
     assert(!completionDone, 'done() holds through stage + seasonal');
-    await controller.done();
+    await settle(controller.done());
     assert(completionDone, 'done() resolves after the seasonal slot');
     const seasonalNotes = freqs.slice(motifCount);
     assert.equal(seasonalNotes.length, jingle.filter(Boolean).length,
@@ -326,7 +352,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(350);
     const superMotif = freqs.length;
     assert(superMotif > 0, 'Super plays the shared motif');
-    await controller.done();
+    await settle(controller.done());
     assert.equal(freqs.length - superMotif, jingle.filter(Boolean).length,
       'Super plays the seasonal slot once after the motif');
     /* Rapid continuation cancels the pending seasonal slot:
@@ -343,7 +369,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert(afterCancel > beforeRapid, 'motif had started before cancel');
     QC.setSeasonalAccent(null);
     assert.equal(QC.getSeasonalAccent(), null);
-    clearInterval(clock);
+    onAdvance = null;
     w.close();
   }
   /* Holiday layer registers the FULL jingle, not an accent. */
@@ -451,6 +477,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       '<svg><symbol id="car-gold" viewBox="0 0 44 26"></symbol></svg></body>',
       { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
     const w = dom.window, d = w.document;
+    activeVt = installVirtualTime(w);
     w.eval(read('little-treasures.js'));
     w.eval(read('quest-celebration.js'));
     const QC = w.QuestCelebration;
@@ -488,6 +515,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       '<symbol id="mermaid-teal" viewBox="0 0 460 266"></symbol></svg></body>',
       { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
     const w = dom.window, d = w.document;
+    activeVt = installVirtualTime(w);
     w.eval(read('little-treasures.js'));
     w.eval(read('quest-celebration.js'));
     const QC = w.QuestCelebration;
@@ -577,7 +605,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       'theme switch keeps the discovery stage still');
     assert.equal(d.querySelectorAll('.qc-pattern-unit').length, 2,
       'theme switch keeps the two discovered units');
-    await controller.done();
+    await settle(controller.done());
     controller.cancel();
     w.close();
   }
@@ -590,6 +618,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       '<svg><symbol id="car-gold" viewBox="0 0 44 26"></symbol></svg></body>',
       { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
     const w = dom.window, d = w.document;
+    activeVt = installVirtualTime(w);
+    // jsdom documents are hidden/prerender by default; with real
+    // timers this block's foreground wait never resolved and the
+    // process exited 0 silently, skipping every assertion below.
+    // A visible document lets the fallback beat complete for real.
+    Object.defineProperty(d, 'hidden', { value: false });
     w.eval(read('little-treasures.js'));
     w.eval(read('quest-celebration.js'));
     const QC = w.QuestCelebration;
@@ -598,17 +632,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       soundOn: () => false, audioContext: () => fakeCtx(),
       reducedMotion: () => true, seed: 5 });
     let acknowledged = null;
-    const startedAt = Date.now();
-    const status = await controller.presentRequired({
+    const { value: status, elapsed } = await settle(controller.presentRequired({
       kind: 'ordinary', theme: 'cars', ready: Promise.resolve(),
       achievement: { stamp: 'regroup',
         discovery: { core: ['star', 'regroup'] } }
-    }, s => { acknowledged = s; });
+    }, s => { acknowledged = s; }));
     assert.equal(status, 'fallback', 'layout-less stage falls back');
     assert.equal(acknowledged, 'fallback');
-    assert(Date.now() - startedAt >= 900,
-      'presentRequired waits for the discovery beat, not instantly: ' +
-      (Date.now() - startedAt) + 'ms');
+    assert(elapsed >= 500 && elapsed < 5000,
+      'presentRequired waits for the discovery beat (stage start + ' +
+      '500ms foreground hold), not instantly and not by timeout: ' +
+      elapsed + ' virtual ms');
     const fallback = d.querySelector('.qc-static-fallback');
     assert(fallback && fallback.textContent.includes('Pattern discovered!'),
       'fallback names the discovery, not a completion');
@@ -628,8 +662,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const js = read(game + '-quest.js');
     assert(js.includes('QuestCelebration.createController'), game + ' creates controller');
     assert(js.includes("lifeMark('narration')"), game + ' narration beat');
-    assert(js.includes('await waitFor(zeroOnesVoice, 3500)'),
-      game + ' zero-ones narration finishes before music');
+    // Narration/accounting finish before music: the celebration's
+    // ready promise is the win presentation (which narrates first).
+    assert(js.includes('powerTen.presentWin(win, eqQ)'),
+      game + ' celebration ready is gated on the win presentation');
     assert(js.includes('celebration.present('), game + ' presents performance');
     assert(js.includes('math: { a: solution.a'), game + ' passes math context');
     assert(!js.includes('celebration && !(prediction && prediction.super)'),

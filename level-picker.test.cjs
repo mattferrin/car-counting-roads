@@ -13,7 +13,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const { installVirtualTime } = require('./quest-test-harness.cjs');
+let activeVt = null; // virtual time, installed in beforeParse below
+const sleep = ms => activeVt.advance(ms);
 
 function boot(envPath = '/test', query = '', seed) {
   const vc = new VirtualConsole();
@@ -22,7 +24,7 @@ function boot(envPath = '/test', query = '', seed) {
     url: `https://example.test${envPath}/index.html${query}`,
     runScripts: 'dangerously',
     virtualConsole: vc,
-    beforeParse(window) { if (seed) seed(window); }
+    beforeParse(window) { activeVt = installVirtualTime(window); if (seed) seed(window); }
   });
   const w = dom.window;
   w.sessionStorage.setItem('victory-session-sentinel', 'untouched');

@@ -6,17 +6,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
-const { seedQuest } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+let activeVt=null; const sleep = ms => activeVt.advance(ms); // virtual time
 function boot(a,b,mode='speech') {
  const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'cancellation-quest.html'),'utf8'),{url:'https://example.org/test/cancellation-quest.html?theme=cars',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window, pending=[],watchdogs=[];
  Object.defineProperty(w.document,'readyState',{value:'complete'});
  w.matchMedia=()=>({matches:false}); // normal motion: flights, signal and ring are observable mid-move
  w.HTMLElement.prototype.animate=function(){return {finished:Promise.resolve()}};
- const timer=w.setTimeout.bind(w);
- w.setTimeout=(f,ms)=>ms===8000?(watchdogs.push(f),0):timer(f,ms);
+ const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
  if(mode!=='unsupported') {
   w.SpeechSynthesisUtterance=function(text){this.text=text};
   w.speechSynthesis={getVoices:()=>[],cancel:()=>{pending.length=0},speak:u=>{pending.push(u);u.onstart?.()}};
@@ -26,14 +25,14 @@ function boot(a,b,mode='speech') {
    const filename = new URL(script.src).pathname.split('/').pop();
    if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
   }
- for(const mode of Object.values(w.CountingPresentation.TIMING)){for(const k of Object.keys(mode))mode[k]=0;}
- return {w,pending,watchdogs,close:()=>dom.window.close()};
+ return {w,pending,watchdogs,vt,close:()=>dom.window.close()};
 }
 async function settle(t, errors=false){
- // Real time per iteration: a decomposition beat waits ~350 ms inside
- // the move, and flush-only iterations would never span it.
- for(let i=0;i<200 && !['ready','complete'].includes(t.w.document.body.dataset.phase);i++) {
-   await flush(); const u=t.pending.shift(); if(u)(errors?u.onerror:u.onend)(); await sleep(30);
+ // Virtual time per iteration: a decomposition beat waits ~350 ms
+ // inside the move, and flush-only iterations would never span it.
+ activeVt=t.vt;
+ for(let i=0;i<4000 && !['ready','complete'].includes(t.w.document.body.dataset.phase);i++) {
+   await flush(); const u=t.pending.shift(); if(u)(errors?u.onerror:u.onend)(); await sleep(50);
  }
  await flush(); assert(['ready','complete'].includes(t.w.document.body.dataset.phase));
 }
@@ -89,7 +88,7 @@ async function settle(t, errors=false){
   const t=boot(9,5,failure),d=t.w.document;
   d.querySelector('.choice-btn').click();await flush();
   if(failure==='mute')d.querySelector('#sound-toggle').click();
-  if(failure==='timeout') { t.watchdogs[0](); await flush(); }
+  if(failure==='timeout') { await t.vt.advance(8000); await flush(); } // watchdog expiry
   await settle(t,failure==='error');
   assert.equal(d.querySelector('#left-num').textContent,'8');assert(!d.querySelector('.choice-btn').disabled);
   t.close(); checks++;
@@ -123,13 +122,16 @@ async function settle(t, errors=false){
  // seventy-eight, thirty-five -> sixty-eight, twenty-five,
  // whole quantities highlighted, controls locked throughout.
  const t=boot(78,35),d=t.w.document;
- d.querySelector('.choice-btn').click(); await flush();
+ // Production counting gaps space the words; advance virtual time
+ // (bounded) until the next utterance is queued.
+ const nextWord=async()=>{for(let i=0;i<400&&!t.pending.length;i++)await t.vt.advance(25);await flush();};
+ d.querySelector('.choice-btn').click(); await nextWord();
  assert.equal(t.pending[0].text,'seventy-eight');assert(d.querySelector('#left-num.speaking'));
- t.pending.shift().onend();await flush();
+ t.pending.shift().onend();await nextWord();
  assert.equal(t.pending[0].text,'thirty-five');assert(d.querySelector('#right-num.speaking'));assert(d.querySelector('.choice-btn').disabled);
- t.pending.shift().onend();await flush();
+ t.pending.shift().onend();await nextWord();
  assert.equal(t.pending[0].text,'sixty-eight');
- t.pending.shift().onend();await flush();
+ t.pending.shift().onend();await nextWord();
  assert.equal(t.pending[0].text,'twenty-five');
  await settle(t);assert.equal(d.querySelectorAll('.speaking').length,0);t.close();
  console.log(`UI: ${checks} move/recovery cases passed; duplicate taps, identity, speech highlights, locks, completion, banner placement and failures verified.`);

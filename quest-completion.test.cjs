@@ -6,13 +6,14 @@
  * carry only the theme. The strategic-moves modules are omitted, so
  * play is guided one engine move at a time, as this suite drives it. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require('jsdom');
-const {seedQuest}=require('./quest-test-harness.cjs');
+const {seedQuest,installVirtualTime}=require('./quest-test-harness.cjs');
 const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
 const tick=()=>new Promise(setImmediate);
 function boot(game,theme,a,b,range={lower:0,upper:100}){
  // pretendToBeVisual: the win presentation is acknowledged only after
  // a visible beat, which a hidden jsdom document would defer forever.
  const dom=new JSDOM(read(game+'-quest.html'),{url:`https://example.test/test/${game}-quest.html?theme=${theme}`,runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document,pending=[];
+ const vt=installVirtualTime(w);activeVt=vt;
  Object.defineProperty(d,'readyState',{value:'complete'});w.matchMedia=()=>({matches:true});
  w.HTMLElement.prototype.animate=()=>({finished:Promise.resolve()});
  // jsdom rects are all zero; the win presentation is acknowledged
@@ -30,12 +31,12 @@ function boot(game,theme,a,b,range={lower:0,upper:100}){
  w.__questProfile='default';
  seedQuest(w,{path:'/test/',quest:game,range,active:{operation:game,a,b,mode:null}});
  for(const f of ['little-treasures.js','quest-celebration.js','profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js',game+'-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js','theme-switch.js','prediction-engine.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js',game+'-quest.js'])w.eval(read(f));
- for(const mode of Object.values(w.CountingPresentation.TIMING)){for(const k of Object.keys(mode))mode[k]=0;}
- return {w,d,pending,close:()=>w.close()};
+ return {w,d,pending,vt,close:()=>w.close()};
 }
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let activeVt=null;const sleep=ms=>activeVt.advance(ms); // virtual time, production TIMING intact
 async function settle(t){
- for(let i=0;i<600;i++){
+ activeVt=t.vt;
+ for(let i=0;i<30000;i++){ // bounded virtual-time condition check
   await tick();
   if(['narrating','celebrating'].includes(t.d.body.dataset.phase)){
    // Addition hides its landmark strips; Subtraction hides its one
@@ -48,14 +49,14 @@ async function settle(t){
    }
   }
   const u=t.pending.shift();if(u)u.onend();
-  await sleep(5);
+  await sleep(100);
   if(t.d.body.dataset.phase==='ready'&&!t.pending.length)return;
   if(t.d.body.dataset.phase==='complete'&&!t.pending.length){
    // The win presentation gates New Mystery until it is
-   // acknowledged after its visible beat; wait that out in real
-   // time rather than declaring completion early.
+   // acknowledged after its visible beat; wait that out in
+   // virtual time rather than declaring completion early.
    if(!t.d.querySelector('#new-mystery').disabled)return;
-   await sleep(10);
+   await sleep(50);
   }
  }
  throw Error('Quest failed to settle: '+t.d.body.dataset.phase);

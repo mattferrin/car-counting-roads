@@ -28,10 +28,13 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const SM = require('./strategic-moves.js'); // V5 offer-rule pins, API-level
-const { seedQuest } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const tick = () => new Promise(setImmediate);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* Virtual time: sleep advances the active boot's clock by exactly ms
+ * virtual milliseconds; production timers keep their real durations. */
+let activeVt = null;
+const sleep = ms => activeVt.advance(ms);
 
 function boot(theme, a, b, legacyRange, reduced) {
   const dom = new JSDOM(read('cancellation-quest.html'), {
@@ -39,6 +42,7 @@ function boot(theme, a, b, legacyRange, reduced) {
     runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document, pending = [];
+  const vt = installVirtualTime(w); activeVt = vt;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   Object.defineProperty(d, 'hidden', { value: false });
   w.matchMedia = () => ({ matches: reduced !== false }); // reduced motion unless asked
@@ -58,14 +62,14 @@ function boot(theme, a, b, legacyRange, reduced) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename)) w.eval(read(filename)); // optional annotation/treasure layers omitted, as before
   }
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
-  return { w, d, pending, close: () => w.close() };
+  return { w, d, pending, vt, close: () => w.close() };
 }
 
 async function drive(t, maxMs, want) {
-  const start = Date.now(), limit = maxMs || 30000;
-  while (Date.now() - start < limit) {
-    await sleep(30);
+  activeVt = t.vt;
+  const limit = maxMs || 120000; // virtual ms bound, not wall time
+  for (let elapsed = 0; elapsed < limit; elapsed += 100) {
+    await sleep(100);
     const u = t.pending.shift();
     if (u) u.onend();
     await tick();
@@ -309,15 +313,15 @@ function groupRows(t, k) {
     clickChoice(t, 2); await drive(t);
     clickChoice(t, 20); await drive(t);
     clickChoice(t, 5);
-    const start = Date.now();
+    let elapsed = 0; // virtual ms since the completing move
     const seen = [null, null, null, null];
-    while (Date.now() - start < 8000) {
-      await sleep(40);
+    while (elapsed < 30000) {
+      await sleep(40); elapsed += 40;
       const u = t.pending.shift();
       if (u) u.onend();
       await tick();
       historyLines(t).forEach((li, i) => {
-        if (seen[i] === null && li.querySelector('.h-ans').textContent === '5') seen[i] = Date.now() - start;
+        if (seen[i] === null && li.querySelector('.h-ans').textContent === '5') seen[i] = elapsed;
       });
       if (seen.every(v => v !== null)) break;
     }
@@ -410,7 +414,7 @@ function groupRows(t, k) {
     clickChoice(t, 5);
     // Pump the counting words until the final move lands and the
     // celebration starts; toggle inside that window.
-    for (let i = 0; i < 400 && !['celebrating','complete'].includes(t.d.body.dataset.phase); i++) {
+    for (let i = 0; i < 4000 && !['celebrating','complete'].includes(t.d.body.dataset.phase); i++) {
       const u = t.pending.shift(); if (u) u.onend();
       await sleep(20);
     }

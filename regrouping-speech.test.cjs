@@ -8,7 +8,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
-const { seedQuest } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+let activeVt=null; // virtual time
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
 /* ---------- Addition Quest harness (from place-value-highlight.test.cjs) ---------- */
@@ -24,8 +25,7 @@ function aqBoot(a, b, theme, reduced = true) {
     anims.push({ el: this, kf, opts });
     return { finished: Promise.resolve() };
   };
-  const timer = w.setTimeout.bind(w);
-  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+ const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); } };
@@ -39,8 +39,7 @@ function aqBoot(a, b, theme, reduced = true) {
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename)) w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // optional annotation/treasure layers omitted, as before
   }
   Object.defineProperty(w.document, 'hidden', { value: false });
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
-  return { w, pending, watchdogs, anims, close: () => dom.window.close() };
+  return { w, pending, watchdogs, anims, vt, close: () => dom.window.close() };
 }
 async function aqSettle(t) {
   for (let i = 0; i < 40 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
@@ -59,11 +58,11 @@ function aqClick(t, k) {
 async function aqCollect(t, k) {
   aqClick(t, k);
   const heard = [];
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 4000; i++) {
     await flush();
     const u = t.pending.shift();
     if (u) { heard.push(u.text); if (u.onend) u.onend(); continue; }
-    await new Promise(r => setTimeout(r, 10));
+    await t.vt.advance(50);
     if (['ready', 'complete'].includes(t.w.document.body.dataset.phase)) {
       await flush();
       if (!t.pending[0]) return heard;
@@ -88,8 +87,7 @@ function cqBoot(a, b, theme, reduced) {
     anims.push(rec);
     return rec;
   };
-  const timer = w.setTimeout.bind(w);
-  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+ const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
   seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
@@ -99,8 +97,7 @@ function cqBoot(a, b, theme, reduced) {
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
   }
   Object.defineProperty(w.document, 'hidden', { value: false });
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
-  return { w, pending, watchdogs, anims, close: () => dom.window.close() };
+  return { w, pending, watchdogs, anims, vt, close: () => dom.window.close() };
 }
 function cqResolveAnims(t, pred) {
   for (let i = t.anims.length - 1; i >= 0; i--) {
@@ -110,12 +107,12 @@ function cqResolveAnims(t, pred) {
 async function cqCollect(t) {
   t.w.document.querySelector('.choice-btn').click();
   const heard = [];
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 4000; i++) {
     await flush();
     const u = t.pending.shift();
     if (u) { heard.push(u.text); if (u.onend) u.onend(); }
     cqResolveAnims(t);
-    await new Promise(r => setTimeout(r, 10));
+    await t.vt.advance(50);
     if (['ready', 'complete'].includes(t.w.document.body.dataset.phase)) {
       await flush();
       if (!t.pending[0]) return heard;
@@ -124,11 +121,11 @@ async function cqCollect(t) {
   throw new Error('CQ speech collection did not settle: ' + JSON.stringify(heard));
 }
 async function cqSettle(t) {
-  for (let i = 0; i < 200 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 4000 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush();
     const u = t.pending.shift(); if (u && u.onend) u.onend();
     cqResolveAnims(t);
-    await new Promise(r => setTimeout(r, 10));
+    await t.vt.advance(50);
   }
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));

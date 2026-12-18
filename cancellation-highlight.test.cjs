@@ -9,7 +9,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
-const { seedQuest } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+let activeVt=null; // virtual time
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
 function boot(a, b, theme, reduced) {
@@ -24,8 +25,7 @@ function boot(a, b, theme, reduced) {
     anims.push(rec);
     return rec;
   };
-  const timer = w.setTimeout.bind(w);
-  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+ const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
   seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
@@ -34,8 +34,7 @@ function boot(a, b, theme, reduced) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
   }
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
-  return { w, pending, watchdogs, anims, close: () => dom.window.close() };
+  return { w, pending, watchdogs, anims, vt, close: () => dom.window.close() };
 }
 function resolveAnims(t, pred) {
   for (let i = t.anims.length - 1; i >= 0; i--) {
@@ -43,11 +42,11 @@ function resolveAnims(t, pred) {
   }
 }
 async function settle(t) {
-  for (let i = 0; i < 200 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 4000 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush();
     const u = t.pending.shift(); if (u && u.onend) u.onend();
     resolveAnims(t);
-    await new Promise(r => setTimeout(r, 10));
+    await t.vt.advance(50);
   }
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
@@ -57,10 +56,11 @@ async function settle(t) {
 // animation the test resolves), then the first spoken fragment is
 // pending. Returns it.
 async function advanceUntilSpeech(t) {
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 400; i++) {
     await flush();
     if (t.pending[0]) return t.pending[0];
     resolveAnims(t);
+    await t.vt.advance(25); // production counting gaps space the words
   }
   return t.pending[0];
 }
@@ -77,11 +77,11 @@ const speakingObjs = (t, side) => t.w.document.querySelectorAll('#' + side + '-g
 // the fragments in between.
 async function playMove(t) {
   t.w.document.querySelector('.choice-btn').click();
-  for (let i = 0; i < 200 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 4000 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush();
     const u = t.pending.shift(); if (u && u.onend) u.onend();
     resolveAnims(t);
-    await new Promise(r => setTimeout(r, 10));
+    await t.vt.advance(50);
   }
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
@@ -126,12 +126,12 @@ async function playMove(t) {
   for (let i = 0; i < 4; i++) await playMove(t);
   d.querySelector('.choice-btn').click(); // fifth one-move solves it
   const heard = [];
-  for (let i = 0; i < 200 && d.body.dataset.phase !== 'complete'; i++) {
+  for (let i = 0; i < 4000 && d.body.dataset.phase !== 'complete'; i++) {
     await flush();
     const u = t.pending.shift();
     if (u) { heard.push(u.text); if (u.onend) u.onend(); }
     resolveAnims(t);
-    await new Promise(r => setTimeout(r, 10));
+    await t.vt.advance(50);
   }
   await settle(t);
   assert.deepEqual(heard, ['four', 'zero'],

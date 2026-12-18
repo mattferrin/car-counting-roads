@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
-const { seedQuest } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+let activeVt=null; // virtual time
 const { freshSession } = require('./quest-progression.js');
 const PV = require('./pattern-victories.js');
 
@@ -180,8 +181,7 @@ function boot(victories = 0) {
   const w = dom.window, d = w.document;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: true });
-  const timer = w.setTimeout.bind(w);
-  w.setTimeout = (fn, ms, ...args) => timer(fn, Math.min(ms, 25), ...args);
+  const vt = installVirtualTime(w); activeVt = vt; // production durations, virtual clock
   w.SpeechSynthesisUtterance = function () {};
   w.speechSynthesis = { getVoices: () => [], cancel() {},
     speak: u => queueMicrotask(() => u.onend && u.onend()) };
@@ -207,12 +207,12 @@ function boot(victories = 0) {
     if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
   }
   d.querySelector('#mode-normal').click();
-  return { dom, w, d, close: () => dom.window.close() };
+  return { dom, w, d, vt, close: () => dom.window.close() };
 }
 async function waitFor(predicate) {
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 12000; i++) { // bounded: 300 virtual seconds
     if (predicate()) return;
-    await new Promise(resolve => setTimeout(resolve, 5));
+    await activeVt.advance(25);
   }
   assert.fail('did not reach expected state');
 }
@@ -272,7 +272,8 @@ async function guess38(game) {
       assert.equal(shelf.dataset.collected, '10');
       assert.equal(shelf.querySelectorAll('.victory-bay').length, 0,
         'no fixed ten-element row in the pattern design');
-      assert(!game.d.querySelector('#new-mystery').disabled, 'button tappable through bundle');
+      await waitFor(() => !game.d.querySelector('#new-mystery').disabled);
+      assert(shelf.querySelector('.victory-ten-bar'), 'bundle still present when button tappable');
     } finally { game.close(); }
   }
   // Seed 99 -> win makes a hundred bundle (unit logic, live DOM).

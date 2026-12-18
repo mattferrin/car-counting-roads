@@ -12,7 +12,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const PV = require('./pattern-victories.js');
-const { seedQuest } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+let activeVt = null; // virtual time: waitFor advances the active boot's clock
 
 /* Migrated legacy level ranges; parent configuration now carries
  * the range itself, and URLs carry only the theme. */
@@ -47,8 +48,7 @@ function boot(quest, options = {}) {
   const w = dom.window, d = w.document;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: true, addEventListener() {} });
-  const timer = w.setTimeout.bind(w);
-  w.setTimeout = (fn, ms, ...args) => timer(fn, ms > 10000 ? ms : Math.min(ms, 25), ...args);
+  const vt = installVirtualTime(w); activeVt = vt; // production durations, virtual clock
   w.SpeechSynthesisUtterance = function () {};
   w.speechSynthesis = { getVoices: () => [], cancel() {},
     speak: (u) => queueMicrotask(() => u.onend && u.onend()) };
@@ -86,14 +86,14 @@ function boot(quest, options = {}) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
   }
-  return { dom, w, d, quest, close: () => dom.window.close(),
+  return { dom, w, d, quest, vt, close: () => dom.window.close(),
     snapshot: () => snapshotStorage(w) };
 }
 
 async function waitFor(predicate, label) {
-  for (let i = 0; i < 1250; i++) {
+  for (let i = 0; i < 12000; i++) { // bounded: 300 virtual seconds
     if (predicate()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await activeVt.advance(25);
   }
   assert.fail('did not reach expected state: ' + (label || ''));
 }
@@ -132,7 +132,7 @@ async function solveByMoves(game) {
       d.body.dataset.phase === 'complete', 'move available');
     const available = [...d.querySelectorAll('.choice-btn:not(:disabled)')];
     if (available.length) available.at(-1).click();
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await game.vt.advance(25);
   }
   assert.equal(d.body.dataset.phase, 'complete', 'solved by moves');
   const key = game.w.__questProfile === 'aliya' ? ALIYA_SESSION_KEY : SESSION_KEY;

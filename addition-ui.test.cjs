@@ -22,7 +22,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
-const {seedQuest} = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+let activeVt=null; // virtual time
 const RANGES={easy:{lower:2,upper:20},medium:{lower:10,upper:50},big:{lower:20,upper:100}};
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
 function boot(a,b,mode='speech',rangeName='easy') {
@@ -32,8 +33,7 @@ function boot(a,b,mode='speech',rangeName='easy') {
  Object.defineProperty(w.document,'hidden',{value:false});
  w.matchMedia=()=>({matches:true});
  w.HTMLElement.prototype.animate=function(){return {finished:Promise.resolve()}};
- const timer=w.setTimeout.bind(w);
- w.setTimeout=(f,ms)=>ms===8000?(watchdogs.push(f),0):timer(f,ms);
+ const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
  if(mode!=='unsupported') {
   w.SpeechSynthesisUtterance=function(text){this.text=text};
   w.speechSynthesis={getVoices:()=>[],cancel:()=>{pending.length=0},speak:u=>{pending.push(u);u.onstart?.()}};
@@ -44,23 +44,22 @@ function boot(a,b,mode='speech',rangeName='easy') {
  for(const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
  // Counting sequence logic runs at full fidelity; its visual floors
  // are zeroed so settle() is not a real-time wait per beat.
- for(const mode of Object.values(w.CountingPresentation.TIMING)){for(const k of Object.keys(mode))mode[k]=0;}
- return {w,pending,watchdogs,close:()=>dom.window.close()};
+ return {w,pending,watchdogs,vt,close:()=>dom.window.close()};
 }
 async function settleBanner(t){
  // The victory presentation gates the banner buttons until the
  // celebration settles; pump speech + real time until they enable.
  const d=t.w.document;
- for(let i=0;i<80 && d.querySelector('#new-mystery').disabled;i++){
-  await new Promise(r=>setTimeout(r,50));
+ for(let i=0;i<4000 && d.querySelector('#new-mystery').disabled;i++){
+  await t.vt.advance(50);
   const u=t.pending.shift(); if(u)u.onend();
   await flush();
  }
 }
 async function settle(t, errors=false){
- for(let i=0;i<200 && !['ready','complete'].includes(t.w.document.body.dataset.phase);i++) {
+ for(let i=0;i<4000 && !['ready','complete'].includes(t.w.document.body.dataset.phase);i++) {
    await flush(); const u=t.pending.shift(); if(u)(errors?u.onerror:u.onend)();
-   await new Promise(r=>setTimeout(r,10));
+   await t.vt.advance(50);
  }
  await flush(); assert(['ready','complete'].includes(t.w.document.body.dataset.phase));
 }
@@ -122,7 +121,7 @@ const E=require('./addition-engine');
    // starting count (or continues the sequence) as movement begins.
    assert.equal(t.pending.length,0);
    assert(!d.querySelector('#new-mystery').classList.contains('show'));
-   for(let w=0;w<100 && !t.pending.length;w++){await flush();await new Promise(r=>setTimeout(r,10));}
+   for(let w=0;w<100 && !t.pending.length;w++){await flush();await t.vt.advance(50);}
    assert(t.pending.length>0);
    // First words are whole quantities: establish 47, then continue
    // without repeating the last pair (49, 60, 71). No answer narration.
@@ -252,7 +251,7 @@ const E=require('./addition-engine');
     await flush();
     const u=t.pending.shift();
     if(u){seen.push(u.text);u.onend();}
-    await new Promise(r=>setTimeout(r,10));
+    await t.vt.advance(50);
   }
   assert.deepEqual(seen, a===69 ? ['sixty-nine','four','seventy','three'] : ['four','sixty-nine','three','seventy'],
     'regroup counts whole quantities through ten, heard: '+seen.join(', '));
@@ -309,7 +308,7 @@ const E=require('./addition-engine');
   const t=boot(9,5,failure),d=t.w.document;
   d.querySelector('.choice-btn').click();await flush();
   if(failure==='mute')d.querySelector('#sound-toggle').click();
-  if(failure==='timeout') { t.watchdogs[0](); await flush(); }
+  if(failure==='timeout') { await t.vt.advance(8000); await flush(); } // watchdog expiry
   await settle(t,failure==='error');
   assert.equal(d.querySelector('#left-num').textContent,'10');assert(!d.querySelector('.choice-btn').disabled);
   t.close(); checks++;

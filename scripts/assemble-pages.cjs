@@ -410,19 +410,25 @@ function checkManifestAssetRefs(artifactText, manifestRel, artifactDir, label) {
   return refs;
 }
 
+const EXCLUDE_TOP = new Set(['.git', '.github', 'PRODUCTION_SHA', 'AYAN_SHA', 'ALIYA_SHA', 'scripts']);
+
 // Relative paths (forward slashes) of every regular file under dir, sorted.
-function listFiles(dir, base = dir) {
+// With pruneExcludedTop (source walks), excluded top-level entries are not
+// descended into at all: deployment tooling under scripts/ may contain a
+// local node_modules (scripts/cloudflare/) full of symlinks, and excluded
+// files must neither reach a slice nor break assembly. Artifact walks do
+// not prune, so a leaked scripts/ in the artifact is still caught.
+function listFiles(dir, base = dir, pruneExcludedTop = false) {
   const found = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (pruneExcludedTop && dir === base && EXCLUDE_TOP.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isSymbolicLink()) throw new Error(`refusing to copy symlink: ${full}`);
-    if (entry.isDirectory()) found.push(...listFiles(full, base));
+    if (entry.isDirectory()) found.push(...listFiles(full, base, pruneExcludedTop));
     else if (entry.isFile()) found.push(path.relative(base, full).split(path.sep).join('/'));
   }
   return found.sort();
 }
-
-const EXCLUDE_TOP = new Set(['.git', '.github', 'PRODUCTION_SHA', 'AYAN_SHA', 'ALIYA_SHA', 'scripts']);
 
 // Copy src into dest, skipping deployment-only top-level entries. When
 // isProd is true, a top-level `test/` in the source is also skipped: a
@@ -431,7 +437,7 @@ const EXCLUDE_TOP = new Set(['.git', '.github', 'PRODUCTION_SHA', 'AYAN_SHA', 'A
 // HTML and manifest files are transformed deterministically (content-hash
 // URLs + release-sha meta); every other file is copied byte-for-byte.
 function copyTree(src, dest, isProd, sliceSha) {
-  for (const rel of listFiles(src)) {
+  for (const rel of listFiles(src, src, true)) {
     const top = rel.split('/')[0];
     if (EXCLUDE_TOP.has(top)) continue;
     if (isProd && top === 'test') continue;
@@ -449,7 +455,7 @@ function copyTree(src, dest, isProd, sliceSha) {
 }
 
 function expectedSourceFiles(sourceDir, isProd) {
-  return listFiles(sourceDir).filter((rel) => {
+  return listFiles(sourceDir, sourceDir, true).filter((rel) => {
     const top = rel.split('/')[0];
     if (EXCLUDE_TOP.has(top)) return false;
     if (isProd && top === 'test') return false;

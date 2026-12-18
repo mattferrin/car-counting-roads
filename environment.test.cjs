@@ -39,7 +39,9 @@ const ENVS = [
   { path: '/ayan', mermaid: 'classic-e-mermaid.png', label: 'ayan', profile: 'ayan' },
   { path: '/aliya', mermaid: 'berry-star.png', label: 'aliya', profile: 'aliya' },
 ];
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const { installVirtualTime } = require('./quest-test-harness.cjs');
+let activeVt = null; // virtual time, installed in beforeParse below
+const sleep = (ms) => activeVt.advance(ms);
 
 function boot(page, envPath, query = '', storedProfile, storedLevel, seed) {
   const html = fs.readFileSync(path.join(__dirname, page), 'utf8');
@@ -54,6 +56,9 @@ function boot(page, envPath, query = '', storedProfile, storedLevel, seed) {
     runScripts: 'dangerously',
     virtualConsole: vc,
     beforeParse(window) {
+      // Inline first-paint scripts (kid splash ~1.5s) run on the
+      // virtual clock; sleep() advances it explicitly.
+      activeVt = installVirtualTime(window);
       if (storedProfile !== undefined) {
         window.localStorage.setItem('quest-profile:/test/', storedProfile);
       }

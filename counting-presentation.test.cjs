@@ -8,6 +8,24 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const CP = require('./counting-plan');
 const CPres = require('./counting-presentation');
+const { installVirtualTime } = require('./quest-test-harness.cjs');
+/* Virtual time in the Node realm (this suite require()s the module):
+ * production TIMING constants run on a fake clock, so cadence gaps
+ * are measured exactly in virtual milliseconds. run() is wrapped to
+ * advance the clock until the presentation settles. */
+const vt = installVirtualTime(globalThis);
+const realRun = CPres.run;
+CPres.run = async (opts) => {
+  let done = false, value, error;
+  realRun(opts).then(v => { done = true; value = v; },
+    e => { done = true; error = e; });
+  for (let elapsed = 0; elapsed < 300000 && !done; elapsed += 25) {
+    await vt.advance(25);
+  }
+  if (!done) throw new Error('presentation did not settle in virtual time');
+  if (error) throw error;
+  return value;
+};
 
 (async () => {
   assert.deepEqual(
@@ -87,10 +105,6 @@ const CPres = require('./counting-presentation');
   for (const mode of ['muted', 'auto']) {
     const plan = CP.plan({ operation: 'subtraction', left: 43, right: 28, amount: 5 });
     let beats = 0, initials = 0, pairings = 0, settles = 0;
-    const saved = { ...CPres.TIMING[mode] };
-    if (mode === 'muted') {
-      for (const k of Object.keys(CPres.TIMING.muted)) CPres.TIMING.muted[k] = 0;
-    }
     const started = Date.now();
     const ok = await CPres.run({
       plan, mode, speechEvents: CP.speech(plan),
@@ -100,7 +114,6 @@ const CPres = require('./counting-presentation');
       onSettle: () => settles++,
       speak: async () => { throw new Error(mode + ' must not speak'); },
     });
-    Object.assign(CPres.TIMING[mode], saved);
     assert.equal(ok, true);
     assert.equal(beats, plan.beats.length);
     assert.equal(initials, plan.segments.length);

@@ -1,7 +1,11 @@
 const assert = require('node:assert/strict');
-const { initial, valid, canMove, move } = require('./game.js');
+const { initial, valid, canMove, move, normalizeUpper } = require('./game.js');
+/* Exhaustive movement model, every upper bound 0-100. The model is
+ * theme-independent (theme only selects controller artwork/names),
+ * so this runs once; test-themes.cjs verifies both theme contexts
+ * expose the identical model and URLs cannot override the bound. */
 let checked = 0;
-for (const max of [0, 1, 2, 9, 10, 20, 37, 50, 99, 100]) {
+for (let max = 0; max <= 100; max++) {
   for (let blue = 0; blue <= max; blue++) for (let gold = 0; gold <= max; gold++) {
     const state = { blue, gold, max };
     assert.equal(valid(state), true);
@@ -31,4 +35,15 @@ assert.equal(canMove(initial(20), 'entry', -1), false);
 for (const kind of ['entry','exit','top','bottom']) {
   assert.equal(canMove({ blue: 10, gold: 10, max: 20 }, kind, 5), false);
 }
-console.log(`${checked} movement cases passed: per-operand bounds, all eight tens/ones actions, conservation, immutability.`);
+/* Normalization and validity boundaries. */
+for (const bad of [undefined, null, -1, 101, 1.5, NaN, '20']) {
+  assert.equal(normalizeUpper(bad), 20, `normalizeUpper(${bad}) falls back to 20`);
+}
+for (const good of [0, 1, 20, 100]) assert.equal(normalizeUpper(good), good);
+assert.equal(valid(null), false);
+assert.equal(valid({ blue: 0, gold: 0, max: 101 }), false);
+assert.equal(valid({ blue: -1, gold: 0, max: 20 }), false);
+assert.equal(valid({ blue: 21, gold: 0, max: 20 }), false);
+assert.equal(valid({ blue: 1.5, gold: 0, max: 20 }), false);
+assert.equal(move({ blue: 0, gold: 0, max: 0 }, 'entry', 1).blue, 0);
+console.log(`${checked} movement cases passed: every upper bound 0-100, per-operand bounds, all eight tens/ones actions, conservation, immutability, normalization.`);

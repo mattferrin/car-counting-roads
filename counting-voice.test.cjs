@@ -30,6 +30,9 @@ function harness(){
   return {root, narrator, starts, events, timers, utterances};
 }
 (async()=>{
+  // A hung narration chain must fail, not exit 0 silently when the
+  // event loop empties (fake timers hold no real handles).
+  const watchdog=setTimeout(()=>{console.error('counting-voice: timed out waiting for narration to settle');process.exit(1);},10000);
   // Each side waits for the previous source's actual end event.
   const h=harness();const pending=h.narrator.speakMove({blue:0, gold:10}, 'top', 10);await flush();
   assert.equal(h.starts.length, 1);assert.equal(h.starts[0].buffer.file, 'audio/boy/tens-0.mp3');
@@ -54,5 +57,17 @@ function harness(){
   const w=harness();const recovery=w.narrator.speakMove({blue:20, gold:0}, 'entry', 10);await flush();
   [...w.timers.values()][0]();await recovery;
   assert.equal(w.starts[0].stopped, true);assert.equal(w.narrator.isOn(), false);assert(w.events.some(e=>e.type==='sound'&&e.retry));
+  // A stopped move's queued fragments never overlap the next move:
+  // stop() invalidates the old token, so only the new move speaks.
+  const o=harness();const oldMove=o.narrator.speakMove({blue:0, gold:10}, 'top', 10);await flush();
+  assert.equal(o.starts.length, 1);
+  o.narrator.stop();
+  const newMove=o.narrator.speakMove({blue:20, gold:0}, 'entry', 10);
+  for(let i=0;i<50;i++)await flush();
+  assert.deepEqual(o.starts.map(src=>src.buffer.file), ['audio/boy/tens-0.mp3', 'audio/boy/tens-2.mp3'],
+    'stale queued fragment does not overlap the new move');
+  o.starts[1].onended();await newMove;await oldMove;
+  for(let i=0;i<10;i++)await flush();
+  assert.equal(o.starts.length, 2, 'no stale fragment starts after the new move');
   console.log(`[${plans}] narration plans passed; source end events, separate voice assets, mute, visibility, speech fallback, and failure recovery passed.`);
-})().catch(error=>{console.error(error);process.exitCode=1;});
+clearTimeout(watchdog);})().catch(error=>{console.error(error);process.exitCode=1;});

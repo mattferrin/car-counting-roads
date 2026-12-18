@@ -65,7 +65,7 @@ const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
 const E = require('./addition-engine');
-const {seedQuest} = require('./quest-test-harness.cjs');
+const {seedQuest, installVirtualTime} = require('./quest-test-harness.cjs');
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
 
 /* ---------- CSS audit ---------- */
@@ -137,8 +137,7 @@ function boot(a, b, theme, reduced = true) {
     anims.push({ el: this, kf, opts });
     return { finished: Promise.resolve() };
   };
-  const timer = w.setTimeout.bind(w);
-  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+  const vt = installVirtualTime(w); // production durations, virtual clock
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); } };
@@ -151,25 +150,23 @@ function boot(a, b, theme, reduced = true) {
   for (const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','addition-quest.js']) {
     w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
   }
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
-  return { w, pending, watchdogs, anims, close: () => dom.window.close() };
+  return { w, pending, watchdogs, anims, vt, close: () => dom.window.close() };
 }
 async function settle(t, errors) {
-  for (let i = 0; i < 200 && !['ready','complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 4000 && !['ready','complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush(); const u = t.pending.shift(); if (u) (errors ? u.onerror : u.onend)();
-    await new Promise(r => setTimeout(r, 10));
+    await t.vt.advance(100);
   }
   await flush();
   assert(['ready','complete'].includes(t.w.document.body.dataset.phase));
 }
-/* Pump real time + speech until the game rests at the wanted phase —
- * the auto path and the regroup hold have real sleeps (150ms
- * inter-move beat, 200ms/120ms regroup hold) that settle()'s
- * setImmediate loop cannot wait out. */
-async function driveTo(t, want, maxMs = 30000) {
-  const start = Date.now();
-  while (Date.now() - start < maxMs) {
-    await new Promise(r => setTimeout(r, 30));
+/* Pump virtual time + speech until the game rests at the wanted
+ * phase — the auto path and the regroup hold have real production
+ * sleeps (150ms inter-move beat, 200ms/120ms regroup hold) that
+ * settle()'s setImmediate loop cannot wait out. */
+async function driveTo(t, want, maxMs = 120000) {
+  for (let elapsed = 0; elapsed < maxMs; elapsed += 100) {
+    await t.vt.advance(100);
     const u = t.pending.shift();
     if (u) u.onend();
     await flush();
@@ -294,6 +291,20 @@ function destCentre(t, sol, step, side) {
 }
 function flyingAnims(t) {
   return t.anims.filter(a => a.el.classList && a.el.classList.contains('flying'));
+}
+/* Production counting TIMING delays the first flight beat; advance
+ * virtual time (bounded) until the flight exists. */
+async function waitUntil(t, predicate, label) {
+  for (let elapsed = 0; elapsed < 12000 && !predicate(); elapsed += 25) {
+    await t.vt.advance(25);
+  }
+  assert(predicate(), label);
+}
+async function waitFlights(t, n) {
+  for (let elapsed = 0; elapsed < 8000 && flyingAnims(t).length < n; elapsed += 25) {
+    await t.vt.advance(25);
+  }
+  return flyingAnims(t);
 }
 
 (async () => {
@@ -452,7 +463,7 @@ function flyingAnims(t) {
     assert.equal(parseFloat(ringEl.style.width), expectedRing.width, 'ring width equals destSlotsRect');
     assert.equal(parseFloat(ringEl.style.height), expectedRing.height, 'ring height equals destSlotsRect');
     await flush();
-    const flyAnims = flyingAnims(t);
+    const flyAnims = await waitFlights(t, 1);
     assert.equal(flyAnims.length, 1, 'ten-move: ONE flight animation, not three phases');
     assert.equal(flyAnims[0].opts.duration, 520, 'ten beat flies on the counting budget (520ms)');
     assert.equal(flyAnims[0].opts.delay, 0, 'flight starts on its counting beat, no telegraph delay');
@@ -478,8 +489,8 @@ function flyingAnims(t) {
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'ten-move has no waypoint burst');
     assert(!btn.classList.contains('boom'), 'button does not boom without a loop');
     assert.equal(d.querySelectorAll('.arrival-burst').length, 0, 'composition beat fires no arrival burst: the boundary forming is the one focal effect');
-    // The composition hold is real time (240ms); wait it out, then settle.
-    await new Promise(r => setTimeout(r, 350));
+    // The composition hold is 240ms; advance past it, then settle.
+    await t.vt.advance(350);
     await settle(t);
     assert(!d.querySelector('.dest-ring'), 'destination ring removed after the landing FLIP');
     assert(!d.querySelector('.signal'), 'signal removed after travelling');
@@ -512,7 +523,7 @@ function flyingAnims(t) {
     t.anims.length = 0;
     btn.click();
     await flush();
-    const flyAnims = flyingAnims(t);
+    const flyAnims = await waitFlights(t, 1);
     assert.equal(flyAnims.length, 1, 'one-move: ONE flight animation');
     assert.equal(flyAnims[0].opts.duration, 440, 'one beat flies a short direct arc (440ms), never the loop toll');
     assert.equal(flyAnims[0].opts.delay, 0, 'flight starts on its counting beat');
@@ -522,7 +533,8 @@ function flyingAnims(t) {
     // No loop, so no waypoint burst: the arrival burst is the one
     // burst for this move, and no signal travels for a 1-move.
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'one-move has no waypoint burst');
-    assert(d.querySelectorAll('.arrival-burst').length > 0, 'one-move arrival burst fires at the destination');
+    await waitUntil(t, () => d.querySelectorAll('.arrival-burst').length > 0,
+      'one-move arrival burst fires at the destination');
     assert.equal(t.anims.filter(a => a.el.classList && a.el.classList.contains('signal')).length, 0,
       'no signal animation on a 1-move');
     await settle(t);
@@ -634,7 +646,7 @@ function flyingAnims(t) {
     t.anims.length = 0;
     btn.click();
     await flush();
-    const flyAnims = flyingAnims(t);
+    const flyAnims = await waitFlights(t, 1);
     assert.equal(flyAnims.length, 1, 'hundred-move: ONE flight animation');
     assert.equal(flyAnims[0].opts.duration, 700, 'hundred beat flies on the counting budget (700ms)');
     assert.equal(flyAnims[0].opts.delay, 0, 'flight starts on its counting beat');
@@ -648,7 +660,8 @@ function flyingAnims(t) {
     assertDirectArc(flyAnims[0].kf, destCentre(t, played, 0, 'left'), 'button hundred-move direct arc');
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'hundred-move has no waypoint burst');
     assert(!btn.classList.contains('boom'), 'button does not boom without a loop');
-    assert(d.querySelectorAll('.arrival-burst').length > 0, 'hundred-move arrival burst fires at the destination');
+    await waitUntil(t, () => d.querySelectorAll('.arrival-burst').length > 0,
+      'hundred-move arrival burst fires at the destination');
     await settle(t);
     assert.equal(+d.querySelector('#left-num').textContent, 200);
     assert.equal(+d.querySelector('#right-num').textContent, 0);
@@ -688,15 +701,15 @@ function flyingAnims(t) {
     await flush();
     // The completing one flies to the ones row as a one — the direct
     // arc ends in the next free ones square, not the ten row.
-    const flyAnims = flyingAnims(t);
+    const flyAnims = await waitFlights(t, 1);
     assert.equal(flyAnims.length, 1, 'regroup move: ONE flight animation');
     // The completing one stages IN the ones row (display row 6 of
     // 0-6), completing it, then fuses into the ten — never one row
     // outside the destination grid.
     const stageSlot = t.w.QuestGeometry.create(250, 'cars').slot(9, 6);
     assertDirectArc(flyAnims[0].kf, [stageSlot.left + stageSlot.width / 2, stageSlot.top + stageSlot.height / 2], 'regroup one-move direct arc');
-    // The composition hold is real time (240ms); wait it out, then settle.
-    await new Promise(r => setTimeout(r, 350));
+    // The composition hold is 240ms; advance past it, then settle.
+    await t.vt.advance(350);
     await settle(t);
     assert(!d.querySelector('.dest-ring'), 'regroup ring removed after the landing FLIP');
     // §8: the regroup beat fires no burst — the boundary forming is
@@ -723,13 +736,13 @@ function flyingAnims(t) {
     assert.equal(Number(btn.dataset.choiceK), 1, '99+1 offers the single one-move');
     btn.click();
     let focal = 0, waited = 0;
-    while (waited < 6000) {
-      await new Promise(r => setTimeout(r, 100)); waited += 100;
+    while (waited < 30000) {
+      await t.vt.advance(100); waited += 100;
       focal = d.querySelectorAll('.group-boundary--focal').length;
       if (focal > 0) break;
     }
     assert(focal > 0, 'solving hundred-composition shows its focal boundary mark');
-    await new Promise(r => setTimeout(r, 900));
+    await t.vt.advance(900);
     assert(d.querySelectorAll('.group-boundary--focal').length > 0,
       'solving composition focal mark still present 900ms after it appeared (old 450ms clear would have removed it)');
     await settle(t);
@@ -754,7 +767,7 @@ function flyingAnims(t) {
     const gridH = parseFloat(grid.style.height);
     assert(gridH > 0, 'destination grid has a height');
     await driveTo(t, null, 20000);
-    const flyAnims = flyingAnims(t);
+    const flyAnims = await waitFlights(t, 1);
     assert(flyAnims.length >= 1, `${a}+${b} by ${amount} flies`);
     const landings = flyAnims.map(anim =>
       translateOf(anim.kf[anim.kf.length - 1]));
@@ -824,7 +837,7 @@ function flyingAnims(t) {
     assert.equal(t.anims.filter(a => a.el.classList && a.el.classList.contains('signal')).length, 0,
       'auto-demo creates no signal (no button tapped)');
     assert.equal(d.querySelectorAll('.signal').length, 0, 'no signal element in auto-demo');
-    const flyAnims = flyingAnims(t);
+    const flyAnims = await waitFlights(t, 1);
     assert(flyAnims.length >= 3, `auto-demo flies each remaining move (${flyAnims.length} flights)`);
     assert(flyAnims.every(a => a.opts.duration === 300), 'auto beat flights run at 300ms');
     assert(flyAnims.every(a => a.opts.delay === 0), 'auto flights start on their beat');

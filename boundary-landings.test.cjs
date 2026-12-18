@@ -29,9 +29,12 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const {seedQuest} = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
 const tick = () => new Promise(setImmediate);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* Virtual time: sleep advances the active boot's clock by exactly ms
+ * virtual milliseconds; production timers keep their real durations. */
+let activeVt = null;
+const sleep = ms => activeVt.advance(ms);
 
 function bootAdd(a, b, reduced) {
   const dom = new JSDOM(read('addition-quest.html'), {
@@ -39,6 +42,7 @@ function bootAdd(a, b, reduced) {
     runScripts: 'outside-only'
   });
   const w = dom.window, d = w.document, pending = [];
+  const vt = installVirtualTime(w); activeVt = vt;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: reduced !== false }); // reduced motion unless asked
   w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
@@ -54,7 +58,7 @@ function bootAdd(a, b, reduced) {
   seedQuest(w, {path:'/test/', quest:'addition', range:{lower:10,upper:50},
     active:{operation:'addition', a, b, mode:null}});
   for (const f of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','addition-quest.js']) w.eval(read(f));
-  return { w, d, pending, close: () => w.close() };
+  return { w, d, pending, vt, close: () => w.close() };
 }
 
 function bootSub(a, b, reduced) {
@@ -63,6 +67,7 @@ function bootSub(a, b, reduced) {
     runScripts: 'outside-only'
   });
   const w = dom.window, d = w.document, pending = [];
+  const vt = installVirtualTime(w); activeVt = vt;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: reduced !== false }); // reduced motion unless asked
   w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
@@ -78,13 +83,14 @@ function bootSub(a, b, reduced) {
   seedQuest(w, {path:'/test/', quest:'cancellation', range:{lower:10,upper:50},
     active:{operation:'cancellation', a, b, mode:null}});
   for (const f of ['profiles.js','quest-range.js','cancellation-engine.js','addition-engine.js','cancellation-layout.js','theme-switch.js','prediction-engine.js','strategic-moves.js','quest-geometry.js','cancellation-board.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','cancellation-quest.js']) w.eval(read(f));
-  return { w, d, pending, close: () => w.close() };
+  return { w, d, pending, vt, close: () => w.close() };
 }
 
 async function drive(t, maxMs, want) {
-  const start = Date.now(), limit = maxMs || 30000;
-  while (Date.now() - start < limit) {
-    await sleep(30);
+  activeVt = t.vt;
+  const limit = maxMs || 120000; // virtual ms bound, not wall time
+  for (let elapsed = 0; elapsed < limit; elapsed += 100) {
+    await sleep(100);
     const u = t.pending.shift();
     if (u) u.onend();
     await tick();

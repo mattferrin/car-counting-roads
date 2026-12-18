@@ -10,7 +10,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
-const { seedQuest } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+let activeVt=null; // virtual time
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
 /* Which objects glow, per side: id + row (dataset.y). */
@@ -46,8 +47,7 @@ function aqBoot(a, b, theme, reduced = true) {
     anims.push({ el: this, kf, opts });
     return { finished: Promise.resolve() };
   };
-  const timer = w.setTimeout.bind(w);
-  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+ const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); } };
@@ -60,19 +60,20 @@ function aqBoot(a, b, theme, reduced = true) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename)) w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // optional annotation/treasure layers omitted, as before
   }
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
-  return { w, pending, watchdogs, anims, close: () => dom.window.close() };
+  return { w, pending, watchdogs, anims, vt, close: () => dom.window.close() };
 }
 async function aqSettle(t) {
-  for (let i = 0; i < 200 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 4000 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush(); const u = t.pending.shift(); if (u) u.onend();
-    await new Promise(r => setTimeout(r, 10));
+    await t.vt.advance(50);
   }
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
 }
 async function aqSpeech(t) {
-  for (let i = 0; i < 60; i++) { await flush(); if (t.pending[0]) return t.pending[0]; }
+  // Production counting gaps space the words; advance bounded
+  // virtual time until the next utterance is queued.
+  for (let i = 0; i < 400; i++) { await flush(); if (t.pending[0]) return t.pending[0]; await t.vt.advance(25); }
   throw new Error('no speech started (AQ)');
 }
 function aqFire(t) {
@@ -94,11 +95,11 @@ async function aqDrainMove(t, k) {
 }
 /* Fire whatever speech is pending until the game rests at ready. */
 async function aqDrainSpeech(t) {
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 4000; i++) {
     await flush();
     const u = t.pending.shift(); if (u && u.onend) u.onend();
     if (['ready', 'complete'].includes(t.w.document.body.dataset.phase) && !t.pending[0]) return;
-    await new Promise(r => setTimeout(r, 10));
+    await t.vt.advance(50);
   }
   throw new Error('AQ move failed to settle');
 }
@@ -116,8 +117,7 @@ function cqBoot(a, b, theme, reduced) {
     anims.push(rec);
     return rec;
   };
-  const timer = w.setTimeout.bind(w);
-  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+ const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
   seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
@@ -126,8 +126,7 @@ function cqBoot(a, b, theme, reduced) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8')); // guided harness: omit strategic + optional annotation/treasure layers
   }
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
-  return { w, pending, watchdogs, anims, close: () => dom.window.close() };
+  return { w, pending, watchdogs, anims, vt, close: () => dom.window.close() };
 }
 function cqResolveAnims(t, pred) {
   for (let i = t.anims.length - 1; i >= 0; i--) {
@@ -135,20 +134,21 @@ function cqResolveAnims(t, pred) {
   }
 }
 async function cqSettle(t) {
-  for (let i = 0; i < 200 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 4000 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush();
     const u = t.pending.shift(); if (u && u.onend) u.onend();
     cqResolveAnims(t);
-    await new Promise(r => setTimeout(r, 10));
+    await t.vt.advance(50);
   }
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
 }
 async function cqSpeech(t) {
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 400; i++) {
     await flush();
     if (t.pending[0]) return t.pending[0];
     cqResolveAnims(t);
+    await t.vt.advance(25); // production counting gaps space the words
   }
   return t.pending[0];
 }
@@ -160,11 +160,11 @@ function cqFire(t) {
 }
 async function cqPlayMove(t) {
   t.w.document.querySelector('.choice-btn').click();
-  for (let i = 0; i < 200 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+  for (let i = 0; i < 4000 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush();
     const u = t.pending.shift(); if (u && u.onend) u.onend();
     cqResolveAnims(t);
-    await new Promise(r => setTimeout(r, 10));
+    await t.vt.advance(50);
   }
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
@@ -222,7 +222,7 @@ async function cqPlayMove(t) {
       await flush();
       const u = t.pending.shift();
       if (u) { heard.push(u.text); u.onend(); }
-      await new Promise(r => setTimeout(r, 10));
+      await t.vt.advance(50);
     }
     await aqSettle(t);
     assert.deepEqual(heard, ['ninety-six', 'four', 'ninety-seven', 'three',
@@ -272,7 +272,7 @@ async function cqPlayMove(t) {
         const u = t.pending.shift();
         if (u) { heard.push(u.text); u.onend(); }
         cqResolveAnims(t);
-        await new Promise(r => setTimeout(r, 10));
+        await t.vt.advance(50);
       }
       await cqSettle(t);
     }

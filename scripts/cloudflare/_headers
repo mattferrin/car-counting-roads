@@ -1,0 +1,14 @@
+/release.json
+  Cache-Control: no-store
+/test/release.json
+  Cache-Control: no-store
+/ayan/release.json
+  Cache-Control: no-store
+/aliya/release.json
+  Cache-Control: no-store
+/test/*
+  X-Robots-Tag: noindex
+/ayan/*
+  X-Robots-Tag: noindex
+/aliya/*
+  X-Robots-Tag: noindex

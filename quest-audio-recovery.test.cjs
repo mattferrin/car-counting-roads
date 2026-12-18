@@ -29,7 +29,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
-const {seedQuest} = require('./quest-test-harness.cjs');
+const {seedQuest, installVirtualTime} = require('./quest-test-harness.cjs');
 const MANIFEST = require('./counting-numbers');
 const BOY_SPRITE = 'audio/boy/' + MANIFEST.files.boy + '.mp3';
 const GIRL_SPRITE = 'audio/girl/' + MANIFEST.files.girl + '.mp3';
@@ -49,8 +49,16 @@ function boot(game, a, b, opts) {
   Object.defineProperty(d, 'hidden', { value: false });
   w.matchMedia = () => ({ matches: true });
   w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
+  // Virtual time at production durations: the 2500ms start timer and
+  // 8000ms watchdog are recorded for arming assertions, then fired by
+  // advancing the clock to their exact boundaries below.
+  const vt = installVirtualTime(w);
   const timer = w.setTimeout.bind(w);
-  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : ms === 2500 ? (startTimers.push(f), 0) : timer(f, ms);
+  w.setTimeout = (f, ms) => {
+    if (ms === 8000) watchdogs.push(f);
+    else if (ms === 2500) startTimers.push(f);
+    return timer(f, ms);
+  };
   if (opts.audio !== false) {
     // Suspended until resume() resolves. resume() is idempotent per
     // context (a real context resolves every pending resume together),
@@ -111,9 +119,13 @@ function boot(game, a, b, opts) {
   seedQuest(w, {path: '/test/', quest: game, range: {lower: 0, upper: 100},
     active: {operation: game, a, b, mode: null}});
   for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', game + '-quest.js']) w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+  // Counting-presentation beats are zeroed to isolate the audio
+  // lifecycle under test (start/watchdog/load waits above run at
+  // production durations on the virtual clock); presentation timing
+  // itself is covered at production durations in the quest suites.
   for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
   return {
-    w, d, starts, requests, spoken, spokenAll, cancels, startTimers, watchdogs, fetchDeferreds, contexts,
+    w, d, vt, starts, requests, spoken, spokenAll, cancels, startTimers, watchdogs, fetchDeferreds, contexts,
     resolveResume() { const ctx = contexts[contexts.length - 1]; if (ctx && ctx._resumeResolve) ctx._resumeResolve(); },
     setFailFetch(v) { failFetch = v; },
     setSpeech(v) { speechMode = v; },
@@ -122,14 +134,14 @@ function boot(game, a, b, opts) {
 }
 
 async function settle(t) {
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 4000; i++) { // bounded virtual-time condition check
     await flush();
     const src = t.starts.find((s) => s.onended && !s.ended);
     if (src) { src.ended = true; src.onended(); continue; }
     const u = t.spoken.shift();
     if (u) { u.onend(); continue; }
     if (['ready', 'complete'].includes(t.d.body.dataset.phase)) return;
-    await new Promise(r => setTimeout(r, 10));
+    await t.vt.advance(50);
   }
   await flush();
   assert(['ready', 'complete'].includes(t.d.body.dataset.phase), 'settle: phase=' + t.d.body.dataset.phase);
@@ -338,7 +350,10 @@ async function firstTapRace(game, a, b, landmark) {
     assert.equal(t.spokenAll.length, 1, 'one speech attempt queued');
     assert.equal(t.startTimers.length, 1, 'fragment waits on its start timer');
     const cancelsBefore = t.cancels.length; // newProblem already cancelled once at boot
-    t.startTimers[0]();
+    await t.vt.advance(2499);
+    assert.equal(d.body.dataset.phase, 'moving',
+      'start timer has not fired at 2499ms');
+    await t.vt.advance(1); // 2500ms: start timer expires
     await flush();
     assert.equal(d.body.dataset.phase, 'ready', 'move completes without waiting 8s');
     assert(!d.querySelector('.choice-btn').disabled, 'choice buttons unlock');
@@ -364,7 +379,10 @@ async function firstTapRace(game, a, b, landmark) {
     assert.equal(d.body.dataset.phase, 'moving');
     assert.equal(t.spokenAll.length, 1, 'speech started');
     assert.equal(t.watchdogs.length, 1, 'watchdog armed for the started fragment');
-    t.watchdogs[0]();
+    await t.vt.advance(7999);
+    assert.equal(d.body.dataset.phase, 'moving',
+      'watchdog has not fired at 7999ms');
+    await t.vt.advance(1); // 8000ms: watchdog expires
     await flush();
     assert.equal(d.body.dataset.phase, 'ready', 'watchdog releases the move');
     assert.equal(d.querySelector('#sound-toggle').textContent, RETRY);
@@ -392,7 +410,7 @@ async function firstTapRace(game, a, b, landmark) {
     assert.equal(t.starts.length, 0, 'clip waits for its held fetch');
     assert.equal(t.startTimers.length, 0,
       'start budget is not consumed by the sprite load wait');
-    await new Promise(r => setTimeout(r, 1400)); // old load wait would expire
+    await t.vt.advance(1400); // old load wait would expire (virtual ms)
     assert.equal(t.spokenAll.length, 0,
       'slow sprite: tap keeps waiting, no silent/device fallback');
     assert.equal(d.querySelector('#sound-toggle').textContent, READY,
@@ -457,7 +475,7 @@ async function firstTapRace(game, a, b, landmark) {
     const t = boot('cancellation', 78, 35, { audio: true, speech: 'speaking' });
     const d = t.d;
     await flush();
-    for (let i = 0; i < 300 && d.body.dataset.phase !== 'complete'; i++) {
+    for (let i = 0; i < 4000 && d.body.dataset.phase !== 'complete'; i++) {
       await flush();
       const s = t.starts.find((x) => x.onended && !x.ended);
       if (s) { s.ended = true; s.onended(); continue; }
@@ -466,7 +484,7 @@ async function firstTapRace(game, a, b, landmark) {
         t.resolveResume();
         continue;
       }
-      await new Promise(r => setTimeout(r, 10));
+      await t.vt.advance(50);
     }
     await settle(t);
     assert.equal(d.body.dataset.phase, 'complete');
@@ -535,7 +553,7 @@ async function firstTapRace(game, a, b, landmark) {
     await flush();
     assert.equal(t.spokenAll.length, 1, game + ': first move falls back to speech');
     assert.equal(t.startTimers.length, 1, game + ': start timer armed for the utterance');
-    t.startTimers[0]();
+    await t.vt.advance(2500); // start timer expires
     await settle(t);
     assert.equal(d.querySelector('#sound-toggle').textContent, RETRY,
       game + ': never-started move degrades honestly');
@@ -598,7 +616,7 @@ async function firstTapRace(game, a, b, landmark) {
     b.d.querySelector('.choice-btn').click(); // tap before sprites land
     await flush();
     b.resolveResume();
-    await new Promise(r => setTimeout(r, 1400)); // old load wait would expire
+    await b.vt.advance(1400); // old load wait would expire (virtual ms)
     assert.equal(b.spokenAll.length, 0,
       to + ': tap after switch waits for sprites, no device fallback');
     assert.equal(b.d.querySelector('#sound-toggle').textContent, READY,
@@ -623,7 +641,7 @@ async function firstTapRace(game, a, b, landmark) {
     await flush();
     d.querySelector('.choice-btn').click();
     // RESUME_WAIT_MS (800) expires with context still suspended.
-    await new Promise(r => setTimeout(r, 1000));
+    await t.vt.advance(1000);
     await settle(t);
     assert(t.spokenAll.length > 1, 'speech fallback carries the move');
     const ctx = t.contexts[t.contexts.length - 1];
@@ -642,7 +660,7 @@ async function firstTapRace(game, a, b, landmark) {
     await flush();
     t.resolveResume();
     await flush();
-    t.startTimers[0]();
+    await t.vt.advance(2500); // start timer expires
     await settle(t);
     assert.equal(d.querySelector('#sound-toggle').textContent, RETRY);
     const spokenBefore = t.spokenAll.length;
@@ -662,11 +680,11 @@ async function firstTapRace(game, a, b, landmark) {
     const d = t.d;
     await flush();
     const before = t.requests.filter((x) => x === BOY_SPRITE).length;
-    await new Promise(r => setTimeout(r, 1300)); // first backoff retry
+    await t.vt.advance(1300); // first backoff retry (virtual ms)
     assert(t.requests.filter((x) => x === BOY_SPRITE).length > before,
       'sprite fetch retries automatically with backoff');
     t.setFailFetch(false);
-    await new Promise(r => setTimeout(r, 2300)); // next backoff lands
+    await t.vt.advance(2300); // next backoff lands (virtual ms)
     await flush();
     assert.equal(d.querySelector('#sound-toggle').textContent, 'Sound on',
       'voices recover without toggle interaction');

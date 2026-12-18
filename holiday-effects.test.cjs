@@ -21,6 +21,8 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const read = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
 const tick = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
+const { installVirtualTime } = require('./quest-test-harness.cjs');
+let activeVt = null; // virtual time: sleep advances the active boot's clock
 
 function boot(reducedMotion) {
   const dom = new JSDOM(read('addition-play.html'), {
@@ -28,10 +30,11 @@ function boot(reducedMotion) {
     runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document;
+  const vt = installVirtualTime(w); activeVt = vt;
   w.matchMedia = q => ({ matches: !!reducedMotion && q.indexOf('reduce') !== -1 });
   w.eval(read('little-treasures.js'));
   w.eval(read('holiday-effects.js'));
-  return { w, d };
+  return { w, d, vt };
 }
 
 function bootQuest(htmlFile, jsFile) {
@@ -40,13 +43,14 @@ function bootQuest(htmlFile, jsFile) {
     runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document;
+  const vt = installVirtualTime(w); activeVt = vt;
   w.matchMedia = q => ({ matches: false });
   w.eval(read('little-treasures.js'));
   w.eval(read(jsFile || 'holiday-effects.js'));
-  return { w, d };
+  return { w, d, vt };
 }
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sleep = ms => activeVt.advance(ms);
 
 (async () => {
   /* 1. Christmas on: flag set, snow + lights appear. */

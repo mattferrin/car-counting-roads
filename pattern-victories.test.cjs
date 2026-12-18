@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
 const PV = require('./pattern-victories.js');
 const Grouping = require('./grouping.js');
-const { seedQuest } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
 
 /* Migrated legacy level ranges; parent configuration now carries
  * the range itself, and URLs carry only the theme. */
@@ -1051,8 +1051,9 @@ function boot(quest, options) {
   const w = dom.window, d = w.document;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: opts.reduced !== false });
-  const timer = w.setTimeout.bind(w);
-  w.setTimeout = (fn, ms, ...args) => timer(fn, ms > 10000 ? ms : Math.min(ms, opts.timerCap || 25), ...args);
+  // Virtual time at production durations (no timer cap): waitFor
+  // advances this boot's clock until the expected state is reached.
+  const vt = installVirtualTime(w); activeVt = vt;
   w.SpeechSynthesisUtterance = function () {};
   w.speechSynthesis = { getVoices: () => [], cancel() {},
     speak: u => queueMicrotask(() => u.onend && u.onend()) };
@@ -1084,12 +1085,13 @@ function boot(quest, options) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
   }
-  return { dom, w, d, quest, close: () => dom.window.close() };
+  return { dom, w, d, quest, vt, close: () => dom.window.close() };
 }
+let activeVt = null;
 async function waitFor(predicate, label) {
-  for (let i = 0; i < 1250; i++) {
+  for (let i = 0; i < 6000; i++) { // bounded: 300 virtual seconds
     if (predicate()) return;
-    await new Promise(resolve => setTimeout(resolve, 5));
+    await activeVt.advance(25);
   }
   assert.fail('did not reach expected state: ' + (label || ''));
 }
@@ -1869,7 +1871,7 @@ function startSession(pattern, wins) {
     const pattern = patternSeed([A, B, A, B, A],
       { collected: Array(98).fill(A) });
     const game = boot('addition', {
-      session: startSession(pattern, 103), timerCap: 100000
+      session: startSession(pattern, 103) 
     });
     try {
       game.d.querySelector('#mode-normal').click();
@@ -1891,7 +1893,7 @@ function startSession(pattern, wins) {
         'gated choice cannot interrupt the celebration');
       for (let i = 0; i < 4000 &&
           game.d.body.classList.contains('pattern-completion-gated'); i++) {
-        await new Promise(resolve => setTimeout(resolve, 5));
+        await game.vt.advance(50);
       }
       assert(!game.d.body.classList.contains('pattern-completion-gated'),
         'gate releases after the full celebration');
@@ -2122,7 +2124,7 @@ function startSession(pattern, wins) {
     const pattern = patternSeed([], { collected: Array(49).fill(A) });
     const game = boot('addition', {
       session: startSession(pattern, 49),
-      reduced: false, timerCap: 100000
+      reduced: false 
     });
     try {
       game.d.querySelector('#mode-normal').click();
@@ -2153,15 +2155,14 @@ function startSession(pattern, wins) {
     const pattern = patternSeed([], { collected: [A, A, A, A] });
     const game = boot('addition', {
       session: startSession(pattern, 4), reduced: false,
-      timerCap: 100000
-    });
+          });
     try {
       game.d.querySelector('#mode-normal').click();
       await solveByGuess(game, false);
       await waitFor(() => shelf(game).dataset.fusionPhase === 'establish',
         'fusion establish before resize');
       game.w.dispatchEvent(new game.w.Event('resize'));
-      await new Promise(resolve => setTimeout(resolve, 300));
+      await game.vt.advance(300);
       assert(shelf(game).querySelector('.pattern-fusion'),
         'resize does not kill the fusion choreography');
       await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&

@@ -4,9 +4,9 @@ const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
 const E = require('./cancellation-engine');
-const { seedQuest } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+let activeVt=null; const sleep = ms => activeVt.advance(ms); // virtual time
 
 function boot(a, b, reduced, strategic) {
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'cancellation-quest.html'), 'utf8'),
@@ -41,8 +41,7 @@ function boot(a, b, reduced, strategic) {
       parent.top + px(this.style.top) + (transform ? +transform[2] : 0),
       px(this.style.width), px(this.style.height));
   };
-  const timer = w.setTimeout.bind(w);
-  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+ const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
   seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
@@ -53,8 +52,7 @@ function boot(a, b, reduced, strategic) {
     if (filename === 'strategic-moves.js' && !strategic) continue;
     w.eval(fs.readFileSync(path.join(__dirname, filename), 'utf8'));
   }
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
-  return { w, pending, watchdogs, anims, close: () => dom.window.close() };
+  return { w, pending, watchdogs, anims, vt, close: () => dom.window.close() };
 }
 
 function drainSpeech(t) {
@@ -72,9 +70,10 @@ function resolveAnims(t, pred) {
   }
 }
 async function settle(t) {
-  for (let i = 0; i < 200 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
+  activeVt = t.vt;
+  for (let i = 0; i < 20000 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
     await flush(); drainSpeech(t); resolveAnims(t);
-    await sleep(10);
+    await sleep(10); // small step: burst elements are transient
   }
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
@@ -139,7 +138,7 @@ async function playOneMove(t, a, b, moveIndex) {
   // corridor slot (one wrapper per beat per side) while the
   // corridor is expanded; beats then cancel in sync with speech.
   for (let i = 0; i < 200 && flightAnims(t).length < 2; i++) {
-    drainSpeech(t); await sleep(10); await flush();
+    drainSpeech(t); await sleep(50); await flush();
   }
   const flights = flightAnims(t);
   assert(flights.length >= 2, 'pair flights started in the pairing phase');
@@ -178,7 +177,16 @@ async function playOneMove(t, a, b, moveIndex) {
   const burstsBefore = d.querySelectorAll('.burst').length;
   resolveAnims(t);
   await flush(); drainSpeech(t);
+  // Burst elements are transient (removed after their animation);
+  // record the peak count while settling at production durations.
+  let burstPeak = 0;
+  for (let i = 0; i < 2000 && !['ready', 'complete'].includes(d.body.dataset.phase); i++) {
+    await flush(); drainSpeech(t); resolveAnims(t);
+    burstPeak = Math.max(burstPeak, d.querySelectorAll('.burst').length - burstsBefore);
+    await t.vt.advance(10);
+  }
   await settle(t);
+  burstPeak = Math.max(burstPeak, d.querySelectorAll('.burst').length - burstsBefore);
   assert.equal(flying(t).length, 0, 'wrappers removed after preservation');
   assert.equal(corridor.dataset.expanded, 'false',
     'corridor contracts to persistent pairs after the move');
@@ -186,8 +194,7 @@ async function playOneMove(t, a, b, moveIndex) {
   assert.equal(corridor.querySelectorAll('.pair-cross:not([hidden])').length,
     totalPairs, 'every pair crossed exactly once');
   assert(!d.querySelector('.dest-ring'), 'destination ring removed after landing');
-  const burstCount = d.querySelectorAll('.burst').length - burstsBefore;
-  assert(burstCount >= 14 && burstCount % 14 === 0, 'burst fires at completion');
+  assert(burstPeak >= 14 && burstPeak % 14 === 0, 'burst fires at completion');
   const st = sol.states[moveIndex + 1];
   assert.equal(+d.querySelector('#left-num').textContent, st.left);
   assert.equal(+d.querySelector('#right-num').textContent, st.right);

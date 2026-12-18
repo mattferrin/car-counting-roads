@@ -47,9 +47,12 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const { seedQuest, seedParentConfig } = require('./quest-test-harness.cjs');
+const { seedQuest, seedParentConfig, installVirtualTime } = require('./quest-test-harness.cjs');
 const tick = () => new Promise(setImmediate);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* Virtual time: sleep advances the active boot's clock by exactly ms
+ * virtual milliseconds; production timers keep their real durations. */
+let activeVt = null;
+const sleep = ms => activeVt.advance(ms);
 
 // The migrated level bands; a problem no band covers (a zero operand)
 // gets a plain range that covers it.
@@ -66,6 +69,7 @@ function boot(game, theme, a, b, range) {
     runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document, pending = [];
+  const vt = installVirtualTime(w); activeVt = vt;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: true }); // reduced motion in tests
   w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
@@ -89,7 +93,7 @@ function boot(game, theme, a, b, range) {
     'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
     'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js',
     'quest-celebration.js', game + '-quest.js']) w.eval(read(f));
-  return { w, d, pending, close: () => w.close() };
+  return { w, d, pending, vt, close: () => w.close() };
 }
 
 // Pump speech and real time until the game rests at ready/complete.
@@ -97,9 +101,10 @@ function boot(game, theme, a, b, range) {
 // been acknowledged and the banner buttons re-enable — until then
 // New/Super Mystery are disabled and a click would do nothing.
 async function drive(t, maxMs, want) {
-  const start = Date.now(), limit = maxMs || 30000;
-  while (Date.now() - start < limit) {
-    await sleep(30);
+  activeVt = t.vt;
+  const limit = maxMs || 120000; // virtual ms bound, not wall time
+  for (let elapsed = 0; elapsed < limit; elapsed += 100) {
+    await sleep(100);
     const u = t.pending.shift();
     if (u) u.onend();
     await tick();

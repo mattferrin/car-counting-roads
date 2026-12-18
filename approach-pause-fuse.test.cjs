@@ -40,9 +40,12 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const {seedQuest} = require('./quest-test-harness.cjs');
+const {seedQuest, installVirtualTime} = require('./quest-test-harness.cjs');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* Virtual time: sleep advances the active boot's clock by exactly ms
+ * virtual milliseconds; production timers keep their real durations. */
+let activeVt = null;
+const sleep = ms => activeVt.advance(ms);
 
 /* ---------- Addition boot (addition-rendered pattern + grouping.js) ----- */
 function bootAdd(a, b, reduced) {
@@ -59,8 +62,7 @@ function bootAdd(a, b, reduced) {
     anims.push({ el: this, kf, opts });
     return { finished: Promise.resolve() };
   };
-  const timer = w.setTimeout.bind(w);
-  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+  const vt = installVirtualTime(w); activeVt = vt;
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); } };
@@ -76,12 +78,7 @@ function bootAdd(a, b, reduced) {
     'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'addition-quest.js']) {
     w.eval(read(name));
   }
-  if (w.CountingPresentation) {
-    for (const mode of Object.values(w.CountingPresentation.TIMING)) {
-      for (const k of Object.keys(mode)) mode[k] = 0;
-    }
-  }
-  return { w, pending, watchdogs, anims, close: () => w.close() };
+  return { w, pending, watchdogs, anims, vt, close: () => w.close() };
 }
 
 /* ---------- Subtraction boot (cancellation-flight pattern + grouping.js) - */
@@ -106,8 +103,7 @@ function bootSub(a, b, reduced) {
     if (this.classList && this.classList.contains('obj')) return { left: 10, top: 110, right: 30, bottom: 130, width: 20, height: 20 };
     return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
   };
-  const timer = w.setTimeout.bind(w);
-  w.setTimeout = (f, ms) => ms === 8000 ? (watchdogs.push(f), 0) : timer(f, ms);
+  const vt = installVirtualTime(w); activeVt = vt;
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
     speak: u => { pending.push(u); u.onstart && u.onstart(); } };
@@ -120,18 +116,14 @@ function bootSub(a, b, reduced) {
     'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'cancellation-quest.js']) {
     w.eval(read(name));
   }
-  if (w.CountingPresentation) {
-    for (const mode of Object.values(w.CountingPresentation.TIMING)) {
-      for (const k of Object.keys(mode)) mode[k] = 0;
-    }
-  }
-  return { w, pending, watchdogs, anims, close: () => w.close() };
+  return { w, pending, watchdogs, anims, vt, close: () => w.close() };
 }
 
 async function drive(t, maxMs) {
-  const start = Date.now(), limit = maxMs || 30000;
-  while (Date.now() - start < limit) {
-    await sleep(30);
+  activeVt = t.vt;
+  const limit = maxMs || 120000; // virtual ms bound, not wall time
+  for (let elapsed = 0; elapsed < limit; elapsed += 100) {
+    await sleep(100);
     const u = t.pending.shift();
     if (u) u.onend();
     await flush();
@@ -151,11 +143,11 @@ function captions(t) { return t.w.document.querySelector('#captions').textConten
 // Counting beats start each denomination unit's flight on its beat,
 // after the starting counts: pump speech/time until n flights exist.
 async function waitFlights(t, n) {
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 3000; i++) { // bounded virtual-time condition check
     const flights = t.anims.filter(a => a.el.classList && a.el.classList.contains('flying'));
     if (flights.length >= n) return flights;
     const u = t.pending.shift(); if (u) u.onend();
-    await sleep(20); await flush();
+    await sleep(50); await flush();
   }
   throw new Error('flights did not start: ' + t.anims.length);
 }

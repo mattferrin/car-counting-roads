@@ -100,9 +100,15 @@ overwrite a newer release. The deploy gate runs the full suite once, on
 that run's HEAD source; a pinned snapshot was suite-verified when it was
 promoted, and the assembler byte-verifies it again at deploy time.
 
-Run the full suite from the repo root: `node test.cjs` and
-`node test-themes.cjs`, then `for f in *.test.cjs; do node "$f"; done` —
-with `NODE_PATH` pointing at a jsdom install for the jsdom suites.
+Run the full suite from the repo root with the parallel runner:
+`NODE_PATH=/tmp/jsdom-deps/node_modules node scripts/run-tests.cjs`
+(install pinned deps first: `npm install --no-save --prefix
+/tmp/jsdom-deps jsdom@31.0.0 @sinonjs/fake-timers@15.2.1`). The
+runner discovers `test.cjs`, `test-themes.cjs`, and every
+`*.test.cjs`, and prints per-file timings. Testing conventions
+(virtual time at production durations, intermediate-state and
+boundary assertions, completion lines) are in `scripts/TESTING.md`;
+follow them when adding or migrating suites.
 `environment.test.cjs` covers the four environments (Classic E at `/`,
 `/test/` and `/ayan/`, Berry Star at `/aliya/`, no "(Test)" titles;
 profiles resolve at first paint and the aliya picker stays hidden;
@@ -111,3 +117,20 @@ Grown-ups parent configuration, the game list is
 `games.html`, the board is `addition-play.html`).
 After a deploy, verify the live `release.json` files at `/`, `/test/`,
 `/ayan/` and `/aliya/` name the expected SHAs.
+
+The same verified release is also published to Cloudflare Workers
+Static Assets (Worker `mathachoo`) when the repository variable
+`CLOUDFLARE_DEPLOY_ENABLED` is exactly `true` — disabled by default,
+additive only, GitHub Pages URLs unchanged. The workflow's prepare
+job assembles and byte-verifies the four slices once and uploads one
+shared artifact; the Pages and Cloudflare publication jobs are
+independent (neither needs the other), each serialized under its own
+concurrency group, each re-checking freshness immediately before
+publishing and verifying its live URL against the shared artifact.
+Cloudflare tooling (pinned Wrangler, `_redirects`/`_headers`
+templates, staging and verification scripts) lives under
+`scripts/cloudflare/`, which the assembler excludes from every
+slice; setup, enablement and rollback are documented in
+`scripts/cloudflare/README.md`. Pointer promotion/rollback moves
+both providers together; never roll Cloudflare back by changing a
+pointer.

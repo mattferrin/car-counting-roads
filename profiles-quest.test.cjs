@@ -22,9 +22,12 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const { seedQuest } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
 const tick = () => new Promise(setImmediate);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* Virtual time: sleep advances the active boot's clock by exactly ms
+ * virtual milliseconds; production timers keep their real durations. */
+let activeVt = null;
+const sleep = ms => activeVt.advance(ms);
 
 function boot(game, profile, a, b) {
   const envPath = profile === 'aliya' ? '/aliya/' : profile === 'ayan' ? '/ayan/' : '/test/';
@@ -33,6 +36,7 @@ function boot(game, profile, a, b) {
     runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document, pending = [];
+  const vt = installVirtualTime(w); activeVt = vt;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: true }); // reduced motion in tests
   w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
@@ -56,13 +60,14 @@ function boot(game, profile, a, b) {
   });
   const moves = game === 'addition' ? 'addition-moves.js' : 'strategic-moves.js';
   for (const f of ['little-treasures.js', 'quest-celebration.js', 'profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', moves, 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', game + '-quest.js']) w.eval(read(f));
-  return { w, d, pending, close: () => w.close() };
+  return { w, d, pending, vt, close: () => w.close() };
 }
 
 async function drive(t, maxMs, want) {
-  const start = Date.now(), limit = maxMs || 30000;
-  while (Date.now() - start < limit) {
-    await sleep(30);
+  activeVt = t.vt;
+  const limit = maxMs || 120000; // virtual ms bound, not wall time
+  for (let elapsed = 0; elapsed < limit; elapsed += 30) {
+    await sleep(30); // 30ms: a 100ms step overshoots the transient celebration stage
     const u = t.pending.shift();
     if (u) u.onend();
     await tick();

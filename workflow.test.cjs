@@ -1,12 +1,21 @@
 /* NODE_PATH=/home/hatch/workspace/cancellation-quest/node_modules node workflow.test.cjs
- * Deploy workflow (.github/workflows/deploy-pages.yml): the retry and
- * freshness guards. No YAML parser is vendored, so this reads the file
- * as text the way release-check.test.cjs reads pages as text. Covers:
- * the upload and deploy steps name the same attempt-scoped artifact
- * (github-pages-<run_attempt>); the early freshness check still
- * exists; a late freshness check runs immediately before the upload
- * and gates upload+deploy, so a push landing mid-run cannot publish;
- * the concurrency group is unchanged.
+ * Deploy workflow (.github/workflows/deploy-pages.yml): the retry,
+ * freshness and dual-provider publication guards. No YAML parser is
+ * vendored, so this reads the file as text the way
+ * release-check.test.cjs reads pages as text. Covers: the Pages
+ * upload/deploy steps name the same attempt-scoped artifact
+ * (github-pages-<run_attempt>); the early freshness check gates the
+ * suite; verify+prepare are cancellable while both publication jobs
+ * are serialized per destination (pages / cloudflare,
+ * cancel-in-progress: false) and independent of each other; prepare
+ * assembles once and uploads one shared artifact both providers
+ * download; each publication job re-checks freshness after acquiring
+ * its lock, immediately before publishing, and gates publish+verify
+ * on it; Cloudflare is disabled by default, fails visibly when
+ * enabled without credentials, and its token is scoped to its own
+ * job's config-check/deploy steps; Pages permissions live only on
+ * the Pages job; exact-SHA provenance, pinned cached test
+ * dependencies, pinned Wrangler, and the Cloudflare adapter templates.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -16,29 +25,57 @@ const root = __dirname;
 const yaml = fs.readFileSync(path.join(root, '.github', 'workflows', 'deploy-pages.yml'), 'utf8');
 const lines = yaml.split('\n');
 
-// Split the steps into blocks keyed by step name ("- name: ...").
-const steps = [];
-let current = null;
-for (const line of lines) {
-  const stepMatch = line.match(/^      - name: (.+)$/);
-  if (stepMatch) {
-    current = { name: stepMatch[1], body: '' };
-    steps.push(current);
-  } else if (current) {
-    current.body += line + '\n';
+// Split into job blocks ("  <job-id>:" under jobs:).
+const jobs = {};
+{
+  let current = null;
+  let inJobs = false;
+  for (const line of lines) {
+    if (line === 'jobs:') { inJobs = true; continue; }
+    const jobMatch = inJobs && line.match(/^  ([a-z][a-z0-9-]*):$/);
+    if (jobMatch) {
+      current = jobMatch[1];
+      jobs[current] = '';
+    } else if (current) {
+      jobs[current] += line + '\n';
+    }
   }
 }
-function step(name) {
-  const found = steps.find((s) => s.name === name);
-  assert(found, `workflow has a step named "${name}"`);
+for (const id of ['verify', 'prepare', 'deploy-pages', 'deploy-cloudflare']) {
+  assert(jobs[id], `workflow has a ${id} job`);
+}
+
+// Steps within one job block, keyed by step name ("- name: ...").
+function stepsIn(jobText) {
+  const steps = [];
+  let current = null;
+  for (const line of jobText.split('\n')) {
+    const stepMatch = line.match(/^      - name: (.+)$/);
+    if (stepMatch) {
+      current = { name: stepMatch[1], body: '' };
+      steps.push(current);
+    } else if (current) {
+      current.body += line + '\n';
+    }
+  }
+  return steps;
+}
+function step(jobId, name) {
+  const found = stepsIn(jobs[jobId]).find((s) => s.name === name);
+  assert(found, `${jobId} job has a step named "${name}"`);
   return found;
+}
+function stepIndex(jobId, name) {
+  const idx = stepsIn(jobs[jobId]).findIndex((s) => s.name === name);
+  assert(idx !== -1, `${jobId} job has a step named "${name}"`);
+  return idx;
 }
 
 let checks = 0;
 
-// (1) Upload and deploy name the same attempt-scoped artifact.
-const upload = step('Upload Pages artifact');
-const deploy = step('Deploy to GitHub Pages');
+// (1) Pages upload and deploy name the same attempt-scoped artifact.
+const upload = step('deploy-pages', 'Upload Pages artifact');
+const deploy = step('deploy-pages', 'Deploy to GitHub Pages');
 const uploadName = upload.body.match(/^\s+name: (.+)$/m);
 assert(uploadName, 'upload step sets an artifact name');
 const deployName = deploy.body.match(/^\s+artifact_name: (.+)$/m);
@@ -47,65 +84,200 @@ assert.equal(uploadName[1].trim(), 'github-pages-${{ github.run_attempt }}',
   'upload names the attempt-scoped artifact');
 assert.equal(deployName[1].trim(), uploadName[1].trim(),
   'deploy names the same artifact as upload');
-assert(uploadName[1].includes('github.run_attempt'),
-  'artifact name contains github.run_attempt (1 on first attempt, +1 per re-run)');
 assert(!/^github-pages$/.test(uploadName[1].trim()),
   'upload does not rely on the bare default name');
 checks++;
 
 // (2) The early freshness check still exists and gates the suite.
-const early = step('Skip if a newer run supersedes this one');
-assert(early.body.includes("echo \"deploy=false\" >> \"$GITHUB_OUTPUT\""),
+const early = step('verify', 'Skip if a newer run supersedes this one');
+assert(early.body.includes('echo "deploy=false" >> "$GITHUB_OUTPUT"'),
   'early check can veto the deploy');
 assert(early.body.includes('origin/main'), 'early check re-reads origin/main');
-const suite = step('Run the full test suite (HEAD source)');
+const suite = step('verify', 'Run the full test suite (HEAD source)');
 assert(suite.body.includes("steps.fresh.outputs.deploy == 'true'"),
   'test suite is gated on the early check');
 checks++;
 
-// (3) The late freshness check exists, sits between assemble and
-// upload, re-reads origin/main HEAD + all three pointers, and gates
-// upload+deploy.
-const late = step('Re-check freshness immediately before upload');
-assert(late.body.includes('origin/main'), 'late check re-reads origin/main');
-for (const fragment of ['CURRENT_HEAD', 'CURRENT_PROD', 'CURRENT_AYAN', 'CURRENT_ALIYA', 'GITHUB_SHA']) {
-  assert(late.body.includes(fragment), `late check compares ${fragment}`);
+// (3) Job graph: verify -> prepare -> two independent publication
+// jobs. Neither provider needs the other; both need verify+prepare
+// and are gated on the early freshness output. Verify and prepare
+// are cancellable per ref; publication is serialized per destination
+// with cancel-in-progress: false under stable group names.
+assert(jobs.prepare.includes('needs: verify'), 'prepare needs verify');
+for (const id of ['prepare', 'deploy-pages', 'deploy-cloudflare']) {
+  assert(jobs[id].includes("needs.verify.outputs.deploy == 'true'"),
+    `${id} is gated on the early freshness check`);
 }
-assert(late.body.includes("echo \"deploy=false\" >> \"$GITHUB_OUTPUT\""),
-  'late check can veto the deploy');
-const assembleIdx = steps.findIndex((s) => s.name === 'Assemble the four slices and verify bytes');
-const lateIdx = steps.findIndex((s) => s.name === 'Re-check freshness immediately before upload');
-const uploadIdx = steps.findIndex((s) => s.name === 'Upload Pages artifact');
-assert(assembleIdx !== -1 && lateIdx !== -1 && uploadIdx !== -1, 'assemble / late / upload steps all present');
-assert(lateIdx === assembleIdx + 1, 'late check runs immediately after assemble');
-assert(uploadIdx === lateIdx + 1, 'upload runs immediately after the late check');
-for (const [label, s] of [['upload', upload], ['deploy', deploy]]) {
-  assert(s.body.includes("steps.fresh-late.outputs.deploy == 'true'"),
-    `${label} is gated on the late freshness check`);
-  assert(s.body.includes("steps.fresh.outputs.deploy == 'true'"),
-    `${label} is still gated on the early freshness check`);
+for (const id of ['deploy-pages', 'deploy-cloudflare']) {
+  assert(jobs[id].includes('needs: [verify, prepare]'), `${id} needs verify and prepare`);
+}
+assert(!/needs:.*deploy-cloudflare/.test(jobs['deploy-pages']),
+  'Pages publication does not depend on Cloudflare');
+assert(!/needs:.*deploy-pages/.test(jobs['deploy-cloudflare']),
+  'Cloudflare publication does not depend on Pages');
+assert(jobs.verify.includes('group: verify-${{ github.ref }}'), 'verify concurrency is per-ref');
+assert(jobs.prepare.includes('group: prepare-${{ github.ref }}'), 'prepare concurrency is per-ref');
+assert(jobs.verify.includes('cancel-in-progress: true'), 'superseded verification is cancelled');
+assert(jobs.prepare.includes('cancel-in-progress: true'), 'superseded preparation is cancelled');
+assert(jobs['deploy-pages'].includes('group: pages'), 'Pages concurrency group is pages');
+assert(jobs['deploy-cloudflare'].includes('group: cloudflare'), 'Cloudflare concurrency group is cloudflare');
+for (const id of ['deploy-pages', 'deploy-cloudflare']) {
+  assert(jobs[id].includes('cancel-in-progress: false'), `${id} publication is never cancelled`);
+  assert(!jobs[id].includes('cancel-in-progress: true'), `${id} has no cancellable concurrency`);
+}
+assert(!jobs.verify.includes('pages: write'), 'verify job cannot publish');
+assert(!jobs.prepare.includes('pages: write'), 'prepare job cannot publish');
+assert(jobs['deploy-pages'].includes('pages: write'), 'Pages job holds pages permission');
+assert(jobs['deploy-pages'].includes('id-token: write'), 'Pages job holds id-token permission');
+assert(!jobs['deploy-cloudflare'].includes('pages: write'), 'Cloudflare job has no Pages permission');
+assert(!jobs['deploy-cloudflare'].includes('id-token: write'), 'Cloudflare job has no id-token permission');
+checks++;
+
+// (4) Prepare assembles once from exact provenance and uploads one
+// shared artifact; both providers download that same artifact.
+// The shared name is run-id-scoped (stable across attempts, with
+// overwrite) so re-running only a failed publish job still finds it;
+// include-hidden-files keeps it byte-complete.
+const verifiedCheckout = step('prepare', 'Check out the verified commit (test source)');
+assert(verifiedCheckout.body.includes('ref: ${{ github.sha }}'), 'prepare checks out the verified SHA');
+for (const ref of ['prod_sha', 'ayan_sha', 'aliya_sha']) {
+  assert(jobs.prepare.includes(`ref: \${{ needs.verify.outputs.${ref} }}`),
+    `prepare checks out the ${ref} snapshot verify read`);
+}
+const assemble = step('prepare', 'Assemble the four slices and verify bytes');
+assert(assemble.body.includes('--ayan ayan-src'), 'assemble passes the Ayan checkout');
+assert(assemble.body.includes('--ayan-sha'), 'assemble passes the Ayan SHA');
+assert(assemble.body.includes('--prod prod-src'), 'assemble still passes the production checkout');
+assert(assemble.body.includes('--aliya aliya-src'), 'assemble still passes the Aliya checkout');
+const sharedUpload = step('prepare', 'Upload shared site artifact');
+assert(sharedUpload.body.includes('actions/upload-artifact@v4'), 'shared artifact uses upload-artifact');
+assert(sharedUpload.body.includes('name: site-${{ github.run_id }}'),
+  'shared artifact is named by run id (stable across attempts)');
+assert(sharedUpload.body.includes('include-hidden-files: true'),
+  'shared artifact includes dotfiles (byte-complete)');
+assert(sharedUpload.body.includes('overwrite: true'), 'shared artifact can be re-uploaded on re-run');
+assert(sharedUpload.body.includes('if-no-files-found: error'), 'empty shared artifact fails loudly');
+for (const id of ['deploy-pages', 'deploy-cloudflare']) {
+  const download = step(id, 'Download shared site artifact');
+  assert(download.body.includes('actions/download-artifact@v4'), `${id} downloads the shared artifact`);
+  assert(download.body.includes('name: site-${{ github.run_id }}'),
+    `${id} downloads the artifact prepare uploaded`);
+  assert(!jobs[id].includes('assemble-pages.cjs'), `${id} does not re-assemble per provider`);
+}
+assert(jobs.verify.includes('actions/cache@v4'), 'test dependencies are cached');
+assert(jobs.verify.includes('jsdom@31.0.0 @sinonjs/fake-timers@15.2.1'), 'test dependencies are pinned');
+assert(jobs.verify.includes('jsdom-31.0.0-fake-timers-15.2.1'), 'cache key carries the pinned versions');
+assert(suite.body.includes('scripts/run-tests.cjs'), 'suite runs through the parallel runner');
+checks++;
+
+// (5) Late freshness in each publication job: after the artifact is
+// in hand (and, for Cloudflare, staged), immediately before the
+// publish step, re-reading origin/main HEAD + all three pointers and
+// gating publish + live verification. This runs under the job's
+// destination lock, so a stale run can never publish.
+function assertLateFreshness(jobId, stepName, beforeStep, publishSteps) {
+  const late = step(jobId, stepName);
+  assert(late.body.includes('origin/main'), `${jobId} late check re-reads origin/main`);
+  for (const fragment of ['CURRENT_HEAD', 'CURRENT_PROD', 'CURRENT_AYAN', 'CURRENT_ALIYA', 'GITHUB_SHA']) {
+    assert(late.body.includes(fragment), `${jobId} late check compares ${fragment}`);
+  }
+  assert(late.body.includes('echo "deploy=false" >> "$GITHUB_OUTPUT"'),
+    `${jobId} late check can veto the deploy`);
+  assert.equal(stepIndex(jobId, beforeStep), stepIndex(jobId, stepName) + 1,
+    `${jobId} publish step runs immediately after the late check`);
+  for (const name of publishSteps) {
+    assert(step(jobId, name).body.includes("steps.fresh-late.outputs.deploy == 'true'"),
+      `${jobId} step "${name}" is gated on the late freshness check`);
+  }
+}
+assert(stepIndex('deploy-pages', 'Download shared site artifact')
+  < stepIndex('deploy-pages', 'Re-check freshness immediately before upload'),
+  'Pages downloads the artifact before the late check');
+assertLateFreshness('deploy-pages', 'Re-check freshness immediately before upload',
+  'Upload Pages artifact',
+  ['Upload Pages artifact', 'Deploy to GitHub Pages', 'Verify GitHub Pages deployment']);
+assert(stepIndex('deploy-cloudflare', 'Stage Cloudflare copy of the verified artifact')
+  < stepIndex('deploy-cloudflare', 'Re-check freshness immediately before Cloudflare deploy'),
+  'Cloudflare stages before the late check');
+assertLateFreshness('deploy-cloudflare', 'Re-check freshness immediately before Cloudflare deploy',
+  'Deploy to Cloudflare Workers Static Assets',
+  ['Deploy to Cloudflare Workers Static Assets', 'Verify Cloudflare deployment']);
+checks++;
+
+// (6) Cloudflare gating and credential scoping: disabled by default,
+// enabled-but-unconfigured fails visibly, token only inside the
+// Cloudflare job's config-check and deploy steps.
+assert(jobs['deploy-cloudflare'].includes("vars.CLOUDFLARE_DEPLOY_ENABLED == 'true'"),
+  'Cloudflare deployment is disabled unless explicitly enabled');
+const requireConfig = step('deploy-cloudflare', 'Require Cloudflare configuration');
+for (const name of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_SITE_URL']) {
+  assert(requireConfig.body.includes(name), `config check requires ${name}`);
+}
+assert(requireConfig.body.includes('exit 1'), 'missing Cloudflare configuration fails visibly');
+assert.equal((yaml.match(/secrets\.CLOUDFLARE_API_TOKEN/g) || []).length, 2,
+  'Cloudflare token is referenced only by the config check and the deploy step');
+for (const id of ['verify', 'prepare', 'deploy-pages']) {
+  assert(!jobs[id].includes('CLOUDFLARE'), `${id} job never sees Cloudflare configuration`);
+}
+const cfDeploy = step('deploy-cloudflare', 'Deploy to Cloudflare Workers Static Assets');
+assert(cfDeploy.body.includes('secrets.CLOUDFLARE_API_TOKEN'), 'deploy step holds the token');
+assert(cfDeploy.body.includes('vars.CLOUDFLARE_ACCOUNT_ID'), 'deploy step holds the account id');
+assert(cfDeploy.body.includes('wrangler deploy --config "$GITHUB_WORKSPACE/cloudflare-staging/wrangler.jsonc"'),
+  'deploy invokes pinned Wrangler with the staged config by absolute path');
+const cfVerify = step('deploy-cloudflare', 'Verify Cloudflare deployment');
+assert(cfVerify.body.includes('verify-deployment.cjs'), 'Cloudflare live verification runs');
+assert(cfVerify.body.includes('--cloudflare'), 'Cloudflare verification asserts adapter behavior');
+assert(!cfVerify.body.includes('secrets.'), 'verification step holds no credentials');
+const pagesVerify = step('deploy-pages', 'Verify GitHub Pages deployment');
+assert(pagesVerify.body.includes('verify-deployment.cjs'), 'Pages live verification runs');
+assert(!pagesVerify.body.includes('--cloudflare'), 'Pages verification omits Cloudflare-only assertions');
+checks++;
+
+// (7) Pinned Wrangler tooling under scripts/cloudflare/ (excluded
+// from every slice by the assembler): exact version, lockfile,
+// npm ci, pinned Node, staging limits.
+const cfDir = path.join(root, 'scripts', 'cloudflare');
+const pkg = JSON.parse(fs.readFileSync(path.join(cfDir, 'package.json'), 'utf8'));
+assert.match(pkg.devDependencies.wrangler, /^\d+\.\d+\.\d+$/, 'Wrangler is pinned to an exact version');
+const lock = fs.readFileSync(path.join(cfDir, 'package-lock.json'), 'utf8');
+assert(lock.includes(`"version": "${pkg.devDependencies.wrangler}"`),
+  'lockfile carries the pinned Wrangler version');
+const install = step('deploy-cloudflare', 'Install pinned Wrangler');
+assert(install.body.includes('npm ci'), 'Wrangler installs with npm ci');
+assert(install.body.includes('working-directory: test-src/scripts/cloudflare'),
+  'Wrangler installs from the excluded tooling directory');
+const setupNode = step('deploy-cloudflare', 'Set up Node for Wrangler');
+assert(setupNode.body.includes("node-version: '24'"), 'Node is pinned for Wrangler (>= 22.19.0)');
+assert(setupNode.body.includes('cache-dependency-path: test-src/scripts/cloudflare/package-lock.json'),
+  'npm cache keys on the tooling lockfile');
+const stage = fs.readFileSync(path.join(cfDir, 'stage.cjs'), 'utf8');
+assert(stage.includes('MAX_FILES = 20000'), 'staging enforces the 20,000-file limit');
+assert(stage.includes('25 * 1024 * 1024'), 'staging enforces the 25 MiB per-file limit');
+assert(stage.includes('already contains'), 'staging aborts if control files already exist');
+const wranglerConfig = fs.readFileSync(path.join(cfDir, 'wrangler.jsonc'), 'utf8');
+assert(wranglerConfig.includes('"name": "mathachoo"'), 'Worker name is mathachoo');
+assert(wranglerConfig.includes('"html_handling": "none"'), 'html_handling is none (explicit rewrites)');
+assert(wranglerConfig.includes('"not_found_handling": "none"'), 'missing assets stay 404');
+assert(!/"main"\s*:/.test(wranglerConfig), 'no Worker code entry point');
+assert(!wranglerConfig.includes('run_worker_first'), 'no run_worker_first');
+assert(!wranglerConfig.includes('binding'), 'no bindings');
+const redirects = fs.readFileSync(path.join(cfDir, '_redirects'), 'utf8');
+for (const rule of ['/ /index.html 200', '/test /test/ 302', '/test/ /test/index.html 200',
+  '/ayan /ayan/ 302', '/ayan/ /ayan/index.html 200', '/aliya /aliya/ 302', '/aliya/ /aliya/index.html 200']) {
+  assert(redirects.includes(rule), `_redirects has: ${rule}`);
+}
+const headers = fs.readFileSync(path.join(cfDir, '_headers'), 'utf8');
+for (const rule of ['/release.json', '/test/release.json', '/ayan/release.json', '/aliya/release.json',
+  'Cache-Control: no-store', '/test/*', '/ayan/*', '/aliya/*', 'X-Robots-Tag: noindex']) {
+  assert(headers.includes(rule), `_headers has: ${rule}`);
 }
 checks++;
 
-// (4) Concurrency group untouched: one run at a time, no cancelling.
-assert(yaml.includes('group: pages'), 'concurrency group is still pages');
-assert(yaml.includes('cancel-in-progress: false'), 'cancel-in-progress is still false');
-checks++;
-
-// (5) Pointers untouched by this change: the workflow still reads
+// (8) Pointers untouched by this change: the workflow still reads
 // PRODUCTION_SHA / AYAN_SHA / ALIYA_SHA from the checked-out tree.
 assert(yaml.includes('test-src/PRODUCTION_SHA'), 'workflow still reads PRODUCTION_SHA');
 assert(yaml.includes('test-src/AYAN_SHA'), 'workflow still reads AYAN_SHA');
 assert(yaml.includes('test-src/ALIYA_SHA'), 'workflow still reads ALIYA_SHA');
 checks++;
 
-// (6) The assemble step builds four slices: it passes an Ayan checkout
-// and the AYAN_SHA pointer, alongside prod, test and Aliya.
-const assemble = step('Assemble the four slices and verify bytes');
-assert(assemble.body.includes('--ayan ayan-src'), 'assemble passes the Ayan checkout');
-assert(assemble.body.includes('--ayan-sha'), 'assemble passes the Ayan SHA');
-assert(assemble.body.includes('--prod prod-src'), 'assemble still passes the production checkout');
-assert(assemble.body.includes('--aliya aliya-src'), 'assemble still passes the Aliya checkout');
-checks++;
-
-console.log(`Deploy workflow passed: ${checks} cases — attempt-scoped artifact on upload+deploy, early check, late check gating upload+deploy, concurrency, pointers, four-slice assemble.`);
+console.log(`Deploy workflow passed: ${checks} cases — attempt-scoped Pages artifact, early check, cancellable verify+prepare, independent serialized Pages/Cloudflare publication with late freshness gates, shared artifact provenance, Cloudflare disabled-by-default with scoped credentials, pinned Wrangler and adapter templates, pointers, four-slice assemble.`);

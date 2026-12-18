@@ -29,11 +29,14 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const AM = require('./addition-moves.js'); // V5 offer-rule pins, API-level
-const {seedQuest} = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
 const RANGES={easy:{lower:2,upper:20},medium:{lower:10,upper:50},big:{lower:20,upper:100}};
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const tick = () => new Promise(setImmediate);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* Virtual time: sleep advances the active boot's clock by exactly ms
+ * virtual milliseconds; production timers keep their real durations. */
+let activeVt = null;
+const sleep = ms => activeVt.advance(ms);
 
 function boot(theme, a, b, rangeName, reduced) {
   const dom = new JSDOM(read('addition-quest.html'), {
@@ -41,6 +44,7 @@ function boot(theme, a, b, rangeName, reduced) {
     runScripts: 'outside-only'
   });
   const w = dom.window, d = w.document, pending = [];
+  const vt = installVirtualTime(w); activeVt = vt;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   Object.defineProperty(d, 'hidden', { value: false });
   w.matchMedia = () => ({ matches: reduced !== false }); // reduced motion unless asked
@@ -57,14 +61,14 @@ function boot(theme, a, b, rangeName, reduced) {
   seedQuest(w, {path:'/test/', quest:'addition', range:RANGES[rangeName || 'medium'],
     active:{operation:'addition', a, b, mode:null}});
   for (const f of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','addition-quest.js']) w.eval(read(f));
-  for (const mode of Object.values(w.CountingPresentation.TIMING)) { for (const k of Object.keys(mode)) mode[k] = 0; }
-  return { w, d, pending, close: () => w.close() };
+  return { w, d, pending, vt, close: () => w.close() };
 }
 
 async function drive(t, maxMs, want) {
-  const start = Date.now(), limit = maxMs || 30000;
-  while (Date.now() - start < limit) {
-    await sleep(30);
+  activeVt = t.vt;
+  const limit = maxMs || 120000; // virtual ms bound, not wall time
+  for (let elapsed = 0; elapsed < limit; elapsed += 100) {
+    await sleep(100);
     const u = t.pending.shift();
     if (u) u.onend();
     await tick();
@@ -312,15 +316,15 @@ function groupRows(t, k) {
     clickChoice(t, 10); await drive(t);
     clickChoice(t, 20); await drive(t);
     clickChoice(t, 5);
-    const start = Date.now();
+    let elapsed = 0; // virtual ms since the completing move
     const seen = [null, null, null, null];
-    while (Date.now() - start < 8000) {
-      await sleep(40);
+    while (elapsed < 30000) {
+      await sleep(40); elapsed += 40;
       const u = t.pending.shift();
       if (u) u.onend();
       await tick();
       historyLines(t).forEach((li, i) => {
-        if (seen[i] === null && li.querySelector('.h-ans').textContent === '80') seen[i] = Date.now() - start;
+        if (seen[i] === null && li.querySelector('.h-ans').textContent === '80') seen[i] = elapsed;
       });
       if (seen.every(v => v !== null)) break;
     }
@@ -415,7 +419,7 @@ function groupRows(t, k) {
     clickChoice(t, 5);
     // Pump the counting words until the final move lands and the
     // celebration starts; toggle inside that window.
-    for (let i = 0; i < 400 && !['celebrating','complete'].includes(t.d.body.dataset.phase); i++) {
+    for (let i = 0; i < 4000 && !['celebrating','complete'].includes(t.d.body.dataset.phase); i++) {
       const u = t.pending.shift(); if (u) u.onend();
       await sleep(20);
     }
