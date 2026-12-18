@@ -223,14 +223,14 @@ function mermaidRefs(d) {
   }
 
   // The Addition Play board page: the board markup is here, its
-  // footer home link points at games.html, and there is no gate
+  // upper-nav home link points at games.html, and there is no gate
   // content on it.
   {
     const dom = boot('addition-play.html', '');
     const d = dom.window.document;
     assert(d.querySelector('#game'), 'addition-play: the board is present');
     assert(d.querySelector('#map'), 'addition-play: the road map is present');
-    assert.equal(d.querySelector('.footer-home').getAttribute('href'), 'games.html',
+    assert.equal(d.querySelector('.top-home').getAttribute('href'), 'games.html',
       'addition-play: home link points at the game list');
     assert.equal(d.querySelector('#level-picker'), null, 'addition-play: no level picker');
     assert.equal(d.querySelector('[data-max]'), null, 'addition-play: no capacity picker');

@@ -70,46 +70,26 @@ has(worlds, '.gate-start:focus-visible', 'outline:3px solid #1668d6', 'counting-
 has(worlds, '.gate-start:disabled', 'opacity:.55', 'counting-worlds.css (unresolved draft flattens Start)');
 has(base, '.pill', 'box-shadow: var(--tap-shadow);', 'counting-base.css');
 has(base, '.pill:active', 'box-shadow: var(--tap-edge-pressed); filter: brightness(.97);', 'counting-base.css');
-has(story, '.footer-nav .footer-home', 'var(--tap-shadow)', 'storybook.css');
+has(story, '.top-home', '0 3px 0 rgba(21, 86, 161, .25)', 'storybook.css');
 ok(!story.includes('0 8px 0 #18394c24'), 'storybook: dock container slab removed');
 
-/* ---- All-games: one compact bottom-right pill, every page/state ---- */
-has(story, '.quest-footer', 'position: fixed; z-index: 40; left: auto; right: 10px;', 'storybook.css');
-has(story, '.quest-footer', 'bottom: calc(12px + env(safe-area-inset-bottom));', 'storybook.css');
-has(story, '.quest-footer', 'transform: translateZ(0);', 'storybook.css');
-has(story, '.quest-footer', 'width: auto;', 'storybook.css');
-has(story, 'body:has(> .quest-footer) .page', 'padding-bottom: calc(76px + env(safe-area-inset-bottom));', 'storybook.css');
+/* ---- Upper navigation: centred All games + Privacy unit, no bottom nav ---- */
+has(story, '.top-nav', 'justify-content: center;', 'storybook.css');
+has(story, '.top-nav', 'env(safe-area-inset-top)', 'storybook.css');
+has(story, '.top-home', 'min-height: 40px;', 'storybook.css');
+has(story, '.top-privacy', 'text-decoration: underline;', 'storybook.css');
+ok(!story.includes('quest-footer') && !story.includes('footer-nav'),
+   'storybook: bottom navigation removed');
 for (const f of ['addition-quest.html','cancellation-quest.html','addition-play.html','cancellation-garage.html']) {
   const html = read(f);
-  const foot = html.indexOf('class="quest-footer"');
-  const mainEnd = html.indexOf('</main>');
-  ok(foot > mainEnd, f + ': All-games footer is a direct body child, outside .page');
+  ok(html.includes('class="top-nav"') && html.includes('href="privacy.html"') &&
+     html.includes('href="games.html"') && !html.includes('quest-footer'),
+     f + ': upper nav unit with All games + Privacy, no bottom nav');
 }
-has(story, '.footer-nav', 'padding: 0;', 'storybook.css');
-has(story, '.footer-nav', 'background: transparent;', 'storybook.css');
-has(story, '.footer-nav', 'box-shadow: none;', 'storybook.css');
-has(story, '.footer-nav a', 'flex-direction: row;', 'storybook.css');
-has(story, '.footer-nav a', 'min-height: 44px;', 'storybook.css');
-has(story, '.footer-nav a', 'padding: 6px 14px;', 'storybook.css');
-has(story, '.footer-nav a', 'border-radius: 999px; border: none;', 'storybook.css');
-has(story, '.footer-nav svg', 'width: 22px; height: 22px; padding: 3px;', 'storybook.css');
-ok(!story.includes('154px'), 'storybook: big-dock bottom padding gone');
-ok(!/\.quest-footer\s*\{[^}]*left:\s*50%/.test(story),
-   'storybook: footer is not a centred dock');
-/* No page/state variant may restyle the footer: the banner-state
- * block and the cancellation sheets' static/full-width overrides
- * are deleted, leaving storybook as the only footer sheet. */
-ok(!qc.includes('#celebrate-banner.show) .quest-footer') &&
-   !qc.includes('#celebrate-banner.show) .footer-nav'),
-   'quest-celebration: no banner-state footer block');
-for (const [file, css] of [['cancellation-quest.css', quests[1][1]],
-                           ['cancellation-garage.css', garage],
-                           ['addition-quest.css', quests[0][1]],
-                           ['counting-worlds.css', worlds],
-                           ['power-of-ten.css', power]]) {
-  const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  ok(!/quest-footer|footer-nav|footer-home/.test(bare),
-     file + ': no footer override (shared corner pill only)');
+for (const f of ['index.html','games.html']) {
+  const html = read(f);
+  ok(html.includes('class="top-nav"') && html.includes('href="privacy.html"'),
+     f + ': privacy link in upper nav');
 }
 has(story, '.eqbar .theme-switch', 'box-shadow: var(--tap-shadow);', 'storybook.css');
 has(story, '.pill.theme-pill[aria-pressed="false"]',

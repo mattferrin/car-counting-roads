@@ -80,68 +80,68 @@ body[data-theme="mermaids"] .landmark { background: #f6fcf5;
   margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0);
   clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-/* One All-games form on every game page, in every state: a compact
- * pill fixed in the bottom-right corner, minimal space, clear of the
- * play area and the caption. (This was formerly the banner-shown
- * shrink of a big centred dock; the dock and the per-page static
- * variants are gone.) Page bottom padding reserves its height so
- * scrolled-to-end content is never underneath it. */
-body:has(> .quest-footer) .page { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
-.quest-footer {
-  position: fixed; z-index: 40; left: auto; right: 10px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  /* Direct body child (never inside .page): iOS Safari repaints
-   * fixed descendants of the scrolling column late during
-   * momentum scroll, so the pill wandered up into the board.
-   * translateZ(0) keeps it on its own composited layer. */
-  transform: translateZ(0);
-  width: auto; margin: 0; padding: 0;
+/* Upper navigation: All games + Privacy notice as one centred unit in
+ * a frosted bar, spatially separated from mathematical controls so
+ * gameplay taps cannot land on navigation. All games is a white
+ * raised chip with the saturated gradient in its icon badge only —
+ * crafted, but never a primary-action object in the play area.
+ * Privacy is a plain underlined link. The commit tag stays a quiet
+ * tertiary element at the bar's right edge. */
+.top-nav {
+  position: relative; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  background: rgba(255, 255, 255, .72);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(255, 255, 255, .9);
+  box-shadow: 0 4px 14px rgba(20, 40, 70, .10);
 }
-/* No dock slab around the pill: the pill is the one raised
- * object, its tap edge under its own boundary. */
-.footer-nav {
-  display: grid; grid-template-columns: 1fr; gap: 8px;
-  padding: 0; border: none; border-radius: 999px;
-  background: transparent;
-  box-shadow: none;
+.top-nav-unit { display: flex; align-items: center; gap: 14px; }
+.top-home {
+  display: flex; align-items: center; gap: 8px; min-height: 40px;
+  padding: 5px 14px 5px 6px; border-radius: 999px;
+  background: linear-gradient(145deg, #ffffff, #e8f3fd); color: #1556a1;
+  font-size: 14px; font-weight: 800; text-decoration: none; white-space: nowrap;
+  box-shadow: inset 0 1px 0 #fff, 0 3px 0 rgba(21, 86, 161, .25), 0 5px 12px rgba(20, 40, 70, .14);
+  transition: filter .15s ease, transform .15s ease;
 }
-.footer-nav a {
-  display: flex; flex-direction: row; align-items: center;
-  justify-content: center; gap: 7px; min-height: 44px;
-  padding: 6px 14px; border-radius: 999px; border: none;
-  font-size: 15px; font-weight: 800; text-decoration: none;
-  white-space: nowrap; transition: filter .15s ease, transform .15s ease;
+.top-home-badge {
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%; color: #fff;
+  background: linear-gradient(145deg, #287bd2, #1556a1);
+  box-shadow: inset 0 1px 0 #ffffff55;
 }
-.footer-nav .footer-home {
-  background: linear-gradient(145deg, #287bd2, #1556a1); color: #fff;
-  box-shadow: inset 0 1px 0 #ffffff35, var(--tap-shadow);
+.top-home-badge svg { width: 15px; height: 15px; }
+.top-home:hover { filter: brightness(1.04); }
+.top-home:active { transform: scale(.97); filter: brightness(.97); box-shadow: inset 0 1px 0 #fff, 0 1px 0 rgba(21, 86, 161, .25); }
+.top-privacy {
+  color: #3a5560; font-size: 13.5px; font-weight: 700; white-space: nowrap;
+  text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-color: rgba(58, 85, 96, .45); padding: 10px 2px;
 }
-.footer-nav svg {
-  order: -1; flex: none; width: 22px; height: 22px; padding: 3px;
-  border-radius: 8px; background: #ffffff18; border: none;
-}
-.footer-nav a:hover { filter: brightness(1.08); }
-.footer-nav a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.footer-nav a:active { transform: scale(.97); filter: brightness(.97); box-shadow: inset 0 1px 0 #ffffff35, var(--tap-edge-pressed); }
-body[data-theme="mermaids"] .footer-nav { background: transparent; }
-body[data-theme="mermaids"] .footer-home { background: linear-gradient(145deg, #138c97, #086576); }
+.top-nav a:focus-visible { outline: 3px solid #ffbf47; outline-offset: 2px; }
+.top-nav .version-tag { position: absolute; right: 12px; }
+body[data-theme="mermaids"] .top-home { color: #086576; background: linear-gradient(145deg, #ffffff, #e2f5f5); box-shadow: inset 0 1px 0 #fff, 0 3px 0 rgba(8, 101, 118, .28), 0 5px 12px rgba(20, 40, 70, .16); }
+body[data-theme="mermaids"] .top-home-badge { background: linear-gradient(145deg, #138c97, #086576); }
 @media (max-width: 360px) {
-  .footer-nav a { font-size: 14px; }
+  .top-home { font-size: 13px; }
+  .top-privacy { font-size: 12.5px; }
+  .top-nav-unit { gap: 10px; }
 }
 
 /* Circle landmark bubbles: perfect circles in varied sizes, subtly
  * zigzagged, overlapping in different amounts and directions — a cluster
  * of bubbles, not a neat row. Each circle holds its icon and name. */
-body:has(> .quest-footer) .page .landmark {
+body:has(> .top-nav) .page .landmark {
   aspect-ratio: 1; min-height: 0; justify-content: center;
   padding: 0; gap: 2px; border-radius: 50%;
   border: 3px solid #fff; box-shadow: 0 4px 10px rgba(25,63,73,.18);
 }
-body:has(> .quest-footer) .page .landmark .art {
+body:has(> .top-nav) .page .landmark .art {
   flex: none; width: clamp(28px, 9vw, 48px); height: clamp(28px, 9vw, 48px);
 }
-body:has(> .quest-footer) .page .landmark .art img { width: 100%; height: 100%; border-radius: 10px; }
-body:has(> .quest-footer) .page .landmark .name {
+body:has(> .top-nav) .page .landmark .art img { width: 100%; height: 100%; border-radius: 10px; }
+body:has(> .top-nav) .page .landmark .name {
   font-size: 10px; line-height: 1.1;
 }
 /* Varied sizes, a barely-there zigzag, different overlaps and layering
@@ -164,7 +164,7 @@ body:has(> .quest-footer) .page .landmark .name {
 .landmark:disabled { opacity: 1; filter: saturate(.55); cursor: default; }
 
 /* Larger squares need a gentler invitation pulse to keep their gutters clear. */
-body:has(> .quest-footer) .page .landmark.nudge { animation-name: square-landmark-nudge; }
+body:has(> .top-nav) .page .landmark.nudge { animation-name: square-landmark-nudge; }
 @keyframes square-landmark-nudge {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.015); }
@@ -195,5 +195,5 @@ html, body { touch-action: manipulation; }
  * a glance which deploy is on screen. Small and dim on purpose — a
  * staging label, not game UI. The [hidden] rule must win over the
  * display below (author display beats the UA's [hidden] rule). */
-.version-tag { display: block; text-align: center; font-size: 11px; font-weight: 600; color: #ffffff80; }
+.version-tag { font-size: 11px; font-weight: 600; color: rgba(58, 85, 96, .55); }
 .version-tag[hidden] { display: none; }
