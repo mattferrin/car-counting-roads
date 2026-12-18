@@ -178,7 +178,7 @@ jobs:
           node --test test-src/scripts/telemetry/test.mjs
           NODE_PATH=test-src/scripts/telemetry/node_modules node test-src/scripts/telemetry/validate.cjs test-src
 
-   prepare:
+  prepare:
     needs: verify
     if: needs.verify.outputs.deploy == 'true'
     runs-on: ubuntu-latest
