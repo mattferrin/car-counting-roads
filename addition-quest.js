@@ -2523,7 +2523,21 @@
           showSignal(btn, btn.getBoundingClientRect(), wr0, glow, variant);
         }
       }
-      if (!isComposition) layoutPools(!rm, stepIndex + 1);
+      /* A composition normally withholds the preview so the group
+       * does not appear formed before the fuse. But when the move
+       * grows the BOTTOM garage's row count, the new row opens at
+       * the seam edge — exactly where its survivors still sit
+       * (50 + 5: five ten rows, no ones row yet, and the staged
+       * five lands on the seam row). Withholding the preview then
+       * lands the arrivals on top of the top ten row, with the
+       * grown space empty below the tens instead. Preview anyway
+       * in that case: the survivors slide down and open the row,
+       * and the group still only forms at the fuse. The top
+       * garage needs no such exception — its growth appends a
+       * fresh row at the seam edge below its survivors. */
+      var opensSeamRow = isComposition && dstSide === 'right' &&
+        displayRowCount(nextState[dstSide]) > displayRowCount(prevState[dstSide]);
+      if (!isComposition || opensSeamRow) layoutPools(!rm, stepIndex + 1);
       var status = $('#progress-status');
       if (status && !powerAmount) status.textContent = auto ? 'Finishing the rest — watch!' : 'Count with them…';
       var slotAnims = [];

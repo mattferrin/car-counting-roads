@@ -338,6 +338,37 @@ const SLOT_DY = 4;
     checks++;
     t.close();
   }
+  // 27+28 by 20, 2, 5 (device report 2026-12-18): the destination
+  // is the BOTTOM garage and sits exactly on 50 — five ten rows, no
+  // ones row — when the five arrives. The staged ones land on the
+  // seam-edge row, so the survivors must slide down to open that
+  // row first; withholding the preview left the top ten row there
+  // and the five landed on top of it.
+  {
+    const t = bootAdd(27, 28, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 20);
+    await drive(t);
+    clickChoice(t, 2);
+    await drive(t);
+    assert.equal(rightNum(t), '50', '27+28 by 20, 2 leaves the bottom garage on 50');
+    clickChoice(t, 5);
+    // At t = 0 of the five move, before any flight lands, no
+    // survivor may still occupy the seam-edge row the five stages
+    // on: the preview has opened it (survivors on rows 1-5).
+    const row0Top = t.w.QuestGeometry.create(250, 'cars').slot(0, 0).top;
+    const row1Top = t.w.QuestGeometry.create(250, 'cars').slot(0, 1).top;
+    const survivors = [...d.querySelectorAll('#right-grid .obj')];
+    assert.equal(survivors.length, 50, 'the fifty survivors are still in the bottom garage');
+    const tops = survivors.map(n => translateOf({ transform: n.style.transform })[1]);
+    assert(tops.every(y => y >= row1Top - 0.5),
+      `50+5 opens the ones row before the five lands (survivor tops ${Math.min(...tops).toFixed(1)}..${Math.max(...tops).toFixed(1)}, row 0 top ${row0Top.toFixed(1)}, row 1 top ${row1Top.toFixed(1)})`);
+    await drive(t);
+    assert.equal(rightNum(t), '55', '27+28 lands on 55');
+    assert.equal(leftNum(t), '0', '27+28 empties the source');
+    checks++;
+    t.close();
+  }
   // 30+20: strategic offers cap at 10, so the fifty completes on
   // the second 10-move (40 -> 50); the first is an ordinary transfer.
   {
