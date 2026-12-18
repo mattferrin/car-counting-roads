@@ -44,7 +44,8 @@ function boot(a, b, reduced, strategic) {
  const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
+  seedQuest(w, { path: '/test/', quest: 'cancellation',
+    range: strategic ? { lower: 10, upper: 50 } : { lower: 0, upper: 100 },
     independentAnswers: true, active: { operation: 'cancellation', a, b, mode: null } });
   for (const script of w.document.querySelectorAll('script[src]')) {
     const filename = new URL(script.src).pathname.split('/').pop();
@@ -82,9 +83,17 @@ const ids = (t, side) => [...t.w.document.querySelectorAll('#' + side + '-grid .
 const flying = t => [...t.w.document.querySelectorAll('.flying')];
 const flightAnims = t => t.anims.filter(r => r.el.classList.contains('flying'));
 
-async function playOneMove(t, a, b, moveIndex) {
+async function playOneMove(t, a, b, moveIndex, chosenAmount) {
   const sol = E.solve(a, b);
-  const amount = sol.moves[moveIndex];
+  const amount = chosenAmount || sol.moves[moveIndex];
+  if (chosenAmount) {
+    // Strategic choice rewrites the solution step, as the quest does.
+    sol.moves[moveIndex] = chosenAmount;
+    sol.states[moveIndex + 1] = {
+      left: sol.states[moveIndex].left - chosenAmount,
+      right: sol.states[moveIndex].right - chosenAmount
+    };
+  }
   const d = t.w.document;
   const preLeft = ids(t, 'left'), preRight = ids(t, 'right');
   // removingIds lives in the jsdom realm: JSON round-trips it into
@@ -98,7 +107,11 @@ async function playOneMove(t, a, b, moveIndex) {
     d.querySelector('#' + side + '-grid [data-id="' + id + '"]').getBoundingClientRect()));
   const centerX = (Math.min(...pickedRects.map(r => r.left)) + Math.max(...pickedRects.map(r => r.right))) / 2;
   const centerY = (Math.min(...pickedRects.map(r => r.top)) + Math.max(...pickedRects.map(r => r.bottom))) / 2;
-  d.querySelector('.choice-btn').click();
+  const btn = chosenAmount
+    ? d.querySelector('.choice-btn[data-choice-k="' + chosenAmount + '"]')
+    : d.querySelector('.choice-btn');
+  assert(btn, 'choice button for amount ' + amount + ' is offered');
+  btn.click();
   await flush();
   if (moveIndex === 0 && t.pending.length) {
     // Selection is still speaking: the corridor must not expand
@@ -134,38 +147,76 @@ async function playOneMove(t, a, b, moveIndex) {
     'ring is hosted in the quantities board');
   assert.equal(ring.style.left, '120px');
   assert.equal(ring.style.top, '165px', 'ring is centered on the horizontal seam');
-  // Pairing: after the starting pair, every pair flies to its
-  // corridor slot (one wrapper per beat per side) while the
-  // corridor is expanded; beats then cancel in sync with speech.
-  for (let i = 0; i < 200 && flightAnims(t).length < 2; i++) {
+  // Pairing prepares only: corridor expands, but nothing lifts —
+  // every selected object stays in its garage until its own
+  // denomination beat, mirroring Addition Quest's per-beat flight.
+  const corridor = d.querySelector('#corridor-pairs');
+  for (let i = 0; i < 200 && corridor.dataset.expanded !== 'true'; i++) {
     drainSpeech(t); await sleep(50); await flush();
   }
-  const flights = flightAnims(t);
-  assert(flights.length >= 2, 'pair flights started in the pairing phase');
-  const wraps = flying(t);
-  assert(wraps.length >= 2, 'beat wrappers lifted at pairing');
-  const nodesBySide = {};
-  const beatExpected = JSON.parse(JSON.stringify(t.w.CancellationLayout.removingBeatIds(sol, moveIndex)));
+  assert.equal(corridor.dataset.expanded, 'true',
+    'corridor expands during pairing');
+  assert.equal(flying(t).length, 0,
+    'pairing launches nothing: selected objects remain in their garages');
   for (const side of ['left', 'right']) {
-    // Wrappers are created beat by beat, left then right per beat;
-    // collect this side's objects across its beat wrappers.
-    const nodes = wraps.flatMap((w, i) =>
-      (i % 2 === (side === 'left' ? 0 : 1)) ? [...w.querySelectorAll('.obj')] : []);
-    nodesBySide[side] = nodes;
-    // Flown in denomination-beat order; the set is removingIds'.
-    assert.deepEqual(nodes.map(n => Number(n.dataset.id)), beatExpected[side]);
+    for (const id of expected[side]) {
+      assert(ids(t, side).includes(id),
+        side + ' selected id ' + id + ' still in its garage at pairing');
+    }
+  }
+  // Beats launch one denomination at a time: only the current
+  // beat's pair lifts, future beats' objects stay in their garages,
+  // and the numeric step lands with the launch.
+  const plan = t.w.CountingPlan.plan({
+    operation: 'subtraction',
+    left: sol.states[moveIndex].left, right: sol.states[moveIndex].right,
+    amount
+  });
+  const beatExpected = JSON.parse(JSON.stringify(t.w.CancellationLayout.removingBeatIds(sol, moveIndex)));
+  const beatIds = {};
+  for (const side of ['left', 'right']) {
+    beatIds[side] = JSON.parse(JSON.stringify(
+      t.w.CountingPlan.partitionIds(plan, beatExpected[side])));
     assert.deepEqual([...beatExpected[side]].sort((x, y) => x - y),
       [...expected[side]].sort((x, y) => x - y));
   }
-
-  for (const flight of flights) {
-    assert.equal(flight.options.duration, amount === 100 ? 700 : amount === 10 ? 540 : 460);
-    assert.equal(flight.options.delay, 0);
-    assert.match(flight.keyframes.at(-1).transform, /^translate\([^)]*\)$/);
+  const nodesBySide = { left: [], right: [] };
+  for (let beatIndex = 0; beatIndex < plan.beats.length; beatIndex++) {
+    const beat = plan.beats[beatIndex];
+    for (let i = 0; i < 400 && flightAnims(t).length < 2 * (beatIndex + 1); i++) {
+      drainSpeech(t); await sleep(50); await flush();
+    }
+    const wraps = flying(t);
+    assert.equal(wraps.length, 2 * (beatIndex + 1),
+      'beat ' + beatIndex + ' lifted exactly its own pair of wrappers');
+    // Wrappers are created beat by beat, left then right per beat.
+    const [leftWrap, rightWrap] = wraps.slice(-2);
+    assert.deepEqual([...leftWrap.querySelectorAll('.obj')].map(n => Number(n.dataset.id)),
+      beatIds.left[beatIndex], 'beat ' + beatIndex + ' left objects are exactly its denomination set');
+    assert.deepEqual([...rightWrap.querySelectorAll('.obj')].map(n => Number(n.dataset.id)),
+      beatIds.right[beatIndex], 'beat ' + beatIndex + ' right objects are exactly its denomination set');
+    nodesBySide.left.push(...leftWrap.querySelectorAll('.obj'));
+    nodesBySide.right.push(...rightWrap.querySelectorAll('.obj'));
+    for (const side of ['left', 'right']) {
+      for (let future = beatIndex + 1; future < plan.beats.length; future++) {
+        for (const id of beatIds[side][future]) {
+          assert(ids(t, side).includes(id),
+            'future beat ' + future + ' ' + side + ' id ' + id +
+            ' remains in its garage during beat ' + beatIndex);
+        }
+      }
+    }
+    assert.equal(+d.querySelector('#left-num').textContent, beat.after.left,
+      'left number steps with beat ' + beatIndex + ' launch');
+    assert.equal(+d.querySelector('#right-num').textContent, beat.after.right,
+      'right number steps with beat ' + beatIndex + ' launch');
+    for (const flight of flightAnims(t).slice(-2)) {
+      assert.equal(flight.options.duration,
+        beat.denomination === 100 ? 700 : beat.denomination === 10 ? 540 : 460);
+      assert.equal(flight.options.delay, 0);
+      assert.match(flight.keyframes.at(-1).transform, /^translate\([^)]*\)$/);
+    }
   }
-  const corridor = d.querySelector('#corridor-pairs');
-  assert.equal(corridor.dataset.expanded, 'true',
-    'corridor expands during pairing');
   const totalPairs = b - sol.states[moveIndex + 1].right;
   assert.equal(corridor.querySelectorAll('.pair-bond').length, totalPairs,
     'one bond per pair, previous pairs included');
@@ -256,6 +307,14 @@ async function playOneMove(t, a, b, moveIndex) {
   await playOneMove(t, 100, 100, 0); checks++;
   assert.equal(t.w.document.querySelector('#eq-q').textContent, '0');
   assert.equal(t.w.document.body.dataset.phase, 'complete');
+  t.close();
+  // Multi-beat tens, strategic: 78-35 cancel 30 in one move —
+  // three intact ten beats. Each ten lifts as one whole row on
+  // its own beat; the later tens stay in their garages through
+  // the earlier beats. (Multi-beat ones: the 9-5 move above.)
+  t = boot(78, 35, false, true);
+  await settle(t);
+  await playOneMove(t, 78, 35, 0, 30); checks++;
   t.close();
 
   // Phase table as data: normal / auto / reduced-motion durations.

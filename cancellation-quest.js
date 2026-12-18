@@ -2518,35 +2518,41 @@
         /* Selection speaks first with the corridor still at its
          * persistent size — expanding empty space before the
          * starting pair is spoken would push the bottom trail off
-         * short viewports for ~2 s. Expansion, the re-frame scroll
-         * and the lift all happen at pairing: pairs then travel to
-         * their corridor slots and bond, and cancel one
-         * denomination beat at a time in sync with the numeric
-         * step. */
-        var beatFlights = [];
-        var pairingStarted = false;
-        function startPairing() {
-          if (pairingStarted) return;
-          pairingStarted = true;
+         * short viewports for ~2 s. Pairing only prepares: the
+         * corridor expands and the seam re-frames, but nothing
+         * lifts. Movement then mirrors Addition Quest's
+         * startBeatFlight: each denomination beat launches only
+         * its own matching pair from the garages, in the same
+         * event as its cancellation, numeric step, trail reveal
+         * and spoken counts — future beats' objects remain in
+         * their garages until their beat arrives. */
+        var beatFlights = countPlan.beats.map(function () { return null; });
+        var pairingPrepared = false;
+        function preparePairing() {
+          if (pairingPrepared) return;
+          pairingPrepared = true;
           setCorridorExpanded(true, slots);
           /* Frame seam + bottom lane after expansion, before any
            * flight rect is captured. */
           focusMeeting();
           if (annotation) annotation.follow(true);
-          beatFlights = countPlan.beats.map(function (beat, i) {
-            var duration = auto ? 110
-              : beat.denomination === 100 ? 700 : beat.denomination === 10 ? 540 : 460;
-            var timing = reduced ? null
-              : { duration: duration, delay: 0, easing: 'ease-in-out', fill: 'both' };
-            return ['left', 'right'].map(function (side) {
-              return liftObjects(side, beatPicked[i][side], beatSlots[i],
-                board, timing, 0, true);
-            });
+        }
+        function startBeatFlight(beatIndex) {
+          if (beatFlights[beatIndex]) return beatFlights[beatIndex];
+          preparePairing();
+          var beat = countPlan.beats[beatIndex];
+          var duration = auto ? 110
+            : beat.denomination === 100 ? 700 : beat.denomination === 10 ? 540 : 460;
+          var timing = reduced ? null
+            : { duration: duration, delay: 0, easing: 'ease-in-out', fill: 'both' };
+          var pair = ['left', 'right'].map(function (side) {
+            return liftObjects(side, beatPicked[beatIndex][side],
+              beatSlots[beatIndex], board, timing, 0, true);
           });
-          beatFlights.forEach(function (pair) {
-            pair.forEach(function (flight) { flight.start(); });
-          });
+          beatFlights[beatIndex] = pair;
+          pair.forEach(function (flight) { flight.start(); });
           if (!reduced) whooshSound();
+          return pair;
         }
         function cancelBeat(beat) {
           beatSlots[beat.index].forEach(markPairCancelled);
@@ -2591,14 +2597,17 @@
             countingView.revealInitial(segment, countPlan);
             [leftNum, rightNum].forEach(function (num) { num.classList.add('speaking'); });
           },
-          onPairing: function () { startPairing(); },
+          onPairing: function () { preparePairing(); },
           onBeat: function (beat) {
             currentBeat = beat.index;
             beatsDone[beat.index] = true;
             setCaption(countingCaptionLines(countPlan, amount, landingNotes, beat.index));
-            /* The pair cancels exactly on the numeric step: cross,
+            /* Only this beat's pair leaves the garages, and it
+             * cancels exactly on the numeric step: movement, cross,
              * desaturation, both whole quantities and the trail all
-             * change together. */
+             * change together, with the spoken pair on the same
+             * beat. */
+            startBeatFlight(beat.index);
             cancelBeat(beat);
             renderSide('left', beat.after.left, true);
             renderSide('right', beat.after.right, true);
@@ -2606,13 +2615,13 @@
           }
         });
         if (!countingCompleted) {
-          // Cancelled (pagehide/navigation): start every remaining
+          // Cancelled (pagehide/navigation): launch every remaining
           // beat flight and reveal its pair so the move completes
           // deliberately instead of awaiting unstarted flights.
-          startPairing();
           countPlan.beats.forEach(function (beat) {
             if (beatsDone[beat.index]) return;
             beatsDone[beat.index] = true;
+            startBeatFlight(beat.index);
             cancelBeat(beat);
             renderSide('left', beat.after.left, true);
             renderSide('right', beat.after.right, true);
@@ -2622,7 +2631,9 @@
         }
         lastCounting = (auto || !countingCompleted || !soundOn ||
           document.hidden || audioDegraded) ? null : countPlan.continuation;
-        startPairing();
+        /* Every beat must have launched before its flight is
+         * awaited, however the counting run ended. */
+        countPlan.beats.forEach(function (beat) { startBeatFlight(beat.index); });
         var allFlights = beatFlights.reduce(function (all, pair) { return all.concat(pair); }, []);
         await Promise.all(allFlights.map(function (flight) { return flight.landed; }));
         removeDestRing(ring, token); ring = null;
