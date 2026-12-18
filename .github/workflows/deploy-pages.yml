@@ -155,30 +155,30 @@ jobs:
             (cd "$TEST_DIR" && node ../scripts/run-tests.cjs --root .)
           fi
 
- # Telemetry security gate: adversarial Worker/client tests plus the
-# call-site validator, on pinned tooling. Collection stays off in
-# the shipped config; this proves the fail-closed defaults and
-# that no credential/report/database file is tracked. No secrets
-# are available to (or printed by) these steps.
-- name: Set up Node for telemetry tooling
-if: steps.fresh.outputs.deploy == 'true'
-uses: actions/setup-node@v4
-with:
-node-version: '24'
-cache: npm
-cache-dependency-path: test-src/scripts/telemetry/package-lock.json
+       # Telemetry security gate: adversarial Worker/client tests plus the
+      # call-site validator, on pinned tooling. Collection stays off in
+      # the shipped config; this proves the fail-closed defaults and
+      # that no credential/report/database file is tracked. No secrets
+      # are available to (or printed by) these steps.
+      - name: Set up Node for telemetry tooling
+        if: steps.fresh.outputs.deploy == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: test-src/scripts/telemetry/package-lock.json
 
-- name: Install pinned telemetry tooling
-if: steps.fresh.outputs.deploy == 'true'
-run: npm ci --ignore-scripts --prefix test-src/scripts/telemetry
+      - name: Install pinned telemetry tooling
+        if: steps.fresh.outputs.deploy == 'true'
+        run: npm ci --ignore-scripts --prefix test-src/scripts/telemetry
 
-- name: Run telemetry adversarial tests and call-site validator
-if: steps.fresh.outputs.deploy == 'true'
-run: |
-node --test test-src/scripts/telemetry/test.mjs
-NODE_PATH=test-src/scripts/telemetry/node_modules node test-src/scripts/telemetry/validate.cjs test-src
+      - name: Run telemetry adversarial tests and call-site validator
+        if: steps.fresh.outputs.deploy == 'true'
+        run: |
+          node --test test-src/scripts/telemetry/test.mjs
+          NODE_PATH=test-src/scripts/telemetry/node_modules node test-src/scripts/telemetry/validate.cjs test-src
 
- prepare:
+   prepare:
     needs: verify
     if: needs.verify.outputs.deploy == 'true'
     runs-on: ubuntu-latest
@@ -213,7 +213,7 @@ NODE_PATH=test-src/scripts/telemetry/node_modules node test-src/scripts/telemetr
 
       - name: Assemble the four slices and verify bytes
          env:
-           OPERATOR_MAILING_ADDRESS:  ${{ secrets.OPERATOR_MAILING_ADDRESS }}
+             OPERATOR_MAILING_ADDRESS: ${{ secrets.OPERATOR_MAILING_ADDRESS }}
         run: node test-src/scripts/assemble-pages.cjs --prod prod-src --test test-src --ayan ayan-src --aliya aliya-src --out site --prod-sha "${{ needs.verify.outputs.prod_sha }}" --test-sha "$GITHUB_SHA" --ayan-sha "${{ needs.verify.outputs.ayan_sha }}" --aliya-sha "${{ needs.verify.outputs.aliya_sha }}"
 
       # One shared artifact for both providers. Named by run id (stable
