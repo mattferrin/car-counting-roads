@@ -105,6 +105,10 @@ async function drive(t, maxMs, want) {
     const u = t.pending.shift();
     if (u) u.onend();
     await tick();
+    /* The star burst lives 2.6s while the reward sequence and
+     * celebration stage now run after it; record the peak. */
+    t.maxStars = Math.max(t.maxStars || 0,
+      t.d.querySelectorAll('.stars span').length);
     const phase = t.d.body.dataset.phase;
     const resting = phase === 'ready' ||
       (phase === 'complete' && !t.d.querySelector('#new-mystery').disabled);
@@ -119,7 +123,10 @@ function display(t) { return t.d.querySelector('#keypad-equation .q'); }
 function key(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
 function type(t, str) { for (const ch of str) key(t, ch).click(); }
 function guess(t, str) { eq(t).click(); type(t, str); key(t, 'ok').click(); }
-function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
+function starCount(t) {
+  return Math.max(t.maxStars || 0,
+    t.d.querySelectorAll('.stars span').length);
+}
 
 (async () => {
   let checks = 0;

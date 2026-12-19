@@ -1285,7 +1285,7 @@
      * geometrically distinct from a denomination tile. Flip keys
      * let tiles slide (FLIP) between presentation snapshots
      * instead of teleporting when the row reflows. */
-    function renderCollectedRow(displayValue, displayStamps) {
+    function renderCollectedRow(displayValue, displayStamps, override) {
       var row = doc.createElement('div');
       row.className = 'victory-collected';
       row.setAttribute('role', 'group');
@@ -1300,12 +1300,6 @@
         el.dataset.flipKey = 'd' + size + '-' + ord;
         return el;
       }
-      function oneToken(stamp, absoluteIndex, extraClass) {
-        var el = tokenEl(stamp, 'collected-one' +
-          (extraClass ? ' ' + extraClass : ''));
-        el.dataset.flipKey = 'o' + absoluteIndex;
-        return el;
-      }
       function appendDenominations(value, stamps) {
         var ones = 0;
         decompose(value).forEach(function (part) {
@@ -1315,6 +1309,28 @@
           }
         });
         for (var o = 0; o < ones; o++) row.appendChild(tile(1));
+        /* The individual one that just arrived sits beside the
+         * previous quantity, ungrouped, before any regrouping:
+         * the final grouped tile is never rendered first. A
+         * dashed pending slot reserves its exact landing place
+         * while its numerical 1 is still travelling, so arrival
+         * fills the slot without reflowing its neighbours. */
+        if (override && override.arrivedFrom !== undefined &&
+            override.arrivedFrom !== null &&
+            displayValue > override.arrivedFrom) {
+          for (var a = override.arrivedFrom; a < displayValue; a++) {
+            var arrived = tile(1, 'just-arrived');
+            arrived.dataset.justArrived = 'true';
+            row.appendChild(arrived);
+          }
+        }
+        if (override && override.pendingOne) {
+          var pending = doc.createElement('span');
+          pending.className = 'reward-pending-one';
+          pending.dataset.pendingOne = 'true';
+          pending.setAttribute('aria-hidden', 'true');
+          row.appendChild(pending);
+        }
         return ones;
       }
       if (fusionShown) {
@@ -1322,12 +1338,7 @@
         var phase = fusionShown.phase;
         var counts = phase === 'recognize'
           ? wave.countsAfter : wave.countsBefore;
-        var collectedStamps = PV.collectedEvents(session.pattern)
-          .map(function (e) { return e.stamp; });
         var onesTotal = counts[1] || 0;
-        var onesStamps = collectedStamps.slice(
-          collectedStamps.length - onesTotal);
-        var onesBase = collectedStamps.length - onesTotal;
         var nextWave = fusionShown.waves[fusionShown.waveIndex + 1];
         var nextNeeded = phase === 'recognize' && nextWave
           ? nextWave.per * nextWave.groups : 0;
@@ -1404,25 +1415,14 @@
             }
             count -= wave.groups * wave.per;
             for (var r = 0; r < count; r++) {
-              if (size === 1) {
-                var at = wave.groups * wave.per + r;
-                row.appendChild(oneToken(onesStamps[at] || 'star',
-                  onesBase + at));
-              } else {
-                row.appendChild(tile(size));
-              }
+              row.appendChild(tile(size));
             }
           } else if (phase === 'recognize' && size === wave.child) {
             for (var g2 = 0; g2 < wave.groups; g2++) {
               row.appendChild(fusionGroup(g2));
             }
             for (var r2 = 0; r2 < count; r2++) {
-              if (size === 1) {
-                row.appendChild(oneToken(onesStamps[r2] || 'star',
-                  onesBase + r2));
-              } else {
-                row.appendChild(maybeNext(tile(size), size));
-              }
+              row.appendChild(maybeNext(tile(size), size));
             }
           } else if (phase === 'recognize' && size === wave.size) {
             /* countsAfter includes the newly formed tiles, which
@@ -1431,11 +1431,6 @@
              * the result is never shown twice. */
             for (var e = 0; e < (wave.countsBefore[size] || 0); e++) {
               row.appendChild(maybeNext(tile(size), size));
-            }
-          } else if (size === 1) {
-            for (var o = 0; o < count; o++) {
-              row.appendChild(oneToken(onesStamps[o] || 'star',
-                onesBase + o));
             }
           } else {
             for (var t = 0; t < count; t++) {
@@ -1448,7 +1443,16 @@
         row.dataset.fusionSize = wave.size;
         row.setAttribute('aria-label', fusionShown.after + ' collected victories');
       } else {
-        appendDenominations(displayValue, displayStamps);
+        var baseValue = override && override.arrivedFrom !== undefined &&
+          override.arrivedFrom !== null &&
+          displayValue > override.arrivedFrom
+          ? override.arrivedFrom : displayValue;
+        appendDenominations(baseValue, displayStamps);
+        row.dataset.displayValue = displayValue;
+        row.dataset.pendingOne = override && override.pendingOne
+          ? 'true' : 'false';
+        row.dataset.arrivedFrom = baseValue !== displayValue
+          ? String(baseValue) : '';
         row.setAttribute('aria-label', displayValue + ' collected victories');
       }
       if (!row.children.length) {
@@ -1555,7 +1559,8 @@
       banked.className = 'shelf-banked' + (displayValue ? '' : ' empty');
       banked.setAttribute('role', 'group');
       banked.setAttribute('aria-label', 'Collected victories');
-      banked.appendChild(renderCollectedRow(displayValue, displayStamps));
+      banked.appendChild(renderCollectedRow(displayValue, displayStamps,
+        collectedOverride));
       rewardGroups.replaceChildren(banked);
       rewardRow.hidden = !displayValue && !totals.total;
       var building = doc.createElement('div');
@@ -1830,7 +1835,7 @@
         motionQuery.addEventListener('change', function () {
           if (completionShown || discoveryShown || fusionShown || collectedOverride) {
             shelfAnimGen++;
-            doc.querySelectorAll('.victory-flight').forEach(function (n) {
+            doc.querySelectorAll('.victory-flight, .reward-one-flight').forEach(function (n) {
               n.remove();
             });
             settlePresentation();
@@ -2045,17 +2050,17 @@
       if (eraserArmed === !!armed && !armed) return;
       eraserArmed = !!armed && patternEnabled() && !forcedContext() &&
         !completionShown && !discoveryShown;
-      if (fusionShown) {
-        /* Re-rendering would wipe converge transforms; update the
-         * eraser in place, tokens refresh at the next stage. */
-        var current = shelf.querySelector('.pattern-eraser');
-        if (current) {
-          current.classList.toggle('armed', eraserArmed);
-          current.setAttribute('aria-pressed',
-            eraserArmed ? 'true' : 'false');
-        }
-        renderFork();
-        return;
+      if (fusionShown || collectedOverride) {
+        /* Interacting mid-reward settles the unfinished
+         * presentation instantly to the committed quantity —
+         * no mandatory waiting — then the eraser arms against
+         * the settled, truthfully re-derived presentation. */
+        shelfAnimGen++;
+        doc.querySelectorAll('.victory-flight, .reward-one-flight')
+          .forEach(function (n) { n.remove(); });
+        settlePresentation();
+        eraserArmed = !!armed && patternEnabled() &&
+          !forcedContext() && !completionShown && !discoveryShown;
       }
       renderShelf(null);
       renderFork();
@@ -2106,6 +2111,7 @@
       chipOverride = null;
       fusionShown = null;
       doc.body.classList.remove('fusion-focus');
+      setRewardPhase('');
     }
     function settlePresentation() {
       resetPresentationBeats();
@@ -2114,6 +2120,14 @@
       }
       renderShelf(null);
       renderFork();
+    }
+    /* One observable phase marker for the unified reward
+     * sequence (celebrate -> transform -> travel -> arrived ->
+     * regroup stages), mirrored on the reward row and shelf so
+     * recordings and tests can verify order, not just outcomes. */
+    function setRewardPhase(phase) {
+      rewardRow.dataset.rewardPhase = phase || '';
+      shelf.dataset.rewardPhase = phase || '';
     }
     /* ---- fusion choreography ----
      * Quantity grouping as three perceptual stages per wave
@@ -2157,12 +2171,12 @@
      * their old positions to the new layout instead of jumping. */
     function flipRender(render) {
       var before = {};
-      shelf.querySelectorAll('[data-flip-key]').forEach(function (el) {
+      rewardGroups.querySelectorAll('[data-flip-key]').forEach(function (el) {
         before[el.dataset.flipKey] = el.getBoundingClientRect();
       });
       render();
       if (reduced()) return;
-      shelf.querySelectorAll('[data-flip-key]').forEach(function (el) {
+      rewardGroups.querySelectorAll('[data-flip-key]').forEach(function (el) {
         var prev = before[el.dataset.flipKey];
         if (!prev || !el.animate) return;
         var now = el.getBoundingClientRect();
@@ -2177,7 +2191,7 @@
     }
     function convergeFusion(gen, duration) {
       var animations = [];
-      shelf.querySelectorAll('.pattern-fusion').forEach(function (group) {
+      rewardGroups.querySelectorAll('.pattern-fusion').forEach(function (group) {
         group.classList.remove('phase-establish');
         group.classList.add('phase-converge');
         group.dataset.phase = 'converge';
@@ -2215,27 +2229,35 @@
           if (anim && anim.finished) animations.push(anim.finished);
         });
       });
-      var row = shelf.querySelector('.victory-collected');
+      var row = rewardGroups.querySelector('.victory-collected');
       if (row) row.dataset.fusionPhase = 'converge';
       shelf.dataset.fusionPhase = 'converge';
       if (!animations.length) return beatWait(duration);
+      /* Converge holds its full perceptual duration even if an
+       * animation reports finished early, and never strands the
+       * sequencer if a timeline pauses. */
       return Promise.race([
         Promise.all(animations.map(function (finished) {
           return finished.catch(function () {});
-        })),
+        }).concat([beatWait(duration)])),
         beatWait(duration + 300)
       ]).then(function () { void gen; });
     }
-    async function runFusion(gen, beforeCollected, afterCollected) {
+    async function runFusion(gen, beforeCollected, afterCollected, options) {
+      var settleAtEnd = !options || options.settle !== false;
       var waves = PV.fusionWaves(beforeCollected, afterCollected);
       if (!waves.length) {
-        if (gen === shelfAnimGen) flipRender(settlePresentation);
+        if (gen === shelfAnimGen && settleAtEnd) {
+          flipRender(settlePresentation);
+        }
         return;
       }
-      completionShown = null;
-      discoveryShown = null;
-      collectedOverride = null;
-      chipOverride = null;
+      /* The pattern structure that earned this reward stays
+       * visible while its one regroups; only the caller's final
+       * settle clears completion/discovery. The counter already
+       * incremented on arrival and does not change again. */
+      collectedOverride = { value: afterCollected, stamps: [] };
+      chipOverride = afterCollected;
       fusionShown = { before: beforeCollected, after: afterCollected,
         waves: waves, waveIndex: 0, phase: 'establish',
         groupWidths: null };
@@ -2246,20 +2268,21 @@
         var timing = fusionTiming(i);
         fusionShown.waveIndex = i;
         fusionShown.phase = 'establish';
+        setRewardPhase('regroup-establish');
         fusionShown.groupWidths = null;
         if (i === 0) { renderShelf(null); } else { flipRender(function () { renderShelf(null); }); }
         renderFork();
         fusionShown.groupWidths = Array.from(
-          shelf.querySelectorAll('.pattern-fusion')).map(function (group) {
+          rewardGroups.querySelectorAll('.pattern-fusion')).map(function (group) {
             return Math.ceil(group.getBoundingClientRect().width);
           });
         /* The transformation must be in view before it begins.
          * Frame once, at the first wave; later waves happen in
          * the same place and must not fight a child who scrolled
          * to the live choice buttons. */
-        if (i === 0) await frameFocal([shelf]);
+        if (i === 0) await frameFocal([rewardRow, shelf]);
         if (gen !== shelfAnimGen || !fusionShown) return;
-        shelf.querySelectorAll('.pattern-fusion').forEach(function (group) {
+        rewardGroups.querySelectorAll('.pattern-fusion').forEach(function (group) {
           group.classList.add('fusion-live');
         });
         tone(FUSION_PITCH[wave.size], 0, 380, 'triangle', 0.045);
@@ -2267,6 +2290,7 @@
         await beatWait(timing.establish);
         if (gen !== shelfAnimGen || !fusionShown) return;
         fusionShown.phase = 'converge';
+        setRewardPhase('regroup-converge');
         if (!reduced()) {
           gliss(FUSION_PITCH[wave.size],
             FUSION_PITCH[wave.size] * 1.5, timing.converge);
@@ -2274,6 +2298,7 @@
         await convergeFusion(gen, timing.converge);
         if (gen !== shelfAnimGen || !fusionShown) return;
         fusionShown.phase = 'recognize';
+        setRewardPhase('regroup-recognize');
         renderShelf(null);
         renderFork();
         fusionLive.textContent = wave.constituents.join(' plus ') +
@@ -2284,23 +2309,18 @@
         await beatWait(timing.recognize);
         if (gen !== shelfAnimGen || !fusionShown) return;
       }
-      flipRender(settlePresentation);
+      fusionShown = null;
+      if (settleAtEnd) {
+        flipRender(settlePresentation);
+      } else {
+        /* Canonical grouped quantity only now, after recognize;
+         * tiles FLIP from the fusion group's place into the row. */
+        collectedOverride = { value: afterCollected, stamps: [] };
+        chipOverride = afterCollected;
+        flipRender(function () { renderShelf(null); });
+        await beatWait(reduced() ? 300 : 380);
+      }
       renderFork();
-    }
-    /* Fusion begins only after the earned stamps have visibly
-     * arrived in the collection (awaited flights). */
-    async function runFusionAfterArrival(gen, beforeCollected,
-        afterCollected, arrival) {
-      if (PV.fusionWaves(beforeCollected, afterCollected).length) {
-        doc.body.classList.add('fusion-focus');
-      }
-      try {
-        await arrival;
-        if (gen !== shelfAnimGen) return;
-        await runFusion(gen, beforeCollected, afterCollected);
-      } catch (e) {
-        if (gen === shelfAnimGen) settlePresentation();
-      }
     }
     /* Completion choreography, presentation only — payment and
      * persistence were committed atomically in the ledger. Each
@@ -2309,13 +2329,16 @@
      *   1. the final earned symbol visibly arrives in the
      *      completed structure (discovery: three earned units;
      *      generated: two ghost examples + earned continuation);
-     *   2. the structure is established, then the rosette
-     *      reveals with its own +1 and is recognized;
-     *   3. earned attempt stamps, any banked prefix and the
-     *      bonus transfer upward (awaited flights; examples fade
-     *      in place, never enter the collection, no stamp shown
-     *      at full opacity in both views);
-     *   4. fusion waves, then settle to the committed quantity. */
+     *   2. the newly earned arithmetic stamp (never the
+     *      previously counted attempt stamps) transforms into a
+     *      numerical 1, travels to the reward row, increments
+     *      the counter on arrival and regroups if needed;
+     *   3. the rosette reveals inside the outline and is
+     *      celebrated, then follows the same sequence as the
+     *      one new bonus reward;
+     *   4. the completed structure fades in place (examples and
+     *      attempt stamps never travel or count again), then
+     *      settle to the committed quantity. */
     async function runCompletion(gen, arrival) {
       try {
         await runCompletionInner(gen, arrival);
@@ -2349,25 +2372,63 @@
       });
       await beatWait(reduced() ? 900 : 1250);
       if (gen !== shelfAnimGen || completionShown !== shown) return;
+      /* The arithmetic stamp was just celebrated as part of the
+       * structure; now its reward representation transforms
+       * into a 1 and travels. Previously counted attempt stamps
+       * stay exactly where they are. A repair completion has no
+       * arithmetic reward — only the bonus below is new. */
+      if (shown.arithmeticReward) {
+        var doneTokens = shelf.querySelectorAll(
+          '.pattern-completion .pattern-done-token');
+        var lastDone = doneTokens.length
+          ? doneTokens[doneTokens.length - 1] : null;
+        var arithRect = lastDone
+          ? lastDone.getBoundingClientRect() : null;
+        var arithOk = await presentRewardOne(gen,
+          shown.arithmeticReward, arithRect,
+          { settle: false, celebrateMs: REWARD_TIMING.celebrateBrief });
+        if (!arithOk || gen !== shelfAnimGen ||
+            completionShown !== shown) return;
+      }
       /* The outline persists through the rosette reveal: the
        * rosette's space is reserved inside the enclosure from
        * the start (the plus-wrap occupies its slot while
        * invisible), so the reward appears INSIDE the outlined
        * pattern — the outline never disappears first and the
-       * reward never looks like extra space added to it. */
+       * reward never looks like extra space added to it. The
+       * counter does not increment yet: the rosette is first
+       * celebrated, then transforms and travels like every
+       * other newly earned reward. */
       if (!shown.rosetteVisible) {
         shown.rosetteVisible = true;
-        chipOverride = shown.afterTotal;
         fusionLive.textContent =
           'Pattern complete: one extra victory.';
         MUSIC.chord(true);
         tone(1319, 120, 700, 'triangle', 0.07);
+        setRewardPhase('celebrate');
         renderShelf(null);
         renderFork();
         await beatWait(reduced() ? 700 : 900);
         if (gen !== shelfAnimGen || completionShown !== shown) return;
       }
+      if (shown.bonusReward) {
+        var bonusEl = shelf.querySelector(
+          '.pattern-completion .pattern-bonus-token');
+        var bonusRect = bonusEl
+          ? bonusEl.getBoundingClientRect() : null;
+        var bonusOk = await presentRewardOne(gen, shown.bonusReward,
+          bonusRect,
+          { settle: false, celebrateMs: REWARD_TIMING.celebrateBrief });
+        if (!bonusOk || gen !== shelfAnimGen ||
+            completionShown !== shown) return;
+      }
       shown.celebrating = false;
+      /* Collapse in place: the completed structure fades where
+       * it stands and remaining stamps slide into the closed-up
+       * sequence. Nothing travels to the collection here —
+       * every stamp in the structure was already counted when
+       * it was earned, and the bonus was counted on its own
+       * arrival above. */
       var tokenRects = {};
       shelf.querySelectorAll('[data-event-id]').forEach(function (el) {
         tokenRects[el.dataset.eventId] = el.getBoundingClientRect();
@@ -2375,10 +2436,13 @@
       shown.phase = 'transfer';
       renderShelf(null);
       renderFork();
-      /* Middle collection collapse: remaining stamps slide from
-       * their old positions into the closed-up sequence while the
-       * picked stamp flies to the collection — where it went and
-       * why the sequence changed read as one event. */
+      var done = shelf.querySelector('.pattern-completion');
+      if (done && !reduced() && done.animate) {
+        done.animate([
+          { opacity: 1, transform: 'scale(1)' },
+          { opacity: 0, transform: 'scale(.94)' }
+        ], { duration: 480, easing: 'ease-in', fill: 'forwards' });
+      }
       if (!reduced()) {
         shelf.querySelectorAll('[data-event-id]').forEach(function (el) {
           var prev = tokenRects[el.dataset.eventId];
@@ -2392,28 +2456,21 @@
           ], { duration: 520, easing: 'cubic-bezier(.3,.7,.3,1)' });
         });
       }
-      var collectedRow = doc.querySelector('.reward-groups .victory-collected');
-      var done = shelf.querySelector('.pattern-completion');
-      var flights = [];
-      if (collectedRow && done && !reduced()) {
-        done.querySelectorAll(
-          '.pattern-done-token, .pattern-bonus-token').forEach(function (tokenEl2) {
-          flights.push(flyToken(tokenEl2.dataset.stamp,
-            tokenEl2.getBoundingClientRect(), collectedRow, gen, null));
-          tokenEl2.style.visibility = 'hidden';
-        });
-      }
-      if (flights.length) await Promise.all(flights);
-      else await beatWait(reduced() ? 300 : 450);
+      await beatWait(reduced() ? 300 : 520);
       if (gen !== shelfAnimGen || completionShown !== shown) return;
-      await runFusion(gen, shown.beforeTotal + 1, shown.afterTotal);
+      flipRender(settlePresentation);
+      renderFork();
     }
     /* Discovery choreography, presentation only — the two units
      * stay active and unpaid; only recognition is celebrated.
      * The final stamp arrives, the shelf frames, the first two
      * units glow as one discovered structure with two gentle
      * notes and a hold (outline + hold under reduced motion, no
-     * shake), then any banked stamps fuse as usual. The separate
+     * shake), then the newly earned stamp transforms into a 1,
+     * travels, increments on arrival and regroups if needed.
+     * Previously counted stamps (including any swept into the
+     * collection by the bound) never travel or count again.
+     * The separate
      * celebration stage follows via the quest's ready promise,
      * exactly like completion; the gate holds continuation until
      * stage + seasonal slot finish. */
@@ -2425,6 +2482,7 @@
       }
     }
     async function runDiscoveryInner(gen, arrival, beforeCollected, afterCollected) {
+      void beforeCollected; void afterCollected;
       var shown = discoveryShown;
       if (!shown) return;
       doc.body.classList.add('fusion-focus');
@@ -2444,14 +2502,21 @@
       });
       await beatWait(reduced() ? 650 : 850);
       if (gen !== shelfAnimGen || discoveryShown !== shown) return;
-      discoveryShown = null;
-      if (afterCollected > beforeCollected) {
-        await runFusion(gen, beforeCollected, afterCollected);
-      } else {
-        doc.body.classList.remove('fusion-focus');
-        renderShelf(null);
-        renderFork();
+      if (shown.reward) {
+        var slotEl = shown.reward.eventId
+          ? shelf.querySelector('[data-event-id="' +
+              shown.reward.eventId + '"]') : null;
+        var slotRect = slotEl ? slotEl.getBoundingClientRect() : null;
+        var rewardOk = await presentRewardOne(gen, shown.reward,
+          slotRect,
+          { settle: false, celebrateMs: REWARD_TIMING.celebrateBrief });
+        if (!rewardOk || gen !== shelfAnimGen ||
+            discoveryShown !== shown) return;
       }
+      discoveryShown = null;
+      doc.body.classList.remove('fusion-focus');
+      flipRender(settlePresentation);
+      renderFork();
     }
     function eraseStamp(eventId, originRect) {
       if (awaitingPresentation()) return null;
@@ -2476,37 +2541,20 @@
       var gen = ++shelfAnimGen;
       eraserArmed = false;
       fusionShown = null;
-      doc.querySelectorAll('.victory-flight').forEach(function (n) {
+      doc.querySelectorAll('.victory-flight, .reward-one-flight').forEach(function (n) {
         n.remove();
       });
       var after = snapshotCollected();
-      var erasedStamp = null;
-      session.pattern.events.forEach(function (e) {
-        if (e.id === eventId) erasedStamp = e.stamp;
-      });
-      /* The total never changes on erasure (a repair completion
-       * adds exactly its one bonus, shown as its own increment).
-       * The collected row lags one beat so the erased stamp is
-       * seen travelling into it, not duplicated. */
-      collectedOverride = { value: before.collected,
+      /* Repair never earns an arithmetic reward: the erased
+       * stamp was already counted when it was earned, so it
+       * must not travel to the collection or be counted again.
+       * The row and counter stay at the before total; only a
+       * repair-completion bonus is new, and it follows the
+       * unified reward sequence after the structure beat. */
+      collectedOverride = { value: before.total,
         stamps: before.collectedStamps };
+      chipOverride = before.total;
       if (result.completion) {
-        /* The erased stamp (and any banked prefix) already sits
-         * in the collected row during the structure beat, so the
-         * visible quantities conserve: collected + attempt +
-         * bonus = total, nothing under- or double-shown. */
-        var bankedStamps = (result.completion.bankedIds || []).map(function (id) {
-          var stamp = null;
-          session.pattern.events.forEach(function (e) {
-            if (e.id === id) stamp = e.stamp;
-          });
-          return stamp;
-        }).filter(Boolean);
-        collectedOverride = {
-          value: before.collected + 1 + bankedStamps.length,
-          stamps: before.collectedStamps.concat(
-            erasedStamp ? [erasedStamp] : [], bankedStamps)
-        };
         completionShown = {
           core: result.completion.core, kind: result.completion.kind,
           attemptIds: result.completion.attemptIds,
@@ -2521,28 +2569,41 @@
           beforeCollected: before.collected,
           afterCollected: after.collected,
           beforeTotal: before.total, afterTotal: after.total,
-          rosetteVisible: reduced(), phase: 'structure'
+          arithmeticReward: null,
+          bonusReward: { stamp: 'pattern', from: before.total,
+            to: after.total },
+          rosetteVisible: false, phase: 'structure'
         };
-        chipOverride = before.total;
         if (reduced()) MUSIC.chord(true);
       } else if (result.discovery) {
         discoveryShown = Object.assign({}, result.discovery,
-          { celebrating: false });
-        chipOverride = after.total;
-      } else {
-        chipOverride = after.total;
+          { celebrating: false, reward: null });
       }
       renderShelf(null);
       renderFork();
-      var collectedRow = doc.querySelector('.reward-groups .victory-collected');
-      var arrival = (originRect && collectedRow && erasedStamp)
-        ? flyToken(erasedStamp, originRect, collectedRow, gen, null)
-        : Promise.resolve();
+      /* Remaining stamps slide into the closed-up sequence;
+       * the erased stamp simply leaves the pattern — its value
+       * already sits in the reward row from when it was earned. */
+      if (!reduced()) {
+        shelf.querySelectorAll('[data-event-id]').forEach(function (el) {
+          var prev = tokenRects[el.dataset.eventId];
+          if (!prev || !el.animate) return;
+          var now = el.getBoundingClientRect();
+          var dx = prev.left - now.left, dy = prev.top - now.top;
+          if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+          el.animate([
+            { transform: 'translate(' + dx + 'px,' + dy + 'px)' },
+            { transform: 'translate(0,0)' }
+          ], { duration: 520, easing: 'cubic-bezier(.3,.7,.3,1)' });
+        });
+      }
+      void originRect;
       if (result.completion || result.discovery) {
         applyCompletionGate();
         var milestoneReady = result.completion
-          ? runCompletion(gen, arrival)
-          : runDiscovery(gen, arrival, before.collected, after.collected);
+          ? runCompletion(gen, Promise.resolve())
+          : runDiscovery(gen, Promise.resolve(),
+              before.collected, after.collected);
         /* Collection-induced completion/discovery gets the same
          * separate celebration display: the quest presents the
          * pattern stage after the shelf beat and hands back its
@@ -2562,9 +2623,14 @@
               : null
           });
         }
+      } else {
+        /* Plain repair: total unchanged, nothing to count or
+         * regroup — settle straight to the committed state. */
+        collectedOverride = null;
+        chipOverride = null;
+        renderShelf(null);
+        renderFork();
       }
-      else runFusionAfterArrival(gen, before.collected,
-        after.collected, arrival);
       return result;
     }
     /* Document-coordinate flight: the clone is absolutely
@@ -2619,62 +2685,197 @@
       return landing;
     }
 
-    /* Reward counting sequence for one earned stamp: celebrate the
-     * stamp where it was earned, visibly transform its reward
-     * representation into a numerical 1, fly that 1 to the reward
-     * collection. The caller increments the displayed total only
-     * when this resolves (arrival), then regroups. */
-    function flyRewardOne(stamp, originRect, gen) {
-      var targetEl = rewardGroups;
+    /* ---- the one unified reward sequence ----
+     * Every newly earned reward — ordinary win, pattern
+     * discovery stamp, pattern completion stamp, completion
+     * bonus rosette, repair-completion bonus — follows exactly:
+     *   1. celebrate the earned stamp where it was earned;
+     *   2. smoothly transform its representation into a
+     *      numerical 1 (a flip/crossfade morph, never a swap);
+     *   3. the 1 travels to the reward collection, landing in a
+     *      dashed pending slot reserved beside the previous
+     *      quantity;
+     *   4. on arrival the counter increments and the individual
+     *      one appears in that slot, ungrouped, and is held;
+     *   5. only then, if a boundary was reached, the constituent
+     *      badges establish -> converge -> recognize into the
+     *      larger denomination (runFusion).
+     * Previously counted stamps never enter this sequence: they
+     * do not travel and are not counted again. Accounting was
+     * committed before presentation; interruption settles. */
+    var REWARD_TIMING = {
+      celebrate: 650, celebrateBrief: 380, transform: 550,
+      travel: 720, arrivedHold: 700,
+      reducedCelebrate: 500, reducedTransform: 450,
+      reducedTravel: 300,
+      reducedArrivedHold: 700
+    };
+    function flyRewardOne(stamp, originRect, gen, celebrateMs) {
       rewardRow.hidden = false;
-      if (reduced() || !originRect || !targetEl || !doc.body.animate) {
-        return Promise.resolve();
+      var pendingEl = rewardGroups.querySelector('.reward-pending-one');
+      var targetEl = pendingEl || rewardGroups;
+      if (reduced() || !originRect || !doc.body.animate) {
+        /* Reduced motion keeps the staged holds and order, drops
+         * the movement: celebrate in place, a transform beat,
+         * then arrival. */
+        setRewardPhase('celebrate');
+        return beatWait(REWARD_TIMING.reducedCelebrate).then(function () {
+          setRewardPhase('transform');
+          return beatWait(REWARD_TIMING.reducedTransform);
+        }).then(function () {
+          setRewardPhase('travel');
+          return beatWait(REWARD_TIMING.reducedTravel);
+        });
       }
       var target = targetEl.getBoundingClientRect();
       if ((!originRect.width && !originRect.height) ||
-          (!target.width && !target.height)) return Promise.resolve();
+          (!target.width && !target.height)) {
+        setRewardPhase('celebrate');
+        return beatWait(celebrateMs || REWARD_TIMING.celebrate)
+          .then(function () { setRewardPhase('transform'); })
+          .then(function () { return beatWait(REWARD_TIMING.transform); })
+          .then(function () {
+            setRewardPhase('travel');
+            return beatWait(REWARD_TIMING.travel);
+          });
+      }
       var flyer = tokenEl(stamp, 'reward-one-flight');
+      flyer.dataset.stamp = stamp;
+      /* Stamp face and numerical-1 face share the flyer so the
+       * transform is a continuous morph of one object. */
+      var stampFace = doc.createElement('span');
+      stampFace.className = 'reward-one-stamp';
+      while (flyer.firstChild) stampFace.appendChild(flyer.firstChild);
+      var badge = doc.createElement('span');
+      badge.className = 'reward-one-badge';
+      badge.textContent = '1';
+      flyer.append(stampFace, badge);
       flyer.style.left = (originRect.left + (root.scrollX || 0) +
-        originRect.width / 2 - 15) + 'px';
+        originRect.width / 2 - 17) + 'px';
       flyer.style.top = (originRect.top + (root.scrollY || 0) +
-        originRect.height / 2 - 15) + 'px';
+        originRect.height / 2 - 17) + 'px';
       doc.body.appendChild(flyer);
       var dx = target.left + target.width / 2 -
         (originRect.left + originRect.width / 2);
       var dy = target.top + target.height / 2 -
         (originRect.top + originRect.height / 2);
-      var celebrate = flyer.animate([
-        { transform: 'scale(1)' },
-        { transform: 'scale(1.45) rotate(-6deg)', offset: .55 },
-        { transform: 'scale(1.25) rotate(4deg)' }
-      ], { duration: 420, easing: 'ease-out', fill: 'forwards' });
-      var phase = function (anim, ms) {
+      var phase = function (anims, ms) {
+        var list = (Array.isArray(anims) ? anims : [anims])
+          .filter(Boolean);
+        /* Each stage holds its full duration for recognition,
+         * coordinated with actual animation completion and
+         * capped so a paused timeline cannot strand it. */
         return Promise.race([
-          Promise.resolve(anim && anim.finished).catch(function () {}),
-          new Promise(function (resolve) { root.setTimeout(resolve, ms); })
+          Promise.all(list.map(function (anim) {
+            return Promise.resolve(anim && anim.finished)
+              .catch(function () {});
+          }).concat([beatWait(ms)])),
+          beatWait(ms + 350)
         ]);
       };
-      return phase(celebrate, 700)
-        .then(function () {
-          flyer.replaceChildren();
-          var badge = doc.createElement('span');
-          badge.className = 'reward-one-badge';
-          badge.textContent = '1';
-          flyer.appendChild(badge);
-          return phase(flyer.animate([
-            { transform: 'scale(1.25)' },
-            { transform: 'scale(1)' }
-          ], { duration: 260, easing: 'ease-out', fill: 'forwards' }), 500);
-        }).catch(function () {}).then(function () {
-          return phase(flyer.animate([
-            { transform: 'translate(0,0) scale(1)', opacity: 1 },
-            { transform: 'translate(' + dx * .55 + 'px,' +
-              (dy * .55 - 40) + 'px) scale(1.05)', opacity: 1, offset: .6 },
-            { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.9)',
-              opacity: 1 }
-          ], { duration: 620, easing: 'cubic-bezier(.3,.7,.3,1)',
-            fill: 'forwards' }), 950);
-        }).catch(function () {}).then(function () { flyer.remove(); });
+      var celebrateDur = celebrateMs || REWARD_TIMING.celebrate;
+      flyer.dataset.phase = 'celebrate';
+      setRewardPhase('celebrate');
+      tone(784, 0, 300, 'triangle', 0.045);
+      tone(988, 140, 340, 'triangle', 0.04);
+      return phase(flyer.animate([
+        { transform: 'scale(1) rotate(0deg)' },
+        { transform: 'scale(1.55) rotate(-7deg)', offset: .45 },
+        { transform: 'scale(1.35) rotate(5deg)', offset: .75 },
+        { transform: 'scale(1.4) rotate(0deg)' }
+      ], { duration: celebrateDur, easing: 'ease-out',
+        fill: 'forwards' }), celebrateDur)
+      .then(function () {
+        if (gen !== shelfAnimGen) { flyer.remove(); return null; }
+        flyer.dataset.phase = 'transform';
+        setRewardPhase('transform');
+        gliss(660, 880, REWARD_TIMING.transform);
+        return phase([
+          flyer.animate([
+            { transform: 'scale(1.4) rotate(0deg)' },
+            { transform: 'scale(1.15) rotate(0deg)', offset: .5 },
+            { transform: 'scale(1.05) rotate(0deg)' }
+          ], { duration: REWARD_TIMING.transform,
+            easing: 'ease-in-out', fill: 'forwards' }),
+          stampFace.animate([
+            { transform: 'rotateY(0deg) scale(1)', opacity: 1 },
+            { transform: 'rotateY(90deg) scale(.7)', opacity: .25,
+              offset: .5 },
+            { transform: 'rotateY(180deg) scale(.4)', opacity: 0 }
+          ], { duration: REWARD_TIMING.transform,
+            easing: 'ease-in-out', fill: 'forwards' }),
+          badge.animate([
+            { transform: 'rotateY(-180deg) scale(.4)', opacity: 0 },
+            { transform: 'rotateY(-90deg) scale(.75)', opacity: .35,
+              offset: .5 },
+            { transform: 'rotateY(0deg) scale(1)', opacity: 1 }
+          ], { duration: REWARD_TIMING.transform,
+            easing: 'ease-in-out', fill: 'forwards' })
+        ], REWARD_TIMING.transform);
+      }).then(function () {
+        if (gen !== shelfAnimGen) { flyer.remove(); return null; }
+        flyer.dataset.phase = 'travel';
+        setRewardPhase('travel');
+        return phase(flyer.animate([
+          { transform: 'translate(0,0) scale(1.05)', opacity: 1 },
+          { transform: 'translate(' + dx * .55 + 'px,' +
+            (dy * .55 - 42) + 'px) scale(1.12)', opacity: 1,
+            offset: .55 },
+          { transform: 'translate(' + dx + 'px,' + dy +
+            'px) scale(.72)', opacity: 1 }
+        ], { duration: REWARD_TIMING.travel,
+          easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' }),
+          REWARD_TIMING.travel);
+      }).catch(function () {}).then(function () { flyer.remove(); });
+    }
+    /* Present one newly earned reward end to end. reward:
+     * { stamp, from, to } with to === from + 1; originRect is
+     * where the stamp was earned/celebrated. The displayed row
+     * and counter lag at `from` (with the pending slot) until
+     * arrival, show the ungrouped individual one at `to`, then
+     * regroup. settleAtEnd false keeps the caller's pattern
+     * structure and the `to` override for the next beat. */
+    async function presentRewardOne(gen, reward, originRect, options) {
+      if (!reward || reward.to <= reward.from) return true;
+      var settleAtEnd = !options || options.settle !== false;
+      collectedOverride = { value: reward.from, stamps: [],
+        pendingOne: true };
+      chipOverride = reward.from;
+      renderShelf(null);
+      renderFork();
+      await flyRewardOne(reward.stamp, originRect, gen,
+        options && options.celebrateMs);
+      if (gen !== shelfAnimGen) return false;
+      /* Arrival: counter increments and the individual one is
+       * visibly added, ungrouped, in the pending slot. */
+      setRewardPhase('arrived');
+      collectedOverride = { value: reward.to, stamps: [],
+        arrivedFrom: reward.from };
+      chipOverride = reward.to;
+      renderShelf(null);
+      renderFork();
+      chip.classList.remove('reward-count-pop');
+      void chip.offsetWidth;
+      chip.classList.add('reward-count-pop');
+      tone(1047, 0, 380, 'triangle', 0.05);
+      await beatWait(reduced() ? REWARD_TIMING.reducedArrivedHold
+        : REWARD_TIMING.arrivedHold);
+      if (gen !== shelfAnimGen) return false;
+      await runFusion(gen, reward.from, reward.to,
+        { settle: settleAtEnd });
+      if (gen !== shelfAnimGen) return false;
+      if (!PV.fusionWaves(reward.from, reward.to).length) {
+        if (settleAtEnd) {
+          flipRender(settlePresentation);
+          renderFork();
+        } else {
+          collectedOverride = { value: reward.to, stamps: [] };
+          chipOverride = reward.to;
+          renderShelf(null);
+          renderFork();
+        }
+      }
+      return true;
     }
 
     /* Visual identity, three tiers. Ordinary: nothing. Power: deep
@@ -3683,21 +3884,22 @@
     }
 
     /* Present the win in the banner. State is already committed;
-     * this is a short, cancel-safe presentation sequence built
-     * from the before/after snapshots:
-     *   - the earned stamp lands in its real slot (active pattern)
-     *     or travels into the collected groups (non-chosen win),
-     *     with the counter showing its one increment;
-     *   - on completion the full structure shows first, then the
-     *     rosette and its separate +1, then the earned units
-     *     transfer upward and fuse into numeral tiles;
-     *   - the collected row lags the committed value by exactly
-     *     the stamps in flight, so nothing is ever shown in both
-     *     places at once.
-     * Choices are planned before the shelf renders, so the one
-     * presentation state is derived from the actual buttons.
-     * Animation never gates the next problem: starting one (or
-     * reloading) settles instantly to the committed state. */
+     * this is a cancel-safe presentation sequence built from the
+     * before/after snapshots. Every newly earned reward follows
+     * the one unified sequence (presentRewardOne): celebrate the
+     * stamp, transform it into a numerical 1, travel to the
+     * reward row, increment the counter and add the individual
+     * one on arrival, then regroup establish -> converge ->
+     * recognize if a boundary was reached. The row and counter
+     * lag at the before total until each arrival, and the final
+     * grouped quantity is never rendered before its regrouping.
+     * Pattern discovery/completion celebrations keep their place
+     * around that sequence; previously counted stamps (attempt
+     * stamps, swept/banked stamps, repaired stamps) never travel
+     * or count again. Choices are planned before the shelf
+     * renders, so the one presentation state is derived from the
+     * actual buttons. Animation never gates the next problem:
+     * starting one (or reloading) settles to committed state. */
     function presentWin(win, originEl) {
       if (!win) return Promise.resolve();
       shelfToBanner();
@@ -3709,7 +3911,19 @@
       fusionShown = null;
       collectedOverride = null;
       chipOverride = null;
-      if (!gentle && PV && patternEnabled() && before && after) {
+      setRewardPhase('');
+      var rewardPath = !gentle && !!PV && !!before && !!after;
+      var arithmeticReward = null;
+      if (rewardPath && !win.repair && after.total > before.total) {
+        arithmeticReward = { stamp: win.stamp, from: before.total,
+          to: before.total + 1, eventId: win.eventId || null };
+      }
+      if (rewardPath) {
+        /* Lag row and counter at the before total on every
+         * pathway; each arrival increments exactly once. */
+        collectedOverride = { value: before.total,
+          stamps: before.collectedStamps };
+        chipOverride = before.total;
         if (win.completion) {
           completionShown = {
             core: win.completion.core, kind: win.completion.kind,
@@ -3725,29 +3939,15 @@
             beforeCollected: before.collected,
             afterCollected: after.collected,
             beforeTotal: before.total, afterTotal: after.total,
-            rosetteVisible: reduced(), phase: 'structure'
+            arithmeticReward: arithmeticReward,
+            bonusReward: { stamp: 'pattern',
+              from: before.total + (arithmeticReward ? 1 : 0),
+              to: after.total },
+            rosetteVisible: false, phase: 'structure'
           };
-          collectedOverride = {
-            value: before.total + (win.repair ? 0 : 1),
-            stamps: before.collectedStamps
-          };
-          /* Arithmetic increment now; the bonus increment lands
-           * with the rosette reveal. */
-          chipOverride = reduced() ? after.total : before.total + (win.repair ? 0 : 1);
         } else if (win.discovery) {
           discoveryShown = Object.assign({}, win.discovery,
-            { celebrating: false });
-          if (after.collected > before.collected) {
-            collectedOverride = { value: before.collected,
-              stamps: before.collectedStamps };
-          }
-          chipOverride = after.total;
-        } else if (after.total > before.total) {
-          /* Each stamp counts immediately, but the displayed total
-           * increments only when its numerical 1 arrives. */
-          collectedOverride = { value: before.total,
-            stamps: before.collectedStamps };
-          chipOverride = before.total;
+            { celebrating: false, reward: arithmeticReward });
         }
       }
       if (PV && patternEnabled() && (!forcedContext() || obligation('power')) && !completionShown && !discoveryShown) {
@@ -3759,75 +3959,80 @@
       renderFork();
       if (win.completion) {
         if (reduced()) MUSIC.chord(true);
-        frameFocal([shelf]);
+        frameFocal([rewardRow, shelf]);
       }
       var origin = originEl && originEl.getBoundingClientRect && originEl.getBoundingClientRect();
       if (!origin || (!origin.width && !origin.height)) {
         var eq = doc.querySelector('#eq-q');
         origin = eq && eq.getBoundingClientRect();
       }
-      var target = null;
-      if (win.completion) {
+      /* The earned stamp first lands in its real pattern slot
+       * (or the completed structure) when it has one; a banked
+       * win has no slot, so its stamp is celebrated at the
+       * equation and transforms from there. It never travels to
+       * the collection in stamp form. */
+      var slotTarget = null;
+      if (win.completion && rewardPath) {
         var doneTokens = shelf.querySelectorAll(
           '.pattern-completion .pattern-done-token');
-        target = doneTokens.length ? doneTokens[doneTokens.length - 1] : null;
+        slotTarget = doneTokens.length
+          ? doneTokens[doneTokens.length - 1] : null;
       }
-      if (!target && win.eventId && win.eligible) {
-        target = shelf.querySelector('[data-event-id="' + win.eventId + '"]');
+      if (!slotTarget && win.eventId && win.eligible) {
+        slotTarget = shelf.querySelector(
+          '[data-event-id="' + win.eventId + '"]');
       }
-      if (!target) target = doc.querySelector('.reward-groups .victory-collected') || shelf.querySelector('.victory-row');
-      if (target && target.classList.contains('victory-token')) {
-        target.classList.add('arriving');
-      }
-      var arrival = win.repair ? Promise.resolve() : flyToken(win.stamp, origin, target, gen, function () {
-        if (target) target.classList.remove('arriving');
-        if (win.bundled && gentle && !win.completion) {
-          renderShelf('bundling');
-          root.setTimeout(function () {
-            if (gen === shelfAnimGen) renderShelf('bundled');
-          }, reduced() ? 60 : 820);
+      var arrival;
+      if (gentle) {
+        var gentleTarget = slotTarget ||
+          shelf.querySelector('.victory-row');
+        if (gentleTarget && gentleTarget.classList.contains('victory-token')) {
+          gentleTarget.classList.add('arriving');
         }
-      });
+        arrival = flyToken(win.stamp, origin, gentleTarget, gen,
+          function () {
+            if (gentleTarget) gentleTarget.classList.remove('arriving');
+            if (win.bundled && !win.completion) {
+              renderShelf('bundling');
+              root.setTimeout(function () {
+                if (gen === shelfAnimGen) renderShelf('bundled');
+              }, reduced() ? 60 : 820);
+            }
+          });
+        return arrival;
+      }
+      if (win.repair || !slotTarget) {
+        arrival = Promise.resolve();
+      } else {
+        slotTarget.classList.add('arriving');
+        arrival = flyToken(win.stamp, origin, slotTarget, gen,
+          function () { slotTarget.classList.remove('arriving'); });
+      }
       /* Returned so the celebration lifecycle can sequence the
        * decorative performance after collection / pattern /
        * fusion presentation. Never gates continuation. */
       var presentationDone = arrival;
-      if (win.completion) {
+      if (win.completion && completionShown) {
         presentationDone = runCompletion(gen, arrival);
-      } else if (win.discovery && discoveryShown && before && after) {
-        /* Any stamps the bound swept into the collection on this
-         * win travel up too, landing before the discovery hold
-         * and fusion, exactly as in the plain fusion branch. */
-        var discoveryArrivals = [arrival];
-        var discoveryRow = doc.querySelector('.reward-groups .victory-collected');
-        var discoveryArea = shelf.querySelector('.pattern-active');
-        (win.bankedIds || []).forEach(function (id) {
-          if (id === win.eventId || !discoveryRow || !discoveryArea) return;
-          var stamp = null;
-          session.pattern.events.forEach(function (e) {
-            if (e.id === id) stamp = e.stamp;
-          });
-          if (stamp) discoveryArrivals.push(flyToken(stamp,
-            discoveryArea.getBoundingClientRect(), discoveryRow, gen, null));
-        });
-        presentationDone = runDiscovery(gen,
-          Promise.all(discoveryArrivals),
+      } else if (win.discovery && discoveryShown) {
+        presentationDone = runDiscovery(gen, arrival,
           before.collected, after.collected);
-      } else if (!gentle && PV && patternEnabled() && before && after &&
-          after.total > before.total) {
-        /* Celebrate stamp in its pattern slot (arrival), transform
-         * to a numerical 1, fly to rewards, increment on arrival,
-         * then regroup without changing the total again. */
-        var rewardOrigin = target && target.getBoundingClientRect
-          ? target.getBoundingClientRect() : origin;
+      } else if (arithmeticReward) {
+        var rewardOrigin = slotTarget
+          ? slotTarget.getBoundingClientRect() : origin;
         presentationDone = arrival.then(function () {
-          return flyRewardOne(win.stamp, rewardOrigin, gen);
-        }).then(function () {
-          if (gen !== shelfAnimGen) return;
-          chipOverride = after.total;
-          collectedOverride = null;
-          renderShelf(null);
-          return runFusion(gen, before.total, after.total);
+          if (gen !== shelfAnimGen) return false;
+          return presentRewardOne(gen, arithmeticReward, rewardOrigin,
+            { settle: true,
+              celebrateMs: slotTarget
+                ? REWARD_TIMING.celebrateBrief
+                : REWARD_TIMING.celebrate });
+        });
+      } else if (rewardPath) {
+        /* No new reward (repair replay without a milestone):
+         * settle straight to the committed quantity. */
+        presentationDone = arrival.then(function () {
+          if (gen === shelfAnimGen) settlePresentation();
         });
       }
       return presentationDone;
@@ -3951,7 +4156,7 @@
         eraserArmed = false;
         resetPresentationBeats();
         shelfAnimGen++;
-        doc.querySelectorAll('.victory-flight').forEach(function (n) { n.remove(); });
+        doc.querySelectorAll('.victory-flight, .reward-one-flight').forEach(function (n) { n.remove(); });
         renderShelf(null);
         setIdentity('power');
         renderBannerOffer();
@@ -3976,7 +4181,7 @@
         token++;
         if (banner.parentNode !== bannerHome) bannerHome.prepend(banner);
         shelfAnimGen++;
-        doc.querySelectorAll('.victory-flight').forEach(function (n) { n.remove(); });
+        doc.querySelectorAll('.victory-flight, .reward-one-flight').forEach(function (n) { n.remove(); });
         hideChoiceFork();
         eraserArmed = false;
         resetPresentationBeats();
@@ -4004,7 +4209,7 @@
             renderFork();
           } else if (completionShown || discoveryShown || fusionShown || collectedOverride) {
             shelfAnimGen++;
-            doc.querySelectorAll('.victory-flight').forEach(function (n) {
+            doc.querySelectorAll('.victory-flight, .reward-one-flight').forEach(function (n) {
               n.remove();
             });
             settlePresentation();

@@ -1784,10 +1784,13 @@ function startSession(pattern, wins) {
     } finally { game.close(); }
   }
   {
-    // Worked example choreography: 4 collected + 5 active = 9;
-    // sixth active stamp completes AB x3, rosette makes 11, the
-    // collected row lags at 4 during the structure beat (no
-    // double-showing), then two fives fuse into the ten tile.
+    // Worked example choreography: 3 collected + 5 active = 8;
+    // a banked win makes 9, the sixth active stamp completes
+    // AB x3 and counts to 10 (two fives fuse into the ten tile
+    // only after its individual one arrives), then the rosette
+    // counts to 11. Row and counter lag at the before total
+    // until each arrival — never double-shown, never grouped
+    // before its regrouping animation.
     const pattern = patternSeed([A, B, A, B, A],
       { collected: [A, A, A] });
     const game = boot('addition', {
@@ -1803,8 +1806,8 @@ function startSession(pattern, wins) {
       assert.equal(shelf(game).dataset.total, '11', 'committed total 11');
       assert.equal(shelf(game).dataset.collected, '11',
         'committed collected 11 immediately');
-      assert.equal(shelf(game).dataset.presentationCollected, '10',
-        'visual collected row still shows the before quantity');
+      assert.equal(shelf(game).dataset.presentationCollected, '9',
+        'visual row lags at the before total until arrival');
       const done = shelf(game).querySelector('.pattern-completion');
       assert(done && done.querySelectorAll('.pattern-done-token').length === 6,
         'full AB x3 structure shown before collecting');
@@ -1829,9 +1832,8 @@ function startSession(pattern, wins) {
       assert(outlined.querySelector(
         '.pattern-plus-wrap.revealed .pattern-bonus-token'),
         'rosette revealed inside the outlined enclosure');
-      /* Stamps counted immediately as earned, so regrouping to
-       * the ten already happened at the tenth stamp; completion
-       * adds only the bonus one and settles 10 + 1. */
+      /* The arithmetic one regroups 9 -> 10 after arriving;
+       * the bonus one then settles 10 + 1. */
       await waitFor(() => game.d.querySelector('.reward-groups .victory-denom.denom-10') &&
         game.d.querySelector('.reward-groups .victory-denom.denom-1'),
         'settles to ten tile plus bonus one');
@@ -1839,8 +1841,8 @@ function startSession(pattern, wins) {
     } finally { game.close(); }
   }
   {
-    // Hundred boundary: 99 collected, completion crosses to 106;
-    // two fifties fuse into the hundred tile. Interrupting the
+    // Hundred boundary: completion crosses 104 -> 105 -> 106;
+    // regrouping runs per arrival. Interrupting the
     // completion beat by starting the next problem settles to
     // committed state with no double payment.
     const pattern = patternSeed([A, B, A, B, A],
@@ -1854,8 +1856,8 @@ function startSession(pattern, wins) {
       assert.equal(shelf(game).dataset.collected, '99');
       await chooseAndSolve(game, B);
       assert.equal(shelf(game).dataset.total, '106');
-      assert.equal(shelf(game).dataset.presentationCollected, '105',
-        'no double-showing at the hundred boundary');
+      assert.equal(shelf(game).dataset.presentationCollected, '104',
+        'row lags at the before total, no double-showing');
       // Completion celebration is never preempted: choices are
       // gated until dance/collapse/fusion/seasonal finish, then
       // the next choice starts and the beat is settled.
@@ -2991,6 +2993,265 @@ function startSession(pattern, wins) {
       assert.equal(sessionOf(game).pattern.events
         .filter(e => e.kind === 'bonus').length, 0,
         'erase discovery pays no bonus');
+    } finally { game.close(); }
+  }
+
+
+  // ---- unified reward sequence: every newly earned reward ----
+  // celebrate -> transform to a numerical 1 -> travel -> counter
+  // increments and the individual one appears ungrouped on
+  // arrival -> establish/converge/recognize regrouping. The final
+  // grouped tile never renders before its regrouping, and
+  // previously counted stamps never travel or count again.
+  async function recordReward(game, done, label) {
+    const snaps = [];
+    for (let i = 0; i < 4000; i++) {
+      const chip = game.d.querySelector('.reward-row .victory-chip');
+      snaps.push({
+        phase: shelf(game).dataset.rewardPhase || '',
+        chip: chip && !chip.hidden
+          ? Number(chip.textContent.replace(/\D/g, '')) : 0,
+        denoms: [...game.d.querySelectorAll(
+          '.reward-groups .victory-denom')]
+          .map(el => Number(el.dataset.denomination)),
+        flyers: [...game.d.querySelectorAll('.reward-one-flight')]
+          .map(el => el.dataset.stamp),
+        pending: !!game.d.querySelector('.reward-pending-one'),
+        justArrived: !!game.d.querySelector(
+          '.reward-groups .just-arrived'),
+        completion: !!shelf(game).querySelector('.pattern-completion'),
+        celebrating: !!shelf(game).querySelector(
+          '.celebrating-structure')
+      });
+      if (done()) break;
+      await game.vt.advance(25);
+    }
+    assert(done(), 'reward sequence settles: ' + label);
+    return snaps;
+  }
+  function phaseOrder(snaps) {
+    const out = [];
+    for (const snap of snaps) {
+      if (snap.phase && out[out.length - 1] !== snap.phase) {
+        out.push(snap.phase);
+      }
+    }
+    return out;
+  }
+  {
+    // Ordinary banked win crossing 4 -> 5, full motion.
+    const game = boot('addition', {
+      session: startSession(patternSeed([], { collected: [A, A, A, A] }), 4),
+      reduced: false
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game, false);
+      const snaps = await recordReward(game, () =>
+        game.d.querySelector('.reward-groups .denom-5') &&
+        !shelf(game).dataset.rewardPhase, 'ordinary 4->5');
+      assert.deepEqual(phaseOrder(snaps),
+        ['celebrate', 'transform', 'travel', 'arrived',
+          'regroup-establish', 'regroup-converge',
+          'regroup-recognize'],
+        'ordinary win follows the exact reward sequence');
+      const arrived = snaps.find(snap => snap.phase === 'arrived');
+      assert(arrived.justArrived && arrived.chip === 5,
+        'counter increments as the individual one appears');
+      assert(!arrived.denoms.includes(5),
+        'no grouped five before regrouping');
+      assert(snaps.filter(snap => snap.chip === 5)
+        .every(snap => ['arrived', 'regroup-establish',
+          'regroup-converge', 'regroup-recognize', '']
+          .includes(snap.phase)),
+        'counter never increments before arrival');
+      assert(snaps.some(snap => snap.pending &&
+        snap.phase === 'travel'),
+        'pending slot reserves the landing place during travel');
+      assert(snaps.every(snap => snap.flyers.length <= 1),
+        'exactly one reward travels at a time');
+    } finally { game.close(); }
+  }
+  {
+    // Reduced motion: same order and accounting, no movement.
+    const game = boot('addition', {
+      session: startSession(patternSeed([], { collected: [A, A, A, A] }), 4),
+      reduced: true
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      await solveByGuess(game, false);
+      const snaps = await recordReward(game, () =>
+        game.d.querySelector('.reward-groups .denom-5') &&
+        !shelf(game).dataset.rewardPhase, 'reduced 4->5');
+      assert.deepEqual(phaseOrder(snaps),
+        ['celebrate', 'transform', 'travel', 'arrived',
+          'regroup-establish', 'regroup-converge',
+          'regroup-recognize'],
+        'reduced motion keeps the staged sequence');
+      assert.equal(shelf(game).dataset.total, '5');
+      assert(snaps.every(snap => snap.flyers.length === 0),
+        'reduced motion has no travelling flyer');
+    } finally { game.close(); }
+  }
+  {
+    // Discovery (ABAB): structure celebrated first, then only the
+    // newly earned stamp travels; 4 -> 5 regroups after arrival.
+    const game = boot('addition', {
+      session: startSession(patternSeed([A, B, A],
+        { collected: [A] }), 4),
+      problem: null, reduced: false
+    });
+    try {
+      await chooseAndSolve(game, B);
+      const snaps = await recordReward(game, () =>
+        game.d.querySelector('.reward-groups .denom-5') &&
+        !shelf(game).dataset.rewardPhase, 'discovery 4->5');
+      assert(snaps.some(snap => snap.celebrating),
+        'discovery structure celebrated');
+      assert.deepEqual(phaseOrder(snaps),
+        ['celebrate', 'transform', 'travel', 'arrived',
+          'regroup-establish', 'regroup-converge',
+          'regroup-recognize'],
+        'discovery stamp follows the exact reward sequence');
+      const flyerStamps = [...new Set(snaps.flatMap(snap => snap.flyers))];
+      assert(flyerStamps.every(stamp => stamp === B),
+        'only the newly earned discovery stamp travels');
+      assert(snaps.filter(snap => snap.chip === 5)
+        .every(snap => !['celebrate', 'transform', 'travel']
+          .includes(snap.phase)),
+        'discovery counter increments only on arrival');
+      assert.equal(shelf(game).dataset.total, '5',
+        'discovery pays no bonus');
+    } finally { game.close(); }
+  }
+  {
+    // Completion (ABABAB + rosette): arithmetic one counts
+    // 8 -> 9, bonus one counts 9 -> 10 and regroups; attempt
+    // stamps stay in the structure and never travel.
+    const game = boot('addition', {
+      session: startSession(patternSeed([A, B, A, B, A],
+        { collected: [A, A, A] }), 8),
+      problem: null, reduced: false
+    });
+    try {
+      await chooseAndSolve(game, B);
+      const snaps = await recordReward(game, () =>
+        game.d.querySelector('.reward-groups .denom-10') &&
+        !shelf(game).dataset.rewardPhase, 'completion 8->9->10');
+      const arrivals = snaps.filter(snap => snap.phase === 'arrived');
+      assert(arrivals.some(snap => snap.chip === 9) &&
+        arrivals.some(snap => snap.chip === 10),
+        'arithmetic and bonus each increment on their arrival');
+      assert(snaps.filter(snap => snap.chip === 10)
+        .every(snap => !['celebrate', 'transform', 'travel']
+          .includes(snap.phase)),
+        'bonus counter increments only on bonus arrival');
+      assert(snaps.filter(snap => snap.denoms.includes(10))
+        .every(snap => snap.phase === 'regroup-recognize' ||
+          snap.phase === ''),
+        'ten tile never renders before its regrouping');
+      const flyerStamps = [];
+      for (const snap of snaps) {
+        for (const stamp of snap.flyers) {
+          if (flyerStamps[flyerStamps.length - 1] !== stamp) {
+            flyerStamps.push(stamp);
+          }
+        }
+      }
+      assert(flyerStamps.every(stamp => [B, 'pattern'].includes(stamp)) &&
+        flyerStamps.indexOf('pattern') >= flyerStamps.indexOf(B),
+        'only arithmetic stamp then rosette travel, in order');
+      assert(snaps.filter(snap => snap.flyers.length)
+        .every(snap => snap.completion),
+        'attempt stamps remain in the structure while rewards travel');
+      assert.equal(shelf(game).dataset.total, '10');
+    } finally { game.close(); }
+  }
+  {
+    // Repair completion: erasing the deviating stamp completes
+    // ABABAB; only the bonus is new (9 -> 10 regroups), the
+    // erased and attempt stamps never travel or count again.
+    const game = boot('addition', {
+      session: startSession(patternSeed([A, B, C, A, B, A, B],
+        { collected: [A, A] }), 9),
+      problem: null, reduced: false
+    });
+    try {
+      shelf(game).querySelector('.pattern-eraser').click();
+      const tokens = [...shelf(game).querySelectorAll('.pattern-token')];
+      tokens[2].click();
+      const snaps = await recordReward(game, () =>
+        game.d.querySelector('.reward-groups .denom-10') &&
+        !shelf(game).dataset.rewardPhase, 'repair completion 9->10');
+      const flyerStamps = [...new Set(snaps.flatMap(snap => snap.flyers))];
+      assert(flyerStamps.every(stamp => stamp === 'pattern'),
+        'repair: only the bonus rosette travels');
+      assert(snaps.filter(snap => snap.chip === 10)
+        .every(snap => !['celebrate', 'transform', 'travel']
+          .includes(snap.phase)),
+        'repair bonus increments only on arrival');
+      assert.equal(shelf(game).dataset.total, '10',
+        'repair completion adds exactly its one bonus');
+    } finally { game.close(); }
+  }
+  {
+    // Repair discovery: no new reward, nothing travels, total
+    // and counter unchanged.
+    const game = boot('addition', {
+      session: startSession(patternSeed([A, B, C, A, B],
+        { collected: [A] }), 6),
+      problem: null, reduced: false
+    });
+    try {
+      shelf(game).querySelector('.pattern-eraser').click();
+      const tokens = [...shelf(game).querySelectorAll('.pattern-token')];
+      tokens[2].click();
+      const snaps = await recordReward(game, () =>
+        !sessionOf(game).journey.presentation &&
+        !shelf(game).dataset.rewardPhase, 'repair discovery');
+      assert(snaps.every(snap => snap.flyers.length === 0),
+        'repair discovery: no stamp travels');
+      assert(snaps.every(snap => snap.chip === 6),
+        'repair discovery: counter unchanged');
+      assert.equal(shelf(game).dataset.total, '6');
+    } finally { game.close(); }
+  }
+  // Denomination boundaries via ordinary banked wins: full
+  // hierarchy, no skipped transformation, counter increments
+  // once on arrival before any regrouping.
+  for (const [before, waves, tile] of [
+    [9, ['5', '10'], 'denom-10'],
+    [49, ['5', '10', '50'], 'denom-50'],
+    [99, ['5', '10', '50', '100'], 'denom-100']
+  ]) {
+    const game = boot('addition', {
+      session: startSession(patternSeed([],
+        { collected: Array(before).fill(A) }), before),
+      reduced: false
+    });
+    try {
+      game.d.querySelector('#mode-normal').click();
+      const fusionSeen = recordFusion(game);
+      await solveByGuess(game, false);
+      const snaps = await recordReward(game, () =>
+        game.d.querySelector('.reward-groups .' + tile) &&
+        !shelf(game).dataset.rewardPhase,
+        'boundary ' + before + '->' + (before + 1));
+      fusionSeen.stop();
+      assert.deepEqual(
+        fusionSeen.seen.filter(k => k.endsWith(':establish'))
+          .map(k => k.split(':')[0]),
+        waves, before + '->' + (before + 1) +
+          ' regroups through every denomination');
+      const arrived = snaps.find(snap => snap.phase === 'arrived');
+      assert(arrived && arrived.justArrived &&
+        arrived.chip === before + 1,
+        'individual one added and counter incremented on arrival');
+      assert(snaps.filter(snap => snap.chip === before + 1)
+        .every(snap => !['celebrate', 'transform', 'travel']
+          .includes(snap.phase)),
+        'counter increments only on arrival at ' + before);
     } finally { game.close(); }
   }
 

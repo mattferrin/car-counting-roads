@@ -1540,3 +1540,84 @@ body[data-theme="mermaids"] .operation-cue-dot {
   color: var(--good, #17864e);
   text-align: center;
 }
+
+/* Unified reward sequence in the compact gold row: pending slot,
+ * just-arrived individual one, counter pop, stamp->1 morph faces,
+ * and establish/converge/recognize fusion adapted to the row. */
+.reward-groups .reward-pending-one {
+  width: 16px; height: 16px; box-sizing: border-box;
+  border: 1.5px dashed rgba(160, 116, 28, .65); border-radius: 6px;
+  background: rgba(255, 248, 220, .55); flex: 0 0 auto;
+}
+.reward-groups .victory-denom.just-arrived {
+  outline: 2px solid rgba(185, 126, 6, .85); outline-offset: 1px;
+  box-shadow: 0 0 0 3px rgba(255, 217, 77, .75),
+    0 2px 6px rgba(146, 80, 6, .4);
+  animation: reward-arrived-pop .55s cubic-bezier(.3,1.4,.4,1);
+}
+@keyframes reward-arrived-pop {
+  0% { transform: scale(.55); }
+  60% { transform: scale(1.3); }
+  100% { transform: scale(1.12); }
+}
+.reward-row .victory-chip.reward-count-pop {
+  animation: reward-count-pop .55s cubic-bezier(.3,1.4,.4,1);
+}
+@keyframes reward-count-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+.reward-one-flight {
+  width: 34px; height: 34px; z-index: 130;
+  perspective: 220px;
+}
+.reward-one-flight .reward-one-stamp,
+.reward-one-flight .reward-one-badge {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  backface-visibility: hidden; will-change: transform, opacity;
+}
+.reward-one-flight .reward-one-stamp .stamp-icon {
+  width: 30px; height: 30px; display: block;
+}
+.reward-one-flight .reward-one-badge {
+  width: 24px; height: 24px; margin: auto; opacity: 0;
+  font-size: 15px;
+}
+.reward-groups .pattern-fusion {
+  padding: 3px 6px 2px; border-radius: 10px; gap: 1px;
+  background: rgba(255, 250, 238, .97);
+}
+.reward-groups .pattern-fusion.phase-converge {
+  background: rgba(238, 250, 248, .97);
+}
+.reward-groups .pattern-fusion.phase-recognize {
+  background: rgba(255, 246, 214, .97);
+}
+.reward-groups .fusion-line { min-height: 24px; gap: 3px; }
+.reward-groups .pattern-fusion[data-child="10"] .fusion-line { gap: 3px; }
+.reward-groups .fusion-plus {
+  font-size: 11px; width: 8px; flex-basis: 8px; color: #925006;
+}
+.reward-groups .fusion-equation { font-size: 10.5px; color: rgba(107, 74, 8, .78); }
+.reward-groups .fusion-equation.complete { font-size: 11.5px; color: #6b4a08; }
+.reward-groups .fusion-result { animation-duration: .5s; }
+@media (prefers-reduced-motion: reduce) {
+  .reward-groups .victory-denom.just-arrived,
+  .reward-row .victory-chip.reward-count-pop { animation: none; }
+}
+/* Fusion equation overlays below the compact row instead of
+ * expanding it, so the equation card never jumps mid-regroup. */
+.reward-row { position: relative; z-index: 6; }
+.reward-groups .pattern-fusion { position: relative; }
+.reward-groups .fusion-equation {
+  position: absolute; top: calc(100% + 3px); left: 50%;
+  transform: translateX(-50%); z-index: 5;
+  background: rgba(255, 250, 238, .97);
+  border: 1px solid rgba(185, 126, 6, .5); border-radius: 999px;
+  padding: 1px 8px; box-shadow: 0 2px 6px rgba(146, 80, 6, .25);
+}
+.reward-one-flight .reward-one-stamp {
+  filter: drop-shadow(0 0 6px rgba(255, 190, 40, .95))
+    drop-shadow(0 3px 6px rgba(146, 80, 6, .45));
+}
