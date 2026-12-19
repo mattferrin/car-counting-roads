@@ -1069,7 +1069,14 @@ body.pattern-choices #celebrate-banner :is(.new-mystery, .super-mystery,
   display: inline-flex; align-items: center; justify-content: center;
   gap: 7px;
 }
-body.pattern-choices .choice-label { text-align: left; line-height: 1.08; }
+/* Stamp-only choices: the label stays for assistive tech (the
+ * button's aria-label names it too), the artwork carries it. */
+body.pattern-choices .choice-label {
+  position: absolute; width: 1px; height: 1px; margin: -1px;
+  padding: 0; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0;
+}
+body.pattern-choices .choice-token { width: 52px; height: 52px; flex-basis: 52px; }
 .victory-bars .victory-ten-bar, .victory-bars .victory-hundred {
   display: inline-flex; align-items: center; gap: 3px;
 }
