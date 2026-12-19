@@ -1,0 +1,243 @@
+/* Mathachoo! visual harmony. Load last on the five active pages and
+ * privacy. Shared visual tokens; no footer, artwork, animation
+ * geometry, controller, or configuration changes. Legacy routes
+ * untouched. Direction B: Cars blue / Mermaids berry world actions,
+ * with semantic place-value and operation colours kept distinct. */
+body:has(> :is(#gate,#games), > .page .stacked-garages) {
+  --mh-paper: #FDF8EC;
+  --mh-ink: #294B58;
+  --mh-secondary: #455D68;
+  --mh-muted: #52656F;
+  --mh-brand: #00687F;
+  --mh-line: #D9D4C9;
+  --mh-mist: #E5EDF5;
+  --mh-blush: #F5E7EB;
+  --mh-car-action: #315F88;
+  --mh-car-tint: #E3EDF5;
+  --mh-car-line: #7896AF;
+  --mh-mer-action: #A34F78;
+  --mh-mer-tint: #F4E5EC;
+  --mh-mer-line: #B484A1;
+  --mh-mer-ink: #8B3E64;
+  --mh-action: var(--mh-car-action);
+  --mh-action-hi: #46749B;
+  --mh-action-deep: #264D71;
+  --mh-tint: var(--mh-car-tint);
+  --mh-control-ink: var(--mh-car-action);
+  --mh-control-line: var(--mh-car-line);
+  --mh-focus: #294B58;
+  --mh-track: #DCE4E6;
+  --mh-board: #FDF8EC;
+  --mh-corridor: #DCE5E1;
+  --mh-left-ink: #245CA8;
+  --mh-right-ink: #926400;
+  --mh-digit-ten: #245CA8;
+  --mh-digit-one: #A64C0A;
+  --mh-digit-hundred: #7040D4;
+  --mh-ten-tint: #E3EDF5;
+  --mh-one-tint: #F9E8D8;
+  --mh-add-ink: #14703C;
+  --mh-sub-ink: #A64C0A;
+  --mh-add-tint: #E7F4EC;
+  --mh-sub-tint: #FDF0E2;
+  background: radial-gradient(ellipse at 10% 0%, #FFF4D9 0%, transparent 44%),
+    linear-gradient(180deg, #DCEBF4 0%, #E8EEE8 53%, #CBDCC0 100%);
+  background-attachment: fixed;
+}
+body[data-theme="mermaids"]:has(> :is(#gate,#games), > .page .stacked-garages) {
+  --mh-action: var(--mh-mer-action);
+  --mh-action-hi: #A9547E;
+  --mh-action-deep: #823B60;
+  --mh-tint: var(--mh-mer-tint);
+  --mh-control-ink: var(--mh-mer-ink);
+  --mh-control-line: var(--mh-mer-line);
+  --mh-board: #F0F8F6;
+  --mh-corridor: #D7E8E5;
+  --mh-left-ink: #0A7081;
+  --mh-right-ink: #8B3E64;
+  background: radial-gradient(ellipse at 12% 0%, #FDF8EC 0%, transparent 48%),
+    linear-gradient(180deg, #DCEFED 0%, #D4E7E7 55%, #EEDDE9 100%);
+  background-attachment: fixed;
+}
+:is(#gate,#games) :is(.home-welcome h1,.choose-game h2,.level-card b,.parent-settings summary,.parent-settings legend,.parent-choice-copy strong,.range-values,.parent-range-examples,.parent-settings-done) { color:var(--mh-ink); }
+:is(#gate,#games) :is(.choose-game > p,.level-card span,.parent-settings p,.parent-choice-copy small) { color:var(--mh-secondary); }
+#gate :is(.parent-settings-hint,.range-tick), #gate .parent-settings:not([open]) .parent-settings-title {color:var(--mh-muted);}
+#games .choose-game, #gate .level-card { background:var(--mh-paper); border-color:#FFF; }
+#games .card-art [fill="#eff3f9"] {fill:var(--mh-mist);}
+#games .card-art [fill="#faf0e9"] {fill:var(--mh-blush);}
+#games .card-art [stroke="#ffffff"] {stroke:var(--mh-paper);}
+#gate .parent-settings[open] {
+  background:radial-gradient(circle at 12% -6%,var(--mh-mist) 0 118px,transparent 119px),radial-gradient(circle at 96% 4%,var(--mh-blush) 0 132px,transparent 133px),var(--mh-paper);
+  border-color:#FFF;
+}
+#gate .gate-start { background:linear-gradient(145deg,var(--mh-action-hi),var(--mh-action) 55%,var(--mh-action-deep)); color:#FFF; border-color:#FFF; box-shadow:0 6px 0 rgba(41,75,88,.45),0 14px 28px rgba(41,75,88,.22); }
+#gate .gate-start-play::before {border-left-color:var(--mh-action);}
+#games .choose-world.cars {background:var(--mh-car-tint);color:var(--mh-car-action);border-color:var(--mh-car-line);}
+#games .choose-world.mermaids {background:var(--mh-mer-tint);color:var(--mh-mer-ink);border-color:var(--mh-mer-line);}
+#gate .world-toggle {background:rgba(255,255,255,.72);border-color:var(--mh-line);}
+#gate .world-toggle .segment-highlight {background:var(--mh-car-tint);border-color:var(--mh-car-line);}
+#gate .world-toggle[data-preview="mermaids"] .segment-highlight {background:var(--mh-mer-tint);border-color:var(--mh-mer-line);}
+#gate .world-choice {color:var(--mh-muted);}
+#gate .world-choice[data-theme="cars"][aria-pressed="true"] {color:var(--mh-car-action);}
+#gate .world-choice[data-theme="mermaids"][aria-pressed="true"] {color:var(--mh-mer-ink);}
+#gate .parent-choice {border-color:var(--mh-line);}
+#gate .parent-choice input[type="checkbox"] {accent-color:var(--mh-action);}
+#gate .parent-choice:has(input:checked) {background:var(--mh-tint);border-color:var(--mh-control-line);}
+/* Preserve mathematical operation identities independently of world. */
+#gate .parent-choice-addition:has(input:checked) {background:#E7F4EC;border-color:#9FD3AE;}
+#gate .parent-choice-subtraction:has(input:checked) {background:#FDF0E2;border-color:#F0C491;}
+#gate .parent-choice-addition input[type="checkbox"] {accent-color:#14703C;}
+#gate .parent-choice-subtraction input[type="checkbox"] {accent-color:#B35408;}
+#gate .parent-independent {border-left-color:var(--mh-control-line);}
+#gate .parent-resolution-confirm {background:var(--mh-tint);color:var(--mh-control-ink);border-color:var(--mh-control-line);}
+#gate .parent-privacy-link a {color:var(--mh-brand);}
+#gate :is(.range-values output,.parent-range-examples,.parent-settings-chevron) {border-color:var(--mh-line);}
+#gate .range-track {background:var(--mh-track);border-color:#A7B7BE;}
+#gate :is(.range-fill,.range-handle) {background:var(--mh-action);}
+#gate .level-card[aria-pressed="true"] {background:var(--mh-tint);border-color:var(--mh-control-line);box-shadow:var(--tap-shadow),0 0 0 2px var(--mh-control-ink);}
+#gate .parent-choice:has(input:focus-visible),
+#gate :is(.gate-start,.world-choice,.range-handle,.level-card,.parent-resolution-confirm,.parent-settings summary):focus-visible,
+#games .choose-world:focus-visible {outline:3px solid var(--mh-focus);outline-offset:3px;}
+/* Keep the same tap grammar, including the existing pressed/disabled
+ * geometry, and restore the stronger active shadow after the gate override. */
+#gate .gate-start:active {box-shadow:0 2px 0 rgba(35,63,84,.4),0 6px 14px rgba(35,63,84,.25);}
+
+/* Active gameplay: the shared board is the primary visual surface.
+ * Crucial: an opaque lane must exactly match the enclosing garage.
+ * Keep the lane's z-index, geometry, margin and motion rules intact. */
+body:has(> .page .stacked-garages) {
+  --slider-track-bg: var(--mh-paper);
+  --slider-track-border: var(--mh-line);
+  --slider-thumb-bg: var(--mh-tint);
+  --slider-thumb-border: var(--mh-control-line);
+  --slider-ink: var(--mh-control-ink);
+  --slider-muted: var(--mh-muted);
+}
+body:has(> .page .stacked-garages):not([data-holiday="christmas"][data-phase="complete"]) .eqbar {background:var(--mh-paper);border-color:#fff;}
+body:has(> .page .stacked-garages) :is(.stacked-garages .side,.stacked-garages .count-lane) {background:var(--mh-board);}
+body:has(> .page .stacked-garages) .cancel-corridor {background:var(--mh-corridor);}
+/* Foreground tokens separate reading contrast from bright illustration,
+ * grouping and animation colors. Do not globally replace --left,
+ * --right, --ones, --tens or --huns: legacy effect colors use them. */
+body:has(> .page .stacked-garages) .d-tens {color:var(--mh-digit-ten);}
+body:has(> .page .stacked-garages) .d-ones {color:var(--mh-digit-one);}
+body:has(> .page .stacked-garages) .d-hun {color:var(--mh-digit-hundred);}
+body:has(> .page .stacked-garages) .count-lane {--lane:var(--mh-left-ink);}
+body:has(> .page .stacked-garages) .count-lane[data-side="right"] {--lane:var(--mh-right-ink);}
+body:has(> .page .stacked-garages) .caption-bar .line.left-voice {color:var(--mh-left-ink);}
+body:has(> .page .stacked-garages) .caption-bar .line.right-voice {color:var(--mh-right-ink);}
+body:has(> .page .stacked-garages) .count-cell:not(.count-zero) .bignum.count-current-num {background:#fff;}
+body:has(> .page .stacked-garages) .top-home {background:linear-gradient(145deg,#fff,var(--mh-tint));color:var(--mh-control-ink);box-shadow:inset 0 1px 0 #fff,0 3px 0 rgba(41,75,88,.28),0 5px 12px rgba(20,40,70,.16);}
+body:has(> :is(#gate,#games), > .page .stacked-garages) .top-nav {background:rgba(253,248,236,.78);border-bottom-color:rgba(255,255,255,.9);}
+body:has(> :is(#gate,#games), > .page .stacked-garages) .top-privacy {color:var(--mh-secondary);text-decoration-color:rgba(69,93,104,.45);}
+body:has(> :is(#gate,#games), > .page .stacked-garages) .top-nav :is(a,button):focus-visible {outline:3px solid var(--mh-focus);outline-offset:2px;}
+body:has(> .page .stacked-garages) .top-home-badge {background:linear-gradient(145deg,var(--mh-action-hi),var(--mh-action-deep));}
+body:has(> .page .stacked-garages) .top-home:active {box-shadow:inset 0 1px 0 #fff,0 1px 0 rgba(41,75,88,.25);}
+body:has(> .page .stacked-garages) .pill.sound {background:var(--mh-paper);border-color:var(--mh-line);color:var(--mh-ink);}
+body:has(> .page .stacked-garages) .page .landmark-strip .landmark:nth-child(odd) {background:var(--mh-mist);}
+body:has(> .page .stacked-garages) .page .landmark-strip .landmark:nth-child(even) {background:var(--mh-blush);}
+/* Explore's two wheel windows encode place value, not world identity.
+ * Movement buttons retain the latest controller's semantic states. */
+body:has(> .page .stacked-garages) .play-wheel {color:var(--mh-digit-ten);}
+body:has(> .page .stacked-garages) .play-wheel[data-step="1"] {color:var(--mh-digit-one);}
+body[data-operation="addition"]:has(> .page .stacked-garages) .equation .op-sign {color:var(--mh-add-ink);}
+body[data-operation="subtraction"]:has(> .page .stacked-garages) .equation .op-sign {color:var(--mh-sub-ink);}
+body:has(> .page .stacked-garages) #operation-switch::before {background:var(--mh-add-tint);border-color:var(--mh-add-ink);}
+body:has(> .page .stacked-garages) #operation-switch[data-preview="subtraction"]::before {background:var(--mh-sub-tint);border-color:var(--mh-sub-ink);}
+body:has(> .page .stacked-garages) #operation-switch button {color:var(--mh-add-ink);}
+body:has(> .page .stacked-garages) #operation-switch button[data-value="subtraction"] {color:var(--mh-sub-ink);}
+body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button,#operation-switch button,.top-home,.pill.sound):focus-visible {outline:3px solid var(--mh-focus);outline-offset:2px;}
+
+/* Keypad: same paper/tint language in both worlds; confirm stays
+ * semantic green and all geometry/press states remain production-owned. */
+body:has(> .page .stacked-garages) .keypad-card {background:var(--mh-paper);border:1px solid #FFF;}
+body:has(> .page .stacked-garages) .keypad-key:not(.confirm) {background:linear-gradient(180deg,#FFF,var(--mh-tint));border-color:var(--mh-line);color:var(--mh-ink);}
+body:has(> .page .stacked-garages) .keypad-close {background:var(--mh-tint);border-color:var(--mh-control-line);color:var(--mh-control-ink);}
+body:has(> .page .stacked-garages) :is(.keypad-key,.keypad-close):focus-visible {outline:3px solid var(--mh-focus);outline-offset:2px;}
+
+/* Reward hierarchy. All geometry and interaction states remain owned by production CSS/JS. */
+body:has(> .page .stacked-garages) {
+  --mh-reward-paper: #FFF5DC;
+  --mh-reward-edge: #C99B48;
+  --mh-reward-ink: #79500B;
+  --mh-power-paper: #F7F1FA;
+  --mh-power-edge: #C7B6D8;
+  --mh-success-ink: #17643F;
+  --mh-power-ink: #6633A1;
+  --mh-quiet-edge: #A1ADB1;
+}
+/* Keep reward category and state intact; use brighter colors for art,
+ * not for ordinary text. Leave seasonal overrides and special Power /
+ * pattern choice animations intact. Avoid touching .math-emphasis. */
+body:has(> .page .stacked-garages):not([data-holiday]) .celebrate-banner {
+  background:var(--mh-reward-paper);border-color:var(--mh-reward-edge);
+}
+body:has(> .page .stacked-garages) .celebrate-banner .cheer {color:var(--mh-success-ink);}
+body:has(> .page .stacked-garages):not(.pattern-choices):not([data-holiday]) #celebrate-banner .new-mystery:not(.power-next,.transfer-next) {
+  background:linear-gradient(145deg,var(--mh-action-hi),var(--mh-action) 55%,var(--mh-action-deep));color:#FFF;
+  box-shadow:var(--tap-shadow);
+  /* Keep the existing invitation cadence, avoid pink glow on blue UI. */
+  animation-name:mh-reward-pulse,tap-cue;
+}
+@keyframes mh-reward-pulse {
+  0%,100%{box-shadow:var(--tap-edge),0 5px 13px rgba(41,75,88,.20);}
+  50%{box-shadow:var(--tap-edge),0 5px 20px rgba(41,75,88,.35);}
+}
+@media (prefers-reduced-motion:reduce){
+  body:has(> .page .stacked-garages):not(.pattern-choices):not([data-holiday]) #celebrate-banner .new-mystery:not(.power-next,.transfer-next) {animation:none;}
+}
+body:has(> .page .stacked-garages) .qc-echo-tile {background:var(--mh-digit-one);}
+body:has(> .page .stacked-garages) :is(.qc-echo-10,.qc-echo-50) {background:var(--mh-digit-ten);}
+body:has(> .page .stacked-garages) .qc-echo-100 {background:var(--mh-digit-hundred);}
+body:has(> .page .stacked-garages) .qc-echo-0 {background:#536572;}
+body:has(> .page .stacked-garages) .power-ten:not(.power-ten-complete) {
+  background:var(--mh-power-paper);border-color:var(--mh-power-edge);
+}
+body:has(> .page .stacked-garages) .power-ten-title button {color:var(--mh-power-ink);border-color:var(--mh-power-edge);}
+/* Improve the idle unknown without implying it is actionable. The gold
+ * predictable, green predicted, gray locked and Power states win. */
+body:has(> .page .stacked-garages):not(.power-ten-playing) .equation .q:not(.predictable,.predicted,.locked,.revealed) {color:var(--mh-reward-ink);}
+/* Mathematical interval labels and continuity numbers are information,
+ * not decoration. The old group opacity dimmed text below 4.5:1 in
+ * every theme. Keep the bracket line subdued separately, never its label.
+ * Continuity keeps its existing dotted underline as the distinction. */
+body:has(> .page .stacked-garages) .count-bracket {
+  opacity:1;
+  border-color:color-mix(in srgb,var(--lane) 75%,var(--mh-board));
+}
+body:has(> .page .stacked-garages) .count-cell.count-continuity {opacity:1;}
+
+/* Candidate 04: reconcile with 767c328 tactile Explore controller.
+ * Only token values change; production owns depth, pressed/executing,
+ * receiving, disabled, layout and the cylinder gradient. The upper
+ * highlight also meets 4.5:1 against white, not just the mid/deep stops.
+ * Transfer is the user-approved world action family in both directions,
+ * not the source/destination identity. */
+body:has(> .page #operation-switch) {
+  --move-add-hi:#23813E; --move-add:#1C7A38; --move-add-deep:#155E2B; --move-add-edge:#0F4A21;
+  --move-remove-hi:#BB5808; --move-remove:#B35400; --move-remove-deep:#96470A; --move-remove-edge:#743604;
+  --move-transfer-hi:#46749B; --move-transfer:var(--mh-car-action); --move-transfer-deep:#264D71; --move-transfer-edge:#1E3E5B;
+}
+body[data-theme="mermaids"]:has(> .page #operation-switch) {
+  --move-transfer-hi:#A9547E; --move-transfer:var(--mh-mer-action); --move-transfer-deep:#823B60; --move-transfer-edge:#652F4C;
+}
+/* Disabled transfers retain their hue and are flat. Do not target
+ * executing here: the original held-down saturated state must win. */
+body[data-theme="mermaids"]:has(> .page #operation-switch) .play-road button:is([data-action="up"],[data-action="down"]) {
+  --flat-bg:#F1E4EB; --flat-ink:#9F7290; --flat-border:#D9BDC9;
+}
+
+/* Privacy continuity only: same paper, ink and brand link language;
+ * no content, choice, or tracking behavior changes. */
+body:has(> main:not(.page)) {
+  background:radial-gradient(ellipse at 10% 0%,#FFF4D9 0%,transparent 44%),
+    linear-gradient(180deg,#DCEBF4 0%,#E8EEE8 53%,#DCE8D2 100%);
+  background-attachment:fixed;color:#294B58;
+}
+body:has(> main:not(.page)) main {
+  background:rgba(253,248,236,.92);border:1px solid #FFF;border-radius:24px;
+  box-shadow:0 1px 0 rgba(35,63,84,.08);padding-top:1.5rem !important;padding-bottom:1.5rem !important;
+}
+body:has(> main:not(.page)) a {color:#00687F;}
+body:has(> main:not(.page)) input[type="checkbox"] {accent-color:#315F88;}
+body:has(> main:not(.page)) :is(a,input):focus-visible {outline:3px solid #294B58;outline-offset:3px;}

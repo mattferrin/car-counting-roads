@@ -1,0 +1,117 @@
+'use strict';
+/* Visual-harmony contract: one calm sibling-world language across
+ * gate, chooser, Grown-ups, Solve, Explore and privacy, without
+ * flattening semantic colour or touching geometry/interaction.
+ * Direction B world actions are Cars blue / Mermaids berry; place
+ * value stays blue/orange/purple and operations green/orange. The
+ * opaque garage/count-lane match and tactile Explore states are
+ * load-bearing, so this suite pins the final cascade layer. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const read = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
+let checks = 0;
+const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
+
+const css = read('mathachoo-harmony.css');
+const active = ['index.html', 'games.html', 'addition-quest.html',
+  'cancellation-quest.html', 'free-play.html', 'privacy.html'];
+for (const page of active) {
+  const html = read(page);
+  const link = '<link rel="stylesheet" href="mathachoo-harmony.css">';
+  ok(html.split(link).length === 2, `${page}: harmony stylesheet linked once`);
+  const head = html.slice(0, html.indexOf('</head>'));
+  ok(head.lastIndexOf('rel="stylesheet"') === head.indexOf(link) + 6,
+     `${page}: harmony is the final stylesheet in the cascade`);
+}
+for (const page of ['addition-play.html', 'cancellation-garage.html'])
+  ok(!read(page).includes('mathachoo-harmony.css'),
+     `${page}: legacy route untouched`);
+
+/* World identity and semantic separation. */
+for (const token of ['--mh-car-action: #315F88', '--mh-mer-action: #A34F78',
+  '--mh-digit-ten: #245CA8', '--mh-digit-one: #A64C0A',
+  '--mh-digit-hundred: #7040D4', '--mh-add-ink: #14703C',
+  '--mh-sub-ink: #A64C0A'])
+  ok(css.includes(token), `harmony token ${token}`);
+ok(css.includes('--mh-action: var(--mh-car-action)') &&
+   css.includes('--mh-action: var(--mh-mer-action)'),
+   'primary action follows the selected world');
+ok(!/(^|[;{])\s*--(left|right|ones|tens|huns)\s*:/m.test(css),
+   'legacy identity/effect tokens are not globally recoloured');
+ok(/#gate \.gate-start \{[^}]*linear-gradient\(145deg,var\(--mh-action-hi\),var\(--mh-action\) 55%,var\(--mh-action-deep\)\)/.test(css),
+   'gate Play remains the raised world-action object');
+
+/* Board/lane: one opaque token paints both, and this layer changes
+ * no lane geometry or stacking. */
+ok(css.includes('--mh-board: #FDF8EC') && css.includes('--mh-board: #F0F8F6'),
+   'both board surfaces are opaque hex colours');
+ok(/:is\(\.stacked-garages \.side,\.stacked-garages \.count-lane\) \{background:var\(--mh-board\);\}/
+     .test(css),
+   'garage and count lane paint the identical board token');
+ok(!/\.count-lane[^{]*\{[^}]*(z-index|position|margin|padding|width|height)\s*:/.test(css),
+   'harmony does not alter count-lane geometry or z-order');
+ok(/\.count-bracket \{\s*opacity:1;/.test(css) &&
+   css.includes('.count-cell.count-continuity {opacity:1;}'),
+   'interval and continuity numbers are not faded below readability');
+
+/* Explore: token-level reconciliation only. Production CSS still
+ * owns raised/flat/pressed/executing/receiving paint and geometry. */
+for (const token of ['--move-add:#1C7A38', '--move-remove:#B35400',
+  '--move-transfer:var(--mh-car-action)', '--move-transfer:var(--mh-mer-action)'])
+  ok(css.includes(token), `Explore token ${token}`);
+ok(!/\.play-road button[^{]*\{[^}]*(background|box-shadow|transform|min-width|min-height)\s*:/.test(css),
+   'harmony does not replace tactile movement-button states');
+ok(!css.includes('.is-executing') && !css.includes('.is-receiving'),
+   'executing/receiving states remain owned by free-play.css');
+ok(css.includes('.play-wheel {color:var(--mh-digit-ten);}') &&
+   css.includes('.play-wheel[data-step="1"] {color:var(--mh-digit-one);}'),
+   'quantity wheels encode place value, not world identity');
+
+/* Rewards: ordinary next action is world-coloured; Power, transfer,
+ * pattern and holiday treatments are explicitly excluded. */
+ok(css.includes('#celebrate-banner .new-mystery:not(.power-next,.transfer-next)'),
+   'ordinary completion next action uses the world action');
+ok(css.includes(':not(.pattern-choices):not([data-holiday])'),
+   'pattern and holiday reward treatments are preserved');
+ok(css.includes('.power-ten:not(.power-ten-complete)') &&
+   css.includes('--mh-power-ink: #6633A1'),
+   'Power of Ten keeps its purple teaching identity');
+ok(css.includes('@media (prefers-reduced-motion:reduce)'),
+   'harmony reward pulse respects reduced motion');
+
+/* Privacy continuity is paint-only and scoped away from gameplay. */
+ok(css.includes('body:has(> main:not(.page))') &&
+   css.includes('body:has(> main:not(.page)) a {color:#00687F;}'),
+   'privacy shares paper/ink/brand-link language');
+
+/* Contrast of the actual foreground/background pairs this layer
+ * introduces, including every stop behind white action text. */
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+const lum = hex => {
+  const c = rgb(hex).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const contrast = (a, b) => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const pairs = [
+  ['#FFFFFF', '#46749B', 'Cars action highlight'], ['#FFFFFF', '#315F88', 'Cars action'],
+  ['#FFFFFF', '#264D71', 'Cars action deep'], ['#FFFFFF', '#A9547E', 'Mermaids action highlight'],
+  ['#FFFFFF', '#A34F78', 'Mermaids action'], ['#FFFFFF', '#823B60', 'Mermaids action deep'],
+  ['#315F88', '#E3EDF5', 'Cars chooser'], ['#8B3E64', '#F4E5EC', 'Mermaids chooser'],
+  ['#245CA8', '#FDF8EC', 'tens on Cars board'], ['#A64C0A', '#FDF8EC', 'ones on Cars board'],
+  ['#7040D4', '#F0F8F6', 'hundreds on Mermaids board'],
+  ['#0A7081', '#F0F8F6', 'Mermaids top trail'], ['#8B3E64', '#F0F8F6', 'Mermaids bottom trail'],
+  ['#926400', '#FDF8EC', 'Cars bottom trail'],
+  ['#14703C', '#E7F4EC', 'addition switch'], ['#A64C0A', '#FDF0E2', 'subtraction switch'],
+  ['#17643F', '#FFF5DC', 'reward cheer'], ['#79500B', '#FFF5DC', 'idle unknown'],
+  ['#FFFFFF', '#A64C0A', 'ones echo tile'], ['#FFFFFF', '#245CA8', 'tens echo tile'],
+  ['#FFFFFF', '#7040D4', 'hundreds echo tile'], ['#FFFFFF', '#23813E', 'add highlight'],
+  ['#FFFFFF', '#BB5808', 'remove highlight'],
+];
+for (const [fg, bg, name] of pairs)
+  ok(contrast(fg, bg) >= 4.5,
+     `${name} contrast >= 4.5:1 (${contrast(fg, bg).toFixed(2)})`);
+
+console.log(`Visual harmony passed: ${checks} checks (final cascade on active pages + privacy, legacy untouched, Direction B actions, semantic place/operation colours, opaque lane match, tactile Explore preservation, reward exclusions, contrast).`);
