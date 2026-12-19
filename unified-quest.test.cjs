@@ -340,7 +340,7 @@ function baseSession(overrides = {}) {
       assert.deepEqual(operands(transfer), [37, 6], 'transfer problem starts');
       await solveByGuess(transfer);
       const saved = transfer.d.querySelector('#new-mystery');
-      await waitFor(() => /For you/.test(saved.textContent), 'For you (saved) offered');
+      await waitFor(() => /Next/.test(saved.textContent), 'Next (saved) offered');
       assert(saved.querySelector('.operation-badge-cancellation'),
         'Saved Mystery carries the minus badge');
       assert.match(saved.getAttribute('aria-label'), /taking away/,

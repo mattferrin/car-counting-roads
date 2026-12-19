@@ -2663,7 +2663,7 @@
             : transferNext
               ? iconHtml('controls/transfer-bolt', 'lt-inline') + 'Next'
               : session.journey.reservation
-                ? 'For you'
+                ? 'Next'
                 : iconHtml('celebrations/sparkles', 'lt-inline') + 'Next';
           delete bannerButton.dataset.patternStamp;
           delete bannerButton.dataset.operation;
@@ -2672,10 +2672,10 @@
              * the child to the other operation's page. */
             var savedOp = session.journey.reservation.operation;
             bannerButton.append(operationBadge(savedOp),
-              tokenEl(session.journey.reservation.stamp));
+              tokenEl(session.journey.reservation.stamp, 'choice-token'));
             bannerButton.dataset.operation = savedOp;
             bannerButton.setAttribute('aria-label',
-              'For you: ' + operationWords(savedOp) + ', earns a ' +
+              'Next: ' + operationWords(savedOp) + ', earns a ' +
               (STAMP_LABELS[session.journey.reservation.stamp] ||
                 session.journey.reservation.stamp) + ' stamp');
           } else if (transferNext) {
