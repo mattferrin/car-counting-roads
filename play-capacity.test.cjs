@@ -126,7 +126,7 @@ function boot(page,query,configOpts){
  }
  {
   const g=games(null);
-  assert.deepEqual(g.visible,[['addition-quest','Quest'],['addition-play','Addition Play'],
+  assert.deepEqual(g.visible,[['addition-quest','Solve'],['addition-play','Addition Play'],
    ['cancellation-play','Subtraction Play']],'both modes/operations: mixed Quest + both Play entries');
   assert.equal(g.d.querySelector('[data-max]'),null,'no capacity picker on the game list');
   for(const link of g.d.querySelectorAll('.choose-world'))
@@ -135,7 +135,7 @@ function boot(page,query,configOpts){
  }
  {
   const g=games({modes:{guided:true,free:false}});
-  assert.deepEqual(g.visible,[['addition-quest','Quest']],'guided only hides Play');
+  assert.deepEqual(g.visible,[['addition-quest','Solve']],'guided only hides Play');
   g.close();
  }
  {
@@ -146,7 +146,7 @@ function boot(page,query,configOpts){
  }
  {
   const g=games({operations:{addition:false,cancellation:true}});
-  assert.deepEqual(g.visible,[['cancellation-quest','Subtraction Quest'],
+  assert.deepEqual(g.visible,[['cancellation-quest','Solve'],
    ['cancellation-play','Subtraction Play']],'single operation shows only its Quest and Play');
   g.close();
  }

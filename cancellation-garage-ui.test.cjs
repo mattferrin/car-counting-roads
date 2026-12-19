@@ -99,7 +99,7 @@ function roadCrossings(paths){const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)
  home.window.eval(at('profiles.js'));home.window.eval(at('games.js'));
  const d=home.window.document,cards=Array.from(d.querySelectorAll('.choose-game'));
  assert.deepEqual(cards.filter(c=>!c.hidden).map(c=>[c.dataset.card,c.querySelector('h2').textContent]),
-  [['addition-quest','Quest'],['addition-play','Addition Play'],['cancellation-play','Subtraction Play']]);
+  [['addition-quest','Solve'],['addition-play','Addition Play'],['cancellation-play','Subtraction Play']]);
  assert.equal(d.querySelector('.test-banner'),null);
  assert.equal(d.querySelector('[data-max]'),null,'no capacity picker on the game list');
  for(const link of d.querySelectorAll('.choose-world'))

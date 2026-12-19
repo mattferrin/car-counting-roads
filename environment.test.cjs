@@ -206,7 +206,7 @@ function mermaidRefs(d) {
     const d = dom.window.document;
     const cards = [...d.querySelectorAll('article.choose-game')];
     assert.deepEqual(cards.map((c) => c.querySelector('h2').textContent),
-      ['Addition Quest', 'Addition Play', 'Subtraction Quest', 'Subtraction Play'],
+      ['Solve', 'Addition Play', 'Solve', 'Subtraction Play'],
       'games: the four game cards in order');
     assert.equal(d.querySelector('#level-picker'), null, 'games: no level picker element');
     assert.equal(d.querySelector('#profile-picker'), null, 'games: no profile picker element');
@@ -457,12 +457,16 @@ function mermaidRefs(d) {
       assert.equal(d.querySelector('.parent-settings'), null,
         'games: no Grown-ups element on the game list');
       assert.deepEqual(visibleCards(d),
-        [['addition-quest', 'Quest'], ['addition-play', 'Addition Play'],
+        [['addition-quest', 'Solve'], ['addition-play', 'Addition Play'],
          ['cancellation-play', 'Subtraction Play']],
         'games: defaults show one mixed Quest card and both Play cards');
       const questCard = d.querySelector('[data-card="addition-quest"]');
-      assert(/adding and taking away/i.test(questCard.querySelector('p').textContent),
-        'games: mixed Quest copy names adding and taking away');
+      assert.equal(questCard.querySelector('p').textContent,
+        'Every move helps solve the problem.',
+        'games: Solve copy, no independent-answer sentence by default');
+      assert([...questCard.querySelectorAll('.choose-world')]
+        .every((a) => a.textContent.trim() === 'Play' && a.querySelector('.choose-play')),
+        'games: entry buttons are artwork + Play + triangle, no theme name');
       assert([...questCard.querySelectorAll('.choose-world')]
         .every((a) => a.getAttribute('href').startsWith('addition-quest.html?theme=')),
         'games: mixed Quest links enter addition-quest.html theme-only');
@@ -478,7 +482,7 @@ function mermaidRefs(d) {
             range: { lower: 0, upper: 20 } }));
       });
       assert.deepEqual(visibleCards(dom.window.document),
-        [['addition-quest', 'Addition Quest']],
+        [['addition-quest', 'Solve']],
         'games: guided-only single operation shows only its Quest');
       assert.equal(dom.window.sessionStorage.getItem('victory-session-sentinel'),
         'untouched', 'games: reading config never touches sessionStorage');
@@ -546,9 +550,12 @@ function mermaidRefs(d) {
             range: { lower: 10, upper: 50 } }));
       });
       assert.deepEqual(visibleCards(dom.window.document),
-        [['cancellation-quest', 'Subtraction Quest'],
+        [['cancellation-quest', 'Solve'],
          ['cancellation-play', 'Subtraction Play']],
-        'games /ayan/: stored subtraction-only config shows its Quest and Play');
+        'games /ayan/: stored subtraction-only config shows its Solve and Play');
+      assert.equal(dom.window.document.querySelector('[data-card="cancellation-quest"] p').textContent,
+        'Every move helps solve the problem. Or enter your own answer.',
+        'games /ayan/: independent answers append the enter-your-own sentence');
       dom.window.close();
     }
     // Corrupt stored config heals to profile defaults.
@@ -557,7 +564,7 @@ function mermaidRefs(d) {
         w.localStorage.setItem('quest-config:/aliya/:aliya', '{corrupt');
       });
       assert.deepEqual(visibleCards(dom.window.document),
-        [['addition-quest', 'Quest'], ['addition-play', 'Addition Play'],
+        [['addition-quest', 'Solve'], ['addition-play', 'Addition Play'],
          ['cancellation-play', 'Subtraction Play']],
         'games /aliya/: corrupt config heals to mixed Quest');
       dom.window.close();
