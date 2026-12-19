@@ -89,6 +89,20 @@ body[data-theme="mermaids"] :is(.quantity-annotations, .quantity-equation-row) {
 /* Extra clearance under the whole-quantity chip so it never crowds
  * the counting lane's bracket labels (20 / 9) below it. */
 .quantities .side:has(.quantity-annotations) { padding-bottom: 40px; }
+/* Decomposition strip between the annotation garage's objects and
+ * its counting lane, reserved from problem init (reserveBoard) so
+ * the lane never jumps when a move's annotations appear. A ones
+ * bond's whole chip sits 5px below the ones row and is 18px tall,
+ * ending ~19px below the grid's bottom edge; 32px of strip leaves
+ * ~11px of clear space before the lane's bracket labels. The left
+ * garage's lane is below its objects; the right garage's lane is
+ * above, where the part chips ride over a ones-only row. */
+.quantities[data-annotation-strip="left"] .side.left .garage-floor {
+  margin-bottom: 32px;
+}
+.quantities[data-annotation-strip="right"] .side.right .count-lane {
+  margin-bottom: 32px;
+}
 .quantity-equation-row {
   display: grid;
   place-items: center;

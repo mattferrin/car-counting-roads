@@ -233,8 +233,18 @@
   }
 
   // Set once at problem initialization, not when a move's annotations appear.
-  function reserveBoard(grid, maxQuantity) {
+  function reserveBoard(grid, maxQuantity, stripOnly) {
     var board = grid.closest('.quantities');
+    var side = grid.closest('.side').classList.contains('right') ? 'right' : 'left';
+    // The decomposition strip between this garage's objects and its
+    // counting lane is reserved for every problem, however small:
+    // a horizontal ones bond puts the whole chip (left garage) or
+    // the part chips (right garage, ones row only) on the lane side
+    // of the ones row, and without reserved space that chip lands
+    // on the lane's interval bracket. Reserving from problem init
+    // keeps the lane still while a move's annotations appear.
+    board.dataset.annotationStrip = side;
+    if (stripOnly) return;
     // Fewer than two complete tens cannot require a vertical tens bond.
     // Retain the full Increment 4 width for those small problems. This
     // is only a space-reservation optimization, not an eligibility rule.
@@ -242,7 +252,7 @@
       delete board.dataset.annotationSide;
       return;
     }
-    board.dataset.annotationSide = grid.closest('.side').classList.contains('right') ? 'right' : 'left';
+    board.dataset.annotationSide = side;
   }
 
   function show(event, initial, grid, options) {
@@ -357,9 +367,17 @@
         return !box || boxes.slice(0, i).some(function (other) { return intersects(box, other); });
       })) return false;
 
-      var obstacles = Array.from(rects.values()).concat(headings.map(textRect), controls.map(function (node) {
-        return node.getBoundingClientRect();
-      }));
+      // The counting lanes are obstacles too: a spatial label must
+      // never cover trail numbers, interval brackets or their
+      // labels. The reserved annotation strip normally keeps the
+      // whole/part chips clear; if geometry ever defeats it, the
+      // rail equation carries the bond instead of overlapping.
+      var lanes = Array.from(board.querySelectorAll('.count-lane'));
+      var obstacles = Array.from(rects.values()).concat(headings.map(textRect),
+        lanes.map(function (node) { return node.getBoundingClientRect(); }),
+        controls.map(function (node) {
+          return node.getBoundingClientRect();
+        }));
       function fits(label) {
         return label.left >= 2 && label.right <= root.innerWidth - 2 &&
           label.top >= 0 && label.bottom <= root.innerHeight &&

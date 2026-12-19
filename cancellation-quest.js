@@ -3722,6 +3722,12 @@
     evaluatingGuess = false;
     closeKeypad();
     solution = E.solve(a, b);
+    // Reserve the decomposition strip above the left counting lane
+    // (the stationary part's bracket rides below the ones row);
+    // strip only — subtraction never took the width reservation.
+    if (window.QuantityAnnotations && QuantityAnnotations.reserveBoard) {
+      QuantityAnnotations.reserveBoard(leftGrid, a, true);
+    }
     reserveHistory = CancellationBoard.history();
     corridorExpanded = false;
     corridorRows = 0;

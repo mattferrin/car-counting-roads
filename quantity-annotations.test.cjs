@@ -1106,5 +1106,59 @@ function assertHorizontalGrammar(stage) {
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
+  /* Decomposition strip: reserved from problem init on the garage
+   * whose ones bond would otherwise land on its counting lane —
+   * left destination (whole chip below the ones row, lane beneath
+   * it), right destination (part chips over a ones-only row, lane
+   * above it), and subtraction's stationary bracket. Small problems
+   * keep the strip even though they skip the width reservation. */
+  {
+    const css = fs.readFileSync('quantity-annotations.css', 'utf8');
+    assert(css.includes(
+      '.quantities[data-annotation-strip="left"] .side.left .garage-floor'),
+      'left strip rule present');
+    assert(css.includes(
+      '.quantities[data-annotation-strip="right"] .side.right .count-lane'),
+      'right strip rule present');
+    assert.equal((css.match(/margin-bottom: 32px/g) || []).length, 2,
+      'both strips reserve the same 32px');
+    /* reserveBoard itself, on bare board markup (full quest boots
+     * are already covered above; this stays cheap). */
+    const dom = new JSDOM('<!DOCTYPE html><section class="quantities">' +
+      '<div class="side left"><div class="garage-floor">' +
+      '<div class="grid" id="lg"></div></div></div>' +
+      '<div class="side right"><div class="garage-floor">' +
+      '<div class="grid" id="rg"></div></div></div></section>',
+      { url: 'https://example.org/test/', runScripts: 'outside-only' });
+    dom.window.eval(fs.readFileSync('quantity-annotations.js', 'utf8'));
+    const QA = dom.window.QuantityAnnotations;
+    const board = dom.window.document.querySelector('.quantities');
+    const lg = dom.window.document.querySelector('#lg');
+    const rg = dom.window.document.querySelector('#rg');
+    QA.reserveBoard(lg, 88);
+    assert.equal(board.dataset.annotationStrip, 'left');
+    assert.equal(board.dataset.annotationSide, 'left');
+    QA.reserveBoard(lg, 8);
+    assert.equal(board.dataset.annotationStrip, 'left',
+      'small problem keeps the strip');
+    assert.equal(board.dataset.annotationSide, undefined,
+      'small problem still skips the width reservation');
+    QA.reserveBoard(rg, 8);
+    assert.equal(board.dataset.annotationStrip, 'right');
+    QA.reserveBoard(lg, 88, true);
+    assert.equal(board.dataset.annotationStrip, 'left',
+      'subtraction strip-only reservation');
+    assert.equal(board.dataset.annotationSide, undefined,
+      'strip-only never takes the width reservation');
+    dom.window.close();
+    /* Both quests reserve at problem init: addition on its
+     * destination garage, subtraction on the left (strip only). */
+    assert(fs.readFileSync('addition-quest.js', 'utf8').includes(
+      'reserveBoard(solution.destSide === \'left\' ? leftGrid : rightGrid'),
+      'addition reserves on the destination garage');
+    assert(fs.readFileSync('cancellation-quest.js', 'utf8').includes(
+      'reserveBoard(leftGrid, a, true)'),
+      'subtraction reserves the left strip');
+  }
   console.log('Quantity annotations: real quest wiring, reversible stages, identity conservation and cleanup verified.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
