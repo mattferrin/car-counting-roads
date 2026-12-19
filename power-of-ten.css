@@ -288,8 +288,7 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
   color: inherit;
 }
 .power-ten-playing #eq-q:not(.revealed) > * { display: none; }
-.power-ten-title { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; }
-.power-ten-title h2 { grid-column: 2; font-size: 16px; margin: 0; }
+.power-ten-title { display: flex; justify-content: flex-end; align-items: center; min-height: 18px; }
 .power-ten button { font: inherit; font-weight: 800; border-radius: 8px; cursor: pointer; }
 .power-ten-title button { min-height: 32px; border: 1px solid #c9bad8; background: white; color: #492078; box-shadow: var(--tap-shadow); }
 .power-ten-title button:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
@@ -463,12 +462,12 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
 /* ---- Choreography: captions, progressive disclosure, lines,
  * group outlines, separation, musical number dancing ---- */
 .power-ten-caption {
-  min-height: 26px;
   margin: 2px 0 4px;
   font-size: clamp(17px, 4.6vw, 21px);
   font-weight: 850;
   color: #302443;
 }
+.power-ten-caption:empty { display: none; }
 .power-ten[data-disclose="none"] .power-ten-lesson { display: none; }
 .power-ten[data-disclose="bridge"] .power-ten-split,
 .power-ten[data-disclose="bridge"] .power-ten-remainder { display: none; }
@@ -578,7 +577,6 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
  * transfers so totals reveal on their beats, not before. */
 .power-ten { margin-top: 16px; padding-bottom: 14px; }
 .power-ten-lesson { margin-bottom: 16px; }
-.power-ten-title h2 { white-space: nowrap; font-size: clamp(14px, 4.4vw, 16px); }
 .power-ten-remainder { line-height: 1.25; padding-bottom: 2px; }
 .power-ten-playing #progress-status,
 .power-ten-playing #next-chip,
@@ -1493,4 +1491,13 @@ body[data-theme="mermaids"] .operation-cue-dot {
   body.pattern-choices #celebrate-banner :is(.new-mystery, .super-mystery, .normal-mystery) {
     animation: tap-cue-static .01s linear 5s 1 forwards;
   }
+}
+
+.pattern-prompt:not([hidden]) {
+  margin: 6px 0 2px;
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 800;
+  color: var(--good, #17864e);
+  text-align: center;
 }

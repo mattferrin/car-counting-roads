@@ -1382,7 +1382,7 @@ function startSession(pattern, wins) {
       assert.equal(nm.dataset.powerNext, 'true',
         quest + path + ': entry presents the pending Power Mystery');
       assert(!nm.hidden && !nm.disabled &&
-        (nm.textContent.includes('Power Mystery') || !!nm.dataset.patternStamp),
+        (nm.textContent.includes('Next') || !!nm.dataset.patternStamp),
         quest + path + ': Power is the entry continuation');
       assert(game.d.querySelector('#mode-picker').hidden,
         quest + path + ': no mode picker bypass on entry');

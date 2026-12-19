@@ -2755,15 +2755,14 @@
       { cls: (solution.destSide === 'left' ? 'left-voice' : 'right-voice') + ' dest-voice', tag: 'Answer', text: 'The answer is ' + phrase + '!', spokenOnly: true }
     ];
     setCaption(captionLines);
-    cheerEl.innerHTML = iconHtml('celebrations/party', 'lt-inline') +
-      'You did it!' +
-      (prediction ? ' ' + cheerSuffixFor(prediction) : '') +
-      (prediction && prediction.super
-        ? ' You solved it in your head and opened the treasure chest! ' +
-          iconHtml('celebrations/glowing-star') +
-          iconHtml('celebrations/money-bag') : '') +
-      ' ' + iconHtml('celebrations/party', 'lt-after');
-    cheerEl.hidden = false;
+    /* No "You did it!" — the celebration itself says it. Only a
+     * prediction's specific feedback remains as text. */
+    cheerEl.textContent = prediction
+      ? cheerSuffixFor(prediction) +
+        (prediction.super
+          ? ' You solved it in your head and opened the treasure chest!' : '')
+      : '';
+    cheerEl.hidden = !cheerEl.textContent;
 
     // The surviving number flies from its panel into the "?" spot.
     // (Power of Ten already flew its own answer; skip the duplicate.)
@@ -2830,7 +2829,11 @@
     // the visit's mode (picked on the picker, or the mode just played),
     // so the switch is the only way back. Either switch stays hidden
     // for a zero-move problem, which never had anything to hide.
-    var canSwitch = solution.moves.length > 0 &&
+    /* No mode switch when a reserved "For you" problem is the
+     * continuation: the child already chose it, so one button. */
+    var reservedNext = !!(powerTen && powerTen.journey &&
+      powerTen.journey().reservation && !powerTen.journey().active);
+    var canSwitch = solution.moves.length > 0 && !reservedNext &&
       !(powerTen && powerTen.powerPending());
     var superChosen = chosenMode === 'super';
     /* The Super switch is a mental-answer feature: a profile without
@@ -3491,8 +3494,8 @@
       celebrateBanner.hidden = false;
       celebrateBanner.classList.add('show');
     }
-    cheerEl.hidden = false;
-    cheerEl.textContent = 'What comes next?';
+    cheerEl.hidden = true;
+    cheerEl.textContent = '';
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
@@ -3518,8 +3521,8 @@
     if (modePickerEl) modePickerEl.hidden = true;
     celebrateBanner.hidden = false;
     celebrateBanner.classList.add('show');
-    cheerEl.hidden = false;
     cheerEl.textContent = message;
+    cheerEl.hidden = !message;
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
@@ -3727,7 +3730,7 @@
   function presentCommitted(win, fallback) {
     if (!fallback) newProblem(win.a, win.b, { display: true });
     var answer = solution.answer;
-    openContinuation('You did it!');
+    openContinuation('');
     var ready = fallback ? Promise.resolve() : powerTen.presentWin(win, eqQ);
     presentRequired({ id: win.id, kind: win.kind, theme: theme, ready: ready,
       fallback: fallback, priority: !!(win.completion || win.discovery), achievement: win.achievement,

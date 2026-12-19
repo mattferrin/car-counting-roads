@@ -179,7 +179,7 @@
     panel.hidden = true;
     var add = operation === 'addition';
     var sign = add ? '+' : '\u2212';
-    panel.innerHTML = '<div class="power-ten-title"><h2>' + iconHtml('controls/power-bolt', 'lt-inline') + ' Power of Ten</h2></div>' +
+    panel.innerHTML = '<div class="power-ten-title" aria-hidden="true"></div>' +
       '<p class="power-ten-caption" aria-hidden="true"></p>' +
       '<div class="power-ten-lesson">' +
         '<div class="power-ten-split" role="group" aria-label="The operand split into two parts">' +
@@ -365,6 +365,14 @@
     shelf.setAttribute('aria-label', 'Victory collection');
     /* Persistent live region announcing fusion results; shelf
      * re-renders would destroy a region inside it. */
+    /* Shared pattern prompt: lives directly above the shelf
+     * (below the celebration rewards), shown exactly while
+     * actionable pattern choices are on offer — every entry path,
+     * independent of celebration/cheer text. */
+    var patternPrompt = doc.createElement('p');
+    patternPrompt.className = 'pattern-prompt';
+    patternPrompt.textContent = 'What comes next?';
+    patternPrompt.hidden = true;
     var reservationPrompt = doc.createElement('p');
     reservationPrompt.className = 'quest-reservation-prompt';
     reservationPrompt.textContent = 'Pick a stamp for after Power and practice.';
@@ -391,7 +399,7 @@
     regroupButton.hidden = true;
     regroupButton.disabled = true;
     if (banner && bannerButton) {
-      bannerButton.before(reservationPrompt, shelf);
+      bannerButton.before(reservationPrompt, patternPrompt, shelf);
       shelf.after(fusionLive);
       bannerButton.after(regroupButton);
     }
@@ -416,11 +424,17 @@
       return !!presentation && (presentation.celebration === 'pattern' ||
         presentation.celebration === 'pattern-discovery');
     }
+    function renderPatternPrompt() {
+      patternPrompt.hidden = !(plannedChoices &&
+        doc.body.classList.contains('pattern-choices') &&
+        !isPatternCelebration(session.journey.presentation));
+    }
     function applyCompletionGate() {
       var presentation = session.journey.presentation;
       doc.body.classList.toggle('pattern-completion-gated',
         isPatternCelebration(presentation));
       if (presentation) gateButtons().forEach(function (button) { button.disabled = true; });
+      renderPatternPrompt();
     }
     /* The one derived presentation state (PV.derivePresentation),
      * plus presentation-only lags: the collected row and chip may
@@ -445,9 +459,8 @@
       var active = session.journey.active;
       reservationBadge.hidden = !reserved || !!(active && active.kind === 'reserved' && active.assisted);
       if (!reservationBadge.hidden) {
-        var text = active && active.kind === 'reserved' ? 'Stamp to earn' : 'Saved for after practice';
-        reservationBadge.replaceChildren(operationBadge(reserved.operation),
-          tokenEl(reserved.stamp), doc.createTextNode(text));
+        reservationBadge.replaceChildren(doc.createTextNode('For you'),
+          operationBadge(reserved.operation), tokenEl(reserved.stamp));
       }
     }
     var identityBadge = doc.createElement('span');
@@ -1230,7 +1243,7 @@
     function shelfToBanner() {
       patternStrip.hidden = true;
       if (banner && bannerButton && shelf.parentNode !== banner) {
-        bannerButton.before(reservationPrompt, shelf);
+        bannerButton.before(reservationPrompt, patternPrompt, shelf);
         shelf.after(fusionLive);
       }
     }
@@ -1612,6 +1625,7 @@
       if (fork) fork.hidden = true;
       delete shelf.dataset.choices;
       delete shelf.dataset.plannedChoices;
+      renderPatternPrompt();
     }
     function decorateChoiceButton(button, stamp, label, op) {
       if (!button) return;
@@ -1898,7 +1912,7 @@
       if (plannedChoices.regroup) choiceButtons.regroup = regroupButton;
       if (choiceButtons.star) {
         decorateChoiceButton(choiceButtons.star, 'star',
-          mode === 'super' ? 'See them' : 'New Mystery', nextOp);
+          mode === 'super' ? 'See them' : 'Next', nextOp);
       }
       if (choiceButtons.regroup) {
         regroupButton.hidden = false;
@@ -1915,7 +1929,7 @@
         choiceButtons.chest.disabled = false;
         choiceButtons.chest.classList.add('show');
         decorateChoiceButton(choiceButtons.chest, 'chest',
-          mode === 'super' ? 'New Mystery' : 'Super Mystery', nextOp);
+          mode === 'super' ? 'Next' : 'Super Mystery', nextOp);
       }
       doc.body.classList.add('pattern-choices');
       doc.body.classList.toggle('pattern-choices-2', available.length === 2);
@@ -2641,29 +2655,28 @@
         bannerButton.classList.toggle('transfer-next', transferNext);
         if (!plannedChoices) {
           bannerButton.innerHTML = pending
-            ? iconHtml('controls/power-bolt', 'lt-inline') + 'Power Mystery'
+            ? iconHtml('controls/power-bolt', 'lt-inline') + 'Next'
             : transferNext
-              ? iconHtml('controls/transfer-bolt', 'lt-inline') +
-                'New Mystery'
+              ? iconHtml('controls/transfer-bolt', 'lt-inline') + 'Next'
               : session.journey.reservation
-                ? iconHtml('victories/' + session.journey.reservation.stamp, 'lt-inline') + 'Saved Mystery'
-                : iconHtml('celebrations/sparkles', 'lt-inline') +
-                'New Mystery';
+                ? 'For you'
+                : iconHtml('celebrations/sparkles', 'lt-inline') + 'Next';
           delete bannerButton.dataset.patternStamp;
           delete bannerButton.dataset.operation;
           if (session.journey.reservation && !pending && !transferNext) {
             /* The Saved Mystery carries its sign too: it may take
              * the child to the other operation's page. */
             var savedOp = session.journey.reservation.operation;
-            bannerButton.prepend(operationBadge(savedOp));
+            bannerButton.append(operationBadge(savedOp),
+              tokenEl(session.journey.reservation.stamp));
             bannerButton.dataset.operation = savedOp;
             bannerButton.setAttribute('aria-label',
-              'Saved Mystery: ' + operationWords(savedOp) + ', earns a ' +
+              'For you: ' + operationWords(savedOp) + ', earns a ' +
               (STAMP_LABELS[session.journey.reservation.stamp] ||
                 session.journey.reservation.stamp) + ' stamp');
           } else if (transferNext) {
             bannerButton.setAttribute('aria-label',
-              'New Mystery: required transfer problem, earns a ' +
+              'Next: required transfer problem, earns a ' +
               'transfer bolt in the collection');
           } else if (!pending) {
             bannerButton.removeAttribute('aria-label');
@@ -3044,9 +3057,12 @@
       if (t !== undefined && !alive(t)) return;
     }
 
-    function beat(name, text) {
+    /* Narration beats are spoken/screen-reader only: the written
+     * equation narration duplicated the diagram, so only question
+     * prompts render in the visible caption. */
+    function beat(name, text, visible) {
       panel.dataset.beat = name;
-      caption.textContent = text || '';
+      caption.textContent = visible ? (text || '') : '';
       if (text) status.textContent = text;
     }
     function disclose(level) { panel.dataset.disclose = level; }
@@ -3078,7 +3094,7 @@
         ? (add ? 'How many spaces need filling?' : 'How many loose ones reach the round ten?')
         : (add ? leftPrompt : 'How many are still to take away?');
       if (!add && stage === 0) prompt = 'How many loose ones reach the round ten?';
-      beat(stage === 0 ? 'question1' : 'question2', prompt);
+      beat(stage === 0 ? 'question1' : 'question2', prompt, true);
       choices.setAttribute('aria-label', prompt + ' ' + expression);
       choices.replaceChildren();
       var low = Math.max(1, answer - 1);
@@ -3362,7 +3378,6 @@
           clearCues();
           boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox power-ten-finalbox');
           panel.classList.add('power-ten-complete');
-          panel.querySelector('h2').innerHTML = iconHtml('controls/power-bolt', 'lt-inline') + ' Power of Ten ' + iconHtml('controls/check', 'lt-inline');
           MUSIC.final();
           await frameFocal([A.eqResult, result], t);
           if (!alive(t)) return;
@@ -3879,7 +3894,6 @@
         resetMarkers();
         panel.hidden = false;
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
-        panel.querySelector('h2').innerHTML = iconHtml('controls/power-bolt', 'lt-inline') + ' Power of Ten';
         panel.querySelector('.power-ten-base').textContent = spec.base;
         panel.querySelector('.power-ten-operand').textContent = spec.operand;
         panel.querySelector('.power-ten-anchor').textContent = spec.anchor;

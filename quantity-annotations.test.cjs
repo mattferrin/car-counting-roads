@@ -788,8 +788,10 @@ function assertHorizontalGrammar(stage) {
       assert(powerJs.indexOf('await wait(1200);') > powerJs.indexOf("classList.add('power-ten-resolved')") &&
         powerJs.indexOf('await wait(1200);') < powerJs.indexOf('await hooks.finished();'),
         'demonstration conclusion holds before ordinary banner releases');
-      assert(panel.querySelector('.power-ten-caption').textContent.includes('equals'),
-        'final caption resolves the original equation');
+      assert.equal(panel.querySelector('.power-ten-caption').textContent, '',
+        'no written equation narration in the visible caption');
+      assert(panel.querySelector('.power-ten-status').textContent.includes('equals'),
+        'spoken/screen-reader narration still resolves the equation');
       assert(d.querySelector('#eq-q').classList.contains('power-ten-resolved'),
         'answer flight resolves the top equation');
       await waitFor(() => d.querySelectorAll('.power-ten-line').length === 0);
