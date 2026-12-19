@@ -1,9 +1,9 @@
-/* Mathachoo! visual harmony. Load last on the five active pages and
- * privacy. Shared visual tokens; no footer, artwork, animation
+/* Mathachoo! visual harmony. Load last on the five active pages,
+ * privacy and the install page. Shared visual tokens; no footer, artwork, animation
  * geometry, controller, or configuration changes. Legacy routes
  * untouched. Direction B: Cars blue / Mermaids berry world actions,
  * with semantic place-value and operation colours kept distinct. */
-body:has(> :is(#gate,#games), > .page .stacked-garages) {
+body:has(> :is(#gate,#games,#install), > .page .stacked-garages) {
   --mh-paper: #FDF8EC;
   --mh-ink: #294B58;
   --mh-secondary: #455D68;
@@ -44,7 +44,7 @@ body:has(> :is(#gate,#games), > .page .stacked-garages) {
     linear-gradient(180deg, #DCEBF4 0%, #E8EEE8 53%, #CBDCC0 100%);
   background-attachment: fixed;
 }
-body[data-theme="mermaids"]:has(> :is(#gate,#games), > .page .stacked-garages) {
+body[data-theme="mermaids"]:has(> :is(#gate,#games,#install), > .page .stacked-garages) {
   --mh-action: var(--mh-mer-action);
   --mh-action-hi: #A9547E;
   --mh-action-deep: #823B60;
@@ -90,7 +90,7 @@ body[data-theme="mermaids"]:has(> :is(#gate,#games), > .page .stacked-garages) {
 #gate .parent-choice-subtraction input[type="checkbox"] {accent-color:#B35408;}
 #gate .parent-independent {border-left-color:var(--mh-control-line);}
 #gate .parent-resolution-confirm {background:var(--mh-tint);color:var(--mh-control-ink);border-color:var(--mh-control-line);}
-#gate .parent-privacy-link a {color:var(--mh-brand);}
+#gate .parent-privacy-link a, #gate .parent-install-link a {color:var(--mh-brand);}
 #gate :is(.range-values output,.parent-range-examples,.parent-settings-chevron) {border-color:var(--mh-line);}
 #gate .range-track {background:var(--mh-track);border-color:#A7B7BE;}
 #gate :is(.range-fill,.range-handle) {background:var(--mh-action);}
@@ -128,9 +128,9 @@ body:has(> .page .stacked-garages) .caption-bar .line.left-voice {color:var(--mh
 body:has(> .page .stacked-garages) .caption-bar .line.right-voice {color:var(--mh-right-ink);}
 body:has(> .page .stacked-garages) .count-cell:not(.count-zero) .bignum.count-current-num {background:#fff;}
 body:has(> .page .stacked-garages) .top-home {background:linear-gradient(145deg,#fff,var(--mh-tint));color:var(--mh-control-ink);box-shadow:inset 0 1px 0 #fff,0 3px 0 rgba(41,75,88,.28),0 5px 12px rgba(20,40,70,.16);}
-body:has(> :is(#gate,#games), > .page .stacked-garages) .top-nav {background:rgba(253,248,236,.78);border-bottom-color:rgba(255,255,255,.9);}
-body:has(> :is(#gate,#games), > .page .stacked-garages) .top-privacy {color:var(--mh-secondary);text-decoration-color:rgba(69,93,104,.45);}
-body:has(> :is(#gate,#games), > .page .stacked-garages) .top-nav :is(a,button):focus-visible {outline:3px solid var(--mh-focus);outline-offset:2px;}
+body:has(> :is(#gate,#games,#install), > .page .stacked-garages) .top-nav {background:rgba(253,248,236,.78);border-bottom-color:rgba(255,255,255,.9);}
+body:has(> :is(#gate,#games,#install), > .page .stacked-garages) .top-privacy {color:var(--mh-secondary);text-decoration-color:rgba(69,93,104,.45);}
+body:has(> :is(#gate,#games,#install), > .page .stacked-garages) .top-nav :is(a,button):focus-visible {outline:3px solid var(--mh-focus);outline-offset:2px;}
 body:has(> .page .stacked-garages) .top-home-badge {background:linear-gradient(145deg,var(--mh-action-hi),var(--mh-action-deep));}
 body:has(> .page .stacked-garages) .top-home:active {box-shadow:inset 0 1px 0 #fff,0 1px 0 rgba(41,75,88,.25);}
 body:has(> .page .stacked-garages) .pill.sound {background:var(--mh-paper);border-color:var(--mh-line);color:var(--mh-ink);}

@@ -50,10 +50,10 @@
  * reload. The check re-runs when a page returns from the back-forward
  * cache (`pageshow` with `persisted`) or a hidden tab becomes visible.
  * The interaction guard is re-evaluated when the fetch resolves, not
- * only when it starts: navigation pages (landing, game list, privacy)
+ * only when it starts: navigation pages (landing, game list, privacy, install)
  * never reload after a pointerdown/keydown in any environment, so a
  * parent opening Grown-ups, changing a setting, tapping Play, or
- * toggling a privacy choice is never yanked mid-action; gameplay pages
+ * toggling a privacy choice, or tapping Install, is never yanked mid-action; gameplay pages
  * keep the same guard outside /test/, while /test/ gameplay may still
  * heal on return to a stale tab. A suppressed reload does not consume
  * the reloaded-for guard, so the next fresh load can still heal. A
@@ -99,11 +99,16 @@
   // Navigation pages carry parent settings / choices / the entry tap,
   // so they get the strictest interaction guard in every environment.
   // The landing page is usually served at a directory root ('' or a
-  // trailing slash) as well as by its index.html name.
+  // trailing slash) as well as by its index.html name. The install
+  // page is navigation too: a parent tapping Install or Play must
+  // never be yanked by a late freshness response. (Hosting does not
+  // canonicalize .html away today; the extensionless spelling is
+  // classified as well so a future clean-URL route stays guarded.)
   function isNavigationPath(pathname) {
     var base = (pathname || '').split('/').pop() || '';
     return base === '' || base === 'index.html' || base === 'games.html'
-      || base === 'privacy.html';
+      || base === 'privacy.html' || base === 'install.html'
+      || base === 'install';
   }
 
   // Which slice is serving this pathname. The slices share one origin,

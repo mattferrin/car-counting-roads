@@ -125,7 +125,8 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
   assert.equal(ReleaseCheck.isTestPath('/car-counting-roads/aliya/cancellation-quest.html'), false);
   assert.equal(ReleaseCheck.isTestPath(''), false);
   for (const p of ['/', '/test/', '/ayan/', '/car-counting-roads/aliya/',
-    '/test/index.html', '/games.html', '/aliya/privacy.html']) {
+    '/test/index.html', '/games.html', '/aliya/privacy.html',
+    '/install.html', '/test/install.html', '/test/install']) {
     assert.equal(ReleaseCheck.isNavigationPath(p), true, `navigation path: ${p}`);
   }
   for (const p of ['/test/cancellation-quest.html', '/addition-quest.html',
@@ -431,7 +432,7 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
   // yanked, in any environment — and the suppressed reload does not
   // consume the reloaded-for guard, so the next fresh load heals.
   for (const pathname of ['/test/', '/test/index.html', '/games.html',
-    '/aliya/privacy.html']) {
+    '/aliya/privacy.html', '/test/install.html']) {
     const listeners = {};
     let resolveFetch;
     const storage = fakeStorage();
@@ -628,7 +629,7 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
   // a cached installed landing/game-list/privacy page heals itself
   // instead of reopening stale forever. The commit hash is still
   // filled by brand-footer.js once the tag is parsed.
-  for (const [page, tags] of [['index.html', 2], ['games.html', 1], ['privacy.html', 1]]) {
+  for (const [page, tags] of [['index.html', 2], ['games.html', 1], ['privacy.html', 1], ['install.html', 1]]) {
     const html = fs.readFileSync(path.join(root, page), 'utf8');
     const checkerAt = html.indexOf('<script src="release-check.js?v=1"></script>');
     assert(checkerAt !== -1, `${page}: loads release-check.js?v=1`);

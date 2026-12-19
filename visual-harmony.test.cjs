@@ -14,7 +14,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 
 const css = read('mathachoo-harmony.css');
 const active = ['index.html', 'games.html', 'addition-quest.html',
-  'cancellation-quest.html', 'free-play.html', 'privacy.html'];
+  'cancellation-quest.html', 'free-play.html', 'privacy.html', 'install.html'];
 for (const page of active) {
   const html = read(page);
   const link = '<link rel="stylesheet" href="mathachoo-harmony.css">';

@@ -51,6 +51,16 @@
     outputs[output.dataset.rangeOutput] = output;
   });
 
+  /* Already running as the installed app? The quiet install link
+   * has nothing left to offer. (CSS hides it under display-mode
+   * standalone/fullscreen; this covers Apple's navigator flag.) */
+  var installLink = settings.querySelector('.parent-install-link');
+  if (installLink) {
+    try {
+      if (root.navigator && root.navigator.standalone === true) installLink.hidden = true;
+    } catch (e) { /* link simply stays visible */ }
+  }
+
   var doneHint = settings.querySelector('.parent-settings-done');
   if (doneHint && (profileName === 'ayan' || profileName === 'aliya')) {
     doneHint.hidden = false;

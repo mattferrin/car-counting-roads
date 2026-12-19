@@ -128,6 +128,15 @@ body[data-theme="mermaids"] .parent-choice:has(input:checked){background:#e2f4f1
 .parent-settings-done{font-weight:700;color:#1e3f4d}
 .parent-analytics .parent-choice{background:rgba(255,255,255,.55)}
 .parent-privacy-link a{color:#135eb0;font-weight:750;text-underline-offset:3px}
+/* Quiet install invitation at the foot of Grown-ups: a plain link in
+ * the privacy link's language, never a child-facing prompt. Hidden
+ * when already running as the installed app (the media query covers
+ * display-mode browsers; parent-settings.js covers Apple standalone). */
+.parent-install-link{margin-top:22px}
+.parent-install-link a{color:#135eb0;font-weight:750;text-underline-offset:3px}
+body[data-theme="mermaids"] .parent-install-link a{color:#076878}
+.parent-privacy-link a:focus-visible,.parent-install-link a:focus-visible{outline:3px solid #1668d6;outline-offset:3px;border-radius:4px}
+@media (display-mode:standalone),(display-mode:fullscreen){.parent-install-link{display:none}}
 body[data-theme="mermaids"] .parent-privacy-link a{color:#076878}
 @media(max-width:400px){.world-choice{font-size:14.5px}.world-choice-content{gap:6px}.world-choice img{width:28px;height:20px}.world-choice svg{width:28px;height:17px}.parent-settings{padding:8px 16px 18px}.parent-settings-hint{display:none}.parent-settings-chevron{margin-left:auto}}
 @media(max-width:340px){.parent-choice-grid{grid-template-columns:1fr}.parent-operations .parent-choice{justify-content:flex-start;padding-left:14px}}

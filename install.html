@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Install Mathachoo! to play without browser distractions — add it to your home screen or Dock, or just play in your browser.">
+<title>Install Mathachoo!</title>
+<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+<link rel="manifest" href="./site.webmanifest?v=2">
+<meta name="apple-mobile-web-app-title" content="Mathachoo!">
+<link rel="stylesheet" href="counting-base.css"><link rel="stylesheet" href="little-treasures.css"><link rel="stylesheet" href="storybook.css?v=32"><link rel="stylesheet" href="brand-footer.css"><link rel="stylesheet" href="counting-worlds.css?v=23">
+<link rel="stylesheet" href="holiday-effects.css?v=3"><link rel="stylesheet" href="install.css"><link rel="stylesheet" href="mathachoo-harmony.css">
+<script src="release-check.js?v=1"></script>
+</head><body data-theme="cars">
+<nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-privacy" href="privacy.html">Privacy notice</a></span></nav>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="car-gold" viewBox="0 0 44 26"><path d="M3 10Q3 6 8 6H32L38 11Q41 12 41 15V19H3Z" fill="#f2b705"/><path d="M7 9H18V13H7Z M21 9H29V13H21Z M32 10H35L37 13H32Z" fill="#fff3c4"/><rect x="10" y="14" width="23" height="2" rx="0.5" fill="#ffdb50"/><path d="M8 5V2H33V5" fill="none" stroke="#354957" stroke-width="1.5"/><rect x="18" y="2" width="7" height="1.5" rx="0.3" fill="#e6a756"/><path d="M4 17H40" stroke="#c28200" stroke-width=".65" opacity=".6"/><circle cx="12" cy="20" r="3.8" fill="#22303c"/><circle cx="12" cy="20" r="1.55" fill="#d7e3ef"/><circle cx="33" cy="20" r="3.8" fill="#22303c"/><circle cx="33" cy="20" r="1.55" fill="#d7e3ef"/><rect x="39" y="15" width="2" height="2.2" rx=".7" fill="#fff4c1"/></symbol>
+  </defs>
+</svg><section id="install"><header class="install-hero"><div class="brand-hero"><h1 id="install-title"><span class="brand-sr-only">Mathachoo!</span><img class="brand-mark brand-mark--hero" src="mathachoo-brand.svg" alt="" aria-hidden="true" width="600" height="148" draggable="false"></h1><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div><div class="install-art" aria-hidden="true"><svg id="install-art-cars" viewBox="0 0 44 26" width="144" height="85" aria-hidden="true"><use href="#car-gold"/></svg><img id="install-art-mermaids" src="art/classic-e-mermaid.png?v=1" width="144" height="85" style="width:144px;height:85px;object-fit:contain" alt="" hidden></div></header><main class="install-card" aria-labelledby="install-heading"><h2 id="install-heading">Play without browser distractions</h2><p class="install-intro" id="install-intro">Add Mathachoo! to your home screen for a calm, full-screen app — no browser bars, just the game.</p><button type="button" class="install-primary" id="install-button" hidden><span>Install Mathachoo!</span><span class="install-medallion" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M6.5 10.5 12 16l5.5-5.5"/><path d="M5 20h14"/></svg></span></button><section class="install-manual" id="install-manual" aria-label="Installation instructions"><h3>Add it in a few taps</h3><ol class="install-steps" id="install-steps"><li class="install-step"><span class="install-step-number" aria-hidden="true">1</span><span class="install-step-copy"><strong>Open your browser menu</strong></span></li><li class="install-step"><span class="install-step-number" aria-hidden="true">2</span><span class="install-step-copy"><strong>Choose Install app or Add to Home Screen</strong><small>The wording varies by browser.</small></span></li><li class="install-step"><span class="install-step-number" aria-hidden="true">3</span><span class="install-step-copy"><strong>Open Mathachoo! from your apps or home screen</strong><small>No install option? Try your regular browser instead of an in-app one.</small></span></li></ol></section><p class="install-status" id="install-status" role="status" aria-live="polite"></p><a class="install-play" href="./"><span>Play</span><span class="install-play-medallion" aria-hidden="true"></span></a><p class="install-note">Installation is optional — you can always play in your browser.</p></main></section>
+<noscript><p style="text-align:center">The steps above work without JavaScript, and Play always does.</p></noscript><script>
+  // Same first-paint world choice as the landing gate: the parent's
+  // saved world (per environment + profile) picks Cars blue or
+  // Mermaids berry and the matching artwork, so this page arrives
+  // already wearing the family's colours. Under /aliya/ Berry Star
+  // replaces Classic E, exactly as on every other page. A brand-new
+  // visitor has no saved choice and gets Cars, like the gate.
+  try {
+    if (location.pathname.indexOf('/aliya/') !== -1) {
+      var _installArt = document.querySelectorAll('img[src*="classic-e-mermaid.png"]');
+      for (var _i = 0; _i < _installArt.length; _i++) {
+        _installArt[_i].setAttribute('src',
+          _installArt[_i].getAttribute('src').replace('classic-e-mermaid.png', 'berry-star.png'));
+      }
+    }
+    var _p = location.pathname;
+    var _profile = _p.indexOf('/ayan/') !== -1 ? 'ayan'
+      : _p.indexOf('/aliya/') !== -1 ? 'aliya' : 'default';
+    var _env = _p.indexOf('/ayan/') !== -1 ? '/ayan/'
+      : _p.indexOf('/aliya/') !== -1 ? '/aliya/'
+      : _p.indexOf('/test/') !== -1 ? '/test/' : '/';
+    var _theme = null;
+    try {
+      var _config = JSON.parse(localStorage.getItem(
+        'quest-config:' + _env + ':' + _profile) || 'null');
+      if (_config && (_config.theme === 'cars' || _config.theme === 'mermaids')) {
+        _theme = _config.theme;
+      }
+    } catch (e) {}
+    var _mermaids = _theme ? _theme === 'mermaids' : _profile === 'aliya';
+    document.body.dataset.theme = _mermaids ? 'mermaids' : 'cars';
+    var _cars = document.getElementById('install-art-cars');
+    var _mers = document.getElementById('install-art-mermaids');
+    if (_cars) _cars.toggleAttribute('hidden', _mermaids);
+    if (_mers) _mers.toggleAttribute('hidden', !_mermaids);
+  } catch (e) {}
+</script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-holiday.js" defer></script><script src="holiday-effects.js?v=2" defer></script><script src="install.js" defer></script><script src="brand-footer.js"></script></body></html>

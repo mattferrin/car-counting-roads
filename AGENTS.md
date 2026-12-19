@@ -93,11 +93,11 @@ Profile/config storage keys are namespaced per environment path, so
 a `/test/` choice can never leak into `/ayan/` or `/aliya/`. The
 gate records its forward decision as `window.__gateForward`. The
 release checker (`release-check.js`) runs on the game pages and in
-`<head>` on the gate, game list and privacy pages — a cached installed
+`<head>` on the gate, game list, privacy and install pages — a cached installed
 landing page must heal itself instead of reopening stale forever, but
-never after a parent interacts (Grown-ups, Play, privacy choice) and
+never after a parent interacts (Grown-ups, Play, privacy choice, Install) and
 never once navigation away has begun. Every user-facing page
-(gate/splash hero, game list, game pages, privacy) shows the commit
+(gate/splash hero, game list, game pages, privacy, install hero) shows the commit
 hash centred beneath the whole Mathachoo! mark, filled from the
 loaded page's embedded release SHA in every environment:
 `brand-footer.js` fills it where the checker ran before the tag was
@@ -105,6 +105,17 @@ parsed and couples the fixed bottom-left footer
 mark's scale to distance-from-bottom (full at/near the bottom and on
 fitting pages, compact while scrolling gameplay, click-through,
 safe-area aware, reduced-motion binary); it never reloads anything.
+
+`install.html` is the shareable parent-facing installation page
+(production `/install.html` is the public link; every slice carries
+its own relative copy and all links stay in-slice): native
+`beforeinstallprompt` button only when the browser offers one and
+only on an explicit tap, manual device steps otherwise, standalone
+arrival state with Play first, and a quiet link inside the landing
+Grown-ups disclosure (hidden when already standalone). It wears the
+gate's brand hero/world artwork/harmony colours, registers no
+service worker, adds no tracking or settings writes, and leaves the
+manifest name/icons/start URL/scope untouched.
 
 Promotion is updating a pointer (`PRODUCTION_SHA`, `AYAN_SHA` or `ALIYA_SHA`) to a
 verified HEAD commit; rollback is pointing it back. `/test/` follows

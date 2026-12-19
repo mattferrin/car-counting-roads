@@ -139,7 +139,8 @@ checks++;
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
   for (const page of ['index.html', 'games.html', 'privacy.html',
     'addition-quest.html', 'cancellation-quest.html',
-    'addition-play.html', 'cancellation-garage.html', 'free-play.html']) {
+    'addition-play.html', 'cancellation-garage.html', 'free-play.html',
+    'install.html']) {
     const html = read(page);
     assert(html.includes('<link rel="stylesheet" href="brand-footer.css">'),
       `${page}: brand stylesheet`);

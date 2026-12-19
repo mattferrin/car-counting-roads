@@ -113,6 +113,7 @@ const titles = {
   'addition-play.html': 'Addition Play — Mathachoo!',
   'cancellation-garage.html': 'Subtraction Play — Mathachoo!',
   'privacy.html': 'Mathachoo! Privacy',
+  'install.html': 'Install Mathachoo!',
 };
 for (const [page, title] of Object.entries(titles)) {
   const html = read(page);
