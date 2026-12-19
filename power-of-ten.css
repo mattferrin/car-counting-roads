@@ -1075,6 +1075,17 @@ body.pattern-choices .choice-label {
   white-space: nowrap; border: 0;
 }
 body.pattern-choices .choice-token { width: 52px; height: 52px; flex-basis: 52px; }
+/* Continuation button outside pattern choices (e.g. "For you"):
+ * words, operation badge, stamp as one centred row with real gaps.
+ * Without this the stamp had no size outside pattern-choices and
+ * wrapped to the button's corner. */
+body.pattern-choices #celebrate-banner .new-mystery.show,
+.celebrate-banner .new-mystery.show {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+}
+body:not(.pattern-choices) .celebrate-banner .new-mystery .choice-token {
+  width: 34px; height: 34px; flex: 0 0 34px;
+}
 .victory-bars .victory-ten-bar, .victory-bars .victory-hundred {
   display: inline-flex; align-items: center; gap: 3px;
 }
