@@ -811,8 +811,11 @@ function assertHorizontalGrammar(stage) {
       const next = d.querySelector('#new-mystery');
       assert.equal(shelf.dataset.total, '2', 'Power win earns its own token');
       // Collected row settles after the stamp's flight beat.
-      await waitFor(() => shelf.querySelector('.victory-token.stamp-power'));
-      assert(shelf.querySelector('.victory-token.stamp-power'), 'Power token carries the bolt stamp');
+      await waitFor(() => d.querySelectorAll(
+        '.reward-groups .victory-denom.denom-1').length === 2);
+      assert.equal(d.querySelectorAll(
+        '.reward-groups .victory-denom.denom-1').length, 2,
+        'both wins counted immediately as numerical ones');
       assert.equal(next.dataset.powerNext, 'false', 'never back-to-back Power');
       assert.equal(d.body.dataset.phase, 'complete');
       assert(d.querySelector('#celebrate-banner').classList.contains('show'));
@@ -859,8 +862,11 @@ function assertHorizontalGrammar(stage) {
       await guess(game, add ? followUp[0] + followUp[1] : followUp[0] - followUp[1]);
       assert.equal(nextBtn.dataset.powerNext, 'false', 'the transfer cannot offer another Power');
       assert.equal(shelf.dataset.total, '3', 'transfer earns its own token');
-      await waitFor(() => shelf.querySelector('.victory-token.stamp-transfer'));
-      assert(shelf.querySelector('.victory-token.stamp-transfer'), 'transfer token carries the hollow bolt');
+      await waitFor(() => d.querySelectorAll(
+        '.reward-groups .victory-denom.denom-1').length === 3);
+      assert.equal(d.querySelectorAll(
+        '.reward-groups .victory-denom.denom-1').length, 3,
+        'transfer win counted immediately as a numerical one');
       await waitFor(() => !nextBtn.disabled);
       d.querySelector('#new-mystery').click();
       assert(panel.hidden);
