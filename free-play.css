@@ -4,18 +4,25 @@ body[hidden] { display:none; }
 .play-eq .equation { margin:0; flex:1 1 auto; }
 body[data-operation="addition"] .equation .op-sign { color:#1c7a38; }
 body[data-operation="subtraction"] .equation .op-sign { color:#c25e00; }
-#operation-switch { position:relative; display:flex; width:86px; height:42px; flex:none; border:1px solid var(--slider-track-border); background:var(--slider-track-bg); border-radius:20px; box-shadow:var(--tap-shadow); touch-action:none; padding:3px; }
+#operation-switch { position:relative; display:flex; width:86px; height:42px; flex:none; border:1px solid var(--slider-track-border); background:var(--slider-track-bg); border-radius:var(--selector-track-radius); box-shadow:var(--tap-shadow); touch-action:none; padding:var(--selector-inset); }
 #operation-switch[hidden] { display:none; }
-#operation-switch::before { content:""; position:absolute; inset:3px auto 3px 3px; width:calc(50% - 3px); border-radius:16px; background:#d9f4df; border:1.5px solid #1c7a38; transform:translateX(calc(var(--segment-preview,var(--segment-step,0))*100%)); transition:transform .15s; }
+/* box-sizing must be explicit: the universal selector does not reach
+ * pseudo-elements, so without it the highlight's border added to its
+ * width and the minus highlight landed wider than its segment,
+ * protruding past the track's right edge. Percentages resolve
+ * against the padding box, so (100% - 2*inset)/2 is exactly one
+ * segment and translateX(100%) lands it centred on the other half. */
+#operation-switch::before { content:""; box-sizing:border-box; position:absolute; inset:var(--selector-inset) auto var(--selector-inset) var(--selector-inset); width:calc((100% - (var(--selector-inset) * 2)) / 2); border-radius:var(--selector-thumb-radius); background:#d9f4df; border:1.5px solid #1c7a38; transform:translateX(calc(var(--segment-preview,var(--segment-step,0))*100%)); transition:transform .18s cubic-bezier(.2,.8,.2,1); }
 #operation-switch[data-preview="subtraction"]::before { background:#ffecd5; border-color:#c25e00; }
 #operation-switch.is-dragging::before { transition:none; }
-#operation-switch button { position:relative; width:50%; background:transparent; border:0; color:#1c7a38; font-size:22px; font-weight:800; }
+#operation-switch button { position:relative; width:50%; display:grid; place-items:center; padding:0; background:transparent; border:0; border-radius:var(--selector-thumb-radius); color:#1c7a38; font-size:24px; font-weight:800; line-height:1; }
 #operation-switch button[data-value="subtraction"] { color:#c25e00; }
-#operation-switch button[aria-checked="true"] { font-size:28px; }
+#operation-switch .segment-label { display:block; transform:scale(var(--selector-unselected-scale)); transition:transform .18s cubic-bezier(.2,.8,.2,1); }
+#operation-switch button[aria-checked="true"] .segment-label { transform:scale(var(--selector-selected-scale)); }
 .play-picker { height:106px; display:flex; justify-content:center; align-items:center; gap:3px; }
-.play-wheel { position:relative; width:53px; height:94px; border:1.5px solid var(--slider-track-border); background:var(--slider-track-bg); border-radius:13px; box-shadow:var(--tap-shadow); overflow:hidden; touch-action:none; cursor:ns-resize; color:var(--tens); }
+.play-wheel { position:relative; width:53px; height:94px; border:1.5px solid var(--slider-track-border); background:var(--slider-track-bg); border-radius:var(--selector-wheel-track-radius); box-shadow:var(--tap-shadow); overflow:hidden; touch-action:none; cursor:ns-resize; color:var(--tens); }
 .play-wheel[data-step="1"] { color:var(--ones); }
-.wheel-window { position:absolute; inset:27px 3px auto; height:37px; border:1.5px solid currentColor; background:#dbeafe; border-radius:9px; }
+.wheel-window { position:absolute; inset:27px var(--selector-inset) auto; height:37px; border:1.5px solid currentColor; background:#dbeafe; border-radius:var(--selector-wheel-thumb-radius); }
 .play-wheel[data-step="1"] .wheel-window { background:#ffecd5; }
 .wheel-digit { position:absolute; left:50%; transform:translate(-50%,-50%); font-variant-numeric:tabular-nums; line-height:1; pointer-events:none; }
 .play-road { display:flex; justify-content:space-between; min-height:48px; align-items:center; gap:8px; }
@@ -32,7 +39,7 @@ body[data-operation="subtraction"] .equation .op-sign { color:#c25e00; }
 .quest-seam .plus-badge { width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#2fa84f,#1c7a38 70%);border:3px solid #14532d;box-shadow:0 3px 10px rgba(20,83,45,.45);display:grid;place-items:center;color:white;pointer-events:none; }
 .quest-seam .plus-badge svg { width:18px;height:18px; }
 .play-candidate-note { font-size:12px; text-align:center; color:var(--soft-ink); }
-@media (prefers-reduced-motion:reduce) { #operation-switch::before { transition:none; } }
+@media (prefers-reduced-motion:reduce) { #operation-switch::before, #operation-switch .segment-label { transition:none; } }
 /* Explore sets grid height in the board adapter but, unlike Quest, never
    sizes .garage-floor; with the Quest absolute grid the floor collapses
    to 0 and the opaque count lane paints over the objects. Keep the grid

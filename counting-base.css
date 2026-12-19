@@ -37,6 +37,21 @@
   --slider-thumb-border: #1668d6;
   --slider-ink: #1668d6;
   --slider-muted: #6b7a80;
+  /* One selector geometry for the operation toggle, the Cars/Mermaids
+   * world toggle and the quantity wheels: the same inset, concentric
+   * rounding (thumb radius = track radius - 1px border - inset) and
+   * the same selected-content enlargement, so "selected" reads the
+   * same way everywhere. The wheels are smaller, so their radii are
+   * the same system at wheel size. Selected content scales by
+   * transform only — layout, touch targets and segment geometry
+   * never move when the selection changes. */
+  --selector-inset: 3px;
+  --selector-track-radius: 20px;
+  --selector-thumb-radius: 16px;
+  --selector-wheel-track-radius: 14px;
+  --selector-wheel-thumb-radius: 10px;
+  --selector-selected-scale: 1.14;
+  --selector-unselected-scale: .94;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }

@@ -114,11 +114,11 @@ for (const token of ['--slider-track-bg:', '--slider-track-border:',
   ok(base.includes(token), 'counting-base.css defines ' + token);
 has(story, '.eqbar .theme-switch', 'background: var(--slider-track-bg)', 'storybook.css');
 has(story, '.eqbar .theme-switch', 'border: 1px solid var(--slider-track-border)', 'storybook.css');
-has(story, '.eqbar .theme-switch', 'border-radius: 999px', 'storybook.css');
-has(story, '.eqbar .theme-switch', 'padding: 3px', 'storybook.css');
+has(story, '.eqbar .theme-switch', 'border-radius: var(--selector-track-radius)', 'storybook.css');
+has(story, '.eqbar .theme-switch', 'padding: var(--selector-inset)', 'storybook.css');
 has(story, '.theme-switch .theme-highlight', 'background: var(--slider-thumb-bg)', 'storybook.css');
 has(story, '.theme-switch .theme-highlight', 'border: 2px solid var(--slider-thumb-border)', 'storybook.css');
-has(story, '.theme-switch .theme-highlight', 'border-radius: 999px', 'storybook.css');
+has(story, '.theme-switch .theme-highlight', 'border-radius: var(--selector-thumb-radius)', 'storybook.css');
 has(story, '.pill.theme-pill', 'min-height: 36px', 'storybook.css');
 has(story, '.pill.theme-pill', 'font-size: 15px; font-weight: 800', 'storybook.css');
 ok(!worlds.includes('.home-capacity button{'),

@@ -54,21 +54,22 @@ body[data-theme="mermaids"] .landmark { background: #f6fcf5;
 .eqbar .toggles { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; }
 /* Two equal halves, so the sliding highlight always lands exactly on a
  * pill — the same segmented-slider language as the capacity picker. */
-.eqbar .theme-switch { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; width: 210px; max-width: 100%; background: var(--slider-track-bg); border: 1px solid var(--slider-track-border); border-radius: 999px; padding: 3px; touch-action: none; isolation: isolate; box-shadow: var(--tap-shadow); }
+.eqbar .theme-switch { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; width: 210px; max-width: 100%; background: var(--slider-track-bg); border: 1px solid var(--slider-track-border); border-radius: var(--selector-track-radius); padding: var(--selector-inset); touch-action: none; isolation: isolate; box-shadow: var(--tap-shadow); }
 /* The highlight glides under the finger (or snaps on tap) and carries the
  * selected pill's tint and border, so the pills themselves stay flat. */
-.theme-switch .theme-highlight { position: absolute; z-index: -1; left: 3px; top: 3px; bottom: 3px; width: calc((100% - 6px) / 2); border-radius: 999px; background: var(--slider-thumb-bg); border: 2px solid var(--slider-thumb-border); box-shadow: 0 2px 7px #234b6025; transform: translateX(calc(var(--theme-preview, var(--theme-step, 0)) * 100%)); transition: transform .24s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+.theme-switch .theme-highlight { position: absolute; z-index: -1; box-sizing: border-box; left: var(--selector-inset); top: var(--selector-inset); bottom: var(--selector-inset); width: calc((100% - (var(--selector-inset) * 2)) / 2); border-radius: var(--selector-thumb-radius); background: var(--slider-thumb-bg); border: 2px solid var(--slider-thumb-border); box-shadow: 0 2px 7px #234b6025; transform: translateX(calc(var(--theme-preview, var(--theme-step, 0)) * 100%)); transition: transform .24s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
 .theme-switch.is-dragging .theme-highlight { transition: none; }
 .theme-switch[data-preview="cars"] .theme-highlight { background: #dbeafe; border-color: #1668d6; }
 .theme-switch[data-preview="mermaids"] .theme-highlight { background: #d2f2f2; border-color: #0e7d8c; }
-@media (prefers-reduced-motion: reduce) { .theme-switch .theme-highlight { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .theme-switch .theme-highlight, .pill.theme-pill svg { transition: none; } }
 .pill.theme-pill { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 36px; padding: 0 8px; font-size: 15px; font-weight: 800; background: transparent; border: 2px solid transparent; color: var(--slider-muted); box-shadow: none; }
 /* Unselected segment stays bare on the track: the raised track +
  * sliding thumb carry the affordance; a rectangle around the
  * unselected label is noise on an already-raised surface. */
 .pill.theme-pill[aria-pressed="false"] { border-color: transparent; background: transparent; }
 .pill.theme-pill:active { box-shadow: none; filter: brightness(.97); }
-.pill.theme-pill svg { filter: none; opacity: .65; }
+.pill.theme-pill svg { filter: none; opacity: .65; transform: scale(var(--selector-unselected-scale)); transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+.pill.theme-pill[aria-pressed="true"] svg { transform: scale(var(--selector-selected-scale)); }
 .pill.theme-pill[data-theme="cars"][aria-pressed="true"] { color: #1668d6; }
 .pill.theme-pill[data-theme="mermaids"][aria-pressed="true"] { color: #0e7d8c; }
 .pill.theme-pill[aria-pressed="true"] svg { filter: none; opacity: 1; }
