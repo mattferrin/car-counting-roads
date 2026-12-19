@@ -206,7 +206,7 @@ checks++;
 
 // (6) Cloudflare gating and credential scoping: disabled by default,
 // enabled-but-unconfigured fails visibly, token only inside the
-// Cloudflare job's config-check and deploy steps.
+// Cloudflare job's config-check, deploy and allowlist steps.
 assert(jobs['deploy-cloudflare'].includes("vars.CLOUDFLARE_DEPLOY_ENABLED == 'true'"),
   'Cloudflare deployment is disabled unless explicitly enabled');
 const requireConfig = step('deploy-cloudflare', 'Require Cloudflare configuration');
@@ -214,8 +214,14 @@ for (const name of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE
   assert(requireConfig.body.includes(name), `config check requires ${name}`);
 }
 assert(requireConfig.body.includes('exit 1'), 'missing Cloudflare configuration fails visibly');
-assert.equal((yaml.match(/secrets\.CLOUDFLARE_API_TOKEN/g) || []).length, 2,
-  'Cloudflare token is referenced only by the config check and the deploy step');
+assert.equal((yaml.match(/secrets\.CLOUDFLARE_API_TOKEN/g) || []).length, 3,
+  'Cloudflare token is referenced only by the config check, deploy and telemetry-allowlist steps');
+const allowlistStep = step('deploy-cloudflare',
+  'Register release with telemetry allowlist');
+assert(allowlistStep.body.includes('secrets.CLOUDFLARE_API_TOKEN'),
+  'allowlist step holds the token');
+assert(allowlistStep.body.includes('update-telemetry-allowlist.cjs'),
+  'allowlist step runs the registration script');
 for (const id of ['verify', 'prepare', 'deploy-pages']) {
   assert(!jobs[id].includes('CLOUDFLARE'), `${id} job never sees Cloudflare configuration`);
 }
