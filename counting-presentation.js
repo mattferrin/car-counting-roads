@@ -253,19 +253,24 @@
                   ? 'count-roll-up' : 'count-roll-down');
               }
               cell.appendChild(num);
+              /* Direction arrow co-located with the live number:
+               * it rides in the current cell, immediately beside
+               * the number, and follows it as the trail develops.
+               * Future columns to the right are always empty, so
+               * it never covers trail numbers or brackets. */
+              if (directions[side]) {
+                var arrow = doc.createElement('span');
+                arrow.className = 'count-arrow ' + (directions[side] > 0
+                  ? 'count-arrow-up' : 'count-arrow-down');
+                arrow.setAttribute('aria-hidden', 'true');
+                arrow.textContent = directions[side] > 0 ? '↑' : '↓';
+                cell.appendChild(arrow);
+              }
             } else {
               cell.setAttribute('aria-hidden', 'true');
               cell.textContent = String(endpoints[step][side]);
             }
             trailRow.appendChild(cell);
-          }
-          if (rowIndex === layout.rows.length - 1 && directions[side]) {
-            var arrow = doc.createElement('span');
-            arrow.className = 'count-arrow ' + (directions[side] > 0
-              ? 'count-arrow-up' : 'count-arrow-down');
-            arrow.setAttribute('aria-hidden', 'true');
-            arrow.textContent = directions[side] > 0 ? '↑' : '↓';
-            trailRow.appendChild(arrow);
           }
           rowEl.appendChild(bracketRow);
           rowEl.appendChild(trailRow);

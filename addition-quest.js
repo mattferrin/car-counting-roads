@@ -133,7 +133,7 @@
 
   var eqA, eqB, eqQ, leftNum, rightNum, leftGrid, rightGrid,
       leftSide, rightSide, captionBar, newMysteryBtn, cheerEl, celebrateBanner, pageEl,
-      choiceRowEl, movedTally, totalBadge,
+      choiceRowEl, totalBadge,
       keypadSheet, keypadDisplay, keypadEquation, keypadOk, guessCheerEl,
       superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadTitle, keypadCloseBtn, keypadFeedback,
       superChestEl, superChestMiniEl, superFlashEl, modePickerEl, modeNormalBtn, modeSuperBtn, modeChestMiniEl;
@@ -1405,19 +1405,6 @@
     }
   }
 
-  /* How much has moved over so far, in place-value words. */
-  function renderMoved() {
-    var moved = solution.small - solution.states[stepIndex][solution.sourceSide];
-    var seam = $('#moved-tally-seam');
-    if (seam) seam.innerHTML = moved > 0 ? 'Moved <b>' + moved + '</b>' : '';
-    if (moved > 0) {
-      movedTally.textContent = 'Moved over: ' + E.captionCount(moved);
-      movedTally.hidden = false;
-    } else {
-      movedTally.hidden = true;
-    }
-  }
-
   function renderTotal() {
     // The badge must never name the total: the total IS the answer,
     // and naming it would give the prediction away. The lesson — the
@@ -2681,8 +2668,7 @@
       }
       if (ring) { ring.remove(); ring = null; }
       if (annotation && !await annotation.finish(sleep, auto, false)) annotation = null;
-      renderMoved();
-      if (strategicMode && !E.isSolved(st, solution)) refreshChoices();
+        if (strategicMode && !E.isSolved(st, solution)) refreshChoices();
       else if (!strategicMode && !E.isSolved(st, solution)) buildChoices(); // guided: the single button shows the NEXT engine move
       if (E.isSolved(st, solution)) {
         solved = true;
@@ -3819,7 +3805,6 @@
     renderSide('right', st.right, false);
     layoutPools(false);
     renderTotal();
-    renderMoved();
     refreshChoices();
     setCaption([]);
     updatePredictionControl();
@@ -3929,7 +3914,6 @@
     resetCounting(solution.a, solution.b);
     renderSideRoles();
     renderTotal();
-    renderMoved();
     updatePredictionControl();
     setPhase('ready');
     refreshChoices();
@@ -3944,8 +3928,7 @@
       resetCounting(st.left, st.right);
        (solution.destSide === 'left' ? leftSide : rightSide).classList.add('done');
       renderEquation();
-      renderMoved();
-      setPhase('complete');
+        setPhase('complete');
       return true;
     }
     syncUrl();
@@ -4068,7 +4051,6 @@
     pageEl = $('.page');
     choiceRowEl = $('#choice-row');
 
-    movedTally = $('#moved-tally');
     totalBadge = $('#total-badge');
     keypadSheet = $('#keypad-sheet');
     keypadDisplay = $('#keypad-display');

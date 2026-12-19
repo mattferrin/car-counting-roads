@@ -154,7 +154,7 @@ const E=require('./addition-engine');
   assert(['regroup-mystery','super-mystery'].every(id=>!d.querySelector('#'+id).hidden && !d.querySelector('#'+id).disabled),
    'fork buttons enable with New Mystery after the presentation');
   assert.equal(d.body.dataset.phase,'complete');
-  assert.equal(d.querySelector('#moved-tally').textContent,'Moved over: 2 tens · 6 ones');
+  assert(!d.querySelector('#moved-tally') && !d.querySelector('.seam-tally'), 'no moved tally');
   t.close();
  }
  // --- Tapping a choice button IS the move: 47+26 via the buttons -----------

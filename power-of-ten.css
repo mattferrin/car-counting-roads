@@ -581,8 +581,6 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
 .power-ten-title h2 { white-space: nowrap; font-size: clamp(14px, 4.4vw, 16px); }
 .power-ten-remainder { line-height: 1.25; padding-bottom: 2px; }
 .power-ten-playing #progress-status,
-.power-ten-playing #moved-tally,
-.power-ten-playing #cancelled-tally,
 .power-ten-playing #next-chip,
 .power-ten-playing .side .caption { display: none !important; }
 body.power-ten-playing:has(.power-ten[data-beat="transfer"]) .side .bignum,

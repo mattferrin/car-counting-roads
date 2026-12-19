@@ -882,10 +882,10 @@ async function waitFlights(t, n) {
       // and the status lines live below the panels, before the caption.
       assert.equal(dd.querySelector('.quantities').previousElementSibling.id, 'choice-row',
         `${theme}: choice row immediately precedes the panels`);
-      const statusOrder = Array.from(dd.querySelectorAll('#total-badge, #moved-tally, #progress-status, #captions'))
+      const statusOrder = Array.from(dd.querySelectorAll('#total-badge, #progress-status, #captions'))
         .map(n => n.id);
-      assert.deepEqual(statusOrder, ['total-badge', 'moved-tally', 'progress-status', 'captions'],
-        `${theme}: total badge, moved tally and progress status live below the panels`);
+      assert.deepEqual(statusOrder, ['total-badge', 'progress-status', 'captions'],
+        `${theme}: total badge and progress status live below the panels`);
       assert.equal(dd.querySelector('#total-badge').textContent, 'Total stays the same',
         `${theme}: total badge states conservation without naming the total`);
       assertNavigation(dd);

@@ -166,7 +166,7 @@
 
   var eqA, eqB, eqQ, leftNum, rightNum, leftGrid, rightGrid,
       leftSide, rightSide, captionBar, nextChip, newMysteryBtn, cheerEl, celebrateBanner,
-      pageEl, choiceRowEl, cancelledTally,
+      pageEl, choiceRowEl,
       keypadSheet, keypadDisplay, keypadEquation, keypadOk, guessCheerEl,
       superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadTitle, keypadCloseBtn, keypadFeedback,
       superChestEl, superChestMiniEl, superFlashEl, modePickerEl, modeNormalBtn, modeSuperBtn, modeChestMiniEl;
@@ -1229,7 +1229,6 @@
 
   function renderNextMove() {
     if (!solution) return;
-    renderCancelled();
     if (!clipsReady && soundOn) { nextChip.textContent = 'Getting the voices ready…'; return; }
     if (solved || !movesRemain()) {
       nextChip.innerHTML = 'All cancelled! ' +
@@ -1243,19 +1242,6 @@
     }
     var amt = solution.moves[stepIndex];
     nextChip.innerHTML = 'Next: <span class="amt">' + E.describeMove(amt) + '</span> from each side — tap the button!';
-  }
-
-  /* What has been cancelled so far, in place-value words — the moves
-   * already made, added up: two tens and three ones is the 27 coming
-   * apart as the children play it. */
-  function renderCancelled() {
-    var cancelled = solution.b - solution.states[stepIndex].right;
-    if (cancelled > 0) {
-      cancelledTally.textContent = 'Cancelled: ' + E.captionCount(cancelled);
-      cancelledTally.hidden = false;
-    } else {
-      cancelledTally.hidden = true;
-    }
   }
 
   function setCaption(lines) {
@@ -2566,8 +2552,7 @@
       stepIndex++;
       var st = solution.states[stepIndex];
       commitSolvedExercise(st);
-      $('.cancel-seam b').textContent = solution.b - toSt.right;
-      if (!boundary || reduced) snapRoll(toSt.left, toSt.right, false);
+        if (!boundary || reduced) snapRoll(toSt.left, toSt.right, false);
       if (annotation) annotation.follow();
       await layoutPools(!reduced, P.settle);
       if (boundary && !reduced) snapRoll(toSt.left, toSt.right, true);
@@ -3780,7 +3765,6 @@
     corridorRows = 0;
     if (corridorEl()) corridorEl().replaceChildren();
     layoutCorridor();
-    $('.cancel-seam b').textContent = '0';
     stepIndex = 0;
     animating = false;
     solved = false;
@@ -3838,8 +3822,7 @@
       resetCounting(st.left, st.right);
       leftSide.classList.add('done', 'difference-found');
       renderEquation();
-      $('.cancel-seam b').textContent = b;
-      setPhase('complete');
+        setPhase('complete');
       return true;
     }
     syncUrl();
@@ -3967,7 +3950,6 @@
     pageEl = $('.page');
     choiceRowEl = $('#choice-row');
 
-    cancelledTally = $('#cancelled-tally');
     keypadSheet = $('#keypad-sheet');
     keypadDisplay = $('#keypad-display');
     keypadEquation = $('#keypad-equation');

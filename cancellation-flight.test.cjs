@@ -438,7 +438,7 @@ async function playOneMove(t, a, b, moveIndex, chosenAmount) {
     assert.equal(cap.getAttribute('aria-live'), 'polite', 'captions keep aria-live="polite"');
     assert(d.querySelector('.game-announcements #next-chip'), 'next-move chip stays in the sr-only wrapper');
     assert(d.querySelector('.game-announcements #progress-status'), 'progress status stays in the sr-only wrapper');
-    assert(d.querySelector('.game-announcements #cancelled-tally'), 'cancelled tally stays in the sr-only wrapper');
+    assert(!d.querySelector('#cancelled-tally') && !d.querySelector('.seam-tally'), 'no cancelled tally');
     checks++;
     t.close();
   }

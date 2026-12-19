@@ -240,8 +240,8 @@ CPres.run = async (opts) => {
       ['2 / 6', '6 / 12'], 'corresponding boundaries aligned');
     assert.ok(d.querySelector('#ll .count-current-cell #l'));
     assert.ok(d.querySelector('#rl .count-current-cell #r'));
-    assert.ok(d.querySelector('#ll .count-arrow-up'));
-    assert.ok(d.querySelector('#rl .count-arrow-down'));
+    assert.ok(d.querySelector('#ll .count-current-cell .count-arrow-up'), 'up arrow rides beside the live number');
+    assert.ok(d.querySelector('#rl .count-current-cell .count-arrow-down'), 'down arrow rides beside the live number');
     assert.deepEqual(view.snapshot().endpoints.at(-1), { left: 23, right: 7 });
 
     const plan2 = CP.plan({ operation: 'addition', left: 23, right: 7, amount: 7, destSide: 'left' });
