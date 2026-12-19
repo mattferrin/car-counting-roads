@@ -118,7 +118,7 @@ async function drive(t, maxMs, want) {
 }
 function eq(t) { return t.d.querySelector('#eq-q'); }
 function sheet(t) { return t.d.querySelector('#keypad-sheet'); }
-function display(t) { return t.d.querySelector('#keypad-display'); }
+function display(t) { return t.d.querySelector('#keypad-equation .q'); }
 function key(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
 function type(t, str) { for (const ch of str) key(t, ch).click(); }
 function guess(t, str) {
@@ -200,9 +200,10 @@ async function startSuper(t, game) {
     assert(!d.querySelector('#left-cap'), 'no tens/ones breakdown caption');
     assert.equal(vis(t, '.landmark-strip, .choice-row'), 'hidden', 'landmark strips / choice row are hidden');
     assert.equal(sheet(t).hidden, false, 'keypad opens by itself');
-    assert.equal(d.querySelector('#keypad-title').textContent.trim(), 'Guess it in your head!', 'keypad says to guess in your head');
-    assert(d.querySelector('#keypad-title use[href="#lt-celebrations-glowing-star"]'), 'glowing-star asset rides the title');
-    assert(d.querySelector('#keypad-close').textContent.includes('Peek'), 'keypad close is Peek while hidden');
+    assert(!d.querySelector('#keypad-title'), 'no instructional heading on the keypad');
+    assert(d.querySelector('#keypad-close').getAttribute('aria-label').startsWith('Peek at the'),
+      'return button peeks in super mode');
+    assert(d.querySelector('#keypad-close').getAttribute('aria-label').includes('Peek'), 'keypad close is Peek while hidden');
     assert.equal(d.querySelector('#super-peek').hidden, false, 'peek banner shows');
     assert(d.querySelector('#super-peek-line').textContent.includes('cars'), 'peek banner names the cars');
     // The locked chest is the promise while the child thinks.
@@ -300,7 +301,7 @@ async function startSuper(t, game) {
   {
     const t = boot('addition', 'mermaids', 47, 26), d = t.d;
     const { p, answer } = await startSuper(t, 'addition');
-    assert(d.querySelector('#keypad-close').textContent.includes('Peek'), 'keypad close is Peek');
+    assert(d.querySelector('#keypad-close').getAttribute('aria-label').includes('Peek'), 'keypad close is Peek');
     d.querySelector('#keypad-close').click();
     await tick();
     assert(!d.body.classList.contains('super-hidden'), 'peeking reveals the objects');

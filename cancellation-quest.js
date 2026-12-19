@@ -167,8 +167,8 @@
   var eqA, eqB, eqQ, leftNum, rightNum, leftGrid, rightGrid,
       leftSide, rightSide, captionBar, nextChip, newMysteryBtn, cheerEl, celebrateBanner,
       pageEl, choiceRowEl,
-      keypadSheet, keypadDisplay, keypadEquation, keypadOk, guessCheerEl,
-      superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadTitle, keypadCloseBtn, keypadFeedback,
+      keypadSheet, keypadEquation, keypadOk, guessCheerEl,
+      superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadCloseBtn, keypadFeedback,
       superChestEl, superChestMiniEl, superFlashEl, modePickerEl, modeNormalBtn, modeSuperBtn, modeChestMiniEl;
 
   /* ---------- voices: pre-recorded clips, two distinct voices ---------- */
@@ -2803,34 +2803,27 @@
   }
 
 
-  /* Place-value slots under the keypad digits (P1 scaffolding): each
-   * typed digit gets its place name — ones, tens, hundreds — assigned
-   * from the right, so a "40" shows 4 = tens, 0 = ones, and the zero
-   * ones has a visible labelled slot. The labels live in their own
-   * row (built here, so no HTML change), never inside the display:
-   * the display's text stays exactly the typed digits, so nothing
-   * about the answer is revealed and the "?" empty state just reads
-   * "ones" under its one empty slot. */
-  var keypadPlacesEl = null;
-  function renderKeypadPlaces() {
-    if (!keypadDisplay || !keypadDisplay.parentNode) return;
-    if (!keypadPlacesEl) {
-      keypadPlacesEl = el('p', 'keypad-places');
-      keypadPlacesEl.setAttribute('aria-hidden', 'true');
-      keypadDisplay.parentNode.insertBefore(keypadPlacesEl, keypadDisplay.nextSibling);
-    }
-    var places = ['ones', 'tens', 'hundreds'];
-    var n = keypadValue === '' ? 1 : keypadValue.length;
-    var html = '';
-    for (var i = 0; i < n; i++) html += '<span class="keypad-place"><i>' + places[n - 1 - i] + '</i></span>';
-    keypadPlacesEl.innerHTML = html;
-  }
-
   function renderKeypad() {
-    if (!keypadDisplay) return;
-    keypadDisplay.textContent = keypadValue === '' ? '?' : keypadValue;
+    if (!keypadEquation) return;
+    /* The keypad equation is the main equation, same styling and
+     * place-value colours; entered digits replace the question
+     * mark inside it. */
+    var main = document.querySelector('.eqbar .equation');
+    if (main) {
+      keypadEquation.innerHTML = main.innerHTML;
+      keypadEquation.querySelectorAll('[id]').forEach(function (n) {
+        n.removeAttribute('id');
+      });
+      var q = keypadEquation.querySelector('.q');
+      if (q) {
+        q.textContent = keypadValue === '' ? '?' : keypadValue;
+        q.removeAttribute('aria-label');
+        q.removeAttribute('aria-disabled');
+        q.removeAttribute('role');
+        q.removeAttribute('tabindex');
+      }
+    }
     if (keypadOk) keypadOk.disabled = keypadValue === '';
-    renderKeypadPlaces();
   }
 
   function openKeypad() {
@@ -2845,7 +2838,6 @@
     }
     keypadValue = '';
     if (keypadFeedback) keypadFeedback.textContent = '';
-    if (keypadEquation) keypadEquation.textContent = solution.a + ' − ' + solution.b + ' = ?';
     renderKeypad();
     keypadOpen = true;
     if (keypadSheet) keypadSheet.hidden = false;
@@ -2893,7 +2885,7 @@
    * then does the equation show it. */
   async function flyGuessIntoEquation(value) {
     await ensureFocalVisible([eqQ]);
-    var from = keypadDisplay ? keypadDisplay.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+    var from = keypadEquation ? keypadEquation.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
     var to = eqQ.getBoundingClientRect();
     var flyer = el('div', 'guess-flyer');
     flyer.innerHTML = digitSpans(value);
@@ -3297,12 +3289,13 @@
       iconHtml('controls/hide-eyes', 'lt-inline') + 'The ' + T.things + ' are hiding!';
     if (superPeekBtn) superPeekBtn.innerHTML =
       iconHtml('controls/eyes', 'lt-inline') + 'Peek at the ' + T.things;
-    if (keypadTitle) keypadTitle.innerHTML = superHidden
-      ? 'Guess it in your head! ' + iconHtml('celebrations/glowing-star', 'lt-after')
-      : 'What do you think the answer is?';
-    if (keypadCloseBtn) keypadCloseBtn.innerHTML = superHidden
-      ? iconHtml('controls/eyes', 'lt-inline') + 'Peek at the ' + T.things
-      : 'Not yet — keep moving';
+    if (keypadCloseBtn) {
+      keypadCloseBtn.innerHTML = '<span class="keypad-back-arrow" aria-hidden="true">\u2190</span>' +
+        '<svg class="keypad-return-art" viewBox="0 0 44 26" aria-hidden="true" focusable="false"><use href="#' +
+        (theme === 'mermaids' ? 'mermaid-teal' : 'car-gold') + '"></use></svg>';
+      keypadCloseBtn.setAttribute('aria-label', superHidden
+        ? 'Peek at the ' + T.things : 'Back to the ' + T.things);
+    }
     document.body.classList.toggle('super-hidden', superHidden);
     updateChoiceState();
     updatePredictionControl();
@@ -3919,10 +3912,8 @@
     choiceRowEl = $('#choice-row');
 
     keypadSheet = $('#keypad-sheet');
-    keypadDisplay = $('#keypad-display');
     keypadEquation = $('#keypad-equation');
     keypadOk = $('#keypad-ok');
-    keypadTitle = $('#keypad-title');
     keypadFeedback = $('#keypad-feedback');
     guessCheerEl = $('#guess-cheer');
     superChestEl = $('#super-chest');

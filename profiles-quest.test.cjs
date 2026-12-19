@@ -79,7 +79,7 @@ async function drive(t, maxMs, want) {
 }
 function eq(t) { return t.d.querySelector('#eq-q'); }
 function sheet(t) { return t.d.querySelector('#keypad-sheet'); }
-function display(t) { return t.d.querySelector('#keypad-display'); }
+function display(t) { return t.d.querySelector('#keypad-equation .q'); }
 function key(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
 function type(t, str) { for (const ch of str) key(t, ch).click(); }
 function captions(t) { return t.d.querySelector('#captions').textContent; }
@@ -138,12 +138,12 @@ async function playChoice(t, k) {
     await drive(t);
     check(sheet(t).hidden === false, 'ayan: keypad opens from the "?"');
     check(display(t).textContent === '?', 'keypad display starts empty');
-    const places = () => Array.from(d.querySelectorAll('.keypad-places .keypad-place i')).map(n => n.textContent);
-    check(JSON.stringify(places()) === JSON.stringify(['ones']), 'empty keypad shows one "ones" slot, revealing nothing');
+    check(!d.querySelector('.keypad-places') && !d.querySelector('#keypad-title'),
+      'no denomination labels or heading on the keypad');
     type(t, '4'); type(t, '0');
     check(display(t).textContent === '40', 'digits build the number');
-    check(JSON.stringify(places()) === JSON.stringify(['tens', 'ones']),
-      'typed 40 labels 4 = tens, 0 = ones: ' + JSON.stringify(places()));
+    check(d.querySelector('#keypad-equation').textContent.replace(/\s/g, '') === '26+14=40',
+      'entered digits replace the question mark in the equation');
     key(t, 'ok').click();
     await drive(t, 30000, 'complete');
     check(!captions(t).includes('40 is 4 tens'), 'no written breakdown at completion: ' + captions(t));
@@ -199,8 +199,7 @@ async function playChoice(t, k) {
     await drive(t);
     type(t, '4'); type(t, '0');
     check(display(t).textContent === '40', 'subtraction keypad builds 40');
-    const places = Array.from(d.querySelectorAll('.keypad-places .keypad-place i')).map(n => n.textContent);
-    check(JSON.stringify(places) === JSON.stringify(['tens', 'ones']), 'subtraction keypad labels tens/ones');
+    check(!d.querySelector('.keypad-places'), 'subtraction keypad has no denomination labels');
     key(t, 'ok').click();
     await drive(t, 30000, 'complete');
     check(!captions(t).includes('40 is 4 tens'), 'subtraction: no written breakdown at completion: ' + captions(t));

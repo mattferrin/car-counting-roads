@@ -115,7 +115,7 @@ async function drive(t, maxMs, want) {
 }
 function eq(t) { return t.d.querySelector('#eq-q'); }
 function sheet(t) { return t.d.querySelector('#keypad-sheet'); }
-function display(t) { return t.d.querySelector('#keypad-display'); }
+function display(t) { return t.d.querySelector('#keypad-equation .q'); }
 function key(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
 function type(t, str) { for (const ch of str) key(t, ch).click(); }
 function guess(t, str) { eq(t).click(); type(t, str); key(t, 'ok').click(); }
@@ -139,7 +139,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     assert.equal(sheet(t).hidden, false, 'keypad opens from the "?"');
     assert.equal(display(t).textContent, '?', 'display starts empty');
     assert.equal(key(t, 'ok').disabled, true, 'empty guess cannot be confirmed');
-    assert.equal(d.querySelector('#keypad-equation').textContent, '47 + 26 = ?', 'keypad shows the problem, not the answer');
+    assert.equal(d.querySelector('#keypad-equation').textContent.replace(/\s/g, ''), '47+26=?', 'keypad shows the problem, not the answer');
     type(t, '7'); type(t, '3');
     assert.equal(display(t).textContent, '73', 'digits build the number');
     key(t, 'back').click();

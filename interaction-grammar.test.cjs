@@ -179,7 +179,7 @@ for (const [file, css] of quests) {
   const b = bodies(css, '.keypad-close')[0] || '';
   ok(b.includes('background: #f2f7fc;') && b.includes('border: 2px solid #d7e3ef;') &&
      b.includes('border-radius: 999px;') && b.includes('box-shadow: var(--tap-shadow);') &&
-     b.includes('padding: 6px 10px;'),
+     b.includes('padding: 6px 18px;') && b.includes('margin: 18px auto 0;'),
      file + ': keypad-close pill with edge, padding trimmed for the border');
   has(css, '.keypad-close:active', 'var(--tap-edge-pressed)', file);
 }
@@ -203,7 +203,7 @@ for (const [file, css] of quests) {
   isFlat(css, '.celebrate-banner', file);
   isFlat(css, '.keypad-card', file);
   isFlat(css, '.super-peek', file);
-  has(css, '.keypad-display', 'box-shadow: inset 0 2px 5px rgba(35, 63, 84, .14);', file);
+  has(css, '.keypad-close', 'margin: 18px auto 0;', file);
 }
 isFlat(power, '.victory-shelf', 'power-of-ten.css');
 ok(bodies(power, '.shelf-banked').some(b => b.includes('box-shadow: none;')),
