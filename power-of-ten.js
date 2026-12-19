@@ -1551,11 +1551,12 @@
       banked.setAttribute('aria-label', 'Collected victories');
       banked.appendChild(renderCollectedRow(displayValue, displayStamps));
       shelf.appendChild(banked);
-      /* Co-located with the pattern it asks about: below the
-       * accumulated rewards, directly above the building pattern. */
-      shelf.appendChild(patternPrompt);
       var building = doc.createElement('div');
       building.className = 'shelf-building';
+      /* Co-located with the pattern it asks about: inside the
+       * building region, below the divider that separates earned
+       * stamps from the pattern, directly above the pattern. */
+      building.appendChild(patternPrompt);
       shelf.appendChild(building);
       shelf._building = building;
       shelf.dataset.total = parts.total;

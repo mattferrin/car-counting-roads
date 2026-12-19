@@ -1171,6 +1171,7 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
   border-top: 2px dashed rgba(185, 126, 6, .45);
 }
 .shelf-building:empty { display: none; }
+.shelf-building:not(:has(.pattern-active)):has(> .pattern-prompt[hidden]) { display: none; }
 .pattern-strip .shelf-banked { display: none; }
 .pattern-strip .shelf-building {
   margin-top: 0; padding-top: 0; border-top: 0;
@@ -1494,7 +1495,7 @@ body[data-theme="mermaids"] .operation-cue-dot {
 }
 
 .pattern-prompt:not([hidden]) {
-  margin: 8px 0 4px;
+  margin: 2px 0 6px;
   font-size: 17px;
   line-height: 1.2;
   font-weight: 800;
