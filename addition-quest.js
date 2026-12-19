@@ -3492,7 +3492,7 @@
       celebrateBanner.classList.add('show');
     }
     cheerEl.hidden = false;
-    cheerEl.textContent = 'Build a pattern! Pick a mystery to earn its stamp.';
+    cheerEl.textContent = 'What comes next?';
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
