@@ -45,20 +45,28 @@
  * blocks the game, and never throws. A fetch failure never triggers a
  * reload. The check re-runs when a page returns from the back-forward
  * cache (`pageshow` with `persisted`) or a hidden tab becomes visible.
- * It never reloads after the player has interacted (pointerdown/keydown):
- * yanking a page mid-problem would lose progress, so an in-play page
- * simply self-corrects on its next load. One check runs at a time.
+ * The interaction guard is re-evaluated when the fetch resolves, not
+ * only when it starts: navigation pages (landing, game list, privacy)
+ * never reload after a pointerdown/keydown in any environment, so a
+ * parent opening Grown-ups, changing a setting, tapping Play, or
+ * toggling a privacy choice is never yanked mid-action; gameplay pages
+ * keep the same guard outside /test/, while /test/ gameplay may still
+ * heal on return to a stale tab. A suppressed reload does not consume
+ * the reloaded-for guard, so the next fresh load can still heal. A
+ * pagehide (splash auto-forward or any navigation away) also suppresses
+ * a late reload. One check runs at a time.
  *
  * The version tag: each page carries an empty `.version-tag` span
  * beneath its brand mark. This script fills it with the short release
  * SHA (first 7 chars of the page's embedded release-sha meta — the
  * actual loaded release, not the latest available commit) and unhides
- * it in every environment. brand-footer.js does the same on the pages
- * that load no checker (landing, game list, privacy) and owns the
- * adaptive footer scaling; neither script's tag work affects the
- * reload decision above. The `?v=N` pins on CSS/JS are content hashes
- * at deploy time, so they no longer name a version — the tag shows
- * the release SHA instead.
+ * it in every environment when the tag already exists; on navigation
+ * pages the checker runs in <head> before the tag is parsed, and
+ * brand-footer.js fills it later while owning the adaptive footer
+ * scaling. Neither script's tag work affects the reload decision
+ * above. The `?v=N` pins on CSS/JS are content hashes at deploy time,
+ * so they no longer name a version — the tag shows the release SHA
+ * instead.
  */
 (function (root) {
   'use strict';
@@ -82,6 +90,16 @@
 
   function isTestPath(pathname) {
     return (pathname || '').indexOf('/test/') !== -1;
+  }
+
+  // Navigation pages carry parent settings / choices / the entry tap,
+  // so they get the strictest interaction guard in every environment.
+  // The landing page is usually served at a directory root ('' or a
+  // trailing slash) as well as by its index.html name.
+  function isNavigationPath(pathname) {
+    var base = (pathname || '').split('/').pop() || '';
+    return base === '' || base === 'index.html' || base === 'games.html'
+      || base === 'privacy.html';
   }
 
   // Which slice is serving this pathname. The slices share one origin,
@@ -172,6 +190,7 @@
     var reloadFn = deps.reloadFn;
     var nowFn = deps.nowFn || Date.now;
     var environment = deps.environment || environmentFromPath(deps.pathname || '');
+    var canReload = typeof deps.canReload === 'function' ? deps.canReload : null;
     var keys = storageKeys(environment);
     var pageSha = deps.pageSha !== undefined
       ? normalizeSha(deps.pageSha)
@@ -210,6 +229,13 @@
             setStored(keys.stored, fetched);
             return false;
           }
+          // Interaction/pagehide may have happened while the fetch was
+          // in flight. Suppressing here must not record reloaded-for:
+          // this page stays usable, and its next fresh load can heal.
+          if (canReload && !canReload()) {
+            setStored(keys.stored, fetched);
+            return false;
+          }
           setStored(keys.stored, fetched);
           setStored(keys.reloadedFor, fetched);
           reloadFn();
@@ -225,6 +251,7 @@
       check: check,
       shouldReload: shouldReload,
       isTestPath: isTestPath,
+      isNavigationPath: isNavigationPath,
       environmentFromPath: environmentFromPath,
       getPageSha: getPageSha,
       shortSha: shortSha,
@@ -244,6 +271,18 @@
     var pageSha = getPageSha(doc);
     var storage;
     try { storage = win.sessionStorage; } catch (e) { storage = undefined; }
+    var interacted = false;
+    var leaving = false;
+    var navigation = isNavigationPath(pathname);
+    function markInteracted() { interacted = true; }
+    /* Returning to a stale tab heals it: /test/ gameplay may check
+     * even after interaction, while navigation pages (parent settings,
+     * Play, privacy choices) and non-test gameplay keep the
+     * never-reload-after-interaction guard. The same predicate is
+     * consulted again when an in-flight fetch resolves. */
+    function reloadAllowed() {
+      return !leaving && (!interacted || (!navigation && isTestPath(pathname)));
+    }
     var checker = createChecker({
       fetchFn: typeof win.fetch === 'function' ? win.fetch.bind(win) : undefined,
       storage: storage,
@@ -251,14 +290,10 @@
       nowFn: Date.now,
       pageSha: pageSha,
       environment: environmentFromPath(pathname),
+      canReload: reloadAllowed,
     });
-    var interacted = false;
-    function markInteracted() { interacted = true; }
-    /* Returning to a stale tab heals it: on /test/ the check runs
-     * even after interaction (a reload there costs nothing), while
-     * the kid environments keep the never-reload-mid-play guard. */
     function maybeCheck() {
-      if (!interacted || isTestPath(pathname)) checker.check();
+      if (reloadAllowed()) checker.check();
     }
     checker.showVersionTags(doc, pathname, pageSha);
     if (doc.addEventListener) {
@@ -269,7 +304,12 @@
       });
     }
     if (win.addEventListener) {
-      win.addEventListener('pageshow', function (e) { if (e && e.persisted) maybeCheck(); });
+      win.addEventListener('pageshow', function (e) {
+        // BFCache restore: the pagehide that froze this page must not
+        // poison the heal check for the restored page.
+        if (e && e.persisted) { leaving = false; maybeCheck(); }
+      });
+      win.addEventListener('pagehide', function () { leaving = true; });
     }
     maybeCheck();
     return true;
@@ -279,6 +319,7 @@
     createChecker: createChecker,
     shouldReload: shouldReload,
     isTestPath: isTestPath,
+    isNavigationPath: isNavigationPath,
     environmentFromPath: environmentFromPath,
     storageKeys: storageKeys,
     getPageSha: getPageSha,

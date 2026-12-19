@@ -23,8 +23,9 @@
  * loaded release, never the latest available commit — in every
  * environment. On landing/splash it sits beneath the hero mark; no
  * footer is duplicated there. This script never reloads anything:
- * release-check.js owns stale-page healing on the gameplay pages,
- * unchanged. With no valid meta (the committed repo pages) the tag
+ * release-check.js owns stale-page healing (in <head> on navigation
+ * pages, so this script is what fills their hash once parsed). With
+ * no valid meta (the committed repo pages) the tag
  * stays hidden and its reserved line box keeps layout still. */
 (function (root) {
   'use strict';

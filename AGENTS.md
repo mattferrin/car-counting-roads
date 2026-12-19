@@ -38,8 +38,11 @@ all three pointers) is checked twice — early and immediately before
 upload — so a stale run can never publish. `release-check.js`
 compares the running page's own embedded release SHA against fresh
 `release.json` for its own environment (storage keys are
-per-environment, including `/ayan/`); it never reloads after interaction and never
-reloads when the fetch fails.
+per-environment, including `/ayan/`); it never reloads when the fetch
+fails, and its interaction guard is re-evaluated when the fetch
+resolves (navigation pages never reload after interaction in any
+environment; non-test gameplay likewise; /test/ gameplay may heal on
+return to a stale tab).
 
 Quest profiles and parent configuration (`profiles.js`): each visit
 resolves a profile from the serving path alone — `/ayan/` plays
@@ -89,13 +92,16 @@ the Treasure Chest picker and guess invite never flash when off.
 Profile/config storage keys are namespaced per environment path, so
 a `/test/` choice can never leak into `/ayan/` or `/aliya/`. The
 gate records its forward decision as `window.__gateForward`. The
-release checker (`release-check.js`) runs only on the four game
-pages — the gate and the game list carry no game state to heal, so
-they do not load it. Every user-facing page (gate/splash hero, game
-list, four game pages, privacy) shows the commit hash centred beneath
-the whole Mathachoo! mark, filled from the loaded page's embedded
-release SHA in every environment: `brand-footer.js` fills it on the
-pages without the checker and couples the fixed bottom-left footer
+release checker (`release-check.js`) runs on the game pages and in
+`<head>` on the gate, game list and privacy pages — a cached installed
+landing page must heal itself instead of reopening stale forever, but
+never after a parent interacts (Grown-ups, Play, privacy choice) and
+never once navigation away has begun. Every user-facing page
+(gate/splash hero, game list, game pages, privacy) shows the commit
+hash centred beneath the whole Mathachoo! mark, filled from the
+loaded page's embedded release SHA in every environment:
+`brand-footer.js` fills it where the checker ran before the tag was
+parsed and couples the fixed bottom-left footer
 mark's scale to distance-from-bottom (full at/near the bottom and on
 fitting pages, compact while scrolling gameplay, click-through,
 safe-area aware, reduced-motion binary); it never reloads anything.

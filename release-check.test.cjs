@@ -7,12 +7,13 @@
  * vs fresh release.json, legacy fallback when the page has no meta tag),
  * environment-scoped storage keys, first-visit stale HTML, environment
  * switching, stale HTML / mixed-version assets, no reload after
- * interaction, fetch failures never reloading, the no-loop guard, the
- * identity-matches-fetched silence, one-check-at-a-time, the /test/-only
- * version tag showing the short release SHA, and that every page loads
- * the checker before its game script with an empty version tag the
- * checker fills at runtime (the release-sha meta tag itself is stamped
- * in by the deploy assembler, not committed in the repo HTML).
+ * interaction (including a tap while the fetch is in flight on the
+ * landing/game-list/privacy pages), fetch failures never reloading,
+ * the no-loop guard, the identity-matches-fetched silence,
+ * one-check-at-a-time, the version tag showing the short release SHA,
+ * and that game pages load the checker before their game script while
+ * navigation pages load it in <head> (the release-sha meta tag itself
+ * is stamped in by the deploy assembler, not committed in repo HTML).
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -119,6 +120,14 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
   assert.equal(ReleaseCheck.isTestPath('/car-counting-roads/cancellation-quest.html'), false);
   assert.equal(ReleaseCheck.isTestPath('/car-counting-roads/aliya/cancellation-quest.html'), false);
   assert.equal(ReleaseCheck.isTestPath(''), false);
+  for (const p of ['/', '/test/', '/ayan/', '/car-counting-roads/aliya/',
+    '/test/index.html', '/games.html', '/aliya/privacy.html']) {
+    assert.equal(ReleaseCheck.isNavigationPath(p), true, `navigation path: ${p}`);
+  }
+  for (const p of ['/test/cancellation-quest.html', '/addition-quest.html',
+    '/free-play.html', '/addition-play.html']) {
+    assert.equal(ReleaseCheck.isNavigationPath(p), false, `gameplay path: ${p}`);
+  }
   checks++;
 
   // (3) getPageSha / shortSha: the meta tag is the page's identity.
@@ -412,6 +421,156 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     checks++;
   }
 
+  // (7b) Navigation interaction races: the guard is re-evaluated when
+  // the fetch resolves. A parent who opens Grown-ups / taps Play /
+  // toggles a privacy choice while release.json is in flight is never
+  // yanked, in any environment — and the suppressed reload does not
+  // consume the reloaded-for guard, so the next fresh load heals.
+  for (const pathname of ['/test/', '/test/index.html', '/games.html',
+    '/aliya/privacy.html']) {
+    const listeners = {};
+    let resolveFetch;
+    const storage = fakeStorage();
+    let reloaded = 0;
+    const doc = {
+      querySelectorAll: () => [],
+      querySelector: () => ({ getAttribute: () => OLD_SHA }),
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+      visibilityState: 'visible',
+    };
+    const win = {
+      document: doc,
+      location: { pathname, reload: () => { reloaded++; } },
+      fetch: () => new Promise((resolve) => {
+        resolveFetch = () => resolve({ ok: true, json: () => Promise.resolve({ sha: NEW_SHA }) });
+      }),
+      sessionStorage: storage,
+      addEventListener: (type, fn) => { listeners['win:' + type] = fn; },
+    };
+    assert.equal(ReleaseCheck.install(win), true, `${pathname}: installs`);
+    await Promise.resolve(); await Promise.resolve(); // fetch in flight
+    listeners.pointerdown(); // Grown-ups / Play / privacy choice tap
+    resolveFetch();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(reloaded, 0, `${pathname}: tap during fetch suppresses reload`);
+    const env = ReleaseCheck.environmentFromPath(pathname);
+    assert.equal(storage.getItem(`cq-reloaded-for-sha:${env}`), null,
+      `${pathname}: suppressed reload leaves reloaded-for unset`);
+    listeners.visibilitychange();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(reloaded, 0, `${pathname}: no later heal after interaction on this load`);
+    // Next fresh load of the same stale page (no interaction) heals once.
+    const doc2 = {
+      querySelectorAll: () => [],
+      querySelector: () => ({ getAttribute: () => OLD_SHA }),
+      addEventListener: () => {},
+      visibilityState: 'visible',
+    };
+    const win2 = {
+      document: doc2,
+      location: { pathname, reload: () => { reloaded++; } },
+      fetch: okFetch(NEW_SHA),
+      sessionStorage: storage,
+      addEventListener: () => {},
+    };
+    assert.equal(ReleaseCheck.install(win2), true, `${pathname}: fresh load installs`);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(reloaded, 1, `${pathname}: next fresh load heals exactly once`);
+    checks++;
+  }
+  {
+    // Splash auto-forward / navigation away: pagehide during the fetch
+    // suppresses a late reload that could fight the forward.
+    const listeners = {};
+    let resolveFetch;
+    let reloaded = 0;
+    const doc = {
+      querySelectorAll: () => [],
+      querySelector: () => ({ getAttribute: () => OLD_SHA }),
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+      visibilityState: 'visible',
+    };
+    const win = {
+      document: doc,
+      location: { pathname: '/ayan/', reload: () => { reloaded++; } },
+      fetch: () => new Promise((resolve) => {
+        resolveFetch = () => resolve({ ok: true, json: () => Promise.resolve({ sha: NEW_SHA }) });
+      }),
+      sessionStorage: fakeStorage(),
+      addEventListener: (type, fn) => { listeners['win:' + type] = fn; },
+    };
+    ReleaseCheck.install(win);
+    await Promise.resolve(); await Promise.resolve();
+    listeners['win:pagehide']();
+    resolveFetch();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(reloaded, 0, 'pagehide during fetch suppresses late reload');
+    // Restored from the back-forward cache, the same page may heal.
+    listeners['win:pageshow']({ persisted: true });
+    await Promise.resolve(); await Promise.resolve();
+    resolveFetch();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(reloaded, 1, 'BFCache restore after pagehide heals once');
+    checks++;
+  }
+  {
+    // Gameplay guards: production tap during the in-flight fetch
+    // suppresses the reload; /test/ gameplay still heals when a stale
+    // tab becomes visible again after interaction.
+    const listeners = {};
+    let resolveFetch;
+    let reloaded = 0;
+    const doc = {
+      querySelectorAll: () => [],
+      querySelector: () => ({ getAttribute: () => OLD_SHA }),
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+      visibilityState: 'visible',
+    };
+    const win = {
+      document: doc,
+      location: { pathname: '/cancellation-quest.html', reload: () => { reloaded++; } },
+      fetch: () => new Promise((resolve) => {
+        resolveFetch = () => resolve({ ok: true, json: () => Promise.resolve({ sha: NEW_SHA }) });
+      }),
+      sessionStorage: fakeStorage(),
+      addEventListener: (type, fn) => { listeners['win:' + type] = fn; },
+    };
+    ReleaseCheck.install(win);
+    await Promise.resolve(); await Promise.resolve();
+    listeners.pointerdown();
+    resolveFetch();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(reloaded, 0, 'production gameplay: tap during fetch suppresses reload');
+    checks++;
+  }
+  {
+    const listeners = {};
+    let fetchedSha = OLD_SHA; // first check: page is current
+    let reloaded = 0;
+    const doc = {
+      querySelectorAll: () => [],
+      querySelector: () => ({ getAttribute: () => OLD_SHA }),
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+      visibilityState: 'visible',
+    };
+    const win = {
+      document: doc,
+      location: { pathname: '/test/cancellation-quest.html', reload: () => { reloaded++; } },
+      fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({ sha: fetchedSha }) }),
+      sessionStorage: fakeStorage(),
+      addEventListener: (type, fn) => { listeners['win:' + type] = fn; },
+    };
+    ReleaseCheck.install(win);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(reloaded, 0, '/test/ gameplay: current page does not reload');
+    listeners.pointerdown();
+    fetchedSha = NEW_SHA; // a deploy lands while the tab sits stale
+    listeners.visibilitychange();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(reloaded, 1, '/test/ gameplay: return to stale tab still heals after interaction');
+    checks++;
+  }
+
   // (8) Page wiring: every canonical page loads the checker before its
   // game script, carries exactly one version tag, and the tag is empty in
   // the repo — release-check.js fills it at runtime from the deployed
@@ -433,17 +592,26 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     assert(!html.includes('storybook.css?v=31'), `${page}: no stale storybook v31 pin`);
     checks++;
   }
-  // The gate and the game list carry no game state to heal, so they
-  // do not load the checker at all — the contract covers the four game
-  // pages above, and a stale chooser still links at the self-healing
-  // game pages by relative name. They still carry the commit hash,
-  // filled by brand-footer.js (which never reloads).
-  for (const page of ['index.html', 'games.html']) {
+  // Navigation pages load the checker in <head> — before the body,
+  // the splash timer, parent settings, or any tap target exists — so
+  // a cached installed landing/game-list/privacy page heals itself
+  // instead of reopening stale forever. The commit hash is still
+  // filled by brand-footer.js once the tag is parsed.
+  for (const [page, tags] of [['index.html', 2], ['games.html', 1], ['privacy.html', 1]]) {
     const html = fs.readFileSync(path.join(root, page), 'utf8');
-    assert(!html.includes('release-check.js'), `${page}: no release checker on a navigation page`);
-    assert(html.includes('version-tag'), `${page}: commit hash present via brand-footer.js`);
+    const checkerAt = html.indexOf('<script src="release-check.js?v=1"></script>');
+    assert(checkerAt !== -1, `${page}: loads release-check.js?v=1`);
+    assert.equal(html.indexOf('release-check.js', checkerAt + 40), -1,
+      `${page}: checker loaded exactly once`);
+    assert(checkerAt < html.indexOf('</head>'), `${page}: checker in head, before body`);
+    assert(checkerAt < html.indexOf('<script src="brand-footer.js"></script>'),
+      `${page}: checker before brand script`);
+    const tagMatches = [...html.matchAll(/<span class="version-tag" hidden>(.*?)<\/span>/g)];
+    assert.equal(tagMatches.length, tags, `${page}: ${tags} hidden version tag(s)`);
+    assert(tagMatches.every((m) => m[1] === ''), `${page}: version tag empty in repo`);
+    assert(!html.includes('release-sha'), `${page}: no release-sha meta in repo HTML`);
     assert(html.includes('<script src="brand-footer.js"></script>'),
-      `${page}: brand script fills the hash without reload behaviour`);
+      `${page}: brand script fills the hash and owns the footer`);
     checks++;
   }
   const brandCss = fs.readFileSync(path.join(root, 'brand-footer.css'), 'utf8');
@@ -500,5 +668,5 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     checks++;
   }
 
-  console.log(`Release check passed: ${checks} cases — identity decision matrix, env-scoped keys, meta identity, short embedded-SHA tag in every environment, stale first visit / env switch / mixed assets / identity-match / legacy fallback, silent failures, single-flight, install + no-reload-after-interaction, page wiring, jsdom tag.`);
+  console.log(`Release check passed: ${checks} cases — identity decision matrix, env-scoped keys, meta identity, short embedded-SHA tag in every environment, stale first visit / env switch / mixed assets / identity-match / legacy fallback, silent failures, single-flight, install + navigation interaction/pagehide races + gameplay guards, head wiring on navigation pages, jsdom tag.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

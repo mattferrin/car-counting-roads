@@ -45,8 +45,10 @@ checks++;
   assert(html.includes('<link rel="stylesheet" href="brand-footer.css">'),
     'index: shared brand stylesheet');
   assert(html.includes('<script src="brand-footer.js"></script>'),
-    'index: brand script fills the hash (no release checker / reload here)');
-  assert(!html.includes('release-check.js'), 'index: still no release checker');
+    'index: brand script fills the hash after parsing');
+  assert(html.indexOf('<script src="release-check.js?v=1"></script>') !== -1
+    && html.indexOf('<script src="release-check.js?v=1"></script>') < html.indexOf('</head>'),
+    'index: release checker in head so a cached landing self-heals');
   checks++;
 }
 
@@ -64,7 +66,9 @@ const FOOTER = '<footer class="brand-footer"><div class="brand-footer-inner">'
   assert(html.indexOf(FOOTER) > html.indexOf('</section>'),
     'games: footer is a direct body child (spacer + fixed anchor)');
   assert(html.includes('<script src="brand-footer.js"></script>'), 'games: brand script');
-  assert(!html.includes('release-check.js'), 'games: still no release checker');
+  assert(html.indexOf('<script src="release-check.js?v=1"></script>') !== -1
+    && html.indexOf('<script src="release-check.js?v=1"></script>') < html.indexOf('</head>'),
+    'games: release checker in head so a cached game list self-heals');
   checks++;
 }
 
@@ -92,6 +96,9 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html',
   assert(html.includes('<link rel="stylesheet" href="brand-footer.css">'),
     'privacy: shared brand stylesheet');
   assert(html.includes('<script src="brand-footer.js"></script>'), 'privacy: brand script');
+  assert(html.indexOf('<script src="release-check.js?v=1"></script>') !== -1
+    && html.indexOf('<script src="release-check.js?v=1"></script>') < html.indexOf('</head>'),
+    'privacy: release checker in head, content/choices untouched');
   checks++;
 }
 
