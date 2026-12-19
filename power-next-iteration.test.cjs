@@ -238,8 +238,8 @@ async function guess38(game) {
       // The collected row lags one presentation beat while the
       // stamp flies into it (never shown in two places at once).
       await waitFor(() =>
-        shelf.querySelectorAll('.victory-token.collected-one').length === 1);
-      assert.equal(shelf.querySelectorAll('.victory-token.collected-one').length, 1,
+        game.d.querySelectorAll('.reward-groups .victory-denom.denom-1').length === 1);
+      assert.equal(game.d.querySelectorAll('.reward-groups .victory-denom.denom-1').length, 1,
         'the banked win shows as one collected one (invitation ghosts are not victories)');
       assert.equal(shelf.dataset.collected, '1');
       assert.equal(shelf.dataset.active, '0', 'an unplanned first win banks directly');
@@ -265,7 +265,7 @@ async function guess38(game) {
       assert.equal(game.d.querySelector('.victory-shelf').dataset.total, '9');
       await guess38(game);
       const shelf = game.d.querySelector('.victory-shelf');
-      await waitFor(() => shelf.querySelector('.victory-ten-bar'));
+      await waitFor(() => game.d.querySelector('.reward-groups .victory-ten-bar'));
       assert.equal(shelf.dataset.total, '10');
       assert.equal(shelf.dataset.tens, '1');
       assert.equal(shelf.dataset.ones, '0');
@@ -273,7 +273,7 @@ async function guess38(game) {
       assert.equal(shelf.querySelectorAll('.victory-bay').length, 0,
         'no fixed ten-element row in the pattern design');
       await waitFor(() => !game.d.querySelector('#new-mystery').disabled);
-      assert(shelf.querySelector('.victory-ten-bar'), 'bundle still present when button tappable');
+      assert(game.d.querySelector('.reward-groups .victory-ten-bar'), 'bundle still present when button tappable');
     } finally { game.close(); }
   }
   // Seed 99 -> win makes a hundred bundle (unit logic, live DOM).
@@ -282,7 +282,7 @@ async function guess38(game) {
     try {
       await guess38(game);
       const shelf = game.d.querySelector('.victory-shelf');
-      await waitFor(() => shelf.querySelector('.victory-hundred'));
+      await waitFor(() => game.d.querySelector('.reward-groups .victory-hundred'));
       assert.equal(shelf.dataset.total, '100');
       assert.equal(shelf.dataset.hundreds, '1');
       assert.equal(shelf.dataset.tens, '0');

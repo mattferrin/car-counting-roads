@@ -1169,17 +1169,46 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
 /* Banked credit vs pattern being built: one shelf, two regions.
  * Collected/forced credit sits in its own tinted tray; a divider
  * and spacing separate it from the building region below. */
-.shelf-banked {
-  background: rgba(20, 145, 155, .10);
-  border: 1px solid rgba(20, 145, 155, .25);
-  border-radius: 12px;
-  padding: 3px 6px;
-  box-shadow: none;
+.shelf-banked { background: none; border: 0; padding: 0; box-shadow: none; }
+.shelf-building { margin-top: 2px; padding-top: 0; border-top: 0; }
+/* Consolidated rewards row above the equation card. */
+.reward-row {
+  display: flex; align-items: center; justify-content: flex-end;
+  gap: 8px; margin: 2px 2px 6px; min-height: 30px;
 }
-.shelf-building {
-  margin-top: 8px;
-  padding-top: 7px;
-  border-top: 2px dashed rgba(185, 126, 6, .45);
+.reward-row[hidden] { display: none; }
+.reward-row .victory-chip {
+  position: static; display: inline-flex; align-items: center; gap: 3px;
+}
+.reward-groups {
+  background: rgba(245, 214, 140, .35);
+  border: 1px solid rgba(185, 126, 6, .30);
+  border-radius: 999px; padding: 2px 8px; min-height: 26px;
+  display: flex; align-items: center;
+}
+.reward-groups .victory-collected {
+  display: flex; align-items: center; gap: 3px; min-height: 0;
+}
+.reward-groups .victory-denom {
+  display: inline-grid; place-items: center; border-radius: 6px;
+  background: #f7e3ae; border: 1px solid #c99a3a; color: #6b4a08;
+  font: 800 11px/1 system-ui, sans-serif; box-sizing: border-box;
+}
+.reward-groups .victory-denom .denom-icon { display: none; }
+.reward-groups .denom-text { position: static; clip: auto; clip-path: none; overflow: visible; width: auto; height: auto; }
+.reward-groups .denom-1 { width: 16px; height: 16px; }
+.reward-groups .denom-5 { width: 19px; height: 19px; font-size: 11px; }
+.reward-groups .denom-10 { width: 22px; height: 22px; font-size: 12px; }
+.reward-groups .denom-50 { width: 26px; height: 26px; font-size: 12px; }
+.reward-groups .denom-100 { width: 30px; height: 30px; font-size: 13px; }
+.reward-one-flight {
+  position: absolute; z-index: 90; width: 30px; height: 30px;
+  display: grid; place-items: center; pointer-events: none;
+  font: 800 15px/1 system-ui, sans-serif; color: #6b4a08;
+}
+.reward-one-flight .reward-one-badge {
+  display: grid; place-items: center; width: 22px; height: 22px;
+  border-radius: 6px; background: #f7e3ae; border: 1.5px solid #c99a3a;
 }
 .shelf-building:empty { display: none; }
 .shelf-building:not(:has(.pattern-active)):has(> .pattern-prompt[hidden]) { display: none; }

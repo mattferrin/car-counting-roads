@@ -1803,7 +1803,7 @@ function startSession(pattern, wins) {
       assert.equal(shelf(game).dataset.total, '11', 'committed total 11');
       assert.equal(shelf(game).dataset.collected, '11',
         'committed collected 11 immediately');
-      assert.equal(shelf(game).dataset.presentationCollected, '4',
+      assert.equal(shelf(game).dataset.presentationCollected, '10',
         'visual collected row still shows the before quantity');
       const done = shelf(game).querySelector('.pattern-completion');
       assert(done && done.querySelectorAll('.pattern-done-token').length === 6,
@@ -1829,38 +1829,13 @@ function startSession(pattern, wins) {
       assert(outlined.querySelector(
         '.pattern-plus-wrap.revealed .pattern-bonus-token'),
         'rosette revealed inside the outlined enclosure');
-      const fusionSeen = recordFusion(game);
-      await waitFor(() => shelf(game).querySelector(
-        '.pattern-fusion[data-size="5"]'),
-        'first fusion wave: ones into fives');
-      assert.equal(shelf(game).querySelectorAll(
-        '.pattern-fusion[data-size="5"]').length, 2,
-        'two independent five-ones fusions run in parallel');
-      await waitFor(() => shelf(game).querySelector(
-        '.pattern-fusion[data-size="10"]'),
-        'dependent wave: two fives into ten');
-      const fusion = shelf(game).querySelector('.pattern-fusion');
-      assert.equal(fusion.dataset.constituents, '5,5',
-        'two fives converge into ten');
-      await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
-        shelf(game).querySelector('.victory-denom.denom-10'),
-        'settles to a clean ten tile');
-      fusionSeen.stop();
-      assert.deepEqual(
-        fusionSeen.seen.filter(k => k.endsWith(':establish')),
-        ['5:establish', '10:establish'],
-        'dependent waves establish in order, none skipped');
-      for (const size of ['5', '10']) {
-        const phases = fusionSeen.seen
-          .filter(k => k.startsWith(size + ':'))
-          .map(k => k.split(':')[1]);
-        assert.deepEqual(phases,
-          ['establish', 'converge', 'recognize'],
-          size + ' wave runs establish -> converge -> recognize');
-      }
+      /* Stamps counted immediately as earned, so regrouping to
+       * the ten already happened at the tenth stamp; completion
+       * adds only the bonus one and settles 10 + 1. */
+      await waitFor(() => game.d.querySelector('.reward-groups .victory-denom.denom-10') &&
+        game.d.querySelector('.reward-groups .victory-denom.denom-1'),
+        'settles to ten tile plus bonus one');
       assert.equal(shelf(game).dataset.presentationCollected, '11');
-      assert(shelf(game).querySelector('.victory-collected .collected-one'),
-        'one loose one beside the ten tile: collected 10 + 1');
     } finally { game.close(); }
   }
   {
@@ -1879,7 +1854,7 @@ function startSession(pattern, wins) {
       assert.equal(shelf(game).dataset.collected, '99');
       await chooseAndSolve(game, B);
       assert.equal(shelf(game).dataset.total, '106');
-      assert.equal(shelf(game).dataset.presentationCollected, '99',
+      assert.equal(shelf(game).dataset.presentationCollected, '105',
         'no double-showing at the hundred boundary');
       // Completion celebration is never preempted: choices are
       // gated until dance/collapse/fusion/seasonal finish, then
@@ -1907,7 +1882,7 @@ function startSession(pattern, wins) {
         'exactly one more arithmetic win, no double bonus');
       assert.equal(sessionOf(game).pattern.events
         .filter(e => e.kind === 'bonus').length, 1);
-      assert(shelf(game).querySelector('.victory-denom.denom-100'),
+      assert(game.d.querySelector('.reward-groups .victory-denom.denom-100'),
         'clean hundred tile settled');
     } finally { game.close(); }
   }
@@ -1922,14 +1897,13 @@ function startSession(pattern, wins) {
       const fusionSeen = recordFusion(game);
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.collected, '50');
-      await waitFor(() => shelf(game).querySelector(
-        '.pattern-fusion[data-size="50"]'),
+      await waitFor(() => game.d.querySelector('.reward-groups .pattern-fusion[data-size="50"]'),
         'fifty fusion stage after dependent waves');
-      const fusion = shelf(game).querySelector('.pattern-fusion');
+      const fusion = game.d.querySelector('.reward-groups .pattern-fusion');
       assert.equal(fusion.dataset.constituents, '10,10,10,10,10',
         'five tens converge into fifty');
-      await waitFor(() => shelf(game).querySelector('.victory-denom.denom-50') &&
-        !shelf(game).querySelector('.pattern-fusion'),
+      await waitFor(() => game.d.querySelector('.reward-groups .victory-denom.denom-50') &&
+        !game.d.querySelector('.reward-groups .pattern-fusion'),
         'settles to a clean fifty tile');
       fusionSeen.stop();
       assert.deepEqual(
@@ -2003,30 +1977,12 @@ function startSession(pattern, wins) {
       await chooseAndSolve(game, B);
       assert.equal(shelf(game).dataset.total, '8',
         'banked + six pattern wins + bonus');
-      await waitFor(() => shelf(game).querySelector('.pattern-fusion'),
-        'size-5 fusion stage');
-      const fusion = shelf(game).querySelector('.pattern-fusion');
-      assert.equal(fusion.dataset.size, '5');
-      assert.equal(fusion.dataset.constituents, '1,1,1,1,1',
-        'five ones converge into five');
-      assert.notEqual(shelf(game).dataset.presentation, 'completion',
-        'fusion does not masquerade as a pattern completion');
-      const ones = shelf(game)
-        .querySelectorAll('.victory-collected .collected-one').length;
-      assert.equal(ones, 8,
-        'settled ones + constituents = collected, no stamp twice');
-      assert.equal(fusion.querySelectorAll('.fusion-constituent').length, 5,
-        'five actual earned stamps are the constituents');
-      assert.equal(fusion.querySelectorAll('.fusion-plus').length, 4,
-        'plus signs join the constituents during establish');
-      assert.equal(fusion.querySelector('.fusion-equation').textContent,
-        '1 + 1 + 1 + 1 + 1 \u2192',
-        'equation line establishes the relationship');
-      assert(!fusion.querySelector('.fusion-result'),
-        'no result tile before converge');
-      await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
-        shelf(game).querySelector('.victory-denom.denom-5'),
-        'settles to a clean five tile');
+      /* Immediate counting regrouped the five at the fifth stamp;
+       * completion settles to 5 + three ones, total unchanged by
+       * regrouping. */
+      await waitFor(() => game.d.querySelector('.reward-groups .victory-denom.denom-5') &&
+        game.d.querySelectorAll('.reward-groups .victory-denom.denom-1').length === 3,
+        'settles to five tile plus three ones');
     } finally { game.close(); }
   }
   {
@@ -2044,14 +2000,14 @@ function startSession(pattern, wins) {
       game.d.querySelector('#mode-normal').click();
       await solveByGuess(game, false);
       assert.equal(shelf(game).dataset.collected, '5');
-      await waitFor(() => shelf(game).querySelector('.pattern-fusion'),
+      await waitFor(() => game.d.querySelector('.reward-groups .pattern-fusion'),
         'Easy-range banked win fuses in stages like any range');
       assert(choiceButton(game, A) && choiceButton(game, B),
         'star and regroup choices offered in the Easy range');
       assert(!shelf(game).querySelector('.pattern-fork').hidden,
         'fork to the genuine choices in the Easy range');
-      await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
-        shelf(game).querySelector('.victory-denom.denom-5'),
+      await waitFor(() => !game.d.querySelector('.reward-groups .pattern-fusion') &&
+        game.d.querySelector('.reward-groups .victory-denom.denom-5'),
         'Easy-range fusion settles to a clean five tile');
       assert.equal(shelf(game).dataset.presentationCollected, '5');
     } finally { game.close(); }
@@ -2071,15 +2027,15 @@ function startSession(pattern, wins) {
         const fusionSeen = recordFusion(game);
         await solveByGuess(game, false);
         assert.equal(shelf(game).dataset.collected, '5', quest);
-        await waitFor(() => shelf(game).querySelector('.pattern-fusion'),
+        await waitFor(() => game.d.querySelector('.reward-groups .pattern-fusion'),
           quest + ' fusion establish');
         assert(game.d.body.classList.contains('fusion-focus'),
           quest + ': celebration dimmed while fusion owns attention');
-        assert.equal(shelf(game).querySelectorAll(
-          '.victory-collected .collected-one').length, 5,
+        assert.equal(game.d.querySelectorAll(
+          '.reward-groups .victory-denom.denom-1').length, 5,
           quest + ': five actual ones shown, none duplicated');
-        await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
-          shelf(game).querySelector('.victory-denom.denom-5'),
+        await waitFor(() => !game.d.querySelector('.reward-groups .pattern-fusion') &&
+          game.d.querySelector('.reward-groups .victory-denom.denom-5'),
           quest + ' settles to five tile');
         fusionSeen.stop();
         assert.deepEqual(fusionSeen.seen,
@@ -2088,11 +2044,9 @@ function startSession(pattern, wins) {
         assert.equal(shelf(game).dataset.presentationCollected, '5');
         assert(!game.d.body.classList.contains('fusion-focus'),
           quest + ': focus class removed on settle');
-        const shown = [...shelf(game).querySelectorAll(
-          '.victory-collected .victory-denom')]
-          .reduce((sum, el) => sum + Number(el.dataset.denomination), 0) +
-          shelf(game).querySelectorAll(
-            '.victory-collected .collected-one').length;
+        const shown = [...game.d.querySelectorAll(
+          '.reward-groups .victory-denom')]
+          .reduce((sum, el) => sum + Number(el.dataset.denomination), 0);
         assert.equal(shown, 5,
           quest + ': settled row conserves, no double-shown tile');
       } finally { game.close(); }
@@ -2109,8 +2063,8 @@ function startSession(pattern, wins) {
       game.d.querySelector('#mode-normal').click();
       const fusionSeen = recordFusion(game);
       await solveByGuess(game);
-      await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
-        shelf(game).querySelector('.victory-denom.denom-5'),
+      await waitFor(() => !game.d.querySelector('.reward-groups .pattern-fusion') &&
+        game.d.querySelector('.reward-groups .victory-denom.denom-5'),
         'reduced-motion fusion settles');
       fusionSeen.stop();
       assert.deepEqual(fusionSeen.seen,
@@ -2138,9 +2092,9 @@ function startSession(pattern, wins) {
       await waitFor(() => !star.disabled, 'the character beat releases continuation');
       star.click();
       await waitFor(() => game.d.body.dataset.phase !== 'complete', 'next problem starts');
-      assert(!shelf(game).querySelector('.pattern-fusion'), 'fusion settled before continuation');
+      assert(!game.d.querySelector('.reward-groups .pattern-fusion'), 'fusion settled before continuation');
       assert.equal(shelf(game).dataset.presentationCollected, '50');
-      assert(shelf(game).querySelector('.victory-denom.denom-50'),
+      assert(game.d.querySelector('.reward-groups .victory-denom.denom-50'),
         'clean fifty tile after interruption');
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.total, '51',
@@ -2163,10 +2117,10 @@ function startSession(pattern, wins) {
         'fusion establish before resize');
       game.w.dispatchEvent(new game.w.Event('resize'));
       await game.vt.advance(300);
-      assert(shelf(game).querySelector('.pattern-fusion'),
+      assert(game.d.querySelector('.reward-groups .pattern-fusion'),
         'resize does not kill the fusion choreography');
-      await waitFor(() => !shelf(game).querySelector('.pattern-fusion') &&
-        shelf(game).querySelector('.victory-denom.denom-5'),
+      await waitFor(() => !game.d.querySelector('.reward-groups .pattern-fusion') &&
+        game.d.querySelector('.reward-groups .victory-denom.denom-5'),
         'fusion settles after resize');
       assert.equal(shelf(game).dataset.total, '5');
     } finally { game.close(); }
@@ -2242,7 +2196,7 @@ function startSession(pattern, wins) {
         quest + ': entry banner visible');
       assert(choiceButton(game, A) && choiceButton(game, B) && choiceButton(game, C),
         quest + ': genuine stamp choices at entry');
-      assert(shelf(game).querySelector('.shelf-banked .victory-collected'),
+      assert(game.d.querySelector('.reward-groups .victory-collected'),
         quest + ': banked credit region separate');
       assert(shelf(game).querySelector('.shelf-building .pattern-building'),
         quest + ': building region separate from banked credit');
@@ -2795,7 +2749,7 @@ function startSession(pattern, wins) {
         quest + ': no invitation, holes or preview before transfer');
       assert(shelf(game).querySelector('.pattern-fork').hidden,
         quest + ': no fork before transfer');
-      assert(shelf(game).querySelector('.shelf-banked'),
+      assert(game.d.querySelector('.reward-groups .shelf-banked'),
         quest + ': banked tray is the whole story');
       nm.click();
       await waitFor(() => game.d.body.dataset.phase !== 'complete',

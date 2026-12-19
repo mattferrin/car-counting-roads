@@ -449,7 +449,17 @@
     var chip = doc.createElement('span');
     chip.className = 'victory-chip';
     var eqbar = doc.querySelector('.eqbar');
-    if (eqbar) eqbar.appendChild(chip);
+    /* Consolidated rewards: star counter first, then the pale-gold
+     * numerical reward groups, in one compact right-aligned row
+     * above and outside the equation card. */
+    var rewardRow = doc.createElement('div');
+    rewardRow.className = 'reward-row';
+    var rewardGroups = doc.createElement('div');
+    rewardGroups.className = 'reward-groups';
+    rewardGroups.setAttribute('role', 'group');
+    rewardGroups.setAttribute('aria-label', 'Collected victories');
+    rewardRow.append(chip, rewardGroups);
+    if (eqbar && eqbar.parentNode) eqbar.parentNode.insertBefore(rewardRow, eqbar);
     var reservationBadge = doc.createElement('span');
     reservationBadge.className = 'quest-reservation';
     reservationBadge.hidden = true;
@@ -613,7 +623,7 @@
     function denomEl(size) {
       var el = doc.createElement('span');
       var legacy = size === 100 ? ' victory-hundred' : size === 10 ? ' victory-ten-bar'
-        : size === 50 ? ' victory-fifty-bar' : ' victory-five-bar';
+        : size === 50 ? ' victory-fifty-bar' : size === 5 ? ' victory-five-bar' : ' victory-one';
       el.className = 'victory-denom denom-' + size + legacy;
       el.dataset.denomination = size;
       /* The supplied quantity tile carries its numeral in the
@@ -621,7 +631,8 @@
        * and the aria-label below names it for assistive tech. A
        * single crossing stamp (bridge/crown art, worth one) can
        * never be mistaken for this tile. */
-      el.innerHTML = iconHtml('victories/quantity-' + size, 'denom-icon') +
+      el.innerHTML = (size === 1 ? '' :
+        iconHtml('victories/quantity-' + size, 'denom-icon')) +
         '<span class="denom-text">' + size + '</span>';
       el.setAttribute('role', 'img');
       el.setAttribute('aria-label', size + ' collected victories');
@@ -1303,10 +1314,7 @@
             if (part.size > 1) row.appendChild(tile(part.size));
           }
         });
-        var list = stamps || [];
-        list.slice(list.length - ones).forEach(function (stamp, i) {
-          row.appendChild(oneToken(stamp, list.length - ones + i));
-        });
+        for (var o = 0; o < ones; o++) row.appendChild(tile(1));
         return ones;
       }
       if (fusionShown) {
@@ -1372,9 +1380,7 @@
               }
               var part;
               if (size === 1) {
-                var at = groupIndex * wave.per + index;
-                part = oneToken(onesStamps[at] || 'star',
-                  onesBase + at, 'fusion-constituent');
+                part = tile(1, 'fusion-constituent');
               } else {
                 part = tile(size, 'fusion-constituent');
               }
@@ -1537,7 +1543,7 @@
         if (part.size === 5) parts.fives = part.count;
         if (part.size === 1) parts.ones = part.count;
       });
-      var displayValue = collectedOverride ? collectedOverride.value : totals.collected;
+      var displayValue = collectedOverride ? collectedOverride.value : totals.total;
       var displayStamps = collectedOverride ? collectedOverride.stamps
         : PV.collectedEvents(session.pattern).map(function (e) { return e.stamp; });
       /* Two visually distinct regions in one shelf: banked credit
@@ -1550,7 +1556,8 @@
       banked.setAttribute('role', 'group');
       banked.setAttribute('aria-label', 'Collected victories');
       banked.appendChild(renderCollectedRow(displayValue, displayStamps));
-      shelf.appendChild(banked);
+      rewardGroups.replaceChildren(banked);
+      rewardRow.hidden = !displayValue && !totals.total;
       var building = doc.createElement('div');
       building.className = 'shelf-building';
       /* Co-located with the pattern it asks about: inside the
@@ -2385,7 +2392,7 @@
           ], { duration: 520, easing: 'cubic-bezier(.3,.7,.3,1)' });
         });
       }
-      var collectedRow = shelf.querySelector('.victory-collected');
+      var collectedRow = doc.querySelector('.reward-groups .victory-collected');
       var done = shelf.querySelector('.pattern-completion');
       var flights = [];
       if (collectedRow && done && !reduced()) {
@@ -2399,7 +2406,7 @@
       if (flights.length) await Promise.all(flights);
       else await beatWait(reduced() ? 300 : 450);
       if (gen !== shelfAnimGen || completionShown !== shown) return;
-      await runFusion(gen, shown.beforeCollected, shown.afterCollected);
+      await runFusion(gen, shown.beforeTotal + 1, shown.afterTotal);
     }
     /* Discovery choreography, presentation only — the two units
      * stay active and unpaid; only recognition is celebrated.
@@ -2527,7 +2534,7 @@
       }
       renderShelf(null);
       renderFork();
-      var collectedRow = shelf.querySelector('.victory-collected');
+      var collectedRow = doc.querySelector('.reward-groups .victory-collected');
       var arrival = (originRect && collectedRow && erasedStamp)
         ? flyToken(erasedStamp, originRect, collectedRow, gen, null)
         : Promise.resolve();
@@ -2610,6 +2617,64 @@
       /* A paused timeline must never strand the sequencer. */
       root.setTimeout(landed, 950);
       return landing;
+    }
+
+    /* Reward counting sequence for one earned stamp: celebrate the
+     * stamp where it was earned, visibly transform its reward
+     * representation into a numerical 1, fly that 1 to the reward
+     * collection. The caller increments the displayed total only
+     * when this resolves (arrival), then regroups. */
+    function flyRewardOne(stamp, originRect, gen) {
+      var targetEl = rewardGroups;
+      rewardRow.hidden = false;
+      if (reduced() || !originRect || !targetEl || !doc.body.animate) {
+        return Promise.resolve();
+      }
+      var target = targetEl.getBoundingClientRect();
+      if ((!originRect.width && !originRect.height) ||
+          (!target.width && !target.height)) return Promise.resolve();
+      var flyer = tokenEl(stamp, 'reward-one-flight');
+      flyer.style.left = (originRect.left + (root.scrollX || 0) +
+        originRect.width / 2 - 15) + 'px';
+      flyer.style.top = (originRect.top + (root.scrollY || 0) +
+        originRect.height / 2 - 15) + 'px';
+      doc.body.appendChild(flyer);
+      var dx = target.left + target.width / 2 -
+        (originRect.left + originRect.width / 2);
+      var dy = target.top + target.height / 2 -
+        (originRect.top + originRect.height / 2);
+      var celebrate = flyer.animate([
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.45) rotate(-6deg)', offset: .55 },
+        { transform: 'scale(1.25) rotate(4deg)' }
+      ], { duration: 420, easing: 'ease-out', fill: 'forwards' });
+      var phase = function (anim, ms) {
+        return Promise.race([
+          Promise.resolve(anim && anim.finished).catch(function () {}),
+          new Promise(function (resolve) { root.setTimeout(resolve, ms); })
+        ]);
+      };
+      return phase(celebrate, 700)
+        .then(function () {
+          flyer.replaceChildren();
+          var badge = doc.createElement('span');
+          badge.className = 'reward-one-badge';
+          badge.textContent = '1';
+          flyer.appendChild(badge);
+          return phase(flyer.animate([
+            { transform: 'scale(1.25)' },
+            { transform: 'scale(1)' }
+          ], { duration: 260, easing: 'ease-out', fill: 'forwards' }), 500);
+        }).catch(function () {}).then(function () {
+          return phase(flyer.animate([
+            { transform: 'translate(0,0) scale(1)', opacity: 1 },
+            { transform: 'translate(' + dx * .55 + 'px,' +
+              (dy * .55 - 40) + 'px) scale(1.05)', opacity: 1, offset: .6 },
+            { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.9)',
+              opacity: 1 }
+          ], { duration: 620, easing: 'cubic-bezier(.3,.7,.3,1)',
+            fill: 'forwards' }), 950);
+        }).catch(function () {}).then(function () { flyer.remove(); });
     }
 
     /* Visual identity, three tiers. Ordinary: nothing. Power: deep
@@ -3663,8 +3728,8 @@
             rosetteVisible: reduced(), phase: 'structure'
           };
           collectedOverride = {
-            value: before.collected + completionShown.bankedStamps.length + (win.repair ? 1 : 0),
-            stamps: before.collectedStamps.concat(completionShown.bankedStamps, win.repair ? [win.stamp] : [])
+            value: before.total + (win.repair ? 0 : 1),
+            stamps: before.collectedStamps
           };
           /* Arithmetic increment now; the bonus increment lands
            * with the rosette reveal. */
@@ -3677,12 +3742,12 @@
               stamps: before.collectedStamps };
           }
           chipOverride = after.total;
-        } else if (after.collected > before.collected) {
-          /* Banked / forced / swept stamps are in flight into the
-           * collection; show the before quantity until they land. */
-          collectedOverride = { value: before.collected,
+        } else if (after.total > before.total) {
+          /* Each stamp counts immediately, but the displayed total
+           * increments only when its numerical 1 arrives. */
+          collectedOverride = { value: before.total,
             stamps: before.collectedStamps };
-          chipOverride = after.total;
+          chipOverride = before.total;
         }
       }
       if (PV && patternEnabled() && (!forcedContext() || obligation('power')) && !completionShown && !discoveryShown) {
@@ -3710,7 +3775,7 @@
       if (!target && win.eventId && win.eligible) {
         target = shelf.querySelector('[data-event-id="' + win.eventId + '"]');
       }
-      if (!target) target = shelf.querySelector('.victory-collected, .victory-row');
+      if (!target) target = doc.querySelector('.reward-groups .victory-collected') || shelf.querySelector('.victory-row');
       if (target && target.classList.contains('victory-token')) {
         target.classList.add('arriving');
       }
@@ -3734,7 +3799,7 @@
          * win travel up too, landing before the discovery hold
          * and fusion, exactly as in the plain fusion branch. */
         var discoveryArrivals = [arrival];
-        var discoveryRow = shelf.querySelector('.victory-collected');
+        var discoveryRow = doc.querySelector('.reward-groups .victory-collected');
         var discoveryArea = shelf.querySelector('.pattern-active');
         (win.bankedIds || []).forEach(function (id) {
           if (id === win.eventId || !discoveryRow || !discoveryArea) return;
@@ -3749,24 +3814,21 @@
           Promise.all(discoveryArrivals),
           before.collected, after.collected);
       } else if (!gentle && PV && patternEnabled() && before && after &&
-          after.collected > before.collected) {
-        /* Swept older stamps travel up too, so automatic
-         * collection is as understandable as erasure. Fusion
-         * begins only once every arrival has landed. */
-        var collectedRow = shelf.querySelector('.victory-collected');
-        var area = shelf.querySelector('.pattern-active');
-        var arrivals = [arrival];
-        (win.bankedIds || []).forEach(function (id) {
-          if (id === win.eventId || !collectedRow || !area) return;
-          var stamp = null;
-          session.pattern.events.forEach(function (e) {
-            if (e.id === id) stamp = e.stamp;
-          });
-          if (stamp) arrivals.push(flyToken(stamp,
-            area.getBoundingClientRect(), collectedRow, gen, null));
+          after.total > before.total) {
+        /* Celebrate stamp in its pattern slot (arrival), transform
+         * to a numerical 1, fly to rewards, increment on arrival,
+         * then regroup without changing the total again. */
+        var rewardOrigin = target && target.getBoundingClientRect
+          ? target.getBoundingClientRect() : origin;
+        presentationDone = arrival.then(function () {
+          return flyRewardOne(win.stamp, rewardOrigin, gen);
+        }).then(function () {
+          if (gen !== shelfAnimGen) return;
+          chipOverride = after.total;
+          collectedOverride = null;
+          renderShelf(null);
+          return runFusion(gen, before.total, after.total);
         });
-        presentationDone = runFusionAfterArrival(gen, before.collected,
-          after.collected, Promise.all(arrivals));
       }
       return presentationDone;
     }
