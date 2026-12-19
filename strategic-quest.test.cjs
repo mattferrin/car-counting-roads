@@ -107,19 +107,6 @@ function disp(t, sel) {
   const n = t.d.querySelector(sel);
   return n ? t.w.getComputedStyle(n).display : 'missing';
 }
-function historyLines(t) { return [...t.d.querySelectorAll('#history-list .history-line')]; }
-function historyEqs(t) {
-  return historyLines(t).map(li => li.querySelector('.history-eq').textContent.replace(/\s+/g, ' ').trim());
-}
-function historyTags(t) {
-  return historyLines(t).map(li => li.querySelector('.history-tag').textContent);
-}
-function historyStates(t) {
-  return historyLines(t).map(li => {
-    const nums = [...li.querySelectorAll('.history-eq .h-num')].map(n => Number(n.textContent));
-    return { left: nums[0], right: nums[1] };
-  });
-}
 function choiceButtons(t) { return [...t.d.querySelectorAll('button.choice-btn')]; }
 function choiceKs(t) { return choiceButtons(t).map(b => Number(b.dataset.choiceK)); }
 function noLandmarks(t) {
@@ -205,8 +192,8 @@ function groupRows(t, k) {
     assert.equal(d.querySelectorAll('button.choice-btn').length, 4, '4 offers render exactly 4 buttons — no non-options');
     noLandmarks(t);
     assert(d.querySelector('#next-chip').textContent.includes('glowing button'), 'next-move chip names the choice, not one move');
-    assert.deepEqual(historyEqs(t), ['32 − 27 = ?'], 'history starts with the start line only');
-    assert.deepEqual(historyTags(t), ['Start'], 'start line is tagged Start');
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
     // Badge: big numeral + grouped icons, left-side symbol, no emoji.
     const badge = d.querySelector('button.choice-btn .choice-badge');
     assert(badge, 'choice button carries a badge');
@@ -246,8 +233,7 @@ function groupRows(t, k) {
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', '91-89 solves by 1, 8, 80');
     assert.equal(eq(t).textContent, '2', '91-89 answer is 2');
-    for (const s of historyStates(t)) assert.equal(s.left - s.right, 2, 'every 91-89 move conserves the difference');
-    checks++;
+        checks++;
     t.close();
   }
   {
@@ -348,14 +334,13 @@ function groupRows(t, k) {
     assert.equal(d.querySelector('#left-num').textContent, '30', 'after taking 2, 30 cars stay');
     assert.equal(d.querySelector('#right-num').textContent, '25', 'after taking 2, 25 stay on the right');
     assert.deepEqual(choiceKs(t), [1, 5, 10, 20], 'at 30-25 the offers are {1,5,10,20}');
-    assert.deepEqual(historyEqs(t), ['32 − 27 = ?', '30 − 25 = ?'], 'history is the exact states visited');
-    assert.deepEqual(historyTags(t), ['Start', 'Now'], 'newest line is tagged Now');
-    assert(d.querySelectorAll('#history-list .history-line')[1].textContent.includes('−2 both sides'), 'move line is annotated −2 both sides');
-    clickChoice(t, 20);
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
+        clickChoice(t, 20);
     await drive(t);
     assert.equal(d.querySelector('#left-num').textContent, '10', 'taking 20 at 30-25 reaches 10-5');
     assert.equal(d.querySelector('#right-num').textContent, '5', 'taking 20 at 30-25 reaches 10-5');
-    assert.deepEqual(historyEqs(t), ['32 − 27 = ?', '30 − 25 = ?', '10 − 5 = ?'], 'history appends the 20 move');
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
     assert.deepEqual(choiceKs(t), [1, 5], 'at 10-5 the legal FINISH sits with 1');
     clickChoice(t, 5);
     await drive(t, 30000, 'complete');
@@ -363,11 +348,10 @@ function groupRows(t, k) {
     assert.equal(eq(t).textContent, '5', 'the answer lands in the equation');
     // Bottom-up reveal: wait past the stagger, then every line reads =5.
     await sleep(1500);
-    assert.deepEqual(historyEqs(t), ['32 − 27 = 5', '30 − 25 = 5', '10 − 5 = 5', '5 − 0 = 5'], 'every history line back-fills with the answer');
-    assert.deepEqual(historyTags(t), ['Start', 'Move 1', 'Move 2', 'Now'], 'solved history tags are Start / Move 1 / Move 2 / Now');
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
     // Every line conserves the difference.
-    for (const s of historyStates(t)) assert.equal(s.left - s.right, 5, 'every played move conserves L-R');
-    assert.equal(historyLines(t).length, 4, 'history length is 1 + moves played');
+        assert(!d.querySelector('#history'), 'no equation history');
     checks++;
     t.close();
   }
@@ -393,34 +377,7 @@ function groupRows(t, k) {
     assert.equal(t.d.body.dataset.phase, 'complete', '1→20→1→5 solves');
     assert.equal(eq(t).textContent, '5', 'the answer lands in the equation');
     await sleep(1500);
-    assert.deepEqual(historyEqs(t), ['32 − 27 = 5', '31 − 26 = 5', '11 − 6 = 5', '10 − 5 = 5', '5 − 0 = 5'], 'the 1-first history is the path actually played');
-    checks++;
-    t.close();
-  }
-
-  // --- Bottom-up reveal order: terminal line fills first, start line last ---
-  {
-    const t = boot('cars', 32, 27, 'medium', false), d = t.d; // full motion: the 300ms stagger runs
-    await drive(t);
-    clickChoice(t, 2); await drive(t);
-    clickChoice(t, 20); await drive(t);
-    clickChoice(t, 5);
-    let elapsed = 0; // virtual ms since the completing move
-    const seen = [null, null, null, null];
-    while (elapsed < 30000) {
-      await sleep(40); elapsed += 40;
-      const u = t.pending.shift();
-      if (u) u.onend();
-      await tick();
-      historyLines(t).forEach((li, i) => {
-        if (seen[i] === null && li.querySelector('.h-ans').textContent === '5') seen[i] = elapsed;
-      });
-      if (seen.every(v => v !== null)) break;
-    }
-    assert(seen.every(v => v !== null), `all four lines fill in (saw ${seen})`);
-    assert(seen[3] < seen[2] && seen[2] < seen[1] && seen[1] < seen[0],
-      `bottom-up: terminal fills first, start last (times ${seen})`);
-    await drive(t, 30000, 'complete');
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
     checks++;
     t.close();
   }
@@ -431,7 +388,7 @@ function groupRows(t, k) {
     await drive(t);
     clickChoice(t, 20);
     await drive(t);
-    assert.deepEqual(historyEqs(t), ['32 − 27 = ?', '12 − 7 = ?'], 'taking 20 first gives a different history');
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
     assert.equal(d.querySelector('#left-num').textContent, '12', '20 first reaches 12-7');
     checks++;
     t.close();
@@ -450,77 +407,8 @@ function groupRows(t, k) {
     row.click();
     await sleep(100);
     assert.equal(t.d.body.dataset.phase, 'ready', 'clicking the row background moves nothing');
-    assert.equal(historyLines(t).length, 1, 'clicking the row background appends no history');
+    assert(!d.querySelector('#history'), 'no equation history');
     assert.equal(d.querySelector('#left-num').textContent, '32', 'clicking the row background changes no number');
-    checks++;
-    t.close();
-  }
-
-  // --- History toggle: collapsed to newest, expands to a scroll box ---
-  {
-    const t = boot('cars', 32, 27, 'medium'), d = t.d;
-    await drive(t);
-    clickChoice(t, 2); await drive(t);
-    clickChoice(t, 20); await drive(t);
-    const toggle = d.querySelector('#history-toggle');
-    assert.equal(t.w.getComputedStyle(toggle).visibility, 'visible', 'toggle shows once there is more than one line');
-    assert.equal(toggle.textContent, 'See all 3 steps', 'toggle names the step count');
-    assert.equal(disp(t, '#history-list .history-line:first-child'), 'none', 'collapsed: older lines are hidden');
-    toggle.click();
-    assert.equal(toggle.textContent, 'Show just the newest step', 'expanded toggle offers to collapse');
-    assert(d.querySelector('#history').classList.contains('expanded'), 'history expands');
-    assert.notEqual(disp(t, '#history-list .history-line:first-child'), 'none', 'expanded: older lines show');
-    toggle.click();
-    assert(!d.querySelector('#history').classList.contains('expanded'), 'history collapses again');
-    checks++;
-    t.close();
-  }
-
-  // --- History placement: inside the equation card, toggle reserved ---
-  {
-    const t = boot('cars', 32, 27, 'medium'), d = t.d;
-    await drive(t);
-    // One place to look: the history is inside the equation card,
-    // directly below the equation — not at the bottom of the page.
-    assert(d.querySelector('.eqbar #history'), 'history lives inside the equation card');
-    assert(!d.querySelector('main #history'), 'history is not at the bottom of the page');
-    const order = [...d.querySelectorAll('.eqbar > *')].map(n => n.id || n.className.split(' ')[0]);
-    assert(order.indexOf('history') > order.indexOf('toggles'), 'history sits below the toggles in the card');
-    // The toggle row is always rendered: invisible at one line, never
-    // removed — the card never grows when the second line arrives.
-    const toggle = d.querySelector('#history-toggle');
-    assert(toggle, 'toggle exists from problem start');
-    assert.equal(t.w.getComputedStyle(toggle).visibility, 'hidden', 'toggle is reserved-but-invisible at one line');
-    clickChoice(t, 2); await drive(t);
-    assert.equal(t.w.getComputedStyle(toggle).visibility, 'visible', 'toggle appears without moving anything when the second line arrives');
-    checks++;
-    t.close();
-  }
-
-  // --- Toggle first-tap: during the celebrate window and after complete ---
-  {
-    const t = boot('cars', 32, 27, 'medium'), d = t.d;
-    await drive(t);
-    clickChoice(t, 2); await drive(t);
-    clickChoice(t, 20); await drive(t);
-    clickChoice(t, 5);
-    // Pump the counting words until the final move lands and the
-    // celebration starts; toggle inside that window.
-    for (let i = 0; i < 4000 && !['celebrating','complete'].includes(t.d.body.dataset.phase); i++) {
-      const u = t.pending.shift(); if (u) u.onend();
-      await sleep(20);
-    }
-    assert(['celebrating','complete'].includes(t.d.body.dataset.phase),
-      'final move reaches celebrating (no answer narration stalls it)');
-    const toggle = d.querySelector('#history-toggle');
-    toggle.click();
-    assert(d.querySelector('#history').classList.contains('expanded'), 'toggle expands on the FIRST tap during the celebrate window');
-    toggle.click();
-    assert(!d.querySelector('#history').classList.contains('expanded'), 'toggle collapses again');
-    await drive(t, 30000, 'complete');
-    assert.equal(t.d.body.dataset.phase, 'complete', 'problem completes');
-    toggle.click();
-    assert(d.querySelector('#history').classList.contains('expanded'), 'toggle expands on the FIRST tap after complete');
     checks++;
     t.close();
   }
@@ -584,9 +472,8 @@ function groupRows(t, k) {
     assert(d.querySelector('#cheer').textContent.includes('before moving anything'), 'final cheer keeps the value-remaining wording');
     assert(starCount(t) > 26, `early strategic guess earns more than 26 stars (got ${starCount(t)})`);
     await sleep(1500);
-    assert.deepEqual(historyEqs(t), ['32 − 27 = 5', '30 − 25 = 5', '25 − 20 = 5', '5 − 0 = 5'], 'auto-completion history is the TOP path 2→5→20');
-    assert(historyLines(t)[0].querySelector('.history-star'), 'the guess is starred on the line where it happened');
-    checks++;
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
+        checks++;
     t.close();
   }
 
@@ -611,7 +498,7 @@ function groupRows(t, k) {
     await drive(t, 30000, 'complete');
     assert(d.querySelector('#cheer').textContent.includes('just in time'), 'late guess at 10-5 (5/27 left) gets the just-in-time cheer');
     assert(starCount(t) > 26, 'even the late strategic guess earns more than 26 stars');
-    assert.deepEqual(historyEqs(t).slice(0, 3), ['32 − 27 = 5', '30 − 25 = 5', '10 − 5 = 5'], 'late-guess history keeps the child-played moves');
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
     checks++;
     t.close();
   }
@@ -638,16 +525,13 @@ function groupRows(t, k) {
     d.querySelector('#mode-super').click();
     await drive(t);
     assert(d.body.classList.contains('super-hidden'), 'super mode hides the objects');
-    assert.equal(vis(t, '#history-list .history-line .h-num'), 'hidden', 'history numbers hide in place while hidden');
-    assert.equal(vis(t, '#history-list .history-line .history-tag'), 'visible', 'history tags stay visible so the line count shows');
-    assert.equal(vis(t, '.choice-row'), 'hidden', 'choice row hides in place while hidden');
-    assert(read('cancellation-quest.css').includes('body.super-hidden .history .history-star'), 'history star hides in super mode too');
-    assert.equal(sheet(t).hidden, false, 'super keypad opens by itself');
+            assert.equal(vis(t, '.choice-row'), 'hidden', 'choice row hides in place while hidden');
+        assert.equal(sheet(t).hidden, false, 'super keypad opens by itself');
     guess(t, '5');
     await drive(t, 60000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'super solve auto-demos to the end');
     await sleep(1500);
-    assert.deepEqual(historyEqs(t), ['32 − 27 = 5', '30 − 25 = 5', '25 − 20 = 5', '5 − 0 = 5'], 'super demo history is the TOP path from the start');
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
     checks++;
     t.close();
   }
@@ -659,8 +543,7 @@ function groupRows(t, k) {
     d.querySelector('#super-peek-btn').click();
     await drive(t);
     assert(!d.body.classList.contains('super-hidden'), 'peeking reveals the objects');
-    assert.equal(vis(t, '#history-list .history-line .h-num'), 'visible', 'peeking restores the history numbers');
-    assert.deepEqual(choiceKs(t), [1, 2, 10, 20], 'peeking restores the choice buttons untouched');
+        assert.deepEqual(choiceKs(t), [1, 2, 10, 20], 'peeking restores the choice buttons untouched');
     clickChoice(t, 2); await drive(t);
     clickChoice(t, 20); await drive(t);
     clickChoice(t, 5);
@@ -684,7 +567,7 @@ function groupRows(t, k) {
     clickChoice(t, 10); await drive(t);
     assert.equal(d.querySelector('#left-num').textContent, '15', 'taking 10: 25-23 → 15-13');
     assert.equal(d.querySelector('#right-num').textContent, '13', 'taking 10: 25-23 → 15-13');
-    assert.deepEqual(historyEqs(t), ['25 − 23 = ?', '15 − 13 = ?'], 'history records the move');
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
     assert.deepEqual(choiceKs(t), [1, 3, 10], 'at 15-13 the offers recompute to {1,3,10}');
     clickChoice(t, 10); await drive(t);
     assert.equal(d.querySelector('#left-num').textContent, '5', 'taking the last ten: 15-13 → 5-3');
@@ -694,7 +577,7 @@ function groupRows(t, k) {
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', '25-23 solves strategically');
     await sleep(1500);
-    assert.deepEqual(historyEqs(t), ['25 − 23 = 2', '15 − 13 = 2', '5 − 3 = 2', '2 − 0 = 2'], 'history is the path actually played');
+    assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
     checks++;
     t.close();
   }

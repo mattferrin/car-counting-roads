@@ -1,8 +1,9 @@
 /* Holiday effects for Counting Worlds — test only.
  * Every rule is scoped under body[data-holiday="..."], so with the
  * switch off (no data-holiday attribute) this whole file is inert.
- * Nothing here touches layout: snow, lights and bursts are fixed or
- * absolute, pointer-events none, and glows are shadows/outlines only.
+ * Snow and bursts are fixed or absolute and pointer-events none;
+ * the light garland is the one in-flow piece, reserving its own
+ * shallow strip above the navigation. Glows are shadows only.
  * Add a holiday: copy the christmas block, change the name, pick its
  * colours. See HOLIDAYS.md.
  */
@@ -31,11 +32,19 @@ body[data-holiday] .holiday-flake {
   to { transform: translate3d(calc(var(--sway, 20px) * -0.5), 106vh, 0); }
 }
 
-/* ---- twinkle-light garland along the top edge ---- */
+/* ---- twinkle-light garland in its own strip above the navigation ----
+ * In flow (inserted before .top-nav), so the strip reserves its own
+ * shallow region and the lights never overlap the nav; it absorbs the
+ * top safe-area inset so the nav below does not pay it twice. When
+ * decorations are inactive no garland is built, so no space is left. */
 body[data-holiday] .holiday-garland {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 66;
-  display: flex; justify-content: space-evenly; padding-top: 2px;
+  position: relative; z-index: 66;
+  display: flex; justify-content: space-evenly; align-items: center;
+  padding: calc(7px + env(safe-area-inset-top)) 6px 7px;
   pointer-events: none;
+}
+body[data-holiday]:has(> .holiday-garland) > .top-nav {
+  padding-top: 8px;
 }
 body[data-holiday] .holiday-light {
   width: 9px; height: 9px; border-radius: 50%;

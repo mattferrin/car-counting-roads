@@ -134,8 +134,8 @@ function mermaidRefs(d) {
         `${game}: /test/ stored ${storedProfile} does not force a theme`);
       assert.equal(stored.window.document.querySelector('#mode-picker').hidden, true,
         `${game}: new general setup hides the picker at first paint`);
-      assert.equal(stored.window.document.querySelector('#guess-invite').hidden, true,
-        `${game}: new general setup hides the guess invite at first paint`);
+      assert.equal(stored.window.document.querySelector('#guess-invite'), null,
+        `${game}: no guess invite element (simplified gameplay)`);
       stored.window.close();
     }
     const ayan = boot(`${game}-quest.html`, '/ayan', '');
@@ -154,8 +154,8 @@ function mermaidRefs(d) {
     });
     assert.equal(unresolved.window.document.querySelector('#mode-picker').hidden, true,
       `${game}: unresolved legacy config hides the picker at first paint`);
-    assert.equal(unresolved.window.document.querySelector('#guess-invite').hidden, true,
-      `${game}: unresolved legacy config hides the guess invite`);
+    assert.equal(unresolved.window.document.querySelector('#guess-invite'), null,
+      `${game}: unresolved legacy config shows no guess invite`);
     unresolved.window.close();
     checks++;
   }
@@ -176,13 +176,14 @@ function mermaidRefs(d) {
   // The game list lives on games.html; the board on addition-play.html.
   {
     const gateHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-    assert(!gateHtml.includes('Choose an adventure'), 'gate: no game-list header');
+    assert(!gateHtml.includes('Pick a game'), 'gate: no game-list header');
     assert(!gateHtml.includes('Addition Quest') && !gateHtml.includes('Addition Play'),
       'gate: no game cards');
     assert(!gateHtml.includes('id="game"'), 'gate: no Addition Play board');
     assert(!gateHtml.includes('game.js'), 'gate: no play scripts (the gate is inline-only plus the holiday layer)');
     const gamesHtml = fs.readFileSync(path.join(__dirname, 'games.html'), 'utf8');
-    assert(gamesHtml.includes('Choose an adventure'), 'games: the game list lives here');
+    assert(gamesHtml.includes('<h1>Pick a game</h1>'), 'games: simplified heading');
+    assert(!gamesHtml.includes('Counting Worlds</p>') && !gamesHtml.includes('Guided challenges follow steps'), 'games: no eyebrow or subtitle');
     assert(!gamesHtml.includes('level-picker') && !gamesHtml.includes('profile-picker'),
       'games: no picker and no profile switcher');
     assert(!gamesHtml.includes('data-max=') && !gamesHtml.includes('play-capacity'),
@@ -192,7 +193,7 @@ function mermaidRefs(d) {
     assert(!gamesHtml.includes('index.html'), 'games: no link back to the gate');
     const playHtml = fs.readFileSync(path.join(__dirname, 'addition-play.html'), 'utf8');
     assert(playHtml.includes('id="game"'), 'addition-play: the board lives here');
-    assert(!playHtml.includes('Choose an adventure'), 'addition-play: no game list');
+    assert(!playHtml.includes('Pick a game'), 'addition-play: no game list');
     assert(!playHtml.includes('level-picker') && !playHtml.includes('data-max='), 'addition-play: no level/capacity picker');
     checks++;
   }
@@ -277,7 +278,9 @@ function mermaidRefs(d) {
   {
     const dom = boot('index.html', '', '?level=big');
     const d = dom.window.document;
-    assert.equal(d.querySelector('#gate-title').textContent, 'Let’s play!', 'gate /: heading');
+    assert.equal(d.querySelector('#gate-title').textContent, 'Mathachoo!', 'gate /: heading');
+    assert.equal(d.querySelector('#gate-header p, #gate-sub'), null, 'gate /: no eyebrow or subtitle');
+    assert.equal(d.querySelector('.gate-start-label').textContent, 'Play', 'gate /: Play button');
     assert.equal(d.body.dataset.theme, 'cars', 'gate /: General gate is themed cars');
     assert.equal(d.querySelector('#gate-art-cars').hasAttribute('hidden'), false, 'gate /: car art shows');
     assert.equal(d.querySelector('#gate-art-mermaids').hasAttribute('hidden'), true, 'gate /: mermaid art hidden');
@@ -319,7 +322,7 @@ function mermaidRefs(d) {
     const dom = boot('index.html', '/ayan');
     const d = dom.window.document;
     assert.equal(d.body.dataset.theme, 'cars', 'gate /ayan/: splash is themed cars');
-    assert.equal(d.querySelector('#splash-title').textContent, "Ayan's Car World", 'gate /ayan/: splash names his world');
+    assert.equal(d.querySelector('#splash-title').textContent, 'Mathachoo!', 'gate /ayan/: splash heading, no profile variation');
     assert.equal(d.querySelector('#splash-art-cars').hasAttribute('hidden'), false, 'gate /ayan/: car art shows');
     assert.equal(d.querySelector('#splash-art-mermaids').hasAttribute('hidden'), true, 'gate /ayan/: mermaid art hidden');
     assert.equal(dom.window.__gateForward, undefined, 'gate /ayan/: nothing has moved forward yet');
@@ -335,7 +338,7 @@ function mermaidRefs(d) {
     const dom = boot('index.html', '/aliya');
     const d = dom.window.document;
     assert.equal(d.body.dataset.theme, 'mermaids', 'gate /aliya/: splash is themed mermaids');
-    assert.equal(d.querySelector('#splash-title').textContent, "Aliya's Mermaid World", 'gate /aliya/: splash names her world');
+    assert.equal(d.querySelector('#splash-title').textContent, 'Mathachoo!', 'gate /aliya/: splash heading, no profile variation');
     assert.equal(d.querySelector('#splash-art-cars').hasAttribute('hidden'), true, 'gate /aliya/: car art hidden');
     assert.equal(d.querySelector('#splash-art-mermaids').hasAttribute('hidden'), false, 'gate /aliya/: mermaid art shows');
     const mermaidImg = d.querySelector('#splash-art-mermaids img');
@@ -360,7 +363,7 @@ function mermaidRefs(d) {
   {
     const gateHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
     assert(gateHtml.includes('<details class="parent-settings"><summary>') &&
-      gateHtml.includes('parent-settings-title">Grown-ups</span>'),
+      gateHtml.includes('parent-settings-title">For grown-ups</span>'),
       'gate: collapsed Grown-ups disclosure in static HTML');
     assert(!gateHtml.includes('<details class="parent-settings" open'),
       'gate: disclosure starts collapsed');

@@ -80,11 +80,6 @@
     var splashMermaids = doc.getElementById('splash-art-mermaids');
     if (splashCars) splashCars.hidden = mermaids;
     if (splashMermaids) splashMermaids.hidden = !mermaids;
-    var splashTitle = doc.getElementById('splash-title');
-    if (splashTitle && (profileName === 'ayan' || profileName === 'aliya')) {
-      splashTitle.textContent = (profileName === 'ayan' ? "Ayan's " : "Aliya's ") +
-        (mermaids ? 'Mermaid World' : 'Car World');
-    }
   }
   if (worldToggle && root.SegmentedToggle) {
     worldControl = root.SegmentedToggle.create(worldToggle, {
@@ -192,11 +187,6 @@
     var splashMermaids = doc.getElementById('splash-art-mermaids');
     if (splashCars) splashCars.hidden = mermaids;
     if (splashMermaids) splashMermaids.hidden = !mermaids;
-    var splashTitle = doc.getElementById('splash-title');
-    if (splashTitle && (profileName === 'ayan' || profileName === 'aliya')) {
-      splashTitle.textContent = (profileName === 'ayan' ? "Ayan's " : "Aliya's ") +
-        (mermaids ? 'Mermaid World' : 'Car World');
-    }
   }
   if (worldToggle && root.SegmentedToggle) {
     worldControl = root.SegmentedToggle.create(worldToggle, {

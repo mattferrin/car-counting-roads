@@ -31,13 +31,6 @@
 }
 .stacked-garages .side.left { border-radius: 18px 18px 5px 5px; }
 .stacked-garages .side.right { border-radius: 5px 5px 18px 18px; }
-.stacked-garages .garage-heading {
-  display: flex; align-items: center; gap: 6px; min-height: 26px;
-}
-.stacked-garages .garage-heading .who { gap: 0; font-size: 14px; }
-.stacked-garages .garage-heading .caption {
-  margin: 0 0 0 3px; transform: none; font-size: 12px; min-height: 0;
-}
 .stacked-garages .garage-floor { position: relative; }
 
 /* The seam between garages: operator medallion (+ transfer tally in

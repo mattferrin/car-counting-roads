@@ -115,10 +115,9 @@ function animationNames(decls) {
   assert(/\.choice-row\s*\{[^}]*display:\s*flex/.test(CSS), 'choice row is a flex row');
   assert(/\.choice-btn\s*\{[^}]*flex:\s*0 1 84px/.test(CSS), 'choice button is 84px');
   assert(/\.choice-num\s*\{[^}]*font-size:\s*22px/.test(CSS), 'badge numeral is 22px');
-  assert(/\.history-line\s*\{/.test(CSS), 'history lines are styled');
+  assert(!/\.history/.test(CSS), 'no equation-history styling (simplified gameplay)');
   assert(CSS.includes('body[data-audio="loading"] .choice-row'), 'loading gate hides the choice row');
   assert(CSS.includes('body.super-hidden .choice-row'), 'super mode hides the choice row');
-  assert(CSS.includes('body.super-hidden .history .history-star'), 'history star hides in super mode too');
 }
 
 /* ---------- jsdom boot (stubbed clientWidth so transforms are real) ---------- */
@@ -894,18 +893,8 @@ async function waitFlights(t, n) {
     }
     checks++;
   }
-  // Badge sizes: the word matches what it says — bigger is bigger.
-  {
-    const bigger = /\.size-badge\.bigger\s*\{[^}]*?font-size:\s*([\d.]+)px/.exec(CSS);
-    const smaller = /\.size-badge\.smaller\s*\{[^}]*?font-size:\s*([\d.]+)px/.exec(CSS);
-    const same = /\.size-badge\.same\s*\{[^}]*?font-size:\s*([\d.]+)px/.exec(CSS);
-    assert(bigger && smaller && same, 'badge size classes declared in the stylesheet');
-    assert(+bigger[1] >= 17 && +smaller[1] <= 12,
-      `bigger ${bigger[1]}px vs smaller ${smaller[1]}px — unmistakably different`);
-    assert(+smaller[1] < +same[1] && +same[1] < +bigger[1],
-      `same ${same[1]}px sits between smaller ${smaller[1]}px and bigger ${bigger[1]}px`);
-    checks++;
-  }
+  // No bigger/smaller badges (simplified gameplay).
+  assert(!CSS.includes('.size-badge'), 'no size-badge styling');
   // Captions are visible by design — sound-off carries the words — so
   // the caption bar must NOT live inside .game-announcements, which
   // storybook.css clips to 1px for screen readers only (a caption

@@ -76,12 +76,10 @@ const E=require('./addition-engine');
   assert(!d.querySelector('#move-btn'), 'Move button removed from the DOM');
   assert(!d.querySelector('.move-row'), 'move row removed');
   assert.equal(d.querySelectorAll('.obj.movable').length,0, 'objects carry no tap invite');
-  assert(d.querySelector('#captions').textContent.includes('Tap a glowing button to move'), 'step-0 caption directs the child to the glowing buttons');
-  assert.equal(d.querySelector('#left-size').textContent,'bigger');
-  assert.equal(d.querySelector('#right-size').textContent,'smaller');
-  // The word matches what it says: "bigger" is big, "smaller" is small.
-  assert(d.querySelector('#left-size').classList.contains('bigger'));
-  assert(d.querySelector('#right-size').classList.contains('smaller'));
+  assert(!d.querySelector('#captions').textContent.includes('Tap'), 'no persistent instruction caption at step 0');
+  assert(!d.querySelector('#left-size') && !d.querySelector('#right-size'), 'no bigger/smaller labels');
+  assert(!d.querySelector('.who-label') && !d.querySelector('.side .dot'), 'no group names or dots');
+  assert(!d.querySelector('#left-cap') && !d.querySelector('#right-cap'), 'no tens/ones breakdowns');
   assert(d.querySelector('#new-mystery').hidden && d.querySelector('#new-mystery').disabled);
   // The celebration banner sits directly under the sticky equation bar
   // and holds the ONLY New Mystery button; the old bottom placement
@@ -106,8 +104,7 @@ const E=require('./addition-engine');
   assert(btns[0].querySelector('.choice-badge'), 'choice button carries a badge');
   assert.equal(btns[0].querySelector('.choice-num').textContent,'1', 'first badge numeral is 1 (the always-offered safe step)');
   assert.equal(d.querySelectorAll('.landmark').length,0, 'no landmark elements anywhere');
-  assert.equal(d.querySelectorAll('#history-list .history-line').length,1, 'history starts with the start line only');
-  assert(d.querySelector('#history-list .history-line').textContent.includes('47 + 26'), 'history start line names the problem');
+  assert(!d.querySelector('#history'), 'no equation history');
   for(let i=0;i<played.moves.length;i++) {
    const btn=choiceBtn(played.moves[i]);
    assert(btn, `strategic button shows move ${i} (${played.moves[i]}) before it is played`);
@@ -134,8 +131,7 @@ const E=require('./addition-engine');
    assert.equal(d.querySelectorAll('#right-grid .obj').length,played.states[i+1].right);
    assert.equal(d.querySelector('#total-badge').textContent,'Total stays the same');
    assert.equal(d.querySelectorAll('#left-grid .obj').length+d.querySelectorAll('#right-grid .obj').length,73);
-   // History grows one line per move, in order, with the move noted.
-   assert.equal(d.querySelectorAll('#history-list .history-line').length,i+2, 'history grows one line per move');
+   assert(!d.querySelector('#history'), 'no equation history after moves');
    // Captions count whole quantities by denomination step.
    const cap=d.querySelector('#captions').textContent;
    assert(/Counting by (ones|tens): \d+, \d+/.test(cap) ||
@@ -190,10 +186,7 @@ const E=require('./addition-engine');
   const t=boot(26,47),d=t.w.document;
   await settle(t);
   const sol=E.solve(26,47);
-  assert.equal(d.querySelector('#left-size').textContent,'smaller');
-  assert.equal(d.querySelector('#right-size').textContent,'bigger');
-  assert(d.querySelector('#left-size').classList.contains('smaller'));
-  assert(d.querySelector('#right-size').classList.contains('bigger'));
+  assert(!d.querySelector('#left-size') && !d.querySelector('#right-size'), 'no bigger/smaller labels (reverse direction)');
   for(let i=0;i<26;i++) {
    d.querySelector('.choice-btn').click();
    await settle(t);
@@ -209,11 +202,8 @@ const E=require('./addition-engine');
  {
   const t=boot(30,30),d=t.w.document;
   await settle(t);
-  assert(d.querySelector('#captions').textContent.includes('Tap a glowing button to move'), 'strategic intro names the glowing buttons (the Same-size caption is guided-only)');
-  assert.equal(d.querySelector('#left-size').textContent,'same size');
-  assert.equal(d.querySelector('#right-size').textContent,'same size');
-  assert(d.querySelector('#left-size').classList.contains('same'));
-  assert(d.querySelector('#right-size').classList.contains('same'));
+  assert(!d.querySelector('#captions').textContent.includes('Tap'), 'no persistent instruction caption (equal case)');
+  assert(!d.querySelector('#left-size') && !d.querySelector('#right-size'), 'no same-size labels');
   const ten=[...d.querySelectorAll('.choice-btn')].find(b=>Number(b.dataset.choiceK)===10);
   assert(ten, 'equal sides offer the intact ten (legal FINISH 30 sits alongside)');
   ten.click(); await settle(t);
@@ -316,7 +306,7 @@ const E=require('./addition-engine');
   await settle(t);
   const ks=[...d.querySelectorAll('.choice-btn')].map(b=>Number(b.dataset.choiceK));
   assert.deepEqual(ks,[1,5,10,30], '35+45 offers {1,5,10,30}');
-  assert(d.querySelector('#captions').textContent.includes('glowing button'), 'strategic intro names the glowing buttons');
+  assert(!d.querySelector('#captions').textContent.includes('glowing button'), 'no persistent instruction caption (strategic)');
   d.querySelector('.choice-btn[data-choice-k="10"]').click(); await settle(t);
   assert.equal(d.querySelector('#left-num').textContent,'25', 'taking 10 leaves 25 on the source');
   assert.equal(d.querySelector('#right-num').textContent,'55', 'taking 10 reaches 55 on the destination');

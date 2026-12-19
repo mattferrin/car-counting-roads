@@ -460,7 +460,7 @@ async function firstTapRace(game, a, b, landmark) {
     assert(!d.querySelector('.choice-btn').disabled, 'choice buttons open at boot');
     assert.equal(d.body.dataset.audio, 'ready', 'page marks itself ready');
     assert(d.querySelector('#next-chip').textContent.includes('tap the button'), 'next move invites a tap at boot');
-    assert(d.querySelector('#captions').textContent.includes('Tap the button'), 'caption invites a tap at boot');
+    assert(!d.querySelector('#captions').textContent.includes('Tap the button'), 'no persistent instruction caption at boot');
     await flush();
     t.close(); checks++;
     // Muted opens at once: there is no audio to wait for.

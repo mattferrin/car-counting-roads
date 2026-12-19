@@ -1,7 +1,7 @@
 [hidden]{display:none!important}
 /* A calm, spacious chooser: theme choices stay large even on a small phone. */
 #gate,#games{max-width:640px;margin:auto;padding:28px 18px 40px;color:var(--world-ink)}
-.home-welcome{text-align:center;margin:0 0 24px}.home-welcome p{font-size:12px;font-weight:750;letter-spacing:.04em;margin:0 0 10px}.home-welcome h1{font-size:clamp(27px,7vw,38px);line-height:1.12;margin:0 0 10px;letter-spacing:-.8px;font-weight:800;color:#1e3f4d}.home-welcome span{font-size:14px;line-height:1.5;color:#33565e;font-weight:600}
+.home-welcome{text-align:center;margin:0 0 22px}.home-welcome h1{font-size:clamp(27px,7vw,38px);line-height:1.12;margin:0;letter-spacing:-.8px;font-weight:800;color:#1e3f4d}
 .choose-games{display:grid;gap:18px}.choose-game{position:relative;overflow:hidden;padding:20px;border:1px solid #fff9;border-radius:24px;background:#fffaf0;box-shadow:0 1px 0 rgba(35, 63, 84, .08)}.choose-game .card-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.choose-game>:not(.card-art){position:relative;z-index:1}.choose-game h2{font-size:22px;line-height:1.2;margin:0 0 8px;font-weight:800;color:#1e3f4d}.choose-game>p{font-size:14px;line-height:1.5;color:#3a565e;font-weight:500;margin:0 0 18px}.choose-worlds{display:grid;grid-template-columns:1fr;gap:12px}.choose-world[hidden]{display:none}.choose-world{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;border-radius:17px;text-decoration:none;font-size:16px;font-weight:800;box-shadow:var(--tap-shadow);animation:tap-cue 1.2s ease-in-out 8s 2}.choose-world.cars{background:#cfe0f8;color:#135eb0;border:1px solid #a3c4ec}.choose-world.mermaids{background:#c0e5df;color:#076878;border:1px solid #93cfca}.choose-world:focus-visible{outline:3px solid #1668d6;outline-offset:3px}.choose-world.is-default{box-shadow:var(--tap-shadow),inset 0 0 0 2px currentColor}/* The landing gate: the level choices are big cards in the same
  * game-card style as the games page (same .choose-game shell, same
  * decorative art), so the gate feels like the same world. A card is
@@ -9,7 +9,7 @@
  * selected state on aria-pressed, not inline styles. The header
  * carries the profile's character (car for General/Ayan, mermaid
  * for Aliya) under the same theme the body background uses. */
-.gate-art{text-align:center;margin:4px 0 18px}
+.gate-art{text-align:center;margin:14px 0 18px}
 .gate-art svg,.gate-art img{vertical-align:middle}
 .level-card{display:block;width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;box-shadow:var(--tap-shadow);animation:tap-cue 1.2s ease-in-out 8s 2}
 .level-card b{display:block;font-size:22px;line-height:1.2;margin:0 0 8px;font-weight:800;color:#1e3f4d}
@@ -24,8 +24,7 @@
  * (still under reduced motion). It moves on by itself; the bob is
  * decoration only, never the signal to proceed. */
 .gate-splash{text-align:center;padding:56px 0 40px}
-.gate-splash h1{font-size:clamp(27px,7vw,38px);line-height:1.12;margin:0 0 10px;letter-spacing:-.8px;font-weight:800;color:#1e3f4d}
-.gate-splash p{font-size:16px;line-height:1.5;color:#33565e;font-weight:600;margin:0}
+.gate-splash h1{font-size:clamp(27px,7vw,38px);line-height:1.12;margin:0;letter-spacing:-.8px;font-weight:800;color:#1e3f4d}
 .splash-art{margin-bottom:22px;animation:gate-splash-bob 1.6s ease-in-out infinite}
 .splash-art svg,.splash-art img{display:inline-block;vertical-align:middle}
 @keyframes gate-splash-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}

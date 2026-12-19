@@ -16,12 +16,6 @@
   padding: 6px 8px;
 }
 body[data-theme="mermaids"] .side { background: #e8f8fa; }
-.side .who { font-weight: 800; font-size: 15px; }
-.side .wrow { display: flex; align-items: center; gap: 6px; }
-.side .who-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.side .who .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--left); flex: none; }
-.side.right .who .dot { background: var(--right); }
-.side .who small { font-weight: 600; color: var(--soft-ink); }
 .side .bignum {
   /* Inline-block so the number's box hugs its digits: the whole-number
    * waveform (the "zero tens" case) then spans exactly the number,
@@ -34,10 +28,7 @@ body[data-theme="mermaids"] .side { background: #e8f8fa; }
 .side .bignum.changed { animation: digit-flash .8s ease; }
 /* During the annotated pause, the transferred objects have arrived
  * and the final counter tick is still reserved for fusion. */
-.quantities:has(.quantity-annotations[data-staging]) .side :is(.bignum, .caption) { opacity: 0; }
-.side .caption { font-size: 14px; font-weight: 700; color: var(--soft-ink); margin: 0 0 4px; min-height: 1.2em; }
-.side .caption .t { color: var(--tens); } .side .caption .o { color: var(--ones); }
-.side .caption .h { color: var(--huns); }
+.quantities:has(.quantity-annotations[data-staging]) .side :is(.bignum) { opacity: 0; }
 /* Operator medallion: the most prominent sign on the board, so an
  * operation switch inside mixed Quest is unmistakable. Saturated
  * operation colour + size carry the emphasis; it is a sign, not a
@@ -176,13 +167,6 @@ body[data-audio="loading"] .choice-row { display: none; }
 .caption-bar .line.left-voice { color: var(--left); }
 .caption-bar .line.right-voice { color: var(--right); }
 .caption-bar .line.note { color: var(--soft-ink); font-size: 14px; font-weight: 600; }
-.caption-bar .who-tag {
-  display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase;
-  letter-spacing: .06em; border-radius: 6px; padding: 1px 6px; margin-right: 6px; color: #fff;
-  border: none; box-shadow: none;
-  background: var(--left); vertical-align: 1px;
-}
-.caption-bar .right-voice .who-tag { background: var(--right); }
 
 /* ---- Celebration banner: right under the equation bar ----
  * Big cheer plus a big pulsing New Mystery button, full-width on
@@ -317,8 +301,6 @@ body[data-theme="mermaids"] .side .rowband.one { background: rgba(217,189,122,.6
 .grid .group-boundary--quiet { opacity: .55; }
 .grid .group-boundary--focal { box-shadow: 0 0 0 2px rgba(255,255,255,.65), 0 0 16px rgba(255,191,71,.7); }
 .grid > .obj svg { width: 100%; height: 100%; object-fit: contain; }
-.side .caption { min-height: 20px; }
-.side .who { min-height: 30px; }
 .speaking { filter: brightness(1.2); background: #fff0a6; border-radius: 6px; box-shadow: 0 0 12px #ffc845; }
 /* Speaking indicator: the number being spoken keeps its size — no
  * scale, no bounce — and is marked by a soft outline in its side's
@@ -404,18 +386,6 @@ button:disabled { cursor: default; }
 
 /* ---- Addition Quest: badges, total, moved tally ---- */
 .side { position: relative; }
-.side .who .size-badge {
-  display: inline-block; margin-top: 3px; font-size: 11px; font-weight: 800; text-transform: uppercase;
-  letter-spacing: .05em; border-radius: 999px; padding: 2px 8px;
-  background: #eef3f8; color: var(--soft-ink); border: none; box-shadow: none;
-}
-/* The word matches what it says: "bigger" is big, "smaller" is small,
- * "same size" sits in the middle — never let "smaller" look bigger. */
-.side .who .size-badge.bigger { font-size: 18px; }
-.side .who .size-badge.smaller { font-size: 12px; }
-.side .who .size-badge.same { font-size: 14px; }
-.side.dest .who .size-badge { background: #e3f2e8; color: var(--good); }
-.side.source .who .size-badge { background: #fff3c4; color: #8a6d00; }
 /* The top back-home nav is gone (round 4): the back link lives in the
  * footer now, so nothing crowds the equation and the top strip. There
  * is no .game-nav rule at all. */
@@ -543,18 +513,6 @@ main { text-align: center; }
  * .invite-hidden keeps its space (visibility, not display), so the
  * page never shifts when the invite goes away after the first
  * move or guess. */
-.guess-invite {
-  display: inline-block; margin: 2px auto 4px; padding: 0;
-  font-size: 14px; font-weight: 700; color: var(--soft-ink);
-  background: none; border: none; border-radius: 0; box-shadow: none;
-  cursor: default; pointer-events: none;
-}
-.guess-invite.invite-active {
-  pointer-events: auto; cursor: pointer;
-  padding: 5px 12px; margin: -3px auto -1px;
-  box-shadow: inset 0 -2px 0 rgba(242, 183, 5, .45);
-}
-.guess-invite.invite-hidden { visibility: hidden; }
 /* v2 — the instant cheer: a fixed pop over the game, never in the
  * flow, so showing it shifts nothing. Pointer-events none, so it
  * can never block a tap. */
@@ -656,11 +614,8 @@ main { text-align: center; }
 .keypad-close.peek-nudge { animation: peek-nudge .8s ease-in-out infinite; color: #7b2fbe; }
 @keyframes peek-nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 body.super-hidden .grid .obj { visibility: hidden; }
-body.super-hidden .bignum, body.super-hidden .caption { visibility: hidden; }
-body.super-hidden .side .who .size-badge { visibility: hidden; }
+body.super-hidden .bignum { visibility: hidden; }
 body.super-hidden .choice-row { visibility: hidden; }
-body.super-hidden .history .h-num, body.super-hidden .history .h-ans, body.super-hidden .history .history-note, body.super-hidden .history .history-star { visibility: hidden; }
-body.super-hidden .guess-invite { visibility: hidden; }
 /* ---- Super Mystery treasure chest ----
  * The chest gives the "treasure" the game already talks about a body
  * a child can see and remember. Small and locked in the peek banner
@@ -752,26 +707,6 @@ body.super-hidden .guess-invite { visibility: hidden; }
 .ten-block.solid { background: rgba(22, 104, 214, .35); border-color: rgba(22, 104, 214, .5); }
 /* History inside the equation card: no nested card of its own — a
  * divider, the lines, the toggle. */
-.eqbar .history { margin: 6px 0 0; padding: 6px 0 0; background: none; border: none; border-radius: 0; box-shadow: none; border-top: 1px solid #eadfc8; text-align: left; }
-.history-toggle {
-  width: 100%; font-size: 14px; font-weight: 800; color: var(--ink);
-  background: #f2f7fc; border: 2px solid #d7e3ef; border-radius: 999px;
-  padding: 6px 12px; cursor: pointer; box-shadow: var(--tap-shadow);
-}
-.history-toggle:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
-.history-list { list-style: none; margin: 6px 0 0; padding: 0; }
-.history.expanded .history-list { max-height: 136px; overflow-y: auto; }
-.history:not(.expanded) .history-line:not(:last-child) { display: none; }
-.history-line { display: flex; gap: 8px; align-items: baseline; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 2px 0; }
-.history-tag { flex: none; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #fff; background: var(--soft-ink); border-radius: 6px; padding: 1px 6px; border: none; box-shadow: none; }
-.history-tag.now { background: var(--good); }
-.history-eq { flex: 1; }
-.history-eq .h-num, .history-eq .h-ans { display: inline-block; border-radius: 6px; }
-.history-eq .h-num.chg { animation: digit-flash .8s ease; }
-.history-eq .h-ans.pop { animation: answer-pop .5s ease; }
-.history-note { font-size: 12px; font-weight: 700; color: var(--soft-ink); white-space: nowrap; }
-.history-star { color: #c98a04; font-size: 14px; }
-body.super-hidden .history .h-num, body.super-hidden .history .h-ans, body.super-hidden .history .history-note, body.super-hidden .history .history-star { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .choice-btn, .choice-row.nudge { animation: none; }
   /* Anticipation overlays are never created in the reduced-motion
@@ -796,7 +731,6 @@ body.super-hidden .history .h-num, body.super-hidden .history .h-ans, body.super
   width: 34px; height: 34px; display: inline-block; margin: 0 2px;
   filter: none; animation: none;
 }
-.history-star .lt-icon { width: 16px; height: 16px; vertical-align: -3px; }
 .mode-choice-art .mode-car-icon { width: 58px; height: 58px; }
 .mode-choice-art .mode-mermaid-art { width: 92px; height: auto; }
 .difference-actor .discovery-icon { width: 72px; height: 72px; display: block; }

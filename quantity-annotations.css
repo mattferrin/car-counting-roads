@@ -125,8 +125,7 @@ body[data-theme="mermaids"] :is(.quantity-annotations, .quantity-equation-row) {
 .quantity-annotation-rail:not([data-complete="true"]) .quantity-annotation-rail-separator { visibility: hidden; }
 body.super-hidden .quantity-annotation-rail { display: none; }
 
-/* Keep names and spoken-only narration available to assistive technology. */
-.side .who-label,
+/* Keep spoken-only narration available to assistive technology. */
 .caption-bar .spoken-only,
 .caption-bar:not(:has(.line:not(.spoken-only))) {
   position: absolute;

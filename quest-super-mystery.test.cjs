@@ -184,7 +184,7 @@ async function startSuper(t, game) {
     await drive(t);
     assert(!d.body.classList.contains('super-hidden'), 'New Mystery is an ordinary problem');
     assert.equal(sheet(t).hidden, true, 'no keypad pops up on an ordinary problem');
-    assert(!d.querySelector('#guess-invite').classList.contains('invite-hidden'), 'ordinary invite shows');
+    assert(!d.querySelector('#guess-invite'), 'no guess invite element');
     checks++;
     t.close();
   }
@@ -197,7 +197,7 @@ async function startSuper(t, game) {
     assert(d.body.classList.contains('super-hidden'), 'body carries super-hidden');
     assert.equal(vis(t, '#left-grid .obj'), 'hidden', 'cars are hidden');
     assert.equal(vis(t, '#left-num'), 'hidden', 'panel numbers are hidden');
-    assert.equal(vis(t, '#left-cap'), 'hidden', 'tens/ones captions are hidden');
+    assert(!d.querySelector('#left-cap'), 'no tens/ones breakdown caption');
     assert.equal(vis(t, '.landmark-strip, .choice-row'), 'hidden', 'landmark strips / choice row are hidden');
     assert.equal(sheet(t).hidden, false, 'keypad opens by itself');
     assert.equal(d.querySelector('#keypad-title').textContent.trim(), 'Guess it in your head!', 'keypad says to guess in your head');
@@ -308,7 +308,7 @@ async function startSuper(t, game) {
     assert.equal(d.querySelector('#super-peek').hidden, true, 'peek banner goes away');
     assert.equal(vis(t, '#left-grid .obj'), 'visible', 'objects are visible after a peek');
     assert(!d.querySelector('.landmark, .choice-btn').disabled, 'destinations work after a peek');
-    assert(!d.querySelector('#guess-invite').classList.contains('invite-hidden'), 'ordinary invite is back after a peek');
+    assert(!d.querySelector('#guess-invite'), 'no guess invite element after a peek');
     // Guessing now is an ordinary prediction: warm words, stars but no treasure.
     guess(t, String(answer));
     await tick();
@@ -411,7 +411,7 @@ async function startSuper(t, game) {
     assert.equal(picker.hidden, true, 'picking closes the picker');
     assert(!d.body.classList.contains('super-hidden'), 'normal choice is an ordinary problem');
     assert.equal(sheet(t).hidden, true, 'no keypad pops up on a normal choice');
-    assert(!d.querySelector('#guess-invite').classList.contains('invite-hidden'), 'ordinary invite shows');
+    assert(!d.querySelector('#guess-invite'), 'no guess invite element');
     checks++;
     t.close();
   }
@@ -544,7 +544,7 @@ async function startSuper(t, game) {
       const dom = firstPaint(`https://example.test/test/${game}-quest.html?theme=mermaids`, null, false);
       const d = dom.window.document;
       assert.equal(d.querySelector('#mode-picker').hidden, true, game + ': independent answers off hides the picker before first paint');
-      assert.equal(d.querySelector('#guess-invite').hidden, true, game + ': independent answers off hides the guess invite before first paint');
+      assert.equal(d.querySelector('#guess-invite'), null, game + ': no guess invite element at first paint');
       dom.window.close();
       checks++;
     }

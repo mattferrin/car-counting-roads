@@ -310,11 +310,11 @@ function assembleFour(srcDir, outDir, shas) {
         // game list links at the board page with no way back to the
         // gate and no capacity/difficulty controls.
         if (page === 'index.html') {
-          assert(pageHtml.includes('Start playing'), `${sub || 'prod'}/index.html: the gate carries Start`);
-          assert(pageHtml.includes('Grown-ups'), `${sub || 'prod'}/index.html: the gate carries the parent configuration`);
+          assert(pageHtml.includes('gate-start-label">Play</span>'), `${sub || 'prod'}/index.html: the gate carries Play`);
+          assert(pageHtml.includes('For grown-ups'), `${sub || 'prod'}/index.html: the gate carries the parent configuration`);
           assert(pageHtml.includes('data-range-handle="lower"') && pageHtml.includes('data-range-handle="upper"'),
             `${sub || 'prod'}/index.html: dual-handle range survives assembly`);
-          assert(!pageHtml.includes('Choose an adventure'), `${sub || 'prod'}/index.html: the gate carries no game list`);
+          assert(!pageHtml.includes('Pick a game'), `${sub || 'prod'}/index.html: the gate carries no game list`);
           assert(!pageHtml.includes('data-level='), `${sub || 'prod'}/index.html: no level cards`);
         }
         if (page === 'games.html') {

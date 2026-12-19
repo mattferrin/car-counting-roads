@@ -313,55 +313,39 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
   }
 
 
-  // --- v2: the "?" is unmissable — invite pill, then gone, then back ---
+  // --- Simplified: no guess invite; the "?" itself opens the keypad ---
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     await drive(t);
-    const invite = d.querySelector('#guess-invite');
-    assert(invite, 'visible guess invite exists');
-    assert(invite.textContent.includes('Tap the'), 'invite says to tap in plain words');
-    assert(!invite.classList.contains('invite-hidden'), 'invite shows at the start of a problem');
-    assert(invite.classList.contains('invite-active'), 'shown invite is part of the guess control');
-    assert.equal(invite.getAttribute('aria-hidden'), 'true', 'invite stays aria-hidden (the "?" is the accessible control)');
-    assert(!invite.hasAttribute('tabindex'), 'invite takes no tab stop');
-    // Tapping the invite itself opens the keypad, same as the "?".
-    invite.click();
-    assert.equal(sheet(t).hidden, false, 'invite tap opens the keypad at step 0');
+    assert(!d.querySelector('#guess-invite'), 'no guess invite element');
+    assert(!d.querySelector('#history'), 'no equation history element');
+    eq(t).click();
+    assert.equal(sheet(t).hidden, false, '"?" tap opens the keypad at step 0');
     d.querySelector('#keypad-close').click();
-    assert.equal(sheet(t).hidden, true, 'keypad dismisses after invite tap');
+    assert.equal(sheet(t).hidden, true, 'keypad dismisses');
     assert(read('addition-quest.css').includes('q-bounce'), '"?" has the bounce animation');
-    assert(read('addition-quest.css').includes('.guess-invite'), 'invite pill is styled');
+    assert(!read('addition-quest.css').includes('.guess-invite'), 'no invite styling');
     assert(read('addition-quest.css').includes('guess-cheer-pop'), 'instant cheer pop is styled');
-    // One ordinary move and the invite is done — no nagging.
     d.querySelector('.choice-btn').click();
     await drive(t);
-    assert(invite.classList.contains('invite-hidden'), 'invite goes away after the first move');
-    assert(!invite.classList.contains('invite-active'), 'hidden invite is no longer part of the control');
-    invite.click();
-    assert.equal(sheet(t).hidden, true, 'hidden invite tap opens nothing');
-    // Finish by hand, then a new problem brings the invite back.
+    assert(!d.querySelector('#history'), 'no history after a move either');
     while (t.d.body.dataset.phase !== 'complete') { d.querySelector('.choice-btn').click(); await drive(t); }
     d.querySelector('#new-mystery').click();
     await drive(t);
-    assert(!invite.classList.contains('invite-hidden'), 'invite is back on a new problem');
-    assert(invite.classList.contains('invite-active'), 'invite is tappable again on a new problem');
+    assert(!d.querySelector('#guess-invite'), 'still no invite on a new problem');
     checks++;
     t.close();
   }
   {
-    // A wrong guess hides the invite too (the "?" is locked, not inviting).
+    // A wrong guess locks the "?" (no invite to hide).
     const t = boot('cancellation', 'mermaids', 84, 27), d = t.d;
     await drive(t);
-    const invite = d.querySelector('#guess-invite');
-    assert(!invite.classList.contains('invite-hidden'), 'mermaid invite shows at the start');
-    assert(invite.classList.contains('invite-active'), 'subtraction invite is part of the guess control');
-    invite.click();
-    assert.equal(sheet(t).hidden, false, 'subtraction invite tap opens the keypad at step 0');
+    assert(!d.querySelector('#guess-invite'), 'subtraction: no guess invite element');
+    eq(t).click();
+    assert.equal(sheet(t).hidden, false, 'subtraction "?" tap opens the keypad at step 0');
     d.querySelector('#keypad-close').click();
-    assert.equal(sheet(t).hidden, true, 'subtraction keypad dismisses after invite tap');
+    assert.equal(sheet(t).hidden, true, 'subtraction keypad dismisses');
     guess(t, '56');
-    assert(invite.classList.contains('invite-hidden'), 'invite hides after a wrong guess');
-    assert(!invite.classList.contains('invite-active'), 'invite deactivates after a wrong guess');
     assert(eq(t).classList.contains('locked'), 'locked "?" stays visibly locked');
     checks++;
     t.close();
@@ -459,31 +443,13 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     checks++;
   }
 
-  // --- v5: invite is part of the guess control, underline only ---
+  // --- v5: no invite; the "?" hit area carries the guess control ---
   for (const game of ['addition', 'cancellation']) {
     const css = read(game + '-quest.css');
-    // No yellow background, no border, no radius, no pill — the
-    // invite and the "?" read as ONE control, not two buttons.
-    const invite = (css.match(/\.guess-invite \{[^}]*\}/g) || [])
-      .find(r => r.includes('font-size'));
-    assert(invite, game + ': invite rule exists');
-    assert(invite.includes('background: none'), game + ': invite has no yellow background');
-    assert(invite.includes('border: none'), game + ': invite has no button border');
-    assert(invite.includes('box-shadow: none'), game + ': invite has no button shadow');
-    assert(!invite.includes('#ffe066'), game + ': invite yellow is gone');
-    assert(!invite.includes('#f2b705'), game + ': invite gold border is gone');
-    assert(invite.includes('pointer-events: none'), game + ': invite base state cannot be tapped');
-    const active = (css.match(/\.guess-invite\.invite-active \{[^}]*\}/g) || [])[0] || '';
-    assert(active.includes('pointer-events: auto'), game + ': shown invite is tappable');
-    assert(active.includes('cursor: pointer'), game + ': shown invite has the pointer cursor');
-    assert(active.includes('padding: 5px 12px'), game + ': shown invite pads its tap area');
-    assert(active.includes('margin: -3px auto -1px'), game + ': padding offset by margins, block height unchanged');
-    assert(active.includes('box-shadow: inset 0 -2px 0 rgba(242, 183, 5, .45)'),
-      game + ': shown invite carries only a gold underline');
+    assert(!css.includes('.guess-invite'), game + ': no guess invite styling');
     const qHit = (css.match(/\.equation \.q\.predictable::before \{[^}]*\}/g) || [])[0] || '';
     assert(qHit.includes('inset: -6px -4px'), game + ': "?" hit area extends past its border');
     assert(!css.includes('.equation .q::before'), game + ': hit extension only while predictable');
-    assert(invite.includes('color: var(--soft-ink)'), game + ': invite is calm dark text');
     // Finger (v4 nudge): right edge of the box, smaller, clear of the dot.
     const finger = (css.match(/\.equation \.q\.predictable::after \{[^}]*\}/g) || [])
       .find(r => r.includes('point-up.svg'));

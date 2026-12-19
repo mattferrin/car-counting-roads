@@ -64,6 +64,10 @@ const sleep = ms => activeVt.advance(ms);
     assert.equal(ambientIcons.size, 11,
       'all eleven Christmas icons fall at once, not an alternating pair');
     assert.equal(d.querySelectorAll('.holiday-light').length, 16, 'a string of lights');
+    const garland = d.querySelector('.holiday-garland');
+    const nav = d.querySelector('.top-nav');
+    assert.ok(garland && nav && garland.nextElementSibling === nav,
+      'lights sit in their own strip immediately above the navigation');
   }
 
   /* 2. Off: init(null) leaves nothing behind, and re-on works. */
@@ -72,6 +76,7 @@ const sleep = ms => activeVt.advance(ms);
     assert.equal(w.HolidayFX.init(null), false, 'null switches off');
     assert.equal(d.body.dataset.holiday, undefined, 'no holiday flag when off');
     assert.equal(d.querySelector('.holiday-snow'), null, 'snow removed when off');
+    assert.equal(d.querySelector('.holiday-garland'), null, 'no light strip left behind when off');
     assert.equal(w.HolidayFX.init('christmas'), true, 'christmas switches back on');
     assert.equal(d.body.dataset.holiday, 'christmas');
     assert.ok(d.querySelector('.holiday-snow'), 'snow returns');

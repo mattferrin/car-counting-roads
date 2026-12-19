@@ -173,7 +173,12 @@
     var garland = el('div', 'holiday-garland');
     garland.setAttribute('aria-hidden', 'true');
     for (var j = 0; j < 16; j++) garland.appendChild(el('span', 'holiday-light'));
-    document.body.appendChild(garland);
+    /* The lights get their own shallow strip above the navigation,
+     * in flow, so they never overlap or crowd it; with decorations
+     * inactive (or reduced motion) no strip is built at all. */
+    var nav = document.querySelector('.top-nav');
+    if (nav && nav.parentNode) nav.parentNode.insertBefore(garland, nav);
+    else document.body.insertBefore(garland, document.body.firstChild);
   }
 
   /* ---------- falling-burst helper (solve / regroup / round number) ---------- */

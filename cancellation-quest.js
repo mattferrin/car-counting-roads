@@ -96,8 +96,6 @@
   var strategicMode = false; // decided once per problem in newProblem, never flips mid-problem
   var originalR = 0; // b at problem start — the denominator for value-remaining prediction
   var strategicOffers = []; // current offered moves, derived from the current state
-  var historyLines = []; // { left, right, moveK, origin, predicted, revealed } — the exact states visited
-  var historyRevealTimers = [];
   var animating = false;
   var phase = 'ready';
   var lastGridWidths = null;
@@ -166,13 +164,12 @@
   var reserveHistory, displayedAnnotation;
   var audioCtx = null;
 
-  var eqA, eqB, eqQ, leftNum, rightNum, leftCap, rightCap, leftGrid, rightGrid,
+  var eqA, eqB, eqQ, leftNum, rightNum, leftGrid, rightGrid,
       leftSide, rightSide, captionBar, nextChip, newMysteryBtn, cheerEl, celebrateBanner,
       pageEl, choiceRowEl, cancelledTally,
-      keypadSheet, keypadDisplay, keypadEquation, keypadOk, guessInvite, guessCheerEl,
+      keypadSheet, keypadDisplay, keypadEquation, keypadOk, guessCheerEl,
       superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadTitle, keypadCloseBtn, keypadFeedback,
-      superChestEl, superChestMiniEl, superFlashEl, modePickerEl, modeNormalBtn, modeSuperBtn, modeChestMiniEl,
-      historyEl, historyListEl, historyToggleEl;
+      superChestEl, superChestMiniEl, superFlashEl, modePickerEl, modeNormalBtn, modeSuperBtn, modeChestMiniEl;
 
   /* ---------- voices: pre-recorded clips, two distinct voices ---------- */
   /* Counts are spoken from short recorded clips — one male voice for the
@@ -847,15 +844,6 @@
     html += '<span class="d-ones">' + pv.ones + '</span>';
     return html;
   }
-  function captionHtml(n) {
-    if (n === 0) return 'zero';
-    var pv = E.placeValue(n);
-    var parts = [];
-    if (pv.hundreds > 0) parts.push('<span class="h">' + pv.hundreds + ' hundred' + (pv.hundreds > 1 ? 's' : '') + '</span>');
-    if (pv.tens >= 0) parts.push('<span class="t">' + pv.tens + ' ten' + (pv.tens !== 1 ? 's' : '') + '</span>');
-    if (pv.ones > 0 || parts.length === 0) parts.push('<span class="o">' + pv.ones + ' one' + (pv.ones === 1 ? '' : 's') + '</span>');
-    return parts.join(' · ');
-  }
 
   function buildGrid(grid, count, sym, emoji) {
     // Created only at problem/theme initialization. Survivors retain DOM identity.
@@ -1202,21 +1190,10 @@
     return stepIndex < solution.moves.length;
   }
 
-  /* The quantity panels are labelled by colour, never by a child's name:
-   * the piles stay lopsided the whole game, and a name on the bigger pile
-   * reads as "they have more than me". */
-  function renderWho() {
-    var T = THEMES[theme];
-    var leftWho = $('.side.left .who-label');
-    var rightWho = $('.side.right .who-label');
-    if (leftWho) leftWho.textContent = T.leftColor + ' ' + T.things;
-    if (rightWho) rightWho.textContent = T.rightColor + ' ' + T.things;
-  }
 
   function renderSide(which, value, flash) {
     var T = THEMES[theme];
     var num = which === 'left' ? leftNum : rightNum;
-    var cap = which === 'left' ? leftCap : rightCap;
     var grid = which === 'left' ? leftGrid : rightGrid;
     var sym = which === 'left' ? T.leftSym : T.rightSym;
     var old = num.innerHTML;
@@ -1226,7 +1203,6 @@
       void num.offsetWidth; // restart the flash animation
       num.classList.add('changed');
     }
-    cap.innerHTML = captionHtml(value);
     // Mermaid objects are the N1 SVG now, not the picker emoji —
     // the emoji field stays for Aliya's theme BUTTON only.
     if (!flash) buildGrid(grid, value, sym, theme === 'mermaids' ? null : T.emoji);
@@ -1280,97 +1256,6 @@
     } else {
       cancelledTally.hidden = true;
     }
-  }
-
-  /* ---------- equation history ----------
-   * A record of the states actually visited, in order — never a
-   * canonical path. One line per move played (child, auto or demo),
-   * plus the start line. It lives INSIDE the equation card, directly
-   * below the equation: one place to look, not two. Collapsed by
-   * default to exactly the newest line; the toggle expands it into
-   * its own internal scroll box (~4 lines tall) without moving
-   * anything above it. The live equation bar always carries the
-   * current equation; this is a look-back only. In guided mode it
-   * is the same record — one line per unit move, collapsed by
-   * default. The toggle row is always rendered: at one line it is
-   * invisible, not removed, so the card never grows when the second
-   * line arrives and the toggle never moves under a finger. */
-  function historyTag(i) {
-    if (i === 0) return 'Start';
-    if (i === historyLines.length - 1) return 'Now';
-    return 'Move ' + i;
-  }
-  function renderHistory(opts) {
-    if (!historyListEl || !historyEl) return;
-    var flash = !!(opts && opts.flash);
-    var prev = null;
-    historyListEl.innerHTML = '';
-    historyLines.forEach(function (entry, i) {
-      var li = el('li', 'history-line');
-      var tag = el('span', 'history-tag' + (i === historyLines.length - 1 ? ' now' : ''), historyTag(i));
-      li.appendChild(tag);
-      var eq = el('span', 'history-eq');
-      var lNum = el('span', 'h-num', String(entry.left));
-      var rNum = el('span', 'h-num', String(entry.right));
-      if (flash && i === historyLines.length - 1 && prev) {
-        if (entry.left !== prev.left) lNum.classList.add('chg');
-        if (entry.right !== prev.right) rNum.classList.add('chg');
-      }
-      eq.appendChild(lNum);
-      eq.appendChild(document.createTextNode(' − '));
-      eq.appendChild(rNum);
-      eq.appendChild(document.createTextNode(' = '));
-      var ans = el('span', 'h-ans', entry.revealed ? String(solution.answer) : '?');
-      eq.appendChild(ans);
-      li.appendChild(eq);
-      if (entry.moveK > 0) li.appendChild(el('span', 'history-note', '−' + entry.moveK + ' both sides'));
-      if (entry.predicted) {
-        var star = iconSpan('celebrations/star', 'history-star');
-        star.title = 'Guessed here';
-        li.appendChild(star);
-      }
-      historyListEl.appendChild(li);
-      prev = entry;
-    });
-    if (historyToggleEl) {
-      var n = historyLines.length;
-      // Always rendered: invisible at n <= 1, never removed, so the
-      // equation card keeps its height and the toggle never moves.
-      historyToggleEl.style.visibility = n <= 1 ? 'hidden' : 'visible';
-      historyToggleEl.textContent = historyEl.classList.contains('expanded') ?
-        'Show just the newest step' : 'See all ' + n + ' steps';
-      historyToggleEl.setAttribute('aria-expanded', String(historyEl.classList.contains('expanded')));
-    }
-    if (historyEl.classList.contains('expanded') && historyListEl) {
-      historyListEl.scrollTop = historyListEl.scrollHeight;
-    }
-  }
-  function clearHistoryRevealTimers() {
-    historyRevealTimers.forEach(function (t) { clearTimeout(t); });
-    historyRevealTimers = [];
-  }
-  /* Bottom-up justified reveal (DECISION.md §4.3, superseding the
-   * mockups' simultaneous reveal): the terminal line first — the one
-   * line whose answer is visible, not declared — then each line above
-   * in turn, ~300ms apart. Fire-and-forget, tied to the celebration
-   * beat: the banner and the spoken answer proceed while the lines
-   * fill in below. Reduced motion fills them all at once. */
-  function revealHistoryBottomUp() {
-    if (!historyListEl || !solution) return;
-    clearHistoryRevealTimers();
-    var n = historyLines.length;
-    var step = reducedMotion() ? 0 : 300;
-    historyLines.forEach(function (entry, i) {
-      var delay = (n - 1 - i) * step;
-      historyRevealTimers.push(setTimeout(function () {
-        entry.revealed = true;
-        var li = historyListEl.children[i];
-        if (li) {
-          var ans = li.querySelector('.h-ans');
-          if (ans) { ans.textContent = String(solution.answer); ans.classList.add('pop'); }
-        }
-      }, delay));
-    });
   }
 
   function setCaption(lines) {
@@ -2469,7 +2354,6 @@
       if (!reduced && !auto && amount > 1) signal = showSignal(btn, selected, amount, token, P.signal);
       selected.forEach(function (node) { node.classList.add('speaking'); });
       if (powerBorrow) {
-        leftCap.textContent = '10 ones';
         $all('.rowband.ten', leftGrid).forEach(function (row) {
           delete row.dataset.powerMark;
           if (reduced) { row.classList.remove('ten'); row.classList.add('one'); }
@@ -2689,12 +2573,6 @@
       if (boundary && !reduced) snapRoll(toSt.left, toSt.right, true);
       if (annotation) annotation.settle();
       renderNextMove();
-      // The history records the exact sequence played, in order —
-      // child, auto and demo moves alike, never a canonical path.
-      // At settle the newest line is established visibly with its
-      // existing .chg flash.
-      historyLines.push({ left: st.left, right: st.right, moveK: amount, origin: auto ? 'auto' : 'child', predicted: false, revealed: false });
-      renderHistory({ flash: true });
       if (strategicMode && !E.isSolved(st)) refreshChoices();
       else if (!strategicMode && !E.isSolved(st)) buildChoices(); // guided: the single button shows the NEXT engine move (was stuck on the first move — button said 10 while the game moved 1)
       if (E.isSolved(st)) {
@@ -2840,7 +2718,6 @@
     {
       flyer.remove();
       renderEquation(); // swaps "?" for the answer with a pop
-      revealHistoryBottomUp(); // terminal line first, then each line above in turn
       // Keep the existing prediction bonuses and special celebrations.
       // Ordinary wins get a stunt in their victory card.
       if (prediction || powerChallenge) {
@@ -2850,7 +2727,6 @@
     }
     } else {
       renderEquation();
-      revealHistoryBottomUp();
       /* Guided Power: no competing burst over the demonstration;
        * the stage performance follows its conclusion. */
     }
@@ -2971,27 +2847,8 @@
       predictionLocked ? 'Guess again after one more move' :
       ok ? 'Tap to guess the answer' : 'The answer goes here');
     eqQ.setAttribute('aria-disabled', String(!ok));
-    updateGuessInvite();
   }
 
-  /* v2: the visible invite under the equation that says, in words
-   * a tired child can read at a glance, to tap the "?". It shows
-   * only at the start of a problem (before anything has moved or
-   * been guessed); afterwards it stays in place but invisible, so
-   * the page never shifts when it goes away. While shown it is
-   * part of the guess control: tapping the invite opens the
-   * keypad exactly like tapping the "?" (openKeypad's guards cover
-   * locked/animating/super). It stays aria-hidden with no tabindex
-   * — the "?" itself is the accessible control. */
-  function updateGuessInvite() {
-    refreshProfile();
-    if (!guessInvite) return;
-    var show = !(powerTen && powerTen.active()) && profile.mentalAnswer && !!solution && !solved && !prediction && !predictionLocked &&
-      stepIndex === 0 && clipsReady && !superHidden;
-    guessInvite.hidden = false;
-    guessInvite.classList.toggle('invite-hidden', !show);
-    guessInvite.classList.toggle('invite-active', show);
-  }
 
   /* Place-value slots under the keypad digits (P1 scaffolding): each
    * typed digit gets its place name — ones, tens, hundreds — assigned
@@ -3210,12 +3067,6 @@
       prediction = { answer: value, proportion: proportion, stepsRemaining: remaining, totalMoves: totalMoves, super: superHidden, valueBased: false };
     }
     predictionLocked = false;
-    // The guess is recorded as a star on the current history line —
-    // the line where the guess happened. The line itself never changes.
-    if (historyLines.length) {
-      historyLines[historyLines.length - 1].predicted = true;
-      renderHistory();
-    }
     // v2: celebrate FIRST, the instant ✓ is tapped — cut any voice
     // still talking, put the cheer on screen, fire the stars and
     // the fanfare — and only then fly the number in. The child
@@ -3862,7 +3713,7 @@
     layoutPools(false);
     renderNextMove();
     refreshChoices();
-    setCaption([{ cls: 'note', text: 'There they are! Tap the button to cancel — or tap ? to guess!' }]);
+    setCaption([]);
     updatePredictionControl();
   }
 
@@ -3873,30 +3724,11 @@
     try { history.replaceState(powerStage ? { powerStage: powerStage } : null, '', q); } catch (e) {}
   }
 
-  /* The instruction caption for a fresh problem — also restored by
-   * onClipsReady, which replaces the loading caption set at boot.
-   * The "? to guess" tail is a mental-answer invite: a profile
-   * without it (Aliya) gets the plain move instruction only. */
-  function guessTail() {
-    return profile.mentalAnswer ? ' Or tap ? to guess!' : '';
-  }
-
+  /* No persistent instruction caption: the numbers, objects and
+   * controls carry the problem. Clearing here also removes the
+   * transient loading caption once the voices are ready. */
   function setIntroCaption() {
-    refreshProfile();
-    if (superHidden) {
-      setCaption([{ cls: 'note', text: 'Super Mystery! The ' + THEMES[theme].things + ' are hiding — guess it in your head and open the treasure chest!' }]);
-      return;
-    }
-    if (strategicMode) {
-      // No single first move to name: the glowing buttons are the choice.
-      setCaption([
-        { cls: 'note', text: 'Tap a glowing button to cancel' + (profile.mentalAnswer ? ' — or tap ? to guess!' : '!') }
-      ]);
-      return;
-    }
-    setCaption([
-      { cls: 'note', text: 'Tap the button to cancel ' + E.describeMove(solution.moves[0]) + ' from each side.' + guessTail() }
-    ]);
+    setCaption([]);
   }
 
   function newProblem(a, b, opts) {
@@ -3959,9 +3791,6 @@
     // independent-answer setting does not affect eligibility.
     strategicMode = STRATEGIC_ENABLED && profile.strategic && !!SM && solution.moves.length > 0;
     originalR = b;
-    historyLines = [{ left: a, right: b, moveK: 0, origin: 'start', predicted: false, revealed: false }];
-    clearHistoryRevealTimers();
-    renderHistory();
     leftSide.classList.remove('done');
     newMysteryBtn.classList.remove('show');
     newMysteryBtn.hidden = true;
@@ -4072,10 +3901,8 @@
     clearCounting(); lastCounting = null;
     theme = THEMES[t] ? t : 'cars';
     document.body.dataset.theme = theme;
-    $('.world-line').textContent = THEMES[theme].label + ' · Subtraction Quest';
     if (celebration) celebration.themeChanged(theme);
     buildChoices();
-    renderWho();
     if (solution) {
       var st = solution.states[stepIndex];
       renderSide('left', st.left, true);
@@ -4120,7 +3947,6 @@
   function init() {
     eqA = $('#eq-a'); eqB = $('#eq-b'); eqQ = $('#eq-q');
     leftNum = $('#left-num'); rightNum = $('#right-num');
-    leftCap = $('#left-cap'); rightCap = $('#right-cap');
     leftGrid = $('#left-grid'); rightGrid = $('#right-grid');
     leftSide = $('#side-left'); rightSide = $('#side-right');
     captionBar = $('#captions');
@@ -4142,16 +3968,12 @@
     choiceRowEl = $('#choice-row');
 
     cancelledTally = $('#cancelled-tally');
-    historyEl = $('#history');
-    historyListEl = $('#history-list');
-    historyToggleEl = $('#history-toggle');
     keypadSheet = $('#keypad-sheet');
     keypadDisplay = $('#keypad-display');
     keypadEquation = $('#keypad-equation');
     keypadOk = $('#keypad-ok');
     keypadTitle = $('#keypad-title');
     keypadFeedback = $('#keypad-feedback');
-    guessInvite = $('#guess-invite');
     guessCheerEl = $('#guess-cheer');
     superChestEl = $('#super-chest');
     superChestMiniEl = $('#super-chest-mini');
@@ -4318,17 +4140,10 @@
     if (modeNormalBtn) modeNormalBtn.addEventListener('click', function () { chooseMode('normal'); });
     if (modeSuperBtn) modeSuperBtn.addEventListener('click', function () { chooseMode('super'); });
     if (superPeekBtn) superPeekBtn.addEventListener('click', function () { revealSuperObjects(); });
-    if (historyToggleEl) historyToggleEl.addEventListener('click', function () {
-      historyEl.classList.toggle('expanded');
-      renderHistory();
-    });
     // Answer prediction: the "?" opens the keypad (tap, Enter or
     // Space), and so does its invite line while shown; the keypad's
     // own buttons type, confirm and dismiss.
     eqQ.addEventListener('click', openKeypad);
-    if (guessInvite) guessInvite.addEventListener('click', function () {
-      if (guessInvite.classList.contains('invite-active')) openKeypad();
-    });
     eqQ.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKeypad(); }
     });
@@ -4356,9 +4171,7 @@
     document.addEventListener('pointerdown', function () { if (soundOn) { if (unlockRefused) resetUnlock(); unlockAudio(); if (!spritesReady) retrySpritesNow(); } });
 
     document.body.dataset.theme = theme;
-    $('.world-line').textContent = THEMES[theme].label + ' · Subtraction Quest';
     buildChoices();
-    renderWho();
     if (!showJourney()) {
       if (showPatternEntry()) {
         /* The next board is authorized by the chosen stamp. */

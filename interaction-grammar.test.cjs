@@ -123,7 +123,7 @@ has(story, '.pill.theme-pill', 'font-size: 15px; font-weight: 800', 'storybook.c
 ok(!worlds.includes('.home-capacity button{'),
    'counting-worlds: no card-specific capacity button treatment');
 for (const [file, css] of quests) {
-  for (const sel of ['.history-toggle', '.keypad-key', '.mode-choice-normal', '.super-peek-btn']) {
+  for (const sel of ['.keypad-key', '.mode-choice-normal', '.super-peek-btn']) {
     has(css, sel, 'box-shadow: var(--tap-shadow);', file);
     has(css, sel + ':active', 'box-shadow: var(--tap-edge-pressed); filter: brightness(.97);', file);
   }
@@ -213,14 +213,11 @@ ok(bodies(power, '.shelf-banked').some(b => b.includes('box-shadow: none;')),
 has(quests[0][1], '.plus-badge', 'box-shadow: 0 3px 10px rgba(20, 83, 45, .45);', 'addition-quest.css');
 has(quests[1][1], '.minus-badge', 'box-shadow: 0 3px 10px rgba(122, 60, 0, .45);', 'cancellation-quest.css');
 for (const [file, css] of quests) {
-  has(css, '.caption-bar .who-tag', 'border: none; box-shadow: none;', file);
-  has(css, '.history-tag', 'border: none; box-shadow: none;', file);
   const num = bodies(css, '.choice-num')[0] || '';
   ok(num.includes('border: 1.5px solid transparent;') && num.includes('box-shadow: none;') &&
      num.includes('background: transparent;') && num.includes('font-size: 22px;'),
      file + ': choice-num is plain 22px text, no nested chip inside the button');
 }
-has(quests[0][1], '.side .who .size-badge', 'border: none; box-shadow: none;', 'addition-quest.css');
 ok(worlds.includes('.free-play .free-total{background:transparent'),
    'counting-worlds: free-total background transparent');
 ok(garage.includes('.garage-result{background:transparent') &&
@@ -296,11 +293,8 @@ for (const [file, css] of quests) {
      !glow[0].includes('0 0 0 3px #fff'),
      file + ': choice-glow is ambient only, no white ring boundary');
   has(css, '.equation .q.predictable::before', 'inset: -6px -4px;', file);
-  has(css, '.guess-invite', 'pointer-events: none;', file);
-  has(css, '.guess-invite.invite-active', 'pointer-events: auto;', file);
-  has(css, '.guess-invite.invite-active', 'cursor: pointer;', file);
-  has(css, '.guess-invite.invite-active',
-      'box-shadow: inset 0 -2px 0 rgba(242, 183, 5, .45);', file);
+  ok(!css.includes('.guess-invite'), file + ': no guess invite styling (simplified gameplay)');
+  ok(!css.includes('.history'), file + ': no equation-history styling');
 }
 has(base, '.equation .q:focus-visible', 'outline: 3px solid #1668d6;', 'counting-base.css');
 has(base, '.equation .q:focus-visible', 'outline-offset: 2px;', 'counting-base.css');

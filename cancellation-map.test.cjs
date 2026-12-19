@@ -119,8 +119,7 @@ async function settle(t, errors = false) {
     assert.deepEqual(order, ['eqbar', 'banner', 'row', 'quantities'],
       `${theme}: choice row sits under the equation card, above the panels`);
     // The history is inside the equation card, not at the page bottom.
-    assert(d.querySelector('.eqbar #history'), `${theme}: history lives inside the equation card`);
-    assert(!d.querySelector('main #history'), `${theme}: history is not at the bottom of the page`);
+    assert(!d.querySelector('#history'), `${theme}: no equation history (simplified gameplay)`);
     // Celebration banner: directly under the equation bar, the only
     // New Mystery button, hidden until solved.
     assert(d.querySelector('.garage-controls > #celebrate-banner'), 'victory replaces the move controls above the garages');

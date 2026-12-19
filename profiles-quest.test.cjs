@@ -104,7 +104,7 @@ async function playChoice(t, k) {
     check(d.querySelector('#mode-picker').hidden === true, 'aliya: no mode picker');
     check(!eq(t).classList.contains('predictable'), 'aliya: "?" is not tappable');
     check(eq(t).getAttribute('aria-label') === 'The answer goes here', 'aliya: "?" reads as a placeholder, not an invite');
-    check(d.querySelector('#guess-invite').classList.contains('invite-hidden'), 'aliya: no guess invite pill');
+    check(!d.querySelector('#guess-invite'), 'aliya: no guess invite element');
     check(!captions(t).includes('guess'), 'aliya: intro caption never invites a guess');
     check(choiceBtns(t).length === 1, 'aliya: guided only — one choice button, not strategic offers');
     check(choiceBtns(t)[0].dataset.choiceK === '1', 'aliya: the one button is the next guided move');
@@ -133,7 +133,7 @@ async function playChoice(t, k) {
     await drive(t);
     check(d.querySelector('#mode-picker').hidden === false, 'ayan: mode picker offered');
     check(eq(t).classList.contains('predictable'), 'ayan: "?" is tappable');
-    check(!d.querySelector('#guess-invite').classList.contains('invite-hidden'), 'ayan: guess invite pill shows');
+    check(!d.querySelector('#guess-invite'), 'ayan: no guess invite element either');
     eq(t).click();
     await drive(t);
     check(sheet(t).hidden === false, 'ayan: keypad opens from the "?"');
@@ -214,7 +214,7 @@ async function playChoice(t, k) {
     check(d.querySelector('#mode-picker').hidden === false, 'default: mode picker offered');
     check(eq(t).classList.contains('predictable'), 'default: "?" is tappable');
     check(choiceBtns(t).length > 1, 'default: strategic offers several choices');
-    check(captions(t).includes('guess'), 'default: intro caption invites a guess');
+    check(!captions(t).includes('guess'), 'default: no persistent instruction caption');
     t.close();
   }
 

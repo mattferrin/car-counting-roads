@@ -43,25 +43,12 @@
 
 <div class="page">
   <header class="eqbar">
-    <p class="world-line">Ayan's Car World · Addition Quest</p>
     <div class="equation" role="heading" aria-label="Addition problem">
       <span id="eq-a">47</span><span class="op op-sign">+</span><span id="eq-b">26</span><span class="op">=</span><span class="q" id="eq-q" role="button" tabindex="0" aria-label="Tap to guess the answer">?</span>
     </div>
-    <p class="guess-invite" id="guess-invite" aria-hidden="true">Tap the <b>?</b> to guess!</p>
     <div class="toggles">
       <button type="button" class="pill sound" id="sound-toggle" aria-pressed="true"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-hourglass"></use></svg>Getting sound ready…</button>
     </div>
-    <!-- Strategic Arithmetic: the equation history — the exact states
-         visited, in order — lives INSIDE the equation card, directly
-         below the equation: one place to look, not two. Collapsed to
-         the newest line; the toggle expands it into its own scroll
-         box without moving anything above it. The toggle row is
-         always rendered (invisible at one line, never removed), so
-         the card never grows and the toggle never moves. -->
-    <section class="history" id="history" aria-label="Steps so far">
-      <button type="button" class="history-toggle" id="history-toggle" aria-expanded="false">See all 1 step</button>
-      <ol class="history-list" id="history-list"></ol>
-    </section>
   </header>
 
   <div data-quest-banner-home>
@@ -175,7 +162,7 @@
       if (_p === 'aliya') _independent = false;
     } catch (e) {}
     window.__questIndependentAnswers = _independent;
-    if (!_independent) { var _picker = document.getElementById('mode-picker'); if (_picker) _picker.hidden = true; var _invite = document.getElementById('guess-invite'); if (_invite) _invite.hidden = true; }
+    if (!_independent) { var _picker = document.getElementById('mode-picker'); if (_picker) _picker.hidden = true; }
     // Environment: under /aliya/ Aliya's mermaid (Berry Star) replaces
     // Classic E everywhere it appears - the SVG symbols and the theme
     // button. Everywhere else Classic E stays. The branch is runtime so
@@ -264,10 +251,6 @@
          lane's current trail cell (counting-presentation.js). -->
     <section class="quantities stacked-garages" aria-label="The two quantities">
       <div class="side left" id="side-left">
-        <div class="garage-heading">
-          <div class="who"><span class="wrow"><span class="dot"></span><span class="who-label">Blue cars</span></span><span class="size-badge" id="left-size">bigger</span></div>
-          <p class="caption" id="left-cap">4 tens · 7 ones</p>
-        </div>
         <div class="garage-floor"><div class="grid" id="left-grid"></div></div>
         <div class="count-lane" id="left-lane" data-side="left" data-position="top"><div class="bignum" id="left-num">47</div></div>
       </div>
@@ -275,10 +258,6 @@
       <div class="side right" id="side-right">
         <div class="count-lane" id="right-lane" data-side="right" data-position="bottom"><div class="bignum" id="right-num">26</div></div>
         <div class="garage-floor"><div class="grid" id="right-grid"></div></div>
-        <div class="garage-heading">
-          <div class="who"><span class="wrow"><span class="dot"></span><span class="who-label">Gold cars</span></span><span class="size-badge" id="right-size">smaller</span></div>
-          <p class="caption" id="right-cap">2 tens · 6 ones</p>
-        </div>
       </div>
     </section>
     <div class="quantity-equation-row" aria-hidden="true"></div>
@@ -294,7 +273,6 @@
          they must NOT live inside .game-announcements, which is clipped
          to 1px for screen readers only. -->
     <div class="caption-bar" id="captions" aria-live="polite">
-      <p class="line note">Tap a place on the map to move!</p>
     </div>
   </main>
 
