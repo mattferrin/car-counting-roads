@@ -281,6 +281,10 @@ function mermaidRefs(d) {
     assert.equal(d.querySelector('#gate-title').textContent, 'Mathachoo!', 'gate /: heading');
     assert.equal(d.querySelector('#gate-header p, #gate-sub'), null, 'gate /: no eyebrow or subtitle');
     assert.equal(d.querySelector('.gate-start-label').textContent, 'Play', 'gate /: Play button');
+    assert.equal(d.querySelector('#gate-start .gate-start-art'), null, 'gate /: no artwork repeated inside Play');
+    assert.ok(d.querySelector('#gate-start .gate-start-play'), 'gate /: Play keeps its medallion');
+    assert.equal(d.querySelector('#gate-art-cars').getAttribute('width'), '144', 'gate /: prominent car artwork');
+    assert.equal(d.querySelector('#gate-art-mermaids').getAttribute('width'), '144', 'gate /: prominent mermaid artwork');
     assert.equal(d.body.dataset.theme, 'cars', 'gate /: General gate is themed cars');
     assert.equal(d.querySelector('#gate-art-cars').hasAttribute('hidden'), false, 'gate /: car art shows');
     assert.equal(d.querySelector('#gate-art-mermaids').hasAttribute('hidden'), true, 'gate /: mermaid art hidden');

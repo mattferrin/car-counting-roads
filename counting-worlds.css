@@ -139,7 +139,8 @@ body[data-theme="mermaids"] .parent-privacy-link a{color:#076878}
 /* Parent-owned configuration: one landing-page setup for operations,
  * learning modes, independent answers and starting-number range. */
 /* Start is the gate's one exciting object: saturated world colours,
- * the world's artwork, a play medallion, a thick raised edge and a
+ * Play plus a play medallion (the world's artwork sits large just
+ * above the button, never repeated inside it), a thick raised edge and a
  * gentle breathing scale — the same tap grammar and card radius as
  * gameplay, turned up. Everything else on the gate stays quieter,
  * Grown-ups quietest of all (below). */
@@ -149,10 +150,6 @@ body[data-theme="cars"] .gate-start{background:linear-gradient(135deg,#1668d6,#2
 .gate-start::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.35) 48%,transparent 62%);transform:translateX(-120%);animation:gate-start-shine 3.4s ease-in-out infinite;pointer-events:none}
 @keyframes gate-start-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
 @keyframes gate-start-shine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
-.gate-start-art{display:grid;place-items:center;flex:none}
-.gate-start-art img{width:44px;height:27px;object-fit:contain}
-body[data-theme="cars"] .gate-start-mermaids{display:none}
-body[data-theme="mermaids"] .gate-start-cars{display:none}
 .gate-start-play{flex:none;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;box-shadow:0 3px 0 rgba(35,63,84,.25)}
 .gate-start-play::before{content:"";margin-left:4px;border-left:13px solid #1668d6;border-top:8px solid transparent;border-bottom:8px solid transparent}
 body[data-theme="mermaids"] .gate-start-play::before{border-left-color:#0e7d8c}

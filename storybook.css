@@ -225,7 +225,11 @@ html, body { touch-action: manipulation; }
 }
 .brand-mark--hero { width: min(520px, 100%); margin: 0 auto; }
 #gate-title, #splash-title { margin: 0; }
-#gate .gate-art { margin: 12px 0 16px; }
+/* Landing composition: generous air between the brand mark and the
+   world artwork; the artwork sits just above Play, which carries no
+   artwork of its own (one car/mermaid per screen, not two). */
+#gate .home-welcome { margin-bottom: 14px; }
+#gate .gate-art { margin: 40px 0 0; }
 .brand-footer {
   max-width: 600px; margin: 0 auto;
   padding: 0 12px calc(20px + env(safe-area-inset-bottom));
