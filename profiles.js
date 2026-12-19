@@ -8,6 +8,7 @@
  *     operations: { addition: true, cancellation: true },
  *     modes: { guided: true, free: true },
  *     independentAnswers: false,
+ *     soundAllowed: true,
  *     theme: 'cars',
  *     range: { lower: 0, upper: 20 }
  *   }
@@ -147,6 +148,7 @@
       operations: { addition: true, cancellation: true },
       modes: { guided: true, free: true },
       independentAnswers: !!prof.defaultIndependentAnswers,
+      soundAllowed: true,
       theme: prof.theme,
       range: clone(prof.defaultRange)
     };
@@ -198,6 +200,7 @@
         independentAnswers: prof.mentalAnswer &&
           (typeof parsed.independentAnswers === 'boolean'
             ? parsed.independentAnswers : defaults.independentAnswers),
+        soundAllowed: parsed.soundAllowed !== false,
         theme: THEMES.indexOf(parsed.theme) !== -1 ? parsed.theme : defaults.theme,
         range: normalizeRange(parsed.range, defaults.range, modes.guided)
       };

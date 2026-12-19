@@ -35,6 +35,7 @@
   var worldControl = null;
   var independentWrap = settings.querySelector('.parent-independent');
   var independentBox = settings.querySelector('[data-independent-answers]');
+  var soundBox = settings.querySelector('[data-sound-allowed]');
   var independentNote = settings.querySelector('.parent-independent-note');
   var examples = settings.querySelector('.parent-range-examples');
   var rangeLine = settings.querySelector('[data-range-line]');
@@ -105,6 +106,7 @@
       independentBox.checked = !!config.independentAnswers;
       independentBox.disabled = !profile.mentalAnswer;
     }
+    if (soundBox) soundBox.checked = config.soundAllowed !== false;
     if (independentNote) {
       independentNote.hidden = !!profile.mentalAnswer;
       independentNote.textContent = profile.mentalAnswer ? '' :
@@ -230,6 +232,12 @@
     independentBox.addEventListener('change', function () {
       setNote('');
       update(function (next) { next.independentAnswers = independentBox.checked; });
+    });
+  }
+  if (soundBox) {
+    soundBox.addEventListener('change', function () {
+      setNote('');
+      update(function (next) { next.soundAllowed = soundBox.checked; });
     });
   }
   if (resolutionConfirm) {

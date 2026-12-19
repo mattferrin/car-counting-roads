@@ -92,7 +92,8 @@ const E=require('./addition-engine');
   assert(d.querySelector('#celebrate-banner').hidden);
   assertNavigation(d);
   assert.equal(d.querySelectorAll('.theme-switch').length,0,'no in-game theme switch');
-  assert(d.querySelector('.eqbar #sound-toggle'), 'sound toggle in the equation bar');
+  assert(d.querySelector('.top-nav #sound-toggle'), 'sound toggle in the top navigation');
+  assert(!d.querySelector('.eqbar #sound-toggle'), 'no sound toggle in the equation card');
   // The choice row: strategic choices at every range — 47+26 offers
   // {1,3,10,20} (MAKETEN 3 crosses only five), badge only, no landmark
   // pictures, names or scenery. The playthrough below drives the path

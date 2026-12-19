@@ -294,7 +294,8 @@
     var label = !soundOn ? 'Sound off — tap to turn on' :
       audioDegradedShown ? 'Sound isn\'t playing — tap to retry' :
       spritesReady ? 'Sound on' : 'Getting sound ready…';
-    toggle.innerHTML = iconHtml(icon, 'lt-inline') + label;
+    toggle.innerHTML = iconHtml(icon, 'lt-inline');
+    toggle.setAttribute('aria-label', label);
     toggle.setAttribute('aria-pressed', String(soundOn));
     toggle.classList.toggle('ready', soundOn && !spritesReady && !audioDegradedShown);
   }
@@ -4025,8 +4026,10 @@
     if (storedSound == null) {
       try { storedSound = localStorage.getItem('aq-sound'); } catch (e) {}
     }
-    soundOn = storedSound !== 'off';
+    var soundAllowed = !pcTheme || pcTheme.soundAllowed !== false;
+    soundOn = soundAllowed && storedSound !== 'off';
     var soundBtn = $('#sound-toggle');
+    if (!soundAllowed && soundBtn) soundBtn.hidden = true;
     updateSoundToggle();
     // The loading gate: the choice buttons stay off the page until the voices
     // have loaded (see startPreloadGate). Muted opens at once — there

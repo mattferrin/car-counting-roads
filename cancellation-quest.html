@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="holiday-effects.css?v=3">
 </head>
 <body data-theme="cars">
-<nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back to games</span></a><a class="top-privacy" href="privacy.html">Privacy notice</a></span><span class="version-tag" hidden></span></nav>
+<nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back to games</span></a><a class="top-privacy" href="privacy.html">Privacy notice</a></span><button type="button" class="pill sound sound-nav" id="sound-toggle" aria-pressed="true" aria-label="Sound on"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-sound-on"></use></svg></button></nav>
 
 <!-- Inline SVG symbols: every car is one car, every mermaid is one mermaid.
      No x10 badges anywhere: a group of ten is ten separate symbols in a row. -->
@@ -45,9 +45,6 @@
   <header class="eqbar">
     <div class="equation" role="heading" aria-label="Subtraction problem">
       <span id="eq-a">84</span><span class="op op-sign">−</span><span id="eq-b">27</span><span class="op">=</span><span class="q" id="eq-q" role="button" tabindex="0" aria-label="Tap to guess the answer">?</span>
-    </div>
-    <div class="toggles">
-      <button type="button" class="pill sound" id="sound-toggle" aria-pressed="true"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-hourglass"></use></svg>Getting sound ready…</button>
     </div>
   </header>
 
@@ -291,7 +288,7 @@
      The remaining scripts defer in their existing order: the static
      mode picker can paint and scroll while they load, and deferred
      execution still completes before DOMContentLoaded/init. -->
-<script src="release-check.js?v=1"></script><script src="quest-clip-preload.js"></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="little-treasures-quest.js" defer></script><script src="no-zoom.js?v=1" defer></script><script src="quest-range.js" defer></script><script src="cancellation-engine.js?v=16" defer></script><script src="addition-engine.js?v=16" defer></script>
+<p class="version-tag-wrap"><span class="version-tag" hidden></span></p><script src="release-check.js?v=1"></script><script src="quest-clip-preload.js"></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="little-treasures-quest.js" defer></script><script src="no-zoom.js?v=1" defer></script><script src="quest-range.js" defer></script><script src="cancellation-engine.js?v=16" defer></script><script src="addition-engine.js?v=16" defer></script>
 <script src="cancellation-layout.js?v=16" defer></script>
 <script src="theme-switch.js?v=1" defer></script>
 <script src="prediction-engine.js?v=2" defer></script>

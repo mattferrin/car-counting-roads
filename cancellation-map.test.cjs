@@ -128,7 +128,7 @@ async function settle(t, errors = false) {
     assert(d.querySelector('#celebrate-banner').hidden, 'banner hidden before completion');
     assertNavigation(d);
     assert.equal(d.querySelectorAll('.theme-switch').length, 0, 'no in-game theme switch');
-    assert(d.querySelector('.eqbar #sound-toggle'), 'sound toggle in the equation bar');
+    assert(d.querySelector('.top-nav #sound-toggle'), 'sound toggle in the top navigation');
     t.close(); checks++;
   }
   // Mechanics untouched: tapping the button still cancels a ten from
