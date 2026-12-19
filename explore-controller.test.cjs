@@ -1,0 +1,94 @@
+'use strict';
+/* Explore controller contract: the six movement controls are the
+ * tactile toy. One semantic colour per kind of move (green adds,
+ * burnt orange removes, one shared theme accent transfers in both
+ * directions — never the source/destination garage colour), raised
+ * drawn-edge depth when pressable, flat desaturation when not, a
+ * held-down saturated executing state, and the receiving garage
+ * rimmed in its own identity colour while quantity arrives. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const read = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
+let checks = 0;
+const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
+
+const css = read('free-play.css');
+const controller = read('free-play-controller.js');
+const html = read('free-play.html');
+
+/* Semantic tokens exist, transfer is theme-scoped, add/remove are not. */
+for (const t of ['--move-add:', '--move-remove:', '--move-transfer:'])
+  ok(css.includes(t), 'free-play.css defines ' + t);
+const mermaidBlock = /body\[data-theme="mermaids"\] \{([^}]*)\}/.exec(css);
+ok(mermaidBlock && mermaidBlock[1].includes('--move-transfer:'),
+   'mermaids re-scopes the transfer accent');
+ok(mermaidBlock && !mermaidBlock[1].includes('--move-add:') &&
+   !mermaidBlock[1].includes('--move-remove:'),
+   'add/remove semantics are identical across themes');
+
+/* Action -> colour wiring: enter=green, leave=orange, and up/down
+ * share the default transfer accent (no per-direction override, so
+ * neither direction can take a garage colour). */
+ok(/\[data-action\^="enter"\] \{[^}]*--face:var\(--move-add\)/.test(css),
+   'enter controls wear addition green');
+ok(/\[data-action\^="leave"\] \{[^}]*--face:var\(--move-remove\)/.test(css),
+   'leave controls wear subtraction burnt orange');
+ok(!/\[data-action="(up|down)"\] \{[^}]*--face:/.test(css),
+   'transfer directions share one accent, no per-direction face');
+
+/* White arrow+quantity contrast on every face stop that sits behind
+ * the text (mid + deep; the hi stop is the top highlight sliver). */
+const lum = hex => {
+  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const contrastWhite = hex => 1.05 / (lum(hex) + 0.05);
+for (const name of ['--move-add', '--move-add-deep', '--move-remove',
+                    '--move-remove-deep', '--move-transfer',
+                    '--move-transfer-deep']) {
+  for (const m of css.matchAll(new RegExp(name + ':(#[0-9a-f]{6});', 'g')))
+    ok(contrastWhite(m[1]) >= 4.5,
+       `${name} ${m[1]} keeps white text >= 4.5:1 (${contrastWhite(m[1]).toFixed(2)})`);
+}
+
+/* Geometry and states. */
+const btn = /\.play-road button \{([^}]*)\}/.exec(css)[1];
+ok(/min-height:(\d+)px/.test(btn) && +/min-height:(\d+)px/.exec(btn)[1] >= 44,
+   'movement touch target is at least 44px tall');
+ok(/min-width:(\d+)px/.test(btn) && +/min-width:(\d+)px/.exec(btn)[1] >= 44,
+   'movement touch target is at least 44px wide');
+ok(btn.includes('box-shadow:0 5px 0 var(--edge)'),
+   'pressable face carries a drawn bottom edge (no filter depth)');
+const disabled = /\.play-road button:disabled \{([^}]*)\}/.exec(css)[1];
+ok(disabled.includes('box-shadow:none') && disabled.includes('var(--flat-bg)'),
+   'unavailable is flat and desaturated, hue faintly readable');
+const executing = /\.play-road button\.is-executing:disabled \{([^}]*)\}/.exec(css)[1];
+ok(executing.includes('var(--face)') && executing.includes('translateY(4px)'),
+   'executing stays saturated and held down despite disabled');
+ok(/button:not\(:disabled\):active \{[^}]*translateY\(4px\)/.test(css),
+   'pressed face physically depresses onto its edge');
+ok(css.includes('.side.is-receiving') && css.includes('var(--side-identity)'),
+   'receiving garage is rimmed in its own identity colour');
+ok(css.includes('.play-road button, .side { transition:none; }'),
+   'controller transitions respect reduced motion');
+
+/* Controller wiring: executing + receiving are set before the busy
+ * refresh disables everything, and cleared in the finally path so
+ * interruption/error cannot strand the emphasis. Destinations are
+ * arrivals only (enter/transfer); leaving emphasises no garage. */
+ok(controller.includes("destinations={enterLeft:'left',up:'left',down:'right',enterRight:'right'}"),
+   'receiving side is the arrival garage for enter/transfer only');
+ok(controller.includes("classList.add('is-executing')") &&
+   controller.includes("classList.add('is-receiving')"),
+   'move() marks executing control and receiving garage');
+ok(controller.includes("classList.remove('is-executing')") &&
+   controller.includes("classList.remove('is-receiving')"),
+   'executing/receiving emphasis is cleared after the move');
+ok(controller.indexOf("classList.add('is-executing')") <
+   controller.indexOf('busy=true;refresh();', controller.indexOf('async function move')),
+   'executing feedback lands before the busy disable refresh');
+ok((html.match(/data-action=/g) || []).length === 6,
+   'six-action architecture preserved');
+
+console.log(`Explore controller passed: ${checks} checks (semantic colours, shared transfer accent, contrast, raised/flat/pressed/executing states, receiving rim, reduced motion).`);

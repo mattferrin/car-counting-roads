@@ -1,5 +1,23 @@
 /* Only the mode-specific controls. The board uses existing Quest CSS. */
 body[hidden] { display:none; }
+/* Explore controller: the movement controls are the toy. One semantic
+ * colour per kind of move, shared across themes and modes — green
+ * adds (the addition operator / plus-badge family), burnt orange
+ * removes (the subtraction operator), and transfer wears one shared
+ * theme accent in BOTH directions (Cars blue, Mermaids teal, from
+ * the slider identity tokens) — never the source/destination garage
+ * colour, so direction is read from the arrow, not the paint.
+ * Depth is drawn geometry (solid bottom edge + inset highlight),
+ * never a filter: raised = pressable, flat = not, per the button
+ * grammar. Face stops keep white arrow+quantity text at >= 4.5:1. */
+body {
+  --move-add-hi:#27984a; --move-add:#1c7a38; --move-add-deep:#155e2b; --move-add-edge:#0f4a21;
+  --move-remove-hi:#c9660a; --move-remove:#b35400; --move-remove-deep:#96470a; --move-remove-edge:#743604;
+  --move-transfer-hi:#2273d8; --move-transfer:#1668d6; --move-transfer-deep:#0f4c9c; --move-transfer-edge:#0b3a78;
+}
+body[data-theme="mermaids"] {
+  --move-transfer-hi:#128a99; --move-transfer:#0e7d8c; --move-transfer-deep:#0a5f6b; --move-transfer-edge:#07454e;
+}
 .play-eq { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; align-items:center; }
 .play-eq .equation { margin:0; flex:1 1 auto; }
 body[data-operation="addition"] .equation .op-sign { color:#1c7a38; }
@@ -20,26 +38,72 @@ body[data-operation="subtraction"] .equation .op-sign { color:#c25e00; }
 #operation-switch .segment-label { display:block; transform:scale(var(--selector-unselected-scale)); transition:transform .18s cubic-bezier(.2,.8,.2,1); }
 #operation-switch button[aria-checked="true"] .segment-label { transform:scale(var(--selector-selected-scale)); }
 .play-picker { height:106px; display:flex; justify-content:center; align-items:center; gap:3px; }
-.play-wheel { position:relative; width:53px; height:94px; border:1.5px solid var(--slider-track-border); background:var(--slider-track-bg); border-radius:var(--selector-wheel-track-radius); box-shadow:var(--tap-shadow); overflow:hidden; touch-action:none; cursor:ns-resize; color:var(--tens); }
-.play-wheel[data-step="1"] { color:var(--ones); }
-.wheel-window { position:absolute; inset:27px var(--selector-inset) auto; height:37px; border:1.5px solid currentColor; background:#dbeafe; border-radius:var(--selector-wheel-thumb-radius); }
-.play-wheel[data-step="1"] .wheel-window { background:#ffecd5; }
+.play-wheel { position:relative; width:53px; height:94px; border:1.5px solid rgba(22,104,214,.38); background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(219,234,254,.72) 55%,rgba(255,255,255,.82)); border-radius:var(--selector-wheel-track-radius); box-shadow:0 4px 0 rgba(15,76,156,.30),0 7px 14px rgba(20,40,70,.16),inset 0 1px 0 #fff; overflow:hidden; touch-action:none; cursor:ns-resize; color:var(--tens); }
+.play-wheel[data-step="1"] { color:var(--ones); border-color:rgba(194,94,0,.42); background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,236,213,.78) 55%,rgba(255,255,255,.82)); box-shadow:0 4px 0 rgba(150,71,10,.30),0 7px 14px rgba(20,40,70,.16),inset 0 1px 0 #fff; }
+/* Cylinder shading: the strip fades toward the top/bottom rims so
+ * the wheel reads as a drum you roll, not a flat list. Paint only —
+ * digits, stops and hit geometry are untouched. */
+.play-wheel::before,.play-wheel::after { content:""; position:absolute; left:0; right:0; height:26px; z-index:2; pointer-events:none; }
+.play-wheel::before { top:0; background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0)); }
+.play-wheel::after { bottom:0; background:linear-gradient(0deg,rgba(255,255,255,.55),rgba(255,255,255,0)); }
+.play-wheel[aria-disabled="true"] { opacity:.72; }
+.wheel-window { position:absolute; inset:27px var(--selector-inset) auto; height:37px; border:2px solid currentColor; background:linear-gradient(180deg,#eaf3ff,#cfe4fd); border-radius:var(--selector-wheel-thumb-radius); box-shadow:inset 0 2px 5px rgba(15,76,156,.20),inset 0 -1px 0 rgba(255,255,255,.85); }
+.play-wheel[data-step="1"] .wheel-window { background:linear-gradient(180deg,#fff4e2,#ffe3ba); box-shadow:inset 0 2px 5px rgba(150,71,10,.20),inset 0 -1px 0 rgba(255,255,255,.85); }
 .wheel-digit { position:absolute; left:50%; transform:translate(-50%,-50%); font-variant-numeric:tabular-nums; line-height:1; pointer-events:none; }
-.play-road { display:flex; justify-content:space-between; min-height:48px; align-items:center; gap:8px; }
-.play-road button { min-width:58px; min-height:44px; padding:4px 6px; border-radius:10px; border:1px solid var(--slider-track-border); background:#fffdf7; color:var(--ink); font-size:17px; font-weight:800; box-shadow:var(--tap-shadow); }
-.play-road button:disabled { opacity:.32; box-shadow:none; }
-.play-road button:not(:disabled):active { box-shadow:var(--tap-edge-pressed); transform:translateY(3px); }
+.play-road { display:flex; justify-content:space-between; min-height:56px; align-items:center; gap:8px; }
+.play-road button {
+  --face-hi:var(--move-transfer-hi); --face:var(--move-transfer); --face-deep:var(--move-transfer-deep); --edge:var(--move-transfer-edge);
+  --flat-bg:#dde9f7; --flat-ink:#7d99bd; --flat-border:#c3d5ec;
+  min-width:72px; min-height:50px; padding:6px 14px; border-radius:16px;
+  border:1.5px solid var(--face-deep);
+  background:linear-gradient(180deg,var(--face-hi) 0%,var(--face) 52%,var(--face-deep) 100%);
+  color:#fff; font-size:21px; font-weight:800; line-height:1; letter-spacing:.01em;
+  font-variant-numeric:tabular-nums; text-shadow:0 1px 2px rgba(0,0,0,.28);
+  box-shadow:0 5px 0 var(--edge),0 9px 16px rgba(20,40,70,.24),inset 0 1.5px 0 rgba(255,255,255,.50),inset 0 -2px 0 rgba(0,0,0,.14);
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  transition:transform .07s ease,box-shadow .07s ease,filter .07s ease;
+}
+.play-road .move-arrow { font-size:25px; font-weight:800; line-height:1; }
+.play-road .move-qty { font-size:22px; }
+.play-road button[data-action^="enter"] { --face-hi:var(--move-add-hi); --face:var(--move-add); --face-deep:var(--move-add-deep); --edge:var(--move-add-edge); --flat-bg:#e0f0e3; --flat-ink:#7fae8c; --flat-border:#c2ddc9; }
+.play-road button[data-action^="leave"] { --face-hi:var(--move-remove-hi); --face:var(--move-remove); --face-deep:var(--move-remove-deep); --edge:var(--move-remove-edge); --flat-bg:#f8ead9; --flat-ink:#c0956d; --flat-border:#ecd3b4; }
+body[data-theme="mermaids"] .play-road button[data-action="up"],
+body[data-theme="mermaids"] .play-road button[data-action="down"] { --flat-bg:#d9eeee; --flat-ink:#6fa3a8; --flat-border:#bcdede; }
+/* Unavailable: flat and desaturated — the hue stays faintly readable
+ * so the control's meaning survives, but with no edge, no lift and
+ * no saturation it cannot be mistaken for a pressable toy. */
+.play-road button:disabled { background:var(--flat-bg); color:var(--flat-ink); border-color:var(--flat-border); text-shadow:none; box-shadow:none; cursor:default; }
+/* Pressed: the face physically depresses onto its edge. Immediate,
+ * on pointer-down, independent of audio state. */
+.play-road button:not(:disabled):active { transform:translateY(4px); filter:brightness(.97); box-shadow:0 1px 0 var(--edge),0 3px 7px rgba(20,40,70,.22),inset 0 1.5px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.14); }
+/* Executing: refresh() disables every control while a move runs, but
+ * the tapped one stays saturated and held down with a pale inner
+ * ring — "this one is doing it" — until the move completes. */
+.play-road button.is-executing:disabled {
+  background:linear-gradient(180deg,var(--face-hi) 0%,var(--face) 52%,var(--face-deep) 100%);
+  color:#fff; border-color:var(--face-deep); text-shadow:0 1px 2px rgba(0,0,0,.28);
+  transform:translateY(4px);
+  box-shadow:0 1px 0 var(--edge),0 3px 7px rgba(20,40,70,.22),inset 0 0 0 2.5px rgba(255,255,255,.70),inset 0 -1px 0 rgba(0,0,0,.14);
+}
+/* The receiving garage wears its own identity colour as a rim while
+ * quantity arrives there (enter + transfer destinations). Subtle,
+ * transient, and never a persistent glow. */
+.side.left { --side-identity:var(--left); }
+.side.right { --side-identity:var(--right); }
+.side { transition:box-shadow .25s ease; }
+.side.is-receiving { box-shadow:0 0 0 3px var(--side-identity),0 8px 20px rgba(20,40,70,.20); }
 /* Reserve the full seam row for the two transfer controls: never overlap
    pairs, number lanes or brackets. Both modes retain the same geometry. */
 .play-seam { position:relative; }
-.play-seam .quest-seam { min-height:52px; }
+.play-seam .quest-seam { min-height:56px; }
 .play-seam .play-road { position:absolute; inset:0; pointer-events:none; z-index:4; }
 .play-seam .play-road button { pointer-events:auto; }
 .quest-seam .plus-badge[hidden],.quest-seam .minus-badge[hidden] { display:none; }
 .quest-seam .plus-badge { width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#2fa84f,#1c7a38 70%);border:3px solid #14532d;box-shadow:0 3px 10px rgba(20,83,45,.45);display:grid;place-items:center;color:white;pointer-events:none; }
 .quest-seam .plus-badge svg { width:18px;height:18px; }
 .play-candidate-note { font-size:12px; text-align:center; color:var(--soft-ink); }
-@media (prefers-reduced-motion:reduce) { #operation-switch::before, #operation-switch .segment-label { transition:none; } }
+@media (prefers-reduced-motion:reduce) { #operation-switch::before, #operation-switch .segment-label { transition:none; } .play-road button, .side { transition:none; } }
 /* Explore sets grid height in the board adapter but, unlike Quest, never
    sizes .garage-floor; with the Quest absolute grid the floor collapses
    to 0 and the opaque count lane paints over the objects. Keep the grid
