@@ -732,7 +732,7 @@ function assertHorizontalGrammar(stage) {
       // creation geometry; only viewport-intentional surfaces
       // (keypad sheet, mode picker, star rain, cheer/chest pops)
       // remain fixed.
-      const questCss = fs.readFileSync(add ? 'addition-quest.css' : 'cancellation-quest.css', 'utf8');
+      const questCss = fs.readFileSync('counting-board.css', 'utf8') + fs.readFileSync(add ? 'addition-quest.css' : 'cancellation-quest.css', 'utf8');
       for (const cls of ['flying', 'signal', 'dest-ring', 'trail', 'answer-flyer', 'guess-flyer']) {
         assert(new RegExp('\\.' + cls + ' \\{[^}]*position: absolute').test(questCss),
           cls + ' is document-anchored, scrolling cannot misalign it');

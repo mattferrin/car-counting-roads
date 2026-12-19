@@ -19,8 +19,9 @@ const story = read('storybook.css');
 const garage = read('cancellation-garage.css');
 const power = read('power-of-ten.css');
 const qc = read('quest-celebration.css');
-const quests = [['addition-quest.css', read('addition-quest.css')],
-                ['cancellation-quest.css', read('cancellation-quest.css')]];
+const board = read('counting-board.css');
+const quests = [['addition-quest.css', board + read('addition-quest.css')],
+                ['cancellation-quest.css', board + read('cancellation-quest.css')]];
 const allSheets = [['counting-base.css', base], ['counting-worlds.css', worlds],
   ['storybook.css', story],
   ['cancellation-garage.css', garage], ['power-of-ten.css', power],

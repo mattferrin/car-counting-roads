@@ -4,8 +4,7 @@
  * reads the one normalized configuration for this environment +
  * profile and shows the enabled learning modes. Guided challenges
  * show one mixed Solve card when both operations are enabled, or
- * the single enabled operation's Solve card. Free exploration retains the
- * existing Addition Play / Subtraction Play entry choices. There
+ * the single enabled operation's Solve card. Free exploration has one Explore entry. There
  * are no difficulty or capacity controls here.
  */
 (function (root) {
@@ -49,8 +48,7 @@
       cancellationQuest.querySelector('h2').textContent = 'Solve';
       cancellationQuest.querySelector('p').textContent = SOLVE_COPY;
     }
-    card('addition-play').hidden = !config.modes.free || operations.indexOf('addition') === -1;
-    card('cancellation-play').hidden = !config.modes.free || operations.indexOf('cancellation') === -1;
+    card('free-play').hidden = !config.modes.free || operations.length === 0;
   }
   /* The Grown-ups world choice themes this page and is the only
    * world offered on each card; there is no in-game switch. */

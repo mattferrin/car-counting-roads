@@ -126,11 +126,10 @@ function boot(page,query,configOpts){
  }
  {
   const g=games(null);
-  assert.deepEqual(g.visible,[['addition-quest','Solve'],['addition-play','Addition Play'],
-   ['cancellation-play','Subtraction Play']],'both modes/operations: mixed Quest + both Play entries');
+  assert.deepEqual(g.visible,[['addition-quest','Solve'],['free-play','Explore']],'both modes/operations: mixed Quest + Explore');
   assert.equal(g.d.querySelector('[data-max]'),null,'no capacity picker on the game list');
   for(const link of g.d.querySelectorAll('.choose-world'))
-   assert.match(link.getAttribute('href'),/\.html\?theme=(cars|mermaids)$/,'theme-only link');
+   assert.match(link.getAttribute('href'),/^(free-play\.html|.+\.html\?theme=(cars|mermaids))$/,'theme-only or Explore link');
   g.close();
  }
  {
@@ -140,14 +139,13 @@ function boot(page,query,configOpts){
  }
  {
   const g=games({modes:{guided:false,free:true}});
-  assert.deepEqual(g.visible,[['addition-play','Addition Play'],
-   ['cancellation-play','Subtraction Play']],'free only hides Quest, keeps both Play entries');
+  assert.deepEqual(g.visible,[['free-play','Explore']],'free only hides Quest, keeps Explore');
   g.close();
  }
  {
   const g=games({operations:{addition:false,cancellation:true}});
   assert.deepEqual(g.visible,[['cancellation-quest','Solve'],
-   ['cancellation-play','Subtraction Play']],'single operation shows only its Quest and Play');
+   ['free-play','Explore']],'single operation shows only its Quest and Explore');
   g.close();
  }
  {

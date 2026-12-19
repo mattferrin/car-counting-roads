@@ -99,11 +99,11 @@ function roadCrossings(paths){const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)
  home.window.eval(at('profiles.js'));home.window.eval(at('games.js'));
  const d=home.window.document,cards=Array.from(d.querySelectorAll('.choose-game'));
  assert.deepEqual(cards.filter(c=>!c.hidden).map(c=>[c.dataset.card,c.querySelector('h2').textContent]),
-  [['addition-quest','Solve'],['addition-play','Addition Play'],['cancellation-play','Subtraction Play']]);
+  [['addition-quest','Solve'],['free-play','Explore']]);
  assert.equal(d.querySelector('.test-banner'),null);
  assert.equal(d.querySelector('[data-max]'),null,'no capacity picker on the game list');
  for(const link of d.querySelectorAll('.choose-world'))
-  assert.match(link.getAttribute('href'),/^(addition|cancellation)-(quest|garage|play)\.html\?theme=(cars|mermaids)$/,'theme-only card link: '+link.getAttribute('href'));
+  assert.match(link.getAttribute('href'),/^(free-play\.html|(addition|cancellation)-(quest|garage|play)\.html\?theme=(cars|mermaids))$/,'theme-only card link: '+link.getAttribute('href'));
  home.window.close();
  console.log('Silent Play UI passed: eight one/ten character buttons, no audio dependency, noncrossing nested roads, aligned columns, duplicate taps, 200 objects at parent upper 100, signed transitions, identities, themes, inert URL overrides, small/zero upper clamp, and config-driven game list with theme-only links.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

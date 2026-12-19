@@ -57,7 +57,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 
 for (const quest of ['addition', 'cancellation']) {
   const rules = parseCss([
-    'counting-base.css', `${quest}-quest.css`, 'little-treasures.css',
+    'counting-base.css', 'counting-board.css', `${quest}-quest.css`, 'little-treasures.css',
     'storybook.css', 'quantity-annotations.css',
     'counting-presentation.css', 'power-of-ten.css',
     'quest-celebration.css', 'holiday-effects.css',

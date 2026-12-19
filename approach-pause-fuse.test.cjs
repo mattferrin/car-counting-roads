@@ -75,7 +75,7 @@ function bootAdd(a, b, reduced) {
   for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js',
     'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js',
     'grouping.js', 'quest-geometry.js', 'pattern-victories.js', 'quest-progression.js',
-    'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'addition-quest.js']) {
+    'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-audio.js', 'addition-quest.js']) {
     w.eval(read(name));
   }
   return { w, pending, watchdogs, anims, vt, close: () => w.close() };
@@ -113,7 +113,7 @@ function bootSub(a, b, reduced) {
   for (const name of ['profiles.js', 'quest-range.js', 'cancellation-engine.js', 'addition-engine.js',
     'cancellation-layout.js', 'theme-switch.js', 'prediction-engine.js', 'strategic-moves.js',
     'grouping.js', 'quest-geometry.js', 'cancellation-board.js', 'pattern-victories.js',
-    'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'cancellation-quest.js']) {
+    'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-audio.js', 'cancellation-quest.js']) {
     w.eval(read(name));
   }
   return { w, pending, watchdogs, anims, vt, close: () => w.close() };

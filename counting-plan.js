@@ -119,18 +119,19 @@
       throw new Error('CountingPlan.plan needs operation addition|subtraction.');
     }
     var operation = input.operation;
+    var free = input.movement === true;
     var left = input.left, right = input.right, amount = input.amount;
     if (!isWhole(left) || left < 0 || !isWhole(right) || right < 0 ||
         !isWhole(amount) || amount < 1) {
       throw new Error('CountingPlan.plan needs whole quantities and amount >= 1.');
     }
     var destSide = operation === 'addition' ? input.destSide : null;
-    if (operation === 'addition' && destSide !== 'left' && destSide !== 'right') {
+    if (!free && operation === 'addition' && destSide !== 'left' && destSide !== 'right') {
       throw new Error('CountingPlan.plan addition needs destSide left|right.');
     }
     var sourceSide = operation === 'addition'
       ? (destSide === 'left' ? 'right' : 'left') : 'right';
-    if (amount > (operation === 'addition' ? input[sourceSide] : Math.min(left, right))) {
+    if (!free && amount > (operation === 'addition' ? input[sourceSide] : Math.min(left, right))) {
       throw new Error('CountingPlan.plan amount exceeds the available quantity.');
     }
 
@@ -138,6 +139,13 @@
       ? (destSide === 'left' ? { left: 1, right: -1 } : { left: -1, right: 1 })
       : { left: -1, right: -1 };
 
+    if (free) {
+      direction = input.direction;
+      if (!direction || ![-1,0,1].includes(direction.left) || ![-1,0,1].includes(direction.right) || (!direction.left && !direction.right)) throw new Error('Invalid movement direction');
+      direction = {left: direction.left, right: direction.right};
+      if (left + amount * direction.left < 0 || right + amount * direction.right < 0) throw new Error('Movement exceeds available quantity');
+      sourceSide = destSide = null;
+    }
     var segments = [];
     var beats = [];
     var cur = { left: left, right: right };
@@ -202,7 +210,7 @@
           },
           // The exercise completes when the quantity being emptied
           // reaches zero: the addition source, the subtraction right.
-          completeAfter: after[sourceSide] === 0,
+          completeAfter: !free && after[sourceSide] === 0,
           final: false
         };
         segment.beats.push(beat);
@@ -222,14 +230,14 @@
       var next = beats[i + 1];
       beat.celebrateZero = {};
       ['left', 'right'].forEach(function (side) {
-        beat.celebrateZero[side] = beat.zeroAfter[side] &&
+        beat.celebrateZero[side] = (!free || direction[side] !== 0) && beat.zeroAfter[side] &&
           (!next || next.denomination !== beat.denomination ||
             next.countsBefore[side] === 0);
       });
     });
 
     var lastSegment = segments[segments.length - 1];
-    return {
+    var result = {
       operation: operation,
       amount: amount,
       destSide: destSide,
@@ -253,7 +261,15 @@
         endedWithGrouping: beats[beats.length - 1].grouping.length > 0
       }
     };
+    if (free) {
+      result.movementDirection = direction;
+      result.continuation.movementDirection = direction;
+    }
+    return result;
   }
+
+  function planMovement(input) { return plan(Object.assign({}, input, {movement:true})); }
+  function spokenSides(p) { return ['left','right'].filter(function(side) { return !p.movementDirection || p.movementDirection[side] !== 0; }); }
 
   /* Whether this plan continues the previous counting sequence:
    * same operation and quantities exactly where the previous move
@@ -262,6 +278,8 @@
    * spoken pair already named these quantities. */
   function continues(previous, p) {
     if (!previous || !p || previous.operation !== p.operation) return false;
+    if (!!previous.movementDirection !== !!p.movementDirection) return false;
+    if (p.movementDirection && spokenSides(p).some(function(side) { return !previous.movementDirection[side]; })) return false;
     return previous.values.left === p.start.left &&
       previous.values.right === p.start.right;
   }
@@ -278,7 +296,7 @@
   function speech(p, previous) {
     var events = [];
     if (!continues(previous, p)) {
-      ['left', 'right'].forEach(function (side) {
+      spokenSides(p).forEach(function (side) {
         var count = p.start[side];
         events.push({
           kind: 'initial', segmentIndex: 0, beatIndex: null,
@@ -289,7 +307,7 @@
     }
     p.segments.forEach(function (segment, segmentIndex) {
       segment.beats.forEach(function (beat) {
-        ['left', 'right'].forEach(function (side) {
+        spokenSides(p).forEach(function (side) {
           var count = beat.after[side];
           events.push({
             kind: 'beat', segmentIndex: segmentIndex, beatIndex: beat.index,
@@ -312,10 +330,10 @@
       if (uptoBeatIndex !== undefined &&
           segment.beats[0].index > uptoBeatIndex &&
           segmentIndex !== initialSegmentIndex) return;
-      var pairs = [segment.start.left + ', ' + segment.start.right];
+      var pairs = [spokenSides(p).map(function(side) { return segment.start[side]; }).join(', ')];
       segment.beats.forEach(function (beat) {
         if (uptoBeatIndex === undefined || beat.index <= uptoBeatIndex) {
-          pairs.push(beat.after.left + ', ' + beat.after.right);
+          pairs.push(spokenSides(p).map(function(side) { return beat.after[side]; }).join(', '));
         }
       });
       parts.push('Counting by ' + segment.name + ': ' + pairs.join(' \u2192 '));
@@ -340,6 +358,7 @@
 
   return {
     plan: plan,
+    planMovement: planMovement,
     speech: speech,
     caption: caption,
     continues: continues,

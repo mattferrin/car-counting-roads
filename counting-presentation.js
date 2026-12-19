@@ -210,6 +210,7 @@
           bracketRow.className = 'count-brackets';
           bracketRow.setAttribute('aria-hidden', 'true');
           row.brackets.forEach(function (bracket) {
+            if (endpoints[bracket.fromStep][side] === endpoints[bracket.toStep][side]) return;
             var el = doc.createElement('div');
             el.className = 'count-bracket';
             el.dataset.fromStep = String(bracket.fromStep);
@@ -231,12 +232,13 @@
           trailRow.className = 'count-trail';
           for (var step = row.startStep; step <= row.endStep; step++) {
             var isCurrent = step === endpoints.length - 1;
+            if (!isCurrent && step < row.endStep && endpoints[step][side] === endpoints[step + 1][side]) continue;
             var cell = doc.createElement('span');
             cell.className = 'count-cell' +
               (isCurrent ? ' count-current-cell' : '') +
               (rowIndex > 0 && step === row.startStep
                 ? ' count-continuity' : '') +
-              (rollSide && step === endpoints.length - 2
+              (rollSide && rollSide[side] && step === endpoints.length - 2
                 ? ' count-shrink' : '');
             cell.dataset.step = String(step);
             cell.style.gridColumn = String(step - row.startStep + 1);
@@ -308,6 +310,11 @@
         };
         [['left', leftNum], ['right', rightNum]].forEach(function (pair) {
           if (!pair[1]) return;
+          if (!directions[pair[0]]) {
+            delete pair[1].dataset.countDirection;
+            pair[1].classList.remove('count-anticipate');
+            return;
+          }
           pair[1].dataset.countDirection =
             directions[pair[0]] > 0 ? 'up' : 'down';
           pair[1].classList.add('count-anticipate');
@@ -524,8 +531,87 @@
     return !cancelled();
   }
 
+  /* Complete a counting move even when the timed sequence is interrupted.
+   * A recovery beat is intentionally silent and uses the operation adapter's
+   * normal physical transition, without its transient emphasis effects.
+   * Do not catch arbitrary exceptions here: a failed DOM operation is not
+   * equivalent to normal cancellation and needs the controller's cleanup.
+   */
+  async function runMove(options) {
+    var currentBeat = 0;
+    var completed = new Set();
+    var plan = options.plan;
+    function apply(beat, recovering) {
+      if (completed.has(beat.index)) return;
+      completed.add(beat.index);
+      currentBeat = beat.index;
+      options.onBeat(beat, recovering);
+    }
+    var result = await run(Object.assign({}, options, {
+      speak: options.speak && function (side, count, denomination, voiceOpts) {
+        var beat = plan.beats[Math.min(currentBeat, plan.beats.length - 1)];
+        return options.speak(side, count, denomination, voiceOpts, beat);
+      },
+      onInitial: function (segment, spoken) {
+        currentBeat = segment.beats[0].index;
+        if (options.onInitial) options.onInitial(segment, spoken);
+      },
+      onBeat: function (beat) { apply(beat, false); }
+    }));
+    if (!result) {
+      plan.beats.forEach(function (beat) { apply(beat, true); });
+      if (options.onRecovery) options.onRecovery();
+    }
+    return result;
+  }
+
+  /* Shared board DOM primitives. The layout policy supplies identity order;
+   * this renderer never derives identity from the visible count. */
+  function digitSpans(n) {
+    var v = Math.abs(n);
+    var hundreds = Math.floor(v / 100), tens = Math.floor(v / 10) % 10;
+    var html = n < 0 ? '<span class="d-sign">−</span>' : '';
+    if (hundreds > 0) html += '<span class="d-hun">' + hundreds + '</span>';
+    if (hundreds > 0 || tens > 0) html += '<span class="d-tens">' + tens + '</span>';
+    return html + '<span class="d-ones">' + (v % 10) + '</span>';
+  }
+  function paintObject(obj, sym, emoji) {
+    obj.classList.toggle('emoji', !!emoji);
+    if (emoji) obj.textContent = emoji;
+    else obj.innerHTML = '<svg viewBox="' + (sym.indexOf('mermaid') === 0 ? '0 0 460 266' : '0 0 44 26') + '" aria-hidden="true"><use href="#' + sym + '"></use></svg>';
+  }
+  function buildGrid(grid, ids, sym, emoji) {
+    // Initialization only. Moves and operation switches reconcile existing nodes.
+    grid.innerHTML = '';
+    ids.forEach(function(id) {
+      var obj = grid.ownerDocument.createElement('span');
+      obj.className = 'obj'; obj.dataset.id = id;
+      paintObject(obj, sym, emoji);
+      grid.appendChild(obj);
+    });
+  }
+
+  var SCENE_SVG = {
+    cars: '<svg class="scene" viewBox="0 0 162 220" preserveAspectRatio="none" aria-hidden="true"><path d="M81 0 C 30 45 140 80 81 120 C 30 155 120 185 81 220" fill="none" stroke="#e8c98a" stroke-width="14" stroke-linecap="round" opacity="0.55"/><path d="M81 0 C 30 45 140 80 81 120 C 30 155 120 185 81 220" fill="none" stroke="#d9b36c" stroke-width="2" stroke-dasharray="7 9" opacity="0.7"/><g fill="#ff8fb3"><circle cx="12" cy="96" r="3"/><circle cx="150" cy="70" r="3"/><circle cx="140" cy="150" r="3"/></g><g fill="#fff"><circle cx="12" cy="96" r="1.2"/><circle cx="150" cy="70" r="1.2"/><circle cx="140" cy="150" r="1.2"/></g><g fill="#7fc96b"><circle cx="24" cy="130" r="3"/><circle cx="138" cy="104" r="3"/></g></svg>',
+    mermaids: '<svg class="scene" viewBox="0 0 162 220" preserveAspectRatio="none" aria-hidden="true"><g stroke="#d9bd7a" stroke-width="2" fill="none" opacity="0.8"><path d="M0 190 Q 40 182 81 190 T 162 190"/><path d="M0 200 Q 40 192 81 200 T 162 200"/><path d="M0 210 Q 40 202 81 210 T 162 210"/></g><g fill="#ffb3c8"><path d="M18 92 l3 6 6 1 -4 5 1 6 -6 -3 -6 3 1 -6 -4 -5 6 -1z"/><path d="M142 128 l3 6 6 1 -4 5 1 6 -6 -3 -6 3 1 -6 -4 -5 6 -1z"/></g><g fill="#fff" opacity="0.85"><circle cx="130" cy="60" r="3.5"/><circle cx="140" cy="78" r="2.5"/><circle cx="26" cy="150" r="3"/><circle cx="36" cy="166" r="2.2"/></g><g fill="#ff9a3d"><path d="M148 88 l2.5 5 5 1 -3.5 4 1 5 -5 -2.5 -5 2.5 1 -5 -3.5 -4 5 -1z"/></g><g fill="#e85a9b"><circle cx="14" cy="60" r="4"/><circle cx="14" cy="60" r="1.6" fill="#fff"/></g></svg>'
+  };
+  function paintGarageDecorations(grid, theme, rows, hundreds) {
+    grid.querySelectorAll('.scene, .rowband, .hundred-band').forEach(function(n) { n.remove(); });
+    var html = SCENE_SVG[theme];
+    rows.forEach(function(entry) {
+      var bandCls=entry.kind, row=entry.box;
+      var boundaryCls = bandCls === 'empty' ? '' : ' group-boundary';
+      html += '<div class="rowband ' + bandCls + boundaryCls + '" style="top:' + row.top + 'px;height:' + row.height + 'px"></div>';
+    });
+    hundreds.forEach(function(hundred) {
+      html += '<div class="hundred-band group-boundary" style="top:' + (hundred.top - 1) + 'px;height:' + (hundred.height + 2) + 'px"></div>';
+    });
+    grid.insertAdjacentHTML('afterbegin', html);
+  }
   return {
-    createView: createView, run: run, TIMING: TIMING,
+    paintGarageDecorations: paintGarageDecorations,
+    digitSpans: digitSpans, paintObject: paintObject, buildGrid: buildGrid,
+    createView: createView, run: run, runMove: runMove, TIMING: TIMING,
     trailLayout: trailLayout
   };
 });

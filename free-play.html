@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Explore — Mathachoo!</title>
+<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+<link rel="manifest" href="./site.webmanifest?v=2">
+<meta name="apple-mobile-web-app-title" content="Mathachoo!">
+<meta name="description" content="Explore adding, taking away and transferring quantities.">
+<!-- Asset cache-busting: the assembler (scripts/assemble-pages.cjs)
+     rewrites every local CSS/JS URL below to ?h=<hash of that file's
+     bytes> at deploy time, so a changed file always gets a new URL and
+     an unchanged file keeps its cached copy. Never bump ?v=N by hand
+     any more: the ?v=N pins still in this file are inert input the
+     assembler replaces. The assembler also injects one meta line naming
+     the release SHA, and a stale cached page is caught by
+     release-check.js (release.json SHA check).
+     Audio files are intentionally unversioned (22 shared counting clips;
+     re-downloading them every deploy would be wasteful). -->
+<link rel="stylesheet" href="counting-base.css"><link rel="stylesheet" href="counting-board.css"><link rel="stylesheet" href="cancellation-quest.css?v=33"><link rel="stylesheet" href="little-treasures.css">
+<link rel="stylesheet" href="storybook.css?v=32"><link rel="stylesheet" href="brand-footer.css">
+<link rel="stylesheet" href="quantity-annotations.css">
+<link rel="stylesheet" href="counting-presentation.css">
+<link rel="stylesheet" href="power-of-ten.css">
+<link rel="stylesheet" href="quest-celebration.css">
+<link rel="stylesheet" href="holiday-effects.css?v=3">
+<link rel="stylesheet" href="free-play.css">
+</head>
+<body data-theme="cars" hidden>
+<nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back to games</span></a><a class="top-privacy" href="privacy.html">Privacy notice</a></span><button type="button" class="pill sound sound-nav" id="sound-toggle" aria-label="Getting sound ready…">…</button></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="car-blue" viewBox="0 0 44 26"><path d="M3 10Q3 6 8 6H32L38 11Q41 12 41 15V19H3Z" fill="#2f7fe0"/><path d="M7 9H18V13H7Z M21 9H29V13H21Z M32 10H35L37 13H32Z" fill="#cfeaff"/><rect x="10" y="14" width="23" height="2" rx="0.5" fill="#65b8ff"/><path d="M8 5V2H33V5" fill="none" stroke="#354957" stroke-width="1.5"/><rect x="18" y="2" width="7" height="1.5" rx="0.3" fill="#e6a756"/><path d="M4 17H40" stroke="#1556a0" stroke-width=".65" opacity=".6"/><circle cx="12" cy="20" r="3.8" fill="#22303c"/><circle cx="12" cy="20" r="1.55" fill="#d7e3ef"/><circle cx="33" cy="20" r="3.8" fill="#22303c"/><circle cx="33" cy="20" r="1.55" fill="#d7e3ef"/><rect x="39" y="15" width="2" height="2.2" rx=".7" fill="#fff4c1"/></symbol>
+    <symbol id="car-gold" viewBox="0 0 44 26"><path d="M3 10Q3 6 8 6H32L38 11Q41 12 41 15V19H3Z" fill="#f2b705"/><path d="M7 9H18V13H7Z M21 9H29V13H21Z M32 10H35L37 13H32Z" fill="#fff3c4"/><rect x="10" y="14" width="23" height="2" rx="0.5" fill="#ffdb50"/><path d="M8 5V2H33V5" fill="none" stroke="#354957" stroke-width="1.5"/><rect x="18" y="2" width="7" height="1.5" rx="0.3" fill="#e6a756"/><path d="M4 17H40" stroke="#c28200" stroke-width=".65" opacity=".6"/><circle cx="12" cy="20" r="3.8" fill="#22303c"/><circle cx="12" cy="20" r="1.55" fill="#d7e3ef"/><circle cx="33" cy="20" r="3.8" fill="#22303c"/><circle cx="33" cy="20" r="1.55" fill="#d7e3ef"/><rect x="39" y="15" width="2" height="2.2" rx=".7" fill="#fff4c1"/></symbol>
+    <symbol id="mermaid-teal" viewBox="0 0 460 266"><image href="art/classic-e-mermaid.png?v=1" width="460" height="266"/></symbol>
+    <symbol id="mermaid-pink" viewBox="0 0 460 266"><image href="art/classic-e-mermaid.png?v=1" width="460" height="266"/></symbol>
+  </defs>
+</svg>
+<div class="page"><header class="eqbar play-eq"><div class="equation" role="heading"><span id="eq-a"></span><span class="op op-sign">+</span><span id="eq-b"></span><span class="op">=</span><span id="eq-q"></span></div><div id="operation-switch" aria-label="Operation"><button type="button" data-value="addition" aria-label="Addition">+</button><button type="button" data-value="subtraction" aria-label="Subtraction">−</button></div></header><main><div class="play-picker"><div class="play-wheel" data-step="10" tabindex="0" role="spinbutton" aria-label="Tens"><div class="wheel-window"></div><div class="wheel-strip"></div></div><div class="play-wheel" data-step="1" tabindex="0" role="spinbutton" aria-label="Ones"><div class="wheel-window"></div><div class="wheel-strip"></div></div></div><div class="play-road"><button type="button" data-action="enterLeft" aria-label="Enter top"></button><button type="button" data-action="leaveLeft" aria-label="Leave top"></button></div><section class="quantities stacked-garages" aria-label="The two quantities">
+      <div class="side left" id="side-left">
+        <div class="garage-floor">
+          <div class="grid" id="left-grid" aria-label="Unpaired top objects"></div>
+        </div>
+        <div class="count-lane" id="left-lane" data-side="left" data-position="top"><div class="bignum" id="left-num">84</div></div>
+      </div>
+      <div class="cancel-corridor" id="cancel-corridor">
+        <div class="play-seam"><div class="quest-seam"><div class="plus-badge"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg></div><div class="minus-badge"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg></div></div><div class="play-road"><button type="button" data-action="up" aria-label="Transfer to top"></button><button type="button" data-action="down" aria-label="Transfer to bottom"></button></div></div><div class="corridor-pairs" id="corridor-pairs" aria-label="Cancelled pairs"></div>
+        <div class="cancelled-grid" id="left-cancelled" hidden></div>
+        <div class="cancelled-grid" id="right-cancelled" hidden></div>
+      </div>
+      <div class="side right" id="side-right">
+        <div class="count-lane" id="right-lane" data-side="right" data-position="bottom"><div class="bignum" id="right-num">27</div></div>
+        <div class="garage-floor">
+          <div class="grid" id="right-grid" aria-label="Unpaired bottom objects"></div>
+        </div>
+      </div>
+    </section><div class="play-road"><button type="button" data-action="enterRight" aria-label="Enter bottom"></button><button type="button" data-action="leaveRight" aria-label="Leave bottom"></button></div></main></div><footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="brand-footer.js"></script>
+<script defer src="release-check.js"></script>
+<script defer src="little-treasures-registry.js"></script>
+<script defer src="little-treasures-controls.js"></script>
+<script defer src="no-zoom.js"></script>
+<script defer src="quest-range.js"></script>
+<script defer src="profiles.js"></script>
+<script defer src="theme-switch.js"></script>
+<script defer src="quest-geometry.js"></script>
+<script defer src="cancellation-board.js"></script>
+<script defer src="counting-plan.js"></script>
+<script defer src="counting-presentation.js"></script>
+<script defer src="counting-numbers.js"></script>
+<script defer src="quest-audio.js"></script>
+<script defer src="free-play-state.js"></script>
+<script defer src="quantity-selection.js"></script>
+<script defer src="free-play-board.js"></script>
+<script src="telemetry-registry.js" defer></script>
+<script src="telemetry.js" defer></script>
+<script defer src="free-play-controller.js"></script>
+<script src="little-treasures-holiday.js" defer></script><script src="holiday-effects.js?v=2" defer></script>
+</body></html>

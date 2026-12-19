@@ -206,18 +206,18 @@ function mermaidRefs(d) {
     const d = dom.window.document;
     const cards = [...d.querySelectorAll('article.choose-game')];
     assert.deepEqual(cards.map((c) => c.querySelector('h2').textContent),
-      ['Solve', 'Addition Play', 'Solve', 'Subtraction Play'],
-      'games: the four game cards in order');
+      ['Solve', 'Solve', 'Explore'],
+      'games: the three game cards in order');
     assert.equal(d.querySelector('#level-picker'), null, 'games: no level picker element');
     assert.equal(d.querySelector('#profile-picker'), null, 'games: no profile picker element');
     assert.equal(d.querySelector('#gate-splash'), null, 'games: no splash element');
     assert.equal(d.querySelectorAll('a[href*="index.html"]').length, 0, 'games: no link to index.html');
     assert(cards.every((c) => c.hidden),
       'games: cards hidden at first paint until games.js applies the parent configuration');
-    const playCard = cards[1];
+    const playCard = cards[2];
     const links = [...playCard.querySelectorAll('.choose-world')].map((a) => a.getAttribute('href'));
-    assert.deepEqual(links, ['addition-play.html?theme=cars', 'addition-play.html?theme=mermaids'],
-      'games: Addition Play links are theme-only');
+    assert.deepEqual(links, ['free-play.html', 'free-play.html'],
+      'games: Explore links enter the unified free-play page');
     assert.equal(d.querySelectorAll('[data-max]').length, 0, 'games: no capacity pickers');
     dom.window.close();
     checks++;
@@ -389,7 +389,7 @@ function mermaidRefs(d) {
       'games: no config checkboxes');
     assert(gamesHtml.indexOf('src="profiles.js') < gamesHtml.indexOf('src="games.js'),
       'games: profiles.js loads before games.js');
-    for (const card of ['addition-quest', 'addition-play', 'cancellation-quest', 'cancellation-play']) {
+    for (const card of ['addition-quest', 'free-play', 'cancellation-quest']) {
       assert(gamesHtml.includes(`data-card="${card}"`), `games: card tagged ${card}`);
     }
     const loadGate = (envPath, seed) => {
@@ -464,9 +464,8 @@ function mermaidRefs(d) {
       assert.equal(d.querySelector('.parent-settings'), null,
         'games: no Grown-ups element on the game list');
       assert.deepEqual(visibleCards(d),
-        [['addition-quest', 'Solve'], ['addition-play', 'Addition Play'],
-         ['cancellation-play', 'Subtraction Play']],
-        'games: defaults show one mixed Quest card and both Play cards');
+        [['addition-quest', 'Solve'], ['free-play', 'Explore']],
+        'games: defaults show one mixed Quest card and the Explore card');
       const questCard = d.querySelector('[data-card="addition-quest"]');
       assert.equal(questCard.querySelector('p').textContent,
         'Every move helps solve the problem.',
@@ -503,8 +502,8 @@ function mermaidRefs(d) {
             range: { lower: 0, upper: 20 } }));
       });
       assert.deepEqual(visibleCards(dom.window.document),
-        [['addition-play', 'Addition Play'], ['cancellation-play', 'Subtraction Play']],
-        'games: free-only keeps both Play entries, hides Quest');
+        [['free-play', 'Explore']],
+        'games: free-only keeps Explore, hides Quest');
       dom.window.close();
     }
     {
@@ -557,9 +556,8 @@ function mermaidRefs(d) {
             range: { lower: 10, upper: 50 } }));
       });
       assert.deepEqual(visibleCards(dom.window.document),
-        [['cancellation-quest', 'Solve'],
-         ['cancellation-play', 'Subtraction Play']],
-        'games /ayan/: stored subtraction-only config shows its Solve and Play');
+        [['cancellation-quest', 'Solve'], ['free-play', 'Explore']],
+        'games /ayan/: stored subtraction-only config shows its Solve and Explore');
       assert.equal(dom.window.document.querySelector('[data-card="cancellation-quest"] p').textContent,
         'Every move helps solve the problem. Or enter your own answer.',
         'games /ayan/: independent answers append the enter-your-own sentence');
@@ -571,8 +569,7 @@ function mermaidRefs(d) {
         w.localStorage.setItem('quest-config:/aliya/:aliya', '{corrupt');
       });
       assert.deepEqual(visibleCards(dom.window.document),
-        [['addition-quest', 'Solve'], ['addition-play', 'Addition Play'],
-         ['cancellation-play', 'Subtraction Play']],
+        [['addition-quest', 'Solve'], ['free-play', 'Explore']],
         'games /aliya/: corrupt config heals to mixed Quest');
       dom.window.close();
     }

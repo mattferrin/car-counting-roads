@@ -8,24 +8,6 @@
  * loaded before this sheet. Quest-specific rules follow. */
 
 /* ---- Quantity panels ---- */
-.quantities { display: flex; gap: 10px; align-items: stretch; margin-top: 8px; position: relative; }
-.side {
-  flex: 1 1 0; min-width: 0;
-  background: #fffbec; /* opaque: the counting lane paints this exact colour over flights */ border: 3px solid rgba(255,255,255,.95);
-  border-radius: 20px; box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
-  padding: 6px 8px;
-}
-body[data-theme="mermaids"] .side { background: #e8f8fa; }
-.side .bignum {
-  /* Inline-block so the number's box hugs its digits: the whole-number
-   * waveform (the "zero tens" case) then spans exactly the number,
-   * never a fixed width wider than the digits. The digits themselves
-   * do not move — the box starts at the same left edge. */
-  display: inline-block;
-  font-size: clamp(28px, 8vw, 38px); font-weight: 800; line-height: 1.05;
-  font-variant-numeric: tabular-nums; margin: 0;
-}
-.side .bignum.changed { animation: digit-flash .8s ease; }
 /* During the annotated pause, the transferred objects have arrived
  * and the final counter tick is still reserved for fusion. */
 .quantities:has(.quantity-annotations[data-staging]) .side :is(.bignum) { opacity: 0; }
@@ -44,33 +26,6 @@ body[data-theme="mermaids"] .side { background: #e8f8fa; }
 }
 .plus-badge svg { width: 18px; height: 18px; display: block; }
 .equation .op-sign { color: #1c7a38; font-weight: 900; }
-.grid { display: flex; flex-direction: column; gap: 6px; min-height: 34px; }
-.ten-row {
-  display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px;
-  border: 2px solid rgba(22, 104, 214, .28); border-radius: 10px; padding: 3px;
-  background: rgba(22, 104, 214, .05);
-}
-.side.right .ten-row { border-color: rgba(201, 138, 4, .35); background: rgba(201, 138, 4, .06); }
-body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 132, .35); background: rgba(214, 51, 132, .06); }
-.ten-row.single { border-style: dashed; }
-.obj { display: block; line-height: 0; }
-.obj.emoji { display: flex; align-items: center; justify-content: center; line-height: 1; }
-.obj svg { width: 100%; height: auto; display: block; }
-.side.done { outline: 3px solid var(--good); }
-.side.done .bignum { color: var(--good); }
-
-/* Flying objects (FLIP animation clones the real nodes) */
-.flying { position: absolute; z-index: 60; pointer-events: none; margin: 0; will-change: transform; }
-.flying-row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; padding: 3px; }
-
-/* Telegraph: the row glows in place a beat before it flies. The glow
- * colour is the place that is moving — blue for a ten, orange for a
- * one, purple for a hundred — the same colours as the digits. */
-.flying.telegraph { box-shadow: 0 0 0 3px #ffbf47, 0 0 22px rgba(255, 191, 71, .8); }
-.flying.glow-ten { box-shadow: 0 0 0 3px var(--tens), 0 0 22px rgba(22, 104, 214, .55); }
-.flying.glow-one { box-shadow: 0 0 0 3px var(--ones), 0 0 22px rgba(232, 113, 10, .55); }
-.flying.glow-hun { box-shadow: 0 0 0 3px var(--huns), 0 0 22px rgba(124, 77, 255, .55); }
-
 /* Anticipation overlays (animation redesign): a single glow pulse
  * travelling button -> source objects, and a transient outline ring
  * over the destination slots. Both are body-level fixed divs, never

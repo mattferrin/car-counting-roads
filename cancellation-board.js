@@ -65,6 +65,120 @@
     return box;
   }
 
-  return { activeSlots: activeSlots, activeGeometry: activeGeometry, rowCount: rowCount, history: history,
+  function makeDiv(host, cls) { var n = host.ownerDocument.createElement('div'); n.className = cls; return n; }
+  function pairKey(slot) { return slot.x + ',' + slot.y; }
+  function corridorMetrics(width, theme, corridorRows, corridorExpanded) {
+    var cellW = width / 10;
+    var objW = cellW * 0.92;
+    var fullH = theme === 'mermaids' ? objW * 266 / 460 : objW * 26 / 44;
+    var rows = Math.max(1, corridorRows);
+    var scale = corridorExpanded
+      ? (rows > 6 ? 0.8 : 1)
+      : (rows <= 3 ? 0.85 : rows <= 6 ? 0.7 : 0.55);
+    var objH = Math.max(9, fullH * scale);
+    var bond = corridorExpanded ? 16 : 6;
+    return {
+      width: width, cellW: cellW, objW: objW, objH: objH, bond: bond,
+      pairH: objH * 2 + bond + 4, rows: corridorRows
+    };
+  }
+
+  function corridorSlotBox(side, slot, metrics) {
+    var m = metrics;
+    return {
+      left: slot.x * m.cellW + (m.cellW - m.objW) / 2,
+      top: slot.y * m.pairH + 2 + (side === 'right' ? m.objH + m.bond : 0),
+      width: m.objW, height: m.objH
+    };
+  }
+
+  function ensurePairMarks(host, slot) {
+    if (!host) return;
+    var key = pairKey(slot);
+    if (host.querySelector('.pair-bond[data-pair="' + key + '"]')) return;
+    var bond = makeDiv(host, 'pair-bond');
+    bond.dataset.pair = key;
+    bond.setAttribute('aria-hidden', 'true');
+    var cross = makeDiv(host, 'pair-cross');
+    cross.dataset.pair = key;
+    cross.setAttribute('aria-hidden', 'true');
+    cross.textContent = '\u00d7';
+    cross.hidden = true;
+    host.appendChild(bond);
+    host.appendChild(cross);
+  }
+
+  function markPairCancelled(host, slot) {
+    ensurePairMarks(host, slot);
+    if (!host) return;
+    var key = pairKey(slot);
+    var bond = host.querySelector('.pair-bond[data-pair="' + key + '"]');
+    var cross = host.querySelector('.pair-cross[data-pair="' + key + '"]');
+    if (bond) bond.classList.add('cancelled');
+    if (cross) cross.hidden = false;
+  }
+
+  function layoutCorridor(host, m, corridorExpanded) {
+    if (!host) return;
+    var corridorRows = m.rows;
+    host.style.height = (corridorRows ? corridorRows * m.pairH : 0) + 'px';
+    host.dataset.expanded = corridorExpanded ? 'true' : 'false';
+    host.dataset.rows = String(corridorRows);
+    var rowCounts = {};
+    Array.from(host.querySelectorAll('.obj')).forEach(function (node) {
+      var slot = {
+        x: Number(node.dataset.historyX), y: Number(node.dataset.historyY)
+      };
+      if (!isFinite(slot.x) || !isFinite(slot.y)) return;
+      var box = corridorSlotBox(node.dataset.side || 'left', slot, m);
+      node.style.left = '0px';
+      node.style.top = '0px';
+      node.style.width = box.width + 'px';
+      node.style.height = box.height + 'px';
+      node.style.transform =
+        'translate(' + box.left + 'px,' + box.top + 'px)';
+      if (node.dataset.side === 'left') {
+        rowCounts[slot.y] = (rowCounts[slot.y] || 0) + 1;
+      }
+    });
+    Array.from(host.querySelectorAll('.pair-bond')).forEach(function (bond) {
+      var parts = bond.dataset.pair.split(',');
+      var x = Number(parts[0]), y = Number(parts[1]);
+      bond.style.left = ((x + 0.5) * m.cellW) + 'px';
+      bond.style.top = (y * m.pairH + 2 + m.objH) + 'px';
+      bond.style.height = m.bond + 'px';
+    });
+    Array.from(host.querySelectorAll('.pair-cross')).forEach(function (cross) {
+      var parts = cross.dataset.pair.split(',');
+      var x = Number(parts[0]), y = Number(parts[1]);
+      cross.style.left = (x * m.cellW) + 'px';
+      cross.style.top = (y * m.pairH) + 'px';
+      cross.style.width = m.cellW + 'px';
+      cross.style.height = m.pairH + 'px';
+      cross.style.fontSize = Math.min(30, m.pairH * 0.72) + 'px';
+    });
+    Array.from(host.querySelectorAll('.corridor-preserved-group')).forEach(function (n) {
+      n.remove();
+    });
+    function band(startRow, rowSpan) {
+      var node = makeDiv(host, 'corridor-preserved-group');
+      node.style.left = '0px';
+      node.style.top = (startRow * m.pairH) + 'px';
+      node.style.width = m.width + 'px';
+      node.style.height = (rowSpan * m.pairH) + 'px';
+      host.appendChild(node);
+    }
+    Object.keys(rowCounts).forEach(function (row) {
+      if (rowCounts[row] === 10) band(Number(row), 1);
+    });
+    for (var y = 0; y + 10 <= corridorRows; y += 10) {
+      var full = true;
+      for (var k = 0; k < 10; k++) if (rowCounts[y + k] !== 10) full = false;
+      if (full) band(y, 10);
+    }
+  }
+
+  return { corridorMetrics: corridorMetrics, corridorSlotBox: corridorSlotBox, ensurePairMarks: ensurePairMarks, markPairCancelled: markPairCancelled, layoutCorridor: layoutCorridor,
+    activeSlots: activeSlots, activeGeometry: activeGeometry, rowCount: rowCount, history: history,
     historicalSlot: historicalSlot };
 });

@@ -1,0 +1,40 @@
+/* Only the mode-specific controls. The board uses existing Quest CSS. */
+body[hidden] { display:none; }
+.play-eq { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; align-items:center; }
+.play-eq .equation { margin:0; flex:1 1 auto; }
+body[data-operation="addition"] .equation .op-sign { color:#1c7a38; }
+body[data-operation="subtraction"] .equation .op-sign { color:#c25e00; }
+#operation-switch { position:relative; display:flex; width:86px; height:42px; flex:none; border:1px solid var(--slider-track-border); background:var(--slider-track-bg); border-radius:20px; box-shadow:var(--tap-shadow); touch-action:none; padding:3px; }
+#operation-switch[hidden] { display:none; }
+#operation-switch::before { content:""; position:absolute; inset:3px auto 3px 3px; width:calc(50% - 3px); border-radius:16px; background:#d9f4df; border:1.5px solid #1c7a38; transform:translateX(calc(var(--segment-preview,var(--segment-step,0))*100%)); transition:transform .15s; }
+#operation-switch[data-preview="subtraction"]::before { background:#ffecd5; border-color:#c25e00; }
+#operation-switch.is-dragging::before { transition:none; }
+#operation-switch button { position:relative; width:50%; background:transparent; border:0; color:#1c7a38; font-size:22px; font-weight:800; }
+#operation-switch button[data-value="subtraction"] { color:#c25e00; }
+#operation-switch button[aria-checked="true"] { font-size:28px; }
+.play-picker { height:106px; display:flex; justify-content:center; align-items:center; gap:3px; }
+.play-wheel { position:relative; width:53px; height:94px; border:1.5px solid var(--slider-track-border); background:var(--slider-track-bg); border-radius:13px; box-shadow:var(--tap-shadow); overflow:hidden; touch-action:none; cursor:ns-resize; color:var(--tens); }
+.play-wheel[data-step="1"] { color:var(--ones); }
+.wheel-window { position:absolute; inset:27px 3px auto; height:37px; border:1.5px solid currentColor; background:#dbeafe; border-radius:9px; }
+.play-wheel[data-step="1"] .wheel-window { background:#ffecd5; }
+.wheel-digit { position:absolute; left:50%; transform:translate(-50%,-50%); font-variant-numeric:tabular-nums; line-height:1; pointer-events:none; }
+.play-road { display:flex; justify-content:space-between; min-height:48px; align-items:center; gap:8px; }
+.play-road button { min-width:58px; min-height:44px; padding:4px 6px; border-radius:10px; border:1px solid var(--slider-track-border); background:#fffdf7; color:var(--ink); font-size:17px; font-weight:800; box-shadow:var(--tap-shadow); }
+.play-road button:disabled { opacity:.32; box-shadow:none; }
+.play-road button:not(:disabled):active { box-shadow:var(--tap-edge-pressed); transform:translateY(3px); }
+/* Reserve the full seam row for the two transfer controls: never overlap
+   pairs, number lanes or brackets. Both modes retain the same geometry. */
+.play-seam { position:relative; }
+.play-seam .quest-seam { min-height:52px; }
+.play-seam .play-road { position:absolute; inset:0; pointer-events:none; z-index:4; }
+.play-seam .play-road button { pointer-events:auto; }
+.quest-seam .plus-badge[hidden],.quest-seam .minus-badge[hidden] { display:none; }
+.quest-seam .plus-badge { width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#2fa84f,#1c7a38 70%);border:3px solid #14532d;box-shadow:0 3px 10px rgba(20,83,45,.45);display:grid;place-items:center;color:white;pointer-events:none; }
+.quest-seam .plus-badge svg { width:18px;height:18px; }
+.play-candidate-note { font-size:12px; text-align:center; color:var(--soft-ink); }
+@media (prefers-reduced-motion:reduce) { #operation-switch::before { transition:none; } }
+/* Explore sets grid height in the board adapter but, unlike Quest, never
+   sizes .garage-floor; with the Quest absolute grid the floor collapses
+   to 0 and the opaque count lane paints over the objects. Keep the grid
+   in flow so the floor (and lane position) follows the row count. */
+.garage-floor .grid { position:relative; top:auto; bottom:auto; }

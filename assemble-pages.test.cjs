@@ -279,7 +279,7 @@ function assembleFour(srcDir, outDir, shas) {
     const realShas = { prod: SHA_A, test: SHA_B, ayan: SHA_D, aliya: SHA_C };
     const rReal = assembleFour(root, outReal, realShas);
     assert(rReal.production.checked > 100, 'real repo assembles over 100 files per slice');
-    assert.equal(rReal.production.transformed, 10, '10 transformed files per slice (9 HTML + manifest)');
+    assert.equal(rReal.production.transformed, 11, '11 transformed files per slice (10 HTML + manifest)');
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
     // The four slices all verify, each naming its own SHA.
     assert.equal(rReal.ayan.checked, rReal.production.checked, 'ayan slice assembles the same file count as production');
@@ -319,7 +319,7 @@ function assembleFour(srcDir, outDir, shas) {
         }
         if (page === 'games.html') {
           assert(pageHtml.includes('addition-quest.html?theme=cars'), 'page link query preserved');
-          assert(pageHtml.includes('addition-play.html?theme=cars"'), 'board page link is theme-only');
+          assert(pageHtml.includes('free-play.html"'), 'Explore card links the unified free-play page');
           assert(!pageHtml.includes('max='), `${sub || 'prod'}/games.html: no capacity in card links`);
           assert(!pageHtml.includes('data-max='), `${sub || 'prod'}/games.html: no capacity picker`);
           assert(!pageHtml.includes('index.html'), `${sub || 'prod'}/games.html: no link back to the gate`);
@@ -375,7 +375,7 @@ function assembleFour(srcDir, outDir, shas) {
       const testGames = new JSDOM(fs.readFileSync(path.join(outReal, 'test', 'games.html'), 'utf8'),
         { url: 'https://example.test/test/games.html', runScripts: 'dangerously' });
       const td = testGames.window.document;
-      assert.equal(td.querySelectorAll('article.choose-game').length, 4, 'assembled test games: four game cards in markup');
+      assert.equal(td.querySelectorAll('article.choose-game').length, 3, 'assembled test games: three game cards in markup');
       assert([...td.querySelectorAll('article.choose-game')].every((c) => c.hidden),
         'assembled test games: cards hidden until games.js applies the parent configuration');
       assert.equal(td.querySelectorAll('a[href*="index.html"]').length, 0, 'assembled test games: no link to index.html');

@@ -65,10 +65,6 @@
    * a sandy sea floor with shells, starfish and bubbles for mermaids.
    * Verbatim from the Phase 3 refined concept pages. The SVG stretches
    * with the grid (preserveAspectRatio="none") so it fits R rows. */
-  var SCENE_SVG = {
-    cars: '<svg class="scene" viewBox="0 0 162 220" preserveAspectRatio="none" aria-hidden="true"><path d="M81 0 C 30 45 140 80 81 120 C 30 155 120 185 81 220" fill="none" stroke="#e8c98a" stroke-width="14" stroke-linecap="round" opacity="0.55"/><path d="M81 0 C 30 45 140 80 81 120 C 30 155 120 185 81 220" fill="none" stroke="#d9b36c" stroke-width="2" stroke-dasharray="7 9" opacity="0.7"/><g fill="#ff8fb3"><circle cx="12" cy="96" r="3"/><circle cx="150" cy="70" r="3"/><circle cx="140" cy="150" r="3"/></g><g fill="#fff"><circle cx="12" cy="96" r="1.2"/><circle cx="150" cy="70" r="1.2"/><circle cx="140" cy="150" r="1.2"/></g><g fill="#7fc96b"><circle cx="24" cy="130" r="3"/><circle cx="138" cy="104" r="3"/></g></svg>',
-    mermaids: '<svg class="scene" viewBox="0 0 162 220" preserveAspectRatio="none" aria-hidden="true"><g stroke="#d9bd7a" stroke-width="2" fill="none" opacity="0.8"><path d="M0 190 Q 40 182 81 190 T 162 190"/><path d="M0 200 Q 40 192 81 200 T 162 200"/><path d="M0 210 Q 40 202 81 210 T 162 210"/></g><g fill="#ffb3c8"><path d="M18 92 l3 6 6 1 -4 5 1 6 -6 -3 -6 3 1 -6 -4 -5 6 -1z"/><path d="M142 128 l3 6 6 1 -4 5 1 6 -6 -3 -6 3 1 -6 -4 -5 6 -1z"/></g><g fill="#fff" opacity="0.85"><circle cx="130" cy="60" r="3.5"/><circle cx="140" cy="78" r="2.5"/><circle cx="26" cy="150" r="3"/><circle cx="36" cy="166" r="2.2"/></g><g fill="#ff9a3d"><path d="M148 88 l2.5 5 5 1 -3.5 4 1 5 -5 -2.5 -5 2.5 1 -5 -3.5 -4 5 -1z"/></g><g fill="#e85a9b"><circle cx="14" cy="60" r="4"/><circle cx="14" cy="60" r="1.6" fill="#fff"/></g></svg>'
-  };
 
   /* ---------- state ---------- */
   var theme = 'cars';
@@ -82,6 +78,32 @@
   var profile = { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars' };
   var themeControl = null;
   var soundOn = true;
+  var questAudio = window.QuestAudio.create({
+    isSoundOn: function () { return soundOn; },
+    updateSoundToggle: function () { return updateSoundToggle.apply(null, arguments); },
+    paintStatus: function () { return paintStatus.apply(null, arguments); },
+    cancelSpokenLine: function () { return cancelSpokenLine.apply(null, arguments); },
+    clearEmphasis: function () { return clearEmphasis.apply(null, arguments); },
+    emphasize: function () { return emphasize.apply(null, arguments); }
+  });
+  var ensureAudioCtx = questAudio.ensureAudioCtx;
+  var unlockAudio = questAudio.unlockAudio;
+  var resetUnlock = questAudio.resetUnlock;
+  var warmClips = questAudio.warmClips;
+  var waitFor = questAudio.waitFor;
+  var markProven = questAudio.markProven;
+  var markDegraded = questAudio.markDegraded;
+  var stopSpeech = questAudio.stopSpeech;
+  var spritesDecoded = questAudio.spritesDecoded;
+  var anyDecoded = questAudio.anyDecoded;
+  var preloadClips = questAudio.preloadClips;
+  var scheduleSpriteRetry = questAudio.scheduleSpriteRetry;
+  var retrySpritesNow = questAudio.retrySpritesNow;
+  var sliceNumberClip = questAudio.sliceNumberClip;
+  var loadNumberClip = questAudio.loadNumberClip;
+  var loadClip = questAudio.loadClip;
+  var playFragment = questAudio.playFragment;
+  var pickVoices = questAudio.pickVoices;
   var solution = null;      // engine result for the current problem
   var stepIndex = 0;        // next move to play
   /* Strategic Arithmetic prototype (Phase 2, test-only): offer 1–4 best
@@ -101,7 +123,6 @@
   var lastGridWidths = null;
   var resizeFrame = 0;
   var pendingResize = false;
-  var cancelPlayback = null;
   var solved = false;
   // Answer prediction: a correct guess is remembered (with how much
   // maths was still left) so the final celebration can scale to it;
@@ -127,7 +148,6 @@
   var chestTimer = null, chestFadeTimer = null; // the treasure chest opens once, then fades
   var chestBurstTimer = null, chestSpillTimer = null, flashTimer = null; // the staged beats of the super win
   var keypadValue = '';
-  var speechToken = 0;      // invalidates in-flight speech
   var exercise = null, committedWin = null;
   var celebration = null; // shared QuestCelebration controller
   var superCheerTimers = [];
@@ -162,7 +182,6 @@
     if (view) view.sync(left, right);
   }
   var reserveHistory, displayedAnnotation;
-  var audioCtx = null;
 
   var eqA, eqB, eqQ, leftNum, rightNum, leftGrid, rightGrid,
       leftSide, rightSide, captionBar, nextChip, newMysteryBtn, cheerEl, celebrateBanner,
@@ -181,20 +200,7 @@
    * tens count down, then ones. If a clip is missing or audio is
    * unavailable, the same words fall back to the device's speech — the
    * captions always show the same words either way. */
-  var clipBuffers = {};   // "boy:tens-8" -> AudioBuffer, false = missing clip
-  var clipLoads = {};     // "boy:tens-8" -> in-flight fetch/decode, shared
-  var clipSources = [];   // live buffer sources, so stopSpeech can cut them
-  var audioProven = false;   // true once audio has really played this session
-  var audioDegraded = false; // per-move gate: fragment never started / watchdog fired
-  var audioDegradedShown = false; // toggle honesty: cleared only when audio proves itself
-  var sequenceClipFailed = false;
-  var audioNeverStarted = false; // start/watchdog failure: do not re-stall every move // a clip load failed/hung this sequence: speech fallback without repeated load waits
   var clipsReady = false;
-  var spritesReady = false; // both number sprites decoded
-  var spriteRetryTimer = null, spriteRetryDelay = 1000;    // true once the load-time clip preload has settled (or there is nothing to load)
-  var unlockPromise = null;  // in-flight (or cached) gesture unlock
-  var unlockRefused = false; // the last unlock was refused: retry on the next tap, not per fragment
-  var unlockSettled = false; // the cached unlock promise has settled (safe to re-resume if interrupted)
 
   /* First-load audio, hardened (Nov 8): the first tap in a fresh
    * in-app browser used to race an unawaited resume() against a
@@ -205,19 +211,7 @@
    * exact clip's in-flight load (bounded) before falling back to
    * speech; a fragment whose audio never starts finishes promptly
    * instead of hanging the move. */
-  var RESUME_WAIT_MS = 800;  // longest an unlock may hold up narration
-  var LOAD_WAIT_MS = 20000;  // a tap waits generously for its sprite: loading must never become silence
-  var START_WAIT_MS = 2500;  // longest a fragment waits to actually start
-  var WATCHDOG_MS = 8000;    // last resort only, for audio that started but never ended
 
-  function ensureAudioCtx() {
-    try {
-      var Ctor = window.AudioContext || window.webkitAudioContext;
-      if (!Ctor) return null;
-      if (!audioCtx || audioCtx.state === 'closed') audioCtx = new Ctor();
-      return audioCtx;
-    } catch (e) { return null; }
-  }
 
   /* Gesture unlock: create the context if needed and AWAIT resume()
    * (bounded, so a refused resume never hangs the game). Called
@@ -228,56 +222,14 @@
    * move — the fragments share it and fall back to speech at once
    * instead of each re-racing the resume — and the next tap retries
    * it (resetUnlock, called from the tap and the sound retry). */
-  function unlockAudio() {
-    /* A context that was running can be interrupted later (iOS
-     * route change, lock, call): the cached unlock must not be
-     * trusted then, or every later fragment sees a non-running
-     * context and falls back to device speech. Re-resume. */
-    if (audioCtx && audioCtx.state === 'running') unlockRefused = false;
-    if (unlockPromise && audioCtx && audioCtx.state !== 'running' &&
-        unlockSettled && !unlockRefused) {
-      unlockPromise = null;
-    }
-    if (unlockPromise) return unlockPromise;
-    if (unlockRefused) return Promise.resolve(audioCtx);
-    unlockSettled = false;
-    var attempt = (async function () {
-      var ctx = ensureAudioCtx();
-      if (!ctx) return null;
-      if (ctx.state !== 'running') {
-        try {
-          await Promise.race([ctx.resume(), new Promise(function (res) { setTimeout(res, RESUME_WAIT_MS); })]);
-        } catch (e) {}
-      }
-      return ctx;
-    })().then(function (ctx) {
-      if (unlockPromise !== attempt) return ctx; // superseded attempt
-      unlockSettled = true;
-      if (!ctx || ctx.state !== 'running') unlockRefused = true;
-      else warmClips();
-      return ctx;
-    }, function () {
-      if (unlockPromise === attempt) {
-        unlockPromise = null; unlockSettled = true; unlockRefused = true;
-      }
-      return null;
-    });
-    unlockPromise = attempt;
-    return unlockPromise;
-  }
 
-  function resetUnlock() { unlockRefused = false; unlockPromise = null; unlockSettled = false; }
 
   /* Warm the clips, but only once the context is actually running:
    * sweeping sprite fetches on a suspended or refused context just
    * re-fires them on every fragment when they fail. The unlock's
    * own success calls this; a tap with a running context calls it
    * too, so a transient failure retries on the next tap. */
-  function warmClips() { if (audioCtx && audioCtx.state === 'running') preloadClips(); }
 
-  function waitFor(promise, ms) {
-    return Promise.race([promise, new Promise(function (res) { setTimeout(function () { res(null); }, ms); })]);
-  }
 
   /* The sound toggle is the only audio status on the page. Four
    * states, all honest: muted is the user's choice; "getting ready"
@@ -289,27 +241,15 @@
     var toggle = $('#sound-toggle');
     if (!toggle) return;
     var icon = !soundOn ? 'controls/sound-off'
-      : audioDegradedShown ? 'controls/sound-off'
-      : spritesReady ? 'controls/sound-on' : 'controls/hourglass';
+      : questAudio.state.audioDegradedShown ? 'controls/sound-off'
+      : questAudio.state.spritesReady ? 'controls/sound-on' : 'controls/hourglass';
     var label = !soundOn ? 'Sound off — tap to turn on' :
-      audioDegradedShown ? 'Sound isn\'t playing — tap to retry' :
-      spritesReady ? 'Sound on' : 'Getting sound ready…';
+      questAudio.state.audioDegradedShown ? 'Sound isn\'t playing — tap to retry' :
+      questAudio.state.spritesReady ? 'Sound on' : 'Getting sound ready…';
     toggle.innerHTML = iconHtml(icon, 'lt-inline');
     toggle.setAttribute('aria-label', label);
     toggle.setAttribute('aria-pressed', String(soundOn));
-    toggle.classList.toggle('ready', soundOn && !spritesReady && !audioDegradedShown);
-  }
-  function markProven() {
-    audioProven = true; audioDegraded = false; spritesReady = true;
-    audioDegradedShown = false; audioNeverStarted = false;
-    updateSoundToggle();
-    paintStatus();
-  }
-  function markDegraded() {
-    audioDegradedShown = true;
-    if (audioDegraded) { updateSoundToggle(); return; }
-    audioDegraded = true;
-    updateSoundToggle();
+    toggle.classList.toggle('ready', soundOn && !questAudio.state.spritesReady && !questAudio.state.audioDegradedShown);
   }
 
   /* The progress line while narrating: plain once audio has proven
@@ -322,20 +262,11 @@
     var status = $('#progress-status');
     if (!status) return;
     if (powerTen && powerTen.active()) { status.textContent = ''; return; }
-    status.textContent = !spritesReady && soundOn ? 'Getting the voices ready…' :
-      phase === 'narrating' ? (audioProven ? 'Listen to the count…' : 'Counting out loud — if you can\'t hear it, check the device volume.') :
+    status.textContent = !questAudio.state.spritesReady && soundOn ? 'Getting the voices ready…' :
+      phase === 'narrating' ? (questAudio.state.audioProven ? 'Listen to the count…' : 'Counting out loud — if you can\'t hear it, check the device volume.') :
       phase === 'moving' ? 'Count with them…' : phase === 'celebrating' ? 'You found the answer!' : '';
   }
 
-  function stopSpeech() {
-    speechToken++;
-    cancelSpokenLine();
-    if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
-    clipSources.forEach(function (s) { try { s.stop(); } catch (e) {} });
-    clipSources = [];
-    if (cancelPlayback) cancelPlayback();
-    clearEmphasis();
-  }
 
   /* Whole-number counting speech: one synthesized sprite per voice
    * (audio/<voice>/numbers-<content-hash>.mp3, 0..200) sliced
@@ -344,54 +275,11 @@
    * denomination is step size only, never spoken. */
 
   /* Lazy sprite preload in the background; never gates choices. */
-  function spritesDecoded() {
-    var files = window.CountingNumbers && CountingNumbers.files;
-    return !!(files && clipBuffers['boy:' + files.boy] &&
-      clipBuffers['girl:' + files.girl]);
-  }
-  function preloadClips() {
-    if (typeof fetch !== 'function') return [];
-    var ctx = ensureAudioCtx();
-    if (!ctx || ctx.state === 'closed') return [];
-    var loads = ['boy', 'girl'].map(function (kind) {
-      return loadClip(ctx, kind, 'numbers');
-    });
-    ['boy', 'girl'].forEach(function (kind) {
-      loadClip(ctx, kind, 'victory-got-it');
-      loadClip(ctx, kind, 'victory-answer-is');
-    });
-    Promise.all(loads).then(function () {
-      if (spritesDecoded()) {
-        spritesReady = true; audioDegradedShown = false;
-        spriteRetryDelay = 1000;
-        if (spriteRetryTimer) { clearTimeout(spriteRetryTimer); spriteRetryTimer = null; }
-        updateSoundToggle(); paintStatus();
-      } else if (soundOn) {
-        scheduleSpriteRetry();
-      }
-    });
-    return loads;
-  }
   /* Persistent retry with backoff until both sprites decode.
    * A failed/slow load is a loading state, never a mute: it
    * retries on its own, on gesture, and on visibility return,
    * without the user touching the toggle. Muted users are not
    * forced to load. */
-  function scheduleSpriteRetry() {
-    if (spriteRetryTimer || spritesReady || !soundOn) return;
-    spriteRetryTimer = setTimeout(function () {
-      spriteRetryTimer = null;
-      if (!soundOn || spritesReady) return;
-      spriteRetryDelay = Math.min(spriteRetryDelay * 2, 15000);
-      preloadClips();
-    }, spriteRetryDelay);
-  }
-  function retrySpritesNow() {
-    if (spritesReady) return;
-    if (spriteRetryTimer) { clearTimeout(spriteRetryTimer); spriteRetryTimer = null; }
-    spriteRetryDelay = 1000;
-    preloadClips();
-  }
   /* The boot gate (Nov 8): the game opens only once the voices have
    * actually loaded — the toggle used to say "getting ready" from
    * first paint while nothing was loading at all (the old preload
@@ -406,10 +294,6 @@
    * fetch, opens at once — speech is the fallback there, and there
    * is nothing to wait for. */
   var preloadGateArmed = false;
-  function anyDecoded() {
-    for (var k in clipBuffers) if (clipBuffers[k]) return true;
-    return false;
-  }
   function onClipsReady(ok) {
     if (clipsReady) return;
     clipsReady = true;
@@ -428,7 +312,7 @@
     if (preloadGateArmed) return;
     preloadGateArmed = true;
     var preloads = preloadClips();
-    if (!preloads.length) spritesReady = true; // no audio/fetch: speech fallback
+    if (!preloads.length) questAudio.state.spritesReady = true; // no audio/fetch: speech fallback
     onClipsReady(true);
     /* Honesty: if both sprites fail AND there is no device speech
      * to fall back to, nothing can sound — mark degraded (retry on
@@ -439,7 +323,7 @@
          typeof window.SpeechSynthesisUtterance !== 'function')) {
       Promise.all(preloads).then(function (buffers) {
         if (soundOn && buffers.every(function (b) { return !b; })) {
-          audioNeverStarted = true;
+          questAudio.state.audioNeverStarted = true;
           markDegraded();
         }
       });
@@ -449,90 +333,6 @@
    * The degraded / clip-failed path uses this too: a sprite that
    * landed after an earlier fragment failed must still voice the
    * remaining (new, never-sliced) numbers instead of silence. */
-  function sliceNumberClip(ctx, kind, value) {
-    var manifest = window.CountingNumbers;
-    var entry = manifest && manifest[kind] && manifest[kind][value];
-    var files = manifest && manifest.files;
-    var sprite = files && files[kind] &&
-      clipBuffers[kind + ':' + files[kind]];
-    if (!entry || !sprite) return null;
-    var key = kind + ':num-' + value;
-    if (clipBuffers[key]) return clipBuffers[key];
-    var rate = sprite.sampleRate;
-    var start = Math.max(0, Math.floor(entry[0] * rate));
-    var length = Math.min(sprite.length - start,
-      Math.ceil(entry[1] * rate));
-    if (length <= 0) return null;
-    try {
-      var slice = ctx.createBuffer(sprite.numberOfChannels, length, rate);
-      for (var ch = 0; ch < sprite.numberOfChannels; ch++) {
-        slice.copyToChannel(
-          sprite.getChannelData(ch).subarray(start, start + length), ch);
-      }
-      clipBuffers[key] = slice;
-      return slice;
-    } catch (e) { return null; }
-  }
-  function loadNumberClip(ctx, kind, value) {
-    var manifest = window.CountingNumbers;
-    if (!manifest || !manifest[kind] || !manifest[kind][value]) {
-      return Promise.resolve(null);
-    }
-    return loadClip(ctx, kind, 'numbers').then(function (sprite) {
-      return sprite ? sliceNumberClip(ctx, kind, value) : null;
-    }).catch(function () { return null; });
-  }
-  function loadClip(ctx, kind, frag) {
-    if (frag === 'numbers') {
-      /* Content-hashed sprite filename from the manifest, so a
-       * regenerated sprite never pairs stale bytes with new
-       * offsets. */
-      var files = window.CountingNumbers && CountingNumbers.files;
-      if (files && files[kind]) frag = files[kind];
-    }
-    if (frag.indexOf('num-') === 0) {
-      var cached = clipBuffers[kind + ':' + frag];
-      if (cached) return Promise.resolve(cached);
-      return loadNumberClip(ctx, kind, Number(frag.slice(4)));
-    }
-    var key = kind + ':' + frag;
-    if (clipBuffers[key] !== undefined) return Promise.resolve(clipBuffers[key]);
-    if (clipLoads[key]) return clipLoads[key];
-    if (typeof fetch !== 'function') return Promise.resolve(null);
-    function fetchBuffer() {
-      return fetch('audio/' + kind + '/' + frag + '.mp3').then(function (r) {
-        if (!r.ok) { var e = new Error('missing clip ' + key); e.missing = true; throw e; }
-        return r.arrayBuffer();
-      });
-    }
-    var early = window.QuestClipPreload &&
-      window.QuestClipPreload.take(kind, frag);
-    var fetched = early ? early.then(function (result) {
-      if (result && result.buffer) return result.buffer;
-      if (result && result.missing) {
-        var e = new Error('missing clip ' + key); e.missing = true; throw e;
-      }
-      /* A transient early-fetch failure gets one direct retry here;
-       * it is not cached as a missing clip. */
-      return fetchBuffer();
-    }) : fetchBuffer();
-    var loadTimeout = new Promise(function (_, reject) {
-      setTimeout(function () { reject(new Error('clip load timeout')); }, 12000);
-    });
-    clipLoads[key] = Promise.race([fetched.then(function (buf) {
-      return ctx.decodeAudioData(buf);
-    }), loadTimeout])
-    .then(function (decoded) { delete clipLoads[key]; clipBuffers[key] = decoded; return decoded; })
-    .catch(function (err) {
-      delete clipLoads[key];
-      // Only a real HTTP miss is cached as missing. A transient
-      // network/decode failure clears the entry, so the next tap
-      // retries instead of staying silent until refresh.
-      if (err && err.missing && frag.indexOf('numbers-') !== 0) clipBuffers[key] = false;
-      return null;
-    });
-    return clipLoads[key];
-  }
 
   /* One side's count, spoken in its voice. Clips when every fragment is
    * buffered, device speech otherwise. Resolves when the phrase ends.
@@ -598,153 +398,7 @@
   // words. The 8s watchdog is a last resort only, for audio that started
   // but never ended, and finishing is terminal: a late onended after a
   // retry starts nothing.
-  function playFragment(p, frag, token) {
-    if (!soundOn || token !== speechToken) return Promise.resolve();
-    return new Promise(function (resolve) {
-      var finished = false, started = false, src = null, utterance = null;
-      var watchdog = null; // armed only once audio actually starts:
-      // a slow sprite load must never be cut by the watchdog
-      /* The start budget runs from the playback attempt, not from
-       * fragment entry: unlock + sprite load waits are already
-       * bounded separately, and charging them against the start
-       * budget made a slow first sprite (or slow device speech)
-       * degrade audio for every later move. */
-      var startTimer = null;
-      function armStartTimer() {
-        if (startTimer || started || finished) return;
-        startTimer = setTimeout(function () {
-          if (started || finished) return;
-          audioNeverStarted = true;
-          markDegraded();
-          finish(true);
-        }, START_WAIT_MS);
-      }
-      function finish(abort) {
-        if (finished) return;
-        finished = true;
-        if (watchdog) clearTimeout(watchdog);
-        if (startTimer) clearTimeout(startTimer);
-        if (abort) {
-          if (src) { try { src.stop(); } catch (e) {} }
-          if (utterance && window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
-        }
-        if (src) { try { src.disconnect(); } catch (e) {} clipSources = clipSources.filter(function (s) { return s !== src; }); }
-        cancelPlayback = null;
-        clearEmphasis();
-        resolve();
-      }
-      cancelPlayback = function () { finish(true); };
-      function markStarted() {
-        if (started || finished) return;
-        started = true;
-        watchdog = setTimeout(function () { markDegraded(); finish(true); },
-          WATCHDOG_MS);
-        if (startTimer) clearTimeout(startTimer);
-        markProven();
-      }
-      function speechFallback() {
-        if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') {
-          /* Sprite missing/failed and no device speech: nothing
-           * will sound, so say so — never "Sound on" silently. */
-          audioNeverStarted = true;
-          markDegraded();
-          finish(false);
-          return;
-        }
-        try {
-          utterance = new window.SpeechSynthesisUtterance(
-            window.CountingPlan ? CountingPlan.numberWord(p.value) : String(p.value));
-          var vs = pickVoices();
-          utterance.lang = 'en-US'; utterance.rate = 0.88;
-          utterance.pitch = (p.kind === 'boy' ? 0.9 : 1.15) *
-            Math.pow(2, (p.detuneCents || 0) / 1200);
-          if (vs[p.kind]) utterance.voice = vs[p.kind];
-          utterance.onstart = utterance.onboundary = function () { if (!finished) { markStarted(); emphasize(p, frag); } };
-          utterance.onend = function () { finish(false); };
-          utterance.onerror = function () {
-            if (!started) { audioNeverStarted = true; markDegraded(); }
-            finish(false);
-          };
-          armStartTimer();
-          window.speechSynthesis.speak(utterance);
-        } catch (e) { finish(true); }
-      }
-      (async function () {
-        var ctx = null, buffer = null;
-        if (audioDegraded || sequenceClipFailed) {
-          // Degraded / clip load already failed this sequence: use
-          // only a buffered clip, never wait on another load. Speech
-          // fallback still runs when not degraded.
-          ctx = audioCtx;
-          if (ctx && ctx.state === 'running') {
-            buffer = clipBuffers[p.kind + ':' + frag] ||
-              (frag.indexOf('num-') === 0
-                ? sliceNumberClip(ctx, p.kind, Number(frag.slice(4)))
-                : null);
-          }
-        } else {
-          try {
-            ctx = await unlockAudio();
-            if (ctx && ctx.state === 'running') {
-              buffer = await waitFor(loadClip(ctx, p.kind, frag), LOAD_WAIT_MS);
-              // Transient/hung load (not a cached HTTP miss): do not
-              // pay the load wait again for every remaining word.
-              if (!buffer && clipBuffers[p.kind + ':' + frag] === undefined) {
-                sequenceClipFailed = true;
-              }
-            }
-          } catch (e) { buffer = null; sequenceClipFailed = true; }
-        }
-        if (finished || !soundOn || token !== speechToken) { finish(false); return; }
-        if (ctx && ctx.state === 'running' && buffer) {
-          try {
-            src = ctx.createBufferSource(); src.buffer = buffer;
-            try {
-              if (src.detune) src.detune.value =
-              typeof p.detuneCents === 'number' ? p.detuneCents
-                : (p.countSide === 'left' ? 70 : -50);
-            } catch (e) {}
-            var out = ctx.destination;
-            try {
-              if (ctx.createStereoPanner) {
-                var panner = ctx.createStereoPanner();
-                panner.pan.value = typeof p.pan === 'number' ? p.pan
-                  : (p.countSide === 'left' ? -0.4 : 0.4);
-                panner.connect(ctx.destination);
-                out = panner;
-              }
-            } catch (e) {}
-            if (p.gain && ctx.createGain) {
-              var gainNode = ctx.createGain(); gainNode.gain.value = p.gain;
-              src.connect(gainNode); gainNode.connect(out);
-            } else src.connect(out);
-            clipSources.push(src);
-            src.onended = function () { finish(false); };
-            src.start(); markStarted(); emphasize(p, frag);
-            return;
-          } catch (e) { finish(true); return; }
-        }
-        if (audioDegraded || p.noSpeechFallback) { finish(false); return; }
-        speechFallback();
-      })();
-    });
-  }
 
-  function pickVoices() {
-    if (!('speechSynthesis' in window)) return { boy: null, girl: null };
-    var all = window.speechSynthesis.getVoices().filter(function (v) {
-      return v.lang && v.lang.toLowerCase().indexOf('en') === 0;
-    });
-    if (!all.length) all = window.speechSynthesis.getVoices();
-    function pick(rx, fallback) {
-      for (var i = 0; i < all.length; i++) if (rx.test(all[i].name)) return all[i];
-      return fallback;
-    }
-    var boy = pick(/daniel|alex|fred|james|david|guy|george|google us english/i, all[0] || null);
-    var girl = pick(/samantha|victoria|karen|moira|zira|susan|aria|jenny|google uk english female/i,
-      all.filter(function (v) { return v !== boy; })[0] || boy);
-    return { boy: boy, girl: girl };
-  }
 
   /* One short line of plain words, spoken aloud (not a recorded
    * fragment): the wrong-guess feedback. The line is captioned as
@@ -798,14 +452,14 @@
   function blip(freq, dur, type, vol) {
     if (!soundOn) return;
     try {
-      audioCtx = ensureAudioCtx(); if (!audioCtx) return;
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      questAudio.state.audioCtx = ensureAudioCtx(); if (!questAudio.state.audioCtx) return;
+      if (questAudio.state.audioCtx.state === 'suspended') questAudio.state.audioCtx.resume();
+      var o = questAudio.state.audioCtx.createOscillator(), g = questAudio.state.audioCtx.createGain();
       o.type = type || 'sine'; o.frequency.value = freq;
-      g.gain.setValueAtTime(vol || 0.08, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-      o.connect(g).connect(audioCtx.destination);
-      o.start(); o.stop(audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(vol || 0.08, questAudio.state.audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, questAudio.state.audioCtx.currentTime + dur);
+      o.connect(g).connect(questAudio.state.audioCtx.destination);
+      o.start(); o.stop(questAudio.state.audioCtx.currentTime + dur);
     } catch (e) {}
   }
   function popSound() { blip(520, 0.12, 'triangle', 0.09); setTimeout(function () { blip(760, 0.14, 'triangle', 0.07); }, 90); }
@@ -837,29 +491,12 @@
   }
 
   /* ---------- rendering ---------- */
-  function digitSpans(n) {
-    var pv = E.placeValue(n);
-    var html = '';
-    if (pv.hundreds > 0) html += '<span class="d-hun">' + pv.hundreds + '</span>';
-    if (pv.hundreds > 0 || pv.tens > 0) html += '<span class="d-tens">' + pv.tens + '</span>';
-    html += '<span class="d-ones">' + pv.ones + '</span>';
-    return html;
-  }
+  var digitSpans = window.CountingPresentation.digitSpans;
 
   function buildGrid(grid, count, sym, emoji) {
-    // Created only at problem/theme initialization. Survivors retain DOM identity.
-    grid.innerHTML = '';
-    for (var i = 0; i < count; i++) {
-      var obj = el('span', 'obj'); obj.dataset.id = i;
-      paintObject(obj, sym, emoji);
-      grid.appendChild(obj);
-    }
+    window.CountingPresentation.buildGrid(grid, Array.from({ length: count }, function (_, i) { return i; }), sym, emoji);
   }
-  function paintObject(obj, sym, emoji) {
-    obj.classList.toggle('emoji', !!emoji);
-    if (emoji) obj.textContent = emoji;
-    else obj.innerHTML = '<svg viewBox="' + (sym.indexOf('mermaid') === 0 ? '0 0 460 266' : '0 0 44 26') + '" aria-hidden="true"><use href="#' + sym + '"></use></svg>';
-  }
+  var paintObject = window.CountingPresentation.paintObject;
 
   function clearMoveAnnotation() {
     clearCounting(); // stale sequence ends; the trail persists
@@ -882,115 +519,15 @@
   function corridorMetrics() {
     var host = corridorEl();
     var width = (host && host.clientWidth) || leftGrid.clientWidth || 300;
-    var cellW = width / 10;
-    var objW = cellW * 0.92;
-    var fullH = theme === 'mermaids' ? objW * 266 / 460 : objW * 26 / 44;
-    var rows = Math.max(1, corridorRows);
-    var scale = corridorExpanded
-      ? (rows > 6 ? 0.8 : 1)
-      : (rows <= 3 ? 0.85 : rows <= 6 ? 0.7 : 0.55);
-    var objH = Math.max(9, fullH * scale);
-    var bond = corridorExpanded ? 16 : 6;
-    return {
-      width: width, cellW: cellW, objW: objW, objH: objH, bond: bond,
-      pairH: objH * 2 + bond + 4, rows: corridorRows
-    };
+    return window.CancellationBoard.corridorMetrics(width, theme, corridorRows, corridorExpanded);
   }
   function corridorSlotBox(side, slot, metrics) {
-    var m = metrics || corridorMetrics();
-    return {
-      left: slot.x * m.cellW + (m.cellW - m.objW) / 2,
-      top: slot.y * m.pairH + 2 + (side === 'right' ? m.objH + m.bond : 0),
-      width: m.objW, height: m.objH
-    };
+    return window.CancellationBoard.corridorSlotBox(side, slot, metrics || corridorMetrics());
   }
   function pairKey(slot) { return slot.x + ',' + slot.y; }
-  function ensurePairMarks(slot) {
-    var host = corridorEl();
-    if (!host) return;
-    var key = pairKey(slot);
-    if (host.querySelector('.pair-bond[data-pair="' + key + '"]')) return;
-    var bond = el('div', 'pair-bond');
-    bond.dataset.pair = key;
-    bond.setAttribute('aria-hidden', 'true');
-    var cross = el('div', 'pair-cross');
-    cross.dataset.pair = key;
-    cross.setAttribute('aria-hidden', 'true');
-    cross.textContent = '\u00d7';
-    cross.hidden = true;
-    host.appendChild(bond);
-    host.appendChild(cross);
-  }
-  function markPairCancelled(slot) {
-    ensurePairMarks(slot);
-    var host = corridorEl();
-    if (!host) return;
-    var key = pairKey(slot);
-    var bond = host.querySelector('.pair-bond[data-pair="' + key + '"]');
-    var cross = host.querySelector('.pair-cross[data-pair="' + key + '"]');
-    if (bond) bond.classList.add('cancelled');
-    if (cross) cross.hidden = false;
-  }
-  function layoutCorridor() {
-    var host = corridorEl();
-    if (!host) return;
-    var m = corridorMetrics();
-    host.style.height = (corridorRows ? corridorRows * m.pairH : 0) + 'px';
-    host.dataset.expanded = corridorExpanded ? 'true' : 'false';
-    host.dataset.rows = String(corridorRows);
-    var rowCounts = {};
-    $all('.obj', host).forEach(function (node) {
-      var slot = {
-        x: Number(node.dataset.historyX), y: Number(node.dataset.historyY)
-      };
-      if (!isFinite(slot.x) || !isFinite(slot.y)) return;
-      var box = corridorSlotBox(node.dataset.side || 'left', slot, m);
-      node.style.left = '0px';
-      node.style.top = '0px';
-      node.style.width = box.width + 'px';
-      node.style.height = box.height + 'px';
-      node.style.transform =
-        'translate(' + box.left + 'px,' + box.top + 'px)';
-      if (node.dataset.side === 'left') {
-        rowCounts[slot.y] = (rowCounts[slot.y] || 0) + 1;
-      }
-    });
-    $all('.pair-bond', host).forEach(function (bond) {
-      var parts = bond.dataset.pair.split(',');
-      var x = Number(parts[0]), y = Number(parts[1]);
-      bond.style.left = ((x + 0.5) * m.cellW) + 'px';
-      bond.style.top = (y * m.pairH + 2 + m.objH) + 'px';
-      bond.style.height = m.bond + 'px';
-    });
-    $all('.pair-cross', host).forEach(function (cross) {
-      var parts = cross.dataset.pair.split(',');
-      var x = Number(parts[0]), y = Number(parts[1]);
-      cross.style.left = (x * m.cellW) + 'px';
-      cross.style.top = (y * m.pairH) + 'px';
-      cross.style.width = m.cellW + 'px';
-      cross.style.height = m.pairH + 'px';
-      cross.style.fontSize = Math.min(30, m.pairH * 0.72) + 'px';
-    });
-    $all('.corridor-preserved-group', host).forEach(function (n) {
-      n.remove();
-    });
-    function band(startRow, rowSpan) {
-      var node = el('div', 'corridor-preserved-group');
-      node.style.left = '0px';
-      node.style.top = (startRow * m.pairH) + 'px';
-      node.style.width = m.width + 'px';
-      node.style.height = (rowSpan * m.pairH) + 'px';
-      host.appendChild(node);
-    }
-    Object.keys(rowCounts).forEach(function (row) {
-      if (rowCounts[row] === 10) band(Number(row), 1);
-    });
-    for (var y = 0; y + 10 <= corridorRows; y += 10) {
-      var full = true;
-      for (var k = 0; k < 10; k++) if (rowCounts[y + k] !== 10) full = false;
-      if (full) band(y, 10);
-    }
-  }
+  function ensurePairMarks(slot) { window.CancellationBoard.ensurePairMarks(corridorEl(), slot); }
+  function markPairCancelled(slot) { window.CancellationBoard.markPairCancelled(corridorEl(), slot); }
+  function layoutCorridor() { window.CancellationBoard.layoutCorridor(corridorEl(), corridorMetrics(), corridorExpanded); }
   function setCorridorExpanded(expanded, slots) {
     corridorExpanded = !!expanded;
     if (slots && slots.length) {
@@ -1041,8 +578,7 @@
       // track the rows and counts at every step. These are <div>/<svg>
       // decoration, never .obj. A complete hundred also gets one
       // enclosing outline (below).
-      var deco = grid.querySelectorAll('.scene, .rowband, .hundred-band');
-      for (var di = 0; di < deco.length; di++) deco[di].remove();
+      var bands = [], hundreds = [];
       // A row's band comes from the plan's group tags, not its head
       // count: 'ten' only when every object in the row is an intact
       // ten-row member.
@@ -1053,15 +589,13 @@
         if (p.id % 10 !== p.x) r.originalTen = false;
         if (p.group !== 'ten') r.allTen = false;
       });
-      var decoHtml = SCENE_SVG[theme];
       for (var ry = 0; ry < rowCount; ry++) {
         var bandCls = !perRow[ry] ? 'empty' : (perRow[ry].allTen || (perRow[ry].count === 10 && perRow[ry].originalTen)) ? 'ten' : 'one';
         // A row holding a complete group (a ten) or the ones
         // remainder (a five, complete or in progress) is a group
         // boundary (§8); an empty row is not.
-        var boundaryCls = bandCls === 'empty' ? '' : ' group-boundary';
         var row = projection.rows(ry, 1);
-        decoHtml += '<div class="rowband ' + bandCls + boundaryCls + '" style="top:' + row.top + 'px;height:' + row.height + 'px"></div>';
+        bands.push({kind: bandCls, box: row});
       }
       // One enclosing outline per complete hundred: the first hundred
       // is rows 0-9, the second rows 10-19, and so on — tens stack
@@ -1074,9 +608,9 @@
       for (var hb = 0; hb + 10 <= tenRows.length; hb += 10) {
         var start = side === 'left' ? hb : tenRows.length - hb - 10;
         var hundred = projection.rows(tenRows[start], 10);
-        decoHtml += '<div class="hundred-band group-boundary" style="top:' + (hundred.top - 1) + 'px;height:' + (hundred.height + 2) + 'px"></div>';
+        hundreds.push(hundred);
       }
-      grid.insertAdjacentHTML('afterbegin', decoHtml);
+      window.CountingPresentation.paintGarageDecorations(grid, theme, bands, hundreds);
 
       positions.forEach(function (pos) {
         var n = byId.get(pos.id);
@@ -1269,7 +803,7 @@
       detuneCents: voiceOpts && voiceOpts.detuneCents,
       pan: voiceOpts && voiceOpts.pan,
       attribution: { side: side, objects: objects || [] }
-    }, 'num-' + value, speechToken).then(function () {
+    }, 'num-' + value, questAudio.state.speechToken).then(function () {
       if (celebrateZero && soundOn && !document.hidden) popSound();
     });
   }
@@ -1284,7 +818,7 @@
    * make the answer the climax; celebration music is presented
    * only after this resolves, so nothing competes. Exactly once
    * per solved problem; clips unavailable = silence, not TTS.
-   * Mute/skip/cancellation honoured via soundOn + speechToken. */
+   * Mute/skip/cancellation honoured via soundOn + questAudio.state.speechToken. */
   var victoryNarratedKey = null;
   async function narrateVictory(answer) {
     if (!soundOn || document.hidden) return;
@@ -1296,7 +830,7 @@
     store(flipKey, flip ? '0' : '1');
     var first = flip ? 'boy' : 'girl';
     var second = flip ? 'girl' : 'boy';
-    var token = speechToken;
+    var token = questAudio.state.speechToken;
     function clip(kind, frag, opts) {
       opts = opts || {};
       return playFragment({
@@ -1309,13 +843,13 @@
       }, frag, token);
     }
     await clip(first, 'victory-got-it');
-    if (!soundOn || token !== speechToken) return;
+    if (!soundOn || token !== questAudio.state.speechToken) return;
     await new Promise(function (r) { setTimeout(r, 350); });
-    if (!soundOn || token !== speechToken) return;
+    if (!soundOn || token !== questAudio.state.speechToken) return;
     await clip(second, 'victory-answer-is');
-    if (!soundOn || token !== speechToken) return;
+    if (!soundOn || token !== questAudio.state.speechToken) return;
     await new Promise(function (r) { setTimeout(r, 550); });
-    if (!soundOn || token !== speechToken) return;
+    if (!soundOn || token !== questAudio.state.speechToken) return;
     /* Only the answer number itself is quantity speech, and the
      * quantity it names is the equation answer — not either panel. */
     await clip(first, 'num-' + answer,
@@ -2227,7 +1761,7 @@
       amount = solution.moves[stepIndex];
     }
     cancelSpokenLine(); // a wrong-guess line must not talk over the count
-    if (unlockRefused) resetUnlock(); // a fresh tap retries the unlock
+    if (questAudio.state.unlockRefused) resetUnlock(); // a fresh tap retries the unlock
     unlockAudio(); // start the gesture unlock now; narration awaits it
     warmClips();
     if (btn) btn.setAttribute('data-flight-target','');
@@ -2408,8 +1942,6 @@
         }
         countingView = ensureCountingView();
         countingView.setDirections(countPlan, leftNum, rightNum);
-        var currentBeat = 0;
-        var beatsDone = {};
         var countingMode = (auto || silentAuto) ? 'auto'
           : reduced ? (soundOn ? 'reduced' : 'muted')
           : soundOn ? 'voice' : 'muted';
@@ -2417,30 +1949,26 @@
          * every move gets one honest attempt (bounded waits, then
          * it re-degrades for the rest of that move only). */
         if (countingMode === 'voice' || countingMode === 'reduced') {
-          audioDegraded = false; // gate only; toggle stays honest until proven
+          questAudio.state.audioDegraded = false; // gate only; toggle stays honest until proven
         }
-        sequenceClipFailed = false;
-        var countingCompleted = await window.CountingPresentation.run({
+        questAudio.state.sequenceClipFailed = false;
+        var countingCompleted = await window.CountingPresentation.runMove({
           plan: countPlan,
           mode: countingMode,
           speechEvents: window.CountingPlan.speech(countPlan, auto ? null : lastCounting),
           isCancelled: function () { return countToken !== countingToken; },
-          speak: function (side, count, denomination, voiceOpts) {
-            var beat = countPlan.beats[Math.min(currentBeat, countPlan.beats.length - 1)];
+          speak: function (side, count, denomination, voiceOpts, beat) {
             return speakCountWord(side, count, denomination,
               beatPicked[beat.index][side], beat.celebrateZero[side], voiceOpts);
           },
           onInitial: function (segment) {
-            currentBeat = segment.beats[0].index;
             setCaption([]);
             countingView.revealInitial(segment, countPlan);
             [leftNum, rightNum].forEach(function (num) { num.classList.add('speaking'); });
           },
           onPairing: function () { preparePairing(); },
-          onBeat: function (beat) {
-            currentBeat = beat.index;
-            beatsDone[beat.index] = true;
-            setCaption([]);
+          onBeat: function (beat, recovering) {
+            if (!recovering) setCaption([]);
             /* Only this beat's pair leaves the garages, and it
              * cancels exactly on the numeric step: movement, cross,
              * desaturation, both whole quantities and the trail all
@@ -2451,25 +1979,11 @@
             renderSide('left', beat.after.left, true);
             renderSide('right', beat.after.right, true);
             countingView.revealBeat(beat);
-          }
+          },
+          onRecovery: function () { setCaption([]); }
         });
-        if (!countingCompleted) {
-          // Cancelled (pagehide/navigation): launch every remaining
-          // beat flight and reveal its pair so the move completes
-          // deliberately instead of awaiting unstarted flights.
-          countPlan.beats.forEach(function (beat) {
-            if (beatsDone[beat.index]) return;
-            beatsDone[beat.index] = true;
-            startBeatFlight(beat.index);
-            cancelBeat(beat);
-            renderSide('left', beat.after.left, true);
-            renderSide('right', beat.after.right, true);
-            countingView.revealBeat(beat);
-          });
-          setCaption([]);
-        }
         lastCounting = (auto || !countingCompleted || !soundOn ||
-          document.hidden || audioDegraded) ? null : countPlan.continuation;
+          document.hidden || questAudio.state.audioDegraded) ? null : countPlan.continuation;
         /* Every beat must have launched before its flight is
          * awaited, however the counting run ended. */
         countPlan.beats.forEach(function (beat) { startBeatFlight(beat.index); });
@@ -4036,7 +3550,7 @@
     if (!soundOn) clipsReady = true;
     soundBtn.addEventListener('click', function () {
       lastCounting = null; // sound change re-establishes the next sequence
-      if (soundOn && !spritesReady && !audioDegradedShown) {
+      if (soundOn && !questAudio.state.spritesReady && !questAudio.state.audioDegradedShown) {
         /* Still loading: a click hurries the load, it never mutes.
          * Muting is only offered once voices are actually ready
          * (or honestly degraded), so loading cannot be converted
@@ -4045,10 +3559,10 @@
         updateSoundToggle();
         return;
       }
-      if (soundOn && audioDegradedShown) {
+      if (soundOn && questAudio.state.audioDegradedShown) {
         // Retry, not mute: re-unlock, clear the degraded flag, re-warm
         // the clips. The next tap after this one mutes as usual.
-        audioDegraded = false; audioDegradedShown = false; audioNeverStarted = false;
+        questAudio.state.audioDegraded = false; questAudio.state.audioDegradedShown = false; questAudio.state.audioNeverStarted = false;
         resetUnlock();
         updateSoundToggle();
         unlockAudio();
@@ -4066,7 +3580,7 @@
         // Muting ends the wait: there is no audio to load any more.
         if (!clipsReady) { clipsReady = true; document.body.dataset.audio = 'ready'; updateChoiceState(); renderNextMove(); paintStatus(); }
       }
-      else { audioDegraded = false; audioDegradedShown = false; audioNeverStarted = false; resetUnlock(); unlockAudio(); retrySpritesNow(); }
+      else { questAudio.state.audioDegraded = false; questAudio.state.audioDegradedShown = false; questAudio.state.audioNeverStarted = false; resetUnlock(); unlockAudio(); retrySpritesNow(); }
       updateSoundToggle();
     });
 
@@ -4112,13 +3626,13 @@
       if (e.key === 'Escape' && keypadOpen) closeKeypad();
     });
     window.addEventListener('resize', scheduleResize);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else if (soundOn) { if (unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else if (soundOn) { if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } });
     window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A
     // refused unlock gets a fresh attempt here, so it may already be
     // running by the time the button is tapped.
-    document.addEventListener('pointerdown', function () { if (soundOn) { if (unlockRefused) resetUnlock(); unlockAudio(); if (!spritesReady) retrySpritesNow(); } });
+    document.addEventListener('pointerdown', function () { if (soundOn) { if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); if (!questAudio.state.spritesReady) retrySpritesNow(); } });
 
     document.body.dataset.theme = theme;
     buildChoices();

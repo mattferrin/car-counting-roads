@@ -57,7 +57,7 @@ function bootAdd(a, b, reduced) {
   w.__questProfile = 'default';
   seedQuest(w, {path:'/test/', quest:'addition', range:{lower:10,upper:50},
     active:{operation:'addition', a, b, mode:null}});
-  for (const f of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','addition-quest.js']) w.eval(read(f));
+  for (const f of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-audio.js','addition-quest.js']) w.eval(read(f));
   return { w, d, pending, vt, close: () => w.close() };
 }
 
@@ -82,7 +82,7 @@ function bootSub(a, b, reduced) {
   w.__questProfile = 'default';
   seedQuest(w, {path:'/test/', quest:'cancellation', range:{lower:10,upper:50},
     active:{operation:'cancellation', a, b, mode:null}});
-  for (const f of ['profiles.js','quest-range.js','cancellation-engine.js','addition-engine.js','cancellation-layout.js','theme-switch.js','prediction-engine.js','strategic-moves.js','quest-geometry.js','cancellation-board.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','cancellation-quest.js']) w.eval(read(f));
+  for (const f of ['profiles.js','quest-range.js','cancellation-engine.js','addition-engine.js','cancellation-layout.js','theme-switch.js','prediction-engine.js','strategic-moves.js','quest-geometry.js','cancellation-board.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-audio.js','cancellation-quest.js']) w.eval(read(f));
   return { w, d, pending, vt, close: () => w.close() };
 }
 

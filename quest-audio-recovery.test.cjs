@@ -121,7 +121,7 @@ function boot(game, a, b, opts) {
   w.__questProfile = 'default';
   seedQuest(w, {path: '/test/', quest: game, range: {lower: 0, upper: 100},
     active: {operation: game, a, b, mode: null}});
-  for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', game + '-quest.js']) w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+  for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', game + '-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js', 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-audio.js', game + '-quest.js']) w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
   // Counting-presentation beats are zeroed to isolate the audio
   // lifecycle under test (start/watchdog/load waits above run at
   // production durations on the virtual clock); presentation timing
@@ -584,7 +584,7 @@ async function firstTapRace(game, a, b, landmark) {
   // (g) CSS: the speaking scale is gone, the indicator rules exist,
   // and reduced motion keeps the indicator static.
   for (const game of ['cancellation', 'addition']) {
-    const css = fs.readFileSync(path.join(__dirname, game + '-quest.css'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, 'counting-board.css'), 'utf8') + fs.readFileSync(path.join(__dirname, game + '-quest.css'), 'utf8');
     assert(!css.includes('scale(1.16)'), game + ': speaking scale removed');
     assert(!/\.bignum \.speaking, \.equation \.speaking \{[^}]*transform/.test(css), game + ': no transform on speaking numbers');
     assert(css.includes('.voice-wave'), game + ': waveform rule present');
