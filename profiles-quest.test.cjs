@@ -146,7 +146,7 @@ async function playChoice(t, k) {
       'typed 40 labels 4 = tens, 0 = ones: ' + JSON.stringify(places()));
     key(t, 'ok').click();
     await drive(t, 30000, 'complete');
-    check(captions(t).includes('40 is 4 tens, 0 ones.'), 'multiple-of-ten answer names its zero ones: ' + captions(t));
+    check(!captions(t).includes('40 is 4 tens'), 'no written breakdown at completion: ' + captions(t));
     check(starCount(t) > 26, 'ayan: correct mental guess earns extra stars');
     t.close();
   }
@@ -203,7 +203,7 @@ async function playChoice(t, k) {
     check(JSON.stringify(places) === JSON.stringify(['tens', 'ones']), 'subtraction keypad labels tens/ones');
     key(t, 'ok').click();
     await drive(t, 30000, 'complete');
-    check(captions(t).includes('40 is 4 tens, 0 ones.'), 'subtraction zero-ones answer named: ' + captions(t));
+    check(!captions(t).includes('40 is 4 tens'), 'subtraction: no written breakdown at completion: ' + captions(t));
     t.close();
   }
 
