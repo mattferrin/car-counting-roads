@@ -31,7 +31,7 @@
  * source files on disk are never modified):
  *
  *   - Every *.html file in each slice is transformed: each local asset URL
- *     in a src/href attribute (same-slice .js/.css/.png/.webmanifest/.ico)
+ *     in a src/href attribute (same-slice .js/.css/.png/.svg/.webmanifest/.ico)
  *     has its query rewritten to ?h=<first 12 hex chars of the sha256 of
  *     the referenced file's deployed bytes in that slice>. Any existing
  *     ?v=N (the old manual pin) or stale ?h= is replaced; any other query
@@ -131,7 +131,7 @@ function contentHash12(file) {
   return sha256File(file).slice(0, 12);
 }
 
-const ASSET_EXTS = ['.js', '.css', '.png', '.webmanifest', '.ico'];
+const ASSET_EXTS = ['.js', '.css', '.png', '.svg', '.webmanifest', '.ico'];
 // src/href attributes, either quote style. Matches the whole attribute so
 // the replacement can preserve its exact spelling.
 const ATTR_RE = /((?:src|href)\s*=\s*)(["'])([^"']*)\2/g;

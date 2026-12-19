@@ -216,7 +216,7 @@
   function setTheme(value){
     theme=value;doc.body.dataset.theme=theme;
     const title=theme==='mermaids'?"Aliya's Mermaid World":"Ayan's Car World";
-    doc.title=title+' · Addition Play';$('world-line').textContent=title+' · Addition Play';
+    doc.title='Addition Play — Mathachoo!';$('world-line').textContent=title+' · Addition Play';
     $('game').querySelector('.equation').setAttribute('aria-label',names()[0]+' plus '+names()[1]+' equals total');
     root.history.replaceState(null,'','?'+new URLSearchParams({theme}));
     buildTracks();render();
