@@ -38,7 +38,11 @@
  * production, '/test/' is test, '/ayan/' is ayan, '/aliya/' is aliya).
  * The four slices share one origin, so unscoped keys let one environment
  * poison another's comparison — a stored SHA from /test/ must never cause a reload
- * decision on / or /ayan/ or /aliya/ and vice versa.
+ * decision on / or /ayan/ or /aliya/ and vice versa. The reloaded-for
+ * guard is additionally scoped by page class (navigation pages use a
+ * `:nav` suffix): a gameplay page healing first must not block a stale
+ * landing page in the same session from healing, or vice versa; each
+ * class still reloads at most once per fetched SHA, so no loop.
  *
  * Safety rails: the fetch is best-effort — offline, file://, a 404, a bad
  * payload, or a missing/invalid meta tag silently does nothing, never
@@ -112,11 +116,11 @@
     return 'production';
   }
 
-  function storageKeys(environment) {
+  function storageKeys(environment, navigation) {
     var env = environment || 'production';
     return {
       stored: 'cq-release-sha:' + env,
-      reloadedFor: 'cq-reloaded-for-sha:' + env,
+      reloadedFor: 'cq-reloaded-for-sha:' + env + (navigation ? ':nav' : ''),
     };
   }
 
@@ -191,7 +195,7 @@
     var nowFn = deps.nowFn || Date.now;
     var environment = deps.environment || environmentFromPath(deps.pathname || '');
     var canReload = typeof deps.canReload === 'function' ? deps.canReload : null;
-    var keys = storageKeys(environment);
+    var keys = storageKeys(environment, deps.navigation);
     var pageSha = deps.pageSha !== undefined
       ? normalizeSha(deps.pageSha)
       : (deps.doc ? getPageSha(deps.doc) : null);
@@ -290,6 +294,7 @@
       nowFn: Date.now,
       pageSha: pageSha,
       environment: environmentFromPath(pathname),
+      navigation: navigation,
       canReload: reloadAllowed,
     });
     function maybeCheck() {

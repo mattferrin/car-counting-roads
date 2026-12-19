@@ -114,6 +114,10 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
   assert.deepEqual(ReleaseCheck.storageKeys('aliya'), { stored: 'cq-release-sha:aliya', reloadedFor: 'cq-reloaded-for-sha:aliya' });
   assert.notEqual(ReleaseCheck.storageKeys('test').stored, ReleaseCheck.storageKeys('production').stored,
     'test and production stored keys differ');
+  assert.equal(ReleaseCheck.storageKeys('test', true).reloadedFor, 'cq-reloaded-for-sha:test:nav',
+    'navigation reloaded-for guard is scoped separately from gameplay');
+  assert.equal(ReleaseCheck.storageKeys('test', true).stored, 'cq-release-sha:test',
+    'stored SHA key stays per-environment for both page classes');
   // isTestPath keeps its meaning (the /test/ reload-after-interaction
   // branch; the hash no longer consults it).
   assert.equal(ReleaseCheck.isTestPath('/car-counting-roads/test/cancellation-quest.html'), true);
@@ -476,6 +480,33 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     assert.equal(ReleaseCheck.install(win2), true, `${pathname}: fresh load installs`);
     await new Promise((r) => setImmediate(r));
     assert.equal(reloaded, 1, `${pathname}: next fresh load heals exactly once`);
+    assert.equal(storage.getItem(`cq-reloaded-for-sha:${env}:nav`), NEW_SHA,
+      `${pathname}: heal recorded under the navigation guard`);
+    checks++;
+  }
+  {
+    // Cross-class: gameplay already healed to the new SHA in this
+    // session (legacy guard set); a stale landing must still heal.
+    const storage = fakeStorage({
+      'cq-release-sha:test': NEW_SHA, 'cq-reloaded-for-sha:test': NEW_SHA,
+    });
+    let reloaded = 0;
+    const doc = {
+      querySelectorAll: () => [],
+      querySelector: () => ({ getAttribute: () => OLD_SHA }),
+      addEventListener: () => {},
+      visibilityState: 'visible',
+    };
+    const win = {
+      document: doc,
+      location: { pathname: '/test/', reload: () => { reloaded++; } },
+      fetch: okFetch(NEW_SHA),
+      sessionStorage: storage,
+      addEventListener: () => {},
+    };
+    ReleaseCheck.install(win);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(reloaded, 1, 'gameplay heal does not block stale landing heal');
     checks++;
   }
   {
