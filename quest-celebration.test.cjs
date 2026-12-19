@@ -574,6 +574,19 @@ async function settle(promise, limit) {
       'two shrink steps for wide patterns');
     assert(css.includes('.qc-stage.qc-still .qc-achievement-stamp'),
       'still stage holds the medallion without animation');
+    /* Denomination badge colour encodes place value (size encodes
+     * denomination within the place): 1/5 ones, 10/50 tens,
+     * 100 hundreds — matching the equation digit colours. */
+    assert(/\.qc-echo-tile \{[^}]*background: var\(--ones\)/.test(css),
+      '1 badge uses the ones colour');
+    assert(css.includes('.qc-echo-5 { background: var(--ones);'),
+      '5 badge shares the ones colour');
+    assert(css.includes('.qc-echo-10 { background: var(--tens);'),
+      '10 badge uses the tens colour');
+    assert(css.includes('.qc-echo-50 { background: var(--tens);'),
+      '50 badge shares the tens colour');
+    assert(css.includes('.qc-echo-100 { background: var(--huns);'),
+      '100 badge gets the hundreds colour');
 
     /* Muted + reduced discovery: gentle/magical motif even when
      * triumphant was requested, still stage, theme switch keeps

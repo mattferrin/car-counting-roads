@@ -357,7 +357,12 @@
 
 /* Denomination badges beneath the main answer: no box, no
  * duplicate equation — just the tiles, bottom-aligned so their
- * progressive sizes read as magnitude, largest to smallest. */
+ * progressive sizes read as magnitude, largest to smallest.
+ * Colour encodes place value, size encodes denomination within
+ * the place: 1 and 5 share the ones colour, 10 and 50 share
+ * the tens colour, 100 gets the hundreds colour — so 76 reads
+ * as blue 50+10+10 (the 70) beside orange 5+1 (the 6), matching
+ * the digit colours in the equation itself. */
 .qc-math-echo {
   display: flex;
   width: fit-content;
@@ -372,13 +377,13 @@
   padding: 0 4px;
   border-radius: 7px;
   color: #fff;
-  background: #e8870a;
+  background: var(--ones);
   min-width: 20px; height: 20px; font-size: 11px;
 }
-.qc-echo-5 { background: #1d9e57; min-width: 24px; height: 24px; font-size: 12px; }
-.qc-echo-10 { background: #1668d6; min-width: 28px; height: 28px; font-size: 13px; }
-.qc-echo-50 { background: #0e7490; min-width: 34px; height: 32px; font-size: 14px; }
-.qc-echo-100 { background: #7c4dff; min-width: 42px; height: 36px; font-size: 15px; }
+.qc-echo-5 { background: var(--ones); min-width: 24px; height: 24px; font-size: 12px; }
+.qc-echo-10 { background: var(--tens); min-width: 28px; height: 28px; font-size: 13px; }
+.qc-echo-50 { background: var(--tens); min-width: 34px; height: 32px; font-size: 14px; }
+.qc-echo-100 { background: var(--huns); min-width: 42px; height: 36px; font-size: 15px; }
 .qc-echo-0 { background: #8a97a5; }
 
 /* Synchronized mathematical emphasis: the answer, the completed
