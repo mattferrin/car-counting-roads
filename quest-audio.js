@@ -3,17 +3,24 @@
 (function(root,factory){var api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;else root.QuestAudio=api;})(typeof window==='undefined'?globalThis:window,function(window){
 'use strict';
 function create(options){
-  var state={cancelPlayback:null,speechToken:0,audioCtx:null,clipBuffers:{},clipLoads:{},clipSources:[],audioProven:false,audioDegraded:false,audioDegradedShown:false,sequenceClipFailed:false,audioNeverStarted:false,spritesReady:false,spriteRetryTimer:null,spriteRetryDelay:1000,unlockPromise:null,unlockRefused:false,unlockSettled:false};
+  var state={cancelPlayback:null,speechToken:0,audioCtx:null,clipBuffers:{},clipLoads:{},clipSources:[],audioProven:false,audioDegraded:false,audioDegradedShown:false,sequenceClipFailed:false,sequenceSpeechFailed:false,audioNeverStarted:false,loadFailed:false,clipMissingAt:{},spritesReady:false,spriteRetryTimer:null,spriteRetryDelay:1000,unlockPromise:null,unlockRefused:false,unlockSettled:false};
   var CountingNumbers=window.CountingNumbers, CountingPlan=window.CountingPlan;
   function updateSoundToggle(){if(options.updateSoundToggle)return options.updateSoundToggle.apply(null,arguments);}
   function paintStatus(){if(options.paintStatus)return options.paintStatus.apply(null,arguments);}
   function cancelSpokenLine(){if(options.cancelSpokenLine)return options.cancelSpokenLine.apply(null,arguments);}
   function clearEmphasis(){if(options.clearEmphasis)return options.clearEmphasis.apply(null,arguments);}
   function emphasize(){if(options.emphasize)return options.emphasize.apply(null,arguments);}
-  var RESUME_WAIT_MS = 800;  // longest an unlock may hold up narration
-  var LOAD_WAIT_MS = 20000;  // a tap waits generously for its sprite: loading must never become silence
-  var START_WAIT_MS = 2500;  // longest a fragment waits to actually start
-  var WATCHDOG_MS = 8000;    // last resort only, for audio that started but never ended
+  var RESUME_WAIT_MS = 800;  // background unlock attempt bound; never awaited by a move
+  /* Audio may not stall a child's game: a fragment gets a small
+   * total budget to actually START (unlock + load + speech start
+   * share it), inside the existing counting cadence. Fetch/decode/
+   * retry continue in the background and narration recovers at the
+   * next sequence boundary; a started clip is bounded by its real
+   * duration plus a margin, never an arbitrary cutoff. */
+  var START_BUDGET_MS = 250;
+  var ACQUIRE_GRACE_MS = 150;
+  var WATCHDOG_MARGIN_MS = 750;
+  var MISSING_RETRY_MS = 60000; // genuine 404s are not hammered
 
   function ensureAudioCtx() {
     try {
@@ -71,7 +78,7 @@ function create(options){
   }
 
   function markProven() {
-    state.audioProven = true; state.audioDegraded = false; state.spritesReady = true;
+    state.audioProven = true; state.audioDegraded = false;
     state.audioDegradedShown = false; state.audioNeverStarted = false;
     updateSoundToggle();
     paintStatus();
@@ -81,10 +88,12 @@ function create(options){
     state.audioDegradedShown = true;
     if (state.audioDegraded) { updateSoundToggle(); return; }
     state.audioDegraded = true;
+    if (options.isSoundOn()) scheduleSpriteRetry();
     updateSoundToggle();
   }
 
   function stopSpeech() {
+    if (state.spriteRetryTimer) { clearTimeout(state.spriteRetryTimer); state.spriteRetryTimer = null; }
     state.speechToken++;
     cancelSpokenLine();
     if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
@@ -119,28 +128,31 @@ function create(options){
     Promise.all(loads).then(function () {
       if (spritesDecoded()) {
         state.spritesReady = true; state.audioDegradedShown = false;
+        state.loadFailed = false;
         state.spriteRetryDelay = 1000;
         if (state.spriteRetryTimer) { clearTimeout(state.spriteRetryTimer); state.spriteRetryTimer = null; }
         updateSoundToggle(); paintStatus();
-      } else if (options.isSoundOn()) {
-        scheduleSpriteRetry();
+      } else {
+        state.loadFailed = true;
+        if (options.isSoundOn()) scheduleSpriteRetry();
+        updateSoundToggle();
       }
     });
     return loads;
   }
 
   function scheduleSpriteRetry() {
-    if (state.spriteRetryTimer || state.spritesReady || !options.isSoundOn()) return;
+    if (state.spriteRetryTimer || spritesDecoded() || !options.isSoundOn()) return;
     state.spriteRetryTimer = setTimeout(function () {
       state.spriteRetryTimer = null;
-      if (!options.isSoundOn() || state.spritesReady) return;
+      if (!options.isSoundOn() || spritesDecoded()) return;
       state.spriteRetryDelay = Math.min(state.spriteRetryDelay * 2, 15000);
       preloadClips();
     }, state.spriteRetryDelay);
   }
 
   function retrySpritesNow() {
-    if (state.spritesReady) return;
+    if (spritesDecoded() && !state.audioDegradedShown) return;
     if (state.spriteRetryTimer) { clearTimeout(state.spriteRetryTimer); state.spriteRetryTimer = null; }
     state.spriteRetryDelay = 1000;
     preloadClips();
@@ -195,12 +207,23 @@ function create(options){
       return loadNumberClip(ctx, kind, Number(frag.slice(4)));
     }
     var key = kind + ':' + frag;
+    if (state.clipBuffers[key] === false &&
+        Date.now() - (state.clipMissingAt[key] || 0) > MISSING_RETRY_MS) {
+      delete state.clipBuffers[key]; delete state.clipMissingAt[key];
+    }
     if (state.clipBuffers[key] !== undefined) return Promise.resolve(state.clipBuffers[key]);
     if (state.clipLoads[key]) return state.clipLoads[key];
     if (typeof fetch !== 'function') return Promise.resolve(null);
     function fetchBuffer() {
       return fetch('audio/' + kind + '/' + frag + '.mp3').then(function (r) {
-        if (!r.ok) { var e = new Error('missing clip ' + key); e.missing = true; throw e; }
+        if (!r.ok) {
+          /* Only a genuine 404/410 is a missing asset. 5xx/429/
+           * 403/version-skew responses are transient and retry. */
+          var e = new Error('clip fetch ' + r.status + ' ' + key);
+          e.missing = r.status === 404 || r.status === 410;
+          e.status = r.status;
+          throw e;
+        }
         return r.arrayBuffer();
       });
     }
@@ -227,142 +250,186 @@ function create(options){
       // Only a real HTTP miss is cached as missing. A transient
       // network/decode failure clears the entry, so the next tap
       // retries instead of staying silent until refresh.
-      if (err && err.missing && frag.indexOf('numbers-') !== 0) state.clipBuffers[key] = false;
+      if (err && err.missing && frag.indexOf('numbers-') !== 0) {
+        state.clipBuffers[key] = false; state.clipMissingAt[key] = Date.now();
+      }
       return null;
     });
     return state.clipLoads[key];
   }
 
+  /* Synchronous buffer for a fragment, slicing numbers from a
+   * decoded sprite; null when it is not already in hand. */
+  function fragmentBuffer(kind, frag) {
+    var ctx = state.audioCtx;
+    if (!ctx) return null;
+    return state.clipBuffers[kind + ':' + frag] ||
+      (frag.indexOf('num-') === 0
+        ? sliceNumberClip(ctx, kind, Number(frag.slice(4)))
+        : null);
+  }
+
+  /* Bounded preflight for a multi-clip sentence (victory): all
+   * clips must be in hand within the grace, or none of them play
+   * — never an incomplete or stale sentence, never a long wait.
+   * Loads continue in the background either way. */
+  function prepareFragments(pairs, graceMs) {
+    if (!options.isSoundOn()) return Promise.resolve(false);
+    var ctx = ensureAudioCtx();
+    if (!ctx || ctx.state === 'closed') return Promise.resolve(false);
+    unlockAudio();
+    var loads = pairs.map(function (pair) {
+      return loadClip(ctx, pair[0], pair[1]);
+    });
+    return waitFor(Promise.all(loads), graceMs || START_BUDGET_MS)
+      .then(function () {
+        return pairs.every(function (pair) {
+          return !!fragmentBuffer(pair[0], pair[1]);
+        });
+      });
+  }
+
+  /* One fragment. Resolves {started, failed} — failed means the
+   * caller must silence the rest of its sequence. Acquisition
+   * (unlock/load/decode/speech-start) shares one small start
+   * budget; background fetch/retry carry on regardless, and a
+   * late success can never sound because finish() is terminal. */
   function playFragment(p, frag, token) {
-    if (!options.isSoundOn() || token !== state.speechToken) return Promise.resolve();
+    if (!options.isSoundOn() || token !== state.speechToken) {
+      return Promise.resolve({ started: false, failed: true, cancelled: true });
+    }
     return new Promise(function (resolve) {
       var finished = false, started = false, src = null, utterance = null;
-      var watchdog = null; // armed only once audio actually starts:
-      // a slow sprite load must never be cut by the watchdog
-      /* The start budget runs from the playback attempt, not from
-       * fragment entry: unlock + sprite load waits are already
-       * bounded separately, and charging them against the start
-       * budget made a slow first sprite (or slow device speech)
-       * degrade audio for every later move. */
-      var startTimer = null;
-      function armStartTimer() {
-        if (startTimer || started || finished) return;
-        startTimer = setTimeout(function () {
-          if (started || finished) return;
-          state.audioNeverStarted = true;
-          markDegraded();
-          finish(true);
-        }, START_WAIT_MS);
-      }
-      function finish(abort) {
+      var watchdog = null, startTimer = null;
+      var deadline = Date.now() + START_BUDGET_MS;
+      function remaining() { return Math.max(0, deadline - Date.now()); }
+      function finish(failed, abort) {
         if (finished) return;
         finished = true;
         if (watchdog) clearTimeout(watchdog);
         if (startTimer) clearTimeout(startTimer);
         if (abort) {
           if (src) { try { src.stop(); } catch (e) {} }
-          if (utterance && window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+          if (utterance && window.speechSynthesis) {
+            try { window.speechSynthesis.cancel(); } catch (e) {}
+          }
         }
-        if (src) { try { src.disconnect(); } catch (e) {} state.clipSources = state.clipSources.filter(function (s) { return s !== src; }); }
-        state.cancelPlayback = null;
+        if (src) {
+          try { src.disconnect(); } catch (e) {}
+          state.clipSources = state.clipSources.filter(function (x) { return x !== src; });
+        }
+        if (state.cancelPlayback === cancelThis) state.cancelPlayback = null;
         clearEmphasis();
-        resolve();
+        resolve({ started: started, failed: !!failed });
       }
-      state.cancelPlayback = function () { finish(true); };
-      function markStarted() {
+      function cancelThis() { finish(true, true); }
+      state.cancelPlayback = cancelThis;
+      function failToStart() {
+        state.audioNeverStarted = true;
+        state.sequenceSpeechFailed = true;
+        markDegraded();
+        finish(true, true);
+      }
+      function markStarted(expectedMs) {
         if (started || finished) return;
         started = true;
-        watchdog = setTimeout(function () { markDegraded(); finish(true); },
-          WATCHDOG_MS);
         if (startTimer) clearTimeout(startTimer);
+        /* Completion bound from the clip's real duration (or a
+         * word-length estimate for device speech) plus a margin:
+         * healthy long words finish naturally, a hung source is
+         * actually stopped instead of holding the game. */
+        watchdog = setTimeout(function () {
+          state.sequenceSpeechFailed = true;
+          markDegraded();
+          finish(true, true);
+        }, Math.max(300, expectedMs || 0) + WATCHDOG_MARGIN_MS);
         markProven();
+        if (p.onStart) { try { p.onStart(); } catch (e) {} }
       }
       function speechFallback() {
-        if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') {
-          /* Sprite missing/failed and no device speech: nothing
-           * will sound, so say so — never "Sound on" silently. */
-          state.audioNeverStarted = true;
-          markDegraded();
-          finish(false);
+        if (p.noSpeechFallback || !window.speechSynthesis ||
+            typeof window.SpeechSynthesisUtterance !== 'function') {
+          failToStart();
           return;
         }
         try {
-          utterance = new window.SpeechSynthesisUtterance(
-            window.CountingPlan ? CountingPlan.numberWord(p.value) : String(p.value));
+          var text = window.CountingPlan
+            ? CountingPlan.numberWord(p.value) : String(p.value);
+          utterance = new window.SpeechSynthesisUtterance(text);
           var vs = pickVoices();
           utterance.lang = 'en-US'; utterance.rate = 0.88;
           utterance.pitch = (p.kind === 'boy' ? 0.9 : 1.15) *
             Math.pow(2, (p.detuneCents || 0) / 1200);
           if (vs[p.kind]) utterance.voice = vs[p.kind];
-          utterance.onstart = utterance.onboundary = function () { if (!finished) { markStarted(); emphasize(p, frag); } };
-          utterance.onend = function () { finish(false); };
-          utterance.onerror = function () {
-            if (!started) { state.audioNeverStarted = true; markDegraded(); }
-            finish(false);
+          utterance.onstart = utterance.onboundary = function () {
+            if (!finished) { markStarted(1000 + text.length * 100); emphasize(p, frag); }
           };
-          armStartTimer();
+          utterance.onend = function () { finish(false, false); };
+          utterance.onerror = function () {
+            if (!started) { failToStart(); } else finish(true, true);
+          };
+          startTimer = setTimeout(function () {
+            if (!started && !finished) failToStart();
+          }, remaining());
           window.speechSynthesis.speak(utterance);
-        } catch (e) { finish(true); }
+        } catch (e) { failToStart(); }
+      }
+      function playBuffer(ctx, buffer) {
+        try {
+          src = ctx.createBufferSource(); src.buffer = buffer;
+          var detuneCents = typeof p.detuneCents === 'number'
+            ? p.detuneCents : (p.countSide === 'left' ? 70 : -50);
+          try { if (src.detune) src.detune.value = detuneCents; } catch (e) {}
+          var out = ctx.destination;
+          try {
+            if (ctx.createStereoPanner) {
+              var panner = ctx.createStereoPanner();
+              panner.pan.value = typeof p.pan === 'number' ? p.pan
+                : (p.countSide === 'left' ? -0.4 : 0.4);
+              panner.connect(ctx.destination);
+              out = panner;
+            }
+          } catch (e) {}
+          if (p.gain && ctx.createGain) {
+            var gainNode = ctx.createGain(); gainNode.gain.value = p.gain;
+            src.connect(gainNode); gainNode.connect(out);
+          } else src.connect(out);
+          state.clipSources.push(src);
+          src.onended = function () { finish(false, false); };
+          src.start();
+          var rate = Math.pow(2, detuneCents / 1200);
+          markStarted((buffer.duration || 0) * 1000 / rate);
+          emphasize(p, frag);
+        } catch (e) { finish(true, true); }
       }
       (async function () {
-        var ctx = null, buffer = null;
-        if (state.audioDegraded || state.sequenceClipFailed) {
-          // Degraded / clip load already failed this sequence: use
-          // only a buffered clip, never wait on another load. Speech
-          // fallback still runs when not degraded.
+        var ctx = state.audioCtx, buffer = null;
+        var degradedPath = state.audioDegraded || state.sequenceClipFailed;
+        if (!degradedPath) {
+          /* Kick unlock + load off in the background, then wait
+           * only the small acquire grace for them. */
+          ctx = ensureAudioCtx();
+          var load = ctx && ctx.state !== 'closed'
+            ? loadClip(ctx, p.kind, frag) : Promise.resolve(null);
+          var unlock = unlockAudio();
+          await waitFor(Promise.all([load, unlock]),
+            Math.min(ACQUIRE_GRACE_MS, remaining()));
           ctx = state.audioCtx;
-          if (ctx && ctx.state === 'running') {
-            buffer = state.clipBuffers[p.kind + ':' + frag] ||
-              (frag.indexOf('num-') === 0
-                ? sliceNumberClip(ctx, p.kind, Number(frag.slice(4)))
-                : null);
-          }
-        } else {
-          try {
-            ctx = await unlockAudio();
-            if (ctx && ctx.state === 'running') {
-              buffer = await waitFor(loadClip(ctx, p.kind, frag), LOAD_WAIT_MS);
-              // Transient/hung load (not a cached HTTP miss): do not
-              // pay the load wait again for every remaining word.
-              if (!buffer && state.clipBuffers[p.kind + ':' + frag] === undefined) {
-                state.sequenceClipFailed = true;
-              }
-            }
-          } catch (e) { buffer = null; state.sequenceClipFailed = true; }
         }
-        if (finished || !options.isSoundOn() || token !== state.speechToken) { finish(false); return; }
-        if (ctx && ctx.state === 'running' && buffer) {
-          try {
-            src = ctx.createBufferSource(); src.buffer = buffer;
-            /* Prosody: first voice continuation (slight rise, placed
-             * left), second voice closure (slight fall, placed
-             * right). Subtle enough never to blur the number. */
-            try {
-              if (src.detune) src.detune.value =
-              typeof p.detuneCents === 'number' ? p.detuneCents
-                : (p.countSide === 'left' ? 70 : -50);
-            } catch (e) {}
-            var out = ctx.destination;
-            try {
-              if (ctx.createStereoPanner) {
-                var panner = ctx.createStereoPanner();
-                panner.pan.value = typeof p.pan === 'number' ? p.pan
-                  : (p.countSide === 'left' ? -0.4 : 0.4);
-                panner.connect(ctx.destination);
-                out = panner;
-              }
-            } catch (e) {}
-            if (p.gain && ctx.createGain) {
-              var gainNode = ctx.createGain(); gainNode.gain.value = p.gain;
-              src.connect(gainNode); gainNode.connect(out);
-            } else src.connect(out);
-            state.clipSources.push(src);
-            src.onended = function () { finish(false); };
-            src.start(); markStarted(); emphasize(p, frag);
-            return;
-          } catch (e) { finish(true); return; }
+        if (finished || !options.isSoundOn() || token !== state.speechToken) {
+          finish(true, true); return;
         }
-        if (state.audioDegraded || p.noSpeechFallback) { finish(false); return; }
+        if (ctx && ctx.state === 'running') buffer = fragmentBuffer(p.kind, frag);
+        if (buffer && ctx && ctx.state === 'running') {
+          playBuffer(ctx, buffer);
+          return;
+        }
+        /* Not in hand in time: do not pay acquisition again for
+         * every remaining word, keep retrying in the background,
+         * and let bounded device speech try to start in budget. */
+        state.sequenceClipFailed = true;
+        if (options.isSoundOn()) scheduleSpriteRetry();
+        if (state.audioDegraded) { finish(true, false); return; }
         speechFallback();
       })();
     });
@@ -384,8 +451,43 @@ function create(options){
     return { boy: boy, girl: girl };
   }
 
-  function beginMove(){if(state.unlockRefused)resetUnlock();if(options.isSoundOn()){unlockAudio();warmClips();}state.audioDegraded=false;state.sequenceClipFailed=false;}
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,pickVoices:pickVoices};
+  function beginMove(){if(state.unlockRefused)resetUnlock();state.audioDegraded=false;state.sequenceClipFailed=false;state.sequenceSpeechFailed=false;if(options.isSoundOn()){unlockAudio();warmClips();}}
+  /* One sound-state model for Explore and both Solves: saved
+   * preference (options.isSoundOn) and parent policy
+   * (options.isSoundAllowed) are separate from operational
+   * availability. Loading tap hurries (Matt, 2026-12-19); it
+   * never mutes. Ready tap mutes; unavailable tap retries. */
+  function soundState(){
+    if(options.isSoundAllowed&&!options.isSoundAllowed())return 'off';
+    if(!options.isSoundOn())return 'off';
+    if(state.audioDegradedShown)return 'unavailable';
+    if(state.audioProven||spritesDecoded()||state.spritesReady)return 'ready';
+    return 'loading';
+  }
+  var SOUND_LABELS={off:'Sound off — tap to turn on',loading:'Getting sound ready — tap to hurry',ready:'Sound on — tap to turn off',unavailable:'Sound unavailable — tap to retry'};
+  function paintSoundButton(btn,iconHtml){
+    if(!btn)return soundState();
+    var st=soundState();
+    btn.hidden=!!(options.isSoundAllowed&&!options.isSoundAllowed());
+    btn.dataset.soundState=st;
+    btn.setAttribute('aria-label',SOUND_LABELS[st]);
+    btn.setAttribute('aria-pressed',String(st!=='off'));
+    btn.classList.toggle('ready',st==='loading');
+    var icon=(st==='off'||st==='unavailable')?'controls/sound-off':'controls/sound-on';
+    var html=iconHtml?iconHtml(icon):null;
+    if(html)btn.innerHTML=html;
+    return st;
+  }
+  /* Tap handling shared by all three games. Returns 'hurry',
+   * 'retry', 'mute' or 'unmute' so the caller can persist a
+   * preference change only when one actually happened. */
+  function soundTap(){
+    var st=soundState();
+    if(st==='loading'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
+    if(st==='unavailable'){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
+    return st==='ready'?'mute':'unmute';
+  }
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,pickVoices:pickVoices,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });

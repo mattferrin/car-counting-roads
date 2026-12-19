@@ -33,7 +33,7 @@ function boot(page, opts) {
       return Promise.reject(new Error('offline'));
     }
     if (opts.missing && url.includes(opts.missing)) {
-      return Promise.resolve({ ok: false });
+      return Promise.resolve({ ok: false, status: opts.missingStatus || 404 });
     }
     if (opts.hold) {
       return new Promise(resolve => pending.set(url, resolve));
@@ -81,10 +81,21 @@ function boot(page, opts) {
     assert.equal((await preload.take('girl', MANIFEST.files.girl)).error, true,
       'transient failure is reported, not rejected');
     assert.equal((await preload.take('boy', MANIFEST.files.boy)).missing, true,
-      'HTTP miss is distinguished from transient failure');
+      'HTTP 404 miss is distinguished from transient failure');
     await flush();
     assert.equal(t.requests.length, 2,
       'queue fetches exactly the two sprites');
+    t.close();
+  }
+
+  {
+    const t = boot('addition-quest.html', {
+      missing: 'boy/numbers', missingStatus: 503
+    });
+    const preload = t.w.QuestClipPreload;
+    preload.release();
+    assert.equal((await preload.take('boy', MANIFEST.files.boy)).error, true,
+      'HTTP 503 is transient and retryable, never cached as missing');
     t.close();
   }
 

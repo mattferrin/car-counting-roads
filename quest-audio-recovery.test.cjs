@@ -52,14 +52,15 @@ function boot(game, a, b, opts) {
   Object.defineProperty(d, 'hidden', { value: false });
   w.matchMedia = () => ({ matches: true });
   w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
-  // Virtual time at production durations: the 2500ms start timer and
-  // 8000ms watchdog are recorded for arming assertions, then fired by
-  // advancing the clock to their exact boundaries below.
+  // Virtual time at production durations: the 250ms start budget
+  // and the duration-derived watchdog (1000 + 13 chars * 100 +
+  // 750 margin = 3050 for "seventy-eight") are recorded for arming
+  // assertions, then fired by advancing to their exact boundaries.
   const vt = installVirtualTime(w);
   const timer = w.setTimeout.bind(w);
   w.setTimeout = (f, ms) => {
-    if (ms === 8000) watchdogs.push(f);
-    else if (ms === 2500) startTimers.push(f);
+    if (ms === 3050) watchdogs.push(f);
+    else if (ms === 250) startTimers.push(f);
     return timer(f, ms);
   };
   if (opts.audio !== false) {
@@ -151,8 +152,8 @@ async function settle(t) {
 }
 
 const VOLUME_HINT = 'Counting out loud — if you can\'t hear it, check the device volume.';
-const READY = 'Getting sound ready…';
-const RETRY = 'Sound isn\'t playing — tap to retry';
+const READY = 'Getting sound ready — tap to hurry';
+const RETRY = 'Sound unavailable — tap to retry';
 const MUTED = 'Sound off — tap to turn on';
 
 /* Reduced-motion static hold (addition): exactly the moved objects
@@ -201,7 +202,7 @@ async function firstTapRace(game, a, b, landmark) {
   await flush();
   assert.equal(t.starts.length, 1, game + ': first-tap clip plays once resume resolves');
   assert.equal(t.spoken.length, 0, game + ': clip wins, no speech fallback');
-  assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on', game + ': audio proven by the first clip');
+  assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on — tap to turn off', game + ': audio proven by the first clip');
   assert(!d.querySelector('#sound-toggle').classList.contains('ready'), game + ': ready state clears once proven');
   assert.equal(d.querySelector('#progress-status').textContent, 'Count with them…', game + ': counting status once proven');
   const leftDigit = d.querySelector('#left-num.speaking');
@@ -345,7 +346,7 @@ async function firstTapRace(game, a, b, landmark) {
     const d = t.d;
     // No AudioContext at all: there are no clips to load, so the gate
     // opens at once (speech is the fallback) instead of waiting.
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on');
+    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on — tap to turn off');
     d.querySelector('.choice-btn').click();
     await flush();
     assert.equal(d.body.dataset.phase, 'moving');
@@ -353,10 +354,10 @@ async function firstTapRace(game, a, b, landmark) {
     assert.equal(t.spokenAll.length, 1, 'one speech attempt queued');
     assert.equal(t.startTimers.length, 1, 'fragment waits on its start timer');
     const cancelsBefore = t.cancels.length; // newProblem already cancelled once at boot
-    await t.vt.advance(2499);
+    await t.vt.advance(249);
     assert.equal(d.body.dataset.phase, 'moving',
-      'start timer has not fired at 2499ms');
-    await t.vt.advance(1); // 2500ms: start timer expires
+      'start budget has not expired at 249ms');
+    await t.vt.advance(1); // 250ms: start budget expires
     await flush();
     assert.equal(d.body.dataset.phase, 'ready', 'move completes without waiting 8s');
     assert(!d.querySelector('.choice-btn').disabled, 'choice buttons unlock');
@@ -364,11 +365,11 @@ async function firstTapRace(game, a, b, landmark) {
     assert.equal(t.cancels.length, cancelsBefore + 1, 'stuck utterance cancelled so it cannot speak late');
     assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY);
     d.querySelector('#sound-toggle').click(); await flush();
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on', 'retry clears degraded');
+    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on — tap to turn off', 'retry clears degraded');
     d.querySelector('#sound-toggle').click(); await flush();
     assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), MUTED, 'mute after retry');
     d.querySelector('#sound-toggle').click(); await flush();
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on', 'unmute returns to on');
+    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on — tap to turn off', 'unmute returns to on');
     t.close(); checks++;
   }
 
@@ -382,10 +383,10 @@ async function firstTapRace(game, a, b, landmark) {
     assert.equal(d.body.dataset.phase, 'moving');
     assert.equal(t.spokenAll.length, 1, 'speech started');
     assert.equal(t.watchdogs.length, 1, 'watchdog armed for the started fragment');
-    await t.vt.advance(7999);
+    await t.vt.advance(3049);
     assert.equal(d.body.dataset.phase, 'moving',
-      'watchdog has not fired at 7999ms');
-    await t.vt.advance(1); // 8000ms: watchdog expires
+      'duration-derived watchdog has not fired at 3049ms');
+    await t.vt.advance(1); // 3050ms: watchdog expires
     await flush();
     assert.equal(d.body.dataset.phase, 'ready', 'watchdog releases the move');
     assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY);
@@ -397,35 +398,38 @@ async function firstTapRace(game, a, b, landmark) {
     t.close(); checks++;
   }
 
-  // (e2) A hung sprite load never gates play and does not consume
-  // the fragment's start budget: no start timer runs while the load
-  // wait is in flight; after the bounded load wait the fragment
-  // falls back to device speech and the move completes.
+  // (e2) A hung sprite load never stalls the game: after the
+  // small start grace the move proceeds (bounded device speech
+  // here) and completes while the fetch is still held; the late
+  // sprite voices the NEXT move, never stale numbers.
   {
     const t = boot('cancellation', 78, 35, { audio: true, speech: 'speaking', holdFetch: true });
     const d = t.d;
     assert(!d.querySelector('.choice-btn').disabled,
       'choice buttons open while the sprite load hangs');
+    assert.equal(d.querySelector('#sound-toggle').dataset.soundState, 'loading');
+    d.querySelector('#sound-toggle').click(); await flush();
+    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), READY,
+      'click during load hurries, never mutes');
+    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-pressed'), 'true');
     d.querySelector('.choice-btn').click();
     await flush();
     t.resolveResume();
     await flush();
-    assert.equal(t.starts.length, 0, 'clip waits for its held fetch');
-    assert.equal(t.startTimers.length, 0,
-      'start budget is not consumed by the sprite load wait');
-    await t.vt.advance(1400); // old load wait would expire (virtual ms)
-    assert.equal(t.spokenAll.length, 0,
-      'slow sprite: tap keeps waiting, no silent/device fallback');
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), READY,
-      'still loading, not muted/degraded');
-    d.querySelector('#sound-toggle').click(); await flush();
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), READY,
-      'click during load retries, never mutes');
-    for (const def of t.fetchDeferreds.values()) def.resolve({ ok: true, arrayBuffer: async () => ({}) });
+    assert.equal(t.starts.length, 0, 'no clip while its fetch is held');
+    await t.vt.advance(400); // past the 250ms start budget
     await settle(t);
-    assert.equal(d.body.dataset.phase, 'ready', 'sprite landing releases the move');
-    assert(t.starts.length >= 1, 'slow sprite still voices the tapped move');
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on');
+    assert.equal(d.body.dataset.phase, 'ready',
+      'move completes without waiting for the hung sprite');
+    assert.equal(t.starts.length, 0, 'late sprite spoke no stale numbers');
+    assert(t.spokenAll.length > 0, 'bounded device speech carried the move');
+    for (const def of t.fetchDeferreds.values()) def.resolve({ ok: true, arrayBuffer: async () => ({}) });
+    await flush();
+    d.querySelector('.choice-btn').click();
+    await flush();
+    assert(t.starts.length >= 1, 'landed sprite voices the next move');
+    await settle(t);
+    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on — tap to turn off');
     t.close(); checks++;
   }
 
@@ -609,7 +613,7 @@ async function firstTapRace(game, a, b, landmark) {
   }
 
   // (j) Sprite 404 + no device speech: nothing can sound, so the
-  // toggle must say so (degraded/retry), never "Sound on" silently;
+  // toggle must say so (degraded/retry), never claim sound is on silently;
   // play still completes visually.
   for (const game of ['cancellation', 'addition']) {
     const t = boot(game, 78, 35, { audio: true, missingFetch: true, noSpeech: true });
@@ -639,7 +643,7 @@ async function firstTapRace(game, a, b, landmark) {
     await flush();
     assert.equal(t.spokenAll.length, 1, game + ': first move falls back to speech');
     assert.equal(t.startTimers.length, 1, game + ': start timer armed for the utterance');
-    await t.vt.advance(2500); // start timer expires
+    await t.vt.advance(250); // start budget expires
     await settle(t);
     assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY,
       game + ': never-started move degrades honestly');
@@ -650,7 +654,7 @@ async function firstTapRace(game, a, b, landmark) {
     assert(t.starts.length >= 1,
       game + ': next move retries and the voice plays (not latched silent)');
     await settle(t);
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on',
+    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on — tap to turn off',
       game + ': proven audio clears degraded');
     t.close(); checks++;
   }
@@ -682,9 +686,9 @@ async function firstTapRace(game, a, b, landmark) {
   }
 
   // (m) Operation switch (unified Quest forwards across pages):
-  // the destination page re-fetches/re-decodes both sprites, so a
-  // quick first tap races the load wait, falls back to device
-  // speech, and — if that never starts — degrades. Once the
+  // the destination page re-fetches/re-decodes both sprites; a
+  // quick first tap must not stall on them — one bounded speech
+  // attempt, silent completion, honest retry state. Once the
   // sprites land, the next move must voice again, both directions.
   // (Matt: addition voices, subtraction silent after switching.)
   for (const [from, to] of [['addition', 'cancellation'],
@@ -702,18 +706,24 @@ async function firstTapRace(game, a, b, landmark) {
     b.d.querySelector('.choice-btn').click(); // tap before sprites land
     await flush();
     b.resolveResume();
-    await b.vt.advance(1400); // old load wait would expire (virtual ms)
-    assert.equal(b.spokenAll.length, 0,
-      to + ': tap after switch waits for sprites, no device fallback');
-    assert.equal(b.d.querySelector('#sound-toggle').getAttribute('aria-label'), READY,
-      to + ': loading state, not muted');
+    await b.vt.advance(400); // past the start budget: no stall
+    await settle(b);
+    assert.equal(b.d.body.dataset.phase, 'ready',
+      to + ': first move after switch completes without the sprites');
+    assert.equal(b.spokenAll.length, 1,
+      to + ': one bounded speech attempt, not one wait per word');
+    assert.equal(b.d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY,
+      to + ': unavailable state offers retry, preference untouched');
     for (const def of b.fetchDeferreds.values()) {
       def.resolve({ ok: true, arrayBuffer: async () => ({}) });
     }
-    await settle(b);
+    await flush();
+    b.d.querySelector('.choice-btn').click();
+    await flush();
     assert(b.starts.length >= 1,
-      to + ': tapped move voices once sprites land after switch');
-    assert.equal(b.d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on',
+      to + ': next move voices once sprites land after switch');
+    await settle(b);
+    assert.equal(b.d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on — tap to turn off',
       to + ': proven audio after switch');
     b.close(); checks++;
   }
@@ -746,7 +756,7 @@ async function firstTapRace(game, a, b, landmark) {
     await flush();
     t.resolveResume();
     await flush();
-    await t.vt.advance(2500); // start timer expires
+    await t.vt.advance(250); // start budget expires
     await settle(t);
     assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY);
     const spokenBefore = t.spokenAll.length;
@@ -772,7 +782,7 @@ async function firstTapRace(game, a, b, landmark) {
     t.setFailFetch(false);
     await t.vt.advance(2300); // next backoff lands (virtual ms)
     await flush();
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on',
+    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on — tap to turn off',
       'voices recover without toggle interaction');
     t.close(); checks++;
   }

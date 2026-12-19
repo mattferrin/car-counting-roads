@@ -72,6 +72,13 @@
     }
   };
   var MAX_STEPS_PER_ROW = 10;
+  /* A spoken word must actually START within this grace of its
+   * scheduled onset, or the rest of the sequence goes silent and
+   * the visual beats continue on the normal grid. A word that has
+   * started is never cut by this grace: healthy long clips finish
+   * naturally (the audio transport bounds completion from the
+   * clip's real duration). */
+  var SPEECH_START_GRACE_MS = 350;
   var MAX_ROWS = 3;
 
   function sleep(ms) {
@@ -425,6 +432,48 @@
       typeof options.speak === 'function';
     var speech = voiced && options.speechEvents ? options.speechEvents : [];
     var speechAt = 0;
+    var speechFailed = false;
+    function failSpeech() {
+      if (speechFailed) return;
+      speechFailed = true;
+      if (options.onSpeechFailure) options.onSpeechFailure();
+    }
+    /* One word, bounded at the start only. Resolves true when the
+     * word started and finished (or settled cleanly without a
+     * start signal, as simple adapters do); false when it failed,
+     * rejected, or never started within the grace — in which case
+     * the pending audio is cancelled for real, never merely
+     * promise-raced, so no stale word can sound later. */
+    async function speakOne(event, cents) {
+      var started = false, settled = false, result = null;
+      var signalStart;
+      var startedPromise = new Promise(function (res) { signalStart = res; });
+      var speakPromise = Promise.resolve().then(function () {
+        return options.speak(event.side, event.count,
+          event.denomination, {
+            detuneCents: Math.round(cents) || 0,
+            pan: event.side === 'left' ? -0.4 : 0.4,
+            pairIndex: pairIndex,
+            onStart: function () { started = true; signalStart(); }
+          });
+      }).then(function (r) {
+        settled = true; result = r; signalStart(); return r;
+      }, function () {
+        settled = true; result = { failed: true }; signalStart();
+        return result;
+      });
+      await Promise.race([startedPromise, sleep(SPEECH_START_GRACE_MS)]);
+      if (!started && !settled) {
+        failSpeech();
+        if (options.cancelSpeech) {
+          try { options.cancelSpeech(); } catch (e) {}
+        }
+        return false;
+      }
+      var done = settled ? result : await speakPromise;
+      if (done && done.failed) { failSpeech(); return false; }
+      return true;
+    }
     function cancelled() {
       return typeof options.isCancelled === 'function' && options.isCancelled();
     }
@@ -471,7 +520,7 @@
       if (gridStart > now) await sleep(gridStart - now);
       if (cancelled()) return false;
       var start = gridStart;
-      if (voiced) {
+      if (voiced && !speechFailed) {
         for (var i = 0; i < pair.length; i++) {
           if (cancelled()) return false;
           if (i > 0) {
@@ -484,12 +533,10 @@
             timing.contourCentsPerStep;
           cents = Math.max(-timing.contourCapCents,
             Math.min(timing.contourCapCents, cents));
-          await options.speak(pair[i].side, pair[i].count,
-            pair[i].denomination, {
-              detuneCents: Math.round(cents) || 0,
-              pan: pair[i].side === 'left' ? -0.4 : 0.4,
-              pairIndex: pairIndex
-            });
+          /* A failed word silences the rest of this sequence; the
+           * visual grid below still walks every beat exactly once
+           * at the normal silent pace. */
+          if (!await speakOne(pair[i], cents)) break;
           if (cancelled()) return false;
         }
         pairIndex++;
@@ -612,6 +659,7 @@
     paintGarageDecorations: paintGarageDecorations,
     digitSpans: digitSpans, paintObject: paintObject, buildGrid: buildGrid,
     createView: createView, run: run, runMove: runMove, TIMING: TIMING,
+    SPEECH_START_GRACE_MS: SPEECH_START_GRACE_MS,
     trailLayout: trailLayout
   };
 });

@@ -10,7 +10,7 @@
  * never compete with the code that makes the game usable —
  * measured locally, ungated early fetching delayed quest startup
  * by seconds at 400 kbps. They never gate the choice row; the
- * first counting sequence awaits an in-flight sprite bounded,
+ * first counting sequence gives an in-flight sprite a small start grace,
  * then degrades to whole-number device speech. The quest decodes
  * through its existing loadClip path.
  * Promises never reject: a missing clip is reported as missing, a
@@ -66,10 +66,13 @@
           pump();
         }
         try {
-          root.fetch('audio/' + kind + '/' + frag + '.mp3', { priority: 'high', cache: 'force-cache' })
+          root.fetch('audio/' + kind + '/' + frag + '.mp3', { priority: 'high' })
             .then(function (response) {
               if (!response.ok) {
-                done({ missing: true });
+                /* Only 404/410 is a missing asset; transient
+                 * HTTP failures retry directly in the quest. */
+                done(response.status === 404 || response.status === 410
+                  ? { missing: true } : { error: true });
                 return null;
               }
               return response.arrayBuffer();

@@ -81,8 +81,10 @@
   var profile = { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars' };
   var themeControl = null;
   var soundOn = true;
+  var soundAllowed = true;
   var questAudio = window.QuestAudio.create({
     isSoundOn: function () { return soundOn; },
+    isSoundAllowed: function () { return soundAllowed; },
     updateSoundToggle: function () { return updateSoundToggle.apply(null, arguments); },
     paintStatus: function () { return paintStatus.apply(null, arguments); },
     cancelSpokenLine: function () { return cancelSpokenLine.apply(null, arguments); },
@@ -246,16 +248,9 @@
   function updateSoundToggle() {
     var toggle = $('#sound-toggle');
     if (!toggle) return;
-    var icon = !soundOn ? 'controls/sound-off'
-      : questAudio.state.audioDegradedShown ? 'controls/sound-off'
-      : questAudio.state.spritesReady ? 'controls/sound-on' : 'controls/hourglass';
-    var label = !soundOn ? 'Sound off — tap to turn on' :
-      questAudio.state.audioDegradedShown ? 'Sound isn\'t playing — tap to retry' :
-      questAudio.state.spritesReady ? 'Sound on' : 'Getting sound ready…';
-    toggle.innerHTML = iconHtml(icon, 'lt-inline');
-    toggle.setAttribute('aria-label', label);
-    toggle.setAttribute('aria-pressed', String(soundOn));
-    toggle.classList.toggle('ready', soundOn && !questAudio.state.spritesReady && !questAudio.state.audioDegradedShown);
+    questAudio.paintSoundButton(toggle, function (icon) {
+      return iconHtml(icon, 'lt-inline');
+    });
   }
 
   /* The progress line while narrating: plain once audio has proven
@@ -268,9 +263,9 @@
     var status = $('#progress-status');
     if (!status) return;
     if (powerTen && powerTen.active()) { status.textContent = ''; return; }
-    status.textContent = !questAudio.state.spritesReady && soundOn ? 'Getting the voices ready…' :
-      phase === 'narrating' ? (questAudio.state.audioProven ? 'Listen to the count…' : 'Counting out loud — if you can\'t hear it, check the device volume.') :
-      phase === 'moving' ? 'Count with them…' : phase === 'celebrating' ? 'You found the answer!' : '';
+    status.textContent = phase === 'narrating' ? (questAudio.state.sequenceSpeechFailed || questAudio.state.audioDegraded ? 'Count with them…' : questAudio.state.audioProven ? 'Listen to the count…' : 'Counting out loud — if you can\'t hear it, check the device volume.') :
+      phase === 'moving' ? 'Count with them…' : phase === 'celebrating' ? 'You found the answer!' :
+      questAudio.soundState() === 'loading' ? 'Getting the voices ready…' : '';
   }
 
 
@@ -1141,7 +1136,8 @@
       countSide: side, denomination: denomination, value: value,
       detuneCents: voiceOpts && voiceOpts.detuneCents,
       pan: voiceOpts && voiceOpts.pan,
-      attribution: { side: side, objects: objects || [] }
+      attribution: { side: side, objects: objects || [] },
+      onStart: voiceOpts && voiceOpts.onStart
     }, 'num-' + value, questAudio.state.speechToken).then(function () {
       if (celebrateZero && soundOn && !document.hidden) popSound();
     });
@@ -1181,12 +1177,19 @@
         noSpeechFallback: true
       }, frag, token);
     }
-    await clip(first, 'victory-got-it');
-    if (!soundOn || token !== questAudio.state.speechToken) return;
+    /* All three clips in hand within a small grace, or silence:
+     * victory UI never waits on audio and no partial sentence
+     * plays. Loads keep retrying in the background. */
+    var prepared = await questAudio.prepareFragments(
+      [[first, 'victory-got-it'], [second, 'victory-answer-is'],
+       [first, 'num-' + answer]]);
+    if (!prepared || !soundOn || token !== questAudio.state.speechToken) return;
+    var gotIt = await clip(first, 'victory-got-it');
+    if (gotIt.failed || !soundOn || token !== questAudio.state.speechToken) return;
     await new Promise(function (r) { setTimeout(r, 350); });
     if (!soundOn || token !== questAudio.state.speechToken) return;
-    await clip(second, 'victory-answer-is');
-    if (!soundOn || token !== questAudio.state.speechToken) return;
+    var answerIs = await clip(second, 'victory-answer-is');
+    if (answerIs.failed || !soundOn || token !== questAudio.state.speechToken) return;
     await new Promise(function (r) { setTimeout(r, 550); });
     if (!soundOn || token !== questAudio.state.speechToken) return;
     /* Only the answer number itself is quantity speech, and the
@@ -2081,14 +2084,15 @@
          * every move gets one honest attempt (bounded waits, then
          * it re-degrades for the rest of that move only). */
         if (countingMode === 'voice' || countingMode === 'reduced') {
-          questAudio.state.audioDegraded = false; // gate only; toggle stays honest until proven
+          questAudio.beginMove();
         }
-        questAudio.state.sequenceClipFailed = false;
         var countingCompleted = await window.CountingPresentation.runMove({
           plan: countPlan,
           mode: countingMode,
           speechEvents: speechEvents,
           isCancelled: function () { return countToken !== countingToken; },
+          cancelSpeech: function () { questAudio.stopSpeech(); },
+          onSpeechFailure: function () { lastCounting = null; },
           speak: function (side, count, denomination, voiceOpts, beat) {
             return speakCountWord(side, count, denomination,
               beatObjects[beat.index], beat.celebrateZero[side], voiceOpts);
@@ -2125,7 +2129,8 @@
           onRecovery: function () { setCaption([]); }
         });
         lastCounting = (auto || !countingCompleted || !soundOn ||
-          document.hidden || questAudio.state.audioDegraded) ? null : countPlan.continuation;
+          document.hidden || questAudio.state.audioDegraded ||
+          questAudio.state.sequenceSpeechFailed) ? null : countPlan.continuation;
       } else {
         // Power: one whole-group flight, digits rolling as before,
         // no counting labels or voices.
@@ -3744,7 +3749,7 @@
     if (storedSound == null) {
       try { storedSound = localStorage.getItem('cq-sound'); } catch (e) {}
     }
-    var soundAllowed = !pcTheme || pcTheme.soundAllowed !== false;
+    soundAllowed = !pcTheme || pcTheme.soundAllowed !== false;
     soundOn = soundAllowed && storedSound !== 'off';
     var soundBtn = $('#sound-toggle');
     if (!soundAllowed && soundBtn) soundBtn.hidden = true;
@@ -3755,26 +3760,13 @@
     document.body.dataset.audio = soundOn ? 'loading' : 'ready';
     if (!soundOn) clipsReady = true;
     soundBtn.addEventListener('click', function () {
+      if (!soundAllowed) return;
       lastCounting = null; // sound change re-establishes the next sequence
-      if (soundOn && !questAudio.state.spritesReady && !questAudio.state.audioDegradedShown) {
-        /* Still loading: a click hurries the load, it never mutes.
-         * Muting is only offered once voices are actually ready
-         * (or honestly degraded), so loading cannot be converted
-         * into silence by an impatient tap. */
-        resetUnlock(); unlockAudio(); retrySpritesNow();
-        updateSoundToggle();
-        return;
-      }
-      if (soundOn && questAudio.state.audioDegradedShown) {
-        // Retry, not mute: re-unlock, clear the degraded flag, re-warm
-        // the clips. The next tap after this one mutes as usual.
-        questAudio.state.audioDegraded = false; questAudio.state.audioDegradedShown = false; questAudio.state.audioNeverStarted = false;
-        resetUnlock();
-        updateSoundToggle();
-        unlockAudio();
-        warmClips();
-        return;
-      }
+      /* Shared model: loading tap hurries (never mutes),
+       * unavailable tap retries, ready tap mutes, off tap
+       * turns on. Only mute/unmute touch the saved preference. */
+      var tap = questAudio.soundTap();
+      if (tap === 'hurry' || tap === 'retry') return;
       soundOn = !soundOn;
       store('sound', soundOn ? 'on' : 'off');
       /* Dual-write: the unified Quest crosses pages, so the sound
@@ -3834,6 +3826,7 @@
     window.addEventListener('resize', scheduleResize);
     document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else if (soundOn) { if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } });
     window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); });
+    window.addEventListener('online', function () { if (soundOn) { unlockAudio(); retrySpritesNow(); } });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A
     // refused unlock gets a fresh attempt here, so it may already be
