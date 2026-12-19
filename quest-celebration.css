@@ -309,16 +309,16 @@
 }
 .page:has(#celebrate-banner.show) .equation {
   font-size: clamp(30px, 8vw, 36px);
-  margin: 0;
+  margin: 0 0 6px;
 }
 .page:has(#celebrate-banner.show) .eqbar .toggles {
   gap: 6px;
-  margin-top: 2px;
+  margin-top: 8px;
 }
 .page:has(#celebrate-banner.show) .eqbar .pill {
-  min-height: 24px;
-  padding: 2px 9px;
-  font-size: 12.5px;
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 12px;
 }
 .page:has(#celebrate-banner.show) .eqbar .history {
   margin-top: 3px;
@@ -361,7 +361,8 @@
 .qc-math-echo {
   display: flex;
   width: fit-content;
-  margin-top: 2px;
+  margin-top: 6px;
+  margin-bottom: 2px;
   font-weight: 800;
 }
 .qc-echo-tiles { display: inline-flex; gap: 3px; align-items: flex-end; }

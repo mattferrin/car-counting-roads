@@ -72,7 +72,7 @@ body[data-theme="mermaids"] .landmark { background: #f6fcf5;
 .pill.theme-pill[data-theme="cars"][aria-pressed="true"] { color: #1668d6; }
 .pill.theme-pill[data-theme="mermaids"][aria-pressed="true"] { color: #0e7d8c; }
 .pill.theme-pill[aria-pressed="true"] svg { filter: none; opacity: 1; }
-.pill.sound { background: #f2f7fc; border: 2px solid #d7e3ef; color: #22303c; min-height: 44px; }
+.pill.sound { background: #f2f7fc; border: 2px solid #d7e3ef; color: #22303c; min-height: 34px; padding: 4px 12px; font-size: 13px; font-weight: 600; }
 
 /* Quiet game navigation, below the play area and clear of every touch target. */
 .game-announcements {

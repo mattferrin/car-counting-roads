@@ -72,7 +72,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
   background: rgba(255, 255, 255, .96);
   border-radius: var(--radius);
   box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
-  padding: 6px 12px;
+  padding: 10px 14px 12px;
   text-align: center;
 }
 /* At solved the celebration banner carries the moment, so the
@@ -84,7 +84,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
 .equation {
   font-size: clamp(28px, 8vw, 38px);
   font-weight: 800; line-height: 1.05; letter-spacing: 1px;
-  margin: 0 0 4px; font-variant-numeric: tabular-nums;
+  margin: 0 0 8px; font-variant-numeric: tabular-nums;
   display: flex; align-items: baseline; justify-content: flex-start; gap: .18em; flex-wrap: wrap;
 }
 .equation .op { color: var(--soft-ink); font-weight: 700; }
@@ -100,7 +100,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
 .equation .q.revealed { border-style: solid; background: #fff1a8; animation: answer-pop .7s ease; }
 .equation .q:focus-visible { outline: 3px solid #1668d6; outline-offset: 2px; }
 .d-hun { color: var(--huns); } .d-tens { color: var(--tens); } .d-ones { color: var(--ones); }
-.eqbar .toggles { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.eqbar .toggles { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
 .pill {
   border: 2px solid #d7e3ef; background: #f2f7fc; color: var(--ink);
   border-radius: 999px; padding: 5px 11px; font-size: 14px; font-weight: 700; cursor: pointer;
