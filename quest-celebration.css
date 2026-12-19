@@ -344,7 +344,15 @@
   padding: 4px 8px;
 }
 .page:has(#celebrate-banner.show) .quantities { margin-top: 6px; }
-.page:has(#celebrate-banner.show) .side { padding: 4px 8px; }
+/* The garage gutter is not chrome: quantity-annotation labels live
+ * in it and the cancellation corridor is padded by it, so shrinking
+ * it here shifted the annotation host grid relative to the corridor
+ * and stranded every drawn bracket/label off its members (and
+ * clipped the stationary label off the panel edge). Compact the
+ * vertical chrome only; keep the gutter and the annotation
+ * clearance the board reserved before the move. */
+.page:has(#celebrate-banner.show) .side { padding: 4px var(--garage-gutter, 8px); }
+.page:has(#celebrate-banner.show) .side:has(.quantity-annotations) { padding-bottom: 40px; }
 .page:has(#celebrate-banner.show) .side .who { font-size: 13px; min-height: 22px; }
 .page:has(#celebrate-banner.show) .side .bignum { font-size: clamp(26px, 7vw, 32px); }
 .page:has(#celebrate-banner.show) .side .caption {

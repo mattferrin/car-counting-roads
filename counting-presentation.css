@@ -77,13 +77,9 @@
 body[data-theme="mermaids"] .count-lane { background: #e8f8fa; }
 .count-lane[data-position="top"] { border-radius: 0 0 5px 5px; }
 .count-lane[data-position="bottom"] { border-radius: 5px 5px 0 0; }
-/* Celebration compaction shrinks side padding to 8px
- * (quest-celebration.css); the lane extension must shrink with it
- * or the opaque lane slab protrudes past the panel edge. */
-.page:has(#celebrate-banner.show) .count-lane {
-  margin-inline: -8px;
-  padding-inline: 8px;
-}
+/* Celebration compaction keeps the garage gutter
+ * (quest-celebration.css), so the lane extension above stays
+ * matched to the side padding in every state. */
 @media (max-height: 500px) {
   /* Short-viewport celebration makes .side a wrapping flex row;
    * the lane keeps its own full-width row. */

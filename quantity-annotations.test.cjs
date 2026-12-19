@@ -1160,5 +1160,91 @@ function assertHorizontalGrammar(stage) {
       'reserveBoard(leftGrid, a, true)'),
       'subtraction reserves the left strip');
   }
+  /* Bracket alignment after celebration (72 − 50 = 22 regression):
+   * celebration compaction must not shrink the garage gutter or the
+   * annotation clearance — the labels live in the gutter and the
+   * corridor is padded by it, so shrinking either stranded the
+   * drawn brackets off their members and clipped the stationary
+   * label. And the annotation view itself must re-measure when
+   * board geometry changes after its final settle (banner shown,
+   * corridor still transitioning, resize/rotation), because both
+   * quests settle before celebrating. */
+  {
+    const celeb = fs.readFileSync('quest-celebration.css', 'utf8');
+    assert(celeb.includes(
+      '.page:has(#celebrate-banner.show) .side { padding: 4px var(--garage-gutter, 8px); }'),
+      'celebration keeps the garage gutter');
+    assert(celeb.includes(
+      '.page:has(#celebrate-banner.show) .side:has(.quantity-annotations) { padding-bottom: 40px; }'),
+      'celebration keeps the annotation clearance');
+    assert(!celeb.includes('.page:has(#celebrate-banner.show) .side { padding: 4px 8px; }'),
+      'celebration no longer collapses side padding');
+
+    const dom = new JSDOM('<!DOCTYPE html><section class="quantities">' +
+      '<div class="side left"><div class="grid" id="lg">' +
+      [0, 1, 2, 3].map(i => `<span class="obj" data-id="${i}"></span>`).join('') +
+      '</div></div><div class="cancel-corridor">' +
+      '<div class="corridor-pairs" id="corridor-pairs"></div></div>' +
+      '<div class="side right"><div class="grid" id="rg"></div></div></section>',
+      { url: 'https://example.org/test/', runScripts: 'outside-only', pretendToBeVisual: true });
+    const w = dom.window, d = w.document;
+    let roCallback = null;
+    w.ResizeObserver = class {
+      constructor(cb) { roCallback = cb; }
+      observe() {} disconnect() {}
+    };
+    /* Mutable member geometry: the grid stays put while members
+     * shift, exactly as celebration/corridor layout moved corridor
+     * members relative to the annotation host grid. */
+    let shiftX = 0, shiftY = 0;
+    const grid = d.querySelector('#lg');
+    grid.getBoundingClientRect = () => rect(40, 100, 320, 120);
+    d.querySelectorAll('.obj').forEach((node, i) => {
+      node.getBoundingClientRect = () =>
+        rect(40 + shiftX + (i % 2) * 32, 100 + shiftY + Math.floor(i / 2) * 36, 30, 30);
+    });
+    w.eval(fs.readFileSync('quantity-annotations.js', 'utf8'));
+    const event = { direction: 'decompose',
+      parts: [{ value: 2, ids: [0, 1] }, { value: 2, ids: [2, 3] }],
+      whole: { value: 4, ids: [0, 1, 2, 3] } };
+    const view = w.QuantityAnnotations.show(event, 'parts', grid,
+      { membershipLanes: true });
+    assert(view, 'membership annotation shown');
+    const pathOf = part => d.querySelector(
+      `.quantity-member-cue[data-part="${part}"] path`).getAttribute('d');
+    const before = pathOf(1);
+    assert(before.includes('M1 '), 'bracket starts at the first member: ' + before);
+    /* Celebration-style relayout after settle: members move relative
+     * to the host grid and the board boxes resize. */
+    shiftX = 30; shiftY = 40;
+    assert(roCallback, 'annotation watches board geometry');
+    roCallback();
+    await new Promise(resolve => setTimeout(resolve, 60));
+    const afterResize = pathOf(1);
+    assert(afterResize.includes('M31 '),
+      'bracket re-measured after board resize: ' + afterResize);
+    /* Corridor transition outlasting settle: members keep travelling
+     * while a board animation runs; settle must track to the end. */
+    let running = true;
+    d.querySelector('.quantities').getAnimations = () => running
+      ? [{ playState: 'running', effect: { target: d.querySelector('#corridor-pairs') } }]
+      : [];
+    view.settle();
+    shiftX = 55;
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert(pathOf(1).includes('M56 '),
+      'bracket tracks members while the corridor transition runs: ' + pathOf(1));
+    running = false;
+    shiftX = 70;
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert(pathOf(1).includes('M71 '),
+      'final redraw lands on the settled geometry: ' + pathOf(1));
+    shiftX = 90;
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert(pathOf(1).includes('M71 '),
+      'settle watch stops once transitions finish: ' + pathOf(1));
+    view.remove();
+    dom.window.close();
+  }
   console.log('Quantity annotations: real quest wiring, reversible stages, identity conservation and cleanup verified.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

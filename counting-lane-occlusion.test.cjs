@@ -115,12 +115,14 @@ for (const quest of ['addition', 'cancellation']) {
     `${quest}: lane extends across gutters`);
   ok(lane.padding === '1px var(--garage-gutter) 3px',
     `${quest}: lane padding compensates gutter extension`);
-  /* Celebration compaction (side padding 8px) must shrink the lane
-   * extension too, or the opaque slab protrudes past the panel. */
+  /* Celebration compaction keeps the garage gutter (annotation
+   * labels live in it; shrinking it stranded drawn brackets off
+   * their corridor members), so no celebration lane override may
+   * shrink the extension away from the side padding. */
   const celebLane = rules.get('.page:has(#celebrate-banner.show) .count-lane');
-  ok(celebLane && celebLane['margin-inline'] === '-8px' &&
-     celebLane['padding-inline'] === '8px',
-    `${quest}: celebration lane extension matches compacted padding`);
+  ok(!celebLane || (celebLane['margin-inline'] !== '-8px' &&
+     celebLane['padding-inline'] !== '8px'),
+    `${quest}: celebration lane extension stays matched to the gutter`);
 
   /* Mathematical callouts stay above the lane; answer/guess flyers
    * (the number itself) and celebration stay above the board. */

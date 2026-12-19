@@ -446,9 +446,54 @@
       return false;
     }
 
+    /* Geometry invalidation: spatial marks are measured in viewport
+     * coordinates and drawn relative to the host grid, so any later
+     * layout change that moves members relative to that grid —
+     * celebration compaction, corridor contraction, viewport resize
+     * or rotation — invalidates the drawn coordinates. The view
+     * therefore re-measures itself whenever the board's boxes change
+     * size, instead of trusting callers to settle() after every
+     * layout change (the celebration banner, for one, is shown after
+     * the final settle in both quests). */
+    var resizeObserver = null;
+    var redrawFrame = null;
+    var settleFrame = null;
+    function redraw() {
+      if (layer.isConnected && (shown.parts || shown.whole)) {
+        layer.style.visibility = draw() ? '' : 'hidden';
+      }
+    }
+    function scheduleRedraw() {
+      if (redrawFrame !== null || !root.requestAnimationFrame) return;
+      redrawFrame = root.requestAnimationFrame(function () {
+        redrawFrame = null;
+        redraw();
+      });
+    }
+    function watchGeometry() {
+      root.addEventListener('resize', scheduleRedraw);
+      if (!root.ResizeObserver) return;
+      resizeObserver = new root.ResizeObserver(scheduleRedraw);
+      var targets = [grid, board];
+      Array.from(board.querySelectorAll('.side, .cancel-corridor, .corridor-pairs'))
+        .forEach(function (node) { targets.push(node); });
+      targets.forEach(function (node) {
+        if (node) resizeObserver.observe(node);
+      });
+    }
+    function unwatchGeometry() {
+      root.removeEventListener('resize', scheduleRedraw);
+      if (resizeObserver) resizeObserver.disconnect();
+      resizeObserver = null;
+      if (redrawFrame !== null) root.cancelAnimationFrame(redrawFrame);
+      redrawFrame = null;
+    }
+
     function stopFollowing() {
       if (frame !== null) root.cancelAnimationFrame(frame);
       frame = null;
+      if (settleFrame !== null) root.cancelAnimationFrame(settleFrame);
+      settleFrame = null;
     }
 
     function reveal(kind, settled) {
@@ -486,6 +531,7 @@
 
     function remove() {
       stopFollowing();
+      unwatchGeometry();
       outlineMembers(false);
       layer.remove();
       views.delete(layer);
@@ -508,10 +554,32 @@
 
     function settle() {
       stopFollowing();
-      if (layer.isConnected) layer.style.visibility = draw() ? '' : 'hidden';
+      redraw();
+      /* The corridor's CSS transitions (450ms) can outlast the
+       * move's settle budget (300ms manual / 140ms automatic), so
+       * members may still be travelling when settle() is called.
+       * Keep re-measuring while board animations/transitions run —
+       * bounded, and only until they finish — so the final drawn
+       * geometry is the settled geometry, not an intermediate one.
+       * Later layout changes are covered by watchGeometry(). */
+      if (!board.getAnimations || !root.requestAnimationFrame) return;
+      var frames = 0;
+      function watchSettling() {
+        settleFrame = null;
+        if (!layer.isConnected || frames++ > 180) return;
+        var running = board.getAnimations({ subtree: true }).some(function (anim) {
+          return anim.playState === 'running' && anim.effect &&
+            anim.effect.target && !layer.contains(anim.effect.target);
+        });
+        if (!running) { redraw(); return; }
+        redraw();
+        settleFrame = root.requestAnimationFrame(watchSettling);
+      }
+      settleFrame = root.requestAnimationFrame(watchSettling);
     }
 
     (options && options.host || grid).appendChild(layer);
+    watchGeometry();
     if (!reveal(initial)) { remove(); return null; }
     views.set(layer, remove);
     if (rail) views.set(rail, remove);
