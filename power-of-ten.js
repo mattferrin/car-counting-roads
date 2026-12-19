@@ -399,7 +399,7 @@
     regroupButton.hidden = true;
     regroupButton.disabled = true;
     if (banner && bannerButton) {
-      bannerButton.before(reservationPrompt, patternPrompt, shelf);
+      bannerButton.before(reservationPrompt, shelf);
       shelf.after(fusionLive);
       bannerButton.after(regroupButton);
     }
@@ -1243,7 +1243,7 @@
     function shelfToBanner() {
       patternStrip.hidden = true;
       if (banner && bannerButton && shelf.parentNode !== banner) {
-        bannerButton.before(reservationPrompt, patternPrompt, shelf);
+        bannerButton.before(reservationPrompt, shelf);
         shelf.after(fusionLive);
       }
     }
@@ -1551,6 +1551,9 @@
       banked.setAttribute('aria-label', 'Collected victories');
       banked.appendChild(renderCollectedRow(displayValue, displayStamps));
       shelf.appendChild(banked);
+      /* Co-located with the pattern it asks about: below the
+       * accumulated rewards, directly above the building pattern. */
+      shelf.appendChild(patternPrompt);
       var building = doc.createElement('div');
       building.className = 'shelf-building';
       shelf.appendChild(building);

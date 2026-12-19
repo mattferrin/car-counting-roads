@@ -1494,7 +1494,7 @@ body[data-theme="mermaids"] .operation-cue-dot {
 }
 
 .pattern-prompt:not([hidden]) {
-  margin: 6px 0 2px;
+  margin: 8px 0 4px;
   font-size: 17px;
   line-height: 1.2;
   font-weight: 800;
