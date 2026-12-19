@@ -162,3 +162,12 @@ body.super-hidden .quantity-annotation-rail { display: none; }
 .quantity-annotations[data-membership-lanes] .quantity-annotation-label[data-quantity="whole"] {
   border-width: 2px;
 }
+/* Spatial marks share the rail equation's colours: stationary
+ * solid blue, moving/removed dashed orange, whole neutral. */
+.quantity-member-cue[data-part="0"] { stroke: #2866a5; }
+.quantity-annotations[data-membership-lanes] .quantity-annotation-label[data-part="0"] {
+  border-color: #2866a5; color: #1d4e7e;
+}
+.quantity-annotations[data-membership-lanes] .quantity-annotation-label[data-part="1"] {
+  color: #7a3d08; background: #fff7ec;
+}

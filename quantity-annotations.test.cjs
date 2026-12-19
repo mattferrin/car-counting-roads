@@ -193,8 +193,19 @@ function assertRetainedRelationship(game, complete) {
       assert.equal(node.closest(selector)?.id, selector.slice(1), 'part follows its actual member');
     }
   }
-  assert(whole.firstElementChild.getAttribute('d').split(' M').length >= 2,
-    'the whole path connects separate, exact member runs');
+  /* Restored spatial decomposition: after cancellation the parts
+   * stay annotated where their members actually are (stationary
+   * in the garage, moving in the corridor) instead of falling
+   * back to the equation alone. The split whole's spatial mark
+   * stands down; the rail carries it. */
+  assert.equal(complete.layer.dataset.placement, 'spatial',
+    'spatial annotations survive cancellation, not equation-only');
+  const labels = [...layer.querySelectorAll('.quantity-annotation-label')];
+  assert.equal(labels[0].style.display, 'none',
+    'split whole has no spatial label crossing the lanes');
+  assert.notEqual(labels[1].style.display, 'none', 'stationary part labelled in garage');
+  assert.notEqual(labels[2].style.display, 'none', 'moving part labelled in corridor');
+  assert.equal(labels[2].dataset.cancelled, 'true');
   assert(stationary.firstElementChild.getAttribute('d'));
   assert(moving.firstElementChild.getAttribute('d'));
   assert(complete.rail.isConnected);

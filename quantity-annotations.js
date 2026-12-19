@@ -149,60 +149,85 @@
   }
 
   function drawMembership(grid, marks, paths, members, shown) {
+    /* Board-relative: member rects are measured in the viewport and
+     * drawn relative to the annotation layer's grid, so the same
+     * renderer understands the garages and the cancellation
+     * corridor between the counting lanes. Each constituent group
+     * gets a local bracket around its actual members in whichever
+     * region they currently occupy; no connector crosses a counting
+     * lane. When the whole is split across garage + corridor its
+     * spatial mark stands down and the rail equation (same colours)
+     * carries the whole, while both parts stay annotated in place. */
     var origin = grid.getBoundingClientRect();
     if (!origin.width) return false;
-    /* Cancelled members now live in the shared corridor between
-     * the counting lanes; a spatial outline spanning garage +
-     * corridor crosses the trail and clips its labels at the
-     * viewport edges. The rail equation carries the relationship
-     * instead once any shown member sits in the corridor. */
-    var corridorShown = members.some(function (nodes, i) {
-      if (!(i === 0 ? shown.whole : shown.parts)) return false;
-      return nodes.some(function (node) {
-        return node && node.closest && node.closest('#corridor-pairs');
-      });
-    });
-    if (corridorShown) return false;
+    function inCorridor(node) {
+      return !!(node && node.closest && node.closest('#corridor-pairs'));
+    }
+    var wholeSplit = members[0].some(inCorridor) &&
+      members[0].some(function (node) { return node && !inCorridor(node); });
     var partEnd = -Infinity;
     marks.forEach(function (mark, i) {
-      if (!(i === 0 ? shown.whole : shown.parts)) return;
-      var moving = i === 2;
       var whole = i === 0;
-      var rects = memberRuns(members[i]);
-      var gutter = whole ? origin.width + 5 : -5;
+      var visible = (whole ? shown.whole && !wholeSplit : shown.parts);
+      mark.cue.style.display = visible ? '' : 'none';
+      mark.label.style.display = visible ? '' : 'none';
+      mark.cue.dataset.spatialHidden = String(!visible);
+      mark.label.dataset.spatialHidden = String(!visible);
+      if (!visible) return;
+      var nodes = members[i].filter(Boolean);
+      var corridor = nodes.length && nodes.every(inCorridor);
+      var rects = memberRuns(nodes);
       var width = VERTICAL_LABEL_WIDTH;
-      var ys = rects.map(function (r) { return (whole ? r.top - 2 : r.bottom + 2) - origin.top; });
-      var y = ys.length ? (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2 : 10;
-      if (!whole) {
-        y = Math.max(y, partEnd + LABEL_HEIGHT + 3);
-        partEnd = y;
-      }
-      var labelLeft = whole ? gutter : gutter - width;
-      /* Stacked garages run nearly viewport-wide, so the outer
-       * gutter labels can clip off-screen (Matt iPhone: only the
-       * '0' of '30' visible). Clamp fully inside the viewport;
-       * overlapping the grid edge beats being unreadable. */
       var viewW = (grid.ownerDocument.defaultView || {}).innerWidth;
-      if (viewW) {
-        labelLeft = Math.max(2 - origin.left,
-          Math.min(labelLeft, viewW - 2 - width - origin.left));
-      }
+      /* Bracket side: whole above its members, stationary part
+       * below, corridor part above (below would cross the paired
+       * row). Labels ride the outer gutter for garage groups and
+       * sit on the bracket for corridor groups, whose region spans
+       * the full board width. */
+      var above = whole || corridor;
+      var ys = rects.map(function (r) {
+        return (above ? r.top - 4 : r.bottom + 4) - origin.top;
+      });
       var path = rects.map(function (r, index) {
-        var l = r.left - origin.left + 1, t = r.top - origin.top;
-        var rr = r.right - origin.left - 1, b = r.bottom - origin.top;
+        var l = r.left - origin.left + 1, rr = r.right - origin.left - 1;
+        var edge = (above ? r.top : r.bottom) - origin.top;
         var h = ys[index];
-        if (whole) return 'M' + l + ' ' + (t + 1) + ' v-3 H' + rr + ' H' + gutter;
-        return 'M' + l + ' ' + (b - 3) + ' V' + h + ' H' + rr + ' v-5 M' + l + ' ' + h + ' H' + gutter;
+        var tick = above ? 3 : -3;
+        return 'M' + l + ' ' + (edge + tick) + ' V' + h + ' H' + rr +
+          ' V' + (edge + tick);
       }).join(' ');
-      if (ys.length) {
-        var min = Math.min.apply(null, ys.concat(y)), max = Math.max.apply(null, ys.concat(y));
-        path += ' M' + gutter + ' ' + min + ' V' + max;
+      var labelLeft, labelTop;
+      if (corridor && rects.length) {
+        var first = rects[0];
+        labelLeft = Math.max(2 - origin.left,
+          Math.min(first.left + (first.right - first.left) / 4 - origin.left - width / 2,
+            (viewW || first.right) - 2 - width - origin.left));
+        labelTop = ys[0] - LABEL_HEIGHT / 2;
+      } else {
+        var gutter = whole ? origin.width + 5 : -5;
+        var y = ys.length ? (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2 : 10;
+        if (!whole) {
+          y = Math.max(y, partEnd + LABEL_HEIGHT + 3);
+          partEnd = y;
+        }
+        labelLeft = whole ? gutter : gutter - width;
+        if (viewW) {
+          labelLeft = Math.max(2 - origin.left,
+            Math.min(labelLeft, viewW - 2 - width - origin.left));
+        }
+        if (ys.length) {
+          var min = Math.min.apply(null, ys.concat(y));
+          var max = Math.max.apply(null, ys.concat(y));
+          path += ' M' + gutter + ' ' + min + ' V' + max;
+          path += ' M' + gutter + ' ' + y + ' H' +
+            (whole ? labelLeft : labelLeft + width);
+        }
+        labelTop = y - LABEL_HEIGHT / 2;
       }
       paths[i].setAttribute('d', path);
-      place(mark.label, labelRect(origin.left + labelLeft, origin.top + y - LABEL_HEIGHT / 2, width), origin);
-      if (moving) mark.label.dataset.cancelled = String(members[i].every(function (node) {
-        return !!node.closest('#corridor-pairs, .cancelled-grid');
-      }));
+      place(mark.label,
+        labelRect(origin.left + labelLeft, origin.top + labelTop, width), origin);
+      if (i === 2) mark.label.dataset.cancelled = String(corridor);
     });
     return true;
   }
@@ -307,7 +332,7 @@
 
     function drawSpatial() {
       if (membershipLanes) {
-        return !trackingFlight && members.every(function (nodes) {
+        return members.every(function (nodes) {
           return nodes.every(function (node) { return node && node.isConnected; });
         }) && drawMembership(grid, marks, membershipPaths, members, shown);
       }
@@ -378,8 +403,10 @@
     // rail-only mode they stay out of the way (and unmeasured).
     function setSpatialVisible(visible) {
       parts.concat([whole]).forEach(function (mark) {
-        mark.cue.style.display = visible ? '' : 'none';
-        mark.label.style.display = visible ? '' : 'none';
+        mark.cue.style.display = visible &&
+          mark.cue.dataset.spatialHidden !== 'true' ? '' : 'none';
+        mark.label.style.display = visible &&
+          mark.label.dataset.spatialHidden !== 'true' ? '' : 'none';
       });
     }
 
@@ -431,10 +458,6 @@
     function follow(flight) {
       trackingFlight = !!flight;
       stopFollowing();
-      if (membershipLanes && trackingFlight) {
-        draw();
-        return;
-      }
       function followFrame() {
         if (!layer.isConnected) { frame = null; return; }
         layer.style.visibility = draw() ? '' : 'hidden';
