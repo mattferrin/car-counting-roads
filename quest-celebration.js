@@ -656,14 +656,13 @@
   function buildMathEcho(doc, math) {
     var model = mathEchoModel(math);
     if (!model) return null;
+    /* Denomination badges only: the main equation already states
+     * the problem and answer, so no duplicate equation or written
+     * breakdown rides along. */
     var echo = doc.createElement('div');
     echo.className = 'qc-math-echo' + (model.roundTen ? ' qc-round-ten' : '');
     echo.setAttribute('aria-hidden', 'true');
     echo.dataset.answer = model.answer;
-    var eq = doc.createElement('span');
-    eq.className = 'qc-echo-eq';
-    eq.textContent = model.a + ' ' + model.op + ' ' + model.b + ' = ' + model.answer;
-    echo.appendChild(eq);
     var tiles = doc.createElement('span');
     tiles.className = 'qc-echo-tiles';
     model.tiles.forEach(function (d) {
@@ -679,17 +678,8 @@
       tiles.appendChild(z);
     }
     echo.appendChild(tiles);
-    var words = doc.createElement('span');
-    words.className = 'qc-echo-words';
-    var parts = [];
-    if (model.hundreds) parts.push(model.hundreds + (model.hundreds === 1 ? ' hundred' : ' hundreds'));
-    if (model.tens || model.hundreds) parts.push(model.tens + (model.tens === 1 ? ' ten' : ' tens'));
-    parts.push(model.ones + (model.ones === 1 ? ' one' : ' ones'));
-    words.textContent = parts.join(' · ');
-    echo.appendChild(words);
     return echo;
   }
-
   /* ---------------- stage rendering ---------------- */
   var TRUCK = '<svg viewBox="0 0 90 60" width="90" height="60" focusable="false" aria-hidden="true">' +
     '<use href="#car-gold" x="2" y="0" width="86" height="51"></use>' +
@@ -1155,21 +1145,6 @@
         choicesBottom: choicesBottomDoc(),
         boardBottom: boardR ? boardR.bottom + scrollY : null
       });
-      /* Showing the math echo grows the banner by its strip
-       * height; account for it in the same plan so framing is
-       * measured against the settled layout, not the pre-echo one. */
-      if (plan.boardPartial && echo && doc.body &&
-          !doc.body.classList.contains('qc-board-partial')) {
-        var echoH = 34;
-        plan = planFraming({
-          viewportH: viewportH, scrollY: scrollY,
-          userScrolled: userScrolledRecently(),
-          focalTop: focalTop,
-          focalBottom: bannerR.bottom + scrollY + echoH,
-          choicesBottom: choicesBottomDoc(),
-          boardBottom: boardR ? boardR.bottom + scrollY + echoH : null
-        });
-      }
       if (stage && !userScrolledRecently()) {
         var stageR = stage.getBoundingClientRect();
         var targetY = plan.scrollTo == null ? scrollY : plan.scrollTo;
@@ -1461,7 +1436,33 @@
     function placeStage(node, mathEcho) {
       var anchor = hooks.banner.querySelector('.quest-reservation-prompt, .victory-shelf, #new-mystery');
       hooks.banner.insertBefore(node, anchor);
-      if (mathEcho) hooks.banner.insertBefore(mathEcho, node);
+      if (mathEcho) {
+        /* Badges sit directly beneath the main answer, centred
+         * around it: the equation is left-aligned, so the row is
+         * offset to the answer's centre and clamped inside the
+         * equation card — it never pushes the answer right. */
+        var eqbar = doc.querySelector('.eqbar');
+        var equation = eqbar && eqbar.querySelector('.equation');
+        if (eqbar && equation && equation.parentNode === eqbar) {
+          eqbar.insertBefore(mathEcho, equation.nextSibling);
+          var q = doc.querySelector('#eq-q');
+          if (q && q.getBoundingClientRect && mathEcho.getBoundingClientRect) {
+            var barR = eqbar.getBoundingClientRect();
+            var qR = q.getBoundingClientRect();
+            var echoW = mathEcho.getBoundingClientRect().width;
+            if (barR.width && qR.width && echoW) {
+              var padL = parseFloat(root.getComputedStyle(eqbar).paddingLeft) || 0;
+              var padR = parseFloat(root.getComputedStyle(eqbar).paddingRight) || 0;
+              var centre = qR.left + qR.width / 2 - barR.left - padL;
+              var left = Math.max(0, Math.min(centre - echoW / 2,
+                barR.width - padL - padR - echoW));
+              mathEcho.style.marginLeft = Math.round(left) + 'px';
+            }
+          }
+        } else {
+          hooks.banner.insertBefore(mathEcho, node);
+        }
+      }
     }
 
     function visible(node) {

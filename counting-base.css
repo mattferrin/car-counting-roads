@@ -85,7 +85,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
   font-size: clamp(28px, 8vw, 38px);
   font-weight: 800; line-height: 1.05; letter-spacing: 1px;
   margin: 0 0 4px; font-variant-numeric: tabular-nums;
-  display: flex; align-items: baseline; justify-content: center; gap: .18em; flex-wrap: wrap;
+  display: flex; align-items: baseline; justify-content: flex-start; gap: .18em; flex-wrap: wrap;
 }
 .equation .op { color: var(--soft-ink); font-weight: 700; }
 .equation .q {

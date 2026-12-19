@@ -155,7 +155,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'auto-completion finishes the problem');
     assert.equal(eq(t).textContent, '73', 'the guessed answer ends up in the equation');
-    assert(d.querySelector('#cheer').textContent.includes('47 + 26 = 73'), 'cheer names the solved equation');
+    assert(d.querySelector('#cheer').textContent.includes('You did it!'), 'cheer celebrates without duplicating the equation');
     assert(d.querySelector('#cheer').textContent.includes('before moving anything'), 'earliest guess gets the earliest cheer');
     assert(starCount(t) > 26, `early guess earns more than the normal 26 stars (got ${starCount(t)})`);
     assert.equal(d.querySelector('#celebrate-banner').hidden, false, 'banner shows only at the end');
@@ -262,7 +262,7 @@ function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'subtraction auto-completes');
     assert.equal(eq(t).textContent, '57', 'the guessed difference lands in the equation');
-    assert(d.querySelector('#cheer').textContent.includes('84 − 27 = 57'), 'cheer names the solved subtraction');
+    assert(d.querySelector('#cheer').textContent.includes('You did it!'), 'cheer celebrates without duplicating the subtraction');
     assert(d.querySelector('#cheer').textContent.includes('before moving anything'), 'early subtraction guess gets the early cheer');
     assert(starCount(t) > 26, `early subtraction guess earns more than 26 stars (got ${starCount(t)})`);
     assert.equal(d.querySelector('#left-num').textContent, '57', 'the surviving panel holds the answer');

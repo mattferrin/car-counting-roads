@@ -2754,13 +2754,9 @@
     var captionLines = [
       { cls: (solution.destSide === 'left' ? 'left-voice' : 'right-voice') + ' dest-voice', tag: 'Answer', text: 'The answer is ' + phrase + '!', spokenOnly: true }
     ];
-    /* A multiple-of-ten answer names its zero ones explicitly, so the
-     * ones place reads as zero, not missing — the same words as the
-     * regrouping landing. Never for 0 itself: 0 is just "zero". */
-    if (answer !== 0 && answer % 10 === 0) captionLines.push({ cls: 'note', text: E.tensAndZeroOnes(answer) + '.' });
     setCaption(captionLines);
     cheerEl.innerHTML = iconHtml('celebrations/party', 'lt-inline') +
-      solution.a + ' + ' + solution.b + ' = ' + answer + ' — you did it!' +
+      'You did it!' +
       (prediction ? ' ' + cheerSuffixFor(prediction) : '') +
       (prediction && prediction.super
         ? ' You solved it in your head and opened the treasure chest! ' +
@@ -3731,7 +3727,7 @@
   function presentCommitted(win, fallback) {
     if (!fallback) newProblem(win.a, win.b, { display: true });
     var answer = solution.answer;
-    openContinuation(win.a + ' + ' + win.b + ' = ' + answer + ' — you did it!');
+    openContinuation('You did it!');
     var ready = fallback ? Promise.resolve() : powerTen.presentWin(win, eqQ);
     presentRequired({ id: win.id, kind: win.kind, theme: theme, ready: ready,
       fallback: fallback, priority: !!(win.completion || win.discovery), achievement: win.achievement,

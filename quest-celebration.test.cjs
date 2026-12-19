@@ -492,7 +492,8 @@ async function settle(promise, limit) {
     await sleep(420);
     const echo = d.querySelector('.qc-math-echo');
     assert(echo, 'math echo built into the banner');
-    assert(echo.textContent.includes('47 + 26 = 73'), 'echo names the solved equation');
+    assert(!echo.textContent.includes('='), 'badges carry no duplicate equation');
+    assert(echo.closest('.eqbar'), 'badges sit in the equation card');
     assert.equal(echo.querySelectorAll('.qc-echo-tile').length, 6, 'echo tiles present');
     assert(d.querySelector('#eq-q').classList.contains('math-emphasis'),
       'answer numeral emphasized with the performance');

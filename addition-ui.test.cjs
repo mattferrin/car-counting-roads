@@ -139,7 +139,7 @@ const E=require('./addition-engine');
   }
   assert.equal(d.querySelector('#eq-q').textContent,'73');
   assert.equal(d.querySelector('#cheer').hidden,false);
-  assert(d.querySelector('#cheer').textContent.includes('47 + 26 = 73'));
+  assert(d.querySelector('#cheer').textContent.includes('You did it!'));
   assert.equal(d.querySelector('#celebrate-banner').hidden,false);
   assert(d.querySelector('#celebrate-banner').classList.contains('show'));
   await settleBanner(t);

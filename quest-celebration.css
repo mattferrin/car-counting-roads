@@ -355,43 +355,30 @@
 .page:has(#celebrate-banner.show) .choice-row:empty { display: none; }
 .qc-stage { margin-top: 6px; }
 
-/* Math echo: compact truthful quantity line, only when the real
- * board cannot fully fit beside the celebration. */
+/* Denomination badges beneath the main answer: no box, no
+ * duplicate equation — just the tiles, bottom-aligned so their
+ * progressive sizes read as magnitude, largest to smallest. */
 .qc-math-echo {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  min-height: 30px;
-  margin-top: 6px;
-  padding: 3px 8px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, .72);
-  border: 1.5px solid rgba(185, 126, 6, .35);
+  display: flex;
+  width: fit-content;
+  margin-top: 2px;
   font-weight: 800;
-  color: #5a3a00;
 }
-body.qc-board-partial .qc-math-echo { display: flex; }
-.qc-echo-eq { font-size: 16px; font-variant-numeric: tabular-nums; }
-.qc-echo-tiles { display: inline-flex; gap: 3px; align-items: center; }
+.qc-echo-tiles { display: inline-flex; gap: 3px; align-items: flex-end; }
 .qc-echo-tile {
   display: inline-grid;
   place-items: center;
-  min-width: 24px;
-  height: 24px;
   padding: 0 4px;
   border-radius: 7px;
-  font-size: 13px;
   color: #fff;
   background: #e8870a;
+  min-width: 20px; height: 20px; font-size: 11px;
 }
-.qc-echo-5 { background: #1d9e57; }
-.qc-echo-10 { background: #1668d6; }
-.qc-echo-50 { background: #0e7490; }
-.qc-echo-100 { background: #7c4dff; }
+.qc-echo-5 { background: #1d9e57; min-width: 24px; height: 24px; font-size: 12px; }
+.qc-echo-10 { background: #1668d6; min-width: 28px; height: 28px; font-size: 13px; }
+.qc-echo-50 { background: #0e7490; min-width: 34px; height: 32px; font-size: 14px; }
+.qc-echo-100 { background: #7c4dff; min-width: 42px; height: 36px; font-size: 15px; }
 .qc-echo-0 { background: #8a97a5; }
-.qc-echo-words { font-size: 13px; color: #6b5518; }
 
 /* Synchronized mathematical emphasis: the answer, the completed
  * groups and the round-ten landmark glow with the musical
@@ -463,7 +450,6 @@ body.qc-round-ten #eq-q.math-emphasis {
   .qc-stage { height: 62px; margin-top: 4px; }
   .qc-actor-icon { width: 52px; height: 52px; }
   .qc-prop-icon { width: 34px; height: 34px; }
-  .qc-math-echo { min-height: 26px; margin-top: 4px; }
   body.pattern-choices #celebrate-banner :is(.new-mystery, .super-mystery, .normal-mystery) {
     min-height: 48px;
   }
