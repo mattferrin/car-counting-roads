@@ -1,7 +1,9 @@
-/* Mathachoo! branding: one canonical mark, hero on the landing/splash,
- * a left-aligned signature footer on the game list and the four
- * gameplay pages, Mathachoo! in every public title/metadata slot, and
- * the staging version tag directly beneath the footer mark. */
+/* Mathachoo! branding: one canonical mark, hero on the landing/splash
+ * with the commit hash beneath it, an adaptive bottom-left signature
+ * footer (hash centred beneath the whole mark) on the game list, the
+ * four gameplay pages and privacy, and Mathachoo! in every public
+ * title/metadata slot. Scaling behaviour itself is covered by
+ * brand-footer.test.cjs. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -35,41 +37,61 @@ checks++;
   }
   assert.equal((html.match(/mathachoo-brand\.svg/g) || []).length, 2,
     'index: hero on gate + splash only, no footer repeat');
-  assert(!html.includes('brand-footer'), 'index: no brand footer');
+  assert(!html.includes('<footer class="brand-footer">'), 'index: no brand footer element');
+  assert.equal((html.match(/class="brand-hero"/g) || []).length, 2,
+    'index: gate + splash hero wrappers');
+  assert.equal((html.match(/<span class="version-tag" hidden><\/span>/g) || []).length, 2,
+    'index: one empty commit hash beneath each hero mark');
+  assert(html.includes('<link rel="stylesheet" href="brand-footer.css">'),
+    'index: shared brand stylesheet');
+  assert(html.includes('<script src="brand-footer.js"></script>'),
+    'index: brand script fills the hash (no release checker / reload here)');
+  assert(!html.includes('release-check.js'), 'index: still no release checker');
   checks++;
 }
 
-// Game list: "Pick a game" stays the heading; one footer signature
-// below the choices; no version tag on a navigation page.
+const FOOTER = '<footer class="brand-footer"><div class="brand-footer-inner">'
+  + '<img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false">'
+  + '<p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer>';
+
+// Game list: "Pick a game" stays the heading; one adaptive footer
+// signature with the commit hash centred beneath the mark.
 {
   const html = read('games.html');
   assert(html.includes('<h1>Pick a game</h1>'), 'games: heading preserved');
   assert.equal((html.match(/mathachoo-brand\.svg/g) || []).length, 1, 'games: one mark');
-  const footerAt = html.indexOf('class="brand-footer brand-footer--games"');
-  assert(footerAt > html.indexOf('class="choose-games"'), 'games: footer below the choices');
-  assert(html.includes('class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148"'),
-    'games: footer mark carries the name');
-  assert(!html.includes('version-tag'), 'games: no version tag');
+  assert(html.includes(FOOTER), 'games: footer mark with hash directly beneath it');
+  assert(html.indexOf(FOOTER) > html.indexOf('</section>'),
+    'games: footer is a direct body child (spacer + fixed anchor)');
+  assert(html.includes('<script src="brand-footer.js"></script>'), 'games: brand script');
+  assert(!html.includes('release-check.js'), 'games: still no release checker');
   checks++;
 }
 
-// Gameplay pages: one footer signature below the playable content,
-// version tag empty/hidden in the repo directly beneath the mark.
+// Gameplay pages: one adaptive footer signature, hash empty/hidden in
+// the repo directly beneath the mark, brand script right after it.
 for (const page of ['addition-quest.html', 'cancellation-quest.html',
   'addition-play.html', 'cancellation-garage.html']) {
   const html = read(page);
   assert.equal((html.match(/mathachoo-brand\.svg/g) || []).length, 1, `${page}: one mark`);
-  assert(html.includes('<footer class="brand-footer"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></footer>'),
-    `${page}: footer mark with the version tag directly beneath it`);
+  assert(html.includes(FOOTER + '<script src="brand-footer.js"></script>'),
+    `${page}: footer mark with hash beneath it, brand script follows`);
+  assert(html.includes('<link rel="stylesheet" href="brand-footer.css">'),
+    `${page}: shared brand stylesheet`);
   assert(!/<a[^>]*>\s*<img class="brand-mark/.test(html), `${page}: mark is not a link`);
   checks++;
 }
 
-// Privacy: ordinary heading, no decorative logo.
+// Privacy: ordinary heading, same adaptive footer + hash as every
+// other user-facing page.
 {
   const html = read('privacy.html');
   assert(html.includes('<h1>Mathachoo! Privacy</h1>'), 'privacy: heading unchanged');
-  assert(!html.includes('mathachoo-brand.svg'), 'privacy: no logo');
+  assert.equal((html.match(/mathachoo-brand\.svg/g) || []).length, 1, 'privacy: one mark');
+  assert(html.includes(FOOTER), 'privacy: footer mark with hash beneath it');
+  assert(html.includes('<link rel="stylesheet" href="brand-footer.css">'),
+    'privacy: shared brand stylesheet');
+  assert(html.includes('<script src="brand-footer.js"></script>'), 'privacy: brand script');
   checks++;
 }
 
@@ -111,20 +133,36 @@ checks++;
   checks++;
 }
 
-// Shared styles: responsive reserved box, non-interactive, left-aligned
-// footer, version tag left beneath the mark with no hidden gap.
+// Shared styles (brand-footer.css): reserved aspect box, fixed
+// bottom-left footer inside the safe area, click-through, transform
+// about the stationary bottom-left anchor, hash centred beneath the
+// whole mark and counter-scaled to a constant readable size, and
+// end-of-content spacer space for the expanded footer.
 {
-  const css = read('storybook.css');
+  const css = read('brand-footer.css');
   assert(css.includes('aspect-ratio: 600 / 148'), 'css: mark aspect ratio reserved');
   assert(/\.brand-mark \{[^}]*pointer-events: none/.test(css), 'css: mark never takes taps');
-  assert(css.includes('.brand-mark--hero { width: min(520px, 100%)'), 'css: hero sizing');
-  assert(css.includes('.brand-mark--footer { width: min(300px, 80vw)'), 'css: footer sizing');
-  assert(/\.brand-footer \{[^}]*text-align: left/.test(css), 'css: footer left-aligned');
-  assert(css.includes('.version-tag-wrap { text-align: left;'), 'css: version tag left-aligned');
-  assert(css.includes('.version-tag-wrap:has(.version-tag[hidden]) { display: none; }'),
-    'css: no empty version-tag gap when hidden');
-  assert(!/\.brand-(footer|mark)[^{]*\{[^}]*position:\s*(fixed|sticky)/.test(css),
-    'css: brand is in ordinary flow, never fixed/sticky');
+  assert(css.includes('.brand-hero { width: min(520px, 100%)'), 'css: hero sizing');
+  assert(/\.brand-footer \{[^}]*position: fixed/.test(css), 'css: footer fixed to viewport');
+  assert(css.includes('left: calc(12px + env(safe-area-inset-left))'),
+    'css: footer respects left safe area');
+  assert(css.includes('bottom: calc(10px + env(safe-area-inset-bottom))'),
+    'css: footer respects bottom safe area');
+  assert(css.includes('width: min(300px, 80vw)'), 'css: footer full-size width');
+  assert(/\.brand-footer \{[^}]*pointer-events: none/.test(css),
+    'css: entire footer is click-through');
+  assert(css.includes('transform: scale(var(--brand-scale))'), 'css: scale is a transform');
+  assert(css.includes('transform-origin: 0 100%'), 'css: bottom-left anchor stationary');
+  assert(!/\.brand-footer(-inner)? \{[^}]*transition/.test(css),
+    'css: no timed transition (scale is scroll-coupled, never lagging)');
+  assert(css.includes('.version-tag-wrap {') && /\.version-tag-wrap \{[^}]*text-align: center/.test(css),
+    'css: hash centred beneath the whole logo');
+  assert(css.includes('font-size: calc(11px / var(--brand-scale))'),
+    'css: hash counter-scales to a constant readable 11px');
+  assert(/body:has\(> \.brand-footer\)::after \{[^}]*height: calc\(112px \+ env\(safe-area-inset-bottom\)\)/.test(css),
+    'css: end-of-content spacer reserves expanded-footer space');
+  const storybook = read('storybook.css');
+  assert(!storybook.includes('.brand-footer {'), 'css: brand rules moved out of storybook');
   checks++;
 }
 

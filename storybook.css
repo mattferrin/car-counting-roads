@@ -192,48 +192,10 @@ body[data-phase="moving"] .choice-btn:not([data-flight-target]){visibility:hidde
  * viewport tag. Drag controls keep their own touch-action rules. */
 html, body { touch-action: manipulation; }
 
-/* Release check: the footer version tag. It starts `hidden` in the HTML
- * and release-check.js unhides it on /test/ only, so a tester can see at
- * a glance which deploy is on screen. Small and dim on purpose — a
- * staging label, not game UI. The [hidden] rule must win over the
- * display below (author display beats the UA's [hidden] rule). */
-.version-tag-wrap { text-align: left; margin: 3px 0 0 2px; }
-.version-tag-wrap:has(.version-tag[hidden]) { display: none; }
-.version-tag { font-size: 11px; font-weight: 600; color: rgba(58, 85, 96, .55); }
-.version-tag[hidden] { display: none; }
-
-/* ---- Mathachoo! brand mark (mathachoo-brand.svg, the one canonical
- * asset on every page). A signature, never a control: no pointer
- * events, no focus, no button affordance. The width/height attributes
- * plus aspect-ratio reserve its exact box before it loads, so nothing
- * shifts. Hero: the landing/splash heading (the heading keeps the
- * accessible name in .brand-sr-only; the image itself is decorative
- * there). Footer: a left-aligned signature below the content on the
- * game list and the four gameplay pages, in ordinary flow — never
- * sticky, never over the board — with the staging version tag
- * directly beneath it where a page carries one. ---- */
-.brand-sr-only {
-  position: absolute; width: 1px; height: 1px; padding: 0;
-  margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0);
-  clip-path: inset(50%); white-space: nowrap; border: 0;
-}
-.brand-mark {
-  display: block; max-width: 100%; height: auto;
-  aspect-ratio: 600 / 148;
-  pointer-events: none; user-select: none; -webkit-user-select: none;
-  -webkit-user-drag: none;
-}
-.brand-mark--hero { width: min(520px, 100%); margin: 0 auto; }
-#gate-title, #splash-title { margin: 0; }
-/* Landing composition: generous air between the brand mark and the
+/* Brand mark, adaptive footer and commit hash live in
+ * brand-footer.css (shared by every page, privacy included).
+ * Landing composition: generous air between the brand mark and the
    world artwork; the artwork sits just above Play, which carries no
    artwork of its own (one car/mermaid per screen, not two). */
 #gate .home-welcome { margin-bottom: 14px; }
 #gate .gate-art { margin: 40px 0 0; }
-.brand-footer {
-  max-width: 600px; margin: 0 auto;
-  padding: 0 12px calc(20px + env(safe-area-inset-bottom));
-  text-align: left;
-}
-.brand-footer--games { max-width: none; margin: 30px 0 0; padding: 0; }
-.brand-mark--footer { width: min(300px, 80vw); }

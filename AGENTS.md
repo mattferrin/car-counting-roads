@@ -91,7 +91,14 @@ a `/test/` choice can never leak into `/ayan/` or `/aliya/`. The
 gate records its forward decision as `window.__gateForward`. The
 release checker (`release-check.js`) runs only on the four game
 pages — the gate and the game list carry no game state to heal, so
-they load neither it nor a version tag.
+they do not load it. Every user-facing page (gate/splash hero, game
+list, four game pages, privacy) shows the commit hash centred beneath
+the whole Mathachoo! mark, filled from the loaded page's embedded
+release SHA in every environment: `brand-footer.js` fills it on the
+pages without the checker and couples the fixed bottom-left footer
+mark's scale to distance-from-bottom (full at/near the bottom and on
+fitting pages, compact while scrolling gameplay, click-through,
+safe-area aware, reduced-motion binary); it never reloads anything.
 
 Promotion is updating a pointer (`PRODUCTION_SHA`, `AYAN_SHA` or `ALIYA_SHA`) to a
 verified HEAD commit; rollback is pointing it back. `/test/` follows

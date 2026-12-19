@@ -279,7 +279,10 @@ function mermaidRefs(d) {
     const dom = boot('index.html', '', '?level=big');
     const d = dom.window.document;
     assert.equal(d.querySelector('#gate-title').textContent, 'Mathachoo!', 'gate /: heading');
-    assert.equal(d.querySelector('#gate-header p, #gate-sub'), null, 'gate /: no eyebrow or subtitle');
+    assert.equal(d.querySelector('#gate-header p:not(.version-tag-wrap), #gate-sub'), null,
+      'gate /: no eyebrow or subtitle (only the commit hash under the mark)');
+    assert.ok(d.querySelector('#gate-header .version-tag-wrap .version-tag'),
+      'gate /: commit hash beneath the hero mark');
     assert.equal(d.querySelector('.gate-start-label').textContent, 'Play', 'gate /: Play button');
     assert.equal(d.querySelector('#gate-start .gate-start-art'), null, 'gate /: no artwork repeated inside Play');
     assert.ok(d.querySelector('#gate-start .gate-start-play'), 'gate /: Play keeps its medallion');

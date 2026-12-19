@@ -113,7 +113,8 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
   assert.deepEqual(ReleaseCheck.storageKeys('aliya'), { stored: 'cq-release-sha:aliya', reloadedFor: 'cq-reloaded-for-sha:aliya' });
   assert.notEqual(ReleaseCheck.storageKeys('test').stored, ReleaseCheck.storageKeys('production').stored,
     'test and production stored keys differ');
-  // isTestPath keeps its old meaning (the /test/ branch for the tag).
+  // isTestPath keeps its meaning (the /test/ reload-after-interaction
+  // branch; the hash no longer consults it).
   assert.equal(ReleaseCheck.isTestPath('/car-counting-roads/test/cancellation-quest.html'), true);
   assert.equal(ReleaseCheck.isTestPath('/car-counting-roads/cancellation-quest.html'), false);
   assert.equal(ReleaseCheck.isTestPath('/car-counting-roads/aliya/cancellation-quest.html'), false);
@@ -137,7 +138,8 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
   assert.equal(ReleaseCheck.shortSha('v31'), null, 'invalid identity: no short SHA');
   checks++;
 
-  // (4) showVersionTags: /test/ only, filled with the short release SHA.
+  // (4) showVersionTags: every environment, filled with the short
+  // embedded release SHA (pathname deliberately not consulted).
   function fakeTagDoc() {
     const tag = { hidden: true, textContent: '', removed: false, removeAttribute(n) { this.removed = n === 'hidden'; this.hidden = false; } };
     return { querySelectorAll: () => [tag], querySelector: () => null, _tag: tag };
@@ -148,18 +150,22 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     assert.equal(doc._tag.textContent, '2222222', 'tag shows the short release SHA on /test/');
     assert.equal(doc._tag.removed, true, 'hidden removed on /test/');
   }
-  {
+  for (const envPath of ['/cancellation-quest.html', '/ayan/cancellation-quest.html',
+    '/aliya/cancellation-quest.html']) {
     const doc = fakeTagDoc();
-    assert.equal(ReleaseCheck.showVersionTags(doc, '/cancellation-quest.html', NEW_SHA), 0, 'no tag shown on production');
-    assert.equal(doc._tag.textContent, '', 'tag text untouched on production');
-    assert.equal(doc._tag.removed, false, 'hidden kept on production');
+    assert.equal(ReleaseCheck.showVersionTags(doc, envPath, NEW_SHA), 1,
+      `one tag shown in ${envPath}`);
+    assert.equal(doc._tag.textContent, '2222222', `short embedded SHA in ${envPath}`);
+    assert.equal(doc._tag.removed, true, `hidden removed in ${envPath}`);
   }
   {
-    // No page identity (legacy page): the tag is still unhidden on /test/
-    // but keeps its (empty) repo text — there is no SHA to show.
+    // No page identity (legacy page): nothing to show, tag stays
+    // hidden with its (empty) repo text in every environment.
     const doc = fakeTagDoc();
-    assert.equal(ReleaseCheck.showVersionTags(doc, '/test/cancellation-quest.html', null), 1, 'tag shown on /test/ even without identity');
+    assert.equal(ReleaseCheck.showVersionTags(doc, '/test/cancellation-quest.html', null), 0,
+      'no identity: no tag shown');
     assert.equal(doc._tag.textContent, '', 'no identity: tag text stays empty');
+    assert.equal(doc._tag.removed, false, 'no identity: hidden kept');
   }
   {
     // Identity read from the document's own meta tag when not passed in.
@@ -352,7 +358,7 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     assert.equal(ReleaseCheck.install(win), true, 'first install runs');
     assert.equal(ReleaseCheck.install(win), false, 'second install is a no-op');
     assert.equal(tag.textContent, '1111111', 'install fills the tag with the short page SHA');
-    assert.equal(tag.shown, true, 'install shows the version tag on /test/');
+    assert.equal(tag.shown, true, 'install shows the version tag');
     await new Promise((r) => setImmediate(r));
     assert.equal(reloaded, 1, 'install triggers the stale check on load');
     // A fresh install on a new document where the user taps first:
@@ -430,22 +436,26 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
   // The gate and the game list carry no game state to heal, so they
   // do not load the checker at all — the contract covers the four game
   // pages above, and a stale chooser still links at the self-healing
-  // game pages by relative name.
+  // game pages by relative name. They still carry the commit hash,
+  // filled by brand-footer.js (which never reloads).
   for (const page of ['index.html', 'games.html']) {
     const html = fs.readFileSync(path.join(root, page), 'utf8');
     assert(!html.includes('release-check.js'), `${page}: no release checker on a navigation page`);
-    assert(!html.includes('version-tag'), `${page}: no version tag on a navigation page`);
+    assert(html.includes('version-tag'), `${page}: commit hash present via brand-footer.js`);
+    assert(html.includes('<script src="brand-footer.js"></script>'),
+      `${page}: brand script fills the hash without reload behaviour`);
     checks++;
   }
-  const storybook = fs.readFileSync(path.join(root, 'storybook.css'), 'utf8');
-  assert(storybook.includes('.version-tag'), 'storybook.css styles the version tag');
-  assert(storybook.includes('.version-tag[hidden]'), 'storybook.css keeps a hidden tag hidden');
+  const brandCss = fs.readFileSync(path.join(root, 'brand-footer.css'), 'utf8');
+  assert(brandCss.includes('.version-tag'), 'brand-footer.css styles the version tag');
+  assert(brandCss.includes('.version-tag[hidden]'), 'brand-footer.css keeps a hidden tag hidden');
   checks++;
 
   // (9) The real quest page in jsdom: the tag starts hidden and empty;
   // with the assembler's meta tag present (injected here to simulate a
-  // deployed page), showVersionTags fills it with the short SHA and
-  // reveals it under /test/ but not under /.
+  // deployed page), showVersionTags fills it with the short embedded
+  // SHA and reveals it in every environment — /test/, production,
+  // /ayan/ and /aliya/ alike.
   {
     const html = fs.readFileSync(path.join(root, 'cancellation-quest.html'), 'utf8');
     const testDom = new JSDOM(html, { url: 'https://example.test/test/cancellation-quest.html', runScripts: 'dangerously' });
@@ -464,13 +474,31 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     assert.equal(tag.textContent, '2222222', 'tag shows the short release SHA on /test/');
     assert.equal(tag.hasAttribute('hidden'), false, 'tag revealed on /test/');
     testDom.window.close();
-    const prodDom = new JSDOM(html, { url: 'https://example.test/cancellation-quest.html', runScripts: 'dangerously' });
-    const prodDoc = prodDom.window.document;
-    assert.equal(ReleaseCheck.showVersionTags(prodDoc, '/cancellation-quest.html'), 0);
-    assert.equal(prodDoc.querySelector('.version-tag').hasAttribute('hidden'), true, 'tag stays hidden on /');
-    prodDom.window.close();
+    for (const envPath of ['/cancellation-quest.html', '/ayan/cancellation-quest.html',
+      '/aliya/cancellation-quest.html']) {
+      const dom = new JSDOM(html, { url: 'https://example.test' + envPath, runScripts: 'dangerously' });
+      const doc = dom.window.document;
+      const meta2 = doc.createElement('meta');
+      meta2.setAttribute('name', 'release-sha');
+      meta2.setAttribute('content', NEW_SHA);
+      doc.head.appendChild(meta2);
+      assert.equal(ReleaseCheck.showVersionTags(doc, envPath), 1,
+        `tag shown in ${envPath}`);
+      assert.equal(doc.querySelector('.version-tag').textContent, '2222222',
+        `embedded short SHA in ${envPath}`);
+      assert.equal(doc.querySelector('.version-tag').hasAttribute('hidden'), false,
+        `tag revealed in ${envPath}`);
+      dom.window.close();
+    }
+    // No valid identity: tag stays hidden everywhere.
+    const bareDom = new JSDOM(html, { url: 'https://example.test/cancellation-quest.html', runScripts: 'dangerously' });
+    assert.equal(ReleaseCheck.showVersionTags(bareDom.window.document, '/cancellation-quest.html'), 0,
+      'no meta: nothing shown');
+    assert.equal(bareDom.window.document.querySelector('.version-tag').hasAttribute('hidden'), true,
+      'no meta: tag stays hidden');
+    bareDom.window.close();
     checks++;
   }
 
-  console.log(`Release check passed: ${checks} cases — identity decision matrix, env-scoped keys, meta identity, short-SHA /test/ tag, stale first visit / env switch / mixed assets / identity-match / legacy fallback, silent failures, single-flight, install + no-reload-after-interaction, page wiring, jsdom tag.`);
+  console.log(`Release check passed: ${checks} cases — identity decision matrix, env-scoped keys, meta identity, short embedded-SHA tag in every environment, stale first visit / env switch / mixed assets / identity-match / legacy fallback, silent failures, single-flight, install + no-reload-after-interaction, page wiring, jsdom tag.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

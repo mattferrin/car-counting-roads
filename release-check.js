@@ -49,13 +49,16 @@
  * yanking a page mid-problem would lose progress, so an in-play page
  * simply self-corrects on its next load. One check runs at a time.
  *
- * The version tag: each page carries an empty `.version-tag` span in its
- * footer. On /test/ only, this script fills it with the short release SHA
- * (first 7 chars of the page's embedded release-sha meta) and unhides it
- * (same runtime-path pattern as the /aliya/ mermaid branch); production
- * and Aliya stay clean. The tag is a staging label, not game UI. The
- * `?v=N` pins on CSS/JS are content hashes at deploy time, so they no
- * longer name a version — the tag shows the release SHA instead.
+ * The version tag: each page carries an empty `.version-tag` span
+ * beneath its brand mark. This script fills it with the short release
+ * SHA (first 7 chars of the page's embedded release-sha meta — the
+ * actual loaded release, not the latest available commit) and unhides
+ * it in every environment. brand-footer.js does the same on the pages
+ * that load no checker (landing, game list, privacy) and owns the
+ * adaptive footer scaling; neither script's tag work affects the
+ * reload decision above. The `?v=N` pins on CSS/JS are content hashes
+ * at deploy time, so they no longer name a version — the tag shows
+ * the release SHA instead.
  */
 (function (root) {
   'use strict';
@@ -140,20 +143,22 @@
     return stored !== fetched;
   }
 
-  // Fill the footer version tag with the short release SHA and unhide it
-  // on /test/ only; everywhere else it stays hidden. `pageSha` may be
-  // passed in (install does); otherwise it is read from the document's
-  // meta tag. With no valid page identity the tag is still unhidden on
-  // /test/ (its repo text is empty) — the tag never blocks anything.
-  // Returns how many tags were shown.
+  // Fill the version tag(s) with the short release SHA and unhide them
+  // in every environment. `pathname` is accepted for call-site
+  // compatibility and deliberately not consulted: the hash is shown
+  // everywhere. `pageSha` may be passed in (install does); otherwise
+  // it is read from the document's meta tag. With no valid page
+  // identity the tag stays hidden (its repo text is empty) — the tag
+  // never blocks anything. Returns how many tags were shown.
   function showVersionTags(doc, pathname, pageSha) {
-    if (!doc || !isTestPath(pathname)) return 0;
+    if (!doc) return 0;
     var identity = pageSha !== undefined ? normalizeSha(pageSha) : getPageSha(doc);
-    var short = identity ? identity.slice(0, 7) : null;
+    if (!identity) return 0;
+    var short = identity.slice(0, 7);
     var tags = doc.querySelectorAll ? doc.querySelectorAll('.version-tag') : [];
     var shown = 0;
     for (var i = 0; i < tags.length; i++) {
-      if (short && 'textContent' in tags[i]) tags[i].textContent = short;
+      if ('textContent' in tags[i]) tags[i].textContent = short;
       if (tags[i].removeAttribute) tags[i].removeAttribute('hidden');
       shown++;
     }

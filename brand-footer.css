@@ -1,0 +1,80 @@
+/* Mathachoo! brand mark + commit hash (mathachoo-brand.svg, the one
+ * canonical asset). A signature, never a control: no pointer events,
+ * no focus, no button affordance, and the whole footer is
+ * click-through so gameplay controls underneath stay usable.
+ *
+ * Hero (landing/splash): the mark is the heading artwork, with the
+ * commit hash centred beneath the whole mark (train included) — no
+ * second footer repeat on those screens.
+ *
+ * Footer (game list, gameplay, privacy): fixed to the bottom-left of
+ * the visible viewport inside the safe area. brand-footer.js couples
+ * --brand-scale directly to distance-from-bottom (full size at/near
+ * the bottom and on pages that fit, compact while scrolling through
+ * gameplay, expanding again on return). Scaling is a transform about
+ * the bottom-left corner, so the anchor never moves and page content
+ * never reflows. The hash font counter-scales (11px / scale inside a
+ * scaled box = a constant readable 11px on screen) and stays centred
+ * under the scaled mark because the whole inner box scales about the
+ * same corner. End-of-content space for the expanded footer is
+ * reserved by the body::after spacer below: it only extends the
+ * scrollable tail, so gameplay space is never permanently reduced. */
+.brand-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0;
+  margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.brand-mark {
+  display: block; max-width: 100%; height: auto;
+  aspect-ratio: 600 / 148;
+  pointer-events: none; user-select: none; -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+.brand-hero { width: min(520px, 100%); margin: 0 auto; }
+.brand-mark--hero { width: 100%; margin: 0 auto; }
+#gate-title, #splash-title { margin: 0; }
+
+/* Commit hash: subdued but readable, centred beneath the entire
+ * logo. Its line box is always reserved (min-height), so filling it
+ * at runtime from the release-sha meta never shifts layout. */
+.version-tag-wrap {
+  text-align: center; margin: 3px 0 0; min-height: 13px; line-height: 1.2;
+}
+.version-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px; font-weight: 600; letter-spacing: .04em;
+  color: rgba(41, 75, 88, .72);
+  text-shadow: 0 1px 2px rgba(253, 248, 236, .95), 0 0 7px rgba(253, 248, 236, .8);
+}
+.version-tag[hidden] { display: none; }
+
+.brand-footer {
+  --brand-scale: 1;
+  position: fixed; z-index: 35;
+  left: calc(12px + env(safe-area-inset-left));
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  width: min(300px, 80vw);
+  margin: 0; padding: 0;
+  pointer-events: none;
+}
+.brand-footer-inner {
+  transform: scale(var(--brand-scale));
+  transform-origin: 0 100%;
+  will-change: transform;
+}
+.brand-mark--footer {
+  width: 100%;
+  /* Gameplay takes precedence: the mark eases to 85% opacity in its
+   * compact state so objects passing behind it stay legible; the
+   * hash below keeps full strength. */
+  opacity: calc(.85 + .15 * ((var(--brand-scale) - .4) / .6));
+}
+.brand-footer .version-tag { font-size: calc(11px / var(--brand-scale)); }
+
+/* Reserve the expanded footer's height at the end of the scrollable
+ * content (plus its bottom offset and safe area), so at the bottom
+ * the last content sits clear above the full-size mark. */
+body:has(> .brand-footer)::after {
+  content: ""; display: block; pointer-events: none;
+  height: calc(112px + env(safe-area-inset-bottom));
+}
