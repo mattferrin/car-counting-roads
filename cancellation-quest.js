@@ -2821,6 +2821,7 @@
         q.removeAttribute('aria-disabled');
         q.removeAttribute('role');
         q.removeAttribute('tabindex');
+        q.classList.remove('predictable', 'locked');
       }
     }
     if (keypadOk) keypadOk.disabled = keypadValue === '';
