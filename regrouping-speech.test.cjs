@@ -145,7 +145,7 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     assert.deepEqual(heard, ['thirty', 'one'],
       'AQ regroup landing counts whole quantities through ten, no explanation');
     assert(!heard.some((x) => /became/.test(x)), 'AQ regroup note is never spoken');
-    assert(captions(t).includes('10 ones became 1 ten — 30 is 3 tens, 0 ones.'),
+    assert(!captions(t).includes('10 ones became 1 ten — 30 is 3 tens, 0 ones.'),
       'AQ regroup note stays in the visible caption');
     assert.equal(+d.querySelector('#left-num').textContent, 30);
     checks++;
@@ -176,8 +176,8 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     assert.deepEqual(heard, ['forty', 'three'],
       'CQ regroup landing speaks only the counts');
     assert(!heard.some((x) => /4 tens, 0 ones/.test(x)), 'CQ zero-ones explanation is never spoken');
-    assert(captions(t).includes('40 is 4 tens, 0 ones. Now take ones from a ten.'),
-      'CQ regroup note stays in the visible caption, in full');
+    assert(!captions(t).includes('40 is 4 tens'),
+      'CQ regroup note is not captioned');
     assert.equal(d.querySelector('#left-num').textContent, '40');
     checks++;
     t.close();

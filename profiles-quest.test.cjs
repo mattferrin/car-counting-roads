@@ -113,7 +113,7 @@ async function playChoice(t, k) {
     check(sheet(t).hidden === true, 'aliya: tapping "?" never opens the keypad');
     // Four guided ones land the destination on 40 — the regroup is named.
     await playChoice(t); await playChoice(t); await playChoice(t); await playChoice(t);
-    check(captions(t).includes('10 ones became 1 ten — 40 is 4 tens, 0 ones.'),
+    check(!captions(t).includes('10 ones became 1 ten — 40 is 4 tens, 0 ones.'),
       'addition regroup landing is named: ' + captions(t));
     // Finish: ordinary celebration, no Super switch; the musical
     // stage performance replaces the particle burst.
@@ -160,7 +160,7 @@ async function playChoice(t, k) {
     // land it on 40 — the regroup is named when it lands.
     await playChoice(t, 2);
     await playChoice(t, 2);
-    check(captions(t).includes('10 ones became 1 ten — 40 is 4 tens, 0 ones.'),
+    check(!captions(t).includes('10 ones became 1 ten — 40 is 4 tens, 0 ones.'),
       'strategic boundary move names the regroup: ' + captions(t));
     t.close();
   }
@@ -178,8 +178,8 @@ async function playChoice(t, k) {
     check(sheet(t).hidden === true, 'aliya subtraction: tapping "?" never opens the keypad');
     // Three guided ones land the left side on 40 — the decomposition is named.
     await playChoice(t); await playChoice(t); await playChoice(t);
-    check(captions(t).includes('40 is 4 tens, 0 ones. Now take ones from a ten.'),
-      'subtraction boundary landing names the decomposition: ' + captions(t));
+    check(!captions(t).includes('40 is 4 tens'),
+      'subtraction boundary landing is not captioned: ' + captions(t));
     await playChoice(t); await playChoice(t); await playChoice(t); await playChoice(t);
     await drive(t, 30000, 'complete');
     check(d.querySelector('#super-mystery').hidden === true, 'aliya subtraction: no Super Mystery switch after solving');

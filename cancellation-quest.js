@@ -1321,26 +1321,6 @@
       { detuneCents: 140, gain: 1.25, attribution: { target: eqQ } });
   }
 
-  /* Visible counting caption + boundary notes (captioned, never
-   * spoken). The regroup note names the opened ten; the old spoken
-   * "Now take ones from a ten" instruction is gone — the counting
-   * sequence itself establishes the ten available ones. */
-  function countingCaptionLines(plan, amount, landingNotes, uptoBeat, initialSegment) {
-    var lines = [{ cls: 'note counting-caption',
-      text: window.CountingPlan.caption(plan, uptoBeat, initialSegment) + '.' }];
-    if (uptoBeat !== undefined && uptoBeat < plan.beats.length - 1) return lines;
-    var st = plan.end;
-    if (amount % 10 !== 0 && st.left % 10 === 0 && st.left > 0 &&
-        st.right > 0 && st.right < 10) {
-      lines.push({ cls: 'note', text: E.tensAndZeroOnes(st.left) + '. Now take ones from a ten.' });
-    }
-    (landingNotes || []).forEach(function (text) {
-      lines.push({ cls: 'note', text: text });
-    });
-    return lines;
-  }
-
-
   /* ---------- strategic choice badges ----------
    * groupRows(k): split a quantity into rows as equal as possible,
    * bigger row(s) on top — the grouping rule for a choice badge.
@@ -2280,23 +2260,12 @@
      * (but not of 10) completes five tens; a move that takes a pile
      * from exactly a multiple of 100 to below it breaks that hundred
      * into tens.
-     * A pile can land on a five and break its hundred in the same
-     * move (100 -> 95), so both notes fire. The notes are captioned,
-     * never spoken — the same channel as the regroup note. */
-    var landingNotes = [];
+     * Only the hundred break still matters here: it drives the
+     * boundary roll timing below. */
     var hundredBreak = false;
     ['left', 'right'].forEach(function (side) {
       var from = fromSt[side], to = toSt[side];
-      var name = side === 'left' ? 'Left' : 'Right';
-      if (amount % 10 !== 0 && to % 5 === 0 && to % 10 !== 0 && to > 0) {
-        landingNotes.push(name + ': ' + E.captionCount(to) + ' — half a ten.');
-      }
-      if (amount % 10 === 0 && amount % 100 !== 0 &&
-        Math.floor(to / 10) % 5 === 0 && Math.floor(to / 10) % 10 !== 0 && to > 0) {
-        landingNotes.push(name + ': ' + E.captionCount(to) + ' — half a hundred.');
-      }
       if (from % 100 === 0 && from > 0 && to < from && to % 100 !== 0) {
-        landingNotes.push(name + ': 1 hundred became 10 tens.');
         hundredBreak = true;
       }
     });
@@ -2462,8 +2431,7 @@
           },
           onInitial: function (segment) {
             currentBeat = segment.beats[0].index;
-            setCaption(countingCaptionLines(countPlan, amount, landingNotes,
-              currentBeat - 1, segment.beats[0].segmentIndex));
+            setCaption([]);
             countingView.revealInitial(segment, countPlan);
             [leftNum, rightNum].forEach(function (num) { num.classList.add('speaking'); });
           },
@@ -2471,7 +2439,7 @@
           onBeat: function (beat) {
             currentBeat = beat.index;
             beatsDone[beat.index] = true;
-            setCaption(countingCaptionLines(countPlan, amount, landingNotes, beat.index));
+            setCaption([]);
             /* Only this beat's pair leaves the garages, and it
              * cancels exactly on the numeric step: movement, cross,
              * desaturation, both whole quantities and the trail all
@@ -2497,7 +2465,7 @@
             renderSide('right', beat.after.right, true);
             countingView.revealBeat(beat);
           });
-          setCaption(countingCaptionLines(countPlan, amount, landingNotes));
+          setCaption([]);
         }
         lastCounting = (auto || !countingCompleted || !soundOn ||
           document.hidden || audioDegraded) ? null : countPlan.continuation;

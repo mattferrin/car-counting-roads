@@ -128,7 +128,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     await drive(t);
     assert.equal(leftNum(t), '45', 'destination lands on 45');
     assert.equal(rightNum(t), '5', 'source lands on 5');
-    assert(captions(t).includes('Half a ten — 5 ones.'), 'five landing is captioned: ' + captions(t));
+    assert(!captions(t).includes('Half a ten — 5 ones.'), 'five landing is captioned: ' + captions(t));
     assert(!captions(t).includes('10 ones became'), 'five landing is not a regroup');
     checks++;
     t.close();
@@ -147,7 +147,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     await drive(t);
     assert.equal(leftNum(t), '50', 'destination lands on 50');
     assert.equal(rightNum(t), '20', 'source lands on 20');
-    assert(captions(t).includes('5 tens — half a hundred.'), 'fifty landing is captioned: ' + captions(t));
+    assert(!captions(t).includes('5 tens — half a hundred.'), 'fifty landing is captioned: ' + captions(t));
     checks++;
     t.close();
   }
@@ -164,7 +164,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     await drive(t);
     assert.equal(leftNum(t), '100', 'destination lands on 100');
     assert.equal(rightNum(t), '30', 'source lands on 30');
-    assert(captions(t).includes('10 tens became 1 hundred — 1 hundred.'), 'hundred landing is captioned: ' + captions(t));
+    assert(!captions(t).includes('10 tens became 1 hundred — 1 hundred.'), 'hundred landing is captioned: ' + captions(t));
     assert(d.querySelector('#left-grid .hundred-band.group-boundary'), 'the formed hundred carries the group-boundary mark');
     checks++;
     t.close();
@@ -180,7 +180,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     assert(ring && ring.classList.contains('regroup-ring'), 'landing the tens component on 10 is a hundred composition, even with ones left over');
     await drive(t);
     assert.equal(leftNum(t), '104', 'destination lands on 104');
-    assert(captions(t).includes('10 tens became 1 hundred — 1 hundred · 4 ones.'), 'hundred landing names the leftover ones: ' + captions(t));
+    assert(!captions(t).includes('10 tens became 1 hundred — 1 hundred · 4 ones.'), 'hundred landing names the leftover ones: ' + captions(t));
     assert(!captions(t).includes('half a hundred'), '104 is not a fifty landing');
     checks++;
     t.close();
@@ -212,7 +212,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     clickChoice(t, 2);
     await drive(t);
     assert.equal(leftNum(t), '40', 'second 2 lands on 40');
-    assert(captions(t).includes('10 ones became 1 ten — 40 is 4 tens, 0 ones.'), 'regroup landing is still captioned: ' + captions(t));
+    assert(!captions(t).includes('10 ones became 1 ten — 40 is 4 tens, 0 ones.'), 'regroup landing is still captioned: ' + captions(t));
     assert(d.querySelector('#left-grid .rowband.ten.group-boundary'), 'the formed ten carries the group-boundary mark');
     checks++;
     t.close();
@@ -226,7 +226,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     await drive(t);
     assert.equal(leftNum(t), '100', 'reduced motion lands the destination on 100');
     assert.equal(rightNum(t), '30', 'reduced motion lands the source on 30');
-    assert(captions(t).includes('10 tens became 1 hundred — 1 hundred.'), 'reduced motion captions the hundred landing too');
+    assert(!captions(t).includes('10 tens became 1 hundred — 1 hundred.'), 'reduced motion captions the hundred landing too');
     assert(!d.querySelector('.dest-ring'), 'reduced motion creates no destination ring');
     checks++;
     t.close();
@@ -241,7 +241,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     await drive(t);
     assert.equal(leftNum(t), '45', 'left pile lands on 45');
     assert.equal(rightNum(t), '40', 'right pile lands on 40');
-    assert(captions(t).includes('Left: 4 tens · 5 ones — half a ten.'), 'five landing is captioned per pile: ' + captions(t));
+    assert(!captions(t).includes('Left: 4 tens · 5 ones — half a ten.'), 'five landing is captioned per pile: ' + captions(t));
     checks++;
     t.close();
   }
@@ -255,7 +255,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     await drive(t);
     assert.equal(leftNum(t), '50', 'left pile lands on 50');
     assert.equal(rightNum(t), '10', 'right pile lands on 10');
-    assert(captions(t).includes('Left: 5 tens — half a hundred.'), 'fifty landing is captioned per pile: ' + captions(t));
+    assert(!captions(t).includes('Left: 5 tens — half a hundred.'), 'fifty landing is captioned per pile: ' + captions(t));
     checks++;
     t.close();
   }
@@ -274,7 +274,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     await drive(t);
     assert.equal(leftNum(t), '90', 'left pile breaks from 100 to 90');
     assert.equal(rightNum(t), '30', 'right pile lands on 30');
-    assert(captions(t).includes('Left: 1 hundred became 10 tens.'), 'hundred break is captioned per pile: ' + captions(t));
+    assert(!captions(t).includes('Left: 1 hundred became 10 tens.'), 'hundred break is captioned per pile: ' + captions(t));
     checks++;
     t.close();
   }
@@ -286,8 +286,8 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     clickChoice(t, 5);
     await drive(t);
     assert.equal(leftNum(t), '95', 'left pile breaks from 100 to 95');
-    assert(captions(t).includes('Left: 1 hundred became 10 tens.'), 'ones-move hundred break is captioned: ' + captions(t));
-    assert(captions(t).includes('Left: 9 tens · 5 ones — half a ten.'), 'the same move also lands on a five: ' + captions(t));
+    assert(!captions(t).includes('Left: 1 hundred became 10 tens.'), 'ones-move hundred break is captioned: ' + captions(t));
+    assert(!captions(t).includes('Left: 9 tens · 5 ones — half a ten.'), 'the same move also lands on a five: ' + captions(t));
     checks++;
     t.close();
   }
@@ -315,7 +315,7 @@ function rightNum(t) { return t.d.querySelector('#right-num').textContent; }
     await drive(t);
     assert.equal(leftNum(t), '90', 'reduced motion breaks the hundred to 90');
     assert.equal(rightNum(t), '30', 'reduced motion lands the right pile on 30');
-    assert(captions(t).includes('Left: 1 hundred became 10 tens.'), 'reduced motion captions the hundred break too');
+    assert(!captions(t).includes('Left: 1 hundred became 10 tens.'), 'reduced motion captions the hundred break too');
     checks++;
     t.close();
   }

@@ -476,7 +476,7 @@ const SLOT_DY = 4;
     clickChoice(t, 2);
     await drive(t);
     assert.equal(leftNum(t), '40', '36+7 second 2 lands on 40');
-    assert(captions(t).includes('10 ones became 1 ten'), 'regroup is still captioned');
+    assert(!captions(t).includes('10 ones became 1 ten'), 'regroup is still captioned');
     t.close();
   }
   {
@@ -485,7 +485,7 @@ const SLOT_DY = 4;
     clickChoice(t, 4);
     await drive(t);
     assert.equal(leftNum(t), '45', '41+9 move 4 lands on 45');
-    assert(captions(t).includes('Half a ten'), 'five landing is still captioned');
+    assert(!captions(t).includes('Half a ten'), 'five landing is still captioned');
     t.close();
   }
   {
@@ -494,7 +494,7 @@ const SLOT_DY = 4;
     clickChoice(t, 10);
     await drive(t);
     assert.equal(leftNum(t), '50', '40+30 move 10 lands on 50');
-    assert(captions(t).includes('5 tens'), 'fifty landing is still captioned');
+    assert(!captions(t).includes('5 tens'), 'fifty landing is still captioned');
     t.close();
   }
   {
@@ -503,7 +503,7 @@ const SLOT_DY = 4;
     clickChoice(t, 10);
     await drive(t);
     assert.equal(leftNum(t), '100', '90+40 move 10 lands on 100');
-    assert(captions(t).includes('10 tens became 1 hundred'), 'hundred landing is still captioned');
+    assert(!captions(t).includes('10 tens became 1 hundred'), 'hundred landing is still captioned');
     t.close();
   }
   // Ordinary transfer 12+2: plain ring, final slots, no composition.

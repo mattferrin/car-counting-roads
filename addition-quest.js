@@ -1562,27 +1562,6 @@
       { detuneCents: 140, gain: 1.25, attribution: { target: eqQ } });
   }
 
-  /* The visible counting caption plus the boundary notes that used
-   * to ride the post-move narration. Notes are captioned, never
-   * spoken; the count itself is the speech. */
-  function countingCaptionLines(plan, amount, destValue, uptoBeat, initialSegment) {
-    var lines = [{ cls: 'note counting-caption',
-      text: window.CountingPlan.caption(plan, uptoBeat, initialSegment) + '.' }];
-    if (uptoBeat !== undefined && uptoBeat < plan.beats.length - 1) return lines;
-    var regroupLanding = amount % 10 !== 0 && destValue % 10 === 0 && destValue > 0;
-    var halfTenLanding = amount % 10 !== 0 && destValue % 5 === 0 && destValue % 10 !== 0;
-    var fiftyLanding = amount % 10 === 0 && amount % 100 !== 0 &&
-      Math.floor(destValue / 10) % 5 === 0 && Math.floor(destValue / 10) % 10 !== 0 && destValue > 0;
-    var hundredLanding = amount % 10 === 0 && amount % 100 !== 0 &&
-      Math.floor(destValue / 10) % 10 === 0 && destValue > 0;
-    if (regroupLanding) lines.push({ cls: 'note', text: '10 ones became 1 ten — ' + E.tensAndZeroOnes(destValue) + '.' });
-    if (halfTenLanding) lines.push({ cls: 'note', text: 'Half a ten — 5 ones.' });
-    if (fiftyLanding) lines.push({ cls: 'note', text: '5 tens — half a hundred.' });
-    if (hundredLanding) lines.push({ cls: 'note', text: '10 tens became 1 hundred — ' + E.captionCount(destValue) + '.' });
-    return lines;
-  }
-
-
   /* ---------- strategic choice badges ----------
    * groupRows(k): split a quantity into rows as equal as possible,
    * bigger row(s) on top — the grouping rule for a choice badge.
@@ -2487,8 +2466,7 @@
           onInitial: function (segment) {
             var firstBeat = segment.beats[0];
             currentBeat = firstBeat.index;
-            setCaption(countingCaptionLines(countPlan, amount, nextState[dstSide],
-              firstBeat.index - 1, firstBeat.segmentIndex));
+            setCaption([]);
             countingView.revealInitial(segment, countPlan);
             // Starting quantities emphasized in both panels.
             [leftNum, rightNum].forEach(function (num) {
@@ -2506,7 +2484,7 @@
           onBeat: function (beat) {
             currentBeat = beat.index;
             beatsDone[beat.index] = true;
-            setCaption(countingCaptionLines(countPlan, amount, nextState[dstSide], beat.index));
+            setCaption([]);
             startBeatFlight(beat.index);
             /* Both whole quantities change together on the beat,
              * including a composition beat: ten ones are established
@@ -2531,7 +2509,7 @@
             applyRoll(dstSide, beat.after[dstSide]);
             countingView.revealBeat(beat);
           });
-          setCaption(countingCaptionLines(countPlan, amount, nextState[dstSide]));
+          setCaption([]);
         }
         lastCounting = (auto || !countingCompleted || !soundOn ||
           document.hidden || audioDegraded) ? null : countPlan.continuation;

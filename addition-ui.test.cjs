@@ -132,11 +132,9 @@ const E=require('./addition-engine');
    assert.equal(d.querySelector('#total-badge').textContent,'Total stays the same');
    assert.equal(d.querySelectorAll('#left-grid .obj').length+d.querySelectorAll('#right-grid .obj').length,73);
    assert(!d.querySelector('#history'), 'no equation history after moves');
-   // Captions count whole quantities by denomination step.
+   // No counting caption: numbers and arrows carry the count.
    const cap=d.querySelector('#captions').textContent;
-   assert(/Counting by (ones|tens): \d+, \d+/.test(cap) ||
-     (i===played.moves.length-1 && /The answer is/.test(cap)),
-     `whole-quantity caption: ${cap}`);
+   assert(!/Counting by/.test(cap), `no counting caption: ${cap}`);
    checks++;
   }
   assert.equal(d.querySelector('#eq-q').textContent,'73');
@@ -245,8 +243,8 @@ const E=require('./addition-engine');
   }
   assert.deepEqual(seen, a===69 ? ['sixty-nine','four','seventy','three'] : ['four','sixty-nine','three','seventy'],
     'regroup counts whole quantities through ten, heard: '+seen.join(', '));
-  assert(d.querySelector('#captions').textContent.includes('10 ones became 1 ten'),
-    'boundary note captioned at the final beat');
+  assert(!d.querySelector('#captions').textContent.includes('10 ones became 1 ten'),
+    'no boundary note captioned');
   await settle(t);
   for(let i=1;i<sol.moves.length;i++){d.querySelector('.choice-btn').click();await settle(t);}
   assert.equal(d.querySelector('#eq-q').textContent,'73');
