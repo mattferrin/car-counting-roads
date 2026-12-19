@@ -86,6 +86,9 @@ body[data-theme="mermaids"] :is(.quantity-annotations, .quantity-equation-row) {
 
 /* Reserve the same space for the spatial callout and equation before a move. */
 .quantities .side { padding-bottom: 25px; }
+/* Extra clearance under the whole-quantity chip so it never crowds
+ * the counting lane's bracket labels (20 / 9) below it. */
+.quantities .side:has(.quantity-annotations) { padding-bottom: 40px; }
 .quantity-equation-row {
   display: grid;
   place-items: center;
