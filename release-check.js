@@ -249,7 +249,12 @@
     });
     var interacted = false;
     function markInteracted() { interacted = true; }
-    function maybeCheck() { if (!interacted) checker.check(); }
+    /* Returning to a stale tab heals it: on /test/ the check runs
+     * even after interaction (a reload there costs nothing), while
+     * the kid environments keep the never-reload-mid-play guard. */
+    function maybeCheck() {
+      if (!interacted || isTestPath(pathname)) checker.check();
+    }
     checker.showVersionTags(doc, pathname, pageSha);
     if (doc.addEventListener) {
       doc.addEventListener('pointerdown', markInteracted, { once: true, capture: true });
