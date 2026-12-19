@@ -2,7 +2,8 @@
  * single-use held event, manual device steps as the always-useful
  * fallback, standalone arrival state, in-slice relative links, and
  * the landing Grown-ups invitation. The page must stay a beautiful
- * sibling of the gate (brand hero, world artwork, harmony tokens,
+ * sibling of the gate (brand hero, van + mermaid together,
+ * neutral whole-app harmony tokens,
  * raised tap grammar) and must never manufacture installability:
  * no service worker, no tracking, no settings writes. */
 'use strict';
@@ -51,7 +52,7 @@ async function main() {
     assert.equal(f.state().native, false, 'consumed offer leaves no tappable prompt');
     assert.equal(f.state().accepted, true, 'acceptance is recorded as accepted');
     assert.equal(f.state().installed, false, 'acceptance never claims installed');
-    assert.match(f.state().status, /accepted/, 'acceptance copy says accepted');
+    assert.match(f.state().status, /Accepted/, 'acceptance copy says accepted');
     await f.controller.prompt();
     assert.equal(f.calls(), 1, 'no second prompt after acceptance');
     checks++;
@@ -71,7 +72,7 @@ async function main() {
     rejected.controller.offer(rejected.event);
     await rejected.controller.prompt();
     assert.equal(rejected.state().busy, false, 'rejection clears busy');
-    assert.match(rejected.state().status, /unavailable/, 'rejection explains unavailability');
+    assert.match(rejected.state().status, /didn’t work/, 'rejection explains failure plainly');
     checks++;
   }
 
@@ -96,16 +97,19 @@ async function main() {
     f.controller.installed();
     await pending;
     assert.equal(f.state().installed, true, 'appinstalled is authoritative');
-    assert.match(f.state().status, /was added/, 'installed copy');
+    assert.equal(f.state().status, '', 'installed copy lives in heading/intro, not status');
     checks++;
   }
 
-  /* Platform hints pick wording only: iPhone, desktop-mode iPad,
+  /* Platform hints pick wording only: iPhone and iPad Safari are
+   * separate flows (only iPad has View More), desktop-mode iPad,
    * Mac Safari, and everything else (incl. Mac Chrome). */
   {
-    assert.equal(Install.platformHint({ userAgent: 'iPhone Safari' }), 'ios');
-    assert.equal(Install.platformHint({ platform: 'MacIntel', maxTouchPoints: 5 }), 'ios',
-      'desktop-mode iPad follows the iOS flow');
+    assert.equal(Install.platformHint({ userAgent: 'iPhone Safari' }), 'iphone');
+    assert.equal(Install.platformHint({ userAgent: 'iPod touch Safari' }), 'iphone');
+    assert.equal(Install.platformHint({ userAgent: 'iPad Safari' }), 'ipad');
+    assert.equal(Install.platformHint({ platform: 'MacIntel', maxTouchPoints: 5 }), 'ipad',
+      'desktop-mode iPad follows the iPad flow');
     assert.equal(Install.platformHint({
       userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit Safari/605',
     }), 'mac');
@@ -118,16 +122,29 @@ async function main() {
     checks++;
   }
 
-  /* Manual step copy covers each platform's real route. */
+  /* Manual step copy covers each platform's real route with exact
+   * menu labels; troubleshooting stays out of the numbered flow. */
   {
     const text = (hint) => Install.STEPS[hint].flat().join(' ');
-    assert.match(text('ios'), /Share/);
-    assert.match(text('ios'), /Add to Home Screen/);
-    assert.match(text('ios'), /Open as Web App/);
-    assert.match(text('ios'), /Safari first/);
-    assert.match(text('mac'), /Add to Dock/);
-    assert.match(text('other'), /Install app or Add to Home Screen/);
-    assert.match(text('other'), /regular browser/);
+    assert.match(text('iphone'), /… then Share/);
+    assert.match(text('iphone'), /Add to Home Screen/);
+    assert.match(text('iphone'), /Leave Open as Web App on, then tap Add/);
+    assert.ok(!text('iphone').includes('View More'),
+      'iPhone steps never mention View More (that is iPad)');
+    assert.match(text('ipad'), /View More, then Add to Home Screen/);
+    assert.match(text('ipad'), /Open as Web App/);
+    assert.match(Install.TROUBLE.iphone, /Edit Actions/);
+    assert.match(Install.TROUBLE.iphone, /in Safari/);
+    assert.match(text('mac'), /File → Add to Dock/);
+    assert.match(text('other'), /Install app or Add to Home screen/);
+    assert.match(Install.TROUBLE.other, /regular browser/);
+    assert.match(Install.TROUBLE.other, /Samsung Internet: Add page to/);
+    assert.equal(Install.TROUBLE.mac, '', 'mac needs no troubleshooting line');
+    for (const hint of Object.keys(Install.STEPS)) {
+      assert.equal(Install.STEPS[hint].length, 3, `${hint}: three glanceable steps`);
+    }
+    assert.match(Install.COPY.invite.heading, /Home Screen/);
+    assert.match(Install.COPY.inviteMac.heading, /Dock/);
     checks++;
   }
 
@@ -171,14 +188,25 @@ async function main() {
     ok(html.includes('<span class="version-tag" hidden></span>'),
       'install: commit hash beneath the hero mark');
     ok(!html.includes('<footer class="brand-footer">'), 'install: no duplicated footer');
-    ok(html.includes('id="install-art-cars"') && html.includes('id="install-art-mermaids"'),
-      'install: gate artwork for both worlds');
+    ok(html.includes('id="install-art-van"') && html.includes('id="install-art-mermaid"'),
+      'install: van and mermaid artwork together');
+    ok(!/install-art-(van|mermaid)"[^>]*\shidden[\s>]/.test(html),
+      'install: neither artwork is hidden behind a theme');
+    ok(!html.includes('localStorage') && !html.includes('data-theme'),
+      'install: whole-app page, no saved-world theme dependence');
+    ok(html.includes('berry-star.png'),
+      'install: /aliya/ Berry Star environment branch kept');
     ok(html.includes('<button type="button" class="install-primary" id="install-button" hidden>'),
       'install: native button starts hidden until a real offer exists');
     ok(html.includes('<a class="install-play" href="./">'),
       'install: Play routes to the same-slice landing');
     ok(html.includes('href="privacy.html"'), 'install: privacy notice in top nav');
-    ok(html.includes('Installation is optional'), 'install: optional-install reassurance');
+    ok(html.includes('>Play in browser</span>'),
+      'install: Play clearly labelled as continuing in the browser');
+    ok(html.includes('Put Mathachoo! on your Home Screen'),
+      'install: heading names where the icon lands');
+    ok(html.includes('id="install-trouble"'),
+      'install: secondary troubleshooting line present');
     const head = html.slice(0, html.indexOf('</head>'));
     ok(head.indexOf('release-check.js?v=1') !== -1, 'install: release checker in head');
     ok(head.lastIndexOf('rel="stylesheet"') === head.indexOf('mathachoo-harmony.css') - 23,
@@ -259,14 +287,17 @@ async function main() {
     checks++;
   }
 
-  /* Harmony scope covers the install page in both worlds, so the
-   * page wears the unified colours rather than its own palette. */
+  /* Harmony scope covers the install page with a neutral whole-app
+   * token set: brand-teal action, blue/berry accents, and no
+   * data-theme recolouring into either world. */
   {
     const harmony = read('mathachoo-harmony.css');
     ok(harmony.includes('body:has(> :is(#gate,#games,#install), > .page .stacked-garages)'),
       'harmony: install shares the token scope');
-    ok(harmony.includes('body[data-theme="mermaids"]:has(> :is(#gate,#games,#install)'),
-      'harmony: mermaids berry applies on install');
+    ok(harmony.includes('body:has(> #install)') && harmony.includes('--mh-action: #00687F'),
+      'harmony: install action is neutral brand teal');
+    ok(!harmony.includes('body[data-theme="mermaids"]:has(> :is(#gate,#games,#install)'),
+      'harmony: mermaids theme never recolours install');
     const css = read('install.css');
     ok(css.includes('var(--mh-action') && css.includes('var(--mh-paper')
       && css.includes('var(--tap-shadow)'),

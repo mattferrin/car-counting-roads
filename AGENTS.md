@@ -113,7 +113,9 @@ its own relative copy and all links stay in-slice): native
 only on an explicit tap, manual device steps otherwise, standalone
 arrival state with Play first, and a quiet link inside the landing
 Grown-ups disclosure (hidden when already standalone). It wears the
-gate's brand hero/world artwork/harmony colours, registers no
+brand hero with van and mermaid side by side in neutral whole-app
+colours (brand teal, blue/berry accents; Berry Star under
+`/aliya/`), registers no
 service worker, adds no tracking or settings writes, and leaves the
 manifest name/icons/start URL/scope untouched.
 

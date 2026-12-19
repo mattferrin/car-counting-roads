@@ -44,7 +44,7 @@ body:has(> :is(#gate,#games,#install), > .page .stacked-garages) {
     linear-gradient(180deg, #DCEBF4 0%, #E8EEE8 53%, #CBDCC0 100%);
   background-attachment: fixed;
 }
-body[data-theme="mermaids"]:has(> :is(#gate,#games,#install), > .page .stacked-garages) {
+body[data-theme="mermaids"]:has(> :is(#gate,#games), > .page .stacked-garages) {
   --mh-action: var(--mh-mer-action);
   --mh-action-hi: #A9547E;
   --mh-action-deep: #823B60;
@@ -57,6 +57,22 @@ body[data-theme="mermaids"]:has(> :is(#gate,#games,#install), > .page .stacked-g
   --mh-right-ink: #8B3E64;
   background: radial-gradient(ellipse at 12% 0%, #FDF8EC 0%, transparent 48%),
     linear-gradient(180deg, #DCEFED 0%, #D4E7E7 55%, #EEDDE9 100%);
+  background-attachment: fixed;
+}
+/* Install belongs to the whole app, not either world: brand-teal
+ * action (the locomotive's colour), neutral tint, and a mist-to-
+ * blush ground balancing Cars blue against Mermaids berry, which
+ * remain as accents. No data-theme ever recolours this page. */
+body:has(> #install) {
+  --mh-action: #00687F;
+  --mh-action-hi: #0B7A92;
+  --mh-action-deep: #005266;
+  --mh-tint: #E6EFEA;
+  --mh-control-ink: #00687F;
+  --mh-control-line: #7FA8B4;
+  background: radial-gradient(ellipse at 8% 0%, #E5EDF5 0%, transparent 46%),
+    radial-gradient(ellipse at 96% 6%, #F5E7EB 0%, transparent 46%),
+    linear-gradient(180deg, #E2EEEA 0%, #EFF2E4 55%, #DCE8D2 100%);
   background-attachment: fixed;
 }
 :is(#gate,#games) :is(.home-welcome h1,.choose-game h2,.level-card b,.parent-settings summary,.parent-settings legend,.parent-choice-copy strong,.range-values,.parent-range-examples,.parent-settings-done) { color:var(--mh-ink); }

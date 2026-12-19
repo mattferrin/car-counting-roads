@@ -13,8 +13,8 @@
  *     steps, and acceptance is reported as accepted — never as
  *     proof the app launched or is globally installed.
  *   - Otherwise the page shows short manual steps chosen by a
- *     platform hint (iPhone/iPad Safari, Mac Safari, or any other
- *     browser). The hint only picks wording; it is never treated as
+ *     platform hint (iPhone Safari, iPad Safari, Mac Safari, or any
+ *     other browser). The hint only picks wording; it is never treated as
  *     proof of installability, and absence of a native offer is not
  *     a failure.
  *   - If the page is already running standalone (installed app, or a
@@ -30,45 +30,61 @@
 (function (root) {
   'use strict';
 
-  /* Which manual steps to show. Desktop-mode iPads report a Mac
-   * platform with touch points; they follow the iOS Safari flow.
-   * Mac Safari gets Add to Dock; every other browser (Android,
-   * desktop Chrome/Edge/Firefox, embedded web views) gets the
-   * generic browser-menu wording. */
+  /* Which manual steps to show. iPhone and iPad Safari differ by
+   * one step (iPad has View More; iPhone's compact toolbar hides
+   * Share under ...), so they are separate hints. Desktop-mode
+   * iPads report a Mac platform with touch points and follow the
+   * iPad flow, worded to cover the option being absent. Mac Safari
+   * gets Add to Dock; every other browser (Android, desktop
+   * Chrome/Edge/Firefox, embedded web views) gets the generic
+   * browser-menu wording. */
   function platformHint(nav) {
     nav = nav || {};
     var ua = nav.userAgent || '';
     var platform = nav.platform || '';
-    if (/iPhone|iPad|iPod/i.test(ua)
-        || (/Mac/i.test(platform) && nav.maxTouchPoints > 1)) return 'ios';
+    if (/iPad/i.test(ua)
+        || (/Mac/i.test(platform) && nav.maxTouchPoints > 1)) return 'ipad';
+    if (/iPhone|iPod/i.test(ua)) return 'iphone';
     if (/Mac/i.test(ua) && /Safari/i.test(ua)
         && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/i.test(ua)) return 'mac';
     return 'other';
   }
 
-  /* Manual steps per hint: [lead, detail] pairs. The lead carries
-   * the action; the detail is the one clarification a first-time
-   * parent actually needs. Wording stays minimal — the page is a
-   * first impression, not a manual. */
+  /* Manual steps per hint: [lead, detail] pairs, checked against
+   * Apple/Chromium documentation. The lead is the exact menu label
+   * to tap, readable at a glance; the detail is the one variation
+   * a first-time parent may hit. Uncommon troubleshooting lives in
+   * TROUBLE, small and secondary, never in the numbered flow. */
   var STEPS = {
-    ios: [
-      ['Tap Share',
-        'If this page opened inside another app, open it in Safari first. Share may be under More (···).'],
-      ['Choose Add to Home Screen', ''],
-      ['Turn on Open as Web App', 'If that switch is offered.'],
-      ['Tap Add', 'Then open Mathachoo! from your home screen.'],
+    iphone: [
+      ['Tap … then Share', 'Or tap Share if you see it.'],
+      ['Tap Add to Home Screen', 'Scroll down if you don’t see it.'],
+      ['Leave Open as Web App on, then tap Add', ''],
+    ],
+    ipad: [
+      ['Tap Share', ''],
+      ['Tap View More, then Add to Home Screen',
+        'Skip View More if you already see it.'],
+      ['Leave Open as Web App on, then tap Add', ''],
     ],
     mac: [
-      ['Open the File menu in Safari', 'Or use the Share menu, if you see it.'],
-      ['Choose Add to Dock', ''],
-      ['Open Mathachoo! from your Dock', 'It runs in its own window, without browser bars.'],
+      ['In Safari, choose File → Add to Dock',
+        'Or tap Share, then Add to Dock.'],
+      ['Tap Add', ''],
+      ['Open Mathachoo! from your Dock', ''],
     ],
     other: [
       ['Open your browser menu', ''],
-      ['Choose Install app or Add to Home Screen', 'The wording varies by browser.'],
-      ['Open Mathachoo! from your apps or home screen',
-        'No install option? Try your regular browser instead of an in-app one.'],
+      ['Tap Install app or Add to Home screen', ''],
+      ['Tap Install or Add', ''],
     ],
+  };
+
+  var TROUBLE = {
+    iphone: 'Don’t see Add to Home Screen? Scroll to the bottom, tap Edit Actions, and add it. In another app? Open this page in Safari.',
+    ipad: 'In another app? Open this page in Safari first.',
+    mac: '',
+    other: 'No install option? Open this page in your regular browser — not inside another app. On Samsung Internet: Add page to → Home screen.',
   };
 
   /* Running as an installed app right now? Apple exposes
@@ -131,7 +147,7 @@
       installed: function () {
         installed = true;
         pending = null;
-        status = 'Mathachoo! was added. Open it from your home screen, Dock, or apps.';
+        status = ''; /* heading/intro carry the installed copy */
         publish();
       },
       /* Explicit tap only, single use: the held event is consumed
@@ -154,15 +170,15 @@
             if (installed) return true;
             if (choice && choice.outcome === 'accepted') {
               accepted = true;
-              status = 'Installation accepted — look for Mathachoo! on your device.';
+              status = 'Accepted — look for Mathachoo! on your device.';
             } else {
-              status = 'No problem — you can add it with the steps below, or just play.';
+              status = 'No problem — use the steps below, or play in your browser.';
             }
             return true;
           })
           .catch(function () {
             if (!installed) {
-              status = 'The install prompt was unavailable. Try the steps below, or just play.';
+              status = 'That prompt didn’t work — use the steps below, or play in your browser.';
             }
             return false;
           })
@@ -202,18 +218,25 @@
     });
   }
 
+  /* Heading says where the icon lands; intro is the one benefit.
+   * Mac gets Dock wording; everywhere else Home Screen (the native
+   * prompt state keeps the same invite — the button does the work). */
   var COPY = {
     invite: {
-      heading: 'Play without browser distractions',
-      intro: 'Add Mathachoo! to your home screen for a calm, full-screen app — no browser bars, just the game.',
+      heading: 'Put Mathachoo! on your Home Screen',
+      intro: 'Opens like an app — no browser bars.',
+    },
+    inviteMac: {
+      heading: 'Put Mathachoo! in your Dock',
+      intro: 'Opens like an app — no browser bars.',
     },
     active: {
       heading: 'You’re in app mode!',
-      intro: 'Mathachoo! is running as an app, without browser bars. Enjoy!',
+      intro: 'No browser bars — just Mathachoo!',
     },
     installed: {
-      heading: 'Mathachoo! was added',
-      intro: 'Open it from your home screen, Dock, or apps whenever you like — or play right here.',
+      heading: 'Mathachoo! is installed',
+      intro: 'Open it from your Home Screen, Dock, or apps — or play here now.',
     },
   };
 
@@ -225,17 +248,32 @@
     var intro = doc.getElementById('install-intro');
     var status = doc.getElementById('install-status');
     var steps = doc.getElementById('install-steps');
+    var trouble = doc.getElementById('install-trouble');
+    var buttonLabel = doc.getElementById('install-button-label');
+    var playLabel = doc.getElementById('install-play-label');
     if (!button || !manual || !heading || !intro || !status || !steps) return false;
 
-    buildSteps(doc, steps, platformHint(win.navigator));
+    var hint = platformHint(win.navigator);
+    buildSteps(doc, steps, hint);
+    if (trouble) {
+      trouble.textContent = TROUBLE[hint] || '';
+      trouble.hidden = !trouble.textContent;
+    }
 
     var controller = createController(function (state) {
       var copy = state.active ? COPY.active
-        : state.installed ? COPY.installed : COPY.invite;
+        : state.installed ? COPY.installed
+        : hint === 'mac' ? COPY.inviteMac : COPY.invite;
       heading.textContent = copy.heading;
       intro.textContent = copy.intro;
       button.hidden = !(state.native || state.busy);
       button.disabled = state.busy;
+      if (buttonLabel) {
+        buttonLabel.textContent = state.busy ? 'Installing…' : 'Install Mathachoo!';
+      }
+      if (playLabel) {
+        playLabel.textContent = state.active ? 'Play' : 'Play in browser';
+      }
       manual.hidden = state.active || state.installed || state.accepted
         || (state.native && !state.busy);
       status.textContent = state.active ? '' : state.status;
@@ -275,6 +313,7 @@
     createController: createController,
     buildSteps: buildSteps,
     STEPS: STEPS,
+    TROUBLE: TROUBLE,
     COPY: COPY,
     wire: wire,
   };
