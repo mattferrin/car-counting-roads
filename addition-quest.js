@@ -2036,17 +2036,20 @@
       });
       var wrap = wraps[0] || null;
       /* A composition normally withholds the preview so the group
-       * does not appear formed before the fuse. But when the move
-       * grows the BOTTOM garage's row count, the new row opens at
-       * the seam edge — exactly where its survivors still sit
-       * (50 + 5: five ten rows, no ones row yet, and the staged
-       * five lands on the seam row). Withholding the preview then
-       * lands the arrivals on top of the top ten row, with the
-       * grown space empty below the tens instead. Preview anyway
-       * in that case: the survivors slide down and open the row,
-       * and the group still only forms at the fuse. The top
-       * garage needs no such exception — its growth appends a
-       * fresh row at the seam edge below its survivors.
+       * does not appear formed before the fuse. But withholding it
+       * must never land arrivals on top of survivors. That happens
+       * whenever the new rows open where survivors still sit: the
+       * BOTTOM garage growing a seam row (50 + 5: five ten rows, no
+       * ones row yet, and the staged five lands on the seam row),
+       * and equally the TOP garage when it already holds ones —
+       * incoming ten rows insert between its tens and its ones
+       * row, so without the preview the first arriving ten covers
+       * the ones (45 + 39 by 30: yellow row over the five blue
+       * ones through the pause, Matt playtest 2026-12-20). Preview
+       * anyway whenever an arrival slot coincides with a survivor's
+       * current display slot: the survivors slide to their final
+       * rows and open the arrival rows, and the group still only
+       * forms at the fuse.
        * The preview runs BEFORE the destination ring is placed:
        * it shrinks the top garage, pulling the bottom garage up
        * inside the board, and the ring is a board-level outline
@@ -2058,7 +2061,19 @@
        * grid. */
       var opensSeamRow = isComposition && dstSide === 'right' &&
         displayRowCount(nextState[dstSide]) > displayRowCount(prevState[dstSide]);
-      if (!isComposition || opensSeamRow) {
+      /* Arrival slots (display rows) vs survivors' CURRENT display
+       * slots (projected at the pre-move count): any coincidence
+       * means the withheld preview would cover existing cars. */
+      var survivorNow = {};
+      displaySlots(dstSide, prevState[dstSide], nextPlan.rows,
+        nextPlan[dstSide].filter(function (pos) {
+          return !movingSet.has(pos.id);
+        })).forEach(function (pos) {
+          survivorNow[pos.x + ',' + pos.y] = true;
+        });
+      var arrivalCoversSurvivor = isComposition && flightSlots.some(
+        function (pos) { return survivorNow[pos.x + ',' + pos.y]; });
+      if (!isComposition || opensSeamRow || arrivalCoversSurvivor) {
         layoutPools(!rm, stepIndex + 1);
         if (!rm && wraps.length &&
             (parseFloat(srcGrid.style.height) || 0) < srcFloorH) {

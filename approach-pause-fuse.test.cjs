@@ -403,6 +403,37 @@ const SLOT_DY = 4;
     checks++;
     t.close();
   }
+  // 45+39 by 30 (device report 2026-12-20): the destination is the
+  // TOP garage and already holds five ones. The incoming thirty's
+  // rows insert between the tens and the ones row, so withholding
+  // the composition preview landed the first yellow ten on top of
+  // the blue ones through the pause. The preview must run whenever
+  // an arrival slot coincides with a survivor's current place:
+  // at t = 0 the ones already sit on their final row (7), below
+  // the three reserved arrival rows (4-6).
+  {
+    const t = bootAdd(45, 39, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 30);
+    const geom = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [7] });
+    const rowTop = r => geom.slot(0, r).top;
+    const survivors = [...d.querySelectorAll('#left-grid .obj')];
+    assert.equal(survivors.length, 45, 'the 45 survivors are still in the top garage');
+    const tops = survivors.map(n => translateOf({ transform: n.style.transform })[1]);
+    assert(tops.every(y => y < rowTop(4) - 0.5 || y >= rowTop(7) - 0.5),
+      `45+39 by 30 reserves arrival rows 4-6 before landing (survivor tops ${[...new Set(tops.map(y => Math.round(y)))].join(',')})`);
+    assert.equal(tops.filter(y => Math.abs(y - rowTop(7)) < 0.5).length, 5,
+      'the five ones already sit on their own final row');
+    await drive(t);
+    assert.equal(leftNum(t), '75', '45+39 by 30 lands on 75');
+    assert.equal(rightNum(t), '9', '45+39 by 30 leaves 9');
+    const settled = [...d.querySelectorAll('#left-grid .obj')]
+      .map(n => n.style.transform);
+    assert.equal(new Set(settled).size, 75,
+      'settled 75: every car in its own place, none covering another');
+    checks++;
+    t.close();
+  }
   // 30+20: strategic offers cap at 10, so the fifty completes on
   // the second 10-move (40 -> 50); the first is an ordinary transfer.
   {
