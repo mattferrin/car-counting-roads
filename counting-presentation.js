@@ -87,7 +87,7 @@
   }
 
   /* Pure trail geometry. endpoints: [{left,right}, ...] — endpoint 0
-   * is the problem start, each beat appends one. brackets:
+   * is the current move start, each beat appends one. brackets:
    * [{fromStep,toStep,label,denomination}] over endpoint indices.
    * Rows hold at most maxSteps steps (maxSteps+1 endpoints); a
    * bracket that would overflow a partly-filled row wraps whole to
@@ -291,6 +291,12 @@
 
     var view = {
       lanes: lanes,
+      /* Accepted mathematical move: retire both old lanes before any
+       * anticipation or geometry measurement. One plan may have many
+       * denomination segments; those stay in this same trail. */
+      beginMove: function (plan) {
+        view.reset(plan.start.left, plan.start.right);
+      },
       /* A fresh problem (or a continuity break): one endpoint, no
        * brackets, no direction yet. */
       reset: function (left, right) {
@@ -335,15 +341,14 @@
           num.classList.remove('count-anticipate');
         });
       },
-      /* Selection: the starting endpoint is already the trail's
-       * current cell; if the trail is stale (Power/super), it
-       * re-establishes rather than miscounting. */
+      /* First selection starts a new move, even if a caller missed
+       * beginMove. Later denomination segments keep the same trail. */
       revealInitial: function (segment, plan) {
         if (plan && segment === plan.segments[0]) {
           moveSeq++;
           var cur = current();
-          if (!cur || cur.left !== plan.start.left ||
-              cur.right !== plan.start.right) {
+          if (endpoints.length !== 1 || brackets.length || !cur ||
+              cur.left !== plan.start.left || cur.right !== plan.start.right) {
             endpoints = [{ left: plan.start.left, right: plan.start.right }];
             brackets = [];
             activeBracketKey = null;

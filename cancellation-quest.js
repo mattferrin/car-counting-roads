@@ -159,8 +159,8 @@
   var countingView = null;
   var lastCounting = null;
   var countingToken = 0;
-  /* Persistent counting lanes (see Addition Quest): a new tap
-   * cancels a stale sequence but never erases the trail. */
+  /* Persistent counting lanes (see Addition Quest): each accepted
+   * visible mathematical move starts a fresh trail. */
   function ensureCountingView() {
     if (!countingView && window.CountingPresentation) {
       countingView = window.CountingPresentation.createView({
@@ -1829,6 +1829,7 @@
     var retainAnnotation = false;
     var quantities = window.QuantityAnnotations;
     try {
+      if (countPlan) ensureCountingView().beginMove(countPlan);
       focusMeeting();
       var board = leftGrid.closest('.quantities');
       var picked = { left: pickedNodes(leftGrid, amount), right: pickedNodes(rightGrid, amount) };

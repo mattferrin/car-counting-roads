@@ -205,7 +205,7 @@ async function cqPlayMove(t) {
     assert.equal(d.querySelectorAll('.counting-chip').length, 0, 'no object chips');
     assert.deepEqual(
       [...d.querySelectorAll('#left-lane .count-bracket')].map(b => b.textContent),
-      ['10', '10'], 'each ten-move keeps its interval bracket');
+      ['10'], 'second ten-move starts a fresh trail: only its bracket remains');
     checks++;
     t.close();
   }

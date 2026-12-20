@@ -253,15 +253,35 @@ CPres.run = async (opts) => {
     }
     assert.ok(d.querySelector('#rl .count-cell.count-zero'),
       'zero current cell is prominent');
-    assert.ok(d.querySelectorAll('.count-continuity').length >= 2,
-      'wrapped rows repeat endpoints as continuity in both lanes');
+    // One trail per move: the second move retired the first move's
+    // endpoints/brackets even without an explicit beginMove call.
+    assert.equal(view.snapshot().endpoints.length, 8,
+      'second move trail holds only its own endpoints');
+    assert.deepEqual(view.snapshot().endpoints[0], { left: 23, right: 7 },
+      'second move trail starts at the pre-move quantities');
     view.finish();
     assert.equal(d.querySelector('.quantities').dataset.countComplete, 'true');
     view.sync(30, 0);
-    assert.equal(view.snapshot().endpoints.length, 13,
+    assert.equal(view.snapshot().endpoints.length, 8,
       'sync to the same endpoint keeps the trail');
     view.sync(12, 12);
     assert.deepEqual(view.snapshot().endpoints, [{ left: 12, right: 12 }]);
+    // A single long move still wraps: rows repeat endpoints as
+    // continuity in both lanes.
+    view.reset(18, 39);
+    const plan3 = CP.plan({ operation: 'addition', left: 18, right: 39, amount: 39, destSide: 'left' });
+    view.beginMove(plan3);
+    view.setDirections(plan3, d.querySelector('#l'), d.querySelector('#r'));
+    view.revealInitial(plan3.segments[0], plan3);
+    for (const beat of plan3.beats) {
+      d.querySelector('#l').textContent = beat.after.left;
+      d.querySelector('#r').textContent = beat.after.right;
+      view.revealBeat(beat);
+    }
+    assert.equal(view.snapshot().endpoints.length, 13,
+      'one 39-move: initial + twelve beat endpoints, segments together');
+    assert.ok(d.querySelectorAll('.count-continuity').length >= 2,
+      'wrapped rows repeat endpoints as continuity in both lanes');
     dom.window.close();
   }
 

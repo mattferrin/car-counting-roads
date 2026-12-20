@@ -173,10 +173,9 @@
   var countingView = null;
   var lastCounting = null;
   var countingToken = 0;
-  /* The counting lanes are persistent for the whole problem: the
-   * trail is the counting history, so a new tap cancels any stale
-   * sequence but never erases the trail. Only a new problem (or a
-   * Power/super continuity break) resets it. */
+  /* The counting lanes persist; each accepted visible mathematical
+   * move starts a fresh trail. Lifecycle cancellation alone does not
+   * erase the last completed trail. */
   function ensureCountingView() {
     if (!countingView && window.CountingPresentation) {
       countingView = window.CountingPresentation.createView({
@@ -1870,6 +1869,7 @@
     // starting counts are spoken; then denomination units move in
     // a staggered counting sequence.
     try {
+      if (countPlan) ensureCountingView().beginMove(countPlan);
       var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
       if (!rm && !superHidden && !powerAmount && quantities && window.QuestGrouping) {
         var event = QuestGrouping.additionBond(solution, stepIndex);
