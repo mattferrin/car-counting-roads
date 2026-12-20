@@ -532,8 +532,9 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
   transition: transform .45s cubic-bezier(.3,.7,.3,1);
   filter: drop-shadow(0 3px 3px #92500666);
 }
-.power-ten-base, .power-ten-anchor, .power-ten-anchor-2, .power-ten-result,
-.power-ten [data-part] { display: inline-block; }
+/* Part chips already use inline-grid to center their numeral in both axes.
+ * Keep that display mode; inline-block is only for the other numerals. */
+.power-ten-base, .power-ten-anchor, .power-ten-anchor-2, .power-ten-result { display: inline-block; }
 .power-ten-anchor { display: block; }
 @media (prefers-reduced-motion: no-preference) {
   .power-ten-dip { animation: power-ten-dip .46s ease-in-out; }

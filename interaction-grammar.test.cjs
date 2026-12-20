@@ -138,6 +138,14 @@ has(power, '.pattern-eraser', 'box-shadow: var(--tap-shadow);', 'power-of-ten.cs
 has(power, '.power-ten-choices button', 'box-shadow: var(--tap-shadow);', 'power-of-ten.css');
 has(power, '.pattern-eraser:active', 'var(--tap-edge-pressed)', 'power-of-ten.css');
 has(power, '.power-ten-choices button:active', 'var(--tap-edge-pressed)', 'power-of-ten.css');
+/* Power part chips centre their numeral with inline-grid; a later
+ * inline-block rule for the other numerals must not override them. */
+has(power, '.power-ten [data-part], .power-ten-answer-flight',
+    'display: inline-grid;', 'power-of-ten.css');
+has(power, '.power-ten [data-part], .power-ten-answer-flight',
+    'place-items: center;', 'power-of-ten.css');
+ok(!/\.power-ten \[data-part\][^{]*\{\s*display:\s*inline-block/.test(power),
+   'power-of-ten.css: part chips are not overridden to inline-block');
 has(qc, '.qc-down-cue', 'box-shadow: var(--tap-shadow);', 'quest-celebration.css');
 has(qc, '.qc-down-cue:active', 'var(--tap-edge-pressed)', 'quest-celebration.css');
 
