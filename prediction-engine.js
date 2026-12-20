@@ -81,16 +81,8 @@
     return 6;
   }
 
-  /* The extra cheer words for a correct prediction. Always positive,
-   * never a score or a time: it names how much maths was left, which
-   * is the thing being rewarded. */
-  function cheerSuffix(proportion, remaining) {
-    if (remaining <= 0) return 'You guessed it just in time!';
-    if (proportion >= 0.999) return 'You guessed it before moving anything — amazing!';
-    if (proportion >= 0.75) return 'You guessed it with ' + remaining + (remaining === 1 ? ' move' : ' moves') + ' still to go — amazing!';
-    if (proportion >= 0.4) return 'You guessed it with ' + remaining + (remaining === 1 ? ' move' : ' moves') + ' still to go — great thinking!';
-    return 'You guessed it just in time — great thinking!';
-  }
+  /* No cheer-suffix wording: the celebration is the big cheer
+   * itself, with no explanatory sentence to decode. */
 
   /* The conservation badge in Addition Quest. The old text named the
    * total, which IS the answer — it gave the prediction away before
@@ -112,7 +104,6 @@
     stepsRemaining: stepsRemaining,
     remainingProportion: remainingProportion,
     celebrationTier: celebrationTier,
-    extraStars: extraStars,
-    cheerSuffix: cheerSuffix
+    extraStars: extraStars
   };
 });

@@ -661,7 +661,7 @@ function assertHorizontalGrammar(stage) {
       assert.equal(d.querySelector('#progress-status').textContent, '', 'ordinary status silent during Power');
       assert.equal(d.querySelector('#captions').textContent, '', 'ordinary captions silent during Power');
       assert.equal(choices.getAttribute('aria-label'),
-        (add ? 'How many spaces need filling? ' : 'How many loose ones reach the round ten? ') +
+        (add ? 'How many to add? ' : 'How many to take away? ') +
         spec.base + (add ? ' + ? = ' : ' − ? = ') + spec.anchor);
       for (const btn of choices.children) {
         assert(btn.querySelector('.choice-badge'), 'choices carry grouped-car badges');
@@ -689,10 +689,7 @@ function assertHorizontalGrammar(stage) {
       right.click();
       right.click();
       await waitFor(() => choices.getAttribute('aria-label') ===
-        (add ? 'How many ' + (theme === 'mermaids'
-          ? (start[0] >= start[1] ? 'pink' : 'teal') + ' mermaids'
-          : (start[0] >= start[1] ? 'gold' : 'blue') + ' cars') + ' are left? '
-          : 'How many are still to take away? ') +
+        (add ? 'How many are left? ' : 'How many more? ') +
         spec.anchor + ' ' + (add ? '+' : '−') + ' ? = …');
       assert(!d.querySelector('#celebrate-banner').classList.contains('show'),
         'ordinary celebration does not pre-reveal during Power');

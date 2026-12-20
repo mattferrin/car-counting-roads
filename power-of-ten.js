@@ -373,10 +373,6 @@
     patternPrompt.className = 'pattern-prompt';
     patternPrompt.textContent = 'What comes next?';
     patternPrompt.hidden = true;
-    var reservationPrompt = doc.createElement('p');
-    reservationPrompt.className = 'quest-reservation-prompt';
-    reservationPrompt.textContent = 'Pick a stamp for after Power and practice.';
-    reservationPrompt.hidden = true;
     var fusionLive = doc.createElement('span');
     fusionLive.className = 'fusion-live visually-hidden';
     fusionLive.setAttribute('aria-live', 'polite');
@@ -399,7 +395,7 @@
     regroupButton.hidden = true;
     regroupButton.disabled = true;
     if (banner && bannerButton) {
-      bannerButton.before(reservationPrompt, shelf);
+      bannerButton.before(shelf);
       shelf.after(fusionLive);
       bannerButton.after(regroupButton);
     }
@@ -1259,7 +1255,7 @@
     function shelfToBanner() {
       patternStrip.hidden = true;
       if (banner && bannerButton && shelf.parentNode !== banner) {
-        bannerButton.before(reservationPrompt, shelf);
+        bannerButton.before(shelf);
         shelf.after(fusionLive);
       }
     }
@@ -2961,8 +2957,6 @@
         bannerButton.dataset.transferNext =
           transferNext ? 'true' : 'false';
       }
-      reservationPrompt.hidden = !(pending && plannedChoices) ||
-        isPatternCelebration(session.journey.presentation);
       doc.body.classList.toggle('power-pending', pending && !plannedChoices);
       doc.body.classList.toggle('transfer-next', transferNext);
       applyCompletionGate();
@@ -3361,14 +3355,9 @@
       var expression = stage === 0
         ? challenge.base + ' ' + sign + ' ? = ' + challenge.anchor
         : challenge.anchor + ' ' + sign + ' ? = \u2026';
-      var themeInfo = hooks.things ? hooks.things() : null;
-      var leftPrompt = themeInfo
-        ? 'How many ' + themeInfo.color.toLowerCase() + ' ' + themeInfo.things + ' are left?'
-        : 'How many are left?';
       var prompt = stage === 0
-        ? (add ? 'How many spaces need filling?' : 'How many loose ones reach the round ten?')
-        : (add ? leftPrompt : 'How many are still to take away?');
-      if (!add && stage === 0) prompt = 'How many loose ones reach the round ten?';
+        ? (add ? 'How many to add?' : 'How many to take away?')
+        : (add ? 'How many are left?' : 'How many more?');
       beat(stage === 0 ? 'question1' : 'question2', prompt, true);
       choices.setAttribute('aria-label', prompt + ' ' + expression);
       choices.replaceChildren();

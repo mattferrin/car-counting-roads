@@ -371,11 +371,11 @@ function groupRows(t, k) {
     guess(t, '80');
     await tick();
     assert.equal(d.querySelector('#guess-cheer').hidden, false, 'strategic early guess celebrates instantly');
-    assert(d.querySelector('#guess-cheer').textContent.includes('Before moving anything'), 'step-0 guess keeps the earliest cheer');
+    assert.equal(d.querySelector('#guess-cheer').textContent.trim(), 'You guessed it!', 'step-0 guess cheer has no subline');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'early guess auto-completes via TOP');
     assert.equal(eq(t).textContent, '80', 'the guessed answer lands');
-    assert(d.querySelector('#cheer').textContent.includes('before moving anything'), 'final cheer keeps the value-remaining wording');
+    assert.equal(d.querySelector('#cheer').textContent, 'You guessed it!', 'final cheer is the big words only');
     assert(starCount(t) > 26, `early strategic guess earns more than 26 stars (got ${starCount(t)})`);
     await sleep(1500);
     assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
@@ -390,7 +390,7 @@ function groupRows(t, k) {
     clickChoice(t, 5); await drive(t);
     guess(t, '80');
     await drive(t, 30000, 'complete');
-    assert(d.querySelector('#cheer').textContent.includes('most of it still to move'), 'after taking 5 (30/35 left) the cheer names most of it still to move');
+    assert.equal(d.querySelector('#cheer').textContent, 'You guessed it!', 'cheer is the big words only, no subline');
     assert(!d.querySelector('#cheer').textContent.includes('moves still to go'), 'no move-count wording in strategic mode');
     checks++;
     t.close();
@@ -402,7 +402,7 @@ function groupRows(t, k) {
     clickChoice(t, 10); await drive(t);
     guess(t, '80');
     await drive(t, 30000, 'complete');
-    assert(d.querySelector('#cheer').textContent.includes('lots still to move'), 'at 60+20 (20/35 left) the cheer names lots still to move');
+    assert.equal(d.querySelector('#cheer').textContent, 'You guessed it!', 'cheer is the big words only, no subline');
     checks++;
     t.close();
   }
@@ -413,7 +413,7 @@ function groupRows(t, k) {
     clickChoice(t, 20); await drive(t);
     guess(t, '80');
     await drive(t, 30000, 'complete');
-    assert(d.querySelector('#cheer').textContent.includes('just in time'), 'late guess at 5+75 (5/35 left) gets the just-in-time cheer');
+    assert.equal(d.querySelector('#cheer').textContent, 'You guessed it!', 'late guess gets the same short cheer');
     assert(starCount(t) > 26, 'even the late strategic guess earns more than 26 stars');
     await sleep(1500); // history back-fill lands with the presentation
     assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');

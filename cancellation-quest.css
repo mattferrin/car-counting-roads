@@ -418,7 +418,6 @@ button:disabled { cursor: default; }
 .guess-cheer.show { animation: guess-cheer-pop .45s ease; }
 .guess-cheer-big { display: block; font-size: 24px; white-space: nowrap; }
 .guess-cheer.super .guess-cheer-big { font-size: 34px; }
-.guess-cheer-sub { display: block; font-size: 15px; margin-top: 2px; }
 @keyframes guess-cheer-pop { 0% { transform: translateX(-50%) scale(.4); opacity: 0; } 60% { transform: translateX(-50%) scale(1.12); opacity: 1; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
 
 /* ---- Super Mystery ----
@@ -493,8 +492,6 @@ button:disabled { cursor: default; }
   box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
 }
 .super-peek[hidden] { display: none; }
-.super-peek-line { font-size: 20px; font-weight: 800; margin: 0; }
-.super-peek-sub { font-size: 15px; font-weight: 700; color: var(--soft-ink); margin: 2px 0 8px; }
 .super-peek-btn {
   font-size: 19px; font-weight: 800; color: #fff; cursor: pointer;
   background: linear-gradient(135deg, #7b2fbe, #c98a04); border: none; border-radius: 999px;

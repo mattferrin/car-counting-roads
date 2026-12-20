@@ -61,10 +61,7 @@ assert.equal(early, 26, 'the earliest guess doubles the normal star count');
 assert.equal(mid, 14, 'a middle guess adds about half again');
 assert.equal(late, 6, 'a late guess still adds stars');
 assert(late > 0, 'even a late guess earns MORE than the normal celebration — never less');
-assert(P.cheerSuffix(1, 8).includes('before moving anything'), 'earliest cheer names the feat');
-assert(P.cheerSuffix(0.5, 4).includes('4 moves still to go'), 'middle cheer counts the moves left');
-assert(P.cheerSuffix(0.125, 1).includes('just in time'), 'late cheer is still warm');
-assert(!/second|minute|timer|score|point/.test(P.cheerSuffix(1, 8)), 'no time, no score, no penalty in the cheer');
+assert.equal(P.cheerSuffix, undefined, 'no explanatory cheer-suffix wording to decode');
 
 // --- leak-free wording ---
 assert.equal(P.TOTAL_BADGE_TEXT, 'Total stays the same', 'badge keeps the lesson, drops the number');

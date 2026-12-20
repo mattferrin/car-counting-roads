@@ -1422,11 +1422,6 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
   font-size: .8rem;
 }
 .quest-reservation .victory-token { width: 1.4rem; height: 1.4rem; }
-.quest-reservation-prompt:not([hidden]) {
-  margin: .45rem 0 .2rem;
-  font-weight: 700;
-}
-
 /* Mixed Quest sign badge: always on stamp choices, reservation
  * choices and the Saved Mystery, so adding vs taking away is
  * visible before the tap. Shape + sign, not colour alone. */

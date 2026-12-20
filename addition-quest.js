@@ -156,7 +156,7 @@
       leftSide, rightSide, captionBar, newMysteryBtn, cheerEl, celebrateBanner, pageEl,
       choiceRowEl, totalBadge,
       keypadSheet, keypadEquation, keypadOk, guessCheerEl,
-      superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadCloseBtn, keypadFeedback,
+      superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekBtn, keypadCloseBtn, keypadFeedback,
       superChestEl, superChestMiniEl, superFlashEl, modePickerEl, modeNormalBtn, modeSuperBtn, modeChestMiniEl,
       iKnowBtn, routeStepEl, routeOrEl;
   var exercise = null, committedWin = null;
@@ -2378,9 +2378,7 @@
     /* No "You did it!" — the celebration itself says it. Only a
      * prediction's specific feedback remains as text. */
     cheerEl.textContent = prediction
-      ? cheerSuffixFor(prediction) +
-        (prediction.super
-          ? ' You solved it in your head and opened the treasure chest!' : '')
+      ? (prediction.super ? 'SUPER!' : 'You guessed it!')
       : '';
     cheerEl.hidden = !cheerEl.textContent;
 
@@ -2606,7 +2604,7 @@
   function openKeypad() {
     if (!canPredict()) {
       if (predictionLocked && !solved) {
-        setCaption([{ cls: 'note', text: 'Move one more, then guess again!' }]);
+        setCaption([{ cls: 'note', text: 'Tap to move.' }]);
         speakLine('Move one more, then guess again!', 'girl');
       } else if (!clipsReady && soundOn) {
         setCaption([{ cls: 'note', text: 'Getting the voices ready…' }]);
@@ -2684,23 +2682,8 @@
     updatePredictionControl();
   }
 
-  /* Prediction cheer wording: the engine's cheerSuffix names moves
-   * remaining, which is undefined on a branching path. In strategic
-   * mode the cheer names VALUE remaining instead — same shape and
-   * warmth, no move count. Thresholds 0.75/0.40 are kept: they still
-   * separate early/mid/late (35+45: step 0 is 35/35 = 1.0
-   * spectacular; after taking 30 it is 5/35 ≈ 0.14 just in time). */
-  function strategicCheerSuffix(proportion) {
-    if (proportion >= 0.999) return 'You guessed it before moving anything — amazing!';
-    if (proportion >= 0.75) return 'You guessed it with most of it still to move — amazing!';
-    if (proportion >= 0.4) return 'You guessed it with lots still to move — great thinking!';
-    return 'You guessed it just in time — great thinking!';
-  }
-  function cheerSuffixFor(pred) {
-    if (!pred) return '';
-    if (pred.valueBased) return strategicCheerSuffix(pred.proportion);
-    return P.cheerSuffix(pred.proportion, pred.stepsRemaining);
-  }
+  /* Prediction cheer: the big words only — no explanatory subline
+   * for an early reader to decode (text cleanup, Dec 19). */
 
   /* v2: the INSTANT celebration — called the moment ✓ is tapped,
    * before the number has even finished flying in. Big visible
@@ -2722,10 +2705,7 @@
       setTimeout(function () { starBurst(14); }, 250);
       bigCheerSound(proportion);
     }
-    setCaption([
-      { cls: 'note', text: 'You guessed it! Now watch the rest move over to check!' },
-      { cls: 'note', text: cheerSuffixFor(prediction) }
-    ]);
+    setCaption([{ cls: 'note', text: isSuper ? 'SUPER!' : 'You guessed it!' }]);
   }
 
   /* The big on-screen cheer for a correct guess: a fixed pop that
@@ -2734,17 +2714,13 @@
    * the final celebration, which carries the banner instead. */
   function showGuessCheer(proportion, remaining, isSuper) {
     if (!guessCheerEl) return;
-    var sub = isSuper ? 'You worked it out in your head — the treasure chest is open!' :
-      (prediction ? cheerSuffixFor(prediction) : P.cheerSuffix(proportion, remaining)).replace(/^You guessed it\s*/, '');
-    sub = sub.charAt(0).toUpperCase() + sub.slice(1);
     guessCheerEl.innerHTML = isSuper ?
       '<span class="guess-cheer-big">' + iconHtml('celebrations/glowing-star', 'lt-inline') +
         'SUPER!' + iconHtml('celebrations/glowing-star', 'lt-after') +
-        '</span><span class="guess-cheer-sub"></span>' :
+        '</span>' :
       '<span class="guess-cheer-big">' + iconHtml('celebrations/party', 'lt-inline') +
         'You guessed it!' + iconHtml('celebrations/party', 'lt-after') +
-        '</span><span class="guess-cheer-sub"></span>';
-    guessCheerEl.querySelector('.guess-cheer-sub').textContent = sub;
+        '</span>';
     guessCheerEl.hidden = false;
     guessCheerEl.classList.toggle('super', !!isSuper);
     guessCheerEl.classList.remove('show');
@@ -2834,10 +2810,10 @@
       superWrong++;
       keypadValue = '';
       renderKeypad();
-      var fb = superWrong >= 2 ? 'Not quite — try again! Peek if you need a look.' : 'Not quite — try again!';
-      if (keypadFeedback) keypadFeedback.textContent = fb;
-      setCaption([{ cls: 'note', text: fb }]);
-      speakLine(fb, 'girl');
+      var spokenFb = superWrong >= 2 ? 'Not quite — try again! Peek if you need a look.' : 'Not quite — try again!';
+      if (keypadFeedback) keypadFeedback.textContent = 'Try again!';
+      setCaption([{ cls: 'note', text: 'Try again!' }]);
+      speakLine(spokenFb, 'girl');
       blip(196, 0.25, 'sine', 0.05);
       if (keypadCloseBtn) keypadCloseBtn.classList.toggle('peek-nudge', superWrong >= 2);
       return;
@@ -2849,7 +2825,7 @@
     // record that stays on screen.
     predictionLocked = true;
     closeKeypad();
-    setCaption([{ cls: 'note', text: P.WRONG_GUESS_TEXT }]);
+    setCaption([{ cls: 'note', text: 'Try again! Tap to move.' }]);
     speakLine(P.WRONG_GUESS_TEXT, 'girl');
     blip(196, 0.25, 'sine', 0.05);
     updatePredictionControl();
@@ -3058,10 +3034,11 @@
     refreshProfile();
     var T = THEMES[theme];
     if (superPeekEl) superPeekEl.hidden = !superHidden;
-    if (superPeekLine) superPeekLine.innerHTML =
-      iconHtml('controls/hide-eyes', 'lt-inline') + 'The ' + T.things + ' are hiding!';
-    if (superPeekBtn) superPeekBtn.innerHTML =
-      iconHtml('controls/eyes', 'lt-inline') + 'Peek at the ' + T.things;
+    if (superPeekBtn) {
+      superPeekBtn.innerHTML =
+        iconHtml('controls/eyes', 'lt-inline') + 'Peek.';
+      superPeekBtn.setAttribute('aria-label', 'Peek at the ' + T.things);
+    }
     if (keypadCloseBtn) {
       keypadCloseBtn.innerHTML = '<span class="keypad-back-arrow" aria-hidden="true">\u2190</span>' +
         '<svg class="keypad-return-art" viewBox="0 0 44 26" aria-hidden="true" focusable="false"><use href="#' +
@@ -3673,7 +3650,6 @@
     modeSuperBtn = $('#mode-super');
     modeChestMiniEl = $('#mode-chest-mini');
     superPeekEl = $('#super-peek');
-    superPeekLine = $('#super-peek-line');
     superPeekBtn = $('#super-peek-btn');
     celebrateBanner = $('#celebrate-banner');
     cheerEl = $('#cheer');

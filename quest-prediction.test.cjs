@@ -165,7 +165,7 @@ function starCount(t) {
     assert.equal(t.d.body.dataset.phase, 'complete', 'auto-completion finishes the problem');
     assert.equal(eq(t).textContent, '73', 'the guessed answer ends up in the equation');
     assert(!d.querySelector('#cheer').textContent.includes('You did it!'), 'no You did it cheer');
-    assert(d.querySelector('#cheer').textContent.includes('before moving anything'), 'earliest guess gets the earliest cheer');
+    assert.equal(d.querySelector('#cheer').textContent, 'You guessed it!', 'final cheer is the big words only');
     assert(starCount(t) > 26, `early guess earns more than the normal 26 stars (got ${starCount(t)})`);
     assert.equal(d.querySelector('#celebrate-banner').hidden, false, 'banner shows only at the end');
     assert.equal(d.querySelectorAll('#left-grid .obj').length + d.querySelectorAll('#right-grid .obj').length, 73, 'objects conserved through auto-completion');
@@ -195,7 +195,7 @@ function starCount(t) {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     await drive(t);
     guess(t, '72');
-    assert(d.querySelector('#captions').textContent.includes('Not quite'), 'wrong guess is gentle');
+    assert.equal(d.querySelector('#captions').textContent, 'Try again! Tap to move.', 'wrong guess caption is short with the move instruction');
     assert(!d.querySelector('#captions').textContent.includes('73'), 'wrong guess never names the answer');
     assert(t.pending.some(u => u.text.includes('Not quite')), 'wrong guess is SPOKEN, not just captioned — the caption bar is visually hidden');
     assert.equal(eq(t).textContent, '?', 'a wrong guess does not enter the equation');
@@ -231,7 +231,7 @@ function starCount(t) {
     guess(t, '15');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'late guess still auto-completes');
-    assert(d.querySelector('#cheer').textContent.includes('just in time'), 'late guess still gets warm words');
+    assert.equal(d.querySelector('#cheer').textContent, 'You guessed it!', 'late guess gets the same short cheer');
     assert(starCount(t) > 26, `even the last-move guess earns more than 26 stars (got ${starCount(t)})`);
     checks++;
     t.close();
@@ -271,7 +271,7 @@ function starCount(t) {
     assert.equal(t.d.body.dataset.phase, 'complete', 'subtraction auto-completes');
     assert.equal(eq(t).textContent, '57', 'the guessed difference lands in the equation');
     assert(!d.querySelector('#cheer').textContent.includes('You did it!'), 'no You did it cheer');
-    assert(d.querySelector('#cheer').textContent.includes('before moving anything'), 'early subtraction guess gets the early cheer');
+    assert.equal(d.querySelector('#cheer').textContent, 'You guessed it!', 'final cheer is the big words only');
     assert(starCount(t) > 26, `early subtraction guess earns more than 26 stars (got ${starCount(t)})`);
     assert.equal(d.querySelector('#left-num').textContent, '57', 'the surviving panel holds the answer');
     checks++;
@@ -304,7 +304,7 @@ function starCount(t) {
     const t = boot('cancellation', 'cars', 30, 12), d = t.d;
     await drive(t);
     guess(t, '19');
-    assert(d.querySelector('#captions').textContent.includes('Not quite'), 'subtraction wrong guess is gentle');
+    assert.equal(d.querySelector('#captions').textContent, 'Try again! Tap to move.', 'subtraction wrong guess caption is short');
     assert(!d.querySelector('#captions').textContent.includes('18'), 'subtraction wrong guess never names the answer');
     assert(t.pending.some(u => u.text.includes('Not quite')), 'subtraction wrong guess is spoken too');
     assert(d.querySelector('#i-know').disabled, 'subtraction I know! locks after a wrong guess');
@@ -377,7 +377,7 @@ function starCount(t) {
     const cheer = d.querySelector('#guess-cheer');
     assert.equal(cheer.hidden, false, 'big cheer is on screen the moment ✓ is tapped');
     assert(cheer.textContent.includes('You guessed it!'), 'cheer says the win at once');
-    assert(cheer.textContent.includes('Before moving anything'), 'early-guess cheer names how much was left');
+    assert.equal(cheer.textContent.trim(), 'You guessed it!', 'instant cheer has no explanatory subline');
     assert(starCount(t) > 26, `instant celebration already has more than 26 stars (got ${starCount(t)})`);
     assert.equal(t.d.body.dataset.phase === 'complete', false, 'the moves have not finished yet — the cheer came first');
     await drive(t, 30000, 'complete');

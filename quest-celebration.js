@@ -1463,7 +1463,7 @@
     }
 
     function placeStage(node, mathEcho) {
-      var anchor = hooks.banner.querySelector('.quest-reservation-prompt, .victory-shelf, #new-mystery');
+      var anchor = hooks.banner.querySelector('.victory-shelf, #new-mystery');
       hooks.banner.insertBefore(node, anchor);
       if (mathEcho) {
         /* Badges sit directly beneath the main answer, centred
