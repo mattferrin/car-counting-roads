@@ -848,11 +848,11 @@
         (eraserArmed ? ' armed' : '');
       button.setAttribute('aria-pressed', eraserArmed ? 'true' : 'false');
       button.setAttribute('aria-label', eraserArmed
-        ? 'Pickup mitten ready: tap a stamp to pick it up and collect it, or tap the mitten again to put it down'
-        : 'Pick up a stamp and collect it');
+        ? 'Undo ready: tap a stamp to undo it and collect it, or tap Undo again to put the mitten down'
+        : 'Undo: tap a stamp to undo it and collect it');
       button.innerHTML = iconHtml('controls/pattern-pickup-mitten',
         'pickup-icon') +
-        '<span class="pickup-label" aria-hidden="true">Pick up</span>';
+        '<span class="undo-label" aria-hidden="true">Undo</span>';
       button.addEventListener('click', function () { setEraserArmed(!eraserArmed); });
       return button;
     }

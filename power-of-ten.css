@@ -909,7 +909,7 @@ body.fusion-focus .burst {
   background: #fff; border: 2px solid #a98a35;
   box-shadow: var(--tap-shadow);
 }
-.pattern-eraser .pickup-label {
+.pattern-eraser .undo-label {
   display: block; font-size: 11px; line-height: 1; font-weight: 800;
   letter-spacing: .01em; color: #0e5f68; white-space: nowrap;
   pointer-events: none;

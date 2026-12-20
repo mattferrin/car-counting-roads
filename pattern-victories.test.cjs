@@ -1279,11 +1279,11 @@ function startSession(pattern, wins) {
         'use[href="#lt-controls-pattern-pickup-mitten"]'),
         'the mitten is the supplied pickup artwork');
       assert.equal(eraser.getAttribute('aria-label'),
-        'Pick up a stamp and collect it',
-        'accessible name says pickup/collect, never erase/delete');
-      assert.equal(eraser.querySelector('.pickup-label').textContent,
-        'Pick up', 'visible integrated label says Pick up, not Undo');
-      assert.equal(eraser.querySelector('.pickup-label')
+        'Undo: tap a stamp to undo it and collect it',
+        'accessible name explains Undo then tap a stamp');
+      assert.equal(eraser.querySelector('.undo-label').textContent,
+        'Undo', 'visible integrated label says Undo');
+      assert.equal(eraser.querySelector('.undo-label')
         .getAttribute('aria-hidden'), 'true',
         'visible label does not duplicate descriptive aria-label');
       assert.equal(eraser.getAttribute('aria-pressed'), 'false',
@@ -1296,8 +1296,8 @@ function startSession(pattern, wins) {
         'active stamps render the supplied victory artwork');
       eraser.click();
       assert.match(shelf(game).querySelector('.pattern-eraser')
-        .getAttribute('aria-label'), /Pickup mitten ready/,
-        'armed label explains the pickup');
+        .getAttribute('aria-label'), /Undo ready/,
+        'armed label explains Undo');
       assert.equal(shelf(game).querySelector('.pattern-eraser')
         .getAttribute('aria-pressed'), 'true', 'armed state is obvious');
       const tokens = [...shelf(game).querySelectorAll('.pattern-token')];
