@@ -111,15 +111,15 @@ ok(read('free-play.html').includes('<span class="segment-label" aria-hidden="tru
 ok((read('index.html').match(/class="world-choice-content"/g) || []).length === 2,
    'both world choices wrap artwork+label for scaling');
 
-/* Quantity wheels: same inset/radius system, selected digit stays
- * the enlarged focal digit (32px vs 17px neighbours). */
+/* Road-controller rollers: selected quantity stays the enlarged
+ * focal digit (28px vs 15px neighbours) in its white window. */
 ok(free.includes('border-radius:var(--selector-wheel-track-radius)'),
    'wheel track uses the wheel radius token');
-ok(free.includes('inset:27px var(--selector-inset) auto') &&
-   free.includes('border-radius:var(--selector-wheel-thumb-radius)'),
-   'wheel window uses the shared inset and wheel thumb radius');
-ok(controller.includes("n.style.fontSize=(17+15*f)+'px'"),
-   'wheel selected digit remains enlarged (17 + 15 at centre)');
+ok(free.includes('.play-network .wheel-window') &&
+   free.includes('inset:20px 3px auto'),
+   'roller window is centred on the selected quantity');
+ok(controller.includes("digit.style.fontSize=(15+13*f)+'px'"),
+   'roller selected quantity remains enlarged (15 + 13 at centre)');
 
 /* Reduced motion stills the scale transitions too. */
 ok(free.includes('#operation-switch .segment-label { transition:none; }'),

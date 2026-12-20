@@ -91,4 +91,32 @@ ok(controller.indexOf("classList.add('is-executing')") <
 ok((html.match(/data-action=/g) || []).length === 6,
    'six-action architecture preserved');
 
+
+/* Independent road controllers: six rollers, left down / right up,
+ * harmonized lanes behind (never over) the board, arrow-only submit
+ * wiring, per-action caps from FreePlayState.can via road-controls. */
+const road = read('road-controls.js');
+ok((html.match(/class="road-control"/g) || []).length === 6 &&
+   (html.match(/class="play-wheel"/g) || []).length === 6,
+   'six independent road controllers with six rollers');
+ok(!html.includes('play-picker') && html.includes('src="road-controls.js"'),
+   'shared picker replaced by road-controls module');
+const order = [...html.matchAll(/data-action="(\w+)"/g)].map(m => m[1]);
+ok(JSON.stringify(order) === JSON.stringify(
+     ['enterLeft','leaveLeft','down','up','leaveRight','enterRight']),
+   'rows are enter/leave, transfer down/up, leave/enter (left down, right up): ' + order);
+ok(road.includes('M.can(state,kind,n)') && controller.includes('Road.defaults(M,state)'),
+   'per-action caps delegate legality to FreePlayState.can');
+ok(controller.includes('quantities[kind]') && controller.includes('refreshCaps(ok)'),
+   'each arrow submits its own quantity; maxima reset after a completed move');
+ok(css.includes('.play-network') && css.includes('var(--mh-paper') &&
+   css.includes('var(--mh-mist') && css.includes('var(--mh-blush'),
+   'controller cards wear harmony paper/mist/blush surfaces');
+ok(css.includes('body[data-theme="mermaids"] .play-network::before'),
+   'mermaids lanes become the underwater current treatment');
+ok(/\.play-network \.corridor-pairs \{[^}]*z-index:1/.test(css),
+   'cancellation pairs paint above the faint corridor lanes');
+ok(!css.includes('#77828a') && !css.includes('#dce1e3'),
+   'candidate grey-slab road colours are not shipped');
+
 console.log(`Explore controller passed: ${checks} checks (semantic colours, shared transfer accent, contrast, raised/flat/pressed/executing states, receiving rim, reduced motion).`);

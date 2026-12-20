@@ -109,3 +109,133 @@ body[data-theme="mermaids"] .play-road button[data-action="down"] { --flat-bg:#d
    to 0 and the opaque count lane paints over the objects. Keep the grid
    in flow so the floor (and lane position) follows the row count. */
 .garage-floor .grid { position:relative; top:auto; bottom:auto; }
+
+/* ---- Independent road controllers ----------------------------------
+ * Six whole-number rollers, one per action: left column always moves
+ * down, right column always moves up, each controller centred on its
+ * own lane. The lanes are decoration in the site's harmony language —
+ * soft slate-blue roads with cream dashes for Cars, an aqua current
+ * with bubbles for Mermaids — passing behind the board (the opaque
+ * garages and count lanes cover them, the cancellation corridor shows
+ * them only as a faint wash beneath the pairs). Controller cards wear
+ * the shared paper/mist/blush surfaces; the arrow keeps the semantic
+ * tactile face above. No lane ever paints over objects, pairs, the
+ * operator medallion, number lanes or overlays. */
+.play-network {
+  --road-gap:46px; --control-w:124px; --lane-w:150px; --road-row:98px;
+  position:relative; isolation:isolate;
+}
+.play-network > .play-road, .play-network > .stacked-garages { position:relative; z-index:1; }
+.play-network > .stacked-garages { margin-top:2px; }
+.play-network .play-road {
+  display:grid; grid-template-columns:minmax(0,1fr) var(--road-gap) minmax(0,1fr);
+  align-items:center; justify-items:center; gap:0; min-height:var(--road-row);
+}
+.play-network .road-control:first-child { grid-column:1; }
+.play-network .road-control:last-child { grid-column:3; }
+.play-network .road-control {
+  width:var(--control-w); height:84px; display:flex; align-items:center;
+  justify-content:center; gap:6px; padding:5px; position:relative; z-index:1;
+  border:1.5px solid #fff; border-radius:20px;
+  background:
+    radial-gradient(circle at 8% -20%, var(--mh-mist,#E5EDF5) 0 44px, transparent 45px),
+    radial-gradient(circle at 96% 118%, var(--mh-blush,#F5E7EB) 0 40px, transparent 41px),
+    var(--mh-paper,#FDF8EC);
+  box-shadow:0 4px 0 rgba(41,75,88,.20),0 12px 22px rgba(41,75,88,.18),inset 0 1px 0 #fff;
+}
+.play-network .road-control[data-available="false"] {
+  background:linear-gradient(180deg,#F4F1E8,#EDEAE0);
+  box-shadow:0 2px 0 rgba(41,75,88,.12),0 6px 12px rgba(41,75,88,.10),inset 0 1px 0 #fff;
+}
+/* The roller: a tinted drum in the world tint, selected quantity in a
+ * white window wearing shared place-value digit colours. */
+.play-network .play-wheel {
+  flex:none; width:58px; height:72px; border-radius:14px;
+  border:1.5px solid var(--mh-control-line,#7896AF);
+  background:linear-gradient(180deg,rgba(255,255,255,.94),var(--mh-tint,#E3EDF5) 52%,rgba(255,255,255,.88));
+  box-shadow:inset 0 3px 7px rgba(41,75,88,.16),inset 0 -3px 7px rgba(41,75,88,.12),0 2px 0 rgba(41,75,88,.16);
+  color:var(--mh-ink,#294B58);
+}
+.play-network .play-wheel::before,.play-network .play-wheel::after { height:16px; }
+.play-network .play-wheel[aria-disabled="true"] { opacity:.78; cursor:default; }
+.play-network .wheel-window {
+  inset:20px 3px auto; height:32px; border-radius:10px;
+  border:1.5px solid var(--mh-control-line,#7896AF);
+  background:linear-gradient(180deg,#fff,#FDF8EC);
+  box-shadow:inset 0 2px 5px rgba(41,75,88,.14),inset 0 -1px 0 #fff;
+}
+.play-network .wheel-digit { white-space:nowrap; color:var(--mh-secondary,#455D68); }
+.play-network .wheel-digit.selected-digit { color:var(--mh-ink,#294B58); }
+.play-network .road-control button {
+  flex:none; width:50px; min-width:50px; height:54px; min-height:54px;
+  padding:0; border-radius:16px;
+}
+.play-network .road-control .move-arrow { font-size:30px; }
+/* Seam row: transfer controllers and the operator medallion share one
+ * reserved row; corridor pairs stay a separate full-width region. */
+.play-network .play-seam { display:grid; margin-inline:calc(-1 * var(--garage-gutter)); }
+.play-network .play-seam > * { grid-area:1/1; }
+.play-network .play-seam .quest-seam { min-height:var(--road-row); margin-bottom:0; pointer-events:none; }
+.play-network .play-seam .quest-seam::before { display:none; }
+.play-network .play-seam .play-road { position:relative; inset:auto; z-index:4; pointer-events:none; }
+.play-network .play-seam .road-control { pointer-events:auto; }
+/* Lanes. Identical geometry repeated on corridor and seam because
+ * their opaque shared backgrounds cover the network layer; corridor
+ * lanes are a faint wash and pair objects paint above them. */
+.play-network::before,.play-network::after,
+.play-network .cancel-corridor::before,.play-network .cancel-corridor::after,
+.play-network .play-seam::before,.play-network .play-seam::after {
+  content:""; position:absolute; top:0; bottom:0; pointer-events:none; z-index:0;
+  width:min(var(--lane-w),calc((100% - var(--road-gap))/2));
+  border-radius:16px;
+  background-image:var(--lane-dir),
+    repeating-linear-gradient(to bottom,rgba(253,248,236,.95) 0 14px,transparent 14px 30px),
+    linear-gradient(to right,rgba(255,255,255,.80) 0 3px,transparent 3px calc(100% - 3px),rgba(255,255,255,.80) calc(100% - 3px)),
+    linear-gradient(to right,#6E92AC,#87A9BE 20%,#7A9DB4 80%,#64869F);
+  background-size:100% 64px,4px 100%,100% 100%,100% 100%;
+  background-position:center top,center,center,center;
+  background-repeat:repeat-y,no-repeat,no-repeat,no-repeat;
+  box-shadow:inset 0 0 0 1.5px rgba(49,95,136,.35);
+}
+.play-network::before,.play-network .cancel-corridor::before,.play-network .play-seam::before {
+  --lane-dir:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='64' viewBox='0 0 112 64'%3E%3Cpath d='M42 18l14 12 14-12' fill='none' stroke='%23ffffff' stroke-opacity='.55' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  left:calc((100% - var(--road-gap))/4); transform:translateX(-50%);
+}
+.play-network::after,.play-network .cancel-corridor::after,.play-network .play-seam::after {
+  --lane-dir:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='64' viewBox='0 0 112 64'%3E%3Cpath d='M42 46l14-12 14 12' fill='none' stroke='%23ffffff' stroke-opacity='.55' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  right:calc((100% - var(--road-gap))/4); transform:translateX(50%);
+}
+.play-network .cancel-corridor::before,.play-network .cancel-corridor::after {
+  opacity:.20; border-radius:0; box-shadow:none;
+}
+.play-network .corridor-pairs { position:relative; z-index:1; }
+/* Mermaids: the lanes become a gentle underwater current — aqua wash,
+ * drifting bubble dots and soft diagonal flow lines, berry-tinted
+ * edges echoing the world action colour. */
+body[data-theme="mermaids"] .play-network::before,
+body[data-theme="mermaids"] .play-network::after,
+body[data-theme="mermaids"] .play-network .cancel-corridor::before,
+body[data-theme="mermaids"] .play-network .cancel-corridor::after,
+body[data-theme="mermaids"] .play-network .play-seam::before,
+body[data-theme="mermaids"] .play-network .play-seam::after {
+  background-image:var(--lane-dir),
+    radial-gradient(circle at 22% 18%,rgba(255,255,255,.75) 0 3px,transparent 4px),
+    radial-gradient(circle at 78% 42%,rgba(255,255,255,.65) 0 2.5px,transparent 3.5px),
+    radial-gradient(circle at 30% 68%,rgba(255,255,255,.60) 0 2px,transparent 3px),
+    radial-gradient(circle at 70% 88%,rgba(255,255,255,.70) 0 3px,transparent 4px),
+    repeating-linear-gradient(168deg,transparent 0 16px,rgba(255,255,255,.38) 16px 19px,transparent 19px 34px),
+    linear-gradient(to right,rgba(163,79,120,.40) 0 3px,transparent 3px calc(100% - 3px),rgba(163,79,120,.40) calc(100% - 3px)),
+    linear-gradient(to right,#8FC7C9,#B9E0D9 22%,#A5D3D2 78%,#84BCC4);
+  background-size:100% 64px,100% 92px,100% 92px,100% 92px,100% 92px,100% 100%,100% 100%,100% 100%;
+  background-position:center top,center,center,center,center,center,center,center;
+  background-repeat:repeat-y,repeat-y,repeat-y,repeat-y,repeat-y,no-repeat,no-repeat,no-repeat;
+  box-shadow:inset 0 0 0 1.5px rgba(163,79,120,.30);
+}
+@media (max-width:360px) {
+  .play-network { --control-w:120px; }
+  .play-network .play-wheel { width:56px; }
+  .play-network .road-control button { width:48px; min-width:48px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .play-network .road-control { transition:none; }
+}
