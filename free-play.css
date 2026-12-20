@@ -122,7 +122,7 @@ body[data-theme="mermaids"] .play-road button[data-action="down"] { --flat-bg:#d
  * tactile face above. No lane ever paints over objects, pairs, the
  * operator medallion, number lanes or overlays. */
 .play-network {
-  --road-gap:46px; --control-w:124px; --lane-w:150px; --road-row:98px;
+  --road-gap:46px; --control-w:124px; --lane-w:150px; --road-row:104px;
   position:relative; isolation:isolate;
 }
 .play-network > .play-road, .play-network > .stacked-garages { position:relative; z-index:1; }
@@ -150,7 +150,7 @@ body[data-theme="mermaids"] .play-road button[data-action="down"] { --flat-bg:#d
 /* The roller: a tinted drum in the world tint, selected quantity in a
  * white window wearing shared place-value digit colours. */
 .play-network .play-wheel {
-  flex:none; width:58px; height:72px; border-radius:14px;
+  flex:none; width:64px; height:72px; border-radius:8px;
   border:1.5px solid var(--mh-control-line,#7896AF);
   background:linear-gradient(180deg,rgba(255,255,255,.94),var(--mh-tint,#E3EDF5) 52%,rgba(255,255,255,.88));
   box-shadow:inset 0 3px 7px rgba(41,75,88,.16),inset 0 -3px 7px rgba(41,75,88,.12),0 2px 0 rgba(41,75,88,.16);
@@ -167,8 +167,8 @@ body[data-theme="mermaids"] .play-road button[data-action="down"] { --flat-bg:#d
 .play-network .wheel-digit { white-space:nowrap; color:var(--mh-secondary,#455D68); }
 .play-network .wheel-digit.selected-digit { color:var(--mh-ink,#294B58); }
 .play-network .road-control button {
-  flex:none; width:50px; min-width:50px; height:54px; min-height:54px;
-  padding:0; border-radius:16px;
+  flex:none; width:50px; min-width:50px; height:52px; min-height:52px;
+  padding:0; border-radius:12px;
 }
 .play-network .road-control .move-arrow { font-size:30px; }
 
@@ -205,27 +205,31 @@ body[data-theme="mermaids"] .play-network .road-control::before {
 .play-network::before,.play-network::after,
 .play-network .cancel-corridor::before,.play-network .cancel-corridor::after,
 .play-network .play-seam::before,.play-network .play-seam::after {
-  content:""; position:absolute; top:-12px; bottom:-12px; pointer-events:none; z-index:0;
-  width:min(164px,43vw);
-  border-radius:34px;
-  background-image:var(--lane-dir),
-    repeating-linear-gradient(to bottom,rgba(253,248,236,.95) 0 16px,transparent 16px 32px),
-    linear-gradient(to right,transparent 0 3.5px,rgba(253,248,236,.92) 3.5px 6.5px,transparent 6.5px calc(100% - 6.5px),rgba(253,248,236,.92) calc(100% - 6.5px) calc(100% - 3.5px),transparent calc(100% - 3.5px)),
-    radial-gradient(circle at 30% 20%,rgba(255,255,255,.14) 0 1.5px,transparent 2.5px),
-    radial-gradient(circle at 68% 62%,rgba(20,45,66,.16) 0 1.5px,transparent 2.5px),
-    linear-gradient(to right,#4C6E86,#64879E 18%,#7498AE 50%,#64879E 82%,#46667E);
-  background-size:100% 56px,5px 100%,100% 100%,46px 46px,58px 58px,100% 100%;
-  background-position:center top,center,center,center,center,center;
-  background-repeat:repeat-y,no-repeat,no-repeat,repeat,repeat,no-repeat;
-  box-shadow:inset 0 0 0 1.5px rgba(49,95,136,.45),inset 0 2px 0 rgba(255,255,255,.35),0 10px 24px rgba(41,75,88,.20);
+  content:""; position:absolute; top:-10px; bottom:-10px; pointer-events:none; z-index:0;
+  width:36px;
+  border-radius:10px;
+  background-image:
+    repeating-linear-gradient(to bottom,rgba(253,248,236,.95) 0 8px,transparent 8px 18px),
+    linear-gradient(to right,transparent 0 2px,rgba(253,248,236,.92) 2px 4px,transparent 4px calc(100% - 4px),rgba(253,248,236,.92) calc(100% - 4px) calc(100% - 2px),transparent calc(100% - 2px)),
+    linear-gradient(to right,#7896af,#a2b6bf 50%,#7896af);
+  background-size:2.5px 100%,100% 100%,100% 100%;
+  background-position:center,center,center;
+  background-repeat:no-repeat,no-repeat,no-repeat;
+  box-shadow:inset 0 0 0 1px rgba(49,95,136,.35);
 }
-.play-network::before,.play-network .cancel-corridor::before,.play-network .play-seam::before {
-  --lane-dir:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='164' height='56' viewBox='0 0 164 56'%3E%3Cg fill='none' stroke='%23FDF8EC' stroke-opacity='.9' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 21l5.5 7 5.5-7'/%3E%3Cpath d='M145 21l5.5 7 5.5-7'/%3E%3C/g%3E%3C/svg%3E");
+.play-network::before,.play-network .cancel-corridor::before {
   left:calc((100% - var(--road-gap))/4); transform:translateX(-50%);
 }
-.play-network::after,.play-network .cancel-corridor::after,.play-network .play-seam::after {
-  --lane-dir:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='164' height='56' viewBox='0 0 164 56'%3E%3Cg fill='none' stroke='%23FDF8EC' stroke-opacity='.9' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 35l5.5-7 5.5 7'/%3E%3Cpath d='M145 35l5.5-7 5.5 7'/%3E%3C/g%3E%3C/svg%3E");
+.play-network .play-seam::before {
+  left:calc(var(--garage-gutter) + (100% - 2*var(--garage-gutter) - var(--road-gap))/4);
+  transform:translateX(-50%);
+}
+.play-network::after,.play-network .cancel-corridor::after {
   right:calc((100% - var(--road-gap))/4); transform:translateX(50%);
+}
+.play-network .play-seam::after {
+  right:calc(var(--garage-gutter) + (100% - 2*var(--garage-gutter) - var(--road-gap))/4);
+  transform:translateX(50%);
 }
 .play-network .cancel-corridor::before,.play-network .cancel-corridor::after {
   opacity:.20; border-radius:0; box-shadow:none;
@@ -241,28 +245,24 @@ body[data-theme="mermaids"] .play-network .cancel-corridor::before,
 body[data-theme="mermaids"] .play-network .cancel-corridor::after,
 body[data-theme="mermaids"] .play-network .play-seam::before,
 body[data-theme="mermaids"] .play-network .play-seam::after {
-  background-image:var(--lane-dir),
-    radial-gradient(circle at 13px 16px,rgba(255,255,255,.92) 0 4.5px,transparent 5.5px),
-    radial-gradient(circle at calc(100% - 13px) 44px,rgba(255,255,255,.88) 0 4px,transparent 5px),
-    radial-gradient(circle at 15px 62px,rgba(255,255,255,.7) 0 2.5px,transparent 3.5px),
-    radial-gradient(circle at calc(100% - 15px) 12px,rgba(255,255,255,.75) 0 2.5px,transparent 3.5px),
-    repeating-linear-gradient(168deg,transparent 0 15px,rgba(255,255,255,.45) 15px 18.5px,transparent 18.5px 33px),
-    linear-gradient(to right,transparent 0 3.5px,rgba(163,79,120,.55) 3.5px 6.5px,transparent 6.5px calc(100% - 6.5px),rgba(163,79,120,.55) calc(100% - 6.5px) calc(100% - 3.5px),transparent calc(100% - 3.5px)),
-    linear-gradient(to right,#5FA8B4,#83C2C4 20%,#A8DAD2 50%,#83C2C4 80%,#579EAC);
-  background-size:100% 56px,100% 84px,100% 84px,100% 84px,100% 84px,100% 100%,100% 100%,100% 100%;
-  background-position:center top,center,center,center,center,center,center,center;
-  background-repeat:repeat-y,repeat-y,repeat-y,repeat-y,repeat-y,no-repeat,no-repeat,no-repeat;
-  box-shadow:inset 0 0 0 1.5px rgba(163,79,120,.38),inset 0 2px 0 rgba(255,255,255,.45),0 10px 24px rgba(41,90,96,.20);
+  background-image:
+    radial-gradient(circle at 50% 14px,rgba(255,255,255,.9) 0 3.5px,transparent 4.5px),
+    radial-gradient(circle at 38% 40px,rgba(255,255,255,.7) 0 2.5px,transparent 3.5px),
+    radial-gradient(circle at 62% 62px,rgba(255,255,255,.75) 0 3px,transparent 4px),
+    linear-gradient(to right,transparent 0 2px,rgba(163,79,120,.55) 2px 4px,transparent 4px calc(100% - 4px),rgba(163,79,120,.55) calc(100% - 4px) calc(100% - 2px),transparent calc(100% - 2px)),
+    linear-gradient(to right,#83c2c4,#c1e3df 50%,#83c2c4);
+  background-size:100% 84px,100% 84px,100% 84px,100% 100%,100% 100%;
+  background-position:center,center,center,center,center;
+  background-repeat:repeat-y,repeat-y,repeat-y,no-repeat,no-repeat;
+  box-shadow:inset 0 0 0 1px rgba(163,79,120,.30);
 }
 body[data-theme="mermaids"] .play-network::before,
 body[data-theme="mermaids"] .play-network .cancel-corridor::before,
 body[data-theme="mermaids"] .play-network .play-seam::before {
-  --lane-dir:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='164' height='56' viewBox='0 0 164 56'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.55' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 21l5.5 7 5.5-7'/%3E%3Cpath d='M145 21l5.5 7 5.5-7'/%3E%3C/g%3E%3C/svg%3E");
 }
 body[data-theme="mermaids"] .play-network::after,
 body[data-theme="mermaids"] .play-network .cancel-corridor::after,
 body[data-theme="mermaids"] .play-network .play-seam::after {
-  --lane-dir:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='164' height='56' viewBox='0 0 164 56'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.55' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 35l5.5-7 5.5 7'/%3E%3Cpath d='M145 35l5.5-7 5.5 7'/%3E%3C/g%3E%3C/svg%3E");
 }
 @media (max-width:360px) {
   .play-network { --control-w:120px; }
@@ -271,4 +271,75 @@ body[data-theme="mermaids"] .play-network .play-seam::after {
 }
 @media (prefers-reduced-motion:reduce) {
   .play-network .road-control { transition:none; }
+}
+/* ---- Approved scenic gates (2026-12-20) ---------------------------
+ * Matt approved the 50+50 reference: gabled gatehouses (top),
+ * crowned stone bridges (middle) and granite-and-pine summits
+ * (bottom), bilateral, with the road/current passing visibly
+ * through each arch between the recessed number window and the
+ * tactile arrow. Portal/span geometry is the approved lab art
+ * (gable2/viaduct2/summit2) as decorative SVG backgrounds with a
+ * true masked road opening; the lane behind shows through it.
+ * Mermaids wears the same architecture in shell-blush, berry and
+ * aqua-stone tokens — never a hue rotation. Controls, caps, drag
+ * curve and engine are untouched; only paint and row geometry. */
+.play-network {
+  border-radius:18px;
+  background:radial-gradient(ellipse at 10% 0%,#FFF4D9 0%,transparent 44%),
+    linear-gradient(180deg,#DCEBF4 0%,#E8EEE8 53%,#CBDCC0 100%);
+}
+body[data-theme="mermaids"] .play-network {
+  background:radial-gradient(ellipse at 12% 0%,#FDF8EC 0%,transparent 48%),
+    linear-gradient(180deg,#DCEFED 0%,#D4E7E7 55%,#EEDDE9 100%);
+}
+.play-network .play-road { position:relative; }
+.play-network .road-control {
+  width:min(100%,196px); height:var(--road-row); justify-self:center;
+  display:grid; grid-template-columns:1fr 34px 1fr; align-items:center;
+  padding:8px 2px 2px; border:0; border-radius:0; background:none;
+  background-repeat:no-repeat; background-position:center; background-size:100% 100%;
+  box-shadow:none;
+}
+.play-network .road-control[data-available="false"] { background-color:transparent; box-shadow:none; }
+.play-network .road-control .play-wheel { grid-column:1; justify-self:center; }
+.play-network .road-control button { grid-column:3; justify-self:center; }
+.play-network .road-control::before { content:none; }
+/* Centre span connecting each pair of gates (summit row is open). */
+.play-network .play-road::before {
+  content:""; position:absolute; left:50%; top:0; width:min(150px,40%);
+  height:var(--road-row); transform:translateX(-50%); z-index:0;
+  pointer-events:none; background-repeat:no-repeat;
+  background-position:center; background-size:100% 100%;
+}
+/* Theme art hooks: swap these five variables to re-skin the gates
+ * (Mermaids values are an interim token translation pending
+ * Matt's mermaid assets; structure/geometry stay shared). */
+body {
+  --gate-top-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20class%3D%22portal%22%20viewBox%3D%220%200%20195%20104%22%20preserveAspectRatio%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Cdefs%3E%3Cmask%20id%3D%22clear0%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22195%22%20height%3D%22104%22%3E%3Crect%20width%3D%22195%22%20height%3D%22104%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M79%20104V49A18.5%2018.5%200%200%201%20116%2049V104Z%22%20fill%3D%22black%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cg%20mask%3D%22url%28%23clear0%29%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p0%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23ead4b3%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23c8a985%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M9%2092V33H186V92H122V49a24.5%2024.5%200%200%200%20-49%200V92Z%22%20fill%3D%22url%28%23p0%29%22%20stroke%3D%22%23a38462%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M13%2043H69M126%2043H182M13%2053H69M126%2053H182M13%2063H69M126%2063H182M13%2073H69M126%2073H182M13%2083H69M126%2083H182%22%20stroke%3D%22%239a7958%22%20stroke-width%3D%22.8%22%20opacity%3D%22.46%22%2F%3E%3Cpath%20d%3D%22M7%2037V91M70%2040V91M125%2040V91M188%2037V91%22%20stroke%3D%22%23a07b54%22%20stroke-width%3D%225%22%2F%3E%3Cpath%20d%3D%22M4%2034L23%2020L97.5%205L172%2020L191%2034Z%22%20fill%3D%22%2342657e%22%20stroke%3D%22%2335566f%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M4%2032L23%2018L97.5%203L172%2018L191%2032L97.5%2021Z%22%20fill%3D%22%237798ad%22%20stroke%3D%22%2345677f%22%20stroke-width%3D%221.1%22%2F%3E%3Cpath%20d%3D%22M23%2018L97.5%203L172%2018%22%20fill%3D%22none%22%20stroke%3D%22%23d4e1e7%22%20stroke-width%3D%222.2%22%2F%3E%3Cpath%20d%3D%22M38%2015L29%2028M61%2010L54%2025M97.5%203V21M134%2010L141%2025M157%2015L166%2028%22%20stroke%3D%22%2342657e%22%20stroke-width%3D%221%22%20opacity%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M4%2035H73M122%2035H191%22%20stroke%3D%22%23806246%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%2033H71M124%2033H187%22%20stroke%3D%22%23f3dfc2%22%20stroke-width%3D%221.6%22%2F%3E%3Cpath%20d%3D%22M73%2098V49a24.5%2024.5%200%200%201%2049%200V98%22%20fill%3D%22none%22%20stroke%3D%22%23816247%22%20stroke-width%3D%227%22%2F%3E%3Cpath%20d%3D%22M73%2098V49a24.5%2024.5%200%200%201%2049%200V98%22%20fill%3D%22none%22%20stroke%3D%22%23e7cda8%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M7%2092H69M126%2092H188%22%20stroke%3D%22%2392704d%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M9%2090H69M126%2090H186%22%20stroke%3D%22%23f0ddbe%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --gate-mid-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20class%3D%22portal%22%20viewBox%3D%220%200%20195%20104%22%20preserveAspectRatio%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Cdefs%3E%3Cmask%20id%3D%22clear0%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22195%22%20height%3D%22104%22%3E%3Crect%20width%3D%22195%22%20height%3D%22104%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M79%20104V49A18.5%2018.5%200%200%201%20116%2049V104Z%22%20fill%3D%22black%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cg%20mask%3D%22url%28%23clear0%29%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p0%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23f0e6d1%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23c7b89c%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M8%2092V35Q97.5%206%20187%2035V92H123V53a25.5%2025.5%200%200%200%20-51%200V92Z%22%20fill%3D%22url%28%23p0%29%22%20stroke%3D%22%23a49378%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M8%2033Q97.5%205%20187%2033%22%20fill%3D%22none%22%20stroke%3D%22%239e9076%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%2030Q97.5%202%20187%2030%22%20fill%3D%22none%22%20stroke%3D%22%23f9f0dd%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M15%2028V16M41%2021V9M68%2015V3M97.5%2013V1M127%2015V3M154%2021V9M180%2028V16%22%20stroke%3D%22%238298a0%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M15%2016Q97.5%20-10%20180%2016%22%20stroke%3D%22%23648196%22%20stroke-width%3D%223.1%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M12%2048H68M127%2048H183M12%2070H68M127%2070H183M12%2088H68M127%2088H183%22%20stroke%3D%22%239d8d72%22%20stroke-width%3D%22.9%22%20opacity%3D%22.44%22%2F%3E%3Cpath%20d%3D%22M12%2040V90M183%2040V90%22%20stroke%3D%22%23e9dcc2%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M72%2098V53a25.5%2025.5%200%200%201%2051%200V98%22%20fill%3D%22none%22%20stroke%3D%22%23aa9676%22%20stroke-width%3D%229%22%2F%3E%3Cpath%20d%3D%22M72%2098V53a25.5%2025.5%200%200%201%2051%200V98%22%20fill%3D%22none%22%20stroke%3D%22%23f6ead2%22%20stroke-width%3D%225%22%2F%3E%3Cpath%20d%3D%22M76%2040l-5-3M84%2031l-2-5M97.5%2027v-5M111%2031l2-5M119%2040l5-3%22%20stroke%3D%22%23b8a383%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M91%2025L97.5%2022L104%2025L103%2032H92Z%22%20fill%3D%22%23e5d5b7%22%20stroke%3D%22%23a49378%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22M8%2092H67M128%2092H187%22%20stroke%3D%22%23a49378%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M10%2090H66M129%2090H185%22%20stroke%3D%22%23f4e8cf%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --gate-bottom-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20class%3D%22portal%22%20viewBox%3D%220%200%20195%20104%22%20preserveAspectRatio%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Cdefs%3E%3Cmask%20id%3D%22clear0%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22195%22%20height%3D%22104%22%3E%3Crect%20width%3D%22195%22%20height%3D%22104%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M79%20104V49A18.5%2018.5%200%200%201%20116%2049V104Z%22%20fill%3D%22black%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cg%20mask%3D%22url%28%23clear0%29%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p0%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23d9e0d6%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%239bab9f%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M3%2092V61L17%2043L30%2039L49%2012L64%2023L79%206L96%2027L112%2016L122%2025L143%208L156%2032L170%2029L192%2057V92H122V51a24.5%2024.5%200%200%200%20-49%200V92Z%22%20fill%3D%22url%28%23p0%29%22%20stroke%3D%22%2383968a%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M17%2043L30%2039L49%2012L40%2043L64%2023L79%206L72%2036L96%2027L112%2016L109%2035L122%2025L143%208L135%2045L156%2032L170%2029L192%2057%22%20fill%3D%22%23b8c5bb%22%20opacity%3D%22.75%22%2F%3E%3Cpath%20d%3D%22M30%2039L49%2012L64%2023L79%206L96%2027L112%2016L122%2025L143%208L156%2032L170%2029%22%20fill%3D%22none%22%20stroke%3D%22%23f5f5eb%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M49%2012L40%2043L49%2052M79%206L72%2036L83%2040M143%208L135%2045L153%2053M170%2029L164%2046%22%20fill%3D%22none%22%20stroke%3D%22%2384978e%22%20stroke-width%3D%221.3%22%20opacity%3D%22.7%22%2F%3E%3Cpath%20d%3D%22M3%2089Q22%2075%2045%2087M151%2087Q173%2076%20192%2090%22%20fill%3D%22none%22%20stroke%3D%22%238ea084%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M73%2098V51a24.5%2024.5%200%200%201%2049%200V98%22%20fill%3D%22none%22%20stroke%3D%22%23778c80%22%20stroke-width%3D%229%22%2F%3E%3Cpath%20d%3D%22M73%2098V51a24.5%2024.5%200%200%201%2049%200V98%22%20fill%3D%22none%22%20stroke%3D%22%23d5e0d1%22%20stroke-width%3D%225%22%2F%3E%3Cpath%20d%3D%22M73%2098V51a24.5%2024.5%200%200%201%2049%200V98%22%20fill%3D%22none%22%20stroke%3D%22%23f8f6e9%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M5%2084l5-12%205%2012h-3v5H8v-5ZM180%2083l5-11%205%2011h-3v6h-4v-6Z%22%20fill%3D%22%23728b74%22%20opacity%3D%22.9%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --gate-span-top-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20class%3D%22span-art%22%20viewBox%3D%22148%200%2094%20104%22%20preserveAspectRatio%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22M164%2044H226V80H164Z%22%20fill%3D%22%23d3bc9c%22%20stroke%3D%22%239f805e%22%2F%3E%3Cpath%20d%3D%22M164%2045H226M166%2077H224%22%20stroke%3D%22%239f805e%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M166%2047L195%2067L224%2047M195%2067V77%22%20fill%3D%22none%22%20stroke%3D%22%23aa8967%22%20stroke-width%3D%222.5%22%2F%3E%3Cpath%20d%3D%22M162%2043L171%2035H219L228%2043Z%22%20fill%3D%22%2356778e%22%20stroke%3D%22%233f6179%22%2F%3E%3C%2Fsvg%3E");
+  --gate-span-mid-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20class%3D%22span-art%22%20viewBox%3D%22148%200%2094%20104%22%20preserveAspectRatio%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22M164%2027Q195%2017%20226%2027V42Q195%2031%20164%2042Z%22%20fill%3D%22%23d7c9ae%22%20stroke%3D%22%23a39379%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M164%2027Q195%2017%20226%2027%22%20fill%3D%22none%22%20stroke%3D%22%23f6edda%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M164%2073H226V86H164Z%22%20fill%3D%22%23c6b69b%22%20stroke%3D%22%23a39379%22%2F%3E%3Cpath%20d%3D%22M164%2074H226%22%20stroke%3D%22%23f4ead7%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E");
+}
+body[data-theme="mermaids"] {
+  --gate-top-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20class%3D%22portal%22%20viewBox%3D%220%200%20195%20104%22%20preserveAspectRatio%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Cdefs%3E%3Cmask%20id%3D%22clear0%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22195%22%20height%3D%22104%22%3E%3Crect%20width%3D%22195%22%20height%3D%22104%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M79%20104V49A18.5%2018.5%200%200%201%20116%2049V104Z%22%20fill%3D%22black%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cg%20mask%3D%22url%28%23clear0%29%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p0%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23f3dfe4%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23d9a7b8%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M9%2092V33H186V92H122V49a24.5%2024.5%200%200%200%20-49%200V92Z%22%20fill%3D%22url%28%23p0%29%22%20stroke%3D%22%23b484a1%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M13%2043H69M126%2043H182M13%2053H69M126%2053H182M13%2063H69M126%2063H182M13%2073H69M126%2073H182M13%2083H69M126%2083H182%22%20stroke%3D%22%23a8768f%22%20stroke-width%3D%22.8%22%20opacity%3D%22.46%22%2F%3E%3Cpath%20d%3D%22M7%2037V91M70%2040V91M125%2040V91M188%2037V91%22%20stroke%3D%22%23b07a94%22%20stroke-width%3D%225%22%2F%3E%3Cpath%20d%3D%22M4%2034L23%2020L97.5%205L172%2020L191%2034Z%22%20fill%3D%22%238a4a6b%22%20stroke%3D%22%23713c58%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M4%2032L23%2018L97.5%203L172%2018L191%2032L97.5%2021Z%22%20fill%3D%22%23c08ca3%22%20stroke%3D%22%237d4462%22%20stroke-width%3D%221.1%22%2F%3E%3Cpath%20d%3D%22M23%2018L97.5%203L172%2018%22%20fill%3D%22none%22%20stroke%3D%22%23ecd7df%22%20stroke-width%3D%222.2%22%2F%3E%3Cpath%20d%3D%22M38%2015L29%2028M61%2010L54%2025M97.5%203V21M134%2010L141%2025M157%2015L166%2028%22%20stroke%3D%22%238a4a6b%22%20stroke-width%3D%221%22%20opacity%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M4%2035H73M122%2035H191%22%20stroke%3D%22%238f5a72%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%2033H71M124%2033H187%22%20stroke%3D%22%23f7e8ec%22%20stroke-width%3D%221.6%22%2F%3E%3Cpath%20d%3D%22M73%2098V49a24.5%2024.5%200%200%201%2049%200V98%22%20fill%3D%22none%22%20stroke%3D%22%238f5a72%22%20stroke-width%3D%227%22%2F%3E%3Cpath%20d%3D%22M73%2098V49a24.5%2024.5%200%200%201%2049%200V98%22%20fill%3D%22none%22%20stroke%3D%22%23eecdd8%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M7%2092H69M126%2092H188%22%20stroke%3D%22%239c6a80%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M9%2090H69M126%2090H186%22%20stroke%3D%22%23f5e3e9%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --gate-mid-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20class%3D%22portal%22%20viewBox%3D%220%200%20195%20104%22%20preserveAspectRatio%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Cdefs%3E%3Cmask%20id%3D%22clear0%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22195%22%20height%3D%22104%22%3E%3Crect%20width%3D%22195%22%20height%3D%22104%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M79%20104V49A18.5%2018.5%200%200%201%20116%2049V104Z%22%20fill%3D%22black%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cg%20mask%3D%22url%28%23clear0%29%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p0%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23e8f2ec%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23a9c6bd%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M8%2092V35Q97.5%206%20187%2035V92H123V53a25.5%2025.5%200%200%200%20-51%200V92Z%22%20fill%3D%22url%28%23p0%29%22%20stroke%3D%22%237fa39b%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M8%2033Q97.5%205%20187%2033%22%20fill%3D%22none%22%20stroke%3D%22%2374988f%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%2030Q97.5%202%20187%2030%22%20fill%3D%22none%22%20stroke%3D%22%23f2f8f0%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M15%2028V16M41%2021V9M68%2015V3M97.5%2013V1M127%2015V3M154%2021V9M180%2028V16%22%20stroke%3D%22%236f9aa3%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M15%2016Q97.5%20-10%20180%2016%22%20stroke%3D%22%234e7f8c%22%20stroke-width%3D%223.1%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M12%2048H68M127%2048H183M12%2070H68M127%2070H183M12%2088H68M127%2088H183%22%20stroke%3D%22%237a9c93%22%20stroke-width%3D%22.9%22%20opacity%3D%22.44%22%2F%3E%3Cpath%20d%3D%22M12%2040V90M183%2040V90%22%20stroke%3D%22%23ddefe4%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M72%2098V53a25.5%2025.5%200%200%201%2051%200V98%22%20fill%3D%22none%22%20stroke%3D%22%2387a99d%22%20stroke-width%3D%229%22%2F%3E%3Cpath%20d%3D%22M72%2098V53a25.5%2025.5%200%200%201%2051%200V98%22%20fill%3D%22none%22%20stroke%3D%22%23eef6ea%22%20stroke-width%3D%225%22%2F%3E%3Cpath%20d%3D%22M76%2040l-5-3M84%2031l-2-5M97.5%2027v-5M111%2031l2-5M119%2040l5-3%22%20stroke%3D%22%2393b3a6%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M91%2025L97.5%2022L104%2025L103%2032H92Z%22%20fill%3D%22%23d8ead9%22%20stroke%3D%22%237fa39b%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22M8%2092H67M128%2092H187%22%20stroke%3D%22%237fa39b%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M10%2090H66M129%2090H185%22%20stroke%3D%22%23ecf5e6%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --gate-bottom-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20class%3D%22portal%22%20viewBox%3D%220%200%20195%20104%22%20preserveAspectRatio%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Cdefs%3E%3Cmask%20id%3D%22clear0%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22195%22%20height%3D%22104%22%3E%3Crect%20width%3D%22195%22%20height%3D%22104%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22M79%20104V49A18.5%2018.5%200%200%201%20116%2049V104Z%22%20fill%3D%22black%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cg%20mask%3D%22url%28%23clear0%29%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22p0%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23dcefe8%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%238fb8ad%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M3%2092V61L17%2043L30%2039L49%2012L64%2023L79%206L96%2027L112%2016L122%2025L143%208L156%2032L170%2029L192%2057V92H122V51a24.5%2024.5%200%200%200%20-49%200V92Z%22%20fill%3D%22url%28%23p0%29%22%20stroke%3D%22%236f9a92%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M17%2043L30%2039L49%2012L40%2043L64%2023L79%206L72%2036L96%2027L112%2016L109%2035L122%2025L143%208L135%2045L156%2032L170%2029L192%2057%22%20fill%3D%22%23b5d8cc%22%20opacity%3D%22.75%22%2F%3E%3Cpath%20d%3D%22M30%2039L49%2012L64%2023L79%206L96%2027L112%2016L122%2025L143%208L156%2032L170%2029%22%20fill%3D%22none%22%20stroke%3D%22%23f4faf2%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M49%2012L40%2043L49%2052M79%206L72%2036L83%2040M143%208L135%2045L153%2053M170%2029L164%2046%22%20fill%3D%22none%22%20stroke%3D%22%2374a097%22%20stroke-width%3D%221.3%22%20opacity%3D%22.7%22%2F%3E%3Cpath%20d%3D%22M3%2089Q22%2075%2045%2087M151%2087Q173%2076%20192%2090%22%20fill%3D%22none%22%20stroke%3D%22%237fae9d%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M73%2098V51a24.5%2024.5%200%200%201%2049%200V98%22%20fill%3D%22none%22%20stroke%3D%22%23648c84%22%20stroke-width%3D%229%22%2F%3E%3Cpath%20d%3D%22M73%2098V51a24.5%2024.5%200%200%201%2049%200V98%22%20fill%3D%22none%22%20stroke%3D%22%23cfe9dd%22%20stroke-width%3D%225%22%2F%3E%3Cpath%20d%3D%22M73%2098V51a24.5%2024.5%200%200%201%2049%200V98%22%20fill%3D%22none%22%20stroke%3D%22%23f6fbf0%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M5%2084l5-12%205%2012h-3v5H8v-5ZM180%2083l5-11%205%2011h-3v6h-4v-6Z%22%20fill%3D%22%235d8f83%22%20opacity%3D%22.9%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --gate-span-top-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20class%3D%22span-art%22%20viewBox%3D%22148%200%2094%20104%22%20preserveAspectRatio%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22M164%2044H226V80H164Z%22%20fill%3D%22%23e3c3cd%22%20stroke%3D%22%23a8768f%22%2F%3E%3Cpath%20d%3D%22M164%2045H226M166%2077H224%22%20stroke%3D%22%23a8768f%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M166%2047L195%2067L224%2047M195%2067V77%22%20fill%3D%22none%22%20stroke%3D%22%23b98a9c%22%20stroke-width%3D%222.5%22%2F%3E%3Cpath%20d%3D%22M162%2043L171%2035H219L228%2043Z%22%20fill%3D%22%239c5a7c%22%20stroke%3D%22%237d4462%22%2F%3E%3C%2Fsvg%3E");
+  --gate-span-mid-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20class%3D%22span-art%22%20viewBox%3D%22148%200%2094%20104%22%20preserveAspectRatio%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22M164%2027Q195%2017%20226%2027V42Q195%2031%20164%2042Z%22%20fill%3D%22%23bcd6c9%22%20stroke%3D%22%237fa39b%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M164%2027Q195%2017%20226%2027%22%20fill%3D%22none%22%20stroke%3D%22%23f0f7ec%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M164%2073H226V86H164Z%22%20fill%3D%22%23a3c2b2%22%20stroke%3D%22%237fa39b%22%2F%3E%3Cpath%20d%3D%22M164%2074H226%22%20stroke%3D%22%23eaf4e4%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E");
+}
+.play-network > .play-road:first-child .road-control { background-image:var(--gate-top-art); }
+.play-network .play-seam .play-road .road-control { background-image:var(--gate-mid-art); }
+.play-network > .play-road:last-child .road-control { background-image:var(--gate-bottom-art); }
+.play-network > .play-road:first-child::before { background-image:var(--gate-span-top-art); }
+.play-network .play-seam .play-road::before { background-image:var(--gate-span-mid-art); }
+.play-network > .play-road:last-child::before { content:none; }
+@media (max-width:360px) {
+  .play-network .play-wheel { width:58px; }
+  .play-network .road-control button { width:46px; min-width:46px; }
+}
+.play-network::before,.play-network::after { bottom:0; border-radius:10px 10px 0 0; }
+@media (max-width:340px) {
+  .play-network .play-wheel { width:56px; }
+  .play-network .road-control button { width:44px; min-width:44px; }
 }
