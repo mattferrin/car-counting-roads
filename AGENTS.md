@@ -86,9 +86,13 @@ honoured across settings changes; new settings apply to subsequent
 ordinary opportunities. Pattern invitations suspend for an operation
 when fewer than two genuine categories (star/regroup) are attainable
 in the range, preserving pattern state and credit. The resolved
-profile name is exposed as `window.__questProfile`; first-paint
-inline scripts mirror profile and independent-answer visibility so
-the Treasure Chest picker and guess invite never flash when off.
+profile name is exposed as `window.__questProfile`; Quest pages
+start behind a static, geometry-preserving initial-presentation
+gate (`.quest-initializing` + inert `.page`) that the controller
+releases only after resolving the actual entry activity, and
+keeps closed while forwarding. Fresh ordinary entry is normal;
+Treasure Chest is reached through the post-completion banner
+switch or a committed/reserved Super exercise.
 Profile/config storage keys are namespaced per environment path, so
 a `/test/` choice can never leak into `/ayan/` or `/aliya/`. The
 gate records its forward decision as `window.__gateForward`. The
@@ -141,7 +145,7 @@ boundary assertions, completion lines) are in `scripts/TESTING.md`;
 follow them when adding or migrating suites.
 `environment.test.cjs` covers the four environments (Classic E at `/`,
 `/test/` and `/ayan/`, Berry Star at `/aliya/`, no "(Test)" titles;
-profiles resolve at first paint and the aliya picker stays hidden;
+profiles resolve at first paint behind the initial gate;
 the gate is the Start button / kid splash plus the collapsed
 Grown-ups parent configuration, the game list is
 `games.html`, the board is `addition-play.html`).

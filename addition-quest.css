@@ -410,10 +410,11 @@ main { text-align: center; }
  * same size and shape, but purple-and-gold instead of pink-and-orange,
  * with its own slower glow pulse, so a child can tell the two apart
  * at a glance. While a Super Mystery runs, the body carries
- * .super-hidden and NOTHING countable may show: the objects, the big
- * panel numbers, the tens/ones captions, the bigger/smaller badges
- * and the choice row all go visibility:hidden — layout is kept,
- * so revealing them shifts nothing. The peek banner is the visible
+ * .super-hidden and NOTHING countable may show: objects, panel
+ * numbers, captions, badges, choice row and the empty garage/seam
+ * shells go visibility:hidden (shared phase rules in
+ * solve-clarity.css) — layout is kept, so revealing them shifts
+ * nothing. The peek banner is the visible
  * help while they hide; the keypad's close button becomes Peek too.
  * The keypad feedback line carries a wrong super guess in words
  * (the caption bar is visually hidden), and the Peek button nudges
@@ -443,30 +444,6 @@ main { text-align: center; }
   width: 100%; font-size: 20px; padding: 8px 20px; margin-top: 8px;
   animation: answer-pop .6s ease, tap-cue 1.2s ease-in-out 5s 2;
 }
-/* ---- Mode picker: the first screen of a visit ----
- * A full-screen, opaque choice — the problem underneath stays hidden
- * until the child picks, so picking Treasure Chest never leaks a
- * peek at the numbers. Two big cards, no small print, no close X:
- * the choice IS the start. Once picked, the mode sticks for the
- * visit; the banner switch is the way back. */
-.mode-picker { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;
-  padding: 20px; background: linear-gradient(180deg, #fff8e1, #f3e8ff); }
-.mode-picker[hidden] { display: none; }
-.mode-picker-card { width: min(420px, 94vw); text-align: center; }
-.mode-picker-title { font-size: 28px; font-weight: 800; color: #4a2c00; margin: 0 0 16px; }
-.mode-choice { display: block; width: 100%; cursor: pointer; border-radius: 22px; padding: 16px 18px; margin-top: 14px; font-family: inherit; }
-.mode-choice[data-early-choice="true"] { outline: 4px solid #ffbf47; outline-offset: 3px; transform: scale(.98); }
-.mode-choice-normal { background: #fff; border: 3px solid #1668d6; box-shadow: var(--tap-shadow); color: #123f6d;
-  animation: tap-cue 1.2s ease-in-out 6s 2; }
-.mode-choice-normal:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
-.mode-choice-super { background: linear-gradient(135deg, #7b2fbe, #c98a04); border: 3px solid #f2b705; color: #fff;
-  box-shadow: var(--tap-edge), 0 8px 26px rgba(123, 47, 190, .5); animation: super-pulse 1.2s ease-in-out infinite; }
-.mode-choice-super:active { filter: brightness(.97); }
-.mode-choice-art, .mode-choice-name { display: block; font-size: 24px; font-weight: 800; }
-.mode-choice-sub { display: block; font-size: 16px; font-weight: 700; margin-top: 2px; opacity: .9; }
-.mode-choice-chest { display: block; }
-.mode-choice-chest svg { width: 96px; height: auto; display: block; margin: 0 auto 2px;
-  filter: drop-shadow(0 0 8px rgba(242, 183, 5, .9)); animation: chest-bob 2.2s ease-in-out infinite; }
 @keyframes super-pulse {
   0%, 100% { box-shadow: var(--tap-edge), 0 8px 22px rgba(123, 47, 190, .45); }
   50% { box-shadow: var(--tap-edge), 0 8px 34px rgba(123, 47, 190, .85); }
@@ -601,8 +578,6 @@ body.super-hidden .choice-row { visibility: hidden; }
   width: 34px; height: 34px; display: inline-block; margin: 0 2px;
   filter: none; animation: none;
 }
-.mode-choice-art .mode-car-icon { width: 58px; height: 58px; }
-.mode-choice-art .mode-mermaid-art { width: 92px; height: auto; }
 .difference-actor .discovery-icon { width: 72px; height: 72px; display: block; }
 .difference-trail .lt-icon { width: 42px; height: 42px; }
 .guess-cheer-big .lt-icon { width: 1.05em; height: 1.05em; }
@@ -618,5 +593,4 @@ body.super-hidden .choice-row { visibility: hidden; }
   .celebrate-banner .new-mystery,
   .celebrate-banner .super-mystery,
   .celebrate-banner .normal-mystery { animation: tap-cue-static .01s linear 5s 1 forwards; }
-  .mode-choice-normal { animation: tap-cue-static .01s linear 6s 1 forwards; }
 }

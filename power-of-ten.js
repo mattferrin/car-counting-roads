@@ -851,7 +851,8 @@
         ? 'Pickup mitten ready: tap a stamp to pick it up and collect it, or tap the mitten again to put it down'
         : 'Pick up a stamp and collect it');
       button.innerHTML = iconHtml('controls/pattern-pickup-mitten',
-        'pickup-icon');
+        'pickup-icon') +
+        '<span class="pickup-label" aria-hidden="true">Pick up</span>';
       button.addEventListener('click', function () { setEraserArmed(!eraserArmed); });
       return button;
     }

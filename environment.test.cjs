@@ -10,9 +10,8 @@
  * paints. The quest pages also resolve their profile at first paint
  * (window.__questProfile) from the serving path alone: 'ayan' under
  * /ayan/, 'aliya' under /aliya/, 'default' elsewhere — a stored /test/
- * profile choice is never honoured. When effective independent answers
- * are off (Aliya always; a new general setup by default) the mode
- * picker and guess invite are hidden before first paint.
+ * profile choice is never honoured. Quest pages start behind the
+ * static initial-presentation gate with no mode picker.
  *
  * The landing gate is index.html and nothing else: Start button for
  * the General setup, themed splash on kid routes, and below them the
@@ -100,31 +99,27 @@ function mermaidRefs(d) {
     }
   }
 
-  // The merged first-paint script still applies the visit's theme at /aliya/ —
-  // but the aliya profile never sees the mode picker: it is hidden before
-  // first paint, and the theme is forced to mermaids even over ?theme=cars.
+  // The merged first-paint script still applies the visit's theme at /aliya/,
+  // behind the initial gate; theme is forced to mermaids even over ?theme=cars.
   for (const game of ['addition', 'cancellation']) {
     const dom = boot(`${game}-quest.html`, '/aliya', '?theme=mermaids&a=47&b=26');
     const d = dom.window.document;
     assert.equal(d.body.dataset.theme, 'mermaids', `${game}: first-paint theme follows ?theme= at /aliya/`);
-    assert.equal(d.querySelector('#mode-picker').hidden, true, `${game}: picker hidden on first paint at /aliya/`);
-    assert(d.querySelector('#mode-normal-name').textContent.includes('See the mermaids'),
-      `${game}: first-paint picker names the mermaids at /aliya/`);
+    assert.equal(d.querySelector('#mode-picker'), null, `${game}: no mode picker at /aliya/`);
+    assert(d.body.classList.contains('quest-initializing'), `${game}: initial gate closed at first paint`);
+    assert(d.querySelector('.page').hasAttribute('inert'), `${game}: speculative page inert at first paint`);
     dom.window.close();
     const forced = boot(`${game}-quest.html`, '/aliya', '?theme=cars&a=47&b=26');
     const fd = forced.window.document;
     assert.equal(fd.body.dataset.theme, 'mermaids', `${game}: aliya forces the mermaid theme over ?theme=cars`);
-    assert.equal(fd.querySelector('#mode-picker').hidden, true, `${game}: picker hidden at /aliya/ even with ?theme=cars`);
-    assert(fd.querySelector('#mode-normal-name').textContent.includes('See the mermaids'),
-      `${game}: no cars copy flashes at /aliya/ even with ?theme=cars`);
+    assert.equal(fd.querySelector('#mode-picker'), null, `${game}: no mode picker at /aliya/ even with ?theme=cars`);
     forced.window.close();
     checks++;
   }
 
   // First-paint profile is environment-only: a stored /test/ choice
-  // is never honoured, and the picker/guess invite follow effective
-  // independent answers (off for a new general setup, on for Ayan
-  // and for an existing general setup with a legacy level).
+  // is never honoured, and every profile starts behind the same
+  // initial gate with no mode picker.
   for (const game of ['addition', 'cancellation']) {
     for (const storedProfile of ['aliya', 'ayan', 'mermaids']) {
       const stored = boot(`${game}-quest.html`, '/test', '?theme=cars', storedProfile);
@@ -132,28 +127,30 @@ function mermaidRefs(d) {
         `${game}: /test/ ignores stored ${storedProfile}`);
       assert.equal(stored.window.document.body.dataset.theme, 'cars',
         `${game}: /test/ stored ${storedProfile} does not force a theme`);
-      assert.equal(stored.window.document.querySelector('#mode-picker').hidden, true,
-        `${game}: new general setup hides the picker at first paint`);
+      assert.equal(stored.window.document.querySelector('#mode-picker'), null,
+        `${game}: new general setup has no picker at first paint`);
+      assert(stored.window.document.body.classList.contains('quest-initializing'),
+        `${game}: new general setup starts behind initial gate`);
       assert.equal(stored.window.document.querySelector('#guess-invite'), null,
         `${game}: no guess invite element (simplified gameplay)`);
       stored.window.close();
     }
     const ayan = boot(`${game}-quest.html`, '/ayan', '');
     assert.equal(ayan.window.__questProfile, 'ayan', `${game}: /ayan/ is ayan`);
-    assert.equal(ayan.window.document.querySelector('#mode-picker').hidden, false,
-      `${game}: Ayan keeps the picker (independent answers on)`);
+    assert.equal(ayan.window.document.querySelector('#mode-picker'), null,
+      `${game}: Ayan direct entry has no picker`);
     ayan.window.close();
     const legacy = boot(`${game}-quest.html`, '/test', '', undefined, 'big');
-    assert.equal(legacy.window.document.querySelector('#mode-picker').hidden, false,
-      `${game}: existing general setup keeps independent answers`);
+    assert.equal(legacy.window.document.querySelector('#mode-picker'), null,
+      `${game}: existing general setup direct entry has no picker`);
     legacy.window.close();
     const unresolved = boot(`${game}-quest.html`, '/test', '', undefined, undefined, (w) => {
       w.localStorage.setItem('quest-config:/test/:default', JSON.stringify(
         { quest: { addition: true, cancellation: false },
           play: { addition: false, cancellation: true } }));
     });
-    assert.equal(unresolved.window.document.querySelector('#mode-picker').hidden, true,
-      `${game}: unresolved legacy config hides the picker at first paint`);
+    assert.equal(unresolved.window.document.querySelector('#mode-picker'), null,
+      `${game}: unresolved legacy config has no picker at first paint`);
     assert.equal(unresolved.window.document.querySelector('#guess-invite'), null,
       `${game}: unresolved legacy config shows no guess invite`);
     unresolved.window.close();
@@ -576,5 +573,5 @@ function mermaidRefs(d) {
     checks++;
   }
 
-  console.log(`Environments: ${checks} checks passed; Classic E at /, /test/ and /ayan/, Berry Star at /aliya/, no (Test) titles, environment-only profiles at first paint, independent-off picker/invite hidden, the gate is Start / kid splash plus Grown-ups parent configuration, the game list shows enabled modes/operations, the board is addition-play.html.`);
+  console.log(`Environments: ${checks} checks passed; Classic E at /, /test/ and /ayan/, Berry Star at /aliya/, no (Test) titles, environment-only profiles and initial gate at first paint, the gate is Start / kid splash plus Grown-ups parent configuration, the game list shows enabled modes/operations, the board is addition-play.html.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

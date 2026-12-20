@@ -67,7 +67,7 @@ function boot(theme, a, b, legacyRange, reduced, opts) {
   // World choice is parent-only now: seed it in the parent config,
   // not just the entry URL.
   seedQuest(w, { path: envPath, quest: 'cancellation', theme: theme, range: ranges[legacyRange] || ranges.medium,
-    independentAnswers: opts.independentAnswers !== false, active: { operation: 'cancellation', a, b, mode: null } });
+    independentAnswers: opts.independentAnswers !== false, active: { operation: 'cancellation', a, b, mode: opts.mode || null } });
   for (const script of d.querySelectorAll('script[src]')) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (!['release-check.js','quest-clip-preload.js','little-treasures-registry.js','little-treasures-controls.js','little-treasures-quest.js','little-treasures-holiday.js','holiday-effects.js','quantity-annotations.js','grouping.js','quest-grouping.js'].includes(filename)) w.eval(read(filename)); // optional annotation/treasure layers omitted, as before
@@ -521,9 +521,7 @@ function groupRows(t, k) {
 
   // --- Super Mystery: hidden in place, peek restores, super solve demos TOP ---
   {
-    const t = boot('cars', 32, 27, 'medium'), d = t.d;
-    await drive(t);
-    d.querySelector('#mode-super').click();
+    const t = boot('cars', 32, 27, 'medium', true, { mode: 'super' }), d = t.d;
     await drive(t);
     assert(d.body.classList.contains('super-hidden'), 'super mode hides the objects');
             assert.equal(vis(t, '.choice-row'), 'hidden', 'choice row hides in place while hidden');
@@ -537,9 +535,7 @@ function groupRows(t, k) {
     t.close();
   }
   {
-    const t = boot('cars', 32, 27, 'medium'), d = t.d;
-    await drive(t);
-    d.querySelector('#mode-super').click();
+    const t = boot('cars', 32, 27, 'medium', true, { mode: 'super' }), d = t.d;
     await drive(t);
     d.querySelector('#super-peek-btn').click();
     await drive(t);

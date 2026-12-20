@@ -38,7 +38,7 @@ const tick = () => new Promise(setImmediate);
 let activeVt = null;
 const sleep = ms => activeVt.advance(ms);
 
-function boot(theme, a, b, rangeName, reduced) {
+function boot(theme, a, b, rangeName, reduced, mode) {
   const dom = new JSDOM(read('addition-quest.html'), {
     url: `https://example.test/test/addition-quest.html?theme=${theme}`,
     runScripts: 'outside-only'
@@ -59,7 +59,7 @@ function boot(theme, a, b, rangeName, reduced) {
   };
   w.__questProfile = 'default';
   seedQuest(w, {path:'/test/', quest:'addition', range:RANGES[rangeName || 'medium'],
-    active:{operation:'addition', a, b, mode:null}});
+    active:{operation:'addition', a, b, mode:mode || null}});
   for (const f of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-audio.js','addition-quest.js']) w.eval(read(f));
   return { w, d, pending, vt, close: () => w.close() };
 }
@@ -444,9 +444,7 @@ function groupRows(t, k) {
 
   // --- Super Mystery: hidden in place, peek restores, super solve demos TOP ---
   {
-    const t = boot('cars', 35, 45, 'medium'), d = t.d;
-    await drive(t);
-    d.querySelector('#mode-super').click();
+    const t = boot('cars', 35, 45, 'medium', true, 'super'), d = t.d;
     await drive(t);
     assert(d.body.classList.contains('super-hidden'), 'super mode hides the objects');
             assert.equal(vis(t, '.choice-row'), 'hidden', 'choice row hides in place while hidden');
@@ -460,9 +458,7 @@ function groupRows(t, k) {
     t.close();
   }
   {
-    const t = boot('cars', 35, 45, 'medium'), d = t.d;
-    await drive(t);
-    d.querySelector('#mode-super').click();
+    const t = boot('cars', 35, 45, 'medium', true, 'super'), d = t.d;
     await drive(t);
     d.querySelector('#super-peek-btn').click();
     await drive(t);

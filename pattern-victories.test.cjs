@@ -1038,8 +1038,8 @@ function boot(quest, options) {
    * mixed-operation journey is unified-quest.test.cjs), plus a
    * session whose Power cadence is parked at dueIn 99 unless a
    * case sets dueIn/obligation. The default boot is a specific
-   * already-committed problem with mode null, so the picker
-   * shows; problem: null boots at the entry/continuation banner
+   * already-committed problem with mode null, which resumes
+   * directly as normal; problem: null boots at the entry/continuation banner
    * with nothing active; an obligation boots at the mandatory
    * Power/transfer continuation. */
   const theme = opts.theme || (aliya ? 'mermaids' : 'cars');
@@ -1075,7 +1075,7 @@ function boot(quest, options) {
     const problem = opts.problem || (aliya ? { a: 5, b: 3 }
       : quest === 'addition' ? { a: 47, b: 26 } : { a: 44, b: 27 });
     active = { operation: quest, a: problem.a, b: problem.b,
-      mode: opts.mode !== undefined ? opts.mode : (aliya ? 'normal' : null) };
+      mode: opts.mode !== undefined ? opts.mode : 'normal' };
   }
   seedQuest(w, { path, quest, range,
     independentAnswers: opts.independentAnswers !== false,
@@ -1182,8 +1182,6 @@ function startSession(pattern, wins) {
   for (const quest of ['addition', 'cancellation']) {
     const game = boot(quest, { session: startSession(patternSeed([]), 0) });
     try {
-      const picker = game.d.querySelector('#mode-picker');
-      if (picker && !picker.hidden) game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.total, '1', quest + ': first win banks');
       assert.equal(shelf(game).dataset.active, '0');
@@ -1246,7 +1244,6 @@ function startSession(pattern, wins) {
     });
     const game = boot('addition', { session: startSession(pattern, 0) });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert(shelf(game).querySelector('.pattern-invitation'),
         'invitation examples shown');
@@ -1273,7 +1270,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B, A, B, B]), 5)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.total, '6');
       assert.equal(shelf(game).dataset.active, '5');
@@ -1285,6 +1281,13 @@ function startSession(pattern, wins) {
       assert.equal(eraser.getAttribute('aria-label'),
         'Pick up a stamp and collect it',
         'accessible name says pickup/collect, never erase/delete');
+      assert.equal(eraser.querySelector('.pickup-label').textContent,
+        'Pick up', 'visible integrated label says Pick up, not Undo');
+      assert.equal(eraser.querySelector('.pickup-label')
+        .getAttribute('aria-hidden'), 'true',
+        'visible label does not duplicate descriptive aria-label');
+      assert.equal(eraser.getAttribute('aria-pressed'), 'false',
+        'pickup starts unarmed');
       const stampIcons = [...shelf(game)
         .querySelectorAll('.pattern-token use')].map(u =>
           u.getAttribute('href'));
@@ -1317,7 +1320,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       const next = game.d.querySelector('#new-mystery');
       const banner = game.d.querySelector('#celebrate-banner');
@@ -1383,7 +1385,7 @@ function startSession(pattern, wins) {
       assert(!nm.hidden && !nm.disabled &&
         (nm.textContent.includes('Next') || !!nm.dataset.patternStamp),
         quest + path + ': Power is the entry continuation');
-      assert(game.d.querySelector('#mode-picker').hidden,
+      assert.equal(game.d.querySelector('#mode-picker'), null,
         quest + path + ': no mode picker bypass on entry');
       assert(!game.d.querySelector('.power-ordinary-instead') &&
         !game.d.querySelector('[data-power-exit]'),
@@ -1404,8 +1406,6 @@ function startSession(pattern, wins) {
     session.dueIn = 2; // banked win, then completion win triggers Power
     const game = boot(quest, { session });
     try {
-      const picker = game.d.querySelector('#mode-picker');
-      if (picker && !picker.hidden) game.d.querySelector('#mode-normal').click();
       await solveByGuess(game); // banks; dueIn 2 -> 1
       const btn = choiceButton(game, A);
       assert(btn && !btn.hidden && !btn.disabled, quest + ': completing choice offered');
@@ -1450,7 +1450,6 @@ function startSession(pattern, wins) {
     session.dueIn = 2;
     const game = boot('addition', { session });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       choiceButton(game, B).click();
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
@@ -1475,7 +1474,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       await chooseAndSolve(game, C);
       assert.equal(shelf(game).dataset.active, '5',
@@ -1490,7 +1488,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       const superButton = choiceButton(game, C);
       superButton.click();
@@ -1529,15 +1526,14 @@ function startSession(pattern, wins) {
     } finally { game.close(); }
   }
 
-  // Unplanned Super (mode picker) banks; eraser hides when forced.
+  // Unplanned committed Super banks; eraser hides when forced.
   {
-    const game = boot('addition', { session: startSession(patternSeed([]), 0) });
+    const game = boot('addition', { mode: 'super', session: startSession(patternSeed([]), 0) });
     try {
-      game.d.querySelector('#mode-super').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.total, '1');
       assert.equal(shelf(game).dataset.active, '0',
-        'mode-picker chest was not a planned pattern choice; it banks');
+        'unplanned chest was not a planned pattern choice; it banks');
       assert.equal(shelf(game).dataset.collected, '1');
     } finally { game.close(); }
   }
@@ -1547,7 +1543,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert(!shelf(game).querySelector('.pattern-eraser'),
         'eraser hidden while Power is offered (attempt frozen)');
@@ -1564,7 +1559,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B, B]), 3)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.presentation, 'exploration');
       assert(!shelf(game).querySelector('.pattern-fork').hidden,
@@ -1586,7 +1580,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B, A, A, B, A]), 6)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized');
       assert.equal(shelf(game).querySelector('.pattern-active').dataset.candidate,
@@ -1618,7 +1611,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B, A, B, B]), 5)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.presentation, 'mismatch');
       assert(!shelf(game).querySelector('.pattern-fork').hidden,
@@ -1650,7 +1642,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([C, A, C, A]), 4)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized',
         'chest continuation recognized while chest is offered');
@@ -1687,7 +1678,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       const planned = () => shelf(game).dataset.plannedChoices;
       const before = planned();
@@ -1752,7 +1742,6 @@ function startSession(pattern, wins) {
     });
     const game = boot('cancellation', { session: startSession(pattern, 0) });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.presentation, 'invitation');
       assert(!shelf(game).querySelector('.pattern-fork').hidden,
@@ -1796,7 +1785,6 @@ function startSession(pattern, wins) {
       session: startSession(pattern, 8), reduced: false
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.total, '9');
       assert.equal(shelf(game).dataset.collected, '4');
@@ -1850,7 +1838,6 @@ function startSession(pattern, wins) {
       session: startSession(pattern, 103) 
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.collected, '99');
       await chooseAndSolve(game, B);
@@ -1894,7 +1881,6 @@ function startSession(pattern, wins) {
       session: startSession(pattern, 49), reduced: false
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       const fusionSeen = recordFusion(game);
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.collected, '50');
@@ -1921,7 +1907,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized');
       assert(!shelf(game).querySelector('.pattern-fork').hidden);
@@ -1939,7 +1924,6 @@ function startSession(pattern, wins) {
       assert(!shelf(game).querySelector('.pattern-eraser'),
         'no eraser in the no-choice freeze');
       assert(shelf(game).querySelector('.pattern-fork').hidden);
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized',
         'banner choices restore the prompt');
@@ -1953,7 +1937,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, A, B, B, A, A, B, B]), 8)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized');
       const units = [...shelf(game).querySelectorAll('.pattern-unit')];
@@ -1973,7 +1956,6 @@ function startSession(pattern, wins) {
       session: startSession(pattern, 5), reduced: false
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       await chooseAndSolve(game, B);
       assert.equal(shelf(game).dataset.total, '8',
@@ -1998,7 +1980,6 @@ function startSession(pattern, wins) {
       session: startSession(pattern, 4), reduced: false
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game, false);
       assert.equal(shelf(game).dataset.collected, '5');
       await waitFor(() => game.d.querySelector('.reward-groups .pattern-fusion'),
@@ -2024,7 +2005,6 @@ function startSession(pattern, wins) {
         session: startSession(pattern, 4), reduced: false
       });
       try {
-        game.d.querySelector('#mode-normal').click();
         const fusionSeen = recordFusion(game);
         await solveByGuess(game, false);
         assert.equal(shelf(game).dataset.collected, '5', quest);
@@ -2061,7 +2041,6 @@ function startSession(pattern, wins) {
       session: startSession(pattern, 4), reduced: true
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       const fusionSeen = recordFusion(game);
       await solveByGuess(game);
       await waitFor(() => !game.d.querySelector('.reward-groups .pattern-fusion') &&
@@ -2082,7 +2061,6 @@ function startSession(pattern, wins) {
       reduced: false 
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game, false);
       await waitFor(() => shelf(game).dataset.fusionPhase === 'establish',
         'fusion establish underway');
@@ -2112,7 +2090,6 @@ function startSession(pattern, wins) {
       session: startSession(pattern, 4), reduced: false,
           });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game, false);
       await waitFor(() => shelf(game).dataset.fusionPhase === 'establish',
         'fusion establish before resize');
@@ -2843,7 +2820,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B]), 2)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.paused, 'false',
         'Easy-range attempt is live, not frozen');
@@ -2882,8 +2858,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B, A]), 3)
     });
     try {
-      const picker = game.d.querySelector('#mode-picker');
-      if (picker && !picker.hidden) game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       const seen = { structure: false, stage: false, gate: false,
         medallion: false, rosette: false };
@@ -2947,7 +2921,6 @@ function startSession(pattern, wins) {
       session: startSession(patternSeed([A, B, C, A, B]), 5)
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       const seen = { structure: false, stage: false, gate: false,
         medallion: false };
@@ -3044,7 +3017,6 @@ function startSession(pattern, wins) {
       reduced: false
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game, false);
       const snaps = await recordReward(game, () =>
         game.d.querySelector('.reward-groups .denom-5') &&
@@ -3078,7 +3050,6 @@ function startSession(pattern, wins) {
       reduced: true
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       await solveByGuess(game, false);
       const snaps = await recordReward(game, () =>
         game.d.querySelector('.reward-groups .denom-5') &&
@@ -3230,7 +3201,6 @@ function startSession(pattern, wins) {
       reduced: false
     });
     try {
-      game.d.querySelector('#mode-normal').click();
       const fusionSeen = recordFusion(game);
       await solveByGuess(game, false);
       const snaps = await recordReward(game, () =>

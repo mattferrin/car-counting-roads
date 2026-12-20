@@ -4,8 +4,8 @@
  * independent answers on, single-operation pinning, a range covering
  * the problem — the migrated Easy/Medium/Big band where one covers
  * it); each specific problem is an already-committed active exercise
- * with mode null, so the first-visit mode picker shows exactly as it
- * does on a real first visit, and URLs carry only the theme. The
+ * with mode null, which resumes directly as normal exactly as a
+ * legacy committed exercise does, and URLs carry only the theme. The
  * strategic-moves modules are omitted, so play is guided one engine
  * move at a time, as this suite drives it. Power cadence is seeded
  * far away (dueIn) so no Power obligation interrupts a scenario.
@@ -26,21 +26,19 @@
  * continues as an ordinary quest with every normal prediction reward
  * still available and no chest at all; an ordinary (non-super)
  * correct guess never opens the chest; theme switching while
- * hidden keeps the objects hidden; a zero-move problem offers no
- * picker (it solved itself), though the settled banner still offers
- * Super Mystery for the NEXT problem; and the Play games are
- * untouched. v27 adds the
- * first-visit mode picker (See them / Treasure Chest, before the
- * problem is playable), a picked mode that sticks across New Mystery
- * with the banner offering the OTHER mode as the switch, and a staged
+ * hidden keeps the objects hidden; a zero-move problem solves
+ * itself and the settled banner still offers Super Mystery for
+ * the NEXT problem; and the Play games are untouched. Direct
+ * entry is normal, Treasure Chest starts from the banner or a
+ * committed Super exercise, and that mode sticks across New
+ * Mystery with the banner offering the OTHER mode as the switch.
+ * A staged
  * super win — gold wash, bigger chest, second burst, spilled pile —
  * with the extra beats skipped in reduced motion, where the win stays
- * exactly the old 30-piece burst + 26-piece wave. v28 makes the picker
- * the first paint: it is visible in the static HTML (no `hidden`) so
- * the game shell underneath never flashes first while the quest scripts
- * are still loading, and a tiny inline script applies the visit's theme
- * to it before first paint; the main script hides it on a pick, or when
- * a zero-move problem solved itself. */
+ * exactly the old 30-piece burst + 26-piece wave. First paint is a
+ * static geometry-preserving gate: no picker or speculative shell
+ * paints while quest scripts load, and init releases it only for
+ * the resolved activity. */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -63,7 +61,8 @@ function rangeFor(a, b) {
   return { lower: 0, upper: Math.max(a, b) };
 }
 
-function boot(game, theme, a, b, range) {
+function boot(game, theme, a, b, range, opts) {
+  opts = opts || {};
   const dom = new JSDOM(read(game + '-quest.html'), {
     url: `https://example.test/test/${game}-quest.html?theme=${theme}`,
     runScripts: 'outside-only', pretendToBeVisual: true
@@ -84,8 +83,8 @@ function boot(game, theme, a, b, range) {
   w.__questProfile = 'default'; // the first-paint inline script's job
   seedQuest(w, {
     path: '/test/', quest: game, range: range || rangeFor(a, b),
-    independentAnswers: true,
-    active: { operation: game, a, b, mode: null }
+    independentAnswers: opts.independentAnswers !== false,
+    active: { operation: game, a, b, mode: opts.mode || null, assisted: !!opts.assisted }
   });
   for (const f of ['little-treasures.js', 'profiles.js', 'quest-range.js',
     'addition-engine.js', 'cancellation-engine.js', game + '-layout.js',
@@ -367,10 +366,7 @@ async function startSuper(t, game) {
 
 
 
-  // --- Zero-move problems: no picker, Super offered for the next one ---
-  // The picker starts VISIBLE in the static HTML (v28 first paint), so
-  // the hidden assertion below proves init hides it when the problem
-  // solved itself — it used to pass trivially, when it started hidden.
+  // --- Zero-move problems: direct completion, Super for the next ---
   // The banner buttons are for the NEXT problem, so once the win
   // presentation settles the pattern choices replan and Super Mystery
   // (the chest choice) is offered again — there was nothing to hide
@@ -380,7 +376,7 @@ async function startSuper(t, game) {
     const t = boot('addition', 'cars', 47, 0, { lower: 0, upper: 50 }), d = t.d;
     await drive(t);
     assert.equal(t.d.body.dataset.phase, 'complete', '47+0 solves itself');
-    assert.equal(d.querySelector('#mode-picker').hidden, true, 'no mode picker when the problem solved itself');
+    assert.equal(d.querySelector('#mode-picker'), null, 'no mode picker when the problem solved itself');
     assert(!d.querySelector('#new-mystery').hidden, 'New Mystery is still offered');
     assert(!d.querySelector('#super-mystery').hidden && !d.querySelector('#super-mystery').disabled,
       'Super Mystery is offered for the next problem after a zero-move solve');
@@ -391,70 +387,61 @@ async function startSuper(t, game) {
     const t = boot('cancellation', 'cars', 7, 0, { lower: 0, upper: 20 }), d = t.d;
     await drive(t);
     assert.equal(t.d.body.dataset.phase, 'complete', '7-0 solves itself');
-    assert.equal(d.querySelector('#mode-picker').hidden, true, 'no mode picker when the subtraction solved itself');
+    assert.equal(d.querySelector('#mode-picker'), null, 'no mode picker when the subtraction solved itself');
     assert(!d.querySelector('#super-mystery').hidden && !d.querySelector('#super-mystery').disabled,
       'Super Mystery is offered for the next problem after a zero-move subtraction');
     checks++;
     t.close();
   }
 
-  // --- The mode picker: first screen of the visit, both choices ---
+  // --- Direct entry: fresh/legacy-null is normal, no picker ---
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     await drive(t);
-    const picker = d.querySelector('#mode-picker');
-    assert.equal(picker.hidden, false, 'the picker is the first screen');
-    assert(d.querySelector('#mode-picker-title').textContent.includes('How do you want to play'), 'picker asks how to play');
-    assert(d.querySelector('#mode-normal-name').textContent.includes('See the cars'), 'normal choice names the cars');
-    assert(d.querySelector('#mode-super').textContent.includes('Treasure Chest'), 'super choice names the chest');
-    assert(d.querySelector('#mode-chest-mini svg'), 'the chest is the draw on the picker');
-    // Normal: an ordinary problem, no keypad popping up.
-    d.querySelector('#mode-normal').click();
-    await tick();
-    assert.equal(picker.hidden, true, 'picking closes the picker');
-    assert(!d.body.classList.contains('super-hidden'), 'normal choice is an ordinary problem');
-    assert.equal(sheet(t).hidden, true, 'no keypad pops up on a normal choice');
+    assert.equal(d.querySelector('#mode-picker'), null, 'no mode picker on direct entry');
+    assert(!d.body.classList.contains('quest-initializing'), 'initial gate released for resolved problem');
+    assert(!d.querySelector('.page').hasAttribute('inert'), 'resolved page is interactive');
+    assert(!d.body.classList.contains('super-hidden'), 'direct entry is an ordinary problem');
+    assert.equal(sheet(t).hidden, true, 'no keypad pops up on direct entry');
+    assert(!d.querySelector('#i-know').hidden && !d.querySelector('#i-know').disabled,
+      'I know! is available immediately');
     assert(!d.querySelector('#guess-invite'), 'no guess invite element');
     checks++;
     t.close();
   }
   {
-    const t = boot('addition', 'mermaids', 47, 26), d = t.d;
+    // A committed Super exercise resumes hidden even if independent
+    // answers were turned off after commitment.
+    const t = boot('addition', 'mermaids', 47, 26, null,
+      { mode: 'super', independentAnswers: false }), d = t.d;
     await drive(t);
-    // The picker follows the theme: mermaids, not cars.
-    assert(d.querySelector('#mode-normal-name').textContent.includes('See the mermaids'), 'picker follows the theme');
-    d.querySelector('#mode-super').click();
-    await tick();
-    assert.equal(d.querySelector('#mode-picker').hidden, true, 'picking super closes the picker');
-    assert(d.body.classList.contains('super-hidden'), 'super choice hides the objects from the start');
-    assert.equal(sheet(t).hidden, false, 'super choice opens the keypad by itself');
+    assert.equal(d.querySelector('#mode-picker'), null, 'committed Super has no picker');
+    assert(d.body.classList.contains('super-hidden'), 'committed Super hides objects from the start');
+    assert.equal(sheet(t).hidden, false, 'committed Super opens the keypad by itself');
     assert(!d.querySelector('#super-peek-sub'), 'no treasure explanatory line');
     assert(d.querySelector('#super-chest-mini svg'), 'locked chest waits while thinking');
-    // A wrong guess from the picker path is gentle and never opens it.
     const p = problem(t), answer = answerFor('addition', p);
     guess(t, String(answer === 0 ? 1 : answer - 1));
     await tick();
-    assert.equal(sheet(t).hidden, false, 'keypad stays open after a wrong picker-super guess');
+    assert.equal(sheet(t).hidden, false, 'keypad stays open after a wrong committed-Super guess');
     assert.equal(chestEl(t).hidden, true, 'a wrong guess does not open the chest');
     guess(t, String(answer));
     await tick();
     assert.equal(chestEl(t).hidden, false, 'the right guess opens the chest');
     await drive(t, 30000, 'complete');
-    assert.equal(t.d.body.dataset.phase, 'complete', 'picker-super problem completes');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'committed-Super problem completes');
     checks++;
     t.close();
   }
 
-  // --- The picked mode sticks across New Mystery; the banner switches it ---
+  // --- Banner Super sticks across New Mystery; banner switches back ---
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
-    await drive(t);
-    d.querySelector('#mode-super').click();
-    await tick();
+    await startSuper(t, 'addition');
     let p = problem(t);
     guess(t, String(answerFor('addition', p)));
     await drive(t, 30000, 'complete');
-    assert.equal(t.d.body.dataset.phase, 'complete', 'picker-super solve completes');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'banner-super solve completes');
     // New Mystery keeps the mode: the next problem is super again.
     d.querySelector('#new-mystery').click();
     await drive(t);
@@ -496,14 +483,11 @@ async function startSuper(t, game) {
     t.close();
   }
 
-  // --- First paint: the picker is up before any quest script runs ---
+  // --- First paint: gate closed before any quest script runs ---
   // Only the inline first-paint script runs here (jsdom never loads
-  // the external scripts without resources:'usable'), so this is the
-  // page exactly as it first paints: picker visible, theme applied,
-  // and no countable objects in the DOM yet. The parent config is
-  // seeded in beforeParse, as a real visit would already have it in
-  // localStorage: with independent answers on the picker paints;
-  // with them off (the new general default) it must never flash.
+  // external scripts without resources:'usable'), so this is the
+  // page exactly as it first paints: profile/theme resolved, no
+  // picker, speculative .page inert behind the gate, and no objects.
   for (const game of ['addition', 'cancellation']) {
     const key = game === 'addition' ? 'aq-theme' : 'cq-theme';
     const firstPaint = (url, storedTheme, independentAnswers = true) => new JSDOM(read(game + '-quest.html'), {
@@ -517,36 +501,41 @@ async function startSuper(t, game) {
         });
       },
     });
+    const assertGate = (d, label) => {
+      assert.equal(d.querySelector('#mode-picker'), null, game + ': no picker ' + label);
+      assert(d.body.classList.contains('quest-initializing'), game + ': gate closed ' + label);
+      assert(d.querySelector('.page').hasAttribute('inert'), game + ': page inert ' + label);
+      assert.equal(d.querySelector('#left-grid').children.length, 0,
+        game + ': no objects exist before the quest script runs');
+    };
     {
       const dom = firstPaint(`https://example.test/test/${game}-quest.html?theme=mermaids`);
       const d = dom.window.document;
-      assert.equal(d.querySelector('#mode-picker').hidden, false, game + ': picker visible before quest scripts load');
+      assertGate(d, 'before quest scripts load');
       assert.equal(d.body.dataset.theme, 'mermaids', game + ': first-paint theme follows ?theme=');
-      assert(d.querySelector('#mode-normal-name').textContent.includes('See the mermaids'), game + ': first-paint picker names the mermaids');
-      assert.equal(d.querySelector('#left-grid').children.length, 0, game + ': no objects exist before the quest script runs');
       dom.window.close();
       checks++;
     }
     {
       const dom = firstPaint(`https://example.test/test/${game}-quest.html`, 'mermaids');
       const d = dom.window.document;
+      assertGate(d, 'with stored theme');
       assert.equal(d.body.dataset.theme, 'mermaids', game + ': first-paint theme follows the stored theme');
-      assert(d.querySelector('#mode-normal-name').textContent.includes('See the mermaids'), game + ': stored-theme picker names the mermaids');
       dom.window.close();
       checks++;
     }
     {
       const dom = firstPaint(`https://example.test/test/${game}-quest.html?theme=bogus`, 'bogus');
       const d = dom.window.document;
+      assertGate(d, 'with fallback theme');
       assert.equal(d.body.dataset.theme, 'cars', game + ': unknown theme falls back to cars on first paint');
-      assert(d.querySelector('#mode-normal-name').textContent.includes('See the cars'), game + ': fallback picker names the cars');
       dom.window.close();
       checks++;
     }
     {
       const dom = firstPaint(`https://example.test/test/${game}-quest.html?theme=mermaids`, null, false);
       const d = dom.window.document;
-      assert.equal(d.querySelector('#mode-picker').hidden, true, game + ': independent answers off hides the picker before first paint');
+      assertGate(d, 'with independent answers off');
       assert.equal(d.querySelector('#guess-invite'), null, game + ': no guess invite element at first paint');
       dom.window.close();
       checks++;
@@ -576,11 +565,12 @@ async function startSuper(t, game) {
     assert(html.includes('id="super-chest"'), game + ': chest overlay exists');
     assert(html.includes('id="super-chest-mini"'), game + ': mini chest exists');
     assert(!html.includes('open the treasure') && html.includes('>Peek.</button>'), game + ': peek banner is chest + Peek. only');
-    // First paint (v28): the picker carries no `hidden` in the static
-    // HTML, and the inline script applies the visit's stored theme.
-    assert(html.includes('<div class="mode-picker" id="mode-picker">'), game + ': picker is visible in the static HTML');
-    assert(!html.includes('id="mode-picker" hidden'), game + ': picker is not hidden in the static HTML');
-    assert(html.includes('First-paint theme'), game + ': first-paint theme script present');
+    // First paint: static gate, no picker, inline profile/theme script.
+    assert(!html.includes('mode-picker') && !html.includes('How do you want to play'),
+      game + ': no mode picker in static HTML');
+    assert(html.includes('class="quest-initializing"'), game + ': initial gate in static HTML');
+    assert(html.includes('<div class="page" inert>'), game + ': speculative page inert in static HTML');
+    assert(html.includes('First-paint profile/theme/environment'), game + ': first-paint script present');
     assert(html.includes(game === 'addition' ? 'aq-theme' : 'cq-theme'), game + ': first-paint script reads the stored theme');
     const js = read(game + '-quest.js');
     assert(js.includes('CHEST_SVG'), game + ': chest art is defined');

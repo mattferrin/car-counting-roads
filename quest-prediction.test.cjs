@@ -4,7 +4,7 @@
  * independent answers on, single-operation pinning, a range covering
  * the problem — the migrated Easy/Medium/Big band where one covers
  * it); each specific problem is an already-committed active exercise
- * whose mode is already picked ('normal', so no mode picker), and
+ * in normal mode (direct entry, no mode picker), and
  * URLs carry only the theme. The strategic-moves modules are
  * omitted, so play is guided one engine move at a time, as this
  * suite drives it. Power cadence is seeded far away (dueIn) so no

@@ -140,7 +140,7 @@
   var superMode = false;
   var superHidden = false;
   var superWrong = 0; // wrong super guesses in a row — peek nudges after 2, never locks
-  var chosenMode = null; // 'normal' | 'super' — the visit's mode, picked once on the mode picker; New Mystery keeps it, the banner switch changes it
+  var chosenMode = 'normal'; // fresh ordinary entry is normal; committed/sticky Super and the banner switch may change it
   var keypadOpen = false;
   var autoCompleting = false; // the remaining moves are playing themselves
   var evaluatingGuess = false;
@@ -190,7 +190,7 @@
       pageEl, choiceRowEl,
       keypadSheet, keypadEquation, keypadOk, guessCheerEl,
       superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekBtn, keypadCloseBtn, keypadFeedback,
-      superChestEl, superChestMiniEl, superFlashEl, modePickerEl, modeNormalBtn, modeSuperBtn, modeChestMiniEl,
+      superChestEl, superChestMiniEl, superFlashEl,
       iKnowBtn, routeStepEl, routeOrEl;
 
   /* ---------- voices: pre-recorded clips, two distinct voices ---------- */
@@ -300,7 +300,7 @@
     renderNextMove();
     paintStatus();
     if (!solved && solution && solution.moves.length > 0 && stepIndex === 0) setIntroCaption();
-    // A super problem picked on the mode picker before the voices were
+    // A super problem started before the voices were
     // ready waits for them: open its keypad now that guessing works.
     if (superHidden && !keypadOpen && !solved) openKeypad();
   }
@@ -1073,7 +1073,6 @@
     // The step-0 nudge lives on the row, not the buttons: the row is
     // what invites the first tap, and it never moves.
     if (choiceRowEl) choiceRowEl.classList.toggle('nudge', clipsReady && !animating && !solved && stepIndex === 0);
-    $all('.mode-picker button').forEach(function (b) { b.disabled = animating || !clipsReady || keypadOpen || !!(powerTen && powerTen.active()); });
     if (themeControl) themeControl.refresh();
     newMysteryBtn.disabled = animating || !solved ||
       !!(powerTen && powerTen.awaitingPresentation());
@@ -2224,7 +2223,7 @@
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
     // The banner offers the OTHER mode as the switch: New Mystery keeps
-    // the visit's mode (picked on the picker, or the mode just played),
+    // the visit's mode (the mode just played),
     // so the switch is the only way back. Either switch stays hidden
     // for a zero-move problem, which never had anything to hide.
     /* No mode switch when a reserved "For you" problem is the
@@ -2312,7 +2311,7 @@
     return !!solution && !solved && !superHidden && !autoCompleting && !prediction &&
       !(powerTen && powerTen.active()) &&
       !(powerTen && powerTen.awaitingPresentation()) &&
-      !patternEntry && !(modePickerEl && !modePickerEl.hidden) && movesRemain();
+      !patternEntry && movesRemain();
   }
   function predictRouteShown() {
     refreshProfile();
@@ -2746,8 +2745,6 @@
      * big chest keeps its animated lid/glow choreography below. */
     if (superChestMiniEl) superChestMiniEl.innerHTML =
       iconHtml('celebrations/treasure-chest-closed', 'chest-mini-icon');
-    if (modeChestMiniEl) modeChestMiniEl.innerHTML =
-      iconHtml('celebrations/treasure-chest-closed', 'chest-mini-icon');
     // The big chest carries its spilled pile with it: hidden until the
     // 'spill' beat, and it fades with the chest because it lives inside
     // the overlay.
@@ -2900,8 +2897,8 @@
   }
 
   /* Turn the CURRENT problem super — same numbers, objects hidden,
-   * keypad open. Idempotent: the mode picker's choice, the banner
-   * switch and newProblem's tail all funnel through here, so a visit's
+   * keypad open. Idempotent: the banner
+   * switch and newProblem's tail funnel through here, so a visit's
    * mode sticks across New Mystery without ever re-drawing. */
   function applySuperToCurrentProblem() {
     refreshProfile();
@@ -2914,22 +2911,6 @@
     updateSuperUI();
     setIntroCaption();
     openKeypad();
-  }
-
-  /* The first screen of a visit: two big choices, no small print.
-   * The picker is opaque, so the problem underneath stays hidden
-   * until the child picks — choosing Treasure Chest never leaks a
-   * peek at the numbers. There is no close X: the choice IS the
-   * start, and once picked the mode sticks for the visit. */
-  function updateModePickerCopy() {
-    if (!modeNormalBtn) return;
-    var T = THEMES[theme];
-    var art = modeNormalBtn.querySelector('.mode-choice-art');
-    var name = modeNormalBtn.querySelector('.mode-choice-name');
-    if (art) art.innerHTML = T.things === 'mermaids'
-      ? '<svg class="mode-mermaid-art" viewBox="0 0 460 266" aria-hidden="true"><use href="#mermaid-teal"></use></svg>'
-      : iconHtml('worlds/car', 'mode-car-icon');
-    if (name) name.textContent = 'See the ' + T.things;
   }
 
   /* Entry/resume pattern opportunity: fresh entry, quest
@@ -2945,9 +2926,12 @@
     if (window.__questForward) return false;
     if (!powerTen || !powerTen.entryOpportunity()) return false;
     patternEntry = true;
+    if (document.activeElement && document.activeElement.closest &&
+        document.activeElement.closest('.eqbar, .route-step, main')) {
+      document.activeElement.blur();
+    }
     solved = true;
     updatePredictionControl();
-    if (modePickerEl) modePickerEl.hidden = true;
     document.body.classList.add('pattern-entry');
     if (celebrateBanner) {
       celebrateBanner.hidden = false;
@@ -2972,13 +2956,12 @@
 
   /* Entry/resume with Power pending: Power is non-optional, so
    * returning to the game presents the Power Mystery itself —
-   * never an ordinary problem or mode picker that would let the
+   * never an ordinary problem that would let the
    * lesson be deferred by navigation. The frozen pattern and
    * banked collection ride in the banner shelf as usual. */
   function openContinuation(message) {
     solved = true;
     updatePredictionControl();
-    if (modePickerEl) modePickerEl.hidden = true;
     celebrateBanner.hidden = false;
     celebrateBanner.classList.add('show');
     cheerEl.textContent = message;
@@ -3042,7 +3025,6 @@
      document.querySelector('#regroup-mystery')].forEach(function (b) {
       if (b) b.disabled = true;
     });
-    if (modePickerEl) modePickerEl.hidden = true;
   }
   function forwardToOperation(op) {
     disableBannerButtons();
@@ -3113,7 +3095,6 @@
       if (!committed) return false;
       return forwardToOperation(problem.operation);
     }
-    if (modePickerEl) modePickerEl.hidden = true;
     return newProblem(problem.a, problem.b, { powerChallenge: kind === 'power',
       powerFollowUp: kind === 'transfer', reserved: kind === 'reserved',
       resume: !!journey.active, mode: problem.mode });
@@ -3151,14 +3132,10 @@
       return true;
     }
     if (journey.active) {
-      var started = startRequired();
-      /* A committed exercise whose mode was never chosen (reload
-       * before picking) still offers the independent-answer choice
-       * when the parent currently allows it; a committed Super is
-       * honoured by refreshProfile even if it no longer does. */
-      if (started && journey.active.kind === 'ordinary' && !journey.active.choice &&
-          journey.active.mode == null) showModePicker();
-      return started;
+      /* A legacy committed exercise whose mode is null resumes
+       * exactly as normal; committed Super is honoured by the
+       * existing authorization/resume path. No entry choice. */
+      return startRequired();
     }
     if (problem) {
       var done = powerTen.lastCompleted();
@@ -3172,7 +3149,7 @@
      * the landing page for explicit parent resolution; guided
      * challenges off goes to the game list; a disabled page
      * operation or persisted next operation forwards before the
-     * picker/entry shows. Outstanding work above is always
+     * entry shows. Outstanding work above is always
      * honoured first, even if settings changed after commitment. */
     if (!guidedEnabled()) return forwardToLandingOrGames();
     var enabled = enabledQuestOperations();
@@ -3195,33 +3172,6 @@
     presentRequired({ id: win.id, kind: win.kind, theme: theme, ready: ready,
       fallback: fallback, priority: !!(win.completion || win.discovery), achievement: win.achievement,
       math: { a: win.a, b: win.b, op: "−", answer: answer } });
-  }
-
-  function showModePicker() {
-    refreshProfile();
-    if (!modePickerEl || !profile.mentalAnswer) { if (modePickerEl) modePickerEl.hidden = true; return; }
-    if (window.__questForward) { modePickerEl.hidden = true; return; }
-    // The picker is visible in the static HTML, so it is already the
-    // first paint. Hide it here when there is no choice to make —
-    // the problem already solved itself (zero moves) or a mode was
-    // already picked — instead of leaving it covering the game.
-    if (chosenMode || solved || !solution || solution.moves.length === 0) {
-      modePickerEl.hidden = true;
-      return;
-    }
-    updateModePickerCopy();
-    modePickerEl.hidden = false;
-  }
-
-  function chooseMode(mode) {
-    refreshProfile();
-    if (mode === 'super' && !profile.mentalAnswer) mode = 'normal';
-    if (!modePickerEl || chosenMode) return;
-    chosenMode = mode;
-    if (powerTen && exercise) powerTen.changeMode(exercise.id, mode);
-    modePickerEl.hidden = true;
-    if (mode === 'super') applySuperToCurrentProblem();
-    updateChoiceState();
   }
 
   function revealSuperObjects() {
@@ -3272,7 +3222,7 @@
     exercise = authorized;
     committedWin = null;
     if (authorized && (opts.resume || opts.choice || opts.reserved ||
-        opts.powerChallenge || opts.powerFollowUp)) chosenMode = authorized.mode;
+        opts.powerChallenge || opts.powerFollowUp)) chosenMode = authorized.mode || 'normal';
     if (opts.powerChallenge || opts.powerFollowUp) chosenMode = 'normal';
     /* A fresh problem's focal point is the top equation; if the
      * child is scrolled down from the last celebration, frame it. */
@@ -3461,7 +3411,6 @@
     }
     if (powerTen) powerTen.refresh('theme');
     updateSuperUI();
-    updateModePickerCopy();
     store('theme', theme);
     if (solution) syncUrl();
   }
@@ -3479,7 +3428,31 @@
     return null;
   }
 
+  /* Initial-presentation gate: static HTML starts .page inert and
+   * visibility-hidden (geometry preserved) so no speculative shell
+   * or example numbers paint while deferred scripts load. Release
+   * only in the synchronous task that resolved the actual entry
+   * activity; a forwarding page keeps the gate closed. An init
+   * error releases it as recovery rather than trapping a blank
+   * page (navigation remains available either way). */
+  function releaseInitialPresentation(force) {
+    if (window.__questForward && !force) return;
+    document.body.classList.remove('quest-initializing');
+    var page = pageEl || document.querySelector('.page');
+    if (page) page.removeAttribute('inert');
+    window.__questPresentationReady = true;
+  }
+
   function init() {
+    try {
+      initQuest();
+    } catch (error) {
+      releaseInitialPresentation(true);
+      throw error;
+    }
+  }
+
+  function initQuest() {
     eqA = $('#eq-a'); eqB = $('#eq-b'); eqQ = $('#eq-q');
     leftNum = $('#left-num'); rightNum = $('#right-num');
     leftGrid = $('#left-grid'); rightGrid = $('#right-grid');
@@ -3490,10 +3463,6 @@
     superMysteryBtn = $('#super-mystery');
     normalMysteryBtn = $('#normal-mystery');
     superFlashEl = $('#super-flash');
-    modePickerEl = $('#mode-picker');
-    modeNormalBtn = $('#mode-normal');
-    modeSuperBtn = $('#mode-super');
-    modeChestMiniEl = $('#mode-chest-mini');
     superPeekEl = $('#super-peek');
     superPeekBtn = $('#super-peek-btn');
     cheerEl = $('#cheer');
@@ -3519,8 +3488,7 @@
      * choice) into window.__questProfile before any game script ran;
      * profiles.js turns the name into capabilities. A non-default
      * profile's theme wins (mermaids on /aliya/, cars on /ayan/); a
-     * profile without mental answers starts in normal mode, so the
-     * mode picker never appears — there is no choice to make. With
+     * profile without mental answers starts in normal mode. With
      * no profiles.js (old cached page) the default keeps today's
      * behaviour exactly. */
     profileName = (typeof window.__questProfile === 'string' && window.__questProfile) || 'default';
@@ -3660,8 +3628,6 @@
       chosenMode = 'normal';
       newRandomProblem(false);
     });
-    if (modeNormalBtn) modeNormalBtn.addEventListener('click', function () { chooseMode('normal'); });
-    if (modeSuperBtn) modeSuperBtn.addEventListener('click', function () { chooseMode('super'); });
     if (superPeekBtn) superPeekBtn.addEventListener('click', function () { revealSuperObjects(); });
     // Answer prediction: I know! opens the keypad; the "?" is a
     // plain placeholder. The keypad's own buttons type, confirm
@@ -3704,22 +3670,13 @@
         /* The next board is authorized by the chosen stamp. */
       } else {
         newRandomProblem(false);
-        showModePicker();
       }
     }
+    releaseInitialPresentation(false);
     window.addEventListener('pageshow', function (event) {
       if (event.persisted && powerTen) location.reload();
     });
 
-    /* Consume a mode tap made while deferred scripts were loading.
-     * Only when the picker survived entry presentation: pattern,
-     * transfer and Power entries replace it truthfully and must not
-     * be overridden by a tap on a screen they superseded. */
-    if (window.__earlyModeChoice && modePickerEl && !modePickerEl.hidden) {
-      chooseMode(window.__earlyModeChoice);
-    }
-    window.__earlyModeChoice = null;
-    window.__questInputReady = true;
 
     rememberGridWidths();
     // Warm up the voice list (some browsers load it late).

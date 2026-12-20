@@ -72,7 +72,7 @@ function boot(quest, options = {}) {
      * them off), a range covering the seeded problem, and Power
      * cadence parked via dueIn unless a session/obligation says
      * otherwise. A specific problem is a committed active
-     * exercise; mode null shows the picker. */
+     * exercise; mode null resumes directly as normal. */
     seedQuest(w, { path,
       operations: options.operations || { addition: true, cancellation: true },
       range: options.range ||
@@ -224,8 +224,6 @@ function baseSession(overrides = {}) {
       active: { operation: 'addition', a: 47, b: 26, mode: null } });
     let storage, activeId, planned;
     try {
-      const picker = game.d.querySelector('#mode-picker');
-      if (picker && !picker.hidden) game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       const star = choiceButton(game, 'star');
       assert(star, 'star choice offered after the win');
@@ -408,8 +406,6 @@ function baseSession(overrides = {}) {
       active: { operation: 'addition', a: 47, b: 26, mode: null } });
     let storage;
     try {
-      const picker = game.d.querySelector('#mode-picker');
-      if (picker && !picker.hidden) game.d.querySelector('#mode-normal').click();
       await solveByGuess(game);
       const chest = choiceButton(game, 'chest');
       assert.equal(chest.dataset.operation, 'cancellation', 'chest planned as subtraction');
@@ -475,7 +471,7 @@ function baseSession(overrides = {}) {
   }
 
   // Boot forwards: foreign outstanding work and a disabled page
-  // operation both forward before any picker, with no resume link.
+  // operation both forward before entry, with no resume link.
   {
     const session = baseSession({ wins: 1,
       journey: { sessionId: 'seed', nextId: 10,
@@ -498,8 +494,12 @@ function baseSession(overrides = {}) {
     try {
       assert.equal(disabled.w.__questForward, 'addition-quest.html?theme=cars',
         'disabled page operation with nothing outstanding forwards at boot');
-      assert.equal(disabled.d.querySelector('#mode-picker').hidden, true,
-        'no picker flashes before the boot forward');
+      assert.equal(disabled.d.querySelector('#mode-picker'), null,
+        'no picker exists before the boot forward');
+      assert(disabled.d.body.classList.contains('quest-initializing'),
+        'initial gate stays closed while forwarding');
+      assert(disabled.d.querySelector('.page').hasAttribute('inert'),
+        'forwarding page remains inert');
     } finally { disabled.close(); }
     checks++;
   }

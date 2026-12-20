@@ -190,8 +190,8 @@ function boot(victories = 0) {
    * independent answers on, range covering 34 + 4): this suite
    * exercises the addition Power flow; mixing is
    * unified-quest.test.cjs. The specific problem is seeded as an
-   * already-committed active exercise (mode null shows the
-   * picker), prior victories as the session collection, and a
+   * already-committed active exercise (mode null resumes
+   * directly as normal), prior victories as the session collection, and a
    * far-off dueIn keeps Power out of these bundle checks. */
   const session = freshSession(false);
   session.wins = victories;
@@ -206,7 +206,6 @@ function boot(victories = 0) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
   }
-  d.querySelector('#mode-normal').click();
   return { dom, w, d, vt, close: () => dom.window.close() };
 }
 async function waitFor(predicate) {

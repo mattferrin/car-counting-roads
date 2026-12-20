@@ -129,7 +129,7 @@ has(story, '.pill.theme-pill', 'font-size: 15px; font-weight: 800', 'storybook.c
 ok(!worlds.includes('.home-capacity button{'),
    'counting-worlds: no card-specific capacity button treatment');
 for (const [file, css] of quests) {
-  for (const sel of ['.keypad-key', '.mode-choice-normal', '.super-peek-btn']) {
+  for (const sel of ['.keypad-key', '.super-peek-btn']) {
     has(css, sel, 'box-shadow: var(--tap-shadow);', file);
     has(css, sel + ':active', 'box-shadow: var(--tap-edge-pressed); filter: brightness(.97);', file);
   }
@@ -261,14 +261,14 @@ for (const [file, css] of quests) {
   has(css, '.celebrate-banner .new-mystery', 'tap-cue 1.2s ease-in-out 5s 2', file);
   has(css, '.celebrate-banner .super-mystery', 'tap-cue 1.2s ease-in-out 5s 2', file);
   has(css, '.celebrate-banner .normal-mystery', 'tap-cue 1.2s ease-in-out 5s 2', file);
-  has(css, '.mode-choice-normal', 'tap-cue 1.2s ease-in-out 6s 2', file);
+  ok(!css.includes('.mode-choice'), file + ': no mode-picker cue');
   /* Reduced motion: explicit still ring after the same delay. */
   ok(css.includes('.choice-btn { animation: tap-cue-static .01s linear 6s 1 forwards; }'),
      file + ': RM choice cue is static after 6s');
   ok(css.includes('animation: tap-cue-static .01s linear 5s 1 forwards;'),
      file + ': RM banner cue is static after 5s');
-  ok(css.includes('.mode-choice-normal { animation: tap-cue-static .01s linear 6s 1 forwards; }'),
-     file + ': RM mode cue is static after 6s');
+  ok(!css.includes('mode-choice-normal'),
+     file + ': RM has no mode-picker cue');
 }
 has(power, '.celebrate-banner .new-mystery.power-next', 'tap-cue 1.2s ease-in-out 5s 2', 'power-of-ten.css');
 ok(power.includes('animation: tap-cue 1.2s ease-in-out 5s 2;'),

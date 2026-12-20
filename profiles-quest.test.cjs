@@ -5,9 +5,9 @@
  * Super Mystery switch after solving, musical stage celebration),
  * plays guided only (one choice button even where strategic would offer
  * several), and never hears a "tap ? to guess" invite; the ayan
- * profile keeps the picker, the "?", the keypad and Super Mystery;
+ * profile keeps direct entry, I know!, the keypad and Super Mystery;
  * the default profile with independent answers offered by the
- * parent keeps the picker/keypad; the
+ * parent keeps direct entry/keypad; the
  * keypad labels each typed digit with its place (tens/ones) without
  * revealing the answer; a ones-group move landing exactly on a tens
  * boundary names the regroup ("10 ones became 1 ten — 40 is 4 tens,
@@ -101,7 +101,7 @@ async function playChoice(t, k) {
   {
     const t = boot('addition', 'aliya', 36, 7), d = t.d;
     await drive(t);
-    check(d.querySelector('#mode-picker').hidden === true, 'aliya: no mode picker');
+    check(!d.querySelector('#mode-picker'), 'aliya: no mode picker');
     check(d.querySelector('#i-know').hidden, 'aliya: no I know! (guided only)');
     check(!eq(t).getAttribute('role') && !eq(t).hasAttribute('tabindex'), 'aliya: "?" is a plain placeholder');
     check(!d.querySelector('#guess-invite'), 'aliya: no guess invite element');
@@ -131,13 +131,11 @@ async function playChoice(t, k) {
   {
     const t = boot('addition', 'ayan', 26, 14), d = t.d;
     await drive(t);
-    check(d.querySelector('#mode-picker').hidden === false, 'ayan: mode picker offered');
+    check(!d.querySelector('#mode-picker') && !d.body.classList.contains('quest-initializing'), 'ayan: direct entry, gate released');
     check(!d.querySelector('#guess-invite'), 'ayan: no guess invite element either');
     eq(t).click();
-    check(sheet(t).hidden === true, 'ayan: plain "?" opens nothing under the picker');
-    d.querySelector('#mode-normal').click();
-    await drive(t);
-    check(!d.querySelector('#i-know').disabled, 'ayan: I know! available after choosing');
+    check(sheet(t).hidden === true, 'ayan: plain "?" opens nothing');
+    check(!d.querySelector('#i-know').disabled, 'ayan: I know! available on direct entry');
     d.querySelector('#i-know').click();
     await drive(t);
     check(sheet(t).hidden === false, 'ayan: keypad opens from I know!');
@@ -173,7 +171,7 @@ async function playChoice(t, k) {
   {
     const t = boot('cancellation', 'aliya', 43, 7), d = t.d;
     await drive(t);
-    check(d.querySelector('#mode-picker').hidden === true, 'aliya subtraction: no mode picker');
+    check(!d.querySelector('#mode-picker'), 'aliya subtraction: no mode picker');
     check(d.querySelector('#i-know').hidden, 'aliya subtraction: no I know!');
     check(!captions(t).includes('guess'), 'aliya subtraction: intro caption never invites a guess');
     check(choiceBtns(t).length === 1, 'aliya subtraction: guided only');
@@ -197,11 +195,9 @@ async function playChoice(t, k) {
   {
     const t = boot('cancellation', 'ayan', 43, 3), d = t.d;
     await drive(t);
-    check(d.querySelector('#mode-picker').hidden === false, 'ayan subtraction: mode picker offered');
+    check(!d.querySelector('#mode-picker') && !d.body.classList.contains('quest-initializing'), 'ayan subtraction: direct entry, gate released');
     eq(t).click();
     check(sheet(t).hidden === true, 'ayan subtraction: plain "?" opens nothing');
-    d.querySelector('#mode-normal').click();
-    await drive(t);
     d.querySelector('#i-know').click();
     await drive(t);
     type(t, '4'); type(t, '0');
@@ -217,8 +213,8 @@ async function playChoice(t, k) {
   {
     const t = boot('addition', null, 36, 7), d = t.d;
     await drive(t);
-    check(d.querySelector('#mode-picker').hidden === false, 'default: mode picker offered');
-    check(d.querySelector('#i-know').hidden, 'default: no I know! under the picker');
+    check(!d.querySelector('#mode-picker'), 'default: direct entry, no mode picker');
+    check(!d.querySelector('#i-know').hidden && !d.querySelector('#i-know').disabled, 'default: I know! available immediately');
     check(choiceBtns(t).length > 1, 'default: strategic offers several choices');
     check(!captions(t).includes('guess'), 'default: no persistent instruction caption');
     t.close();

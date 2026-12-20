@@ -27,7 +27,7 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
    * ceiling keeps them off — and a range covering the seeded
    * problem); the mixed journey is unified-quest.test.cjs. The
    * specific problem is an already-committed active exercise;
-   * mode null shows the picker. */
+   * mode null resumes directly as normal. */
   seedQuest(w, { path, quest,
     range: path === '/aliya/' ? { lower: 2, upper: 20 }
       : { lower: 0, upper: Math.max(50, a, b) },
@@ -156,7 +156,6 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
     }
   }
   assert(d.querySelector('link[href="quantity-annotations.css"]'));
-  d.querySelector('#mode-normal').click();
   return { w, d, observations, flightStarts, answerFlights, spoken, follows, waits, errors, vt, close: () => w.close() };
 }
 
@@ -727,7 +726,7 @@ function assertHorizontalGrammar(stage) {
       // Scroll audit (whole game): every entity-anchored overlay in
       // both quests is document-anchored absolute with scroll-offset
       // creation geometry; only viewport-intentional surfaces
-      // (keypad sheet, mode picker, star rain, cheer/chest pops)
+      // (keypad sheet, star rain, cheer/chest pops)
       // remain fixed.
       const questCss = fs.readFileSync('counting-board.css', 'utf8') + fs.readFileSync(add ? 'addition-quest.css' : 'cancellation-quest.css', 'utf8');
       for (const cls of ['flying', 'signal', 'dest-ring', 'trail', 'answer-flyer', 'guess-flyer']) {

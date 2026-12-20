@@ -105,11 +105,39 @@
 }
 .page:has(.route-step:not([hidden])) .eqbar { margin-bottom: 0; }
 
-/* Pattern entry dims the board and choices; the route label
- * belongs to ordinary solving, so it dims with them if it is
- * somehow still up during the entry presentation. */
-body.pattern-entry .route-step { opacity: .35; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .equation .i-know:active { transform: none; }
 }
+
+/* ---- Phase visibility ----
+ * Initial presentation: .page keeps its geometry (so synchronous
+ * layout/measurement in init is truthful) but is not painted,
+ * focusable or exposed while the resolved activity is unknown.
+ * The controller removes .quest-initializing and the static inert
+ * attribute only after entry resolution, in the same task, and
+ * keeps both while forwarding to another operation/page. */
+body.quest-initializing .page { visibility: hidden; }
+
+/* Standalone pattern entry is its own activity: pattern, choices,
+ * repair controls and relevant collection/progress live in the
+ * journey region/reward row. The unrelated equation, route label,
+ * garages/seam, moves, captions and board annotations are removed
+ * from paint, focus order and assistive technology (display:none),
+ * not merely dimmed. newProblem removes .pattern-entry before it
+ * renders or measures the next board. Post-completion pattern
+ * choices deliberately do not use this state, so solved math and
+ * its feedback remain visible in that ambiguous phase. */
+body.pattern-entry .eqbar,
+body.pattern-entry .route-step,
+body.pattern-entry main,
+body.pattern-entry .guess-cheer { display: none; }
+
+/* Super Mystery before reveal: equation, chest/Peek and the answer
+ * route stay; every other main-region shell/control is invisible
+ * but keeps its layout geometry for reveal and answer flight.
+ * visibility:hidden also removes it from focus/assistive tech.
+ * The main ancestor itself is never hidden, so #super-peek remains
+ * usable after Escape/backdrop closes the keypad without peeking. */
+body.super-hidden .route-step,
+body.super-hidden main > :not(.super-peek) { visibility: hidden; }

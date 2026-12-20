@@ -40,10 +40,12 @@
  * visibility switch the tests and game logic rely on. */
 .keypad-sheet:not([hidden]) { display: flex; }
 .keypad-sheet[hidden] { display: none; }
-/* Native modal: the backdrop dims the whole page behind. */
-.keypad-sheet::backdrop { background: rgba(20, 40, 70, .45); }
-/* Fallback (no showModal): the sheet itself carries the dim. */
-.keypad-sheet:not([open]) { background: rgba(20, 40, 70, .45); }
+/* Native modal: the backdrop is opaque, so the equation behind
+ * the keypad never duplicates the keypad equation. */
+.keypad-sheet::backdrop { background: #142846; }
+/* Fallback (no showModal): the sheet itself carries the same
+ * opaque cover; the background stays laid out underneath. */
+.keypad-sheet:not([open]) { background: #142846; }
 
 .keypad-card {
   /* margin auto (not align/justify-content: center) so a card

@@ -4,7 +4,7 @@
  * "or / Tap to move" sits beneath the equation above the move
  * buttons. Guided-only omits I know!/or. Temporary locks keep the
  * labels geometrically present but disabled/muted; structurally
- * absent routes (mode picker, hidden objects, solved) show no
+ * absent routes (hidden objects, solved) show no
  * invitation. Both operations share the contract. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -28,7 +28,7 @@ const SCRIPTS = {
     'quest-audio.js', 'cancellation-board.js', 'cancellation-quest.js']
 };
 
-function boot(op, a, b, independent) {
+function boot(op, a, b, independent, mode) {
   const file = op === 'addition' ? 'addition-quest.html' : 'cancellation-quest.html';
   const dom = new JSDOM(fs.readFileSync(path.join(__dirname, file), 'utf8'), {
     url: 'https://example.org/test/' + file + '?theme=cars',
@@ -47,7 +47,7 @@ function boot(op, a, b, independent) {
   try { w.localStorage.setItem('cp-sound', 'off'); } catch (e) {}
   seedQuest(w, { path: '/test/', quest: op, range: { lower: 0, upper: 100 },
     independentAnswers: independent,
-    active: { operation: op, a, b, mode: null } });
+    active: { operation: op, a, b, mode: mode || null } });
   for (const name of SCRIPTS[op]) {
     w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
   }
@@ -73,7 +73,7 @@ function routes(d) {
 (async () => {
   let checks = 0;
   for (const [op, a, b, answer] of [['addition', 47, 26, 73], ['cancellation', 84, 27, 57]]) {
-    // Independent: picker first (no route flash), then both routes.
+    // Independent: direct normal entry, both routes.
     {
       const t = boot(op, a, b, true), d = t.w.document;
       await settle(t);
@@ -98,11 +98,8 @@ function routes(d) {
         op + ': reward row above journey region');
       assert(journey.compareDocumentPosition(d.querySelector('.eqbar')) & 4,
         op + ': journey above equation');
-      if (!d.querySelector('#mode-picker').hidden) {
-        assert(r.know.hidden && r.step.hidden, op + ': no route invitation under mode picker');
-        d.querySelector('#mode-normal').click();
-        await settle(t);
-      }
+      assert.equal(d.querySelector('#mode-picker'), null, op + ': no mode picker');
+      assert(!d.body.classList.contains('quest-initializing'), op + ': initial gate released');
       r = routes(d);
       assert(!r.know.hidden && !r.know.disabled, op + ': I know! shown and enabled');
       assert(!r.step.hidden && !r.or.hidden, op + ': or / Tap to move shown');
@@ -145,12 +142,8 @@ function routes(d) {
     }
     // Hidden objects: no ordinary route invitations.
     {
-      const t = boot(op, a, b, true), d = t.w.document;
+      const t = boot(op, a, b, true, 'super'), d = t.w.document;
       await settle(t);
-      if (!d.querySelector('#mode-picker').hidden) {
-        d.querySelector('#mode-super').click();
-        await settle(t);
-      }
       const r = routes(d);
       assert(r.know.hidden && r.step.hidden, op + ' hidden: no ordinary invitations');
       assert(!d.querySelector('#super-peek').hidden, op + ' hidden: peek UI owns the moment');
@@ -162,10 +155,6 @@ function routes(d) {
     {
       const t = boot(op, a, b, true), d = t.w.document;
       await settle(t);
-      if (!d.querySelector('#mode-picker').hidden) {
-        d.querySelector('#mode-normal').click();
-        await settle(t);
-      }
       routes(d).know.click(); await flush();
       for (const ch of String(answer)) d.querySelector(`.keypad-key[data-digit="${ch}"]`).click();
       d.querySelector('.keypad-key[data-digit="ok"]').click();
