@@ -220,4 +220,37 @@ ok(midSpan && midSpan[1].includes('id%3D%22midwall%22') &&
 ok(sceneCss.includes('--gate-span-mid-art:none'),
    'mermaids middle span remains absent');
 
-console.log(`Explore controller passed: ${checks} checks (semantic colours, shared transfer accent, contrast, raised/flat/pressed/executing states, receiving rim, reduced motion, hundred seam, controller visibility).`);
+/* Cap/visibility sweep at edge states (device bug 2026-12-20:
+ * transfers at 100+0 looked disabled). For every action, both
+ * operations: cap is the true maximum legal quantity, the control
+ * is visible iff cap>=1, and cap=1 is the fixed readout. */
+{
+  const M = require('./free-play-state.js');
+  const Road = require('./road-controls.js');
+  const states = [[0,0],[100,0],[0,100],[100,100],[1,0],[0,1],[99,1],[1,99],[50,50]];
+  for (const op of ['addition','subtraction'])
+    for (const [a,b] of states) {
+      const s = M.create(a,b,100,op);
+      const caps = Road.defaults(M,s);
+      const vis = Road.visible(caps);
+      for (const kind of Object.keys(M.vectors)) {
+        const cap = caps[kind];
+        ok(vis[kind] === (cap >= 1), `${op} ${a},${b} ${kind} visible iff cap>=1 (cap ${cap})`);
+        ok(cap === 0 || M.can(s,kind,cap), `${op} ${a},${b} ${kind} cap ${cap} is legal`);
+        ok(!M.can(s,kind,cap+1), `${op} ${a},${b} ${kind} cap ${cap} is maximal`);
+        ok(Road.fixed(cap) === (cap === 1), `${op} ${a},${b} ${kind} fixed iff cap=1`);
+      }
+    }
+  const s100 = M.create(100,0,100,'addition');
+  const caps100 = Road.defaults(M,s100);
+  ok(caps100.down === 100 && caps100.up === 0 &&
+     caps100.leaveLeft === 100 && caps100.enterRight === 100 &&
+     caps100.enterLeft === 0 && caps100.leaveRight === 0,
+     '100+0: transfer down cap 100 visible, transfer up hidden');
+  const s001 = M.create(0,100,100,'addition');
+  const caps001 = Road.defaults(M,s001);
+  ok(caps001.up === 100 && caps001.down === 0,
+     '0+100: transfer up cap 100 visible, transfer down hidden');
+}
+
+console.log(`Explore controller passed: ${checks} checks (semantic colours, shared transfer accent, contrast, raised/flat/pressed/executing states, receiving rim, reduced motion, hundred seam, controller visibility, cap sweep).`);

@@ -73,9 +73,26 @@
       var garland = doc.querySelector('.holiday-garland');
       var top = garland
         ? garland.getBoundingClientRect().bottom + scrollY : 0;
-      var height = Math.max(
-        doc.documentElement ? doc.documentElement.scrollHeight : 0,
-        doc.body ? doc.body.scrollHeight : 0);
+      /* Measure the page WITHOUT the extension: lanes sized from a
+       * scrollHeight that already includes them feed back through
+       * the body ResizeObserver — each sync can ratchet the page
+       * taller, and adding vehicles (more syncs, taller garages)
+       * made the roads run thousands of px past the footer on
+       * device (Matt, 2026-12-20). Hidden, scrollHeight is the
+       * real content height; the layer is then clipped to exactly
+       * that, so the extension can never add scroll height. */
+      extension.style.display = 'none';
+      /* Body rect, not scrollHeight: scrollHeight also counts
+       * absolutely-positioned overlays (departure marks, travellers
+       * mid-exit, the extension itself), so a sync mid-move could
+       * bake a transient overlay into the lane height. The body
+       * box is in-flow content only (footer spacer included). */
+      var height = doc.body
+        ? Math.floor(doc.body.getBoundingClientRect().bottom + scrollY)
+        : Math.floor(doc.documentElement
+          ? doc.documentElement.scrollHeight : 0);
+      extension.style.display = '';
+      extension.style.height = height + 'px';
       ['down', 'up'].forEach(function (key) {
         var gate = gates.find(function (g) { return g.key === key; });
         var lane = extensionLanes[key];
@@ -85,7 +102,7 @@
         lane.style.display = '';
         lane.style.left = (r.left + r.width / 2 + scrollX - 18) + 'px';
         lane.style.top = top + 'px';
-        lane.style.height = Math.max(0, height - top) + 'px';
+        lane.style.height = Math.max(0, Math.floor(height - top)) + 'px';
       });
     }
 
@@ -244,7 +261,12 @@
           duration: timing[i].duration,
           delay: delay + timing[i].delay,
           easing: options.easing || 'ease-in-out',
-          fill: 'forwards'
+          /* Fill both ways: during the telegraph/counting delay the
+           * unit holds its first (source) keyframe instead of falling
+           * back to its underlying style, so a waiting traveller can
+           * never paint somewhere other than its marked place. The
+           * forwards fill is cancelled on landing (cancelAnimations). */
+          fill: 'both'
         });
         anims.push(anim);
       } else {

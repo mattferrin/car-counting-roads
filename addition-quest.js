@@ -2019,6 +2019,18 @@
           ? QuestGeometry.inViewport(flightGeometry.bounds(slots),
               origin || dstOrigin) : null;
       }
+      /* Source floor height before the preview: the preview layout
+       * collapses the source garage to its survivors, but the lifted
+       * travellers wait at their original edge rows (below the bottom
+       * garage / above the top one) through anticipation and counting
+       * beats — outside the garage, over the chips/footer, where on
+       * device they read as missing (Matt playtest 2026-12-20, 66+27
+       * by 20: second ten nowhere to be seen). Reserve the source
+       * floor until settle so waiting travellers stay inside their
+       * garage; the settle layout collapses it once they have landed,
+       * mirroring Explore's departure places. */
+      var srcFloorH = parseFloat(srcGrid.style.height) ||
+        srcGrid.getBoundingClientRect().height;
       var wraps = rm ? [] : beatIds.map(function (ids) {
         return liftObjects(srcGrid, ids.length, ids);
       });
@@ -2048,6 +2060,10 @@
         displayRowCount(nextState[dstSide]) > displayRowCount(prevState[dstSide]);
       if (!isComposition || opensSeamRow) {
         layoutPools(!rm, stepIndex + 1);
+        if (!rm && wraps.length &&
+            (parseFloat(srcGrid.style.height) || 0) < srcFloorH) {
+          srcGrid.style.height = srcFloorH + 'px';
+        }
         dstOrigin = dstGrid.getBoundingClientRect();
         targetRect = QuestGeometry.inViewport(dstGeometry.bounds(
           displaySlots(dstSide, nextState[dstSide], nextPlan.rows, movingSlots)), dstOrigin);

@@ -33,8 +33,16 @@ body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 1
 .side.done { outline: 3px solid var(--good); }
 .side.done .bignum { color: var(--good); }
 
-/* Flying objects (FLIP animation clones the real nodes) */
-.flying { position: absolute; z-index: 60; pointer-events: none; margin: 0; will-change: transform; }
+/* Flying objects (FLIP animation clones the real nodes). No
+ * will-change on the wrapper: it never transforms itself (the units
+ * inside carry the WAAPI transform), and a promoted wrapper layer
+ * around SVG children is an iOS Safari compositing hazard — lifted
+ * travellers intermittently failed to paint on device while their
+ * destination places were marked (Matt playtest 2026-12-20). For the
+ * same reason a lifted unit drops the .speaking brightness filter;
+ * the background/box-shadow highlight and the wrapper glow remain. */
+.flying { position: absolute; z-index: 60; pointer-events: none; margin: 0; }
+.flying .obj.speaking { filter: none; }
 .flying-row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; padding: 3px; }
 
 /* Telegraph: the row glows in place a beat before it flies. The glow

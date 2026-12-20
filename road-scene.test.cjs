@@ -40,6 +40,16 @@ ok(!/\.road-control \{[^}]*background-image:var\(--gate/.test(freeCss),
    'facade is not the control background');
 ok(freeCss.includes('.play-network .road-control .play-wheel') &&
    /z-index:62/.test(freeCss), 'Explore controls above facade');
+/* Transfer-row stacking trap (device bug 2026-12-20, 100+0): the
+ * middle .play-road carried z-index:4 from before facade separation.
+ * That traps its wheel/arrow (z 62) in a z-4 stacking context, so
+ * the facade layer (z 61) paints gate art over enabled transfer
+ * controls. The shared-motion release must free that row, and the
+ * release must come after the z-4 rule it overrides. */
+ok(freeCss.includes('.play-network .play-seam .play-road { z-index:auto; }') &&
+   freeCss.indexOf('.play-network .play-seam .play-road { z-index:auto; }') >
+     freeCss.indexOf('.play-network .play-seam .play-road { position:relative; inset:auto; z-index:4;'),
+   'middle transfer row releases z-4 trap so controls paint above facade');
 
 /* Every surface loads the shared scene + renderer before its
  * controller, and Solve seams carry both gate slots. */
@@ -111,8 +121,19 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
      'extension stops below garland and reaches page bottom');
   ok(board.includes('pageTop') && board.includes('pageBottom'),
      'enter/leave travel to the page edges, not the arch');
-  ok(scene.includes('.brand-footer { position:relative; z-index:63; }'),
-     'bottom travellers pass behind footer logo');
+  ok(scene.includes('.brand-footer { position:fixed; z-index:63; }'),
+     'bottom travellers pass behind footer logo, fixed anchor kept');
+  /* Extension must never add scroll height (device bug 2026-12-20:
+   * roads ran thousands of px past the footer, worse as vehicles
+   * were added): height is measured with the extension hidden, so
+   * its own lanes cannot feed back into scrollHeight through the
+   * body ResizeObserver, and the layer clips to that height. */
+  ok(transit.includes("extension.style.display = 'none';") &&
+     transit.includes('doc.body.getBoundingClientRect().bottom + scrollY') &&
+     transit.includes('extension.style.height = height +'),
+     'extension height measured from in-flow body box without itself');
+  ok(/\.road-extension-layer \{[^}]*overflow:hidden/.test(scene),
+     'extension layer clips lanes to content height');
   console.log('road extension contract passed');
 }
 
@@ -176,4 +197,30 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
   ok((harmony.match(/border:3px solid #fff;color:#fff;box-shadow:var\(--pc-raised\)/g) || []).length >= 2,
      'solid Next (celebration + review) wears landing Play white outline, ledge kept');
   console.log('stranded-unit + Next outline contract passed');
+}
+
+/* Invisible-traveller regression (Matt device playtest 2026-12-20,
+ * Solve 66+27 by 20): destination places were marked but the
+ * transferring cars could not be seen. Headless Chromium paints them
+ * throughout, so pin the three device hazards structurally: the
+ * preview layout must not collapse the source garage out from under
+ * waiting travellers (they hung below/above the garage edge), the
+ * flying wrapper must not promote a compositing layer around SVG
+ * children nor filter a WAAPI-transformed unit, and road travel must
+ * fill backwards through its delay so a waiting unit holds its
+ * source keyframe. */
+{
+  const addition = read('addition-quest.js');
+  const boardCss = read('counting-board.css');
+  const transit = read('road-transit.js');
+  ok(addition.includes('srcFloorH') &&
+     addition.includes('srcGrid.style.height = srcFloorH'),
+     'addition preview reserves source floor for waiting travellers');
+  ok(!/\.flying \{[^}]*will-change/.test(boardCss),
+     'flying wrapper carries no will-change compositing hint');
+  ok(/\.flying \.obj\.speaking \{ filter: none; \}/.test(boardCss),
+     'lifted units drop the speaking filter while travelling');
+  ok(transit.includes("fill: 'both'") && !transit.includes("fill: 'forwards'"),
+     'road travel fills both ways through delay and landing hold');
+  console.log('invisible-traveller contract passed');
 }

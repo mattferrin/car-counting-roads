@@ -374,6 +374,12 @@ body[data-theme="mermaids"] .play-network > .play-road:last-child::before { cont
  * (facades sit exactly over the old control backgrounds, scenery
  * persists when a control is hidden at cap 0). */
 .play-network > .play-road, .play-network > .stacked-garages { z-index:auto; }
+/* The middle transfer row must release its z-index:4 too: left in
+ * place it traps the transfer wheel/arrow (z 62) inside a z-4
+ * stacking context, so the facade layer (z 61) paints the gate art
+ * over them and transfers look disabled while actually enabled
+ * (device-reported at 100+0, 2026-12-20). */
+.play-network .play-seam .play-road { z-index:auto; }
 .play-network .stacked-garages { isolation:auto; }
 .play-network .cancel-corridor { z-index:auto; }
 .play-network .play-seam .quest-seam { z-index:auto; }

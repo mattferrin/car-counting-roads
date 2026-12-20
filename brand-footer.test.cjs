@@ -154,6 +154,21 @@ checks++;
   assert(!index.includes('<footer class="brand-footer">'),
     'index: hash under hero, no duplicated footer');
   checks++;
+  /* Subtle fuzz halo (Matt, 2026-12-20): feathered cream radial
+   * behind mark+hash as one unit, no hard edge/pill, click-through,
+   * no layout effect; footer anchor stays fixed bottom-left. */
+  const css = read('brand-footer.css');
+  assert(/\.brand-footer-inner::before \{[^}]*radial-gradient/.test(css) &&
+    /\.brand-footer-inner::before \{[^}]*rgba\(253, 248, 236, 0\)/.test(css) &&
+    /\.brand-footer-inner::before \{[^}]*pointer-events: none/.test(css) &&
+    /\.brand-footer-inner::before \{[^}]*position: absolute/.test(css),
+    'footer halo is a feathered noninteractive radial, fully transparent at its edge');
+  assert(!/\.brand-footer-inner::before \{[^}]*border/.test(css),
+    'footer halo has no outline/pill edge');
+  assert(/\.brand-footer \{[^}]*position: fixed/.test(css) &&
+    /\.brand-footer \{[^}]*pointer-events: none/.test(css),
+    'footer stays fixed and click-through');
+  checks += 3;
 }
 
 console.log(`Brand footer passed: ${checks} cases — distance-from-bottom curve (endpoints, monotonic, reversible, early shrink), reduced-motion binary, geometry, embedded-SHA hash in all environments, install/scroll wiring without reload, page wiring.`);
