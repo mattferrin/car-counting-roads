@@ -1,7 +1,7 @@
 'use strict';
 /* Solve clarity: the two solving routes are named where they live.
  * "I know!" in the equation area opens the existing keypad;
- * "or / Take a step" sits beneath the equation above the move
+ * "or / Tap to move" sits beneath the equation above the move
  * buttons. Guided-only omits I know!/or. Temporary locks keep the
  * labels geometrically present but disabled/muted; structurally
  * absent routes (mode picker, hidden objects, solved) show no
@@ -80,7 +80,7 @@ function routes(d) {
       let r = routes(d);
       assert(r.know && r.step && r.or, op + ': route elements exist');
       assert.equal(r.know.textContent.trim(), 'I know!');
-      assert.match(r.step.textContent, /or\s*Take a step/);
+      assert.match(r.step.textContent, /or\s*Tap to move/);
       // DOM order: equation area, then route label, then choices.
       const order = [d.querySelector('.eqbar'), r.step, d.querySelector('#choice-row')];
       assert(order[0].compareDocumentPosition(order[1]) & 4, op + ': route after equation');
@@ -105,7 +105,7 @@ function routes(d) {
       }
       r = routes(d);
       assert(!r.know.hidden && !r.know.disabled, op + ': I know! shown and enabled');
-      assert(!r.step.hidden && !r.or.hidden, op + ': or / Take a step shown');
+      assert(!r.step.hidden && !r.or.hidden, op + ': or / Tap to move shown');
       assert(!r.q.getAttribute('role') && !r.q.hasAttribute('tabindex'), op + ': ? is a plain placeholder');
       r.q.click(); await flush();
       assert(d.querySelector('#keypad-sheet').hidden, op + ': tapping ? does nothing');
@@ -132,13 +132,13 @@ function routes(d) {
       checks++;
       t.close();
     }
-    // Guided-only: Take a step only, no I know!, no or.
+    // Guided-only: Tap to move only, no I know!, no or.
     {
       const t = boot(op, a, b, false), d = t.w.document;
       await settle(t);
       const r = routes(d);
       assert(r.know.hidden, op + ' guided: no I know!');
-      assert(!r.step.hidden && r.or.hidden, op + ' guided: Take a step without or');
+      assert(!r.step.hidden && r.or.hidden, op + ' guided: Tap to move without or');
       assert(!r.q.getAttribute('role') && !r.q.hasAttribute('tabindex'), op + ' guided: ? is a plain placeholder');
       checks++;
       t.close();

@@ -2,7 +2,7 @@
  *
  * A parent mistook the move quantities for multiple-choice answers,
  * so the routes are labelled in place: "I know!" sits in the
- * equation area beside the "?" it answers, and "or / Take a step"
+ * equation area beside the "?" it answers, and "or / Tap to move"
  * sits immediately beneath the equation, adjacent to the move
  * buttons it describes. Guided-only play omits "I know!" and "or".
  * Existing semantic styling only: the world action colour for the
@@ -57,7 +57,7 @@
   font-size: clamp(26px, 7.5vw, 34px);
 }
 
-/* "or / Take a step": one quiet line directly under the equation
+/* "or / Tap to move": one quiet line directly under the equation
  * card, above the move buttons. It is a label, not a control —
  * flat, no tap edge, nothing to press. Fixed height so showing or
  * hiding the "or" never moves the buttons beneath it. */
