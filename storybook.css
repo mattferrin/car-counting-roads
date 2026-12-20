@@ -81,9 +81,10 @@ body[data-theme="mermaids"] .landmark { background: #f6fcf5;
   margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0);
   clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-/* Upper navigation: Back to games + Privacy notice as one left-aligned
+/* Upper navigation: Back + Privacy notice as one left-aligned
  * unit in a frosted bar, spatially separated from mathematical controls
- * so gameplay taps cannot land on navigation. Back to games is a white
+ * so gameplay taps cannot land on navigation. Back (aria-label
+ * "Back to games") is a white
  * raised chip with a back arrow in its circular gradient badge —
  * crafted, but never a primary-action object in the play area.
  * Privacy is a plain underlined link. The commit tag stays a quiet

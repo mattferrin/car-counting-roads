@@ -2375,11 +2375,11 @@
       { cls: (solution.destSide === 'left' ? 'left-voice' : 'right-voice') + ' dest-voice', tag: 'Answer', text: 'The answer is ' + phrase + '!', spokenOnly: true }
     ];
     setCaption(captionLines);
-    /* No "You did it!" — the celebration itself says it. Only a
-     * prediction's specific feedback remains as text. */
-    cheerEl.textContent = prediction
-      ? (prediction.super ? 'SUPER!' : 'You guessed it!')
-      : '';
+    /* No "You did it!" / "You guessed it!" — the celebration
+     * itself says it (minimum necessary reading). Only the Super
+     * Mystery word remains as visible text; an ordinary guess
+     * leaves the cheer empty and hidden, so no space is held. */
+    cheerEl.textContent = prediction && prediction.super ? 'SUPER!' : '';
     cheerEl.hidden = !cheerEl.textContent;
 
     // The surviving number flies from its panel into the "?" spot.
@@ -2725,13 +2725,14 @@
     updatePredictionControl();
   }
 
-  /* Prediction cheer: the big words only — no explanatory subline
-   * for an early reader to decode (text cleanup, Dec 19). */
+  /* Prediction cheer: no visible words for an ordinary guess —
+   * icons, stars and sound only (minimum necessary reading);
+   * the words survive screen-reader-only inside the live pop. */
 
   /* v2: the INSTANT celebration — called the moment ✓ is tapped,
-   * before the number has even finished flying in. Big visible
-   * words (the caption bar is hidden, so the cheer lives on
-   * screen, not in it), a double burst of stars and the big
+   * before the number has even finished flying in. The icon pop
+   * (the caption bar is hidden, so the cheer lives on screen,
+   * not in it), a double burst of stars and the big
    * fanfare, all at once. */
   function celebratePrediction(proportion, remaining, isSuper) {
     showGuessCheer(proportion, remaining, isSuper);
@@ -2748,7 +2749,11 @@
       setTimeout(function () { starBurst(14); }, 250);
       bigCheerSound(proportion);
     }
-    setCaption([{ cls: 'note', text: isSuper ? 'SUPER!' : 'You guessed it!' }]);
+    /* Ordinary guess: no caption words (the pop, stars and
+     * fanfare say it); clear any stale caption. SUPER! keeps
+     * its caption. The bar's reserved height stays, so the
+     * page never shifts. */
+    setCaption(isSuper ? [{ cls: 'note', text: 'SUPER!' }] : []);
   }
 
   /* The big on-screen cheer for a correct guess: a fixed pop that
@@ -2762,7 +2767,8 @@
         'SUPER!' + iconHtml('celebrations/glowing-star', 'lt-after') +
         '</span>' :
       '<span class="guess-cheer-big">' + iconHtml('celebrations/party', 'lt-inline') +
-        'You guessed it!' + iconHtml('celebrations/party', 'lt-after') +
+        '<span class="brand-sr-only">You guessed it!</span>' +
+        iconHtml('celebrations/party', 'lt-after') +
         '</span>';
     guessCheerEl.hidden = false;
     guessCheerEl.classList.toggle('super', !!isSuper);

@@ -371,11 +371,15 @@ function groupRows(t, k) {
     guess(t, '80');
     await tick();
     assert.equal(d.querySelector('#guess-cheer').hidden, false, 'strategic early guess celebrates instantly');
-    assert.equal(d.querySelector('#guess-cheer').textContent.trim(), 'You guessed it!', 'step-0 guess cheer has no subline');
+    assert.equal(d.querySelector('#guess-cheer .brand-sr-only').textContent, 'You guessed it!', 'step-0 guess cheer announces to screen readers only');
+    assert(d.querySelector('#guess-cheer .guess-cheer-big'), 'step-0 guess pop structure present (icons render where the treasure sprite loads)');
+    assert.equal(d.querySelector('#guess-cheer').classList.contains('show'), true, 'step-0 guess pop animation hook present');
+    assert(!d.querySelector('#captions').textContent.includes('You guessed it!'), 'ordinary guess leaves no caption words');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'early guess auto-completes via TOP');
     assert.equal(eq(t).textContent, '80', 'the guessed answer lands');
-    assert.equal(d.querySelector('#cheer').textContent, 'You guessed it!', 'final cheer is the big words only');
+    assert.equal(d.querySelector('#cheer').textContent, '', 'final banner has no visible cheer words for an ordinary guess');
+    assert.equal(d.querySelector('#cheer').hidden, true, 'final cheer is hidden, holding no space');
     assert(starCount(t) > 26, `early strategic guess earns more than 26 stars (got ${starCount(t)})`);
     await sleep(1500);
     assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');
@@ -390,7 +394,8 @@ function groupRows(t, k) {
     clickChoice(t, 5); await drive(t);
     guess(t, '80');
     await drive(t, 30000, 'complete');
-    assert.equal(d.querySelector('#cheer').textContent, 'You guessed it!', 'cheer is the big words only, no subline');
+    assert.equal(d.querySelector('#cheer').textContent, '', 'final banner has no visible cheer words for an ordinary guess');
+    assert.equal(d.querySelector('#cheer').hidden, true, 'final cheer is hidden, holding no space');
     assert(!d.querySelector('#cheer').textContent.includes('moves still to go'), 'no move-count wording in strategic mode');
     checks++;
     t.close();
@@ -402,7 +407,8 @@ function groupRows(t, k) {
     clickChoice(t, 10); await drive(t);
     guess(t, '80');
     await drive(t, 30000, 'complete');
-    assert.equal(d.querySelector('#cheer').textContent, 'You guessed it!', 'cheer is the big words only, no subline');
+    assert.equal(d.querySelector('#cheer').textContent, '', 'final banner has no visible cheer words for an ordinary guess');
+    assert.equal(d.querySelector('#cheer').hidden, true, 'final cheer is hidden, holding no space');
     checks++;
     t.close();
   }
@@ -413,7 +419,8 @@ function groupRows(t, k) {
     clickChoice(t, 20); await drive(t);
     guess(t, '80');
     await drive(t, 30000, 'complete');
-    assert.equal(d.querySelector('#cheer').textContent, 'You guessed it!', 'late guess gets the same short cheer');
+    assert.equal(d.querySelector('#cheer').textContent, '', 'late guess final banner has no visible cheer words');
+    assert.equal(d.querySelector('#cheer').hidden, true, 'late guess final cheer is hidden, holding no space');
     assert(starCount(t) > 26, 'even the late strategic guess earns more than 26 stars');
     await sleep(1500); // history back-fill lands with the presentation
     assert(!d.querySelector('#history'), 'no equation history (simplified gameplay)');

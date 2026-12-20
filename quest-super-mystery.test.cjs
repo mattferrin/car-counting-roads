@@ -310,10 +310,11 @@ async function startSuper(t, game) {
     assert.equal(vis(t, '#left-grid .obj'), 'visible', 'objects are visible after a peek');
     assert(!d.querySelector('.landmark, .choice-btn').disabled, 'destinations work after a peek');
     assert(!d.querySelector('#guess-invite'), 'no guess invite element after a peek');
-    // Guessing now is an ordinary prediction: warm words, stars but no treasure.
+    // Guessing now is an ordinary prediction: icon pop, stars but no treasure.
     guess(t, String(answer));
     await tick();
-    assert(d.querySelector('#guess-cheer').textContent.includes('You guessed it!'), 'prediction cheer still works after a peek');
+    assert.equal(d.querySelector('#guess-cheer .brand-sr-only').textContent, 'You guessed it!', 'prediction cheer still announces after a peek, screen-reader only');
+    assert.equal(d.querySelectorAll('#guess-cheer .guess-cheer-big use[href="#lt-celebrations-party"]').length, 2, 'peeked guess pop is party icons only, no visible words');
     assert(!d.querySelector('#guess-cheer').textContent.includes('SUPER'), 'a peeked problem earns the ordinary cheer, not the super one');
     assert(!starText(t).includes('#lt-celebrations-money-bag'), 'a peeked problem earns stars, not treasure');
     assert.equal(chestEl(t).hidden, true, 'peeking never opens the chest');
@@ -352,7 +353,8 @@ async function startSuper(t, game) {
     const answer = answerFor('addition', problem(t));
     guess(t, String(answer));
     await tick();
-    assert(d.querySelector('#guess-cheer').textContent.includes('You guessed it!'), 'ordinary guess cheers');
+    assert.equal(d.querySelector('#guess-cheer .brand-sr-only').textContent, 'You guessed it!', 'ordinary guess cheer announces to screen readers only');
+    assert.equal(d.querySelectorAll('#guess-cheer .guess-cheer-big use[href="#lt-celebrations-party"]').length, 2, 'ordinary guess pop is party icons only, no visible words');
     assert.equal(chestEl(t).hidden, true, 'an ordinary guess leaves the chest shut');
     assert.equal(chestCount(t), 0, 'no chest burst for an ordinary guess');
     assert(!starText(t).includes('#lt-celebrations-money-bag'), 'an ordinary guess earns stars, not treasure');

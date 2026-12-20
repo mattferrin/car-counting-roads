@@ -77,17 +77,18 @@ has(base, '.pill:active', 'box-shadow: var(--tap-edge-pressed); filter: brightne
 has(story, '.top-home', '0 3px 0 rgba(21, 86, 161, .25)', 'storybook.css');
 ok(!story.includes('0 8px 0 #18394c24'), 'storybook: dock container slab removed');
 
-/* ---- Upper navigation: left-aligned Back to games + Privacy unit ---- */
+/* ---- Upper navigation: left-aligned Back + Privacy unit ---- */
 has(story, '.top-nav', 'justify-content: flex-start;', 'storybook.css');
 has(story, '.top-nav', 'env(safe-area-inset-top)', 'storybook.css');
 has(story, '.top-home', 'min-height: 40px;', 'storybook.css');
 has(story, '.top-privacy', 'text-decoration: underline;', 'storybook.css');
 ok(!story.includes('quest-footer') && !story.includes('footer-nav'),
    'storybook: bottom navigation removed');
-for (const f of ['addition-quest.html','cancellation-quest.html','addition-play.html','cancellation-garage.html']) {
+for (const f of ['addition-quest.html','cancellation-quest.html','free-play.html','addition-play.html','cancellation-garage.html']) {
   const html = read(f);
   ok(html.includes('class="top-nav"') && html.includes('href="privacy.html?return=games.html"') &&
-     html.includes('href="games.html"') && html.includes('Back to games') &&
+     html.includes('href="games.html" aria-label="Back to games"') && html.includes('<span>Back</span>') &&
+     !html.includes('<span>Back to games</span>') &&
      html.includes('M19 12H6') && !html.includes('All games') &&
      !html.includes('quest-footer'),
      f + ': upper nav unit with back arrow + Privacy, no bottom nav');
