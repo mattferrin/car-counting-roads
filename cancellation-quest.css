@@ -196,8 +196,8 @@ body[data-audio="loading"] .choice-row { display: none; }
 /* Hundred-move shake */
 .page.shake { animation: page-shake .3s ease; }
 @keyframes page-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-/* Non-predictable "?" is a flat dashed picture — no pulse. Only the
- * predictable "?" (a real tap target) bounces, below. */
+/* The "?" is always a flat dashed picture — a plain placeholder,
+ * never a tap target. I know! carries the answer-entry invite. */
 @keyframes burst-fly { to { transform: translate(var(--dx), var(--dy)) scale(.4) rotate(160deg); opacity: 0; } }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 @keyframes drift { 0%, 100% { transform: translateY(0) translateX(0); } 50% { transform: translateY(-9px) translateX(6px); } }
@@ -211,7 +211,6 @@ body[data-audio="loading"] .choice-row { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  .equation .q.predictable::after { animation: none; }
   /* Belt and braces: the redesign's overlays never animate in the
    * reduced-motion variant (the JS variant never creates them
    * animated), and the static meeting-point marker stays a steady
@@ -350,48 +349,12 @@ button:disabled { cursor: default; }
   .voice-wave i { animation: none; transform: scaleY(.55); }
 }
 
-/* ---- Answer prediction: tappable "?" + number keypad ----
- * The "?" is a control only when predictable: it bounces then,
- * and .predictable gives it the pointer cursor. A correct guess turns
- * it green (.predicted) while the rest of the problem plays out; after
- * a wrong guess it dims (.locked) until one ordinary move is done.
- * The keypad is a fixed bottom sheet, so the equation stays visible
- * above it while the child types — nothing in the game shifts, the
- * sheet simply covers the lower half while the game is paused. */
-.equation .q.predictable {
-  cursor: pointer; position: relative;
-  border-style: solid; border-color: #f2b705; background: #ffe066; color: #7a5200;
-  box-shadow: var(--tap-edge), 0 0 12px 2px rgba(242, 183, 5, .65);
-  animation: q-bounce 2s ease-in-out infinite;
-}
-/* v3/v4 — a pointing finger INSIDE the "?" box, low on its right side:
- * to the right of the "?" dot and underneath the hook, pointing up
- * toward the centre of the button — so the tap target reads as the
- * centre of the square, not a corner above it. v4: nudged a few px
- * further right (right: 0, 16px) so the thumb sits clear of the "?"
- * with a small gap — it hints toward the circle without touching
- * the dot, the hook, or the border. */
-/* The box plus a small margin is one target: the hit area extends
- * past the border so a tap just outside the box still guesses.
- * Only while predictable — a plain placeholder invites nothing. */
-.equation .q.predictable::before {
-  content: ''; position: absolute; inset: -6px -4px;
-}
-.equation .q.predictable::after {
-  content: ''; position: absolute; right: 0; bottom: 1px;
-  width: 18px; height: 18px; pointer-events: none;
-  background: url("art/little-treasures/controls/point-up.svg") center / contain no-repeat;
-  animation: q-point 2s ease-in-out infinite;
-}
-/* v3 — calmer bounce: a gentle 2s swell to 1.07, no rock/tilt, so it
- * stays inviting at bedtime without moving aggressively. */
-@keyframes q-bounce { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.07); } 60% { transform: scale(1.03); } }
-@keyframes q-point { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+/* ---- Answer prediction: I know! + number keypad ----
+ * The "?" stays a plain dashed placeholder in every state; a
+ * correct guess turns it green (.predicted) while the rest of
+ * the problem plays out. The keypad is a fixed bottom sheet, so
+ * the equation stays visible above it while the child types. */
 .equation .q.predicted { background: #e3f2e8; border-color: var(--good); border-style: solid; color: var(--good); }
-/* Locked after a wrong guess: unmistakably off — greyed out with a
- * plain border, not just dimmed — until one ordinary move is done. */
-.equation .q.locked { opacity: 1; cursor: default; background: #f2f7fc; border-color: #d7e3ef; border-style: solid; color: #9aa7b0; box-shadow: none; animation: none; }
-.equation .q.locked::after { display: none; }
 .keypad-sheet {
   position: fixed; inset: 0; z-index: 90;
   display: flex; align-items: flex-end; justify-content: center;

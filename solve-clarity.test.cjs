@@ -106,7 +106,9 @@ function routes(d) {
       r = routes(d);
       assert(!r.know.hidden && !r.know.disabled, op + ': I know! shown and enabled');
       assert(!r.step.hidden && !r.or.hidden, op + ': or / Take a step shown');
-      assert.equal(r.q.tabIndex, -1, op + ': ? leaves tab order (one focus target)');
+      assert(!r.q.getAttribute('role') && !r.q.hasAttribute('tabindex'), op + ': ? is a plain placeholder');
+      r.q.click(); await flush();
+      assert(d.querySelector('#keypad-sheet').hidden, op + ': tapping ? does nothing');
       checks++;
       // I know! opens the existing keypad; clone carries no button.
       r.know.click(); await flush();
@@ -137,7 +139,7 @@ function routes(d) {
       const r = routes(d);
       assert(r.know.hidden, op + ' guided: no I know!');
       assert(!r.step.hidden && r.or.hidden, op + ' guided: Take a step without or');
-      assert.equal(r.q.tabIndex, 0, op + ' guided: ? keeps its placeholder tab stop');
+      assert(!r.q.getAttribute('role') && !r.q.hasAttribute('tabindex'), op + ' guided: ? is a plain placeholder');
       checks++;
       t.close();
     }

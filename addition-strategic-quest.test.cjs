@@ -83,7 +83,7 @@ function sheet(t) { return t.d.querySelector('#keypad-sheet'); }
 function key(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
 function type(t, str) { for (const ch of str) key(t, ch).click(); }
 function guess(t, str) {
-  if (sheet(t).hidden) eq(t).click();
+  if (sheet(t).hidden) t.d.querySelector('#i-know').click();
   type(t, str); key(t, 'ok').click();
 }
 function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
@@ -355,16 +355,12 @@ function groupRows(t, k) {
     assert(css.includes('body.super-hidden .choice-row'), 'super mode hides the choice row');
     // The equation card never changes height mid-problem: the "?"
     // box carries the same border-width, padding and min-width in
-    // every state, so gaining/losing .predictable (every move, while
-    // animating) changes only colours.
+    // every state, so the plain "?" never changes shape.
     const q = /\.equation \.q \{[^}]*\}/.exec(css)[0];
     assert(/border:\s*3px/.test(q), '"?" box border is 3px in every state');
     assert(/padding:\s*2px/.test(q), '"?" box padding is 2px in every state');
     assert(/min-width:\s*1\.5em/.test(q), '"?" box min-width is 1.5em in every state');
-    const qp = /\.equation \.q\.predictable\s*\{[^}]*\}/.exec(css)[0];
-    assert(!/min-width:/.test(qp), 'predictable sets no min-width');
-    assert(!/padding:/.test(qp), 'predictable sets no padding');
-    assert(!/(^|[;\s])border:/.test(qp), 'predictable sets no border shorthand (style/colour only)');
+    assert(!css.includes('.equation .q.predictable'), 'no predictable "?" styling');
     checks++;
   }
 
@@ -430,12 +426,11 @@ function groupRows(t, k) {
     const t = boot('cars', 35, 45, 'medium'), d = t.d;
     await drive(t);
     guess(t, '79');
-    assert(eq(t).classList.contains('locked'), 'wrong strategic guess locks the "?"');
+    assert(d.querySelector('#i-know').disabled, 'wrong strategic guess locks I know!');
     assert.equal(sheet(t).hidden, true, 'wrong guess closes the keypad');
     clickChoice(t, 10);
     await drive(t);
-    assert(!eq(t).classList.contains('locked'), 'one ordinary move reopens guessing');
-    assert(eq(t).classList.contains('predictable'), '"?" is tappable again');
+    assert(!d.querySelector('#i-know').disabled, 'one ordinary move reopens guessing');
     checks++;
     t.close();
   }

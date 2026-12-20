@@ -109,9 +109,8 @@ async function solveByGuess(game) {
   const [a, b] = operands(game);
   const answer = game.quest === 'addition' ? a + b : a - b;
   if (d.querySelector('#keypad-sheet').hidden) {
-    await waitFor(() => d.querySelector('#eq-q').getAttribute('aria-disabled') === 'false',
-      'guess entry enabled');
-    d.querySelector('#eq-q').click();
+    await waitFor(() => !d.querySelector('#i-know').disabled);
+    d.querySelector('#i-know').click();
   }
   for (const digit of String(answer)) {
     d.querySelector('.keypad-key[data-digit="' + digit + '"]').click();

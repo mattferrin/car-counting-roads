@@ -102,8 +102,8 @@ async function playChoice(t, k) {
     const t = boot('addition', 'aliya', 36, 7), d = t.d;
     await drive(t);
     check(d.querySelector('#mode-picker').hidden === true, 'aliya: no mode picker');
-    check(!eq(t).classList.contains('predictable'), 'aliya: "?" is not tappable');
-    check(eq(t).getAttribute('aria-label') === 'The answer goes here', 'aliya: "?" reads as a placeholder, not an invite');
+    check(d.querySelector('#i-know').hidden, 'aliya: no I know! (guided only)');
+    check(!eq(t).getAttribute('role') && !eq(t).hasAttribute('tabindex'), 'aliya: "?" is a plain placeholder');
     check(!d.querySelector('#guess-invite'), 'aliya: no guess invite element');
     check(!captions(t).includes('guess'), 'aliya: intro caption never invites a guess');
     check(choiceBtns(t).length === 1, 'aliya: guided only — one choice button, not strategic offers');
@@ -132,11 +132,15 @@ async function playChoice(t, k) {
     const t = boot('addition', 'ayan', 26, 14), d = t.d;
     await drive(t);
     check(d.querySelector('#mode-picker').hidden === false, 'ayan: mode picker offered');
-    check(eq(t).classList.contains('predictable'), 'ayan: "?" is tappable');
     check(!d.querySelector('#guess-invite'), 'ayan: no guess invite element either');
     eq(t).click();
+    check(sheet(t).hidden === true, 'ayan: plain "?" opens nothing under the picker');
+    d.querySelector('#mode-normal').click();
     await drive(t);
-    check(sheet(t).hidden === false, 'ayan: keypad opens from the "?"');
+    check(!d.querySelector('#i-know').disabled, 'ayan: I know! available after choosing');
+    d.querySelector('#i-know').click();
+    await drive(t);
+    check(sheet(t).hidden === false, 'ayan: keypad opens from I know!');
     check(display(t).textContent === '?', 'keypad display starts empty');
     check(!d.querySelector('.keypad-places') && !d.querySelector('#keypad-title'),
       'no denomination labels or heading on the keypad');
@@ -170,7 +174,7 @@ async function playChoice(t, k) {
     const t = boot('cancellation', 'aliya', 43, 7), d = t.d;
     await drive(t);
     check(d.querySelector('#mode-picker').hidden === true, 'aliya subtraction: no mode picker');
-    check(!eq(t).classList.contains('predictable'), 'aliya subtraction: "?" is not tappable');
+    check(d.querySelector('#i-know').hidden, 'aliya subtraction: no I know!');
     check(!captions(t).includes('guess'), 'aliya subtraction: intro caption never invites a guess');
     check(choiceBtns(t).length === 1, 'aliya subtraction: guided only');
     eq(t).click();
@@ -194,8 +198,11 @@ async function playChoice(t, k) {
     const t = boot('cancellation', 'ayan', 43, 3), d = t.d;
     await drive(t);
     check(d.querySelector('#mode-picker').hidden === false, 'ayan subtraction: mode picker offered');
-    check(eq(t).classList.contains('predictable'), 'ayan subtraction: "?" is tappable');
     eq(t).click();
+    check(sheet(t).hidden === true, 'ayan subtraction: plain "?" opens nothing');
+    d.querySelector('#mode-normal').click();
+    await drive(t);
+    d.querySelector('#i-know').click();
     await drive(t);
     type(t, '4'); type(t, '0');
     check(display(t).textContent === '40', 'subtraction keypad builds 40');
@@ -211,7 +218,7 @@ async function playChoice(t, k) {
     const t = boot('addition', null, 36, 7), d = t.d;
     await drive(t);
     check(d.querySelector('#mode-picker').hidden === false, 'default: mode picker offered');
-    check(eq(t).classList.contains('predictable'), 'default: "?" is tappable');
+    check(d.querySelector('#i-know').hidden, 'default: no I know! under the picker');
     check(choiceBtns(t).length > 1, 'default: strategic offers several choices');
     check(!captions(t).includes('guess'), 'default: no persistent instruction caption');
     t.close();

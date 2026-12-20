@@ -2556,22 +2556,15 @@
   }
 
   function updatePredictionControl() {
-    if (!eqQ) return;
-    var ok = canPredict();
-    eqQ.classList.toggle('predictable', ok);
-    eqQ.classList.toggle('locked', predictionLocked && !solved);
-    eqQ.setAttribute('aria-label', solved ? 'Answer' :
-      predictionLocked ? 'Guess again after one more move' :
-      ok ? 'Tap to guess the answer' : 'The answer goes here');
-    eqQ.setAttribute('aria-disabled', String(!ok));
-    updateSolveRoutes(ok);
+    /* The "?" always renders the simple way: a plain placeholder,
+     * never a control. I know! is the one answer-entry button. */
+    updateSolveRoutes(canPredict());
   }
 
   /* Paint the route labels from current state. The I know! button
-   * is the one focusable answer control while it shows — the "?"
-   * drops out of the tab order then, so keyboard/assistive users
-   * meet one target, not two for the same keypad. Tapping the "?"
-   * itself still opens the keypad exactly as before. */
+   * is the one answer control; the "?" beside it is a plain
+   * placeholder in every state, so there is exactly one target
+   * for the keypad. */
   function updateSolveRoutes(predictOk) {
     var showKnow = predictRouteShown();
     var showStep = stepRouteShown();
@@ -2582,7 +2575,6 @@
         ? 'I know! Guess again after one more move'
         : 'I know! Enter your answer');
     }
-    if (eqQ) eqQ.tabIndex = showKnow ? -1 : 0;
     if (routeStepEl) {
       routeStepEl.hidden = !showStep;
       routeStepEl.classList.toggle('route-muted',
@@ -2606,14 +2598,7 @@
       var knowClone = keypadEquation.querySelector('.i-know');
       if (knowClone) knowClone.remove();
       var q = keypadEquation.querySelector('.q');
-      if (q) {
-        q.textContent = keypadValue === '' ? '?' : keypadValue;
-        q.removeAttribute('aria-label');
-        q.removeAttribute('aria-disabled');
-        q.removeAttribute('role');
-        q.removeAttribute('tabindex');
-        q.classList.remove('predictable', 'locked');
-      }
+      if (q) q.textContent = keypadValue === '' ? '?' : keypadValue;
     }
     if (keypadOk) keypadOk.disabled = keypadValue === '';
   }
@@ -3860,14 +3845,10 @@
     if (modeNormalBtn) modeNormalBtn.addEventListener('click', function () { chooseMode('normal'); });
     if (modeSuperBtn) modeSuperBtn.addEventListener('click', function () { chooseMode('super'); });
     if (superPeekBtn) superPeekBtn.addEventListener('click', function () { revealSuperObjects(); });
-    // Answer prediction: the "?" opens the keypad (tap, Enter or
-    // Space); the keypad's
-    // own buttons type, confirm and dismiss.
-    eqQ.addEventListener('click', openKeypad);
+    // Answer prediction: I know! opens the keypad; the "?" is a
+    // plain placeholder. The keypad's own buttons type, confirm
+    // and dismiss.
     if (iKnowBtn) iKnowBtn.addEventListener('click', openKeypad);
-    eqQ.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKeypad(); }
-    });
     var keypadGrid = $('#keypad-grid');
     if (keypadGrid) keypadGrid.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('.keypad-key') : null;

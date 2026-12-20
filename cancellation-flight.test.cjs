@@ -390,7 +390,7 @@ async function playOneMove(t, a, b, moveIndex, chosenAmount) {
   t = boot(78, 35);
   await settle(t);
   d = t.w.document;
-  d.querySelector('#eq-q').click();
+  d.querySelector('#i-know').click();
   for (const ch of '43') d.querySelector(`.keypad-key[data-digit="${ch}"]`).click();
   d.querySelector('.keypad-key[data-digit="ok"]').click();
   let autoFlightsSeen = 0;

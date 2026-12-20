@@ -499,8 +499,8 @@ function assertHorizontalGrammar(stage) {
   ]) {
     const game = boot(quest, a, b, 'cars');
     try {
-      await waitFor(() => !game.d.querySelector('#eq-q').disabled);
-      game.d.querySelector('#eq-q').click();
+      await waitFor(() => !game.d.querySelector('#i-know').disabled);
+      game.d.querySelector('#i-know').click();
       for (const digit of answer) game.d.querySelector(`.keypad-key[data-digit="${digit}"]`).click();
       game.d.querySelector('.keypad-key[data-digit="ok"]').click();
       await waitFor(() => game.d.body.dataset.phase === 'complete');
@@ -538,8 +538,8 @@ function assertHorizontalGrammar(stage) {
   }
   async function guess(game, answer) {
     const { d } = game;
-    await waitFor(() => d.querySelector('#eq-q').getAttribute('aria-disabled') === 'false');
-    d.querySelector('#eq-q').click();
+    await waitFor(() => !d.querySelector('#i-know').disabled);
+    d.querySelector('#i-know').click();
     for (const digit of String(answer)) d.querySelector(`.keypad-key[data-digit="${digit}"]`).click();
     d.querySelector('.keypad-key[data-digit="ok"]').click();
     await waitFor(() => d.body.dataset.phase === 'complete');
@@ -935,7 +935,7 @@ function assertHorizontalGrammar(stage) {
     const game = boot('cancellation', 12, 2, 'mermaids', true, '/aliya/', null);
     const { d, w } = game;
     try {
-      assert.equal(d.querySelector('#eq-q').getAttribute('aria-disabled'), 'true');
+      assert(d.querySelector('#i-know').hidden, 'Aliya: no I know!');
       for (let win = 1; win <= 4; win++) {
         await solveByMoves(d);
         assert.equal(d.querySelector('#new-mystery').dataset.powerNext, String(win === 4),
@@ -951,7 +951,7 @@ function assertHorizontalGrammar(stage) {
       const spec = w.PowerOfTen.plan('cancellation', ...start);
       assert(spec && spec.anchor === 10, 'Aliya Power stays on the first ten');
       assert(d.body.classList.contains('power-identity-power'));
-      assert.equal(d.querySelector('#eq-q').getAttribute('aria-disabled'), 'true',
+      assert(d.querySelector('#i-know').hidden,
         'no transfer answer pressure for Aliya');
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }

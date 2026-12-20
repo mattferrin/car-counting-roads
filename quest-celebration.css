@@ -303,8 +303,7 @@
 .page:has(#celebrate-banner.show) .eqbar {
   padding: 4px 10px 5px;
 }
-.page:has(#celebrate-banner.show) .eqbar .world-line,
-.page:has(#celebrate-banner.show) .eqbar .guess-invite {
+.page:has(#celebrate-banner.show) .eqbar .world-line {
   display: none;
 }
 .page:has(#celebrate-banner.show) .equation {

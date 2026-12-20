@@ -218,8 +218,8 @@ async function waitFor(predicate) {
 }
 async function guess38(game) {
   const { d } = game;
-  await waitFor(() => d.querySelector('#eq-q').getAttribute('aria-disabled') === 'false');
-  d.querySelector('#eq-q').click();
+  await waitFor(() => !d.querySelector('#i-know').disabled);
+  d.querySelector('#i-know').click();
   for (const digit of '38') d.querySelector(`.keypad-key[data-digit="${digit}"]`).click();
   d.querySelector('.keypad-key[data-digit="ok"]').click();
   await waitFor(() => d.body.dataset.phase === 'complete');

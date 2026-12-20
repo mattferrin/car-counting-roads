@@ -122,7 +122,7 @@ function sheet(t) { return t.d.querySelector('#keypad-sheet'); }
 function display(t) { return t.d.querySelector('#keypad-equation .q'); }
 function key(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
 function type(t, str) { for (const ch of str) key(t, ch).click(); }
-function guess(t, str) { eq(t).click(); type(t, str); key(t, 'ok').click(); }
+function guess(t, str) { t.d.querySelector('#i-know').click(); type(t, str); key(t, 'ok').click(); }
 function starCount(t) {
   return Math.max(t.maxStars || 0,
     t.d.querySelectorAll('.stars span').length);
@@ -138,12 +138,14 @@ function starCount(t) {
     const answer = 73;
     assert(!d.body.textContent.includes(String(answer)), 'nothing on the page leaks 73 before it is established');
     assert.equal(d.querySelector('#total-badge').textContent, 'Total stays the same', 'badge keeps conservation, drops the number');
-    assert(eq(t).getAttribute('role') === 'button', '"?" is a control');
-    assert(eq(t).classList.contains('predictable'), '"?" is tappable at the start');
+    assert(!eq(t).getAttribute('role') && !eq(t).hasAttribute('tabindex'), '"?" is a plain placeholder, not a control');
+    assert(!eq(t).classList.contains('predictable'), '"?" never renders as a tap target');
     assert.equal(eq(t).textContent, '?', 'equation still asks');
-    // Dismiss: the keypad opens and closes without disturbing the game.
+    // The "?" itself does nothing; I know! opens the keypad.
     eq(t).click();
-    assert.equal(sheet(t).hidden, false, 'keypad opens from the "?"');
+    assert.equal(sheet(t).hidden, true, 'tapping the "?" does nothing');
+    d.querySelector('#i-know').click();
+    assert.equal(sheet(t).hidden, false, 'keypad opens from I know!');
     assert.equal(display(t).textContent, '?', 'display starts empty');
     assert.equal(key(t, 'ok').disabled, true, 'empty guess cannot be confirmed');
     assert.equal(d.querySelector('#keypad-equation').textContent.replace(/\s/g, ''), '47+26=?', 'keypad shows the problem, not the answer');
@@ -198,15 +200,14 @@ function starCount(t) {
     assert(t.pending.some(u => u.text.includes('Not quite')), 'wrong guess is SPOKEN, not just captioned — the caption bar is visually hidden');
     assert.equal(eq(t).textContent, '?', 'a wrong guess does not enter the equation');
     assert.equal(t.d.body.dataset.phase, 'ready', 'game stays ready after a wrong guess');
-    assert(eq(t).classList.contains('locked'), '"?" dims after a wrong guess');
+    assert(d.querySelector('#i-know').disabled, 'I know! locks after a wrong guess');
     eq(t).click();
-    assert.equal(sheet(t).hidden, true, '"?" does not reopen until a move is done');
-    assert(d.querySelector('#captions').textContent.includes('Move one more'), 'tapping a locked "?" says what to do');
+    assert.equal(sheet(t).hidden, true, 'the plain "?" never reopens the keypad');
+    assert.match(d.querySelector('#i-know').getAttribute('aria-label'), /after one more move/, 'locked I know! says what to do');
     d.querySelector('.choice-btn').click();
     assert.equal(t.pending.length, 0, 'the next move cancels the spoken line instead of talking over the count');
     await drive(t);
-    assert(!eq(t).classList.contains('locked'), 'one ordinary move reopens guessing');
-    assert(eq(t).classList.contains('predictable'), '"?" is tappable again');
+    assert(!d.querySelector('#i-know').disabled, 'one ordinary move reopens guessing');
     guess(t, '73');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'the second guess completes the problem');
@@ -220,7 +221,7 @@ function starCount(t) {
     const t = boot('addition', 'cars', 12, 3), d = t.d;
     await drive(t);
     // Three-digit cap: four typed digits keep only the first three.
-    eq(t).click();
+    d.querySelector('#i-know').click();
     type(t, '1234');
     assert.equal(display(t).textContent, '123', 'keypad caps at three digits');
     t.d.querySelector('#keypad-close').click();
@@ -264,7 +265,7 @@ function starCount(t) {
     await drive(t);
     assert(!d.body.textContent.includes('57'), 'nothing on the page leaks 57 before it is established');
     assert(d.querySelector('#next-chip').textContent.includes('one ten'), 'next-move chip names the step, not the answer');
-    assert(eq(t).classList.contains('predictable'), 'mermaid "?" is tappable too');
+    assert(!d.querySelector('#i-know').disabled, 'mermaid I know! is available too');
     guess(t, '57');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'subtraction auto-completes');
@@ -306,11 +307,11 @@ function starCount(t) {
     assert(d.querySelector('#captions').textContent.includes('Not quite'), 'subtraction wrong guess is gentle');
     assert(!d.querySelector('#captions').textContent.includes('18'), 'subtraction wrong guess never names the answer');
     assert(t.pending.some(u => u.text.includes('Not quite')), 'subtraction wrong guess is spoken too');
-    assert(eq(t).classList.contains('locked'), 'subtraction "?" locks after a wrong guess');
+    assert(d.querySelector('#i-know').disabled, 'subtraction I know! locks after a wrong guess');
     d.querySelector('.choice-btn').click();
     assert.equal(t.pending.length, 0, 'the next cancel silences the spoken line');
     await drive(t);
-    assert(eq(t).classList.contains('predictable'), 'subtraction "?" reopens after one cancel');
+    assert(!d.querySelector('#i-know').disabled, 'subtraction guessing reopens after one cancel');
     guess(t, '18');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'subtraction retry completes');
@@ -320,17 +321,19 @@ function starCount(t) {
   }
 
 
-  // --- Simplified: no guess invite; the "?" itself opens the keypad ---
+  // --- Simplified: no guess invite; I know! opens the keypad, "?" is plain ---
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     await drive(t);
     assert(!d.querySelector('#guess-invite'), 'no guess invite element');
     assert(!d.querySelector('#history'), 'no equation history element');
     eq(t).click();
-    assert.equal(sheet(t).hidden, false, '"?" tap opens the keypad at step 0');
+    assert.equal(sheet(t).hidden, true, '"?" tap does nothing at step 0');
+    d.querySelector('#i-know').click();
+    assert.equal(sheet(t).hidden, false, 'I know! opens the keypad at step 0');
     d.querySelector('#keypad-close').click();
     assert.equal(sheet(t).hidden, true, 'keypad dismisses');
-    assert(read('addition-quest.css').includes('q-bounce'), '"?" has the bounce animation');
+    assert(!read('addition-quest.css').includes('q-bounce'), '"?" has no bounce animation');
     assert(!read('addition-quest.css').includes('.guess-invite'), 'no invite styling');
     assert(read('addition-quest.css').includes('guess-cheer-pop'), 'instant cheer pop is styled');
     d.querySelector('.choice-btn').click();
@@ -344,16 +347,18 @@ function starCount(t) {
     t.close();
   }
   {
-    // A wrong guess locks the "?" (no invite to hide).
+    // A wrong guess locks I know! (no invite to hide).
     const t = boot('cancellation', 'mermaids', 84, 27), d = t.d;
     await drive(t);
     assert(!d.querySelector('#guess-invite'), 'subtraction: no guess invite element');
     eq(t).click();
-    assert.equal(sheet(t).hidden, false, 'subtraction "?" tap opens the keypad at step 0');
+    assert.equal(sheet(t).hidden, true, 'subtraction "?" tap does nothing');
+    d.querySelector('#i-know').click();
+    assert.equal(sheet(t).hidden, false, 'subtraction I know! opens the keypad at step 0');
     d.querySelector('#keypad-close').click();
     assert.equal(sheet(t).hidden, true, 'subtraction keypad dismisses');
     guess(t, '56');
-    assert(eq(t).classList.contains('locked'), 'locked "?" stays visibly locked');
+    assert(d.querySelector('#i-know').disabled, 'locked I know! stays visibly locked');
     checks++;
     t.close();
   }
@@ -422,47 +427,19 @@ function starCount(t) {
     t.close();
   }
 
-  // --- v3: calmer "?" bounce, finger inside the box by the dot ---
-  for (const game of ['addition', 'cancellation']) {
-    const css = read(game + '-quest.css');
-    // Bounce: gentle 2s swell to 1.07, no rock/tilt, no 1.18 peak.
-    assert(css.includes('animation: q-bounce 2s ease-in-out infinite'), game + ': "?" bounce is a slow 2s loop');
-    const bounce = css.split('\n').find(l => l.startsWith('@keyframes q-bounce'));
-    assert(bounce, game + ': q-bounce keyframes exist');
-    assert(bounce.includes('scale(1.07)'), game + ': bounce peaks at 1.07, not 1.18');
-    assert(!bounce.includes('rotate'), game + ': bounce has no rock/tilt');
-    assert(!bounce.includes('scale(1.18)'), game + ': old aggressive 1.18 peak is gone');
-    // Finger: inside the box, low on the right — right of the dot,
-    // under the hook — not up in the top-right corner above the "?".
-    // Note: the reduced-motion block also has a ::after rule (animation:
-    // none) — take the one that actually draws the finger.
-    const finger = (css.match(/\.equation \.q\.predictable::after \{[^}]*\}/g) || [])
-      .find(r => r.includes('point-up.svg'));
-    assert(finger, game + ': finger rule exists');
-    assert(finger.includes('right: 0'), game + ': finger sits at the right edge of the "?" box, clear of the dot');
-    assert(finger.includes('bottom: 1px'), game + ': finger sits low in the box, under the hook');
-    assert(finger.includes('width: 18px'), game + ': finger is small enough not to cover the dot');
-    assert(!finger.includes('left: calc(100%'), game + ': finger is no longer hanging off the top-right corner');
-    assert(!finger.includes('top: -16px'), game + ': finger is no longer above the "?"');
-    assert(css.includes('animation: q-point 2s ease-in-out infinite'), game + ': finger bob matches the calmer 2s loop');
-    const point = css.split('\n').find(l => l.startsWith('@keyframes q-point'));
-    assert(point && point.includes('translateY(2px)'), game + ': finger bob is a subtle 2px, not 4px');
-    checks++;
-  }
-
-  // --- v5: no invite; the "?" hit area carries the guess control ---
+  // --- Plain "?": no bounce, finger, hit area or invite styling ---
   for (const game of ['addition', 'cancellation']) {
     const css = read(game + '-quest.css');
     assert(!css.includes('.guess-invite'), game + ': no guess invite styling');
-    const qHit = (css.match(/\.equation \.q\.predictable::before \{[^}]*\}/g) || [])[0] || '';
-    assert(qHit.includes('inset: -6px -4px'), game + ': "?" hit area extends past its border');
-    assert(!css.includes('.equation .q::before'), game + ': hit extension only while predictable');
-    // Finger (v4 nudge): right edge of the box, smaller, clear of the dot.
-    const finger = (css.match(/\.equation \.q\.predictable::after \{[^}]*\}/g) || [])
-      .find(r => r.includes('point-up.svg'));
-    assert(finger, game + ': finger rule exists');
-    assert(!finger.includes('right: 2px'), game + ': old finger offset (right: 2px) is gone');
-    assert(!finger.includes('font-size: 18px'), game + ': old finger size (18px) is gone');
+    assert(!css.includes('.equation .q.predictable'), game + ': no predictable "?" styling');
+    assert(!css.includes('.equation .q.locked'), game + ': no locked "?" styling');
+    assert(!css.includes('q-bounce') && !css.includes('q-point'),
+      game + ': no "?" bounce or pointing finger');
+    assert(!css.includes('.equation .q::before') && !css.includes('.equation .q::after'),
+      game + ': no "?" hit-area extension or finger pseudo-element');
+    const html = read(game + '-quest.html');
+    assert(html.includes('<span class="q" id="eq-q">?</span>'),
+      game + ': "?" markup is a plain span');
     checks++;
   }
 

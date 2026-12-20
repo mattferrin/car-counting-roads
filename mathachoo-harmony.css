@@ -220,9 +220,9 @@ body:has(> .page .stacked-garages) .power-ten:not(.power-ten-complete) {
   background:var(--mh-power-paper);border-color:var(--mh-power-edge);
 }
 body:has(> .page .stacked-garages) .power-ten-title button {color:var(--mh-power-ink);border-color:var(--mh-power-edge);}
-/* Improve the idle unknown without implying it is actionable. The gold
- * predictable, green predicted, gray locked and Power states win. */
-body:has(> .page .stacked-garages):not(.power-ten-playing) .equation .q:not(.predictable,.predicted,.locked,.revealed) {color:var(--mh-reward-ink);}
+/* The idle unknown is a plain placeholder, never actionable.
+ * The green predicted and Power states win. */
+body:has(> .page .stacked-garages):not(.power-ten-playing) .equation .q:not(.predicted,.revealed) {color:var(--mh-reward-ink);}
 /* Mathematical interval labels and continuity numbers are information,
  * not decoration. The old group opacity dimmed text below 4.5:1 in
  * every theme. Keep the bracket line subdued separately, never its label.

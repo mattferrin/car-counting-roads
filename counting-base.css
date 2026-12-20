@@ -105,15 +105,13 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
 .equation .op { color: var(--soft-ink); font-weight: 700; }
 .equation .q {
   /* The box is the same size in every state — 3px border, 2px padding,
-   * 1.5em min-width — so gaining or losing .predictable (every move,
-   * while animating) changes only colours, never the layout: the
-   * equation card keeps its height and nothing below it moves. */
+   * 1.5em min-width — and always renders this simple dashed way:
+   * the "?" is a plain placeholder, never a control. */
   min-width: 1.5em; display: inline-block; text-align: center;
   color: #b98a00; background: #fff7d6; border: 3px dashed #e8c53a; border-radius: 12px;
   padding: 2px .18em;
 }
 .equation .q.revealed { border-style: solid; background: #fff1a8; animation: answer-pop .7s ease; }
-.equation .q:focus-visible { outline: 3px solid #1668d6; outline-offset: 2px; }
 .d-hun { color: var(--huns); } .d-tens { color: var(--tens); } .d-ones { color: var(--ones); }
 .eqbar .toggles { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
 .pill {

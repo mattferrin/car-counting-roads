@@ -158,16 +158,13 @@ for (const [file, css] of quests) {
   has(css, '.super-mystery', 'box-shadow: var(--tap-edge),', file);
   has(css, '.normal-mystery', 'box-shadow: var(--tap-edge),', file);
   has(css, '.choice-btn', 'box-shadow: var(--tap-edge),', file);
-  has(css, '.equation .q.predictable', 'box-shadow: var(--tap-edge),', file);
-  /* Predictable "?" animation strings stay byte-identical. */
-  ok(css.includes('animation: q-bounce 2s ease-in-out infinite;'),
-     file + ': q-bounce animation string unchanged');
-  ok(css.includes('animation: q-point 2s ease-in-out infinite;'),
-     file + ': q-point animation string unchanged');
-  /* Non-predictable "?" is a flat dashed picture: no q-pulse at all. */
-  ok(!css.includes('@keyframes q-pulse') && !/animation:\s*q-pulse/.test(css),
-     file + ': non-predictable ? does not pulse');
-  has(css, '.equation .q.locked', 'animation: none;', file);
+  /* The "?" is a flat dashed picture in every state: no tap edge,
+   * bounce, finger or locked styling — I know! is the control. */
+  ok(!css.includes('.equation .q.predictable') && !css.includes('.equation .q.locked'),
+     file + ': no predictable/locked ? styling');
+  ok(!css.includes('q-bounce') && !css.includes('q-point') &&
+     !css.includes('@keyframes q-pulse'),
+     file + ': ? never bounces or points');
 }
 {
   const block = /@keyframes power-next-pulse \{[^}]*\}[^}]*\}/.exec(power);
@@ -294,12 +291,12 @@ for (const [file, css] of quests) {
      glow[0].includes('0 0 18px 3px rgba(242, 183, 5, .8)') &&
      !glow[0].includes('0 0 0 3px #fff'),
      file + ': choice-glow is ambient only, no white ring boundary');
-  has(css, '.equation .q.predictable::before', 'inset: -6px -4px;', file);
+  ok(!css.includes('.equation .q::before'), file + ': ? has no hit-area extension');
   ok(!css.includes('.guess-invite'), file + ': no guess invite styling (simplified gameplay)');
   ok(!css.includes('.history'), file + ': no equation-history styling');
 }
-has(base, '.equation .q:focus-visible', 'outline: 3px solid #1668d6;', 'counting-base.css');
-has(base, '.equation .q:focus-visible', 'outline-offset: 2px;', 'counting-base.css');
+ok(!base.includes('.equation .q:focus-visible'),
+   'counting-base.css: plain ? has no focus ring (never focusable)');
 
 /* ---- One boundary per button + Power choice contrast ----
  * The tap edge sits under the button's own border; no lighter
@@ -309,12 +306,12 @@ has(base, '.equation .q:focus-visible', 'outline-offset: 2px;', 'counting-base.c
  * the choice-num chip went transparent). */
 for (const [file, css] of quests) {
   ok(!css.includes('0 0 0 3px #fff'),
-     file + ': no white ring second boundary on choice/? buttons');
+     file + ': no white ring second boundary on choice buttons');
   ok(!/banner-pulse|super-pulse/.test(css) ||
      !/@keyframes (banner|super)-pulse \{[^}]*0 0 0 6px/.test(css),
      file + ': pulse keyframes glow only, no expanding ring');
-  has(css, '.equation .q.predictable',
-      'box-shadow: var(--tap-edge), 0 0 12px 2px rgba(242, 183, 5, .65);', file);
+  ok(!css.includes('.equation .q.predictable'),
+     file + ': ? carries no tap edge or glow');
 }
 {
   const btn = bodies(power, '.power-ten-choices button').join(' ');

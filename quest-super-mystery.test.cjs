@@ -122,7 +122,7 @@ function display(t) { return t.d.querySelector('#keypad-equation .q'); }
 function key(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
 function type(t, str) { for (const ch of str) key(t, ch).click(); }
 function guess(t, str) {
-  if (sheet(t).hidden) eq(t).click();
+  if (sheet(t).hidden) t.d.querySelector('#i-know').click();
   type(t, str); key(t, 'ok').click();
 }
 function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
