@@ -40,9 +40,20 @@
  *     exist in the slice, or that escapes the slice, fails the build.
  *     Non-asset URLs are untouched: page links (addition-quest.html?
  *     theme=cars), fragment-only hrefs (#car-gold), absolute URLs.
- *   - Every *.html file also gets one page-identity line immediately
+ *   - Every *.html file also gets page-identity lines immediately
  *     after its opening <head...> tag (after <html...> for a page with no
- *     <head>): <meta name="release-sha" content="<40-hex slice SHA>">.
+ *     <head>): <meta name="release-sha" content="<40-hex slice SHA>">
+ *     and the analytics-release meta.
+ *   - Explicit SEO exception to slice byte-identity, driven only by the
+ *     assembler's isProd slice flag (never inferred from a SHA): the
+ *     production slice's index.html gets
+ *     <link rel="canonical" href="https://mathachoo.com/">, and every
+ *     HTML page in a nonproduction slice gets
+ *     <meta name="robots" content="noindex">. Nonproduction pages stay
+ *     crawlable so crawlers can read that noindex; it is not access
+ *     control. Source pages must not carry their own canonical or
+ *     robots meta — the transform fails closed if they do, so the
+ *     deployed tag is always exactly the one derived here.
  *   - site.webmanifest is transformed the same way: each icon src gains
  *     ?h=<hash of the icon's bytes>, so a changed icon changes the
  *     manifest bytes, which changes the manifest's own ?h= in the HTML.
@@ -57,9 +68,10 @@
  * fails loudly. Concretely, per slice it proves (a) every non-HTML,
  * non-manifest file is byte-identical to its source, (b) every HTML file
  * equals exactly the deterministic transform of its source, and the
- * transform touched nothing but asset-query params and the one meta line
- * (a scope check that normalizes those away and requires the rest to be
- * identical), and (c) every local asset referenced by the deployed HTML
+ * transform touched nothing but asset-query params and the injected
+ * identity/SEO lines (a scope check that normalizes those away and
+ * requires the rest to be identical), and (c) every local asset
+ * referenced by the deployed HTML
  * exists in the slice and its ?h matches the deployed file's actual
  * bytes. The manifest gets the same treatment (b/c for its icon srcs).
  *
@@ -237,10 +249,43 @@ function splitComments(text) {
   return parts;
 }
 
+// Deployment-only SEO policy. isProd is the explicit slice flag from
+// copyTree/verifySlice — never inferred from a SHA, so identical-SHA
+// slices still differ correctly. Fail closed: anything but a boolean
+// throws, because a forgotten flag must never silently leave a
+// nonproduction page indexable (or stamp canonical/noindex wrongly).
+function seoMeta(htmlRel, isProd) {
+  if (typeof isProd !== 'boolean') {
+    throw new Error(`isProd must be an explicit boolean slice flag, got: ${isProd}`);
+  }
+  if (!isProd) return '\n<meta name="robots" content="noindex">';
+  return htmlRel === 'index.html'
+    ? '\n<link rel="canonical" href="https://mathachoo.com/">'
+    : '';
+}
+
+// Source pages carry no SEO tags of their own; the assembler is the
+// single source of canonical/noindex. A pre-existing tag would
+// duplicate or conflict with the injected one, so fail the build.
+// Comment prose is ignored, like asset rewriting.
+function assertNoSourceSeoTags(sourceText, htmlRel) {
+  for (const [isComment, chunk] of splitComments(sourceText)) {
+    if (isComment) continue;
+    if (/<link\b[^>]*\brel\s*=\s*(?:"[^"]*\bcanonical\b[^"]*"|'[^']*\bcanonical\b[^']*'|canonical\b)/i.test(chunk)) {
+      throw new Error(`${htmlRel}: source already contains a canonical link; the assembler injects it`);
+    }
+    if (/<meta\b[^>]*\bname\s*=\s*(?:"robots"|'robots'|robots\b)/i.test(chunk)) {
+      throw new Error(`${htmlRel}: source already contains a robots meta; the assembler injects it`);
+    }
+  }
+}
+
 // Deterministic transform of one HTML source file. Returns { text,
 // rewritten } where rewritten counts the asset URLs rewritten. Throws on a
 // dangling asset reference or a page with neither <head> nor <html>.
-function transformHtml(sourceText, htmlRel, sliceDir, sliceSha, analyticsRelease = 'unattributed') {
+function transformHtml(sourceText, htmlRel, sliceDir, sliceSha, analyticsRelease, isProd) {
+  const seo = seoMeta(htmlRel, isProd);
+  assertNoSourceSeoTags(sourceText, htmlRel);
   /* The operator mailing address is injected from deployment
    * configuration (OPERATOR_MAILING_ADDRESS) and never committed to
    * this public repository. It appears only in the privacy notice.
@@ -272,7 +317,7 @@ function transformHtml(sourceText, htmlRel, sliceDir, sliceSha, analyticsRelease
   // Page identity: one meta line immediately after the opening <head...>,
   // or after <html...> for a page with no <head> (visual-review.html).
   // Exactly one new line: no blank line when a newline already follows.
-  const meta = `<meta name="release-sha" content="${sliceSha}">\n<meta name="analytics-release" content="${analyticsRelease}">`;
+  const meta = `<meta name="release-sha" content="${sliceSha}">\n<meta name="analytics-release" content="${analyticsRelease}">` + seo;
   const headMatch = /<head(\s[^>]*)?>/i.exec(rewrittenText);
   const anchor = headMatch || /<html(\s[^>]*)?>/i.exec(rewrittenText);
   if (!anchor) throw new Error(`${htmlRel}: no <head> or <html> tag to carry the release-sha meta`);
@@ -332,7 +377,9 @@ function normalizeHtmlForScope(text) {
   }).join('');
 }
 
-function assertHtmlScope(sourceText, artifactText, label) {
+function assertHtmlScope(sourceText, artifactText, label, htmlRel, isProd) {
+  const seo = seoMeta(htmlRel, isProd);
+  assertNoSourceSeoTags(sourceText, htmlRel);
   // The transform inserts "\n<meta name="release-sha" ...>" after the
   // opening <head...> (or <html...>), plus a trailing "\n" when the source
   // has no newline there already — so the meta is always its own line.
@@ -346,6 +393,7 @@ function assertHtmlScope(sourceText, artifactText, label) {
   const at = anchor.index + anchor[0].length;
   const inserted = '\n<meta name="release-sha" content="' + metaMatch[1] + '">'
     + '\n<meta name="analytics-release" content="' + metaMatch[2] + '">'
+    + seo
     + (sourceText[at] === '\n' ? '' : '\n');
   let stripped = artifactText.replace(inserted, '');
   /* Privacy notice only: the deployment-injected operator address
@@ -361,7 +409,7 @@ function assertHtmlScope(sourceText, artifactText, label) {
     throw new Error(`${label}: deployed HTML does not contain the expected release-sha meta line`);
   }
   if (normalizeHtmlForScope(sourceText) !== normalizeHtmlForScope(stripped)) {
-    throw new Error(`${label}: transformed HTML differs from source by more than the release-sha meta and ?v/?h params`);
+    throw new Error(`${label}: transformed HTML differs from source by more than the injected identity/SEO lines and ?v/?h params`);
   }
 }
 
@@ -483,6 +531,7 @@ function listFiles(dir, base = dir, pruneExcludedTop = false) {
 // HTML and manifest files are transformed deterministically (content-hash
 // URLs + release-sha meta); every other file is copied byte-for-byte.
 function copyTree(src, dest, isProd, sliceSha, analyticsRelease = 'unattributed') {
+  if (typeof isProd !== 'boolean') throw new Error(`copyTree isProd must be an explicit boolean, got: ${isProd}`);
   for (const rel of listFiles(src, src, true)) {
     const top = rel.split('/')[0];
     if (EXCLUDE_TOP.has(top)) continue;
@@ -492,7 +541,7 @@ function copyTree(src, dest, isProd, sliceSha, analyticsRelease = 'unattributed'
     const to = path.join(dest, rel);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     if (rel.endsWith('.html')) {
-      fs.writeFileSync(to, transformHtml(fs.readFileSync(from, 'utf8'), rel, src, sliceSha, analyticsRelease).text);
+      fs.writeFileSync(to, transformHtml(fs.readFileSync(from, 'utf8'), rel, src, sliceSha, analyticsRelease, isProd).text);
     } else if (rel.endsWith('.webmanifest')) {
       fs.writeFileSync(to, transformManifest(fs.readFileSync(from, 'utf8'), rel, src).text);
     } else {
@@ -523,6 +572,7 @@ function writeRelease(file, environment, sha, testSha) {
 }
 
 function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsRelease = 'unattributed') {
+  if (typeof isProd !== 'boolean') throw new Error(`verifySlice isProd must be an explicit boolean, got: ${isProd}`);
   // The production artifact directory also holds the test/, ayan/ and
   // aliya/ subdirectories; they belong to their own slices, not this one.
   const artifactFiles = listFiles(artifactDir)
@@ -544,11 +594,11 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
       // file's actual bytes.
       const sourceText = fs.readFileSync(sourceFile, 'utf8');
       const artifactText = fs.readFileSync(artifactFile, 'utf8');
-      const expected = transformHtml(sourceText, rel, sourceDir, sliceSha, analyticsRelease).text;
+      const expected = transformHtml(sourceText, rel, sourceDir, sliceSha, analyticsRelease, isProd).text;
       if (artifactText !== expected) {
         throw new Error(`${label}: HTML is not the deterministic transform of its source: ${rel}`);
       }
-      assertHtmlScope(sourceText, artifactText, `${label}: ${rel}`);
+      assertHtmlScope(sourceText, artifactText, `${label}: ${rel}`, rel, isProd);
       refs += checkArtifactAssetRefs(artifactText, rel, artifactDir, `${label}: ${rel}`);
       transformed++;
     } else if (rel.endsWith('.webmanifest')) {
@@ -671,6 +721,7 @@ function main() {
 if (require.main === module) main();
 
 module.exports = {
+  seoMeta,
   transformHtml,
   transformManifest,
   rewriteAssetUrl,

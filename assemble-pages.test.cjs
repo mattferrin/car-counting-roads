@@ -9,7 +9,12 @@
  *     (page links, fragments, absolute URLs) untouched; HTML comments
  *     never rewritten; missing or escaping references fail loudly.
  *   - <meta name="release-sha"> injected immediately after <head> (or
- *     <html> for a page with no <head>), exactly one line, per-slice SHA.
+ *     <html> for a page with no <head>), per-slice SHA.
+ *   - SEO exception, explicit isProd flag only (fail-closed, never SHA
+ *     inference): production index.html gets exactly one canonical,
+ *     every nonproduction HTML page exactly one robots noindex, other
+ *     production pages neither; source canonical/robots rejected;
+ *     removed/altered SEO tags fail scope + artifact verification.
  *   - Changed asset gets a new URL with no manual bump; unchanged asset
  *     keeps its URL; rollback works (an older slice's HTML names the old
  *     bytes and those URLs still resolve to them).
@@ -116,7 +121,7 @@ function assembleFour(srcDir, outDir, shas) {
     const srcDir = path.join(tmp, 'src1');
     writeTree(srcDir, fixtureFiles());
     const html = fs.readFileSync(path.join(srcDir, 'index.html'), 'utf8');
-    const { text, rewritten } = A.transformHtml(html, 'index.html', srcDir, SHA_A);
+    const { text, rewritten } = A.transformHtml(html, 'index.html', srcDir, SHA_A, 'unattributed', true);
     const hJs = sha12("console.log('a v1');\n");
     const hCss = sha12('body { color: red; }\n');
     const hSubCss = sha12('p { margin: 0; }\n');
@@ -144,48 +149,51 @@ function assembleFour(srcDir, outDir, shas) {
       if (url.startsWith('http') || url.startsWith('#')) continue;
       assert(!url.includes('?v=') && !url.includes('&v='), `no stale ?v= on local URL ${url}`);
     }
-    assert(text.includes(`<head>\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<meta charset="utf-8">`),
-      'release-sha + analytics-release metas immediately after <head>');
+    assert(text.includes(`<head>\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<link rel="canonical" href="https://mathachoo.com/">\n<meta charset="utf-8">`),
+      'release-sha + analytics-release + canonical immediately after <head> on production index');
+    assert.equal((text.match(/rel="canonical"/g) || []).length, 1, 'exactly one canonical on production index');
+    assert(!text.includes('name="robots"'), 'no robots meta on production index');
     assert.equal((text.match(/release-sha/g) || []).length, 1, 'exactly one release-sha meta');
     // Deterministic: same input, same bytes.
-    assert.equal(A.transformHtml(html, 'index.html', srcDir, SHA_A).text, text, 'transform is deterministic');
+    assert.equal(A.transformHtml(html, 'index.html', srcDir, SHA_A, 'unattributed', true).text, text, 'transform is deterministic');
     // The transform touches nothing but queries and the meta line.
-    A.assertHtmlScope(html, text, 'fixture index.html');
+    A.assertHtmlScope(html, text, 'fixture index.html', 'index.html', true);
     checks++;
 
     // Subdirectory page: ../ resolves against the page's own directory.
     const subHtml = fs.readFileSync(path.join(srcDir, 'sub/page.html'), 'utf8');
-    const subOut = A.transformHtml(subHtml, 'sub/page.html', srcDir, SHA_A).text;
+    const subOut = A.transformHtml(subHtml, 'sub/page.html', srcDir, SHA_A, 'unattributed', false).text;
     assert(subOut.includes(`<script src="../a.js?h=${hJs}"></script>`), 'subdir page resolves ../ asset');
     assert(subOut.includes(`<img src="../art/pic.png?h=${hPic}">`), 'subdir page resolves ../ image');
-    assert(subOut.includes(`<head>\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<title>Sub</title>`),
-      'meta line inserted after mid-line <head>, own line');
-    A.assertHtmlScope(subHtml, subOut, 'fixture sub/page.html');
+    assert(subOut.includes(`<head>\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<meta name="robots" content="noindex">\n<title>Sub</title>`),
+      'meta lines incl. noindex inserted after mid-line <head>, own lines');
+    assert(!subOut.includes('rel="canonical"'), 'no canonical on a nonproduction page');
+    A.assertHtmlScope(subHtml, subOut, 'fixture sub/page.html', 'sub/page.html', false);
     checks++;
 
     // Page with no <head>: meta goes after <html>.
     const noHead = fs.readFileSync(path.join(srcDir, 'nohead.html'), 'utf8');
-    const noHeadOut = A.transformHtml(noHead, 'nohead.html', srcDir, SHA_A).text;
-    assert(noHeadOut.includes(`<html lang="en">\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<meta charset="utf-8">`),
-      'no-<head> page gets the meta after <html>');
-    A.assertHtmlScope(noHead, noHeadOut, 'fixture nohead.html');
+    const noHeadOut = A.transformHtml(noHead, 'nohead.html', srcDir, SHA_A, 'unattributed', false).text;
+    assert(noHeadOut.includes(`<html lang="en">\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<meta name="robots" content="noindex">\n<meta charset="utf-8">`),
+      'no-<head> nonproduction page gets identity + noindex after <html>');
+    A.assertHtmlScope(noHead, noHeadOut, 'fixture nohead.html', 'nohead.html', false);
     checks++;
 
     // Missing asset and escaping reference fail loudly, before any copy.
     assert.throws(() => A.transformHtml('<html><head></head><body><script src="missing.js"></script></body></html>',
-      'index.html', srcDir, SHA_A), /has no file in this slice: missing\.js/, 'dangling asset reference throws');
+      'index.html', srcDir, SHA_A, 'unattributed', true), /has no file in this slice: missing\.js/, 'dangling asset reference throws');
     assert.throws(() => A.transformHtml('<html><head></head><body><script src="../escape.js"></script></body></html>',
-      'index.html', srcDir, SHA_A), /escapes the slice/, 'reference escaping the slice throws');
-    assert.throws(() => A.transformHtml('<body>x</body>', 'index.html', srcDir, SHA_A),
+      'index.html', srcDir, SHA_A, 'unattributed', true), /escapes the slice/, 'reference escaping the slice throws');
+    assert.throws(() => A.transformHtml('<body>x</body>', 'index.html', srcDir, SHA_A, 'unattributed', true),
       /no <head> or <html> tag/, 'page with no head or html tag throws');
     checks++;
 
     // (2) Changed asset gets a new URL with no manual bump; unchanged
     // asset keeps its URL.
-    const changed = A.transformHtml(html, 'index.html', srcDir, SHA_A).text;
+    const changed = A.transformHtml(html, 'index.html', srcDir, SHA_A, 'unattributed', true).text;
     const srcDir2 = path.join(tmp, 'src2');
     writeTree(srcDir2, fixtureFiles("console.log('a v2 — changed');\n", 'PNG-BYTES-V1'));
-    const changed2 = A.transformHtml(fs.readFileSync(path.join(srcDir2, 'index.html'), 'utf8'), 'index.html', srcDir2, SHA_A).text;
+    const changed2 = A.transformHtml(fs.readFileSync(path.join(srcDir2, 'index.html'), 'utf8'), 'index.html', srcDir2, SHA_A, 'unattributed', true).text;
     const hJs2 = sha12("console.log('a v2 — changed');\n");
     assert.notEqual(hJs2, hJs, 'fixture sanity: changed bytes hash differently');
     assert(changed2.includes(`a.js?h=${hJs2}`) && !changed2.includes(`a.js?h=${hJs}`), 'changed asset gets a new URL');
@@ -255,6 +263,101 @@ function assembleFour(srcDir, outDir, shas) {
     }
     checks++;
 
+
+    // (4b) SEO policy: explicit slice flag, fail-closed, tamper-proof.
+    {
+      const CANON = '<link rel="canonical" href="https://mathachoo.com/">';
+      const NOINDEX = '<meta name="robots" content="noindex">';
+      const count = (s, needle) => s.split(needle).length - 1;
+      assert.equal(A.seoMeta('index.html', true), '\n' + CANON, 'prod index: canonical');
+      assert.equal(A.seoMeta('games.html', true), '', 'prod other page: no SEO tag');
+      assert.equal(A.seoMeta('nested/page.html', true), '', 'prod nested page: no SEO tag');
+      for (const rel of ['index.html', 'games.html', 'nested/page.html']) {
+        assert.equal(A.seoMeta(rel, false), '\n' + NOINDEX, `nonprod ${rel}: noindex`);
+      }
+      // Fail closed: a missing/non-boolean flag throws everywhere, so a
+      // forgotten flag can never silently leak an indexable slice.
+      for (const bad of [undefined, null, 'true', 1, 0]) {
+        assert.throws(() => A.seoMeta('index.html', bad), /explicit boolean/, `seoMeta rejects isProd=${bad}`);
+        assert.throws(() => A.transformHtml(html, 'index.html', srcDir, SHA_A, 'unattributed', bad),
+          /explicit boolean/, `transformHtml rejects isProd=${bad}`);
+        assert.throws(() => A.assertHtmlScope(html, text, 'x', 'index.html', bad),
+          /explicit boolean/, `assertHtmlScope rejects isProd=${bad}`);
+      }
+      // Production non-index page: neither tag.
+      const prodOther = A.transformHtml(subHtml, 'sub/page.html', srcDir, SHA_A, 'unattributed', true).text;
+      assert.equal(count(prodOther, CANON), 0, 'prod sub page: no canonical');
+      assert.equal(count(prodOther, NOINDEX), 0, 'prod sub page: no noindex');
+      A.assertHtmlScope(subHtml, prodOther, 'prod sub', 'sub/page.html', true);
+      // Source guard: pre-existing canonical/robots (any attribute
+      // order/quoting) rejected; comment prose is not a tag.
+      for (const [label, snippet] of [
+        ['canonical', '<link rel="canonical" href="https://example.test/">'],
+        ['canonical reversed', "<link href='https://example.test/' rel='canonical'>"],
+        ['robots', '<meta name="robots" content="index">'],
+        ['robots reversed', '<meta content="noindex" name="robots">'],
+      ]) {
+        const dirty = html.replace('<title>Fixture</title>', snippet + '<title>Fixture</title>');
+        assert.throws(() => A.transformHtml(dirty, 'index.html', srcDir, SHA_A, 'unattributed', true),
+          /source already contains/, `source ${label} rejected`);
+        assert.throws(() => A.transformHtml(dirty, 'index.html', srcDir, SHA_A, 'unattributed', false),
+          /source already contains/, `source ${label} rejected in nonprod too`);
+      }
+      const commented = html.replace('<title>Fixture</title>',
+        '<!-- <link rel="canonical" href="https://example.test/"> <meta name="robots" content="index"> --><title>Fixture</title>');
+      A.transformHtml(commented, 'index.html', srcDir, SHA_A, 'unattributed', true);
+      // Scope tamper: removed/altered canonical or noindex, and a body
+      // change, all fail assertHtmlScope directly.
+      const nonprodIndex = A.transformHtml(html, 'index.html', srcDir, SHA_A, 'unattributed', false).text;
+      assert.equal(count(nonprodIndex, NOINDEX), 1, 'nonprod index: exactly one noindex');
+      assert.equal(count(nonprodIndex, CANON), 0, 'nonprod index: no canonical');
+      for (const [label, src, out, rel, isProd] of [
+        ['canonical removed', html, text.replace('\n' + CANON, ''), 'index.html', true],
+        ['canonical altered', html, text.replace('https://mathachoo.com/', 'https://example.test/'), 'index.html', true],
+        ['canonical duplicated', html, text.replace(CANON, CANON + CANON), 'index.html', true],
+        ['noindex removed', html, nonprodIndex.replace('\n' + NOINDEX, ''), 'index.html', false],
+        ['noindex altered to index', html, nonprodIndex.replace('content="noindex"', 'content="index"'), 'index.html', false],
+        ['noindex leaked to prod', html, text.replace(CANON, CANON + NOINDEX), 'index.html', true],
+        ['body changed', html, text.replace('<title>Fixture</title>', '<title>Forged</title>'), 'index.html', true],
+      ]) {
+        assert.throws(() => A.assertHtmlScope(src, out, label, rel, isProd), Error, `scope tamper: ${label}`);
+      }
+      // Identical SHA in every slice (outA): only the flag differs, so
+      // prod index alone carries canonical and every nonprod HTML page
+      // carries exactly one noindex with no canonical.
+      const prodIndex = fs.readFileSync(path.join(outA, 'index.html'), 'utf8');
+      assert.equal(count(prodIndex, CANON), 1, 'identical-SHA prod index: one canonical');
+      assert.equal(count(prodIndex, NOINDEX), 0, 'identical-SHA prod index: no noindex');
+      for (const page of ['other.html', 'nohead.html', 'sub/page.html']) {
+        const s = fs.readFileSync(path.join(outA, page), 'utf8');
+        assert.equal(count(s, CANON), 0, `identical-SHA prod ${page}: no canonical`);
+        assert.equal(count(s, NOINDEX), 0, `identical-SHA prod ${page}: no noindex`);
+      }
+      for (const sub of ['test', 'ayan', 'aliya']) {
+        for (const page of ['index.html', 'other.html', 'nohead.html', 'sub/page.html']) {
+          const s = fs.readFileSync(path.join(outA, sub, page), 'utf8');
+          assert.equal(count(s, NOINDEX), 1, `identical-SHA ${sub}/${page}: exactly one noindex`);
+          assert.equal(count(s, CANON), 0, `identical-SHA ${sub}/${page}: no canonical`);
+        }
+      }
+      // Artifact-level tamper: stripping SEO tags from a deployed slice
+      // fails verifyArtifact (expected-transform + scope checks).
+      for (const [label, file, from] of [
+        ['prod canonical stripped', 'index.html', '\n' + CANON],
+        ['test noindex stripped', path.join('test', 'index.html'), '\n' + NOINDEX],
+        ['aliya noindex altered', path.join('aliya', 'other.html'), 'content="noindex"'],
+      ]) {
+        const tampered = path.join(tmp, 'tamper-seo-' + label.replace(/\W+/g, '-'));
+        fs.cpSync(outA, tampered, { recursive: true });
+        const f = path.join(tampered, file);
+        const beforeText = fs.readFileSync(f, 'utf8');
+        assert(beforeText.includes(from), `${label}: fixture carries the tag`);
+        fs.writeFileSync(f, beforeText.replace(from, from.includes('content=') ? 'content="index"' : ''));
+        expectVerifyThrows(tampered, sources, shas, `${label} must fail verification`);
+      }
+    }
+    checks++;
+
     // (5) Manifest: icons gain ?h; the manifest URL in HTML names the
     // hash of the deployed (transformed) manifest bytes.
     const manifestOut = A.transformManifest(
@@ -294,6 +397,16 @@ function assembleFour(srcDir, outDir, shas) {
         const metas = [...pageHtml.matchAll(/<meta name="release-sha" content="([0-9a-f]{40})">/g)];
         assert.equal(metas.length, 1, `${sub || 'prod'}/${page}: exactly one release-sha meta`);
         assert.equal(metas[0][1], sha, `${sub || 'prod'}/${page}: meta names this slice's SHA`);
+        const canonCount = (pageHtml.match(/<link rel="canonical" href="https:\/\/mathachoo\.com\/">/g) || []).length;
+        const noindexCount = (pageHtml.match(/<meta name="robots" content="noindex">/g) || []).length;
+        if (sub === '') {
+          assert.equal(canonCount, page === 'index.html' ? 1 : 0,
+            `prod/${page}: canonical only on the homepage`);
+          assert.equal(noindexCount, 0, `prod/${page}: never noindex`);
+        } else {
+          assert.equal(noindexCount, 1, `${sub}/${page}: exactly one noindex`);
+          assert.equal(canonCount, 0, `${sub}/${page}: no canonical`);
+        }
         assert(pageHtml.indexOf('<meta name="release-sha"') > pageHtml.indexOf('<head') || pageHtml.indexOf('<meta name="release-sha"') > pageHtml.indexOf('<html'),
           `${sub || 'prod'}/${page}: meta follows <head> or <html>`);
         // No asset URL still carries the old manual ?v= pin.

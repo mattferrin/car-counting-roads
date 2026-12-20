@@ -106,7 +106,7 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html',
 // page titles are kept. No Count Ones / Counting Worlds / personalized
 // document title survives on a public page.
 const titles = {
-  'index.html': 'Mathachoo!',
+  'index.html': 'Mathachoo! — Math Games for Kids',
   'games.html': 'Pick a game — Mathachoo!',
   'addition-quest.html': 'Addition Solve — Mathachoo!',
   'cancellation-quest.html': 'Subtraction Solve — Mathachoo!',
@@ -127,6 +127,11 @@ for (const [page, title] of Object.entries(titles)) {
   }
   checks++;
 }
+assert(read('index.html').includes('<meta name="description" content="Free math games for kids. Learn addition and subtraction by moving cars or mermaids. No ads or accounts.">'),
+  'index: search description is plain-language and accurate');
+assert(!read('index.html').includes('rel="canonical"') && !read('index.html').includes('name="robots"'),
+  'index: source carries no canonical/robots — the assembler injects SEO tags per slice');
+checks++;
 assert(read('game.js').includes("doc.title='Addition Explore — Mathachoo!';"),
   'game.js: runtime document title is not personalized');
 checks++;
@@ -178,7 +183,7 @@ checks++;
 // The assembler content-hashes the SVG like other local assets, so a
 // changed mark can never be served stale under the same URL.
 {
-  const out = A.transformHtml(read('games.html'), 'games.html', root, 'a'.repeat(40));
+  const out = A.transformHtml(read('games.html'), 'games.html', root, 'a'.repeat(40), 'unattributed', true);
   assert(/mathachoo-brand\.svg\?h=[0-9a-f]{12}/.test(out.text),
     'assembler: brand svg URL is content-hashed');
   checks++;

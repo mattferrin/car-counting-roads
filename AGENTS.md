@@ -23,9 +23,21 @@ Keep the branch in the pages, not in the build: the assembler
 (`scripts/assemble-pages.cjs`) applies exactly one deterministic
 build-time transform — local asset URLs in HTML become
 `?h=<hash of that file's bytes in that slice>`, the manifest's icon
-URLs the same, and one `<meta name="release-sha">` line naming the
-slice SHA is injected after `<head>` — and its verifier re-derives
-that transform exactly from the source bytes. Non-HTML/non-manifest
+URLs the same, and identity meta lines naming the slice SHA are
+injected after `<head>` — and its verifier re-derives that transform
+exactly from the source bytes. The one explicit exception to slice
+byte-identity is SEO, driven only by the assembler's `isProd` slice
+flag (never inferred from a SHA, and fail-closed if not a boolean):
+production `index.html` gets
+`<link rel="canonical" href="https://mathachoo.com/">` and every
+nonproduction HTML page gets
+`<meta name="robots" content="noindex">` (pages stay crawlable so
+crawlers can read it; it is not access control). Source pages must
+not carry their own canonical/robots tags — the assembler rejects
+them. Because the assembler at HEAD builds every slice, this SEO
+policy takes effect for all slices on deploy even when pointers do
+not move; source title/description changes still reach production
+only on promotion. Non-HTML/non-manifest
 bytes stay identical to source; HTML/manifest equal the deterministic
 transform of source, nothing else. Never bump `?v=N` by hand any
 more: the pins still in the source are inert input the assembler
