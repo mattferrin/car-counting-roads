@@ -1,5 +1,7 @@
 'use strict';
-/* Porcelain & Color I contract: one 7px gray ledge and white porcelain
+/* Porcelain & Color I contract: one 5px gray ledge (polish pass:
+ * toned down from the first pass's 7px, still solid where the
+ * pre-Porcelain edge was 4px translucent) and white porcelain
  * faces on genuinely interactive child-directed controls, solid
  * primaries, flat selected highlights/decor, semantic Explore arrows,
  * equal-size roller neighbours with tap-to-select, and the protected
@@ -16,7 +18,16 @@ const harmony = read('mathachoo-harmony.css');
 const porcelain = harmony.slice(harmony.indexOf('Porcelain & Color I'));
 ok(porcelain.length > 1000, 'porcelain layer present in harmony (loaded last)');
 ok(porcelain.includes('--pc-ledge: #66777d'), 'shared neutral ledge colour');
-ok(porcelain.includes('--pc-raised: 0 7px 0 var(--pc-ledge)'), 'single 7px ledge');
+ok(porcelain.includes('--pc-raised: 0 5px 0 var(--pc-ledge)'), 'single 5px ledge');
+ok(!porcelain.includes('0 7px 0 var(--pc-ledge)'), 'no leftover 7px ledge anywhere');
+ok(porcelain.includes('#gate .gate-start { background: var(--mh-action); color:#fff; border:3px solid #fff; }'),
+   'landing Play keeps its white outline over the solid world face');
+ok(porcelain.includes('#games .choose-world.cars {background:#fff;color:var(--mh-car-action);border:2px solid var(--mh-car-action);}'),
+   'chooser Cars card keeps its blue outline');
+ok(porcelain.includes('#games .choose-world.mermaids {background:#fff;color:var(--mh-mer-ink);border:2px solid var(--mh-mer-action);}'),
+   'chooser Mermaids card keeps its berry outline');
+ok(porcelain.includes('.choice-row + .quantities.stacked-garages {margin-top:11px;}'),
+   'choice row shifted so the ledge clears the garage beneath');
 ok(!/^\s*button\s*\{/m.test(porcelain), 'no blanket button rule');
 
 /* The grown-ups entry is explicitly protected: no porcelain selector

@@ -282,7 +282,7 @@ body:has(> main:not(.page)) .privacy-return:hover {text-decoration:underline;}
  * must not acquire a child-directed call-to-action appearance. */
 :root {
   --pc-ledge: #66777d;
-  --pc-raised: 0 7px 0 var(--pc-ledge), 0 9px 12px rgba(35,63,84,.14);
+  --pc-raised: 0 5px 0 var(--pc-ledge), 0 7px 10px rgba(35,63,84,.12);
   --pc-pressed: 0 2px 0 var(--pc-ledge);
   --pc-rim: #a1adb1;
 }
@@ -296,17 +296,20 @@ body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-my
 body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token,
 body:has(> .page .stacked-garages) #operation-switch,
 body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button) {
-  --tap-edge: 0 7px 0 var(--pc-ledge);
-  --tap-lift: 0 9px 12px rgba(35,63,84,.14);
+  --tap-edge: 0 5px 0 var(--pc-ledge);
+  --tap-lift: 0 7px 10px rgba(35,63,84,.12);
   --tap-shadow: var(--pc-raised);
   --tap-edge-pressed: var(--pc-pressed);
   box-shadow: var(--pc-raised);
 }
 /* Primary actions retain their approved solid world/brand/green colors. */
-#gate .gate-start { background: var(--mh-action); color:#fff; border:2px solid var(--mh-action); }
+/* Landing Play keeps its loved white outline (3px: stronger than the
+ * pre-Porcelain 2px rim, calmer than the first Porcelain pass) over
+ * the solid world face and the thinner ledge. */
+#gate .gate-start { background: var(--mh-action); color:#fff; border:3px solid #fff; }
 #gate .gate-start-play {background:#fff;box-shadow:none;}
-#games .choose-world.cars {background:#fff;color:var(--mh-car-action);border:2px solid var(--mh-car-line);}
-#games .choose-world.mermaids {background:#fff;color:var(--mh-mer-ink);border:2px solid var(--mh-mer-line);}
+#games .choose-world.cars {background:#fff;color:var(--mh-car-action);border:2px solid var(--mh-car-action);}
+#games .choose-world.mermaids {background:#fff;color:var(--mh-mer-ink);border:2px solid var(--mh-mer-action);}
 #gate .level-card {background:#fff;}
 #gate .level-card[aria-pressed="true"] {box-shadow:var(--pc-raised);outline:2px solid var(--mh-control-ink);outline-offset:1px;}
 #gate .parent-resolution-confirm {background:#fff;border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
@@ -330,7 +333,7 @@ body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button) {
 /* Do not apply separate elevation to world-choice or operation children. */
 #gate .world-toggle .world-choice,body:has(> .page .stacked-garages) #operation-switch button {box-shadow:none;}
 body:has(> .page .stacked-garages) #operation-switch .segment-label {transform:none;}
-/* Explore: 84px candidate face fits 104px road row with 7px ledge.
+/* Explore: 84px candidate face fits 104px road row with 5px ledge.
  * Three equal-size numbers, printed selection frame, no faded cylinder.
  * JS uses actual inner height so layout remains responsive. */
 body:has(> .page .stacked-garages) .play-network .play-wheel {
@@ -365,7 +368,7 @@ body:has(> .page .stacked-garages) .play-road .move-arrow svg {width:30px;height
 body:has(> .page .stacked-garages) .play-road button:disabled:not(.is-executing) {box-shadow:none;}
 body:has(> .page .stacked-garages) .play-road button.is-executing:disabled {
   background:#fff;color:var(--mh-action);border:2px solid currentColor;text-shadow:none;
-  box-shadow:var(--pc-pressed);transform:translateY(5px);
+  box-shadow:var(--pc-pressed);transform:translateY(3px);
 }
 body:has(> .page .stacked-garages) .play-road button[data-action^="enter"].is-executing:disabled {color:var(--mh-add-ink);}
 body:has(> .page .stacked-garages) .play-road button[data-action^="leave"].is-executing:disabled {color:var(--mh-sub-ink);}
@@ -414,13 +417,19 @@ body:has(> .page .stacked-garages) .play-road button:active:not(:disabled),
 body:has(> .page .stacked-garages) #operation-switch:active,
 body:has(> .page .stacked-garages) .play-wheel:not(.is-fixed):not([aria-disabled="true"]):active {box-shadow:var(--pc-pressed)!important;}
 /* Do not translate a captured slider or change track mapping while dragging. */
-body:has(> .page .stacked-garages) .play-road button:not(:disabled):active {transform:translateY(5px);}
+body:has(> .page .stacked-garages) .play-road button:not(:disabled):active {transform:translateY(3px);}
 /* Fixed/infeasible and noninteractive remain noninteractive. No display overrides. */
 
 /* Porcelain I reconciliation against the real cascade (integration audit):
  * teaching cues and nested-medallion flatness the isolated candidate
  * could not see. The need-choice dashed dark-gold border is a math cue
  * (completing/opening a ten), not decoration: keep it, with the ledge. */
+/* Solve choice ledge clearance: the choice row sits 8px above the
+ * garage (stacked-garages margin-top), so the first pass's 7px ledge
+ * stopped 1px short and its ambient shadow was covered by the opaque
+ * garage panel. The 5px ledge plus this 3px shift leaves 6px of
+ * clear space under the ledge at every width. */
+body:has(> .page .stacked-garages) .choice-row + .quantities.stacked-garages {margin-top:11px;}
 body:has(> .page .stacked-garages) .choice-btn.need-choice {
   border-color:#b36608;border-style:dashed;
   box-shadow:var(--pc-raised),0 0 14px 1px rgba(232,163,61,.55);
