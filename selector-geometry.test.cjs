@@ -111,15 +111,16 @@ ok(read('free-play.html').includes('<span class="segment-label" aria-hidden="tru
 ok((read('index.html').match(/class="world-choice-content"/g) || []).length === 2,
    'both world choices wrap artwork+label for scaling');
 
-/* Road-controller rollers: selected quantity stays the enlarged
- * focal digit (28px vs 15px neighbours) in its white window. */
+/* Road-controller rollers (Porcelain I): three equal-size values,
+ * neighbours neutral and unfaded, centre in its flat tinted window. */
 ok(free.includes('border-radius:var(--selector-wheel-track-radius)'),
    'wheel track uses the wheel radius token');
 ok(free.includes('.play-network .wheel-window') &&
    free.includes('inset:20px 3px auto'),
    'roller window is centred on the selected quantity');
-ok(controller.includes("digit.style.fontSize=(15+13*f)+'px'"),
-   'roller selected quantity remains enlarged (15 + 13 at centre)');
+ok(controller.includes("digit.style.fontSize='22px'") &&
+   controller.includes("digit.style.top=(50+d*100/3)+'%'"),
+   'roller values are equal-size thirds (22px, neighbours included)');
 
 /* Reduced motion stills the scale transitions too. */
 ok(free.includes('#operation-switch .segment-label { transition:none; }'),

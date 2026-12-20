@@ -274,3 +274,169 @@ body:has(> main:not(.page)) .privacy-return {
   padding:0 .25rem;font-weight:700;text-decoration:none;
 }
 body:has(> main:not(.page)) .privacy-return:hover {text-decoration:underline;}
+
+/* Porcelain & Color I — candidate to append to mathachoo-harmony.css.
+ * Reviewed reference: reference/samples.html, .porcelain rules.
+ * Repository baseline 59f8efb; preserve DOM, artwork, labels, and state.
+ * No global button rule: grown-ups disclosure, decorative badges, and links
+ * must not acquire a child-directed call-to-action appearance. */
+:root {
+  --pc-ledge: #66777d;
+  --pc-raised: 0 7px 0 var(--pc-ledge), 0 9px 12px rgba(35,63,84,.14);
+  --pc-pressed: 0 2px 0 var(--pc-ledge);
+  --pc-rim: #a1adb1;
+}
+/* Explicit ownership, so unrelated panels and glyphs remain flat. */
+#gate :is(.gate-start,.world-toggle,.parent-choice,.range-handle,.parent-resolution-confirm,.level-card),
+#games .choose-world,
+#install :is(.install-primary,.install-play),
+body:has(> main:not(.page)) .privacy-return,
+body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button),
+body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery),
+body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token,
+body:has(> .page .stacked-garages) #operation-switch,
+body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button) {
+  --tap-edge: 0 7px 0 var(--pc-ledge);
+  --tap-lift: 0 9px 12px rgba(35,63,84,.14);
+  --tap-shadow: var(--pc-raised);
+  --tap-edge-pressed: var(--pc-pressed);
+  box-shadow: var(--pc-raised);
+}
+/* Primary actions retain their approved solid world/brand/green colors. */
+#gate .gate-start { background: var(--mh-action); color:#fff; border:2px solid var(--mh-action); }
+#gate .gate-start-play {background:#fff;box-shadow:none;}
+#games .choose-world.cars {background:#fff;color:var(--mh-car-action);border:2px solid var(--mh-car-line);}
+#games .choose-world.mermaids {background:#fff;color:var(--mh-mer-ink);border:2px solid var(--mh-mer-line);}
+#gate .level-card {background:#fff;}
+#gate .level-card[aria-pressed="true"] {box-shadow:var(--pc-raised);outline:2px solid var(--mh-control-ink);outline-offset:1px;}
+#gate .parent-resolution-confirm {background:#fff;border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
+/* For grown-ups summary and its chevron intentionally untouched. The controls
+ * INSIDE the disclosure may be lightly harmonized without making the entry
+ * point more attractive to children. Preserve all checkbox semantics. */
+#gate .parent-choice {background:#fff;border:2px solid var(--pc-rim);}
+#gate .parent-choice:has(input:checked) {background:#fff;border-color:var(--mh-control-line);}
+#gate .parent-choice-addition:has(input:checked) {border-color:#9FD3AE;}
+#gate .parent-choice-subtraction:has(input:checked) {border-color:#F0C491;}
+#gate .parent-choice:has(input:disabled) {box-shadow:none;}
+#gate .range-handle {background:var(--mh-action);border:3px solid #fff;}
+/* The rail is information; only true draggable range thumbs rise. */
+#gate .world-toggle,body:has(> .page .stacked-garages) #operation-switch {
+  background:#fff;border:2px solid var(--pc-rim);
+}
+#gate .world-toggle .segment-highlight,body:has(> .page .stacked-garages) #operation-switch::before {
+  box-shadow:none;border-width:1.5px;
+}
+#gate .world-choice:not([aria-pressed="true"]) {color:var(--mh-secondary);}
+/* Do not apply separate elevation to world-choice or operation children. */
+#gate .world-toggle .world-choice,body:has(> .page .stacked-garages) #operation-switch button {box-shadow:none;}
+body:has(> .page .stacked-garages) #operation-switch .segment-label {transform:none;}
+/* Explore: 84px candidate face fits 104px road row with 7px ledge.
+ * Three equal-size numbers, printed selection frame, no faded cylinder.
+ * JS uses actual inner height so layout remains responsive. */
+body:has(> .page .stacked-garages) .play-network .play-wheel {
+  height:84px;background:#fff;border:2px solid var(--pc-rim);border-radius:17px;
+  box-shadow:var(--pc-raised);cursor:grab;overflow:hidden;
+}
+body:has(> .page .stacked-garages) .play-network .play-wheel::before,
+body:has(> .page .stacked-garages) .play-network .play-wheel::after {display:none;}
+body:has(> .page .stacked-garages) .play-network .wheel-window {
+  inset:33.333% 3px auto;height:33.333%;border:1.5px solid var(--mh-control-line);
+  border-radius:10px;background:var(--mh-tint);box-shadow:none;pointer-events:none;
+}
+body:has(> .page .stacked-garages) .play-network .wheel-strip {position:absolute;inset:0;pointer-events:none;}
+body:has(> .page .stacked-garages) .play-network .wheel-digit {
+  color:var(--mh-secondary);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1;
+}
+body:has(> .page .stacked-garages) .play-network .wheel-digit.selected-digit {color:var(--mh-ink);}
+body:has(> .page .stacked-garages) .play-network .play-wheel.is-fixed {
+  height:38px;background:var(--mh-paper);border:1px solid var(--mh-line);box-shadow:none;
+  cursor:default;touch-action:pan-y;opacity:1;
+}
+body:has(> .page .stacked-garages) .play-network .play-wheel.is-fixed .wheel-window {display:none;}
+body:has(> .page .stacked-garages) .play-network .play-wheel[aria-disabled="true"]:not(.is-fixed) {box-shadow:none;cursor:default;}
+/* Preserve action categories but replace plastic gradients with white faces. */
+body:has(> .page .stacked-garages) .play-road button:not(:disabled) {
+  background:#fff;color:var(--mh-action);border:2px solid currentColor;text-shadow:none;box-shadow:var(--pc-raised);
+}
+body:has(> .page .stacked-garages) .play-road button[data-action^="enter"]:not(:disabled) {color:var(--mh-add-ink);}
+body:has(> .page .stacked-garages) .play-road button[data-action^="leave"]:not(:disabled) {color:var(--mh-sub-ink);}
+body:has(> .page .stacked-garages) .play-road .move-arrow {display:grid;place-items:center;width:30px;height:30px;}
+body:has(> .page .stacked-garages) .play-road .move-arrow svg {width:30px;height:30px;stroke:currentColor;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none;}
+body:has(> .page .stacked-garages) .play-road button:disabled:not(.is-executing) {box-shadow:none;}
+body:has(> .page .stacked-garages) .play-road button.is-executing:disabled {
+  background:#fff;color:var(--mh-action);border:2px solid currentColor;text-shadow:none;
+  box-shadow:var(--pc-pressed);transform:translateY(5px);
+}
+body:has(> .page .stacked-garages) .play-road button[data-action^="enter"].is-executing:disabled {color:var(--mh-add-ink);}
+body:has(> .page .stacked-garages) .play-road button[data-action^="leave"].is-executing:disabled {color:var(--mh-sub-ink);}
+/* Solve, navigation and keypad. Keep native icon assets, grouping and labels. */
+body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.confirm)) {background:#fff;border:2px solid var(--pc-rim);color:var(--mh-ink);}
+body:has(> .page .stacked-garages) .top-home-badge {box-shadow:none;}
+body:has(> .page .stacked-garages) .keypad-close {background:#fff;border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
+body:has(> .page .stacked-garages) .keypad-key.confirm {background:#17643F;border-color:#17643F;color:#fff;}
+body:has(> .page .stacked-garages) .choice-btn {background:#fff;border:3px solid #f2b705;box-shadow:var(--pc-raised);}
+body:has(> .page .stacked-garages) .equation .i-know {background:#fff;border:2px solid var(--mh-action);color:var(--mh-action);}
+body:has(> .page .stacked-garages) .super-peek-btn {background:#fff;border:2px solid var(--mh-power-edge);color:var(--mh-power-ink);}
+body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .new-mystery:not(.power-next,.transfer-next) {
+  background:var(--mh-action);border:2px solid var(--mh-action);color:#fff;box-shadow:var(--pc-raised);
+}
+body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .super-mystery {background:#fff;border:2px solid var(--mh-power-ink);color:var(--mh-power-ink);}
+body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .normal-mystery {background:#fff;border:2px solid #1668d6;color:#1668d6;}
+/* Pattern stamp choices must remain peers, not three different priorities. */
+body.pattern-choices:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.super-mystery,.normal-mystery) {
+  background:#fff;border:3px solid #b97e06;color:#5a3a00;box-shadow:var(--pc-raised);
+}
+body:has(> .page .stacked-garages) #celebrate-banner .new-mystery.power-next {background:#fff;border:3px solid #925006;color:#925006;}
+body:has(> .page .stacked-garages) #celebrate-banner .new-mystery.transfer-next {background:#fff;border:2px solid var(--mh-action);color:var(--mh-action);}
+body:has(> .page .stacked-garages) .power-ten-title button {background:#fff;color:var(--mh-power-ink);border:2px solid var(--mh-power-edge);}
+body:has(> .page .stacked-garages) .power-ten-choices button {background:#fff;color:var(--power-accent);border:3px solid var(--power-accent);}
+body:has(> .page .stacked-garages) .pattern-eraser:not(.armed) {background:#fff;}
+body:has(> .page .stacked-garages) .pattern-eraser.armed {box-shadow:var(--pc-pressed);}
+body:has(> .page .stacked-garages) .pattern-token:not(.erasable) {box-shadow:none;}
+body:has(> .page .stacked-garages) .qc-down-cue {background:#fff;border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
+/* Install is an adult utility; retain brand rather than world identity. */
+#install .install-primary {background:#00687F;color:#fff;border:2px solid #00687F;}
+#install .install-play {background:#fff;color:#00687F;border:2px solid #7FA8B4;}
+body:has(> main:not(.page)) .privacy-return {background:#fff;border:2px solid var(--pc-rim);border-radius:12px;padding:0 12px;}
+/* Disabled, busy, pressed states must win even over existing invitation pulses.
+ * Prefer refactoring any conflicting production animation rather than using
+ * broader !important. Here explicit rules own the candidate pressable set. */
+#gate :is(.gate-start,.parent-resolution-confirm,.level-card):disabled,
+#gate .parent-choice:has(input:disabled),
+body:has(> .page .stacked-garages) :is(.choice-btn,.keypad-key,.keypad-close,.i-know,.super-peek-btn,.pattern-eraser,.power-ten-title button,.power-ten-choices button,.qc-down-cue,.pill.sound):disabled,
+body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery):disabled {box-shadow:none!important;}
+#gate :is(.gate-start,.world-toggle,.parent-choice,.range-handle,.parent-resolution-confirm,.level-card):active,
+#games .choose-world:active,#install :is(.install-primary,.install-play):active,
+body:has(> main:not(.page)) .privacy-return:active,
+body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button):active:not(:disabled),
+body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery):active:not(:disabled),
+body:has(> .page .stacked-garages) .play-road button:active:not(:disabled),
+body:has(> .page .stacked-garages) #operation-switch:active,
+body:has(> .page .stacked-garages) .play-wheel:not(.is-fixed):not([aria-disabled="true"]):active {box-shadow:var(--pc-pressed)!important;}
+/* Do not translate a captured slider or change track mapping while dragging. */
+body:has(> .page .stacked-garages) .play-road button:not(:disabled):active {transform:translateY(5px);}
+/* Fixed/infeasible and noninteractive remain noninteractive. No display overrides. */
+
+/* Porcelain I reconciliation against the real cascade (integration audit):
+ * teaching cues and nested-medallion flatness the isolated candidate
+ * could not see. The need-choice dashed dark-gold border is a math cue
+ * (completing/opening a ten), not decoration: keep it, with the ledge. */
+body:has(> .page .stacked-garages) .choice-btn.need-choice {
+  border-color:#b36608;border-style:dashed;
+  box-shadow:var(--pc-raised),0 0 14px 1px rgba(232,163,61,.55);
+}
+body:has(> .page .stacked-garages) .choice-btn.need-choice:disabled {box-shadow:none!important;}
+/* One raised boundary per control: medallions inside Play/Install and
+ * the chooser's play mark stay flat glyphs on their raised parent. */
+#install .install-medallion,#install .install-play-medallion,#games .choose-world .choose-play {box-shadow:none;}
+/* Fusion ring is a regrouping cue on a reward token, not a control:
+ * keep the ring; an erasable (actionable) token keeps ring + ledge. */
+body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token.fusion-next {
+  box-shadow:0 0 0 3px rgba(123,47,190,.45),var(--pc-raised);
+}
+/* Review Next is the ordinary continuation, not a pattern peer: it
+ * stays solid world colour even while body.pattern-choices is set
+ * for the arithmetic review (inventory: ordinary/review Next solid). */
+body:has(> .page .stacked-garages) #celebrate-banner .new-mystery.review-next {
+  background:var(--mh-action);border:2px solid var(--mh-action);color:#fff;box-shadow:var(--pc-raised);
+}

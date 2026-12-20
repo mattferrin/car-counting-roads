@@ -1,0 +1,104 @@
+'use strict';
+/* Porcelain & Color I contract: one 7px gray ledge and white porcelain
+ * faces on genuinely interactive child-directed controls, solid
+ * primaries, flat selected highlights/decor, semantic Explore arrows,
+ * equal-size roller neighbours with tap-to-select, and the protected
+ * understated For grown-ups disclosure. DOM checks run against the
+ * real pages; cascade checks pin the harmony layer that owns paint. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { JSDOM } = require('jsdom');
+const read = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
+let checks = 0;
+const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
+
+const harmony = read('mathachoo-harmony.css');
+const porcelain = harmony.slice(harmony.indexOf('Porcelain & Color I'));
+ok(porcelain.length > 1000, 'porcelain layer present in harmony (loaded last)');
+ok(porcelain.includes('--pc-ledge: #66777d'), 'shared neutral ledge colour');
+ok(porcelain.includes('--pc-raised: 0 7px 0 var(--pc-ledge)'), 'single 7px ledge');
+ok(!/^\s*button\s*\{/m.test(porcelain), 'no blanket button rule');
+
+/* The grown-ups entry is explicitly protected: no porcelain selector
+ * may target the summary or its chevron. */
+ok(!/parent-settings summary|parent-settings-chevron/.test(porcelain),
+   'For grown-ups summary/chevron untouched by porcelain selectors');
+const gate = new JSDOM(read('index.html')).window.document;
+ok(gate.querySelector('#gate .parent-settings summary'), 'grown-ups summary exists');
+ok(gate.querySelector('#gate .gate-start .gate-start-play'), 'Play medallion exists');
+ok(porcelain.includes('#gate .gate-start-play {background:#fff;box-shadow:none;}'),
+   'Play medallion is a flat glyph on the raised primary');
+
+/* Explore arrows: six real buttons, thick SVG arrows, labels kept,
+ * no nested interactive descendants, no text-glyph arrows left. */
+const explore = new JSDOM(read('free-play.html')).window.document;
+const arrows = [...explore.querySelectorAll('.play-road button')];
+ok(arrows.length === 6, 'six Explore movement buttons');
+for (const b of arrows) {
+  const svg = b.querySelector('.move-arrow svg path');
+  ok(svg && /^M12 /.test(svg.getAttribute('d')), b.dataset.action + ' has SVG arrow');
+  ok(b.getAttribute('aria-label') || b.dataset.label, b.dataset.action + ' keeps its label');
+  ok(!b.querySelector('button,a,input,[tabindex]'), b.dataset.action + ' has no nested control');
+  ok(!/[↑↓]/.test(b.textContent), b.dataset.action + ' has no text-glyph arrow');
+}
+ok(porcelain.includes('button[data-action^="enter"]') && porcelain.includes('var(--mh-add-ink)'),
+   'enter arrows wear semantic green on white');
+ok(porcelain.includes('button[data-action^="leave"]') && porcelain.includes('var(--mh-sub-ink)'),
+   'leave arrows wear semantic burnt orange on white');
+ok(/\.play-road button:not\(:disabled\) \{\s*background:#fff/.test(porcelain),
+   'movement faces are white porcelain, transfer keeps world colour');
+
+/* Roller: equal-size neighbours, thirds tap, centre no-op, slide. */
+const controller = read('free-play-controller.js');
+ok(controller.includes("digit.style.top=(50+d*100/3)+'%';digit.style.fontSize='22px';"),
+   'roller values are equal-size thirds');
+ok(controller.includes("digit.style.opacity='1';digit.style.fontWeight='800';"),
+   'neighbours are not faded or shrunk');
+ok(controller.includes('const step=y<rect.height/3?-1:y>2*rect.height/3?1:0;'),
+   'tap neighbour selects one step, centre tap is a no-op');
+ok(controller.includes('strip.animate(') && controller.includes('prefers-reduced-motion'),
+   'tap slide respects reduced motion');
+ok(porcelain.includes('.play-network .play-wheel {\n  height:84px;background:#fff'),
+   'roller face is 84px white porcelain (fits the 104px road row)');
+ok(/\.play-wheel\.is-fixed \{\s*height:38px/.test(porcelain) &&
+   porcelain.includes('box-shadow:none;\n  cursor:default;touch-action:pan-y'),
+   'cap=1 fixed readout is flat and lets page swipes through');
+ok(porcelain.includes('.wheel-digit {\n  color:var(--mh-secondary)'),
+   'neighbours are neutral, centre keeps place-value digits');
+
+/* Solve/keypad/reward faces. */
+ok(porcelain.includes('.choice-btn {background:#fff;border:3px solid #f2b705'),
+   'yellow Solve choices keep yellow rim on white with the gray ledge');
+ok(porcelain.includes('.choice-btn.need-choice') && porcelain.includes('border-style:dashed'),
+   'need-choice dashed gold teaching cue survives porcelain');
+ok(porcelain.includes('.equation .i-know {background:#fff'), 'I know! is white porcelain');
+ok(porcelain.includes('.super-peek-btn {background:#fff'), 'Peek loses its gradient');
+ok(porcelain.includes('#celebrate-banner .super-mystery {background:#fff'),
+   'Super Mystery loses its purple/gold gradient');
+ok(porcelain.includes('.keypad-key.confirm {background:#17643F'),
+   'keypad confirm stays solid semantic green');
+ok(porcelain.includes('.new-mystery.review-next') && porcelain.includes('background:var(--mh-action);border:2px solid var(--mh-action);color:#fff'),
+   'review Next stays solid, not a white pattern peer');
+ok(porcelain.includes('body.pattern-choices') && porcelain.includes('border:3px solid #b97e06'),
+   'pattern choices are equal white peers with gold rim');
+
+/* Disabled flat, pressed collapses, focus untouched by porcelain. */
+ok(porcelain.includes('box-shadow:none!important'), 'disabled controls are flat');
+ok(porcelain.includes('box-shadow:var(--pc-pressed)!important'), 'pressed controls collapse depth');
+ok(!porcelain.includes(':focus'), 'porcelain never overrides focus indication');
+
+/* Contrast: semantic arrow inks and primary faces on white / white on
+ * solid primaries must clear 4.5:1 (large/bold glyphs would only
+ * need 3:1; hold the stricter bar). */
+const lum = hex => {
+  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+for (const [name, hex] of [['enter green', '#14703C'], ['leave orange', '#A64C0A'],
+    ['cars blue', '#315F88'], ['mermaids berry', '#A34F78'], ['neighbour ink', '#455D68'],
+    ['keypad confirm', '#17643F'], ['install teal', '#00687F'], ['super purple', '#6633A1']])
+  ok(ratio(hex, '#FFFFFF') >= 4.5, `${name} ${hex} >= 4.5:1 against white (${ratio(hex, '#FFFFFF').toFixed(2)})`);
+
+console.log(`Porcelain controls passed: ${checks} checks (ledge/porcelain grammar, grown-ups protection, SVG arrows, equal rollers, state flatness, contrast).`);

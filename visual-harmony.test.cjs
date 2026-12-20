@@ -38,8 +38,8 @@ ok(css.includes('--mh-action: var(--mh-car-action)') &&
    'primary action follows the selected world');
 ok(!/(^|[;{])\s*--(left|right|ones|tens|huns)\s*:/m.test(css),
    'legacy identity/effect tokens are not globally recoloured');
-ok(/#gate \.gate-start \{[^}]*linear-gradient\(145deg,var\(--mh-action-hi\),var\(--mh-action\) 55%,var\(--mh-action-deep\)\)/.test(css),
-   'gate Play remains the raised world-action object');
+ok(css.includes('#gate .gate-start { background: var(--mh-action);'),
+   'gate Play is the solid raised world-action object (Porcelain I)');
 
 /* Board/lane: one opaque token paints both, and this layer changes
  * no lane geometry or stacking. */
@@ -54,15 +54,17 @@ ok(/\.count-bracket \{\s*opacity:1;/.test(css) &&
    css.includes('.count-cell.count-continuity {opacity:1;}'),
    'interval and continuity numbers are not faded below readability');
 
-/* Explore: token-level reconciliation only. Production CSS still
- * owns raised/flat/pressed/executing/receiving paint and geometry. */
+/* Explore (Porcelain I): harmony owns the white porcelain movement
+ * faces and semantic arrow inks; free-play.css still owns geometry,
+ * receiving rim and the underlying state mechanics. */
 for (const token of ['--move-add:#1C7A38', '--move-remove:#B35400',
   '--move-transfer:var(--mh-car-action)', '--move-transfer:var(--mh-mer-action)'])
   ok(css.includes(token), `Explore token ${token}`);
-ok(!/\.play-road button[^{]*\{[^}]*(background|box-shadow|transform|min-width|min-height)\s*:/.test(css),
-   'harmony does not replace tactile movement-button states');
-ok(!css.includes('.is-executing') && !css.includes('.is-receiving'),
-   'executing/receiving states remain owned by free-play.css');
+ok(/\.play-road button:not\(:disabled\) \{\s*background:#fff/.test(css),
+   'movement faces are white porcelain with semantic arrow colour');
+ok(css.includes('.play-road button.is-executing:disabled') &&
+   !css.includes('.is-receiving'),
+   'executing is held-down porcelain; receiving rim stays in free-play.css');
 ok(css.includes('.play-wheel {color:var(--mh-digit-ten);}') &&
    css.includes('.play-wheel[data-step="1"] {color:var(--mh-digit-one);}'),
    'quantity wheels encode place value, not world identity');

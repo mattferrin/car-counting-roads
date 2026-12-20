@@ -68,10 +68,10 @@ function updateWheels(active,offset=0){
     const strip=w.querySelector('.wheel-strip');strip.replaceChildren();
     for(let i=-2;i<=2;i++){
       const n=q+i;if(n<(cap?1:0)||n>cap)continue;
-      const digit=doc.createElement('span'),d=i-(active===w?offset:0),f=Math.max(0,1-Math.abs(d));
+      const digit=doc.createElement('span'),d=i-(active===w?offset:0);
       digit.className='wheel-digit'+(i===0?' selected-digit':'');
-      digit.style.top=(36+d*25)+'px';digit.style.fontSize=(15+13*f)+'px';
-      digit.style.opacity=String(.52+.48*f);digit.style.fontWeight=f>.5?'800':'600';
+      digit.style.top=(50+d*100/3)+'%';digit.style.fontSize='22px';
+      digit.style.opacity='1';digit.style.fontWeight='800';
       if(i===0)digit.innerHTML=P.digitSpans(n);else digit.textContent=String(n);
       strip.appendChild(digit);
     }
@@ -82,6 +82,8 @@ for(const w of doc.querySelectorAll('.play-wheel')){
   const kind=w.dataset.kind;let drag=null;
   w.addEventListener('pointerdown',e=>{
     if(busy||gesture||caps[kind]<=1||e.button!==0||e.isPrimary===false)return;
+    const strip=w.querySelector('.wheel-strip');
+    if(strip.getAnimations)strip.getAnimations().forEach(animation=>animation.cancel());
     gesture=w;drag={id:e.pointerId,y:e.clientY,q:quantities[kind],moved:false};
     w.setPointerCapture(e.pointerId);refresh();
   });
@@ -95,7 +97,20 @@ for(const w of doc.querySelectorAll('.play-wheel')){
   function finish(e,cancel){
     if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;gesture=null;
     if(cancel)adjust(kind,d.q);
-    else if(!d.moved){const y=e.clientY-w.getBoundingClientRect().top;adjust(kind,quantities[kind]+(y<24?-1:y>48?1:0));}
+    else if(!d.moved){
+      const rect=w.getBoundingClientRect(),y=e.clientY-rect.top;
+      const before=quantities[kind];
+      const step=y<rect.height/3?-1:y>2*rect.height/3?1:0;
+      adjust(kind,before+step);
+      const change=quantities[kind]-before;
+      // The newly selected neighboring number visibly slides into place.
+      // No inertia, no change to legality, no movement action from a tap.
+      const strip=w.querySelector('.wheel-strip');
+      if(change&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches&&strip.animate){
+        strip.animate([{transform:`translateY(${change*100/3}%)`},{transform:'translateY(0)'}],
+          {duration:150,easing:'cubic-bezier(.2,.8,.2,1)'});
+      }
+    }
     else updateWheels();
   }
   w.addEventListener('pointerup',e=>finish(e,false));
