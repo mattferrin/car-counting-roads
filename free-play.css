@@ -115,9 +115,10 @@ body[data-theme="mermaids"] .play-road button[data-action="down"] { --flat-bg:#d
  * down, right column always moves up, each controller centred on its
  * own lane. The lanes are decoration in the site's harmony language —
  * soft slate-blue roads with cream dashes for Cars, an aqua current
- * with bubbles for Mermaids — passing behind the board (the opaque
- * garages and count lanes cover them, the cancellation corridor shows
- * them only as a faint wash beneath the pairs). Controller cards wear
+ * with bubbles for Mermaids — one continuous solid road per column
+ * on a single centre axis through every arch: the opaque garages and
+ * count lanes cover it, every open gap (including the cancellation
+ * corridor, beneath the pairs) shows it solid and aligned. Cards wear
  * the shared paper/mist/blush surfaces; the arrow keeps the semantic
  * tactile face above. No lane ever paints over objects, pairs, the
  * operator medallion, number lanes or overlays. */
@@ -196,8 +197,9 @@ body[data-theme="mermaids"] .play-network .road-control::before {
 .play-network .play-seam .play-road { position:relative; inset:auto; z-index:4; pointer-events:none; }
 .play-network .play-seam .road-control { pointer-events:auto; }
 /* Lanes. Identical geometry repeated on corridor and seam because
- * their opaque shared backgrounds cover the network layer; corridor
- * lanes are a faint wash and pair objects paint above them. The lane
+ * their opaque shared backgrounds cover the network layer; every
+ * layer uses the same centre formula so the road never jogs between
+ * rows, and pair objects paint above the corridor road. The lane
  * is wider than the controller card so its markings live in the
  * exposed strips flanking each card: cream edge lines and direction
  * chevrons for Cars, berry edges and bubble columns for Mermaids,
@@ -220,19 +222,26 @@ body[data-theme="mermaids"] .play-network .road-control::before {
 .play-network::before,.play-network .cancel-corridor::before {
   left:calc((100% - var(--road-gap))/4); transform:translateX(-50%);
 }
+/* The seam spans the full network width (its negative gutter margin
+ * exactly cancels the corridor padding), so its lanes take the same
+ * centre formula as the network and corridor lanes — one axis per
+ * column through every arch. Adding the gutter here offset the solid
+ * middle road half a gutter toward the centre (device-reported). */
 .play-network .play-seam::before {
-  left:calc(var(--garage-gutter) + (100% - 2*var(--garage-gutter) - var(--road-gap))/4);
-  transform:translateX(-50%);
+  left:calc((100% - var(--road-gap))/4); transform:translateX(-50%);
 }
 .play-network::after,.play-network .cancel-corridor::after {
   right:calc((100% - var(--road-gap))/4); transform:translateX(50%);
 }
 .play-network .play-seam::after {
-  right:calc(var(--garage-gutter) + (100% - 2*var(--garage-gutter) - var(--road-gap))/4);
-  transform:translateX(50%);
+  right:calc((100% - var(--road-gap))/4); transform:translateX(50%);
 }
+/* The corridor road is the same solid road, not a faint wash: it
+ * carries the column through the open cancellation corridor to the
+ * next box, with the cancelled pairs painting above it. Square
+ * corners because it is mid-span, never a road end. */
 .play-network .cancel-corridor::before,.play-network .cancel-corridor::after {
-  opacity:.20; border-radius:0; box-shadow:none;
+  border-radius:0;
 }
 .play-network .corridor-pairs { position:relative; z-index:1; }
 /* Mermaids: the lanes become a gentle underwater current — deeper

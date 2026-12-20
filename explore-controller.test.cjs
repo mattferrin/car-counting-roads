@@ -125,7 +125,24 @@ ok(!css.includes('hue-rotate'), 'mermaids art is token-translated, never hue-rot
 ok(css.includes('body[data-theme="mermaids"] .play-network::before'),
    'mermaids lanes become the underwater current treatment');
 ok(/\.play-network \.corridor-pairs \{[^}]*z-index:1/.test(css),
-   'cancellation pairs paint above the faint corridor lanes');
+   'cancellation pairs paint above the corridor road');
+/* One road axis per column (device-reported misalignment): network,
+ * corridor and seam lanes all centre on the same formula — the seam
+ * spans the full network width, so no gutter term may creep back in —
+ * and the corridor road is solid, carrying the column through the
+ * open cancellation corridor to the next box. */
+for (const sel of ['.play-network::before,.play-network .cancel-corridor::before',
+                   '.play-network::after,.play-network .cancel-corridor::after',
+                   '.play-network .play-seam::before',
+                   '.play-network .play-seam::after'])
+  ok(css.includes(sel), 'lane layer present: ' + sel);
+ok((css.match(/left:calc\(\(100% - var\(--road-gap\)\)\/4\)/g)||[]).length===2 &&
+   (css.match(/right:calc\(\(100% - var\(--road-gap\)\)\/4\)/g)||[]).length===2,
+   'all lane layers share one centre formula per column');
+ok(!/play-seam::(before|after) \{[^}]*--garage-gutter/.test(css),
+   'seam lanes carry no gutter offset (half-gutter jog regression)');
+ok(!/cancel-corridor::before,\.play-network \.cancel-corridor::after \{\s*opacity/.test(css),
+   'corridor road is solid, not a faint wash');
 ok(!css.includes('#77828a') && !css.includes('#dce1e3'),
    'candidate grey-slab road colours are not shipped');
 
