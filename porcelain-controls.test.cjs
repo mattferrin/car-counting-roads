@@ -88,8 +88,8 @@ ok(porcelain.includes('#celebrate-banner .super-mystery {background:#fff'),
    'Super Mystery loses its purple/gold gradient');
 ok(porcelain.includes('.keypad-key.confirm {background:#17643F'),
    'keypad confirm stays solid semantic green');
-ok(porcelain.includes('.new-mystery.review-next') && porcelain.includes('background:var(--mh-action);border:2px solid var(--mh-action);color:#fff'),
-   'review Next stays solid, not a white pattern peer');
+ok(porcelain.includes('.new-mystery.review-next') && porcelain.includes('background:var(--mh-action);border:3px solid #fff;color:#fff'),
+   'review Next stays solid with landing Play white outline, not a white pattern peer');
 ok(porcelain.includes('body.pattern-choices') && porcelain.includes('border:3px solid #b97e06'),
    'pattern choices are equal white peers with gold rim');
 

@@ -416,20 +416,21 @@ async function waitFlights(t, n) {
     checks++; t.close();
   }
   // Direct-flight budget, unit level: one path shape for every move,
-  // with the duration scaled by move size — ones 600 ms, tens 700 ms,
-  // hundreds 900 ms (normal variant); auto collapses all three to 440.
+  // with the duration scaled by move size — ones 900 ms, tens 1050 ms,
+  // hundreds 1350 ms (normal, slowed 1.5x for perceptibility);
+  // auto collapses all three to 660.
   {
     const t = boot(47, 26), d = t.w.document;
     await settle(t);
     const S = t.w.AdditionQuestFlight;
     assert(S, 'flight hook exposed for tests');
-    assert.equal(S.flightDurationFor(1, S.phases.normal), 600, 'ones fly direct in 600 ms');
-    assert.equal(S.flightDurationFor(10, S.phases.normal), 700, 'tens fly the same direct arc in 700 ms');
-    assert.equal(S.flightDurationFor(100, S.phases.normal), 900, 'hundreds fly the same direct arc in 900 ms');
-    assert.equal(S.flightDurationFor(35, S.phases.normal), 700, 'a 35-move is a tens-scale direct flight');
-    assert.equal(S.flightDurationFor(1, S.phases.auto), 440, 'auto ones fly direct in 440 ms');
-    assert.equal(S.flightDurationFor(10, S.phases.auto), 440, 'auto tens fly direct in 440 ms');
-    assert.equal(S.flightDurationFor(100, S.phases.auto), 440, 'auto hundreds fly direct in 440 ms');
+    assert.equal(S.flightDurationFor(1, S.phases.normal), 900, 'ones fly direct in 900 ms');
+    assert.equal(S.flightDurationFor(10, S.phases.normal), 1050, 'tens fly the same direct arc in 1050 ms');
+    assert.equal(S.flightDurationFor(100, S.phases.normal), 1350, 'hundreds fly the same direct arc in 1350 ms');
+    assert.equal(S.flightDurationFor(35, S.phases.normal), 1050, 'a 35-move is a tens-scale direct flight');
+    assert.equal(S.flightDurationFor(1, S.phases.auto), 660, 'auto ones fly direct in 660 ms');
+    assert.equal(S.flightDurationFor(10, S.phases.auto), 660, 'auto tens fly direct in 660 ms');
+    assert.equal(S.flightDurationFor(100, S.phases.auto), 660, 'auto hundreds fly direct in 660 ms');
     checks++; t.close();
   }
   // Flight: ONE direct arc — a single animation, three keyframes,
@@ -497,7 +498,7 @@ async function waitFlights(t, n) {
     // and the composition beat — not an arrival burst — marks the
     // fifty forming.
     assert(ringEl.classList.contains('fifty-ring'), 'crossing-fifty ten-move rings in the double fifty style');
-    assertRoadConvoy(flyAnims, [125, t.w.QuestGeometry.create(250, 'cars').row(1) + 26.25 / 2], 520, 'button ten-move road convoy');
+    assertRoadConvoy(flyAnims, [125, t.w.QuestGeometry.create(250, 'cars').row(1) + 26.25 / 2], 780, 'button ten-move road convoy');
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'ten-move has no waypoint burst');
     assert(!btn.classList.contains('boom'), 'button does not boom without a loop');
     assert.equal(d.querySelectorAll('.arrival-burst').length, 0, 'composition beat fires no arrival burst: the boundary forming is the one focal effect');
@@ -537,11 +538,11 @@ async function waitFlights(t, n) {
     await flush();
     const flyAnims = await waitFlights(t, 1);
     assert.equal(flyAnims.length, 1, 'one-move: one travelling unit');
-    assert.equal(flyAnims[0].opts.duration, 440, 'one beat travels the road in 440ms');
+    assert.equal(flyAnims[0].opts.duration, 660, 'one beat travels the road in 660ms');
     assert.equal(flyAnims[0].opts.delay, 0, 'travel starts on its counting beat');
     // The direct arc is three keyframes, source -> lifted mid -> the
     // next free ones square, at full size and never fading.
-    assertRoadConvoy(flyAnims, destCentre(t, counting, 0, 'left'), 440, 'button one-move road travel');
+    assertRoadConvoy(flyAnims, destCentre(t, counting, 0, 'left'), 660, 'button one-move road travel');
     // No loop, so no waypoint burst: the arrival burst is the one
     // burst for this move, and no signal travels for a 1-move.
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'one-move has no waypoint burst');
@@ -588,13 +589,13 @@ async function waitFlights(t, n) {
     // Phase table: the direct-flight budget by move size, per variant.
     const P = S.phases;
     assert(P, 'phase table exposed for tests');
-    assert.equal(P.normal.direct, 600, 'ones fly a short direct arc (600ms)');
-    assert.equal(P.normal.directTen, 700, 'tens fly the same direct arc (700ms)');
-    assert.equal(P.normal.directHundred, 900, 'hundreds fly the same direct arc (900ms)');
+    assert.equal(P.normal.direct, 900, 'ones fly a short direct arc (900ms)');
+    assert.equal(P.normal.directTen, 1050, 'tens fly the same direct arc (1050ms)');
+    assert.equal(P.normal.directHundred, 1350, 'hundreds fly the same direct arc (1350ms)');
     assert.equal(P.normal.signal, 260, 'signal travels in 260ms');
     assert.equal(P.normal.telegraph, 300, 'telegraph is 300ms');
     assert.equal(P.normal.regroupHold, 240, 'regroup hold is 240ms');
-    assert.equal(P.auto.direct, 440, 'auto flies direct at 440ms');
+    assert.equal(P.auto.direct, 660, 'auto flies direct at 660ms');
     assert.equal(P.auto.telegraph, 140, 'auto telegraph restored to 140ms');
     assert.equal(P.reduced.direct, 0, 'reduced motion has no flight');
     assert.equal(P.reduced.signal, 0, 'reduced motion has no signal');
@@ -606,7 +607,7 @@ async function waitFlights(t, n) {
     assert(P.normal.telegraph + P.normal.direct + P.normal.settle <= 1500, 'ones-move visual total fits 1.5s');
     assert(P.normal.telegraph + P.normal.directTen + P.normal.settle <= 2000, 'ten-move visual total fits 2.0s');
     assert(P.normal.telegraph + P.normal.directHundred + P.normal.settle <= 2500, 'hundred-move visual total fits 2.5s');
-    assert(P.normal.telegraph + P.normal.direct + P.normal.regroupHold + P.normal.settle <= 1500, 'regroup one-move visual total fits 1.5s');
+    assert(P.normal.telegraph + P.normal.direct + P.normal.regroupHold + P.normal.settle <= 1800, 'regroup one-move visual total fits 1.8s (slowed travel)');
     checks++; t.close();
   }
   // startRoll is slaved to the FLIGHT clock, not the telegraph: the
@@ -669,7 +670,7 @@ async function waitFlights(t, n) {
       moves: [100],
       states: [{ left: 100, right: 100, moved: 0 }, { left: 200, right: 0, moved: 100 }]
     });
-    assertRoadConvoy(flyAnims, destCentre(t, played, 0, 'left'), 700, 'button hundred-move road convoy');
+    assertRoadConvoy(flyAnims, destCentre(t, played, 0, 'left'), 1050, 'button hundred-move road convoy');
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'hundred-move has no waypoint burst');
     assert(!btn.classList.contains('boom'), 'button does not boom without a loop');
     await waitUntil(t, () => d.querySelectorAll('.arrival-burst').length > 0,
@@ -719,7 +720,7 @@ async function waitFlights(t, n) {
     // 0-6), completing it, then fuses into the ten — never one row
     // outside the destination grid.
     const stageSlot = t.w.QuestGeometry.create(250, 'cars').slot(9, 6);
-    assertRoadConvoy(flyAnims, [stageSlot.left + stageSlot.width / 2, stageSlot.top + stageSlot.height / 2], 440, 'regroup one-move road travel');
+    assertRoadConvoy(flyAnims, [stageSlot.left + stageSlot.width / 2, stageSlot.top + stageSlot.height / 2], 660, 'regroup one-move road travel');
     // The composition hold is 240ms; advance past it, then settle.
     await t.vt.advance(350);
     await settle(t);
@@ -838,7 +839,7 @@ async function waitFlights(t, n) {
     checks++; t.close();
   }
   // Auto-demo (correct guess, 47+26): counting beats collapsed —
-  // direct flights at 300ms on their beat, no button-origin signal.
+  // direct flights at 450ms on their beat (slowed 1.5x), no button-origin signal.
   {
     const t = boot(47, 26, undefined, false), d = t.w.document;
     await settle(t);
@@ -852,8 +853,8 @@ async function waitFlights(t, n) {
     const flyAnims = await waitFlights(t, 1);
     assert(flyAnims.length >= 3, `auto-demo flies each remaining move (${flyAnims.length} flights)`);
     assert(flyAnims.every(a => a.opts.delay >= 0 &&
-      a.opts.delay + a.opts.duration <= 300.001),
-      'auto convoy units finish inside the 300ms beat budget');
+      a.opts.delay + a.opts.duration <= 450.001),
+      'auto convoy units finish inside the 450ms beat budget');
     assert.equal(d.querySelectorAll('#left-grid .obj').length + d.querySelectorAll('#right-grid .obj').length, 73,
       'objects conserved through auto-completion');
     checks++; t.close();

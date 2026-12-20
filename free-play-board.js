@@ -81,6 +81,8 @@ function create({board,presentation,geometry,cancellationBoard,theme}){
    const ctx=context||{};
    settle();
    const before=snapshot();
+   const beforeHeights={left:grids.left.clientHeight,
+     right:grids.right.clientHeight,corridor:corridor.clientHeight};
    layoutRaw(s);
    if(scene)scene.sync();
    const view2=doc.defaultView;
@@ -88,14 +90,85 @@ function create({board,presentation,geometry,cancellationBoard,theme}){
       view2.matchMedia('(prefers-reduced-motion: reduce)').matches){
      return Promise.resolve();
    }
-   const after=snapshot();
-   const changes=RoadMotion.reconcile(
+   let after=snapshot();
+   const reconcileNow=()=>RoadMotion.reconcile(
      before.map(r=>({id:r.id,zone:r.zone,point:r.point})),
      after.map(r=>({id:r.id,zone:r.zone,point:r.point})));
+   let changes=reconcileNow();
    const beforeById=new Map(before.map(r=>[r.id,r]));
-   const afterById=new Map(after.map(r=>[r.id,r]));
+   let afterById=new Map(after.map(r=>[r.id,r]));
+   /* Departure places (Matt playtest 2026-12-20): leaving must be as
+    * obvious as entering. A departing unit's place stays marked
+    * (empty dashed outline, same language as the entry destination)
+    * and reserved — survivors do not reflow into it and the garage
+    * does not collapse — until the traveller is through its arch,
+    * the point a kid can perceive as "it left". Only then does the
+    * place collapse and survivors slide in. Numbers/trails/voice
+    * stay on the existing beat; canonical state is unchanged. */
+   const zoneEl={left:grids.left,right:grids.right,corridor};
+   const sourceZones=new Map();
+   for(const change of changes){
+     if(change.kind!=='exit'&&change.kind!=='travel')continue;
+     const a=beforeById.get(change.id);
+     if(!a)continue;
+     if(!sourceZones.has(a.zone))sourceZones.set(a.zone,
+       {clearLeft:0,finishLeft:0,exitOnly:true,held:[],heightHold:null,
+        collapsed:false,heightDone:false});
+     const entry=sourceZones.get(a.zone);
+     entry.clearLeft++;entry.finishLeft++;
+     if(change.kind!=='exit')entry.exitOnly=false;
+   }
+   /* Hold a shrinking garage/corridor at its old height so nothing
+    * below jumps at beat onset; re-measure destinations against the
+    * held layout so travellers land where the eye expects. */
+   for(const [zone,entry] of sourceZones){
+     const el2=zoneEl[zone];
+     if(el2&&beforeHeights[zone]>el2.clientHeight+1){
+       entry.heightHold={el:el2,before:beforeHeights[zone],
+         after:el2.clientHeight};
+       el2.style.height=beforeHeights[zone]+'px';
+     }
+   }
+   if(sourceZones.size){
+     if(scene)scene.sync();
+     after=snapshot();
+     afterById=new Map(after.map(r=>[r.id,r]));
+     changes=reconcileNow();
+   }
    const networkRect=network.getBoundingClientRect();
-   const duration=ctx.duration||(ctx.denomination>=100?950:ctx.denomination>=10?800:650);
+   function releaseHeight(zone,instant){
+     const entry=sourceZones.get(zone);
+     if(!entry||entry.heightDone)return;
+     entry.heightDone=true;
+     const hold=entry.heightHold;
+     if(!hold)return;
+     if(!instant&&hold.el.animate)
+       hold.el.animate([{height:hold.before+'px'},{height:hold.after+'px'}],
+         {duration:390,easing:'ease-out'});
+     hold.el.style.height=hold.after+'px';
+   }
+   function collapseZone(zone,instant){
+     const entry=sourceZones.get(zone);
+     if(!entry||entry.collapsed)return;
+     entry.collapsed=true;
+     for(const held of entry.held){
+       if(!held.node.style.translate)continue;
+       if(!instant&&held.node.animate)
+         held.node.animate(
+           [{translate:held.dx+'px '+held.dy+'px'},{translate:'0px 0px'}],
+           {duration:390,easing:'ease-out'});
+       held.node.style.translate='';
+     }
+     entry.held=[];
+     /* Pure exits collapse fully at arch-clear. A transfer's garage
+      * height waits for arrival so the destination below it does not
+      * shift under the arriving traveller. */
+     if(entry.exitOnly)releaseHeight(zone,instant);
+   }
+   for(const zone of sourceZones.keys())
+     activeJobs.push({finish(){collapseZone(zone,true);
+       releaseHeight(zone,true);}});
+   const duration=ctx.duration||(ctx.denomination>=100?1425:ctx.denomination>=10?1200:975);
    const pendingMarks=new Map();
    function markPending(id){
      const index=s.pairs.findIndex(pair=>pair.includes(id));
@@ -117,16 +190,25 @@ function create({board,presentation,geometry,cancellationBoard,theme}){
        .forEach(n=>n.classList.remove('road-pending'));
    }
    const jobs=[];
-   /* Same-zone survivors reflow locally; they are not road transport. */
+   /* Same-zone survivors reflow locally; they are not road transport.
+    * Survivors in a departure zone hold their places until the
+    * departing traveller clears its arch, then slide in. */
    for(const change of changes){
      if(change.kind!=='reflow')continue;
      const node=nodes.get(change.id);
      const a=beforeById.get(change.id),b=afterById.get(change.id);
-     if(node&&node.animate&&a&&b){
+     if(node&&a&&b){
        const dx=a.point.x-b.point.x,dy=a.point.y-b.point.y;
-       if(Math.abs(dx)+Math.abs(dy)>1)
+       if(Math.abs(dx)+Math.abs(dy)<=1)continue;
+       const entry=sourceZones.get(b.zone);
+       if(entry){
+         node.style.translate=dx+'px '+dy+'px';
+         entry.held.push({node,dx,dy});
+         activeJobs.push({finish(){node.style.translate='';}});
+       }else if(node.animate){
          node.animate([{translate:dx+'px '+dy+'px'},{translate:'0px 0px'}],
-           {duration:260,easing:'ease-out'});
+           {duration:390,easing:'ease-out'});
+       }
      }
    }
    const travelers=changes.filter(c=>c.kind!=='reflow');
@@ -155,7 +237,12 @@ function create({board,presentation,geometry,cancellationBoard,theme}){
    for(const group of groups.values()){
      const portals=group.gateKeys.map(k=>scene.portal(k)).filter(Boolean);
      const lanePortal=scene.portal(group.direction==='down'?'down':'up');
-     if(!lanePortal)continue;
+     if(!lanePortal){
+       for(const item of group.items)
+         if(item.a){collapseZone(item.a.zone,true);
+           releaseHeight(item.a.zone,true);}
+       continue;
+     }
      const laneX=lanePortal.x;
      const units=[];
      for(const item of group.items){
@@ -170,8 +257,8 @@ function create({board,presentation,geometry,cancellationBoard,theme}){
        let from,to;
        /* Enter/leave travel the full-height road extension to the
         * page edge (behind the garland at the top), never popping
-        * in/out at the arch. Longer path, same beat budget: the
-        * cruise on the straight extension is simply faster. */
+        * in/out at the arch. Longer path inside the slowed
+        * travel budget, visible the whole way to the page edge. */
        const view3=doc.defaultView;
        const pageTop=-(view3?view3.scrollY||0:0)-24;
        const pageBottom=(doc.documentElement?doc.documentElement.scrollHeight:0)
@@ -191,18 +278,47 @@ function create({board,presentation,geometry,cancellationBoard,theme}){
        transitLayer.appendChild(clone);
        if(canonical&&change.kind!=='exit')canonical.style.visibility='hidden';
        const markKey=b&&b.zone==='corridor'?markPending(change.id):null;
-       let finished=false;
-       const job={finish(){
-         if(finished)return;finished=true;
-         clone.remove();
-         if(canonical&&change.kind!=='exit')canonical.style.visibility='';
-         unmarkPending(markKey);
-       }};
+       /* Marked departure place: empty dashed outline exactly where
+        * the unit sat, removed when it clears its arch. */
+       let departureMark=null;
+       const sourceEntry=a?sourceZones.get(a.zone):null;
+       if(a&&(change.kind==='exit'||change.kind==='travel')){
+         departureMark=el('road-departure-mark');
+         departureMark.dataset.departure=change.id;
+         departureMark.setAttribute('aria-hidden','true');
+         Object.assign(departureMark.style,{
+           left:(a.rect.left-networkRect.left)+'px',
+           top:(a.rect.top-networkRect.top)+'px',
+           width:a.rect.width+'px',height:a.rect.height+'px'});
+         transitLayer.appendChild(departureMark);
+       }
+       let finished=false,cleared=false;
+       const job={
+         clear(){
+           if(cleared)return;cleared=true;
+           if(departureMark)departureMark.remove();
+           if(sourceEntry&&--sourceEntry.clearLeft<=0)
+             collapseZone(a.zone,false);
+         },
+         finish(){
+           if(finished)return;finished=true;
+           clone.remove();
+           if(canonical&&change.kind!=='exit')canonical.style.visibility='';
+           unmarkPending(markKey);
+           job.clear();
+           if(sourceEntry&&--sourceEntry.finishLeft<=0){
+             collapseZone(a.zone,false);
+             releaseHeight(a.zone,false);
+           }
+         }};
+       /* Mark sits under the traveller clone at the same place. */
+       if(departureMark)transitLayer.insertBefore(departureMark,clone);
        activeJobs.push(job);
        units.push({node:clone,from,to,width,job});
      }
      const result=RoadTransit.animateUnits(units,{
        laneX,portals,direction:group.direction,duration,
+       onClear:unit=>unit.job.clear(),
        onArrive:unit=>unit.job.finish()
      });
      jobs.push(result.finished);

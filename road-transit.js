@@ -164,13 +164,50 @@
 
   var SAMPLES = 28;
 
+  /* Route fraction at which a traveller has perceptibly LEFT: its
+   * centre beyond the far edge of the last arch it crosses, in its
+   * direction of travel. No arch (corridor approach): halfway.
+   * Departure places stay marked/reserved until this point, then
+   * collapse — mirror of the marked destination on entry. */
+  function clearFraction(route, portals, direction) {
+    if (!portals || !portals.length) return 0.5;
+    var edge = direction === 'down'
+      ? Math.max.apply(null, portals.map(function (p) { return p.bottom; }))
+      : Math.min.apply(null, portals.map(function (p) { return p.top; }));
+    for (var s = 0; s <= SAMPLES; s++) {
+      var t = s / SAMPLES;
+      var p = RoadMotion.sample(route, t);
+      if (direction === 'down' ? p.y >= edge : p.y <= edge) return t;
+    }
+    return 1;
+  }
+
+  /* Inverse of ease-in-out (cubic-bezier .42,0,.58,1): the wall-time
+   * fraction at which eased progress reaches `progress`, so a
+   * setTimeout lands on the same route point the eye sees. */
+  function easeInOutTimeFor(progress) {
+    if (progress <= 0) return 0;
+    if (progress >= 1) return 1;
+    var lo = 0, hi = 1;
+    for (var i = 0; i < 24; i++) {
+      var t = (lo + hi) / 2;
+      var u = 1 - t;
+      var y = 3 * u * t * t + t * t * t; /* bezier y with y1=0,y2=1 */
+      if (y < progress) lo = t; else hi = t;
+    }
+    var s = (lo + hi) / 2, v = 1 - s;
+    return 3 * v * v * s * 0.42 + 3 * v * s * s * 0.58 + s * s * s;
+  }
+
   /* Animate units along their routes.
    * units: [{node, from:{x,y}, to:{x,y}, width}] — centres in viewport
    * coordinates; each node's layout box is its source box, so the
    * transform is centre-to-centre and the final keyframe lands exactly
    * on the destination centre at full size.
    * opts: {laneX, portals, direction, duration, delay, reduced,
-   *        easing, onArrive(unit)}
+   *        easing, onArrive(unit), onClear(unit)} — onClear fires
+   *        once when the unit has perceptibly left (through its
+   *        arch), or on arrival if that never happens first.
    * Returns {finished, anims}. `finished` resolves on completion,
    * cancellation, missing WAAPI or reduced motion — it never hangs
    * and never rejects. */
@@ -181,6 +218,7 @@
     var anims = [];
     if (!units.length || options.reduced || !duration) {
       units.forEach(function (unit) {
+        if (options.onClear) options.onClear(unit);
         if (options.onArrive) options.onArrive(unit);
       });
       return { finished: Promise.resolve('completed'), anims: anims };
@@ -212,10 +250,23 @@
       } else {
         unit.node.style.transform = frames[frames.length - 1].transform;
       }
+      var cleared = false;
+      function clear() {
+        if (cleared) return;
+        cleared = true;
+        if (options.onClear) options.onClear(unit);
+      }
+      if (options.onClear) {
+        var cf = clearFraction(route, options.portals, options.direction);
+        var at = delay + timing[i].delay +
+          timing[i].duration * easeInOutTimeFor(cf);
+        setTimeout(clear, Math.max(0, at));
+      }
       var done = anim && anim.finished
         ? anim.finished.catch(function () {})
         : Promise.resolve();
       return done.then(function () {
+        clear();
         if (options.onArrive) options.onArrive(unit);
       });
     });
@@ -223,6 +274,22 @@
       finished: Promise.all(jobs).then(function () { return 'completed'; }),
       anims: anims
     };
+  }
+
+  /* Cancel a node's WAAPI animations (never CSS animations).
+   * Road travel fills forwards so the unit holds its destination
+   * through landing measurement and pair holds — but that fill
+   * would override the canonical slot transform forever after
+   * (Matt device bug 2026-12-20: 33 transferred cars stranded at
+   * the top of the page, canonical places empty). Every adapter
+   * MUST cancel transit animations once the unit is landed and
+   * its canonical transform is about to be written. */
+  function cancelAnimations(node) {
+    if (!node || !node.getAnimations) return;
+    node.getAnimations().forEach(function (anim) {
+      if (anim.constructor && anim.constructor.name === 'CSSAnimation') return;
+      try { anim.cancel(); } catch (e) {}
+    });
   }
 
   /* One scene per board, created from its [data-road-gate] slots and
@@ -247,6 +314,8 @@
   return { createScene: createScene, sceneFor: sceneFor,
            animateUnits: animateUnits,
            scaleAt: scaleAt,
+           clearFraction: clearFraction,
+           cancelAnimations: cancelAnimations,
            APERTURE_FRACTION: APERTURE_FRACTION,
            OPEN_TOP_FRACTION: OPEN_TOP_FRACTION };
 });

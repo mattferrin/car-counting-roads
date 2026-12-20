@@ -1298,13 +1298,30 @@
       var scene = roadScene();
       var portal = scene ? scene.portal(direction) : null;
       if (timing && window.RoadTransit) {
+        /* Departure place marked until the travellers clear their
+         * arch/approach (Matt playtest 2026-12-20): vacated places
+         * keep the dashed outline, mirroring the destination ring. */
+        var oLeft = Math.min.apply(null, sources.map(function (r) { return r.left; }));
+        var oTop = Math.min.apply(null, sources.map(function (r) { return r.top; }));
+        var oRight = Math.max.apply(null, sources.map(function (r) { return r.right; }));
+        var oBottom = Math.max.apply(null, sources.map(function (r) { return r.bottom; }));
+        var originRing = showDestRing({ left: oLeft, top: oTop,
+          width: oRight - oLeft, height: oBottom - oTop });
+        if (originRing) originRing.classList.add('origin-ring');
+        var clearsLeft = units.length;
         var result = window.RoadTransit.animateUnits(units, {
           laneX: portal ? portal.x : units[0].from.x,
           portals: side === 'left' && portal ? [portal] : [],
           direction: direction,
           duration: timing.duration,
           delay: timing.delay || 0,
-          easing: timing.easing || 'ease-in-out'
+          easing: timing.easing || 'ease-in-out',
+          onClear: function () {
+            if (--clearsLeft <= 0 && originRing) { originRing.remove(); originRing = null; }
+          }
+        });
+        result.finished.then(function () {
+          if (originRing) { originRing.remove(); originRing = null; }
         });
         roadAnims = result.anims;
         result.finished.then(function () {
@@ -1358,15 +1375,14 @@
    * signal, no ring, no flight, no roll — instant swap, the meeting
    * pairs marked in their preserved positions). Legibility floors:
    * signal >= 180 ms, highlight hold >= 100 ms, paired hold >= 120 ms,
-   * roll step >= 50 ms. Time budgets (tap -> next-tappable, visual
-   * only): ones <= 1.5 s, ten <= 2.0 s, hundred <= 2.5 s. The
-   * pairHold in the table is the 1-row value; phasesFor scales it per
-   * amount (pairHoldFor), so a 100-cancel holds longer than a
-   * 10-cancel. The 1-row 250 ms is paid for by trimming the flight
-   * 660 -> 610 ms, so ones stay inside their 1.5 s budget. */
+   * roll step >= 50 ms. Road travel slowed 1.5x (Matt playtest
+   * 2026-12-20: perceptibility over speed); the voiced counting
+   * beat (2 s floor) still contains a manual flight. The pairHold
+   * in the table is the 1-row value; phasesFor scales it per amount
+   * (pairHoldFor), so a 100-cancel holds longer than a 10-cancel. */
   var MOVE_PHASES = {
-    normal: { signal: 280, telegraph: 300, flight: 610, pairHold: 250, settle: 300 },
-    auto: { signal: 0, telegraph: 140, flight: 460, pairHold: 140, settle: 140 },
+    normal: { signal: 280, telegraph: 300, flight: 915, pairHold: 250, settle: 300 },
+    auto: { signal: 0, telegraph: 140, flight: 690, pairHold: 140, settle: 140 },
     reduced: { signal: 0, telegraph: 0, flight: 0, pairHold: 0, settle: 0 }
   };
   function rowsFor(amount) {
@@ -1966,8 +1982,8 @@
           if (beatFlights[beatIndex]) return beatFlights[beatIndex];
           preparePairing();
           var beat = countPlan.beats[beatIndex];
-          var duration = auto ? 110
-            : beat.denomination === 100 ? 700 : beat.denomination === 10 ? 540 : 460;
+          var duration = auto ? 165
+            : beat.denomination === 100 ? 1050 : beat.denomination === 10 ? 810 : 690;
           var timing = reduced ? null
             : { duration: duration, delay: 0, easing: 'ease-in-out', fill: 'both' };
           var pair = ['left', 'right'].map(function (side) {

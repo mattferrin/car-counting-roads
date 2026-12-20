@@ -118,4 +118,25 @@ ok(Math.abs(inside - 30 / 40) < 1e-9, 'fitted to clear aperture inside');
 ok(RoadTransit.scaleAt({ x: 100, y: 420 }, 40, [portal]) === 1, 'full size after gate');
 ok(RoadTransit.scaleAt({ x: 100, y: 252 }, 28, [portal]) === 1, 'no scale when it fits');
 
+/* Departure clear point: through the arch, not at beat onset and
+ * not only on arrival. Portal band y 200..304 on the down route
+ * (120 -> 420); clear fraction is where the centre passes 304. */
+{
+  const cf = RoadTransit.clearFraction(down, [portal], 'down');
+  ok(cf > 0.4 && cf < 0.95, 'down clear point is through the arch');
+  ok(RoadMotion.sample(down, cf).y >= portal.bottom - 1,
+     'clear point is beyond the arch far edge');
+  ok(RoadMotion.sample(down, Math.max(0, cf - 0.08)).y < portal.bottom,
+     'place still held just before clear');
+  const cfUp = RoadTransit.clearFraction(up, [portal], 'up');
+  ok(cfUp > 0.4 && cfUp < 0.95, 'up clear point is through the arch');
+  ok(RoadTransit.clearFraction(down, [], 'down') === 0.5,
+     'no-arch approach clears halfway');
+  /* Slowed convoy: stagger scales with the budget, still bounded. */
+  const slow = RoadMotion.schedule(100, 1425);
+  ok(slow.every(i => i.delay <= 420 && i.delay + i.duration <= 1425 + 1e-9),
+     '100 convoy inside slowed budget, bounded stagger');
+  ok(slow[99].duration > 900, 'slowed convoy is not a serial queue');
+}
+
 console.log('road-motion.test.cjs: ' + checks + ' checks passed');

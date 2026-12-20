@@ -214,7 +214,7 @@ async function playOneMove(t, a, b, moveIndex, chosenAmount) {
     assert.equal(+d.querySelector('#right-num').textContent, beat.after.right,
       'right number steps with beat ' + beatIndex + ' launch');
     const beatUnits = beatIds.left[beatIndex].length + beatIds.right[beatIndex].length;
-    const budget = beat.denomination === 100 ? 700 : beat.denomination === 10 ? 540 : 460;
+    const budget = beat.denomination === 100 ? 1050 : beat.denomination === 10 ? 810 : 690;
     for (const flight of flightAnims(t).slice(-beatUnits)) {
       assert(flight.options.delay >= 0 &&
         flight.options.delay + flight.options.duration <= budget + 0.001,
@@ -331,9 +331,9 @@ async function playOneMove(t, a, b, moveIndex, chosenAmount) {
   // Phase tables live in the jsdom realm; JSON round-trips them into
   // plain Node objects before deep-comparing.
   const phases = auto => JSON.parse(JSON.stringify(hook.phasesFor(auto)));
-  assert.deepEqual(phases(false), { signal: 280, telegraph: 300, flight: 610, pairHold: 250, settle: 300 },
-    'normal variant phase table (1-row hold; the 610 ms flight pays for the 250 ms hold)');
-  assert.deepEqual(phases(true), { signal: 0, telegraph: 140, flight: 460, pairHold: 140, settle: 140 },
+  assert.deepEqual(phases(false), { signal: 280, telegraph: 300, flight: 915, pairHold: 250, settle: 300 },
+    'normal variant phase table (1-row hold; slowed 1.5x flight, 250 ms hold)');
+  assert.deepEqual(phases(true), { signal: 0, telegraph: 140, flight: 690, pairHold: 140, settle: 140 },
     'auto variant: same beats, collapsed, no signal');
   assert(phases(false).signal >= 180, 'signal floor 180 ms');
   assert(phases(false).pairHold >= 120, 'paired-hold floor 120 ms');

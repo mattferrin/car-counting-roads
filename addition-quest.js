@@ -873,6 +873,8 @@
       positions.forEach(function (pos, posIndex) {
         var n = byId.get(pos.id);
         if (!n) return;
+        /* Canonical layout wins over any stale transit fill. */
+        if (window.RoadTransit) window.RoadTransit.cancelAnimations(n);
         grid.appendChild(n); // keep DOM order canonical, so slices name the right objects
         var old = n.style.transform;
         var slot = geometry.slot(display[posIndex].x, display[posIndex].y);
@@ -1443,15 +1445,16 @@
    * auto (post-guess demo) and reduced-motion (no motion at all) — not
    * scattered literals. Legibility floors: signal >= 180 ms, highlight
    * hold >= 100 ms, regroup hold >= 120 ms, roll step >= 50 ms (auto:
-   * >= 16 ms = one frame). Budgets (tap -> next-tappable, visual
-   * only): ones-move <= 1.5 s, ten-move <= 2.0 s, hundred-move <= 2.5 s.
-   * The road flight is a budget by move size now, not a fixed
-   * 550 ms: ones drive the shared road briefly; tens the same road
+   * >= 16 ms = one frame). Road travel slowed 1.5x (Matt playtest
+   * 2026-12-20: kids must perceive where units are and what they are
+   * doing); budgets (tap -> next-tappable, visual only): ones-move
+   * <= 1.5 s, ten-move <= 2.0 s, hundred-move <= 2.5 s, a regroup
+   * one <= 1.8 s. Ones drive the shared road; tens the same road
    * longer for the bigger convoy; hundreds longer still. One route
    * shape for every move — through the seam arch, no button loop. */
   var PHASES = {
-    normal: { signal: 260, telegraph: 300, direct: 600, directTen: 700, directHundred: 900, regroupHold: 240, settle: 300, rollStepMin: 50 },
-    auto: { signal: 0, telegraph: 140, direct: 440, directTen: 440, directHundred: 440, regroupHold: 140, settle: 140, rollStepMin: 16 },
+    normal: { signal: 260, telegraph: 300, direct: 900, directTen: 1050, directHundred: 1350, regroupHold: 240, settle: 300, rollStepMin: 50 },
+    auto: { signal: 0, telegraph: 140, direct: 660, directTen: 660, directHundred: 660, regroupHold: 140, settle: 140, rollStepMin: 16 },
     reduced: { signal: 0, telegraph: 0, direct: 0, directTen: 0, directHundred: 0, regroupHold: 0, settle: 0, rollStepMin: 0 }
   };
   function phaseVariant(auto) {
@@ -1714,16 +1717,37 @@
     var portal = scene ? scene.portal(direction) : null;
     var laneX = portal ? portal.x
       : (units[0].from.x + units[0].to.x) / 2;
+    /* Departure place marked (Matt playtest 2026-12-20): the places
+     * being vacated keep a dashed outline, same language as the
+     * destination ring, until every traveller is through the arch —
+     * leaving reads as clearly as arriving. Empty outline only. */
+    var originRing = null, clearsLeft = units.length;
+    if (!reducedMotion()) {
+      var ow = Math.max.apply(null, units.map(function (u) { return u.width || 30; }));
+      var oLeft = Math.min.apply(null, units.map(function (u) { return u.from.x; })) - ow / 2;
+      var oRight = Math.max.apply(null, units.map(function (u) { return u.from.x; })) + ow / 2;
+      var oTop = Math.min.apply(null, units.map(function (u) { return u.from.y; })) - 12;
+      var oBottom = Math.max.apply(null, units.map(function (u) { return u.from.y; })) + 12;
+      originRing = showDestRing(
+        { left: oLeft, top: oTop, width: oRight - oLeft, height: oBottom - oTop },
+        'origin-ring', glowClassFor(amount));
+    }
     var result = window.RoadTransit.animateUnits(units, {
       laneX: laneX,
       portals: portal ? [portal] : [],
       direction: direction,
       duration: dur,
       delay: delay,
-      easing: 'ease-in-out'
+      easing: 'ease-in-out',
+      onClear: function () {
+        if (--clearsLeft <= 0 && originRing) { originRing.remove(); originRing = null; }
+      }
+    });
+    result.finished.then(function () {
+      if (originRing) { originRing.remove(); originRing = null; }
     });
     return { finished: result.finished, duration: dur, delay: delay,
-             anim: result.anims[0] || null };
+             anim: result.anims[0] || null, anims: result.anims };
   }
 
   /* A few sparkles trail behind a flying group, so the flight reads as
@@ -2089,8 +2113,8 @@
          * lands tens over the counting trail below the garage. */
         var freshOrigin = dstGrid.getBoundingClientRect();
         var beatVariant = !countPlan ? variant : auto
-          ? { signal: 0, telegraph: 0, direct: 300, directTen: 300, directHundred: 340 }
-          : { signal: 0, telegraph: 0, direct: 440, directTen: 520, directHundred: 700 };
+          ? { signal: 0, telegraph: 0, direct: 450, directTen: 450, directHundred: 510 }
+          : { signal: 0, telegraph: 0, direct: 660, directTen: 780, directHundred: 1050 };
         var units = [];
         Array.prototype.forEach.call(beatWrap.children, function (node) {
           var slotPos = slotById.get(Number(node.dataset.id));
@@ -2207,6 +2231,18 @@
         return { node: n, x: r ? r.left - dstRect.left : 0, y: r ? r.top - dstRect.top : 0, ok: !!r };
       });
       slotAnims.forEach(function (anim) { if (anim.cancel) anim.cancel(); });
+      /* Landed rects are measured; now cancel the road animations.
+       * Their fill-forwards would otherwise override the canonical
+       * slot transforms written below and strand the units at
+       * route-relative coordinates (device bug 2026-12-20). */
+      flights.forEach(function (f) {
+        (f.anims || []).forEach(function (anim) {
+          if (anim.cancel) anim.cancel();
+        });
+      });
+      if (window.RoadTransit) arrived.forEach(function (n) {
+        window.RoadTransit.cancelAnimations(n);
+      });
       landed.forEach(function (item) {
         var n = item.node;
         n.style.position = ''; n.style.left = ''; n.style.top = '';

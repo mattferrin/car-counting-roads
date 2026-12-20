@@ -127,7 +127,7 @@
    * the allotted budget however large the convoy (1..100). */
   function schedule(count, budget, options) {
     var opts = options || {};
-    var maxStagger = opts.maxStagger == null ? 280 : opts.maxStagger;
+    var maxStagger = opts.maxStagger == null ? 420 : opts.maxStagger;
     if (!Number.isInteger(count) || count < 0 ||
         !Number.isFinite(budget) || budget < 0 ||
         !Number.isFinite(maxStagger) || maxStagger < 0) {

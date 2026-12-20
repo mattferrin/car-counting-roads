@@ -131,6 +131,9 @@
       };
       if (!isFinite(slot.x) || !isFinite(slot.y)) return;
       var box = corridorSlotBox(node.dataset.side || 'left', slot, m);
+      /* Canonical slot wins over any stale transit fill-forwards. */
+      if (typeof window !== 'undefined' && window.RoadTransit)
+        window.RoadTransit.cancelAnimations(node);
       node.style.left = '0px';
       node.style.top = '0px';
       node.style.width = box.width + 'px';

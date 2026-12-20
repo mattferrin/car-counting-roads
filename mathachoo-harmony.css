@@ -380,8 +380,12 @@ body:has(> .page .stacked-garages) .keypad-key.confirm {background:#17643F;borde
 body:has(> .page .stacked-garages) .choice-btn {background:#fff;border:3px solid #f2b705;box-shadow:var(--pc-raised);}
 body:has(> .page .stacked-garages) .equation .i-know {background:#fff;border:2px solid var(--mh-action);color:var(--mh-action);}
 body:has(> .page .stacked-garages) .super-peek-btn {background:#fff;border:2px solid var(--mh-power-edge);color:var(--mh-power-ink);}
+/* Solid Next wears landing Play's white outline (3px, Matt
+ * 2026-12-20: "too plain" without it); padding compensates the
+ * extra border pixel so the banner does not shift. */
 body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .new-mystery:not(.power-next,.transfer-next) {
-  background:var(--mh-action);border:2px solid var(--mh-action);color:#fff;box-shadow:var(--pc-raised);
+  background:var(--mh-action);border:3px solid #fff;color:#fff;box-shadow:var(--pc-raised);
+  box-sizing:border-box;padding-top:7px;padding-bottom:7px;
 }
 body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .super-mystery {background:#fff;border:2px solid var(--mh-power-ink);color:var(--mh-power-ink);}
 body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .normal-mystery {background:#fff;border:2px solid #1668d6;color:#1668d6;}
@@ -447,5 +451,6 @@ body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token.f
  * stays solid world colour even while body.pattern-choices is set
  * for the arithmetic review (inventory: ordinary/review Next solid). */
 body:has(> .page .stacked-garages) #celebrate-banner .new-mystery.review-next {
-  background:var(--mh-action);border:2px solid var(--mh-action);color:#fff;box-shadow:var(--pc-raised);
+  background:var(--mh-action);border:3px solid #fff;color:#fff;box-shadow:var(--pc-raised);
+  box-sizing:border-box;padding-top:7px;padding-bottom:7px;
 }

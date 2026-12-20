@@ -47,6 +47,9 @@
  * and from the gold regroup double. */
 .dest-ring.half-ring { border-style: solid; }
 .dest-ring.fifty-ring { border-style: double; border-width: 3px; }
+/* Departure place: same dashed language as the destination ring,
+   held on the vacated place until the traveller clears its arch. */
+.dest-ring.origin-ring { border-style: dashed; opacity: .92; }
 
 /* ---- One centered choice row, directly under the equation card ----
  * One row, 1–4 identical rectangular buttons on one baseline, above

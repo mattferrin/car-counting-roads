@@ -115,3 +115,65 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
      'bottom travellers pass behind footer logo');
   console.log('road extension contract passed');
 }
+
+/* Departure-place + slowed-travel contract (Matt playtest
+ * 2026-12-20): leaving as obvious as entering; travel 1.5x slower. */
+{
+  const board = read('free-play-board.js');
+  const transit = read('road-transit.js');
+  const scene = read('road-scene.css');
+  ok(scene.includes('.road-departure-mark') &&
+     /\.road-departure-mark \{[^}]*border:3px dashed/.test(scene) &&
+     /\.road-departure-mark \{[^}]*pointer-events:none/.test(scene),
+     'departure place is an empty dashed noninteractive outline');
+  ok(board.includes('road-departure-mark') &&
+     board.includes('collapseZone') && board.includes('releaseHeight') &&
+     board.includes('onClear:unit=>unit.job.clear()'),
+     'Explore marks departure place and collapses after arch-clear');
+  ok(board.includes('entry.held.push') &&
+     board.includes('beforeHeights'),
+     'survivors and garage height held until departure clears');
+  ok(transit.includes('clearFraction') && transit.includes('onClear'),
+     'shared renderer reports the perceptible-left point');
+  ok(read('addition-quest.js').includes('origin-ring') &&
+     read('cancellation-quest.js').includes('origin-ring') &&
+     read('addition-quest.css').includes('.dest-ring.origin-ring') &&
+     read('cancellation-quest.css').includes('.dest-ring.origin-ring'),
+     'Solve vacated places marked in destination-ring language');
+  /* Slowed durations, every surface (before -> after, 1.5x). */
+  ok(board.includes('1425') && board.includes('1200') && board.includes('975'),
+     'Explore travel 650/800/950 -> 975/1200/1425');
+  ok(read('free-play-controller.js').includes('duration:1050'),
+     'Explore toggle travel 700 -> 1050');
+  ok(read('addition-quest.js').includes('direct: 900, directTen: 1050, directHundred: 1350') &&
+     read('addition-quest.js').includes('direct: 660, directTen: 780, directHundred: 1050'),
+     'Solve addition travel slowed 1.5x');
+  ok(read('cancellation-quest.js').includes('flight: 915') &&
+     read('cancellation-quest.js').includes('1050 : beat.denomination === 10 ? 810 : 690'),
+     'Solve subtraction travel slowed 1.5x');
+  console.log('road departure/slowed contract passed');
+}
+
+/* Stranded/missing-unit regression (Matt device bug 2026-12-20,
+ * 62+33): road travel fills forwards; if that fill survives
+ * landing it overrides the canonical slot transform forever and
+ * transferred units render stranded away from their places. */
+{
+  const transit = read('road-transit.js');
+  const addition = read('addition-quest.js');
+  const board = read('cancellation-board.js');
+  ok(transit.includes('cancelAnimations') &&
+     transit.includes("anim.constructor.name === 'CSSAnimation'"),
+     'shared cancelAnimations spares CSS animations');
+  ok(addition.includes('anims: result.anims') &&
+     addition.includes('window.RoadTransit.cancelAnimations(n)'),
+     'addition landing cancels road animations after measuring');
+  ok((addition.match(/cancelAnimations/g) || []).length >= 2,
+     'addition canonical layout also cancels stale transit fill');
+  ok(board.includes('window.RoadTransit.cancelAnimations(node)'),
+     'corridor canonical layout cancels stale transit fill');
+  const harmony = read('mathachoo-harmony.css');
+  ok((harmony.match(/border:3px solid #fff;color:#fff;box-shadow:var\(--pc-raised\)/g) || []).length >= 2,
+     'solid Next (celebration + review) wears landing Play white outline, ledge kept');
+  console.log('stranded-unit + Next outline contract passed');
+}

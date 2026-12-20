@@ -36,6 +36,9 @@
 .signal.glow-hun { background: radial-gradient(circle, #fff 0%, #d9c8ff 45%, rgba(124, 77, 255, 0) 75%); box-shadow: 0 0 16px rgba(124, 77, 255, .8); }
 .dest-ring { position: absolute; z-index: 59; pointer-events: none; border: 3px dashed #ffbf47; border-radius: 12px; box-shadow: 0 0 18px rgba(255, 191, 71, .65), inset 0 0 12px rgba(255, 191, 71, .35); }
 .dest-ring.static { border-style: solid; border-color: var(--tens); box-shadow: 0 0 0 2px rgba(22, 104, 214, .25); }
+/* Departure place: same dashed language as the destination ring,
+   held on the vacated place until the traveller clears its arch. */
+.dest-ring.origin-ring { border-style: dashed; opacity: .92; }
 .stacked-garages > .cq-bonds { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .cq-bonds-svg { display: block; }
 .cq-bond-lines { opacity: .78; }
