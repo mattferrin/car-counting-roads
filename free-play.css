@@ -107,8 +107,20 @@ body[data-theme="mermaids"] .play-road button[data-action="down"] { --flat-bg:#d
 /* Explore sets grid height in the board adapter but, unlike Quest, never
    sizes .garage-floor; with the Quest absolute grid the floor collapses
    to 0 and the opaque count lane paints over the objects. Keep the grid
-   in flow so the floor (and lane position) follows the row count. */
-.garage-floor .grid { position:relative; top:auto; bottom:auto; }
+   in flow so the floor (and lane position) follows the row count. The
+   reset must also override Quest's directional offsets
+   (.side.left .garage-floor .grid { top:4px } and its right/bottom
+   twin in cancellation-quest.css): at lower specificity the offset
+   survives, shifting the grid 4px into the opaque lane, which then
+   hides the seam-facing edge of a complete hundred's purple outline. */
+.play-network .side .garage-floor .grid {
+  position: relative;
+  inset: auto;
+}
+/* The hundred outline extends 1px beyond the grid. Preserve its full
+   stroke beside the opaque counting lane without changing layer order. */
+.play-network .side.left .garage-floor { margin-bottom: 2px; }
+.play-network .side.right .garage-floor { margin-top: 2px; }
 
 /* ---- Independent road controllers ----------------------------------
  * Six whole-number rollers, one per action: left column always moves

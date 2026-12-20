@@ -152,4 +152,19 @@ ok(!/cancel-corridor::before,\.play-network \.cancel-corridor::after \{\s*opacit
 ok(!css.includes('#77828a') && !css.includes('#dce1e3'),
    'candidate grey-slab road colours are not shipped');
 
-console.log(`Explore controller passed: ${checks} checks (semantic colours, shared transfer accent, contrast, raised/flat/pressed/executing states, receiving rim, reduced motion).`);
+/* Hundred outline seam (device-reported missing purple edge): the
+ * Explore grid reset must out-specify Quest's directional offsets
+ * (.side.left .garage-floor .grid { top:4px } in
+ * cancellation-quest.css), or the grid shifts into the opaque count
+ * lane and the lane hides the seam-facing stroke of a complete
+ * hundred. Lane-facing clearance keeps the full stroke visible
+ * without moving z-index or lane opacity. */
+ok(/\.play-network \.side \.garage-floor \.grid \{\s*position: relative;\s*inset: auto;\s*\}/.test(css),
+   'Explore grid reset overrides Quest directional offsets (inset:auto)');
+ok(!/^\.garage-floor \.grid \{/m.test(css),
+   'low-specificity grid reset is gone (offset-survival regression)');
+ok(css.includes('.play-network .side.left .garage-floor { margin-bottom: 2px; }') &&
+   css.includes('.play-network .side.right .garage-floor { margin-top: 2px; }'),
+   'lane-facing clearance preserves the hundred outline stroke');
+
+console.log(`Explore controller passed: ${checks} checks (semantic colours, shared transfer accent, contrast, raised/flat/pressed/executing states, receiving rim, reduced motion, hundred seam).`);
