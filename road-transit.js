@@ -1,0 +1,252 @@
+/* Shared road transit: the DOM half of road movement, used identically
+ * by Explore and both Solve quests. Two responsibilities:
+ *
+ * 1. Scene facades. Gate artwork is a separate decorative layer
+ *    (z 61: above travelers at 60, below counting lanes at 65 and
+ *    below controls), JS-positioned exactly over each gate slot or
+ *    Explore road-control, so the scenery persists when a control is
+ *    hidden and travelers pass visibly through the masked arch and
+ *    briefly behind the roof. Slots are measured, never assumed.
+ *
+ * 2. Unit animation. Each real unit (or an aria-hidden transit clone
+ *    in Explore) travels its RoadMotion route as sampled WAAPI
+ *    keyframes — the same animation contract the quests already use,
+ *    so landed/finished promises, interruption and reduced-motion
+ *    behaviour are preserved. Convoys stagger inside one budget;
+ *    a unit scales uniformly only while inside a facade whose clear
+ *    aperture is narrower than the unit, and is full size at parking.
+ *
+ * This module knows no arithmetic, operation, mode or theme. */
+(function (root, factory) {
+  var api = factory(typeof module === 'object' && module.exports
+    ? require('./road-motion.js') : root.RoadMotion);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RoadTransit = api;
+})(typeof globalThis === 'object' ? globalThis : this, function (RoadMotion) {
+  'use strict';
+
+  /* Clear arch opening in the gate art: x 79..116 of a 195-wide
+   * viewBox, opening top at y ~30.5 of 104. */
+  var APERTURE_FRACTION = 37 / 195;
+  var OPEN_TOP_FRACTION = 30.5 / 104;
+
+  function createScene(host, slots) {
+    var doc = host.ownerDocument;
+    var layer = doc.createElement('div');
+    layer.className = 'road-facade-layer';
+    layer.setAttribute('aria-hidden', 'true');
+    var gates = slots.map(function (slot) {
+      var el = doc.createElement('div');
+      el.className = 'road-facade road-facade--' + slot.art;
+      el.dataset.roadGate = slot.key;
+      layer.appendChild(el);
+      return { key: slot.key, slot: slot.element, el: el };
+    });
+    host.appendChild(layer);
+
+    /* Full-height road extension (Matt, 2026-12-20): the two lanes
+     * run the whole page, top to bottom, behind everything, so
+     * entering/leaving units travel a real road from the page edge.
+     * The surface stops below the holiday garland (never drawn
+     * through the lights) and fades at both ends; travellers pass
+     * behind the garland layer itself. One extension per scene,
+     * aligned to the measured down/up gate axes. */
+    var extension = null, extensionLanes = {};
+    if (doc.body) {
+      extension = doc.createElement('div');
+      extension.className = 'road-extension-layer';
+      extension.setAttribute('aria-hidden', 'true');
+      ['down', 'up'].forEach(function (key) {
+        var lane = doc.createElement('div');
+        lane.className = 'road-extension-lane';
+        lane.dataset.roadLane = key;
+        extension.appendChild(lane);
+        extensionLanes[key] = lane;
+      });
+      doc.body.appendChild(extension);
+    }
+    function syncExtension() {
+      if (!extension) return;
+      var view = doc.defaultView;
+      var scrollX = view ? view.scrollX || 0 : 0;
+      var scrollY = view ? view.scrollY || 0 : 0;
+      var garland = doc.querySelector('.holiday-garland');
+      var top = garland
+        ? garland.getBoundingClientRect().bottom + scrollY : 0;
+      var height = Math.max(
+        doc.documentElement ? doc.documentElement.scrollHeight : 0,
+        doc.body ? doc.body.scrollHeight : 0);
+      ['down', 'up'].forEach(function (key) {
+        var gate = gates.find(function (g) { return g.key === key; });
+        var lane = extensionLanes[key];
+        if (!gate || !lane) return;
+        var r = gate.slot.getBoundingClientRect();
+        if (!r.width) { lane.style.display = 'none'; return; }
+        lane.style.display = '';
+        lane.style.left = (r.left + r.width / 2 + scrollX - 18) + 'px';
+        lane.style.top = top + 'px';
+        lane.style.height = Math.max(0, height - top) + 'px';
+      });
+    }
+
+    function sync() {
+      /* Measure against the layer itself: its containing block is the
+       * nearest positioned ancestor, which need not be the host. */
+      var layerRect = layer.getBoundingClientRect();
+      gates.forEach(function (gate) {
+        var r = gate.slot.getBoundingClientRect();
+        gate.el.style.left = (r.left - layerRect.left) + 'px';
+        gate.el.style.top = (r.top - layerRect.top) + 'px';
+        gate.el.style.width = r.width + 'px';
+        gate.el.style.height = r.height + 'px';
+      });
+      syncExtension();
+    }
+
+    /* Measured portal for a gate key, in viewport coordinates (the
+     * same space adapters measure unit rects in). */
+    function portal(key) {
+      sync();
+      var gate = gates.find(function (g) { return g.key === key; });
+      if (!gate) return null;
+      var r = gate.el.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      return {
+        x: r.left + r.width / 2,
+        top: r.top, bottom: r.top + r.height,
+        left: r.left, right: r.left + r.width,
+        aperture: r.width * APERTURE_FRACTION,
+        openTop: r.top + r.height * OPEN_TOP_FRACTION
+      };
+    }
+
+    sync();
+    /* Layout above/around the seam can settle after first sync
+     * (fonts, banners, garage growth); keep facades glued to their
+     * slots whenever host or slot geometry changes. */
+    var view = doc.defaultView;
+    if (view && view.requestAnimationFrame) {
+      view.requestAnimationFrame(sync);
+    }
+    if (view && view.ResizeObserver) {
+      var observer = new view.ResizeObserver(sync);
+      observer.observe(host);
+      gates.forEach(function (gate) { observer.observe(gate.slot); });
+      /* Garland insertion / page growth shifts the scene without
+       * resizing host or slots; body growth is the signal. */
+      if (doc.body) observer.observe(doc.body);
+    }
+    if (view && view.addEventListener) {
+      view.addEventListener('load', sync);
+    }
+    return { layer: layer, sync: sync, portal: portal };
+  }
+
+  function smoothstep(t) {
+    t = Math.max(0, Math.min(1, t));
+    return t * t * (3 - 2 * t);
+  }
+
+  /* Uniform scale for a unit at a route point: full size except while
+   * passing through a facade narrower than the unit, ramping over
+   * 18px either side of the facade band so there is no pop. */
+  function scaleAt(point, width, portals) {
+    var scale = 1;
+    (portals || []).forEach(function (portal) {
+      if (!portal.aperture || width <= portal.aperture) return;
+      var fit = Math.max(0.4, (portal.aperture - 2) / width);
+      var inside = Math.min(point.y - portal.top, portal.bottom - point.y);
+      var ramp = smoothstep((inside + 18) / 18);
+      scale = Math.min(scale, 1 - (1 - fit) * ramp);
+    });
+    return scale;
+  }
+
+  var SAMPLES = 28;
+
+  /* Animate units along their routes.
+   * units: [{node, from:{x,y}, to:{x,y}, width}] — centres in viewport
+   * coordinates; each node's layout box is its source box, so the
+   * transform is centre-to-centre and the final keyframe lands exactly
+   * on the destination centre at full size.
+   * opts: {laneX, portals, direction, duration, delay, reduced,
+   *        easing, onArrive(unit)}
+   * Returns {finished, anims}. `finished` resolves on completion,
+   * cancellation, missing WAAPI or reduced motion — it never hangs
+   * and never rejects. */
+  function animateUnits(units, opts) {
+    var options = opts || {};
+    var duration = options.duration || 0;
+    var delay = options.delay || 0;
+    var anims = [];
+    if (!units.length || options.reduced || !duration) {
+      units.forEach(function (unit) {
+        if (options.onArrive) options.onArrive(unit);
+      });
+      return { finished: Promise.resolve('completed'), anims: anims };
+    }
+    var timing = RoadMotion.schedule(units.length, duration);
+    var jobs = units.map(function (unit, i) {
+      var route = RoadMotion.route(unit.from, unit.to, options.laneX,
+        options.portals, options.direction);
+      var frames = [];
+      for (var s = 0; s <= SAMPLES; s++) {
+        var t = s / SAMPLES;
+        var p = RoadMotion.sample(route, t);
+        var scale = s === SAMPLES ? 1 : scaleAt(p, unit.width || 0, options.portals);
+        frames.push({
+          transform: 'translate(' + (p.x - unit.from.x) + 'px,' +
+            (p.y - unit.from.y) + 'px) scale(' + scale + ')',
+          offset: t
+        });
+      }
+      var anim = null;
+      if (unit.node.animate) {
+        anim = unit.node.animate(frames, {
+          duration: timing[i].duration,
+          delay: delay + timing[i].delay,
+          easing: options.easing || 'ease-in-out',
+          fill: 'forwards'
+        });
+        anims.push(anim);
+      } else {
+        unit.node.style.transform = frames[frames.length - 1].transform;
+      }
+      var done = anim && anim.finished
+        ? anim.finished.catch(function () {})
+        : Promise.resolve();
+      return done.then(function () {
+        if (options.onArrive) options.onArrive(unit);
+      });
+    });
+    return {
+      finished: Promise.all(jobs).then(function () { return 'completed'; }),
+      anims: anims
+    };
+  }
+
+  /* One scene per board, created from its [data-road-gate] slots and
+   * re-synced on every call (layouts move the seam as garages grow). */
+  var scenes = new WeakMap();
+  function sceneFor(board) {
+    if (!board || !board.querySelectorAll) return null;
+    var scene = scenes.get(board);
+    if (!scene) {
+      var slots = Array.prototype.map.call(
+        board.querySelectorAll('[data-road-gate]'), function (el) {
+          return { key: el.dataset.roadGate, element: el, art: 'mid' };
+        });
+      if (!slots.length) return null;
+      scene = createScene(board, slots);
+      scenes.set(board, scene);
+    }
+    scene.sync();
+    return scene;
+  }
+
+  return { createScene: createScene, sceneFor: sceneFor,
+           animateUnits: animateUnits,
+           scaleAt: scaleAt,
+           APERTURE_FRACTION: APERTURE_FRACTION,
+           OPEN_TOP_FRACTION: OPEN_TOP_FRACTION };
+});

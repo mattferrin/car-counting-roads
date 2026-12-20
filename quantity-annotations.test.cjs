@@ -85,12 +85,13 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) 
   };
   w.HTMLElement.prototype.animate = function (frames) {
     if (this.classList.contains('power-ten-answer-flight')) answerFlights.push([this.dataset.part, this.textContent]);
-    if (this.classList.contains('flying')) {
-      if (!recordedFlights.has(this)) {
-        recordedFlights.add(this);
+    const wrap = this.closest && this.closest('.flying');
+    if (wrap) {
+      if (!recordedFlights.has(wrap)) {
+        recordedFlights.add(wrap);
         flightStarts.push({ annotation: !!d.querySelector('.quantity-annotations'),
           reservation: d.querySelector('.quantity-annotation-sequence'),
-          ids: [...this.querySelectorAll('.obj')].map(n => Number(n.dataset.id)) });
+          ids: [...wrap.querySelectorAll('.obj')].map(n => Number(n.dataset.id)) });
       }
       this.style.transform = frames.at(-1).transform;
     }

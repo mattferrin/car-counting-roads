@@ -629,6 +629,7 @@
     // current-state layout here, so it simply repaints (and clears
     // itself when the state no longer needs to borrow).
     paintBorrowCue();
+    roadScene();
     return Promise.all(jobs);
   }
   /* Which objects the current move cancels, from the layout: the
@@ -1087,6 +1088,14 @@
    * trail, brackets, labels or arrows. Coordinates are
    * board-relative; the board is the offset parent. Falls back to
    * the page host only if the board is somehow absent. */
+
+  /* Shared road scene: gate facades over the seam slots, re-synced
+   * after every layout because the seam moves as garages grow. */
+  function roadScene() {
+    if (!window.RoadTransit || !leftGrid || !leftGrid.closest) return null;
+    return window.RoadTransit.sceneFor(leftGrid.closest('.quantities'));
+  }
+
   function boardOverlay() {
     var board = leftGrid && leftGrid.closest
       ? leftGrid.closest('.quantities') : null;
@@ -1218,8 +1227,23 @@
   function glowFor(amount) {
     return amount >= 100 ? 'glow-hun' : amount >= 10 ? 'glow-ten' : 'glow-one';
   }
+  /* Pair marks wait for both partners to park: a cross never sits
+   * in an empty corridor slot while its cars are still travelling. */
+  var roadPendingMarks = {};
+  function roadMarkPending(slots, delta) {
+    slots.forEach(function (slot) {
+      var key = slot.x + ',' + slot.y;
+      roadPendingMarks[key] = (roadPendingMarks[key] || 0) + delta;
+      var pending = roadPendingMarks[key] > 0;
+      if (!pending) delete roadPendingMarks[key];
+      var archive = corridorEl();
+      if (!archive || !archive.querySelectorAll) return;
+      archive.querySelectorAll(
+        '.pair-cross[data-pair="' + key + '"],.pair-bond[data-pair="' + key + '"]')
+        .forEach(function (n) { n.classList.toggle('road-pending', pending); });
+    });
+  }
   function liftObjects(side, nodes, slots, board, timing, holdMs, defer) {
-    var grid = side === 'left' ? leftGrid : rightGrid;
     var origin = board.getBoundingClientRect();
     var archive = corridorEl();
     var archiveRect = archive.getBoundingClientRect();
@@ -1230,15 +1254,12 @@
         corridorSlotBox(side, slot, metrics), archiveRect);
     });
     var wrap = el('div', 'flying garage-flight telegraph ' + glowFor(nodes.length));
-    var first = sources[0], target = targets[0];
-    var dx = target.left - first.left;
-    var dy = target.top - first.top;
+    var first = sources[0];
     wrap.style.left = (first.left - origin.left) + 'px';
     wrap.style.top = (first.top - origin.top) + 'px';
     wrap.style.width = first.width + 'px';
     wrap.style.height = first.height + 'px';
     board.appendChild(wrap);
-    var adjustments = [];
     nodes.forEach(function (node, i) {
       var source = sources[i], dest = targets[i];
       node.style.transition = 'none';
@@ -1250,35 +1271,60 @@
       wrap.appendChild(node);
     });
 
-    var endTransform = 'translate(' + dx + 'px,' + dy + 'px)';
     var resolveLanded;
     var landed = new Promise(function (res) { resolveLanded = res; });
     var started = false;
+    var roadAnims = [];
     function start() {
       if (started) return;
       started = true;
-      nodes.forEach(function (node, i) {
-        var dest = targets[i];
-        var anim = QuestGeometry.aimObject(node, dest.left - target.left, dest.top - target.top, timing);
-        if (anim) adjustments.push(anim);
+      roadMarkPending(slots, 1);
+      var units = nodes.map(function (node, i) {
+        var source = sources[i], dest = targets[i];
+        return {
+          node: node,
+          from: { x: source.left + source.width / 2,
+                  y: source.top + source.height / 2 },
+          to: { x: dest.left + dest.width / 2,
+                y: dest.top + dest.height / 2 },
+          width: dest.width
+        };
       });
-      if (timing && wrap.animate) {
-        var flight = wrap.animate([
-          { transform: 'translate(0px,0px)' },
-          { transform: endTransform }
-        ], timing);
-        Promise.all([flight].concat(adjustments).map(function (anim) {
-          return anim.finished.catch(function () {});
-        })).then(resolveLanded);
+      /* Upper units drive down through the seam arch; lower units
+       * travel the visible corridor road up to their pair slot with
+       * no manufactured tunnel crossing. Same shared renderer, same
+       * beat clock, same landed contract. */
+      var direction = side === 'left' ? 'down' : 'up';
+      var scene = roadScene();
+      var portal = scene ? scene.portal(direction) : null;
+      if (timing && window.RoadTransit) {
+        var result = window.RoadTransit.animateUnits(units, {
+          laneX: portal ? portal.x : units[0].from.x,
+          portals: side === 'left' && portal ? [portal] : [],
+          direction: direction,
+          duration: timing.duration,
+          delay: timing.delay || 0,
+          easing: timing.easing || 'ease-in-out'
+        });
+        roadAnims = result.anims;
+        result.finished.then(function () {
+          roadMarkPending(slots, -1);
+          resolveLanded();
+        });
       } else {
-        wrap.style.transform = endTransform;
+        units.forEach(function (unit) {
+          unit.node.style.transform = 'translate(' +
+            (unit.to.x - unit.from.x) + 'px,' +
+            (unit.to.y - unit.from.y) + 'px)';
+        });
+        roadMarkPending(slots, -1);
         resolveLanded();
       }
     }
     if (!defer) start();
     var finished = landed.then(function () {
       if (!holdMs || !wrap.isConnected || !wrap.animate) return;
-      return wrap.animate([{ transform: endTransform }, { transform: endTransform }],
+      return wrap.animate([{ transform: 'none' }, { transform: 'none' }],
         { duration: holdMs, fill: 'forwards' }).finished.catch(function () {});
     });
     function preserve() {
@@ -1294,11 +1340,12 @@
         archive.appendChild(node);
         markPairCancelled(slot);
       });
-      adjustments.forEach(function (animation) {
+      roadAnims.forEach(function (animation) {
         if (animation.cancel) animation.cancel();
       });
       wrap.remove();
       layoutCorridor();
+      roadScene();
     }
     return { landed: landed, finished: finished, preserve: preserve, start: start };
   }

@@ -13,6 +13,7 @@ let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 
 const css = read('free-play.css');
+const sceneCss = read('road-scene.css');
 const controller = read('free-play-controller.js');
 const html = read('free-play.html');
 
@@ -116,17 +117,17 @@ ok(css.includes('.play-network') && css.includes('var(--mh-paper') &&
 for (const v of ['--gate-top-art:','--gate-mid-art:','--gate-bottom-art:',
                  '--gate-span-top-art:','--gate-span-mid-art:',
                  '--gate-span-bottom-art:'])
-  ok((css.match(new RegExp(v.replace(/[-]/g,'\\-'),'g'))||[]).length===2,
+  ok((sceneCss.match(new RegExp(v.replace(/[-]/g,'\\-'),'g'))||[]).length===2,
      v+' defined for both themes (swappable art hook)');
-ok(css.includes('background-image:var(--gate-top-art)') &&
-   css.includes('background-image:var(--gate-mid-art)') &&
-   css.includes('background-image:var(--gate-bottom-art)'),
-   'rows wear gable/viaduct/summit gate art via theme variables');
+ok(sceneCss.includes('background-image:var(--gate-top-art)') &&
+   sceneCss.includes('background-image:var(--gate-mid-art)') &&
+   sceneCss.includes('background-image:var(--gate-bottom-art)'),
+   'facade rows wear gable/viaduct/summit gate art via theme variables');
 ok(css.includes('.play-network > .play-road:first-child::before { background-image:var(--gate-span-top-art); }') &&
    css.includes('.play-network .play-seam .play-road::before { background-image:var(--gate-span-mid-art); }') &&
    css.includes('.play-network > .play-road:last-child::before { background-image:var(--gate-span-bottom-art); }'),
    'top/middle/bottom centre spans wear their theme art hooks');
-const bottomSpanArt = /--gate-span-bottom-art:(url\("data:image\/svg\+xml,[^"]+"\));/.exec(css);
+const bottomSpanArt = /--gate-span-bottom-art:(url\("data:image\/svg\+xml,[^"]+"\));/.exec(sceneCss);
 ok(bottomSpanArt && bottomSpanArt[1].includes('viewBox%3D%220%200%2094%20104%22') &&
    bottomSpanArt[1].includes('id%3D%22ridge%22') &&
    bottomSpanArt[1].includes('M51%2030'),
@@ -143,10 +144,10 @@ ok(css.includes('width:min(100%,196px); height:var(--road-row);'),
 ok(!css.includes('hue-rotate'), 'mermaids art is token-translated, never hue-rotated');
 /* Approved Mermaid candidate D (2026-12-20): shell/pearl top, beveled
  * stone middle, underwater rock bottom, no centre span, no B blend. */
-ok(css.includes('d0-shell') && css.includes('d0-pearl') && css.includes('d2-stone') &&
-   css.includes('d4-rock') && css.includes('--gate-span-top-art:none') &&
-   css.includes('--gate-span-mid-art:none') &&
-   css.includes('--gate-span-bottom-art:none') &&
+ok(sceneCss.includes('d0-shell') && sceneCss.includes('d0-pearl') && sceneCss.includes('d2-stone') &&
+   sceneCss.includes('d4-rock') && sceneCss.includes('--gate-span-top-art:none') &&
+   sceneCss.includes('--gate-span-mid-art:none') &&
+   sceneCss.includes('--gate-span-bottom-art:none') &&
    css.includes('body[data-theme="mermaids"] .play-network > .play-road:last-child::before { content:none; }'),
    'mermaids wears approved candidate D art with no centre span');
 ok(css.includes('body[data-theme="mermaids"] .play-network::before'),
@@ -211,12 +212,12 @@ ok(controller.includes("next.focus({preventScroll:true})"),
 ok(!/hint/i.test(controller), 'no hint code in this increment');
 /* Cars middle span: continuous stone wall behind the badge, full
  * viewBox width tucking behind both shoulders; mermaids span absent. */
-const midSpan = /--gate-span-mid-art:(url\("data:image\/svg\+xml,[^"]+"\));/.exec(css);
+const midSpan = /--gate-span-mid-art:(url\("data:image\/svg\+xml,[^"]+"\));/.exec(sceneCss);
 ok(midSpan && midSpan[1].includes('id%3D%22midwall%22') &&
    midSpan[1].includes('viewBox%3D%22148%200%2094%20104%22') &&
    midSpan[1].includes('M148%2036'),
    'Cars middle span is the continuous stone wall art');
-ok(css.includes('--gate-span-mid-art:none'),
+ok(sceneCss.includes('--gate-span-mid-art:none'),
    'mermaids middle span remains absent');
 
 console.log(`Explore controller passed: ${checks} checks (semantic colours, shared transfer accent, contrast, raised/flat/pressed/executing states, receiving rim, reduced motion, hundred seam, controller visibility).`);

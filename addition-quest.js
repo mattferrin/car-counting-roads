@@ -897,6 +897,7 @@
     // slots), the settle layout repaints it for the new state.
     if (step == null) paintNeedSlots();
     else $all('.need-slot').forEach(function (node) { node.remove(); });
+    roadScene();
     return Promise.all(jobs);
   }
 
@@ -1398,6 +1399,14 @@
    * brackets, labels or arrows. Coordinates are board-relative;
    * the board is the offset parent. Falls back to body coordinates
    * only if the board is somehow absent. */
+
+  /* Shared road scene: gate facades over the seam slots, re-synced
+   * after every layout because the seam moves as garages grow. */
+  function roadScene() {
+    if (!window.RoadTransit || !leftGrid || !leftGrid.closest) return null;
+    return window.RoadTransit.sceneFor(leftGrid.closest('.quantities'));
+  }
+
   function boardOverlay() {
     var board = leftGrid && leftGrid.closest
       ? leftGrid.closest('.quantities') : null;
@@ -1436,11 +1445,10 @@
    * hold >= 100 ms, regroup hold >= 120 ms, roll step >= 50 ms (auto:
    * >= 16 ms = one frame). Budgets (tap -> next-tappable, visual
    * only): ones-move <= 1.5 s, ten-move <= 2.0 s, hundred-move <= 2.5 s.
-   * The direct flight is a budget by move size now, not a fixed
-   * 550 ms: a 1-move must never pay the loop toll, so ones fly a
-   * short direct arc; tens fly the same direct arc, longer for the
-   * bigger group; hundreds the same arc longer still. One path shape
-   * for every move — no loop around the button/landmark. */
+   * The road flight is a budget by move size now, not a fixed
+   * 550 ms: ones drive the shared road briefly; tens the same road
+   * longer for the bigger convoy; hundreds longer still. One route
+   * shape for every move — through the seam arch, no button loop. */
   var PHASES = {
     normal: { signal: 260, telegraph: 300, direct: 600, directTen: 700, directHundred: 900, regroupHold: 240, settle: 300, rollStepMin: 50 },
     auto: { signal: 0, telegraph: 140, direct: 440, directTen: 440, directHundred: 440, regroupHold: 140, settle: 140, rollStepMin: 16 },
@@ -1685,41 +1693,42 @@
     return wrap;
   }
 
-  /* A straight flight: one short arc from the source slots to the
-   * destination slots, no button loop — the flight for every move
-   * (ones, tens and hundreds alike: one path shape, scaled for
-   * distance and size). Still a visible journey at full size and
-   * full opacity, landing exactly on the slots, after the telegraph
-   * delay. The arc's lift scales with the group: a ten-row lifts
-   * like a one, a ten-row block lifts proportionally more, so the
-   * shape reads the same at every size. Returns { finished,
-   * duration, delay, anim } — anim is the flight the roll is slaved
-   * to. The wrapper is left in place (still holding its final
-   * transform) so the caller can land the real objects from exactly
-   * where the flight left them. */
-  function flyDirect(wrapper, start, dest, amount, variant) {
+  /* Road flight: every real unit drives its own shared-road route —
+   * horizontally to its lane (down the left column, up the right),
+   * through the seam arch, and into its destination slot — as a
+   * bounded convoy inside the existing flight clock. Selection,
+   * destination slots and landing are unchanged; only the physical
+   * trajectory is the shared renderer's. Returns { finished,
+   * duration, delay, anim } — anim is the first unit's animation,
+   * which the digit roll is slaved to. Units are left holding their
+   * final transforms so the caller can land them from exactly where
+   * the road left them. */
+  function flyRoad(units, direction, amount, variant) {
     var table = variant || PHASES.normal;
     var dur = flightDurationFor(amount, table);
     var delay = table.telegraph;
-    if (!wrapper || !wrapper.animate) {
-      if (wrapper) wrapper.remove();
+    if (!units.length || !window.RoadTransit) {
       return { finished: Promise.resolve(), duration: dur, delay: delay, anim: null };
     }
-    var h = 0;
-    try { h = wrapper.getBoundingClientRect().height || 0; } catch (e) {}
-    var lift = Math.min(80, Math.max(48, Math.round(h * 0.25)));
-    var mid = [(start[0] + dest[0]) / 2, Math.min(start[1], dest[1]) - lift];
-    var anim = wrapper.animate([
-      { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
-      { transform: 'translate(' + (mid[0] - start[0]) + 'px,' + (mid[1] - start[1]) + 'px) scale(1.03)', opacity: 1, offset: 0.5 },
-      { transform: 'translate(' + (dest[0] - start[0]) + 'px,' + (dest[1] - start[1]) + 'px) scale(1)', opacity: 1 }
-    ], { duration: dur, delay: delay, easing: 'ease-in-out', fill: 'forwards' });
-    return { finished: anim.finished.catch(function () {}), duration: dur, delay: delay, anim: anim };
+    var scene = roadScene();
+    var portal = scene ? scene.portal(direction) : null;
+    var laneX = portal ? portal.x
+      : (units[0].from.x + units[0].to.x) / 2;
+    var result = window.RoadTransit.animateUnits(units, {
+      laneX: laneX,
+      portals: portal ? [portal] : [],
+      direction: direction,
+      duration: dur,
+      delay: delay,
+      easing: 'ease-in-out'
+    });
+    return { finished: result.finished, duration: dur, delay: delay,
+             anim: result.anims[0] || null };
   }
 
   /* A few sparkles trail behind a flying group, so the flight reads as
    * magic in motion — only for the big moves; ones stay quiet. The
-   * sparkles sample the wrapper's position as it travels the arc,
+   * sparkles sample the lead unit's position as it travels the road,
    * so they fall along the whole curve, not just the start. */
   function trailSparkles(wrappers) {
     [0, 180, 360, 540, 720, 900].forEach(function (delay) {
@@ -2037,7 +2046,7 @@
           : moving.map(function (id) { return srcRectById.get(id); })
               .filter(Boolean);
         if (srcRects.length && flightRect) {
-          var arcLift = rm ? 0 : 48;
+          var arcLift = 0; /* road route stays inside the union */
           var unionTop = Math.min(flightRect.top - arcLift,
             Math.min.apply(null, srcRects.map(function (r) { return r.top; })));
           var unionBottom = Math.max(flightRect.top + flightRect.height,
@@ -2074,37 +2083,35 @@
         var ids = beatIds[beatIndex];
         var beatWrap = wraps[beatIndex];
         if (rm || !beatWrap) return;
-        var wr = beatWrap.getBoundingClientRect();
         /* Fresh destination origin at flight time: the slow
          * counting sequence scrolls the tall stacked garages
          * between anticipation and each beat, and a stale origin
          * lands tens over the counting trail below the garage. */
         var freshOrigin = dstGrid.getBoundingClientRect();
-        var beatDestRect = destRectOfIds(ids, freshOrigin) || flightRect;
-        var startPt = [wr.left + wr.width / 2, wr.top + wr.height / 2];
-        var destPt = [beatDestRect.left + beatDestRect.width / 2,
-          beatDestRect.top + beatDestRect.height / 2];
-        // Counting beats fly compactly on their beat; Power and
-        // super-hidden moves keep the established phase table.
         var beatVariant = !countPlan ? variant : auto
           ? { signal: 0, telegraph: 0, direct: 300, directTen: 300, directHundred: 340 }
           : { signal: 0, telegraph: 0, direct: 440, directTen: 520, directHundred: 700 };
-        var flight = flyDirect(beatWrap, startPt, destPt, ids.length, beatVariant);
-        flights.push(flight);
-        if (flight.anim) {
-          var landingLeft = destPt[0] - wr.width / 2, landingTop = destPt[1] - wr.height / 2;
-          var timing = { duration: flight.duration, delay: flight.delay || 0, easing: 'ease-in-out', fill: 'forwards' };
-          Array.prototype.forEach.call(beatWrap.children, function (node) {
-            var slotPos = slotById.get(Number(node.dataset.id));
-            if (!slotPos) return;
-            var slot = flightGeometry.slot(slotPos.x, slotPos.y);
-            var anim = QuestGeometry.aimObject(node, freshOrigin.left + slot.left - landingLeft,
-              freshOrigin.top + slot.top - landingTop, timing);
-            if (anim) slotAnims.push(anim);
+        var units = [];
+        Array.prototype.forEach.call(beatWrap.children, function (node) {
+          var slotPos = slotById.get(Number(node.dataset.id));
+          if (!slotPos) return;
+          var slot = flightGeometry.slot(slotPos.x, slotPos.y);
+          var r = node.getBoundingClientRect();
+          units.push({
+            node: node,
+            from: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
+            to: { x: freshOrigin.left + slot.left + slot.width / 2,
+                  y: freshOrigin.top + slot.top + slot.height / 2 },
+            width: r.width
           });
-        }
+        });
+        var flight = flyRoad(units, srcSide === 'left' ? 'down' : 'up',
+          ids.length, beatVariant);
+        flights.push(flight);
         whooshSound();
-        if (ids.length >= 10) trailSparkles([beatWrap]);
+        if (ids.length >= 10 && beatWrap.firstChild) {
+          trailSparkles([beatWrap.firstChild]);
+        }
       }
       if (countPlan) {
         countingView = ensureCountingView();
@@ -3963,9 +3970,8 @@
     if (soundOn && !clipsReady) setCaption([{ cls: 'note', text: 'Getting the voices ready…' }]);
   }
 
-  /* Test hook: the rendered suite unit-tests the direct flight
-   * directly (same arc shape for a ten, a hundred and a one, scaled
-   * for distance and size), and reads the recorded flight animations
+  /* Test hook: the rendered suite reads the recorded road-flight
+   * animations
    * for the live path. It also
    * unit-tests the pure place-digit roll (rollDigits), reads the
    * per-variant phase table (phases) and checks the destination ring

@@ -18,7 +18,8 @@ function boot(a, b, reduced, strategic) {
   // keyframes and options, and waits until the test resolves it, so
   // mid-flight state is observable.
   w.HTMLElement.prototype.animate = function (keyframes, options) {
-    const rec = { el: this, keyframes, options: options || {} };
+    const rec = { el: this, keyframes, options: options || {},
+      inFlying: !!(this.classList && this.closest && this.closest('.flying')) };
     rec.finished = new Promise(function (res) { rec.resolve = res; });
     anims.push(rec);
     return rec;
@@ -81,7 +82,7 @@ async function settle(t) {
 }
 const ids = (t, side) => [...t.w.document.querySelectorAll('#' + side + '-grid .obj')].map(n => Number(n.dataset.id));
 const flying = t => [...t.w.document.querySelectorAll('.flying')];
-const flightAnims = t => t.anims.filter(r => r.el.classList.contains('flying'));
+const flightAnims = t => t.anims.filter(r => r.inFlying);
 
 async function playOneMove(t, a, b, moveIndex, chosenAmount) {
   const sol = E.solve(a, b);
@@ -181,9 +182,11 @@ async function playOneMove(t, a, b, moveIndex, chosenAmount) {
       [...expected[side]].sort((x, y) => x - y));
   }
   const nodesBySide = { left: [], right: [] };
+  let launchedUnits = 0;
   for (let beatIndex = 0; beatIndex < plan.beats.length; beatIndex++) {
     const beat = plan.beats[beatIndex];
-    for (let i = 0; i < 400 && flightAnims(t).length < 2 * (beatIndex + 1); i++) {
+    launchedUnits += beatIds.left[beatIndex].length + beatIds.right[beatIndex].length;
+    for (let i = 0; i < 400 && flightAnims(t).length < launchedUnits; i++) {
       drainSpeech(t); await sleep(50); await flush();
     }
     const wraps = flying(t);
@@ -210,11 +213,14 @@ async function playOneMove(t, a, b, moveIndex, chosenAmount) {
       'left number steps with beat ' + beatIndex + ' launch');
     assert.equal(+d.querySelector('#right-num').textContent, beat.after.right,
       'right number steps with beat ' + beatIndex + ' launch');
-    for (const flight of flightAnims(t).slice(-2)) {
-      assert.equal(flight.options.duration,
-        beat.denomination === 100 ? 700 : beat.denomination === 10 ? 540 : 460);
-      assert.equal(flight.options.delay, 0);
-      assert.match(flight.keyframes.at(-1).transform, /^translate\([^)]*\)$/);
+    const beatUnits = beatIds.left[beatIndex].length + beatIds.right[beatIndex].length;
+    const budget = beat.denomination === 100 ? 700 : beat.denomination === 10 ? 540 : 460;
+    for (const flight of flightAnims(t).slice(-beatUnits)) {
+      assert(flight.options.delay >= 0 &&
+        flight.options.delay + flight.options.duration <= budget + 0.001,
+        'beat unit finishes inside the ' + budget + 'ms road budget');
+      assert.match(flight.keyframes.at(-1).transform,
+        /^translate\([^)]*\) scale\(1\)$/);
     }
   }
   const totalPairs = b - sol.states[moveIndex + 1].right;
@@ -399,7 +405,7 @@ async function playOneMove(t, a, b, moveIndex, chosenAmount) {
     await sleep(30);
     assert(!d.querySelector('.signal'), 'no button-origin signal in auto-demo');
     assert(!t.anims.some(r => r.el.classList && r.el.classList.contains('signal')), 'no signal animation in auto-demo');
-    if (t.anims.some(r => r.el.classList.contains('flying'))) autoFlightsSeen++;
+    if (t.anims.some(r => r.inFlying)) autoFlightsSeen++;
     drainSpeech(t);
     resolveAnims(t);
     if (d.body.dataset.phase === 'complete') break;

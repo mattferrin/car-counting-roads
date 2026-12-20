@@ -133,7 +133,9 @@ function boot(a, b, theme, reduced = true) {
   Object.defineProperty(w, 'innerHeight', { value: 844, configurable: true });
   w.matchMedia = () => ({ matches: reduced });
   w.HTMLElement.prototype.animate = function (kf, opts) {
-    anims.push({ el: this, kf, opts });
+    anims.push({ el: this, kf, opts,
+      inFlying: !!(this.classList && (this.classList.contains('flying') ||
+        (this.closest && this.closest('.flying')))) });
     return { finished: Promise.resolve() };
   };
   const vt = installVirtualTime(w); // production durations, virtual clock
@@ -146,7 +148,7 @@ function boot(a, b, theme, reduced = true) {
   w.__questProfile = 'default';
   seedQuest(w, {path:'/test/', quest:'addition', range:{lower:10,upper:50},
     active:{operation:'addition', a, b, mode:null}});
-  for (const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-audio.js','addition-quest.js']) {
+  for (const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-audio.js','road-motion.js','road-transit.js','addition-quest.js']) {
     w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
   }
   return { w, pending, watchdogs, anims, vt, close: () => dom.window.close() };
@@ -239,26 +241,37 @@ function translateOf(frame) {
   const m = /translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px\s*\)/.exec(frame.transform || '');
   return m ? [parseFloat(m[1]), parseFloat(m[2])] : [0, 0];
 }
-/* The direct arc: three keyframes, source -> lifted mid ->
- * destination slots, at full size and never fading. In jsdom the
- * wrapper starts at (0,0) — every rect is zero — so the first
- * keyframe must be (0,0). Three keyframes is the whole discriminator
- * against the old looped spline (20+ sampled keyframes circling the
- * button): a direct arc cannot loop anything. */
-function assertDirectArc(frames, end, what) {
-  assert.equal(frames.length, 3, `${what}: direct arc is 3 keyframes`);
-  assert(frames.every(f => f.opacity === 1), `${what}: direct arc never fades`);
-  const first = translateOf(frames[0]);
-  assert(Math.abs(first[0]) < 1.5 && Math.abs(first[1]) < 1.5, `${what}: direct arc starts at the source slots`);
-  const last = translateOf(frames[frames.length - 1]);
-  assert(Math.abs(last[0] - end[0]) < 1.5 && Math.abs(last[1] - end[1]) < 1.5,
-    `${what}: direct arc ends in the destination slots (${last.map(v => v.toFixed(1))} vs ${end})`);
-  // Start and end at full size (the mid keyframe lifts slightly, 1.03).
-  const scales = frames.map(f => {
-    const m = /scale\(([\d.]+)\)/.exec(f.transform || '');
-    return m ? parseFloat(m[1]) : 1;
+/* The shared road convoy: one animation per travelling unit,
+ * sampled along its road route (source -> lane -> arch -> parking
+ * slot), never fading, full size at both ends. In jsdom every rect
+ * is zero, so each unit starts at (0,0) and its last keyframe is its
+ * own destination slot centre; the mean landing must equal the
+ * destination slots centre. Bounded stagger: every unit finishes
+ * inside the beat budget (delay + duration <= budget). */
+function assertRoadConvoy(anims, end, budget, what) {
+  assert(anims.length >= 1, `${what}: at least one travelling unit`);
+  const landings = anims.map(anim => {
+    const frames = anim.kf;
+    assert(frames.length >= 3, `${what}: road route is sampled keyframes`);
+    assert(frames.every(f => f.opacity == null || f.opacity === 1),
+      `${what}: road travel never fades`);
+    const first = translateOf(frames[0]);
+    assert(Math.abs(first[0]) < 1.5 && Math.abs(first[1]) < 1.5,
+      `${what}: road travel starts at the source slots`);
+    const scales = frames.map(f => {
+      const m = /scale\(([\d.]+)\)/.exec(f.transform || '');
+      return m ? parseFloat(m[1]) : 1;
+    });
+    assert(scales[0] === 1 && scales[scales.length - 1] === 1,
+      `${what}: road travel starts and ends at full size`);
+    assert(anim.opts.delay >= 0 && anim.opts.delay + anim.opts.duration <= budget + 0.001,
+      `${what}: unit finishes inside the ${budget}ms beat budget`);
+    return translateOf(frames[frames.length - 1]);
   });
-  assert(scales[0] === 1 && scales[scales.length - 1] === 1, `${what}: direct arc starts and ends at full size`);
+  const mean = [0, 1].map(i =>
+    landings.reduce((sum, p) => sum + p[i], 0) / landings.length);
+  assert(Math.abs(mean[0] - end[0]) < 1.5 && Math.abs(mean[1] - end[1]) < 1.5,
+    `${what}: convoy parks in the destination slots (${mean.map(v => v.toFixed(1))} vs ${end})`);
 }
 /* The centre of the destination slots for move `step` (the layout
  * plan's slots, in the stubbed 250px-wide grid), so the flight's end
@@ -289,7 +302,7 @@ function destCentre(t, sol, step, side) {
   return [box.left + box.width / 2, box.top + box.height / 2];
 }
 function flyingAnims(t) {
-  return t.anims.filter(a => a.el.classList && a.el.classList.contains('flying'));
+  return t.anims.filter(a => a.inFlying);
 }
 /* Production counting TIMING delays the first flight beat; advance
  * virtual time (bounded) until the flight exists. */
@@ -463,10 +476,10 @@ async function waitFlights(t, n) {
     assert.equal(parseFloat(ringEl.style.height), expectedRing.height, 'ring height equals destSlotsRect');
     await flush();
     const flyAnims = await waitFlights(t, 1);
-    assert.equal(flyAnims.length, 1, 'ten-move: ONE flight animation, not three phases');
-    assert.equal(flyAnims[0].opts.duration, 520, 'ten beat flies on the counting budget (520ms)');
-    assert.equal(flyAnims[0].opts.delay, 0, 'flight starts on its counting beat, no telegraph delay');
-    assert.equal(flyAnims[0].opts.easing, 'ease-in-out', 'eased arc, not a steady spline');
+    assert.equal(flyAnims.length, 10, 'ten-move: one road animation per travelling unit');
+    assert.equal(Math.min(...flyAnims.map(a => a.opts.delay)), 0,
+      'convoy starts on its counting beat, no telegraph delay');
+    assert(flyAnims.every(a => a.opts.easing === 'ease-in-out'), 'eased road travel');
     // One non-countable signal pulse, button -> source objects.
     const signalAnims = t.anims.filter(a => a.el.classList && a.el.classList.contains('signal'));
     assert.equal(signalAnims.length, 1, 'ten-move: ONE signal animation, button -> source objects');
@@ -484,7 +497,7 @@ async function waitFlights(t, n) {
     // and the composition beat — not an arrival burst — marks the
     // fifty forming.
     assert(ringEl.classList.contains('fifty-ring'), 'crossing-fifty ten-move rings in the double fifty style');
-    assertDirectArc(flyAnims[0].kf, [125, t.w.QuestGeometry.create(250, 'cars').row(1) + 26.25 / 2], 'button ten-move direct arc');
+    assertRoadConvoy(flyAnims, [125, t.w.QuestGeometry.create(250, 'cars').row(1) + 26.25 / 2], 520, 'button ten-move road convoy');
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'ten-move has no waypoint burst');
     assert(!btn.classList.contains('boom'), 'button does not boom without a loop');
     assert.equal(d.querySelectorAll('.arrival-burst').length, 0, 'composition beat fires no arrival burst: the boundary forming is the one focal effect');
@@ -523,12 +536,12 @@ async function waitFlights(t, n) {
     btn.click();
     await flush();
     const flyAnims = await waitFlights(t, 1);
-    assert.equal(flyAnims.length, 1, 'one-move: ONE flight animation');
-    assert.equal(flyAnims[0].opts.duration, 440, 'one beat flies a short direct arc (440ms), never the loop toll');
-    assert.equal(flyAnims[0].opts.delay, 0, 'flight starts on its counting beat');
+    assert.equal(flyAnims.length, 1, 'one-move: one travelling unit');
+    assert.equal(flyAnims[0].opts.duration, 440, 'one beat travels the road in 440ms');
+    assert.equal(flyAnims[0].opts.delay, 0, 'travel starts on its counting beat');
     // The direct arc is three keyframes, source -> lifted mid -> the
     // next free ones square, at full size and never fading.
-    assertDirectArc(flyAnims[0].kf, destCentre(t, counting, 0, 'left'), 'button one-move direct arc');
+    assertRoadConvoy(flyAnims, destCentre(t, counting, 0, 'left'), 440, 'button one-move road travel');
     // No loop, so no waypoint burst: the arrival burst is the one
     // burst for this move, and no signal travels for a 1-move.
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'one-move has no waypoint burst');
@@ -646,17 +659,17 @@ async function waitFlights(t, n) {
     btn.click();
     await flush();
     const flyAnims = await waitFlights(t, 1);
-    assert.equal(flyAnims.length, 1, 'hundred-move: ONE flight animation');
-    assert.equal(flyAnims[0].opts.duration, 700, 'hundred beat flies on the counting budget (700ms)');
-    assert.equal(flyAnims[0].opts.delay, 0, 'flight starts on its counting beat');
-    assert.equal(flyAnims[0].opts.easing, 'ease-in-out', 'eased arc, not a steady spline');
+    assert.equal(flyAnims.length, 100, 'hundred-move: one road animation per travelling unit');
+    assert.equal(Math.min(...flyAnims.map(a => a.opts.delay)), 0,
+      'convoy starts on its counting beat');
+    assert(flyAnims.every(a => a.opts.easing === 'ease-in-out'), 'eased road travel');
     // The strategic rewrite plays 100, not the engine's first 10, so
     // the expected slots come from the rewritten move/state.
     const played = Object.assign({}, sol, {
       moves: [100],
       states: [{ left: 100, right: 100, moved: 0 }, { left: 200, right: 0, moved: 100 }]
     });
-    assertDirectArc(flyAnims[0].kf, destCentre(t, played, 0, 'left'), 'button hundred-move direct arc');
+    assertRoadConvoy(flyAnims, destCentre(t, played, 0, 'left'), 700, 'button hundred-move road convoy');
     assert.equal(d.querySelectorAll('.page .burst').length, 0, 'hundred-move has no waypoint burst');
     assert(!btn.classList.contains('boom'), 'button does not boom without a loop');
     await waitUntil(t, () => d.querySelectorAll('.arrival-burst').length > 0,
@@ -701,12 +714,12 @@ async function waitFlights(t, n) {
     // The completing one flies to the ones row as a one — the direct
     // arc ends in the next free ones square, not the ten row.
     const flyAnims = await waitFlights(t, 1);
-    assert.equal(flyAnims.length, 1, 'regroup move: ONE flight animation');
+    assert.equal(flyAnims.length, 1, 'regroup move: one travelling unit');
     // The completing one stages IN the ones row (display row 6 of
     // 0-6), completing it, then fuses into the ten — never one row
     // outside the destination grid.
     const stageSlot = t.w.QuestGeometry.create(250, 'cars').slot(9, 6);
-    assertDirectArc(flyAnims[0].kf, [stageSlot.left + stageSlot.width / 2, stageSlot.top + stageSlot.height / 2], 'regroup one-move direct arc');
+    assertRoadConvoy(flyAnims, [stageSlot.left + stageSlot.width / 2, stageSlot.top + stageSlot.height / 2], 440, 'regroup one-move road travel');
     // The composition hold is 240ms; advance past it, then settle.
     await t.vt.advance(350);
     await settle(t);
@@ -797,8 +810,8 @@ async function waitFlights(t, n) {
     t.anims.length = 0;
     btn.click();
     await settle(t);
-    const motionAnims = t.anims.filter(a => a.el.classList &&
-      (a.el.classList.contains('flying') || a.el.classList.contains('signal')));
+    const motionAnims = t.anims.filter(a => a.inFlying ||
+      (a.el.classList && a.el.classList.contains('signal')));
     assert.equal(motionAnims.length, 0, 'reduced motion records zero flight/signal animations');
     assert.equal(d.querySelectorAll('.signal').length, 0, 'reduced motion creates no signal element');
     assert.equal(d.querySelectorAll('.dest-ring').length, 0, 'reduced motion creates no destination ring');
@@ -838,8 +851,9 @@ async function waitFlights(t, n) {
     assert.equal(d.querySelectorAll('.signal').length, 0, 'no signal element in auto-demo');
     const flyAnims = await waitFlights(t, 1);
     assert(flyAnims.length >= 3, `auto-demo flies each remaining move (${flyAnims.length} flights)`);
-    assert(flyAnims.every(a => a.opts.duration === 300), 'auto beat flights run at 300ms');
-    assert(flyAnims.every(a => a.opts.delay === 0), 'auto flights start on their beat');
+    assert(flyAnims.every(a => a.opts.delay >= 0 &&
+      a.opts.delay + a.opts.duration <= 300.001),
+      'auto convoy units finish inside the 300ms beat budget');
     assert.equal(d.querySelectorAll('#left-grid .obj').length + d.querySelectorAll('#right-grid .obj').length, 73,
       'objects conserved through auto-completion');
     checks++; t.close();
@@ -922,5 +936,5 @@ async function waitFlights(t, n) {
     assert(d.querySelector('.game-announcements #progress-status'), 'progress status stays in the sr-only wrapper');
     checks++; t.close();
   }
-  console.log(`Rendered: ${checks} cases passed; rendered counts == labelled counts at every state, ones bottom-anchored in both pools, no transform animation on .obj and no .movable left, direct-arc budget by move size (one arc shape for ones/tens/hundreds, no loop, burst at arrival only), destination ring + one-pulse signal, place-digit roll, regroup as a composition event with no pre-formed ten, reduced-motion no-motion variant, one centered choice row above the panels, status lines below the panels, banner placement, badge sizes.`);
+  console.log(`Rendered: ${checks} cases passed; rendered counts == labelled counts at every state, ones bottom-anchored in both pools, no transform animation on .obj and no .movable left, road-convoy budget by move size (per-unit road routes for ones/tens/hundreds, no loop, burst at arrival only), destination ring + one-pulse signal, place-digit roll, regroup as a composition event with no pre-formed ten, reduced-motion no-motion variant, one centered choice row above the panels, status lines below the panels, banner placement, badge sizes.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

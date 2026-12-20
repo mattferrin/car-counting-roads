@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="quest-celebration.css">
 <link rel="stylesheet" href="holiday-effects.css?v=3">
 <link rel="stylesheet" href="solve-clarity.css">
+<link rel="stylesheet" href="road-scene.css">
 <link rel="stylesheet" href="mathachoo-harmony.css">
 </head>
 <body data-theme="cars" class="quest-initializing">
@@ -160,8 +161,8 @@
         <div class="count-lane" id="left-lane" data-side="left" data-position="top"><div class="bignum" id="left-num">84</div></div>
       </div>
       <div class="cancel-corridor" id="cancel-corridor">
-        <div class="quest-seam cancel-seam" aria-hidden="true"><div class="minus-badge"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg></div></div>
-        <div class="corridor-pairs" id="corridor-pairs" aria-label="Cancelled pairs"></div>
+        <div class="quest-seam cancel-seam" aria-hidden="true"><div class="road-seam" aria-hidden="true"><div class="road-gate-slot" data-road-gate="down"></div><div class="road-span"></div><div class="road-gate-slot" data-road-gate="up"></div></div><div class="minus-badge"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg></div></div>
+        <div class="road-corridor-lanes" aria-hidden="true"></div><div class="corridor-pairs" id="corridor-pairs" aria-label="Cancelled pairs"></div>
         <div class="cancelled-grid" id="left-cancelled" hidden></div>
         <div class="cancelled-grid" id="right-cancelled" hidden></div>
       </div>
@@ -244,6 +245,8 @@
 <script src="quest-progression.js" defer></script>
 <script src="power-of-ten.js" defer></script>
 <script src="quest-celebration.js" defer></script>
+<script src="road-motion.js" defer></script>
+<script src="road-transit.js" defer></script>
 <script src="cancellation-quest.js?v=33" defer></script>
 <script src="little-treasures-holiday.js" defer></script><script src="holiday-effects.js?v=2" defer></script>
 </body>

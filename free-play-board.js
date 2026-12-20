@@ -8,7 +8,7 @@ function create({board,presentation,geometry,cancellationBoard,theme}){
  function el(cls){const n=doc.createElement('div');n.className=cls;return n;}
  function unit(id,side,paired){let n=nodes.get(id);if(!n){n=doc.createElement('span');n.className='obj';n.dataset.id=id;nodes.set(id,n);}if(n.dataset.side!==side){n.dataset.side=side;presentation.paintObject(n,theme==='mermaids'?(side==='left'?'mermaid-teal':'mermaid-pink'):(side==='left'?'car-blue':'car-gold'),null);}n.classList.toggle('cancelled',paired);return n;}
  function place(n,box){Object.assign(n.style,{position:'absolute',left:'0px',top:'0px',width:box.width+'px',height:box.height+'px',transform:`translate(${box.left}px,${box.top}px)`});}
- function layout(s){const paired=new Set(s.pairs.flat());for(const side of sides){const grid=grids[side],ids=s[side].filter(id=>!paired.has(id)),rows=Math.max(1,Math.ceil(ids.length/10));const g=geometry.create(grid.clientWidth||1,theme,{onesLabelRows:[]});grid.style.height=g.rows(0,rows).height+'px';const bands=[],hundreds=[];for(let i=0;i<ids.length;i+=10){const y=side==='left'?Math.floor(i/10):rows-1-Math.floor(i/10);bands.push({kind:ids.length-i>=10?'ten':'one',box:g.rows(y,1)});}if(ids.length===100)hundreds.push(g.rows(0,10));presentation.paintGarageDecorations(grid,theme,bands,hundreds);
+ function layoutRaw(s){const paired=new Set(s.pairs.flat());for(const side of sides){const grid=grids[side],ids=s[side].filter(id=>!paired.has(id)),rows=Math.max(1,Math.ceil(ids.length/10));const g=geometry.create(grid.clientWidth||1,theme,{onesLabelRows:[]});grid.style.height=g.rows(0,rows).height+'px';const bands=[],hundreds=[];for(let i=0;i<ids.length;i+=10){const y=side==='left'?Math.floor(i/10):rows-1-Math.floor(i/10);bands.push({kind:ids.length-i>=10?'ten':'one',box:g.rows(y,1)});}if(ids.length===100)hundreds.push(g.rows(0,10));presentation.paintGarageDecorations(grid,theme,bands,hundreds);
  ids.forEach((id,i)=>{const n=unit(id,side,false);delete n.dataset.historyX;delete n.dataset.historyY;grid.appendChild(n);place(n,g.slot(i%10,side==='left'?Math.floor(i/10):rows-1-Math.floor(i/10)));});}
  // Use the exact same pair geometry, markings and group outlines as Quest.
  const count=s.pairs.length,rows=Math.ceil(count/10),metrics=cancellationBoard.corridorMetrics(corridor.clientWidth||grids.left.clientWidth||300,theme,rows,false);
@@ -20,8 +20,196 @@ function create({board,presentation,geometry,cancellationBoard,theme}){
  cancellationBoard.layoutCorridor(corridor,metrics,false);
  for(const side of sides){numbers[side].innerHTML=presentation.digitSpans(s[side].length);numbers[side].setAttribute('aria-label',`${s[side].length} total, ${count} paired`);}
  }
- function animate(s){const previous=new Map([...nodes].map(([id,n])=>[id,n.getBoundingClientRect()]));layout(s);if(doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(const [id,n] of nodes){const a=previous.get(id),b=n.getBoundingClientRect();if(a&&n.animate){const dx=a.x-b.x,dy=a.y-b.y;if(Math.abs(dx)+Math.abs(dy)>1)n.animate([{translate:`${dx}px ${dy}px`},{translate:'0px 0px'}],{duration:260,easing:'ease-out'});}}}
- return {layout,animate,view,numbers,nodes};
+ /* Shared road motion: identity snapshot -> canonical layout ->
+  * reconcile -> one road traveler per entered/exited/travelled unit
+  * (aria-hidden clone in the transit layer, canonical node hidden
+  * until arrival, destination skin revealed on parking), local FLIP
+  * for same-zone survivors. Routes cross only the gates physically
+  * between zones: down the left column, up the right column. */
+ const network=board.closest?board.closest('.play-network'):null;
+ const RoadMotion=(typeof window!=='undefined'?window:globalThis).RoadMotion;
+ const RoadTransit=(typeof window!=='undefined'?window:globalThis).RoadTransit;
+ let scene=null,transitLayer=null;
+ if(network&&RoadTransit){
+   const art={enterLeft:'top',leaveLeft:'top',down:'mid',up:'mid',leaveRight:'bottom',enterRight:'bottom'};
+   const slots=[...network.querySelectorAll('.road-control')].map(control=>{
+     const btn=control.querySelector('[data-action]');
+     return btn?{key:btn.dataset.action,element:control,art:art[btn.dataset.action]}:null;
+   }).filter(Boolean);
+   scene=RoadTransit.createScene(network,slots);
+   transitLayer=doc.createElement('div');
+   transitLayer.className='road-transit-layer';
+   transitLayer.setAttribute('aria-hidden','true');
+   network.appendChild(transitLayer);
+ }
+ let activeJobs=[];
+ function settle(){
+   for(const job of activeJobs)job.finish();
+   activeJobs=[];
+ }
+ function layout(s){settle();layoutRaw(s);if(scene)scene.sync();}
+ function zoneOf(node){
+   const parent=node.parentElement;
+   if(parent===grids.left)return 'left';
+   if(parent===grids.right)return 'right';
+   if(parent===corridor)return 'corridor';
+   return 'left';
+ }
+ function snapshot(){
+   const records=[];
+   for(const [id,node] of nodes){
+     if(!node.isConnected)continue;
+     const r=node.getBoundingClientRect();
+     records.push({id,zone:zoneOf(node),point:{x:r.left+r.width/2,y:r.top+r.height/2},
+       rect:{left:r.left,top:r.top,width:r.width,height:r.height},clone:node.cloneNode(true)});
+   }
+   return records;
+ }
+ const BAND={outsideTop:0,left:1,corridor:2,right:3,outsideBottom:4};
+ /* Gates physically between two bands, by direction column. The
+  * corridor-to-bottom-garage span has no gate: that approach travels
+  * the visible corridor road without a manufactured tunnel. */
+ function gatesBetween(fromBand,toBand,direction){
+   const lo=Math.min(BAND[fromBand],BAND[toBand]),hi=Math.max(BAND[fromBand],BAND[toBand]);
+   const gates=[];
+   if(lo<1&&hi>=1)gates.push(direction==='down'?'enterLeft':'leaveLeft');
+   if(lo<2&&hi>=2)gates.push(direction==='down'?'down':'up');
+   if(lo<4&&hi>=4)gates.push(direction==='down'?'leaveRight':'enterRight');
+   return gates;
+ }
+ function animate(s,context){
+   const ctx=context||{};
+   settle();
+   const before=snapshot();
+   layoutRaw(s);
+   if(scene)scene.sync();
+   const view2=doc.defaultView;
+   if(!scene||!RoadMotion||!RoadTransit||
+      view2.matchMedia('(prefers-reduced-motion: reduce)').matches){
+     return Promise.resolve();
+   }
+   const after=snapshot();
+   const changes=RoadMotion.reconcile(
+     before.map(r=>({id:r.id,zone:r.zone,point:r.point})),
+     after.map(r=>({id:r.id,zone:r.zone,point:r.point})));
+   const beforeById=new Map(before.map(r=>[r.id,r]));
+   const afterById=new Map(after.map(r=>[r.id,r]));
+   const networkRect=network.getBoundingClientRect();
+   const duration=ctx.duration||(ctx.denomination>=100?950:ctx.denomination>=10?800:650);
+   const pendingMarks=new Map();
+   function markPending(id){
+     const index=s.pairs.findIndex(pair=>pair.includes(id));
+     if(index<0)return null;
+     const key=(index%10)+','+Math.floor(index/10);
+     pendingMarks.set(key,(pendingMarks.get(key)||0)+1);
+     corridor.querySelectorAll(
+       '.pair-cross[data-pair="'+key+'"],.pair-bond[data-pair="'+key+'"]')
+       .forEach(n=>n.classList.add('road-pending'));
+     return key;
+   }
+   function unmarkPending(key){
+     if(!key)return;
+     const left=(pendingMarks.get(key)||1)-1;
+     pendingMarks.set(key,left);
+     if(left>0)return;
+     corridor.querySelectorAll(
+       '.pair-cross[data-pair="'+key+'"],.pair-bond[data-pair="'+key+'"]')
+       .forEach(n=>n.classList.remove('road-pending'));
+   }
+   const jobs=[];
+   /* Same-zone survivors reflow locally; they are not road transport. */
+   for(const change of changes){
+     if(change.kind!=='reflow')continue;
+     const node=nodes.get(change.id);
+     const a=beforeById.get(change.id),b=afterById.get(change.id);
+     if(node&&node.animate&&a&&b){
+       const dx=a.point.x-b.point.x,dy=a.point.y-b.point.y;
+       if(Math.abs(dx)+Math.abs(dy)>1)
+         node.animate([{translate:dx+'px '+dy+'px'},{translate:'0px 0px'}],
+           {duration:260,easing:'ease-out'});
+     }
+   }
+   const travelers=changes.filter(c=>c.kind!=='reflow');
+   /* Group by route shape so each convoy shares one lane/portals. */
+   const groups=new Map();
+   for(const change of travelers){
+     const a=beforeById.get(change.id),b=afterById.get(change.id);
+     let fromBand,toBand,direction;
+     if(change.kind==='enter'){
+       direction=ctx.action==='enterRight'?'up':'down';
+       fromBand=direction==='down'?'outsideTop':'outsideBottom';
+       toBand=b.zone;
+     }else if(change.kind==='exit'){
+       direction=ctx.action==='leaveRight'?'down':'up';
+       fromBand=a.zone;
+       toBand=direction==='down'?'outsideBottom':'outsideTop';
+     }else{
+       fromBand=a.zone;toBand=b.zone;
+       direction=BAND[toBand]>BAND[fromBand]?'down':'up';
+     }
+     const gateKeys=gatesBetween(fromBand,toBand,direction);
+     const groupKey=direction+'|'+gateKeys.join(',');
+     if(!groups.has(groupKey))groups.set(groupKey,{direction,gateKeys,items:[]});
+     groups.get(groupKey).items.push({change,a,b,fromBand,toBand});
+   }
+   for(const group of groups.values()){
+     const portals=group.gateKeys.map(k=>scene.portal(k)).filter(Boolean);
+     const lanePortal=scene.portal(group.direction==='down'?'down':'up');
+     if(!lanePortal)continue;
+     const laneX=lanePortal.x;
+     const units=[];
+     for(const item of group.items){
+       const {change,a,b}=item;
+       const canonical=nodes.get(change.id);
+       const sourceRect=a?a.rect:b.rect;
+       const clone=(a?a.clone:b.clone);
+       clone.removeAttribute('id');
+       clone.classList.add('road-traveler');
+       clone.classList.remove('cancelled','speaking');
+       clone.setAttribute('aria-hidden','true');
+       let from,to;
+       /* Enter/leave travel the full-height road extension to the
+        * page edge (behind the garland at the top), never popping
+        * in/out at the arch. Longer path, same beat budget: the
+        * cruise on the straight extension is simply faster. */
+       const view3=doc.defaultView;
+       const pageTop=-(view3?view3.scrollY||0:0)-24;
+       const pageBottom=(doc.documentElement?doc.documentElement.scrollHeight:0)
+         -(view3?view3.scrollY||0:0)+24;
+       if(change.kind==='enter'){
+         from={x:laneX,y:group.direction==='down'?pageTop:pageBottom};
+         to=b.point;
+       }else if(change.kind==='exit'){
+         from=a.point;
+         to={x:laneX,y:group.direction==='down'?pageBottom:pageTop};
+       }else{from=a.point;to=b.point;}
+       const width=sourceRect.width||30,height=sourceRect.height||20;
+       Object.assign(clone.style,{position:'absolute',margin:'0',
+         left:(from.x-width/2-networkRect.left)+'px',
+         top:(from.y-height/2-networkRect.top)+'px',
+         width:width+'px',height:height+'px',transform:'none',visibility:'visible'});
+       transitLayer.appendChild(clone);
+       if(canonical&&change.kind!=='exit')canonical.style.visibility='hidden';
+       const markKey=b&&b.zone==='corridor'?markPending(change.id):null;
+       let finished=false;
+       const job={finish(){
+         if(finished)return;finished=true;
+         clone.remove();
+         if(canonical&&change.kind!=='exit')canonical.style.visibility='';
+         unmarkPending(markKey);
+       }};
+       activeJobs.push(job);
+       units.push({node:clone,from,to,width,job});
+     }
+     const result=RoadTransit.animateUnits(units,{
+       laneX,portals,direction:group.direction,duration,
+       onArrive:unit=>unit.job.finish()
+     });
+     jobs.push(result.finished);
+   }
+   return Promise.all(jobs).then(()=>{});
+ }
+return {layout,animate,settle,scene,view,numbers,nodes};
 }
 return {create};
 });

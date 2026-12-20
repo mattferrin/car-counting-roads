@@ -59,7 +59,8 @@ function bootAdd(a, b, reduced) {
   Object.defineProperty(w, 'innerHeight', { value: 844, configurable: true });
   w.matchMedia = () => ({ matches: !!reduced });
   w.HTMLElement.prototype.animate = function (kf, opts) {
-    anims.push({ el: this, kf, opts });
+    anims.push({ el: this, kf, opts,
+      inFlying: !!(this.classList && this.closest && this.closest('.flying')) });
     return { finished: Promise.resolve() };
   };
   const vt = installVirtualTime(w); activeVt = vt;
@@ -75,7 +76,7 @@ function bootAdd(a, b, reduced) {
   for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js',
     'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js',
     'grouping.js', 'quest-geometry.js', 'pattern-victories.js', 'quest-progression.js',
-    'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-audio.js', 'addition-quest.js']) {
+    'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-audio.js', 'road-motion.js','road-transit.js','addition-quest.js']) {
     w.eval(read(name));
   }
   return { w, pending, watchdogs, anims, vt, close: () => w.close() };
@@ -113,7 +114,7 @@ function bootSub(a, b, reduced) {
   for (const name of ['profiles.js', 'quest-range.js', 'cancellation-engine.js', 'addition-engine.js',
     'cancellation-layout.js', 'theme-switch.js', 'prediction-engine.js', 'strategic-moves.js',
     'grouping.js', 'quest-geometry.js', 'cancellation-board.js', 'pattern-victories.js',
-    'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-audio.js', 'cancellation-quest.js']) {
+    'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-audio.js', 'road-motion.js','road-transit.js','cancellation-quest.js']) {
     w.eval(read(name));
   }
   return { w, pending, watchdogs, anims, vt, close: () => w.close() };
@@ -144,7 +145,7 @@ function captions(t) { return t.w.document.querySelector('#captions').textConten
 // after the starting counts: pump speech/time until n flights exist.
 async function waitFlights(t, n) {
   for (let i = 0; i < 3000; i++) { // bounded virtual-time condition check
-    const flights = t.anims.filter(a => a.el.classList && a.el.classList.contains('flying'));
+    const flights = t.anims.filter(a => a.inFlying);
     if (flights.length >= n) return flights;
     const u = t.pending.shift(); if (u) u.onend();
     await sleep(50); await flush();
@@ -304,8 +305,8 @@ const SLOT_DY = 4;
     assert(ring.classList.contains('regroup-ring'), '7+3 rings in the regroup composition style');
     const flights = await waitFlights(t, 3);
     assert.equal(flights.length, 3, '7+3 counts three ones, one flight per beat');
-    assert(flights.every(f => f.kf.length === 3), '7+3: direct arcs');
-    const end = translateOf(flights[2].kf[2]);
+    assert(flights.every(f => f.kf.length >= 3), '7+3: sampled road routes');
+    const end = translateOf(flights[2].kf.at(-1));
     // Stacked display: the ones row is display row 0 at the seam
     // edge; the last one stages in it (square 10, in-grid), then
     // the ten fuses — never one row outside the destination grid.
@@ -327,7 +328,7 @@ const SLOT_DY = 4;
     assert(ring && ring.classList.contains('half-ring'), '3+2 rings in the solid half style');
     const flights = await waitFlights(t, 2);
     assert.equal(flights.length, 2, '3+2 counts two ones');
-    const end = translateOf(flights[1].kf[2]);
+    const end = translateOf(flights[1].kf.at(-1));
     // Last one stages on square 6, one gap past the existing ones.
     const stage = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [0] }).bounds([{ x: 5, y: 0 }]);
     const wantX = stage.left + stage.width / 2;
@@ -414,9 +415,10 @@ const SLOT_DY = 4;
     clickChoice(t, 10);
     const ring = d.querySelector('.dest-ring');
     assert(ring && ring.classList.contains('fifty-ring'), '40+10 rings in the double fifty style');
-    const fly = (await waitFlights(t, 1))[0];
-    assert(fly, '40+10 flies the real objects');
-    const end = translateOf(fly.kf[2]);
+    const flies = await waitFlights(t, 10);
+    assert.equal(flies.length, 10, '40+10 flies each real object');
+    const ends = flies.map(f => translateOf(f.kf.at(-1)));
+    const end = [0, 1].map(i => ends.reduce((sum, p) => sum + p[i], 0) / ends.length);
     // Staging clamps into the destination grid: row 4, the fifty's
     // last row — never row 5 outside the compact 0-4 grid.
     const slot = t.w.QuestGeometry.create(250, 'cars').slot(0, 4);
@@ -439,9 +441,10 @@ const SLOT_DY = 4;
     clickChoice(t, 10);
     const ring = d.querySelector('.dest-ring');
     assert(ring && ring.classList.contains('regroup-ring'), '90+10 rings in the regroup composition style');
-    const fly = (await waitFlights(t, 1))[0];
-    assert(fly, '90+10 flies the real objects');
-    const end = translateOf(fly.kf[2]);
+    const flies = await waitFlights(t, 10);
+    assert.equal(flies.length, 10, '90+10 flies each real object');
+    const ends = flies.map(f => translateOf(f.kf.at(-1)));
+    const end = [0, 1].map(i => ends.reduce((sum, p) => sum + p[i], 0) / ends.length);
     // Staging clamps into the destination grid: row 9, the
     // hundred's last row — never row 10 outside the 0-9 grid.
     const slot = t.w.QuestGeometry.create(250, 'cars').slot(0, 9);
@@ -517,7 +520,7 @@ const SLOT_DY = 4;
       '12+2 rings in the plain style: no composition');
     const flights = await waitFlights(t, 2);
     assert.equal(flights.length, 2, '12+2 counts two ones');
-    const end = translateOf(flights[1].kf[2]);
+    const end = translateOf(flights[1].kf.at(-1));
     // Final ones squares are x=2,3 within the ones row (the moved
     // ones append after the destination's two existing ones); the
     // last beat ends on x=3.
