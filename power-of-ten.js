@@ -3039,6 +3039,11 @@
     var token = 0;
     var lineSpecs = [];
     var boxSpecs = [];
+    var finalBox = null;
+    var finalBoxFrame = null;
+    var finalBoxObserver = null;
+    var finalBoxResizeObserver = null;
+    var finalBoxGrid = null;
     var followTimer = null;
     var trailNodes = null;
 
@@ -3323,7 +3328,99 @@
       boxSpecs.push({ target: target, el: box });
       return box;
     }
+    /* The settled result can outlive the original board nodes and
+     * can move when the celebration or viewport changes layout.
+     * Keep its own live anchor; the transient choreography keeps
+     * its existing snapshots and timing. */
+    function syncFinalBox() {
+      finalBoxFrame = null;
+      if (!finalBox || !challenge) return;
+      var cars = anchors().finalCars || [];
+      var grid = cars.length ? cars[0].parentNode : null;
+      if (finalBoxResizeObserver && grid !== finalBoxGrid) {
+        if (finalBoxGrid) finalBoxResizeObserver.unobserve(finalBoxGrid);
+        if (grid) finalBoxResizeObserver.observe(grid);
+        finalBoxGrid = grid;
+      }
+      // Never outline an empty or partially rebuilt result.
+      if (!cars.length || cars.length !== challenge.answer ||
+          !cars.every(function (car) { return car.isConnected; })) {
+        finalBox.hidden = true;
+        return;
+      }
+      var r = rectOf(cars);
+      if (!r || !r.width || !r.height) {
+        finalBox.hidden = true;
+        return;
+      }
+      // Measure the actual overlay origin, rather than assuming
+      // it coincides with the document origin.
+      var origin = docRect(overlay.getBoundingClientRect());
+      var next = { left: r.left - origin.left - 5,
+        top: r.top - origin.top - 5,
+        width: r.width + 10, height: r.height + 10 };
+      Object.keys(next).forEach(function (key) {
+        var value = next[key] + 'px';
+        if (finalBox.style[key] !== value) finalBox.style[key] = value;
+      });
+      finalBox.hidden = false;
+    }
+    function queueFinalBox() {
+      if (!finalBox || finalBoxFrame !== null) return;
+      finalBoxFrame = root.requestAnimationFrame(syncFinalBox);
+    }
+    function stopFinalBox() {
+      if (!finalBox) return;
+      if (finalBoxFrame !== null) root.cancelAnimationFrame(finalBoxFrame);
+      finalBoxFrame = null;
+      if (finalBoxObserver) finalBoxObserver.disconnect();
+      if (finalBoxResizeObserver) finalBoxResizeObserver.disconnect();
+      finalBoxObserver = finalBoxResizeObserver = finalBoxGrid = null;
+      doc.removeEventListener('load', queueFinalBox, true);
+      doc.removeEventListener('transitionend', queueFinalBox, true);
+      doc.removeEventListener('animationend', queueFinalBox, true);
+      if (root.visualViewport) {
+        root.visualViewport.removeEventListener('resize', queueFinalBox);
+      }
+      finalBox.remove();
+      finalBox = null;
+    }
+    function showFinalBox() {
+      stopFinalBox();
+      finalBox = doc.createElement('div');
+      finalBox.className = 'power-ten-groupbox power-ten-tenbox power-ten-finalbox';
+      finalBox.style.borderColor = COLORS.green;
+      finalBox.hidden = true;
+      // No full-document SVG sizing is needed for an outline alone.
+      // The overlay already has overflow: visible.
+      overlay.appendChild(finalBox);
+      // Changes above the board may move it without resizing it.
+      // Ignore our own overlay mutations to avoid observer loops.
+      if (root.MutationObserver) {
+        finalBoxObserver = new root.MutationObserver(function (records) {
+          if (records.some(function (record) {
+            return !overlay.contains(record.target);
+          })) queueFinalBox();
+        });
+        finalBoxObserver.observe(doc.body, { subtree: true, childList: true,
+          attributes: true, characterData: true });
+      }
+      if (root.ResizeObserver) {
+        finalBoxResizeObserver = new root.ResizeObserver(queueFinalBox);
+        finalBoxResizeObserver.observe(doc.body);
+      }
+      doc.addEventListener('load', queueFinalBox, true);
+      doc.addEventListener('transitionend', queueFinalBox, true);
+      doc.addEventListener('animationend', queueFinalBox, true);
+      if (root.visualViewport) {
+        /* iOS toolbar collapse/expansion moves the visual
+         * viewport without necessarily resizing the layout one. */
+        root.visualViewport.addEventListener('resize', queueFinalBox);
+      }
+      syncFinalBox();
+    }
     function clearArt() {
+      stopFinalBox();
       lineSpecs = [];
       trailNodes = null;
       boxSpecs = [];
@@ -3359,7 +3456,8 @@
           spec.el.style.height = (r.height + 10) + 'px';
         });
         if (lineSpecs.length) drawLines(lineSpecs);
-        else sizeOverlay();
+        else if (!finalBox) sizeOverlay();
+        queueFinalBox();
       });
     }
     root.addEventListener('resize', redraw);
@@ -3709,7 +3807,7 @@
           A = anchors();
           clearArt();
           clearCues();
-          boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox power-ten-finalbox');
+          showFinalBox();
           panel.classList.add('power-ten-complete');
           MUSIC.final();
           await frameFocal([A.eqResult, result], t);
@@ -3732,17 +3830,16 @@
            * of the coordinated lifecycle, and the settled outline
            * redraw below happens after it has been presented. */
           if (hooks.finished) await hooks.finished();
-          /* The released banner pushes the board down; redraw the
-           * final outline/lines against the settled layout. */
+          /* Preserve the existing celebration hold; the live outline
+           * already follows layout changes during this interval. */
           await wait(650);
           if (!alive(t)) return;
-          A = anchors();
           clearArt();
           clearCues();
           /* Settled final state: outline only, all connecting
            * lines removed (prototype final), so no line strikes
            * through the completed equation. */
-          boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox power-ten-finalbox');
+          showFinalBox();
         }
       } finally {
         playing = false;
