@@ -192,7 +192,7 @@ body[data-theme="mermaids"] .play-network .road-control::before {
  * reserved row; corridor pairs stay a separate full-width region. */
 .play-network .play-seam { display:grid; margin-inline:calc(-1 * var(--garage-gutter)); }
 .play-network .play-seam > * { grid-area:1/1; }
-.play-network .play-seam .quest-seam { min-height:var(--road-row); margin-bottom:0; pointer-events:none; }
+.play-network .play-seam .quest-seam { min-height:var(--road-row); margin-bottom:0; pointer-events:none; z-index:5; }
 .play-network .play-seam .quest-seam::before { display:none; }
 .play-network .play-seam .play-road { position:relative; inset:auto; z-index:4; pointer-events:none; }
 .play-network .play-seam .road-control { pointer-events:auto; }
