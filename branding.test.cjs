@@ -110,8 +110,9 @@ const titles = {
   'games.html': 'Pick a game — Mathachoo!',
   'addition-quest.html': 'Addition Solve — Mathachoo!',
   'cancellation-quest.html': 'Subtraction Solve — Mathachoo!',
-  'addition-play.html': 'Addition Play — Mathachoo!',
-  'cancellation-garage.html': 'Subtraction Play — Mathachoo!',
+  'addition-play.html': 'Addition Explore — Mathachoo!',
+  'cancellation-garage.html': 'Subtraction Explore — Mathachoo!',
+  'free-play.html': 'Explore — Mathachoo!',
   'privacy.html': 'Mathachoo! Privacy',
   'install.html': 'Install Mathachoo!',
 };
@@ -126,7 +127,7 @@ for (const [page, title] of Object.entries(titles)) {
   }
   checks++;
 }
-assert(read('game.js').includes("doc.title='Addition Play — Mathachoo!';"),
+assert(read('game.js').includes("doc.title='Addition Explore — Mathachoo!';"),
   'game.js: runtime document title is not personalized');
 checks++;
 

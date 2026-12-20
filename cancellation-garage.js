@@ -51,7 +51,7 @@
   function build(){
     const g=E.geometry(state),[blue,gold,things]=names();
     doc.querySelector('.equation').setAttribute('aria-label',blue+' minus '+gold+' equals difference');
-    doc.body.dataset.theme=theme;$('world-line').textContent=(theme==='cars'?"Ayan's Car World":"Aliya's Mermaid World")+' · Subtraction Play';
+    doc.body.dataset.theme=theme;$('world-line').textContent=(theme==='cars'?"Ayan's Car World":"Aliya's Mermaid World")+' · Subtraction Explore';
     themeControl?.refresh();
     $('garage-map').setAttribute('viewBox',`0 0 480 ${g.height}`);
     $('scenery').innerHTML=`<path d="M104 48 Q240 20 376 48" fill="none" stroke="#fff7cf" stroke-width="5" opacity=".6"/><path d="M104 ${g.bottom} Q240 ${g.bottom+28} 376 ${g.bottom}" fill="none" stroke="#80bba1" stroke-width="6" opacity=".5"/>`;

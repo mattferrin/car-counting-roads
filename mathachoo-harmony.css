@@ -267,3 +267,10 @@ body:has(> main:not(.page)) main {
 body:has(> main:not(.page)) a {color:#00687F;}
 body:has(> main:not(.page)) input[type="checkbox"] {accent-color:#315F88;}
 body:has(> main:not(.page)) :is(a,input):focus-visible {outline:3px solid #294B58;outline-offset:3px;}
+/* Privacy return: prominent top Back link, 44px target, same brand
+ * link language and focus ring as the rest of the notice. */
+body:has(> main:not(.page)) .privacy-return {
+  display:inline-flex;align-items:center;gap:.4rem;min-height:44px;
+  padding:0 .25rem;font-weight:700;text-decoration:none;
+}
+body:has(> main:not(.page)) .privacy-return:hover {text-decoration:underline;}

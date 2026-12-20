@@ -1,30 +1,41 @@
-# Car Counting Roads
+# Mathachoo!
 
-A small, touch-friendly math playground for kids. Drive cars (Ayan) or mermaids (Aliya) between two sides, add and take away, and solve addition and subtraction quests.
+A small, touch-friendly math playground for kids. Move cars or mermaids between two sides to add, take away, and see how numbers work.
 
-Live: https://mattferrin.github.io/car-counting-roads/
+Live: https://mathachoo.com/ (staging: https://mathachoo.com/test/)
 
 ## Games
 
-- **Addition Play** (`addition-play.html`): the free-play map. Drive cars/mermaids between the Blue and Gold sides over connected roads and tunnels. Each side independently ranges from zero through the parent-configured upper bound. The landing page (`index.html`) holds the grown-up setup; the game list (`games.html`) links here.
-- **Addition Quest** (`addition-quest.html`): move the smaller pile into the bigger one, tens first then ones, until one side is empty. The total never changes.
-- **Subtraction Quest** (`cancellation-quest.html`): cancel the same amount from both sides until one side is empty. What is left is the answer.
+The landing page (`index.html`) holds the grown-up setup; the game
+list (`games.html`, "Pick a game") offers the enabled modes:
+
+- **Solve** (`addition-quest.html` / `cancellation-quest.html`):
+  every move helps solve the problem — combine the two sides for
+  addition, cancel the same amount from both sides for subtraction,
+  until one side is empty and the answer remains.
+- **Explore** (`free-play.html`): move, transfer, and cancel numbers
+  freely in one workspace for both operations. Each side can hold
+  0 up to the parent-configured upper number.
+
+The older separate Addition Explore (`addition-play.html`) and
+Subtraction Explore (`cancellation-garage.html`) pages remain in the
+tree but are no longer linked from the game list.
 
 Subtraction’s celebration starts with the difference revealed by cancellation.
 The complementary design principle for future Addition Quest work is to
-celebrate the sum revealed by combining the quantities.
+celebrate the sum revealed by combining the quantities. (Internal code still calls Solve "Quest" and Explore "Free Play"; those names are identifiers, not what children or parents see.)
 
-Switch between cars and mermaids with the theme toggle in the equation bar; sound has its own separate toggle. Every object is one real car/mermaid in rows of ten; Quest counting speaks whole quantities in two alternating voices ("forty-seven, twenty-six, forty-eight, twenty-five") over aligned counting trails in stacked garages.
+Grown-ups choose the Cars or Mermaids world (both stay tappable on the game list); sound has its own toggle. Every object is one real car/mermaid in rows of ten; Solve counting speaks whole quantities in two alternating voices ("forty-seven, twenty-six, forty-eight, twenty-five") over aligned counting trails in stacked garages.
 
 Moves are made by tapping a landmark — eight per theme in two strips hugging the panels (Castle, Magic Tree, Sunny Hill, Race Track above; Volcano, Car Wash, Gas Station, Bridge below; mermaids: Palace, Whirlpool, Turtle Rock, Dolphin Cove above; Coral Reef, Giant Shell, Shipwreck, Treasure Chest below).
 
-Static HTML, SVG, CSS, and JavaScript. No dependencies, external images, analytics, or build step. Voices are local MP3 clips in `audio/boy/` and `audio/girl/`; whole-number counting 0–200 is one synthesized sprite per voice (content-hashed `numbers-<hash>.mp3`, manifest `counting-numbers.js`, regenerate with `scripts/generate-counting-numbers.py`), lazy-loaded and never gating play, with whole-number device speech as fallback.
+Static HTML, SVG, CSS, and JavaScript. No dependencies, external images, accounts, or advertising; limited aggregate game statistics are described in `privacy.html`. Voices are local MP3 clips in `audio/boy/` and `audio/girl/`; whole-number counting 0–200 is one synthesized sprite per voice (content-hashed `numbers-<hash>.mp3`, manifest `counting-numbers.js`, regenerate with `scripts/generate-counting-numbers.py`), lazy-loaded and never gating play, with whole-number device speech as fallback.
 
 ## Run and check
 
 From the repository root:
 
-- `node test.cjs` and `node test-themes.cjs` — Addition Play engine and themes
+- `node test.cjs` and `node test-themes.cjs` — legacy Addition Explore engine and themes
 - `node profiles.test.cjs` — quest profile resolution (pure Node, no jsdom)
 - `node counting-layout.test.cjs` and `node counting-voice.test.cjs`
 - `node addition-quest.test.cjs` and `node addition-layout.test.cjs`
@@ -104,25 +115,17 @@ Cancellation keeps a fifty divider in the meeting pattern if either selected
 group spans one, and draws the bonds from the paired objects' actual row
 centres. Logical grouping and annotation membership still come from layout IDs.
 
-## Parent configuration and Free Play limits
+## Parent configuration and Explore limits
 
 The landing page (`index.html`) holds one grown-up configuration:
-what to practice (Addition / Subtraction), how to learn (guided
-challenges / free exploration), whether to offer independent answers
-for extra rewards, and a 0–100 starting-number range. Quest starts
-with both positive numbers inside the selected range; Free Play
-permits each number independently from zero through the upper bound.
-The game list (`games.html`) shows only the enabled modes and
-operations, retaining separate Addition Play / Subtraction Play
-entries when both are enabled. There are no child-facing difficulty
-or capacity selectors, and URLs cannot override the parent setup
-(theme is the only URL entry choice).
-
-Subtraction Play (`cancellation-garage.html?theme=cars|mermaids`)
-uses stacked garages and mirrored matching pairs to show positive, zero and
-negative differences. Eight roads let children add, remove and transfer ones
-or tens. It is intentionally silent. Garages grow with their contents, with
-a minimum height that keeps roads clear of neighboring buttons.
+what to practice (Addition / Subtraction), how to learn (Solve /
+Explore), whether to offer independent answers for extra rewards,
+and a 0–100 starting-number range. Solve starts with both numbers
+in this range; in Explore, each side can hold 0 up to the upper
+number. The game list (`games.html`) shows only the enabled modes
+and operations. There are no child-facing difficulty or capacity
+selectors, and URLs cannot override the parent setup (theme is the
+only URL entry choice).
 
 Current release status, verification, shared consumers and remaining work:
 [HANDOFF.md](HANDOFF.md). The canonical source is the repo root; the site deploys it as production, test, Ayan and Aliya environments (see AGENTS.md).

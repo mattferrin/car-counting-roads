@@ -200,7 +200,7 @@ async function main() {
       'install: native button starts hidden until a real offer exists');
     ok(html.includes('<a class="install-play" href="./">'),
       'install: Play routes to the same-slice landing');
-    ok(html.includes('href="privacy.html"'), 'install: privacy notice in top nav');
+    ok(html.includes('href="privacy.html?return=install.html"'), 'install: privacy notice in top nav, returns to install');
     ok(html.includes('>Play in browser</span>'),
       'install: Play clearly labelled as continuing in the browser');
     ok(html.includes('Put Mathachoo! on your Home Screen'),

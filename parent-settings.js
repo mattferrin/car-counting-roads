@@ -142,7 +142,7 @@
     }
     if (examples) {
       if (!config.modes.guided) {
-        examples.textContent = 'Free Play numbers: 0 to ' + config.range.upper + ' on each side.';
+        examples.textContent = 'Explore numbers: 0 to ' + config.range.upper + ' on each side.';
       } else {
         var ops = QP.enabledOperations(config);
         var problems = QR ? QR.illustrativeProblems(config.range, ops) : [];
@@ -155,8 +155,8 @@
     if (resolution) resolution.hidden = !resolving;
     if (resolving && resolutionCopy) {
       resolutionCopy.textContent =
-        'Before: guided challenges offered ' + operationNames(config.needsResolution.quest) +
-        '; free exploration offered ' + operationNames(config.needsResolution.play) + '.';
+        'Before: Solve offered ' + operationNames(config.needsResolution.quest) +
+        '; Explore offered ' + operationNames(config.needsResolution.play) + '.';
     }
     settings.dataset.resolutionPending = resolving ? 'true' : 'false';
     var start = doc.getElementById('gate-start');
@@ -254,7 +254,7 @@
     resolutionConfirm.addEventListener('click', function () {
       resolving = false;
       delete config.needsResolution;
-      setNote('Saved. These choices now apply to guided challenges and free exploration.');
+      setNote('Saved. These choices now apply to Solve and Explore.');
       save();
     });
   }

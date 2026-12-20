@@ -61,7 +61,7 @@ function roadCrossings(paths){const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)
   assert.equal(centers[1],centers[7],'+1 and −1 share the right column');
   assert.ok(centers[0]<centers[1]);layout.close();
  }
- const a=app();assert.equal(a.d.title,'Subtraction Play — Mathachoo!');assert.equal(a.d.querySelectorAll('.garage-route').length,8);check(a,10,0);
+ const a=app();assert.equal(a.d.title,'Subtraction Explore — Mathachoo!');assert.equal(a.d.querySelectorAll('.garage-route').length,8);check(a,10,0);
  for(const selector of ['#sound-toggle','script[src*="voice"]','#capacity','#play-capacity','[data-max]','#clear','.test-banner','.garage-help','.garage-intro'])assert.equal(a.d.querySelector(selector),null,selector+' removed');
  for(const button of a.d.querySelectorAll('.garage-route')){
   assert.equal(button.querySelectorAll('.route-unit').length,Number(button.dataset.amount),'one real character per unit on each button');

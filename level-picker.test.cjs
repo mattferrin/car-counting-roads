@@ -254,7 +254,7 @@ function examplesInRange(d, lower, upper) {
     assert.equal(d.querySelector('.parent-settings').open, true, 'resolution opens Grown-ups');
     assert.equal(d.querySelector('.parent-resolution').hidden, false);
     assert.match(d.querySelector('.parent-resolution-copy').textContent,
-      /guided challenges offered Addition; free exploration offered Subtraction/);
+      /Solve offered Addition; Explore offered Subtraction/);
     assert.equal(d.querySelector('#gate-start').disabled, true, 'Start blocked while unresolved');
     d.querySelector('#gate-start').click();
     assert.equal(w.__gateForward, undefined, 'no forward while unresolved');

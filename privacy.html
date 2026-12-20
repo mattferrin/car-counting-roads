@@ -7,6 +7,7 @@
 <script src="release-check.js?v=1"></script>
 </head><body>
 <main style="max-width:42rem;margin:2rem auto;padding:0 1rem;font-family:system-ui,sans-serif;line-height:1.55">
+<nav aria-label="Return navigation"><a class="privacy-return" data-privacy-return href="index.html"><span aria-hidden="true">←</span> Back</a></nav>
 <h1>Mathachoo! Privacy</h1>
 <p><em>Effective December 18, 2026.</em></p>
 <p>Mathachoo! is a mathematics game for children. We do not require accounts or ask children for names or contact details.</p>
@@ -16,7 +17,7 @@
 <p>We keep daily statistics only as long as reasonably necessary for the purposes above, and in no case longer than 30 days, with provider recovery history up to seven additional days, and may keep non-identifying summaries for up to one year. We disclose the limited statistics and network information described here only to Cloudflare, our hosting and processing provider, which may use it only to provide those services to us. We do not sell personal information. We use Cloudflare to host the game and process statistics. We may use non-identifying aggregate findings with AI tools to improve the game.</p>
 <h2>What is counted</h2>
 <ul>
-<li>Counts of game events (for example, a quest started or completed), by software version.</li>
+<li>Counts of game events (for example, a problem started or completed), by software version.</li>
 <li>Counts of short event patterns and broad time ranges between events.</li>
 <li>Network information processed by our hosting provider to deliver and protect the service and determine approximate country, as described above; it is not stored in gameplay statistics.</li>
 </ul>
@@ -30,8 +31,14 @@
 <!--OPERATOR_MAILING_ADDRESS--><br>
 Telephone: <a href="tel:+19713178603">971-317-8603</a><br>
 Email: <a href="mailto:privacy@mathachoo.com">privacy@mathachoo.com</a></p>
-<p><a href="index.html">Back to Mathachoo!</a></p>
+<p><a data-privacy-return href="index.html">Back to Mathachoo!</a></p>
 </main>
 <footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer>
 <script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="telemetry-ui.js" defer></script>
-<script src="brand-footer.js"></script></body></html>
+<script>
+(function () {
+  var target = new URLSearchParams(location.search).get('return');
+  if (['index.html', 'games.html', 'install.html'].indexOf(target) === -1) return;
+  document.querySelectorAll('[data-privacy-return]').forEach(function (link) { link.setAttribute('href', target); });
+}());
+</script><script src="brand-footer.js"></script></body></html>

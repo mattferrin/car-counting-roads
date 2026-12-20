@@ -83,7 +83,7 @@ ok(!story.includes('quest-footer') && !story.includes('footer-nav'),
    'storybook: bottom navigation removed');
 for (const f of ['addition-quest.html','cancellation-quest.html','addition-play.html','cancellation-garage.html']) {
   const html = read(f);
-  ok(html.includes('class="top-nav"') && html.includes('href="privacy.html"') &&
+  ok(html.includes('class="top-nav"') && html.includes('href="privacy.html?return=games.html"') &&
      html.includes('href="games.html"') && html.includes('Back to games') &&
      html.includes('M19 12H6') && !html.includes('All games') &&
      !html.includes('quest-footer'),
@@ -91,8 +91,9 @@ for (const f of ['addition-quest.html','cancellation-quest.html','addition-play.
 }
 for (const f of ['index.html','games.html']) {
   const html = read(f);
-  ok(html.includes('class="top-nav"') && html.includes('href="privacy.html"'),
-     f + ': privacy link in upper nav');
+  ok(html.includes('class="top-nav"') &&
+     html.includes('href="privacy.html?return=' + f + '"'),
+     f + ': privacy link in upper nav, returns to itself');
 }
 has(story, '.eqbar .theme-switch', 'box-shadow: var(--tap-shadow);', 'storybook.css');
 has(story, '.pill.theme-pill[aria-pressed="false"]',
