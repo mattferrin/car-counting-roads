@@ -2021,6 +2021,43 @@
         flightRect = QuestGeometry.inViewport(
           flightGeometry.bounds(flightSlots), dstOrigin);
       }
+      /* Frame the transfer itself: preview layout can push the
+       * source below the fold at short viewports (17 + 7 at
+       * 375x667: the three moving mermaids sat at 661..677 in a
+       * 667 viewport through anticipation), and Power framing can
+       * leave the destination above it. When source, destination
+       * and the flight arc fit together, scroll the minimum that
+       * shows all of them — instantly, before ring/signal/beat
+       * geometry is read, like ensureCaptionClear. The wrappers
+       * are board-relative, so they travel with the page; refresh
+       * the viewport-coordinate geometry after scrolling. */
+      if (!superHidden && window.innerHeight) {
+        var srcRects = wraps.length
+          ? wraps.map(function (w) { return w.getBoundingClientRect(); })
+          : moving.map(function (id) { return srcRectById.get(id); })
+              .filter(Boolean);
+        if (srcRects.length && flightRect) {
+          var arcLift = rm ? 0 : 48;
+          var unionTop = Math.min(flightRect.top - arcLift,
+            Math.min.apply(null, srcRects.map(function (r) { return r.top; })));
+          var unionBottom = Math.max(flightRect.top + flightRect.height,
+            Math.max.apply(null, srcRects.map(function (r) { return r.bottom; })));
+          var frameDelta = QuestGeometry.frameScrollDelta(
+            unionTop, unionBottom, window.innerHeight, 24);
+          if (frameDelta && typeof window.scrollTo === 'function') {
+            window.scrollTo(0, window.scrollY + frameDelta);
+            dstOrigin = dstGrid.getBoundingClientRect();
+            targetRect = QuestGeometry.inViewport(dstGeometry.bounds(
+              displaySlots(dstSide, nextState[dstSide], nextPlan.rows, movingSlots)), dstOrigin);
+            flightRect = QuestGeometry.inViewport(
+              flightGeometry.bounds(flightSlots), dstOrigin);
+            moving.forEach(function (id) {
+              var n = srcById.get(id);
+              if (n) srcRectById.set(id, n.getBoundingClientRect());
+            });
+          }
+        }
+      }
       if (!rm) {
         var ringClass = ringClassFor(compSizes);
         ring = powerAmount ? null : showDestRing(regroup ? onesRowRect(dstGrid) : targetRect, ringClass, glow);

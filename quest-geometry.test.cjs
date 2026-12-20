@@ -65,4 +65,18 @@ for (const [layout, solution] of [[AL, addition], [CL, subtraction]]) {
     assert.deepEqual(plan, saved);
   }
 }
-console.log('Quest geometry: both themes, zero-gap parity, compact fives and fifties, grid and boundary extents, unchanged layout identities.');
+// Transfer framing: minimal scroll that keeps source and
+// destination (17 + 7 at 375x667: source pushed to 661..677,
+// destination at 366) inside the viewport; no scroll when already
+// framed or when the union cannot fit.
+{
+  const delta = Geometry.frameScrollDelta;
+  assert.equal(delta(366, 677, 667, 24), 34);
+  assert.equal(delta(-41, 292, 667, 24), -65);
+  assert.equal(delta(100, 400, 667, 24), 0);
+  assert.equal(delta(24, 643, 667, 24), 0);
+  assert.equal(delta(-100, 700, 667, 24), 0);
+  assert.equal(delta(0, 100, 0, 24), 0);
+}
+
+console.log('Quest geometry: both themes, zero-gap parity, compact fives and fifties, grid and boundary extents, unchanged layout identities, transfer framing.');

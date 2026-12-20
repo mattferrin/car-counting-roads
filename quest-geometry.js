@@ -79,5 +79,19 @@
     node.style.top = top + 'px';
   }
 
-  return { create: create, inViewport: inViewport, aimObject: aimObject };
+  /* Minimal scroll delta that brings a viewport-coordinate union
+   * [top, bottom] inside the viewport with margin to spare, when
+   * the union fits at all. Zero when already framed, and zero when
+   * the union is taller than the viewport: a too-tall board keeps
+   * its current framing rather than trading one hidden endpoint
+   * for the other. */
+  function frameScrollDelta(top, bottom, viewportHeight, margin) {
+    if (!(viewportHeight > 0) || bottom - top > viewportHeight - margin * 2) return 0;
+    if (bottom > viewportHeight - margin) return bottom - (viewportHeight - margin);
+    if (top < margin) return top - margin;
+    return 0;
+  }
+
+  return { create: create, inViewport: inViewport, aimObject: aimObject,
+    frameScrollDelta: frameScrollDelta };
 });
