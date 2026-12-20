@@ -125,9 +125,9 @@ body.quest-initializing .page { visibility: hidden; }
  * garages/seam, moves, captions and board annotations are removed
  * from paint, focus order and assistive technology (display:none),
  * not merely dimmed. newProblem removes .pattern-entry before it
- * renders or measures the next board. Post-completion pattern
- * choices deliberately do not use this state, so solved math and
- * its feedback remain visible in that ambiguous phase. */
+ * renders or measures the next board. A post-completion review
+ * keeps the solved math until Next explicitly enters this same
+ * standalone pattern view. */
 body.pattern-entry .eqbar,
 body.pattern-entry .route-step,
 body.pattern-entry main,
@@ -141,3 +141,20 @@ body.pattern-entry .guess-cheer { display: none; }
  * usable after Escape/backdrop closes the keypad without peeking. */
 body.super-hidden .route-step,
 body.super-hidden main > :not(.super-peek) { visibility: hidden; }
+
+/* Arithmetic review: retain the reward/celebration order, the actual
+ * completed board and the exact planned choices. Only the presentation
+ * changes. During reward choreography retain the choice-row geometry;
+ * once it settles, replace the competing controls with one Next. */
+#celebrate-banner #review-next[hidden] { display: none !important; }
+body.quest-review-waiting #celebrate-banner :is(#new-mystery, #regroup-mystery, #super-mystery, #normal-mystery) {
+  visibility: hidden !important;
+}
+body.quest-review-ready #celebrate-banner :is(#new-mystery, #regroup-mystery, #super-mystery, #normal-mystery) {
+  display: none !important;
+}
+body.quest-review-ready #celebrate-banner #review-next.show {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; width: min(100%, 260px); max-width: 260px; min-height: 58px;
+  margin: 4px auto 0; padding: 8px 16px;
+}

@@ -107,7 +107,19 @@ async function settle(t, errors=false){
   assert(d.querySelector('#celebrate-banner').hidden);
   assert(d.querySelector('#new-mystery').hidden && d.querySelector('#new-mystery').disabled);
   for(let i=0;i<sol.moves.length;i++){ d.querySelector('.choice-btn').click(); await settle(t); }
-  // The banner buttons release after the celebration beat.
+  // The celebration settles into arithmetic review: one Next with
+  // the completed equation retained; stamp choices wait behind it.
+  const reviewReady=()=>{const r=d.querySelector('#review-next');
+    return r && !r.hidden && !r.disabled;};
+  for(let i=0;i<4000 && !reviewReady();i++){
+    await flush(); const u=t.pending.shift(); if(u && u.onend) u.onend(); await sleep(30);
+  }
+  assert(reviewReady(),'review Next ready after celebration');
+  assert.equal(d.querySelector('#eq-q').textContent,'43','completed equation retained in review');
+  assert(d.querySelector('#new-mystery').disabled,'stamp choices wait behind Next');
+  assert(!d.body.classList.contains('pattern-entry'),'board not concealed in review');
+  d.querySelector('#review-next').click();
+  assert(d.body.classList.contains('pattern-entry'),'Next enters pattern-only view');
   for(let i=0;i<100 && (d.querySelector('#new-mystery').hidden || d.querySelector('#new-mystery').disabled);i++){
     await flush(); const u=t.pending.shift(); if(u && u.onend) u.onend(); await sleep(30);
   }

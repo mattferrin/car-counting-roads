@@ -140,6 +140,20 @@ async function solveByMoves(game) {
       'presentation settles');
   }
 }
+async function advanceReview(game) {
+  await waitFor(() => {
+    const r = game.d.querySelector('#review-next');
+    const anyChoice = [...game.d.querySelectorAll(
+      '#celebrate-banner button[data-pattern-stamp]')]
+      .some(b => !b.hidden && !b.disabled);
+    const cont = game.d.querySelector('#new-mystery');
+    return (r && !r.hidden && !r.disabled) || anyChoice ||
+      (cont && !cont.hidden && !cont.disabled);
+  }, 'review Next or choices ready');
+  const r = game.d.querySelector('#review-next');
+  if (r && !r.hidden && !r.disabled) { r.click(); return true; }
+  return false;
+}
 function choiceButton(game, stamp) {
   return game.d.querySelector(
     '#celebrate-banner button[data-pattern-stamp="' + stamp + '"]');
@@ -225,6 +239,7 @@ function baseSession(overrides = {}) {
     let storage, activeId, planned;
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       const star = choiceButton(game, 'star');
       assert(star, 'star choice offered after the win');
       assert.equal(star.dataset.operation, 'cancellation',
@@ -407,6 +422,7 @@ function baseSession(overrides = {}) {
     let storage;
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       const chest = choiceButton(game, 'chest');
       assert.equal(chest.dataset.operation, 'cancellation', 'chest planned as subtraction');
       chest.click();
@@ -446,6 +462,7 @@ function baseSession(overrides = {}) {
         'outstanding subtraction honoured despite config disabling it');
       assert.deepEqual(operands(game), [44, 27], 'outstanding problem resumed');
       await solveByGuess(game);
+      await advanceReview(game);
       const star = choiceButton(game, 'star');
       assert.equal(star.dataset.operation, 'addition',
         'next ordinary is the only enabled operation');
@@ -456,6 +473,7 @@ function baseSession(overrides = {}) {
     const arrived = boot('addition', { storage });
     try {
       await solveByGuess(arrived);
+      await advanceReview(arrived);
       const star = choiceButton(arrived, 'star');
       assert.equal(star.dataset.operation, 'addition',
         'single-operation Quest stays on addition');

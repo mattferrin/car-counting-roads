@@ -47,9 +47,22 @@ function boot(a,b,mode='speech',rangeName='easy') {
  return {w,pending,watchdogs,vt,close:()=>dom.window.close()};
 }
 async function settleBanner(t){
- // The victory presentation gates the banner buttons until the
- // celebration settles; pump speech + real time until they enable.
+ // The victory presentation gates the banner until the celebration
+ // settles into arithmetic review (one Next) or, with no stamp
+ // choices, enabled continuation buttons.
  const d=t.w.document;
+ const ready=()=>{const r=d.querySelector('#review-next');
+  return (r && !r.hidden && !r.disabled) || !d.querySelector('#new-mystery').disabled;};
+ for(let i=0;i<4000 && !ready();i++){
+  await t.vt.advance(50);
+  const u=t.pending.shift(); if(u)u.onend();
+  await flush();
+ }
+ assert(ready(),'banner settles to review Next or continuation');
+}
+async function advanceReview(t){
+ const d=t.w.document, r=d.querySelector('#review-next');
+ if(r && !r.hidden && !r.disabled) r.click();
  for(let i=0;i<4000 && d.querySelector('#new-mystery').disabled;i++){
   await t.vt.advance(50);
   const u=t.pending.shift(); if(u)u.onend();
@@ -146,6 +159,16 @@ const E=require('./addition-engine');
   assert.equal(d.querySelector('#celebrate-banner').hidden,false);
   assert(d.querySelector('#celebrate-banner').classList.contains('show'));
   await settleBanner(t);
+  // Arithmetic review: completed equation/board retained, one Next,
+  // stamp fork not yet selectable.
+  assert(!d.querySelector('#review-next').hidden && !d.querySelector('#review-next').disabled,
+   'review Next is the one continuation control');
+  assert.equal(d.querySelector('#review-next').textContent,'Next');
+  assert(d.querySelector('#new-mystery').disabled,'stamp choices wait behind Next');
+  assert.equal(d.querySelector('#eq-q').textContent,'73','completed equation retained in review');
+  assert(!d.body.classList.contains('pattern-entry'),'board not concealed in review');
+  await advanceReview(t);
+  assert(d.body.classList.contains('pattern-entry'),'Next enters pattern-only view');
   assert(!d.querySelector('#new-mystery').hidden && !d.querySelector('#new-mystery').disabled);
   assert(d.querySelector('#new-mystery').classList.contains('show'));
   // Range 2–20 attains both genuine categories, so the banner is

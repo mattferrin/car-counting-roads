@@ -479,7 +479,19 @@ async function playOneMove(t, a, b, moveIndex, chosenAmount) {
     await settle(t);
   }
   assert.equal(d.querySelectorAll('#corridor-pairs .pair-bond').length, 3);
-  // Banner buttons release after the celebration beat.
+  // Celebration settles into arithmetic review; Next releases the
+  // banner choices, then New Mystery resets the board.
+  const reviewReady = () => { const r = d.querySelector('#review-next');
+    return r && !r.hidden && !r.disabled; };
+  for (let i = 0; i < 4000 && !reviewReady() &&
+       (d.querySelector('#new-mystery').hidden || d.querySelector('#new-mystery').disabled); i++) {
+    await flush(); drainSpeech(t); resolveAnims(t); await sleep(30);
+  }
+  if (reviewReady()) {
+    assert.equal(d.querySelectorAll('#corridor-pairs .pair-bond').length, 3,
+      'completed corridor retained during review');
+    d.querySelector('#review-next').click();
+  }
   for (let i = 0; i < 100 && (d.querySelector('#new-mystery').hidden || d.querySelector('#new-mystery').disabled); i++) {
     await flush(); drainSpeech(t); resolveAnims(t); await sleep(30);
   }

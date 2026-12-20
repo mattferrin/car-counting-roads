@@ -413,6 +413,71 @@
     var shelfAnimGen = 0;
     var completionShown = null;
     var discoveryShown = null;
+    /* The arithmetic review is a presentation-only boundary. Keep the
+     * exact planned choices, progression receipts and reward ledger. */
+    var reviewPhase = '';
+    var reviewReceipt = false;
+    var reviewWatchdog = null;
+    var reviewNext = doc.createElement('button');
+    reviewNext.type = 'button';
+    reviewNext.id = 'review-next';
+    reviewNext.className = 'new-mystery review-next';
+    reviewNext.textContent = 'Next';
+    reviewNext.hidden = true;
+    reviewNext.disabled = true;
+    banner.appendChild(reviewNext);
+    reviewNext.addEventListener('click', advanceReview);
+
+    function reviewPending() {
+      return reviewPhase === 'waiting' || reviewPhase === 'ready';
+    }
+    function reviewHistoryOnly() {
+      return reviewPending() && !completionShown && !discoveryShown &&
+        !fusionShown && !collectedOverride;
+    }
+    function setReviewPhase(next) {
+      reviewPhase = next;
+      if (next !== 'ready') reviewReceipt = false;
+      if (next !== 'waiting' && reviewWatchdog) {
+        root.clearTimeout(reviewWatchdog);
+        reviewWatchdog = null;
+      }
+      doc.body.classList.toggle('quest-review-waiting', next === 'waiting');
+      doc.body.classList.toggle('quest-review-ready', next === 'ready');
+      reviewNext.hidden = next !== 'ready';
+      reviewNext.disabled = reviewNext.hidden || !!(hooks.canStartChoice && !hooks.canStartChoice());
+      reviewNext.classList.toggle('show', !reviewNext.hidden);
+    }
+    /* Review is ready only once the celebration receipt has
+     * landed AND every reward/presentation beat has settled:
+     * regrouping waves, completion/discovery structure and the
+     * collected-row lag all play out in full first. */
+    function maybeReviewReady() {
+      if (reviewPhase === 'waiting' && reviewReceipt &&
+          plannedChoices && reviewHistoryOnly()) {
+        setReviewPhase('ready');
+        return true;
+      }
+      return false;
+    }
+    function advanceReview() {
+      if (reviewPhase !== 'ready' || awaitingPresentation() || !plannedChoices ||
+          (hooks.canStartChoice && !hooks.canStartChoice())) return false;
+      // This tap neither selects nor replans an exercise.
+      setReviewPhase('');
+      if (hooks.onReviewAdvance) hooks.onReviewAdvance();
+      doc.body.classList.add('pattern-entry');
+      gateButtons().forEach(function (button) { button.disabled = button.hidden; });
+      renderBannerOffer();
+      renderShelf(null);
+      renderFork();
+      try { root.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) {}
+      var first = gateButtons().find(function (button) {
+        return !button.hidden && !button.disabled;
+      });
+      if (first && first.focus) first.focus({ preventScroll: true });
+      return true;
+    }
     function gateButtons() {
       return [bannerButton, regroupButton, superButton, normalButton].filter(Boolean);
     }
@@ -421,7 +486,7 @@
         presentation.celebration === 'pattern-discovery');
     }
     function renderPatternPrompt() {
-      patternPrompt.hidden = !(plannedChoices &&
+      patternPrompt.hidden = !(!reviewPending() && plannedChoices &&
         doc.body.classList.contains('pattern-choices') &&
         !isPatternCelebration(session.journey.presentation));
     }
@@ -429,7 +494,7 @@
       var presentation = session.journey.presentation;
       doc.body.classList.toggle('pattern-completion-gated',
         isPatternCelebration(presentation));
-      if (presentation) gateButtons().forEach(function (button) { button.disabled = true; });
+      if (presentation || reviewPending()) gateButtons().forEach(function (button) { button.disabled = true; });
       renderPatternPrompt();
     }
     /* The one derived presentation state (PV.derivePresentation),
@@ -935,7 +1000,7 @@
         if (!active.length) return;
         area.classList.add('pattern-paused');
         area.dataset.paused = 'true';
-        area.setAttribute('aria-label',
+        area.setAttribute('aria-label', reviewHistoryOnly() ? 'Earned pattern stamps' :
           (discoveryActive ? 'Pattern discovered. ' : '') +
           'Pattern paused: earned stamps waiting while this ' +
           'problem collects separately');
@@ -945,7 +1010,7 @@
         badge.className = 'pattern-pause-badge';
         badge.setAttribute('aria-hidden', 'true');
         badge.innerHTML = '<span></span><span></span>';
-        pausedRow.appendChild(badge);
+        if (!reviewHistoryOnly()) pausedRow.appendChild(badge);
         var pausedToken = function (event) {
           return tokenEl(event.stamp, 'pattern-token paused-token',
             event.id);
@@ -1220,7 +1285,7 @@
      * one is started. */
     function derivePresentation() {
       var choices = [];
-      if (plannedChoices) {
+      if (plannedChoices && !reviewHistoryOnly()) {
         Object.keys(plannedChoices).forEach(function (stamp) {
           var button = choiceButtons[stamp];
           if (button && button.isConnected && !button.hidden &&
@@ -1631,6 +1696,7 @@
       if (superButton) superButton.innerHTML = iconHtml('celebrations/glowing-star', 'lt-inline') + 'Super Mystery';
     }
     function hideChoiceFork() {
+      if (reviewPending()) setReviewPhase('');
       plannedChoices = null;
       choiceButtons = {};
       regroupButton.hidden = true;
@@ -1682,7 +1748,7 @@
       var fork = shelf.querySelector('.pattern-fork');
       if (!fork) return;
       var presentation = currentPresentation;
-      if (!presentation || !presentation.showFork || !plannedChoices) {
+      if (reviewPending() || !presentation || !presentation.showFork || !plannedChoices) {
         fork.hidden = true;
         return;
       }
@@ -1994,7 +2060,7 @@
         stampFor(choice.operation, choice.a, choice.b, 'ordinary') === choice.stamp;
     }
     function startChoice(stamp) {
-      if (awaitingPresentation() || !plannedChoices || !plannedChoices[stamp] || !hooks.startChoice) return false;
+      if (reviewPending() || awaitingPresentation() || !plannedChoices || !plannedChoices[stamp] || !hooks.startChoice) return false;
       var choice = plannedChoices[stamp];
       if (!plannedChoiceStillValid(choice)) {
         /* Planned-but-untapped choices are not committed. If the
@@ -2049,6 +2115,7 @@
 
     /* ---- eraser: child-directed, non-destructive repair ---- */
     function setEraserArmed(armed) {
+      if (reviewPending()) return;
       if (eraserArmed === !!armed && !armed) return;
       eraserArmed = !!armed && patternEnabled() && !forcedContext() &&
         !completionShown && !discoveryShown;
@@ -2122,6 +2189,7 @@
       }
       renderShelf(null);
       renderFork();
+      maybeReviewReady();
     }
     /* One observable phase marker for the unified reward
      * sequence (celebrate -> transform -> travel -> arrived ->
@@ -2521,7 +2589,7 @@
       renderFork();
     }
     function eraseStamp(eventId, originRect) {
-      if (awaitingPresentation()) return null;
+      if (reviewPending() || awaitingPresentation()) return null;
       if (!PV || gentle || !patternEnabled() || forcedContext() ||
           completionShown || discoveryShown) return null;
       if (!derivePresentation().showEraser && !pendingPreviewInfo()) {
@@ -3871,6 +3939,24 @@
     function finishPresentation(id, status) {
       if (!progression.settle(id, status)) return false;
       updateSession();
+      if (reviewPhase === 'waiting' && plannedChoices) {
+        reviewReceipt = true;
+        if (!maybeReviewReady() && !reviewWatchdog) {
+          /* Stall recovery only: normal regrouping/completion
+           * beats settle well inside this bound and promote the
+           * review themselves via settlePresentation. If a beat
+           * truly stalls, settle to committed totals rather than
+           * stranding the child without a Next. */
+          reviewWatchdog = root.setTimeout(function () {
+            reviewWatchdog = null;
+            if (reviewPhase !== 'waiting' || !plannedChoices) return;
+            shelfAnimGen++;
+            doc.querySelectorAll('.victory-flight, .reward-one-flight')
+              .forEach(function (n) { n.remove(); });
+            settlePresentation();
+          }, 20000);
+        }
+      }
       gateButtons().forEach(function (button) { button.disabled = button.hidden; });
       renderBannerOffer();
       renderShelf(null);
@@ -3949,6 +4035,8 @@
         offerPattern();
       }
       planChoices({ a: win.a, b: win.b, operation: win.operation });
+      if (!challenge && plannedChoices && session.journey.presentation &&
+          session.journey.presentation.type === 'arithmetic') setReviewPhase('waiting');
       renderBannerOffer();
       renderShelf(null);
       renderFork();
@@ -4035,6 +4123,7 @@
 
     return {
       sync: function (busy) {
+        if (reviewPhase === 'ready') reviewNext.disabled = !!busy || !!(hooks.canStartChoice && !hooks.canStartChoice());
         panel.hidden = !challenge;
         row.hidden = !!challenge;
         doc.body.classList.toggle('power-ten-playing', !!challenge);
@@ -4063,6 +4152,7 @@
       commitExercise: commitExercise,
       finishPresentation: finishPresentation,
       awaitingPresentation: awaitingPresentation,
+      reviewPending: reviewPending,
       changeMode: function (id, mode) { progression.changeMode(id, mode); updateSession(); },
       journey: progression.journey,
       presentWin: presentWin,
@@ -4173,6 +4263,7 @@
       },
       /* Reset presentation before drawing an authorized exercise. */
       clear: function () {
+        setReviewPhase('');
         token++;
         if (banner.parentNode !== bannerHome) bannerHome.prepend(banner);
         shelfAnimGen++;

@@ -110,12 +110,21 @@ async function drive(t, maxMs, want) {
     t.maxStars = Math.max(t.maxStars || 0,
       t.d.querySelectorAll('.stars span').length);
     const phase = t.d.body.dataset.phase;
+    const review = t.d.querySelector('#review-next');
     const resting = phase === 'ready' ||
-      (phase === 'complete' && !t.d.querySelector('#new-mystery').disabled);
+      (phase === 'complete' && (!t.d.querySelector('#new-mystery').disabled ||
+        (review && !review.hidden && !review.disabled)));
     if (want) { if (phase === want && resting && !t.pending.length) return phase; }
     else if (resting && !t.pending.length) return phase;
   }
   throw Error('Quest failed to settle: ' + t.d.body.dataset.phase);
+}
+/* Explicit arithmetic-review transition: Next enters the
+ * pattern-only view where stamp/Super choices become selectable. */
+function advanceReview(t) {
+  const r = t.d.querySelector('#review-next');
+  if (r && !r.hidden && !r.disabled) { r.click(); return true; }
+  return false;
 }
 function eq(t) { return t.d.querySelector('#eq-q'); }
 function sheet(t) { return t.d.querySelector('#keypad-sheet'); }
@@ -177,7 +186,7 @@ function starCount(t) {
     // until a landmark move leaves the game ready.
     let landmarkReady = false;
     for (let attempt = 0; attempt < 5 && !landmarkReady; attempt++) {
-      d.querySelector('#new-mystery').click();
+      advanceReview(t); d.querySelector('#new-mystery').click();
       await drive(t);
       assert.equal(t.d.body.dataset.phase, 'ready', 'a new problem starts after a predicted one');
       assert.equal(eq(t).textContent, '?', 'the new problem asks again');
@@ -343,7 +352,7 @@ function starCount(t) {
     await drive(t);
     assert(!d.querySelector('#history'), 'no history after a move either');
     while (t.d.body.dataset.phase !== 'complete') { d.querySelector('.choice-btn').click(); await drive(t); }
-    d.querySelector('#new-mystery').click();
+    advanceReview(t); d.querySelector('#new-mystery').click();
     await drive(t);
     assert(!d.querySelector('#guess-invite'), 'still no invite on a new problem');
     checks++;
@@ -421,7 +430,7 @@ function starCount(t) {
     assert(read('cancellation-quest.js').includes('silentAuto || document.hidden'), 'subtraction auto-play has the voice-free guard');
     assert(read('cancellation-quest.js').includes('setTimeout(hideGuessCheer, isSuper ? 2400 : 1800)'), 'subtraction cheer steps aside by itself too');
     // A fresh problem, played by hand, still counts out loud.
-    d.querySelector('#new-mystery').click();
+    advanceReview(t); d.querySelector('#new-mystery').click();
     await drive(t);
     speaks = 0;
     d.querySelector('.choice-btn').click();

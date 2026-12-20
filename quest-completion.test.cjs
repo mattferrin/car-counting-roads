@@ -55,7 +55,9 @@ async function settle(t){
    // The win presentation gates New Mystery until it is
    // acknowledged after its visible beat; wait that out in
    // virtual time rather than declaring completion early.
-   if(!t.d.querySelector('#new-mystery').disabled)return;
+   const review=t.d.querySelector('#review-next');
+   if(!t.d.querySelector('#new-mystery').disabled ||
+      (review&&!review.hidden&&!review.disabled))return;
    await sleep(50);
   }
  }
@@ -94,6 +96,13 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
   const surviving=game==='addition'?a+b:Math.abs(a-b);
   assert.equal(d.querySelectorAll('.grid .obj').length,surviving,'every surviving object retained');
   assert.notEqual(t.w.getComputedStyle(d.querySelector('.equation')).display,'none');
+  const review=d.querySelector('#review-next');
+  if(review&&!review.hidden&&!review.disabled){
+   assert.equal(d.querySelector('#new-mystery').disabled,true,'stamp choices wait behind review Next');
+   assert(!d.body.classList.contains('pattern-entry'),'completed board retained in review');
+   review.click();
+   assert(d.body.classList.contains('pattern-entry'),'Next enters pattern-only view');
+  }
   const next=d.querySelector('#new-mystery');assert.equal(next.hidden,false);assert.equal(next.disabled,false);assert.equal(d.querySelector('#celebrate-banner').hidden,false);
   strips(t,true);assert.equal(Number(d.querySelector('#eq-q').textContent),solution.answer,'final answer retained');
   t.w.Math.random=()=>.4;next.click();await settle(t);assert.equal(d.body.dataset.phase,'ready');strips(t,false);assert.ok([...d.querySelectorAll('.landmark, .choice-btn')].every(b=>!b.disabled));assert.equal(next.hidden,true);assert.equal(d.querySelector('#eq-q').textContent,'?');
@@ -120,7 +129,6 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
     assert.equal(d.querySelectorAll('.stars').length, 0, 'ordinary wins use the stage performance instead of a particle burst');
     assert(stage().dataset.composition, 'stage carries a composition');
     assert(stage().dataset.motif, 'stage carries a musical motif');
-    assert.equal(d.querySelector('#new-mystery').disabled, false);
     order.push(stage().dataset.discovery);
     if (i === 0) {
      assert.equal(order[0], theme === 'cars' ? 'wheelie' : 'leap',
@@ -128,6 +136,11 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
      assert(actor().querySelector('svg'), 'discovery actor is artwork in both themes');
      if (theme === 'mermaids') assert(actor().querySelector('use[href="#lt-worlds-dolphin"]'), 'mermaid opening delight is the dolphin asset');
     }
+    // Stage performance reviewed with the completed math; Next
+    // clears it and releases the stamp choices.
+    const review=d.querySelector('#review-next');
+    if(review&&!review.hidden&&!review.disabled)review.click();
+    assert.equal(d.querySelector('#new-mystery').disabled, false);
     w.Math.random = () => .4;
     d.querySelector('#new-mystery').click();
     assert(!d.querySelector('.difference-stage, .difference-found, .stars'));

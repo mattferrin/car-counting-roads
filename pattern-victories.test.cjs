@@ -1132,7 +1132,25 @@ function choiceButton(game, stamp) {
   return game.d.querySelector(
     '#celebrate-banner button[data-pattern-stamp="' + stamp + '"]');
 }
+/* Arithmetic review: once the celebration settles, the completed
+ * math stays with earned history only and one Next; tapping it is
+ * the explicit transition into the pattern-only choice view. */
+async function advanceReview(game) {
+  await waitFor(() => {
+    const r = game.d.querySelector('#review-next');
+    const anyChoice = [...game.d.querySelectorAll(
+      '#celebrate-banner button[data-pattern-stamp]')]
+      .some(b => !b.hidden && !b.disabled);
+    const cont = game.d.querySelector('#new-mystery');
+    return (r && !r.hidden && !r.disabled) || anyChoice ||
+      (cont && !cont.hidden && !cont.disabled);
+  }, 'review Next or choices ready');
+  const r = game.d.querySelector('#review-next');
+  if (r && !r.hidden && !r.disabled) { r.click(); return true; }
+  return false;
+}
 async function chooseAndSolve(game, stamp) {
+  await advanceReview(game);
   await waitFor(() => choiceButton(game, stamp) && !choiceButton(game, stamp).disabled, 'celebration releases choice');
   const button = choiceButton(game, stamp);
   assert(button && !button.hidden && !button.disabled,
@@ -1185,6 +1203,23 @@ function startSession(pattern, wins) {
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.total, '1', quest + ': first win banks');
       assert.equal(shelf(game).dataset.active, '0');
+      // Review first: no fork/prompt/selectable stamps compete with
+      // the completed arithmetic until Next is tapped.
+      await waitFor(() => {
+        const r = game.d.querySelector('#review-next');
+        return r && !r.hidden && !r.disabled;
+      }, quest + ': review Next ready');
+      assert(shelf(game).querySelector('.pattern-fork').hidden,
+        quest + ': fork hidden during arithmetic review');
+      assert(game.d.querySelector('.pattern-prompt').hidden,
+        quest + ': no What comes next during arithmetic review');
+      assert([A, B, C].every(s => choiceButton(game, s).disabled),
+        quest + ': stamp choices not selectable during review');
+      assert(!game.d.body.classList.contains('pattern-entry'),
+        quest + ': completed board not concealed during review');
+      await advanceReview(game);
+      assert(game.d.body.classList.contains('pattern-entry'),
+        quest + ': Next enters the pattern-only view');
       assert(choiceButton(game, A) && choiceButton(game, B) && choiceButton(game, C),
         quest + ': star, regroup and chest choices all offered');
       assert(!shelf(game).querySelector('.pattern-fork').hidden,
@@ -1206,6 +1241,7 @@ function startSession(pattern, wins) {
         quest + ': two dimmed example units before earned stamps');
       assert.equal(shelf(game).querySelectorAll('.pattern-unit').length, 5,
         quest + ': example, earned and future units grouped');
+      await advanceReview(game);
       assert(!shelf(game).querySelector('.pattern-fork').hidden,
         quest + ': fork appears with a recognized continuation');
       assert.equal(shelf(game).dataset.presentation, 'recognized');
@@ -1226,6 +1262,7 @@ function startSession(pattern, wins) {
       // completion beat settles, a fresh optional pattern is
       // presented with the continuation choices — never an
       // unguided first selection after completing a pattern.
+      await advanceReview(game);
       await waitFor(() => shelf(game).dataset.presentation === 'invitation',
         quest + ': fresh invitation after spontaneous completion');
       assert(shelf(game).querySelector('.pattern-invitation .pattern-example'),
@@ -1245,6 +1282,7 @@ function startSession(pattern, wins) {
     const game = boot('addition', { session: startSession(pattern, 0) });
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       assert(shelf(game).querySelector('.pattern-invitation'),
         'invitation examples shown');
       assert.equal(shelf(game).querySelectorAll('.pattern-example').length, 4);
@@ -1254,6 +1292,7 @@ function startSession(pattern, wins) {
       assert.equal(shelf(game).dataset.total, '4',
         'banked first win + two continuation wins + one bonus');
       assert.equal(sessionOf(game).wins, 3, 'bonus never invokes cadence');
+      await advanceReview(game);
       await waitFor(() => shelf(game).dataset.presentation === 'invitation',
         'fresh invitation after generated completion');
       assert(shelf(game).querySelector('.pattern-invitation .pattern-example'),
@@ -1273,6 +1312,7 @@ function startSession(pattern, wins) {
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.total, '6');
       assert.equal(shelf(game).dataset.active, '5');
+      await advanceReview(game);
       const eraser = shelf(game).querySelector('.pattern-eraser');
       assert(eraser, 'pickup mitten offered beside the active row');
       assert(eraser.querySelector(
@@ -1327,6 +1367,7 @@ function startSession(pattern, wins) {
       const strip = game.d.querySelector('#quest-pattern-strip');
       const panel = game.d.querySelector('.power-ten');
       assert.equal(banner.parentNode, home);
+      await advanceReview(game);
       const chosen = choiceButton(game, B);
       assert(chosen && !chosen.disabled);
       assert.equal(shelf(game).dataset.active, '4');
@@ -1352,6 +1393,7 @@ function startSession(pattern, wins) {
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.active, '4', 'forced stamps bank directly');
       assert.deepEqual(sessionOf(game).journey.reservation, reserved);
+      await advanceReview(game);
       next.click();
       assert.deepEqual(operands(game), [reserved.a, reserved.b]);
       assert.equal(banner.parentNode, home, 'reserved mystery uses the ordinary banner home');
@@ -1407,6 +1449,7 @@ function startSession(pattern, wins) {
     const game = boot(quest, { session });
     try {
       await solveByGuess(game); // banks; dueIn 2 -> 1
+      await advanceReview(game);
       const btn = choiceButton(game, A);
       assert(btn && !btn.hidden && !btn.disabled, quest + ': completing choice offered');
       btn.click();
@@ -1428,6 +1471,7 @@ function startSession(pattern, wins) {
         quest + ': gate releases after full celebration');
       assert.equal(nm.dataset.powerNext, 'true',
         quest + ': Power presented only after celebration');
+      await advanceReview(game);
       assert(!nm.disabled && nm.dataset.patternStamp,
         quest + ': reserve a mystery before mandatory Power');
       assert.equal(sessionOf(game).pattern.events
@@ -1451,6 +1495,7 @@ function startSession(pattern, wins) {
     const game = boot('addition', { session });
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       choiceButton(game, B).click();
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
         'generated completing problem started');
@@ -1489,6 +1534,7 @@ function startSession(pattern, wins) {
     });
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       const superButton = choiceButton(game, C);
       superButton.click();
       await waitFor(() => game.d.body.classList.contains('super-hidden'),
@@ -1560,6 +1606,7 @@ function startSession(pattern, wins) {
     });
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       assert.equal(shelf(game).dataset.presentation, 'exploration');
       assert(!shelf(game).querySelector('.pattern-fork').hidden,
         'exploration fork: the picked stamp fills the next hole');
@@ -1581,6 +1628,7 @@ function startSession(pattern, wins) {
     });
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized');
       assert.equal(shelf(game).querySelector('.pattern-active').dataset.candidate,
         [A, B, A].join(','), 'ABA candidate, not rejected as AB');
@@ -1612,6 +1660,7 @@ function startSession(pattern, wins) {
     });
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       assert.equal(shelf(game).dataset.presentation, 'mismatch');
       assert(!shelf(game).querySelector('.pattern-fork').hidden,
         'mismatch fork: a genuine choice fills the next hole');
@@ -1643,6 +1692,7 @@ function startSession(pattern, wins) {
     });
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized',
         'chest continuation recognized while chest is offered');
       const chest = choiceButton(game, C);
@@ -1679,6 +1729,7 @@ function startSession(pattern, wins) {
     });
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       const planned = () => shelf(game).dataset.plannedChoices;
       const before = planned();
       game.w.dispatchEvent(new game.w.Event('resize'));
@@ -1726,6 +1777,7 @@ function startSession(pattern, wins) {
       await solveByGuess(game);
       assert.equal(shelf(game).dataset.collected, '1',
         'transfer win collected directly');
+      await advanceReview(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized',
         'pattern view restored when true choices return');
       assert(!shelf(game).querySelector('.pattern-fork').hidden);
@@ -1743,6 +1795,7 @@ function startSession(pattern, wins) {
     const game = boot('cancellation', { session: startSession(pattern, 0) });
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       assert.equal(shelf(game).dataset.presentation, 'invitation');
       assert(!shelf(game).querySelector('.pattern-fork').hidden,
         'invitation fork to real choices');
@@ -1860,7 +1913,8 @@ function startSession(pattern, wins) {
       }
       assert(!game.d.body.classList.contains('pattern-completion-gated'),
         'gate releases after the full celebration');
-      star.click();
+      await advanceReview(game);
+      choiceButton(game, A).click();
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
         'next problem started after completion');
       assert.equal(shelf(game).dataset.presentationCollected, '106',
@@ -1908,6 +1962,7 @@ function startSession(pattern, wins) {
     });
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized');
       assert(!shelf(game).querySelector('.pattern-fork').hidden);
     } finally { game.close(); }
@@ -1925,6 +1980,7 @@ function startSession(pattern, wins) {
         'no eraser in the no-choice freeze');
       assert(shelf(game).querySelector('.pattern-fork').hidden);
       await solveByGuess(game);
+      await advanceReview(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized',
         'banner choices restore the prompt');
       assert(shelf(game).querySelector('.pattern-eraser'));
@@ -1938,6 +1994,7 @@ function startSession(pattern, wins) {
     });
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized');
       const units = [...shelf(game).querySelectorAll('.pattern-unit')];
       assert.equal(units.length, 5, 'two examples, two earned, one future');
@@ -1984,6 +2041,7 @@ function startSession(pattern, wins) {
       assert.equal(shelf(game).dataset.collected, '5');
       await waitFor(() => game.d.querySelector('.reward-groups .pattern-fusion'),
         'Easy-range banked win fuses in stages like any range');
+      await advanceReview(game);
       assert(choiceButton(game, A) && choiceButton(game, B),
         'star and regroup choices offered in the Easy range');
       assert(!shelf(game).querySelector('.pattern-fork').hidden,
@@ -2068,8 +2126,15 @@ function startSession(pattern, wins) {
       assert(star && star.disabled, 'choices wait for the character celebration');
       star.dispatchEvent(new game.w.Event('click'));
       assert.equal(sessionOf(game).journey.active, null, 'synthetic click cannot skip celebration');
-      await waitFor(() => !star.disabled, 'the character beat releases continuation');
-      star.click();
+      await waitFor(() => {
+        const r = game.d.querySelector('#review-next');
+        return r && !r.hidden && !r.disabled;
+      }, 'celebration settles into arithmetic review');
+      assert(star.disabled, 'stamp choices still wait behind review Next');
+      await advanceReview(game);
+      assert(!choiceButton(game, A).disabled,
+        'the character beat + Next release continuation');
+      choiceButton(game, A).click();
       await waitFor(() => game.d.body.dataset.phase !== 'complete', 'next problem starts');
       assert(!game.d.querySelector('.reward-groups .pattern-fusion'), 'fusion settled before continuation');
       assert.equal(shelf(game).dataset.presentationCollected, '50');
@@ -2396,6 +2461,7 @@ function startSession(pattern, wins) {
         await solveByGuess(game);
         assert(!shelf(game).querySelector('.pattern-pending-preview'),
           quest + ': preview solidified on solve');
+        await advanceReview(game);
         assert.deepEqual(orderOf(game),
           ['ghost:' + B, 'ghost:' + A, 'ghost:' + B, 'ghost:' + A,
             B, 'hole', 'hole'],
@@ -2738,6 +2804,7 @@ function startSession(pattern, wins) {
         !game.d.querySelector('.pattern-empty'),
         quest + ': no invitation or holes during the transfer');
       await solveByGuess(game);
+      await advanceReview(game);
       await waitFor(() => shelf(game).dataset.presentation === 'invitation',
         quest + ': invitation resumes after the transfer');
       assert.equal(shelf(game).dataset.paused, 'false');
@@ -2788,6 +2855,7 @@ function startSession(pattern, wins) {
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
         'transfer starts from the paused banner');
       await solveByGuess(game);
+      await advanceReview(game);
       assert.equal(shelf(game).dataset.presentation, 'recognized',
         'attempt resumes after transfer');
       assert.equal(shelf(game).dataset.active, '4');
@@ -2821,6 +2889,7 @@ function startSession(pattern, wins) {
     });
     try {
       await solveByGuess(game);
+      await advanceReview(game);
       assert.equal(shelf(game).dataset.paused, 'false',
         'Easy-range attempt is live, not frozen');
       assert.equal(shelf(game).dataset.active, '2',
@@ -2887,8 +2956,13 @@ function startSession(pattern, wins) {
       const poll = setInterval(record, 2);
       await chooseAndSolve(game, B);
       await waitFor(() => !sessionOf(game).journey.presentation &&
-        choiceButton(game, A) && !choiceButton(game, A).disabled,
-        quest + ': discovery gate releases continuation');
+        game.d.querySelector('#review-next') &&
+        !game.d.querySelector('#review-next').hidden &&
+        !game.d.querySelector('#review-next').disabled,
+        quest + ': discovery gate releases into arithmetic review');
+      await advanceReview(game);
+      assert(choiceButton(game, A) && !choiceButton(game, A).disabled,
+        quest + ': Next releases continuation choices');
       clearInterval(poll);
       observer.disconnect();
       record();
@@ -2946,6 +3020,7 @@ function startSession(pattern, wins) {
         attributes: true, attributeFilter: ['class'] });
       const poll = setInterval(record, 2);
       const totalBefore = Number(shelf(game).dataset.total);
+      await advanceReview(game);
       shelf(game).querySelector('.pattern-eraser').click();
       const tokens = [...shelf(game).querySelectorAll('.pattern-token')];
       tokens[2].click();

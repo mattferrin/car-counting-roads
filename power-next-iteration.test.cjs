@@ -271,6 +271,15 @@ async function guess38(game) {
       assert.equal(shelf.dataset.collected, '10');
       assert.equal(shelf.querySelectorAll('.victory-bay').length, 0,
         'no fixed ten-element row in the pattern design');
+      await waitFor(() => {
+        const r = game.d.querySelector('#review-next');
+        return r && !r.hidden && !r.disabled;
+      });
+      assert(game.d.querySelector('.reward-groups .victory-ten-bar'),
+        'ten bundle present during arithmetic review');
+      assert(game.d.querySelector('#new-mystery').disabled,
+        'stamp choices wait behind review Next');
+      game.d.querySelector('#review-next').click();
       await waitFor(() => !game.d.querySelector('#new-mystery').disabled);
       assert(game.d.querySelector('.reward-groups .victory-ten-bar'), 'bundle still present when button tappable');
     } finally { game.close(); }

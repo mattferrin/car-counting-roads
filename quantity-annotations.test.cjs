@@ -167,6 +167,20 @@ async function waitFor(predicate) {
   assert.fail('Quest did not reach the expected state.');
 }
 
+/* Explicit arithmetic-review transition: wait for the settled
+ * review Next (or direct continuation), tap Next when present,
+ * then wait for the stamp/continuation button to enable. */
+async function advanceReviewD(d) {
+  await waitFor(() => {
+    const r = d.querySelector('#review-next');
+    return (r && !r.hidden && !r.disabled) ||
+      !d.querySelector('#new-mystery').disabled;
+  });
+  const r = d.querySelector('#review-next');
+  if (r && !r.hidden && !r.disabled) r.click();
+  await waitFor(() => !d.querySelector('#new-mystery').disabled);
+}
+
 async function press(quest, a, b, amount, theme, reduced, verify) {
   const game = boot(quest, a, b, theme, reduced);
   try {
@@ -284,6 +298,15 @@ function assertHorizontalGrammar(stage) {
         [[wholeIds.at(-2)], [0], [wholeIds.at(-1)], [1]]);
       assert.equal(game.d.querySelectorAll('#left-grid .obj').length, addend);
       assert.equal(game.d.querySelectorAll('#right-grid .obj').length, 0);
+      await waitFor(() => {
+        const r = game.d.querySelector('#review-next');
+        return (r && !r.hidden && !r.disabled) ||
+          !game.d.querySelector('#new-mystery').disabled;
+      });
+      assert(retained.isConnected,
+        'completed annotations retained during arithmetic review');
+      const review = game.d.querySelector('#review-next');
+      if (review && !review.hidden && !review.disabled) review.click();
       await waitFor(() => !game.d.querySelector('#new-mystery').disabled);
       game.d.querySelector('#new-mystery').click();
       await waitFor(() => !retained.isConnected);
@@ -325,7 +348,7 @@ function assertHorizontalGrammar(stage) {
   await press('addition', 3, 2, 2, 'cars', false, async game => {
     const previous = game.d.querySelector('.quantity-annotations[data-state="complete"]');
     assert(previous);
-    await waitFor(() => !game.d.querySelector('#new-mystery').disabled);
+    await advanceReviewD(game.d);
     game.d.querySelector('#new-mystery').click();
     assert(!previous.isConnected, 'a new problem clears the prior relationship');
     assert(!game.d.querySelector('.quantity-annotation-rail'), 'reset clears the shared equation');
@@ -397,7 +420,7 @@ function assertHorizontalGrammar(stage) {
       assert.deepEqual(game.flightStarts[0].ids, transferred);
       if (quest === 'addition') {
         assert.equal(game.d.querySelector('.quantity-annotations[data-state="complete"]'), complete.layer);
-        await waitFor(() => !game.d.querySelector('#new-mystery').disabled);
+        await advanceReviewD(game.d);
         game.d.querySelector('#new-mystery').click();
         assert(!complete.reservation.isConnected);
       } else {
@@ -528,7 +551,7 @@ function assertHorizontalGrammar(stage) {
       await waitFor(() => available().length || d.body.dataset.phase === 'complete');
       available().at(-1)?.click();
     }
-    await waitFor(() => !d.querySelector('#new-mystery').disabled);
+    await advanceReviewD(d);
   }
 
   function sameProblem(add, first, second) {
@@ -632,7 +655,7 @@ function assertHorizontalGrammar(stage) {
       assert(d.querySelector('#celebrate-banner').classList.contains('show'),
         'banner stays visible: Power arrives in-flow');
       assert.equal(shelf.dataset.total, '1', 'the qualifying win already earned its token');
-      await waitFor(() => !nextBtn.disabled);
+      await advanceReviewD(d);
       nextBtn.click();
       const start = operands(d);
       nextBtn.click();
@@ -863,7 +886,7 @@ function assertHorizontalGrammar(stage) {
       assert.equal(d.querySelectorAll(
         '.reward-groups .victory-denom.denom-1').length, 3,
         'transfer win counted immediately as a numerical one');
-      await waitFor(() => !nextBtn.disabled);
+      await advanceReviewD(d);
       d.querySelector('#new-mystery').click();
       assert(panel.hidden);
       assert(!d.body.classList.contains('power-identity-transfer'), 'echo identity clears after transfer');

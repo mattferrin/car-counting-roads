@@ -108,12 +108,21 @@ async function drive(t, maxMs, want) {
     if (u) u.onend();
     await tick();
     const phase = t.d.body.dataset.phase;
+    const review = t.d.querySelector('#review-next');
     const resting = phase === 'ready' ||
-      (phase === 'complete' && !t.d.querySelector('#new-mystery').disabled);
+      (phase === 'complete' && (!t.d.querySelector('#new-mystery').disabled ||
+        (review && !review.hidden && !review.disabled)));
     if (want) { if (phase === want && resting && !t.pending.length) return phase; }
     else if (resting && !t.pending.length) return phase;
   }
   throw Error('Quest failed to settle: ' + t.d.body.dataset.phase);
+}
+/* Explicit arithmetic-review transition: Next enters the
+ * pattern-only view where stamp/Super choices become selectable. */
+function advanceReview(t) {
+  const r = t.d.querySelector('#review-next');
+  if (r && !r.hidden && !r.disabled) { r.click(); return true; }
+  return false;
 }
 function eq(t) { return t.d.querySelector('#eq-q'); }
 function sheet(t) { return t.d.querySelector('#keypad-sheet'); }
@@ -152,6 +161,7 @@ function answerFor(game, p) { return game === 'addition' ? p.a + p.b : p.a - p.b
 async function startSuper(t, game) {
   await solveByHand(t);
   assert.equal(t.d.body.dataset.phase, 'complete', 'problem solves by hand first');
+  advanceReview(t);
   const btn = t.d.querySelector('#super-mystery');
   assert(btn && !btn.hidden && !btn.disabled, 'Super Mystery is offered after a solve');
   btn.click();
@@ -168,6 +178,7 @@ async function startSuper(t, game) {
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     await solveByHand(t);
+    advanceReview(t);
     const nm = d.querySelector('#new-mystery');
     const sm = d.querySelector('#super-mystery');
     assert(!nm.hidden && !nm.disabled, 'New Mystery is still there');
@@ -255,6 +266,7 @@ async function startSuper(t, game) {
     // the Super button hides and the Normal switch takes its place.
     assert(d.querySelector('#super-mystery').hidden, 'Super Mystery hides after a super solve — New Mystery is the super-again button');
     assert(!d.querySelector('#new-mystery').hidden, 'New Mystery is offered again too');
+    advanceReview(t);
     const nm2 = d.querySelector('#normal-mystery');
     assert(!nm2.hidden && !nm2.disabled, 'the Normal switch is offered after a super solve');
     assert(nm2.textContent.includes('See them'), 'the Normal switch names what you will see');
@@ -378,6 +390,7 @@ async function startSuper(t, game) {
     assert.equal(t.d.body.dataset.phase, 'complete', '47+0 solves itself');
     assert.equal(d.querySelector('#mode-picker'), null, 'no mode picker when the problem solved itself');
     assert(!d.querySelector('#new-mystery').hidden, 'New Mystery is still offered');
+    advanceReview(t);
     assert(!d.querySelector('#super-mystery').hidden && !d.querySelector('#super-mystery').disabled,
       'Super Mystery is offered for the next problem after a zero-move solve');
     checks++;
@@ -388,6 +401,7 @@ async function startSuper(t, game) {
     await drive(t);
     assert.equal(t.d.body.dataset.phase, 'complete', '7-0 solves itself');
     assert.equal(d.querySelector('#mode-picker'), null, 'no mode picker when the subtraction solved itself');
+    advanceReview(t);
     assert(!d.querySelector('#super-mystery').hidden && !d.querySelector('#super-mystery').disabled,
       'Super Mystery is offered for the next problem after a zero-move subtraction');
     checks++;
@@ -443,6 +457,7 @@ async function startSuper(t, game) {
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'banner-super solve completes');
     // New Mystery keeps the mode: the next problem is super again.
+    advanceReview(t);
     d.querySelector('#new-mystery').click();
     await drive(t);
     assert(d.body.classList.contains('super-hidden'), 'New Mystery keeps super mode');
@@ -452,6 +467,7 @@ async function startSuper(t, game) {
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'kept-mode super solve completes');
     // The Normal switch is the way back: one tap, ordinary problem.
+    advanceReview(t);
     assert(!d.querySelector('#normal-mystery').hidden, 'Normal switch is offered after a kept-mode super solve');
     d.querySelector('#normal-mystery').click();
     await drive(t);

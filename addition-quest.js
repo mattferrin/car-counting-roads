@@ -967,7 +967,7 @@
   function updateChoiceState() {
     if (themeControl) themeControl.refresh();
     if (newMysteryBtn) newMysteryBtn.disabled = animating || !solved ||
-      !!(powerTen && powerTen.awaitingPresentation());
+      !!(powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending()));
     // Choice buttons are the ONLY move trigger: locked while a move is
     // in flight or the problem is solved, and they nudge on the first
     // move only. They also stay locked while the keypad is open or
@@ -2530,7 +2530,7 @@
   function ordinarySolving() {
     return !!solution && !solved && !superHidden && !autoCompleting && !prediction &&
       !(powerTen && powerTen.active()) &&
-      !(powerTen && powerTen.awaitingPresentation()) &&
+      !(powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending())) &&
       !patternEntry && movesRemain();
   }
   function predictRouteShown() {
@@ -3100,7 +3100,8 @@
 
   function startSuperMystery() {
     refreshProfile();
-    if (!solved || animating || !profile.mentalAnswer) return;
+    if (!solved || animating || !profile.mentalAnswer ||
+        (powerTen && powerTen.reviewPending())) return;
     if (powerTen && powerTen.startChoice('chest')) return;
     if (powerTen && (powerTen.powerPending() ||
         (powerTen.transferNext && powerTen.transferNext()))) return; /* Power + transfer are non-optional */
@@ -3139,10 +3140,7 @@
    * preserve in these flows — choosing starts the exact planned
    * first problem. */
   var patternEntry = false;
-  function showPatternEntry() {
-    refreshProfile();
-    if (window.__questForward) return false;
-    if (!powerTen || !powerTen.entryOpportunity()) return false;
+  function enterPatternView() {
     patternEntry = true;
     if (document.activeElement && document.activeElement.closest &&
         document.activeElement.closest('.eqbar, .route-step, main')) {
@@ -3151,6 +3149,13 @@
     solved = true;
     updatePredictionControl();
     document.body.classList.add('pattern-entry');
+  }
+
+  function showPatternEntry() {
+    refreshProfile();
+    if (window.__questForward) return false;
+    if (!powerTen || !powerTen.entryOpportunity()) return false;
+    enterPatternView();
     if (celebrateBanner) {
       celebrateBanner.hidden = false;
       celebrateBanner.classList.add('show');
@@ -3339,6 +3344,9 @@
           var completed = powerTen.lastCompleted();
           newProblem(completed.a, completed.b, { display: true });
         }
+        // A replayed repair milestone is a pattern activity, not a
+        // fresh arithmetic result to review.
+        enterPatternView();
         openContinuation(presentation.achievement &&
           presentation.achievement.discovery &&
           !presentation.achievement.completion
@@ -3360,7 +3368,15 @@
       if (done && done.operation === operation) newProblem(done.a, done.b, { display: true });
       openContinuation(journey.obligation && journey.obligation.kind === 'power'
         ? 'Power Mystery time!' : 'Your next mystery is ready.');
-      if (!powerTen.powerEntry() && !powerTen.transferEntry()) powerTen.continuationEntry();
+      if (powerTen.powerEntry()) {
+        // On navigation/resume no additional review tap is owed. A
+        // genuine reservation choice gets the existing pattern-only view.
+        if (powerTen.plannedChoices()) {
+          enterPatternView();
+          cheerEl.hidden = true;
+          cheerEl.textContent = '';
+        }
+      } else if (!powerTen.transferEntry()) powerTen.continuationEntry();
       return true;
     }
     /* Nothing outstanding: unresolved legacy choices go back to
@@ -3717,6 +3733,19 @@
         mentalAnswer: function () { return independentAnswersEnabled(); },
         chosenMode: function () { return chosenMode; },
         canStartChoice: function () { return solved && !animating; },
+        onReviewAdvance: function () {
+          // The old performance and its audio must not compete with the
+          // new pattern activity. The completed arithmetic stays intact
+          // in the DOM, concealed by the existing pattern-entry phase.
+          superCheerTimers.forEach(clearTimeout); superCheerTimers = [];
+          if (celebration) celebration.cancel();
+          stopSpeech();
+          document.querySelectorAll('.stars, #celebrate-banner .qc-static-fallback')
+            .forEach(function (node) { node.remove(); });
+          cheerEl.hidden = true;
+          cheerEl.textContent = '';
+          enterPatternView();
+        },
         /* Collection-induced pattern milestone (discovery or
          * completion): same separate celebration display
          * (pattern dances centre-stage) after the shelf beat;
@@ -3821,16 +3850,16 @@
 
     themeControl = window.ThemeSwitch.create(document.querySelector('.theme-switch'), { value: theme, isBusy: function () { return animating || !clipsReady; }, onChange: function (t) { setTheme(t); } });
     newMysteryBtn.addEventListener('click', function () {
-      if (animating || !solved || (powerTen && powerTen.awaitingPresentation())) return;
+      if (animating || !solved || (powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending()))) return;
       if (powerTen && powerTen.startChoiceForButton('new')) return;
       if (powerTen && continuationProblem()) { startRequired(); return; }
       newRandomProblem();
     });
     if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () {
-      if (!animating && solved && !(powerTen && powerTen.awaitingPresentation())) startSuperMystery();
+      if (!animating && solved && !(powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending()))) startSuperMystery();
     });
     if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () {
-      if (animating || !solved || (powerTen && powerTen.awaitingPresentation())) return;
+      if (animating || !solved || (powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending()))) return;
       if (powerTen && powerTen.startChoice('star')) return;
       if (powerTen && continuationProblem()) return;
       chosenMode = 'normal';
