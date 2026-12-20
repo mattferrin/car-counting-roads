@@ -122,6 +122,12 @@ ok(css.includes('background-image:var(--gate-top-art)') &&
    css.includes('background-image:var(--gate-bottom-art)'),
    'rows wear gable/viaduct/summit gate art via theme variables');
 ok(!css.includes('hue-rotate'), 'mermaids art is token-translated, never hue-rotated');
+/* Approved Mermaid candidate D (2026-12-20): shell/pearl top, beveled
+ * stone middle, underwater rock bottom, no centre span, no B blend. */
+ok(css.includes('d0-shell') && css.includes('d0-pearl') && css.includes('d2-stone') &&
+   css.includes('d4-rock') && css.includes('--gate-span-top-art:none') &&
+   css.includes('--gate-span-mid-art:none'),
+   'mermaids wears approved candidate D art with no centre span');
 ok(css.includes('body[data-theme="mermaids"] .play-network::before'),
    'mermaids lanes become the underwater current treatment');
 ok(/\.play-network \.corridor-pairs \{[^}]*z-index:1/.test(css),
