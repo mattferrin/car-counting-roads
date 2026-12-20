@@ -8,67 +8,90 @@
  * - Runs only in the deploy job, after the site deploy verified,
  *   with the same scoped Cloudflare token (step-scoped env).
  * - Reads the telemetry Worker's current settings and writes back
- *   the identical bindings with only ALLOWED_RELEASES extended.
+ *   the identical bindings with only ALLOWED_RELEASES changed.
  *   Secret bindings are round-tripped by name/type only; their
  *   values are never read (the API does not return them) or logged.
- * - Only well-formed 40-hex SHAs from this deploy are appended;
- *   existing entries (including 'unattributed') are preserved.
+ * - Only well-formed 40-hex SHAs from this deploy are added.
+ *   The Worker treats a list over 9 entries as invalid and turns
+ *   statistics off, so the list is capped at 9: this deploy's SHAs
+ *   (HEAD plus the production/Ayan/Aliya pointers, so production
+ *   never ages out) and 'unattributed' are always kept, remaining
+ *   slots go to the most recent prior entries, and the oldest are
+ *   dropped. (Append-only growth reached 26 entries once and
+ *   silently turned statistics off; the cap prevents a repeat.)
  * - Any failure exits non-zero and fails the job visibly. The site
  *   is already deployed by then; statistics for the new release
  *   simply stay closed until the variable is fixed.
  */
 const assert = require('node:assert/strict');
 
-const account = process.env.CLOUDFLARE_ACCOUNT_ID;
-const token = process.env.CLOUDFLARE_API_TOKEN;
-const worker = process.env.TELEMETRY_WORKER || 'mathachoo-telemetry';
-const shas = (process.env.RELEASE_SHAS || '')
-  .split(',').map((s) => s.trim()).filter(Boolean);
-assert(account && token, 'Cloudflare credentials missing');
-assert(shas.length && shas.every((s) => /^[a-f0-9]{40}$/.test(s)),
-  'RELEASE_SHAS must be comma-separated 40-hex SHAs');
+const MAX_ENTRIES = 9; // Worker validity cap (scripts/telemetry/worker.mjs)
 
-const base = 'https://api.cloudflare.com/client/v4/accounts/' +
-  encodeURIComponent(account) + '/workers/scripts/' +
-  encodeURIComponent(worker) + '/settings';
-const headers = {
-  Authorization: 'Bearer ' + token,
-  'Content-Type': 'application/json',
-};
-
-async function call(method, body) {
-  const r = await fetch(base, {
-    method, headers,
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(20000),
-  });
-  const data = await r.json().catch(() => null);
-  assert(r.ok && data && data.success,
-    method + ' telemetry settings failed: HTTP ' + r.status);
-  return data.result;
+/* Pure: current entries + this deploy's SHAs -> next entry list.
+ * Keeps this deploy's SHAs (deduped, in given order) and
+ * 'unattributed'; fills remaining slots with the newest prior
+ * entries; drops the oldest. Also repairs an over-cap list even
+ * when this deploy's SHAs are already present. */
+function nextAllowlist(entries, shas) {
+  const keep = [...new Set(shas)];
+  const prior = entries.filter(
+    (s) => s !== 'unattributed' && !keep.includes(s));
+  const room = MAX_ENTRIES - keep.length - 1; // 1 slot: 'unattributed'
+  return [...(room > 0 ? prior.slice(-room) : []), ...keep, 'unattributed'];
 }
 
-(async () => {
+async function main() {
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  const worker = process.env.TELEMETRY_WORKER || 'mathachoo-telemetry';
+  const shas = (process.env.RELEASE_SHAS || '')
+    .split(',').map((s) => s.trim()).filter(Boolean);
+  assert(account && token, 'Cloudflare credentials missing');
+  assert(shas.length && shas.every((s) => /^[a-f0-9]{40}$/.test(s)),
+    'RELEASE_SHAS must be comma-separated 40-hex SHAs');
+
+  const base = 'https://api.cloudflare.com/client/v4/accounts/' +
+    encodeURIComponent(account) + '/workers/scripts/' +
+    encodeURIComponent(worker) + '/settings';
+  const headers = {
+    Authorization: 'Bearer ' + token,
+    'Content-Type': 'application/json',
+  };
+
+  async function call(method, body) {
+    const r = await fetch(base, {
+      method, headers,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(20000),
+    });
+    const data = await r.json().catch(() => null);
+    assert(r.ok && data && data.success,
+      method + ' telemetry settings failed: HTTP ' + r.status);
+    return data.result;
+  }
+
   const settings = await call('GET');
   const bindings = Array.isArray(settings.bindings) ? settings.bindings : [];
   const allowed = bindings.find((b) => b.name === 'ALLOWED_RELEASES');
   assert(allowed && typeof allowed.text === 'string',
     'ALLOWED_RELEASES variable not found on telemetry Worker');
   const entries = allowed.text.split(',').map((s) => s.trim()).filter(Boolean);
-  const missing = shas.filter((s) => !entries.includes(s));
-  if (!missing.length) {
+  const next = nextAllowlist(entries, shas);
+  if (next.join(',') === entries.join(',')) {
     console.log('Telemetry allowlist already contains this release.');
     return;
   }
-  const tail = entries[entries.length - 1] === 'unattributed'
-    ? entries.pop() : null;
-  entries.push(...missing);
-  if (tail) entries.push(tail);
-  allowed.text = entries.join(',');
+  allowed.text = next.join(',');
   await call('PATCH', { bindings });
-  console.log('Telemetry allowlist extended with ' + missing.length +
-    ' release SHA(s).');
-})().catch((e) => {
-  console.error(e.message);
-  process.exit(1);
-});
+  console.log('Telemetry allowlist set to ' + next.length +
+    ' entries (cap ' + MAX_ENTRIES + ').');
+}
+
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(e.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { nextAllowlist, MAX_ENTRIES };

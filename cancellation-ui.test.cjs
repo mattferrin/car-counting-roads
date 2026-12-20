@@ -93,14 +93,14 @@ async function settle(t, errors=false){
   assert.equal(d.querySelector('#left-num').textContent,'8');assert(!d.querySelector('.choice-btn').disabled);
   t.close(); checks++;
  }
- // --- New Mystery banner: directly under the equation bar, the only
+ // --- New Mystery banner: upper journey region above the equation, the only
  // New Mystery button, hidden until solved, shown after — both themes.
  for (const theme of ['cars','mermaids']) {
   const t=boot(78,35),d=t.w.document;
   await settle(t);
   assert.equal(d.querySelector('.theme-switch'),null,'no in-game theme switch');
   const E=require('./cancellation-engine');const sol=E.solve(78,35);
-  assert(d.querySelector('.garage-controls #celebrate-banner'), 'victory replaces the move controls above the garages');
+  assert(d.querySelector('.journey-region [data-quest-banner-home] > #celebrate-banner'), 'victory banner in the journey region above the equation');
   assert(d.querySelector('#celebrate-banner').contains(d.querySelector('#new-mystery')));
   assert.equal(d.querySelectorAll('#new-mystery').length,1);
   assert(!d.querySelector('.celebrate'), 'old bottom celebrate div removed');

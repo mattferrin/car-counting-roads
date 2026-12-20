@@ -872,11 +872,11 @@ async function waitFlights(t, n) {
       assert.equal(dd.querySelectorAll('#choice-row').length, 1, `${theme}: exactly one choice row`);
       assert.equal(dd.querySelectorAll('.landmark, .landmark-strip').length, 0, `${theme}: no landmark elements or strips`);
       assert.equal(dd.querySelectorAll('#landmarks-above, #landmarks-below').length, 0, `${theme}: no landmark strip ids`);
-      // DOM order: equation bar, banner, choice row, panels, captions.
+      // DOM order: banner (journey region), equation bar, choice row, panels, captions.
       const order = Array.from(dd.querySelectorAll('.eqbar, #celebrate-banner, #choice-row, .quantities, .caption-bar'))
         .map(n => n.id === 'choice-row' ? 'choice-row' : n.id === 'celebrate-banner' ? 'banner'
           : n.id === 'captions' ? 'caption-bar' : n.classList.contains('eqbar') ? 'eqbar' : 'quantities');
-      assert.deepEqual(order, ['eqbar', 'banner', 'choice-row', 'quantities', 'caption-bar'],
+      assert.deepEqual(order, ['banner', 'eqbar', 'choice-row', 'quantities', 'caption-bar'],
         `${theme}: choice row sits above the panels in order`);
       // Compact stack: the choice row directly precedes the panels,
       // and the status lines live below the panels, before the caption.

@@ -446,7 +446,17 @@ async function settle(promise, limit) {
     assert.equal(plan.scrollTo, 114,
       'bottom-align reserves pill clearance: ' + plan.scrollTo);
     assert.equal(plan.downCue, false, 'choices clear of pills after framing');
+    /* Banner above the equation (journey region): the focal span
+     * is the union rewards/banner..equation; scrolled down the
+     * board, framing returns to include Next and the result. */
+    plan = Q.planFraming({ viewportH: 844, scrollY: 600,
+      focalTop: 88, focalBottom: 622, choicesBottom: 520, boardBottom: 1185 });
+    assert(plan.scrollTo != null && plan.scrollTo <= 88,
+      'banner-above-equation union frames back to the journey: ' + plan.scrollTo);
+    assert.equal(plan.downCue, false, 'choices inside the union: no cue');
     const qcSrc = read('quest-celebration.js');
+    assert(qcSrc.includes('Math.min.apply(null, tops)'),
+      'frameComposition computes a true union, not assumed order');
     assert(qcSrc.includes('More below'), 'down cue labelled More below');
     assert(qcSrc.includes("visualViewport.addEventListener('scroll'"),
       'down cue refreshes on visualViewport scroll');
@@ -699,16 +709,22 @@ async function settle(promise, limit) {
     const d = layout.window.document;
     const strip = d.querySelector('#quest-pattern-strip');
     const home = d.querySelector('[data-quest-banner-home]');
-    assert(strip.matches('main > .pattern-strip[hidden]'));
+    assert(strip.matches('.journey-region > .pattern-strip[hidden]'));
     assert(home.contains(d.querySelector('#celebrate-banner')));
     assert(!home.contains(strip), 'the pattern stays outside the celebration home');
+    assert(strip.compareDocumentPosition(d.querySelector('.eqbar')) &
+      layout.window.Node.DOCUMENT_POSITION_FOLLOWING,
+      'pattern strip above the equation, never between equation and moves');
+    assert(home.compareDocumentPosition(d.querySelector('.eqbar')) &
+      layout.window.Node.DOCUMENT_POSITION_FOLLOWING,
+      'celebration home above the equation');
     assert(strip.compareDocumentPosition(d.querySelector('#choice-row')) &
       layout.window.Node.DOCUMENT_POSITION_FOLLOWING);
     layout.window.close();
   }
   const garageCss = read('cancellation-quest.css');
-  assert.match(garageCss, /\.garage-controls > :is\(\.choice-row, \.celebrate-banner\) \{ grid-area: 1 \/ 1; \}/);
-  assert.doesNotMatch(garageCss, /\.garage-controls\s*>\s*\*/);
+  assert.doesNotMatch(garageCss, /\.garage-controls/,
+    'no reserved replacement row: banner lives in the journey region');
   /* Power completion is awaited; tones share the quest context. */
   const power = read('power-of-ten.js');
   assert(power.includes('await hooks.finished()'), 'power completion awaited');

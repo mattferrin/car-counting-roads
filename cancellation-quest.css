@@ -699,13 +699,10 @@ body.super-hidden :is(.cancelled-grid, .cancel-seam span, .cq-bonds) { visibilit
 /* Long boards scroll as one page; All-games is the shared compact
  * bottom-right corner pill (storybook.css), and the page's reserved
  * bottom padding keeps scrolled-to-end content clear of it. */
-/* Winning replaces the move controls in their existing space. */
+/* The celebration banner lives in the upper journey region above
+ * the equation (solve-clarity.css); the move controls keep their
+ * own row and no reserved replacement space is needed. */
 .page:has(.stacked-garages .garage-floor) .eqbar { margin-bottom: 8px; }
-.garage-controls { display: grid; min-height: 136px; align-items: center; }
-/* Only movement and its replacement celebration share the reserved row. */
-.garage-controls > :is(.choice-row, .celebrate-banner) { grid-area: 1 / 1; }
-.garage-controls .celebrate-banner { margin-top: 0; }
-.page:has(.power-ten:not([hidden])) .garage-controls { min-height: 0; }
 .page:has(.power-ten:not([hidden])) .stacked-garages + .quantity-equation-row {
   min-height: 4px;
 }

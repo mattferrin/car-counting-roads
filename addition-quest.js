@@ -157,7 +157,8 @@
       choiceRowEl, totalBadge,
       keypadSheet, keypadEquation, keypadOk, guessCheerEl,
       superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekLine, superPeekBtn, keypadCloseBtn, keypadFeedback,
-      superChestEl, superChestMiniEl, superFlashEl, modePickerEl, modeNormalBtn, modeSuperBtn, modeChestMiniEl;
+      superChestEl, superChestMiniEl, superFlashEl, modePickerEl, modeNormalBtn, modeSuperBtn, modeChestMiniEl,
+      iKnowBtn, routeStepEl, routeOrEl;
   var exercise = null, committedWin = null;
   var celebration = null; // shared QuestCelebration controller
   var superCheerTimers = [];
@@ -2268,6 +2269,7 @@
       else if (!strategicMode && !E.isSolved(st, solution)) buildChoices(); // guided: the single button shows the NEXT engine move
       if (E.isSolved(st, solution)) {
         solved = true;
+        updatePredictionControl();
         setPhase('celebrating');
         /* Power of Ten: ordinary celebration waits for the
          * choreography's finished hook; counting narration would
@@ -2519,6 +2521,29 @@
     return new Promise(function (res) { setTimeout(res, ms); });
   }
 
+  /* Solve clarity: the two routes, derived from the same state
+   * the controls themselves use — never a parallel state machine.
+   * Structural eligibility (does this route exist on this problem?)
+   * is split from temporary locks (animating, voices loading,
+   * keypad open, the wrong-guess lock): a temporarily locked route
+   * stays geometrically present but disabled/muted, so nothing
+   * jumps; a structurally absent route (guided-only, hidden
+   * objects, Power, solved, auto-completing, entry presentations)
+   * shows no invitation at all. */
+  function ordinarySolving() {
+    return !!solution && !solved && !superHidden && !autoCompleting && !prediction &&
+      !(powerTen && powerTen.active()) &&
+      !(powerTen && powerTen.awaitingPresentation()) &&
+      !patternEntry && !(modePickerEl && !modePickerEl.hidden) && movesRemain();
+  }
+  function predictRouteShown() {
+    refreshProfile();
+    return ordinarySolving() && profile.mentalAnswer && !prediction;
+  }
+  function stepRouteShown() {
+    return ordinarySolving();
+  }
+
   function canPredict() {
     refreshProfile();
     /* Mental-answer entry is a profile capability: when it is off
@@ -2539,6 +2564,31 @@
       predictionLocked ? 'Guess again after one more move' :
       ok ? 'Tap to guess the answer' : 'The answer goes here');
     eqQ.setAttribute('aria-disabled', String(!ok));
+    updateSolveRoutes(ok);
+  }
+
+  /* Paint the route labels from current state. The I know! button
+   * is the one focusable answer control while it shows — the "?"
+   * drops out of the tab order then, so keyboard/assistive users
+   * meet one target, not two for the same keypad. Tapping the "?"
+   * itself still opens the keypad exactly as before. */
+  function updateSolveRoutes(predictOk) {
+    var showKnow = predictRouteShown();
+    var showStep = stepRouteShown();
+    if (iKnowBtn) {
+      iKnowBtn.hidden = !showKnow;
+      iKnowBtn.disabled = !predictOk;
+      iKnowBtn.setAttribute('aria-label', predictionLocked && !solved
+        ? 'I know! Guess again after one more move'
+        : 'I know! Enter your answer');
+    }
+    if (eqQ) eqQ.tabIndex = showKnow ? -1 : 0;
+    if (routeStepEl) {
+      routeStepEl.hidden = !showStep;
+      routeStepEl.classList.toggle('route-muted',
+        animating || !clipsReady || keypadOpen);
+    }
+    if (routeOrEl) routeOrEl.hidden = !showKnow;
   }
 
 
@@ -2553,6 +2603,8 @@
       keypadEquation.querySelectorAll('[id]').forEach(function (n) {
         n.removeAttribute('id');
       });
+      var knowClone = keypadEquation.querySelector('.i-know');
+      if (knowClone) knowClone.remove();
       var q = keypadEquation.querySelector('.q');
       if (q) {
         q.textContent = keypadValue === '' ? '?' : keypadValue;
@@ -3100,6 +3152,7 @@
     if (!powerTen || !powerTen.entryOpportunity()) return false;
     patternEntry = true;
     solved = true;
+    updatePredictionControl();
     if (modePickerEl) modePickerEl.hidden = true;
     document.body.classList.add('pattern-entry');
     if (celebrateBanner) {
@@ -3130,6 +3183,7 @@
    * banked collection ride in the banner shelf as usual. */
   function openContinuation(message) {
     solved = true;
+    updatePredictionControl();
     if (modePickerEl) modePickerEl.hidden = true;
     celebrateBanner.hidden = false;
     celebrateBanner.classList.add('show');
@@ -3511,6 +3565,7 @@
       stepIndex = solution.states.length - 1;
       var st = solution.states[stepIndex];
       solved = true;
+      updatePredictionControl();
       renderSide('left', st.left, false);
       renderSide('right', st.right, false);
       layoutPools(false);
@@ -3639,6 +3694,9 @@
     cheerEl = $('#cheer');
     pageEl = $('.page');
     choiceRowEl = $('#choice-row');
+    iKnowBtn = $('#i-know');
+    routeStepEl = $('#route-step');
+    routeOrEl = $('#route-or');
 
     totalBadge = $('#total-badge');
     keypadSheet = $('#keypad-sheet');
@@ -3806,6 +3864,7 @@
     // Space); the keypad's
     // own buttons type, confirm and dismiss.
     eqQ.addEventListener('click', openKeypad);
+    if (iKnowBtn) iKnowBtn.addEventListener('click', openKeypad);
     eqQ.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKeypad(); }
     });

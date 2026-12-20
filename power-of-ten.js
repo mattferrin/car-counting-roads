@@ -459,7 +459,12 @@
     rewardGroups.setAttribute('role', 'group');
     rewardGroups.setAttribute('aria-label', 'Collected victories');
     rewardRow.append(chip, rewardGroups);
-    if (eqbar && eqbar.parentNode) eqbar.parentNode.insertBefore(rewardRow, eqbar);
+    /* Rewards head the upper journey region: insert above the
+     * pattern strip / banner home, not merely above the equation,
+     * so the order stays rewards -> pattern/celebration -> equation. */
+    var journey = doc.querySelector('.journey-region');
+    var anchor = journey || eqbar;
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(rewardRow, anchor);
     var reservationBadge = doc.createElement('span');
     reservationBadge.className = 'quest-reservation';
     reservationBadge.hidden = true;

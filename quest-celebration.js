@@ -618,10 +618,11 @@
       dest = Math.max(0, Math.min(Math.max(scrollY, lo), Math.max(0, hi)));
       mode = boardBottom - input.focalTop <= avail ? 'fit' : 'board-partial';
     } else {
-      /* Too tall for one viewport: equation/lesson top and the
-       * banner lead; if that would strand the choices below the
-       * fold, bottom-align instead so stage + choices are seen
-       * and the equation still peeks from the top. */
+      /* Too tall for one viewport: the focal top (journey banner
+       * above the equation, or the Power lesson) leads; if that
+       * would strand the choices below the fold, bottom-align
+       * instead so stage + choices are seen and the focal top
+       * still peeks from the top. */
       dest = Math.max(0, input.focalTop - margin);
       if (choicesBottom > dest + vh - bottomMargin) {
         dest = Math.max(0, input.focalBottom - vh + bottomMargin);
@@ -1135,13 +1136,33 @@
        * cannot fit, not merely because a cancelled/empty side
        * trails below the fold. */
       var boardR = rect('.side.done') || rect('.quantities');
-      var focalTop = (panelR ? panelR.top
-        : eqR ? eqR.top : bannerR.top) + scrollY;
+      /* True union, order-agnostic: ordinary completion now puts
+       * rewards/pattern and the banner ABOVE the equation, so the
+       * focal span is min(top)..max(bottom) across the journey
+       * pieces and the equation — never an assumed eq->banner
+       * order (that made the span negative and parked Next above
+       * the viewport). Power keeps its deliberate exception: the
+       * lesson panel and the banner below it are the focal span,
+       * the equation/board above are the preserved conclusion. */
+      var focalTop, focalBottom;
+      if (panelR) {
+        focalTop = Math.min(panelR.top, bannerR.top) + scrollY;
+        focalBottom = Math.max(panelR.bottom, bannerR.bottom) + scrollY;
+      } else {
+        var tops = [bannerR.top], bottoms = [bannerR.bottom];
+        var rewardR = rect('.reward-row');
+        var stripR = rect('#quest-pattern-strip');
+        if (rewardR) { tops.push(rewardR.top); bottoms.push(rewardR.bottom); }
+        if (stripR) { tops.push(stripR.top); bottoms.push(stripR.bottom); }
+        if (eqR) { tops.push(eqR.top); bottoms.push(eqR.bottom); }
+        focalTop = Math.min.apply(null, tops) + scrollY;
+        focalBottom = Math.max.apply(null, bottoms) + scrollY;
+      }
       var plan = planFraming({
         viewportH: viewportH, scrollY: scrollY,
         userScrolled: userScrolledRecently(),
         focalTop: focalTop,
-        focalBottom: bannerR.bottom + scrollY,
+        focalBottom: focalBottom,
         choicesBottom: choicesBottomDoc(),
         boardBottom: boardR ? boardR.bottom + scrollY : null
       });
@@ -1150,8 +1171,16 @@
         var targetY = plan.scrollTo == null ? scrollY : plan.scrollTo;
         var top = stageR.top + scrollY, bottom = stageR.bottom + scrollY;
         if (stageR.height && (top < targetY || bottom > targetY + viewportH - 12)) {
-          plan.scrollTo = Math.max(0, Math.round(top - 85));
-          plan.boardPartial = true;
+          /* Clamp against the focal union: never scroll above the
+           * journey top (hiding rewards/cheer), and never strand
+           * the choices below the fold to frame the stage. */
+          var stageDest = Math.max(0, Math.round(top - 85));
+          stageDest = Math.max(stageDest, Math.max(0, Math.round(focalTop - 8)));
+          var cb = choicesBottomDoc();
+          if (cb == null || cb <= stageDest + viewportH - 76) {
+            plan.scrollTo = stageDest;
+            plan.boardPartial = true;
+          }
         }
       }
       if (doc.body) {

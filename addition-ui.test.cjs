@@ -9,7 +9,7 @@ const {assertNavigation}=require('./ui-contracts.cjs');
  * amount announcement, and speech-failure recovery. Also the choice
  * row: tapping a choice button performs the move, buttons lock while a
  * move is in flight, the bigger/smaller badge size classes follow the
- * numbers, the celebration banner sits directly under the equation bar
+ * numbers, the celebration banner sits in the upper journey region above the equation bar
  * with the only New Mystery button, and the nav (test banner, footer
  * back-home link) is the same as on every other test page — no top
  * game-nav row. Strategic choices are offered at every parent
@@ -81,11 +81,13 @@ const E=require('./addition-engine');
   assert(!d.querySelector('.who-label') && !d.querySelector('.side .dot'), 'no group names or dots');
   assert(!d.querySelector('#left-cap') && !d.querySelector('#right-cap'), 'no tens/ones breakdowns');
   assert(d.querySelector('#new-mystery').hidden && d.querySelector('#new-mystery').disabled);
-  // The celebration banner sits directly under the sticky equation bar
-  // and holds the ONLY New Mystery button; the old bottom placement
-  // is gone.
-  assert(d.querySelector('.eqbar + [data-quest-banner-home] > #celebrate-banner'),
-    'the celebration home sits directly under the equation bar');
+  // The celebration banner sits in the upper journey region above
+  // the equation bar and holds the ONLY New Mystery button; the
+  // old bottom placement is gone.
+  assert(d.querySelector('.journey-region > [data-quest-banner-home] > #celebrate-banner'),
+    'the celebration home sits in the journey region above the equation');
+  assert(d.querySelector('.journey-region + .eqbar'),
+    'journey region directly above the equation bar');
   assert(d.querySelector('#celebrate-banner').contains(d.querySelector('#new-mystery')));
   assert.equal(d.querySelectorAll('#new-mystery').length,1);
   assert(!d.querySelector('.celebrate'), 'old bottom celebrate div removed');

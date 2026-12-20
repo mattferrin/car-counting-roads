@@ -116,13 +116,13 @@ async function settle(t, errors = false) {
     const order = Array.from(d.querySelectorAll('.eqbar, #celebrate-banner, #choice-row, .quantities'))
       .map(n => n.id === 'celebrate-banner' ? 'banner' : n.id === 'choice-row' ? 'row'
         : n.classList.contains('eqbar') ? 'eqbar' : 'quantities');
-    assert.deepEqual(order, ['eqbar', 'banner', 'row', 'quantities'],
+    assert.deepEqual(order, ['banner', 'eqbar', 'row', 'quantities'],
       `${theme}: choice row sits under the equation card, above the panels`);
     // The history is inside the equation card, not at the page bottom.
     assert(!d.querySelector('#history'), `${theme}: no equation history (simplified gameplay)`);
     // Celebration banner: directly under the equation bar, the only
     // New Mystery button, hidden until solved.
-    assert(d.querySelector('.garage-controls > #celebrate-banner'), 'victory replaces the move controls above the garages');
+    assert(d.querySelector('.journey-region [data-quest-banner-home] > #celebrate-banner'), 'victory banner in the journey region above the equation');
     assert.equal(d.querySelectorAll('#new-mystery').length, 1, 'exactly one New Mystery button');
     assert(!d.querySelector('.celebrate'), 'old bottom celebrate div removed');
     assert(d.querySelector('#celebrate-banner').hidden, 'banner hidden before completion');
@@ -151,5 +151,5 @@ async function settle(t, errors = false) {
     assert.equal(+d.querySelector('#right-num').textContent, 15);
     t.close(); checks++;
   }
-  console.log(`Map: ${checks} cases passed; one centered choice row under the equation card in both themes, history inside the card, banner sits under the equation bar, nav matches the other test pages, and tapping the button still cancels (mechanics untouched).`);
+  console.log(`Map: ${checks} cases passed; one centered choice row under the equation card in both themes, history inside the card, banner sits above the equation bar, nav matches the other test pages, and tapping the button still cancels (mechanics untouched).`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="power-of-ten.css">
 <link rel="stylesheet" href="quest-celebration.css">
 <link rel="stylesheet" href="holiday-effects.css?v=3">
+<link rel="stylesheet" href="solve-clarity.css">
 <link rel="stylesheet" href="mathachoo-harmony.css">
 </head>
 <body data-theme="cars">
@@ -43,11 +44,36 @@
 </svg>
 
 <div class="page">
+  <!-- Upper journey region: rewards (JS-inserted just above this),
+       the pattern strip during solving, and the celebration banner
+       at completion all live above the equation, in that order —
+       never between the equation and the move buttons. Power of
+       Ten is the deliberate exception: its banner moves below the
+       lesson panel for the completed-lesson conclusion and returns
+       here on clear. -->
+  <div class="journey-region">
+    <div class="pattern-strip" id="quest-pattern-strip" hidden></div>
+    <div data-quest-banner-home>
+      <!-- The celebration banner: big cheer + big New Mystery button, in
+           the upper journey region — impossible to miss when solved. -->
+      <div class="celebrate-banner" id="celebrate-banner" hidden>
+        <p class="cheer" id="cheer" hidden></p>
+        <button type="button" class="new-mystery" id="new-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-celebrations-sparkles"></use></svg>Next</button>
+        <button type="button" class="super-mystery" id="super-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-celebrations-glowing-star"></use></svg>Super Mystery</button>
+        <button type="button" class="normal-mystery" id="normal-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-eyes"></use></svg>See the cars</button>
+      </div>
+    </div>
+  </div>
   <header class="eqbar">
     <div class="equation" role="heading" aria-label="Subtraction problem">
-      <span id="eq-a">84</span><span class="op op-sign">−</span><span id="eq-b">27</span><span class="op">=</span><span class="q" id="eq-q" role="button" tabindex="0" aria-label="Tap to guess the answer">?</span>
+      <span id="eq-a">84</span><span class="op op-sign">−</span><span id="eq-b">27</span><span class="op">=</span><span class="q" id="eq-q" role="button" tabindex="0" aria-label="Tap to guess the answer">?</span><button type="button" class="i-know" id="i-know" hidden disabled aria-label="I know! Enter your answer">I know!</button>
     </div>
   </header>
+  <!-- Solve clarity: the step route, named directly above the move
+       buttons so the quantities read as moves, not answers. The
+       quest controller shows/hides it with the real state; guided-
+       only play omits the "or" (and the I know! button above). -->
+  <p class="route-step" id="route-step" hidden><span class="route-or" id="route-or" hidden>or</span><span>Take a step</span></p>
 
   <!-- v2: the instant cheer for a correct guess — a fixed pop, filled in by JS. -->
   <p class="guess-cheer" id="guess-cheer" hidden aria-live="polite"></p>
@@ -224,21 +250,11 @@
       <p class="super-peek-sub" id="super-peek-sub">Guess it right to open the treasure!</p>
       <button type="button" class="super-peek-btn" id="super-peek-btn"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-eyes"></use></svg>Peek at the cars</button>
     </div>
-    <div class="pattern-strip" id="quest-pattern-strip" hidden></div>
-    <!-- One centered row of choice buttons, directly under the
-         equation card and above the panels: badge only (numeral +
+    <!-- One centered row of choice buttons, under the route label and above the panels: badge only (numeral +
          grouped icons), no landmark pictures, names or scenery.
          Non-options are hidden, not greyed out — the row holds
          exactly the options, 1–4 of them, on one baseline. -->
-    <div class="garage-controls" data-quest-banner-home>
-      <div class="celebrate-banner" id="celebrate-banner" hidden>
-        <p class="cheer" id="cheer" hidden></p>
-        <button type="button" class="new-mystery" id="new-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-celebrations-sparkles"></use></svg>Next</button>
-        <button type="button" class="super-mystery" id="super-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-celebrations-glowing-star"></use></svg>Super Mystery</button>
-        <button type="button" class="normal-mystery" id="normal-mystery" hidden disabled><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-eyes"></use></svg>See the cars</button>
-      </div>
-      <div class="choice-row" id="choice-row" aria-label="Choose how much to cancel from both sides"></div>
-    </div>
+    <div class="choice-row" id="choice-row" aria-label="Choose how much to cancel from both sides"></div>
     <!-- Always vertical stacked garages with a shared central
          cancellation space between the counting lanes: pairs meet
          there, bond, cancel in sync with the numeric step, and
