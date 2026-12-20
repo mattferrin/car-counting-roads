@@ -18,14 +18,45 @@ function refreshCaps(reset){caps=Road.defaults(M,state);for(const k of Object.ke
 const reduced=()=>root.matchMedia('(prefers-reduced-motion: reduce)').matches, destinations={enterLeft:'left',up:'left',down:'right',enterRight:'right'};
 function equation(){const sub=state.operation==='subtraction';doc.body.dataset.operation=state.operation;$('#eq-a').innerHTML=P.digitSpans(state.left.length);$('#eq-b').innerHTML=P.digitSpans(state.right.length);$('#eq-q').innerHTML=P.digitSpans(M.answer(state));$('.op-sign').textContent=sub?'−':'+';$('.plus-badge').hidden=sub;$('.minus-badge').hidden=!sub;$('.equation').setAttribute('aria-label',`${state.left.length} ${sub?'minus':'plus'} ${state.right.length} equals ${M.answer(state)}`);}
 const toggle=enabled.length===2?root.SegmentedToggle.create($('#operation-switch'),{values:['addition','subtraction'],value:state.operation,isBusy:()=>busy||!!gesture,onChange:change}):null;$('#operation-switch').hidden=!toggle;
+// Visibility freezes for the whole move: feasibility is judged at idle,
+// never from busy/gesture alone, so the executing arrow (and every other
+// control) stays put while objects travel, then refreshes on completion.
+let frozenVisibility=null,lastFocused=null;
+doc.addEventListener('focusin',e=>{
+  lastFocused=e.target.closest&&e.target.closest('.road-control')?e.target:null;
+});
 function refresh(){
+  if(!busy||!frozenVisibility)frozenVisibility=Road.visible(caps);
+  const vis=frozenVisibility;
   doc.querySelectorAll('[data-action]').forEach(n=>{
     const kind=n.dataset.action,q=quantities[kind];
     n.disabled=busy||!!gesture||!M.can(state,kind,q);
     n.setAttribute('aria-label',`${n.dataset.label}: ${q}`);
-    n.closest('.road-control').dataset.available=String(caps[kind]>0);
+    n.hidden=!vis[kind];
+    n.closest('.road-control').dataset.available=String(vis[kind]);
   });
-  doc.querySelectorAll('.play-wheel').forEach(w=>{w.setAttribute('aria-disabled',String(busy||!caps[w.dataset.kind]));});
+  doc.querySelectorAll('.play-wheel').forEach(w=>{
+    const kind=w.dataset.kind,cap=caps[kind];
+    w.hidden=!vis[kind];
+    w.classList.toggle('is-fixed',Road.fixed(cap));
+    w.tabIndex=cap>1?0:-1;
+    w.setAttribute('aria-disabled',String(busy||cap<=1));
+  });
+  // If the focused control just disappeared, hand focus to the next
+  // visible control in DOM order (wrapping) without scrolling. The
+  // busy-disable drops focus to <body> mid-move, so remember the last
+  // focused control and rescue from it at the idle refresh.
+  const active=doc.activeElement;
+  const stranded=active&&active.hidden?active:
+    (lastFocused&&lastFocused.hidden&&(!active||active===doc.body)?lastFocused:null);
+  if(stranded&&!busy){
+    const controls=[...doc.querySelectorAll('.road-control .play-wheel,.road-control button')];
+    const start=controls.indexOf(stranded);
+    for(let i=1;i<=controls.length;i++){
+      const next=controls[(start+i)%controls.length];
+      if(!next.hidden&&next.tabIndex>=0&&!next.disabled){next.focus({preventScroll:true});break;}
+    }
+  }
   if(toggle)toggle.refresh();board.setAttribute('aria-busy',String(busy));
 }
 function render(){B.layout(state);equation();refresh();}
@@ -50,7 +81,7 @@ function adjust(kind,q){quantities[kind]=Road.clamp(q,caps[kind]);updateWheels()
 for(const w of doc.querySelectorAll('.play-wheel')){
   const kind=w.dataset.kind;let drag=null;
   w.addEventListener('pointerdown',e=>{
-    if(busy||gesture||!caps[kind]||e.button!==0||e.isPrimary===false)return;
+    if(busy||gesture||caps[kind]<=1||e.button!==0||e.isPrimary===false)return;
     gesture=w;drag={id:e.pointerId,y:e.clientY,q:quantities[kind],moved:false};
     w.setPointerCapture(e.pointerId);refresh();
   });
@@ -70,12 +101,12 @@ for(const w of doc.querySelectorAll('.play-wheel')){
   w.addEventListener('pointerup',e=>finish(e,false));
   for(const type of ['pointercancel','lostpointercapture'])w.addEventListener(type,e=>finish(e,true));
   w.addEventListener('keydown',e=>{
-    if(busy||gesture||!caps[kind]||!['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))return;
+    if(busy||gesture||caps[kind]<=1||!['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))return;
     e.preventDefault();const q=quantities[kind];adjust(kind,e.key==='Home'?1:e.key==='End'?caps[kind]:q+({ArrowUp:1,ArrowDown:-1,PageUp:10,PageDown:-10}[e.key]||0));
   });
   let wheelCarry=0,wheelTimer=null;
   w.addEventListener('wheel',e=>{
-    if(busy||gesture||!caps[kind]||!e.deltaY)return;
+    if(busy||gesture||caps[kind]<=1||!e.deltaY)return;
     e.preventDefault();
     const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);
     const r=Road.wheelDelta(wheelCarry,delta);wheelCarry=r.carry;
@@ -88,5 +119,5 @@ async function change(op){if(busy||gesture||!enabled.includes(op)||op===state.op
 async function move(kind){if(busy||gesture)return;const plan=M.plan(state,kind,quantities[kind],root.CountingPlan);if(!plan)return;executing=kind;const execBtn=doc.querySelector('[data-action="'+kind+'"]');if(execBtn)execBtn.classList.add('is-executing');const dest=destinations[kind],destSide=dest?$('#side-'+dest):null;if(destSide)destSide.classList.add('is-receiving');busy=true;refresh();const stamp=++token;audio.beginMove();const speechToken=audio.state.speechToken,voiced=soundOn&&!doc.hidden;try{B.view.beginMove(plan);B.view.setDirections(plan,B.numbers.left,B.numbers.right);const ok=await P.runMove({plan,mode:voiced?(reduced()?'reduced':'voice'):'muted',speechEvents:root.CountingPlan.speech(plan,continuation),speak:(side,count,denomination,opts)=>{if(!soundOn||doc.hidden)return Promise.resolve();return audio.playFragment({kind:side==='left'?'boy':'girl',countSide:side,denomination,value:count,detuneCents:opts?.detuneCents,pan:opts?.pan,attribution:{side},onStart:opts?.onStart},'num-'+count,speechToken);},isCancelled:()=>stamp!==token,cancelSpeech:()=>audio.stopSpeech(),onSpeechFailure:()=>{continuation=null;},onInitial:seg=>B.view.revealInitial(seg,plan),onBeat:(beat,recovering)=>{state=M.applyBeat(state,beat);B.view.revealBeat(beat);if(recovering)B.layout(state);else B.animate(state);equation();}});refreshCaps(ok);continuation=ok&&voiced&&soundOn&&!doc.hidden&&!audio.state.audioDegraded&&!audio.state.sequenceSpeechFailed?plan.continuation:null;}catch(error){continuation=null;B.layout(state);B.view.reset(state.left.length,state.right.length);equation();throw error;}finally{clearEmphasis();B.view.clearDirections(B.numbers.left,B.numbers.right);if(execBtn)execBtn.classList.remove('is-executing');if(destSide)destSide.classList.remove('is-receiving');executing=null;busy=false;updateWheels();}}
 doc.querySelectorAll('[data-action]').forEach(n=>n.addEventListener('click',()=>move(n.dataset.action)));root.addEventListener('resize',()=>B.layout(state));doc.body.hidden=false;B.view.reset(state.left.length,state.right.length);render();updateWheels();if(soundOn)audio.preloadClips();paintSound();
 // Read-only testing receipt; no profile/config mutation and no telemetry.
-root.FreePlayView={snapshot:()=>JSON.parse(JSON.stringify({state,quantities,caps,busy,executing,continuation,trail:B.view.snapshot()}))};
+root.FreePlayView={snapshot:()=>JSON.parse(JSON.stringify({state,quantities,caps,visible:frozenVisibility,busy,executing,continuation,trail:B.view.snapshot()}))};
 })(window);

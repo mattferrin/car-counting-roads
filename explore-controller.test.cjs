@@ -188,4 +188,35 @@ ok(css.includes('.play-network .side.left .garage-floor { margin-bottom: 2px; }'
    css.includes('.play-network .side.right .garage-floor { margin-top: 2px; }'),
    'lane-facing clearance preserves the hundred outline stroke');
 
-console.log(`Explore controller passed: ${checks} checks (semantic colours, shared transfer accent, contrast, raised/flat/pressed/executing states, receiving rim, reduced motion, hundred seam).`);
+/* Controller visibility (2026-12-20): infeasible wheel+arrow are absent,
+ * scenic wrapper/grid preserved; cap=1 fixed readout captures nothing;
+ * visibility freezes during a move; focus is rescued without scrolling. */
+ok(css.includes('.play-network .road-control .play-wheel[hidden]') &&
+   css.includes('.play-network .road-control button[hidden] { display:none !important; }'),
+   'hidden wheel/arrow explicitly display:none (wrapper art untouched)');
+ok(css.includes('.play-network .play-wheel.is-fixed { touch-action:pan-y; cursor:default; }'),
+   'cap=1 fixed readout lets page swipe pass through');
+ok(controller.includes('frozenVisibility=Road.visible(caps)') &&
+   controller.includes('if(!busy||!frozenVisibility)'),
+   'visibility judged at idle and frozen while busy');
+ok(controller.includes('n.hidden=!vis[kind]') && controller.includes('w.hidden=!vis[kind]'),
+   'arrow and wheel hide together from feasibility');
+ok((controller.match(/caps\[kind\]<=1/g)||[]).length===3,
+   'pointer, keyboard and wheel all ignore cap<=1 readouts');
+ok(controller.includes("w.tabIndex=cap>1?0:-1") &&
+   controller.includes("classList.toggle('is-fixed',Road.fixed(cap))"),
+   'fixed readout leaves the tab order and wears is-fixed');
+ok(controller.includes("next.focus({preventScroll:true})"),
+   'focus rescued to next visible control without scrolling');
+ok(!/hint/i.test(controller), 'no hint code in this increment');
+/* Cars middle span: continuous stone wall behind the badge, full
+ * viewBox width tucking behind both shoulders; mermaids span absent. */
+const midSpan = /--gate-span-mid-art:(url\("data:image\/svg\+xml,[^"]+"\));/.exec(css);
+ok(midSpan && midSpan[1].includes('id%3D%22midwall%22') &&
+   midSpan[1].includes('viewBox%3D%22148%200%2094%20104%22') &&
+   midSpan[1].includes('M148%2036'),
+   'Cars middle span is the continuous stone wall art');
+ok(css.includes('--gate-span-mid-art:none'),
+   'mermaids middle span remains absent');
+
+console.log(`Explore controller passed: ${checks} checks (semantic colours, shared transfer accent, contrast, raised/flat/pressed/executing states, receiving rim, reduced motion, hundred seam, controller visibility).`);

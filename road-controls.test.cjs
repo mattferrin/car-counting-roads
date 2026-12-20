@@ -34,4 +34,24 @@ assert.deepEqual(R.wheelDelta(0,100),{steps:2,carry:0});
 assert.deepEqual(R.wheelDelta(0,10),{steps:0,carry:10});
 assert.deepEqual(R.wheelDelta(40,10),{steps:1,carry:0});
 assert.deepEqual(R.wheelDelta(0,-120),{steps:-2,carry:-20});
-console.log(`${checks} action-cap checks passed; clamp and gentle drag curve passed.`);
+// Visibility policy: a control exists only when its action is feasible.
+// 100+100 at max 100: transfers and enters absent, both leaves present.
+const visAt=(a,b,max)=>R.visible(R.defaults(M,M.create(a,b,max,'addition')));
+assert.deepEqual(visAt(100,100,100),
+  {enterLeft:false,leaveLeft:true,up:false,down:false,enterRight:false,leaveRight:true});
+assert.deepEqual(visAt(0,0,100),
+  {enterLeft:true,leaveLeft:false,up:false,down:false,enterRight:true,leaveRight:false});
+assert.deepEqual(visAt(0,100,100),
+  {enterLeft:true,leaveLeft:false,up:true,down:false,enterRight:false,leaveRight:true});
+assert.deepEqual(visAt(100,0,100),
+  {enterLeft:false,leaveLeft:true,up:false,down:true,enterRight:true,leaveRight:false});
+assert.deepEqual(visAt(0,0,0),
+  {enterLeft:false,leaveLeft:false,up:false,down:false,enterRight:false,leaveRight:false});
+// Transfer returns as soon as the destination has space.
+assert.equal(visAt(99,100,100).up,true);assert.equal(visAt(100,99,100).down,true);
+// Cap boundaries: 1 is the fixed readout, 99 stays adjustable.
+assert.equal(R.fixed(1),true);assert.equal(R.fixed(0),false);
+assert.equal(R.fixed(99),false);assert.equal(R.fixed(2),false);
+assert.equal(R.defaults(M,M.create(99,0,100,'addition')).enterLeft,1);
+assert.equal(R.defaults(M,M.create(99,0,100,'addition')).down,99);
+console.log(`${checks} action-cap checks passed; clamp, gentle drag curve and visibility policy passed.`);
