@@ -7,7 +7,7 @@ function assertNavigation(d){
  const home=nav.querySelector('a[href="games.html"]');
  assert(home&&home.textContent.trim()==='Back to games','home link returns to the local chooser');
  assert(home.querySelector('.top-home-badge svg path'),'home link carries a back arrow');
- const privacy=nav.querySelector('a[href="privacy.html"]');
+ const privacy=nav.querySelector('a[href="privacy.html?return=games.html"]');
  assert(privacy&&privacy.textContent.trim()==='Privacy notice','privacy link is in the upper bar');
  assert.equal(d.querySelectorAll('a.top-home').length,1);
  assert.equal(d.querySelector('.quest-footer'),null);
