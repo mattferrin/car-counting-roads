@@ -19,7 +19,7 @@
      release-check.js (release.json SHA check).
      Audio files are intentionally unversioned (22 shared counting clips;
      re-downloading them every deploy would be wasteful). -->
-<link rel="stylesheet" href="counting-base.css"><link rel="stylesheet" href="counting-board.css"><link rel="stylesheet" href="addition-quest.css?v=31"><link rel="stylesheet" href="little-treasures.css">
+<link rel="stylesheet" href="counting-base.css"><link rel="stylesheet" href="counting-board.css"><link rel="stylesheet" href="addition-quest.css?v=31"><link rel="stylesheet" href="keypad-modal.css"><link rel="stylesheet" href="little-treasures.css">
 <link rel="stylesheet" href="storybook.css?v=32"><link rel="stylesheet" href="brand-footer.css">
 <link rel="stylesheet" href="quantity-annotations.css">
 <link rel="stylesheet" href="counting-presentation.css">
@@ -212,30 +212,6 @@
   } catch (e) {}
   </script>
 
-  <!-- Answer prediction: the "?" in the equation opens this keypad.
-       A bottom sheet, so the equation stays visible above it while
-       the child types. -->
-  <div class="keypad-sheet" id="keypad-sheet" hidden>
-    <div class="keypad-card" role="dialog" aria-modal="true" aria-label="Enter your answer">
-      <p class="equation keypad-equation" id="keypad-equation" aria-live="polite"></p>
-      <p class="keypad-feedback" id="keypad-feedback" aria-live="polite"></p>
-      <div class="keypad-grid" id="keypad-grid">
-        <button type="button" class="keypad-key" data-digit="1">1</button>
-        <button type="button" class="keypad-key" data-digit="2">2</button>
-        <button type="button" class="keypad-key" data-digit="3">3</button>
-        <button type="button" class="keypad-key" data-digit="4">4</button>
-        <button type="button" class="keypad-key" data-digit="5">5</button>
-        <button type="button" class="keypad-key" data-digit="6">6</button>
-        <button type="button" class="keypad-key" data-digit="7">7</button>
-        <button type="button" class="keypad-key" data-digit="8">8</button>
-        <button type="button" class="keypad-key" data-digit="9">9</button>
-        <button type="button" class="keypad-key" data-digit="back" aria-label="Delete last digit">⌫</button>
-        <button type="button" class="keypad-key" data-digit="0">0</button>
-        <button type="button" class="keypad-key confirm" data-digit="ok" id="keypad-ok" disabled aria-label="Guess this answer"><svg class="lt-icon keypad-check-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg></button>
-      </div>
-      <button type="button" class="keypad-close" id="keypad-close" aria-label="Back to the objects"></button>
-    </div>
-  </div>
 
   <main>
     <!-- Super Mystery: while the objects hide, this is the visible
@@ -283,6 +259,34 @@
   </main>
 
 </div>
+
+  <!-- Answer prediction: I know! (or a hidden-object problem)
+       opens this keypad. A native modal dialog, deliberately
+       outside .page: showModal() puts it in the top layer,
+       centred in the safe viewport above navigation,
+       branding and holiday decorations, which the backdrop
+       dims and makes inert. Layout: keypad-modal.css. -->
+  <dialog class="keypad-sheet" id="keypad-sheet" aria-label="Enter your answer" hidden>
+    <div class="keypad-card" tabindex="-1">
+      <p class="equation keypad-equation" id="keypad-equation" aria-live="polite"></p>
+      <p class="keypad-feedback" id="keypad-feedback" aria-live="polite"></p>
+      <div class="keypad-grid" id="keypad-grid">
+        <button type="button" class="keypad-key" data-digit="1">1</button>
+        <button type="button" class="keypad-key" data-digit="2">2</button>
+        <button type="button" class="keypad-key" data-digit="3">3</button>
+        <button type="button" class="keypad-key" data-digit="4">4</button>
+        <button type="button" class="keypad-key" data-digit="5">5</button>
+        <button type="button" class="keypad-key" data-digit="6">6</button>
+        <button type="button" class="keypad-key" data-digit="7">7</button>
+        <button type="button" class="keypad-key" data-digit="8">8</button>
+        <button type="button" class="keypad-key" data-digit="9">9</button>
+        <button type="button" class="keypad-key" data-digit="back" aria-label="Delete last digit">⌫</button>
+        <button type="button" class="keypad-key" data-digit="0">0</button>
+        <button type="button" class="keypad-key confirm" data-digit="ok" id="keypad-ok" disabled aria-label="Guess this answer"><svg class="lt-icon keypad-check-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg></button>
+      </div>
+      <button type="button" class="keypad-close" id="keypad-close" aria-label="Back to the objects"></button>
+    </div>
+  </dialog>
 
 <!-- Each script's URL is versioned by content hash at deploy time (see
      the cache-busting note in <head>). release-check.js

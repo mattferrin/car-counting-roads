@@ -1,0 +1,105 @@
+/* Answer keypad modal — shared by Addition Solve and Subtraction
+ * Solve (linked by both quest pages; do not duplicate these rules
+ * into the per-quest stylesheets).
+ *
+ * The keypad is a native <dialog> opened with showModal(), so it
+ * lives in the browser top layer: independent of .page and its
+ * stacking context (holiday-effects.css gives .page z-index 2,
+ * which used to trap the old bottom sheet below the navigation,
+ * branding footer and garland). The ::backdrop dims everything
+ * behind it — nav, branding and seasonal decorations included —
+ * and the modal dialog makes that background inert.
+ *
+ * Where showModal() is unavailable the same element is shown as a
+ * plain fixed overlay (the quest scripts toggle [hidden] either
+ * way); it still sits outside .page, so the fallback stacking is
+ * the z-index below, above nav/footer/garland.
+ *
+ * The card is centred horizontally and vertically in the safe
+ * viewport (safe-area insets on every side, dvh so iOS Safari
+ * chrome does not push it off-centre). On short viewports the
+ * card caps at the available height and scrolls internally —
+ * controls are never clipped. */
+
+.keypad-sheet {
+  /* Reset the UA dialog box (absolute, margin auto, border,
+   * padding, max-width/height calc(100% - 2em), Canvas colours):
+   * this dialog is the full-viewport centring layer itself. */
+  position: fixed; inset: 0; z-index: 90;
+  width: auto; height: 100vh; height: 100dvh;
+  max-width: none; max-height: none;
+  margin: 0; border: 0; background: transparent; color: inherit;
+  padding:
+    calc(12px + env(safe-area-inset-top))
+    calc(12px + env(safe-area-inset-right))
+    calc(12px + env(safe-area-inset-bottom))
+    calc(12px + env(safe-area-inset-left));
+}
+/* [hidden] is toggled by the quest scripts in both the native
+ * modal path and the fallback path, so it is the single
+ * visibility switch the tests and game logic rely on. */
+.keypad-sheet:not([hidden]) { display: flex; }
+.keypad-sheet[hidden] { display: none; }
+/* Native modal: the backdrop dims the whole page behind. */
+.keypad-sheet::backdrop { background: rgba(20, 40, 70, .45); }
+/* Fallback (no showModal): the sheet itself carries the dim. */
+.keypad-sheet:not([open]) { background: rgba(20, 40, 70, .45); }
+
+.keypad-card {
+  /* margin auto (not align/justify-content: center) so a card
+   * taller than a short viewport stays fully reachable instead
+   * of clipping its top edge. */
+  margin: auto;
+  background: #fff; border-radius: 22px; box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
+  width: 100%; max-width: 340px; padding: 14px 16px 16px; text-align: center;
+  max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+}
+/* The card is the programmatic focus target when the modal opens
+ * (tabindex -1); it is not a keyboard stop, so no focus ring. */
+.keypad-card:focus { outline: none; }
+.keypad-equation { justify-content: center; margin: 2px 0 10px; }
+.keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.keypad-key {
+  min-height: 56px; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums;
+  border: 2px solid #d7e3ef; background: #f2f7fc; color: var(--ink);
+  border-radius: 14px; cursor: pointer; padding: 0; box-shadow: var(--tap-shadow);
+}
+.keypad-key:active { transform: scale(.95); box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
+.keypad-key.confirm { background: var(--good); border-color: var(--good); color: #fff; font-size: 30px; }
+.keypad-key:disabled { opacity: .4; cursor: default; box-shadow: var(--tap-edge-pressed); filter: saturate(.5); }
+.keypad-close {
+  margin: 18px auto 0; background: #f2f7fc; border: 2px solid #d7e3ef; cursor: pointer;
+  border-radius: 999px; box-shadow: var(--tap-shadow);
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-width: 132px; min-height: 52px; padding: 6px 18px; color: var(--ink);
+}
+.keypad-back-arrow { font-size: 26px; font-weight: 800; line-height: 1; }
+.keypad-return-art { width: 52px; height: 32px; }
+.keypad-close:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
+/* Wrong Super Mystery guesses report here, in words, because the
+ * caption bar is visually hidden while the objects hide. */
+.keypad-feedback { font-size: 15px; font-weight: 700; color: #7a5200; min-height: 20px; margin: 0 0 8px; }
+/* After two wrong super guesses the return/Peek control nudges. */
+.keypad-close.peek-nudge { animation: peek-nudge .8s ease-in-out infinite; color: #7b2fbe; }
+@keyframes peek-nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) {
+  .keypad-close.peek-nudge { animation: none; }
+}
+
+/* Short viewports (small phones, landscape): compact the card so
+ * every control fits without scrolling; internal scroll above is
+ * only the last resort for even shorter heights. Touch targets
+ * stay at or above 44px. */
+@media (max-height: 560px) {
+  .keypad-card { padding: 10px 14px 12px; }
+  .keypad-equation { margin: 0 0 6px; }
+  .keypad-feedback { min-height: 18px; margin-bottom: 4px; }
+  .keypad-grid { gap: 6px; }
+  .keypad-key { min-height: 48px; font-size: 24px; }
+  .keypad-close { margin-top: 10px; min-height: 48px; }
+}
+@media (max-height: 430px) {
+  .keypad-equation { font-size: 34px; }
+  .keypad-key { min-height: 44px; }
+  .keypad-close { min-height: 44px; }
+}

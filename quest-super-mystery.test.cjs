@@ -564,7 +564,8 @@ async function startSuper(t, game) {
     assert(css.includes('body.super-hidden .bignum'), game + ': panel numbers hide');
     assert(css.includes('body.super-hidden .choice-row'), game + ': strips / row hide');
     assert(css.includes('.super-peek'), game + ': peek banner is styled');
-    assert(css.includes('.keypad-feedback'), game + ': keypad feedback is styled');
+    assert(read('keypad-modal.css').includes('.keypad-feedback'),
+      game + ': keypad feedback is styled (shared keypad-modal.css)');
     assert(css.includes('.super-chest-overlay'), game + ': big chest overlay is styled');
     assert(css.includes('.chest-lid'), game + ': chest lid opens');
     assert(css.includes('.super-chest-mini'), game + ': locked mini chest is styled');

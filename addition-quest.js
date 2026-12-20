@@ -2615,7 +2615,25 @@
     if (keypadFeedback) keypadFeedback.textContent = '';
     renderKeypad();
     keypadOpen = true;
-    if (keypadSheet) keypadSheet.hidden = false;
+    if (keypadSheet) {
+      keypadSheet.hidden = false;
+      /* Native modal dialog: the browser top layer lifts the
+       * keypad out of .page's stacking context (holiday effects
+       * give .page z-index 2, below nav/branding/garland), dims
+       * everything behind via ::backdrop and makes it inert.
+       * Focus lands on the card; closing restores it to whatever
+       * opened the keypad (I know!). Without showModal the sheet
+       * is a plain fixed overlay outside .page — [hidden] is the
+       * visibility switch either way. */
+      if (typeof keypadSheet.showModal === 'function' && !keypadSheet.open) {
+        try { keypadSheet.showModal(); } catch (e) {}
+        var keypadCard = keypadSheet.querySelector('.keypad-card');
+        if (keypadCard && keypadCard.focus) {
+          try { keypadCard.focus({ preventScroll: true }); }
+          catch (e) { keypadCard.focus(); }
+        }
+      }
+    }
     updateChoiceState();
     updatePredictionControl();
   }
@@ -2624,9 +2642,25 @@
     if (!keypadOpen) return;
     keypadOpen = false;
     keypadValue = '';
-    if (keypadSheet) keypadSheet.hidden = true;
+    /* Re-enable the controls behind the modal BEFORE closing it:
+     * the dialog restores focus to whatever opened it (I know!),
+     * which cannot take focus while it is still disabled. */
     updateChoiceState();
     updatePredictionControl();
+    if (keypadSheet) {
+      if (keypadSheet.open && typeof keypadSheet.close === 'function') {
+        try { keypadSheet.close(); } catch (e) {}
+      }
+      keypadSheet.hidden = true;
+    }
+    /* Native Escape closes the dialog before this runs, so its
+     * focus restoration already failed against the disabled
+     * button; restore explicitly when focus fell to the page. */
+    if (iKnowBtn && !iKnowBtn.hidden && !iKnowBtn.disabled &&
+        (!document.activeElement || document.activeElement === document.body)) {
+      try { iKnowBtn.focus({ preventScroll: true }); }
+      catch (e) { iKnowBtn.focus(); }
+    }
   }
 
   function keypadPress(d) {
@@ -2658,9 +2692,18 @@
   /* The typed number flies from the keypad into the equation — the
    * same arc the answer flies at the normal celebration — and only
    * then does the equation show it. */
-  async function flyGuessIntoEquation(value) {
+  async function flyGuessIntoEquation(value, fromRect, fromScrollY) {
     await ensureFocalVisible([eqQ]);
-    var from = keypadEquation ? keypadEquation.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+    /* The start rect is captured by the caller BEFORE the modal
+     * closes: once hidden, the keypad equation's rect is all
+     * zeroes and the number would fly from the page corner.
+     * Re-express it in current viewport coordinates in case
+     * ensureFocalVisible scrolled meanwhile. */
+    var from = fromRect ? {
+      left: fromRect.left, width: fromRect.width, height: fromRect.height,
+      top: fromRect.top + (fromScrollY || 0) - window.scrollY
+    } : (keypadEquation ? keypadEquation.getBoundingClientRect()
+                        : { left: 0, top: 0, width: 0, height: 0 });
     var to = eqQ.getBoundingClientRect();
     var flyer = el('div', 'guess-flyer');
     flyer.innerHTML = digitSpans(value);
@@ -2770,9 +2813,10 @@
     stopSpeech();
     cancelSpokenLine();
     celebratePrediction(proportion, remaining, superHidden);
-    // Start the flight while the keypad is still visible, then hide
-    // it — the flyer reads its start position synchronously.
-    var flight = flyGuessIntoEquation(value);
+    // Capture the flight's start position while the keypad is
+    // still visible, start the flight, then close the modal.
+    var flightFrom = keypadEquation ? keypadEquation.getBoundingClientRect() : null;
+    var flight = flyGuessIntoEquation(value, flightFrom, window.scrollY);
     closeKeypad();
     if (superHidden) {
       // The guess was right without ever seeing them: the objects
@@ -3835,6 +3879,12 @@
     if (keypadClose) keypadClose.addEventListener('click', function () { if (superHidden) revealSuperObjects(); else closeKeypad(); });
     if (keypadSheet) keypadSheet.addEventListener('click', function (e) {
       if (e.target === keypadSheet) closeKeypad();
+    });
+    /* Native modal dismissal (Escape) closes the dialog without
+     * going through closeKeypad; sync the game state. When
+     * closeKeypad itself closed it, keypadOpen is already false. */
+    if (keypadSheet) keypadSheet.addEventListener('close', function () {
+      if (keypadOpen) closeKeypad();
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && keypadOpen) closeKeypad();

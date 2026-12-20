@@ -20,12 +20,15 @@ const garage = read('cancellation-garage.css');
 const power = read('power-of-ten.css');
 const qc = read('quest-celebration.css');
 const board = read('counting-board.css');
-const quests = [['addition-quest.css', board + read('addition-quest.css')],
-                ['cancellation-quest.css', board + read('cancellation-quest.css')]];
+/* Keypad layout is shared (keypad-modal.css, linked by both quest
+ * pages after their own sheet), so the quest cascade includes it. */
+const keypadModal = read('keypad-modal.css');
+const quests = [['addition-quest.css', board + read('addition-quest.css') + keypadModal],
+                ['cancellation-quest.css', board + read('cancellation-quest.css') + keypadModal]];
 const allSheets = [['counting-base.css', base], ['counting-worlds.css', worlds],
   ['storybook.css', story],
   ['cancellation-garage.css', garage], ['power-of-ten.css', power],
-  ['quest-celebration.css', qc], ...quests];
+  ['quest-celebration.css', qc], ['keypad-modal.css', keypadModal], ...quests];
 
 /* Bodies of every rule whose selector list contains `sel` as a whole
  * selector (pragmatic regex contract, like the other CSS tests). */

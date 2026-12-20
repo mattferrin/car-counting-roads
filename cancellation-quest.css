@@ -352,39 +352,10 @@ button:disabled { cursor: default; }
 /* ---- Answer prediction: I know! + number keypad ----
  * The "?" stays a plain dashed placeholder in every state; a
  * correct guess turns it green (.predicted) while the rest of
- * the problem plays out. The keypad is a fixed bottom sheet, so
- * the equation stays visible above it while the child types. */
+ * the problem plays out. The keypad itself is a centred native
+ * modal dialog; its layout lives in the shared keypad-modal.css
+ * (linked by both quest pages), not duplicated here. */
 .equation .q.predicted { background: #e3f2e8; border-color: var(--good); border-style: solid; color: var(--good); }
-.keypad-sheet {
-  position: fixed; inset: 0; z-index: 90;
-  display: flex; align-items: flex-end; justify-content: center;
-  background: rgba(20, 40, 70, .45);
-  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
-}
-.keypad-sheet[hidden] { display: none; }
-.keypad-card {
-  background: #fff; border-radius: 22px; box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
-  width: 100%; max-width: 340px; padding: 14px 16px 16px; text-align: center;
-}
-.keypad-equation { justify-content: center; margin: 2px 0 10px; }
-.keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.keypad-key {
-  min-height: 56px; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums;
-  border: 2px solid #d7e3ef; background: #f2f7fc; color: var(--ink);
-  border-radius: 14px; cursor: pointer; padding: 0; box-shadow: var(--tap-shadow);
-}
-.keypad-key:active { transform: scale(.95); box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
-.keypad-key.confirm { background: var(--good); border-color: var(--good); color: #fff; font-size: 30px; }
-.keypad-key:disabled { opacity: .4; cursor: default; box-shadow: var(--tap-edge-pressed); filter: saturate(.5); }
-.keypad-close {
-  margin: 18px auto 0; background: #f2f7fc; border: 2px solid #d7e3ef; cursor: pointer;
-  border-radius: 999px; box-shadow: var(--tap-shadow);
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  min-width: 132px; min-height: 52px; padding: 6px 18px; color: var(--ink);
-}
-.keypad-back-arrow { font-size: 26px; font-weight: 800; line-height: 1; }
-.keypad-return-art { width: 52px; height: 32px; }
-.keypad-close:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
 /* The guessed number flies into the equation exactly like the
  * answer does at the normal celebration — same size, same arc. */
 .guess-flyer {
@@ -498,9 +469,6 @@ button:disabled { cursor: default; }
   padding: 12px 22px; box-shadow: var(--tap-shadow);
 }
 .super-peek-btn:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
-.keypad-feedback { font-size: 15px; font-weight: 700; color: #7a5200; min-height: 20px; margin: 0 0 8px; }
-.keypad-close.peek-nudge { animation: peek-nudge .8s ease-in-out infinite; color: #7b2fbe; }
-@keyframes peek-nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 body.super-hidden .grid .obj { visibility: hidden; }
 body.super-hidden .bignum { visibility: hidden; }
 body.super-hidden .nextmove { visibility: hidden; }
@@ -512,8 +480,8 @@ body.super-hidden .choice-row { visibility: hidden; }
  * correct guess WITHOUT peeking (the payoff): the lid swings open,
  * gold light spills out, and treasure bursts out of the chest itself
  * instead of raining from nowhere. The overlay is pointer-events
- * none and sits above the keypad (z 95 > 90), so it is visible the
- * instant ✓ is tapped; it fades before the maths checks the guess.
+ * none; the keypad modal closes the instant ✓ is tapped, so the
+ * chest is visible as the treasure spills.
  * The lid is part of this new overlay, never a positioned .obj, so
  * its transform is fine. No chest emoji exists, so the chest is a
  * small inline SVG (one string in JS, used for both sizes). */
