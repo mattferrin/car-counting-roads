@@ -46,9 +46,22 @@ name: Deploy Pages (production, test, Ayan, Aliya)
 # runs only when the repository variable CLOUDFLARE_DEPLOY_ENABLED is
 # exactly 'true', and then missing credentials fail visibly.
 #
-# Triggers: every push to main, plus manual dispatch. The Pages source
-# is GitHub Actions, so each push deploys. Every slice comes from the
-# canonical root source.
+# Triggers: every push to main, plus manual dispatch. Manual dispatch
+# is restricted to main: every job requires
+# github.ref == 'refs/heads/main', so dispatching from any other ref
+# verifies, prepares and publishes nothing (pushes already only
+# trigger from main). The Pages source is GitHub Actions, so each
+# push deploys. Every slice comes from the canonical root source.
+# All external actions are pinned to full commit SHAs (version in the
+# trailing comment); mutable tags must not be reintroduced.
+#
+# Telemetry allowlist registration is NOT part of deployment: the
+# site-Worker token cannot (and must not) edit the telemetry Worker,
+# and no telemetry token is added here. Registration is
+# pending/manual, so statistics for new SHAs fail closed until it is
+# done by hand or a credential-free sync replaces it; the
+# deploy-cloudflare job says so in its workflow summary. Genuine
+# deploy/verify failures still fail the run.
 #
 # Verification, preparation and publication are separate jobs. The
 # verify and prepare jobs are cancellable: a newer push to the same
@@ -73,6 +86,7 @@ permissions:
 
 jobs:
   verify:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
       group: verify-${{ github.ref }}
@@ -84,7 +98,7 @@ jobs:
       aliya_sha: ${{ steps.pointer.outputs.aliya_sha }}
     steps:
       - name: Check out this ref (test source)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -133,7 +147,7 @@ jobs:
       - name: Cache pinned test dependencies
         if: steps.fresh.outputs.deploy == 'true'
         id: test-deps-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: /tmp/jsdom-deps
           key: ${{ runner.os }}-test-deps-jsdom-31.0.0-fake-timers-15.2.1
@@ -162,7 +176,7 @@ jobs:
       # are available to (or printed by) these steps.
       - name: Set up Node for telemetry tooling
         if: steps.fresh.outputs.deploy == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
           cache: npm
@@ -180,33 +194,33 @@ jobs:
 
   prepare:
     needs: verify
-    if: needs.verify.outputs.deploy == 'true'
+    if: github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     concurrency:
       group: prepare-${{ github.ref }}
       cancel-in-progress: true
     steps:
       - name: Check out the verified commit (test source)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           path: test-src
 
       - name: Check out production snapshot
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.verify.outputs.prod_sha }}
           path: prod-src
 
       - name: Check out Ayan snapshot
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.verify.outputs.ayan_sha }}
           path: ayan-src
 
       - name: Check out Aliya snapshot
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.verify.outputs.aliya_sha }}
           path: aliya-src
@@ -223,7 +237,7 @@ jobs:
       # include-hidden-files: upload-artifact v4 excludes dotfiles by
       # default, and the artifact must be byte-complete.
       - name: Upload shared site artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: site-${{ github.run_id }}
           path: site
@@ -234,7 +248,7 @@ jobs:
 
   deploy-pages:
     needs: [verify, prepare]
-    if: needs.verify.outputs.deploy == 'true'
+    if: github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     concurrency:
       group: pages
@@ -248,14 +262,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out the verified commit (test source)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           path: test-src
 
       - name: Download shared site artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: site-${{ github.run_id }}
           path: site
@@ -277,7 +291,7 @@ jobs:
 
       - name: Upload Pages artifact
         if: steps.fresh-late.outputs.deploy == 'true'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: site
           name: github-pages-${{ github.run_attempt }}
@@ -285,7 +299,7 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         if: steps.fresh-late.outputs.deploy == 'true'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
 
@@ -297,7 +311,7 @@ jobs:
 
   deploy-cloudflare:
     needs: [verify, prepare]
-    if: needs.verify.outputs.deploy == 'true' && vars.CLOUDFLARE_DEPLOY_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true' && vars.CLOUDFLARE_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     concurrency:
       group: cloudflare
@@ -306,7 +320,7 @@ jobs:
       contents: read
     steps:
       - name: Check out the verified commit (test source)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -331,7 +345,7 @@ jobs:
           fi
 
       - name: Download shared site artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: site-${{ github.run_id }}
           path: site
@@ -339,7 +353,7 @@ jobs:
       # Wrangler 4.176.0 requires Node >= 22.19.0; pin Node rather than
       # rely on the runner image default.
       - name: Set up Node for Wrangler
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
           cache: npm
@@ -383,15 +397,20 @@ jobs:
           CLOUDFLARE_SITE_URL: ${{ vars.CLOUDFLARE_SITE_URL }}
         run: node test-src/scripts/cloudflare/verify-deployment.cjs "$CLOUDFLARE_SITE_URL" "$GITHUB_WORKSPACE/site" --cloudflare
 
-      # Statistics fail closed for unknown releases by design; the
-      # deploy itself now registers its SHAs with the telemetry
-      # Worker, replacing the manual dashboard edit. Same scoped
-      # token, step-scoped env; bindings round-trip unchanged apart
-      # from ALLOWED_RELEASES. Failure is visible, never silent.
-      - name: Register release with telemetry allowlist
+      # Telemetry allowlist registration is pending/manual (see the
+      # header comment): the site-Worker token must not edit the
+      # telemetry Worker, and no telemetry token is added here.
+      # Statistics for new SHAs fail closed until registration is
+      # done by hand or a credential-free sync replaces it. This
+      # summary step only reports that state; it holds no
+      # credentials and cannot mask a deploy/verify failure above.
+      - name: Report telemetry allowlist registration pending (manual)
         if: steps.fresh-late.outputs.deploy == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          RELEASE_SHAS: ${{ github.sha }},${{ needs.verify.outputs.prod_sha }},${{ needs.verify.outputs.ayan_sha }},${{ needs.verify.outputs.aliya_sha }}
-        run: node test-src/scripts/cloudflare/update-telemetry-allowlist.cjs
+        run: |
+          {
+            echo "## Telemetry allowlist registration: pending / manual"
+            echo ""
+            echo "This deployment did NOT register its release SHAs with the telemetry Worker, and no telemetry token was added to this workflow."
+            echo "Statistics for new SHAs fail closed (not collected) until registration is done manually or a credential-free synchronization replaces it."
+            echo "Site deployment and live verification above are unaffected; gameplay does not depend on registration."
+          } >> "$GITHUB_STEP_SUMMARY"
