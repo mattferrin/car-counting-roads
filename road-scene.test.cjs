@@ -257,9 +257,12 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
 }
 
 /* Scenery candidate F (Matt approved 2026-12-20, test only): scenery
- * recedes, math/controls do not. Cars covered-bridge top gate/span
- * lightened further to a 38% blend (Matt device verdict 2026-12-20:
- * too dark vs stone/mountain gates below; rest of F unchanged). Roads/currents are shared tokens
+ * recedes, math/controls do not. Cars gates swapped (Matt verdict:
+ * variant 3 best): stone bridge top, covered bridge (32% blend)
+ * middle between the garages; covered centre span is a tall wall
+ * panel so the seam-centred operator medallion rests on the wall
+ * with clear space below its slate cap, badge itself unmoved.
+ * Roads/currents are shared tokens
  * blended 70% toward the world anchor; gate art is paint-only
  * recolor; garage fill and 3px geometry unchanged, rim muted;
  * no opacity/filter may creep onto the facade (travelers must
@@ -277,8 +280,15 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
      scene.includes('--scene-road-edge:#C4D2D5') &&
      scene.includes('--scene-road-edge:#C0DADC'),
      'F road/current palette present (70% blend)');
-  ok(scene.includes('%238199A6') && !scene.includes('%23678395'),
-     'Cars covered-bridge roof at lightened 38% blend, F 22% roof retired');
+  ok(scene.includes('%237791A0') && !scene.includes('%238199A6') &&
+     !scene.includes('%23678395'),
+     'Cars covered bridge at 32% blend (middle), 38%/22% roofs retired');
+  ok(scene.includes('M164%2024H226V92H164Z') &&
+     scene.includes('M162%2024L171%2015H219L228%2024Z') &&
+     scene.includes('%23859DAB'),
+     'covered centre span is tall wall panel y24-92, slate cap y15-24 (medallion rests on wall)');
+  ok(!/\.quest-seam \.(plus|minus)-badge[^}]*translateY/.test(scene + free),
+     'operator medallion not offset; structure moved to meet centred badge');
   ok(!scene.includes('#7896af') && !scene.includes('#40889e') &&
      !free.includes('#7896af') && !free.includes('#40889e'),
      'pre-F saturated road paint retired everywhere');

@@ -210,13 +210,17 @@ ok(controller.includes("w.tabIndex=cap>1?0:-1") &&
 ok(controller.includes("next.focus({preventScroll:true})"),
    'focus rescued to next visible control without scrolling');
 ok(!/hint/i.test(controller), 'no hint code in this increment');
-/* Cars middle span: continuous stone wall behind the badge, full
- * viewBox width tucking behind both shoulders; mermaids span absent. */
+/* Cars middle span (variant 3 swap, 2026-12-20): covered-bridge
+ * tall wall panel behind the centred badge, wall y24-92 under a
+ * slate cap y15-24; stone span moved to top; mermaids span absent. */
 const midSpan = /--gate-span-mid-art:(url\("data:image\/svg\+xml,[^"]+"\));/.exec(sceneCss);
-ok(midSpan && midSpan[1].includes('id%3D%22midwall%22') &&
-   midSpan[1].includes('viewBox%3D%22148%200%2094%20104%22') &&
-   midSpan[1].includes('M148%2036'),
-   'Cars middle span is the continuous stone wall art');
+ok(midSpan && midSpan[1].includes('viewBox%3D%22148%200%2094%20104%22') &&
+   midSpan[1].includes('M164%2024H226V92H164Z') &&
+   midSpan[1].includes('M162%2024L171%2015H219L228%2024Z'),
+   'Cars middle span is the covered tall wall panel behind the badge');
+const topSpan = /--gate-span-top-art:(url\("data:image\/svg\+xml,[^"]+"\));/.exec(sceneCss);
+ok(topSpan && topSpan[1].includes('id%3D%22midwall%22'),
+   'Cars top span is the stone wall art after the swap');
 ok(sceneCss.includes('--gate-span-mid-art:none'),
    'mermaids middle span remains absent');
 
