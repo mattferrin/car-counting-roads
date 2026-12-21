@@ -822,14 +822,25 @@
    * survivors out from the NEXT plan, so the destination's rows slide
    * down to open the top row (or, for a regrouping one, the ones rise
    * to form the new ten) while the group is still flying. */
-  function layoutPools(animate, step, durMs) {
+  function layoutPools(animate, step, durMs, hold) {
     var layout = window.AdditionLayout.plan(solution, step == null ? stepIndex : step);
     var jobs = [];
     ['left', 'right'].forEach(function (side) {
       var grid = side === 'left' ? leftGrid : rightGrid;
       var byId = new Map($all('.obj', grid).map(function (n) { return [Number(n.dataset.id), n]; }));
-      var positions = layout[side];
-      var display = displaySlots(side, positions.length, layout.rows, positions);
+      /* Hold one side at an earlier step's places: the move preview
+       * opens the destination's arrival rows, but the SOURCE
+       * survivors must not slide into the departing units' places
+       * while those units are still sitting there through
+       * anticipation and their counting beats (16 + 57 by 10: the
+       * six ones slid up under the departing ten and vanished
+       * beneath it, Matt playtest 2026-12-20). Their places stay
+       * reserved — departure places, like Explore's — and the
+       * settle layout slides them once the travellers have left. */
+      var sideLayout = hold && hold.side === side
+        ? window.AdditionLayout.plan(solution, hold.step) : layout;
+      var positions = sideLayout[side];
+      var display = displaySlots(side, positions.length, sideLayout.rows, positions);
       var displayRows = displayRowCount(positions.length);
       var geometry = geometryFor(grid, false, positions.length, side);
       var width = geometry.objectWidth, height = geometry.objectHeight;
@@ -861,9 +872,9 @@
       // breaking apart; the ten-bands stay visible inside it, so the
       // constituent rows stay countable.
       for (var hb = 0; hb * 100 + 100 <= positions.length; hb++) {
-        var hTop = displaySlot(side, positions.length, layout.rows,
+        var hTop = displaySlot(side, positions.length, sideLayout.rows,
           { x: 0, y: hb * 10 }).y;
-        var hBottom = displaySlot(side, positions.length, layout.rows,
+        var hBottom = displaySlot(side, positions.length, sideLayout.rows,
           { x: 0, y: hb * 10 + 9 }).y;
         var hundred = geometry.rows(Math.min(hTop, hBottom), 10);
         hundreds.push(hundred);
@@ -2074,7 +2085,32 @@
       var arrivalCoversSurvivor = isComposition && flightSlots.some(
         function (pos) { return survivorNow[pos.x + ',' + pos.y]; });
       if (!isComposition || opensSeamRow || arrivalCoversSurvivor) {
-        layoutPools(!rm, stepIndex + 1);
+        var srcGridBefore = srcGrid.getBoundingClientRect();
+        layoutPools(!rm, stepIndex + 1, undefined,
+          { side: srcSide, step: stepIndex });
+        /* The preview can push the source garage itself (destination
+         * growth above it shifts the seam and the bottom garage
+         * down a row). Lifted travellers live in a board overlay at
+         * their pre-preview coordinates, so without this they stay
+         * behind while their garage — and the held survivors —
+         * move, landing the survivors on top of them (57 + 16 by
+         * 10: ones slid down over the departing ten). Shift the
+         * wrappers by the source grid's own delta so travellers
+         * wait in exactly the places they were lifted from. */
+        var srcGridAfter = srcGrid.getBoundingClientRect();
+        var shiftX = srcGridAfter.left - srcGridBefore.left;
+        var shiftY = srcGridAfter.top - srcGridBefore.top;
+        if (shiftX || shiftY) {
+          wraps.forEach(function (w) {
+            if (!w) return;
+            w.style.left = (parseFloat(w.style.left) + shiftX) + 'px';
+            w.style.top = (parseFloat(w.style.top) + shiftY) + 'px';
+          });
+          moving.forEach(function (id) {
+            var n = srcById.get(id);
+            if (n) srcRectById.set(id, n.getBoundingClientRect());
+          });
+        }
         if (!rm && wraps.length &&
             (parseFloat(srcGrid.style.height) || 0) < srcFloorH) {
           srcGrid.style.height = srcFloorH + 'px';

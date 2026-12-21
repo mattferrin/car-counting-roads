@@ -434,6 +434,36 @@ const SLOT_DY = 4;
     checks++;
     t.close();
   }
+  // 16+57 by 10 (device report 2026-12-20): the mirror image of
+  // 45+39 — here the TOP garage is the SOURCE. The preview laid
+  // its survivors out at the next state immediately, so the six
+  // ones slid up into the departing ten's row while the ten was
+  // still sitting there through anticipation, covering them. The
+  // preview must hold source survivors in their pre-move places
+  // (departure places stay reserved) and only slide them at
+  // settle, after the travellers have left.
+  {
+    const t = bootAdd(16, 57, false), d = t.w.document;
+    await drive(t);
+    clickChoice(t, 10);
+    const geom = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [1] });
+    const rowTop = r => geom.slot(0, r).top;
+    const survivors = [...d.querySelectorAll('#left-grid .obj')];
+    assert.equal(survivors.length, 6, 'the 6 ones remain in the source garage');
+    const tops = survivors.map(n => translateOf({ transform: n.style.transform })[1]);
+    assert(tops.every(y => Math.abs(y - rowTop(1)) < 0.5),
+      `16+57 by 10 holds the ones on their own row under the departing ten (tops ${[...new Set(tops.map(y => Math.round(y)))].join(',')}, want ${Math.round(rowTop(1))})`);
+    await drive(t);
+    assert.equal(leftNum(t), '6', '16+57 by 10 leaves 6');
+    assert.equal(rightNum(t), '67', '16+57 by 10 lands on 67');
+    for (const [sel, n] of [['#left-grid .obj', 6], ['#right-grid .obj', 67]]) {
+      const settled = [...d.querySelectorAll(sel)].map(x => x.style.transform);
+      assert.equal(new Set(settled).size, n,
+        `settled ${sel}: every car in its own place, none covering another`);
+    }
+    checks++;
+    t.close();
+  }
   // 30+20: strategic offers cap at 10, so the fifty completes on
   // the second 10-move (40 -> 50); the first is an ordinary transfer.
   {
