@@ -242,13 +242,23 @@
     }
     var timing = RoadMotion.schedule(units.length, duration);
     var jobs = units.map(function (unit, i) {
+      /* A portal that layout shift left outside this unit's span is
+       * dropped, never fatal: route() rightly rejects fake detours,
+       * but aborting the whole move over one shifted gate froze
+       * Explore controls on the previous state (device, 2026-12-20).
+       * Adapters measure in one frame; this is the safety net. */
+      var lo = Math.min(unit.from.y, unit.to.y);
+      var hi = Math.max(unit.from.y, unit.to.y);
+      var portals = (options.portals || []).filter(function (portal) {
+        return portal && portal.bottom > lo && portal.top < hi;
+      });
       var route = RoadMotion.route(unit.from, unit.to, options.laneX,
-        options.portals, options.direction);
+        portals, options.direction);
       var frames = [];
       for (var s = 0; s <= SAMPLES; s++) {
         var t = s / SAMPLES;
         var p = RoadMotion.sample(route, t);
-        var scale = s === SAMPLES ? 1 : scaleAt(p, unit.width || 0, options.portals);
+        var scale = s === SAMPLES ? 1 : scaleAt(p, unit.width || 0, portals);
         frames.push({
           transform: 'translate(' + (p.x - unit.from.x) + 'px,' +
             (p.y - unit.from.y) + 'px) scale(' + scale + ')',
@@ -279,7 +289,7 @@
         if (options.onClear) options.onClear(unit);
       }
       if (options.onClear) {
-        var cf = clearFraction(route, options.portals, options.direction);
+        var cf = clearFraction(route, portals, options.direction);
         var at = delay + timing[i].delay +
           timing[i].duration * easeInOutTimeFor(cf);
         setTimeout(clear, Math.max(0, at));

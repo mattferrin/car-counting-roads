@@ -224,3 +224,34 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
      'road travel fills both ways through delay and landing hold');
   console.log('invisible-traveller contract passed');
 }
+
+/* Inverted-controls regression (Matt device 2026-12-20, Explore
+ * 100+0 after transferring up 100): destination-garage growth moved
+ * the seam portal below the source rows' old-layout positions, route
+ * validation threw, and the aborted move froze caps/visibility on
+ * the previous state. Pin all three layers: board shifts
+ * before-points into the after-layout frame, the renderer drops a
+ * layout-shifted portal instead of aborting, and the controller
+ * refreshes caps even when a move throws. */
+{
+  const board = read('free-play-board.js');
+  const controller = read('free-play-controller.js');
+  ok(board.includes('zoneRectsBefore') &&
+     board.includes('record.zone!==zone'),
+     'board shifts before-points by zone layout delta (one frame)');
+  ok((controller.match(/refreshCaps\(false\)/g) || []).length >= 2,
+     'move and toggle refresh caps in finally, even on throw');
+  const RoadTransit = require('./road-transit.js');
+  const unit = { node: { style: {} }, from: { x: 50, y: 627 },
+    to: { x: 50, y: 496 }, width: 30 };
+  const shiftedPortal = { x: 298, top: 650, bottom: 754, aperture: 30 };
+  let arrived = false;
+  const result = RoadTransit.animateUnits([unit], {
+    laneX: 298, portals: [shiftedPortal], direction: 'up',
+    duration: 100, onArrive: () => { arrived = true; }
+  });
+  result.finished.then(() => {
+    assert.ok(arrived, 'shifted portal dropped, unit still arrives');
+  });
+  console.log('inverted-controls contract passed');
+}

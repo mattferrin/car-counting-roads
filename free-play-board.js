@@ -81,6 +81,9 @@ function create({board,presentation,geometry,cancellationBoard,theme}){
    const ctx=context||{};
    settle();
    const before=snapshot();
+   const zoneRectsBefore={left:grids.left.getBoundingClientRect(),
+     right:grids.right.getBoundingClientRect(),
+     corridor:corridor.getBoundingClientRect()};
    const beforeHeights={left:grids.left.clientHeight,
      right:grids.right.clientHeight,corridor:corridor.clientHeight};
    layoutRaw(s);
@@ -135,6 +138,29 @@ function create({board,presentation,geometry,cancellationBoard,theme}){
      afterById=new Map(after.map(r=>[r.id,r]));
      changes=reconcileNow();
    }
+   /* One coordinate frame (Matt device bug 2026-12-20): before-points
+    * were measured in the old layout, portals/destinations in the new
+    * one. When the destination garage grows (transfer up 100 into an
+    * empty top), the seam portal moves down past the source rows' old
+    * positions, route validation throws, and the aborted move left
+    * caps/visibility frozen on the previous state — feasible controls
+    * hidden, infeasible ones pale. Shift each before-point by its
+    * zone's layout delta so source, portal and destination all live
+    * in the after-layout frame; the clone then starts where its
+    * garage actually sits now and travels through the arch. */
+   for(const zone of ['left','right','corridor']){
+     const el2=zoneEl[zone];if(!el2)continue;
+     const now=el2.getBoundingClientRect(),was=zoneRectsBefore[zone];
+     const dx=now.left-was.left,dy=now.top-was.top;
+     if(!dx&&!dy)continue;
+     for(const record of before){
+       if(record.zone!==zone)continue;
+       record.point={x:record.point.x+dx,y:record.point.y+dy};
+       record.rect={left:record.rect.left+dx,top:record.rect.top+dy,
+         width:record.rect.width,height:record.rect.height};
+     }
+   }
+   changes=reconcileNow();
    const networkRect=network.getBoundingClientRect();
    function releaseHeight(zone,instant){
      const entry=sourceZones.get(zone);

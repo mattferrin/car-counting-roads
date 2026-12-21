@@ -253,4 +253,14 @@ ok(sceneCss.includes('--gate-span-mid-art:none'),
      '0+100: transfer up cap 100 visible, transfer down hidden');
 }
 
+/* Inverted visibility impossibility (Matt device 2026-12-20): after
+ * transferring up 100 into an empty top garage, feasible controls
+ * were hidden and infeasible ones pale — caps froze on the previous
+ * state when the move threw. Caps must refresh on every exit path. */
+ok((controller.match(/refreshCaps\(false\)/g)||[]).length>=2,
+   'caps refresh in finally for move and toggle, even on throw');
+const boardSrc = read('free-play-board.js');
+ok(boardSrc.includes('zoneRectsBefore'),
+   'board measures routes in one layout frame');
+
 console.log(`Explore controller passed: ${checks} checks (semantic colours, shared transfer accent, contrast, raised/flat/pressed/executing states, receiving rim, reduced motion, hundred seam, controller visibility, cap sweep).`);
