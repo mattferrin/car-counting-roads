@@ -257,7 +257,9 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
 }
 
 /* Scenery candidate F (Matt approved 2026-12-20, test only): scenery
- * recedes, math/controls do not. Roads/currents are shared tokens
+ * recedes, math/controls do not. Cars covered-bridge top gate/span
+ * lightened further to a 38% blend (Matt device verdict 2026-12-20:
+ * too dark vs stone/mountain gates below; rest of F unchanged). Roads/currents are shared tokens
  * blended 70% toward the world anchor; gate art is paint-only
  * recolor; garage fill and 3px geometry unchanged, rim muted;
  * no opacity/filter may creep onto the facade (travelers must
@@ -275,6 +277,8 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
      scene.includes('--scene-road-edge:#C4D2D5') &&
      scene.includes('--scene-road-edge:#C0DADC'),
      'F road/current palette present (70% blend)');
+  ok(scene.includes('%238199A6') && !scene.includes('%23678395'),
+     'Cars covered-bridge roof at lightened 38% blend, F 22% roof retired');
   ok(!scene.includes('#7896af') && !scene.includes('#40889e') &&
      !free.includes('#7896af') && !free.includes('#40889e'),
      'pre-F saturated road paint retired everywhere');
