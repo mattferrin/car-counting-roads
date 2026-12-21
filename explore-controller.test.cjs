@@ -123,10 +123,26 @@ ok(sceneCss.includes('background-image:var(--gate-top-art)') &&
    sceneCss.includes('background-image:var(--gate-mid-art)') &&
    sceneCss.includes('background-image:var(--gate-bottom-art)'),
    'facade rows wear gable/viaduct/summit gate art via theme variables');
-ok(css.includes('.play-network > .play-road:first-child::before { background-image:var(--gate-span-top-art); }') &&
+ok(css.includes('.play-network > .play-road:has(+ .stacked-garages)::before { background-image:var(--gate-span-top-art); }') &&
    css.includes('.play-network .play-seam .play-road::before { background-image:var(--gate-span-mid-art); }') &&
-   css.includes('.play-network > .play-road:last-child::before { background-image:var(--gate-span-bottom-art); }'),
+   css.includes('.play-network > .stacked-garages + .play-road::before { background-image:var(--gate-span-bottom-art); }'),
    'top/middle/bottom centre spans wear their theme art hooks');
+/* Ridge-vanish regression (Matt, 2026-12-20): road-transit appends
+ * facade/transit layers into .play-network, so a :last-child span
+ * selector silently stops matching the bottom road row and the
+ * mountain ridge disappears while its variable stays defined.
+ * Span selectors must anchor on the garages sibling, and the DOM
+ * order they rely on (top road, garages, bottom road) must hold. */
+ok(!/\.play-road:(first|last)-child::before/.test(css),
+   'span selectors never use :first/:last-child (appended layers break them)');
+{
+  const html = read('free-play.html');
+  const topRoad = html.indexOf('<main class="play-network"><div class="play-road">');
+  const garages = html.indexOf('<section class="quantities stacked-garages"');
+  const bottomRoad = html.indexOf('</section><div class="play-road">');
+  ok(topRoad !== -1 && garages > topRoad && bottomRoad > garages,
+     'DOM order top road / garages / bottom road backs the span selectors');
+}
 const bottomSpanArt = /--gate-span-bottom-art:(url\("data:image\/svg\+xml,[^"]+"\));/.exec(sceneCss);
 ok(bottomSpanArt && bottomSpanArt[1].includes('viewBox%3D%220%200%2094%20104%22') &&
    bottomSpanArt[1].includes('id%3D%22ridge%22') &&
@@ -148,7 +164,7 @@ ok(sceneCss.includes('d0-shell') && sceneCss.includes('d0-pearl') && sceneCss.in
    sceneCss.includes('d4-rock') && sceneCss.includes('--gate-span-top-art:none') &&
    sceneCss.includes('--gate-span-mid-art:none') &&
    sceneCss.includes('--gate-span-bottom-art:none') &&
-   css.includes('body[data-theme="mermaids"] .play-network > .play-road:last-child::before { content:none; }'),
+   css.includes('body[data-theme="mermaids"] .play-network > .stacked-garages + .play-road::before { content:none; }'),
    'mermaids wears approved candidate D art with no centre span');
 ok(css.includes('body[data-theme="mermaids"] .play-network::before'),
    'mermaids lanes become the underwater current treatment');

@@ -338,12 +338,15 @@ body[data-theme="mermaids"] .play-network {
  * (Mermaids values are Matt's approved candidate D portal art from
  * his prototype, masked road opening included; structure/geometry
  * stay shared, and D has no centre span so its span hooks are none). */
-/* Gate art variables live in road-scene.css (shared with Solve). */
-/* Gate art variables live in road-scene.css (shared with Solve). */
-.play-network > .play-road:first-child::before { background-image:var(--gate-span-top-art); }
+/* Gate art variables live in road-scene.css (shared with Solve).
+ * Span selectors anchor on the garages sibling, never :first/:last-child:
+ * road-transit appends facade/transit layers into .play-network, which
+ * silently broke :last-child and made the bottom mountain ridge vanish
+ * (Matt, 2026-12-20) while the variable itself stayed present. */
+.play-network > .play-road:has(+ .stacked-garages)::before { background-image:var(--gate-span-top-art); }
 .play-network .play-seam .play-road::before { background-image:var(--gate-span-mid-art); }
-.play-network > .play-road:last-child::before { background-image:var(--gate-span-bottom-art); }
-body[data-theme="mermaids"] .play-network > .play-road:last-child::before { content:none; }
+.play-network > .stacked-garages + .play-road::before { background-image:var(--gate-span-bottom-art); }
+body[data-theme="mermaids"] .play-network > .stacked-garages + .play-road::before { content:none; }
 @media (max-width:360px) {
   .play-network .play-wheel { width:58px; }
   .play-network .road-control button { width:46px; min-width:46px; }

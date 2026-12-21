@@ -289,6 +289,16 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
      'covered centre span is tall wall panel y24-92, slate cap y15-24 (medallion rests on wall)');
   ok(!/\.quest-seam \.(plus|minus)-badge[^}]*translateY/.test(scene + free),
      'operator medallion not offset; structure moved to meet centred badge');
+  /* Solve wall parity with Explore (Matt, 2026-12-20): Solve seam is
+   * the same 104px row as Explore's --road-row, gate slots fill it,
+   * so the tall wall + resting badge render at Explore scale. */
+  ok(scene.includes('.quest-seam:has(.road-seam) { min-height:104px; }') &&
+     scene.includes('.cancel-corridor .quest-seam:has(.road-seam) { min-height:104px;') &&
+     free.includes('--road-row:104px'),
+     'Solve seam height matches Explore 104px road row, both operations');
+  ok(/\.road-seam \.road-gate-slot \{[^}]*height:100%/.test(scene) &&
+     !scene.includes('min-height:76px'),
+     'Solve gate slots fill seam height; 76px compressed wall retired');
   ok(!scene.includes('#7896af') && !scene.includes('#40889e') &&
      !free.includes('#7896af') && !free.includes('#40889e'),
      'pre-F saturated road paint retired everywhere');

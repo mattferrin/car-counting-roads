@@ -56,14 +56,19 @@ body[data-theme="mermaids"] {
 
 /* Solve seam scene: two gates (down = left column, up = right column,
  * same axes as Explore) with the operator badge between them. Road
- * lanes run under the arches; the span art connects the gates. */
-.quest-seam:has(.road-seam) { min-height:76px; }
-.cancel-corridor .quest-seam:has(.road-seam) { min-height:76px; margin-bottom:2px; }
+ * lanes run under the arches; the span art connects the gates. Seam
+ * height matches Explore's 104px road row (Matt, 2026-12-20: the
+ * higher Explore wall looks better), so the tall covered-bridge wall
+ * and the badge resting on it render at the same scale in both. */
+.quest-seam:has(.road-seam) { min-height:104px; }
+.cancel-corridor .quest-seam:has(.road-seam) { min-height:104px; margin-bottom:2px; }
 .road-seam {
   position:absolute; inset:0; display:grid; pointer-events:none;
   grid-template-columns:minmax(0,1fr) 46px minmax(0,1fr); align-items:stretch;
 }
-.road-seam .road-gate-slot { width:min(100%,142px); aspect-ratio:195/104; align-self:center; justify-self:center; position:relative; }
+/* Gate slots fill the seam height (art stretches, arch axes unchanged)
+ * so gate walls align top and bottom with the centre span wall. */
+.road-seam .road-gate-slot { width:min(100%,142px); height:100%; align-self:center; justify-self:center; position:relative; }
 .quest-seam:has(.road-seam)::before { display:none; }
 .road-seam .road-span { position:relative; }
 .road-seam .road-span::before {
