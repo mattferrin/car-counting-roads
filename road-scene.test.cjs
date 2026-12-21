@@ -255,3 +255,47 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
   });
   console.log('inverted-controls contract passed');
 }
+
+/* Scenery candidate F (Matt approved 2026-12-20, test only): scenery
+ * recedes, math/controls do not. Roads/currents are shared tokens
+ * blended 70% toward the world anchor; gate art is paint-only
+ * recolor; garage fill and 3px geometry unchanged, rim muted;
+ * no opacity/filter may creep onto the facade (travelers must
+ * disappear behind opaque gate art). */
+{
+  const scene = read('road-scene.css');
+  const free = read('free-play.css');
+  const harmony = read('mathachoo-harmony.css');
+  ok((scene.match(/--scene-road-full:/g) || []).length === 2 &&
+     (scene.match(/--scene-road-corridor:/g) || []).length === 2 &&
+     (scene.match(/--scene-road-edge:/g) || []).length === 2,
+     'F road tokens defined once per world in road-scene.css');
+  ok(scene.includes('#C6D4D7') && scene.includes('#D3DDDC') &&
+     scene.includes('#A8CBD1') && scene.includes('#CAE7E5') &&
+     scene.includes('--scene-road-edge:#C4D2D5') &&
+     scene.includes('--scene-road-edge:#C0DADC'),
+     'F road/current palette present (70% blend)');
+  ok(!scene.includes('#7896af') && !scene.includes('#40889e') &&
+     !free.includes('#7896af') && !free.includes('#40889e'),
+     'pre-F saturated road paint retired everywhere');
+  ok((scene.match(/background-image:var\(--scene-road-full\)/g) || []).length === 2 &&
+     (scene.match(/background-image:var\(--scene-road-corridor\)/g) || []).length === 1 &&
+     (free.match(/background-image:var\(--scene-road-full\)/g) || []).length === 1,
+     'seam/extension/Explore lanes wear full token, corridor lanes corridor token');
+  ok(free.includes('linear-gradient(175deg,#C4E3E3 0%,#D3E8E6 35%,#CAE3E4 68%,#BEDCDF 100%)'),
+     'Mermaid Explore inner network softened (F)');
+  ok(harmony.includes('--mh-board: #FDF8EC') &&
+     harmony.includes('--mh-board: #F0F8F6'),
+     'garage/count-lane opaque fills unchanged');
+  ok(harmony.includes('--mh-garage-rim: #7C7665') &&
+     harmony.includes('--mh-garage-rim: #54777D') &&
+     /body:has\(> \.page \.stacked-garages\) \.stacked-garages \.side \{border-color:var\(--mh-garage-rim\);\}/
+       .test(harmony),
+     'garage rim token scoped to stacked garages, both worlds');
+  ok(!/\.road-facade[^{]*\{[^}]*(opacity|filter)\s*:/.test(scene),
+     'no opacity/filter on facade layer or gates');
+  ok(/\.road-facade-layer \{[^}]*z-index:61/.test(scene) &&
+     /body\.super-hidden \.road-facade-layer/.test(scene),
+     'facade layering + Super secrecy preserved under F');
+  console.log('scenery F contract passed');
+}

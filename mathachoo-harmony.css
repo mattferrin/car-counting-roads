@@ -28,6 +28,7 @@ body:has(> :is(#gate,#games,#install), > .page .stacked-garages) {
   --mh-focus: #294B58;
   --mh-track: #DCE4E6;
   --mh-board: #FDF8EC;
+  --mh-garage-rim: #7C7665;
   --mh-corridor: #DCE5E1;
   --mh-left-ink: #245CA8;
   --mh-right-ink: #926400;
@@ -52,6 +53,7 @@ body[data-theme="mermaids"]:has(> :is(#gate,#games), > .page .stacked-garages) {
   --mh-control-ink: var(--mh-mer-ink);
   --mh-control-line: var(--mh-mer-line);
   --mh-board: #F0F8F6;
+  --mh-garage-rim: #54777D;
   --mh-corridor: #D7E8E5;
   --mh-left-ink: #0A7081;
   --mh-right-ink: #8B3E64;
@@ -131,6 +133,9 @@ body:has(> .page .stacked-garages) {
 }
 body:has(> .page .stacked-garages):not([data-holiday="christmas"][data-phase="complete"]) .eqbar {background:var(--mh-paper);border-color:#fff;}
 body:has(> .page .stacked-garages) :is(.stacked-garages .side,.stacked-garages .count-lane) {background:var(--mh-board);}
+/* Scenery F: existing 3px garage border wears a muted rim so the
+ * board groups against the receded scenery; fill/geometry unchanged. */
+body:has(> .page .stacked-garages) .stacked-garages .side {border-color:var(--mh-garage-rim);}
 body:has(> .page .stacked-garages) .cancel-corridor {background:var(--mh-corridor);}
 /* Foreground tokens separate reading contrast from bright illustration,
  * grouping and animation colors. Do not globally replace --left,

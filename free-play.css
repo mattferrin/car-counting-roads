@@ -222,14 +222,11 @@ body[data-theme="mermaids"] .play-network .road-control::before {
   content:""; position:absolute; top:-10px; bottom:-10px; pointer-events:none; z-index:0;
   width:36px;
   border-radius:10px;
-  background-image:
-    repeating-linear-gradient(to bottom,rgba(253,248,236,.95) 0 8px,transparent 8px 18px),
-    linear-gradient(to right,transparent 0 2px,rgba(253,248,236,.92) 2px 4px,transparent 4px calc(100% - 4px),rgba(253,248,236,.92) calc(100% - 4px) calc(100% - 2px),transparent calc(100% - 2px)),
-    linear-gradient(to right,#7896af,#a2b6bf 50%,#7896af);
+  background-image:var(--scene-road-full);
   background-size:2.5px 100%,100% 100%,100% 100%;
   background-position:center,center,center;
   background-repeat:no-repeat,no-repeat,no-repeat;
-  box-shadow:inset 0 0 0 1px rgba(49,95,136,.35);
+  box-shadow:inset 0 0 0 1px var(--scene-road-edge);
 }
 .play-network::before,.play-network .cancel-corridor::before {
   left:calc((100% - var(--road-gap))/4); transform:translateX(-50%);
@@ -265,16 +262,9 @@ body[data-theme="mermaids"] .play-network .cancel-corridor::before,
 body[data-theme="mermaids"] .play-network .cancel-corridor::after,
 body[data-theme="mermaids"] .play-network .play-seam::before,
 body[data-theme="mermaids"] .play-network .play-seam::after {
-  background-image:
-    radial-gradient(circle at 50% 14px,rgba(255,255,255,.9) 0 3.5px,transparent 4.5px),
-    radial-gradient(circle at 38% 40px,rgba(255,255,255,.7) 0 2.5px,transparent 3.5px),
-    radial-gradient(circle at 62% 62px,rgba(255,255,255,.75) 0 3px,transparent 4px),
-    linear-gradient(to right,transparent 0 2px,rgba(225,244,230,.85) 2px 4px,transparent 4px calc(100% - 4px),rgba(225,244,230,.85) calc(100% - 4px) calc(100% - 2px),transparent calc(100% - 2px)),
-    linear-gradient(to right,#40889e,#b4e7df 23%,#88cbd1 53%,#5c9faf);
   background-size:100% 84px,100% 84px,100% 84px,100% 100%,100% 100%;
   background-position:center,center,center,center,center;
   background-repeat:repeat-y,repeat-y,repeat-y,no-repeat,no-repeat;
-  box-shadow:inset 0 0 0 1px rgba(89,152,166,.55);
 }
 body[data-theme="mermaids"] .play-network::before,
 body[data-theme="mermaids"] .play-network .cancel-corridor::before,
@@ -313,7 +303,7 @@ body[data-theme="mermaids"] .play-network .play-seam::after {
 }
 body[data-theme="mermaids"] .play-network {
   background:radial-gradient(ellipse at 15% 2%,rgba(230,249,238,.67),transparent 47%),
-    linear-gradient(175deg,#9edbd9 0%,#d2ebe5 35%,#b2d9dc 68%,#89c1cd 100%);
+    linear-gradient(175deg,#C4E3E3 0%,#D3E8E6 35%,#CAE3E4 68%,#BEDCDF 100%);
 }
 .play-network .play-road { position:relative; }
 .play-network .road-control {
