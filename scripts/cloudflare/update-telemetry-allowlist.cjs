@@ -1,12 +1,20 @@
 'use strict';
 /**
- * Add the just-deployed release SHAs to the telemetry Worker's
- * ALLOWED_RELEASES variable, so test statistics never fail closed
- * waiting for a manual dashboard edit.
+ * Add deployed release SHAs to the telemetry Worker's
+ * ALLOWED_RELEASES variable.
+ *
+ * MANUAL USE ONLY. This script is deliberately NOT run by the
+ * deploy workflow: the site-Worker token cannot (and must not)
+ * edit the telemetry Worker, and no telemetry token lives in CI.
+ * Until a credential-free synchronization replaces it, statistics
+ * for new SHAs fail closed and registration is a manual step the
+ * owner runs with a telemetry-scoped credential. The pure
+ * nextAllowlist logic stays covered by telemetry-allowlist.test.cjs.
  *
  * Security shape:
- * - Runs only in the deploy job, after the site deploy verified,
- *   with the same scoped Cloudflare token (step-scoped env).
+ * - Run by hand only, with a credential scoped to the telemetry
+ *   Worker supplied by the owner for that run; never wired into
+ *   the site deployment job or given the site-Worker token.
  * - Reads the telemetry Worker's current settings and writes back
  *   the identical bindings with only ALLOWED_RELEASES changed.
  *   Secret bindings are round-tripped by name/type only; their
@@ -19,9 +27,8 @@
  *   slots go to the most recent prior entries, and the oldest are
  *   dropped. (Append-only growth reached 26 entries once and
  *   silently turned statistics off; the cap prevents a repeat.)
- * - Any failure exits non-zero and fails the job visibly. The site
- *   is already deployed by then; statistics for the new release
- *   simply stay closed until the variable is fixed.
+ * - Any failure exits non-zero visibly; statistics for the new
+ *   release simply stay closed until the variable is fixed.
  */
 const assert = require('node:assert/strict');
 

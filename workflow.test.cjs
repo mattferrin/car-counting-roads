@@ -15,7 +15,11 @@
  * enabled without credentials, and its token is scoped to its own
  * job's config-check/deploy steps; Pages permissions live only on
  * the Pages job; exact-SHA provenance, pinned cached test
- * dependencies, pinned Wrangler, and the Cloudflare adapter templates.
+ * dependencies, pinned Wrangler, and the Cloudflare adapter templates;
+ * every external action pinned to a full commit SHA (no mutable
+ * tags); manual dispatch restricted to main in every job; and no
+ * telemetry-allowlist registration step (pending/manual, reported
+ * in the workflow summary, no telemetry token in CI).
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -150,7 +154,7 @@ assert(assemble.body.includes('--ayan-sha'), 'assemble passes the Ayan SHA');
 assert(assemble.body.includes('--prod prod-src'), 'assemble still passes the production checkout');
 assert(assemble.body.includes('--aliya aliya-src'), 'assemble still passes the Aliya checkout');
 const sharedUpload = step('prepare', 'Upload shared site artifact');
-assert(sharedUpload.body.includes('actions/upload-artifact@v4'), 'shared artifact uses upload-artifact');
+assert(/actions\/upload-artifact@[0-9a-f]{40} # v4/.test(sharedUpload.body), 'shared artifact uses SHA-pinned upload-artifact');
 assert(sharedUpload.body.includes('name: site-${{ github.run_id }}'),
   'shared artifact is named by run id (stable across attempts)');
 assert(sharedUpload.body.includes('include-hidden-files: true'),
@@ -159,12 +163,12 @@ assert(sharedUpload.body.includes('overwrite: true'), 'shared artifact can be re
 assert(sharedUpload.body.includes('if-no-files-found: error'), 'empty shared artifact fails loudly');
 for (const id of ['deploy-pages', 'deploy-cloudflare']) {
   const download = step(id, 'Download shared site artifact');
-  assert(download.body.includes('actions/download-artifact@v4'), `${id} downloads the shared artifact`);
+  assert(/actions\/download-artifact@[0-9a-f]{40} # v4/.test(download.body), `${id} downloads the shared artifact via SHA-pinned download-artifact`);
   assert(download.body.includes('name: site-${{ github.run_id }}'),
     `${id} downloads the artifact prepare uploaded`);
   assert(!jobs[id].includes('assemble-pages.cjs'), `${id} does not re-assemble per provider`);
 }
-assert(jobs.verify.includes('actions/cache@v4'), 'test dependencies are cached');
+assert(/actions\/cache@[0-9a-f]{40} # v4/.test(jobs.verify), 'test dependencies are cached via SHA-pinned cache');
 assert(jobs.verify.includes('jsdom@31.0.0 @sinonjs/fake-timers@15.2.1'), 'test dependencies are pinned');
 assert(jobs.verify.includes('jsdom-31.0.0-fake-timers-15.2.1'), 'cache key carries the pinned versions');
 assert(suite.body.includes('scripts/run-tests.cjs'), 'suite runs through the parallel runner');
@@ -206,7 +210,10 @@ checks++;
 
 // (6) Cloudflare gating and credential scoping: disabled by default,
 // enabled-but-unconfigured fails visibly, token only inside the
-// Cloudflare job's config-check, deploy and allowlist steps.
+// Cloudflare job's config-check and deploy steps. There is no
+// telemetry-allowlist registration step: registration is
+// pending/manual, reported in the workflow summary, and no
+// telemetry token is added to CI.
 assert(jobs['deploy-cloudflare'].includes("vars.CLOUDFLARE_DEPLOY_ENABLED == 'true'"),
   'Cloudflare deployment is disabled unless explicitly enabled');
 const requireConfig = step('deploy-cloudflare', 'Require Cloudflare configuration');
@@ -214,14 +221,33 @@ for (const name of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE
   assert(requireConfig.body.includes(name), `config check requires ${name}`);
 }
 assert(requireConfig.body.includes('exit 1'), 'missing Cloudflare configuration fails visibly');
-assert.equal((yaml.match(/secrets\.CLOUDFLARE_API_TOKEN/g) || []).length, 3,
-  'Cloudflare token is referenced only by the config check, deploy and telemetry-allowlist steps');
-const allowlistStep = step('deploy-cloudflare',
-  'Register release with telemetry allowlist');
-assert(allowlistStep.body.includes('secrets.CLOUDFLARE_API_TOKEN'),
-  'allowlist step holds the token');
-assert(allowlistStep.body.includes('update-telemetry-allowlist.cjs'),
-  'allowlist step runs the registration script');
+assert.equal((yaml.match(/secrets\.CLOUDFLARE_API_TOKEN/g) || []).length, 2,
+  'Cloudflare token is referenced only by the config check and deploy steps');
+assert(!yaml.includes('Register release with telemetry allowlist'),
+  'no telemetry-allowlist registration step in the deploy workflow');
+assert(!yaml.includes('update-telemetry-allowlist.cjs'),
+  'deploy workflow never runs the manual allowlist script');
+assert(!yaml.includes('RELEASE_SHAS'),
+  'deploy workflow carries no allowlist registration inputs');
+assert(!yaml.includes('continue-on-error'),
+  'no failure is hidden behind continue-on-error');
+const telemetrySummary = step('deploy-cloudflare',
+  'Report telemetry allowlist registration pending (manual)');
+assert(telemetrySummary.body.includes('GITHUB_STEP_SUMMARY'),
+  'pending telemetry registration is reported in the workflow summary');
+assert(telemetrySummary.body.includes('pending / manual'),
+  'summary states registration is pending/manual');
+assert(telemetrySummary.body.includes('fail closed'),
+  'summary states statistics for new SHAs fail closed');
+assert(telemetrySummary.body.includes('no telemetry token was added'),
+  'summary states no telemetry token was added');
+assert(!telemetrySummary.body.includes('secrets.'),
+  'summary step holds no credentials');
+assert(telemetrySummary.body.includes("steps.fresh-late.outputs.deploy == 'true'"),
+  'summary step is gated on the late freshness check');
+assert.equal(stepIndex('deploy-cloudflare', 'Report telemetry allowlist registration pending (manual)'),
+  stepIndex('deploy-cloudflare', 'Verify Cloudflare deployment') + 1,
+  'summary runs after live verification, so it cannot mask its failure');
 for (const id of ['verify', 'prepare', 'deploy-pages']) {
   assert(!jobs[id].includes('CLOUDFLARE'), `${id} job never sees Cloudflare configuration`);
 }
@@ -286,4 +312,45 @@ assert(yaml.includes('test-src/AYAN_SHA'), 'workflow still reads AYAN_SHA');
 assert(yaml.includes('test-src/ALIYA_SHA'), 'workflow still reads ALIYA_SHA');
 checks++;
 
-console.log(`Deploy workflow passed: ${checks} cases — attempt-scoped Pages artifact, early check, cancellable verify+prepare, independent serialized Pages/Cloudflare publication with late freshness gates, shared artifact provenance, Cloudflare disabled-by-default with scoped credentials, pinned Wrangler and adapter templates, pointers, four-slice assemble.`);
+// (9) Supply-chain pins and manual-dispatch ref restriction: every
+// external action reference is a verified full commit SHA with a
+// version comment (mutable tags rejected), and every job requires
+// main, so workflow_dispatch from any other ref publishes nothing
+// while push-to-main is unchanged.
+{
+  const expectedPins = {
+    'actions/checkout': ['11d5960a326750d5838078e36cf38b85af677262', 'v4'],
+    'actions/cache': ['0057852bfaa89a56745cba8c7296529d2fc39830', 'v4'],
+    'actions/setup-node': ['49933ea5288caeca8642d1e84afbd3f7d6820020', 'v4'],
+    'actions/upload-artifact': ['ea165f8d65b6e75b540449e92b4886f43607fa02', 'v4'],
+    'actions/download-artifact': ['d3f86a106a0bac45b974a628896c90dbdf5c8093', 'v4'],
+    'actions/upload-pages-artifact': ['56afc609e74202658d3ffba0e8f6dda462b719fa', 'v3'],
+    'actions/deploy-pages': ['d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e', 'v4'],
+  };
+  const usesLines = lines.filter((line) => /^\s+(?:- )?uses:/.test(line));
+  assert.equal(usesLines.length, 15, 'workflow has 15 external action references');
+  const seen = new Set();
+  for (const line of usesLines) {
+    const m = line.match(/^\s+(?:- )?uses: ([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)@([0-9a-f]{40}) # (v\d+)$/);
+    assert(m, `action reference is a full-SHA pin with version comment: ${line.trim()}`);
+    const [, action, sha, version] = m;
+    assert(expectedPins[action], `unexpected external action: ${action}`);
+    assert.equal(sha, expectedPins[action][0], `${action} is pinned to the verified commit`);
+    assert.equal(version, expectedPins[action][1], `${action} version comment matches the pin`);
+    seen.add(action);
+  }
+  assert.equal(seen.size, Object.keys(expectedPins).length,
+    'all seven external actions are pinned');
+  assert(!/uses: [^\s]+@v\d/.test(yaml), 'no mutable action tag remains');
+  assert(!/uses: [^\s]+@(main|master|HEAD)\b/.test(yaml),
+    'no branch-pinned action reference remains');
+}
+assert(yaml.includes('branches: [main]'), 'push trigger is still main-only');
+assert(yaml.includes('workflow_dispatch:'), 'manual dispatch trigger is retained');
+for (const id of ['verify', 'prepare', 'deploy-pages', 'deploy-cloudflare']) {
+  assert(jobs[id].includes("if: github.ref == 'refs/heads/main'"),
+    `${id} job is restricted to main (manual dispatch from another ref publishes nothing)`);
+}
+checks++;
+
+console.log(`Deploy workflow passed: ${checks} cases — attempt-scoped Pages artifact, early check, cancellable verify+prepare, independent serialized Pages/Cloudflare publication with late freshness gates, shared artifact provenance, Cloudflare disabled-by-default with scoped credentials, pinned Wrangler and adapter templates, pointers, four-slice assemble, full-SHA action pins, main-only manual dispatch, telemetry registration pending/manual with no CI token.`);
