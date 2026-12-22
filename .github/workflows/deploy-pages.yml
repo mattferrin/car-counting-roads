@@ -1,82 +1,47 @@
 name: Deploy Pages (production, test, Ayan, Aliya)
 
-# GitHub Pages deployment. Assembles four slices from four snapshots:
-#   /        production, from the PRODUCTION_SHA pointer commit
-#   /test/   staging, from this run's HEAD (iterating here is free: every
-#            push to main redeploys it)
-#   /ayan/   Ayan's environment, from the AYAN_SHA pointer commit
-#   /aliya/  Aliya's environment, from the ALIYA_SHA pointer commit
-# Promotion is updating a pointer (PRODUCTION_SHA, AYAN_SHA or ALIYA_SHA) to a
-# verified HEAD commit; rollback is pointing it back. Both are ordinary
-# commits to main, and the push that lands one deploys it. A run whose
-# pointers or HEAD are no longer current when it reaches the deploy step
-# skips the deploy, so a stale or re-run workflow can never overwrite a
-# newer release. Freshness is checked twice: once early (before the
-# suite, to save time) and again immediately before the upload, so a
-# push that lands mid-run cannot let a stale run publish.
+# Four slices from four snapshots:
+#   /        production, from PRODUCTION_SHA
+#   /test/   staging, from this run's HEAD
+#   /ayan/   Ayan, from AYAN_SHA
+#   /aliya/  Aliya, from ALIYA_SHA
 #
-# The Pages artifact is named per attempt (github-pages-<run_attempt>),
-# so re-running a failed run uploads a fresh artifact instead of a
-# second "github-pages" artifact in the same run, which deploy-pages
-# rejects as ambiguous ("Multiple artifacts named github-pages were
-# unexpectedly found"). github.run_attempt is 1 on the first attempt
-# and increments with each re-run.
+# Trust boundary:
+# - verify is the only job that executes HEAD-controlled code. It runs on
+#   pull requests and main, has contents:read, no secrets, no environment,
+#   no cache, and checkout credentials are not persisted.
+# - prepare/deploy jobs never execute HEAD-controlled scripts, package
+#   manifests, lockfiles, configuration, templates, or local actions.
+#   Their executable tooling is checked out sparsely from the immutable
+#   TRUSTED_TOOLING_SHA named below. Snapshot trees and the assembled site
+#   are data. Updating deployment tooling therefore requires an explicit
+#   workflow change that advances TRUSTED_TOOLING_SHA; an ordinary game or
+#   tooling change at HEAD cannot silently change privileged execution.
+# - prepare references the site-assembly environment (main only) for the
+#   operator-address secret. deploy-cloudflare references the
+#   cloudflare-production environment (main only) for the Cloudflare token.
+#   deploy-pages uses the github-pages environment (main only). No job has
+#   a recurring reviewer approval.
+# - prepare uploads one shared artifact and outputs its immutable artifact
+#   ID/digest plus a tree hash. Publication jobs download by artifact ID,
+#   revalidate release identities/path safety/limits/tree hash, re-check
+#   main freshness under their destination lock, and only then publish.
+# - Pages packaging is done inline with tar + SHA-pinned upload-artifact.
+#   actions/upload-pages-artifact is deliberately not used: the pinned
+#   composite action internally references actions/upload-artifact@v4.
+# - All external actions are pinned to full commit SHAs. There are no
+#   Actions caches anywhere in this workflow.
 #
-# The full test suite runs once per deploy, on this run's HEAD source.
-# The pinned snapshots were suite-verified when they were promoted (each
-# promotion's deploy ran the suite on that HEAD); the assembler
-# byte-verifies them again here, so a deploy never needs to re-run an old
-# snapshot's own tests. The mermaid difference between slices is a
-# runtime branch on the serving path, not a build step.
-#
-# The same verified release is additionally published to Cloudflare
-# Workers Static Assets (Worker "mathachoo", tooling under
-# scripts/cloudflare/, which the assembler excludes from every slice).
-# Structure: verify (cancellable) -> prepare (cancellable; assembles
-# and byte-verifies the four slices once, uploads one shared generic
-# artifact) -> two independent publication jobs, deploy-pages and
-# deploy-cloudflare. Neither provider depends on the other's success;
-# each downloads the exact shared artifact, holds its own stable
-# concurrency group (pages / cloudflare, cancel-in-progress: false),
-# re-checks freshness after acquiring that lock immediately before
-# publishing, and verifies its live URL against the shared artifact
-# before releasing the lock. Cloudflare stages a private copy of the
-# artifact plus _redirects/_headers; the shared artifact itself is
-# never modified. Cloudflare deployment is disabled by default: it
-# runs only when the repository variable CLOUDFLARE_DEPLOY_ENABLED is
-# exactly 'true', and then missing credentials fail visibly.
-#
-# Triggers: every push to main, plus manual dispatch. Manual dispatch
-# is restricted to main: every job requires
-# github.ref == 'refs/heads/main', so dispatching from any other ref
-# verifies, prepares and publishes nothing (pushes already only
-# trigger from main). The Pages source is GitHub Actions, so each
-# push deploys. Every slice comes from the canonical root source.
-# All external actions are pinned to full commit SHAs (version in the
-# trailing comment); mutable tags must not be reintroduced.
-#
-# Telemetry allowlist registration is NOT part of deployment: the
-# site-Worker token cannot (and must not) edit the telemetry Worker,
-# and no telemetry token is added here. Registration is
-# pending/manual, so statistics for new SHAs fail closed until it is
-# done by hand or a credential-free sync replaces it; the
-# deploy-cloudflare job says so in its workflow summary. Genuine
-# deploy/verify failures still fail the run.
-#
-# Verification, preparation and publication are separate jobs. The
-# verify and prepare jobs are cancellable: a newer push to the same
-# ref cancels superseded verification/preparation instead of letting
-# it burn time (its publication jobs then never run, and the newer
-# run verifies, prepares and publishes). Prepare needs verify,
-# re-checks out the exact verified SHA and pointer snapshots,
-# assembles and byte-verifies once for both providers. Each
-# publication job needs verify+prepare, re-checks freshness
-# immediately before publishing, and publishes under its serialized
-# per-destination concurrency group with cancel-in-progress: false,
-# so an active publication is never cancelled and a superseded run
-# can never publish. Test dependencies are pinned and cached.
+# Promotion/rollback remains a pointer change merged to main. Pointer
+# commits must be ancestors of HEAD. Freshness is checked early and again
+# immediately before each publication, so a stale run cannot overwrite a
+# newer release. Telemetry allowlist registration remains pending/manual;
+# no telemetry token is present in CI and statistics for new SHAs fail
+# closed until registration is done separately.
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -84,12 +49,18 @@ on:
 permissions:
   contents: read
 
+# Advance this only in an explicit workflow change, to a reviewed commit
+# containing scripts/deployment/* and the deployment tooling below.
+env:
+  TRUSTED_TOOLING_SHA: 9f7805818be2d0459ecd238c3e1a9d79de3c932b
+
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main'
+    name: verify
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
-      group: verify-${{ github.ref }}
+      group: verify-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     outputs:
       deploy: ${{ steps.fresh.outputs.deploy }}
@@ -97,12 +68,23 @@ jobs:
       ayan_sha: ${{ steps.pointer.outputs.ayan_sha }}
       aliya_sha: ${{ steps.pointer.outputs.aliya_sha }}
     steps:
+      - name: Check out trusted freshness tooling
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.TRUSTED_TOOLING_SHA }}
+          path: trusted-src
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/deployment/freshness.cjs
+          sparse-checkout-cone-mode: false
+
       - name: Check out this ref (test source)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           path: test-src
+          persist-credentials: false
 
       - name: Read promotion pointers
         id: pointer
@@ -110,18 +92,22 @@ jobs:
           PROD_SHA="$(tr -d '[:space:]' < test-src/PRODUCTION_SHA)"
           AYAN_SHA="$(tr -d '[:space:]' < test-src/AYAN_SHA)"
           ALIYA_SHA="$(tr -d '[:space:]' < test-src/ALIYA_SHA)"
-          if ! printf '%s' "$PROD_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo "PRODUCTION_SHA is not a full commit SHA: '$PROD_SHA'" >&2
-            exit 1
-          fi
-          if ! printf '%s' "$AYAN_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo "AYAN_SHA is not a full commit SHA: '$AYAN_SHA'" >&2
-            exit 1
-          fi
-          if ! printf '%s' "$ALIYA_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo "ALIYA_SHA is not a full commit SHA: '$ALIYA_SHA'" >&2
-            exit 1
-          fi
+          for pair in "PRODUCTION_SHA:$PROD_SHA" "AYAN_SHA:$AYAN_SHA" "ALIYA_SHA:$ALIYA_SHA"; do
+            name="${pair%%:*}"
+            sha="${pair#*:}"
+            if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "$name is not a full commit SHA: '$sha'" >&2
+              exit 1
+            fi
+            if ! git -C test-src cat-file -e "$sha^{commit}" 2>/dev/null; then
+              echo "$name does not name a commit in this repository: $sha" >&2
+              exit 1
+            fi
+            if ! git -C test-src merge-base --is-ancestor "$sha" HEAD; then
+              echo "$name is not an ancestor of HEAD: $sha" >&2
+              exit 1
+            fi
+          done
           echo "prod_sha=$PROD_SHA" >> "$GITHUB_OUTPUT"
           echo "ayan_sha=$AYAN_SHA" >> "$GITHUB_OUTPUT"
           echo "aliya_sha=$ALIYA_SHA" >> "$GITHUB_OUTPUT"
@@ -131,33 +117,20 @@ jobs:
 
       - name: Skip if a newer run supersedes this one
         id: fresh
-        run: |
-          git -C test-src fetch --quiet origin main
-          CURRENT_HEAD="$(git -C test-src rev-parse origin/main)"
-          CURRENT_PROD="$(git -C test-src show "origin/main:PRODUCTION_SHA" | tr -d '[:space:]')"
-          CURRENT_AYAN="$(git -C test-src show "origin/main:AYAN_SHA" | tr -d '[:space:]')"
-          CURRENT_ALIYA="$(git -C test-src show "origin/main:ALIYA_SHA" | tr -d '[:space:]')"
-          if [ "$CURRENT_HEAD" != "$GITHUB_SHA" ] || [ "$CURRENT_PROD" != "${{ steps.pointer.outputs.prod_sha }}" ] || [ "$CURRENT_AYAN" != "${{ steps.pointer.outputs.ayan_sha }}" ] || [ "$CURRENT_ALIYA" != "${{ steps.pointer.outputs.aliya_sha }}" ]; then
-            echo "A newer push landed after this run started; skipping deploy (a newer run will deploy)."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Cache pinned test dependencies
-        if: steps.fresh.outputs.deploy == 'true'
-        id: test-deps-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: /tmp/jsdom-deps
-          key: ${{ runner.os }}-test-deps-jsdom-31.0.0-fake-timers-15.2.1
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_PROD_SHA: ${{ steps.pointer.outputs.prod_sha }}
+          EXPECTED_AYAN_SHA: ${{ steps.pointer.outputs.ayan_sha }}
+          EXPECTED_ALIYA_SHA: ${{ steps.pointer.outputs.aliya_sha }}
+        run: node trusted-src/scripts/deployment/freshness.cjs
 
       - name: Install jsdom and fake-timers for the test suites
-        if: steps.fresh.outputs.deploy == 'true' && steps.test-deps-cache.outputs.cache-hit != 'true'
-        run: npm install --no-save --prefix /tmp/jsdom-deps jsdom@31.0.0 @sinonjs/fake-timers@15.2.1
+        if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
+        run: npm install --ignore-scripts --no-save --prefix /tmp/jsdom-deps jsdom@31.0.0 @sinonjs/fake-timers@15.2.1
 
       - name: Run the full test suite (HEAD source)
-        if: steps.fresh.outputs.deploy == 'true'
+        if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
         env:
           NODE_PATH: /tmp/jsdom-deps/node_modules
         run: |
@@ -169,25 +142,21 @@ jobs:
             (cd "$TEST_DIR" && node ../scripts/run-tests.cjs --root .)
           fi
 
-       # Telemetry security gate: adversarial Worker/client tests plus the
-      # call-site validator, on pinned tooling. Collection stays off in
-      # the shipped config; this proves the fail-closed defaults and
-      # that no credential/report/database file is tracked. No secrets
-      # are available to (or printed by) these steps.
+      # Telemetry security gate on HEAD tooling, in this unprivileged job
+      # only. No cache: a cache written by HEAD-controlled code must never
+      # be restored by a later privileged job.
       - name: Set up Node for telemetry tooling
-        if: steps.fresh.outputs.deploy == 'true'
+        if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: test-src/scripts/telemetry/package-lock.json
 
       - name: Install pinned telemetry tooling
-        if: steps.fresh.outputs.deploy == 'true'
+        if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
         run: npm ci --ignore-scripts --prefix test-src/scripts/telemetry
 
       - name: Run telemetry adversarial tests and call-site validator
-        if: steps.fresh.outputs.deploy == 'true'
+        if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
         run: |
           node --test test-src/scripts/telemetry/test.mjs
           NODE_PATH=test-src/scripts/telemetry/node_modules node test-src/scripts/telemetry/validate.cjs test-src
@@ -199,44 +168,100 @@ jobs:
     concurrency:
       group: prepare-${{ github.ref }}
       cancel-in-progress: true
+    environment:
+      name: site-assembly
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      artifact_digest: ${{ steps.upload.outputs.artifact-digest }}
+      tree_sha256: ${{ steps.validate.outputs.tree_sha256 }}
     steps:
+      - name: Check out trusted assembly tooling
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.TRUSTED_TOOLING_SHA }}
+          path: trusted-src
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/assemble-pages.cjs
+            scripts/deployment/validate-artifact.cjs
+          sparse-checkout-cone-mode: false
+
       - name: Check out the verified commit (test source)
+        id: checkout-test
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
           path: test-src
+          persist-credentials: false
 
       - name: Check out production snapshot
+        id: checkout-prod
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.verify.outputs.prod_sha }}
           path: prod-src
+          persist-credentials: false
 
       - name: Check out Ayan snapshot
+        id: checkout-ayan
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.verify.outputs.ayan_sha }}
           path: ayan-src
+          persist-credentials: false
 
       - name: Check out Aliya snapshot
+        id: checkout-aliya
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.verify.outputs.aliya_sha }}
           path: aliya-src
+          persist-credentials: false
+
+      - name: Validate snapshot provenance
+        env:
+          ACTUAL_TEST_SHA: ${{ steps.checkout-test.outputs.commit }}
+          ACTUAL_PROD_SHA: ${{ steps.checkout-prod.outputs.commit }}
+          ACTUAL_AYAN_SHA: ${{ steps.checkout-ayan.outputs.commit }}
+          ACTUAL_ALIYA_SHA: ${{ steps.checkout-aliya.outputs.commit }}
+          EXPECTED_PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
+          EXPECTED_AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
+          EXPECTED_ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
+        run: |
+          [ "$ACTUAL_TEST_SHA" = "$GITHUB_SHA" ]
+          [ "$ACTUAL_PROD_SHA" = "$EXPECTED_PROD_SHA" ]
+          [ "$ACTUAL_AYAN_SHA" = "$EXPECTED_AYAN_SHA" ]
+          [ "$ACTUAL_ALIYA_SHA" = "$EXPECTED_ALIYA_SHA" ]
 
       - name: Assemble the four slices and verify bytes
         env:
           OPERATOR_MAILING_ADDRESS: ${{ secrets.OPERATOR_MAILING_ADDRESS }}
-        run: node test-src/scripts/assemble-pages.cjs --prod prod-src --test test-src --ayan ayan-src --aliya aliya-src --out site --prod-sha "${{ needs.verify.outputs.prod_sha }}" --test-sha "$GITHUB_SHA" --ayan-sha "${{ needs.verify.outputs.ayan_sha }}" --aliya-sha "${{ needs.verify.outputs.aliya_sha }}"
+          PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
+          AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
+          ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
+        run: |
+          if [ -z "$OPERATOR_MAILING_ADDRESS" ]; then
+            echo "OPERATOR_MAILING_ADDRESS is not configured for site-assembly" >&2
+            exit 1
+          fi
+          node trusted-src/scripts/assemble-pages.cjs \
+            --prod prod-src --test test-src --ayan ayan-src --aliya aliya-src \
+            --out site --prod-sha "$PROD_SHA" --test-sha "$GITHUB_SHA" \
+            --ayan-sha "$AYAN_SHA" --aliya-sha "$ALIYA_SHA"
 
-      # One shared artifact for both providers. Named by run id (stable
-      # across attempts) with overwrite, NOT by attempt: re-running only
-      # a failed publish job increments run_attempt, and it must still
-      # find the artifact prepare uploaded in the earlier attempt.
-      # include-hidden-files: upload-artifact v4 excludes dotfiles by
-      # default, and the artifact must be byte-complete.
+      - name: Validate assembled artifact
+        id: validate
+        env:
+          EXPECTED_PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
+          EXPECTED_AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
+          EXPECTED_ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
+        run: node trusted-src/scripts/deployment/validate-artifact.cjs site
+
+      # One shared artifact for both providers. Publication jobs download
+      # by the artifact ID output above, not by a reusable name. Overwrite
+      # keeps publish-only reruns working after prepare is re-run.
       - name: Upload shared site artifact
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: site-${{ github.run_id }}
@@ -261,40 +286,59 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Check out the verified commit (test source)
+      - name: Check out trusted verification tooling
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          path: test-src
+          ref: ${{ env.TRUSTED_TOOLING_SHA }}
+          path: trusted-src
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/cloudflare/verify-deployment.cjs
+            scripts/deployment/freshness.cjs
+            scripts/deployment/validate-artifact.cjs
+          sparse-checkout-cone-mode: false
 
       - name: Download shared site artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: site-${{ github.run_id }}
+          artifact-ids: ${{ needs.prepare.outputs.artifact_id }}
           path: site
+
+      - name: Validate downloaded artifact
+        env:
+          EXPECTED_PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
+          EXPECTED_AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
+          EXPECTED_ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
+          EXPECTED_TREE_SHA256: ${{ needs.prepare.outputs.tree_sha256 }}
+        run: node trusted-src/scripts/deployment/validate-artifact.cjs site
 
       - name: Re-check freshness immediately before upload
         id: fresh-late
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
+          EXPECTED_AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
+          EXPECTED_ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
+        run: node trusted-src/scripts/deployment/freshness.cjs
+
+      # Inline equivalent of upload-pages-artifact's tar step, without its
+      # mutable transitive actions/upload-artifact@v4 reference. The site
+      # was validated above to contain no symlinks or control files.
+      - name: Package Pages artifact
+        if: steps.fresh-late.outputs.deploy == 'true'
         run: |
-          git -C test-src fetch --quiet origin main
-          CURRENT_HEAD="$(git -C test-src rev-parse origin/main)"
-          CURRENT_PROD="$(git -C test-src show "origin/main:PRODUCTION_SHA" | tr -d '[:space:]')"
-          CURRENT_AYAN="$(git -C test-src show "origin/main:AYAN_SHA" | tr -d '[:space:]')"
-          CURRENT_ALIYA="$(git -C test-src show "origin/main:ALIYA_SHA" | tr -d '[:space:]')"
-          if [ "$CURRENT_HEAD" != "$GITHUB_SHA" ] || [ "$CURRENT_PROD" != "${{ needs.verify.outputs.prod_sha }}" ] || [ "$CURRENT_AYAN" != "${{ needs.verify.outputs.ayan_sha }}" ] || [ "$CURRENT_ALIYA" != "${{ needs.verify.outputs.aliya_sha }}" ]; then
-            echo "A newer push landed mid-run; skipping upload+deploy (a newer run will deploy)."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          fi
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='@0' \
+            --directory site -cf "$RUNNER_TEMP/artifact.tar" \
+            --exclude=.git --exclude=.github .
 
       - name: Upload Pages artifact
         if: steps.fresh-late.outputs.deploy == 'true'
-        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          path: site
           name: github-pages-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/artifact.tar
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Deploy to GitHub Pages
         id: deployment
@@ -307,7 +351,7 @@ jobs:
         if: steps.fresh-late.outputs.deploy == 'true'
         env:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
-        run: node test-src/scripts/cloudflare/verify-deployment.cjs "$PAGES_URL" "$GITHUB_WORKSPACE/site"
+        run: node trusted-src/scripts/cloudflare/verify-deployment.cjs "$PAGES_URL" "$GITHUB_WORKSPACE/site"
 
   deploy-cloudflare:
     needs: [verify, prepare]
@@ -318,13 +362,26 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+    environment:
+      name: cloudflare-production
     steps:
-      - name: Check out the verified commit (test source)
+      - name: Check out trusted Cloudflare tooling
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          path: test-src
+          ref: ${{ env.TRUSTED_TOOLING_SHA }}
+          path: trusted-src
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/cloudflare/package.json
+            scripts/cloudflare/package-lock.json
+            scripts/cloudflare/stage.cjs
+            scripts/cloudflare/verify-deployment.cjs
+            scripts/cloudflare/wrangler.jsonc
+            scripts/cloudflare/_headers
+            scripts/cloudflare/_redirects
+            scripts/deployment/freshness.cjs
+            scripts/deployment/validate-artifact.cjs
+          sparse-checkout-cone-mode: false
 
       # Enabled but unconfigured must fail visibly, never skip silently.
       # Only the names of missing settings are printed, never values.
@@ -347,39 +404,51 @@ jobs:
       - name: Download shared site artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: site-${{ github.run_id }}
+          artifact-ids: ${{ needs.prepare.outputs.artifact_id }}
           path: site
 
-      # Wrangler 4.176.0 requires Node >= 22.19.0; pin Node rather than
-      # rely on the runner image default.
+      - name: Validate downloaded artifact
+        env:
+          EXPECTED_PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
+          EXPECTED_AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
+          EXPECTED_ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
+          EXPECTED_TREE_SHA256: ${{ needs.prepare.outputs.tree_sha256 }}
+        run: node trusted-src/scripts/deployment/validate-artifact.cjs site
+
+      # Wrangler requires Node >= 22.19.0. No npm cache in this
+      # credential-consuming job; dependencies come only from the trusted
+      # lockfile and are integrity-checked by npm ci.
       - name: Set up Node for Wrangler
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: test-src/scripts/cloudflare/package-lock.json
 
       - name: Install pinned Wrangler
-        working-directory: test-src/scripts/cloudflare
+        working-directory: trusted-src/scripts/cloudflare
         run: npm ci --ignore-scripts
 
       - name: Stage Cloudflare copy of the verified artifact
-        run: node test-src/scripts/cloudflare/stage.cjs --site site --out cloudflare-staging
+        run: node trusted-src/scripts/cloudflare/stage.cjs --site site --out cloudflare-staging
+
+      - name: Validate staged Cloudflare configuration
+        run: |
+          cmp trusted-src/scripts/cloudflare/wrangler.jsonc cloudflare-staging/wrangler.jsonc
+          cmp trusted-src/scripts/cloudflare/_headers cloudflare-staging/site/_headers
+          cmp trusted-src/scripts/cloudflare/_redirects cloudflare-staging/site/_redirects
+          grep -Eq '"name"[[:space:]]*:[[:space:]]*"mathachoo"' cloudflare-staging/wrangler.jsonc
+          if grep -Eq '"(main|binding|bindings|d1_databases|kv_namespaces|r2_buckets|services|queues|routes|triggers)"[[:space:]]*:' cloudflare-staging/wrangler.jsonc; then
+            echo "Trusted Wrangler config unexpectedly declares code, bindings, routes, or triggers" >&2
+            exit 1
+          fi
 
       - name: Re-check freshness immediately before Cloudflare deploy
         id: fresh-late
-        run: |
-          git -C test-src fetch --quiet origin main
-          CURRENT_HEAD="$(git -C test-src rev-parse origin/main)"
-          CURRENT_PROD="$(git -C test-src show "origin/main:PRODUCTION_SHA" | tr -d '[:space:]')"
-          CURRENT_AYAN="$(git -C test-src show "origin/main:AYAN_SHA" | tr -d '[:space:]')"
-          CURRENT_ALIYA="$(git -C test-src show "origin/main:ALIYA_SHA" | tr -d '[:space:]')"
-          if [ "$CURRENT_HEAD" != "$GITHUB_SHA" ] || [ "$CURRENT_PROD" != "${{ needs.verify.outputs.prod_sha }}" ] || [ "$CURRENT_AYAN" != "${{ needs.verify.outputs.ayan_sha }}" ] || [ "$CURRENT_ALIYA" != "${{ needs.verify.outputs.aliya_sha }}" ]; then
-            echo "A newer push landed mid-run; skipping Cloudflare deploy (a newer run will deploy)."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
+          EXPECTED_AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
+          EXPECTED_ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
+        run: node trusted-src/scripts/deployment/freshness.cjs
 
       # Credentials are scoped to this step only. The config path is
       # absolute; assets.directory inside it resolves relative to the
@@ -389,21 +458,16 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: test-src/scripts/cloudflare/node_modules/.bin/wrangler deploy --config "$GITHUB_WORKSPACE/cloudflare-staging/wrangler.jsonc"
+        run: trusted-src/scripts/cloudflare/node_modules/.bin/wrangler deploy --config "$GITHUB_WORKSPACE/cloudflare-staging/wrangler.jsonc"
 
       - name: Verify Cloudflare deployment
         if: steps.fresh-late.outputs.deploy == 'true'
         env:
           CLOUDFLARE_SITE_URL: ${{ vars.CLOUDFLARE_SITE_URL }}
-        run: node test-src/scripts/cloudflare/verify-deployment.cjs "$CLOUDFLARE_SITE_URL" "$GITHUB_WORKSPACE/site" --cloudflare
+        run: node trusted-src/scripts/cloudflare/verify-deployment.cjs "$CLOUDFLARE_SITE_URL" "$GITHUB_WORKSPACE/site" --cloudflare
 
-      # Telemetry allowlist registration is pending/manual (see the
-      # header comment): the site-Worker token must not edit the
-      # telemetry Worker, and no telemetry token is added here.
-      # Statistics for new SHAs fail closed until registration is
-      # done by hand or a credential-free sync replaces it. This
-      # summary step only reports that state; it holds no
-      # credentials and cannot mask a deploy/verify failure above.
+      # Telemetry allowlist registration is pending/manual. This summary
+      # holds no credentials and cannot mask a deploy/verify failure.
       - name: Report telemetry allowlist registration pending (manual)
         if: steps.fresh-late.outputs.deploy == 'true'
         run: |
