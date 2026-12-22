@@ -69,8 +69,8 @@ ok(controller.includes('const step=y<rect.height/3?-1:y>2*rect.height/3?1:0;'),
    'tap neighbour selects one step, centre tap is a no-op');
 ok(controller.includes('strip.animate(') && controller.includes('prefers-reduced-motion'),
    'tap slide respects reduced motion');
-ok(porcelain.includes('.play-network .play-wheel {\n  height:84px;background:#fff'),
-   'roller face is 84px white porcelain (fits the 104px road row)');
+ok(porcelain.includes('.play-network .play-wheel {\n  height:120px;background:#fff'),
+   'roller face is 120px white porcelain (Harmony selector in the 140px road row)');
 ok(/\.play-wheel\.is-fixed \{\s*height:38px/.test(porcelain) &&
    porcelain.includes('box-shadow:none;\n  cursor:default;touch-action:pan-y'),
    'cap=1 fixed readout is flat and lets page swipes through');

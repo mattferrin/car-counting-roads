@@ -242,6 +242,25 @@ ok(topSpan && topSpan[1].includes('id%3D%22midwall%22'),
 ok(sceneCss.includes('--gate-span-mid-art:none'),
    'mermaids middle span remains absent');
 
+/* Selector ergonomics (Harmony, 2026-12-22): taller drum and action in
+ * a 140px row, breathing room under the equation, and a gesture model a
+ * stabilising second touch cannot break. */
+ok(css.includes('--road-row:140px') && css.includes('margin-top:12px'),
+   'Explore road rows are 140px with space below the equation bar');
+ok(css.includes('width:50px; min-width:50px; height:64px; min-height:64px'),
+   'action buttons are 50x64');
+ok(!controller.includes('e.isPrimary'),
+   'selector drag does not require the primary pointer (stabilising touch first)');
+ok(controller.includes("doc.addEventListener('touchmove',e=>{if(gesture)e.preventDefault();},{passive:false})"),
+   'page cannot scroll under an active selector drag');
+ok(controller.includes('strayPress') && controller.includes('e.stopPropagation()'),
+   'a second touch pressing a button mid-drag cannot execute a move');
+ok(controller.includes('if(busy||gesture||caps[kind]<=1||e.button!==0)return;'),
+   'one exclusive selector gesture owns quantity changes');
+ok(css.includes('.play-wheel { position:relative;') &&
+   /\.play-wheel \{[^}]*touch-action:none/.test(css),
+   'adjustable selector itself never scrolls the page');
+
 /* Cap/visibility sweep at edge states (device bug 2026-12-20:
  * transfers at 100+0 looked disabled). For every action, both
  * operations: cap is the true maximum legal quantity, the control

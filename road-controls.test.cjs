@@ -15,15 +15,18 @@ for(const max of [0,1,9,20,37,50,100])for(let a=0;a<=max;a++)for(let b=0;b<=max;
 }
 assert.equal(R.clamp(0,100),1);assert.equal(R.clamp(1000,100),100);assert.equal(R.clamp(5,0),0);
 // Gentle drag curve: precise first stops, hard-capped acceleration.
+// Harmony ergonomics (2026-12-22): 34px per initial step (was 24px).
 // Explicit px -> rounded steps so tuning changes are deliberate.
-const curve=[[0,0],[12,1],[24,1],[48,2],[72,3],[100,5],[150,12],[200,19],[250,29],[300,39],[400,62]];
+const curve=[[0,0],[17,1],[34,1],[68,2],[102,3],[150,6],[200,12],[250,18],[300,25],[400,42],[500,61]];
 const ticks=v=>Math.sign(v)*Math.round(Math.abs(v)); // controller tick rounding
 for(const [px,steps] of curve){
   assert.equal(ticks(R.dragSteps(px)),steps,`drag ${px}px`);
   assert.equal(ticks(R.dragSteps(-px)),-steps,`drag -${px}px`);
 }
-// One full swipe never crosses the whole range; exact landings stay easy.
-assert(R.dragSteps(300)<40);assert(R.dragSteps(100)>=5&&R.dragSteps(100)<=8);
+// One full swipe never crosses the whole range; exact landings stay easy,
+// and a large quantity is still one long swipe away (50 by ~450px).
+assert(R.dragSteps(300)<40);assert(R.dragSteps(102)===3);
+assert(R.dragSteps(450)>=50&&R.dragSteps(450)<=55);
 for(let d=1;d<=400;d++){
   assert(R.dragSteps(d)>=R.dragSteps(d-1),'monotonic');
   assert(R.dragSteps(d)-R.dragSteps(d-1)<0.25,'per-pixel step bound');
