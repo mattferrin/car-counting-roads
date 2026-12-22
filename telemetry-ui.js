@@ -61,13 +61,18 @@
   function bind(root) {
     if (!window.MathachooTelemetry) return;
     var client = window.MathachooTelemetry;
-    (root || document).querySelectorAll('[data-analytics-sharing]')
-      .forEach(function (box) {
-        if (box.dataset.analyticsBound) return;
-        box.dataset.analyticsBound = 'true';
-        var scope = box.closest('fieldset') ||
+    var scopeRoot = root || document;
+    var boxes = scopeRoot.querySelectorAll
+      ? Array.from(scopeRoot.querySelectorAll(
+          '[data-analytics-sharing]'))
+      : [scopeRoot.querySelector('[data-analytics-sharing]')]
+          .filter(Boolean);
+    boxes.forEach(function (box) {
+        if (box.dataset && box.dataset.analyticsBound) return;
+        if (box.dataset) box.dataset.analyticsBound = 'true';
+        var scope = (box.closest && (box.closest('fieldset') ||
           box.closest('.adult-overlay-content') ||
-          box.closest('main') || document;
+          box.closest('main'))) || document;
         var note = scope.querySelector('[data-analytics-note]');
         /* A save failure is held here, in UI state, so later renders
          * (a delayed policy answer, another tab) cannot clobber it.
