@@ -12,16 +12,25 @@ published.
 
 `.github/workflows/deploy-pages.yml`:
 
-1. `verify` (cancellable per ref) — early freshness check + full
-   test suite on HEAD.
-2. `prepare` (cancellable per ref, needs `verify`) — checks out the
-   verified SHA and the three pointer snapshots, assembles and
-   byte-verifies the four slices once, uploads one shared generic
-   artifact (`site-<run_id>`, dotfiles included, overwrite on
-   re-run, 7-day retention).
-3. `deploy-pages` and `deploy-cloudflare` — independent publication
-   jobs (neither needs the other), each downloading the shared
-   artifact, serialized under its own stable concurrency group
+1. `verify` (cancellable per PR/ref) — the only job executing
+   HEAD-controlled code. It runs on pull requests and `main`, with
+   no secrets, environment, or Actions cache and checkout
+   credentials not persisted. On `main` it also checks freshness
+   and runs the full test suite.
+2. `prepare` (main only, needs `verify`) — executes the assembler
+   and artifact validator only from the workflow's immutable
+   `TRUSTED_TOOLING_SHA`, checks out the verified SHA and three
+   pointer snapshots as data, assembles and byte-verifies the four
+   slices once, validates release identity/path safety/limits/tree
+   hash, and uploads one shared artifact (`site-<run_id>`, dotfiles
+   included, overwrite on re-run, 7-day retention). It outputs the
+   immutable artifact ID/digest and tree hash.
+3. `deploy-pages` and `deploy-cloudflare` — independent main-only
+   publication jobs (neither needs the other), each downloading the
+   shared artifact by immutable ID with `merge-multiple: true`
+   (required for direct extraction with download-artifact v4),
+   revalidating it as data, serialized under its own stable
+   concurrency group
    (`pages` / `cloudflare`, `cancel-in-progress: false`), each
    re-checking freshness (remote `main` HEAD + all three pointers)
    after acquiring its lock and immediately before publishing, and
@@ -53,10 +62,20 @@ personalized paths and this public repo are already public; review
 before wide sharing.
 
 Wrangler is pinned exactly (`package.json` + `package-lock.json`,
-installed with `npm ci --ignore-scripts`) and Node is pinned to 24
-in CI (Wrangler 4.176.0 requires Node ≥ 22.19.0). Credentials are
-scoped to the Cloudflare job's config-check and deploy steps only;
-Pages permissions live only on the Pages job.
+installed with `npm ci --ignore-scripts` from the trusted tooling
+checkout, without an npm cache) and Node is pinned to 24 in CI
+(Wrangler 4.176.0 requires Node ≥ 22.19.0). Credentials are scoped
+to the Cloudflare job's config-check and deploy steps only; Pages
+permissions live only on the Pages job. Ordinary HEAD changes to
+deployment scripts, Wrangler configuration/templates, or lockfiles
+do not affect privileged execution until `TRUSTED_TOOLING_SHA` is
+explicitly advanced in a workflow change through the owner's
+authenticated GitHub session. Main-only environments hold the
+operator address (`site-assembly`) and Cloudflare token
+(`cloudflare-production`); `github-pages` is likewise main-only.
+No recurring reviewer approval is configured, and the owner can
+temporarily adjust and restore these reversible safeguards through
+the authenticated browser for authorized administration.
 
 ## One-time account setup (owner, in a browser)
 
@@ -78,9 +97,14 @@ Pages permissions live only on the Pages job.
    to this Worker only, and confirm `wrangler deploy` works with it.
    If a Worker-scoped token is unavailable, stop and report the
    blocker rather than silently broadening permissions.
-5. In GitHub repository settings, store:
-   - secret `CLOUDFLARE_API_TOKEN` — the scoped token (never paste it
+5. In GitHub, create main-only environments `site-assembly`,
+   `cloudflare-production`, and `github-pages` (no required
+   reviewers, admin bypass disallowed), then store:
+   - environment secret `CLOUDFLARE_API_TOKEN` in
+     `cloudflare-production` — the scoped token (never paste it
      into chat, logs or commits);
+   - environment secret `OPERATOR_MAILING_ADDRESS` in
+     `site-assembly`;
    - variable `CLOUDFLARE_ACCOUNT_ID` — the account ID;
    - variable `CLOUDFLARE_SITE_URL` — the HTTPS base URL, e.g.
      `https://mathachoo.<subdomain>.workers.dev`.
