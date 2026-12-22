@@ -216,3 +216,28 @@ Activation needs owner push/deploy/production approval plus real
 operator contact details in `privacy.html` (placeholder blocks
 collection); see `scripts/telemetry/README.md`. No paid services, no
 player authentication, no promoting pinned environments for tests.
+
+Public GitHub publication safety: this repository is public, and
+agents working here also see private context elsewhere. Before
+sending anything to GitHub — a branch, commit, pull-request title or
+body, comment, issue, screenshot, attachment, or log excerpt —
+inspect the exact content for credentials and for private
+operational information (unpublished vulnerabilities, credential
+inventories, administrative or recovery details, private telemetry,
+family information). Keep sensitive investigations in an
+owner-controlled private location (Google Drive), not in GitHub;
+public documentation covers sanitized, completed improvements and
+infrastructure facts that are already inherently discoverable. Run
+`node scripts/check-publication.cjs --staged` before pushing, and
+pipe draft PR/comment text through
+`node scripts/check-publication.cjs --stdin` where practical; its
+output is redacted and a matched value must never be printed into
+chat, logs, or a report. If a real credential is ever found in
+public content, stop and prioritize revocation or rotation —
+removing the commit is not remediation — and never publish a real
+secret to test detection. The local scan, any hook, and the verify
+job's tree scan are aids, not a universal boundary: they cannot see
+content sent around them or judge private prose. GitHub secret
+scanning and push protection backstop supported secret patterns on
+pushes to this repository; everything else remains the publishing
+agent's responsibility.

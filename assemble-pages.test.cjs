@@ -22,6 +22,11 @@
  *     names the hash of the *deployed* (transformed) manifest bytes.
  *   - Verification fails loudly on tampering: a flipped byte in a .js
  *     file, a wrong ?h, or a changed gameplay byte inside HTML.
+ *   - Source containment: genuine modern/legacy roots assemble; a
+ *     symlinked checkout, legacy `test` link (outside, internal, or
+ *     dangling), non-directory `test`, nested link, or asset reference
+ *     through a link / into excluded or sensitive paths is rejected
+ *     before any outside file can be copied.
  *   - Audio stays deliberately unversioned (see the residual note in the
  *     assembler header): the clip-path construction has no query, and
  *     the assembler proves every .js file byte-identical.
@@ -513,9 +518,145 @@ function assembleFour(srcDir, outDir, shas) {
       'counting-voice clip paths carry no query (deliberate residual)');
     assert(!/audio\/.*\?h=/.test(voice), 'no content hash is constructed for audio paths');
     checks++;
+
+    // (8) Source containment. Synthetic fixtures only: an outside tree
+    // with a marker file must never reach an assembled slice.
+    {
+      const page = '<html><head></head><body>fixture</body></html>\n';
+      const outside = path.join(tmp, 'outside-tree');
+      writeTree(outside, { 'index.html': page, 'synthetic.txt': 'SYNTHETIC-EXTERNAL\n' });
+
+      // Valid modern layout: no test/ entry, root is the app tree.
+      const modern = path.join(tmp, 'modern-checkout');
+      writeTree(modern, { 'index.html': page, 'a.js': 'modern\n' });
+      assert.equal(A.appTree(modern), modern, 'modern checkout: root is the app tree');
+      // Valid legacy layout: genuine test/ directory is the app tree,
+      // and its files (not the checkout root's) are copied.
+      const legacy = path.join(tmp, 'legacy-checkout');
+      writeTree(legacy, {
+        'index.html': '<html><head></head><body>root</body></html>\n',
+        'test/index.html': page,
+        'test/a.js': 'legacy\n',
+      });
+      assert.equal(A.appTree(legacy), path.join(legacy, 'test'), 'legacy checkout: test/ is the app tree');
+      const legacyOut = path.join(tmp, 'legacy-out');
+      A.copyTree(A.appTree(legacy), legacyOut, false, SHA_A);
+      assert.equal(fs.readFileSync(path.join(legacyOut, 'a.js'), 'utf8'), 'legacy\n',
+        'legacy layout still assembles from test/');
+      checks++;
+
+      // Outside-checkout directory link as the legacy root: rejected
+      // at selection, at direct copy, and the marker is never copied.
+      const linked = path.join(tmp, 'linked-checkout');
+      writeTree(linked, { 'index.html': page });
+      fs.symlinkSync(outside, path.join(linked, 'test'), 'dir');
+      assert.throws(() => A.appTree(linked), /symlinked legacy test tree/,
+        'outside test link rejected at selection');
+      const linkedOut = path.join(tmp, 'linked-out');
+      assert.throws(() => A.copyTree(path.join(linked, 'test'), linkedOut, false, SHA_A),
+        /symlinked slice source root/, 'direct copy from a symlinked root rejected');
+      assert(!fs.existsSync(path.join(linkedOut, 'synthetic.txt')),
+        'previously reproducible external-file copy cannot occur');
+      // Internal links are rejected too: containment of the target
+      // does not make a linked root a genuine directory.
+      for (const [name, target] of [['internal', 'subdir'], ['self', '.']]) {
+        const c = path.join(tmp, name + '-link-checkout');
+        writeTree(c, { 'index.html': page, 'subdir/index.html': page });
+        fs.symlinkSync(path.join(c, target), path.join(c, 'test'), 'dir');
+        assert.throws(() => A.appTree(c), /symlinked legacy test tree/,
+          `${name} test link rejected`);
+      }
+      // Dangling link: rejected, never a silent fallback to the root.
+      const dangling = path.join(tmp, 'dangling-checkout');
+      writeTree(dangling, { 'index.html': page });
+      fs.symlinkSync(path.join(tmp, 'does-not-exist'), path.join(dangling, 'test'), 'dir');
+      assert.throws(() => A.appTree(dangling), /symlinked legacy test tree/,
+        'dangling test link rejected instead of falling back');
+      // A regular file named test is not a layout: rejected.
+      const fileTest = path.join(tmp, 'file-test-checkout');
+      writeTree(fileTest, { 'index.html': page, 'test': 'not a directory\n' });
+      assert.throws(() => A.appTree(fileTest), /not a directory/,
+        'non-directory test entry rejected instead of falling back');
+      // The checkout root itself must be genuine.
+      const checkoutLink = path.join(tmp, 'checkout-link');
+      fs.symlinkSync(modern, checkoutLink, 'dir');
+      assert.throws(() => A.appTree(checkoutLink), /symlinked checkout/,
+        'symlinked checkout rejected');
+      assert.throws(() => A.copyTree(checkoutLink, path.join(tmp, 'cl-out'), false, SHA_A),
+        /symlinked slice source root/, 'copy from a symlinked checkout rejected');
+      checks++;
+
+      // Nested links inside a genuine root are rejected during
+      // traversal, whether they point outside or inside, and whether
+      // they sit in a modern root or a legacy test/ tree.
+      for (const [name, build] of [
+        ['nested-outside', (c) => {
+          writeTree(c, { 'index.html': page });
+          fs.symlinkSync(outside, path.join(c, 'art'), 'dir');
+          return c;
+        }],
+        ['nested-inside', (c) => {
+          writeTree(c, { 'index.html': page, 'real/a.js': 'x\n' });
+          fs.symlinkSync(path.join(c, 'real'), path.join(c, 'linkdir'), 'dir');
+          return c;
+        }],
+        ['nested-legacy', (c) => {
+          writeTree(c, { 'index.html': page, 'test/index.html': page });
+          fs.mkdirSync(path.join(c, 'test', 'art'), { recursive: true });
+          fs.symlinkSync(path.join(outside, 'synthetic.txt'),
+            path.join(c, 'test', 'art', 'synthetic.txt'), 'file');
+          return A.appTree(c);
+        }],
+      ]) {
+        const c = path.join(tmp, name + '-checkout');
+        const tree = build(c);
+        const out = path.join(tmp, name + '-out');
+        assert.throws(() => A.copyTree(tree, out, false, SHA_A), /refusing to copy symlink/,
+          `${name}: nested link rejected`);
+        assert(!fs.existsSync(path.join(out, 'synthetic.txt')),
+          `${name}: outside marker never copied`);
+      }
+      checks++;
+
+      // Asset resolution cannot circumvent containment: references
+      // through a link, to a dangling link, into excluded tooling
+      // (even via a link hidden in the pruned scripts/ tree), to a
+      // sensitive file, or (production) into the legacy staging
+      // folder all fail before anything is hashed or copied.
+      const assetSrc = path.join(tmp, 'asset-checkout');
+      writeTree(assetSrc, {
+        'index.html': page,
+        'a.js': 'real\n',
+        'sub/b.js': 'sub\n',
+        'test/a.js': 'staging\n',
+        '.env.js': 'synthetic\n',
+        'scripts/placeholder.js': 'tooling\n',
+      });
+      fs.symlinkSync(path.join(assetSrc, 'sub'), path.join(assetSrc, 'linkdir'), 'dir');
+      fs.symlinkSync(path.join(tmp, 'missing.js'), path.join(assetSrc, 'dangling.js'), 'file');
+      fs.symlinkSync(path.join(outside, 'synthetic.txt'),
+        path.join(assetSrc, 'scripts', 'evil.js'), 'file');
+      const pageWith = (src) => `<html><head></head><body><script src="${src}"></script></body></html>`;
+      for (const [src, isProd, pattern, label] of [
+        ['linkdir/b.js', false, /symlink/, 'asset through internal directory link'],
+        ['dangling.js', false, /symlink/, 'asset naming a dangling link'],
+        ['scripts/evil.js', false, /outside the deployable slice/, 'asset into excluded tooling'],
+        ['scripts/placeholder.js', false, /outside the deployable slice/, 'asset into genuine tooling file'],
+        ['.env.js', false, /outside the deployable slice/, 'asset naming a sensitive file'],
+        ['test/a.js', true, /outside the deployable slice/, 'production asset into staging folder'],
+        ['../outside.js', false, /escapes the slice/, 'asset escaping the slice'],
+      ]) {
+        assert.throws(() => A.transformHtml(pageWith(src), 'index.html', assetSrc, SHA_A, 'unattributed', isProd),
+          pattern, `${label} rejected`);
+      }
+      // The same reference is legitimate in a nonproduction slice,
+      // where test/ is an ordinary deployed subdirectory.
+      A.transformHtml(pageWith('test/a.js'), 'index.html', assetSrc, SHA_A, 'unattributed', false);
+      checks++;
+    }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 
-  console.log(`Assemble pages passed: ${checks} cases — ?h rewriting, release-sha meta, changed/unchanged URLs, rollback, tamper detection, manifest, real-repo assembly, audio residual.`);
+  console.log(`Assemble pages passed: ${checks} cases — ?h rewriting, release-sha meta, changed/unchanged URLs, rollback, tamper detection, manifest, real-repo assembly, audio residual, source containment.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });
