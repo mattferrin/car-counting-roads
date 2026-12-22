@@ -86,6 +86,12 @@
 }
 .adult-guidance-body { font-size: 18px; margin: 0 0 6px; }
 .adult-overlay-loading, .adult-overlay-error { font-size: 16px; margin: 22px 0 6px; }
+/* The loading card opens at its final height (card max-height
+ * calc(100dvh - 24px), less 20+26 padding, the 76px top Back and
+ * the 22+6 loading margins), so the notice replacing the loading
+ * line does not jump the card taller. Slight overshoot is
+ * harmless: the card caps at its max-height and scrolls. */
+.adult-overlay-loading { min-height: calc(100dvh - 174px); }
 
 /* Shared inviting Back: Play's face, ledge, breathing and shine,
  * bounded so it invites without nagging forever. */
