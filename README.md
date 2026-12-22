@@ -136,7 +136,7 @@ everywhere else (including `/test/`) plays the default. Ayan defaults to
 10–50 with independent answers; Aliya defaults to 2–20 guided-only and
 enters guided play directly behind the initial-presentation gate
 (theme forced to mermaids); a new general setup defaults to 0–20
-with independent answers off. Fresh ordinary Quest entry is normal
+with independent answers on. Fresh ordinary Quest entry is normal
 for every profile; Treasure Chest is reached from the
 post-completion banner or a committed/reserved Super exercise.
 

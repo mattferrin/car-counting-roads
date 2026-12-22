@@ -424,8 +424,8 @@ function mermaidRefs(d) {
         'gate: both operations on by default');
       assert.ok(modeBox(d, 'guided').checked && modeBox(d, 'free').checked,
         'gate: both modes on by default');
-      assert.equal(d.querySelector('[data-independent-answers]').checked, false,
-        'gate: new general independent answers off');
+      assert.equal(d.querySelector('[data-independent-answers]').checked, true,
+        'gate: new general independent answers on');
       assert.equal(d.querySelector('[data-range-output="lower"]').textContent, '0');
       assert.equal(d.querySelector('[data-range-output="upper"]').textContent, '20');
       assert.equal(d.querySelector('.parent-settings-done').hidden, true,
@@ -465,8 +465,8 @@ function mermaidRefs(d) {
         'games: defaults show one mixed Quest card and the Explore card');
       const questCard = d.querySelector('[data-card="addition-quest"]');
       assert.equal(questCard.querySelector('p').textContent,
-        'Every move helps solve the problem.',
-        'games: Solve copy, no independent-answer sentence by default');
+        'Every move helps solve the problem. Or enter your own answer.',
+        'games: Solve copy includes the independent-answer sentence by default');
       assert([...questCard.querySelectorAll('.choose-world')]
         .every((a) => a.textContent.trim() === 'Play' && a.querySelector('.choose-play')),
         'games: entry buttons are artwork + Play + triangle, no theme name');

@@ -21,7 +21,7 @@ test('new general, Ayan, and Aliya defaults preserve profile pedagogy', () => {
     version: 2,
     operations: { addition: true, cancellation: true },
     modes: { guided: true, free: true },
-    independentAnswers: false,
+    independentAnswers: true,
     soundAllowed: true,
     theme: 'cars',
     range: { lower: 0, upper: 20 }

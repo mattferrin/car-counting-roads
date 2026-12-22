@@ -64,7 +64,7 @@ Profiles carry personalized pedagogy and defaults: Ayan starts at
 10–50 with independent answers, strategic movement and cars; Aliya
 starts at 2–20, guided-only (no independent answers, strategic
 movement or objectives) with mermaids; a new general setup starts at
-0–20 with independent answers off. The landing page (`index.html`)
+0–20 with independent answers on. The landing page (`index.html`)
 is the only parent-configuration surface: its collapsed Grown-ups
 disclosure (`parent-settings.js`) holds one normalized, versioned
 configuration per environment + profile — world (Cars / Mermaids,

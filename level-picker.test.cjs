@@ -62,7 +62,7 @@ function examplesInRange(d, lower, upper) {
 (async () => {
   let checks = 0;
   // New general setup: Start, both operations/modes, independent
-  // off, range 0-20, no level cards anywhere.
+  // on, range 0-20, no level cards anywhere.
   {
     const t = boot('/test', '?level=big');
     const { d, w } = t;
@@ -73,7 +73,7 @@ function examplesInRange(d, lower, upper) {
     assert.ok(opBox(d, 'addition').checked && opBox(d, 'cancellation').checked);
     assert.ok(modeBox(d, 'guided').checked && modeBox(d, 'free').checked);
     assert.equal(d.querySelector('.parent-independent').hidden, false);
-    assert.equal(indBox(d).checked, false, 'new general: independent answers off (?level= inert)');
+    assert.equal(indBox(d).checked, true, 'new general: independent answers on (?level= inert)');
     assert.equal(indBox(d).disabled, false);
     assert.equal(output(d, 'lower'), '0'); assert.equal(output(d, 'upper'), '20');
     assert.equal(handle(d, 'lower').getAttribute('aria-valuenow'), '0');
@@ -129,17 +129,17 @@ function examplesInRange(d, lower, upper) {
     assert.match(d.querySelector('.parent-settings-note').textContent, /at least one/i);
     indBox(d).click();
     cfg = stored(w, 'quest-config:/test/:default');
-    assert.equal(cfg.independentAnswers, true, 'independent answers auto-saved');
+    assert.equal(cfg.independentAnswers, false, 'turning independent answers off auto-saves');
     modeBox(d, 'free').click();
     modeBox(d, 'guided').click();
     assert.equal(d.querySelector('.parent-independent').hidden, true,
       'independent answers hidden when guided is off');
     cfg = stored(w, 'quest-config:/test/:default');
     assert.deepEqual(cfg.modes, { guided: false, free: true });
-    assert.equal(cfg.independentAnswers, true, 'dormant independent value retained');
+    assert.equal(cfg.independentAnswers, false, 'dormant independent value retained');
     modeBox(d, 'guided').click();
     assert.equal(d.querySelector('.parent-independent').hidden, false);
-    assert.equal(indBox(d).checked, true, 'independent value restored with guided');
+    assert.equal(indBox(d).checked, false, 'independent value restored with guided');
     t.close(); checks++;
   }
   // Range keyboard: steps, pages, Home/End, crossing, guided floor.
