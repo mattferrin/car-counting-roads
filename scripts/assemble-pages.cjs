@@ -22,6 +22,14 @@
  * single canonical source). The production tree is always the --prod
  * checkout's root, ignoring any `test/` it contains.
  *
+ * Source containment: every checkout and selected application root must
+ * be a genuine directory inside its intended checkout. A symlinked root
+ * (including a dangling or internal link, and a legacy `test` link) is
+ * rejected rather than followed or silently replaced by the checkout
+ * root, nested links are rejected during traversal, and asset
+ * references must resolve to a regular, deployable file inside the
+ * slice without passing through a link or an excluded/sensitive path.
+ *
  * Excluded from every slice: .git, .github, .gitignore, PRODUCTION_SHA,
  * AYAN_SHA, ALIYA_SHA, scripts/ (deployment tooling, not part of the app),
  * and credential/database/export/report files wherever they appear
@@ -140,7 +148,85 @@ function sha256File(file) {
 
 // First 12 hex chars of the sha256 of a file's bytes.
 function contentHash12(file) {
+  const stat = lstatOrNull(file);
+  if (!stat || stat.isSymbolicLink() || !stat.isFile()) {
+    throw new Error(`refusing to hash a non-regular or symlinked file: ${file}`);
+  }
   return sha256File(file).slice(0, 12);
+}
+
+// --- Source containment -------------------------------------------------
+// Snapshot trees are data from a commit; a committed symlink must never
+// let assembly read outside the checkout it was selected from. These
+// checks use lstat (which does not follow the final component) plus
+// canonical-path containment. They are not a defence against a
+// concurrent process mutating the tree mid-assembly; no snapshot code
+// runs in the assembly job, so the committed tree is static there.
+
+function lstatOrNull(file) {
+  try {
+    return fs.lstatSync(file);
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null;
+    throw e;
+  }
+}
+
+function isWithinDir(parent, child) {
+  return child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep);
+}
+
+// A deployment source root must itself be a genuine directory, not a
+// link to one. Returns its canonical path.
+function assertGenuineDirectory(dir, label) {
+  const resolved = path.resolve(dir);
+  const stat = lstatOrNull(resolved);
+  if (!stat) throw new Error(`${label} does not exist: ${resolved}`);
+  if (stat.isSymbolicLink()) throw new Error(`refusing symlinked ${label}: ${resolved}`);
+  if (!stat.isDirectory()) throw new Error(`${label} is not a directory: ${resolved}`);
+  return fs.realpathSync(resolved);
+}
+
+// Walk the components of absPath below root (lexically) and reject any
+// symlink component. Returns whether absPath itself exists.
+function assertNoSymlinkComponents(root, absPath, label) {
+  const rel = path.relative(root, absPath);
+  if (rel === '') return true;
+  if (rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
+    throw new Error(`${label} escapes its root: ${absPath}`);
+  }
+  let current = root;
+  for (const part of rel.split(path.sep)) {
+    current = path.join(current, part);
+    const stat = lstatOrNull(current);
+    if (!stat) return false;
+    if (stat.isSymbolicLink()) throw new Error(`refusing symlink in ${label}: ${current}`);
+  }
+  return true;
+}
+
+// Select a checkout's application tree: the legacy `test/` subdirectory
+// while that transitional layout exists, otherwise the checkout root.
+// A `test` entry that is a symlink (dangling, internal, or pointing
+// outside) or a non-directory is rejected outright: following it could
+// copy files from outside the checkout, and silently falling back to
+// the root would deploy a different tree than the snapshot names.
+function appTree(checkout, label = 'checkout') {
+  const checkoutDir = path.resolve(checkout);
+  const canonicalCheckout = assertGenuineDirectory(checkoutDir, label);
+  const transitional = path.join(checkoutDir, 'test');
+  const stat = lstatOrNull(transitional);
+  if (!stat) return checkoutDir;
+  if (stat.isSymbolicLink()) {
+    throw new Error(`refusing symlinked legacy test tree in ${label}: ${transitional}`);
+  }
+  if (!stat.isDirectory()) {
+    throw new Error(`legacy test entry in ${label} is not a directory: ${transitional}`);
+  }
+  if (fs.realpathSync(transitional) !== path.join(canonicalCheckout, 'test')) {
+    throw new Error(`legacy test tree escapes its checkout in ${label}: ${transitional}`);
+  }
+  return transitional;
 }
 
 const ASSET_EXTS = ['.js', '.css', '.png', '.svg', '.webmanifest', '.ico'];
@@ -188,13 +274,34 @@ function isLocalUrl(url) {
 // Paths resolve relative to the referencing file's directory inside the
 // slice; a leading '/' resolves from the slice root. Throws when the path
 // escapes the slice.
-function makeResolver(sliceDir, refDirRel) {
+function makeResolver(sliceDir, refDirRel, options = {}) {
   const sliceRoot = path.resolve(sliceDir);
+  const canonicalSlice = assertGenuineDirectory(sliceRoot, 'slice root');
+  // The referencing page's own directory must not be reached through a
+  // link either (a page under a symlinked directory is outside data,
+  // even when its asset reference climbs back into the slice).
+  if (refDirRel && refDirRel !== '.') {
+    assertNoSymlinkComponents(sliceRoot, path.join(sliceRoot, refDirRel), 'asset reference directory');
+  }
   return (pathname) => {
     const base = pathname.startsWith('/') ? sliceRoot : path.join(sliceRoot, refDirRel);
     const resolved = path.normalize(path.join(base, pathname));
-    if (resolved !== sliceRoot && !resolved.startsWith(sliceRoot + path.sep)) {
+    if (!isWithinDir(sliceRoot, resolved)) {
       throw new Error(`asset reference escapes the slice: ${pathname}`);
+    }
+    const rel = path.relative(sliceRoot, resolved).split(path.sep).join('/');
+    const top = rel.split('/')[0];
+    // An asset must name a file that is actually deployed in this
+    // slice: not deployment tooling, not a sensitive file, and (for
+    // production) not the legacy staging folder. Hashing an excluded
+    // file would leak its content hash into deployed HTML.
+    if (EXCLUDE_TOP.has(top) || isSensitiveFile(rel) || (options.isProd && top === 'test')) {
+      throw new Error(`asset reference is outside the deployable slice: ${pathname}`);
+    }
+    if (assertNoSymlinkComponents(sliceRoot, resolved, 'asset reference')) {
+      if (!isWithinDir(canonicalSlice, fs.realpathSync(resolved))) {
+        throw new Error(`asset reference escapes the slice: ${pathname}`);
+      }
     }
     return resolved;
   };
@@ -204,10 +311,16 @@ function makeResolver(sliceDir, refDirRel) {
 // manifest that is its transformed bytes (its icon URLs gain ?h); for
 // anything else it is the source bytes, because only HTML and manifests
 // are transformed and HTML is never referenced as an asset.
-function deployHash12(absPath, sliceDir) {
-  const rel = path.relative(path.resolve(sliceDir), absPath).split(path.sep).join('/');
+function deployHash12(absPath, sliceDir, isProd = false) {
+  const sliceRoot = path.resolve(sliceDir);
+  const canonicalSlice = assertGenuineDirectory(sliceRoot, 'slice root');
+  if (!assertNoSymlinkComponents(sliceRoot, path.resolve(absPath), 'asset file')
+      || !isWithinDir(canonicalSlice, fs.realpathSync(absPath))) {
+    throw new Error(`asset file escapes the slice: ${absPath}`);
+  }
+  const rel = path.relative(sliceRoot, absPath).split(path.sep).join('/');
   if (rel.endsWith('.webmanifest')) {
-    const { text } = transformManifest(fs.readFileSync(absPath, 'utf8'), rel, sliceDir);
+    const { text } = transformManifest(fs.readFileSync(absPath, 'utf8'), rel, sliceDir, isProd);
     return sha256Hex(Buffer.from(text, 'utf8')).slice(0, 12);
   }
   return contentHash12(absPath);
@@ -223,7 +336,11 @@ function rewriteAssetUrl(url, resolve, hashFor) {
   if (!pathname) return null; // fragment-only, e.g. <use href="#car-gold">
   if (!ASSET_EXTS.includes(path.posix.extname(pathname))) return null;
   const target = resolve(pathname);
-  if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+  const targetStat = lstatOrNull(target);
+  if (targetStat && targetStat.isSymbolicLink()) {
+    throw new Error(`refusing symlinked asset reference: ${url}`);
+  }
+  if (!targetStat || !targetStat.isFile()) {
     throw new Error(`asset reference has no file in this slice: ${url}`);
   }
   const parsed = parseQuery(query);
@@ -302,8 +419,8 @@ function transformHtml(sourceText, htmlRel, sliceDir, sliceSha, analyticsRelease
   }
   if (!/^[0-9a-f]{40}$/.test(sliceSha)) throw new Error(`release SHA is not 40 hex: ${sliceSha}`);
   const refDir = path.posix.dirname(htmlRel);
-  const resolve = makeResolver(sliceDir, refDir);
-  const hashFor = (target) => deployHash12(target, sliceDir);
+  const resolve = makeResolver(sliceDir, refDir, { isProd });
+  const hashFor = (target) => deployHash12(target, sliceDir, isProd);
   let rewritten = 0;
   const rewrittenText = splitComments(sourceText).map(([isComment, chunk]) => {
     if (isComment) return chunk;
@@ -328,7 +445,10 @@ function transformHtml(sourceText, htmlRel, sliceDir, sliceSha, analyticsRelease
 
 // Deterministic transform of one webmanifest source file: each icon src
 // gains ?h=<hash of the icon's bytes>. Returns { text, rewritten }.
-function transformManifest(sourceText, manifestRel, sliceDir) {
+function transformManifest(sourceText, manifestRel, sliceDir, isProd = false) {
+  if (typeof isProd !== 'boolean') {
+    throw new Error(`transformManifest isProd must be an explicit boolean, got: ${isProd}`);
+  }
   let data;
   try {
     data = JSON.parse(sourceText);
@@ -336,7 +456,7 @@ function transformManifest(sourceText, manifestRel, sliceDir) {
     throw new Error(`${manifestRel}: not valid JSON: ${e.message}`);
   }
   const refDir = path.posix.dirname(manifestRel);
-  const resolve = makeResolver(sliceDir, refDir);
+  const resolve = makeResolver(sliceDir, refDir, { isProd });
   const hashFor = (target) => contentHash12(target);
   let rewritten = 0;
   if (Array.isArray(data.icons)) {
@@ -445,7 +565,8 @@ function checkArtifactAssetRefs(artifactText, htmlRel, artifactDir, label) {
       if (!pathname) continue;
       if (!ASSET_EXTS.includes(path.posix.extname(pathname))) continue;
       const target = resolve(pathname);
-      if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+      const targetStat = lstatOrNull(target);
+      if (!targetStat || targetStat.isSymbolicLink() || !targetStat.isFile()) {
         throw new Error(`${label}: deployed HTML references a missing file: ${url}`);
       }
       const actual = contentHash12(target);
@@ -470,7 +591,8 @@ function checkManifestAssetRefs(artifactText, manifestRel, artifactDir, label) {
       if (!icon || typeof icon.src !== 'string') continue;
       const { pathname, query } = splitUrl(icon.src);
       const target = resolve(pathname);
-      if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+      const targetStat = lstatOrNull(target);
+      if (!targetStat || targetStat.isSymbolicLink() || !targetStat.isFile()) {
         throw new Error(`${label}: deployed manifest references a missing file: ${icon.src}`);
       }
       const actual = contentHash12(target);
@@ -513,6 +635,7 @@ function isSensitiveFile(rel) {
 // files must neither reach a slice nor break assembly. Artifact walks do
 // not prune, so a leaked scripts/ in the artifact is still caught.
 function listFiles(dir, base = dir, pruneExcludedTop = false) {
+  if (dir === base) assertGenuineDirectory(dir, 'source root');
   const found = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (pruneExcludedTop && dir === base && EXCLUDE_TOP.has(entry.name)) continue;
@@ -520,6 +643,7 @@ function listFiles(dir, base = dir, pruneExcludedTop = false) {
     if (entry.isSymbolicLink()) throw new Error(`refusing to copy symlink: ${full}`);
     if (entry.isDirectory()) found.push(...listFiles(full, base, pruneExcludedTop));
     else if (entry.isFile()) found.push(path.relative(base, full).split(path.sep).join('/'));
+    else throw new Error(`refusing non-regular entry in source tree: ${full}`);
   }
   return found.sort();
 }
@@ -532,6 +656,7 @@ function listFiles(dir, base = dir, pruneExcludedTop = false) {
 // URLs + release-sha meta); every other file is copied byte-for-byte.
 function copyTree(src, dest, isProd, sliceSha, analyticsRelease = 'unattributed') {
   if (typeof isProd !== 'boolean') throw new Error(`copyTree isProd must be an explicit boolean, got: ${isProd}`);
+  assertGenuineDirectory(src, 'slice source root');
   for (const rel of listFiles(src, src, true)) {
     const top = rel.split('/')[0];
     if (EXCLUDE_TOP.has(top)) continue;
@@ -543,7 +668,7 @@ function copyTree(src, dest, isProd, sliceSha, analyticsRelease = 'unattributed'
     if (rel.endsWith('.html')) {
       fs.writeFileSync(to, transformHtml(fs.readFileSync(from, 'utf8'), rel, src, sliceSha, analyticsRelease, isProd).text);
     } else if (rel.endsWith('.webmanifest')) {
-      fs.writeFileSync(to, transformManifest(fs.readFileSync(from, 'utf8'), rel, src).text);
+      fs.writeFileSync(to, transformManifest(fs.readFileSync(from, 'utf8'), rel, src, isProd).text);
     } else {
       fs.copyFileSync(from, to);
     }
@@ -573,6 +698,8 @@ function writeRelease(file, environment, sha, testSha) {
 
 function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsRelease = 'unattributed') {
   if (typeof isProd !== 'boolean') throw new Error(`verifySlice isProd must be an explicit boolean, got: ${isProd}`);
+  assertGenuineDirectory(artifactDir, 'artifact slice root');
+  assertGenuineDirectory(sourceDir, 'slice source root');
   // The production artifact directory also holds the test/, ayan/ and
   // aliya/ subdirectories; they belong to their own slices, not this one.
   const artifactFiles = listFiles(artifactDir)
@@ -584,8 +711,13 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
   for (const rel of artifactFiles) {
     const artifactFile = path.join(artifactDir, rel);
     const sourceFile = path.join(sourceDir, rel);
-    if (!fs.existsSync(sourceFile)) {
+    const sourceStat = lstatOrNull(sourceFile);
+    if (!sourceStat) {
       throw new Error(`${label}: artifact file has no source: ${rel}`);
+    }
+    if (sourceStat.isSymbolicLink() || !sourceStat.isFile()
+        || !assertNoSymlinkComponents(path.resolve(sourceDir), sourceFile, 'source file')) {
+      throw new Error(`${label}: artifact file source is not a regular contained file: ${rel}`);
     }
     if (rel.endsWith('.html')) {
       // (b) The deployed HTML is exactly the deterministic transform of
@@ -604,7 +736,7 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
     } else if (rel.endsWith('.webmanifest')) {
       const sourceText = fs.readFileSync(sourceFile, 'utf8');
       const artifactText = fs.readFileSync(artifactFile, 'utf8');
-      const expected = transformManifest(sourceText, rel, sourceDir).text;
+      const expected = transformManifest(sourceText, rel, sourceDir, isProd).text;
       if (artifactText !== expected) {
         throw new Error(`${label}: manifest is not the deterministic transform of its source: ${rel}`);
       }
@@ -682,14 +814,13 @@ function main() {
 
   // The app tree is the checkout's `test/` subdirectory while the
   // transitional root+test/ layout is still in the repo, and the
-  // checkout's root once the canonical refactor lands.
-  function appTree(checkout) {
-    const transitional = path.join(checkout, 'test');
-    return fs.existsSync(transitional) && fs.statSync(transitional).isDirectory() ? transitional : checkout;
-  }
-  const testDir = appTree(testCheckout);
-  const ayanDir = appTree(ayanCheckout);
-  const aliyaDir = appTree(aliyaCheckout);
+  // checkout's root once the canonical refactor lands. Production is
+  // always its checkout root. Every root is containment-checked
+  // before assembly reads its contents (see appTree).
+  assertGenuineDirectory(prodDir, 'production checkout');
+  const testDir = appTree(testCheckout, 'test checkout');
+  const ayanDir = appTree(ayanCheckout, 'ayan checkout');
+  const aliyaDir = appTree(aliyaCheckout, 'aliya checkout');
   console.log(`test tree: ${testDir}`);
   console.log(`ayan tree: ${ayanDir}`);
   console.log(`aliya tree: ${aliyaDir}`);
@@ -721,6 +852,8 @@ function main() {
 if (require.main === module) main();
 
 module.exports = {
+  appTree,
+  assertGenuineDirectory,
   seoMeta,
   transformHtml,
   transformManifest,
