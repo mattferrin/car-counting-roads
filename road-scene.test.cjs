@@ -239,7 +239,7 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
   ok(board.includes('zoneRectsBefore') &&
      board.includes('record.zone!==zone'),
      'board shifts before-points by zone layout delta (one frame)');
-  ok((controller.match(/refreshCaps\(false\)/g) || []).length >= 2,
+  ok((controller.match(/refreshCaps\(\)/g) || []).length >= 3,
      'move and toggle refresh caps in finally, even on throw');
   const RoadTransit = require('./road-transit.js');
   const unit = { node: { style: {} }, from: { x: 50, y: 627 },
