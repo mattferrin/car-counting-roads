@@ -5,9 +5,17 @@
  * Protocol v1 is permanently rejected.
  *
  * Fail-closed everywhere: US country (Cloudflare request.cf), current
- * policy version, emergency switch on, release allowlisted, GPC
- * absent, and every rate-limit binding present and answering are all
- * required for a write. Submitted counts are untrusted and may be
+ * policy version, emergency switch on, release allowlisted, and
+ * every rate-limit binding present and answering are all required
+ * for a write. A Global Privacy Control signal also blocks writes
+ * until the configured effective instant (see below); from that
+ * instant it does not (nothing is sold, shared for cross-context
+ * advertising, or used for targeted ads, and the signal is honored
+ * for those purposes), while the client's manual opt-out and its
+ * one-time privacy-signal notice acknowledgement still do. This
+ * server-side date gate is authoritative; the client mirrors it
+ * from the policy response and holds collection until the notice
+ * has been answered. Submitted counts are untrusted and may be
  * fabricated; reports are labelled non-authoritative and are never
  * evidence of genuine gameplay or unique players. No console logging,
  * no raw-record endpoint, no arbitrary queries. Static gameplay lives
@@ -34,6 +42,28 @@ const ORIGIN = 'https://mathachoo.com';
 const RELEASE_SHA = /^[a-f0-9]{40}$/;
 const POLICY_VERSION = 1;
 const METRIC_SCHEMA = 1;
+/* Privacy-signal transition: no instant is hard-coded. The Worker
+ * variable GPC_STATISTICS_EFFECTIVE_AT holds one unambiguous UTC
+ * instant (ISO 8601 UTC, ending in Z), set once only
+ * after the updated privacy notice is verified live in production,
+ * to at least 30 days after that verification (see README.md for
+ * the exact sequence). Until it is configured, and if it is ever
+ * invalid, a Sec-GPC: 1 signal turns statistics off: fail closed.
+ * At and after the instant, the signal alone does not. */
+export const NOTICE_VERSION = 2;
+const EFFECTIVE_AT_RE =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+export function gpcEffectiveAtMs(env) {
+  const raw = env && env.GPC_STATISTICS_EFFECTIVE_AT;
+  if (typeof raw !== 'string' || !EFFECTIVE_AT_RE.test(raw)) return null;
+  const ms = Date.parse(raw);
+  if (!Number.isFinite(ms)) return null;
+  /* Reject overflow dates that parse to a different day. */
+  if (new Date(ms).toISOString().slice(0, 10) !== raw.slice(0, 10)) {
+    return null;
+  }
+  return ms;
+}
 
 const LIMITS = Object.freeze({
   maxBodyBytes: 8192,
@@ -104,6 +134,11 @@ function countryUS(request) {
 }
 function gpc(request) {
   return request.headers.get('sec-gpc') === '1';
+}
+function gpcBlocks(request, env, nowMs) {
+  if (!gpc(request)) return false;
+  const effective = gpcEffectiveAtMs(env);
+  return effective === null || nowMs < effective;
 }
 function originOK(request) {
   return request.headers.get('origin') === ORIGIN;
@@ -185,15 +220,30 @@ async function readBody(request) {
 }
 
 /* ---- routes ---- */
-async function policy(request, env) {
+async function policy(request, env, nowMs) {
   const allowed = await limiterAllows(env.POLICY_RATE_LIMITER, 'policy');
   if (allowed === null) return response(503, null, { cors: true });
   if (!allowed) return response(429, null, { cors: true, retryAfter: 60 });
-  const on = statisticsOn(env) && countryUS(request) && !gpc(request);
-  return response(200, { policy: POLICY_VERSION, statistics: on }, { cors: true });
+  const on = statisticsOn(env) && countryUS(request) &&
+    !gpcBlocks(request, env, nowMs);
+  const effective = gpcEffectiveAtMs(env);
+  /* The client needs the effective instant and notice version to
+   * word its one-time privacy-signal notice truthfully, and whether
+   * a signal was seen on this request so header-only signals (not
+   * visible to page script) still get the notice and the hold.
+   * This reflects the requester's own header; no country or other
+   * request detail is exposed. */
+  return response(200, {
+    policy: POLICY_VERSION,
+    statistics: on,
+    gpc: gpc(request),
+    gpcEffectiveAt: effective === null
+      ? null : new Date(effective).toISOString(),
+    noticeVersion: NOTICE_VERSION,
+  }, { cors: true });
 }
 
-async function ingest(request, env) {
+async function ingest(request, env, nowMs) {
   const cors = true;
   if (!statisticsOn(env) || !env.DB ||
       typeof env.DB.prepare !== 'function' || typeof env.DB.batch !== 'function') {
@@ -202,7 +252,9 @@ async function ingest(request, env) {
   const allowed = await limiterAllows(env.INGEST_RATE_LIMITER, 'ingest');
   if (allowed === null) return response(503, null, { cors });
   if (!allowed) return response(429, null, { cors, retryAfter: 60 });
-  if (!countryUS(request) || gpc(request)) return response(403, null, { cors });
+  if (!countryUS(request) || gpcBlocks(request, env, nowMs)) {
+    return response(403, null, { cors });
+  }
   const contentType = (request.headers.get('content-type') || '').split(';')[0].trim();
   if (contentType !== 'text/plain') return response(415, null, { cors });
   let text;
@@ -221,7 +273,7 @@ async function ingest(request, env) {
   const cells = validPayload(payload, allowedReleases(env));
   if (!cells) return response(400, null, { cors });
 
-  const now = new Date();
+  const now = new Date(nowMs);
   const day = utcDay(now);
   const hour = now.getUTCHours();
   /* One transactional batch: quota claim first (its trigger aborts
@@ -267,18 +319,18 @@ async function tokenOK(request, env) {
   return diff === 0;
 }
 
-function validWeek(week) {
+function validWeek(week, nowMs) {
   if (typeof week !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(week)) return false;
   const start = Date.parse(week + 'T00:00:00Z');
   if (!Number.isFinite(start) || utcDay(new Date(start)) !== week) return false;
   if (new Date(start).getUTCDay() !== 1) return false; /* Monday */
-  const today = utcDay();
+  const today = utcDay(new Date(nowMs));
   if (addDays(week, 6) >= today) return false; /* closed weeks only */
   if (week < addDays(today, -(LIMITS.retentionDays - 1))) return false;
   return true;
 }
 
-async function report(request, env, url) {
+async function report(request, env, url, nowMs) {
   const authAllowed = await limiterAllows(env.REPORT_AUTH_RATE_LIMITER, 'report-auth');
   if (authAllowed === null) return response(503);
   if (!authAllowed) return response(429, null, { retryAfter: 60 });
@@ -299,10 +351,10 @@ async function report(request, env, url) {
   const release = url.searchParams.get('release');
   const week = url.searchParams.get('week');
   const releases = allowedReleases(env);
-  if (!releases || !releases.has(release) || !validWeek(week)) {
+  if (!releases || !releases.has(release) || !validWeek(week, nowMs)) {
     return response(400, { error: 'expected one allowlisted release and one closed week within retention' });
   }
-  const cutoff = addDays(utcDay(), -(LIMITS.retentionDays - 1));
+  const cutoff = addDays(utcDay(new Date(nowMs)), -(LIMITS.retentionDays - 1));
   const rows = await env.DB.prepare(
     'SELECT metric_type, canonical_key, SUM(value) AS total FROM counters ' +
     'WHERE schema = ? AND release_key = ? AND day >= ? AND day <= ? AND day >= ? ' +
@@ -366,7 +418,7 @@ async function report(request, env, url) {
     limitations: [
       'Submissions may be fabricated, replayed, or automated.',
       'Counts are observed aggregate cells, not unique players, children, or sessions.',
-      'Coverage is US policy-eligible visits only, minus opt-outs, GPC, quota caps, and dropped flushes.',
+      'Coverage is US policy-eligible visits only, minus opt-outs, quota caps, and dropped flushes; it also excludes visits sending a Global Privacy Control signal before the configured transition instant, and such visits until their one-time privacy-signal notice is answered.',
       'The global 60-requests/hour cap skews coverage toward the start of each UTC hour.',
       'No completion or abandonment rate can be derived from unrelated totals.',
       'No causal or learning-outcome conclusion is supported.',
@@ -388,7 +440,7 @@ async function report(request, env, url) {
  * under 10 observations and their reconstructing marginals omitted —
  * fixed calendar weeks only, no arbitrary slicing, rate-limited,
  * cacheable. Aggregates are untrusted and non-authoritative. */
-async function summary(request, env, url) {
+async function summary(request, env, url, nowMs) {
   const authAllowed = await limiterAllows(env.REPORT_AUTH_RATE_LIMITER, 'report-auth');
   if (authAllowed === null) return response(503);
   if (!authAllowed) return response(429, null, { retryAfter: 60 });
@@ -404,7 +456,7 @@ async function summary(request, env, url) {
       (format !== null && format !== 'json' && format !== 'md')) {
     return response(400, { error: 'expected no parameters or format=json|md' });
   }
-  const today = utcDay();
+  const today = utcDay(new Date(nowMs));
   const dow = new Date(today + 'T00:00:00Z').getUTCDay();
   const monday = addDays(today, -((dow + 6) % 7));
   const weeks = [];
@@ -481,7 +533,7 @@ async function summary(request, env, url) {
     limitations: [
       'Counts may be fabricated, replayed, or automated; never evidence of genuine gameplay.',
       'Observed aggregate cells only: not unique players, children, or sessions; no denominator exists.',
-      'Coverage: US policy-eligible visits only, minus opt-outs, GPC, quota caps (60/hour global), dropped flushes.',
+      'Coverage: US policy-eligible visits only, minus opt-outs, quota caps (60/hour global), dropped flushes; also minus Global Privacy Control signal visits before the configured transition instant and until their one-time notice is answered.',
       'Current week is partial. No completion/abandonment rate or causal/learning conclusion is supported.',
       'Empty weeks mean no cell reached the suppression threshold, not necessarily no play.',
     ],
@@ -540,11 +592,11 @@ async function summary(request, env, url) {
  * target day behind all throw, so the scheduled invocation is
  * recorded as failed instead of successful and the next hourly run
  * retries. Error messages carry no data. No logging is added. */
-async function cleanup(env) {
+async function cleanup(env, nowMs) {
   if (!env.DB || typeof env.DB.prepare !== 'function') {
     throw new Error('retention cleanup: database binding unavailable');
   }
-  const cutoff = addDays(utcDay(), -(LIMITS.retentionDays - 1));
+  const cutoff = addDays(utcDay(new Date(nowMs)), -(LIMITS.retentionDays - 1));
   /* One expired day per run bounds delete cost; hourly runs clear a
    * backlog far faster than ingestion can create expired days (at
    * most one new expired day per calendar day, 24 runs per day). */
@@ -561,7 +613,7 @@ async function cleanup(env) {
       throw new Error('retention cleanup: expired counters remain');
     }
   }
-  const quotaCutoff = addDays(utcDay(), -2);
+  const quotaCutoff = addDays(utcDay(new Date(nowMs)), -2);
   await env.DB.prepare('DELETE FROM quota WHERE day < ?')
     .bind(quotaCutoff).run();
   const quotaRemaining = await env.DB.prepare(
@@ -572,35 +624,42 @@ async function cleanup(env) {
   }
 }
 
-export default {
-  async fetch(request, env) {
-    try {
-      const url = new URL(request.url);
-      if (url.pathname === '/policy' && request.method === 'GET') {
-        if (url.search) return response(400, null, { cors: true });
-        if (!originOK(request)) return response(403, null, { cors: true });
-        return await policy(request, env || {});
+/* The clock is injectable for synthetic tests of the signal date
+ * gate; production always reads the real clock. */
+export function createWorker(nowFn = () => Date.now()) {
+  return {
+    async fetch(request, env) {
+      try {
+        const url = new URL(request.url);
+        const nowMs = nowFn();
+        if (url.pathname === '/policy' && request.method === 'GET') {
+          if (url.search) return response(400, null, { cors: true });
+          if (!originOK(request)) return response(403, null, { cors: true });
+          return await policy(request, env || {}, nowMs);
+        }
+        if (url.pathname === '/events' && request.method === 'POST') {
+          if (url.search) return response(400, null, { cors: true });
+          if (!originOK(request)) return response(403, null, { cors: true });
+          return await ingest(request, env || {}, nowMs);
+        }
+        if (url.pathname === '/summary' && request.method === 'GET') {
+          return await summary(request, env || {}, url, nowMs);
+        }
+        if (url.pathname === '/report' && request.method === 'GET') {
+          return await report(request, env || {}, url, nowMs);
+        }
+        return response(404);
+      } catch (e) {
+        return response(503);
       }
-      if (url.pathname === '/events' && request.method === 'POST') {
-        if (url.search) return response(400, null, { cors: true });
-        if (!originOK(request)) return response(403, null, { cors: true });
-        return await ingest(request, env || {});
-      }
-      if (url.pathname === '/summary' && request.method === 'GET') {
-        return await summary(request, env || {}, url);
-      }
-      if (url.pathname === '/report' && request.method === 'GET') {
-        return await report(request, env || {}, url);
-      }
-      return response(404);
-    } catch (e) {
-      return response(503);
-    }
-  },
-  /* Failures propagate: Cloudflare records the invocation as failed,
-   * and the hourly schedule retries. Swallowing the error here would
-   * report a failed deletion as a successful cleanup. */
-  async scheduled(event, env) {
-    await cleanup(env || {});
-  },
-};
+    },
+    /* Failures propagate: Cloudflare records the invocation as failed,
+     * and the hourly schedule retries. Swallowing the error here would
+     * report a failed deletion as a successful cleanup. */
+    async scheduled(event, env) {
+      await cleanup(env || {}, nowFn());
+    },
+  };
+}
+
+export default createWorker();
