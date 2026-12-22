@@ -7,6 +7,11 @@
  * sequence voices. Device speech is never substituted, one ready
  * voice never alternates with a substitute, and recordings that
  * land mid-sequence never switch the backend part-way through.
+ * Warm-context exception: both sprites already decoded but the
+ * context still resuming skips only the current pair
+ * (retryNextPair) and canonical voices join at the next pair.
+ * The sound button is truthful: ready requires decoded voices
+ * AND a running context; suspended/interrupted is loading.
  * Mocked transport only: this establishes control flow, not iOS
  * audio fidelity (device playtest is the verdict for that). */
 const assert = require('node:assert/strict');
@@ -100,11 +105,11 @@ function world(opts) {
     w.audio.preloadClips();
     w.audio.beginMove();
     const t0 = Date.now();
-    assert.deepEqual(await w.frag('boy', 5), { started: false, failed: true });
+    assert.deepEqual(await w.frag('boy', 5), { started: false, failed: true, retryNextPair: false });
     assert(Date.now() - t0 < 450, 'silent decision inside the start budget');
     await sleep(700); // sprites land mid-sequence
     assert.equal(w.audio.spritesDecoded(), true);
-    assert.deepEqual(await w.frag('girl', 3), { started: false, failed: true },
+    assert.deepEqual(await w.frag('girl', 3), { started: false, failed: true, retryNextPair: false },
       'mid-sequence arrival does not switch the backend on');
     assert.equal(w.log.starts.length, 0);
     assert.equal(w.log.utterances.length, 0, 'device speech never substituted');
@@ -150,17 +155,66 @@ function world(opts) {
     checks++;
   }
   {
+    // Warm sprites, slow resume (~600ms): only the current pair
+    // is skipped; the next pair of the SAME sequence voices once
+    // the context lands — no whole-sequence silence, no new move
+    // needed, and the button reads loading (not ready) meanwhile.
     const w = world({ resumeDelay: 600 });
     w.audio.preloadClips();
-    await sleep(60);
+    await sleep(60); // decoded, context still suspended
+    assert.equal(w.audio.spritesDecoded(), true);
+    assert.equal(w.audio.soundState(), 'loading',
+      'decoded but suspended context is loading, never ready');
     w.audio.beginMove();
-    assert.equal((await w.frag('boy', 5)).started, false,
-      'unlock after the budget silences the sequence');
+    assert.deepEqual(await w.frag('boy', 5),
+      { started: false, failed: true, retryNextPair: true },
+      'slow warm resume skips only the current pair');
+    assert.equal(w.audio.state.sequenceSpeechFailed, false,
+      'a skipped pair is not yet a sequence failure');
+    assert.equal(w.audio.soundState(), 'loading',
+      'button stays loading during skipped-pair recovery');
     assert.equal(w.log.utterances.length, 0);
-    await sleep(700);
+    await sleep(700); // resume lands during the skipped pair
+    assert.equal((await w.frag('girl', 3)).started, true,
+      'next pair voices canonically in the same sequence');
+    assert.equal(w.audio.state.sequenceVoiced, true);
+    assert.equal(w.audio.soundState(), 'ready',
+      'running context + decoded voices is ready');
     w.audio.beginMove();
     assert.equal((await w.frag('boy', 5)).started, true,
       'next sequence voices once unlocked');
+    checks++;
+  }
+  {
+    // Loading tap hurries: it starts the resume and never mutes.
+    const w = world({ resumeDelay: 30 });
+    w.audio.preloadClips();
+    await sleep(60);
+    assert.equal(w.audio.soundState(), 'loading');
+    assert.equal(w.audio.soundTap(), 'hurry',
+      'loading tap hurries instead of muting');
+    await sleep(80);
+    assert.equal(w.audio.soundState(), 'ready',
+      'hurried resume reaches ready once running');
+    assert.equal(w.audio.soundTap(), 'mute',
+      'only the ready tap is a mute');
+    checks++;
+  }
+  {
+    // A resume that never lands: every pair may be skipped, and
+    // only the sequence-end marker turns that into a failure.
+    const w = world({ resumeNever: true });
+    w.audio.preloadClips();
+    await sleep(60);
+    w.audio.beginMove();
+    assert.deepEqual(await w.frag('boy', 5),
+      { started: false, failed: true, retryNextPair: true });
+    assert.equal(w.audio.state.sequenceSpeechFailed, false);
+    w.audio.markSequenceSpeechFailed();
+    assert.equal(w.audio.state.sequenceSpeechFailed, true,
+      'never-voiced sequence is failed at its end');
+    assert.equal(w.audio.soundState(), 'loading',
+      'a suspended context is loading, not unavailable');
     checks++;
   }
 
@@ -171,7 +225,7 @@ function world(opts) {
     w.audio.beginMove();
     assert.equal((await w.frag('boy', 5)).started, false);
     await sleep(700);
-    assert.deepEqual(await w.frag('girl', 3), { started: false, failed: true },
+    assert.deepEqual(await w.frag('girl', 3), { started: false, failed: true, retryNextPair: false },
       'decode landing mid-sequence does not switch it on');
     w.audio.beginMove();
     assert.equal((await w.frag('boy', 5)).started, true);
@@ -246,8 +300,9 @@ function world(opts) {
     checks++;
   }
 
-  // Context interrupted mid-sequence: the rest goes silent even
-  // if the context recovers, and the next sequence voices.
+  // Context interrupted mid-sequence: the pair in progress is
+  // skipped, and canonical voices rejoin at the next pair once
+  // the context recovers (sprites were already decoded).
   {
     const w = world({});
     w.audio.preloadClips();
@@ -257,11 +312,16 @@ function world(opts) {
     const ctx = w.audio.state.audioCtx;
     ctx.state = 'interrupted';
     ctx.resumeDelay = 600;
-    assert.equal((await w.frag('girl', 3)).started, false,
-      'interrupted context silences the rest of the sequence');
-    ctx.state = 'running';
-    assert.deepEqual(await w.frag('boy', 6), { started: false, failed: true },
-      'recovery mid-sequence does not switch it back on');
+    assert.deepEqual(await w.frag('girl', 3),
+      { started: false, failed: true, retryNextPair: true },
+      'interrupted context skips only the current pair');
+    assert.equal(w.audio.state.sequenceSpeechFailed, false,
+      'an already-voiced sequence is not failed by a skipped pair');
+    assert.equal(w.audio.soundState(), 'loading',
+      'interrupted context reads loading while it recovers');
+    await sleep(700); // the bounded resume lands
+    assert.equal((await w.frag('boy', 6)).started, true,
+      'next pair voices after mid-sequence recovery');
     w.audio.beginMove();
     assert.equal((await w.frag('boy', 6)).started, true);
     assert.equal(w.log.utterances.length, 0);

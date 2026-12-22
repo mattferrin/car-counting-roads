@@ -465,6 +465,8 @@
     var speech = hasSpeechPlan ? options.speechEvents : [];
     var speechAt = 0;
     var speechFailed = false;
+    var speechVoiced = false;
+    var speechSkipped = false;
     function failSpeech() {
       if (speechFailed) return;
       speechFailed = true;
@@ -475,7 +477,11 @@
      * start signal, as simple adapters do); false when it failed,
      * rejected, or never started within the grace — in which case
      * the pending audio is cancelled for real, never merely
-     * promise-raced, so no stale word can sound later. */
+     * promise-raced, so no stale word can sound later. Resolves
+     * 'skipped' when the transport reports retryNextPair (warm
+     * recordings, context not yet running): the pair is skipped
+     * without failing or cancelling the sequence, and the next
+     * pair may voice on the unchanged grid. */
     async function speakOne(event, cents) {
       var started = false, settled = false, result = null;
       var signalStart;
@@ -503,6 +509,7 @@
         return false;
       }
       var done = settled ? result : await speakPromise;
+      if (done && done.retryNextPair && !done.started) return 'skipped';
       if (done && done.failed) { failSpeech(); return false; }
       return true;
     }
@@ -568,8 +575,13 @@
             Math.min(timing.contourCapCents, cents));
           /* A failed word silences the rest of this sequence; the
            * visual grid below still walks every beat exactly once
-           * at the normal silent pace. */
-          if (!await speakOne(pair[i], cents)) break;
+           * at the normal silent pace. A skipped word ends only
+           * this pair: no failure, no cancellation, and no grid
+           * change — the next pair retries on schedule. */
+          var outcome = await speakOne(pair[i], cents);
+          if (outcome === 'skipped') { speechSkipped = true; break; }
+          if (!outcome) break;
+          speechVoiced = true;
           if (cancelled()) return false;
         }
         pairIndex++;
@@ -638,6 +650,14 @@
           return false;
         }
       }
+    }
+    /* Every pair skipped and no word ever voiced: only now is
+     * the sequence a speech failure, so continuation clears and
+     * the next sequence re-establishes its initial pair. If any
+     * later pair voiced, the skipped pairs were a recovery, not
+     * a failure. */
+    if (voiced && speechSkipped && !speechVoiced && !speechFailed) {
+      failSpeech();
     }
     if (options.onSettle) options.onSettle(plan);
     await sleep(timing.settleMs);
