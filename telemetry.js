@@ -250,13 +250,20 @@
       probeResult = ok;
       return ok;
     }
+    /* The gates that can never change within this document: origin,
+     * page, and release identity. Where they fail, policy can never
+     * be checked here, so nothing may linger (no recheck timer). */
+    function documentGatesPass() {
+      if (!w.location || w.location.origin !== ORIGIN) return false;
+      if (!pageSuffix(w.location.pathname)) return false;
+      if (!(release === 'unattributed' || /^[0-9a-f]{40}$/.test(release || ''))) return false;
+      return true;
+    }
     function localGatesPass() {
       if (disposed || stopped || sessionPreference !== null) {
         return false;
       }
-      if (!w.location || w.location.origin !== ORIGIN) return false;
-      if (!pageSuffix(w.location.pathname)) return false;
-      if (!(release === 'unattributed' || /^[0-9a-f]{40}$/.test(release || ''))) return false;
+      if (!documentGatesPass()) return false;
       var pref = readPreference();
       if (!pref.readable || pref.stored === '1') return false;
       return true;
@@ -727,14 +734,19 @@
         w.document.addEventListener('visibilitychange', onVisibility);
       }
     }
-    /* The recheck timer always exists; checkPolicy itself makes no
-     * network request while local gates fail (opted out, wrong
-     * origin), and starts checking again if they later pass. A
+    /* The recheck timer exists wherever policy could ever be
+     * checked in this document; checkPolicy itself makes no network
+     * request while the preference gates fail (opted out, unreadable
+     * storage), and starts checking again if they later pass. A
      * privacy signal does not stop the policy check: the response
      * carries the effective instant the notice must word, and
-     * collection stays held until the notice is answered. */
-    policyTimer = w.setInterval(function () { void checkPolicy(); }, POLICY_RECHECK_MS);
-    if (policyTimer && typeof policyTimer.unref === 'function') policyTimer.unref();
+     * collection stays held until the notice is answered. Where the
+     * document gates fail (wrong origin, page, or release) policy
+     * can never be checked here, so no timer lingers. */
+    if (documentGatesPass()) {
+      policyTimer = w.setInterval(function () { void checkPolicy(); }, POLICY_RECHECK_MS);
+      if (policyTimer && typeof policyTimer.unref === 'function') policyTimer.unref();
+    }
     renderBanner();
     void checkPolicy();
 

@@ -715,13 +715,16 @@ test('server: report and summary limitations describe the signal date gate', asy
 /* Client fixture with a mutable fake wall clock. */
 function clientFixture({ ms = INSTANT - 1000, gpc, stored, policy = true,
   fetchImpl, storageImpl, pathname, ack, effectiveAt = INSTANT_ISO,
-  policyGpc, documentImpl } = {}) {
+  policyGpc, documentImpl, wrongOrigin } = {}) {
   const clock = { ms };
   const intervals = [];
   const timeouts = [];
   const w = fakeWindow({
     navigator: gpc === undefined ? {} : { globalPrivacyControl: gpc },
-    ...(pathname ? { location: { origin, pathname } } : {}),
+    ...(pathname || wrongOrigin ? { location: {
+      origin: wrongOrigin ? 'https://example.test' : origin,
+      pathname: pathname || '/addition-quest.html',
+    } } : {}),
     ...(storageImpl ? { localStorage: storageImpl } : {}),
     ...(documentImpl ? { document: documentImpl } : {}),
     setInterval: (fn, delay) => { intervals.push({ fn, delay }); return intervals.length; },
@@ -1175,6 +1178,15 @@ test('client: recheck timer always exists and transition timer fires at the inst
   await settle(); await settle();
   assert.equal(g.w.fetchCalls.length, 0);
   g.client.dispose();
+
+  /* Wrong origin: policy can never be checked in this document, so
+   * no recheck timer lingers (a real interval would keep a host
+   * process alive where window timers cannot be unref'd). */
+  const h = clientFixture({ wrongOrigin: true });
+  await settle(); await settle();
+  assert.equal(h.intervals.length, 0);
+  assert.equal(h.w.fetchCalls.length, 0);
+  h.client.dispose();
 });
 
 /* ---- preference UI (DOM stub, real client) ---- */
