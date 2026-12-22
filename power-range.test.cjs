@@ -200,6 +200,12 @@ function modelFixture(options = {}) {
       },
       patternOptions: () => ({ alphabet: gentle ? null : ['star', 'regroup', 'chest'],
         rand: () => 0.25 }),
+      validFollowUp: (lesson, followUp) => {
+        const ls = P.plan(lesson.operation, lesson.a, lesson.b);
+        const ts = followUp && P.plan(followUp.operation || lesson.operation,
+          followUp.a, followUp.b);
+        return !!ts && !(ls && ts.base === ls.base && ts.operand === ls.operand);
+      },
       load: () => saved, save: (state) => { saved = structuredClone(state); },
       storageAvailable: true });
   }
@@ -340,6 +346,41 @@ function modelFixture(options = {}) {
   assert(P.plan('addition', practice.a, practice.b), 'fallback practice crosses');
   assert.notEqual(keyOf('addition', practice), '7,5', 'fallback practice distinct');
   assert.equal(model.settle(win.id, 'presented'), true);
+}
+
+{
+  // A stored follow-up that is not a distinct crossing problem —
+  // the lesson's commutative swap, a non-crossing pair, or a partial
+  // record — must never become the practice: completion replans a
+  // genuine follow-up instead of trusting the stored value.
+  for (const [label, transfer] of [
+    ['swap of the lesson', { operation: 'addition', a: 5, b: 7 }],
+    ['non-crossing', { operation: 'addition', a: 7, b: 1 }],
+    ['partial (no b)', { operation: 'addition', a: 9 }],
+    ['not an object', 'junk']
+  ]) {
+    const journey = { sessionId: 'corrupt', nextId: 3, active: null,
+      obligation: { kind: 'power', operation: 'addition',
+        problem: { operation: 'addition', a: 7, b: 5 }, transfer },
+      reservation: null, presentation: null, reservationOperation: 'cancellation' };
+    const f = modelFixture({ range: { lower: 0, upper: 20 },
+      initial: { wins: 2, powerCount: 0, dueIn: 0, interval: 6, pending: true,
+        sincePower: 99, collection: [], journey,
+        pattern: PV.createState() } });
+    const model = f.reload();
+    const power = model.start({ kind: 'power', operation: 'addition', a: 7, b: 5 });
+    assert(power, label + ': committed lesson still starts');
+    const win = model.complete(power.id, f.outcome(power));
+    const practice = model.snapshot().journey.obligation.problem;
+    assert(P.plan('addition', practice.a, practice.b),
+      label + ': practice is a genuine crossing problem');
+    assert.notEqual(keyOf('addition', practice), '7,5',
+      label + ': practice is distinct from the lesson');
+    assert.equal(model.settle(win.id, 'presented'), true);
+  }
+  // The real lesson UI wires the same follow-up validation in.
+  const src = fs.readFileSync('power-of-ten.js', 'utf8');
+  assert(src.includes('validFollowUp:'), 'PowerOfTen passes validFollowUp');
 }
 
 {

@@ -435,6 +435,19 @@
             { gentle: gentle }) ||
           transferProblem(problem.operation, spec, null,
             { gentle: gentle, legacy: true });
+      },
+      /* The concept check for a stored follow-up: it must itself
+       * cross a ten and be a different crossing problem from the
+       * lesson (canonical base/operand, so an addition swap of the
+       * lesson never qualifies). */
+      validFollowUp: function (lesson, followUp) {
+        if (!followUp) return false;
+        var lessonSpec = plan(lesson.operation, lesson.a, lesson.b);
+        var followSpec = plan(followUp.operation || lesson.operation,
+          followUp.a, followUp.b);
+        return !!followSpec && !(lessonSpec &&
+          followSpec.base === lessonSpec.base &&
+          followSpec.operand === lessonSpec.operand);
       }
     });
     var session = progression.snapshot();
