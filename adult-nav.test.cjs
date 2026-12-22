@@ -69,6 +69,9 @@ ok(css.includes('animation: adult-back-shine 3.4s ease-in-out 2') &&
    'css: Back shine is bounded and reversed');
 ok(/@media \(prefers-reduced-motion: reduce\) \{\s*\.adult-back, \.adult-back::after \{ animation: none; \}/.test(css),
    'css: Back respects reduced motion');
+ok(/\.adult-back:focus-visible,\s*\.adult-overlay-content \.adult-back:focus-visible,\s*body:has\(> main:not\(\.page\)\) \.privacy-return\.adult-back:focus-visible \{\s*outline: 3px solid #fff; outline-offset: -10px;\s*\}/.test(css) &&
+   !/\.adult-back:focus-visible \{ outline: 3px solid #294b58/.test(css),
+   'css: Back focus ring is inset inside the face, never an outer ring crossing the ledge');
 
 function boot(page, urlPath, seed) {
   const vc = new VirtualConsole();

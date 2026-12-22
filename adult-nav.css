@@ -138,7 +138,18 @@ body[data-theme="mermaids"] .adult-back-arrow::before {
   transform: translateY(3px); filter: brightness(.97);
   box-shadow: 0 2px 0 #66777d; animation: none;
 }
-.adult-back:focus-visible { outline: 3px solid #294b58; outline-offset: 3px; }
+/* Focus indicator inside the face, like Play's white outline: Back
+ * is focused programmatically when an overlay opens, so an outer
+ * ring would render immediately, hugging and crossing the ledge
+ * and flattening the raised treatment. The inset white ring sits
+ * clear of the white border (face shows between them), so keyboard
+ * focus stays visible without touching the ledge. The overlay-
+ * content selector outranks the generic overlay focus rule. */
+.adult-back:focus-visible,
+.adult-overlay-content .adult-back:focus-visible,
+body:has(> main:not(.page)) .privacy-return.adult-back:focus-visible {
+  outline: 3px solid #fff; outline-offset: -10px;
+}
 .adult-back--bottom { margin-top: 26px; }
 @media (prefers-reduced-motion: reduce) {
   .adult-back, .adult-back::after { animation: none; }
