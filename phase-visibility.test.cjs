@@ -22,18 +22,18 @@ assert(!/body\.pattern-entry[^{]*\{[^}]*opacity:\s*\.35/.test(solveCss + powerCs
   'pattern entry no longer dims unrelated board content');
 /* Refined backdrop (design E): both the native ::backdrop and
  * the fallback sheet carry the same translucent navy veil and
- * 4px background blur; the opaque navy cover is gone. Super and
+ * 10px background blur; the opaque navy cover is gone. Super and
  * pattern concealment above are visibility/display based, so
  * this translucency cannot reveal hidden content. */
 for (const selector of ['.keypad-sheet::backdrop', '.keypad-sheet:not([open])']) {
   const rule = keypadCss.match(new RegExp(
     selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{[^}]*\\}'));
   assert(rule, selector + ' rule present');
-  assert(rule[0].includes('background: rgba(20, 40, 70, 0.30);'),
+  assert(rule[0].includes('background: rgba(20, 40, 70, 0.47);'),
     selector + ' uses the refined translucent navy');
-  assert(rule[0].includes('-webkit-backdrop-filter: blur(4px);'),
+  assert(rule[0].includes('-webkit-backdrop-filter: blur(10px);'),
     selector + ' blurs the background on iOS Safari');
-  assert(rule[0].includes('backdrop-filter: blur(4px);'),
+  assert(rule[0].includes('backdrop-filter: blur(10px);'),
     selector + ' blurs the background');
 }
 assert(!keypadCss.includes('#142846'),

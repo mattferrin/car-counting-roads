@@ -88,16 +88,16 @@ for (const { html, css, js } of pages) {
  * backdrop, short-viewport internal scroll, touch targets kept. */
 ok(modalCss.includes('.keypad-sheet::backdrop'),
    'backdrop dims everything behind the modal');
-/* Refined backdrop (design E): translucent navy + 4px blur on
+/* Refined backdrop (design E): translucent navy + 10px blur on
  * both native and fallback paths; card never blurred. */
 for (const selector of ['.keypad-sheet::backdrop', '.keypad-sheet:not([open])']) {
   const rule = modalCss.match(new RegExp(
     selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{[^}]*\\}'));
-  ok(rule && rule[0].includes('background: rgba(20, 40, 70, 0.30);'),
+  ok(rule && rule[0].includes('background: rgba(20, 40, 70, 0.47);'),
      `${selector} refined translucent navy`);
-  ok(rule && rule[0].includes('-webkit-backdrop-filter: blur(4px);') &&
-     rule[0].includes('backdrop-filter: blur(4px);'),
-     `${selector} 4px background blur with iOS prefix`);
+  ok(rule && rule[0].includes('-webkit-backdrop-filter: blur(10px);') &&
+     rule[0].includes('backdrop-filter: blur(10px);'),
+     `${selector} 10px background blur with iOS prefix`);
 }
 ok(!modalCss.includes('#142846'), 'opaque navy backdrop retired');
 ok(!/(^|[^-])\bfilter:\s*blur/.test(modalCss),

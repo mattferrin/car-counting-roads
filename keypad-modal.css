@@ -40,9 +40,11 @@
  * visibility switch the tests and game logic rely on. */
 .keypad-sheet:not([hidden]) { display: flex; }
 .keypad-sheet[hidden] { display: none; }
-/* Refined backdrop (owner-approved design E): a soft navy veil
- * with a light blur, so the card stays prominent while the
- * mathematical objects and surrounding world remain recognisable
+/* Refined backdrop (owner-approved design E): a navy veil
+ * with a stronger blur (0.47/10px: the first 0.30/4px pass
+ * left the background distracting on device), so the card
+ * stays prominent while the mathematical objects and
+ * surrounding world remain recognisable
  * behind it. backdrop-filter blurs only what is behind the
  * backdrop/sheet — never the card, which is a child painted above
  * it. Concealment never relies on this veil: Super Mystery hides
@@ -51,17 +53,17 @@
  * -webkit- prefix is required for iOS Safari. */
 /* Native modal backdrop. */
 .keypad-sheet::backdrop {
-  background: rgba(20, 40, 70, 0.30);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: rgba(20, 40, 70, 0.47);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 /* Fallback (no showModal): the sheet itself carries the same
  * veil; it still covers the full viewport above the page, so the
  * background stays noninteractive underneath. */
 .keypad-sheet:not([open]) {
-  background: rgba(20, 40, 70, 0.30);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: rgba(20, 40, 70, 0.47);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 
 .keypad-card {
