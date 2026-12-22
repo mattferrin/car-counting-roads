@@ -97,15 +97,6 @@
 .keypad-back-arrow { font-size: 26px; font-weight: 800; line-height: 1; }
 .keypad-return-art { width: 52px; height: 32px; }
 .keypad-close:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
-/* Wrong Super Mystery guesses report here, in words, because the
- * caption bar is visually hidden while the objects hide. */
-.keypad-feedback { font-size: 15px; font-weight: 700; color: #7a5200; min-height: 20px; margin: 0 0 8px; }
-/* After two wrong super guesses the return/Peek control nudges. */
-.keypad-close.peek-nudge { animation: peek-nudge .8s ease-in-out infinite; color: #7b2fbe; }
-@keyframes peek-nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
-@media (prefers-reduced-motion: reduce) {
-  .keypad-close.peek-nudge { animation: none; }
-}
 
 /* Short viewports (small phones, landscape): compact the card so
  * every control fits without scrolling; internal scroll above is
@@ -114,7 +105,6 @@
 @media (max-height: 560px) {
   .keypad-card { padding: 10px 14px 12px; }
   .keypad-equation { margin: 0 0 6px; }
-  .keypad-feedback { min-height: 18px; margin-bottom: 4px; }
   .keypad-grid { gap: 6px; }
   .keypad-key { min-height: 48px; font-size: 24px; }
   .keypad-close { margin-top: 10px; min-height: 48px; }
@@ -123,4 +113,79 @@
   .keypad-equation { font-size: 34px; }
   .keypad-key { min-height: 44px; }
   .keypad-close { min-height: 44px; }
+}
+
+/* Independent-answer attempt treasures: three identical treasures
+ * belong to the exercise. The row and the feedback line reserve
+ * their space from the first open, so ordinary retries never move
+ * the equation or the keys; an incorrect submission dims one
+ * treasure in place, right to left (grayscale, ~25% opacity,
+ * silhouette/spacing/position preserved). */
+.attempt-treasures {
+  display: flex; justify-content: center; align-items: center;
+  gap: 16px; min-height: 44px; margin: 0 0 2px;
+}
+.attempt-treasure {
+  display: inline-flex; width: 44px; height: 44px;
+  align-items: center; justify-content: center;
+  transition: opacity .3s ease, filter .3s ease;
+  will-change: transform, opacity;
+}
+.attempt-treasure .lt-icon.attempt-treasure-icon { width: 44px; height: 44px; }
+.attempt-treasure.dimmed { opacity: .25; filter: grayscale(1); }
+
+/* Exact feedback phrase, large and stationary for early readers.
+ * While its recorded clip actually plays, the whole phrase carries
+ * a soft reading highlight; it returns to rest when the clip ends.
+ * No bouncing, flashing or word-by-word guessing. */
+.keypad-feedback {
+  font-size: 20px; font-weight: 800; color: var(--ink);
+  min-height: 30px; margin: 0 0 10px; line-height: 1.35;
+}
+.attempt-phrase {
+  border-radius: 8px; padding: 1px 7px;
+  box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  transition: background-color .18s ease;
+}
+.attempt-phrase.attempt-speaking { background: #ffe9a8; }
+
+/* Exhausted attempts: the numeric keypad is hidden (never shown
+ * disabled), the attempted answer/treasures/phrase stay, and Back
+ * is unmistakably the way on — larger, gold-ringed, bounded pulse,
+ * no warning colours. The child leaves when ready. */
+.keypad-grid[hidden] { display: none; }
+.keypad-close.attempt-back-emphasis {
+  min-width: 188px; min-height: 64px; margin-top: 14px;
+  border-color: #d99a16; background: #ffedb3;
+  box-shadow: var(--tap-shadow), 0 0 0 4px rgba(227, 179, 65, .45);
+  animation: attempt-back-pulse .9s ease-in-out 3;
+}
+.keypad-close.attempt-back-emphasis .keypad-back-arrow { font-size: 32px; }
+.keypad-close.attempt-back-emphasis .keypad-return-art { width: 64px; height: 40px; }
+/* Harmony cascade paints ordinary keypad controls white; the
+ * exhausted emphasis must win over that ordinary paint. */
+body:has(> .page .stacked-garages) .keypad-close.attempt-back-emphasis {
+  background: #ffedb3; border: 3px solid #d99a16;
+  box-shadow: var(--tap-shadow), 0 0 0 5px rgba(227, 179, 65, .5);
+}
+@keyframes attempt-back-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .attempt-treasure { transition: none; }
+  .attempt-phrase { transition: none; }
+  .keypad-close.attempt-back-emphasis { animation: none; }
+}
+@media (max-height: 560px) {
+  .attempt-treasures { min-height: 36px; gap: 12px; }
+  .attempt-treasure, .attempt-treasure .lt-icon.attempt-treasure-icon { width: 36px; height: 36px; }
+  .keypad-feedback { font-size: 18px; min-height: 26px; margin-bottom: 6px; }
+  .keypad-close.attempt-back-emphasis { min-height: 56px; }
+}
+@media (max-height: 430px) {
+  .attempt-treasures { min-height: 30px; }
+  .attempt-treasure, .attempt-treasure .lt-icon.attempt-treasure-icon { width: 30px; height: 30px; }
+  .keypad-feedback { font-size: 16px; min-height: 22px; margin-bottom: 4px; }
+  .keypad-close.attempt-back-emphasis { min-height: 50px; }
 }

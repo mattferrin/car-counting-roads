@@ -173,9 +173,12 @@ start budget, otherwise it counts visually in silence and the
 next sequence voices. Device speech is never substituted for a
 missing recording, one ready voice never alternates with a
 substitute, and recordings landing mid-sequence never switch
-the backend part-way through. The only device-speech line is the
-dynamic wrong-guess feedback, which has no recording. There is
-no service worker; warm reloads reuse the hashed sprites via
+the backend part-way through. Independent-answer feedback is also
+recorded canonical speech (the exact remaining-tries phrases in
+both voices, `audio/{boy,girl}/try-again-*.mp3` and
+`look-again.mp3`, one voice per exercise, whole-phrase highlight
+synced to actual clip playback); Solve uses no device speech.
+There is no service worker; warm reloads reuse the hashed sprites via
 HTTP cache (`force-cache`, with a reload-mode retry so a cached
 error never latches).
 

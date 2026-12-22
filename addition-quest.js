@@ -87,7 +87,7 @@
     isSoundAllowed: function () { return soundAllowed; },
     updateSoundToggle: function () { return updateSoundToggle.apply(null, arguments); },
     paintStatus: function () { return paintStatus.apply(null, arguments); },
-    cancelSpokenLine: function () { return cancelSpokenLine.apply(null, arguments); },
+    cancelAttemptFeedback: function () { return cancelAttemptFeedback.apply(null, arguments); },
     clearEmphasis: function () { return clearEmphasis.apply(null, arguments); },
     emphasize: function () { return emphasize.apply(null, arguments); }
   });
@@ -108,7 +108,6 @@
   var loadNumberClip = questAudio.loadNumberClip;
   var loadClip = questAudio.loadClip;
   var playFragment = questAudio.playFragment;
-  var pickVoices = questAudio.pickVoices;
   var solution = null;      // engine result for the current problem
   var stepIndex = 0;        // next move to play
   var regroupLabelRows = new Set();
@@ -128,10 +127,16 @@
   var pendingResize = false;
   var solved = false;
   // Answer prediction: a correct guess is remembered (with how much
-  // maths was still left) so the final celebration can scale to it;
-  // a wrong guess locks the "?" until one ordinary move is done.
+  // maths was still left) so the final celebration can scale to it.
+  // Independent tries belong to the exercise (attemptState, persisted
+  // by exercise id): three treasures, dimmed right to left by
+  // incorrect submissions, never replenished by closing, reopening,
+  // inspecting, moving or peeking.
   var prediction = null;      // {answer, proportion, stepsRemaining, totalMoves} or null
-  var predictionLocked = false;
+  var attemptState = null;    // PredictionEngine attempt state or null
+  var attemptView = null;     // shared dialog rendering (prediction-engine.js)
+  var attemptAudioToken = 0;  // stale feedback clips never highlight
+  var convergingGuess = false; // correct-answer treasure beat in dialog
   // Super Mystery: the same problem, but the objects hide until the
   // child guesses in their head or peeks. superMode is on for the
   // whole problem once it starts super; superHidden is on only while
@@ -140,7 +145,6 @@
   // superMode on so the final celebration is the super one.
   var superMode = false;
   var superHidden = false;
-  var superWrong = 0; // wrong super guesses in a row — peek nudges after 2, never locks
   var chosenMode = 'normal'; // fresh ordinary entry is normal; committed/sticky Super and the banner switch may change it
   var keypadOpen = false;
   var autoCompleting = false; // the remaining moves are playing themselves
@@ -429,54 +433,39 @@
   // retry starts nothing.
 
 
-  /* One short line of plain words, spoken aloud (not a recorded
-   * fragment): the wrong-guess feedback. The line is captioned as
-   * well as spoken — the voice is the feedback a child gets without
-   * reading, and the caption is the record that stays on screen.
-   * Device speech for this dynamic line only (counting never
-   * substitutes it for a recording); it resolves
-   * on end or after a short bound, so a hung utterance never blocks
-   * the game. A move cancels any line still in flight, so the
-   * counting is never talked over. */
-  var spokenLine = null;
-  /* Returns a promise resolving when the line ends (or is
-   * cancelled / hits its bound), so the celebration lifecycle
-   * can sequence victory music after narration, never over it. */
-  function speakLine(text, kind) {
-    if (!soundOn || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') {
-      return Promise.resolve();
-    }
-    return new Promise(function (resolve) {
-      var done = false;
-      function finish() {
-        if (done) return;
-        done = true;
-        if (spokenLine && spokenLine.resolve === finish) spokenLine = null;
-        resolve();
-      }
-      try {
-        var u = new window.SpeechSynthesisUtterance(text);
-        var vs = pickVoices();
-        u.lang = 'en-US'; u.rate = 0.88; u.pitch = kind === 'boy' ? 0.85 : 1.3;
-        if (vs[kind || 'girl']) u.voice = vs[kind || 'girl'];
-        spokenLine = { utterance: u, resolve: finish };
-        u.onend = u.onerror = finish;
-        window.speechSynthesis.speak(u);
-        // Never let a line that never ends linger or block music:
-        // the timeout terminates playback, not just the promise.
-        setTimeout(function () {
-          if (spokenLine && spokenLine.utterance === u) cancelSpokenLine();
-          finish();
-        }, 5000);
-      } catch (e) { finish(); }
-    });
+  /* Independent-answer feedback: exact recorded phrases in the
+   * canonical boy/girl pair (one voice per exercise), played
+   * through the shared transport with no substitute voice. The
+   * whole visible phrase highlights only while its clip actually
+   * plays (onStart -> promise resolution); muted, unavailable or
+   * failed audio leaves the visual feedback fully meaningful and
+   * never blocks editing or resubmission. Cancellation (Back,
+   * close, move, correct, mute, navigation, new exercise) rides
+   * stopSpeech(), which calls cancelAttemptFeedback below. */
+  function cancelAttemptFeedback() {
+    attemptAudioToken++;
+    if (attemptView) attemptView.setHighlight(false);
   }
-  function cancelSpokenLine() {
-    if (!spokenLine) return;
-    var line = spokenLine;
-    spokenLine = null;
-    if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
-    if (line.resolve) line.resolve();
+  function speakAttemptFeedback(feedback) {
+    if (!feedback || !attemptState || !soundOn || document.hidden) return;
+    var token = ++attemptAudioToken;
+    var exerciseId = exercise && exercise.id;
+    var voice = attemptState.voice;
+    playFragment({
+      kind: voice, countSide: voice === 'boy' ? 'left' : 'right',
+      detuneCents: 0, pan: voice === 'boy' ? -0.4 : 0.4, gain: 1,
+      noSpeechFallback: true,
+      onStart: function () {
+        if (token === attemptAudioToken && keypadOpen && attemptView &&
+            (!exerciseId || (exercise && exercise.id === exerciseId))) {
+          attemptView.setHighlight(true);
+        }
+      }
+    }, feedback.clip, questAudio.state.speechToken).then(function () {
+      if (token === attemptAudioToken && attemptView) {
+        attemptView.setHighlight(false);
+      }
+    });
   }
 
   /* ---------- little sounds (WebAudio, no files) ---------- */
@@ -1836,7 +1825,7 @@
     } else {
       amount = solution.moves[stepIndex];
     }
-    cancelSpokenLine(); // a wrong-guess line must not talk over the count
+    stopSpeech(); // attempt feedback must not talk over the count
     if (questAudio.state.unlockRefused) resetUnlock(); // a fresh tap retries the unlock
     unlockAudio(); // start the gesture unlock now; narration awaits it
     warmClips();
@@ -2432,9 +2421,8 @@
         setCaption([]);
       } else {
         // Counting already happened with the movement; there is no
-        // disconnected post-move narration. A wrong guess locked
-        // the "?" until one ordinary move was done — this was it.
-        if (predictionLocked) { predictionLocked = false; updatePredictionControl(); }
+        // disconnected post-move narration. Moving neither
+        // replenishes nor dims attempt treasures.
       }
       retainAnnotation = !!annotation;
     } finally {
@@ -2661,12 +2649,15 @@
    * keypad opens (a bottom sheet, so the equation stays visible).
    * The child builds the answer digit by digit — no multiple choice,
    * so a lucky tap cannot pass for knowing. A correct guess flies
-   * into the equation, earns an immediate scaled celebration, and the
-   * remaining moves then play themselves, quickly but with the full
-   * counting, so the child watches the maths check the guess. A wrong
-   * guess gets one gentle line and no fanfare, and the "?" stays shut
-   * until one ordinary move is done — the next guess is earned by
-   * doing a step, never by tapping again at once. */
+   * into the equation after the remaining attempt treasures
+   * converge onto it in the dialog, and the remaining moves then
+   * play themselves, quickly but with the full counting, so the
+   * child watches the maths check the guess. Three tries belong
+   * to the exercise: an incorrect submission dims one treasure
+   * (right to left), keeps the attempted answer for editing, and
+   * speaks/shows the exact remaining-tries phrase; after the
+   * third the keypad hides, Back is emphasised, and supported
+   * moves complete the exercise for the normal reward. */
   function sleep(ms) {
     return new Promise(function (res) { setTimeout(res, ms); });
   }
@@ -2675,7 +2666,7 @@
    * the controls themselves use — never a parallel state machine.
    * Structural eligibility (does this route exist on this problem?)
    * is split from temporary locks (animating, voices loading,
-   * keypad open, the wrong-guess lock): a temporarily locked route
+   * keypad open): a temporarily locked route
    * stays geometrically present but disabled/muted, so nothing
    * jumps; a structurally absent route (guided-only, hidden
    * objects, Power, solved, auto-completing, entry presentations)
@@ -2699,9 +2690,11 @@
     /* Mental-answer entry is a profile capability: when it is off
      * (Aliya) there is no guess to make — the "?" stays a plain
      * answer placeholder, the keypad never opens, and no prediction
-     * reward path can trigger. */
+     * reward path can trigger. Exhausted attempts do not lock the
+     * route away: I know! reopens the exhausted dialog (attempted
+     * answer, dimmed treasures, emphasized Back, no keypad). */
     return !(powerTen && powerTen.active()) && profile.mentalAnswer && !!solution && !solved && !animating && clipsReady && !keypadOpen &&
-      !autoCompleting && !prediction && !predictionLocked &&
+      !autoCompleting && !prediction && !evaluatingGuess &&
       movesRemain();
   }
 
@@ -2721,9 +2714,10 @@
     if (iKnowBtn) {
       iKnowBtn.hidden = !showKnow;
       iKnowBtn.disabled = !predictOk;
-      iKnowBtn.setAttribute('aria-label', predictionLocked && !solved
-        ? 'I know! Guess again after one more move'
-        : 'I know! Enter your answer');
+      iKnowBtn.setAttribute('aria-label',
+        attemptState && P.attemptsRemaining(attemptState) <= 0 && !solved
+          ? 'I know! See your tries'
+          : 'I know! Enter your answer');
     }
     if (routeStepEl) {
       routeStepEl.hidden = !showStep;
@@ -2733,6 +2727,92 @@
     if (routeOrEl) routeOrEl.hidden = !showKnow;
   }
 
+  /* ---- attempt treasures: exercise-scoped state ----
+   * Rolled lazily on first keypad open for an exercise (guided,
+   * Power-lesson and display paths never roll), persisted in
+   * sessionStorage by exercise id under the environment+profile
+   * scope, and restored verbatim on resume/reload. Closing,
+   * reopening, inspecting the objects, moving and peeking all
+   * keep the same treasure type, remaining tries, attempted
+   * answer and feedback voice; only a genuinely new exercise
+   * (new id) starts again. Without a committed exercise id the
+   * state is in-memory for this problem only. */
+  function attemptScopeKey() {
+    try {
+      return window.QuestProfiles
+        ? QuestProfiles.storageKeyFor(location.pathname) + ':' + profileName
+        : 'quest-profile:/:' + profileName;
+    } catch (e) { return 'quest-profile:/:' + profileName; }
+  }
+  function attemptStorageKey() {
+    return exercise && exercise.id
+      ? 'mathachoo:attempts:' + attemptScopeKey() + ':' + exercise.id
+      : null;
+  }
+  function persistAttemptState() {
+    var key = attemptStorageKey();
+    if (!key || !attemptState) return;
+    try {
+      sessionStorage.setItem(key, JSON.stringify(attemptState));
+      /* Prune other exercises' attempt states in this scope: the
+       * current exercise is the only one that can resume. */
+      var prefix = 'mathachoo:attempts:' + attemptScopeKey() + ':';
+      var stale = [];
+      for (var i = 0; i < sessionStorage.length; i++) {
+        var k = sessionStorage.key(i);
+        if (k && k.indexOf(prefix) === 0 && k !== key) stale.push(k);
+      }
+      stale.forEach(function (k) { sessionStorage.removeItem(k); });
+    } catch (e) {}
+  }
+  function loadAttemptState() {
+    var key = attemptStorageKey();
+    if (!key) return null;
+    try {
+      return P.validateAttemptState(JSON.parse(sessionStorage.getItem(key)));
+    } catch (e) { return null; }
+  }
+  function ensureAttemptState() {
+    if (attemptState) return attemptState;
+    attemptState = loadAttemptState();
+    if (!attemptState) {
+      /* Treasure draw from crypto where available, so it consumes
+       * neither problem-generation nor celebration randomness.
+       * Voice alternates across exercises (persisted flip, shared
+       * across operations in this scope) and then stays fixed for
+       * every attempt in the exercise. */
+      var r;
+      try {
+        var buf = new Uint32Array(1);
+        window.crypto.getRandomValues(buf);
+        r = buf[0] / 4294967296;
+      } catch (e) { r = Math.random(); }
+      var flipKey = 'mathachoo:attempt-voice-flip:' + attemptScopeKey();
+      var flip = false;
+      try {
+        flip = localStorage.getItem(flipKey) === '1';
+        localStorage.setItem(flipKey, flip ? '0' : '1');
+      } catch (e) {}
+      attemptState = P.createAttemptState(
+        P.pickAttemptTreasure(r), flip ? 'boy' : 'girl');
+    }
+    keypadValue = attemptState.value;
+    persistAttemptState();
+    return attemptState;
+  }
+  function syncAttemptValue() {
+    if (!attemptState) return;
+    attemptState.value = keypadValue;
+    persistAttemptState();
+  }
+  function renderAttemptState() {
+    if (attemptView && attemptState) attemptView.render(attemptState);
+    if (keypadSheet) {
+      keypadSheet.setAttribute('aria-label',
+        attemptState && P.attemptsRemaining(attemptState) <= 0
+          ? 'Your tries' : 'Enter your answer');
+    }
+  }
 
   function renderKeypad() {
     if (!keypadEquation) return;
@@ -2751,20 +2831,18 @@
       if (q) q.textContent = keypadValue === '' ? '?' : keypadValue;
     }
     if (keypadOk) keypadOk.disabled = keypadValue === '';
+    renderAttemptState();
   }
 
   function openKeypad() {
     if (!canPredict()) {
-      if (predictionLocked && !solved) {
-        setCaption([{ cls: 'note', text: 'Tap to move.' }]);
-        speakLine('Move one more, then guess again!', 'girl');
-      } else if (!clipsReady && soundOn) {
+      if (!clipsReady && soundOn) {
         setCaption([{ cls: 'note', text: 'Getting the voices ready…' }]);
       }
       return;
     }
-    keypadValue = '';
-    if (keypadFeedback) keypadFeedback.textContent = '';
+    ensureAttemptState();
+    keypadValue = attemptState.value;
     renderKeypad();
     keypadOpen = true;
     if (keypadSheet) {
@@ -2791,9 +2869,17 @@
   }
 
   function closeKeypad() {
+    if (convergingGuess) {
+      /* Back/Escape/backdrop during the correct-answer treasure
+       * beat finishes the beat at once; the correct answer still
+       * verifies. It never un-submits or traps the child. */
+      if (attemptView) attemptView.cancelConverge();
+      return;
+    }
     if (!keypadOpen) return;
     keypadOpen = false;
-    keypadValue = '';
+    syncAttemptValue();
+    stopSpeech(); // feedback clip + highlight end with the dialog
     /* Re-enable the controls behind the modal BEFORE closing it:
      * the dialog restores focus to whatever opened it (I know!),
      * which cannot take focus while it is still disabled. */
@@ -2816,7 +2902,9 @@
   }
 
   function keypadPress(d) {
-    if (!keypadOpen || evaluatingGuess) return;
+    if (!keypadOpen || evaluatingGuess || convergingGuess) return;
+    if (attemptState && P.attemptsRemaining(attemptState) <= 0) return;
+    var before = keypadValue;
     if (d === 'back') {
       keypadValue = keypadValue.slice(0, -1);
     } else if (d === 'ok') {
@@ -2827,18 +2915,35 @@
       // A leading zero is replaced, not kept: "0" then "5" is 5.
       keypadValue = keypadValue === '0' ? d : keypadValue + d;
     }
+    if (keypadValue !== before && attemptState) {
+      /* A genuine edit ends the duplicate-activation guard: the
+       * next submission is a new decision, even if the child
+       * edits back to the same digits. Editing itself, deletion
+       * and navigation never consume a try. */
+      attemptState.lastWrongValue = null;
+    }
+    syncAttemptValue();
     renderKeypad();
   }
 
   function submitGuess() {
     lastCounting = null; // a guess interrupts the counting sequence
-    if (evaluatingGuess || !keypadOpen) return;
+    if (evaluatingGuess || convergingGuess || !keypadOpen) return;
+    ensureAttemptState();
+    if (P.attemptsRemaining(attemptState) <= 0) return;
     var guess = P.parseGuess(keypadValue);
-    if (guess == null) return;
-    var correct = P.isCorrect(guess, solution.answer);
-    if (powerTen && !superMode && stepIndex === 0) powerTen.record(solution.a, solution.b, correct);
-    if (correct) onCorrectGuess(guess);
+    if (guess == null) return; // empty/non-guess never consumes a try
+    if (P.isCorrect(guess, solution.answer)) onCorrectGuess(guess);
     else onWrongGuess(guess);
+  }
+
+  /* First genuine submission at the untouched problem is the
+   * Power observation (record() itself is once-only); duplicate
+   * activations and later tries never re-record. */
+  function recordGuessObservation(correct) {
+    if (powerTen && !superMode && stepIndex === 0) {
+      powerTen.record(solution.a, solution.b, correct);
+    }
   }
 
   /* The typed number flies from the keypad into the equation — the
@@ -2877,50 +2982,33 @@
     updatePredictionControl();
   }
 
-  /* Prediction cheer: no visible words for an ordinary guess —
-   * icons, stars and sound only (minimum necessary reading);
-   * the words survive screen-reader-only inside the live pop. */
-
-  /* v2: the INSTANT celebration — called the moment ✓ is tapped,
-   * before the number has even finished flying in. The icon pop
-   * (the caption bar is hidden, so the cheer lives on screen,
-   * not in it), a double burst of stars and the big
-   * fanfare, all at once. */
+  /* Super correct guess: the chest remains its own distinct beat
+   * after the treasures converge in the dialog. Ordinary correct
+   * guesses get no second instant fanfare here — the treasure
+   * convergence (with the existing cheer, once) is the immediate
+   * celebration, then the answer flies and the moves verify it
+   * into the existing victory sequence. */
   function celebratePrediction(proportion, remaining, isSuper) {
-    showGuessCheer(proportion, remaining, isSuper);
     if (isSuper) {
-      // The super win is a different KIND of win, not a bigger pile
-      // of the same one: the chest opens, treasure bursts out of it,
-      // and it sounds like nothing else in the game. The ordinary
-      // cheer is deliberately not repeated here — one distinct tune,
-      // once, for one distinct win.
+      showGuessCheer(proportion, remaining, isSuper);
       openTreasureChest();
       treasureSound();
+      setCaption([{ cls: 'note', text: 'SUPER!' }]);
     } else {
-      starBurst(26 + P.extraStars(proportion));
-      setTimeout(function () { starBurst(14); }, 250);
-      bigCheerSound(proportion);
+      setCaption([]);
     }
-    /* Ordinary guess: no caption words (the pop, stars and
-     * fanfare say it); clear any stale caption. SUPER! keeps
-     * its caption. The bar's reserved height stays, so the
-     * page never shifts. */
-    setCaption(isSuper ? [{ cls: 'note', text: 'SUPER!' }] : []);
   }
 
-  /* The big on-screen cheer for a correct guess: a fixed pop that
-   * sits over the game (pointer-events none, so it can never block
-   * a tap) and stays up while the moves check the guess. Hidden by
-   * the final celebration, which carries the banner instead. */
+  /* The big on-screen cheer for a correct Super guess: a fixed pop
+   * that sits over the game (pointer-events none, so it can never
+   * block a tap) and stays up while the moves check the guess.
+   * Hidden by the final celebration, which carries the banner
+   * instead. */
   function showGuessCheer(proportion, remaining, isSuper) {
     if (!guessCheerEl) return;
-    guessCheerEl.innerHTML = isSuper ?
+    guessCheerEl.innerHTML =
       '<span class="guess-cheer-big">' + iconHtml('celebrations/glowing-star', 'lt-inline') +
         'SUPER!' + iconHtml('celebrations/glowing-star', 'lt-after') +
-        '</span>' :
-      '<span class="guess-cheer-big">' + iconHtml('celebrations/party', 'lt-inline') +
-        '<span class="brand-sr-only">You guessed it!</span>' +
-        iconHtml('celebrations/party', 'lt-after') +
         '</span>';
     guessCheerEl.hidden = false;
     guessCheerEl.classList.toggle('super', !!isSuper);
@@ -2928,13 +3016,9 @@
     void guessCheerEl.offsetWidth; // restart the pop animation
     guessCheerEl.classList.add('show');
     if (guessCheerTimer) clearTimeout(guessCheerTimer);
-    // The cheer is the instant win — it steps aside after a beat so
-    // the child can watch the moves check the guess, instead of
-    // covering them. The final celebration hides it sooner if the
-    // checking finishes first.
     // The super cheer stays up through the chest's whole beat, so the
     // "I did it!" headline is still there while the treasure spills.
-    guessCheerTimer = setTimeout(hideGuessCheer, isSuper ? 2400 : 1800);
+    guessCheerTimer = setTimeout(hideGuessCheer, 2400);
   }
   function hideGuessCheer() {
     if (guessCheerTimer) { clearTimeout(guessCheerTimer); guessCheerTimer = null; }
@@ -2946,6 +3030,8 @@
   async function onCorrectGuess(value) {
     if (evaluatingGuess) return;
     evaluatingGuess = true;
+    convergingGuess = true;
+    recordGuessObservation(true);
     var winningProblem = solution;
     var totalMoves = solution.moves.length;
     var remaining, proportion;
@@ -2962,14 +3048,28 @@
       proportion = P.remainingProportion(totalMoves, stepIndex);
       prediction = { answer: value, proportion: proportion, stepsRemaining: remaining, totalMoves: totalMoves, super: superHidden, valueBased: false };
     }
-    predictionLocked = false;
-    // v2: celebrate FIRST, the instant ✓ is tapped — cut any voice
-    // still talking, put the cheer on screen, fire the stars and
-    // the fanfare — and only then fly the number in. The child
-    // hears and sees the win at once; the moves afterwards are
-    // the check, not the reward.
+    /* Immediate celebration, in the dialog: remaining coloured
+     * treasures pulse and converge onto the correct answer while
+     * the existing cheer sounds once. Dimmed treasures stay put.
+     * Then the established sequence takes over unchanged — answer
+     * flight, auto-verification, victory, reward 1 at its verified
+     * origin — so the payoff reads as one experience. */
     stopSpeech();
-    cancelSpokenLine();
+    if (keypadFeedback) keypadFeedback.innerHTML = '';
+    if (!superHidden) bigCheerSound(proportion);
+    renderAttemptState();
+    if (keypadFeedback) keypadFeedback.innerHTML = '';
+    var answerEl = keypadEquation
+      ? keypadEquation.querySelector('.q') : null;
+    try {
+      if (attemptView) await attemptView.converge(answerEl);
+    } finally {
+      convergingGuess = false;
+    }
+    if (solution !== winningProblem) {
+      evaluatingGuess = false;
+      return;
+    }
     celebratePrediction(proportion, remaining, superHidden);
     // Capture the flight's start position while the keypad is
     // still visible, start the flight, then close the modal.
@@ -3002,34 +3102,22 @@
   }
 
   function onWrongGuess(value) {
-    if (superHidden) {
-      // A wrong super guess never locks the "?" — locking it would
-      // demand a move, and there is nothing visible to move. The
-      // keypad stays open, the typed digits clear (each try is a
-      // fresh think, not tap-tap-tapping), and after two wrong
-      // guesses in a row the Peek button nudges — a hint, never a
-      // trap. The child can always retry or peek.
-      superWrong++;
-      keypadValue = '';
-      renderKeypad();
-      var spokenFb = superWrong >= 2 ? 'Not quite — try again! Peek if you need a look.' : 'Not quite — try again!';
-      if (keypadFeedback) keypadFeedback.textContent = 'Try again!';
-      setCaption([{ cls: 'note', text: 'Try again!' }]);
-      speakLine(spokenFb, 'girl');
-      blip(196, 0.25, 'sine', 0.05);
-      if (keypadCloseBtn) keypadCloseBtn.classList.toggle('peek-nudge', superWrong >= 2);
-      return;
-    }
-    // Gentle and brief: one line, one soft low note, no animation,
-    // and the answer is never named. The "?" reopens after one move.
-    // The line is SPOKEN as well as captioned: the voice is the
-    // feedback a child gets without reading, and the caption is the
-    // record that stays on screen.
-    predictionLocked = true;
-    closeKeypad();
-    setCaption([{ cls: 'note', text: 'Try again! Tap to move.' }]);
-    speakLine(P.WRONG_GUESS_TEXT, 'girl');
-    blip(196, 0.25, 'sine', 0.05);
+    ensureAttemptState();
+    var result = P.recordWrongAttempt(attemptState, value);
+    if (!result.consumed) return; // duplicate activation: no try spent
+    recordGuessObservation(false);
+    /* The attempted answer stays for reflection and editing; the
+     * keypad stays for the first two incorrect submissions. After
+     * the third, renderAttemptState hides the keypad (never
+     * disabled keys), keeps the dimmed treasures and phrase, and
+     * emphasises Back — the child decides when to leave, and
+     * supported moves then complete the exercise. Ordinary and
+     * Super share this exactly; Super Back is Peek/reveal. */
+    syncAttemptValue();
+    renderKeypad();
+    setCaption([{ cls: 'note', text: result.feedback.phrase }]);
+    stopSpeech();
+    speakAttemptFeedback(result.feedback);
     updatePredictionControl();
   }
 
@@ -3278,7 +3366,6 @@
     if (solution.moves.length === 0) return;
     superMode = true;
     superHidden = true;
-    superWrong = 0;
     hideTreasureChest(true);
     updateSuperUI();
     setIntroCaption();
@@ -3562,6 +3649,10 @@
   }
 
   function revealSuperObjects() {
+    if (convergingGuess) {
+      if (attemptView) attemptView.cancelConverge();
+      return;
+    }
     if (!superHidden) return;
     if (powerTen) powerTen.assist(exercise && exercise.id);
     // Peeking turns this into an ordinary quest from here on: the
@@ -3570,7 +3661,9 @@
     // solving without a peek.
     superHidden = false;
     superMode = false;
-    superWrong = 0;
+    /* Peeking reveals the objects for supported completion; the
+     * exercise's attempt treasures and remaining tries carry over
+     * unchanged — exhausted stays exhausted. */
     hideTreasureChest(true);
     closeKeypad();
     updateSuperUI();
@@ -3628,17 +3721,26 @@
     // A new problem is a clean slate for Super Mystery too.
     superMode = false;
     superHidden = false;
-    superWrong = 0;
     clearRmHold(); // a new problem drops the reduced-motion static highlight
     hideTreasureChest(true);
     stopSpeech();
     // A new problem is a clean slate for prediction too: no remembered
-    // guess, no lock, no open keypad, nothing auto-playing.
+    // guess, no open keypad, nothing auto-playing. Attempt state is
+    // the exercise's: a resumed exercise restores its persisted
+    // treasures/tries/answer; a genuinely new exercise (or a
+    // display/presentation board) starts with none rolled yet.
     prediction = null;
-    predictionLocked = false;
     autoCompleting = false;
     evaluatingGuess = false;
+    convergingGuess = false;
+    if (attemptView) attemptView.cancelConverge();
+    attemptState = opts.display ? null : loadAttemptState();
+    keypadValue = attemptState ? attemptState.value : '';
     closeKeypad();
+    if (attemptView) {
+      attemptView.clear();
+      renderAttemptState();
+    }
     solution = E.solve(a, b);
     regroupLabelRows.clear();
     if (window.QuantityAnnotations && QuantityAnnotations.reserveBoard) {
@@ -3668,8 +3770,6 @@
       normalMysteryBtn.hidden = true;
       normalMysteryBtn.disabled = true;
     }
-    if (keypadFeedback) keypadFeedback.textContent = '';
-    if (keypadCloseBtn) keypadCloseBtn.classList.remove('peek-nudge');
     updateSuperUI();
     superCheerTimers.forEach(clearTimeout); superCheerTimers = [];
     if (celebration) celebration.cancel();
@@ -3852,6 +3952,16 @@
     keypadEquation = $('#keypad-equation');
     keypadOk = $('#keypad-ok');
     keypadFeedback = $('#keypad-feedback');
+    keypadCloseBtn = $('#keypad-close');
+    attemptView = P.createAttemptView({
+      document: document,
+      treasuresEl: $('#attempt-treasures'),
+      feedbackEl: keypadFeedback,
+      gridEl: $('#keypad-grid'),
+      closeBtn: keypadCloseBtn,
+      iconHtml: iconHtml,
+      reducedMotion: reducedMotion
+    });
     guessCheerEl = $('#guess-cheer');
     superChestEl = $('#super-chest');
     superChestMiniEl = $('#super-chest-mini');
@@ -4037,6 +4147,14 @@
     /* Native modal dismissal (Escape) closes the dialog without
      * going through closeKeypad; sync the game state. When
      * closeKeypad itself closed it, keypadOpen is already false. */
+    if (keypadSheet) keypadSheet.addEventListener('cancel', function (e) {
+      /* Escape during the correct-answer treasure beat finishes
+       * the beat instead of dismissing mid-celebration. */
+      if (convergingGuess) {
+        e.preventDefault();
+        if (attemptView) attemptView.cancelConverge();
+      }
+    });
     if (keypadSheet) keypadSheet.addEventListener('close', function () {
       if (keypadOpen) closeKeypad();
     });
@@ -4070,11 +4188,6 @@
 
 
     rememberGridWidths();
-    // Warm up the voice list (some browsers load it late).
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.getVoices();
-      window.speechSynthesis.onvoiceschanged = function () {};
-    }
     if (soundOn) startPreloadGate();
     if (soundOn && !clipsReady) setCaption([{ cls: 'note', text: 'Getting the voices ready…' }]);
   }

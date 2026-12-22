@@ -695,7 +695,7 @@ async function settle(promise, limit) {
     assert(!js.includes('celebration && !(prediction && prediction.super)'),
       game + ' Super still reaches the seasonal slot');
     assert(js.includes('return new Promise(function (resolve) {'),
-      game + ' speakLine returns a promise');
+      game + ' async narration helper returns a promise');
     assert(js.includes('celebration.cancel()'), game + ' cancels on new problem');
     assert(js.includes('audioContext: function () { return ensureAudioCtx(); }'),
       game + ' shares its audio context');
