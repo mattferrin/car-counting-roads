@@ -146,7 +146,7 @@
     button.type = 'button';
     button.className = 'adult-back' + (bottom ? ' adult-back--bottom' : '');
     fillBackControl(button);
-    button.addEventListener('click', function () { closeOverlay(); });
+    button.addEventListener('click', function (event) { closeOverlay(); });
     return button;
   }
 
@@ -156,6 +156,7 @@
   var bottomBack = null;
   var openKind = null;
   var opener = null;
+  var openerKeyboard = false;
   var savedScrollY = 0;
   var pushedHistory = false;
   var suppressPopstate = false;
@@ -215,11 +216,12 @@
       window.__playForward || window.__gamesForward);
   }
 
-  function openOverlay(kind, from) {
+  function openOverlay(kind, from, keyboard) {
     if (openKind || forwarding()) return;
     ensureDialog();
     openKind = kind;
     opener = from || null;
+    openerKeyboard = !!keyboard;
     savedScrollY = window.scrollY || 0;
     /* Rebuild the Back artwork each open: the world may have been
      * previewed or switched since the dialog was created. */
@@ -268,8 +270,17 @@
     if (window.scrollY !== savedScrollY) {
       try { window.scrollTo(0, savedScrollY); } catch (e) {}
     }
-    if (opener && document.contains(opener)) opener.focus();
+    /* Restore focus only for keyboard activation: iOS Safari paints
+     * the :focus-visible ring on programmatic focus, so restoring
+     * after a tap leaves a persistent outline on the opener. */
+    if (openerKeyboard && opener && document.contains(opener)) {
+      opener.focus();
+    } else if (document.activeElement === opener ||
+               document.activeElement === dialog) {
+      document.activeElement.blur();
+    }
     opener = null;
+    openerKeyboard = false;
   }
 
   function renderGuidance() {
@@ -376,9 +387,9 @@
   }
 
   /* ---- opening screen: actual settings ---- */
-  function openActualSettings(button) {
+  function openActualSettings(button, keyboard) {
     var settings = document.querySelector('.parent-settings');
-    if (!settings) { openOverlay('guidance', button); return; }
+    if (!settings) { openOverlay('guidance', button, keyboard); return; }
     if (window.__pauseGateSplash) window.__pauseGateSplash();
     var willOpen = !settings.open;
     settings.open = willOpen;
@@ -386,7 +397,7 @@
     if (willOpen) {
       settings.scrollIntoView({ block: 'start' });
       var summary = settings.querySelector('summary');
-      if (summary) summary.focus();
+      if (summary && keyboard) summary.focus();
     }
   }
 
@@ -416,16 +427,16 @@
       link.addEventListener('click', function (event) {
         event.preventDefault();
         if (window.__pauseGateSplash) window.__pauseGateSplash();
-        openOverlay('privacy', link);
+        openOverlay('privacy', link, !event.detail);
       });
     });
     settingsButtons.forEach(function (button) {
-      button.addEventListener('click', function () {
+      button.addEventListener('click', function (event) {
         if (button.dataset.adultSettings === 'actual') {
-          openActualSettings(button);
+          openActualSettings(button, !event.detail);
         } else {
           if (window.__pauseGateSplash) window.__pauseGateSplash();
-          openOverlay('guidance', button);
+          openOverlay('guidance', button, !event.detail);
         }
       });
     });

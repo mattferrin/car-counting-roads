@@ -164,6 +164,25 @@ async function main() {
        'games: browser Back closes guidance in place');
     ok(window.location.pathname === '/games.html',
        'games: browser Back did not leave the page');
+    /* Pointer/touch activation (click detail >= 1): close must not
+     * restore focus to the opener — iOS paints a persistent
+     * :focus-visible outline on programmatic focus after a tap. */
+    const tap = (el) => el.dispatchEvent(new window.MouseEvent(
+      'click', { bubbles: true, detail: 1 }));
+    tap(button);
+    ok(dialog.hasAttribute('open'), 'games: tap reopens guidance');
+    tap(back);
+    await tick(); await tick();
+    ok(!dialog.hasAttribute('open') && d.activeElement !== button,
+       'games: tap-open + Back leaves no focus outline on opener');
+    const privacy = d.querySelector('[data-adult-privacy]');
+    tap(privacy);
+    await tick(); await tick();
+    ok(dialog.hasAttribute('open'), 'games: tap opens privacy');
+    dialog.dispatchEvent(new window.Event('cancel'));
+    await tick(); await tick();
+    ok(!dialog.hasAttribute('open') && d.activeElement !== privacy,
+       'games: tap-open + Escape leaves no focus outline on opener');
     dom.window.close();
   }
 
