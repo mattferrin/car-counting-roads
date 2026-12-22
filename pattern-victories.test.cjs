@@ -1357,6 +1357,7 @@ function startSession(pattern, wins) {
   for (const quest of ['addition', 'cancellation']) {
     const game = boot(quest, {
       dueIn: 1, // this win makes Power due
+      range: { lower: 0, upper: 50 }, // Power-feasible (medium 10-50 defers)
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {
@@ -1446,7 +1447,7 @@ function startSession(pattern, wins) {
     const pattern = patternSeed([B, A, B, A, B]);
     const session = startSession(pattern, 5);
     session.dueIn = 2; // banked win, then completion win triggers Power
-    const game = boot(quest, { session });
+    const game = boot(quest, { session, range: { lower: 0, upper: 50 } });
     try {
       await solveByGuess(game); // banks; dueIn 2 -> 1
       await advanceReview(game);
@@ -1492,7 +1493,7 @@ function startSession(pattern, wins) {
     });
     const session = startSession(pattern, 5);
     session.dueIn = 2;
-    const game = boot('addition', { session });
+    const game = boot('addition', { session, range: { lower: 0, upper: 50 } });
     try {
       await solveByGuess(game);
       await advanceReview(game);
@@ -1586,6 +1587,7 @@ function startSession(pattern, wins) {
   {
     const game = boot('addition', {
       dueIn: 1, // this win makes Power due
+      range: { lower: 0, upper: 50 },
       session: startSession(patternSeed([A, B, A, B]), 4)
     });
     try {

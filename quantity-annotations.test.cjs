@@ -597,17 +597,25 @@ function assertHorizontalGrammar(stage) {
         { base: 43, operand: 7, distance: 3, anchor: 40, remainder: 4, answer: 36 });
       const { freshProblem } = game.w.PowerOfTen;
       for (let i = 0; i < 60; i++) {
-        const first = freshProblem('addition', { a: 7, b: 5 }, false);
-        assert(Math.max(first.a, first.b) < 10, 'first-ten only when next ten disallowed');
-        const firstSub = freshProblem('cancellation', { a: 12, b: 5 }, false);
-        assert(firstSub.a < 20, 'subtraction first-ten only when disallowed');
+        const first = freshProblem('addition', { a: 7, b: 5 },
+          { lower: 0, upper: 20 }, { gentle: true });
+        assert(Math.max(first.a, first.b) < 10, 'gentle stays on the first ten');
+        assert(first.a >= 0 && first.a <= 20 && first.b >= 0 && first.b <= 20,
+          'gentle lesson inside the configured range');
+        const firstSub = freshProblem('cancellation', { a: 12, b: 5 },
+          { lower: 0, upper: 20 }, { gentle: true });
+        assert(firstSub.a < 20, 'gentle subtraction stays on the first ten');
       }
       let sawNext = false, sawFirst = false;
       for (let i = 0; i < 200 && !(sawNext && sawFirst); i++) {
-        const p = freshProblem('addition', { a: 7, b: 5 }, true);
+        const p = freshProblem('addition', { a: 7, b: 5 }, { lower: 0, upper: 50 });
+        assert(p.a >= 0 && p.a <= 50 && p.b >= 0 && p.b <= 50,
+          'fresh lesson inside the configured range');
         if (Math.max(p.a, p.b) >= 10) sawNext = true; else sawFirst = true;
       }
       assert(sawNext && sawFirst, 'fresh problems mix first and next ten');
+      assert.equal(freshProblem('addition', { a: 7, b: 5 }, { lower: 11, upper: 20 }), null,
+        'no lesson when the range cannot form a pair');
     } finally { game.close(); }
   }
 

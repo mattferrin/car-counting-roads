@@ -44,83 +44,163 @@
     return root.QuestRange.ordinaryProblem(operation, range, options || {});
   }
 
-  /* Power numbers run slightly easier than ordinary regrouping:
-   * about 60% cross the first ten, 40% a later ten, and within a
-   * tier smaller operands are weighted up, so the adventure feels
-   * like a win with a new idea inside it, not a harder problem.
-   * Callers pass allowNextTen=false for the youngest profile,
-   * which stays on the first ten. */
-  function freshProblem(operation, previous, allowNextTen, rand) {
-    var r = rand || Math.random;
-    var add = operation === 'addition';
-    var prevBase = add ? Math.max(previous.a, previous.b) : previous.a;
-    var prevOperand = add ? Math.min(previous.a, previous.b) : previous.b;
-    var tiers = [[], []];
-    for (var base = 2; base <= 49; base++) {
-      for (var operand = 2; operand <= 9; operand++) {
-        if (base === prevBase && operand === prevOperand) continue;
-        if (!plan(operation, base, operand)) continue;
-        tiers[base < (add ? 10 : 20) ? 0 : 1].push({ a: base, b: operand });
-      }
+  /* Power numbers respect the parent's configured range exactly:
+   * both starting operands of the lesson AND of its follow-up
+   * practice lie in the inclusive range, and both demonstrate the
+   * crossing concept plan() defines. Feasibility is enumerated,
+   * never inferred from range thresholds: a lesson is offered only
+   * when at least two distinct crossing problems exist for the
+   * operation (addition deduped commutatively), so a distinct
+   * follow-up is guaranteed before the lesson starts. Ranges that
+   * cannot form two — narrow, equal-bound, or with a lower bound
+   * above the single-digit operand the lesson splits — defer.
+   * Within the feasible pool the old shape is preserved: about
+   * 60% cross the first ten when both tiers are attainable (the
+   * share renormalizes over the tiers that exist), smaller
+   * operands are weighted up, and the gentle profile stays on
+   * the first ten. */
+  function normalizePowerRange(range) {
+    if (root.QuestRange) return root.QuestRange.normalizeRange(range);
+    var source = range && typeof range === 'object' ? range : {};
+    function clamp(value, fallback) {
+      var n = typeof value === 'number' ? value : Number(value);
+      if (!Number.isFinite(n)) n = fallback;
+      return Math.max(0, Math.min(100, Math.round(n)));
     }
-    var candidates = allowNextTen === false || !tiers[1].length || r() < 0.6
-      ? tiers[0] : tiers[1];
-    var totalWeight = 0;
-    candidates.forEach(function (c) { totalWeight += 10 - c.b; });
-    var draw = r() * totalWeight, problem = candidates[candidates.length - 1];
-    for (var i = 0; i < candidates.length; i++) {
-      draw -= 10 - candidates[i].b;
-      if (draw <= 0) { problem = candidates[i]; break; }
-    }
-    return add && r() < 0.5 ? { a: problem.b, b: problem.a } : problem;
+    var lower = clamp(source.lower, 0);
+    var upper = clamp(source.upper, 20);
+    if (lower > upper) lower = upper;
+    return { lower: lower, upper: upper };
   }
-
-  /* The transfer problem: the SAME need (distance to the ten) as
-   * the Power problem just finished, but a different remainder and,
-   * where possible, a different decade — 27 + 8 (need 3, left 5)
-   * is followed by e.g. 37 + 6 (need 3, left 3) — so the child
-   * reuses the move, not the memorised answer. Relaxation order:
-   * different decade first, then any different remainder, then any
-   * same-need problem. First-ten-only profiles keep anchor 10/20. */
-  function transferProblem(operation, spec, allowNextTen, rand) {
+  function crossingProblems(operation, range, options) {
+    var gentle = !!(options && options.gentle);
+    var normalized = normalizePowerRange(range);
+    var seen = {};
+    var out = [];
+    for (var a = normalized.lower; a <= normalized.upper; a++) {
+      var bMax = operation === 'addition' ? normalized.upper : a;
+      for (var b = normalized.lower; b <= bMax; b++) {
+        var spec = plan(operation, a, b);
+        if (!spec) continue;
+        if (gentle && spec.anchor !== 10) continue;
+        var key = spec.base + ',' + spec.operand;
+        if (seen[key]) continue;
+        seen[key] = true;
+        out.push(spec);
+      }
+    }
+    return out;
+  }
+  function sameSpec(x, y) {
+    return !!x && !!y && x.base === y.base && x.operand === y.operand;
+  }
+  function previousSpec(operation, previous) {
+    if (!previous || (previous.operation && previous.operation !== operation)) return null;
+    return plan(operation, previous.a, previous.b);
+  }
+  function presentProblem(operation, spec, rand) {
     var r = rand || Math.random;
-    var add = operation === 'addition';
-    var best = [], anyRemainder = [], any = [];
-    for (var base = 2; base <= 49; base++) {
-      for (var operand = 2; operand <= 9; operand++) {
-        var candidate = plan(operation, base, operand);
-        if (!candidate || candidate.distance !== spec.distance) continue;
-        if (candidate.base === spec.base && candidate.operand === spec.operand) continue;
-        if (allowNextTen === false && base >= (add ? 10 : 20)) continue;
-        any.push(candidate);
-        if (candidate.remainder === spec.remainder) continue;
-        anyRemainder.push(candidate);
-        if (candidate.anchor !== spec.anchor) best.push(candidate);
-      }
+    return operation === 'addition' && r() < 0.5
+      ? { a: spec.operand, b: spec.base } : { a: spec.base, b: spec.operand };
+  }
+  /* The follow-up practice: the SAME need (distance to the ten) as
+   * the lesson, but a different remainder and, where possible, a
+   * different decade — 27 + 8 (need 3, left 5) is followed by e.g.
+   * 37 + 6 (need 3, left 3) — so the child reuses the move, not
+   * the memorised answer. Relaxation order: different decade
+   * first, then any different remainder, then any same-need
+   * problem, then the nearest need. The follow-up is always a
+   * distinct crossing problem, never the lesson or its commutative
+   * swap; avoiding the just-won previous problem is preferred
+   * within each tier. Null when the pool holds no distinct
+   * follow-up. */
+  function chooseFollowUp(operation, spec, pool, rand, previous) {
+    var r = rand || Math.random;
+    var candidates = pool.filter(function (c) { return !sameSpec(c, spec); });
+    if (!candidates.length) return null;
+    var tiers = [
+      candidates.filter(function (c) {
+        return c.distance === spec.distance && c.remainder !== spec.remainder &&
+          c.anchor !== spec.anchor;
+      }),
+      candidates.filter(function (c) {
+        return c.distance === spec.distance && c.remainder !== spec.remainder;
+      }),
+      candidates.filter(function (c) { return c.distance === spec.distance; })
+    ];
+    var tier = null;
+    for (var i = 0; i < tiers.length; i++) {
+      if (tiers[i].length) { tier = tiers[i]; break; }
     }
-    var pool = best.length ? best : anyRemainder.length ? anyRemainder : any;
-    if (!pool.length) {
-      /* No same-need alternative exists (gentle first-ten, need 8:
-       * only 2 + 9). Nearest need, different remainder preferred,
-       * beats repeating the identical problem. */
-      var nearest = [];
-      for (var nb = 2; nb <= 49; nb++) {
-        for (var no = 2; no <= 9; no++) {
-          var near = plan(operation, nb, no);
-          if (!near) continue;
-          if (allowNextTen === false && nb >= (add ? 10 : 20)) continue;
-          if (near.base === spec.base && near.operand === spec.operand) continue;
-          nearest.push(near);
-        }
-      }
-      nearest.sort(function (x, y) {
-        return Math.abs(x.distance - spec.distance) - Math.abs(y.distance - spec.distance) ||
-          (x.remainder === spec.remainder) - (y.remainder === spec.remainder);
+    if (!tier) {
+      var nearest = Math.min.apply(null, candidates.map(function (c) {
+        return Math.abs(c.distance - spec.distance);
+      }));
+      tier = candidates.filter(function (c) {
+        return Math.abs(c.distance - spec.distance) === nearest;
       });
-      pool = nearest.slice(0, 4);
+      var diffRemainder = tier.filter(function (c) {
+        return c.remainder !== spec.remainder;
+      });
+      if (diffRemainder.length) tier = diffRemainder;
     }
-    var picked = pool[Math.floor(r() * pool.length)];
-    return add && r() < 0.5 ? { a: picked.operand, b: picked.base } : { a: picked.base, b: picked.operand };
+    if (previous) {
+      var fresh = tier.filter(function (c) { return !sameSpec(c, previous); });
+      if (fresh.length) tier = fresh;
+    }
+    return tier[Math.min(tier.length - 1, Math.floor(r() * tier.length))];
+  }
+  /* One committed lesson + follow-up pair, or null when the range
+   * cannot support both. The pair is planned together at offer
+   * time so a later settings change or reload cannot strand the
+   * follow-up. */
+  function powerPair(operation, previous, range, options) {
+    options = options || {};
+    var r = options.rand || Math.random;
+    var pool = crossingProblems(operation, range, options);
+    if (pool.length < 2) return null;
+    var prev = previousSpec(operation, previous);
+    var lessons = pool;
+    if (prev) {
+      var withoutPrevious = pool.filter(function (c) { return !sameSpec(c, prev); });
+      if (withoutPrevious.length) lessons = withoutPrevious;
+    }
+    var firstTen = lessons.filter(function (c) { return c.anchor === 10; });
+    var laterTen = lessons.filter(function (c) { return c.anchor !== 10; });
+    var candidates = !laterTen.length ? firstTen
+      : !firstTen.length ? laterTen
+      : r() < 0.6 ? firstTen : laterTen;
+    var totalWeight = 0;
+    candidates.forEach(function (c) { totalWeight += 10 - c.operand; });
+    var draw = r() * totalWeight;
+    var lesson = candidates[candidates.length - 1];
+    for (var i = 0; i < candidates.length; i++) {
+      draw -= 10 - candidates[i].operand;
+      if (draw <= 0) { lesson = candidates[i]; break; }
+    }
+    var followUp = chooseFollowUp(operation, lesson, pool, r, prev);
+    if (!followUp) return null;
+    return { problem: presentProblem(operation, lesson, r),
+      transfer: presentProblem(operation, followUp, r),
+      range: normalizePowerRange(range) };
+  }
+  function freshProblem(operation, previous, range, options) {
+    var pair = powerPair(operation, previous, range, options);
+    return pair ? pair.problem : null;
+  }
+  /* Follow-up for an already-committed lesson. In-range first;
+   * options.legacy enumerates without the range, only so a lesson
+   * committed under earlier settings (or an older session) always
+   * has its required practice and never deadlocks. */
+  function transferProblem(operation, spec, range, options) {
+    options = options || {};
+    if (!spec) return null;
+    var pool = options.legacy
+      ? crossingProblems(operation, { lower: 0, upper: 100 }, options)
+      : crossingProblems(operation, range, options);
+    var picked = chooseFollowUp(operation, spec, pool, options.rand,
+      previousSpec(operation, options.previous));
+    return picked ? presentProblem(operation, picked, options.rand) : null;
   }
 
   /* Victory-token stamps. One token per completed problem, same
@@ -310,12 +390,6 @@
       return { alphabet: patternOfferable(nextPatternOperation()) ? PATTERN_ALPHABET : null,
         rand: Math.random };
     }
-    function allowLaterTen() {
-      /* Preserve the old Easy first-ten Power policy by range:
-       * starting numbers through 20 stay on the first ten; larger
-       * ranges may cross a later ten. Gentle always first-ten. */
-      return !gentle && currentRange().upper > 20;
-    }
     var storageAvailable = true;
     function persist(next) {
       try { root.sessionStorage.setItem(sessionKey, JSON.stringify(next)); }
@@ -333,13 +407,34 @@
       stampFor: function (problem, kind) {
         return gentle ? 'shell' : stampFor(problem.operation, problem.a, problem.b, kind);
       },
+      /* A new lesson is planned as a committed pair inside the
+       * configured range, or not at all: null defers the due
+       * lesson without consuming credit. The gentle profile stays
+       * on the first ten; every other decade the range can form
+       * is enumerated. */
       planPower: function (op, previous) {
         var override = hooks.forcedPower && op === operation && hooks.forcedPower();
-        return override || freshProblem(op, previous, allowLaterTen());
+        if (override) {
+          var overrideSpec = plan(op, override.a, override.b);
+          return { problem: override, range: currentRange(),
+            transfer: overrideSpec && (transferProblem(op, overrideSpec,
+              currentRange(), { gentle: gentle }) ||
+              transferProblem(op, overrideSpec, null,
+                { gentle: gentle, legacy: true })) };
+        }
+        return powerPair(op, previous, currentRange(), { gentle: gentle });
       },
+      /* Practice for a committed lesson: in the current range when
+       * a distinct crossing problem exists there, otherwise the
+       * legacy unrestricted choice, so a settings change after
+       * commitment can never strand the required follow-up. */
       planTransfer: function (problem) {
         var spec = plan(problem.operation, problem.a, problem.b);
-        return spec && transferProblem(problem.operation, spec, allowLaterTen());
+        if (!spec) return null;
+        return transferProblem(problem.operation, spec, currentRange(),
+            { gentle: gentle }) ||
+          transferProblem(problem.operation, spec, null,
+            { gentle: gentle, legacy: true });
       }
     });
     var session = progression.snapshot();
@@ -4429,6 +4524,7 @@
   }
 
   root.PowerOfTen = { plan: plan, create: create, freshProblem: freshProblem,
+    powerPair: powerPair, crossingProblems: crossingProblems,
     ordinaryProblem: ordinaryProblem, transferProblem: transferProblem,
     stampFor: stampFor, denominations: denominations,
     planCategoryProblem: planCategoryProblem,

@@ -115,14 +115,19 @@ Privacy link (no telemetry there, so no overlay choice could work).
 The game list (`games.html`) shows only enabled modes/operations,
 with no difficulty or capacity controls and no parent settings. Quest ordinary problems start with both
 positive operands inside the configured inclusive range (subtraction
-first ≥ second); results and mandatory Power/transfer obligations
-are not range-bound. Free Play permits each operand independently
+first ≥ second); results are not range-bound. A newly offered Power
+of Ten lesson and its follow-up practice likewise start with both
+operands inside the configured range, committed as a pair only when
+enumeration finds at least two distinct ten-crossing problems for
+the operation; otherwise the due lesson defers without consuming
+credit and ordinary play continues, rechecked at each win and on
+reload/entry. Free Play permits each operand independently
 from zero through the upper bound. URLs carry only the theme entry
 choice; level/range/mode/operation/max/problem URL values never
 override parent configuration. Already-committed Quest exercises,
 presentations, reservations and Power/transfer obligations are
 honoured across settings changes; new settings apply to subsequent
-ordinary opportunities. Pattern invitations suspend for an operation
+ordinary and Power opportunities. Pattern invitations suspend for an operation
 when fewer than two genuine categories (star/regroup) are attainable
 in the range, preserving pattern state and credit. The resolved
 profile name is exposed as `window.__questProfile`; Quest pages
