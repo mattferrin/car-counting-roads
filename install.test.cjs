@@ -1,7 +1,7 @@
 /* Mathachoo! install page: capability-first native prompt with a
  * single-use held event, manual device steps as the always-useful
  * fallback, standalone arrival state, in-slice relative links, and
- * the landing Grown-ups invitation. The page must stay a beautiful
+ * the landing Parental settings invitation. The page must stay a beautiful
  * sibling of the gate (brand hero, van + mermaid together,
  * neutral whole-app harmony tokens,
  * raised tap grammar) and must never manufacture installability:
@@ -209,8 +209,9 @@ async function main() {
       'install: secondary troubleshooting line present');
     const head = html.slice(0, html.indexOf('</head>'));
     ok(head.indexOf('release-check.js?v=1') !== -1, 'install: release checker in head');
-    ok(head.lastIndexOf('rel="stylesheet"') === head.indexOf('mathachoo-harmony.css') - 23,
-      'install: harmony is the final stylesheet');
+    ok(head.lastIndexOf('rel="stylesheet"') === head.indexOf('adult-nav.css') - 23 &&
+      head.indexOf('mathachoo-harmony.css') < head.indexOf('adult-nav.css'),
+      'install: adult-nav (Privacy link family) is the final stylesheet');
     ok(head.indexOf('install.css') < head.indexOf('mathachoo-harmony.css'),
       'install: page sheet loads before harmony tokens');
     ok(!html.includes('serviceWorker'), 'install: no service worker manufactured');
@@ -260,21 +261,21 @@ async function main() {
     checks++;
   }
 
-  /* Landing invitation: one quiet link inside the Grown-ups
+  /* Landing invitation: one quiet link inside the Parental settings
    * disclosure only (so the kid splash timer/click-forward, which
-   * ignores clicks inside Grown-ups, can never fight it), hidden
+   * ignores clicks inside Parental settings, can never fight it), hidden
    * once running as the installed app. */
   {
     const index = read('index.html');
-    const detailsAt = index.indexOf('<details class="parent-settings">');
+    const detailsAt = index.indexOf('<details class="parent-settings" id="parental-settings">');
     const linkAt = index.indexOf('<p class="parent-install-link"><a href="install.html">Install Mathachoo!</a>');
     const detailsEnd = index.indexOf('</details>');
     ok(detailsAt !== -1 && linkAt > detailsAt && linkAt < detailsEnd,
-      'index: install link lives inside Grown-ups');
+      'index: install link lives inside Parental settings');
     assert.equal((index.match(/href="install\.html"/g) || []).length, 1,
       'index: exactly one install link, none child-facing');
-    ok(index.includes('settings.contains(event.target)'),
-      'index: splash click-forward ignores Grown-ups clicks (link navigation safe)');
+    ok(index.includes("'.top-nav, .parent-settings, .adult-overlay, '"),
+      'index: splash tap-forward ignores adult navigation and settings clicks');
     const worlds = read('counting-worlds.css');
     ok(worlds.includes('@media (display-mode:standalone),(display-mode:fullscreen){.parent-install-link{display:none}}'),
       'index: install link hidden in standalone display modes');
@@ -310,7 +311,7 @@ async function main() {
     checks++;
   }
 
-  console.log(`Install passed: ${checks} cases — native single-use prompt (late offer, acceptance, dismissal, rejection, appinstalled), standalone arrival, platform hints and manual steps, branded in-slice page wiring, manifest identity, navigation classification, quiet Grown-ups link.`);
+  console.log(`Install passed: ${checks} cases — native single-use prompt (late offer, acceptance, dismissal, rejection, appinstalled), standalone arrival, platform hints and manual steps, branded in-slice page wiring, manifest identity, navigation classification, quiet Parental settings link.`);
 }
 
 main().catch((err) => { console.error(err); process.exit(1); });

@@ -9,7 +9,9 @@ function assertNavigation(d){
  assert(home.getAttribute('aria-label')==='Back to games','home link keeps Back to games for screen readers');
  assert(home.querySelector('.top-home-badge svg path'),'home link carries a back arrow');
  const privacy=nav.querySelector('a[href="privacy.html?return=games.html"]');
- assert(privacy&&privacy.textContent.trim()==='Privacy notice','privacy link is in the upper bar');
+ assert(privacy&&privacy.textContent.trim()==='Privacy','privacy link is in the upper bar');
+ const settings=nav.querySelector('[data-adult-settings="guidance"]');
+ assert(settings&&settings.textContent.trim()==='Parental settings','parental settings guidance is in the upper bar');
  assert.equal(d.querySelectorAll('a.top-home').length,1);
  assert.equal(d.querySelector('.quest-footer'),null);
  assert.equal(d.querySelector('.game-nav'),null);

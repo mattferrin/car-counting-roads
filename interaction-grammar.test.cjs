@@ -207,7 +207,7 @@ isFlat(worlds, '.choose-game', 'counting-worlds.css');
 has(worlds, '.gate-start', 'box-shadow:0 6px 0',
     'counting-worlds.css (Start carries the thickest raised edge on the gate)');
 has(worlds, '.parent-settings:not([open])', 'background:transparent',
-    'counting-worlds.css (collapsed Grown-ups is quiet; the card appears on open)');
+    'counting-worlds.css (collapsed Parental settings is quiet; the card appears on open)');
 for (const [file, css] of quests) {
   isFlat(css, '.side', file);
   isFlat(css, '.caption-bar', file);

@@ -19,7 +19,8 @@ ok(index.includes('<strong>Explore</strong><small>Move, transfer, and cancel num
 ok(index.includes('Solve starts with both numbers in this range. In Explore, each side can hold 0 up to the upper number.'),
    'index: starting-numbers explanation');
 ok(index.includes('across Solve and Explore'), 'index: migration explanation');
-ok(index.includes('For grown-ups'), 'index: For grown-ups wording kept');
+ok(index.includes('Parental settings') && !index.includes('For grown-ups'),
+   'index: Parental settings wording, no For grown-ups');
 const games = read('games.html');
 ok(games.includes('<h2>Solve</h2><p>Every move helps solve the problem.</p>'),
    'games: Solve card matches Grown-ups');
@@ -87,7 +88,8 @@ ok(privacy.includes('<span aria-hidden="true">←</span> Back'),
    'privacy: Back label with decorative arrow');
 ok((privacy.match(/data-privacy-return href="index\.html"/g) || []).length === 2,
    'privacy: top and bottom returns default to index.html (no-JS safe)');
-ok(privacy.includes('>Back to Mathachoo!</a>'), 'privacy: bottom return retained');
+ok((privacy.match(/> Back<\/a>/g) || []).length === 2,
+   'privacy: top and bottom Back returns retained');
 const harmony = read('mathachoo-harmony.css');
 ok(/\.privacy-return \{[^}]*min-height:44px/.test(harmony),
    'harmony: Back target at least 44px');

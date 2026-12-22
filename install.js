@@ -294,6 +294,17 @@
       controller.installed();
     });
     button.addEventListener('click', function () { controller.prompt(); });
+    /* Play replaces this page in history: after Play, browser Back
+     * must never walk install -> opening screen, where Parental
+     * settings is actual configuration (adult-nav boundary). */
+    var playLink = doc.querySelector('.install-play');
+    if (playLink) {
+      playLink.addEventListener('click', function (event) {
+        event.preventDefault();
+        try { win.location.replace(playLink.getAttribute('href')); }
+        catch (e) { win.location.href = playLink.href; }
+      });
+    }
     controller.setActive(isStandalone(win));
 
     try {

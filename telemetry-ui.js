@@ -1,5 +1,5 @@
 'use strict';
-/* Grown-ups / privacy-page statistics preference. The checkbox shows
+/* Parental settings / privacy-page statistics preference. The checkbox shows
  * the saved sharing preference for this browser and is always
  * changeable, including while statistics are unavailable here, so a
  * choice can be made ahead of time. The note under it describes the
@@ -53,33 +53,47 @@
     return 'Checking whether game statistics are available here…';
   }
 
-  function init() {
-    var box = document.querySelector('[data-analytics-sharing]');
-    if (!box || !window.MathachooTelemetry) return;
-    var note = document.querySelector('[data-analytics-note]');
+  /* Bind every statistics choice under a root: the Parental
+   * settings disclosure, the standalone privacy page, and the
+   * privacy overlay (whose content is fetched after load, so
+   * adult-nav.js calls bind() again for the injected copy). All
+   * bound choices stay in sync through the client's subscription. */
+  function bind(root) {
+    if (!window.MathachooTelemetry) return;
     var client = window.MathachooTelemetry;
-    /* A save failure is held here, in UI state, so later renders
-     * (a delayed policy answer, another tab) cannot clobber it. It
-     * clears on the next choice that saves successfully. */
-    var saveFailed = false;
-    function render(state) {
-      state = state || client.snapshot();
-      box.checked = !state.preferenceOptedOut;
-      box.disabled = false;
-      if (!note) return;
-      note.textContent = saveFailed
-        ? 'This browser would not save your choice, so game ' +
-          'statistics stay off here for now. You can try again.'
-        : noteFor(state);
-    }
-    box.addEventListener('change', function () {
-      var persisted = client.setOptOut(!box.checked);
-      saveFailed = !persisted;
-      render();
-    });
-    if (client.subscribe) client.subscribe(render);
-    render();
+    (root || document).querySelectorAll('[data-analytics-sharing]')
+      .forEach(function (box) {
+        if (box.dataset.analyticsBound) return;
+        box.dataset.analyticsBound = 'true';
+        var scope = box.closest('fieldset') ||
+          box.closest('.adult-overlay-content') ||
+          box.closest('main') || document;
+        var note = scope.querySelector('[data-analytics-note]');
+        /* A save failure is held here, in UI state, so later renders
+         * (a delayed policy answer, another tab) cannot clobber it.
+         * It clears on the next choice that saves successfully. */
+        var saveFailed = false;
+        function render(state) {
+          state = state || client.snapshot();
+          box.checked = !state.preferenceOptedOut;
+          box.disabled = false;
+          if (!note) return;
+          note.textContent = saveFailed
+            ? 'This browser would not save your choice, so game ' +
+              'statistics stay off here for now. You can try again.'
+            : noteFor(state);
+        }
+        box.addEventListener('change', function () {
+          var persisted = client.setOptOut(!box.checked);
+          saveFailed = !persisted;
+          render();
+        });
+        if (client.subscribe) client.subscribe(render);
+        render();
+      });
   }
+  window.MathachooTelemetryUI = { bind: bind };
+  function init() { bind(document); }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {

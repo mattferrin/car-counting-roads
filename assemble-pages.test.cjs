@@ -424,12 +424,12 @@ function assembleFour(srcDir, outDir, shas) {
         }
         // Page links keep their meaningful query params, and the
         // split holds after assembly: the gate is Start/splash plus
-        // the Grown-ups parent configuration with no game list, the
+        // the Parental settings parent configuration with no game list, the
         // game list links at the board page with no way back to the
         // gate and no capacity/difficulty controls.
         if (page === 'index.html') {
           assert(pageHtml.includes('gate-start-label">Play</span>'), `${sub || 'prod'}/index.html: the gate carries Play`);
-          assert(pageHtml.includes('For grown-ups'), `${sub || 'prod'}/index.html: the gate carries the parent configuration`);
+          assert(pageHtml.includes('Parental settings'), `${sub || 'prod'}/index.html: the gate carries the parent configuration`);
           assert(pageHtml.includes('data-range-handle="lower"') && pageHtml.includes('data-range-handle="upper"'),
             `${sub || 'prod'}/index.html: dual-handle range survives assembly`);
           assert(!pageHtml.includes('Pick a game'), `${sub || 'prod'}/index.html: the gate carries no game list`);
@@ -475,18 +475,18 @@ function assembleFour(srcDir, outDir, shas) {
       dom.window.close();
     }
     // The assembled test slice renders the split, too: the gate
-    // shows Start plus the collapsed Grown-ups configuration and no
+    // shows Start plus the collapsed Parental settings configuration and no
     // game cards, the game list cards start hidden until games.js
     // applies the parent configuration, and the kid slices show
-    // the splash with no Start button.
+    // the splash with its Play button (no auto-forward).
     {
       const testGate = new JSDOM(fs.readFileSync(path.join(outReal, 'test', 'index.html'), 'utf8'),
         { url: 'https://example.test/test/index.html', runScripts: 'dangerously' });
       const gd = testGate.window.document;
       assert.equal(gd.querySelector('#gate-start-wrap').hidden, false, 'assembled test gate: Start shows');
       assert.equal(gd.querySelector('#gate-splash').hidden, true, 'assembled test gate: no splash for General');
-      assert(gd.querySelector('.parent-settings'), 'assembled test gate: Grown-ups configuration present');
-      assert.equal(gd.querySelector('.parent-settings').open, false, 'assembled test gate: Grown-ups collapsed');
+      assert(gd.querySelector('.parent-settings'), 'assembled test gate: Parental settings configuration present');
+      assert.equal(gd.querySelector('.parent-settings').open, false, 'assembled test gate: Parental settings collapsed');
       assert.equal(gd.querySelector('article.choose-game'), null, 'assembled test gate: no game cards');
       assert.equal(gd.querySelector('[data-level]'), null, 'assembled test gate: no level cards');
       testGate.window.close();
@@ -503,8 +503,8 @@ function assembleFour(srcDir, outDir, shas) {
           { url: `https://example.test/${sub}/index.html`, runScripts: 'dangerously' });
         const kd = kidGate.window.document;
         assert.equal(kd.querySelector('#gate-splash').hidden, false, `assembled ${sub} gate: the splash shows`);
-        assert.equal(kd.querySelector('#gate-start-wrap').hidden, true, `assembled ${sub} gate: no Start button`);
-        assert(kd.querySelector('.parent-settings'), `assembled ${sub} gate: Grown-ups configuration present`);
+        assert.equal(kd.querySelector('#gate-start-wrap').hidden, false, `assembled ${sub} gate: Play button under the splash`);
+        assert(kd.querySelector('.parent-settings'), `assembled ${sub} gate: Parental settings configuration present`);
         kidGate.window.close();
       }
     }
