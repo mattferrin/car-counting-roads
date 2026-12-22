@@ -135,8 +135,11 @@ body[data-theme="mermaids"] .play-road button[data-action="down"] { --flat-bg:#d
  * tactile face above. No lane ever paints over objects, pairs, the
  * operator medallion, number lanes or overlays. */
 .play-network {
-  --road-gap:46px; --control-w:124px; --lane-w:150px; --road-row:104px;
+  --road-gap:46px; --control-w:124px; --lane-w:150px; --road-row:140px;
   position:relative; isolation:isolate;
+  /* Breathing room between the equation bar and the first gate row:
+   * the gatehouse roofs clear the bar instead of tucking under it. */
+  margin-top:12px;
 }
 .play-network > .play-road, .play-network > .stacked-garages { position:relative; z-index:1; }
 .play-network > .stacked-garages { margin-top:2px; }
@@ -180,7 +183,7 @@ body[data-theme="mermaids"] .play-road button[data-action="down"] { --flat-bg:#d
 .play-network .wheel-digit { white-space:nowrap; color:var(--mh-secondary,#455D68); }
 .play-network .wheel-digit.selected-digit { color:var(--mh-ink,#294B58); }
 .play-network .road-control button {
-  flex:none; width:50px; min-width:50px; height:52px; min-height:52px;
+  flex:none; width:50px; min-width:50px; height:64px; min-height:64px;
   padding:0; border-radius:12px;
 }
 .play-network .road-control .move-arrow { font-size:30px; }

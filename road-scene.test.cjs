@@ -289,13 +289,14 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
      'covered centre span is tall wall panel y24-92, slate cap y15-24 (medallion rests on wall)');
   ok(!/\.quest-seam \.(plus|minus)-badge[^}]*translateY/.test(scene + free),
      'operator medallion not offset; structure moved to meet centred badge');
-  /* Solve wall parity with Explore (Matt, 2026-12-20): Solve seam is
-   * the same 104px row as Explore's --road-row, gate slots fill it,
-   * so the tall wall + resting badge render at Explore scale. */
+  /* Explore rows grew to 140px for selector ergonomics (Harmony,
+   * 2026-12-22); Solve has no selector, so its seam stays 104px and
+   * gate slots fill it. The divergence is deliberate: shared facade
+   * art is measured per slot, so each surface keeps its own scale. */
   ok(scene.includes('.quest-seam:has(.road-seam) { min-height:104px; }') &&
      scene.includes('.cancel-corridor .quest-seam:has(.road-seam) { min-height:104px;') &&
-     free.includes('--road-row:104px'),
-     'Solve seam height matches Explore 104px road row, both operations');
+     free.includes('--road-row:140px'),
+     'Solve seam stays 104px while Explore road row is 140px');
   ok(/\.road-seam \.road-gate-slot \{[^}]*height:100%/.test(scene) &&
      !scene.includes('min-height:76px'),
      'Solve gate slots fill seam height; 76px compressed wall retired');
