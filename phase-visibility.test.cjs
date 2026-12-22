@@ -2,7 +2,9 @@
 /* Phase visibility contract: direct Quest entry behind a static
  * initial-presentation gate, standalone pattern entry concealing
  * the unrelated board, Super concealing shells while preserving
- * geometry/Peek, and an opaque keypad backdrop. Browser tests
+ * geometry/Peek, and the refined translucent keypad backdrop
+ * (concealment itself is visibility/display-based, never the
+ * backdrop). Browser tests
  * cover paint/geometry; this suite pins the DOM/CSS state machine
  * that jsdom can prove. */
 const assert = require('node:assert/strict');
@@ -18,12 +20,26 @@ const keypadCss = read('keypad-modal.css');
 
 assert(!/body\.pattern-entry[^{]*\{[^}]*opacity:\s*\.35/.test(solveCss + powerCss),
   'pattern entry no longer dims unrelated board content');
-assert(keypadCss.includes('.keypad-sheet::backdrop { background: #142846; }'),
-  'native keypad backdrop is opaque');
-assert(keypadCss.includes('.keypad-sheet:not([open]) { background: #142846; }'),
-  'fallback keypad cover is opaque');
-assert(!keypadCss.includes('rgba(20, 40, 70, .45)'),
-  'no translucent keypad backdrop remains');
+/* Refined backdrop (design E): both the native ::backdrop and
+ * the fallback sheet carry the same translucent navy veil and
+ * 4px background blur; the opaque navy cover is gone. Super and
+ * pattern concealment above are visibility/display based, so
+ * this translucency cannot reveal hidden content. */
+for (const selector of ['.keypad-sheet::backdrop', '.keypad-sheet:not([open])']) {
+  const rule = keypadCss.match(new RegExp(
+    selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{[^}]*\\}'));
+  assert(rule, selector + ' rule present');
+  assert(rule[0].includes('background: rgba(20, 40, 70, 0.30);'),
+    selector + ' uses the refined translucent navy');
+  assert(rule[0].includes('-webkit-backdrop-filter: blur(4px);'),
+    selector + ' blurs the background on iOS Safari');
+  assert(rule[0].includes('backdrop-filter: blur(4px);'),
+    selector + ' blurs the background');
+}
+assert(!keypadCss.includes('#142846'),
+  'no opaque navy keypad backdrop remains');
+assert(!/(^|[^-])\bfilter:\s*blur/.test(keypadCss),
+  'keypad card itself is never blurred (backdrop-filter only)');
 checks++;
 
 for (const game of ['addition', 'cancellation']) {
