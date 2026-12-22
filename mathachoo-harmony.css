@@ -338,11 +338,13 @@ body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button) {
 /* Do not apply separate elevation to world-choice or operation children. */
 #gate .world-toggle .world-choice,body:has(> .page .stacked-garages) #operation-switch button {box-shadow:none;}
 body:has(> .page .stacked-garages) #operation-switch .segment-label {transform:none;}
-/* Explore: 84px candidate face fits 104px road row with 5px ledge.
+/* Explore: 120px selector face in the 140px road row with 5px ledge
+ * (Harmony ergonomics, 2026-12-22: a taller drum gives a six-year-old
+ * 40px neighbour thirds and room to drag without overshooting).
  * Three equal-size numbers, printed selection frame, no faded cylinder.
  * JS uses actual inner height so layout remains responsive. */
 body:has(> .page .stacked-garages) .play-network .play-wheel {
-  height:84px;background:#fff;border:2px solid var(--pc-rim);border-radius:17px;
+  height:120px;background:#fff;border:2px solid var(--pc-rim);border-radius:17px;
   box-shadow:var(--pc-raised);cursor:grab;overflow:hidden;
 }
 body:has(> .page .stacked-garages) .play-network .play-wheel::before,

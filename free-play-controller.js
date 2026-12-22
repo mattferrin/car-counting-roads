@@ -78,14 +78,43 @@ function updateWheels(active,offset=0){
   });refresh();
 }
 function adjust(kind,q){quantities[kind]=Road.clamp(q,caps[kind]);updateWheels();}
+// While a selector drag owns the gesture, no other touch may scroll the
+// page out from under it: the selector itself is touch-action:none, but a
+// stabilising touch resting on scrollable ground is not, and its drift
+// would move the selector mid-drag. Outside a drag, scrolling is untouched.
+doc.addEventListener('touchmove',e=>{if(gesture)e.preventDefault();},{passive:false});
+// A second touch landing on a button mid-drag must not execute a move.
+// move()/change() already refuse while a gesture is active, but a press
+// that starts during the drag and releases after it would click into an
+// idle page; remember such presses and swallow exactly their click.
+let strayPress=null;
+doc.addEventListener('pointerdown',e=>{
+  if(gesture&&e.target.closest&&e.target.closest('button,a,#operation-switch'))
+    strayPress={id:e.pointerId,until:Infinity};
+},true);
+for(const type of ['pointerup','pointercancel'])
+  doc.addEventListener(type,e=>{
+    if(strayPress&&strayPress.id===e.pointerId)strayPress.until=Date.now()+600;
+  },true);
+doc.addEventListener('click',e=>{
+  if(!strayPress)return;
+  if(Date.now()>strayPress.until){strayPress=null;return;}
+  if(e.detail===0)return; // keyboard activation is never a stray touch
+  strayPress=null;e.preventDefault();e.stopPropagation();
+},true);
 for(const w of doc.querySelectorAll('.play-wheel')){
   const kind=w.dataset.kind;let drag=null;
   w.addEventListener('pointerdown',e=>{
-    if(busy||gesture||caps[kind]<=1||e.button!==0||e.isPrimary===false)return;
+    // No isPrimary gate: a child may rest a stabilising touch elsewhere
+    // first, making the selector touch the second one. Ownership is
+    // exclusive instead — one active selector gesture (gesture/drag id),
+    // and every other pointer is ignored until it ends.
+    if(busy||gesture||caps[kind]<=1||e.button!==0)return;
     const strip=w.querySelector('.wheel-strip');
     if(strip.getAnimations)strip.getAnimations().forEach(animation=>animation.cancel());
     gesture=w;drag={id:e.pointerId,y:e.clientY,q:quantities[kind],moved:false};
-    w.setPointerCapture(e.pointerId);refresh();
+    try{w.setPointerCapture(e.pointerId);}catch(err){/* inactive pointer: drag still tracks over the wheel */}
+    refresh();
   });
   w.addEventListener('pointermove',e=>{
     if(!drag||drag.id!==e.pointerId)return;
