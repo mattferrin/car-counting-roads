@@ -226,7 +226,13 @@
     /* Rebuild the Back artwork each open: the world may have been
      * previewed or switched since the dialog was created. */
     dialog.querySelectorAll('.adult-back').forEach(fillBackControl);
-    bottomBack.hidden = kind !== 'privacy';
+    /* The bottom Back stays hidden until the privacy notice has
+     * actually rendered (renderPrivacy unhides it below the fold).
+     * Showing it during the fetch put two big Back buttons on the
+     * short loading card, then the card jumped to full height when
+     * the notice landed. Guidance and the fetch-error card are
+     * short, so their single top Back suffices. */
+    bottomBack.hidden = true;
     if (kind === 'guidance') renderGuidance();
     else renderPrivacy(from);
     try {
@@ -299,6 +305,12 @@
    * <main>, drop its return links (the overlay's Back replaces
    * them), and bind the statistics choice so it really works here. */
   var privacyPromise = null;
+  /* The resolved parsed <main>, cached so repeat opens render
+   * synchronously with no loading state at all (painting the
+   * loading line first flashed the card height for a frame).
+   * paintPrivacy clones it via importNode and mutates only the
+   * clone, so the cached node is reusable as-is. */
+  var privacyMain = null;
   function fetchPrivacy() {
     if (!privacyPromise) {
       privacyPromise = fetch('privacy.html', { cache: 'no-cache' })
@@ -310,6 +322,7 @@
           var parsed = new DOMParser().parseFromString(html, 'text/html');
           var main = parsed.querySelector('main');
           if (!main) throw new Error('privacy main missing');
+          privacyMain = main;
           return main;
         })
         .catch(function (error) {
@@ -334,7 +347,35 @@
       });
     });
   }
+  function paintPrivacy(main) {
+    var copy = document.importNode(main, true);
+    copy.removeAttribute('style');
+    copy.querySelectorAll('[data-privacy-return]').forEach(
+      function (link) {
+        var holder = link.closest('nav, p') || link;
+        holder.remove();
+      });
+    sanitize(copy);
+    /* Contact details stay readable in the overlay, but a child
+     * who opened Privacy cannot tap through to the dialer or
+     * mail app; the standalone page keeps live links. */
+    copy.querySelectorAll('a[href^="tel:"], a[href^="mailto:"]')
+      .forEach(function (link) {
+        link.replaceWith(document.createTextNode(link.textContent));
+      });
+    var heading = copy.querySelector('h1');
+    if (heading) heading.id = 'adult-overlay-heading';
+    contentEl.textContent = '';
+    while (copy.firstChild) contentEl.appendChild(copy.firstChild);
+    /* Only now: the long notice pushes this below the scroll
+     * fold, so unhiding changes nothing at the top. */
+    bottomBack.hidden = false;
+    if (window.MathachooTelemetryUI) {
+      window.MathachooTelemetryUI.bind(contentEl);
+    }
+  }
   function renderPrivacy(from) {
+    if (privacyMain) { paintPrivacy(privacyMain); return; }
     contentEl.textContent = '';
     var loading = document.createElement('p');
     loading.className = 'adult-overlay-loading';
@@ -343,30 +384,11 @@
     contentEl.appendChild(loading);
     fetchPrivacy().then(function (main) {
       if (openKind !== 'privacy') return;
-      var copy = document.importNode(main, true);
-      copy.removeAttribute('style');
-      copy.querySelectorAll('[data-privacy-return]').forEach(
-        function (link) {
-          var holder = link.closest('nav, p') || link;
-          holder.remove();
-        });
-      sanitize(copy);
-      /* Contact details stay readable in the overlay, but a child
-       * who opened Privacy cannot tap through to the dialer or
-       * mail app; the standalone page keeps live links. */
-      copy.querySelectorAll('a[href^="tel:"], a[href^="mailto:"]')
-        .forEach(function (link) {
-          link.replaceWith(document.createTextNode(link.textContent));
-        });
-      var heading = copy.querySelector('h1');
-      if (heading) heading.id = 'adult-overlay-heading';
-      contentEl.textContent = '';
-      while (copy.firstChild) contentEl.appendChild(copy.firstChild);
-      if (window.MathachooTelemetryUI) {
-        window.MathachooTelemetryUI.bind(contentEl);
-      }
+      paintPrivacy(main);
     }).catch(function () {
       if (openKind !== 'privacy') return;
+      /* Short error card: the bottom Back stays hidden. */
+      bottomBack.hidden = true;
       contentEl.textContent = '';
       var heading = document.createElement('h1');
       heading.id = 'adult-overlay-heading';
