@@ -69,9 +69,12 @@ ok(css.includes('animation: adult-back-shine 3.4s ease-in-out 2') &&
    'css: Back shine is bounded and reversed');
 ok(/@media \(prefers-reduced-motion: reduce\) \{\s*\.adult-back, \.adult-back::after \{ animation: none; \}/.test(css),
    'css: Back respects reduced motion');
-ok(/\.adult-back:focus-visible,\s*\.adult-overlay-content \.adult-back:focus-visible,\s*body:has\(> main:not\(\.page\)\) \.privacy-return\.adult-back:focus-visible \{\s*outline: 3px solid #fff; outline-offset: -10px;\s*\}/.test(css) &&
-   !/\.adult-back:focus-visible \{ outline: 3px solid #294b58/.test(css),
-   'css: Back focus ring is inset inside the face, never an outer ring crossing the ledge');
+ok(/\.adult-back:focus-visible,\s*\.adult-overlay-content \.adult-back:focus-visible,\s*body:has\(> main:not\(\.page\)\) \.privacy-return\.adult-back:focus-visible \{\s*outline: 3px solid #294b58; outline-offset: 3px;\s*\}/.test(css) &&
+   !css.includes('outline-offset: -10px'),
+   'css: Back keyboard focus matches Play focus style, no inset second ring');
+ok(read('adult-nav.js').includes("dialog.setAttribute('tabindex', '-1')") &&
+   read('adult-nav.js').includes('dialog.focus();') && !read('adult-nav.js').includes('back.focus()'),
+   'js: overlay focuses dialog on open, Back rests like Play with no ring');
 
 function boot(page, urlPath, seed) {
   const vc = new VirtualConsole();
@@ -146,7 +149,8 @@ async function main() {
        back.querySelector('.adult-back-arrow') &&
        back.querySelector('.adult-back-art svg use'),
        'games: Back has arrow, label and car artwork');
-    ok(d.activeElement === back, 'games: Back receives focus');
+    ok(d.activeElement === dialog && dialog.getAttribute('tabindex') === '-1',
+       'games: dialog focused on open, Back rests ring-free like Play');
     back.click();
     await tick(); await tick();
     ok(!dialog.hasAttribute('open'), 'games: Back closes guidance');

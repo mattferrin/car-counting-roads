@@ -165,6 +165,7 @@
     dialog = document.createElement('dialog');
     dialog.className = 'adult-overlay';
     dialog.setAttribute('aria-labelledby', 'adult-overlay-heading');
+    dialog.setAttribute('tabindex', '-1');
     var card = document.createElement('div');
     card.className = 'adult-overlay-card';
     contentEl = document.createElement('div');
@@ -236,8 +237,10 @@
     } else {
       dialog.setAttribute('open', '');
     }
-    var back = dialog.querySelector('.adult-back');
-    if (back) back.focus();
+    /* Focus the dialog, not Back: Back must rest exactly like Play
+     * (no focus ring on open); first Tab reaches it with Play's
+     * focus style. aria-labelledby announces the heading. */
+    dialog.focus();
   }
 
   function closeOverlay(options) {
