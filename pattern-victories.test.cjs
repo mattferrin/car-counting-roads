@@ -3121,6 +3121,42 @@ function startSession(pattern, wins) {
     } finally { game.close(); }
   }
   {
+    // Very first win, 0 -> 1: the pending slot reserves the
+    // landing place even though the displayed quantity is still
+    // zero. Regression: the slot used to sit inside the
+    // display:none empty tray, measured zero, and the reward
+    // flyer was silently suppressed — phases waited invisibly
+    // and the counter incremented with no 1 ever shown.
+    const game = boot('addition', {
+      session: startSession(patternSeed([], { collected: [] }), 0),
+      reduced: false
+    });
+    try {
+      await solveByGuess(game, false);
+      const snaps = await recordReward(game, () =>
+        game.d.querySelector('.reward-groups .denom-1') &&
+        !shelf(game).dataset.rewardPhase, 'first win 0->1');
+      assert.deepEqual(phaseOrder(snaps),
+        ['celebrate', 'transform', 'travel', 'arrived'],
+        'first win follows the exact reward sequence');
+      const travelling = snaps.filter(snap =>
+        ['celebrate', 'transform', 'travel'].includes(snap.phase));
+      assert(travelling.length &&
+        travelling.every(snap => snap.pending),
+        'pending slot present throughout the first-win travel');
+      assert(!game.d.querySelector(
+        '.reward-groups .shelf-banked.empty .reward-pending-one'),
+        'pending slot never inside the hidden empty tray');
+      const arrived = snaps.find(snap => snap.phase === 'arrived');
+      assert(arrived.justArrived && arrived.chip === 1,
+        'first counter increment lands with the individual one');
+      assert(snaps.filter(snap => snap.chip === 1)
+        .every(snap => !['celebrate', 'transform', 'travel']
+          .includes(snap.phase)),
+        'first counter never increments before arrival');
+    } finally { game.close(); }
+  }
+  {
     // Reduced motion: same order and accounting, no movement.
     const game = boot('addition', {
       session: startSession(patternSeed([], { collected: [A, A, A, A] }), 4),
@@ -3137,8 +3173,8 @@ function startSession(pattern, wins) {
           'regroup-recognize'],
         'reduced motion keeps the staged sequence');
       assert.equal(shelf(game).dataset.total, '5');
-      assert(snaps.every(snap => snap.flyers.length === 0),
-        'reduced motion has no travelling flyer');
+      assert(snaps.every(snap => snap.flyers.length <= 1),
+        'reduced motion shows at most the one static reward');
     } finally { game.close(); }
   }
   {

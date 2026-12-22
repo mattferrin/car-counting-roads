@@ -1718,13 +1718,21 @@
        * built below it. Credit still counts and fuses visibly,
        * but never reads as filling pattern slots. */
       var banked = doc.createElement('div');
-      banked.className = 'shelf-banked' + (displayValue ? '' : ' empty');
+      /* A pending one reserves its landing slot in this tray even
+       * when the displayed quantity is still zero (the very first
+       * win): the empty tray is display:none, which would give
+       * the slot a zero rect and silently suppress the reward
+       * flyer altogether. */
+      var pendingOne = !!(collectedOverride &&
+        collectedOverride.pendingOne);
+      banked.className = 'shelf-banked' +
+        (displayValue || pendingOne ? '' : ' empty');
       banked.setAttribute('role', 'group');
       banked.setAttribute('aria-label', 'Collected victories');
       banked.appendChild(renderCollectedRow(displayValue, displayStamps,
         collectedOverride));
       rewardGroups.replaceChildren(banked);
-      rewardRow.hidden = !displayValue && !totals.total;
+      rewardRow.hidden = !displayValue && !totals.total && !pendingOne;
       var building = doc.createElement('div');
       building.className = 'shelf-building';
       /* Co-located with the pattern it asks about: inside the
@@ -2877,32 +2885,86 @@
     };
     function flyRewardOne(stamp, originRect, gen, celebrateMs) {
       rewardRow.hidden = false;
-      var pendingEl = rewardGroups.querySelector('.reward-pending-one');
-      var targetEl = pendingEl || rewardGroups;
-      if (reduced() || !originRect || !doc.body.animate) {
-        /* Reduced motion keeps the staged holds and order, drops
-         * the movement: celebrate in place, a transform beat,
-         * then arrival. */
-        setRewardPhase('celebrate');
-        return beatWait(REWARD_TIMING.reducedCelebrate).then(function () {
-          setRewardPhase('transform');
-          return beatWait(REWARD_TIMING.reducedTransform);
-        }).then(function () {
-          setRewardPhase('travel');
-          return beatWait(REWARD_TIMING.reducedTravel);
-        });
+      /* The pending slot is the exact landing place; if it (or
+       * the origin) measures zero — a hidden ancestor, a layout
+       * that has not settled — fall back to the nearest visible
+       * reward element / the equation answer rather than waiting
+       * through the phases with nothing on screen. */
+      function usable(rect) {
+        return rect && (rect.width || rect.height) ? rect : null;
       }
-      var target = targetEl.getBoundingClientRect();
-      if ((!originRect.width && !originRect.height) ||
-          (!target.width && !target.height)) {
+      var origin = usable(originRect);
+      if (!origin) {
+        var eqEl = doc.querySelector('#eq-q');
+        origin = eqEl && usable(eqEl.getBoundingClientRect());
+      }
+      var pendingEl = rewardGroups.querySelector('.reward-pending-one');
+      var target = null;
+      [pendingEl, rewardGroups, chip, rewardRow].forEach(function (el) {
+        if (!target && el) target = usable(el.getBoundingClientRect());
+      });
+      if (!origin || !target) {
+        /* No measurable geometry (e.g. headless DOM): keep the
+         * staged order and accounting, nothing to show. */
         setRewardPhase('celebrate');
-        return beatWait(celebrateMs || REWARD_TIMING.celebrate)
+        return beatWait(reduced() ? REWARD_TIMING.reducedCelebrate
+          : (celebrateMs || REWARD_TIMING.celebrate))
           .then(function () { setRewardPhase('transform'); })
-          .then(function () { return beatWait(REWARD_TIMING.transform); })
           .then(function () {
-            setRewardPhase('travel');
-            return beatWait(REWARD_TIMING.travel);
+            return beatWait(reduced() ? REWARD_TIMING.reducedTransform
+              : REWARD_TIMING.transform);
+          })
+          .then(function () { setRewardPhase('travel'); })
+          .then(function () {
+            return beatWait(reduced() ? REWARD_TIMING.reducedTravel
+              : REWARD_TIMING.travel);
           });
+      }
+      originRect = origin;
+      if (reduced() || !doc.body.animate) {
+        /* Reduced motion keeps the staged holds and order, drops
+         * the movement — but the stamp and its numerical 1 are
+         * still shown: celebrate at the origin, swap faces in
+         * place, then appear at the pending slot for the travel
+         * hold. Nothing moves, nothing is invisible. */
+        var still = tokenEl(stamp, 'reward-one-flight');
+        still.dataset.stamp = stamp;
+        var stillStamp = doc.createElement('span');
+        stillStamp.className = 'reward-one-stamp';
+        while (still.firstChild) {
+          stillStamp.appendChild(still.firstChild);
+        }
+        var stillBadge = doc.createElement('span');
+        stillBadge.className = 'reward-one-badge';
+        stillBadge.textContent = '1';
+        still.append(stillStamp, stillBadge);
+        var place = function (rect) {
+          still.style.left = (rect.left + (root.scrollX || 0) +
+            rect.width / 2 - 17) + 'px';
+          still.style.top = (rect.top + (root.scrollY || 0) +
+            rect.height / 2 - 17) + 'px';
+        };
+        place(originRect);
+        doc.body.appendChild(still);
+        still.dataset.phase = 'celebrate';
+        setRewardPhase('celebrate');
+        return beatWait(REWARD_TIMING.reducedCelebrate)
+          .then(function () {
+            if (gen !== shelfAnimGen) { still.remove(); return null; }
+            still.dataset.phase = 'transform';
+            setRewardPhase('transform');
+            stillStamp.style.opacity = '0';
+            stillBadge.style.opacity = '1';
+            return beatWait(REWARD_TIMING.reducedTransform);
+          })
+          .then(function () {
+            if (gen !== shelfAnimGen) { still.remove(); return null; }
+            still.dataset.phase = 'travel';
+            setRewardPhase('travel');
+            place(target);
+            return beatWait(REWARD_TIMING.reducedTravel);
+          })
+          .then(function () { still.remove(); });
       }
       var flyer = tokenEl(stamp, 'reward-one-flight');
       flyer.dataset.stamp = stamp;
@@ -4173,7 +4235,7 @@
      * renders, so the one presentation state is derived from the
      * actual buttons. Animation never gates the next problem:
      * starting one (or reloading) settles to committed state. */
-    function presentWin(win, originEl) {
+    async function presentWin(win, originEl) {
       if (!win) return Promise.resolve();
       shelfToBanner();
       var gen = ++shelfAnimGen;
@@ -4232,9 +4294,24 @@
       renderBannerOffer();
       renderShelf(null);
       renderFork();
-      if (win.completion) {
-        if (reduced()) MUSIC.chord(true);
-        frameFocal([rewardRow, shelf]);
+      if (win.completion && reduced()) MUSIC.chord(true);
+      /* Frame the whole reward relationship — reward row, pattern
+       * shelf, and the final answer the stamp is orchestrated
+       * from — BEFORE any stamp or 1 travels. Victory framing
+       * parks the equation near the top of the viewport, which
+       * leaves the reward row above it: the 1 used to fly up out
+       * of view and land unseen, with the composition scroll
+       * arriving only after the counter had incremented. Same
+       * destination the celebration framing would choose, just
+       * sequenced before the travel it exists to show. Origin
+       * and slot rects are captured after this scroll (and after
+       * the celebration stage has taken its place in the banner)
+       * so the flyer starts exactly at the final answer. */
+      if (gentle || arithmeticReward || completionShown ||
+          discoveryShown) {
+        await frameFocal([rewardRow, shelf,
+          originEl || doc.querySelector('#eq-q')]);
+        if (gen !== shelfAnimGen) return Promise.resolve();
       }
       var origin = originEl && originEl.getBoundingClientRect && originEl.getBoundingClientRect();
       if (!origin || (!origin.width && !origin.height)) {
@@ -4293,10 +4370,14 @@
         presentationDone = runDiscovery(gen, arrival,
           before.collected, after.collected);
       } else if (arithmeticReward) {
-        var rewardOrigin = slotTarget
-          ? slotTarget.getBoundingClientRect() : origin;
         presentationDone = arrival.then(function () {
           if (gen !== shelfAnimGen) return false;
+          /* Re-measure where the stamp actually landed (or the
+           * final answer it was celebrated at): banner/stage
+           * layout settles during the flight, and the 1 must
+           * start from the stamp's real place. */
+          var rewardOrigin = slotTarget
+            ? slotTarget.getBoundingClientRect() : origin;
           return presentRewardOne(gen, arithmeticReward, rewardOrigin,
             { settle: true,
               celebrateMs: slotTarget
