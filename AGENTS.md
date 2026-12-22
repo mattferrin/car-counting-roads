@@ -2,7 +2,8 @@
 
 One canonical source: the repo root. The site deploys it as four
 environments from four snapshots, via `.github/workflows/deploy-pages.yml`
-(GitHub Actions; the Pages source is Actions, not branch deploy):
+(GitHub Actions; filename kept) publishing to Cloudflare Workers
+Static Assets at `mathachoo.com`, the sole publisher:
 
 - `/` production, from the `PRODUCTION_SHA` pointer commit — Classic E mermaid.
 - `/test/` staging, from the workflow run's HEAD commit — Classic E.
@@ -43,11 +44,10 @@ transform of source, nothing else. Never bump `?v=N` by hand any
 more: the pins still in the source are inert input the assembler
 replaces. If a future environment needs a different rendering, extend
 this same path branch; do not fork the files or add another transform.
-The Pages artifact is named per attempt
-(`github-pages-<run_attempt>`) so re-running a failed run cannot
-collide with an earlier attempt's artifact, and freshness (HEAD +
-all three pointers) is checked twice — early and immediately before
-upload — so a stale run can never publish. `release-check.js`
+The shared site artifact is named per run (`site-<run_id>`, overwrite
+on re-run) and downloaded by immutable artifact ID, and freshness
+(HEAD + all three pointers) is checked twice — early and immediately
+before publication — so a stale run can never publish. `release-check.js`
 compares the running page's own embedded release SHA against fresh
 `release.json` for its own environment (storage keys are
 per-environment, including `/ayan/`); it never reloads when the fetch
@@ -165,33 +165,35 @@ Grown-ups parent configuration, the game list is
 After a deploy, verify the live `release.json` files at `/`, `/test/`,
 `/ayan/` and `/aliya/` name the expected SHAs.
 
-The same verified release is also published to Cloudflare Workers
-Static Assets (Worker `mathachoo`) when the repository variable
-`CLOUDFLARE_DEPLOY_ENABLED` is exactly `true` — disabled by default,
-additive only, GitHub Pages URLs unchanged. The workflow's prepare
-job assembles and byte-verifies the four slices once and uploads one
-shared artifact; the Pages and Cloudflare publication jobs are
-independent (neither needs the other), each serialized under its own
-concurrency group, each re-checking freshness immediately before
-publishing and verifying its live URL against the shared artifact.
+The verified release is published only to Cloudflare Workers Static
+Assets (Worker `mathachoo`, canonical `https://mathachoo.com`).
+Deployment is unconditional on `main` (subject to freshness): there
+is no enablement variable, and missing Cloudflare configuration
+fails the publication job visibly rather than skipping it. The
+workflow's prepare job assembles and byte-verifies the four slices
+once and uploads one shared artifact; the Cloudflare publication
+job needs `verify` and `prepare`, is serialized under its
+concurrency group, re-checks freshness immediately before
+publishing, and verifies the live URL against the shared artifact.
 Cloudflare tooling (pinned Wrangler, `_redirects`/`_headers`
 templates, staging and verification scripts) lives under
 `scripts/cloudflare/`, which the assembler excludes from every
-slice; setup, enablement and rollback are documented in
-`scripts/cloudflare/README.md`. Pointer promotion/rollback moves
-both providers together; never roll Cloudflare back by changing a
+slice; setup and rollback are documented in
+`scripts/cloudflare/README.md`. Promotion/rollback is a pointer
+change merged to `main` (or a Worker version rollback reconciled
+with the pointers); never roll back by silently changing a
 pointer.
 
 Deployment trust boundary: HEAD-controlled code executes only in the
 unprivileged `verify` job (pull requests and `main`; no secrets, no
 environment, no Actions cache, checkout credentials not persisted).
-Prepare and publication jobs execute only tooling checked out from the
+Prepare and the Cloudflare publication job execute only tooling checked out from the
 workflow's immutable `TRUSTED_TOOLING_SHA`; snapshot trees and the
 assembled artifact are data, validated by release identity, path safety,
 size/count bounds, immutable artifact ID, and tree hash. The operator
 address lives only in the main-only `site-assembly` environment secret
 and the Cloudflare token only in the main-only `cloudflare-production`
-environment secret; Pages uses main-only `github-pages`. No recurring
+environment secret. Those are the only two environments. No recurring
 reviewer approval is configured. Updating deployment tooling requires
 reviewing the tooling change, then explicitly advancing
 `TRUSTED_TOOLING_SHA` in a workflow change through the owner's
