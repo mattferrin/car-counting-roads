@@ -22,7 +22,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
-const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime, installCanonicalAudio } = require('./quest-test-harness.cjs');
 let activeVt=null; // virtual time
 const RANGES={easy:{lower:2,upper:20},medium:{lower:10,upper:50},big:{lower:20,upper:100}};
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
@@ -34,10 +34,7 @@ function boot(a,b,mode='speech',rangeName='easy') {
  w.matchMedia=()=>({matches:true});
  w.HTMLElement.prototype.animate=function(){return {finished:Promise.resolve()}};
  const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
- if(mode!=='unsupported') {
-  w.SpeechSynthesisUtterance=function(text){this.text=text};
-  w.speechSynthesis={getVoices:()=>[],cancel:()=>{pending.length=0},speak:u=>{pending.push(u);u.onstart?.()}};
- }
+ if(mode!=='unsupported') installCanonicalAudio(w,pending);
  w.__questProfile='default';
  seedQuest(w,{path:'/test/',quest:'addition',range:RANGES[rangeName],
   active:{operation:'addition',a,b,mode:null}});

@@ -2,13 +2,14 @@
  * Synchronized counting speech: only count words are spoken, in
  * alternating voices, through regrouping boundaries. Explanations
  * ("10 ones became 1 ten", "Now take ones from a ten") are visible
- * captions, never spoken; there is no answer narration after zero.
+ * captions, never spoken; after zero only the recorded victory
+ * narration ("You got it!" / "The answer is…" / answer) plays.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
-const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime, installCanonicalAudio } = require('./quest-test-harness.cjs');
 let activeVt=null; // virtual time
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
@@ -26,9 +27,7 @@ function aqBoot(a, b, theme, reduced = true) {
     return { finished: Promise.resolve() };
   };
  const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
-  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
-  w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
-    speak: u => { pending.push(u); u.onstart && u.onstart(); } };
+  installCanonicalAudio(w, pending);
   for (const id of ['left-grid', 'right-grid']) {
     Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
@@ -88,8 +87,7 @@ function cqBoot(a, b, theme, reduced) {
     return rec;
   };
  const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
-  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
-  w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
+  installCanonicalAudio(w, pending);
   seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
     independentAnswers: true, active: { operation: 'cancellation', a, b, mode: null } });
   for (const script of w.document.querySelectorAll('script[src]')) {
@@ -152,14 +150,16 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     t.close();
   }
 
-  // 2. AQ solving regroup (69+1 = 70): counts to seventy,zero and
-  //    stops — no answer narration.
+  // 2. AQ solving regroup (69+1 = 70): counts to seventy,zero,
+  //    then the recorded victory narration names the answer.
   {
     const t = aqBoot(69, 1), d = t.w.document;
     await aqSettle(t);
     const heard = await aqCollect(t, 1);
-    assert.deepEqual(heard, ['sixty-nine', 'one', 'seventy', 'zero'],
-      'AQ solving regroup counts whole quantities to zero, then silence');
+    assert.deepEqual(heard, ['sixty-nine', 'one', 'seventy', 'zero',
+      'audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3',
+      'seventy'],
+      'AQ solving regroup counts to zero, then victory narration');
     assert(!heard.some((x) => /became/.test(x)), 'AQ regroup note is never spoken, even at the answer');
     assert.equal(d.body.dataset.phase, 'complete');
     checks++;

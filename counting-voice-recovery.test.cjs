@@ -25,10 +25,10 @@ const item={kind:'boy',place:'tens',count:2,text:'two tens',side:'blue'};
  const loading=harness(),fetch=deferred();loading.root.fetch=path=>{loading.requests.push(path);return fetch.promise;};
  loading.narrator.preload();loading.narrator.preload();const moving=loading.narrator.speakMove({blue:20},'entry',10);await tick();
  assert.equal(loading.requests.length,40,'preload/playback deduplicated');fetch.resolve({ok:true,arrayBuffer:async()=>({})});await tick();loading.starts[0].onended();await moving;
- // A timed-out operation cannot begin late after the user retries sound.
+ // A move abandoned at the acquire grace cannot begin late after sound retries.
  const late=harness(),pending=deferred();late.root.fetch=()=>pending.promise;
  const abandoned=late.narrator.speakMove({blue:20},'entry',10);await tick();[...late.timers.values()][0]();await abandoned;late.narrator.setSound(true);
- pending.resolve({ok:true,arrayBuffer:async()=>({})});await tick();assert.equal(late.starts.length,0,'watchdog completion is terminal');
+ pending.resolve({ok:true,arrayBuffer:async()=>({})});await tick();assert.equal(late.starts.length,0,'abandoned acquire is terminal');
  // A stop while loading invalidates its token even if sound remains enabled.
  const stop=harness(),held=deferred();stop.root.fetch=()=>held.promise;const stopped=stop.narrator.speakMove({blue:20},'entry',10);await tick();stop.narrator.stop();await stopped;held.resolve({ok:true,arrayBuffer:async()=>({})});await tick();assert.equal(stop.starts.length,0);assert.equal(stop.narrator.isOn(),true);
  // Unlock synchronously in the tap before any animation or Promise boundary.

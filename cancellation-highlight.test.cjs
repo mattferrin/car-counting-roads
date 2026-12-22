@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
-const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime, installCanonicalAudio } = require('./quest-test-harness.cjs');
 let activeVt=null; // virtual time
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
@@ -26,8 +26,7 @@ function boot(a, b, theme, reduced) {
     return rec;
   };
  const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
-  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
-  w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
+  installCanonicalAudio(w, pending);
   seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
     independentAnswers: true, active: { operation: 'cancellation', a, b, mode: null } });
   for (const script of w.document.querySelectorAll('script[src]')) {
@@ -119,7 +118,7 @@ async function playMove(t) {
   checks++;
   t.close();
 
-  // 2. Final move counts to zero and stops: no answer narration.
+  // 2. Final move counts to zero, then recorded victory narration.
   t = boot(9, 5);
   await settle(t);
   d = t.w.document;
@@ -134,8 +133,10 @@ async function playMove(t) {
     await t.vt.advance(50);
   }
   await settle(t);
-  assert.deepEqual(heard, ['four', 'zero'],
-    'continuing sequence counts straight to zero, no answer speech');
+  assert.deepEqual(heard, ['four', 'zero',
+    'audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3',
+    'four'],
+    'continuing sequence counts straight to zero, then victory narration');
   assert.equal(d.querySelector('#eq-q').textContent, '4');
   assert.equal(d.body.dataset.phase, 'complete');
   assert(d.querySelector('#right-lane .count-cell.count-zero'), 'zero prominent in the trail at completion');

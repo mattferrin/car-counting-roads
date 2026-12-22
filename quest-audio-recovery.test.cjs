@@ -14,7 +14,9 @@
  * Covers: (a) the core race — a first-tap clip plays when resume()
  * resolves asynchronously after the tap; (b) preload + playback share
  * one in-flight fetch per clip; (c) a transient fetch failure retries
- * on the next tap instead of caching false; (d) a fragment whose audio
+ * on the next tap instead of caching false, and the failed sequence
+ * counts visually in silence (canonical-or-silent: device speech is
+ * never substituted for a recording); (d) a fragment whose audio
  * never starts finishes promptly and releases the game; (e) watchdog
  * completion is terminal — a late end or a late fetch starts nothing;
  * (f) the speaking indicator — side-coloured glow + waveform under the
@@ -324,7 +326,7 @@ async function firstTapRace(game, a, b, landmark) {
     t.resolveResume();
     await settle(t);
     assert(t.requests.filter((p) => p === BOY_SPRITE).length >= 2, 'boot preload + retries fetch the failed sprite');
-    assert(t.spokenAll.length > 0, 'first move fell back to speech');
+    assert.equal(t.spokenAll.length, 0, 'first move counts silently, no substitute voice');
     assert.equal(t.starts.length, 0, 'no clip while every fetch fails');
     t.setFailFetch(false);
     d.querySelector('.choice-btn').click();
@@ -338,70 +340,66 @@ async function firstTapRace(game, a, b, landmark) {
     t.close(); checks++;
   }
 
-  // (d) Audio that never starts: the fragment finishes promptly (well
-  // under 8s), the move completes, the stuck utterance is cancelled
-  // so it cannot speak late, and the toggle offers retry / mute.
+  // (d) No audio capability at all: counting is silent (never a
+  // substitute voice), the move finishes promptly, and the toggle
+  // honestly offers retry instead of claiming sound is on.
   {
     const t = boot('cancellation', 78, 35, { audio: false, speech: 'stuck' });
     const d = t.d;
-    // No AudioContext at all: there are no clips to load, so the gate
-    // opens at once (speech is the fallback) instead of waiting.
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on — tap to turn off');
+    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY,
+      'no AudioContext is unavailable, not sound-on');
     d.querySelector('.choice-btn').click();
     await flush();
-    assert.equal(d.body.dataset.phase, 'moving');
-    assert.equal(d.querySelector('#progress-status').textContent, 'Count with them…');
-    assert.equal(t.spokenAll.length, 1, 'one speech attempt queued');
-    assert.equal(t.startTimers.length, 1, 'fragment waits on its start timer');
-    const cancelsBefore = t.cancels.length; // newProblem already cancelled once at boot
-    await t.vt.advance(249);
-    assert.equal(d.body.dataset.phase, 'moving',
-      'start budget has not expired at 249ms');
-    await t.vt.advance(1); // 250ms: start budget expires
-    await flush();
+    await t.vt.advance(400); // past the 250ms start budget
+    await settle(t);
     assert.equal(d.body.dataset.phase, 'ready', 'move completes without waiting 8s');
     assert(!d.querySelector('.choice-btn').disabled, 'choice buttons unlock');
-    assert.equal(t.spokenAll.length, 1, 'degraded move does not queue speech for every fragment');
-    assert.equal(t.cancels.length, cancelsBefore + 1, 'stuck utterance cancelled so it cannot speak late');
+    assert.equal(t.spokenAll.length, 0, 'no substitute voice is ever queued');
+    assert.equal(t.starts.length, 0, 'no clip can start');
     assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY);
     d.querySelector('#sound-toggle').click(); await flush();
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on — tap to turn off', 'retry clears degraded');
-    d.querySelector('#sound-toggle').click(); await flush();
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), MUTED, 'mute after retry');
-    d.querySelector('#sound-toggle').click(); await flush();
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on — tap to turn off', 'unmute returns to on');
+    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY,
+      'retry tap never mutes and stays honest while incapable');
     t.close(); checks++;
   }
 
-  // (e1) Watchdog completion is terminal: speech that started but
-  // never ended is cut by the watchdog, and a late onend starts nothing.
+  // (e1) Watchdog completion is terminal: a recording that started
+  // but never ended is cut by the duration-derived watchdog, the
+  // rest of the sequence stays silent, and a late onended starts
+  // nothing.
   {
-    const t = boot('cancellation', 78, 35, { audio: false, speech: 'started' });
+    const t = boot('cancellation', 78, 35, { audio: true, speech: 'speaking' });
     const d = t.d;
+    await flush();
     d.querySelector('.choice-btn').click();
     await flush();
+    t.resolveResume();
+    await flush();
     assert.equal(d.body.dataset.phase, 'moving');
-    assert.equal(t.spokenAll.length, 1, 'speech started');
-    assert.equal(t.watchdogs.length, 1, 'watchdog armed for the started fragment');
-    await t.vt.advance(3049);
+    assert.equal(t.starts.length, 1, 'first recording started');
+    assert.equal(t.spokenAll.length, 0, 'no substitute voice');
+    // Boy 78 clip is 1.334s; watchdog = duration + 750ms margin.
+    await t.vt.advance(2083);
     assert.equal(d.body.dataset.phase, 'moving',
-      'duration-derived watchdog has not fired at 3049ms');
-    await t.vt.advance(1); // 3050ms: watchdog expires
-    await flush();
+      'duration-derived watchdog has not fired before its bound');
+    await t.vt.advance(50); // past 1334 + 750ms
+    await settle(t);
     assert.equal(d.body.dataset.phase, 'ready', 'watchdog releases the move');
+    assert.equal(t.starts.length, 1, 'rest of the sequence stayed silent');
     assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY);
-    t.spokenAll[0].onend();
+    t.starts[0].onended();
     await flush();
-    assert.equal(d.body.dataset.phase, 'ready', 'late onend changes nothing');
-    assert.equal(t.starts.length, 0, 'late end starts no clip');
-    assert.equal(t.spokenAll.length, 1, 'late end queues no new speech');
+    assert.equal(d.body.dataset.phase, 'ready', 'late onended changes nothing');
+    assert.equal(t.starts.length, 1, 'late end starts no clip');
+    assert.equal(t.spokenAll.length, 0, 'late end queues no substitute voice');
     t.close(); checks++;
   }
 
   // (e2) A hung sprite load never stalls the game: after the
-  // small start grace the move proceeds (bounded device speech
-  // here) and completes while the fetch is still held; the late
-  // sprite voices the NEXT move, never stale numbers.
+  // small start grace the move proceeds visually in silence and
+  // completes while the fetch is still held; the late sprite
+  // voices the NEXT move, never stale numbers and never the rest
+  // of this sequence.
   {
     const t = boot('cancellation', 78, 35, { audio: true, speech: 'speaking', holdFetch: true });
     const d = t.d;
@@ -422,7 +420,7 @@ async function firstTapRace(game, a, b, landmark) {
     assert.equal(d.body.dataset.phase, 'ready',
       'move completes without waiting for the hung sprite');
     assert.equal(t.starts.length, 0, 'late sprite spoke no stale numbers');
-    assert(t.spokenAll.length > 0, 'bounded device speech carried the move');
+    assert.equal(t.spokenAll.length, 0, 'silent visual counting, no substitute voice');
     for (const def of t.fetchDeferreds.values()) def.resolve({ ok: true, arrayBuffer: async () => ({}) });
     await flush();
     d.querySelector('.choice-btn').click();
@@ -612,15 +610,15 @@ async function firstTapRace(game, a, b, landmark) {
     checks++;
   }
 
-  // (j) Sprite 404 + no device speech: nothing can sound, so the
-  // toggle must say so (degraded/retry), never claim sound is on silently;
-  // play still completes visually.
+  // (j) Sprite 404: nothing can sound and there is no substitute
+  // voice, so the toggle must say so (degraded/retry), never claim
+  // sound is on silently; play still completes visually.
   for (const game of ['cancellation', 'addition']) {
     const t = boot(game, 78, 35, { audio: true, missingFetch: true, noSpeech: true });
     const d = t.d;
     await flush();
     assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY,
-      game + ': missing sprites + no TTS marks degraded at boot');
+      game + ': missing sprites mark degraded at boot');
     d.querySelector('.choice-btn').click();
     await settle(t);
     assert.equal(d.body.dataset.phase, 'ready', game + ': move completes visually');
@@ -630,8 +628,8 @@ async function firstTapRace(game, a, b, landmark) {
   }
 
   // (k) Degraded is per-move, not permanent: a first move whose
-  // sprite fails and whose device speech never starts degrades that
-  // move only; the next tap retries honestly and the voices play.
+  // sprites fail counts silently and degrades that move only; the
+  // next tap retries honestly and the voices play.
   // (Matt playtest: voices ran once, then stopped for good.)
   for (const game of ['cancellation', 'addition']) {
     const t = boot(game, 78, 35, { audio: true, speech: 'stuck', failFetch: true });
@@ -641,8 +639,7 @@ async function firstTapRace(game, a, b, landmark) {
     await flush();
     t.resolveResume();
     await flush();
-    assert.equal(t.spokenAll.length, 1, game + ': first move falls back to speech');
-    assert.equal(t.startTimers.length, 1, game + ': start timer armed for the utterance');
+    assert.equal(t.spokenAll.length, 0, game + ': first move is silent, no substitute voice');
     await t.vt.advance(250); // start budget expires
     await settle(t);
     assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY,
@@ -687,8 +684,8 @@ async function firstTapRace(game, a, b, landmark) {
 
   // (m) Operation switch (unified Quest forwards across pages):
   // the destination page re-fetches/re-decodes both sprites; a
-  // quick first tap must not stall on them — one bounded speech
-  // attempt, silent completion, honest retry state. Once the
+  // quick first tap must not stall on them — silent visual
+  // completion with an honest loading state. Once the
   // sprites land, the next move must voice again, both directions.
   // (Matt: addition voices, subtraction silent after switching.)
   for (const [from, to] of [['addition', 'cancellation'],
@@ -710,10 +707,10 @@ async function firstTapRace(game, a, b, landmark) {
     await settle(b);
     assert.equal(b.d.body.dataset.phase, 'ready',
       to + ': first move after switch completes without the sprites');
-    assert.equal(b.spokenAll.length, 1,
-      to + ': one bounded speech attempt, not one wait per word');
-    assert.equal(b.d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY,
-      to + ': unavailable state offers retry, preference untouched');
+    assert.equal(b.spokenAll.length, 0,
+      to + ': no substitute voice after the switch');
+    assert.equal(b.d.querySelector('#sound-toggle').getAttribute('aria-label'), READY,
+      to + ': still-loading state offers hurry, preference untouched');
     for (const def of b.fetchDeferreds.values()) {
       def.resolve({ ok: true, arrayBuffer: async () => ({}) });
     }
@@ -728,9 +725,9 @@ async function firstTapRace(game, a, b, landmark) {
     b.close(); checks++;
   }
 
-  // (n) Refused unlock latches per move: resume never lands, device
-  // speech works — fragments share the refusal instead of each
-  // re-racing resume (800 ms stall per word).
+  // (n) Refused unlock latches per move: resume never lands, the
+  // sequence is silent, and fragments share the refusal instead of
+  // each re-racing resume (800 ms stall per word).
   {
     const t = boot('cancellation', 78, 35, { audio: true, speech: 'speaking', failFetch: true });
     const d = t.d;
@@ -739,15 +736,16 @@ async function firstTapRace(game, a, b, landmark) {
     // RESUME_WAIT_MS (800) expires with context still suspended.
     await t.vt.advance(1000);
     await settle(t);
-    assert(t.spokenAll.length > 1, 'speech fallback carries the move');
+    assert.equal(t.spokenAll.length, 0, 'silent move, no substitute voice');
     const ctx = t.contexts[t.contexts.length - 1];
     assert(ctx.resumeCalls <= 2,
       'refused resume is not re-raced per fragment (calls=' + ctx.resumeCalls + ')');
     t.close(); checks++;
   }
 
-  // (o) Speech recovery while sprites still fail: degraded clears
-  // per move, so device speech gets a fresh attempt next move.
+  // (o) Recovery while sprites still fail: degraded clears per
+  // move, so the recordings get a fresh attempt next move and
+  // voice it once they land — never a substitute in between.
   {
     const t = boot('cancellation', 78, 35, { audio: true, speech: 'stuck', failFetch: true });
     const d = t.d;
@@ -759,12 +757,12 @@ async function firstTapRace(game, a, b, landmark) {
     await t.vt.advance(250); // start budget expires
     await settle(t);
     assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), RETRY);
-    const spokenBefore = t.spokenAll.length;
-    t.setSpeech('speaking');
+    t.setFailFetch(false);
     d.querySelector('.choice-btn').click();
     await flush();
-    assert(t.spokenAll.length > spokenBefore,
-      'next move retries device speech instead of staying latched silent');
+    assert(t.starts.length >= 1,
+      'next move retries the recordings instead of staying latched silent');
+    assert.equal(t.spokenAll.length, 0, 'no substitute voice in between');
     await settle(t);
     t.close(); checks++;
   }

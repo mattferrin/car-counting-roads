@@ -1,5 +1,5 @@
 /* Counting Play voice — spoken place-value narration for addition-play.html.
- * Reuses the recorded clips in test/audio/boy|girl/, the same clips
+ * Reuses the recorded clips in audio/boy|girl/, the same clips
  * Addition Quest and Cancellation Quest speak from. No new recordings.
  *
  * Voice mapping is FIXED BY SIDE, exactly like the Quests: the left
@@ -13,17 +13,21 @@
  * number of ones, including zero — only that place is counted.
  * Amounts other than 1 and 10 plan nothing.
  *
- * The narrator plays each fragment from its clip when the clip is a
- * known recording (tens/ones 0-9) and falls back to the device's
- * speech with the same words otherwise — the 100-unit edge says
- * "ten tens" by device speech because the shared clip set contains
- * tens 0-9 only. Each side waits for the previous source's actual
- * onended event; speech highlights only on real onstart/onend
- * events. No timers estimate word timing. An 8-second watchdog
- * stops a stuck source and reports a retry. stop() releases
- * playback without changing the mute preference; only setSound
- * changes it. The narrator never touches storage: the caller owns
- * the stored preference (game.js reads/writes 'cp-sound').
+ * Canonical-or-silent, like the shared Quest/Explore transport:
+ * a move voices only when every fragment's recording is decoded
+ * and the context is actually running within a short bounded
+ * grace; otherwise the move counts visually in silence, loading
+ * continues in the background, and the next move voices. Device
+ * speech is never substituted for a missing recording — including
+ * the "ten tens" edge, for which the shared clip set (tens 0-9)
+ * has no recording, so that fragment stays silent. Each side
+ * waits for the previous source's actual onended event; the
+ * highlight turns on at source start and clears when it ends. A
+ * duration-derived watchdog stops a stuck source and reports a
+ * retry. stop() releases playback without changing the mute
+ * preference; only setSound changes it. The narrator never
+ * touches storage: the caller owns the stored preference
+ * (game.js reads/writes 'cp-sound').
  */
 (function (root) {
   'use strict';
@@ -31,6 +35,7 @@
   var WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   var CLIP_FRAGS = ['tens-0', 'tens-1', 'tens-2', 'tens-3', 'tens-4', 'tens-5', 'tens-6', 'tens-7', 'tens-8', 'tens-9',
     'ones-0', 'ones-1', 'ones-2', 'ones-3', 'ones-4', 'ones-5', 'ones-6', 'ones-7', 'ones-8', 'ones-9'];
+  var ACQUIRE_GRACE_MS = 250;
 
   function placeWord(place, count) {
     if (place === 'tens') return count === 1 ? 'ten' : 'tens';
@@ -60,6 +65,8 @@
     var clipLoads = {};     // in-flight fetch/decode shared by preload and playback
     var clipSources = [];   // live buffer sources, so stop() can cut them
     var cancelPlayback = null;
+    var cancelWaiters = []; // pending acquire waits stop() must release
+    var retryTimer = null;  // background recovery after a silent move
     var highlight = typeof deps.highlight === 'function' ? deps.highlight : function () {};
     var clear = typeof deps.clear === 'function' ? deps.clear : function () {};
     var onSoundChange = typeof deps.onSoundChange === 'function' ? deps.onSoundChange : function () {};
@@ -67,7 +74,8 @@
     var clearT = typeof win.clearTimeout === 'function' ? function (id) { return win.clearTimeout(id); } : clearTimeout;
 
     /* (Re)create the AudioContext when missing OR closed; resume
-     * whenever it is not running. */
+     * whenever it is not running. Decoding needs no gesture and
+     * no running context; only playback does. */
     function ensureAudioCtx() {
       try {
         var Ctor = win.AudioContext || win.webkitAudioContext;
@@ -80,10 +88,10 @@
 
     function stop() {
       speechToken++;
-      if (win.speechSynthesis) { try { win.speechSynthesis.cancel(); } catch (e) {} }
       clipSources.forEach(function (s) { try { s.stop(); } catch (e) {} });
       clipSources = [];
       if (cancelPlayback) cancelPlayback();
+      cancelWaiters.splice(0).forEach(function (res) { res(); });
       clear();
     }
 
@@ -111,9 +119,9 @@
       return clipLoads[path];
     }
 
-    /* Fetch + decode every known clip in the background; playback
-     * uses whatever is ready and falls back to device speech for
-     * the rest. */
+    /* Fetch + decode every known clip in the background, reusing
+     * in-flight loads; a failed clip is retried by the next
+     * preload/move, never cached as missing. */
     function preload() {
       if (typeof win.fetch !== 'function') return;
       var ctx = ensureAudioCtx();
@@ -125,33 +133,36 @@
       });
     }
 
-    function pickVoices() {
-      if (!win.speechSynthesis) return { boy: null, girl: null };
-      var all = win.speechSynthesis.getVoices().filter(function (v) {
-        return v.lang && v.lang.toLowerCase().indexOf('en') === 0;
+    /* Bounded wait that stop() can release at once. */
+    function waitBounded(promise, ms) {
+      return new Promise(function (resolve) {
+        var done = false;
+        var timer = setT(function () { finish(); }, ms);
+        function finish() {
+          if (done) return;
+          done = true;
+          clearT(timer);
+          cancelWaiters = cancelWaiters.filter(function (r) { return r !== finish; });
+          resolve();
+        }
+        cancelWaiters.push(finish);
+        Promise.resolve(promise).then(finish, finish);
       });
-      if (!all.length) all = win.speechSynthesis.getVoices();
-      function pick(rx, fallback) {
-        for (var i = 0; i < all.length; i++) if (rx.test(all[i].name)) return all[i];
-        return fallback;
-      }
-      var boy = pick(/daniel|alex|fred|james|david|guy|george|google us english/i, all[0] || null);
-      var girl = pick(/samantha|victoria|karen|moira|zira|susan|aria|jenny|google uk english female/i,
-        all.filter(function (v) { return v !== boy; })[0] || boy);
-      return { boy: boy, girl: girl };
     }
 
-    /* One fragment, in its voice. Resolves immediately when muted
-     * or when the token is stale. A known clip plays from its
-     * recording; anything else (the "ten tens" edge, a missing
-     * clip, no audio) falls back to device speech with the same
-     * words. Highlight turns on with the fragment — at source
-     * start for a clip, only on real onstart/onboundary for
-     * speech — and clears when it ends. */
+    /* One recorded fragment, in its voice. Resolves immediately
+     * when muted, stale, or not already in hand — the move-level
+     * preflight in speakMove is what decides canonical-or-silent,
+     * so a fragment here never waits on a download and never
+     * substitutes another voice. */
     function playFragment(item, token) {
       if (!soundOn || token !== speechToken) return Promise.resolve();
+      var ctx = audioCtx;
+      var buffer = item.count <= 9 ? clipBuffers[clipPath(item)] : null;
+      if (!ctx || ctx.state !== 'running' || !buffer) return Promise.resolve();
       return new Promise(function (resolve) {
-        var finished = false, src = null, utterance = null;
+        var finished = false, src = null;
+        var expectedMs = buffer.duration ? buffer.duration * 1000 : 8000;
         var watchdog = setT(function () {
           // Failure recovery only, not synchronization. Stop the
           // stuck source before releasing the queue so it cannot
@@ -160,71 +171,66 @@
           soundOn = false;
           onSoundChange(false, true);
           finish(true);
-        }, 8000);
+        }, Math.max(300, expectedMs) + 750);
         function finish(abort) {
           if (finished) return;
           finished = true;
           clearT(watchdog);
-          if (abort) {
-            if (src) { try { src.stop(); } catch (e) {} }
-            if (utterance && win.speechSynthesis) { try { win.speechSynthesis.cancel(); } catch (e) {} }
-          }
+          if (abort && src) { try { src.stop(); } catch (e) {} }
           if (src) { try { src.disconnect(); } catch (e) {} clipSources = clipSources.filter(function (s) { return s !== src; }); }
           cancelPlayback = null;
           clear();
           resolve();
         }
         cancelPlayback = function () { finish(true); };
-        function speechFallback() {
-          if (!win.speechSynthesis || typeof win.SpeechSynthesisUtterance !== 'function') { finish(false); return; }
-          try {
-            utterance = new win.SpeechSynthesisUtterance(item.text);
-            var vs = pickVoices();
-            utterance.lang = 'en-US'; utterance.rate = 0.88;
-            utterance.pitch = item.kind === 'boy' ? 0.85 : 1.3;
-            if (vs[item.kind]) utterance.voice = vs[item.kind];
-            utterance.onstart = utterance.onboundary = function () { if (!finished) highlight(item); };
-            utterance.onend = utterance.onerror = function () { finish(false); };
-            win.speechSynthesis.speak(utterance);
-          } catch (e) { finish(true); }
-        }
-        (async function () {
-          var ctx = null, buffer = null;
-          if (item.count <= 9) {
-            try {
-              ctx = ensureAudioCtx();
-              if (ctx) {
-                if (ctx.state !== 'running') { try { await ctx.resume(); } catch (e) {} }
-                if (ctx.state === 'running') buffer = await loadClip(ctx, item);
-              }
-            } catch (e) { buffer = null; }
-          }
-          if (finished || !soundOn || token !== speechToken) { finish(false); return; }
-          if (ctx && ctx.state === 'running' && buffer) {
-            try {
-              src = ctx.createBufferSource(); src.buffer = buffer;
-              src.connect(ctx.destination); clipSources.push(src);
-              src.onended = function () { finish(false); };
-              src.start(); highlight(item);
-              return;
-            } catch (e) { finish(true); return; }
-          }
-          speechFallback();
-        })();
+        try {
+          src = ctx.createBufferSource(); src.buffer = buffer;
+          src.connect(ctx.destination); clipSources.push(src);
+          src.onended = function () { finish(false); };
+          src.start(); highlight(item);
+        } catch (e) { finish(true); }
       });
     }
 
-    function speakMove(state, kind, amount) {
+    async function speakMove(state, kind, amount) {
       var token = speechToken;
       var plan = planMove(state, kind, amount);
-      var chain = Promise.resolve();
-      plan.forEach(function (item) {
-        chain = chain.then(function () {
-          if (!soundOn || token !== speechToken) return;
-          return playFragment(item, token);
-        });
+      if (!soundOn || !plan.length) { clear(); return; }
+      /* Sequence boundary: acquire every fragment's recording
+       * (and the unlock) inside one bounded grace. All ready and
+       * playable, or this move is silent and the next one voices
+       * — never one recorded side alternating with a substitute,
+       * and never a stale fragment sounding late. */
+      var ctx = ensureAudioCtx();
+      var loads = plan.map(function (item) {
+        return ctx && item.count <= 9
+          ? loadClip(ctx, item) : Promise.resolve(null);
       });
-      return chain.then(function () { clear(); });
+      if (ctx && ctx.state !== 'running') {
+        try { loads.push(ctx.resume()); } catch (e) {}
+      }
+      await waitBounded(Promise.all(loads), ACQUIRE_GRACE_MS);
+      if (!soundOn || token !== speechToken) { clear(); return; }
+      var ready = ctx && ctx.state === 'running' && plan.every(function (item) {
+        return item.count <= 9 && !!clipBuffers[clipPath(item)];
+      });
+      if (!ready) {
+        /* Recovery continues independently on a timer (never an
+         * immediate refetch storm); the next move also retries. */
+        if (!retryTimer) {
+          retryTimer = setT(function () {
+            retryTimer = null;
+            if (soundOn) preload();
+          }, 1000);
+        }
+        clear();
+        return;
+      }
+      for (var i = 0; i < plan.length; i++) {
+        if (!soundOn || token !== speechToken) break;
+        await playFragment(plan[i], token);
+      }
+      clear();
     }
 
     return {
