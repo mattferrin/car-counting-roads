@@ -23,7 +23,13 @@
   "vars": {
     "STATISTICS_ENABLED": "false",
     "POLICY_VERSION": "1",
-    "ALLOWED_RELEASES": ""
+    "ALLOWED_RELEASES": "",
+    // Privacy-signal transition instant (UTC ISO 8601). Empty means
+    // unconfigured: a Global Privacy Control signal keeps statistics
+    // off. Set once, only after the updated privacy notice is
+    // verified live in production, to at least 30 days after that
+    // verification; never move it earlier. See README.md.
+    "GPC_STATISTICS_EFFECTIVE_AT": ""
   },
   // Declaring the required secret makes Wrangler refuse a deploy that
   // would leave reporting without its token. The value is supplied at

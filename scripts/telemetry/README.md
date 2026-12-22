@@ -12,17 +12,93 @@ cross-site tracking, paid services, or player authentication.
 
 | Cloudflare country | Custom statistics | Detailed traces/histories | Gameplay |
 |---|---|---|---|
-| US | On unless opted out/GPC/emergency switch off | Never | Available |
+| US | On unless opted out/emergency switch off; a Global Privacy Control signal also turns it off until the configured transition instant (below) and until the one-time privacy-signal notice is answered | Never | Available |
 | GB, EU/EEA, all other, unknown | Off | Never | Available |
 
 `GET /policy` (exact origin, no query, no-store, rate-limited)
-returns only `{policy, statistics}` — never country. Both policy and
-every ingestion request check `request.cf.country`, policy version,
-release allowlist, emergency switch, and `Sec-GPC`. Missing/malformed
-bindings or config, wrong origin, unknown country, stale policy, or
-invalid request means no writes. IP geography is imperfect and is not
-a legal-residency test; unknown fails closed. This is a reasoned
-risk-minimized implementation choice, not a legal opinion.
+returns `{policy, statistics, gpc, gpcEffectiveAt, noticeVersion}`
+— never country. `gpc` reports whether this request carried
+`Sec-GPC: 1`, so header-only signals that page script cannot see
+still get the notice and the hold; it reflects the requester's own
+header. Both policy and every ingestion request check
+`request.cf.country`, policy version, release allowlist, and
+emergency switch.
+
+Privacy-signal transition: no effective instant is hard-coded.
+The Worker variable `GPC_STATISTICS_EFFECTIVE_AT` holds one
+unambiguous UTC instant (ISO 8601). Until it is configured, and if
+it is ever invalid, a `Sec-GPC: 1` signal turns statistics off:
+fail closed on uncertainty, server-side authoritatively. Nothing
+is sold, shared for cross-context behavioral advertising, or used
+for targeted advertising, and the signal is honored for those
+purposes; before the instant it additionally suppresses anonymous
+totals, and from the instant anonymous totals may be on unless the
+manual preference is off or the one-time notice below is still
+unanswered. The exact sequence that determines the instant:
+
+1. Ship the code with `GPC_STATISTICS_EFFECTIVE_AT` unset/empty.
+   Signal visitors get statistics off and the advance notice with
+   generic wording (no date is claimed before one is configured).
+2. Promote the release containing the updated privacy notice to
+   production. Verify it live in production (the production
+   `release.json` names the promoted release and the live
+   `privacy.html` carries the updated notice). Record the
+   verification instant in UTC.
+3. The effective instant is verification + 30 days, in UTC.
+4. Set `GPC_STATISTICS_EFFECTIVE_AT` to that instant and deploy
+   the Worker once. Verify `/policy` exposes exactly that instant
+   and `noticeVersion`; the client then words the exact date
+   (UTC) in the notice and the preference note.
+5. Never move the instant earlier. If configuration happens late
+   enough that verification + 30 days is no longer at least 30
+   days in the future, use configuration-deployment + 30 days
+   instead: the effective instant is always a future instant at
+   least 30 days after both public notice and its exact-date
+   announcement, never retroactive and never shortened.
+
+One-time notice and acknowledgement: a signal visitor who has not
+answered the notice sees a non-modal, dismissible banner injected
+by the shared client on every page it runs on (gate, game list,
+direct game links, privacy page; installed-app entry
+is the gate), before any newly permitted collection — as advance
+notice before the instant and as explanation after it. Collection
+is held and pre-acknowledgement events are discarded until they
+answer with "Turn off statistics" (writes the manual opt-out) or
+"Keep statistics on". Answering stores only
+`mathachoo:gpc-notice-ack` = the notice version, browser-local and
+never transmitted; an explicit preference-toggle change on a page
+carrying the notice also counts as encountering it. A separate ack
+key keeps rollback safe: older code ignores it, an existing `'1'`
+opt-out is untouched by the transition or any rollback, and a
+pre-existing explicit `'0'` does not count as acknowledgement.
+Acknowledgement unknown or storage unreliable means off. Rolling
+back (unsetting the variable or redeploying older code) turns
+signal statistics off again; re-enabling later needs a new future
+instant by the same sequence, and a notice-wording change bumps
+`noticeVersion` so the notice is shown and answered again.
+Missing/malformed bindings or config, wrong origin, unknown
+country, stale policy, or invalid request means no writes. IP
+geography is imperfect and is not a legal-residency test; unknown
+fails closed. This is a reasoned risk-minimized implementation
+choice, not a legal opinion.
+
+Preference vs effective state: the Grown-ups/privacy checkbox shows
+the saved preference and is always changeable — including while
+statistics are unavailable, before the signal date gate lifts, or
+outside the US — so opting out can be done ahead of time and
+persists. The note under it describes the effective state. If a
+save cannot be verified, the choice is held for that document only,
+statistics stay off there in either direction, and the note says
+the choice could not be saved. Storage that cannot be read is
+distinct from no stored preference: statistics stay off, the note
+says the saved choice cannot be read, and changing the choice may
+still be attempted. Across tabs, an explicit stored opt-out or
+opt-in is adopted; removing the key (or clearing storage) elsewhere
+returns to the default preference but never resurrects collection
+in a document holding an unsaved choice. Policy checks are
+sequenced so a stale response cannot stop or restart a newer
+session, and the UI renders from a client change subscription, not
+polling.
 
 ## Data contract
 
@@ -159,7 +235,19 @@ node --test scripts/telemetry/test.mjs
 NODE_PATH=scripts/telemetry/node_modules node scripts/telemetry/validate.cjs .
 ```
 
-Coverage: US/GB/EU/unknown/GPC policy, forged origin/country cannot
+Coverage: US/GB/EU/unknown policy and the configured GPC
+transition at effective-1s/effective/effective+1s on client and
+server (policy and ingest, signal present/absent/other values,
+inconsistent client/server signal combinations, unconfigured and
+invalid effective instant failing closed, policy date/notice
+exposure), the one-time banner on direct game and standalone entry
+pages before any counted event, acknowledgement persistence across
+reload and tabs, banner opt-out, rollback value compatibility,
+header-only signal notice via policy, pre-acknowledgement events
+discarded, proactive opt-out while unavailable,
+preference/effective-state UI semantics, storage read/write/probe
+failure, stale policy responses, cross-tab preference changes,
+forged origin/country cannot
 override server, opt-out persistence, pre-policy discard, aggregate
 math (pairs/triples/buckets), malformed/duplicate/oversized cells,
 v1 blocked, quota hourly/daily atomic rollback, schema free-text

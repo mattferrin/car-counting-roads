@@ -33,6 +33,9 @@ test('browser collection is policy-gated and pages load it in order', () => {
   assert.match(read('index.html'), /data-analytics-sharing/);
   assert.match(read('index.html'), /Share limited game statistics/);
   assert.match(read('privacy.html'), /data-analytics-sharing/);
+  /* The install page stays tracking-free: no collection runs there,
+   * so the privacy-signal notice gates the first collecting page. */
+  assert.doesNotMatch(read('install.html'), /telemetry\.js/);
   /* Registry copies must stay byte-identical (validator also checks). */
   assert.ok(fs.readFileSync(path.join(root, 'telemetry-registry.js'))
     .equals(fs.readFileSync(path.join(root, 'scripts/telemetry/registry.js'))));
@@ -40,6 +43,14 @@ test('browser collection is policy-gated and pages load it in order', () => {
     .replace(/^\s*\/\/.*$/gm, ''));
   assert.equal(config.vars.STATISTICS_ENABLED, 'false');
   assert.equal(config.vars.ALLOWED_RELEASES, '');
+  /* Transition instant is configured only after notice verification;
+   * shipped config leaves it unset so a signal fails closed. */
+  assert.equal(config.vars.GPC_STATISTICS_EFFECTIVE_AT, '');
+  assert.match(client, /mathachoo:gpc-notice-ack/);
+  for (const rel of ['telemetry.js', 'telemetry-ui.js', 'privacy.html',
+    'scripts/telemetry/worker.mjs']) {
+    assert.doesNotMatch(read(rel), /2027-01-20|January 20, 2027/, rel);
+  }
   /* Personalized-slice SHAs never label statistics. */
   const A = require('./scripts/assemble-pages.cjs');
   const shas = { prod: 'a'.repeat(40), test: 'b'.repeat(40) };

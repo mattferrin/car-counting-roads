@@ -1,49 +1,84 @@
 'use strict';
-/* Grown-ups / privacy-page statistics preference. The checkbox means
- * "share limited game statistics"; unchecking opts this browser out.
- * This is a preference, not parental consent. */
+/* Grown-ups / privacy-page statistics preference. The checkbox shows
+ * the saved sharing preference for this browser and is always
+ * changeable, including while statistics are unavailable here, so a
+ * choice can be made ahead of time. The note under it describes the
+ * effective state right now. This is a preference, not parental
+ * consent. Rendering is driven by the client's change subscription;
+ * there is no polling. */
 (function () {
+  function noteFor(state) {
+    if (!state.storageReadable && !state.sessionOnly) {
+      return 'We can’t read your saved choice in this browser, so ' +
+        'game statistics are off here. You can still try the choice above.';
+    }
+    if (state.preferenceOptedOut) {
+      return 'Game statistics are off for this browser.';
+    }
+    if (state.privacySignalBlocks) {
+      return 'Your browser sends a privacy signal, so game statistics ' +
+        'are off now. We don’t sell or share your information or use ' +
+        'it for ads. ' + (state.gpcEffectiveLabel
+          ? 'From ' + state.gpcEffectiveLabel + ', anonymous game ' +
+            'totals will be on where available unless you turn ' +
+            'sharing off above.'
+          : 'Anonymous game totals will stay off until a future ' +
+            'date announced at least 30 days ahead, and will turn ' +
+            'on then where available unless you turn sharing off above.');
+    }
+    if (state.collectionHeldForNotice) {
+      return 'Your browser sends a privacy signal, and we honor it: ' +
+        'nothing is sold or shared, and there are no ads. ' +
+        'Anonymous game totals are off until you answer the ' +
+        'privacy-signal notice on this page.';
+    }
+    if (state.policyState === 'on') {
+      return state.privacySignal
+        ? 'Your browser sends a privacy signal, and we honor it: ' +
+          'nothing is sold or shared, and there are no ads. ' +
+          'Anonymous game totals are on unless you turn sharing off above.'
+        : 'Limited game statistics are on for this browser.';
+    }
+    if (state.policyState === 'off') {
+      var unavailable = 'Game statistics are unavailable here right now.';
+      if (state.privacySignal) {
+        unavailable = 'Your browser sends a privacy signal, and we ' +
+          'honor it: nothing is sold or shared, and there are no ' +
+          'ads. ' + unavailable;
+      }
+      return unavailable + (state.storedPreference === '0'
+        ? ' Your choice above is saved.'
+        : ' You can still set your choice above, and it will be saved.');
+    }
+    return 'Checking whether game statistics are available here…';
+  }
+
   function init() {
     var box = document.querySelector('[data-analytics-sharing]');
     if (!box || !window.MathachooTelemetry) return;
     var note = document.querySelector('[data-analytics-note]');
-    function render() {
-      var optedOut = window.MathachooTelemetry.isOptedOut();
-      var state = window.MathachooTelemetry.policyState
-        ? window.MathachooTelemetry.policyState() : 'unknown';
-      box.checked = !optedOut && state === 'on';
-      box.disabled = state !== 'on' && !optedOut;
+    var client = window.MathachooTelemetry;
+    /* A save failure is held here, in UI state, so later renders
+     * (a delayed policy answer, another tab) cannot clobber it. It
+     * clears on the next choice that saves successfully. */
+    var saveFailed = false;
+    function render(state) {
+      state = state || client.snapshot();
+      box.checked = !state.preferenceOptedOut;
+      box.disabled = false;
       if (!note) return;
-      if (navigator.globalPrivacyControl === true) {
-        note.textContent = 'Your browser sends a privacy signal, so game statistics are off.';
-      } else if (optedOut) {
-        note.textContent = 'Game statistics are off for this browser.';
-      } else if (state === 'off') {
-        note.textContent = 'Game statistics are unavailable here right now.';
-      } else if (state === 'unknown') {
-        note.textContent = 'Checking whether game statistics are available here…';
-      }
+      note.textContent = saveFailed
+        ? 'This browser would not save your choice, so game ' +
+          'statistics stay off here for now. You can try again.'
+        : noteFor(state);
     }
     box.addEventListener('change', function () {
-      var persisted = window.MathachooTelemetry.setOptOut(!box.checked);
-      if (!persisted && note) {
-        note.textContent = 'This browser would not save the choice, so statistics stay off here.';
-      } else if (note && navigator.globalPrivacyControl !== true) {
-        note.textContent = box.checked
-          ? 'Limited game statistics are on for this browser where policy allows.'
-          : 'Game statistics are off for this browser.';
-      }
+      var persisted = client.setOptOut(!box.checked);
+      saveFailed = !persisted;
       render();
     });
-    window.addEventListener('storage', render);
+    if (client.subscribe) client.subscribe(render);
     render();
-    var polls = 0;
-    var poll = setInterval(function () {
-      render();
-      if (++polls > 20 || window.MathachooTelemetry.policyState() !== 'unknown') {
-        clearInterval(poll);
-      }
-    }, 500);
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
