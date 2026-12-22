@@ -14,8 +14,8 @@
  * on it; Cloudflare is disabled by default, fails visibly when
  * enabled without credentials, and its token is scoped to its own
  * job's config-check/deploy steps; Pages permissions live only on
- * the Pages job; exact-SHA provenance, pinned cached test
- * dependencies, pinned Wrangler, and the Cloudflare adapter templates;
+ * the Pages job; exact-SHA provenance, trusted-tooling isolation, no Actions caches,
+ * pinned Wrangler, and the Cloudflare adapter templates;
  * every external action pinned to a full commit SHA (no mutable
  * tags); manual dispatch restricted to main in every job; and no
  * telemetry-allowlist registration step (pending/manual, reported
@@ -94,9 +94,8 @@ checks++;
 
 // (2) The early freshness check still exists and gates the suite.
 const early = step('verify', 'Skip if a newer run supersedes this one');
-assert(early.body.includes('echo "deploy=false" >> "$GITHUB_OUTPUT"'),
-  'early check can veto the deploy');
-assert(early.body.includes('origin/main'), 'early check re-reads origin/main');
+assert(early.body.includes('id: fresh'), 'early check outputs deploy decision');
+assert(early.body.includes('trusted-src/scripts/deployment/freshness.cjs'), 'early check uses trusted freshness tooling');
 const suite = step('verify', 'Run the full test suite (HEAD source)');
 assert(suite.body.includes("steps.fresh.outputs.deploy == 'true'"),
   'test suite is gated on the early check');
@@ -119,7 +118,7 @@ assert(!/needs:.*deploy-cloudflare/.test(jobs['deploy-pages']),
   'Pages publication does not depend on Cloudflare');
 assert(!/needs:.*deploy-pages/.test(jobs['deploy-cloudflare']),
   'Cloudflare publication does not depend on Pages');
-assert(jobs.verify.includes('group: verify-${{ github.ref }}'), 'verify concurrency is per-ref');
+assert(jobs.verify.includes('group: verify-${{ github.event.pull_request.number || github.ref }}'), 'verify concurrency is per-PR/ref');
 assert(jobs.prepare.includes('group: prepare-${{ github.ref }}'), 'prepare concurrency is per-ref');
 assert(jobs.verify.includes('cancel-in-progress: true'), 'superseded verification is cancelled');
 assert(jobs.prepare.includes('cancel-in-progress: true'), 'superseded preparation is cancelled');
@@ -149,6 +148,7 @@ for (const ref of ['prod_sha', 'ayan_sha', 'aliya_sha']) {
     `prepare checks out the ${ref} snapshot verify read`);
 }
 const assemble = step('prepare', 'Assemble the four slices and verify bytes');
+assert(assemble.body.includes('node trusted-src/scripts/assemble-pages.cjs'), 'assemble uses trusted tooling');
 assert(assemble.body.includes('--ayan ayan-src'), 'assemble passes the Ayan checkout');
 assert(assemble.body.includes('--ayan-sha'), 'assemble passes the Ayan SHA');
 assert(assemble.body.includes('--prod prod-src'), 'assemble still passes the production checkout');
@@ -164,13 +164,13 @@ assert(sharedUpload.body.includes('if-no-files-found: error'), 'empty shared art
 for (const id of ['deploy-pages', 'deploy-cloudflare']) {
   const download = step(id, 'Download shared site artifact');
   assert(/actions\/download-artifact@[0-9a-f]{40} # v4/.test(download.body), `${id} downloads the shared artifact via SHA-pinned download-artifact`);
-  assert(download.body.includes('name: site-${{ github.run_id }}'),
-    `${id} downloads the artifact prepare uploaded`);
+  assert(download.body.includes('artifact-ids: ${{ needs.prepare.outputs.artifact_id }}'),
+    `${id} downloads prepare artifact by immutable ID`);
   assert(!jobs[id].includes('assemble-pages.cjs'), `${id} does not re-assemble per provider`);
 }
-assert(/actions\/cache@[0-9a-f]{40} # v4/.test(jobs.verify), 'test dependencies are cached via SHA-pinned cache');
+assert(!yaml.includes('actions/cache@'), 'workflow has no Actions cache');
 assert(jobs.verify.includes('jsdom@31.0.0 @sinonjs/fake-timers@15.2.1'), 'test dependencies are pinned');
-assert(jobs.verify.includes('jsdom-31.0.0-fake-timers-15.2.1'), 'cache key carries the pinned versions');
+assert(!yaml.includes('cache: npm'), 'workflow has no npm cache');
 assert(suite.body.includes('scripts/run-tests.cjs'), 'suite runs through the parallel runner');
 checks++;
 
@@ -181,12 +181,10 @@ checks++;
 // destination lock, so a stale run can never publish.
 function assertLateFreshness(jobId, stepName, beforeStep, publishSteps) {
   const late = step(jobId, stepName);
-  assert(late.body.includes('origin/main'), `${jobId} late check re-reads origin/main`);
-  for (const fragment of ['CURRENT_HEAD', 'CURRENT_PROD', 'CURRENT_AYAN', 'CURRENT_ALIYA', 'GITHUB_SHA']) {
+  assert(late.body.includes('trusted-src/scripts/deployment/freshness.cjs'), `${jobId} late check uses trusted freshness tooling`);
+  for (const fragment of ['EXPECTED_PROD_SHA', 'EXPECTED_AYAN_SHA', 'EXPECTED_ALIYA_SHA']) {
     assert(late.body.includes(fragment), `${jobId} late check compares ${fragment}`);
   }
-  assert(late.body.includes('echo "deploy=false" >> "$GITHUB_OUTPUT"'),
-    `${jobId} late check can veto the deploy`);
   assert.equal(stepIndex(jobId, beforeStep), stepIndex(jobId, stepName) + 1,
     `${jobId} publish step runs immediately after the late check`);
   for (const name of publishSteps) {
@@ -198,9 +196,9 @@ assert(stepIndex('deploy-pages', 'Download shared site artifact')
   < stepIndex('deploy-pages', 'Re-check freshness immediately before upload'),
   'Pages downloads the artifact before the late check');
 assertLateFreshness('deploy-pages', 'Re-check freshness immediately before upload',
-  'Upload Pages artifact',
-  ['Upload Pages artifact', 'Deploy to GitHub Pages', 'Verify GitHub Pages deployment']);
-assert(stepIndex('deploy-cloudflare', 'Stage Cloudflare copy of the verified artifact')
+  'Package Pages artifact',
+  ['Package Pages artifact', 'Upload Pages artifact', 'Deploy to GitHub Pages', 'Verify GitHub Pages deployment']);
+assert(stepIndex('deploy-cloudflare', 'Validate staged Cloudflare configuration')
   < stepIndex('deploy-cloudflare', 'Re-check freshness immediately before Cloudflare deploy'),
   'Cloudflare stages before the late check');
 assertLateFreshness('deploy-cloudflare', 'Re-check freshness immediately before Cloudflare deploy',
@@ -276,12 +274,11 @@ assert(lock.includes(`"version": "${pkg.devDependencies.wrangler}"`),
   'lockfile carries the pinned Wrangler version');
 const install = step('deploy-cloudflare', 'Install pinned Wrangler');
 assert(install.body.includes('npm ci'), 'Wrangler installs with npm ci');
-assert(install.body.includes('working-directory: test-src/scripts/cloudflare'),
+assert(install.body.includes('working-directory: trusted-src/scripts/cloudflare'),
   'Wrangler installs from the excluded tooling directory');
 const setupNode = step('deploy-cloudflare', 'Set up Node for Wrangler');
 assert(setupNode.body.includes("node-version: '24'"), 'Node is pinned for Wrangler (>= 22.19.0)');
-assert(setupNode.body.includes('cache-dependency-path: test-src/scripts/cloudflare/package-lock.json'),
-  'npm cache keys on the tooling lockfile');
+assert(!setupNode.body.includes('cache:'), 'Wrangler setup uses no npm cache');
 const stage = fs.readFileSync(path.join(cfDir, 'stage.cjs'), 'utf8');
 assert(stage.includes('MAX_FILES = 20000'), 'staging enforces the 20,000-file limit');
 assert(stage.includes('25 * 1024 * 1024'), 'staging enforces the 25 MiB per-file limit');
@@ -320,15 +317,13 @@ checks++;
 {
   const expectedPins = {
     'actions/checkout': ['11d5960a326750d5838078e36cf38b85af677262', 'v4'],
-    'actions/cache': ['0057852bfaa89a56745cba8c7296529d2fc39830', 'v4'],
     'actions/setup-node': ['49933ea5288caeca8642d1e84afbd3f7d6820020', 'v4'],
     'actions/upload-artifact': ['ea165f8d65b6e75b540449e92b4886f43607fa02', 'v4'],
     'actions/download-artifact': ['d3f86a106a0bac45b974a628896c90dbdf5c8093', 'v4'],
-    'actions/upload-pages-artifact': ['56afc609e74202658d3ffba0e8f6dda462b719fa', 'v3'],
     'actions/deploy-pages': ['d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e', 'v4'],
   };
   const usesLines = lines.filter((line) => /^\s+(?:- )?uses:/.test(line));
-  assert.equal(usesLines.length, 15, 'workflow has 15 external action references');
+  assert.equal(usesLines.length, 16, 'workflow has 16 external action references');
   const seen = new Set();
   for (const line of usesLines) {
     const m = line.match(/^\s+(?:- )?uses: ([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)@([0-9a-f]{40}) # (v\d+)$/);
@@ -340,17 +335,46 @@ checks++;
     seen.add(action);
   }
   assert.equal(seen.size, Object.keys(expectedPins).length,
-    'all seven external actions are pinned');
+    'all five external actions are pinned');
   assert(!/uses: [^\s]+@v\d/.test(yaml), 'no mutable action tag remains');
   assert(!/uses: [^\s]+@(main|master|HEAD)\b/.test(yaml),
     'no branch-pinned action reference remains');
 }
 assert(yaml.includes('branches: [main]'), 'push trigger is still main-only');
 assert(yaml.includes('workflow_dispatch:'), 'manual dispatch trigger is retained');
-for (const id of ['verify', 'prepare', 'deploy-pages', 'deploy-cloudflare']) {
+assert(jobs.verify.includes("github.event_name == 'pull_request' || github.ref == 'refs/heads/main'"), 'verify runs for PRs and main only');
+for (const id of ['prepare', 'deploy-pages', 'deploy-cloudflare']) {
   assert(jobs[id].includes("if: github.ref == 'refs/heads/main'"),
     `${id} job is restricted to main (manual dispatch from another ref publishes nothing)`);
 }
 checks++;
 
-console.log(`Deploy workflow passed: ${checks} cases — attempt-scoped Pages artifact, early check, cancellable verify+prepare, independent serialized Pages/Cloudflare publication with late freshness gates, shared artifact provenance, Cloudflare disabled-by-default with scoped credentials, pinned Wrangler and adapter templates, pointers, four-slice assemble, full-SHA action pins, main-only manual dispatch, telemetry registration pending/manual with no CI token.`);
+
+// (10) Privileged-boundary isolation: HEAD code runs only in verify;
+// prepare/publication execute trusted-SHA tooling, use main-only
+// environments, persist no checkout credentials, and validate the
+// artifact by tree hash before publishing.
+assert(yaml.includes('pull_request:'), 'pull requests run the verify job');
+assert(jobs.verify.includes('name: verify'), 'required check name is verify');
+assert(!jobs.verify.includes('environment:'), 'verify has no environment');
+assert(!jobs.verify.includes('secrets.'), 'verify has no secrets');
+assert(jobs.prepare.includes('name: site-assembly'), 'prepare uses site-assembly environment');
+assert(jobs['deploy-pages'].includes('name: github-pages'), 'Pages uses github-pages environment');
+assert(jobs['deploy-cloudflare'].includes('name: cloudflare-production'), 'Cloudflare uses cloudflare-production environment');
+assert(/TRUSTED_TOOLING_SHA: [0-9a-f]{40}/.test(yaml), 'trusted tooling SHA is immutable');
+for (const id of ['prepare', 'deploy-pages', 'deploy-cloudflare']) {
+  assert(jobs[id].includes('ref: ${{ env.TRUSTED_TOOLING_SHA }}'), `${id} checks out trusted tooling`);
+  assert(!jobs[id].includes('test-src/scripts/'), `${id} executes no HEAD scripts`);
+  assert(jobs[id].includes('validate-artifact.cjs'), `${id} validates artifact as data`);
+}
+assert.equal((yaml.match(/persist-credentials: false/g) || []).length, 9,
+  'every checkout leaves credentials unpersisted');
+assert(!yaml.includes('actions/upload-pages-artifact@'), 'no mutable transitive Pages upload action');
+assert(jobs['deploy-pages'].includes('tar --sort=name'), 'Pages tar packaging is inline and deterministic');
+assert(jobs.prepare.includes('artifact_id: ${{ steps.upload.outputs.artifact-id }}'),
+  'prepare outputs immutable artifact ID');
+assert(jobs.prepare.includes('tree_sha256: ${{ steps.validate.outputs.tree_sha256 }}'),
+  'prepare outputs artifact tree hash');
+checks++;
+
+console.log(`Deploy workflow passed: ${checks} cases — attempt-scoped Pages artifact, early check, cancellable verify+prepare, independent serialized Pages/Cloudflare publication with late freshness gates, shared artifact provenance, Cloudflare disabled-by-default with scoped credentials, pinned Wrangler and adapter templates, pointers, four-slice assemble, full-SHA action pins, trusted-tooling isolation, main-only environments/manual dispatch, telemetry registration pending/manual with no CI token.`);
