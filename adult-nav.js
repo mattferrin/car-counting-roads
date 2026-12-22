@@ -1,0 +1,461 @@
+'use strict';
+/* Adult navigation: Privacy | Parental settings.
+ *
+ * Quiet entrances for adults, inviting exits for children, and no
+ * accidental loss of gameplay or parental restrictions.
+ *
+ * - On the opening screen (index.html), Parental settings always
+ *   opens the actual parent configuration disclosure. The opening
+ *   screen waits for Play on every route (no auto-forward), so a
+ *   parent who reopens Mathachoo! can always select Parental
+ *   settings before pressing Play, exactly as the guidance says.
+ * - On game selection, Solve, Explore and the legacy Explore pages,
+ *   Parental settings opens guidance only. There is deliberately no
+ *   route from guidance (or Privacy, or history) into configuration:
+ *   Play forwards with location.replace, so the opening screen is
+ *   not in history after Play, and the install-page chain replaces
+ *   rather than pushes for the same reason.
+ * - Entry marker: Play records a per-environment session marker
+ *   before forwarding. A fresh navigation straight to a post-Play
+ *   page without that marker — a restored session or relaunched
+ *   installed app landing back in gameplay after session storage
+ *   was cleared, or a direct bookmark — replaces to the opening
+ *   screen instead of stranding the parent in guidance. Reloads,
+ *   back/forward and BFCache restores never bounce, storage failure
+ *   fails open (playable, guidance only), and the marker's presence
+ *   never locks the opening screen.
+ * - Privacy opens a nondestructive overlay whose content is fetched
+ *   from this slice's own privacy.html, so the notice has exactly
+ *   one source and the standalone URL keeps working. If the fetch
+ *   fails, the overlay offers the standalone page instead.
+ * - Both overlays are one native modal dialog: the page behind is
+ *   inert and untouched, so exercise, object positions, progress,
+ *   rewards, theme, sound, scroll and restrictions are preserved.
+ *   An animation or counting sequence already under way finishes to
+ *   its natural resting state behind the overlay (nothing new can be
+ *   triggered there, and completion still waits for its button), so
+ *   nothing advances unexpectedly and no audio overlaps.
+ * - Back, Escape, backdrop tap and browser Back all close the
+ *   overlay and restore the exact originating screen and focus.
+ *
+ * This is an intentional child-facing navigation boundary, not a
+ * security authentication system: no PINs, passwords or accounts.
+ */
+(function () {
+  var GUIDANCE_HEADING = 'Parental settings';
+  var GUIDANCE_BODY = 'Close Mathachoo! completely, then reopen it. ' +
+    'Select Parental settings before pressing Play.';
+
+  function environment() {
+    var p = location.pathname;
+    if (p.indexOf('/ayan/') !== -1) return '/ayan/';
+    if (p.indexOf('/aliya/') !== -1) return '/aliya/';
+    if (p.indexOf('/test/') !== -1) return '/test/';
+    return '/';
+  }
+  function profile() {
+    var p = location.pathname;
+    if (p.indexOf('/ayan/') !== -1) return 'ayan';
+    if (p.indexOf('/aliya/') !== -1) return 'aliya';
+    return 'default';
+  }
+  function enteredKey() {
+    return 'mathachoo:entered:' + environment();
+  }
+  /* null when session storage cannot be read at all: callers fail
+   * open rather than bounce into a Play loop. */
+  function hasEntered() {
+    try { return sessionStorage.getItem(enteredKey()) === '1'; }
+    catch (e) { return null; }
+  }
+  function markEntered() {
+    try { sessionStorage.setItem(enteredKey(), '1'); } catch (e) {}
+  }
+  /* Rescue a fresh arrival on a post-Play page that never passed
+   * Play in this session (see header). Only a plain navigation
+   * bounces: reload (including release-check self-heal), history
+   * traversal and BFCache restore keep the exact screen. */
+  function bounceIfNotEntered() {
+    var type = null;
+    try {
+      var entries = performance.getEntriesByType('navigation');
+      if (entries && entries[0]) type = entries[0].type;
+    } catch (e) {}
+    if (type !== 'navigate') return false;
+    if (hasEntered() !== false) return false;
+    /* If the marker cannot be written, Play could never set it and
+     * bouncing would loop the gate: fail open instead. */
+    try {
+      sessionStorage.setItem('mathachoo:entered-probe', '1');
+      sessionStorage.removeItem('mathachoo:entered-probe');
+    } catch (e) { return false; }
+    try { location.replace('index.html'); return true; }
+    catch (e) { return false; }
+  }
+
+  /* The current world, for the Back control's face and artwork.
+   * Pages that play carry it on <body data-theme>; the standalone
+   * privacy page resolves it the same way the gate does (saved
+   * world, else the personalized profile's world). */
+  function currentTheme() {
+    var theme = document.body && document.body.dataset.theme;
+    if (theme === 'cars' || theme === 'mermaids') return theme;
+    try {
+      var config = JSON.parse(localStorage.getItem(
+        'quest-config:' + environment() + ':' + profile()) || 'null');
+      if (config && (config.theme === 'cars' ||
+          config.theme === 'mermaids')) return config.theme;
+    } catch (e) {}
+    return profile() === 'aliya' ? 'mermaids' : 'cars';
+  }
+
+  /* The actual themed artwork: the gold car symbol every game page
+   * defines, or the mermaid image — Classic E, or Berry Star under
+   * /aliya/ (the same runtime swap every page performs). */
+  function artwork() {
+    var span = document.createElement('span');
+    span.className = 'adult-back-art';
+    span.setAttribute('aria-hidden', 'true');
+    if (currentTheme() === 'mermaids') {
+      var img = document.createElement('img');
+      img.alt = '';
+      img.src = location.pathname.indexOf('/aliya/') !== -1
+        ? 'art/berry-star.png' : 'art/classic-e-mermaid.png';
+      span.appendChild(img);
+    } else {
+      span.innerHTML = '<svg viewBox="0 0 44 26" aria-hidden="true">' +
+        '<use href="#car-gold"/></svg>';
+    }
+    return span;
+  }
+
+  function fillBackControl(control) {
+    control.textContent = '';
+    var arrow = document.createElement('span');
+    arrow.className = 'adult-back-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    var label = document.createElement('span');
+    label.className = 'adult-back-label';
+    label.textContent = 'Back';
+    control.appendChild(arrow);
+    control.appendChild(label);
+    control.appendChild(artwork());
+  }
+  function makeBackButton(bottom) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'adult-back' + (bottom ? ' adult-back--bottom' : '');
+    fillBackControl(button);
+    button.addEventListener('click', function () { closeOverlay(); });
+    return button;
+  }
+
+  /* ---- overlay dialog ---- */
+  var dialog = null;
+  var contentEl = null;
+  var bottomBack = null;
+  var openKind = null;
+  var opener = null;
+  var savedScrollY = 0;
+  var pushedHistory = false;
+  var suppressPopstate = false;
+
+  function ensureDialog() {
+    if (dialog) return dialog;
+    dialog = document.createElement('dialog');
+    dialog.className = 'adult-overlay';
+    dialog.setAttribute('aria-labelledby', 'adult-overlay-heading');
+    var card = document.createElement('div');
+    card.className = 'adult-overlay-card';
+    contentEl = document.createElement('div');
+    contentEl.className = 'adult-overlay-content';
+    bottomBack = makeBackButton(true);
+    bottomBack.hidden = true;
+    card.appendChild(makeBackButton(false));
+    card.appendChild(contentEl);
+    card.appendChild(bottomBack);
+    dialog.appendChild(card);
+    document.body.appendChild(dialog);
+    dialog.addEventListener('cancel', function (event) {
+      /* Escape: close through the same path as Back so history and
+       * focus stay predictable. */
+      event.preventDefault();
+      closeOverlay();
+    });
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) closeOverlay();
+    });
+    dialog.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !dialog.open) return;
+      if (event.key !== 'Tab' || typeof dialog.showModal === 'function') {
+        return;
+      }
+      /* Fallback (no showModal): keep Tab inside the overlay. */
+      var focusable = dialog.querySelectorAll(
+        'button, a[href], input, [tabindex]:not([tabindex="-1"])');
+      if (!focusable.length) return;
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first.focus();
+      }
+    });
+    window.addEventListener('popstate', function () {
+      if (suppressPopstate) { suppressPopstate = false; return; }
+      if (openKind) closeOverlay({ fromPopstate: true });
+    });
+    return dialog;
+  }
+
+  function forwarding() {
+    return !!(window.__gateForward || window.__questForward ||
+      window.__playForward || window.__gamesForward);
+  }
+
+  function openOverlay(kind, from) {
+    if (openKind || forwarding()) return;
+    ensureDialog();
+    openKind = kind;
+    opener = from || null;
+    savedScrollY = window.scrollY || 0;
+    /* Rebuild the Back artwork each open: the world may have been
+     * previewed or switched since the dialog was created. */
+    dialog.querySelectorAll('.adult-back').forEach(fillBackControl);
+    bottomBack.hidden = kind !== 'privacy';
+    if (kind === 'guidance') renderGuidance();
+    else renderPrivacy(from);
+    try {
+      history.pushState({ mathachooAdultOverlay: kind }, '',
+        location.href);
+      pushedHistory = true;
+    } catch (e) { pushedHistory = false; }
+    if (typeof dialog.showModal === 'function') {
+      try { dialog.showModal(); } catch (e) { dialog.setAttribute('open', ''); }
+    } else {
+      dialog.setAttribute('open', '');
+    }
+    var back = dialog.querySelector('.adult-back');
+    if (back) back.focus();
+  }
+
+  function closeOverlay(options) {
+    if (!openKind || !dialog) return;
+    var fromPopstate = !!(options && options.fromPopstate);
+    openKind = null;
+    if (dialog.open) {
+      try { dialog.close(); } catch (e) { dialog.removeAttribute('open'); }
+    } else {
+      dialog.removeAttribute('open');
+    }
+    /* Pop the entry we pushed, unless browser Back already did, or
+     * the page replaced that entry's state while the overlay was
+     * open (theme/power URL updates) — then Back must not leave the
+     * game. */
+    if (pushedHistory && !fromPopstate) {
+      var state = null;
+      try { state = history.state; } catch (e) {}
+      if (state && state.mathachooAdultOverlay) {
+        suppressPopstate = true;
+        try { history.back(); } catch (e) { suppressPopstate = false; }
+      }
+    }
+    pushedHistory = false;
+    if (window.scrollY !== savedScrollY) {
+      try { window.scrollTo(0, savedScrollY); } catch (e) {}
+    }
+    if (opener && document.contains(opener)) opener.focus();
+    opener = null;
+  }
+
+  function renderGuidance() {
+    contentEl.textContent = '';
+    var heading = document.createElement('h1');
+    heading.id = 'adult-overlay-heading';
+    heading.textContent = GUIDANCE_HEADING;
+    var body = document.createElement('p');
+    body.className = 'adult-guidance-body';
+    body.textContent = GUIDANCE_BODY;
+    contentEl.appendChild(heading);
+    contentEl.appendChild(body);
+  }
+
+  /* Privacy: one source. Fetch this slice's privacy.html, lift its
+   * <main>, drop its return links (the overlay's Back replaces
+   * them), and bind the statistics choice so it really works here. */
+  var privacyPromise = null;
+  function fetchPrivacy() {
+    if (!privacyPromise) {
+      privacyPromise = fetch('privacy.html', { cache: 'no-cache' })
+        .then(function (response) {
+          if (!response.ok) throw new Error('privacy fetch failed');
+          return response.text();
+        })
+        .then(function (html) {
+          var parsed = new DOMParser().parseFromString(html, 'text/html');
+          var main = parsed.querySelector('main');
+          if (!main) throw new Error('privacy main missing');
+          return main;
+        })
+        .catch(function (error) {
+          privacyPromise = null;
+          throw error;
+        });
+    }
+    return privacyPromise;
+  }
+  function sanitize(root) {
+    root.querySelectorAll(
+      'script, style, iframe, object, embed, form, link, meta, base'
+    ).forEach(function (node) { node.remove(); });
+    root.querySelectorAll('*').forEach(function (node) {
+      Array.from(node.attributes || []).forEach(function (attr) {
+        var name = attr.name.toLowerCase();
+        if (name.indexOf('on') === 0 ||
+            ((name === 'href' || name === 'src') &&
+             /^\s*(javascript|data|vbscript):/i.test(attr.value))) {
+          node.removeAttribute(attr.name);
+        }
+      });
+    });
+  }
+  function renderPrivacy(from) {
+    contentEl.textContent = '';
+    var loading = document.createElement('p');
+    loading.className = 'adult-overlay-loading';
+    loading.id = 'adult-overlay-heading';
+    loading.textContent = 'Loading the privacy notice…';
+    contentEl.appendChild(loading);
+    fetchPrivacy().then(function (main) {
+      if (openKind !== 'privacy') return;
+      var copy = document.importNode(main, true);
+      copy.removeAttribute('style');
+      copy.querySelectorAll('[data-privacy-return]').forEach(
+        function (link) {
+          var holder = link.closest('nav, p') || link;
+          holder.remove();
+        });
+      sanitize(copy);
+      /* Contact details stay readable in the overlay, but a child
+       * who opened Privacy cannot tap through to the dialer or
+       * mail app; the standalone page keeps live links. */
+      copy.querySelectorAll('a[href^="tel:"], a[href^="mailto:"]')
+        .forEach(function (link) {
+          link.replaceWith(document.createTextNode(link.textContent));
+        });
+      var heading = copy.querySelector('h1');
+      if (heading) heading.id = 'adult-overlay-heading';
+      contentEl.textContent = '';
+      while (copy.firstChild) contentEl.appendChild(copy.firstChild);
+      if (window.MathachooTelemetryUI) {
+        window.MathachooTelemetryUI.bind(contentEl);
+      }
+    }).catch(function () {
+      if (openKind !== 'privacy') return;
+      contentEl.textContent = '';
+      var heading = document.createElement('h1');
+      heading.id = 'adult-overlay-heading';
+      heading.textContent = 'Mathachoo! Privacy';
+      var message = document.createElement('p');
+      message.className = 'adult-overlay-error';
+      message.textContent =
+        'The privacy notice could not be loaded here. ';
+      var link = document.createElement('a');
+      link.href = (from && from.getAttribute('href')) ||
+        'privacy.html?return=games.html';
+      link.textContent = 'Open the privacy notice';
+      message.appendChild(link);
+      message.appendChild(document.createTextNode('.'));
+      contentEl.appendChild(heading);
+      contentEl.appendChild(message);
+    });
+  }
+
+  /* ---- opening screen: actual settings ---- */
+  function openActualSettings(button) {
+    var settings = document.querySelector('.parent-settings');
+    if (!settings) { openOverlay('guidance', button); return; }
+    if (window.__pauseGateSplash) window.__pauseGateSplash();
+    var willOpen = !settings.open;
+    settings.open = willOpen;
+    button.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (willOpen) {
+      settings.scrollIntoView({ block: 'start' });
+      var summary = settings.querySelector('summary');
+      if (summary) summary.focus();
+    }
+  }
+
+  function init() {
+    var privacyLinks = document.querySelectorAll('[data-adult-privacy]');
+    var settingsButtons =
+      document.querySelectorAll('[data-adult-settings]');
+    var standaloneReturns =
+      document.querySelectorAll('[data-privacy-return]');
+
+    if (settingsButtons.length &&
+        settingsButtons[0].dataset.adultSettings === 'guidance' &&
+        bounceIfNotEntered()) {
+      return;
+    }
+    /* The settings -> install link replaces, so browser Back from
+     * inside gameplay can never walk install -> opening screen. */
+    document.querySelectorAll('.parent-install-link a').forEach(
+      function (link) {
+        link.addEventListener('click', function (event) {
+          event.preventDefault();
+          location.replace(link.getAttribute('href'));
+        });
+      });
+
+    privacyLinks.forEach(function (link) {
+      link.addEventListener('click', function (event) {
+        event.preventDefault();
+        if (window.__pauseGateSplash) window.__pauseGateSplash();
+        openOverlay('privacy', link);
+      });
+    });
+    settingsButtons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (button.dataset.adultSettings === 'actual') {
+          openActualSettings(button);
+        } else {
+          if (window.__pauseGateSplash) window.__pauseGateSplash();
+          openOverlay('guidance', button);
+        }
+      });
+    });
+
+    /* Standalone privacy page: the same inviting Back, top and
+     * bottom, keeping the allowlisted return hrefs exactly as the
+     * page's own routing set them. */
+    if (standaloneReturns.length && !privacyLinks.length) {
+      if (!document.body.dataset.theme) {
+        document.body.dataset.theme = currentTheme();
+      }
+      standaloneReturns.forEach(function (link) {
+        link.classList.add('adult-back');
+        if (link.closest('main') &&
+            link !== standaloneReturns[0]) {
+          link.classList.add('adult-back--bottom');
+        }
+        fillBackControl(link);
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  window.MathachooAdultNav = {
+    openOverlay: openOverlay,
+    closeOverlay: closeOverlay,
+    hasEntered: hasEntered,
+    markEntered: markEntered,
+    bounceIfNotEntered: bounceIfNotEntered
+  };
+})();

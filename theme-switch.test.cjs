@@ -1,5 +1,5 @@
 'use strict';
-/* Segmented toggle: the world choice lives in Grown-ups only — games
+/* Segmented toggle: the world choice lives in Parental settings only — games
  * carry no theme switch and take the parent-configured theme. The
  * reusable interaction (tap, keyboard, finger-drag with following
  * highlight, commit on release past midpoint, cancelled drags and

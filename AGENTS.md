@@ -65,8 +65,10 @@ Profiles carry personalized pedagogy and defaults: Ayan starts at
 starts at 2–20, guided-only (no independent answers, strategic
 movement or objectives) with mermaids; a new general setup starts at
 0–20 with independent answers on. The landing page (`index.html`)
-is the only parent-configuration surface: its collapsed Grown-ups
-disclosure (`parent-settings.js`) holds one normalized, versioned
+is the only parent-configuration surface: its Parental settings
+disclosure (`parent-settings.js`, opened from the top navigation;
+hidden while closed so there is no second entry point) holds one
+normalized, versioned
 configuration per environment + profile — world (Cars / Mermaids,
 the reusable segmented toggle in `theme-switch.js`, also fit for a
 future operation switch; previews on the gate and is the game
@@ -81,12 +83,37 @@ Easy/Medium/Big levels migrate to 2–20 / 10–50 / 20–100; legacy
 per-mode operation restrictions migrate only when representable in
 the shared operations × modes shape, otherwise the landing page
 requires explicit parent resolution before anything is playable from
-the draft. General routes show a Start button; kid routes show a
-themed splash that forwards after about 1.5 seconds or on a tap
-outside Grown-ups, and opening Grown-ups pauses the splash until a
-tap outside forwards. The game list (`games.html`) shows only
-enabled modes/operations, with no difficulty or capacity controls
-and no parent settings. Quest ordinary problems start with both
+the draft. Every route shows a Play button; kid routes show it under a
+themed splash that never forwards by itself (a parent who just
+reopened Mathachoo! must always have time to select Parental
+settings before pressing Play) — Play, or a tap outside the adult
+navigation/disclosure/overlay, forwards. Adult navigation
+(`adult-nav.js`/`adult-nav.css`): one quiet `Privacy | Parental
+settings` family in the shared top navigation on the gate, game
+list, Solve, Explore and legacy Explore pages. On the gate,
+Parental settings always opens the actual disclosure; on every
+post-Play screen it opens guidance only ("Close Mathachoo!
+completely, then reopen it. Select Parental settings before
+pressing Play.") with no route into configuration — Play forwards
+with `location.replace` and the install chain replaces too, so
+history never walks back to the gate. Play sets a per-environment
+session entry marker (`mathachoo:entered:<env>`); a fresh
+navigation to a post-Play page without it (restored session or
+relaunched app landing in gameplay, direct bookmark) replaces to
+the gate, while reload/history/BFCache never bounce and storage
+failure fails open. The marker never locks the gate.
+Privacy opens a nondestructive modal overlay fetched from the same
+slice's `privacy.html` (one source; the standalone URL and its
+allowlisted returns keep working, with the same inviting themed
+Back top and bottom); the statistics choice inside it binds through
+`telemetry-ui.js`'s repeatable `bind()`. Both overlays share one
+inviting Back control (Play's dimensional face, bounded breathing,
+reversed shine, current themed artwork incl. Berry Star); Back,
+Escape, backdrop and browser Back restore the exact originating
+screen. `install.html` deliberately keeps only its standalone
+Privacy link (no telemetry there, so no overlay choice could work).
+The game list (`games.html`) shows only enabled modes/operations,
+with no difficulty or capacity controls and no parent settings. Quest ordinary problems start with both
 positive operands inside the configured inclusive range (subtraction
 first ≥ second); results and mandatory Power/transfer obligations
 are not range-bound. Free Play permits each operand independently
@@ -111,7 +138,7 @@ gate records its forward decision as `window.__gateForward`. The
 release checker (`release-check.js`) runs on the game pages and in
 `<head>` on the gate, game list, privacy and install pages — a cached installed
 landing page must heal itself instead of reopening stale forever, but
-never after a parent interacts (Grown-ups, Play, privacy choice, Install) and
+never after a parent interacts (Parental settings, Play, privacy choice, Install) and
 never once navigation away has begun. Every user-facing page
 (gate/splash hero, game list, game pages, privacy, install hero) shows the commit
 hash centred beneath the whole Mathachoo! mark, filled from the
@@ -128,7 +155,7 @@ its own relative copy and all links stay in-slice): native
 `beforeinstallprompt` button only when the browser offers one and
 only on an explicit tap, manual device steps otherwise, standalone
 arrival state with Play first, and a quiet link inside the landing
-Grown-ups disclosure (hidden when already standalone). It wears the
+Parental settings disclosure (hidden when already standalone). It wears the
 brand hero with van and mermaid side by side in neutral whole-app
 colours (brand teal, blue/berry accents; Berry Star under
 `/aliya/`), registers no
@@ -159,8 +186,8 @@ follow them when adding or migrating suites.
 `environment.test.cjs` covers the four environments (Classic E at `/`,
 `/test/` and `/ayan/`, Berry Star at `/aliya/`, no "(Test)" titles;
 profiles resolve at first paint behind the initial gate;
-the gate is the Start button / kid splash plus the collapsed
-Grown-ups parent configuration, the game list is
+the gate is the Play button / kid splash (no auto-forward) plus
+the Parental settings parent configuration, the game list is
 `games.html`, the board is `addition-play.html`).
 After a deploy, verify the live `release.json` files at `/`, `/test/`,
 `/ayan/` and `/aliya/` name the expected SHAs.
@@ -203,7 +230,7 @@ they are not an irreversible lockout.
 Telemetry (`telemetry.js`, `telemetry-registry.js`,
 `scripts/telemetry/`): aggregate statistics protocol v2 per the
 2026-12-18 final handoff — US default-on only where server policy
-allows, GB/EU/other/unknown off, GPC and Grown-ups opt-out honored,
+allows, GB/EU/other/unknown off, GPC and Parental settings opt-out honored,
 no session/stream identifiers or individual histories ever, daily
 counters merged directly, v1 permanently rejected. Implemented and
 tested locally; NOT deployed or collecting: server switch

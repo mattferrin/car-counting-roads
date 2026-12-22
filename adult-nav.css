@@ -1,0 +1,160 @@
+/* Adult navigation + informational overlays.
+ * Quiet entrances for adults: Privacy and Parental settings form one
+ * understated text family in the shared top navigation, subordinate
+ * to every child-oriented control. Inviting exits for children: the
+ * shared Back control below reuses Play's dimensional porcelain
+ * treatment (solid world face, white outline, grey ledge), its
+ * gentle breathing emphasis and its shine — reversed, so the light
+ * travels back the way the arrow points — with the current themed
+ * artwork inside. Self-contained: legacy pages load neither
+ * counting-worlds.css nor mathachoo-harmony.css, so no token here
+ * depends on them. */
+.adult-links {
+  display: inline-flex; align-items: center; gap: 2px;
+  flex-wrap: wrap; justify-content: center; min-width: 0;
+}
+.adult-link {
+  appearance: none; background: none; border: 0; margin: 0;
+  display: inline-flex; align-items: center; min-height: 44px;
+  padding: 10px 7px; cursor: pointer; white-space: nowrap;
+  font-family: inherit; font-size: 13.5px; font-weight: 700;
+  line-height: 1.2; color: #3d5561;
+  text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-color: rgba(61, 85, 97, .45);
+}
+.adult-link:hover { color: #294b58; text-decoration-color: currentColor; }
+.adult-divider {
+  flex: none; width: 1px; height: 18px; margin: 0 3px;
+  background: rgba(61, 85, 97, .38);
+}
+.top-nav .adult-link:focus-visible {
+  outline: 3px solid #294b58; outline-offset: 2px; border-radius: 6px;
+}
+/* Narrow phones: Back chip + adult family + sound share one row at
+ * 320px. Enlarged text wraps inside the unit and inside the adult
+ * family instead of pushing Parental settings off-screen or
+ * squeezing touch targets. */
+.top-nav { flex-wrap: wrap; row-gap: 2px; }
+.top-nav-unit { flex-wrap: wrap; max-width: 100%; min-width: 0; }
+@media (max-width: 420px) {
+  .top-nav { padding-left: calc(8px + env(safe-area-inset-left));
+    padding-right: 8px; }
+  .top-nav-unit { gap: 6px; }
+  .top-home { padding: 4px 10px 4px 4px; font-size: 13px; gap: 6px; }
+  .top-home-badge { width: 24px; height: 24px; }
+  .adult-link { font-size: 12px; padding: 10px 4px; }
+  .adult-divider { margin: 0 1px; }
+  .top-nav .sound-nav { width: 40px; height: 40px; min-height: 40px; }
+}
+
+/* The opening screen's one settings entry is the top-navigation
+ * Parental settings link; the disclosure itself stays out of sight
+ * until opened (or forced open for legacy resolution), so there is
+ * no second, redundant entry point below Play. Without JavaScript
+ * the disclosure shows as before (see the noscript override in
+ * index.html). */
+#gate .parent-settings:not([open]) { display: none; }
+
+/* Informational overlay: a native modal dialog (keypad pattern), so
+ * the page behind is inert and untouched — exercise, positions,
+ * progress, scroll and restrictions survive opening and closing. */
+.adult-overlay {
+  border: 0; padding: 0; background: transparent; color: #294b58;
+  width: min(680px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+}
+.adult-overlay::backdrop { background: rgba(35, 63, 84, .48); }
+.adult-overlay-card {
+  background: #fdf8ec; border: 3px solid #fff; border-radius: 24px;
+  box-shadow: 0 5px 0 #66777d, 0 18px 40px rgba(35, 63, 84, .35);
+  padding: 20px 22px 26px; overflow-y: auto;
+  max-height: calc(100dvh - 24px); box-sizing: border-box;
+  font-family: system-ui, sans-serif; line-height: 1.55;
+}
+.adult-overlay-content h1 {
+  font-size: 26px; line-height: 1.2; margin: 22px 0 10px; color: #294b58;
+}
+.adult-overlay-content h2 { font-size: 19px; margin: 20px 0 8px; color: #294b58; }
+.adult-overlay-content p, .adult-overlay-content li { font-size: 16px; }
+.adult-overlay-content a { color: #00687f; }
+.adult-overlay-content input[type="checkbox"] {
+  width: 20px; height: 20px; accent-color: #315f88; vertical-align: -3px;
+}
+.adult-overlay-content :is(a, input, button):focus-visible {
+  outline: 3px solid #294b58; outline-offset: 3px;
+}
+.adult-guidance-body { font-size: 18px; margin: 0 0 6px; }
+.adult-overlay-loading, .adult-overlay-error { font-size: 16px; margin: 22px 0 6px; }
+
+/* Shared inviting Back: Play's face, ledge, breathing and shine,
+ * bounded so it invites without nagging forever. */
+.adult-back {
+  position: relative; overflow: hidden; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  gap: 14px; width: min(340px, 100%); min-height: 76px;
+  margin: 0 auto; padding: 12px 22px; cursor: pointer;
+  border: 3px solid #fff; border-radius: 24px;
+  background: #315f88; color: #fff; text-decoration: none;
+  font-family: inherit; font-size: 25px; font-weight: 800;
+  line-height: 1.15; letter-spacing: -.3px;
+  box-shadow: 0 5px 0 #66777d, 0 7px 10px rgba(35, 63, 84, .12);
+  animation: adult-back-breathe 2.2s ease-in-out 3;
+}
+body[data-theme="mermaids"] .adult-back { background: #a34f78; }
+.adult-back::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%,
+    rgba(255, 255, 255, .35) 48%, transparent 62%);
+  transform: translateX(120%);
+  animation: adult-back-shine 3.4s ease-in-out 2;
+}
+@keyframes adult-back-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025); }
+}
+@keyframes adult-back-shine {
+  0%, 55% { transform: translateX(120%); }
+  85%, 100% { transform: translateX(-120%); }
+}
+.adult-back-arrow {
+  flex: none; width: 38px; height: 38px; border-radius: 50%;
+  background: #fff; display: grid; place-items: center;
+}
+.adult-back-arrow::before {
+  content: ""; margin-right: 4px;
+  border-right: 13px solid #315f88;
+  border-top: 8px solid transparent; border-bottom: 8px solid transparent;
+}
+body[data-theme="mermaids"] .adult-back-arrow::before {
+  border-right-color: #a34f78;
+}
+.adult-back-art { flex: none; display: inline-flex; align-items: center; }
+.adult-back-art svg, .adult-back-art img {
+  width: 64px; height: 38px; object-fit: contain; display: block;
+}
+.adult-back[hidden] { display: none; }
+.adult-back:active {
+  transform: translateY(3px); filter: brightness(.97);
+  box-shadow: 0 2px 0 #66777d; animation: none;
+}
+.adult-back:focus-visible { outline: 3px solid #294b58; outline-offset: 3px; }
+.adult-back--bottom { margin-top: 26px; }
+@media (prefers-reduced-motion: reduce) {
+  .adult-back, .adult-back::after { animation: none; }
+}
+
+/* Standalone privacy page: its return links become the same Back
+ * control (adult-nav.js fills in arrow, label and artwork). These
+ * rules outrank the harmony sheet's quieter privacy-return styling. */
+body:has(> main:not(.page)) .privacy-return.adult-back {
+  display: flex; min-height: 76px; padding: 12px 22px;
+  background: #315f88; color: #fff; border: 3px solid #fff;
+  border-radius: 24px; font-weight: 800; text-decoration: none;
+}
+body[data-theme="mermaids"]:has(> main:not(.page)) .privacy-return.adult-back {
+  background: #a34f78;
+}
+body:has(> main:not(.page)) .privacy-return.adult-back:hover {
+  text-decoration: none;
+}

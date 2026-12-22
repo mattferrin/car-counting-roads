@@ -1,0 +1,387 @@
+'use strict';
+/* Adult navigation: Privacy | Parental settings as one quiet family,
+ * actual settings only on the opening screen before Play, guidance
+ * everywhere after, nondestructive privacy overlay from the single
+ * privacy.html source, and one inviting themed Back. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM, VirtualConsole } = require('jsdom');
+const { installVirtualTime } = require('./quest-test-harness.cjs');
+
+const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+let checks = 0;
+const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+const GUIDANCE_PAGES = ['games.html', 'addition-quest.html',
+  'cancellation-quest.html', 'free-play.html', 'addition-play.html',
+  'cancellation-garage.html'];
+
+/* Static family: same grouped markup, same order, everywhere. */
+for (const page of ['index.html', ...GUIDANCE_PAGES]) {
+  const html = read(page);
+  const family = html.match(/<span class="adult-links">([\s\S]*?)<\/span><\/span>/);
+  ok(family, page + ': adult-links group present');
+  ok(family[1].indexOf('>Privacy</a>') !== -1 &&
+     family[1].indexOf('adult-divider') > family[1].indexOf('>Privacy</a>') &&
+     family[1].indexOf('>Parental settings</button>') >
+       family[1].indexOf('adult-divider'),
+     page + ': Privacy | Parental settings, in that order');
+  ok(!html.includes('Privacy notice'), page + ': Privacy label, not notice');
+  ok(!html.includes('For grown-ups'), page + ': no For grown-ups label');
+  ok(html.includes('adult-nav.css') && html.includes('adult-nav.js'),
+     page + ': shared adult-nav assets');
+  ok(html.includes('telemetry-ui.js'),
+     page + ': statistics choice can bind in the overlay');
+}
+ok(read('index.html').includes('data-adult-settings="actual"'),
+   'index: Parental settings is the actual configuration');
+for (const page of GUIDANCE_PAGES)
+  ok(read(page).includes('data-adult-settings="guidance"'),
+     page + ': Parental settings is guidance only');
+ok(read('index.html').includes(
+  '<span class="parent-settings-title">Parental settings</span>'),
+  'index: disclosure renamed Parental settings');
+/* Install is a parent-facing utility, deliberately outside the pair:
+ * it keeps its standalone Privacy link and loads no telemetry, so an
+ * overlay there could not offer a working statistics choice. */
+ok(!read('install.html').includes('adult-links') &&
+   read('install.html').includes('href="privacy.html?return=install.html">Privacy</a>'),
+   'install: standalone Privacy link retained, no adult pair');
+
+/* CSS contract: one class styles both links identically; the Back
+ * control is dimensional, breathing and shine are bounded and
+ * reduced-motion safe, and the shine travels right-to-left. */
+const css = read('adult-nav.css');
+ok(/\.adult-link \{[^}]*min-height: 44px/.test(css),
+   'css: adult links have 44px touch targets');
+ok(/\.adult-divider \{[^}]*width: 1px/.test(css),
+   'css: subtle vertical divider');
+ok(css.includes('#gate .parent-settings:not([open]) { display: none; }'),
+   'css: no redundant settings entry below Play');
+ok(/\.adult-back \{[^}]*min-height: 76px[^}]*border: 3px solid #fff[^}]*box-shadow: 0 5px 0 #66777d/.test(css),
+   'css: Back reuses Play dimensional treatment');
+ok(css.includes('animation: adult-back-breathe 2.2s ease-in-out 3'),
+   'css: Back breathing is bounded');
+ok(css.includes('animation: adult-back-shine 3.4s ease-in-out 2') &&
+   /@keyframes adult-back-shine \{\s*0%, 55% \{ transform: translateX\(120%\); \}\s*85%, 100% \{ transform: translateX\(-120%\); \}/.test(css),
+   'css: Back shine is bounded and reversed');
+ok(/@media \(prefers-reduced-motion: reduce\) \{\s*\.adult-back, \.adult-back::after \{ animation: none; \}/.test(css),
+   'css: Back respects reduced motion');
+
+function boot(page, urlPath, seed) {
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  let vt = null;
+  const dom = new JSDOM(read(page), {
+    url: 'https://example.test' + urlPath,
+    runScripts: 'dangerously',
+    virtualConsole: vc,
+    beforeParse(window) {
+      vt = installVirtualTime(window);
+      window.HTMLElement.prototype.scrollIntoView = function () {};
+      if (seed) seed(window);
+    },
+  });
+  dom.window.__vt = vt;
+  return dom;
+}
+function stubTelemetry(window) {
+  const calls = [];
+  let optedOut = false;
+  const subscribers = [];
+  window.MathachooTelemetry = {
+    snapshot: () => ({
+      preferenceOptedOut: optedOut, storageReadable: true,
+      sessionOnly: false, privacySignalBlocks: false,
+      collectionHeldForNotice: false, policyState: 'on',
+      privacySignal: false, storedPreference: optedOut ? '1' : '0',
+    }),
+    setOptOut: (value) => {
+      calls.push(value); optedOut = value;
+      subscribers.forEach((fn) => fn());
+      return true;
+    },
+    subscribe: (fn) => subscribers.push(fn),
+  };
+  return calls;
+}
+function loadAdultNav(dom, fetchImpl) {
+  const { window } = dom;
+  window.fetch = fetchImpl || (() => Promise.resolve({
+    ok: true, text: () => Promise.resolve(read('privacy.html')),
+  }));
+  window.eval(read('telemetry-ui.js'));
+  window.eval(read('adult-nav.js'));
+}
+
+async function main() {
+  /* Guidance on game selection: exact wording, no route onward,
+   * Back restores focus. */
+  {
+    const dom = boot('games.html', '/games.html');
+    const { window } = dom;
+    const d = window.document;
+    stubTelemetry(window);
+    loadAdultNav(dom);
+    const button = d.querySelector('[data-adult-settings]');
+    button.focus();
+    button.click();
+    const dialog = d.querySelector('.adult-overlay');
+    ok(dialog && dialog.hasAttribute('open'), 'games: guidance opens');
+    ok(d.querySelector('#adult-overlay-heading').textContent ===
+       'Parental settings', 'games: exact guidance heading');
+    ok(d.querySelector('.adult-guidance-body').textContent ===
+       'Close Mathachoo! completely, then reopen it. ' +
+       'Select Parental settings before pressing Play.',
+       'games: exact guidance body');
+    ok(!dialog.querySelector('a[href]'),
+       'games: guidance has no clickable route to settings');
+    const back = dialog.querySelector('.adult-back');
+    ok(back.textContent.includes('Back') &&
+       back.querySelector('.adult-back-arrow') &&
+       back.querySelector('.adult-back-art svg use'),
+       'games: Back has arrow, label and car artwork');
+    ok(d.activeElement === back, 'games: Back receives focus');
+    back.click();
+    await tick(); await tick();
+    ok(!dialog.hasAttribute('open'), 'games: Back closes guidance');
+    ok(d.activeElement === button, 'games: focus restored to opener');
+    /* Browser Back closes a reopened overlay without leaving. */
+    button.click();
+    ok(dialog.hasAttribute('open'), 'games: guidance reopens');
+    window.history.back();
+    await tick(); await tick();
+    ok(!dialog.hasAttribute('open'),
+       'games: browser Back closes guidance in place');
+    ok(window.location.pathname === '/games.html',
+       'games: browser Back did not leave the page');
+    dom.window.close();
+  }
+
+  /* Privacy overlay on Solve: single-source content, working
+   * statistics choice, bottom Back, state behind untouched,
+   * Escape closes. */
+  {
+    const dom = boot('addition-quest.html',
+      '/addition-quest.html?theme=cars');
+    const { window } = dom;
+    const d = window.document;
+    const calls = stubTelemetry(window);
+    loadAdultNav(dom);
+    const marker = d.createElement('div');
+    marker.id = 'exercise-marker';
+    marker.dataset.operands = '27+48';
+    marker.textContent = 'unfinished exercise';
+    d.body.appendChild(marker);
+    d.querySelector('[data-adult-privacy]').click();
+    await tick(); await tick();
+    const dialog = d.querySelector('.adult-overlay');
+    ok(dialog.hasAttribute('open'), 'solve: privacy overlay opens');
+    ok(d.querySelector('#adult-overlay-heading').textContent ===
+       'Mathachoo! Privacy', 'solve: privacy heading from source');
+    ok(dialog.textContent.includes('What is counted') &&
+       dialog.textContent.includes('Your choice'),
+       'solve: complete notice in overlay');
+    ok(!dialog.querySelector('[data-privacy-return]'),
+       'solve: standalone return links stripped from overlay');
+    ok(![...dialog.querySelectorAll('a[href]')].some((a) =>
+       /index\.html|parental/i.test(a.getAttribute('href'))),
+       'solve: no route from privacy to configuration');
+    ok(!dialog.querySelector('a[href^="tel:"], a[href^="mailto:"]'),
+       'solve: contact links render as text in the overlay');
+    const box = dialog.querySelector('[data-analytics-sharing]');
+    ok(box && box.checked, 'solve: statistics choice rendered on');
+    box.checked = false;
+    box.dispatchEvent(new window.Event('change'));
+    assert.deepEqual(calls, [true], 'solve: opt-out reaches telemetry');
+    checks++;
+    ok(dialog.querySelector('[data-analytics-note]').textContent
+       .includes('off'), 'solve: opt-out note updates');
+    const backs = dialog.querySelectorAll('.adult-back');
+    ok(backs.length === 2 && !backs[1].hidden,
+       'solve: equally recognizable Back at the bottom');
+    dialog.dispatchEvent(new window.Event('cancel'));
+    await tick(); await tick();
+    ok(!dialog.hasAttribute('open'), 'solve: Escape closes overlay');
+    ok(d.querySelector('#exercise-marker').dataset.operands === '27+48',
+       'solve: exercise behind overlay untouched');
+    dom.window.close();
+  }
+
+  /* Fetch failure: safe fallback to the standalone notice with the
+   * page's own allowlisted return destination. */
+  {
+    const dom = boot('free-play.html', '/free-play.html');
+    const { window } = dom;
+    const d = window.document;
+    stubTelemetry(window);
+    loadAdultNav(dom, () => Promise.reject(new Error('offline')));
+    d.querySelector('[data-adult-privacy]').click();
+    await tick(); await tick();
+    const link = d.querySelector('.adult-overlay-content a[href]');
+    ok(link && link.getAttribute('href') ===
+       'privacy.html?return=games.html',
+       'explore: fetch failure falls back to standalone privacy');
+    dom.window.close();
+  }
+
+  /* Opening screen before Play: actual settings; Privacy overlay
+   * preserves the open disclosure. */
+  {
+    const dom = boot('index.html', '/index.html');
+    const { window } = dom;
+    const d = window.document;
+    stubTelemetry(window);
+    loadAdultNav(dom);
+    const button = d.querySelector('[data-adult-settings]');
+    button.click();
+    const settings = d.querySelector('.parent-settings');
+    ok(settings.open, 'gate: Parental settings opens actual settings');
+    ok(button.getAttribute('aria-expanded') === 'true',
+       'gate: aria-expanded reflects open settings');
+    ok(!d.querySelector('.adult-overlay'),
+       'gate: actual settings is not the guidance overlay');
+    d.querySelector('[data-adult-privacy]').click();
+    await tick(); await tick();
+    ok(d.querySelector('.adult-overlay').hasAttribute('open'),
+       'gate: privacy overlay opens over settings');
+    d.querySelector('.adult-overlay .adult-back').click();
+    await tick(); await tick();
+    ok(settings.open, 'gate: settings still open after privacy Back');
+    dom.window.close();
+  }
+
+  /* The entry marker never locks the opening screen: a parent who
+   * reaches it (reopen, restore, install chain closed by replace)
+   * always gets actual settings. */
+  {
+    const dom = boot('index.html', '/index.html', (window) => {
+      window.sessionStorage.setItem('mathachoo:entered:/', '1');
+    });
+    const { window } = dom;
+    const d = window.document;
+    stubTelemetry(window);
+    loadAdultNav(dom);
+    d.querySelector('[data-adult-settings]').click();
+    ok(d.querySelector('.parent-settings').open &&
+       !d.querySelector('.adult-overlay'),
+       'gate with entry marker: actual settings, never locked');
+    dom.window.close();
+  }
+
+  /* Entry-marker bounce: a fresh navigation to a post-Play page
+   * without the marker returns to the opening screen; reload,
+   * history traversal and entered sessions never bounce. */
+  {
+    const dom = boot('games.html', '/games.html');
+    const { window } = dom;
+    stubTelemetry(window);
+    loadAdultNav(dom);
+    const nav = window.MathachooAdultNav;
+    const setType = (type) => {
+      window.performance.getEntriesByType = () => [{ type }];
+    };
+    setType('navigate');
+    ok(nav.bounceIfNotEntered() === true,
+       'bounce: fresh arrival without marker returns to opening');
+    nav.markEntered();
+    ok(nav.bounceIfNotEntered() === false,
+       'bounce: entered session stays in gameplay');
+    window.sessionStorage.removeItem('mathachoo:entered:/');
+    setType('reload');
+    ok(nav.bounceIfNotEntered() === false,
+       'bounce: reload (release-check heal) never bounces');
+    setType('back_forward');
+    ok(nav.bounceIfNotEntered() === false,
+       'bounce: history traversal never bounces');
+    dom.window.close();
+  }
+
+  /* Personalized splash: no auto-forward race. A parent has
+   * unlimited time; adult navigation never forwards; Play (or a
+   * splash tap) forwards and marks the session. */
+  {
+    const dom = boot('index.html', '/aliya/index.html');
+    const { window } = dom;
+    const d = window.document;
+    stubTelemetry(window);
+    loadAdultNav(dom);
+    ok(d.querySelector('#gate-splash').hidden === false,
+       'aliya: splash shows');
+    ok(d.querySelector('#gate-start-wrap').hidden === false,
+       'aliya: Play button shows under the splash');
+    await window.__vt.advance(10000);
+    ok(window.__gateForward === undefined,
+       'aliya: splash does not auto-forward');
+    d.querySelector('[data-adult-settings]').click();
+    ok(window.__gateForward === undefined &&
+       d.querySelector('.parent-settings').open,
+       'aliya: Parental settings opens actual settings, no forward');
+    d.querySelector('[data-adult-settings]').click();
+    d.querySelector('[data-adult-privacy]').click();
+    await tick(); await tick();
+    ok(window.__gateForward === undefined &&
+       d.querySelector('.adult-overlay').hasAttribute('open'),
+       'aliya: Privacy overlay opens, no forward');
+    d.querySelector('.adult-overlay .adult-back').click();
+    await tick(); await tick();
+    ok(window.__gateForward === undefined,
+       'aliya: Back from privacy does not forward');
+    const backArt = d.querySelector(
+      '.adult-overlay .adult-back-art img');
+    ok(backArt && backArt.getAttribute('src').includes('berry-star.png'),
+       'aliya: Back artwork is Berry Star');
+    d.querySelector('#gate-start').click();
+    ok(window.__gateForward === 'games.html',
+       'aliya: Play forwards to game selection');
+    ok(window.sessionStorage.getItem(
+       'mathachoo:entered:/aliya/') === '1',
+       'aliya: Play sets the entry marker');
+    dom.window.close();
+  }
+
+  /* Standalone privacy: same Back top and bottom, allowlisted
+   * return preserved, themed artwork. */
+  {
+    const dom = boot('privacy.html', '/privacy.html?return=games.html',
+      (window) => {
+        window.localStorage.setItem('quest-config:/:default',
+          JSON.stringify({ theme: 'mermaids' }));
+      });
+    const { window } = dom;
+    const d = window.document;
+    stubTelemetry(window);
+    loadAdultNav(dom);
+    const returns = d.querySelectorAll('[data-privacy-return]');
+    ok(returns.length === 2, 'privacy: top and bottom returns');
+    ok([...returns].every((a) =>
+       a.classList.contains('adult-back') &&
+       a.getAttribute('href') === 'games.html' &&
+       a.textContent.includes('Back')),
+       'privacy: both returns are the inviting Back to games');
+    ok(returns[0].querySelector('.adult-back-art img')
+       .getAttribute('src').includes('classic-e-mermaid.png'),
+       'privacy: Back artwork follows the saved world');
+    dom.window.close();
+  }
+
+  /* Install chain replaces, never pushes, so Back cannot walk
+   * from gameplay to the opening screen. */
+  ok(read('install.js').includes("win.location.replace(playLink"),
+     'install: Play replaces the install page in history');
+  ok(read('adult-nav.js').includes("'.parent-install-link a'"),
+     'gate: settings install link replaces in history');
+  ok(/\.top-nav-unit \{ flex-wrap: wrap/.test(read('adult-nav.css')) &&
+     /\.adult-links \{[^}]*flex-wrap: wrap/.test(read('adult-nav.css')),
+     'css: enlarged text wraps the adult family, never off-screen');
+
+  console.log('Adult navigation passed: quiet Privacy | Parental ' +
+    'settings family, actual settings on the opening screen, exact ' +
+    'guidance after, single-source privacy overlay with working ' +
+    'choice, themed Back, splash without auto-forward (' +
+    checks + ' checks).');
+}
+
+main().catch((error) => { console.error(error); process.exit(1); });

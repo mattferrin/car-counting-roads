@@ -1,6 +1,6 @@
 'use strict';
 /* Visual-harmony contract: one calm sibling-world language across
- * gate, chooser, Grown-ups, Solve, Explore and privacy, without
+ * gate, chooser, Parental settings, Solve, Explore and privacy, without
  * flattening semantic colour or touching geometry/interaction.
  * Direction B world actions are Cars blue / Mermaids berry; place
  * value stays blue/orange/purple and operations green/orange. The
@@ -20,8 +20,13 @@ for (const page of active) {
   const link = '<link rel="stylesheet" href="mathachoo-harmony.css">';
   ok(html.split(link).length === 2, `${page}: harmony stylesheet linked once`);
   const head = html.slice(0, html.indexOf('</head>'));
-  ok(head.lastIndexOf('rel="stylesheet"') === head.indexOf(link) + 6,
-     `${page}: harmony is the final stylesheet in the cascade`);
+  /* adult-nav.css loads after harmony on the pages carrying the
+   * adult navigation, so its quiet links and inviting Back win
+   * their own cascade; harmony remains final everywhere else. */
+  const adult = '<link rel="stylesheet" href="adult-nav.css">';
+  const last = html.includes(adult) ? adult : link;
+  ok(head.lastIndexOf('rel="stylesheet"') === head.indexOf(last) + 6,
+     `${page}: ${last === adult ? 'adult-nav' : 'harmony'} is the final stylesheet in the cascade`);
 }
 for (const page of ['addition-play.html', 'cancellation-garage.html'])
   ok(!read(page).includes('mathachoo-harmony.css'),

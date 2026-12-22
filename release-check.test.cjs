@@ -427,7 +427,7 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
   }
 
   // (7b) Navigation interaction races: the guard is re-evaluated when
-  // the fetch resolves. A parent who opens Grown-ups / taps Play /
+  // the fetch resolves. A parent who opens Parental settings / taps Play /
   // toggles a privacy choice while release.json is in flight is never
   // yanked, in any environment — and the suppressed reload does not
   // consume the reloaded-for guard, so the next fresh load heals.
@@ -454,7 +454,7 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     };
     assert.equal(ReleaseCheck.install(win), true, `${pathname}: installs`);
     await Promise.resolve(); await Promise.resolve(); // fetch in flight
-    listeners.pointerdown(); // Grown-ups / Play / privacy choice tap
+    listeners.pointerdown(); // Parental settings / Play / privacy choice tap
     resolveFetch();
     await new Promise((r) => setImmediate(r));
     assert.equal(reloaded, 0, `${pathname}: tap during fetch suppresses reload`);

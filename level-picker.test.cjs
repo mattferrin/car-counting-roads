@@ -1,7 +1,7 @@
 'use strict';
 /* Landing parent configuration (formerly the level picker).
  * Run: NODE_PATH=<jsdom> node level-picker.test.cjs
- * Covers the one Grown-ups configuration on index.html: defaults
+ * Covers the one Parental settings configuration on index.html: defaults
  * per profile, checkbox invariants, independent-answer visibility
  * and Aliya's ceiling, the 0-100 dual-handle range (keyboard,
  * pointer drag, track tap, crossing constraints), auto-save and
@@ -69,7 +69,7 @@ function examplesInRange(d, lower, upper) {
     assert.equal(d.querySelector('#gate-start-wrap').hidden, false, 'general: Start shows');
     assert.equal(d.querySelector('#gate-splash').hidden, true, 'general: no splash');
     assert.equal(d.querySelector('[data-level]'), null, 'general: no level cards');
-    assert.equal(d.querySelector('.parent-settings').open, false, 'general: Grown-ups collapsed');
+    assert.equal(d.querySelector('.parent-settings').open, false, 'general: Parental settings collapsed');
     assert.ok(opBox(d, 'addition').checked && opBox(d, 'cancellation').checked);
     assert.ok(modeBox(d, 'guided').checked && modeBox(d, 'free').checked);
     assert.equal(d.querySelector('.parent-independent').hidden, false);
@@ -92,7 +92,7 @@ function examplesInRange(d, lower, upper) {
     const { d, w } = t;
     const cars = d.querySelector('.world-choice[data-theme="cars"]');
     const mermaids = d.querySelector('.world-choice[data-theme="mermaids"]');
-    assert.ok(cars && mermaids, 'world toggle present in Grown-ups');
+    assert.ok(cars && mermaids, 'world toggle present in Parental settings');
     assert.match(cars.textContent, /Cars/); assert.match(mermaids.textContent, /Mermaids/);
     assert.equal(cars.getAttribute('aria-pressed'), 'true', 'general defaults to Cars');
     mermaids.click();
@@ -242,7 +242,7 @@ function examplesInRange(d, lower, upper) {
     assert.equal(e.d.querySelector('#gate-start').disabled, false);
     e.close(); checks++;
   }
-  // Resolution: differing legacy rows open Grown-ups, block Start,
+  // Resolution: differing legacy rows open Parental settings, block Start,
   // draft edits are not saved as effective until explicit confirm.
   {
     const legacy = { quest: { addition: true, cancellation: false },
@@ -251,7 +251,7 @@ function examplesInRange(d, lower, upper) {
       w.localStorage.setItem('quest-config:/test/:default', JSON.stringify(legacy));
     });
     const { d, w } = t;
-    assert.equal(d.querySelector('.parent-settings').open, true, 'resolution opens Grown-ups');
+    assert.equal(d.querySelector('.parent-settings').open, true, 'resolution opens Parental settings');
     assert.equal(d.querySelector('.parent-resolution').hidden, false);
     assert.match(d.querySelector('.parent-resolution-copy').textContent,
       /Solve offered Addition; Explore offered Subtraction/);
@@ -273,13 +273,13 @@ function examplesInRange(d, lower, upper) {
     assert.equal(w.__gateForward, 'games.html');
     t.close(); checks++;
   }
-  // Kid splash: opening Grown-ups pauses auto-forward; tapping
+  // Kid splash: opening Parental settings pauses auto-forward; tapping
   // outside forwards. Unresolved legacy blocks forwarding entirely.
   {
     const t = boot('/ayan');
     const { d, w } = t;
     d.querySelector('.parent-settings summary').click();
-    assert.equal(w.__gateForward, undefined, 'opening Grown-ups does not forward');
+    assert.equal(w.__gateForward, undefined, 'opening Parental settings does not forward');
     opBox(d, 'cancellation').click();
     const cfg = stored(w, 'quest-config:/ayan/:ayan');
     assert.deepEqual(cfg.operations, { addition: true, cancellation: false },
@@ -288,7 +288,7 @@ function examplesInRange(d, lower, upper) {
     await sleep(1700);
     assert.equal(w.__gateForward, undefined, 'splash auto-forward paused while configuring');
     d.querySelector('#gate-splash').click();
-    assert.equal(w.__gateForward, 'games.html', 'tap outside Grown-ups forwards');
+    assert.equal(w.__gateForward, 'games.html', 'tap outside Parental settings forwards');
     t.close();
     const legacy = { quest: { addition: true, cancellation: false },
                      play: { addition: false, cancellation: true } };
