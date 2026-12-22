@@ -260,10 +260,15 @@
         !sameProblem(Object.assign({ operation }, planned.transfer),
           Object.assign({ operation }, problem))
         ? Object.assign({ operation }, planned.transfer) : null;
-      /* Addition swaps are the same problem, never a follow-up. */
-      if (transfer && operation === 'addition' &&
-          transfer.a === problem.b && transfer.b === problem.a) return null;
-      return { problem: Object.assign({ operation }, problem), transfer,
+      /* Addition swaps are the same problem, never a follow-up:
+       * drop a swap follow-up (completion replans practice) rather
+       * than rejecting an otherwise valid lesson. (`transfer` above
+       * is already known not to be the problem itself.) */
+      const usableTransfer = transfer && operation === 'addition' &&
+        transfer.a === problem.b && transfer.b === problem.a
+        ? null : transfer;
+      return { problem: Object.assign({ operation }, problem),
+        transfer: usableTransfer,
         range: planned.range || null };
     }
     /* Plan the owed lesson, or defer it. Deferral clears the
@@ -423,9 +428,20 @@
            * settings changed mid-lesson; older obligations without
            * one plan practice now (the planner falls back for
            * committed lessons, so this never strands). */
+          /* A stored follow-up is trusted only when it is a valid
+           * problem, distinct from the lesson (an addition swap is
+           * the same problem), and — when the caller supplies the
+           * concept check — a genuine follow-up for this lesson.
+           * Anything else (older or damaged state) replans practice
+           * through planTransfer instead of being served as-is. */
           const stored = journey.obligation.transfer;
-          const problem = stored && validProblem(stored) &&
-            !sameProblem(stored, exercise) ? stored : planTransfer(exercise);
+          const storedUsable = stored && validProblem(stored) &&
+            !sameProblem(stored, exercise) &&
+            !(operation === 'addition' && stored.a === exercise.b &&
+              stored.b === exercise.a) &&
+            (typeof options.validFollowUp !== 'function' ||
+              options.validFollowUp(exercise, stored));
+          const problem = storedUsable ? stored : planTransfer(exercise);
           if (!validProblem(Object.assign({ operation }, problem))) throw new Error('Missing required transfer');
           journey.obligation = { kind: 'transfer', operation,
             problem: Object.assign({ operation }, problem), level: exercise.level, range: exercise.range || null };
