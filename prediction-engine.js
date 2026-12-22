@@ -117,7 +117,7 @@
   var ATTEMPT_FEEDBACK = {
     2: { phrase: 'Try again. Two more tries.', clip: 'try-again-two' },
     1: { phrase: 'Try again. One more try.', clip: 'try-again-one' },
-    0: { phrase: "Let's look again.", clip: 'look-again' }
+    0: { phrase: "Let’s look again.", clip: 'look-again' }
   };
 
   /* randomValue is a number in [0, 1). The controllers supply it

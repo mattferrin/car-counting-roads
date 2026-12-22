@@ -108,7 +108,7 @@ assert.deepEqual(result.feedback,
   'edited resubmission is a new decision: second exact phrase');
 result = P.recordWrongAttempt(attempt, 71);
 assert.deepEqual(result, { consumed: true, remaining: 0,
-  feedback: { phrase: "Let's look again.", clip: 'look-again' } },
+  feedback: { phrase: "Let’s look again.", clip: 'look-again' } },
   'third incorrect submission exhausts the tries');
 result = P.recordWrongAttempt(attempt, 70);
 assert.equal(result.consumed, false, 'exhausted state consumes no further tries');
@@ -131,5 +131,56 @@ for (const bad of [null, {}, { treasure: 'celebrations/star', voice: 'girl', wro
   assert.equal(P.validateAttemptState(bad), null, 'foreign/corrupt attempt state is rejected');
 }
 checks += 20;
+
+// --- convergence: only remaining (coloured) treasures animate ---
+{
+  const fakeClassList = () => {
+    const set = new Set();
+    return {
+      add: (n) => set.add(n),
+      remove: (n) => set.delete(n),
+      contains: (n) => set.has(n),
+      toggle: (n, force) => { if (force) set.add(n); else set.delete(n); }
+    };
+  };
+  const fakeEl = () => ({
+    className: '', textContent: '', innerHTML: '', hidden: false,
+    dataset: {}, children: [], animations: [],
+    classList: fakeClassList(),
+    setAttribute() {}, removeAttribute() {},
+    appendChild(child) { this.children.push(child); return child; },
+    querySelector(sel) {
+      return this.children.find((c) => ('.' + c.className) === sel) || null;
+    },
+    querySelectorAll(sel) {
+      return this.children.filter((c) => ('.' + c.className) === sel);
+    },
+    getBoundingClientRect: () => ({ left: 0, top: 100, width: 44, height: 44 }),
+    animate(frames, opts) {
+      this.animations.push({ frames, opts });
+      return { finished: Promise.resolve(), cancel() {} };
+    }
+  });
+  const treasuresEl = fakeEl();
+  treasuresEl.parentNode = fakeEl();
+  const view = P.createAttemptView({
+    document: { createElement: () => fakeEl() },
+    treasuresEl, feedbackEl: fakeEl(), gridEl: fakeEl(), closeBtn: fakeEl(),
+    iconHtml: () => '<svg></svg>', reducedMotion: () => false
+  });
+  const state = P.createAttemptState('celebrations/gem', 'girl');
+  P.recordWrongAttempt(state, 72); // two coloured, rightmost dimmed
+  view.render(state);
+  const nodes = treasuresEl.querySelectorAll('.attempt-treasure');
+  assert.deepEqual(nodes.map((n) => n.classList.contains('dimmed')),
+    [false, false, true], 'rightmost treasure is the dimmed one');
+  view.converge({ getBoundingClientRect: () =>
+    ({ left: 200, top: 0, width: 40, height: 40 }) });
+  assert.deepEqual(nodes.map((n) => n.animations.length), [1, 1, 0],
+    'dimmed treasure does not participate in convergence');
+  assert.equal(nodes[0].animations[0].frames.at(-1).opacity, 0,
+    'coloured treasures fade out as they converge (pale mid-frame)');
+  checks += 3;
+}
 
 console.log(`${checks} prediction-engine checks passed.`);

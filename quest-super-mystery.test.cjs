@@ -350,7 +350,7 @@ async function startSuper(t, game) {
       else { clearAndType(t, String(wrong)); key(t, 'ok').click(); }
       await tick();
     }
-    assert.equal(phrase(t), "Let's look again.", 'Super exhaustion phrase exact');
+    assert.equal(phrase(t), "Let’s look again.", 'Super exhaustion phrase exact');
     assert.deepEqual(dimmed(t), [true, true, true], 'all Super treasures dimmed');
     assert.equal(display(t).textContent, String(answer + 3),
       'final Super attempt preserved');

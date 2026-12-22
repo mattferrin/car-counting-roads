@@ -283,7 +283,7 @@ function starCount(t) {
     assert.equal(display(t).textContent, wrongs[1], game + ': second answer preserved');
     key(t, 'back').click(); type(t, wrongs[2].slice(1)); key(t, 'ok').click();
     await tick();
-    assert.equal(phrase(t), "Let's look again.", game + ': exhaustion phrase');
+    assert.equal(phrase(t), "Let’s look again.", game + ': exhaustion phrase');
     assert.deepEqual(dimmed(t), [true, true, true], game + ': all treasures dimmed');
     assert.equal(display(t).textContent, wrongs[2], game + ': final answer preserved');
     assert.equal(d.querySelector('.keypad-grid').hidden, true,
