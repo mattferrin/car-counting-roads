@@ -52,7 +52,7 @@ permissions:
 # Advance this only in an explicit workflow change, to a reviewed commit
 # containing scripts/deployment/* and the deployment tooling below.
 env:
-  TRUSTED_TOOLING_SHA: af9d0cc05264c54509bd12b20dd675636a385930
+  TRUSTED_TOOLING_SHA: ed12f32e9f72d4950fb042b23e7b87f0512da42e
 
 jobs:
   verify:
