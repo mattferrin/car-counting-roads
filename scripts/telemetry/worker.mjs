@@ -455,10 +455,25 @@ async function summary(request, env, url) {
     }
     out.push({ week_start: week.start, week_end: end, closed: week.closed, releases });
   }
+  /* Retention health for the private summary copy: aggregate
+   * metadata only (how many expired days await deletion), never
+   * records. Lets overdue retention surface in existing private
+   * reporting instead of needing logs or a public endpoint. */
+  const retentionRow = await env.DB.prepare(
+    'SELECT COUNT(DISTINCT day) AS overdue_days, MIN(day) AS oldest_day ' +
+    'FROM counters WHERE day < ?',
+  ).bind(cutoff).first();
+  const overdueDays = (retentionRow && retentionRow.overdue_days) || 0;
   const payload = {
     authoritative: false,
     trust: 'untrusted_public_submissions',
     generated_utc_day: today,
+    retention: {
+      days: LIMITS.retentionDays,
+      status: overdueDays > 0 ? 'overdue' : 'ok',
+      overdue_days: overdueDays,
+      oldest_overdue_day: overdueDays > 0 ? retentionRow.oldest_day : null,
+    },
     source_code: 'https://github.com/mattferrin/car-counting-roads',
     game: 'https://mathachoo.com',
     suppression: 'cells with fewer than 10 observations omitted, with ' +
@@ -489,6 +504,11 @@ async function summary(request, env, url) {
     'Aggregate game statistics for AI analysis. JSON: https://telemetry.mathachoo.com/summary?format=json',
     'Source code: https://github.com/mattferrin/car-counting-roads (telemetry: scripts/telemetry/README.md)',
     'Generated (UTC day): ' + today,
+    'Retention (' + LIMITS.retentionDays + ' days): ' +
+      (overdueDays > 0
+        ? 'OVERDUE — ' + overdueDays + ' expired day(s) awaiting deletion, ' +
+          'oldest ' + retentionRow.oldest_day
+        : 'ok, no expired days awaiting deletion'),
     '',
     '## Limitations (read first)',
     ...payload.limitations.map((l) => '- ' + l),
@@ -515,17 +535,41 @@ async function summary(request, env, url) {
   return new Response(lines.join('\n') + '\n', { status: 200, headers });
 }
 
+/* Retention cleanup must never fail silently: a missing or unusable
+ * database binding, a deletion error, or a deletion that leaves its
+ * target day behind all throw, so the scheduled invocation is
+ * recorded as failed instead of successful and the next hourly run
+ * retries. Error messages carry no data. No logging is added. */
 async function cleanup(env) {
-  if (!env.DB || typeof env.DB.prepare !== 'function') return;
+  if (!env.DB || typeof env.DB.prepare !== 'function') {
+    throw new Error('retention cleanup: database binding unavailable');
+  }
   const cutoff = addDays(utcDay(), -(LIMITS.retentionDays - 1));
   /* One expired day per run bounds delete cost; hourly runs clear a
-   * backlog far faster than ingestion can create expired days. */
-  await env.DB.prepare(
-    'DELETE FROM counters WHERE day = ' +
-    '(SELECT MIN(day) FROM counters WHERE day < ?)',
-  ).bind(cutoff).run();
+   * backlog far faster than ingestion can create expired days (at
+   * most one new expired day per calendar day, 24 runs per day). */
+  const oldest = await env.DB.prepare(
+    'SELECT MIN(day) AS day FROM counters WHERE day < ?',
+  ).bind(cutoff).first();
+  if (oldest && oldest.day) {
+    await env.DB.prepare('DELETE FROM counters WHERE day = ?')
+      .bind(oldest.day).run();
+    const remaining = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM counters WHERE day = ?',
+    ).bind(oldest.day).first();
+    if (!remaining || remaining.n > 0) {
+      throw new Error('retention cleanup: expired counters remain');
+    }
+  }
+  const quotaCutoff = addDays(utcDay(), -2);
   await env.DB.prepare('DELETE FROM quota WHERE day < ?')
-    .bind(addDays(utcDay(), -2)).run();
+    .bind(quotaCutoff).run();
+  const quotaRemaining = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM quota WHERE day < ?',
+  ).bind(quotaCutoff).first();
+  if (!quotaRemaining || quotaRemaining.n > 0) {
+    throw new Error('retention cleanup: expired quota rows remain');
+  }
 }
 
 export default {
@@ -553,7 +597,10 @@ export default {
       return response(503);
     }
   },
+  /* Failures propagate: Cloudflare records the invocation as failed,
+   * and the hourly schedule retries. Swallowing the error here would
+   * report a failed deletion as a successful cleanup. */
   async scheduled(event, env) {
-    try { await cleanup(env || {}); } catch (e) { /* retry next hour */ }
+    await cleanup(env || {});
   },
 };

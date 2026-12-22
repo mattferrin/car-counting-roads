@@ -297,6 +297,110 @@ test('retention cleanup purges expired counters and old quota', async () => {
   assert.equal(e.DB.d.prepare('SELECT COUNT(*) n FROM quota').get().n, 0);
 });
 
+test('retention cleanup failures are never reported as success', async () => {
+  /* Missing or unusable binding is a failure, not a no-op. */
+  await assert.rejects(worker.scheduled({}, env({ DB: undefined })));
+  await assert.rejects(worker.scheduled({}, {}));
+  await assert.rejects(worker.scheduled({}, env({ DB: {} })));
+
+  const day = (offset) =>
+    new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+  const seed = (e) => e.DB.d.prepare(
+    'INSERT INTO counters(day,schema,release_key,metric_type,canonical_key,value) VALUES (?,?,?,?,?,?)')
+    .run(day(40), 1, release, 'event', 'event|game.opened', 5);
+
+  /* Database error: rejects, expired data untouched, repeated
+   * failures keep rejecting, and a later healthy run recovers. */
+  const e = env();
+  seed(e);
+  const realPrepare = e.DB.prepare;
+  let down = true;
+  e.DB = { ...e.DB, prepare: (q) => {
+    if (down) throw new Error('synthetic database failure');
+    return realPrepare(q);
+  } };
+  await assert.rejects(worker.scheduled({}, e));
+  await assert.rejects(worker.scheduled({}, e));
+  assert.equal(counterRows(e), 1);
+  down = false;
+  await worker.scheduled({}, e);
+  assert.equal(counterRows(e), 0);
+
+  /* A deletion that silently removes nothing is a failure too. */
+  const noop = env();
+  seed(noop);
+  const noopPrepare = noop.DB.prepare;
+  noop.DB = { ...noop.DB, prepare: (q) => {
+    const stmt = noopPrepare(q);
+    if (!q.startsWith('DELETE FROM counters')) return stmt;
+    return { bind: () => ({ run: async () => ({ meta: { changes: 0 } }) }) };
+  } };
+  await assert.rejects(worker.scheduled({}, noop));
+  assert.equal(counterRows(noop), 1);
+
+  /* Quota deletion failing after counters succeed still rejects;
+   * the retry is idempotent and completes. */
+  const partial = env();
+  seed(partial);
+  partial.DB.d.prepare('INSERT INTO quota(day,hour,requests) VALUES (?,0,1)')
+    .run(day(40));
+  const partialPrepare = partial.DB.prepare;
+  let quotaDown = true;
+  partial.DB = { ...partial.DB, prepare: (q) => {
+    if (quotaDown && q.startsWith('DELETE FROM quota')) {
+      throw new Error('synthetic quota failure');
+    }
+    return partialPrepare(q);
+  } };
+  await assert.rejects(worker.scheduled({}, partial));
+  assert.equal(counterRows(partial), 0);
+  quotaDown = false;
+  await worker.scheduled({}, partial);
+  assert.equal(partial.DB.d.prepare('SELECT COUNT(*) n FROM quota').get().n, 0);
+});
+
+test('retention backlog clears one expired day per hourly run', async () => {
+  const e = env();
+  const insert = e.DB.d.prepare(
+    'INSERT INTO counters(day,schema,release_key,metric_type,canonical_key,value) VALUES (?,?,?,?,?,?)');
+  for (const offset of [45, 44, 43]) {
+    const d = new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    insert.run(d, 1, release, 'event', 'event|game.opened', 5);
+  }
+  /* Bounded: exactly one expired day per run, so a backlog of B days
+   * clears in B hourly runs while at most one new day expires daily. */
+  await worker.scheduled({}, e);
+  assert.equal(counterRows(e), 2);
+  await worker.scheduled({}, e);
+  assert.equal(counterRows(e), 1);
+  await worker.scheduled({}, e);
+  assert.equal(counterRows(e), 0);
+  await worker.scheduled({}, e); /* nothing expired: still succeeds */
+});
+
+test('private summary reports retention health without records', async () => {
+  const e = env();
+  const old = new Date(Date.now() - 40 * 86400000).toISOString().slice(0, 10);
+  e.DB.d.prepare(
+    'INSERT INTO counters(day,schema,release_key,metric_type,canonical_key,value) VALUES (?,?,?,?,?,?)')
+    .run(old, 1, release, 'event', 'event|game.opened', 5);
+  const auth = { headers: { Authorization: 'Bearer ' + e.REPORT_TOKEN } };
+  const overdue = await (await worker.fetch(
+    req('https://telemetry.mathachoo.com/summary?format=json', auth), e)).json();
+  assert.equal(overdue.retention.status, 'overdue');
+  assert.equal(overdue.retention.overdue_days, 1);
+  assert.equal(overdue.retention.oldest_overdue_day, old);
+  const md = await (await worker.fetch(
+    req('https://telemetry.mathachoo.com/summary', auth), e)).text();
+  assert.match(md, /Retention \(30 days\): OVERDUE/);
+  await worker.scheduled({}, e);
+  const ok = await (await worker.fetch(
+    req('https://telemetry.mathachoo.com/summary?format=json', auth), e)).json();
+  assert.equal(ok.retention.status, 'ok');
+  assert.equal(ok.retention.overdue_days, 0);
+  assert.equal(ok.retention.oldest_overdue_day, null);
+});
+
 /* ---- client ---- */
 function storage() {
   const m = new Map();

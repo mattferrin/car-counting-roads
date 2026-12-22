@@ -60,7 +60,13 @@ rolls back everything). Pessimistically ~28 billed rows/request,
 ~40k writes/day, reserving over half the free 100k/day allowance.
 All four rate limiters (policy, ingest, report-auth, report) fail
 closed. Daily counters retained 30 days (hourly cron deletes one
-expired day per run; queries also filter), quota rows 48 hours. D1
+expired day per run; queries also filter), quota rows 48 hours.
+Cleanup failures are never silent: a missing database binding, a
+deletion error, or a deletion that leaves its target day behind
+fails the scheduled invocation (visible in Cloudflare execution
+status, retried next hour), and the authenticated summary reports
+retention health (expired days awaiting deletion) as aggregate
+metadata only. No persistent logs or traces are enabled for this. D1
 Time Travel can restore up to 7 days beyond deletion; if recovery
 would resurrect deleted data, start fresh. No raw exports or backups.
 
