@@ -29,9 +29,13 @@ CPres.run = async (opts) => {
 
 (async () => {
   assert.deepEqual(
-    [CPres.TIMING.voice.initialMs, CPres.TIMING.voice.pairingMs,
+    [CPres.TIMING.voice.initialMs,
      CPres.TIMING.voice.beatFloorMs, CPres.TIMING.voice.settleMs],
-    [2000, 1400, 2000, 1200]);
+    [2000, 2000, 1200]);
+  for (const mode of ['voice', 'muted', 'reduced', 'auto']) {
+    assert.equal(CPres.TIMING[mode].pairingMs, undefined,
+      mode + ' has no fixed pairing hold');
+  }
   assert.equal(CPres.TIMING.voice.pairPeriodMs, 2000,
     'approved Q1 fixed beat: 2.0s pair period');
   assert.equal(CPres.TIMING.voice.offbeatMs, 850,
@@ -50,7 +54,7 @@ CPres.run = async (opts) => {
   {
     const savedGrid = { ...CPres.TIMING.voice };
     Object.assign(CPres.TIMING.voice, {
-      initialMs: 200, pairingMs: 0, beatFloorMs: 200, settleMs: 0,
+      initialMs: 200, beatFloorMs: 200, settleMs: 0,
       pairPeriodMs: 200, offbeatMs: 85,
     });
     const plan = CP.plan({ operation: 'addition', left: 18, right: 12, amount: 2, destSide: 'left' });
@@ -81,8 +85,8 @@ CPres.run = async (opts) => {
       'beat:0', 'left:19', 'right:11',
       'beat:1', 'left:20', 'right:10', 'settle',
     ]);
-    // Onsets: initial pair 0/85, beat pairs restart after pairing
-    // (pairingMs 0 here, grid reset) at ~200/285, ~400/485.
+    // Onsets: initial pair 0/85, first beat pair one period later
+    // at ~200/285 (no pairing hold), then ~400/485.
     const rel = onsets.map(x => x - onsets[0]);
     assert.ok(rel[1] >= 70 && rel[1] < 160, 'offbeat +85, got ' + rel[1]);
     assert.ok(rel[2] >= 170 && rel[2] < 300, 'next beat ~200, got ' + rel[2]);
@@ -143,7 +147,7 @@ CPres.run = async (opts) => {
   {
     const saved = { ...CPres.TIMING.voice };
     Object.assign(CPres.TIMING.voice, {
-      initialMs: 200, pairingMs: 0, beatFloorMs: 200, settleMs: 0,
+      initialMs: 200, beatFloorMs: 200, settleMs: 0,
       pairPeriodMs: 200, offbeatMs: 85,
     });
     try {
@@ -173,6 +177,109 @@ CPres.run = async (opts) => {
         'continuation selection adds no silent floor, pairing at ' + pairingAt);
     } finally {
       Object.assign(CPres.TIMING.voice, saved);
+    }
+  }
+
+  // Responsiveness: no fixed pairing hold in any mode. Fresh
+  // moves beat one pair period after the initial pair;
+  // consecutive moves (initial pair already spoken) beat as soon
+  // as pairing preparation reports readiness — immediately with
+  // no hook, muted exactly like voiced. Timing scaled x0.1.
+  {
+    const saved = {};
+    for (const mode of ['voice', 'muted']) {
+      saved[mode] = { ...CPres.TIMING[mode] };
+      Object.assign(CPres.TIMING[mode], {
+        initialMs: 200, beatFloorMs: 200, settleMs: 0,
+        pairPeriodMs: 200, offbeatMs: 85,
+      });
+    }
+    try {
+      const prev = CP.plan({ operation: 'addition', left: 17, right: 13, amount: 1, destSide: 'left' });
+      async function firstBeatAt(mode, continuation, onPairing) {
+        const plan = CP.plan({ operation: 'addition', left: 18, right: 12, amount: 2, destSide: 'left' });
+        const t0 = Date.now();
+        let beatAt = null, speechAt = null;
+        const ok = await CPres.run({
+          plan, mode,
+          speechEvents: continuation
+            ? CP.speech(plan, continuation) : CP.speech(plan),
+          onPairing,
+          onBeat: () => { if (beatAt === null) beatAt = Date.now() - t0; },
+          speak: async () => {
+            if (speechAt === null) speechAt = Date.now() - t0;
+          },
+        });
+        assert.equal(ok, true);
+        return { beatAt, speechAt };
+      }
+      let r = await firstBeatAt('voice', null);
+      assert.ok(r.speechAt < 50, 'fresh first speech immediate: ' + r.speechAt);
+      assert.ok(r.beatAt >= 175 && r.beatAt < 300,
+        'fresh first beat one period after initial pair: ' + r.beatAt);
+      r = await firstBeatAt('voice', prev.continuation);
+      assert.ok(r.beatAt < 50,
+        'consecutive voiced beat immediate, no hold: ' + r.beatAt);
+      assert.ok(r.speechAt < 50,
+        'consecutive first speech is the beat pair: ' + r.speechAt);
+      r = await firstBeatAt('muted', null);
+      assert.ok(r.beatAt >= 175 && r.beatAt < 300,
+        'muted fresh keeps the visual initial pulse: ' + r.beatAt);
+      r = await firstBeatAt('muted', prev.continuation);
+      assert.ok(r.beatAt < 50,
+        'muted consecutive spends no omitted-initial pulse: ' + r.beatAt);
+      // Pairing readiness (subtraction corridor): the beat waits
+      // for the reported readiness and no longer.
+      r = await firstBeatAt('voice', prev.continuation,
+        () => new Promise(res => setTimeout(res, 120)));
+      assert.ok(r.beatAt >= 110 && r.beatAt < 220,
+        'beat waits only for pairing readiness: ' + r.beatAt);
+      // A readiness promise that never resolves is capped.
+      r = await firstBeatAt('voice', prev.continuation,
+        () => new Promise(() => {}));
+      assert.ok(r.beatAt >= CPres.PAIRING_READY_CAP_MS - 25 &&
+        r.beatAt < CPres.PAIRING_READY_CAP_MS + 150,
+        'never-ready pairing capped: ' + r.beatAt);
+      // A rejected readiness promise counts as ready.
+      r = await firstBeatAt('voice', prev.continuation,
+        () => Promise.reject(new Error('prep failed')));
+      assert.ok(r.beatAt < 50, 'rejected readiness is ready: ' + r.beatAt);
+      // Auto verification never waits for readiness.
+      r = await firstBeatAt('auto', prev.continuation,
+        () => new Promise(() => {}));
+      assert.ok(r.beatAt < 50, 'auto readiness adds no wait: ' + r.beatAt);
+      // An empty speech plan is no plan: legacy floors apply,
+      // beats do not collapse to zero.
+      {
+        const plan = CP.plan({ operation: 'addition', left: 18, right: 12, amount: 2, destSide: 'left' });
+        const t0 = Date.now();
+        let beatAt = null;
+        await CPres.run({
+          plan, mode: 'muted', speechEvents: [],
+          onBeat: () => { if (beatAt === null) beatAt = Date.now() - t0; },
+        });
+        assert.ok(beatAt >= 175 && beatAt < 300,
+          'empty plan keeps legacy initial floor: ' + beatAt);
+      }
+      // Cancellation during readiness: no beat, run reports
+      // cancelled so runMove recovery finishes the move.
+      const plan = CP.plan({ operation: 'subtraction', left: 43, right: 28, amount: 5 });
+      const prevSub = CP.plan({ operation: 'subtraction', left: 44, right: 29, amount: 1 });
+      let cancelled = false, beats = 0;
+      setTimeout(() => { cancelled = true; }, 100);
+      const ok = await CPres.run({
+        plan, mode: 'voice', speechEvents: CP.speech(plan, prevSub.continuation),
+        isCancelled: () => cancelled,
+        onPairing: () => new Promise(() => {}),
+        onBeat: () => { beats++; },
+        speak: async () => {},
+      });
+      assert.equal(ok, false, 'cancelled during pairing readiness');
+      assert.equal(beats, 0, 'no beat after cancellation in readiness');
+    } finally {
+      for (const mode of ['voice', 'muted']) {
+        Object.assign(CPres.TIMING[mode], saved[mode]);
+      }
     }
   }
 

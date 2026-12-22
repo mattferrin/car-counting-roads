@@ -6,9 +6,13 @@
  *   selection — starting quantities + exact objects emphasized, the
  *               starting whole-number pair spoken (first voice,
  *               short pause, second voice, long pause);
- *   pairing   — subtraction pairs travel to the shared central
- *               cancellation space and bond; addition holds the
- *               selected transfer against its destination ring;
+ *   pairing   — preparation only, never a fixed hold: subtraction
+ *               expands and frames the central cancellation space
+ *               (compact through the initial pair) and the first
+ *               beat waits only for that visual readiness;
+ *               addition/explore emphasize the selection during
+ *               preparation and the initial pair, so they need no
+ *               pairing phase at all;
  *   beats     — both whole quantities change simultaneously on each
  *               denomination beat, old quantities shrink into aligned
  *               trails, the spoken whole-number pair follows;
@@ -53,9 +57,12 @@
 
   /* Fixed-beat grid (approved sample Q1-gentle-E1tempo): pair
    * period 2000 ms, second voice at +850 ms, contour 70 cents
-   * per step capped at +-210. Pairing/settle holds unchanged. */
+   * per step capped at +-210. There is no pairing hold: the
+   * first beat follows the initial pair on the grid, or starts
+   * as soon as pairing preparation reports visual readiness
+   * when the initial pair was already spoken. */
   var SLOW = {
-    initialMs: 2000, pairingMs: 1400, beatFloorMs: 2000, settleMs: 1200,
+    initialMs: 2000, beatFloorMs: 2000, settleMs: 1200,
     pairPeriodMs: 2000, offbeatMs: 850,
     contourCentsPerStep: 70, contourCapCents: 210,
     shortGapMs: 125, longGapMs: 600
@@ -65,12 +72,20 @@
     muted: Object.assign({}, SLOW),
     reduced: Object.assign({}, SLOW),
     auto: {
-      initialMs: 60, pairingMs: 120, beatFloorMs: 120, settleMs: 60,
+      initialMs: 60, beatFloorMs: 120, settleMs: 60,
       pairPeriodMs: 120, offbeatMs: 0,
       contourCentsPerStep: 0, contourCapCents: 0,
       shortGapMs: 0, longGapMs: 0
     }
   };
+  /* Safety bound on a pairing-readiness promise, not a hold:
+   * the subtraction corridor height transition is 450 ms and
+   * normally resolves on transitionend well inside this cap.
+   * A preparation that never reports readiness must not stall
+   * the mathematics. Auto verification never waits for
+   * readiness at all: its compressed schedule gains no wait
+   * and preparation expands concurrently. */
+  var PAIRING_READY_CAP_MS = 600;
   var MAX_STEPS_PER_ROW = 10;
   /* A spoken word must actually START within this grace of its
    * scheduled onset, or the rest of the sequence goes silent and
@@ -419,7 +434,12 @@
   /* Run one plan as one event sequence. Hooks (all optional except
    * speak when voiced):
    *   onInitial(segment, spoken) — selection for this segment
-   *   onPairing(plan)            — pairs meet / transfer is held
+   *   onPairing(plan)            — preparation before the first
+   *                                beat (subtraction corridor
+   *                                expand/frame); may return a
+   *                                readiness promise, awaited
+   *                                with a safety cap. No hook or
+   *                                no promise means no wait.
    *   onBeat(beat)               — both quantities change together
    *   onSettle(plan)             — completed interval rests
    *   speak(side, value, denomination) -> Promise resolving when
@@ -435,7 +455,14 @@
     var timing = TIMING[mode] || TIMING.voice;
     var voiced = (mode === 'voice' || mode === 'reduced') &&
       typeof options.speak === 'function';
-    var speech = voiced && options.speechEvents ? options.speechEvents : [];
+    /* The speech plan is consulted in every mode, not only when
+     * voiced: muted runs walk the same visual grid, and an
+     * omitted initial pair (continuation) must spend no pulse
+     * muted either. Callers that pass no plan keep the legacy
+     * floors (muted/auto) or immediate pairs (voiced). */
+    var hasSpeechPlan = Array.isArray(options.speechEvents) &&
+      options.speechEvents.length > 0;
+    var speech = hasSpeechPlan ? options.speechEvents : [];
     var speechAt = 0;
     var speechFailed = false;
     function failSpeech() {
@@ -507,16 +534,17 @@
      * Muted runs walk the same grid silently. */
     async function speakPair(kind, segmentIndex, beatIndex, floorMs) {
       var pair = [];
-      if (voiced) {
-        while (speechAt < speech.length &&
-            speech[speechAt].kind === kind &&
-            speech[speechAt].segmentIndex === segmentIndex &&
-            speech[speechAt].beatIndex === beatIndex) {
-          pair.push(speech[speechAt++]);
-        }
-        /* Silent initial (continuation/segment change): no pulse
-         * is spent; the previous pair already named these. */
-        if (!pair.length) return !cancelled();
+      while (speechAt < speech.length &&
+          speech[speechAt].kind === kind &&
+          speech[speechAt].segmentIndex === segmentIndex &&
+          speech[speechAt].beatIndex === beatIndex) {
+        pair.push(speech[speechAt++]);
+      }
+      /* Silent initial (continuation/segment change): no pulse
+       * is spent, voiced or muted; the previous pair already
+       * named these quantities. */
+      if (!pair.length && (hasSpeechPlan || voiced)) {
+        return !cancelled();
       }
       var now = Date.now();
       if (gridStart === null || gridStart < now - timing.pairPeriodMs) {
@@ -552,6 +580,34 @@
       if (gridStart < Date.now()) gridStart = Date.now();
       return !cancelled();
     }
+    /* Await pairing preparation's visual readiness, bounded and
+     * cancellation-aware. Resolves true when the first beat may
+     * start, false when cancelled meanwhile. A rejected
+     * readiness promise counts as ready: a visual preparation
+     * failure must not stall or abort the mathematics (the
+     * synchronous preparation itself still runs, and throws,
+     * exactly as before). */
+    async function awaitPairingReady(readiness) {
+      if (!readiness || typeof readiness.then !== 'function') {
+        return !cancelled();
+      }
+      if (mode === 'auto') return !cancelled();
+      var capMs = PAIRING_READY_CAP_MS;
+      var done = false;
+      var cancelWatch = (async function () {
+        while (!done && !cancelled()) await sleep(25);
+      })();
+      try {
+        await Promise.race([
+          Promise.resolve(readiness).catch(function () {}),
+          sleep(capMs),
+          cancelWatch
+        ]);
+      } finally {
+        done = true;
+      }
+      return !cancelled();
+    }
 
     for (var s = 0; s < plan.segments.length; s++) {
       var segment = plan.segments[s];
@@ -563,11 +619,16 @@
       var initialFloor = s === 0 ? timing.initialMs : timing.beatFloorMs;
       if (!await speakPair('initial', s, null, initialFloor)) return false;
       if (s === 0) {
-        if (options.onPairing) options.onPairing(plan);
+        /* Preparation only: no fixed hold. The first beat waits
+         * solely for reported visual readiness (subtraction
+         * corridor), then starts a fresh pulse — one pair period
+         * after a spoken initial pair, immediately when the
+         * initial pair was already spoken and nothing needs
+         * preparing. */
+        var readiness = options.onPairing ? options.onPairing(plan) : null;
         if (cancelled()) return false;
-        await sleep(timing.pairingMs);
+        if (!await awaitPairingReady(readiness)) return false;
         gridStart = null; /* beats start a fresh pulse after pairing */
-        if (cancelled()) return false;
       }
       for (var b = 0; b < segment.beats.length; b++) {
         var beat = segment.beats[b];
@@ -665,6 +726,7 @@
     digitSpans: digitSpans, paintObject: paintObject, buildGrid: buildGrid,
     createView: createView, run: run, runMove: runMove, TIMING: TIMING,
     SPEECH_START_GRACE_MS: SPEECH_START_GRACE_MS,
+    PAIRING_READY_CAP_MS: PAIRING_READY_CAP_MS,
     trailLayout: trailLayout
   };
 });
