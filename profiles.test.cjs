@@ -34,7 +34,7 @@ assert.deepEqual(P.getProfile('aliya'), {
 });
 assert.deepEqual(P.getProfile('default'), {
   mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars',
-  defaultRange: { lower: 0, upper: 20 }, defaultIndependentAnswers: false,
+  defaultRange: { lower: 0, upper: 20 }, defaultIndependentAnswers: true,
   questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation']
 });
 for (const bad of ['unknown', 'Ayan', '', null, undefined, 0, {}]) {

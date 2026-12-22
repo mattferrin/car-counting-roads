@@ -7,7 +7,7 @@
  *     version: 2,
  *     operations: { addition: true, cancellation: true },
  *     modes: { guided: true, free: true },
- *     independentAnswers: false,
+ *     independentAnswers: true,
  *     soundAllowed: true,
  *     theme: 'cars',
  *     range: { lower: 0, upper: 20 }
@@ -24,7 +24,7 @@
  *           independent answers on
  *   aliya   guided-only capabilities (no independent answers, no
  *           strategic moves), mermaids, default 2-20
- *   default strategic, cars, new default 0-20, independent off
+ *   default strategic, cars, new default 0-20, independent on
  *
  * Legacy migration: a stored Easy/Medium/Big choice becomes
  * 2-20 / 10-50 / 20-100. The old per-mode operation matrix becomes
@@ -70,7 +70,7 @@
       defaultRange: { lower: 2, upper: 20 }, defaultIndependentAnswers: false,
       questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] },
     default: { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars',
-      defaultRange: { lower: 0, upper: 20 }, defaultIndependentAnswers: false,
+      defaultRange: { lower: 0, upper: 20 }, defaultIndependentAnswers: true,
       questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] }
   };
 
@@ -184,7 +184,7 @@
       defaults.range = clone(LEVEL_RANGES[legacyLevel]);
       /* An existing general setup had independent answering through
        * the old default profile; only a brand-new general setup gets
-       * the new off default. A legacy operation config below also
+       * the new on default. A legacy operation config below also
        * proves an existing setup. */
       defaults.independentAnswers = true;
     }
