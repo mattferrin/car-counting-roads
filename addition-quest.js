@@ -2231,14 +2231,16 @@
           onInitial: function (segment) {
             setCaption([]);
             countingView.revealInitial(segment, countPlan);
-            // Starting quantities emphasized in both panels.
+            /* Selection emphasis lives in preparation (moving
+             * objects, tapped button, destination ring, signal)
+             * and in this initial counting — starting quantities
+             * and the exact moving objects emphasized together.
+             * No pairing phase or hold follows: the first beat
+             * starts on the next grid pulse, or immediately when
+             * the starting pair was already spoken. */
             [leftNum, rightNum].forEach(function (num) {
               num.classList.add('speaking');
             });
-          },
-          onPairing: function () {
-            /* Pairing hold: selected objects and destination ring
-             * stay emphasized while the transfer is contemplated. */
             moving.forEach(function (id) {
               var n = srcById.get(id);
               if (n) n.classList.add('speaking');
@@ -2259,9 +2261,16 @@
           },
           onRecovery: function () { setCaption([]); }
         });
-        lastCounting = (auto || !countingCompleted || !soundOn ||
-          document.hidden || questAudio.state.audioDegraded ||
-          questAudio.state.sequenceSpeechFailed) ? null : countPlan.continuation;
+        /* Continuation is retained after a healthy muted move
+         * too: the previous beat pair visually established these
+         * quantities for a full period plus settle, so a muted
+         * consecutive move mirrors a voiced one and spends no
+         * initial pulse. The sound toggle clears lastCounting,
+         * so unmuting re-establishes with speech. */
+        lastCounting = (auto || !countingCompleted || document.hidden ||
+          (soundOn && (questAudio.state.audioDegraded ||
+            questAudio.state.sequenceSpeechFailed)))
+          ? null : countPlan.continuation;
       } else {
         // Power: one whole-group flight, digits rolling as before,
         // no counting labels or voices.

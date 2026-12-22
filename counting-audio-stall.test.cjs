@@ -24,7 +24,7 @@ async function run({ mode = 'voice', speak, expectSilentAfterFailure = false } =
   // Accelerate the ordinary beat grid only for this isolated test. Real
   // integration tests should use the production clock or a virtual clock.
   const saved = { ...V.TIMING[mode] };
-  Object.assign(V.TIMING[mode], { initialMs: 20, pairingMs: 10,
+  Object.assign(V.TIMING[mode], { initialMs: 20,
     beatFloorMs: 20, settleMs: 10, pairPeriodMs: 20, offbeatMs: 8 });
   let state = M.create(10, 0, 20, 'addition');
   const identities = [...state.left, ...state.right].sort((a,b)=>a-b);

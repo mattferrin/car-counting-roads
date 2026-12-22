@@ -1955,22 +1955,55 @@
          * starting pair is spoken would push the bottom trail off
          * short viewports for ~2 s. Pairing only prepares: the
          * corridor expands and the seam re-frames, but nothing
-         * lifts. Movement then mirrors Addition Quest's
-         * startBeatFlight: each denomination beat launches only
-         * its own matching pair from the garages, in the same
-         * event as its cancellation, numeric step, trail reveal
-         * and spoken counts — future beats' objects remain in
-         * their garages until their beat arrives. */
+         * lifts, and the first beat waits only for the corridor
+         * height transition to actually finish (readiness
+         * promise below) — never a fixed hold. Movement then
+         * mirrors Addition Quest's startBeatFlight: each
+         * denomination beat launches only its own matching pair
+         * from the garages, in the same event as its
+         * cancellation, numeric step, trail reveal and spoken
+         * counts — future beats' objects remain in their garages
+         * until their beat arrives. */
         var beatFlights = countPlan.beats.map(function () { return null; });
         var pairingPrepared = false;
+        var pairingReady = null;
         function preparePairing() {
-          if (pairingPrepared) return;
+          if (pairingPrepared) return pairingReady;
           pairingPrepared = true;
+          var host = corridorEl();
+          var beforeH = host ? host.getBoundingClientRect().height : 0;
           setCorridorExpanded(true, slots);
           /* Frame seam + bottom lane after expansion, before any
            * flight rect is captured. */
           focusMeeting();
           if (annotation) annotation.follow(true);
+          /* Visual readiness: the .45 s corridor height
+           * transition (counting-presentation.css), only when
+           * the height actually changes. Reduced motion has no
+           * transition and auto verification keeps its compressed
+           * schedule (the corridor expands concurrently, landing
+           * slots are top-based and stable), so neither waits.
+           * The timeout bounds a transition that never reports
+           * (hidden tab, interrupted style). */
+          if (reduced || auto || silentAuto || !host) return pairingReady;
+          var afterH = parseFloat(host.style.height) || 0;
+          if (Math.abs(afterH - beforeH) < 1) return pairingReady;
+          pairingReady = new Promise(function (resolve) {
+            var done = false;
+            function finish() {
+              if (done) return;
+              done = true;
+              host.removeEventListener('transitionend', onEnd);
+              resolve();
+            }
+            function onEnd(event) {
+              if (event.target === host &&
+                  event.propertyName === 'height') finish();
+            }
+            host.addEventListener('transitionend', onEnd);
+            setTimeout(finish, 500);
+          });
+          return pairingReady;
         }
         function startBeatFlight(beatIndex) {
           if (beatFlights[beatIndex]) return beatFlights[beatIndex];
@@ -2028,7 +2061,7 @@
             countingView.revealInitial(segment, countPlan);
             [leftNum, rightNum].forEach(function (num) { num.classList.add('speaking'); });
           },
-          onPairing: function () { preparePairing(); },
+          onPairing: function () { return preparePairing(); },
           onBeat: function (beat, recovering) {
             if (!recovering) setCaption([]);
             /* Only this beat's pair leaves the garages, and it
@@ -2044,9 +2077,16 @@
           },
           onRecovery: function () { setCaption([]); }
         });
-        lastCounting = (auto || !countingCompleted || !soundOn ||
-          document.hidden || questAudio.state.audioDegraded ||
-          questAudio.state.sequenceSpeechFailed) ? null : countPlan.continuation;
+        /* Continuation is retained after a healthy muted move
+         * too: the previous beat pair visually established these
+         * quantities for a full period plus settle, so a muted
+         * consecutive move mirrors a voiced one and spends no
+         * initial pulse. The sound toggle clears lastCounting,
+         * so unmuting re-establishes with speech. */
+        lastCounting = (auto || !countingCompleted || document.hidden ||
+          (soundOn && (questAudio.state.audioDegraded ||
+            questAudio.state.sequenceSpeechFailed)))
+          ? null : countPlan.continuation;
         /* Every beat must have launched before its flight is
          * awaited, however the counting run ended. */
         countPlan.beats.forEach(function (beat) { startBeatFlight(beat.index); });
