@@ -166,6 +166,8 @@ for (const id of ['deploy-pages', 'deploy-cloudflare']) {
   assert(/actions\/download-artifact@[0-9a-f]{40} # v4/.test(download.body), `${id} downloads the shared artifact via SHA-pinned download-artifact`);
   assert(download.body.includes('artifact-ids: ${{ needs.prepare.outputs.artifact_id }}'),
     `${id} downloads prepare artifact by immutable ID`);
+  assert(download.body.includes('merge-multiple: true'),
+    `${id} extracts the ID-selected artifact directly into site/`);
   assert(!jobs[id].includes('assemble-pages.cjs'), `${id} does not re-assemble per provider`);
 }
 assert(!yaml.includes('actions/cache@'), 'workflow has no Actions cache');

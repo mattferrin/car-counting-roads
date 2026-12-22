@@ -303,6 +303,7 @@ jobs:
         with:
           artifact-ids: ${{ needs.prepare.outputs.artifact_id }}
           path: site
+          merge-multiple: true
 
       - name: Validate downloaded artifact
         env:
@@ -406,6 +407,7 @@ jobs:
         with:
           artifact-ids: ${{ needs.prepare.outputs.artifact_id }}
           path: site
+          merge-multiple: true
 
       - name: Validate downloaded artifact
         env:

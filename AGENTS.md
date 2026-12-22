@@ -138,7 +138,8 @@ manifest name/icons/start URL/scope untouched.
 Promotion is updating a pointer (`PRODUCTION_SHA`, `AYAN_SHA` or `ALIYA_SHA`) to a
 verified HEAD commit; rollback is pointing it back. `/test/` follows
 HEAD, so iterating there is free; Ayan, Aliya and production only move when
-their pointer moves. Each pointer update is an ordinary commit to `main`. Never edit
+their pointer moves. Each pointer update is a pull request merged to protected
+`main` after the required `verify` check. Never edit
 production by hand — change the pointer or the source and let the workflow
 deploy. A workflow run whose pointers or HEAD are no longer current when
 it reaches the deploy step skips the deploy, so a stale run can never
@@ -180,6 +181,23 @@ slice; setup, enablement and rollback are documented in
 `scripts/cloudflare/README.md`. Pointer promotion/rollback moves
 both providers together; never roll Cloudflare back by changing a
 pointer.
+
+Deployment trust boundary: HEAD-controlled code executes only in the
+unprivileged `verify` job (pull requests and `main`; no secrets, no
+environment, no Actions cache, checkout credentials not persisted).
+Prepare and publication jobs execute only tooling checked out from the
+workflow's immutable `TRUSTED_TOOLING_SHA`; snapshot trees and the
+assembled artifact are data, validated by release identity, path safety,
+size/count bounds, immutable artifact ID, and tree hash. The operator
+address lives only in the main-only `site-assembly` environment secret
+and the Cloudflare token only in the main-only `cloudflare-production`
+environment secret; Pages uses main-only `github-pages`. No recurring
+reviewer approval is configured. Updating deployment tooling requires
+reviewing the tooling change, then explicitly advancing
+`TRUSTED_TOOLING_SHA` in a workflow change through the owner's
+authenticated GitHub session. These safeguards are reversible by the
+owner through that session for authorized administration, then restored;
+they are not an irreversible lockout.
 
 
 Telemetry (`telemetry.js`, `telemetry-registry.js`,
