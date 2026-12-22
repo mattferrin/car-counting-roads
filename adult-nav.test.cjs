@@ -72,6 +72,8 @@ ok(/@media \(prefers-reduced-motion: reduce\) \{\s*\.adult-back, \.adult-back::a
 ok(/\.adult-back:focus-visible,\s*\.adult-overlay-content \.adult-back:focus-visible,\s*body:has\(> main:not\(\.page\)\) \.privacy-return\.adult-back:focus-visible \{\s*outline: 3px solid #294b58; outline-offset: 3px;\s*\}/.test(css) &&
    !css.includes('outline-offset: -10px'),
    'css: Back keyboard focus matches Play focus style, no inset second ring');
+ok(/\.adult-overlay-loading \{ min-height: calc\(100dvh - 174px\); \}/.test(css),
+   'css: privacy loading card opens at final height, no jump');
 ok(read('adult-nav.js').includes("dialog.setAttribute('tabindex', '-1')") &&
    read('adult-nav.js').includes('dialog.focus();') && !read('adult-nav.js').includes('back.focus()'),
    'js: overlay focuses dialog on open, Back rests like Play with no ring');
@@ -151,6 +153,8 @@ async function main() {
        'games: Back has arrow, label and car artwork');
     ok(d.activeElement === dialog && dialog.getAttribute('tabindex') === '-1',
        'games: dialog focused on open, Back rests ring-free like Play');
+    ok(dialog.querySelector('.adult-back--bottom').hidden,
+       'games: guidance shows a single Back');
     back.click();
     await tick(); await tick();
     ok(!dialog.hasAttribute('open'), 'games: Back closes guidance');
@@ -250,6 +254,68 @@ async function main() {
     ok(link && link.getAttribute('href') ===
        'privacy.html?return=games.html',
        'explore: fetch failure falls back to standalone privacy');
+    ok(d.querySelector('.adult-back--bottom').hidden,
+       'explore: short error card keeps the bottom Back hidden');
+    dom.window.close();
+  }
+
+  /* Privacy loading state: exactly one Back while the notice is
+   * in flight (the bottom Back used to show on the short loading
+   * card, then jump below the fold), the bottom Back appears only
+   * once the notice has rendered, and a repeat open paints the
+   * cached notice synchronously with no loading state at all. */
+  {
+    const dom = boot('games.html', '/games.html');
+    const { window } = dom;
+    const d = window.document;
+    stubTelemetry(window);
+    let fetches = 0;
+    let resolveFetch;
+    loadAdultNav(dom, () => {
+      fetches++;
+      return new Promise((resolve) => { resolveFetch = resolve; });
+    });
+    const privacy = d.querySelector('[data-adult-privacy]');
+    privacy.click();
+    const dialog = d.querySelector('.adult-overlay');
+    ok(dialog.hasAttribute('open') &&
+       d.querySelector('.adult-overlay-loading'),
+       'loading: overlay opens on the loading line');
+    const backs = dialog.querySelectorAll('.adult-back');
+    ok(backs.length === 2 && backs[1].hidden &&
+       [...backs].filter((b) => !b.hidden).length === 1,
+       'loading: exactly one Back while the notice loads');
+    resolveFetch({
+      ok: true, text: () => Promise.resolve(read('privacy.html')),
+    });
+    await tick(); await tick();
+    ok(!d.querySelector('.adult-overlay-loading') &&
+       d.querySelector('#adult-overlay-heading').textContent ===
+         'Mathachoo! Privacy',
+       'loading: notice replaces the loading line');
+    ok(!backs[1].hidden,
+       'loading: bottom Back appears after the notice renders');
+    backs[0].click();
+    await tick(); await tick();
+    ok(!dialog.hasAttribute('open'), 'loading: Back closes');
+    /* Repeat open: synchronous paint, no loading flash, no refetch,
+     * and the per-render handling (return links stripped, contact
+     * links as text, statistics choice bound) still applies. */
+    privacy.click();
+    ok(dialog.hasAttribute('open') &&
+       !d.querySelector('.adult-overlay-loading') &&
+       d.querySelector('#adult-overlay-heading').textContent ===
+         'Mathachoo! Privacy',
+       'repeat: cached notice paints synchronously, no loading state');
+    ok(fetches === 1, 'repeat: no second fetch');
+    ok(!backs[1].hidden, 'repeat: bottom Back shown with the notice');
+    ok(!dialog.querySelector('[data-privacy-return]') &&
+       !dialog.querySelector('a[href^="tel:"], a[href^="mailto:"]') &&
+       dialog.querySelector('[data-analytics-sharing]'),
+       'repeat: sanitize, contact text and choice binding re-applied');
+    backs[1].click();
+    await tick(); await tick();
+    ok(!dialog.hasAttribute('open'), 'repeat: bottom Back closes');
     dom.window.close();
   }
 
