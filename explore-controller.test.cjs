@@ -106,10 +106,12 @@ const order = [...html.matchAll(/data-action="(\w+)"/g)].map(m => m[1]);
 ok(JSON.stringify(order) === JSON.stringify(
      ['enterLeft','leaveLeft','down','up','leaveRight','enterRight']),
    'rows are enter/leave, transfer down/up, leave/enter (left down, right up): ' + order);
-ok(road.includes('M.can(state,kind,n)') && controller.includes('Road.defaults(M,state)'),
+ok(road.includes('M.can(state,kind,n)') && controller.includes('Road.capacities(M,state)'),
    'per-action caps delegate legality to FreePlayState.can');
-ok(controller.includes('quantities[kind]') && controller.includes('refreshCaps(ok)'),
-   'each arrow submits its own quantity; maxima reset after a completed move');
+ok(controller.includes('quantities[kind]') && controller.includes('Road.reconcileQuantities(quantities,previousCaps,caps)') && !controller.includes('refreshCaps(ok)'),
+   'each arrow submits its own quantity; selections reconcile, never reset to capacity');
+ok(controller.includes('Road.startingInventory(max)') && controller.includes('Road.initialQuantities(caps)'),
+   'Explore starts from the populated inventory with default quantities');
 ok(css.includes('.play-network') && css.includes('var(--mh-paper') &&
    css.includes('var(--mh-mist') && css.includes('var(--mh-blush'),
    'harmony paper/mist/blush surfaces remain in the controller language');
@@ -251,7 +253,7 @@ ok(sceneCss.includes('--gate-span-mid-art:none'),
   for (const op of ['addition','subtraction'])
     for (const [a,b] of states) {
       const s = M.create(a,b,100,op);
-      const caps = Road.defaults(M,s);
+      const caps = Road.capacities(M,s);
       const vis = Road.visible(caps);
       for (const kind of Object.keys(M.vectors)) {
         const cap = caps[kind];
@@ -262,13 +264,13 @@ ok(sceneCss.includes('--gate-span-mid-art:none'),
       }
     }
   const s100 = M.create(100,0,100,'addition');
-  const caps100 = Road.defaults(M,s100);
+  const caps100 = Road.capacities(M,s100);
   ok(caps100.down === 100 && caps100.up === 0 &&
      caps100.leaveLeft === 100 && caps100.enterRight === 100 &&
      caps100.enterLeft === 0 && caps100.leaveRight === 0,
      '100+0: transfer down cap 100 visible, transfer up hidden');
   const s001 = M.create(0,100,100,'addition');
-  const caps001 = Road.defaults(M,s001);
+  const caps001 = Road.capacities(M,s001);
   ok(caps001.up === 100 && caps001.down === 0,
      '0+100: transfer up cap 100 visible, transfer down hidden');
 }
@@ -277,7 +279,7 @@ ok(sceneCss.includes('--gate-span-mid-art:none'),
  * transferring up 100 into an empty top garage, feasible controls
  * were hidden and infeasible ones pale — caps froze on the previous
  * state when the move threw. Caps must refresh on every exit path. */
-ok((controller.match(/refreshCaps\(false\)/g)||[]).length>=2,
+ok((controller.match(/refreshCaps\(\)/g)||[]).length>=3,
    'caps refresh in finally for move and toggle, even on throw');
 const boardSrc = read('free-play-board.js');
 ok(boardSrc.includes('zoneRectsBefore'),
