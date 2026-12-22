@@ -7,10 +7,11 @@
  * Node >= 22. SITE_DIR must be the verified artifact for this run (the
  * shared site/ both providers publish), not a fresh checkout and not
  * the Cloudflare staging copy. BASE_URL is the site root: the
- * workers.dev URL for Cloudflare (with --cloudflare, which additionally
- * asserts the _headers/_redirects adapter behavior), or the GitHub
- * Pages URL including its repository prefix (without the flag; Pages
- * has no _headers, so no noindex/no-store assertions there).
+ * canonical public domain https://mathachoo.com for Cloudflare (with
+ * --cloudflare, which additionally asserts the _headers/_redirects
+ * adapter behavior), or the GitHub Pages URL including its repository
+ * prefix (without the flag; Pages has no _headers, so no
+ * noindex/no-store assertions there).
  *
  * Per slice (production /, test /test/, ayan /ayan/, aliya /aliya/):
  * release.json identity, the slice index (including a query-bearing
@@ -24,29 +25,85 @@
  * that the _redirects/_headers/wrangler.jsonc control files are not
  * served as assets.
  *
- * Bounded retry (3 attempts) for propagation; the cache-busting nonce
- * is regenerated per attempt so a retry cannot be answered from a
- * cached pre-propagation response. Callers hold their destination's
- * publication lock while this runs.
+ * Bounded retry for deployment propagation: Cloudflare documents
+ * that deployment changes take time to reach every location, and
+ * observed runs still served the previous release identity (or one
+ * stale asset) more than ten seconds after a successful upload,
+ * while the same deployment verified correctly later. The first
+ * attempt runs immediately with no unconditional waiting; only a
+ * failed attempt waits, with delays of 3/6/12/20/20s between six
+ * attempts (61s of delay at most, failure path only). Every attempt
+ * is a complete verification of all four slices, so success always
+ * establishes coherent release identity and byte integrity for the
+ * exact artifact — a persistent mismatch, a routing failure, or a
+ * superseded deployment (live identity newer than the artifact)
+ * still fails after the budget is exhausted. Each failed attempt
+ * logs its reason and elapsed time; the final error states that
+ * live verification, not the earlier upload step, is what failed.
+ * The cache-busting nonce is regenerated per attempt so a retry
+ * cannot be answered from a cached pre-propagation response.
+ * Callers hold their destination's publication lock while this runs.
  */
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 
-const [baseArg, dir, mode] = process.argv.slice(2);
-assert(baseArg && dir && (!mode || mode === '--cloudflare'),
-  'Usage: node verify-deployment.cjs BASE_URL SITE_DIR [--cloudflare]');
-const base = new URL(baseArg.replace(/\/+$/, '') + '/');
-assert(['https:', 'http:'].includes(base.protocol), `BASE_URL must be http(s): ${baseArg}`);
-const cf = mode === '--cloudflare';
 const slices = [['production', ''], ['test', 'test/'], ['ayan', 'ayan/'], ['aliya', 'aliya/']];
 const sha = (b) => createHash('sha256').update(b).digest('hex');
+// Set by main() from the command line; module scope so the slice
+// verification below can share them. Requiring this file (tests)
+// runs nothing.
+let base;
+let dir;
+let cf = false;
+let expectedHead;
 const read = (p) => fs.readFileSync(path.join(dir, p));
 const exists = (p) => fs.existsSync(path.join(dir, p));
 const json = (p) => JSON.parse(read(p));
-const expectedHead = json('test/release.json').sha;
 let nonce = Date.now();
+
+const RETRY_DELAYS_MS = [3000, 6000, 12000, 20000, 20000];
+
+// Run one complete verification attempt, retrying only on failure
+// within the bounded delay budget. verifyOnce must establish the
+// full result on its own; a retry never combines partial results
+// from different attempts.
+async function runWithRetry(verifyOnce, {
+  delays = RETRY_DELAYS_MS,
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  now = Date.now,
+  log = console.log,
+} = {}) {
+  const attempts = delays.length + 1;
+  const start = now();
+  const elapsed = () => ((now() - start) / 1000).toFixed(1);
+  let last;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      await verifyOnce(i + 1);
+      log(i === 0
+        ? 'Deployment verified'
+        : `Deployment verified on attempt ${i + 1}/${attempts} after ${elapsed()}s`);
+      return { attempts: i + 1, elapsedMs: now() - start };
+    } catch (e) {
+      last = e;
+      const reason = String((e && e.message) || e).split('\n')[0];
+      if (i < delays.length) {
+        log(`verify attempt ${i + 1}/${attempts} failed after ${elapsed()}s: ${reason}; `
+          + `retrying in ${delays[i] / 1000}s (deployment propagation can cause this; `
+          + 'a persistent failure will still fail)');
+        await sleep(delays[i]);
+      }
+    }
+  }
+  const reason = String((last && last.message) || last).split('\n')[0];
+  throw new Error(
+    `live verification failed after ${attempts} attempts over ${elapsed()}s: ${reason} `
+    + '(upload and live verification are separate steps; this failure is in live '
+    + 'delivery verification, not the upload)',
+    { cause: last });
+}
 
 async function get(rel, bust = true) {
   const url = new URL(rel, base);
@@ -173,26 +230,32 @@ async function verifySlice([env, p]) {
   console.log(`${env}: ${manifest.sha} verified`);
 }
 
-(async () => {
-  let last;
-  for (let i = 0; i < 3; i++) {
-    try {
-      nonce = Date.now() + i;
-      const results = await Promise.allSettled(slices.map(verifySlice));
-      const failure = results.find((x) => x.status === 'rejected');
-      if (failure) throw failure.reason;
-      if (cf) {
-        for (const control of ['_redirects', '_headers', 'wrangler.jsonc']) {
-          const { r } = await get(control);
-          assert.equal(r.status, 404, `${control} must not be served (HTTP ${r.status})`);
-        }
-      }
-      console.log('Deployment verified');
-      return;
-    } catch (e) {
-      last = e;
-      if (i < 2) await new Promise((r) => setTimeout(r, 3000 * (i + 1)));
+async function verifyOnce(attempt) {
+  nonce = Date.now() + attempt;
+  const results = await Promise.allSettled(slices.map(verifySlice));
+  const failure = results.find((x) => x.status === 'rejected');
+  if (failure) throw failure.reason;
+  if (cf) {
+    for (const control of ['_redirects', '_headers', 'wrangler.jsonc']) {
+      const { r } = await get(control);
+      assert.equal(r.status, 404, `${control} must not be served (HTTP ${r.status})`);
     }
   }
-  throw last;
-})().catch((e) => { console.error(e); process.exitCode = 1; });
+}
+
+function main() {
+  const [baseArg, dirArg, mode] = process.argv.slice(2);
+  assert(baseArg && dirArg && (!mode || mode === '--cloudflare'),
+    'Usage: node verify-deployment.cjs BASE_URL SITE_DIR [--cloudflare]');
+  base = new URL(baseArg.replace(/\/+$/, '') + '/');
+  assert(['https:', 'http:'].includes(base.protocol), `BASE_URL must be http(s): ${baseArg}`);
+  dir = dirArg;
+  cf = mode === '--cloudflare';
+  expectedHead = json('test/release.json').sha;
+  runWithRetry(verifyOnce)
+    .catch((e) => { console.error(e); process.exitCode = 1; });
+}
+
+if (require.main === module) main();
+
+module.exports = { runWithRetry, RETRY_DELAYS_MS };
