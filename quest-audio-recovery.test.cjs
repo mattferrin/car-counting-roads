@@ -784,8 +784,13 @@ async function firstTapRace(game, a, b, landmark) {
     t.setFailFetch(false);
     await t.vt.advance(2300); // next backoff lands (virtual ms)
     await flush();
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on — tap to turn off',
-      'voices recover without toggle interaction');
+    // The recordings have recovered, but this context never
+    // resumed (no gesture in this case), so the truthful toggle
+    // state is loading — ready requires decoded voices AND a
+    // running context. The next tap hurries the resume.
+    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), READY,
+      'recovered voices with a still-suspended context read loading, not ready');
+    assert.equal(d.querySelector('#sound-toggle').dataset.soundState, 'loading');
     t.close(); checks++;
   }
   {

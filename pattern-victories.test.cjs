@@ -1788,6 +1788,36 @@ function startSession(pattern, wins) {
     } finally { game.close(); }
   }
   {
+    // Empty shelf: a forced step with nothing underway has no
+    // pattern content at all — no active area, a hidden prompt and
+    // a hidden fork — so the shelf-hide rule in power-of-ten.css
+    // removes the padded strip itself under the celebration. The
+    // populated states above keep .pattern-active (and a visible
+    // fork), so the same rule leaves them visible.
+    const game = boot('addition', {
+      session: startSession(patternSeed([]), 0),
+      obligation: { kind: 'transfer', operation: 'addition',
+        problem: { operation: 'addition', a: 38, b: 4 } } });
+    try {
+      assert.equal(shelf(game).dataset.presentation, 'forced');
+      assert.equal(shelf(game).dataset.active, '0');
+      assert(!shelf(game).querySelector('.pattern-active'),
+        'empty state renders no pattern area');
+      assert(game.d.querySelector('.pattern-prompt').hidden,
+        'empty state prompt hidden');
+      assert(shelf(game).querySelector('.pattern-fork').hidden,
+        'empty state fork hidden');
+      assert(!shelf(game).querySelector('.victory-bars, .victory-row'),
+        'empty state has no legacy reward content');
+      const css = fs.readFileSync(__dirname + '/power-of-ten.css', 'utf8');
+      assert(css.includes('.victory-shelf:not(:has(.pattern-active))' +
+        ':not(:has(.pattern-prompt:not([hidden])))' +
+        ':not(:has(.pattern-fork:not([hidden])))' +
+        ':not(:has(.victory-bars)):not(:has(.victory-row)) { display: none; }'),
+        'shelf hides entirely when it has no visible content');
+    } finally { game.close(); }
+  }
+  {
     // Generated invitation completion view: two ghost example
     // units retained, only the earned continuation counts.
     const pattern = patternSeed([], {

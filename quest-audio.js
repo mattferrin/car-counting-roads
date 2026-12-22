@@ -10,11 +10,18 @@
  * recording, one ready voice never alternates with a substitute,
  * and recordings that land mid-sequence never switch the backend
  * part-way through — they voice the next sequence. The first
- * audible count therefore always sounds like the warm count. */
+ * audible count therefore always sounds like the warm count.
+ *
+ * Warm-context recovery (same day): if both recordings are already
+ * decoded but iOS has merely suspended/interrupted the context,
+ * only the current spoken pair is skipped. Canonical voices may
+ * join at the next pair boundary once the context is running; the
+ * presentation grid never waits or shifts for that recovery. This
+ * exception does not apply to recordings that land mid-sequence. */
 (function(root,factory){var api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;else root.QuestAudio=api;})(typeof window==='undefined'?globalThis:window,function(window){
 'use strict';
 function create(options){
-  var state={cancelPlayback:null,speechToken:0,audioCtx:null,clipBuffers:{},clipLoads:{},clipSources:[],audioProven:false,audioDegraded:false,audioDegradedShown:false,sequenceClipFailed:false,sequenceSpeechFailed:false,sequencePolicy:null,audioNeverStarted:false,loadFailed:false,spriteMissing:false,clipMissingAt:{},spritesReady:false,spriteRetryTimer:null,spriteRetryDelay:1000,unlockPromise:null,unlockRefused:false,unlockSettled:false};
+  var state={cancelPlayback:null,speechToken:0,audioCtx:null,clipBuffers:{},clipLoads:{},clipSources:[],audioProven:false,audioDegraded:false,audioDegradedShown:false,sequenceClipFailed:false,sequenceSpeechFailed:false,sequencePolicy:null,sequenceVoiced:false,sequenceSkipped:false,audioNeverStarted:false,loadFailed:false,spriteMissing:false,clipMissingAt:{},spritesReady:false,spriteRetryTimer:null,spriteRetryDelay:1000,unlockPromise:null,unlockRefused:false,unlockSettled:false};
   var sliceKeys=[]; // bounded FIFO of sliced-number buffers (see sliceNumberClip)
   var CountingNumbers=window.CountingNumbers, CountingPlan=window.CountingPlan;
   function updateSoundToggle(){if(options.updateSoundToggle)return options.updateSoundToggle.apply(null,arguments);}
@@ -40,6 +47,21 @@ function create(options){
   var LOAD_SOFT_TIMEOUT_MS = 12000; // report slow loads; never discard them
   var MAX_SLICES = 48; // sliced numbers kept; sprites themselves always stay
 
+  function watchAudioCtx(ctx) {
+    if (!ctx || ctx._questAudioWatched) return;
+    try {
+      ctx._questAudioWatched = true;
+      var onStateChange = function () {
+        if (state.audioCtx !== ctx) return;
+        if (ctx.state === 'running') state.unlockRefused = false;
+        updateSoundToggle(); paintStatus();
+      };
+      if (typeof ctx.addEventListener === 'function') {
+        ctx.addEventListener('statechange', onStateChange);
+      } else ctx.onstatechange = onStateChange;
+    } catch (e) {}
+  }
+
   function ensureAudioCtx() {
     try {
       var Ctor = window.AudioContext || window.webkitAudioContext;
@@ -55,6 +77,7 @@ function create(options){
         state.audioCtx = (early && early.state !== 'closed')
           ? early : new Ctor();
       }
+      watchAudioCtx(state.audioCtx);
       return state.audioCtx;
     } catch (e) { return null; }
   }
@@ -70,8 +93,12 @@ function create(options){
       state.unlockPromise = null;
     }
     if (state.unlockPromise) return state.unlockPromise;
-    if (state.unlockRefused) return Promise.resolve(state.audioCtx);
+    if (state.unlockRefused) {
+      updateSoundToggle(); paintStatus();
+      return Promise.resolve(state.audioCtx);
+    }
     state.unlockSettled = false;
+    updateSoundToggle(); paintStatus();
     var attempt = (async function () {
       var ctx = ensureAudioCtx();
       if (!ctx) return null;
@@ -86,10 +113,12 @@ function create(options){
       state.unlockSettled = true;
       if (!ctx || ctx.state !== 'running') state.unlockRefused = true;
       else warmClips();
+      updateSoundToggle(); paintStatus();
       return ctx;
     }, function () {
       if (state.unlockPromise === attempt) {
         state.unlockPromise = null; state.unlockSettled = true; state.unlockRefused = true;
+        updateSoundToggle(); paintStatus();
       }
       return null;
     });
@@ -132,6 +161,7 @@ function create(options){
     state.clipSources = [];
     if (state.cancelPlayback) state.cancelPlayback();
     clearEmphasis();
+    updateSoundToggle(); paintStatus();
   }
 
   function spritesDecoded() {
@@ -387,28 +417,34 @@ function create(options){
   }
 
   /* One fragment. Resolves {started, failed} — failed means the
-   * caller must silence the rest of its sequence. Counting
-   * fragments (num-* without noSpeechFallback) follow the
-   * canonical-or-silent sequence policy: the first one decides,
+   * caller must silence the rest of its sequence, except when
+   * retryNextPair is also true: then only the current pair is
+   * skipped and the caller may try again at the next pair.
+   * Counting fragments (num-* without noSpeechFallback) follow
+   * the canonical-or-silent sequence policy: the first one decides,
    * after the bounded acquire grace, whether both recorded
    * voices are decoded and playable; if not, the sequence is
    * silent and later fragments fail at once even if the
-   * recordings land mid-sequence. Sentence fragments (victory,
-   * noSpeechFallback) are preflighted all-or-none by
-   * prepareFragments and simply play their recording or fail.
-   * Background fetch/decode/retry carry on regardless, and a
-   * late success can never sound because finish() is terminal. */
+   * recordings land mid-sequence. The one exception is a warm
+   * context interruption: both sprites already decoded, but the
+   * context is not running — that pair is skipped and canonical
+   * playback can resume at the next pair boundary. Sentence
+   * fragments (victory, noSpeechFallback) are preflighted
+   * all-or-none by prepareFragments and simply play their
+   * recording or fail. Background fetch/decode/retry carry on
+   * regardless, and a late success can never sound because
+   * finish() is terminal. */
   function playFragment(p, frag, token) {
     if (!options.isSoundOn() || token !== state.speechToken) {
-      return Promise.resolve({ started: false, failed: true, cancelled: true });
+      return Promise.resolve({ started: false, failed: true, cancelled: true, retryNextPair: false });
     }
     var counting = frag.indexOf('num-') === 0 && !p.noSpeechFallback;
     if (counting && state.sequencePolicy === 'silent') {
-      return Promise.resolve({ started: false, failed: true });
+      return Promise.resolve({ started: false, failed: true, retryNextPair: false });
     }
     return new Promise(function (resolve) {
       var finished = false, started = false, src = null;
-      var watchdog = null;
+      var watchdog = null, retryNextPair = false;
       var deadline = Date.now() + START_BUDGET_MS;
       function remaining() { return Math.max(0, deadline - Date.now()); }
       function finish(failed, abort) {
@@ -422,7 +458,8 @@ function create(options){
         }
         if (state.cancelPlayback === cancelThis) state.cancelPlayback = null;
         clearEmphasis();
-        resolve({ started: started, failed: !!failed });
+        resolve({ started: started, failed: !!failed,
+          retryNextPair: retryNextPair });
       }
       function cancelThis() { finish(true, true); }
       state.cancelPlayback = cancelThis;
@@ -431,7 +468,20 @@ function create(options){
        * honestly: still-loading is a loading state (tap to
        * hurry), while a failed load, a refused unlock, or no
        * audio capability at all is unavailable (tap to retry). */
-      function failToStart() {
+      function failToStart(resumePending) {
+        if (resumePending) {
+          /* Warm voices, cold context only: skip this pair. The
+           * sequence is not failed yet and the button truthfully
+           * reads loading while the next pair retries the resume. */
+          retryNextPair = true;
+          if (counting) {
+            state.sequencePolicy = 'resume-pending';
+            state.sequenceSkipped = true;
+          }
+          updateSoundToggle(); paintStatus();
+          finish(true, false);
+          return;
+        }
         if (counting) state.sequencePolicy = 'silent';
         state.sequenceClipFailed = true;
         state.sequenceSpeechFailed = true;
@@ -439,7 +489,7 @@ function create(options){
         var ctx = state.audioCtx;
         var incapable = !(window.AudioContext || window.webkitAudioContext) ||
           typeof fetch !== 'function' || !ctx || ctx.state === 'closed';
-        if (incapable || state.loadFailed || state.unlockRefused) {
+        if (incapable || state.loadFailed) {
           state.audioNeverStarted = true;
           markDegraded();
         } else {
@@ -450,6 +500,7 @@ function create(options){
       function markStarted(expectedMs) {
         if (started || finished) return;
         started = true;
+        if (counting) state.sequenceVoiced = true;
         /* Completion bound from the clip's real duration plus a
          * margin: healthy long words finish naturally, a hung
          * source is actually stopped instead of holding the game,
@@ -504,9 +555,16 @@ function create(options){
          * decision needs BOTH voices, so both sprites are
          * acquired even when this fragment needs only one. */
         var ctx = ensureAudioCtx();
+        /* A new pair gets one fresh resume attempt: a refusal
+         * latched by an earlier pair must not pre-decide this one.
+         * (The presentation only calls again at a pair boundary
+         * after a skip, so this cannot become a per-word storm.) */
+        if (counting && state.sequencePolicy === 'resume-pending' &&
+            state.unlockRefused) resetUnlock();
         var loads = [];
         if (ctx && ctx.state !== 'closed') {
-          if (counting && state.sequencePolicy === null) {
+          if (counting && (state.sequencePolicy === null ||
+              state.sequencePolicy === 'resume-pending')) {
             loads.push(loadClip(ctx, 'boy', 'numbers'));
             loads.push(loadClip(ctx, 'girl', 'numbers'));
           } else {
@@ -520,18 +578,28 @@ function create(options){
           finish(true, true); return;
         }
         ctx = state.audioCtx;
-        var playable = ctx && ctx.state === 'running';
-        var buffer = playable ? fragmentBuffer(p.kind, frag) : null;
+        var playable = !!(ctx && ctx.state === 'running');
+        var buffer = fragmentBuffer(p.kind, frag);
+        var decoded = spritesDecoded();
+        var warmContextPending = !!(counting && decoded && buffer && ctx &&
+          ctx.state !== 'running' && ctx.state !== 'closed');
         if (counting && state.sequencePolicy === null) {
-          state.sequencePolicy =
-            (playable && buffer && spritesDecoded()) ? 'canonical' : 'silent';
+          state.sequencePolicy = (playable && buffer && decoded)
+            ? 'canonical' : (warmContextPending ? 'resume-pending' : 'silent');
+        } else if (counting && warmContextPending) {
+          state.sequencePolicy = 'resume-pending';
+        } else if (counting && playable && buffer && decoded) {
+          state.sequencePolicy = 'canonical';
         }
         if (buffer && playable &&
             (!counting || state.sequencePolicy === 'canonical')) {
           playBuffer(ctx, buffer);
           return;
         }
-        failToStart();
+        failToStart(warmContextPending ||
+          (!counting && !!buffer && !!ctx &&
+            ctx.state !== 'running' && ctx.state !== 'closed' &&
+            !state.loadFailed && !state.spriteMissing));
       })();
     });
   }
@@ -539,19 +607,37 @@ function create(options){
   /* Sequence boundary: the next counting sequence re-decides
    * canonical-or-silent from whatever is ready by its first
    * fragment. Decoded buffers and the context are preserved. */
-  function beginMove(){if(state.unlockRefused)resetUnlock();state.audioDegraded=false;state.sequenceClipFailed=false;state.sequenceSpeechFailed=false;state.sequencePolicy=null;if(options.isSoundOn()){unlockAudio();warmClips();}}
+  function beginMove(){if(state.unlockRefused)resetUnlock();state.audioDegraded=false;state.sequenceClipFailed=false;state.sequenceSpeechFailed=false;state.sequencePolicy=null;state.sequenceVoiced=false;state.sequenceSkipped=false;if(options.isSoundOn()){unlockAudio();warmClips();}updateSoundToggle();paintStatus();}
+  /* The presentation calls this only when a sequence ends with
+   * no word ever started (every pair skipped, or a hard failure
+   * it already reported): the sequence then counts as failed, so
+   * controllers clear continuation and the next sequence
+   * re-establishes its initial pair. A sequence in which a later
+   * pair voiced is not failed by its skipped pairs. */
+  function markSequenceSpeechFailed(){
+    if(state.sequenceVoiced)return;
+    state.sequenceSpeechFailed=true;
+    if(state.sequencePolicy==='resume-pending')state.sequencePolicy='silent';
+    updateSoundToggle();paintStatus();
+  }
   /* One sound-state model for Explore and both Solves: saved
    * preference (options.isSoundOn) and parent policy
    * (options.isSoundAllowed) are separate from operational
-   * availability. Loading tap hurries (Matt, 2026-12-19); it
-   * never mutes. Ready tap mutes; unavailable tap retries. */
+   * availability. Ready is strictly operational: the voices are
+   * decoded AND the context is actually running. A missing,
+   * suspended or interrupted context — or voices still loading —
+   * is loading, however proven earlier audio was. Loading tap
+   * hurries (Matt, 2026-12-19); it never mutes. Ready tap mutes;
+   * unavailable tap retries. */
   function soundState(){
     if(options.isSoundAllowed&&!options.isSoundAllowed())return 'off';
     if(!options.isSoundOn())return 'off';
     if(!(window.AudioContext||window.webkitAudioContext)||typeof fetch!=='function')return 'unavailable';
-    if(state.audioDegradedShown)return 'unavailable';
-    if(state.audioProven||spritesDecoded()||state.spritesReady)return 'ready';
-    return 'loading';
+    var ctx=state.audioCtx;
+    if(ctx&&ctx.state==='closed')return 'unavailable';
+    if(state.audioDegradedShown||state.spriteMissing)return 'unavailable';
+    if(!ctx||ctx.state!=='running'||!spritesDecoded())return 'loading';
+    return 'ready';
   }
   var SOUND_LABELS={off:'Sound off — tap to turn on',loading:'Getting sound ready — tap to hurry',ready:'Sound on — tap to turn off',unavailable:'Sound unavailable — tap to retry'};
   function paintSoundButton(btn,iconHtml){
@@ -576,7 +662,7 @@ function create(options){
     if(st==='unavailable'){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
     return st==='ready'?'mute':'unmute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });

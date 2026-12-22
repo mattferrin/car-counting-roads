@@ -283,6 +283,87 @@ CPres.run = async (opts) => {
     }
   }
 
+  // Warm-context pair skipping: a retryNextPair result ends only
+  // that pair — no speech failure, no cancelSpeech, and the beat
+  // grid is exactly where it would have been with healthy speech
+  // (fresh first beat one period after the initial pair;
+  // consecutive first beat immediate, second on the next pulse).
+  // If every pair skips and nothing ever voices, failure is
+  // reported exactly once, at the end of the sequence.
+  {
+    const saved = { ...CPres.TIMING.voice };
+    Object.assign(CPres.TIMING.voice, {
+      initialMs: 200, beatFloorMs: 200, settleMs: 0,
+      pairPeriodMs: 200, offbeatMs: 85,
+    });
+    try {
+      const retry = { started: false, failed: true, retryNextPair: true };
+      const healthy = { started: true, failed: false };
+      async function runSkipped({ continuation, skipCalls }) {
+        const plan = CP.plan({ operation: 'addition', left: 18, right: 12, amount: 2, destSide: 'left' });
+        const t0 = Date.now();
+        const calls = [], beats = [];
+        let failures = 0, cancels = 0, callNo = 0;
+        const ok = await CPres.run({
+          plan, mode: 'voice',
+          speechEvents: continuation
+            ? CP.speech(plan, continuation) : CP.speech(plan),
+          onBeat: () => beats.push(Date.now() - t0),
+          onSpeechFailure: () => { failures++; },
+          cancelSpeech: () => { cancels++; },
+          speak: async (side, value) => {
+            callNo++;
+            calls.push([side, value]);
+            return skipCalls.includes(callNo) ? retry : healthy;
+          },
+        });
+        assert.equal(ok, true);
+        return { calls, beats, failures, cancels };
+      }
+      // Fresh: initial left skips (its right partner is not
+      // attempted), then every beat pair voices.
+      let r = await runSkipped({ skipCalls: [1] });
+      assert.deepEqual(r.calls,
+        [['left', 18], ['left', 19], ['right', 11], ['left', 20], ['right', 10]],
+        'fresh: skipped initial pair, later pairs voice');
+      assert.equal(r.failures, 0, 'recovered sequence is not a failure');
+      assert.equal(r.cancels, 0, 'a skip never cancels speech');
+      assert.ok(r.beats[0] >= 175 && r.beats[0] < 300,
+        'fresh first beat still one period out: ' + r.beats[0]);
+      assert.ok(r.beats[1] - r.beats[0] >= 175 && r.beats[1] - r.beats[0] < 300,
+        'fresh second beat still one period later: ' + (r.beats[1] - r.beats[0]));
+      // Consecutive: first beat pair skips, second beat pair voices.
+      const prev = CP.plan({ operation: 'addition', left: 17, right: 13, amount: 1, destSide: 'left' });
+      r = await runSkipped({ continuation: prev.continuation, skipCalls: [1] });
+      assert.deepEqual(r.calls,
+        [['left', 19], ['left', 20], ['right', 10]],
+        'consecutive: skipped first beat pair, second pair voices');
+      assert.equal(r.failures, 0);
+      assert.equal(r.cancels, 0);
+      assert.ok(r.beats[0] < 50,
+        'consecutive first beat still immediate: ' + r.beats[0]);
+      assert.ok(r.beats[1] - r.beats[0] >= 175 && r.beats[1] - r.beats[0] < 300,
+        'consecutive second beat still one period later: ' + (r.beats[1] - r.beats[0]));
+      // Mid-sequence: initial voices, first beat's second word
+      // skips, the next beat pair voices in full.
+      r = await runSkipped({ skipCalls: [4] });
+      assert.deepEqual(r.calls,
+        [['left', 18], ['right', 12], ['left', 19], ['right', 11], ['left', 20], ['right', 10]],
+        'mid-sequence skip keeps the following pair');
+      assert.equal(r.failures, 0, 'a voiced sequence with one skip is not failed');
+      // Never voices: one attempt per pair, failure once at end.
+      r = await runSkipped({ skipCalls: [1, 2, 3] });
+      assert.deepEqual(r.calls, [['left', 18], ['left', 19], ['left', 20]],
+        'all-skipped sequence tries exactly one word per pair');
+      assert.equal(r.failures, 1,
+        'never-voiced sequence fails exactly once, at its end');
+      assert.equal(r.cancels, 0, 'skips never cancel pending audio');
+      assert.equal(r.beats.length, 2, 'visual beats still all walk');
+    } finally {
+      Object.assign(CPres.TIMING.voice, saved);
+    }
+  }
+
   // Trail layout: five steps span six endpoints; wrap repeats the
   // endpoint; growth capped at three rows.
   {

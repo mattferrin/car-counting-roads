@@ -240,10 +240,12 @@
 
   /* The sound toggle is the only audio status on the page. Four
    * states, all honest: muted is the user's choice; "getting ready"
-   * only while the voices are actually still loading at boot; the
-   * plain on-state once they have loaded; and "isn't playing" when
-   * loading failed or a fragment never started (the stored
-   * preference is untouched — tapping retries). */
+   * while the voices are still loading or the audio context is
+   * not actually running (suspended/interrupted/resuming); the
+   * plain on-state only once the voices are decoded and the
+   * context is running; and "isn't playing" when loading failed
+   * or audio is genuinely unavailable (the stored preference is
+   * untouched — tapping retries). */
   function updateSoundToggle() {
     var toggle = $('#sound-toggle');
     if (!toggle) return;
@@ -2051,7 +2053,7 @@
           speechEvents: window.CountingPlan.speech(countPlan, auto ? null : lastCounting),
           isCancelled: function () { return countToken !== countingToken; },
           cancelSpeech: function () { questAudio.stopSpeech(); },
-          onSpeechFailure: function () { lastCounting = null; },
+          onSpeechFailure: function () { lastCounting = null; questAudio.markSequenceSpeechFailed(); },
           speak: function (side, count, denomination, voiceOpts, beat) {
             return speakCountWord(side, count, denomination,
               beatPicked[beat.index][side], beat.celebrateZero[side], voiceOpts);

@@ -178,7 +178,16 @@ start budget, otherwise it counts visually in silence and the
 next sequence voices. Device speech is never substituted for a
 missing recording, one ready voice never alternates with a
 substitute, and recordings landing mid-sequence never switch
-the backend part-way through. Independent-answer feedback is also
+the backend part-way through. One warm-context exception: when
+both sprites are already decoded but the context is merely
+suspended/interrupted, only the current spoken pair is skipped
+and canonical voices may join at the next pair boundary, on the
+unchanged presentation grid (no added wait or shift). The sound
+button is truthful about that state: ready only when the voices
+are decoded and the context is actually running; loading while
+the context is missing/suspended/interrupted/resuming or the
+voices are still loading (tap hurries, never mutes); unavailable
+only for genuinely degraded/missing/closed/no-capability audio. Independent-answer feedback is also
 recorded canonical speech (the exact remaining-tries phrases in
 both voices, `audio/{boy,girl}/try-again-*.mp3` and
 `look-again.mp3`, one voice per exercise, whole-phrase highlight

@@ -1217,6 +1217,12 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
 }
 .shelf-building:empty { display: none; }
 .shelf-building:not(:has(.pattern-active)):has(> .pattern-prompt[hidden]) { display: none; }
+/* A shelf with no visible pattern, prompt, fork or legacy reward
+ * content is not a short cream strip under the celebration: the
+ * padded, bordered container itself disappears until real content
+ * returns (a populated pattern-active, a visible prompt/fork, or
+ * the legacy victory bars/row all keep it). */
+.victory-shelf:not(:has(.pattern-active)):not(:has(.pattern-prompt:not([hidden]))):not(:has(.pattern-fork:not([hidden]))):not(:has(.victory-bars)):not(:has(.victory-row)) { display: none; }
 .pattern-strip .shelf-banked { display: none; }
 .pattern-strip .shelf-building {
   margin-top: 0; padding-top: 0; border-top: 0;
