@@ -1825,6 +1825,7 @@
     } else {
       amount = solution.moves[stepIndex];
     }
+    var moveCompleted = false; // accepted + landed; blocked taps return above
     stopSpeech(); // attempt feedback must not talk over the count
     if (questAudio.state.unlockRefused) resetUnlock(); // a fresh tap retries the unlock
     unlockAudio(); // start the gesture unlock now; narration awaits it
@@ -2318,6 +2319,7 @@
       });
       wraps.forEach(function (w) { if (w) w.remove(); });
       stepIndex++;
+      moveCompleted = true;
       var st = solution.states[stepIndex];
       commitSolvedExercise(st);
       // regroup was pre-computed pre-flight (bridging definition) —
@@ -2421,8 +2423,9 @@
         setCaption([]);
       } else {
         // Counting already happened with the movement; there is no
-        // disconnected post-move narration. Moving neither
-        // replenishes nor dims attempt treasures.
+        // disconnected post-move narration. Replenishment (only
+        // from exhausted-awaiting) happens in the finally, once
+        // the phase has settled ready.
       }
       retainAnnotation = !!annotation;
     } finally {
@@ -2443,6 +2446,9 @@
       clearEmphasis();
       if (rm && rmHold) applyRmHold(rmHold);
       setPhase(solved ? 'complete' : 'ready');
+      if (moveCompleted && !auto && !powerAmount) {
+        replenishAttemptsAfterSuccessfulMove();
+      }
       // Belt and braces after settle: the counting lines or the
       // celebration banner may have grown or pushed the caption since
       // the move-start check.
@@ -2654,10 +2660,11 @@
    * play themselves, quickly but with the full counting, so the
    * child watches the maths check the guess. Three tries belong
    * to the exercise: an incorrect submission dims one treasure
-   * (right to left), keeps the attempted answer for editing, and
-   * speaks/shows the exact remaining-tries phrase; after the
-   * third the keypad hides, Back is emphasised, and supported
-   * moves complete the exercise for the normal reward. */
+   * (right to left), clears the entered answer, and speaks/shows
+   * the exact remaining-tries phrase; after the third the
+   * keypad hides and Back is emphasised, and Back removes
+   * I know! until a successful move replenishes three same-type
+   * treasures (or supported moves complete the exercise). */
   function sleep(ms) {
     return new Promise(function (res) { setTimeout(res, ms); });
   }
@@ -2669,8 +2676,8 @@
    * keypad open): a temporarily locked route
    * stays geometrically present but disabled/muted, so nothing
    * jumps; a structurally absent route (guided-only, hidden
-   * objects, Power, solved, auto-completing, entry presentations)
-   * shows no invitation at all. */
+   * objects, Power, solved, auto-completing, entry presentations,
+   * exhausted-awaiting-move) shows no invitation at all. */
   function ordinarySolving() {
     return !!solution && !solved && !superHidden && !autoCompleting && !prediction &&
       !(powerTen && powerTen.active()) &&
@@ -2679,7 +2686,12 @@
   }
   function predictRouteShown() {
     refreshProfile();
-    return ordinarySolving() && profile.mentalAnswer && !prediction;
+    /* Exhausted and awaiting a successful move: I know! (and
+     * the "or") are removed entirely, exactly as in guided-only
+     * play — Tap to move remains. It returns, replenished, only
+     * when a mathematical move succeeds. */
+    return ordinarySolving() && profile.mentalAnswer && !prediction &&
+      !attemptAwaitingMove();
   }
   function stepRouteShown() {
     return ordinarySolving();
@@ -2690,11 +2702,11 @@
     /* Mental-answer entry is a profile capability: when it is off
      * (Aliya) there is no guess to make — the "?" stays a plain
      * answer placeholder, the keypad never opens, and no prediction
-     * reward path can trigger. Exhausted attempts do not lock the
-     * route away: I know! reopens the exhausted dialog (attempted
-     * answer, dimmed treasures, emphasized Back, no keypad). */
+     * reward path can trigger. Exhausted-awaiting-move also
+     * removes the route: no reopening the exhausted dialog. */
     return !(powerTen && powerTen.active()) && profile.mentalAnswer && !!solution && !solved && !animating && clipsReady && !keypadOpen &&
       !autoCompleting && !prediction && !evaluatingGuess &&
+      !attemptAwaitingMove() &&
       movesRemain();
   }
 
@@ -2714,10 +2726,7 @@
     if (iKnowBtn) {
       iKnowBtn.hidden = !showKnow;
       iKnowBtn.disabled = !predictOk;
-      iKnowBtn.setAttribute('aria-label',
-        attemptState && P.attemptsRemaining(attemptState) <= 0 && !solved
-          ? 'I know! See your tries'
-          : 'I know! Enter your answer');
+      iKnowBtn.setAttribute('aria-label', 'I know! Enter your answer');
     }
     if (routeStepEl) {
       routeStepEl.hidden = !showStep;
@@ -2732,11 +2741,14 @@
    * Power-lesson and display paths never roll), persisted in
    * sessionStorage by exercise id under the environment+profile
    * scope, and restored verbatim on resume/reload. Closing,
-   * reopening, inspecting the objects, moving and peeking all
-   * keep the same treasure type, remaining tries, attempted
-   * answer and feedback voice; only a genuinely new exercise
-   * (new id) starts again. Without a committed exercise id the
-   * state is in-memory for this problem only. */
+   * reopening and inspecting keep the same treasure type,
+   * remaining tries and feedback voice; submitted wrong answers
+   * clear at once. Back/Peek at exhaustion removes I know!
+   * until the next successful move replenishes three same-type
+   * treasures; moves after one or two wrong tries replenish
+   * nothing. Only a genuinely new exercise (new id) rerolls.
+   * Without a committed exercise id the state is in-memory for
+   * this problem only. */
   function attemptScopeKey() {
     try {
       return window.QuestProfiles
@@ -2804,6 +2816,24 @@
     if (!attemptState) return;
     attemptState.value = keypadValue;
     persistAttemptState();
+  }
+  function attemptAwaitingMove() {
+    return P.attemptAwaitingMove(attemptState);
+  }
+  /* A successful mathematical move (accepted, landed, phase
+   * settled ready) replenishes an exhausted-awaiting exercise:
+   * three coloured treasures of the same type and I know!
+   * returns usable. Blocked taps never reach here, auto/Power
+   * moves never call it, and a solving move leaves victory to
+   * proceed with no I know!. */
+  function replenishAttemptsAfterSuccessfulMove() {
+    if (!attemptState || solved) return;
+    if (P.replenishAttemptsAfterMove(attemptState)) {
+      keypadValue = '';
+      persistAttemptState();
+      renderAttemptState();
+      updatePredictionControl();
+    }
   }
   function renderAttemptState() {
     if (attemptView && attemptState) attemptView.render(attemptState);
@@ -2878,6 +2908,12 @@
     }
     if (!keypadOpen) return;
     keypadOpen = false;
+    /* Back/Peek/Escape/backdrop from the exhausted dialog:
+     * I know! is removed until a successful move (persisted,
+     * so reload-resume keeps it removed). */
+    if (attemptState && P.markAttemptAwaitingMove(attemptState)) {
+      keypadValue = '';
+    }
     syncAttemptValue();
     stopSpeech(); // feedback clip + highlight end with the dialog
     /* Re-enable the controls behind the modal BEFORE closing it:
@@ -3106,13 +3142,18 @@
     var result = P.recordWrongAttempt(attemptState, value);
     if (!result.consumed) return; // duplicate activation: no try spent
     recordGuessObservation(false);
-    /* The attempted answer stays for reflection and editing; the
-     * keypad stays for the first two incorrect submissions. After
-     * the third, renderAttemptState hides the keypad (never
-     * disabled keys), keeps the dimmed treasures and phrase, and
-     * emphasises Back — the child decides when to leave, and
-     * supported moves then complete the exercise. Ordinary and
-     * Super share this exactly; Super Back is Peek/reveal. */
+    /* The entered answer clears at once on every incorrect
+     * submission (Matt's device verdict): equation back to ?,
+     * OK disabled until new digits, and the cleared entry is
+     * what persists, so a submitted wrong answer never
+     * reappears on reopen. The keypad stays for the first two
+     * incorrect submissions. After the third, renderAttemptState
+     * hides the keypad (never disabled keys), keeps the dimmed
+     * treasures and phrase over ?, and emphasises Back — the
+     * child decides when to leave, and supported moves then
+     * complete the exercise. Ordinary and Super share this
+     * exactly; Super Back is Peek/reveal. */
+    keypadValue = '';
     syncAttemptValue();
     renderKeypad();
     setCaption([{ cls: 'note', text: result.feedback.phrase }]);
@@ -3727,7 +3768,7 @@
     // A new problem is a clean slate for prediction too: no remembered
     // guess, no open keypad, nothing auto-playing. Attempt state is
     // the exercise's: a resumed exercise restores its persisted
-    // treasures/tries/answer; a genuinely new exercise (or a
+    // treasures/tries/entry; a genuinely new exercise (or a
     // display/presentation board) starts with none rolled yet.
     prediction = null;
     autoCompleting = false;

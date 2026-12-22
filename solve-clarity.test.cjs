@@ -126,8 +126,10 @@ function routes(d) {
         [...d.querySelectorAll('.attempt-treasure')]
           .map(el => el.classList.contains('dimmed')),
         [false, false, true], op + ': rightmost treasure dims');
-      assert.equal(d.querySelector('#keypad-equation .q').textContent, '11',
-        op + ': attempted answer preserved');
+      assert.equal(d.querySelector('#keypad-equation .q').textContent, '?',
+        op + ': incorrect submission clears the answer');
+      assert.equal(d.querySelector('.keypad-key[data-digit="ok"]').disabled, true,
+        op + ': OK disabled until new digits');
       r = routes(d);
       assert(!r.step.hidden && !r.or.hidden, op + ': step route still named');
       checks++;
@@ -145,8 +147,8 @@ function routes(d) {
         [...d.querySelectorAll('.attempt-treasure')]
           .map(el => el.classList.contains('dimmed')),
         [false, false, true], op + ': move does not replenish tries');
-      assert.equal(d.querySelector('#keypad-equation .q').textContent, '11',
-        op + ': move preserves the attempted answer');
+      assert.equal(d.querySelector('#keypad-equation .q').textContent, '?',
+        op + ': move does not resurrect the wrong answer');
       checks++;
       t.close();
     }

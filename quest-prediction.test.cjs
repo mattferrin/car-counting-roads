@@ -15,10 +15,12 @@
  * the equation and auto-completes with a SCALED celebration (more stars
  * and warmer words than a normal finish, most of all for an early
  * guess), a wrong guess dims one of three attempt treasures
- * right-to-left, keeps the keypad and attempted answer, speaks the
- * exact remaining-tries phrase from a recorded canonical clip, and
- * exhaustion hides the keypad behind an emphasised Back into
- * supported completion, zero-move problems offer no guess, zero is
+ * right-to-left, keeps the keypad, clears the entered answer at
+ * once (equation back to ?, OK disabled), speaks the
+ * exact remaining-tries phrase from a recorded canonical clip,
+ * exhaustion hides the keypad behind an emphasised Back, Back
+ * removes I know! until a successful move replenishes three
+ * same-type treasures, zero-move problems offer no guess, zero is
  * a guessable answer, three-digit sums work, landmarks still work
  * after a prediction, and nothing on the page leaks the answer before
  * it is established (badge, captions, next-move chip).
@@ -178,7 +180,7 @@ function starCount(t) {
     assert.equal(sheet(t).hidden, true, 'dismiss closes the keypad');
     assert.equal(t.d.body.dataset.phase, 'ready', 'game is still ready after dismissing');
     assert.equal(eq(t).textContent, '?', 'dismissing guesses nothing');
-    // Reopening preserves the attempted answer; submit it as-is.
+    // Reopening preserves the unsubmitted entered answer; submit it as-is.
     d.querySelector('#i-know').click();
     assert.equal(display(t).textContent, '73', 'reopening preserves the entered answer');
     key(t, 'ok').click();
@@ -221,7 +223,8 @@ function starCount(t) {
     guess(t, '72');
     await tick();
     assert.equal(sheet(t).hidden, false, 'keypad stays open after a wrong guess');
-    assert.equal(display(t).textContent, '72', 'attempted answer preserved for reflection');
+    assert.equal(display(t).textContent, '?', 'incorrect submission clears the answer');
+    assert.equal(key(t, 'ok').disabled, true, 'OK disabled until new digits after clearing');
     assert.equal(phrase(t), 'Try again. Two more tries.', 'exact first-wrong phrase visible');
     assert(!phrase(t).includes('73'), 'wrong guess never names the answer');
     assert.deepEqual(dimmed(t), [false, false, true], 'rightmost treasure dims first');
@@ -249,7 +252,8 @@ function starCount(t) {
     d.querySelector('#i-know').click();
     assert.deepEqual(treasureArt(t), art, 'reopening does not reroll the treasure');
     assert.deepEqual(dimmed(t), [false, false, true], 'reopening does not replenish tries');
-    assert.equal(display(t).textContent, '72', 'reopening preserves the attempted answer');
+    assert.equal(display(t).textContent, '?', 'reopening shows the cleared entry, never the wrong answer');
+    assert.equal(key(t, 'ok').disabled, true, 'reopened cleared entry keeps OK disabled');
     // An ordinary move neither replenishes nor dims; then correct
     // with two treasures remaining.
     d.querySelector('#keypad-close').click();
@@ -257,9 +261,10 @@ function starCount(t) {
     await drive(t);
     d.querySelector('#i-know').click();
     assert.deepEqual(dimmed(t), [false, false, true], 'moving does not replenish tries');
-    assert.equal(display(t).textContent, '72', 'moving preserves the attempted answer');
-    key(t, 'back').click(); type(t, '3');
-    assert.equal(display(t).textContent, '73', 'preserved answer is editable');
+    assert.equal(display(t).textContent, '?', 'moving does not resurrect the wrong answer');
+    type(t, '73');
+    assert.equal(display(t).textContent, '73', 'a fresh answer can be entered after clearing');
+    assert.equal(key(t, 'ok').disabled, false, 'OK re-enables with new digits');
     key(t, 'ok').click();
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'correct with two remaining completes');
@@ -268,7 +273,8 @@ function starCount(t) {
     t.close();
   }
 
-  // --- Exhaustion, both operations: Back into supported completion ---
+  // --- Exhaustion, both operations: Back removes I know! until a
+  //     successful move replenishes three same-type treasures ---
   for (const [game, theme, a, b, wrongs, answer] of [
     ['addition', 'cars', 47, 26, ['72', '71', '70'], '73'],
     ['cancellation', 'cars', 30, 12, ['19', '17', '16'], '18'],
@@ -277,15 +283,18 @@ function starCount(t) {
     await drive(t);
     guess(t, wrongs[0]);
     assert.equal(phrase(t), 'Try again. Two more tries.', game + ': first phrase');
-    key(t, 'back').click(); type(t, wrongs[1].slice(1)); key(t, 'ok').click();
+    assert.equal(display(t).textContent, '?', game + ': first wrong answer cleared');
+    assert.equal(key(t, 'ok').disabled, true, game + ': OK disabled after first clearing');
+    type(t, wrongs[1]); key(t, 'ok').click();
     assert.equal(phrase(t), 'Try again. One more try.', game + ': second phrase');
     assert.deepEqual(dimmed(t), [false, true, true], game + ': dimming moves left');
-    assert.equal(display(t).textContent, wrongs[1], game + ': second answer preserved');
-    key(t, 'back').click(); type(t, wrongs[2].slice(1)); key(t, 'ok').click();
+    assert.equal(display(t).textContent, '?', game + ': second wrong answer cleared');
+    assert.equal(key(t, 'ok').disabled, true, game + ': OK disabled after second clearing');
+    type(t, wrongs[2]); key(t, 'ok').click();
     await tick();
     assert.equal(phrase(t), "Let’s look again.", game + ': exhaustion phrase');
     assert.deepEqual(dimmed(t), [true, true, true], game + ': all treasures dimmed');
-    assert.equal(display(t).textContent, wrongs[2], game + ': final answer preserved');
+    assert.equal(display(t).textContent, '?', game + ': exhausted dialog shows ?, not the wrong answer');
     assert.equal(d.querySelector('.keypad-grid').hidden, true,
       game + ': keypad hidden at exhaustion, not disabled');
     assert(d.querySelector('#keypad-close').classList.contains('attempt-back-emphasis'),
@@ -294,21 +303,55 @@ function starCount(t) {
       game + ': exhaustion clip is canonical recorded speech');
     await sleep(5000); await tick();
     assert.equal(sheet(t).hidden, false, game + ': exhausted dialog never auto-dismisses');
+    const exhaustedArt = treasureArt(t);
     d.querySelector('#keypad-close').click();
     assert.equal(sheet(t).hidden, true, game + ': Back fully dismisses');
-    assert.match(d.querySelector('#i-know').getAttribute('aria-label'), /See your tries/,
-      game + ': I know! still reaches the exhausted view');
+    assert.equal(d.querySelector('#i-know').hidden, true,
+      game + ': I know! is removed after exhausted Back, not just disabled');
+    assert.equal(d.querySelector('#route-or').hidden, true,
+      game + ': "or" is gone with I know!');
+    assert.equal(d.querySelector('#route-step').hidden, false,
+      game + ': Tap to move remains');
+    assert(d.querySelector('#route-step').textContent.includes('Tap to move'),
+      game + ': step route still named');
+    // Blocked taps restore nothing: hidden I know! and the ? itself.
+    d.querySelector('#i-know').click(); eq(t).click(); await tick();
+    assert.equal(sheet(t).hidden, true,
+      game + ': no way to reopen the exhausted dialog');
+    assert.equal(d.querySelector('#i-know').hidden, true,
+      game + ': blocked tap does not restore I know!');
+    // One successful mathematical move: I know! returns usable,
+    // replenished to three coloured treasures of the same type.
+    d.querySelector('.choice-btn').click(); await drive(t);
+    assert.notEqual(t.d.body.dataset.phase, 'complete',
+      game + ': first supported move does not solve yet');
+    assert.equal(d.querySelector('#i-know').hidden, false,
+      game + ': I know! returns after a successful move');
+    assert.equal(d.querySelector('#i-know').disabled, false,
+      game + ': returned I know! is usable');
+    assert.equal(d.querySelector('#route-or').hidden, false,
+      game + ': "or" returns with I know!');
     d.querySelector('#i-know').click();
-    assert.equal(sheet(t).hidden, false, game + ': exhausted dialog reopens');
-    assert.deepEqual(dimmed(t), [true, true, true], game + ': reopening replenishes nothing');
-    assert.equal(d.querySelector('.keypad-grid').hidden, true,
-      game + ': reopened exhausted dialog offers no entry');
-    d.querySelector('#keypad-close').click();
-    while (t.d.body.dataset.phase !== 'complete') {
-      d.querySelector('.choice-btn').click(); await drive(t);
+    assert.equal(sheet(t).hidden, false, game + ': replenished keypad opens');
+    assert.deepEqual(dimmed(t), [false, false, false],
+      game + ': three coloured treasures again');
+    assert.deepEqual(treasureArt(t), exhaustedArt,
+      game + ': same treasure type, no reroll');
+    assert.equal(display(t).textContent, '?', game + ': replenished entry is ?');
+    assert.equal(phrase(t), '', game + ': no stale exhaustion phrase');
+    if (game === 'addition') {
+      type(t, answer); key(t, 'ok').click();
+      await drive(t, 30000, 'complete');
+      assert.equal(eq(t).textContent, answer,
+        game + ': correct submission works after replenishment');
+    } else {
+      d.querySelector('#keypad-close').click();
+      while (t.d.body.dataset.phase !== 'complete') {
+        d.querySelector('.choice-btn').click(); await drive(t);
+      }
+      assert.equal(eq(t).textContent, answer,
+        game + ': supported moves still complete after replenishment');
     }
-    assert.equal(eq(t).textContent, answer,
-      game + ': supported moves complete after exhaustion');
     checks++;
     t.close();
   }
@@ -414,10 +457,13 @@ function starCount(t) {
     assert(t.pending.some(u => u.text === 'audio/girl/try-again-two.mp3'),
       'subtraction feedback is the recorded canonical clip');
     assert.deepEqual(dimmed(t), [false, false, true], 'subtraction dims rightmost first');
-    key(t, 'back').click(); type(t, '7'); key(t, 'ok').click();
+    assert.equal(display(t).textContent, '?', 'subtraction first wrong answer cleared');
+    assert.equal(key(t, 'ok').disabled, true, 'subtraction OK disabled after clearing');
+    type(t, '17'); key(t, 'ok').click();
     assert.equal(phrase(t), 'Try again. One more try.', 'subtraction second phrase exact');
     assert.deepEqual(dimmed(t), [false, true, true], 'subtraction dimming moves left');
-    key(t, 'back').click(); type(t, '8'); key(t, 'ok').click();
+    assert.equal(display(t).textContent, '?', 'subtraction second wrong answer cleared');
+    type(t, '18'); key(t, 'ok').click();
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'correct with one remaining completes');
     assert.equal(eq(t).textContent, '18', 'the right difference lands after retries');
