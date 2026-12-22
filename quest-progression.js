@@ -128,7 +128,12 @@
    * after the transfer and never back-to-back. At most 2 Powers
    * complete per session. Power is non-optional (Matt, Dec 13):
    * once offered there is no decline, skip or exit path — the
-   * lesson and its required transfer are how you proceed. */
+   * lesson and its required transfer are how you proceed. A due
+   * lesson the configured range cannot form (planPower returns
+   * null) is deferred instead: pending clears, dueIn stays <= 0,
+   * powerCount/interval are untouched, and feasibility is
+   * rechecked at the next win and on reload/entry, so ordinary
+   * play, rewards and pattern invitations continue meanwhile. */
   function cadenceConfig(gentle) {
     return gentle
       ? { firstDue: 4, intervalBase: 10, intervalSpread: 2, maxPower: 2 }
@@ -137,7 +142,8 @@
   function freshSession(gentle) {
     var config = cadenceConfig(gentle);
     return { wins: 0, powerCount: 0, dueIn: config.firstDue,
-      interval: config.intervalBase, pending: false, sincePower: 99,
+      interval: config.intervalBase, pending: false, powerDueOperation: null,
+      sincePower: 99,
       collection: [], operationRun: { operation: null, count: 0 },
       nextOrdinaryOperation: null };
   }
@@ -240,12 +246,57 @@
         { kind: 'reserved', operation: journey.reservation.operation });
     }
 
+    /* planPower returns a committed { problem, transfer, range }
+     * pair planned inside the configured range, or null when the
+     * range cannot form a lesson plus distinct follow-up. A bare
+     * { a, b } problem (older callers/fixtures) is accepted with
+     * no stored follow-up. */
+    function normalizePowerPair(planned, operation) {
+      if (!planned) return null;
+      const problem = planned.problem || planned;
+      if (!validProblem(Object.assign({ operation }, problem))) return null;
+      const transfer = planned.transfer &&
+        validProblem(Object.assign({ operation }, planned.transfer)) &&
+        !sameProblem(Object.assign({ operation }, planned.transfer),
+          Object.assign({ operation }, problem))
+        ? Object.assign({ operation }, planned.transfer) : null;
+      /* Addition swaps are the same problem, never a follow-up. */
+      if (transfer && operation === 'addition' &&
+          transfer.a === problem.b && transfer.b === problem.a) return null;
+      return { problem: Object.assign({ operation }, problem), transfer,
+        range: planned.range || null };
+    }
+    /* Plan the owed lesson, or defer it. Deferral clears the
+     * uncommitted obligation and pending, remembers the due
+     * operation, and leaves dueIn/powerCount/interval alone, so
+     * no lesson credit is consumed. Returns true when a lesson
+     * stands offered. An already-planned (committed) problem is
+     * honoured exactly, whatever settings now say. */
     function preparePower(next, journey, previous) {
-      if (!journey.obligation || journey.obligation.kind !== 'power' ||
-          journey.obligation.problem) return;
+      if (!journey.obligation || journey.obligation.kind !== 'power') return false;
+      if (journey.obligation.problem) return true;
       const operation = journey.obligation.operation;
-      const problem = planPower(operation, previous);
-      journey.obligation.problem = Object.assign({ operation }, problem);
+      const pair = OPERATIONS.includes(operation) &&
+        enabledOperations().includes(operation)
+        ? normalizePowerPair(planPower(operation, previous), operation) : null;
+      if (!pair) {
+        journey.obligation = null;
+        journey.reservationOperation = null;
+        next.pending = false;
+        next.powerDueOperation = OPERATIONS.includes(operation) ? operation : null;
+        return false;
+      }
+      journey.obligation.problem = pair.problem;
+      journey.obligation.transfer = pair.transfer;
+      if (pair.range) journey.obligation.range = pair.range;
+      next.pending = true;
+      next.powerDueOperation = null;
+      return true;
+    }
+    function powerDue(next) {
+      const config = cadenceConfig(options.gentle);
+      return next.dueIn <= 0 && next.powerCount < config.maxPower &&
+        (next.powerCount === 0 || next.sincePower >= 3);
     }
 
     function validChoice(choice) {
@@ -368,12 +419,20 @@
           ledger.pendingMatches(next.pattern, operation, a, b, stamp);
         const result = ledger.recordWin(next.pattern, { stamp, eligible }, patternOptions());
         if (kind === 'power') {
-          const problem = planTransfer(exercise);
+          /* The follow-up committed with the lesson wins, even if
+           * settings changed mid-lesson; older obligations without
+           * one plan practice now (the planner falls back for
+           * committed lessons, so this never strands). */
+          const stored = journey.obligation.transfer;
+          const problem = stored && validProblem(stored) &&
+            !sameProblem(stored, exercise) ? stored : planTransfer(exercise);
           if (!validProblem(Object.assign({ operation }, problem))) throw new Error('Missing required transfer');
           journey.obligation = { kind: 'transfer', operation,
             problem: Object.assign({ operation }, problem), level: exercise.level, range: exercise.range || null };
+          next.powerDueOperation = null;
         } else if (kind === 'transfer') {
           journey.obligation = null;
+          next.powerDueOperation = null;
         } else if (exercise.kind === 'reserved') {
           journey.reservation = null;
         }
@@ -393,10 +452,20 @@
           : { operation, count: 1 };
         if (next.pending && !journey.obligation) {
           journey.obligation = { kind: 'power', operation, problem: null, level: exercise.level, range: exercise.range || null };
-          preparePower(next, journey, exercise);
-          const enabled = enabledOperations();
-          journey.reservationOperation = enabled.length > 1 && enabled.includes(operation)
-            ? otherOperation(operation) : operation;
+          if (preparePower(next, journey, exercise)) {
+            const enabled = enabledOperations();
+            journey.reservationOperation = enabled.length > 1 && enabled.includes(operation)
+              ? otherOperation(operation) : operation;
+          } else {
+            /* Deferred: ordinary scheduling proceeds exactly as if
+             * no lesson were due; the next win rechecks in its own
+             * operation. */
+            next.nextOrdinaryOperation = journey.reservation
+              ? journey.reservation.operation
+              : chooseNextOperation({
+                enabled: enabledOperations(), lastOperation: operation,
+                runCount: next.operationRun.count, rand });
+          }
         } else if (journey.reservation) {
           next.nextOrdinaryOperation = journey.reservation.operation;
         } else {
@@ -630,7 +699,45 @@
 
     normalizeScheduler(state);
     if (patternOptions().alphabet) ledger.reconcile(state.pattern, patternOptions());
-    preparePower(state, state.journey, state.lastCompleted || { a: 0, b: 0 });
+    if (!OPERATIONS.includes(state.powerDueOperation)) {
+      state.powerDueOperation = null;
+    }
+    /* Reload/entry: a legacy unplanned obligation is planned (or
+     * deferred) now, and a deferred due lesson is rechecked
+     * against current settings when nothing else is outstanding —
+     * widening the range revives it, narrowing never touches
+     * committed work. */
+    const entryJourney = state.journey;
+    if (entryJourney.obligation && entryJourney.obligation.kind === 'power' &&
+        !entryJourney.obligation.problem) {
+      if (preparePower(state, entryJourney,
+          state.lastCompleted || { a: 0, b: 0 })) {
+        const enabled = enabledOperations();
+        const op = entryJourney.obligation.operation;
+        if (!OPERATIONS.includes(entryJourney.reservationOperation)) {
+          entryJourney.reservationOperation = enabled.length > 1 &&
+            enabled.includes(op) ? otherOperation(op) : op;
+        }
+      }
+    } else if (!entryJourney.active && !entryJourney.obligation &&
+        !entryJourney.reservation && !entryJourney.presentation &&
+        powerDue(state) &&
+        (state.powerDueOperation || state.pending)) {
+      const op = state.powerDueOperation ||
+        (validProblem(state.lastCompleted) ? state.lastCompleted.operation
+          : options.operation);
+      if (OPERATIONS.includes(op)) {
+        entryJourney.obligation = { kind: 'power', operation: op, problem: null,
+          level: state.lastCompleted && state.lastCompleted.level,
+          range: (state.lastCompleted && state.lastCompleted.range) || null };
+        if (preparePower(state, entryJourney,
+            state.lastCompleted || { a: 0, b: 0 })) {
+          const enabled = enabledOperations();
+          entryJourney.reservationOperation = enabled.length > 1 &&
+            enabled.includes(op) ? otherOperation(op) : op;
+        }
+      }
+    }
     commit(state);
     return Object.freeze({ snapshot: () => copy(state), journey: () => copy(state.journey), required: () => copy(required() || null),
       start: startWithTelemetry, reserve, changeMode,

@@ -86,7 +86,7 @@ for (const op of ['addition', 'cancellation']) {
       const spec = P.plan(op, base, operand);
       if (!spec) continue;
       for (let draw = 0; draw < 6; draw++) {
-        const next = P.transferProblem(op, spec, true, rand);
+        const next = P.transferProblem(op, spec, { lower: 0, upper: 100 }, { rand });
         const nextSpec = P.plan(op, next.a, next.b);
         assert(nextSpec, 'transfer is a crossing problem');
         assert.equal(nextSpec.distance, spec.distance, 'same need');
@@ -99,7 +99,7 @@ for (const op of ['addition', 'cancellation']) {
       }
       // Gentle Power itself is first-ten, so only those specs occur.
       if (spec.base >= (op === 'addition' ? 10 : 20)) continue;
-      const gentleNext = P.transferProblem(op, spec, false, rand);
+      const gentleNext = P.transferProblem(op, spec, { lower: 0, upper: 20 }, { gentle: true, rand });
       const gentleSpec = P.plan(op, gentleNext.a, gentleNext.b);
       assert(Math.abs(gentleSpec.distance - spec.distance) <= 1,
         'gentle transfer same need, or nearest when none exists');
@@ -109,7 +109,7 @@ for (const op of ['addition', 'cancellation']) {
   // The worked example shape: 27+8 need 3 remainder 5 -> need 3, other remainder/decade.
   if (op === 'addition') {
     const spec = P.plan(op, 27, 8);
-    const next = P.plan(op, ...Object.values(P.transferProblem(op, spec, true, lcg(3))));
+    const next = P.plan(op, ...Object.values(P.transferProblem(op, spec, { lower: 0, upper: 100 }, { rand: lcg(3) })));
     assert.equal(next.distance, 3);
     assert.notEqual(next.remainder, 5);
     assert.notEqual(next.anchor, 30);
@@ -122,7 +122,7 @@ for (const op of ['addition', 'cancellation']) {
   let first = 0, operandSum = 0;
   const draws = 3000;
   for (let i = 0; i < draws; i++) {
-    const p = P.freshProblem('addition', { a: 34, b: 4 }, true, rand);
+    const p = P.freshProblem('addition', { a: 34, b: 4 }, { lower: 0, upper: 100 }, { rand });
     const spec = P.plan('addition', p.a, p.b);
     assert(spec);
     if (spec.base < 10) first++;
@@ -162,7 +162,8 @@ for (const op of ['addition', 'cancellation']) {
   assert(css.includes('power-echo-faded'), 'echo fades after bridging move');
   assert(css.includes('.new-mystery.power-next'), 'gold Power Mystery button');
   assert(js.includes('sessionStorage'), 'session-based state');
-  assert(js.includes('return spec && transferProblem(problem.operation, spec'), 'same-need transfer planner');
+  assert(js.includes('transferProblem(problem.operation, spec, currentRange()'), 'range-aware same-need transfer planner');
+  assert(js.includes('powerPair(op, previous, currentRange()'), 'range-aware lesson pair planner');
   for (const quest of ['addition-quest.js', 'cancellation-quest.js']) {
     const src = fs.readFileSync(quest, 'utf8');
     assert(src.includes('powerPending()'), quest + ' starts Power in-flow');
