@@ -41,7 +41,7 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime, installCanonicalAudio } = require('./quest-test-harness.cjs');
 const tick = () => new Promise(setImmediate);
 /* Virtual time: sleep advances the active boot's clock by exactly ms
  * virtual milliseconds; production timers keep their real durations. */
@@ -70,11 +70,7 @@ function boot(game, theme, a, b) {
   const style = d.createElement('style');
   style.textContent = read(game + '-quest.css') + '\n' + read('storybook.css');
   d.head.append(style);
-  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
-  w.speechSynthesis = {
-    getVoices: () => [], cancel() { pending.length = 0; },
-    speak: u => { pending.push(u); u.onstart && u.onstart(); }
-  };
+  installCanonicalAudio(w, pending);
   w.__questProfile = 'default'; // the first-paint inline script's job
   seedQuest(w, {
     path: '/test/', quest: game, range: rangeFor(a, b),
@@ -379,11 +375,14 @@ function starCount(t) {
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     await drive(t);
-    // Count every spoken utterance from here on: the auto-play that
-    // follows a correct guess must not speak at all.
-    let speaks = 0;
-    const origSpeak = t.w.speechSynthesis.speak;
-    t.w.speechSynthesis.speak = u => { speaks++; origSpeak(u); };
+    // Count everything heard from here on (recorded clips and the
+    // spoken line alike): auto-play after a correct guess is silent.
+    const heard = [];
+    const origPush = t.pending.push.bind(t.pending);
+    t.pending.push = (...items) => {
+      heard.push(...items.map((u) => u.text));
+      return origPush(...items);
+    };
     guess(t, '73');
     await tick();
     const cheer = d.querySelector('#guess-cheer');
@@ -395,7 +394,9 @@ function starCount(t) {
     assert.equal(t.d.body.dataset.phase === 'complete', false, 'the moves have not finished yet — the cheer came first');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'voice-free auto-play still finishes');
-    assert.equal(speaks, 0, `auto-play after a correct guess speaks nothing (heard ${speaks} utterances)`);
+    assert.deepEqual(heard,
+      ['audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3', 'seventy-three'],
+      'auto-play counting is silent; only victory narration sounds');
     assert.equal(cheer.hidden, true, 'instant cheer hands over to the final banner');
     assert.equal(eq(t).textContent, '73', 'answer still lands after the fast finish');
     // Source-level: the auto-demo phase table really is collapsed —
@@ -414,13 +415,14 @@ function starCount(t) {
     const t = boot('cancellation', 'cars', 84, 27), d = t.d;
     await drive(t);
     let speaks = 0;
-    const origSpeak = t.w.speechSynthesis.speak;
-    t.w.speechSynthesis.speak = u => { speaks++; origSpeak(u); };
+    const origPush = t.pending.push.bind(t.pending);
+    t.pending.push = (...items) => { speaks += items.length; return origPush(...items); };
     guess(t, '57');
     await tick();
     assert.equal(d.querySelector('#guess-cheer').hidden, false, 'subtraction cheer is instant too');
     await drive(t, 30000, 'complete');
-    assert.equal(speaks, 0, `subtraction auto-play speaks nothing (heard ${speaks})`);
+    assert.equal(speaks, 3,
+      `subtraction auto-play counting is silent; only victory narration sounds (heard ${speaks})`);
     // Source-level: the auto-demo phase table really is collapsed —
     // 690 ms flights, faster than the 915 ms manual flight, never the
     // old 160 ms strobe.

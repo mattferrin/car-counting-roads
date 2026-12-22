@@ -274,11 +274,13 @@
    * by the generated
    * manifest in counting-numbers.js. A fragment is 'num-<value>';
    * the denomination is the step size, shown in the caption and
-   * bracket, never spoken between numbers. Device-speech fallback
-   * says the same whole-number words. */
+   * bracket, never spoken between numbers. There is no
+   * device-speech substitute: a sequence whose recordings are
+   * not ready counts visually in silence. */
 
   /* Fetch + decode every clip in the background; playback uses whatever
-   * is ready and falls back to device speech for the rest. Runs at page
+   * is ready; a sequence that starts before both voices are
+   * ready counts visually in silence. Runs at page
    * load: creating the context then leaves it suspended on iOS, which
    * is fine for decoding — only playing needs the resume a tap gives.
    * Idempotent: loadClip dedups, so calling it again after a transient
@@ -288,8 +290,8 @@
    * in the background (low priority, after the quest script) and
    * never gate the choice row — a sprite is ~20x the old clip set,
    * so gating on it would tax slow connections. The first move
-   * awaits an in-flight sprite bounded by LOAD_WAIT_MS, then falls
-   * back to whole-number device speech for that move. Silent:
+   * awaits the in-flight sprites for a small bounded grace,
+   * then counts that move visually in silence. Silent:
    * decoding a suspended context makes no sound. */
   /* Persistent retry with backoff until both sprites decode.
    * A failed/slow load is a loading state, never a mute: it
@@ -307,7 +309,7 @@
    * A slow or failed load never bricks the game: after
    * PRELOAD_WAIT_MS it opens anyway, degraded, with the words on
    * screen and a retry on the toggle. No audio support, or no fetch,
-   * opens at once — speech is the fallback there, and there is
+   * opens at once, silently — there is no substitute voice, and there is
    * nothing to wait for. */
   var preloadGateArmed = false;
   function onClipsReady(ok) {
@@ -328,19 +330,22 @@
     preloadGateArmed = true;
     /* The number sprites lazy-load in the background; the game opens
      * at once and the first counting sequence awaits them bounded,
-     * degrading to device speech — never a loading gate on ~1.4 MB. */
+     * counting visually in silence until they land — never a
+     * loading gate on the sprites, and never a substitute voice. */
     var preloads = preloadClips();
-    if (!preloads.length) questAudio.state.spritesReady = true; // no audio/fetch: speech fallback
     onClipsReady(true);
-    /* Honesty: if both sprites fail AND there is no device speech
-     * to fall back to, nothing can sound — mark degraded (retry on
-     * the toggle) instead of leaving "Sound on" up silently. With
-     * device speech present the fallback is real, so no degrade. */
-    if (preloads.length && soundOn &&
-        (!window.speechSynthesis ||
-         typeof window.SpeechSynthesisUtterance !== 'function')) {
+    /* Honesty: counting has no substitute voice, so if both
+     * sprites are genuinely missing (or there is no audio
+     * capability at all) nothing can sound — mark degraded
+     * (retry on the toggle) instead of leaving "Sound on" up
+     * silently. A transient failure stays a loading state while
+     * background retry continues. */
+    if (!preloads.length) {
+      if (soundOn) { questAudio.state.audioNeverStarted = true; markDegraded(); }
+    } else if (soundOn) {
       Promise.all(preloads).then(function (buffers) {
-        if (soundOn && buffers.every(function (b) { return !b; })) {
+        if (soundOn && questAudio.state.spriteMissing &&
+            buffers.every(function (b) { return !b; })) {
           questAudio.state.audioNeverStarted = true;
           markDegraded();
         }
@@ -352,15 +357,15 @@
    * copied once into its own buffer so the existing playback,
    * watchdog and cancellation paths are unchanged. */
   /* Synchronous slice from an already-decoded sprite, or null.
-   * The degraded / clip-failed path uses this too: a sprite that
-   * landed after an earlier fragment failed must still voice the
-   * remaining (new, never-sliced) numbers instead of silence. */
+   * Slicing happens in the shared transport; a sprite that lands
+   * mid-sequence voices the next sequence, never the rest of
+   * this one. */
 
   /* One side's count, spoken in its voice. Clips when every fragment is
-   * buffered, device speech otherwise. Resolves when the phrase ends.
+   * buffered; otherwise the sequence is silent. Resolves when the phrase ends.
    * p.frags is the exact fragment list to play (changing place, or the
    * full count for the answer); p.text is the same words, for the
-   * device-speech fallback and for nothing else. */
+   * captions and screen readers, never a substitute voice. */
   function clearEmphasis() {
     $all('.voice-wave').forEach(function (n) { n.remove(); });
     $all('.speaking').forEach(function (n) { n.classList.remove('speaking'); n.classList.remove('speak-left'); n.classList.remove('speak-right'); });
@@ -428,7 +433,8 @@
    * fragment): the wrong-guess feedback. The line is captioned as
    * well as spoken — the voice is the feedback a child gets without
    * reading, and the caption is the record that stays on screen.
-   * Device speech, the same fallback the fragments use; it resolves
+   * Device speech for this dynamic line only (counting never
+   * substitutes it for a recording); it resolves
    * on end or after a short bound, so a hung utterance never blocks
    * the game. A move cancels any line still in flight, so the
    * counting is never talked over. */

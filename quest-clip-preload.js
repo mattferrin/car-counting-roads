@@ -1,141 +1,149 @@
-/* Early number-sprite fetch for the two quests.
+/* Early number-sprite acquisition for Solve and Explore.
  *
  * Whole-number counting uses one sprite per voice
  * (audio/<voice>/numbers-<content-hash>.mp3, 0..200). This tiny
- * classic script
- * runs immediately after release-check.js, before the deferred
- * game scripts execute, and queues both sprite fetches. It
- * releases them only once the quest script itself has downloaded
- * (or at DOMContentLoaded): on a slow connection the sprites must
- * never compete with the code that makes the game usable —
- * measured locally, ungated early fetching delayed quest startup
- * by seconds at 400 kbps. They never gate the choice row; the
- * first counting sequence gives an in-flight sprite a small start grace,
- * then degrades to whole-number device speech. The quest decodes
- * through its existing loadClip path.
+ * classic script runs before the deferred game scripts execute
+ * and immediately fetches AND decodes both sprites, so the
+ * recordings are as ready as possible before the child's first
+ * tap: downloaded, decoded, and playable are different states,
+ * and only the last one needs the tap's unlock. The game adopts
+ * this script's AudioContext (QuestAudio.ensureAudioCtx) instead
+ * of creating a second one. Nothing here gates play: if the
+ * sprites are not ready when a counting sequence starts, that
+ * sequence counts visually in silence and the next one voices —
+ * device speech is never substituted for a recording.
  * Promises never reject: a missing clip is reported as missing, a
- * transient failure as an error the quest may retry directly.
+ * transient failure as an error the game may retry directly.
  *
  * Sprite filenames carry a content hash (kept in sync with
  * counting-numbers.js by scripts/generate-counting-numbers.py), so
  * a regenerated sprite is never served stale against a new
- * manifest, and both quests share the same hashed URLs.
+ * manifest, every game shares the same hashed URLs, and
+ * force-cache can reuse the version-matched bytes across reloads
+ * without a revalidation round-trip. A cached error is retried
+ * once with reload by the game, never latched.
+ *
+ * On the game list (games.html) this script only warms the HTTP
+ * cache at low priority while the child chooses: decoding there
+ * would be discarded on navigation, but the bytes are then
+ * already local when the chosen game decodes them.
  */
 (function (root) {
   'use strict';
 
   var ORDER = [['boy', 'numbers-ef79dab0'], ['girl', 'numbers-e6bdbe46']];
 
-  var MAX_IN_FLIGHT = 12;
   var jobs = Object.create(null);
-  var queue = [];
-  var inFlight = 0;
   var started = false;
-  var released = false;
-  var observer = null;
+  var audioCtx = null;
 
   function soundKey() {
-    return /cancellation-quest\.html$/.test(root.location.pathname)
-      ? 'cq-sound' : 'aq-sound';
-  }
-  function soundOn() {
-    try { return root.localStorage.getItem(soundKey()) !== 'off'; }
-    catch (e) { return true; }
-  }
-  function pump() {
-    if (!released) return;
-    while (inFlight < MAX_IN_FLIGHT && queue.length) {
-      var job = queue.shift();
-      inFlight++;
-      job.start();
+    if (/cancellation-quest\.html$/.test(root.location.pathname)) {
+      return 'cq-sound';
     }
+    if (/free-play\.html$/.test(root.location.pathname)) return 'cp-sound';
+    return 'aq-sound';
+  }
+  var warmOnly = /games\.html$/.test(root.location.pathname);
+  function soundOn() {
+    try {
+      /* On the game list the game is not chosen yet: warm when
+       * any game's sound is on. */
+      var keys = warmOnly ? ['aq-sound', 'cq-sound', 'cp-sound']
+        : [soundKey()];
+      if (keys.every(function (k) {
+        return root.localStorage.getItem(k) === 'off';
+      })) return false;
+      /* Parent restriction wins over the saved preference: do not
+       * acquire recordings a parent has disallowed. The config key
+       * mirrors profiles.js (environment + profile from the path);
+       * profiles.js itself has not loaded yet at this point. */
+      var path = root.location.pathname;
+      var env = path.indexOf('/ayan/') !== -1 ? '/ayan/'
+        : path.indexOf('/aliya/') !== -1 ? '/aliya/'
+        : path.indexOf('/test/') !== -1 ? '/test/' : '/';
+      var profile = env === '/ayan/' ? 'ayan'
+        : env === '/aliya/' ? 'aliya' : 'default';
+      var raw = root.localStorage.getItem(
+        'quest-config:' + env + ':' + profile);
+      if (raw && JSON.parse(raw).soundAllowed === false) return false;
+      return true;
+    } catch (e) { return true; }
+  }
+  function context() {
+    if (!audioCtx || audioCtx.state === 'closed') {
+      try {
+        var Ctor = root.AudioContext || root.webkitAudioContext;
+        audioCtx = Ctor ? new Ctor() : null;
+      } catch (e) { audioCtx = null; }
+    }
+    return audioCtx;
   }
   function enqueue(kind, frag) {
     var key = kind + ':' + frag;
-    var resolve;
-    var promise = new Promise(function (res) { resolve = res; });
-    jobs[key] = promise;
-    queue.push({
-      start: function () {
-        var settled = false;
-        function done(result) {
-          if (settled) return;
-          settled = true;
-          inFlight--;
-          resolve(result);
-          pump();
-        }
-        try {
-          root.fetch('audio/' + kind + '/' + frag + '.mp3', { priority: 'high' })
-            .then(function (response) {
-              if (!response.ok) {
-                /* Only 404/410 is a missing asset; transient
-                 * HTTP failures retry directly in the quest. */
-                done(response.status === 404 || response.status === 410
-                  ? { missing: true } : { error: true });
-                return null;
-              }
-              return response.arrayBuffer();
-            })
-            .then(function (buffer) {
-              if (buffer) done({ buffer: buffer });
-            })
-            .catch(function () { done({ error: true }); });
-        } catch (e) {
-          done({ error: true });
-        }
+    jobs[key] = new Promise(function (resolve) {
+      function done(result) { resolve(result); }
+      try {
+        root.fetch('audio/' + kind + '/' + frag + '.mp3',
+          { priority: warmOnly ? 'low' : 'high', cache: 'force-cache' })
+          .then(function (response) {
+            if (!response.ok) {
+              /* Only 404/410 is a missing asset; transient
+               * HTTP failures retry directly in the game. */
+              done(response.status === 404 || response.status === 410
+                ? { missing: true } : { error: true });
+              return null;
+            }
+            return response.arrayBuffer();
+          })
+          .then(function (buffer) {
+            if (!buffer) return null;
+            if (warmOnly) {
+              /* Bytes are in the HTTP cache; release our copy. */
+              delete jobs[key];
+              done({ buffer: buffer });
+              return null;
+            }
+            /* Decode now, on a suspended context if need be:
+             * decoding makes no sound and needs no gesture. A
+             * decode failure hands the bytes over so the game
+             * can retry decoding on its own context. */
+            var ctx = context();
+            if (!ctx || !ctx.decodeAudioData) {
+              done({ buffer: buffer });
+              return null;
+            }
+            return ctx.decodeAudioData(buffer).then(function (decoded) {
+              done({ decoded: decoded });
+            }, function () { done({ buffer: buffer }); });
+          })
+          .catch(function () { done({ error: true }); });
+      } catch (e) {
+        done({ error: true });
       }
     });
   }
 
-  function release() {
-    if (released) return;
-    released = true;
-    if (observer) { try { observer.disconnect(); } catch (e) {} observer = null; }
-    pump();
-  }
-  function questScriptName() {
-    return /cancellation-quest\.html$/.test(root.location.pathname)
-      ? 'cancellation-quest.js' : 'addition-quest.js';
-  }
+  /* Kept for callers/tests that release explicitly; acquisition
+   * is eager (Matt, 2026-12-17: voices load reliably even if the
+   * page slows), so this is now a no-op. */
+  function release() {}
 
   if (typeof root.fetch === 'function' &&
       (root.AudioContext || root.webkitAudioContext) && soundOn()) {
     started = true;
     ORDER.forEach(function (pair) { enqueue(pair[0], pair[1]); });
-    /* Release when the quest script has downloaded: by then every
-     * deferred script ahead of it has arrived too, so clips no
-     * longer compete with code. DOMContentLoaded is the fallback
-     * where resource timing is unavailable; this script's listener
-     * registers before the quest's, so fetching still starts just
-     * before init renders. */
-    release(); /* eager: voices load reliably even if the page slows */
-    if (false && root.PerformanceObserver) {
-      try {
-        observer = new root.PerformanceObserver(function (list) {
-          var name = questScriptName();
-          var hit = list.getEntries().some(function (entry) {
-            return entry.name.indexOf('/' + name) !== -1;
-          });
-          if (hit) release();
-        });
-        observer.observe({ type: 'resource', buffered: true });
-      } catch (e) { observer = null; }
-    }
-    if (root.document && root.document.readyState === 'loading') {
-      root.document.addEventListener('DOMContentLoaded', release);
-    } else {
-      release();
-    }
   }
 
   root.QuestClipPreload = {
     started: started,
     release: release,
     order: ORDER.map(function (pair) { return pair[0] + ':' + pair[1]; }),
-    /* Hand the in-flight/settled fetch to the quest exactly once.
-     * Deleting it here releases the ArrayBuffer reference after the
-     * quest captures the promise; a later retry fetches directly. */
+    /* The context the sprites decoded on, for the game to adopt. */
+    context: context,
+    /* Hand the in-flight/settled acquisition to the game exactly
+     * once. Deleting it here releases the reference after the
+     * game captures the promise; a later retry fetches directly. */
     take: function (kind, frag) {
       var key = kind + ':' + frag;
       var promise = jobs[key] || null;

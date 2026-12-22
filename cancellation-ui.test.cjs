@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
-const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime, installCanonicalAudio } = require('./quest-test-harness.cjs');
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
 let activeVt=null; const sleep = ms => activeVt.advance(ms); // virtual time
 function boot(a,b,mode='speech') {
@@ -16,10 +16,7 @@ function boot(a,b,mode='speech') {
  w.matchMedia=()=>({matches:false}); // normal motion: flights, signal and ring are observable mid-move
  w.HTMLElement.prototype.animate=function(){return {finished:Promise.resolve()}};
  const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
- if(mode!=='unsupported') {
-  w.SpeechSynthesisUtterance=function(text){this.text=text};
-  w.speechSynthesis={getVoices:()=>[],cancel:()=>{pending.length=0},speak:u=>{pending.push(u);u.onstart?.()}};
- }
+ if(mode!=='unsupported') installCanonicalAudio(w,pending);
  seedQuest(w,{path:'/test/',quest:'cancellation',range:{lower:0,upper:100},independentAnswers:true,active:{operation:'cancellation',a,b,mode:null}});
  for (const script of w.document.querySelectorAll('script[src]')) {
    const filename = new URL(script.src).pathname.split('/').pop();

@@ -48,11 +48,13 @@ function harness(){
   // An explicit stop, including visibility changes, releases playback without muting the preference.
   const s=harness();const stopped=s.narrator.speakMove({blue:19, gold:1}, 'bottom', 1);await flush();s.root.document.hidden=true;s.narrator.stop();await stopped;
   assert.equal(s.starts.length, 1);assert.equal(s.narrator.isOn(), true);assert.equal(s.starts[0].stopped, true);
-  // Speech fallback highlights only on real speech events, including the 100-unit edge.
-  const f=harness();const fallback=f.narrator.speakMove({blue:100, gold:0}, 'entry', 10);await flush();
-  assert.equal(f.utterances.length, 1);assert.equal(f.utterances[0].text, 'ten tens');assert.equal(f.utterances[0].voice.name, 'David');
-  assert.equal(f.events.some(e=>e.type==='start'), false);f.utterances[0].onstart();
-  assert.equal(f.events.at(-1).count, 10);f.utterances[0].onend();await fallback;assert.equal(f.events.at(-1).type, 'clear');
+  // Canonical-or-silent: the 100-unit edge has no recording, so it
+  // stays silent — device speech is never substituted.
+  const f=harness();await f.narrator.speakMove({blue:100, gold:0}, 'entry', 10);await flush();
+  assert.equal(f.utterances.length, 0, 'no substitute voice for ten tens');
+  assert.equal(f.starts.length, 0, 'no recording, no sound');
+  assert.equal(f.events.some(e=>e.type==='start'), false);
+  assert.equal(f.events.at(-1).type, 'clear');
   // A stuck source is stopped before the interaction lock can be released.
   const w=harness();const recovery=w.narrator.speakMove({blue:20, gold:0}, 'entry', 10);await flush();
   [...w.timers.values()][0]();await recovery;
@@ -69,5 +71,5 @@ function harness(){
   o.starts[1].onended();await newMove;await oldMove;
   for(let i=0;i<10;i++)await flush();
   assert.equal(o.starts.length, 2, 'no stale fragment starts after the new move');
-  console.log(`[${plans}] narration plans passed; source end events, separate voice assets, mute, visibility, speech fallback, and failure recovery passed.`);
+  console.log(`[${plans}] narration plans passed; source end events, separate voice assets, mute, visibility, canonical-or-silent, and failure recovery passed.`);
 clearTimeout(watchdog);})().catch(error=>{console.error(error);process.exitCode=1;});

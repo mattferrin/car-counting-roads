@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const path = require('node:path');
-const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime, installCanonicalAudio } = require('./quest-test-harness.cjs');
 let activeVt=null; // virtual time
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
@@ -48,9 +48,7 @@ function aqBoot(a, b, theme, reduced = true) {
     return { finished: Promise.resolve() };
   };
  const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
-  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
-  w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
-    speak: u => { pending.push(u); u.onstart && u.onstart(); } };
+  installCanonicalAudio(w, pending);
   for (const id of ['left-grid', 'right-grid']) {
     Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
@@ -118,8 +116,7 @@ function cqBoot(a, b, theme, reduced) {
     return rec;
   };
  const vt=installVirtualTime(w); activeVt=vt; // production durations, virtual clock
-  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
-  w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; }, speak: u => { pending.push(u); u.onstart && u.onstart(); } };
+  installCanonicalAudio(w, pending);
   seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
     independentAnswers: true, active: { operation: 'cancellation', a, b, mode: null } });
   for (const script of w.document.querySelectorAll('script[src]')) {
@@ -210,8 +207,8 @@ async function cqPlayMove(t) {
     t.close();
   }
 
-  // 2. AQ 96+4: ones count through ten, hundred-band forms, no
-  //    answer narration after zero.
+  // 2. AQ 96+4: ones count through ten, hundred-band forms, then
+  //    the recorded victory narration after zero.
   {
     const t = aqBoot(96, 4), d = t.w.document;
     await aqSettle(t);
@@ -226,8 +223,10 @@ async function cqPlayMove(t) {
     }
     await aqSettle(t);
     assert.deepEqual(heard, ['ninety-six', 'four', 'ninety-seven', 'three',
-      'ninety-eight', 'two', 'ninety-nine', 'one', 'one hundred', 'zero'],
-      'whole quantities count through the hundred to zero');
+      'ninety-eight', 'two', 'ninety-nine', 'one', 'one hundred', 'zero',
+      'audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3',
+      'one hundred'],
+      'whole quantities count through the hundred to zero, then victory');
     assert.equal(bands(t, 'left'), 1, '100: one hundred-band once the hundred forms');
     const band = d.querySelector('#left-grid .hundred-band');
     assert.equal(parseFloat(band.style.top), -1, '100: band starts 1px above row 0');
@@ -278,8 +277,10 @@ async function cqPlayMove(t) {
     }
     assert.deepEqual(heard, ['one hundred twenty-four', 'thirty',
       'one hundred fourteen', 'twenty', 'one hundred four', 'ten',
-      'ninety-four', 'zero'],
-      'whole quantities count down by tens through the opened hundred');
+      'ninety-four', 'zero',
+      'audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3',
+      'ninety-four'],
+      'whole quantities count down by tens through the opened hundred, then victory');
     assert.equal(d.querySelector('#left-num').textContent, '94');
     assert.equal(bands(t, 'left'), 0, '94: hundred-band gone once opened');
     assert.equal(d.body.dataset.phase, 'complete');

@@ -1,9 +1,21 @@
-/* Shared Quest and Free Play audio transport, extracted from the two
- * original Quest controllers; do not reintroduce a parallel narrator. */
+/* Shared Quest and Explore audio transport, extracted from the two
+ * original Quest controllers; do not reintroduce a parallel narrator.
+ *
+ * Counting-voice policy (cold-start defect, 2026-12-22): a counting
+ * sequence is canonical-or-silent. The policy is decided once, at
+ * the first counting fragment of a sequence, after a short bounded
+ * acquire grace: both recorded voices decoded and the context
+ * actually running, or the whole sequence counts visually in
+ * silence. Device speech is never substituted for a missing
+ * recording, one ready voice never alternates with a substitute,
+ * and recordings that land mid-sequence never switch the backend
+ * part-way through — they voice the next sequence. The first
+ * audible count therefore always sounds like the warm count. */
 (function(root,factory){var api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;else root.QuestAudio=api;})(typeof window==='undefined'?globalThis:window,function(window){
 'use strict';
 function create(options){
-  var state={cancelPlayback:null,speechToken:0,audioCtx:null,clipBuffers:{},clipLoads:{},clipSources:[],audioProven:false,audioDegraded:false,audioDegradedShown:false,sequenceClipFailed:false,sequenceSpeechFailed:false,audioNeverStarted:false,loadFailed:false,clipMissingAt:{},spritesReady:false,spriteRetryTimer:null,spriteRetryDelay:1000,unlockPromise:null,unlockRefused:false,unlockSettled:false};
+  var state={cancelPlayback:null,speechToken:0,audioCtx:null,clipBuffers:{},clipLoads:{},clipSources:[],audioProven:false,audioDegraded:false,audioDegradedShown:false,sequenceClipFailed:false,sequenceSpeechFailed:false,sequencePolicy:null,audioNeverStarted:false,loadFailed:false,spriteMissing:false,clipMissingAt:{},spritesReady:false,spriteRetryTimer:null,spriteRetryDelay:1000,unlockPromise:null,unlockRefused:false,unlockSettled:false};
+  var sliceKeys=[]; // bounded FIFO of sliced-number buffers (see sliceNumberClip)
   var CountingNumbers=window.CountingNumbers, CountingPlan=window.CountingPlan;
   function updateSoundToggle(){if(options.updateSoundToggle)return options.updateSoundToggle.apply(null,arguments);}
   function paintStatus(){if(options.paintStatus)return options.paintStatus.apply(null,arguments);}
@@ -12,21 +24,37 @@ function create(options){
   function emphasize(){if(options.emphasize)return options.emphasize.apply(null,arguments);}
   var RESUME_WAIT_MS = 800;  // background unlock attempt bound; never awaited by a move
   /* Audio may not stall a child's game: a fragment gets a small
-   * total budget to actually START (unlock + load + speech start
-   * share it), inside the existing counting cadence. Fetch/decode/
-   * retry continue in the background and narration recovers at the
+   * total budget to actually START (unlock + load share it),
+   * inside the existing counting cadence. Fetch/decode/retry
+   * continue in the background and narration recovers at the
    * next sequence boundary; a started clip is bounded by its real
    * duration plus a margin, never an arbitrary cutoff. */
   var START_BUDGET_MS = 250;
-  var ACQUIRE_GRACE_MS = 150;
+  /* The whole start budget is acquisition now: with no substitute
+   * voice to leave room for, a recording that becomes playable
+   * anywhere inside the budget still voices this sequence. The
+   * presentation start grace (350 ms) stays the outer bound. */
+  var ACQUIRE_GRACE_MS = START_BUDGET_MS;
   var WATCHDOG_MARGIN_MS = 750;
   var MISSING_RETRY_MS = 60000; // genuine 404s are not hammered
+  var LOAD_SOFT_TIMEOUT_MS = 12000; // report slow loads; never discard them
+  var MAX_SLICES = 48; // sliced numbers kept; sprites themselves always stay
 
   function ensureAudioCtx() {
     try {
       var Ctor = window.AudioContext || window.webkitAudioContext;
       if (!Ctor) return null;
-      if (!state.audioCtx || state.audioCtx.state === 'closed') state.audioCtx = new Ctor();
+      if (!state.audioCtx || state.audioCtx.state === 'closed') {
+        /* Adopt the early-preload context when there is one: it
+         * already decoded (or is decoding) the sprites, and a
+         * second context would waste the iOS context budget and
+         * strand those buffers on a context nobody resumes. */
+        var early = window.QuestClipPreload &&
+          window.QuestClipPreload.context &&
+          window.QuestClipPreload.context();
+        state.audioCtx = (early && early.state !== 'closed')
+          ? early : new Ctor();
+      }
       return state.audioCtx;
     } catch (e) { return null; }
   }
@@ -35,7 +63,7 @@ function create(options){
     /* A context that was running can be interrupted later (iOS
      * route change, lock, call): the cached unlock must not be
      * trusted then, or every later fragment sees a non-running
-     * context and falls back to device speech. Re-resume. */
+     * context and the sequence goes silent. Re-resume. */
     if (state.audioCtx && state.audioCtx.state === 'running') state.unlockRefused = false;
     if (state.unlockPromise && state.audioCtx && state.audioCtx.state !== 'running' &&
         state.unlockSettled && !state.unlockRefused) {
@@ -71,7 +99,11 @@ function create(options){
 
   function resetUnlock() { state.unlockRefused = false; state.unlockPromise = null; state.unlockSettled = false; }
 
-  function warmClips() { if (state.audioCtx && state.audioCtx.state === 'running') preloadClips(); }
+  /* Fetch + decode do not need a running context (only playback
+   * does), so warming never waits for the unlock: decoded and
+   * playable are different states, and the earliest decode is
+   * what makes the first tap sound warm. */
+  function warmClips() { preloadClips(); }
 
   function waitFor(promise, ms) {
     return Promise.race([promise, new Promise(function (res) { setTimeout(function () { res(null); }, ms); })]);
@@ -179,6 +211,13 @@ function create(options){
           sprite.getChannelData(ch).subarray(start, start + length), ch);
       }
       state.clipBuffers[key] = slice;
+      /* Slices duplicate sprite samples, so keep only a bounded
+       * working set; an evicted number re-slices from the sprite
+       * (which is never evicted) with identical samples. */
+      sliceKeys.push(key);
+      while (sliceKeys.length > MAX_SLICES) {
+        delete state.clipBuffers[sliceKeys.shift()];
+      }
       return slice;
     } catch (e) { return null; }
   }
@@ -191,6 +230,14 @@ function create(options){
     return loadClip(ctx, kind, 'numbers').then(function (sprite) {
       return sprite ? sliceNumberClip(ctx, kind, value) : null;
     }).catch(function () { return null; });
+  }
+
+  function softWait() {
+    return new Promise(function (res) {
+      var timer = setTimeout(function () { res(null); },
+        LOAD_SOFT_TIMEOUT_MS);
+      if (timer && timer.unref) timer.unref();
+    });
   }
 
   function loadClip(ctx, kind, frag) {
@@ -212,50 +259,88 @@ function create(options){
       delete state.clipBuffers[key]; delete state.clipMissingAt[key];
     }
     if (state.clipBuffers[key] !== undefined) return Promise.resolve(state.clipBuffers[key]);
-    if (state.clipLoads[key]) return state.clipLoads[key];
+    if (state.clipLoads[key]) {
+      return Promise.race([state.clipLoads[key], softWait()]);
+    }
     if (typeof fetch !== 'function') return Promise.resolve(null);
-    function fetchBuffer() {
-      return fetch('audio/' + kind + '/' + frag + '.mp3').then(function (r) {
-        if (!r.ok) {
-          /* Only a genuine 404/410 is a missing asset. 5xx/429/
-           * 403/version-skew responses are transient and retry. */
-          var e = new Error('clip fetch ' + r.status + ' ' + key);
-          e.missing = r.status === 404 || r.status === 410;
-          e.status = r.status;
-          throw e;
-        }
-        return r.arrayBuffer();
+    /* The number sprites are content-hashed, so their bytes are
+     * version-matched by name: force-cache reuses a cached copy
+     * across reloads without a revalidation round-trip (and can
+     * serve a cached reload offline). A cached error must never
+     * latch, though — a non-OK force-cache result is retried once
+     * with reload, which bypasses and replaces the cache entry.
+     * Unhashed clips keep the default cache policy. */
+    var hashed = frag.indexOf('numbers-') === 0;
+    function fetchBuffer(cacheMode) {
+      var init = cacheMode ? { cache: cacheMode } : undefined;
+      return fetch('audio/' + kind + '/' + frag + '.mp3', init)
+        .then(function (r) {
+          if (!r.ok) {
+            /* Only a genuine 404/410 is a missing asset. 5xx/429/
+             * 403/version-skew responses are transient and retry. */
+            var e = new Error('clip fetch ' + r.status + ' ' + key);
+            e.missing = r.status === 404 || r.status === 410;
+            e.status = r.status;
+            throw e;
+          }
+          return r.arrayBuffer();
+        });
+    }
+    function fetchCanonical() {
+      if (!hashed) return fetchBuffer();
+      return fetchBuffer('force-cache').catch(function (err) {
+        if (err && err.missing) return fetchBuffer('reload');
+        throw err;
       });
     }
     var early = window.QuestClipPreload &&
       window.QuestClipPreload.take(kind, frag);
-    var fetched = early ? early.then(function (result) {
-      if (result && result.buffer) return result.buffer;
+    var acquired = early ? early.then(function (result) {
+      if (result && result.decoded) return result.decoded;
+      if (result && result.buffer) return ctx.decodeAudioData(result.buffer);
       if (result && result.missing) {
-        var e = new Error('missing clip ' + key); e.missing = true; throw e;
+        /* The early fetch may have been served a cached error;
+         * one reload-mode retry decides whether it is truly gone. */
+        return fetchBuffer('reload').then(function (buf) {
+          return ctx.decodeAudioData(buf);
+        });
       }
       /* A transient early-fetch failure gets one direct retry here;
        * it is not cached as a missing clip. */
-      return fetchBuffer();
-    }) : fetchBuffer();
-    var loadTimeout = new Promise(function (_, reject) {
-      setTimeout(function () { reject(new Error('clip load timeout')); }, 12000);
-    });
-    state.clipLoads[key] = Promise.race([fetched.then(function (buf) {
+      return fetchCanonical().then(function (buf) {
+        return ctx.decodeAudioData(buf);
+      });
+    }) : fetchCanonical().then(function (buf) {
       return ctx.decodeAudioData(buf);
-    }), loadTimeout])
-    .then(function (decoded) { delete state.clipLoads[key]; state.clipBuffers[key] = decoded; return decoded; })
-    .catch(function (err) {
+    });
+    /* A slow load is reported (so retry/status can move on) but
+     * never discarded: on a slow connection a sprite can take far
+     * longer than the soft timeout, and abandoning its decode
+     * would restart the download forever. The in-flight entry
+     * stays until the load actually settles, so retries share it
+     * instead of duplicating the fetch. */
+    var settled = acquired.then(function (decoded) {
+      delete state.clipLoads[key];
+      state.clipBuffers[key] = decoded;
+      if (spritesDecoded()) {
+        state.spritesReady = true; state.loadFailed = false; state.spriteMissing = false;
+        state.audioDegradedShown = false;
+        updateSoundToggle(); paintStatus();
+      }
+      return decoded;
+    }, function (err) {
       delete state.clipLoads[key];
       // Only a real HTTP miss is cached as missing. A transient
       // network/decode failure clears the entry, so the next tap
       // retries instead of staying silent until refresh.
-      if (err && err.missing && frag.indexOf('numbers-') !== 0) {
+      if (err && err.missing && !hashed) {
         state.clipBuffers[key] = false; state.clipMissingAt[key] = Date.now();
       }
+      if (err && err.missing && hashed) state.spriteMissing = true;
       return null;
     });
-    return state.clipLoads[key];
+    state.clipLoads[key] = settled;
+    return Promise.race([settled, softWait()]);
   }
 
   /* Synchronous buffer for a fragment, slicing numbers from a
@@ -270,50 +355,61 @@ function create(options){
   }
 
   /* Bounded preflight for a multi-clip sentence (victory): all
-   * clips must be in hand within the grace, or none of them play
-   * — never an incomplete or stale sentence, never a long wait.
-   * Loads continue in the background either way. */
+   * clips must be in hand and the context actually running
+   * within the grace, or none of them play — never an incomplete
+   * or stale sentence, never a long wait. Loads continue in the
+   * background either way. A prepared sentence is its own
+   * sequence boundary, so a silent counting sequence before it
+   * does not silence a ready victory. */
   function prepareFragments(pairs, graceMs) {
     if (!options.isSoundOn()) return Promise.resolve(false);
     var ctx = ensureAudioCtx();
     if (!ctx || ctx.state === 'closed') return Promise.resolve(false);
-    unlockAudio();
     var loads = pairs.map(function (pair) {
       return loadClip(ctx, pair[0], pair[1]);
     });
+    loads.push(unlockAudio());
     return waitFor(Promise.all(loads), graceMs || START_BUDGET_MS)
       .then(function () {
-        return pairs.every(function (pair) {
-          return !!fragmentBuffer(pair[0], pair[1]);
-        });
+        var ready = state.audioCtx && state.audioCtx.state === 'running' &&
+          pairs.every(function (pair) {
+            return !!fragmentBuffer(pair[0], pair[1]);
+          });
+        if (ready) state.sequencePolicy = null;
+        return ready;
       });
   }
 
   /* One fragment. Resolves {started, failed} — failed means the
-   * caller must silence the rest of its sequence. Acquisition
-   * (unlock/load/decode/speech-start) shares one small start
-   * budget; background fetch/retry carry on regardless, and a
+   * caller must silence the rest of its sequence. Counting
+   * fragments (num-* without noSpeechFallback) follow the
+   * canonical-or-silent sequence policy: the first one decides,
+   * after the bounded acquire grace, whether both recorded
+   * voices are decoded and playable; if not, the sequence is
+   * silent and later fragments fail at once even if the
+   * recordings land mid-sequence. Sentence fragments (victory,
+   * noSpeechFallback) are preflighted all-or-none by
+   * prepareFragments and simply play their recording or fail.
+   * Background fetch/decode/retry carry on regardless, and a
    * late success can never sound because finish() is terminal. */
   function playFragment(p, frag, token) {
     if (!options.isSoundOn() || token !== state.speechToken) {
       return Promise.resolve({ started: false, failed: true, cancelled: true });
     }
+    var counting = frag.indexOf('num-') === 0 && !p.noSpeechFallback;
+    if (counting && state.sequencePolicy === 'silent') {
+      return Promise.resolve({ started: false, failed: true });
+    }
     return new Promise(function (resolve) {
-      var finished = false, started = false, src = null, utterance = null;
-      var watchdog = null, startTimer = null;
+      var finished = false, started = false, src = null;
+      var watchdog = null;
       var deadline = Date.now() + START_BUDGET_MS;
       function remaining() { return Math.max(0, deadline - Date.now()); }
       function finish(failed, abort) {
         if (finished) return;
         finished = true;
         if (watchdog) clearTimeout(watchdog);
-        if (startTimer) clearTimeout(startTimer);
-        if (abort) {
-          if (src) { try { src.stop(); } catch (e) {} }
-          if (utterance && window.speechSynthesis) {
-            try { window.speechSynthesis.cancel(); } catch (e) {}
-          }
-        }
+        if (abort && src) { try { src.stop(); } catch (e) {} }
         if (src) {
           try { src.disconnect(); } catch (e) {}
           state.clipSources = state.clipSources.filter(function (x) { return x !== src; });
@@ -324,21 +420,36 @@ function create(options){
       }
       function cancelThis() { finish(true, true); }
       state.cancelPlayback = cancelThis;
+      /* Not playable in time. Lock a counting sequence silent,
+       * keep recovery running in the background, and report
+       * honestly: still-loading is a loading state (tap to
+       * hurry), while a failed load, a refused unlock, or no
+       * audio capability at all is unavailable (tap to retry). */
       function failToStart() {
-        state.audioNeverStarted = true;
+        if (counting) state.sequencePolicy = 'silent';
+        state.sequenceClipFailed = true;
         state.sequenceSpeechFailed = true;
-        markDegraded();
+        if (options.isSoundOn()) scheduleSpriteRetry();
+        var ctx = state.audioCtx;
+        var incapable = !(window.AudioContext || window.webkitAudioContext) ||
+          typeof fetch !== 'function' || !ctx || ctx.state === 'closed';
+        if (incapable || state.loadFailed || state.unlockRefused) {
+          state.audioNeverStarted = true;
+          markDegraded();
+        } else {
+          updateSoundToggle(); paintStatus();
+        }
         finish(true, true);
       }
       function markStarted(expectedMs) {
         if (started || finished) return;
         started = true;
-        if (startTimer) clearTimeout(startTimer);
-        /* Completion bound from the clip's real duration (or a
-         * word-length estimate for device speech) plus a margin:
-         * healthy long words finish naturally, a hung source is
-         * actually stopped instead of holding the game. */
+        /* Completion bound from the clip's real duration plus a
+         * margin: healthy long words finish naturally, a hung
+         * source is actually stopped instead of holding the game,
+         * and the rest of its sequence goes silent. */
         watchdog = setTimeout(function () {
+          if (counting) state.sequencePolicy = 'silent';
           state.sequenceSpeechFailed = true;
           markDegraded();
           finish(true, true);
@@ -346,37 +457,12 @@ function create(options){
         markProven();
         if (p.onStart) { try { p.onStart(); } catch (e) {} }
       }
-      function speechFallback() {
-        if (p.noSpeechFallback || !window.speechSynthesis ||
-            typeof window.SpeechSynthesisUtterance !== 'function') {
-          failToStart();
-          return;
-        }
-        try {
-          var text = window.CountingPlan
-            ? CountingPlan.numberWord(p.value) : String(p.value);
-          utterance = new window.SpeechSynthesisUtterance(text);
-          var vs = pickVoices();
-          utterance.lang = 'en-US'; utterance.rate = 0.88;
-          utterance.pitch = (p.kind === 'boy' ? 0.9 : 1.15) *
-            Math.pow(2, (p.detuneCents || 0) / 1200);
-          if (vs[p.kind]) utterance.voice = vs[p.kind];
-          utterance.onstart = utterance.onboundary = function () {
-            if (!finished) { markStarted(1000 + text.length * 100); emphasize(p, frag); }
-          };
-          utterance.onend = function () { finish(false, false); };
-          utterance.onerror = function () {
-            if (!started) { failToStart(); } else finish(true, true);
-          };
-          startTimer = setTimeout(function () {
-            if (!started && !finished) failToStart();
-          }, remaining());
-          window.speechSynthesis.speak(utterance);
-        } catch (e) { failToStart(); }
-      }
       function playBuffer(ctx, buffer) {
         try {
           src = ctx.createBufferSource(); src.buffer = buffer;
+          /* Established warm sound, unchanged: the presentation
+           * contour detune (capped ±210 cents) and side pan the
+           * caller passes, or the legacy side defaults. */
           var detuneCents = typeof p.detuneCents === 'number'
             ? p.detuneCents : (p.countSide === 'left' ? 70 : -50);
           try { if (src.detune) src.detune.value = detuneCents; } catch (e) {}
@@ -400,41 +486,52 @@ function create(options){
           var rate = Math.pow(2, detuneCents / 1200);
           markStarted((buffer.duration || 0) * 1000 / rate);
           emphasize(p, frag);
-        } catch (e) { finish(true, true); }
+        } catch (e) {
+          if (counting) state.sequencePolicy = 'silent';
+          state.sequenceSpeechFailed = true;
+          finish(true, true);
+        }
       }
       (async function () {
-        var ctx = state.audioCtx, buffer = null;
-        var degradedPath = state.audioDegraded || state.sequenceClipFailed;
-        if (!degradedPath) {
-          /* Kick unlock + load off in the background, then wait
-           * only the small acquire grace for them. */
-          ctx = ensureAudioCtx();
-          var load = ctx && ctx.state !== 'closed'
-            ? loadClip(ctx, p.kind, frag) : Promise.resolve(null);
-          var unlock = unlockAudio();
-          await waitFor(Promise.all([load, unlock]),
-            Math.min(ACQUIRE_GRACE_MS, remaining()));
-          ctx = state.audioCtx;
+        /* Kick unlock + load off in the background, then wait
+         * only the small acquire grace for them. A counting
+         * decision needs BOTH voices, so both sprites are
+         * acquired even when this fragment needs only one. */
+        var ctx = ensureAudioCtx();
+        var loads = [];
+        if (ctx && ctx.state !== 'closed') {
+          if (counting && state.sequencePolicy === null) {
+            loads.push(loadClip(ctx, 'boy', 'numbers'));
+            loads.push(loadClip(ctx, 'girl', 'numbers'));
+          } else {
+            loads.push(loadClip(ctx, p.kind, frag));
+          }
         }
+        loads.push(unlockAudio());
+        await waitFor(Promise.all(loads),
+          Math.min(ACQUIRE_GRACE_MS, remaining()));
         if (finished || !options.isSoundOn() || token !== state.speechToken) {
           finish(true, true); return;
         }
-        if (ctx && ctx.state === 'running') buffer = fragmentBuffer(p.kind, frag);
-        if (buffer && ctx && ctx.state === 'running') {
+        ctx = state.audioCtx;
+        var playable = ctx && ctx.state === 'running';
+        var buffer = playable ? fragmentBuffer(p.kind, frag) : null;
+        if (counting && state.sequencePolicy === null) {
+          state.sequencePolicy =
+            (playable && buffer && spritesDecoded()) ? 'canonical' : 'silent';
+        }
+        if (buffer && playable &&
+            (!counting || state.sequencePolicy === 'canonical')) {
           playBuffer(ctx, buffer);
           return;
         }
-        /* Not in hand in time: do not pay acquisition again for
-         * every remaining word, keep retrying in the background,
-         * and let bounded device speech try to start in budget. */
-        state.sequenceClipFailed = true;
-        if (options.isSoundOn()) scheduleSpriteRetry();
-        if (state.audioDegraded) { finish(true, false); return; }
-        speechFallback();
+        failToStart();
       })();
     });
   }
 
+  /* Only for the controllers' dynamic wrong-guess line, which has
+   * no recording; counting and victory never use device speech. */
   function pickVoices() {
     if (!('speechSynthesis' in window)) return { boy: null, girl: null };
     var all = window.speechSynthesis.getVoices().filter(function (v) {
@@ -451,7 +548,10 @@ function create(options){
     return { boy: boy, girl: girl };
   }
 
-  function beginMove(){if(state.unlockRefused)resetUnlock();state.audioDegraded=false;state.sequenceClipFailed=false;state.sequenceSpeechFailed=false;if(options.isSoundOn()){unlockAudio();warmClips();}}
+  /* Sequence boundary: the next counting sequence re-decides
+   * canonical-or-silent from whatever is ready by its first
+   * fragment. Decoded buffers and the context are preserved. */
+  function beginMove(){if(state.unlockRefused)resetUnlock();state.audioDegraded=false;state.sequenceClipFailed=false;state.sequenceSpeechFailed=false;state.sequencePolicy=null;if(options.isSoundOn()){unlockAudio();warmClips();}}
   /* One sound-state model for Explore and both Solves: saved
    * preference (options.isSoundOn) and parent policy
    * (options.isSoundAllowed) are separate from operational
@@ -460,6 +560,7 @@ function create(options){
   function soundState(){
     if(options.isSoundAllowed&&!options.isSoundAllowed())return 'off';
     if(!options.isSoundOn())return 'off';
+    if(!(window.AudioContext||window.webkitAudioContext)||typeof fetch!=='function')return 'unavailable';
     if(state.audioDegradedShown)return 'unavailable';
     if(state.audioProven||spritesDecoded()||state.spritesReady)return 'ready';
     return 'loading';

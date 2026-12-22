@@ -162,6 +162,23 @@ colours (brand teal, blue/berry accents; Berry Star under
 service worker, adds no tracking or settings writes, and leaves the
 manifest name/icons/start URL/scope untouched.
 
+Counting audio is canonical-or-silent (`quest-audio.js` for Solve
+and Explore, `counting-voice.js` for the legacy play page;
+`quest-clip-preload.js` fetches and decodes both content-hashed
+number sprites early on Solve and Explore, warms their bytes at
+low priority on the game list, and the game adopts its context):
+a counting sequence voices only when both recorded
+voices are decoded and the context is running inside the bounded
+start budget, otherwise it counts visually in silence and the
+next sequence voices. Device speech is never substituted for a
+missing recording, one ready voice never alternates with a
+substitute, and recordings landing mid-sequence never switch
+the backend part-way through. The only device-speech line is the
+dynamic wrong-guess feedback, which has no recording. There is
+no service worker; warm reloads reuse the hashed sprites via
+HTTP cache (`force-cache`, with a reload-mode retry so a cached
+error never latches).
+
 Promotion is updating a pointer (`PRODUCTION_SHA`, `AYAN_SHA` or `ALIYA_SHA`) to a
 verified HEAD commit; rollback is pointing it back. `/test/` follows
 HEAD, so iterating there is free; Ayan, Aliya and production only move when

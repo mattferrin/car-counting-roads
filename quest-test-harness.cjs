@@ -195,5 +195,80 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
+/* Warm canonical counting audio for suites that drive spoken
+ * sequences: both recorded sprites fetch/decode instantly and the
+ * context is running, so sequences voice with the recordings.
+ * (Counting is canonical-or-silent; a harness with only device
+ * speech would count silently.) Each started clip is pushed to
+ * `pending` as {text, onend, onerror} — text is the spoken word
+ * recovered from the slice offset in the number manifest, or the
+ * clip path for victory phrases — and the suite ends it by
+ * calling onend(), exactly as it ended utterances before.
+ * Device speech remains available for the dynamic wrong-guess
+ * line and also lands in `pending`. */
+const COUNTING_NUMBERS = require('./counting-numbers.js');
+const COUNTING_PLAN = require('./counting-plan.js');
+function installCanonicalAudio(w, pending) {
+  const RATE = 1000;
+  function wordFor(buffer) {
+    if (!buffer) return '';
+    if (buffer.bytes && buffer.bytes.path) return buffer.bytes.path;
+    if (buffer._startSample === undefined) return '';
+    const offset = buffer._startSample / RATE;
+    for (const kind of ['boy', 'girl']) {
+      const entries = COUNTING_NUMBERS[kind];
+      for (const value of Object.keys(entries)) {
+        if (Math.abs(entries[value][0] - offset) < 0.002) {
+          return COUNTING_PLAN.numberWord(Number(value));
+        }
+      }
+    }
+    return '';
+  }
+  w.AudioContext = class {
+    constructor() { this.state = 'running'; this.destination = {}; }
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    decodeAudioData(bytes) {
+      const data = new Float32Array(RATE * 310);
+      return Promise.resolve({ sampleRate: RATE, length: data.length,
+        numberOfChannels: 1, duration: 310,
+        getChannelData: () => data, bytes });
+    }
+    createBuffer(channels, length, rate) {
+      const data = new Float32Array(length);
+      const buffer = { sampleRate: rate, length, numberOfChannels: channels,
+        duration: length / rate, getChannelData: () => data,
+        copyToChannel(src) {
+          buffer._startSample = src.byteOffset / 4;
+          data.set(src.subarray(0, length));
+        } };
+      return buffer;
+    }
+    createBufferSource() {
+      const src = { detune: { value: 0 },
+        connect() {}, disconnect() {}, stop() { src.stopped = true; },
+        start() {
+          pending.push({ text: wordFor(src.buffer), source: src,
+            onend: () => { if (src.onended) src.onended(); },
+            onerror: () => { if (src.onended) src.onended(); } });
+        } };
+      return src;
+    }
+    createStereoPanner() { return { pan: { value: 0 }, connect() {} }; }
+    createGain() { return { gain: { value: 1 }, connect() {} }; }
+    createOscillator() {
+      return { type: '', frequency: { value: 0 }, connect() {},
+        start() {}, stop() {} };
+    }
+  };
+  w.fetch = (url) => Promise.resolve({
+    ok: true, arrayBuffer: async () => ({ path: String(url) })
+  });
+  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  w.speechSynthesis = { getVoices: () => [],
+    cancel: () => { pending.length = 0; },
+    speak: (u) => { pending.push(u); if (u.onstart) u.onstart(); } };
+}
+
 module.exports = { envProfile, seedParentConfig, seedSession, seedQuest, sessionKey,
-  installVirtualTime, seedRandom, deferred };
+  installVirtualTime, seedRandom, deferred, installCanonicalAudio };

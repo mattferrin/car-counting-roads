@@ -1,6 +1,7 @@
 'use strict';
-/* Early quest voice fetching: priority order, bounded concurrency,
- * muted/no-audio silence, and one-shot handoff to the quest decoder. */
+/* Early voice acquisition: eager fetch + decode, force-cache for
+ * the content-hashed sprites, muted/no-audio silence, per-page
+ * sound preference, and one-shot handoff to the game transport. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,14 +22,26 @@ function boot(page, opts) {
   });
   const w = dom.window;
   const requests = [];
+  const inits = [];
   const pending = new Map();
-  if (opts.audio !== false) w.AudioContext = function () {};
+  if (opts.audio !== false) {
+    w.AudioContext = function () {
+      this.state = 'suspended';
+      this.decodeAudioData = async (bytes) => ({ decodedFrom: bytes });
+    };
+  }
+  if (opts.soundDisallowed) {
+    w.localStorage.setItem('quest-config:/test/:default',
+      JSON.stringify({ version: 2, soundAllowed: false }));
+  }
   if (opts.soundOff) {
     w.localStorage.setItem(
-      page.startsWith('cancellation') ? 'cq-sound' : 'aq-sound', 'off');
+      page.startsWith('cancellation') ? 'cq-sound'
+        : page.startsWith('free-play') ? 'cp-sound' : 'aq-sound', 'off');
   }
-  w.fetch = url => {
+  w.fetch = (url, init) => {
     requests.push(url);
+    inits.push(init);
     if (opts.fail && url.includes(opts.fail)) {
       return Promise.reject(new Error('offline'));
     }
@@ -47,7 +60,7 @@ function boot(page, opts) {
   // still 'loading' and release waits for the quest script/DCL.
   Object.defineProperty(w.document, 'readyState', { value: 'loading' });
   w.eval(source);
-  return { w, requests, pending, close: () => w.close() };
+  return { w, requests, inits, pending, close: () => w.close() };
 }
 
 (async () => {
@@ -68,7 +81,12 @@ function boot(page, opts) {
     t.pending.get('audio/boy/' + MANIFEST.files.boy + '.mp3')({
       ok: true, arrayBuffer: async () => ({ clip: 'boy:numbers' })
     });
-    assert.equal((await first).buffer.clip, 'boy:numbers');
+    assert.equal((await first).decoded.decodedFrom.clip, 'boy:numbers',
+      'sprite is decoded early, before the game scripts run');
+    assert(t.inits.every((init) => init && init.cache === 'force-cache'),
+      'hashed sprites reuse version-matched cached bytes');
+    assert(t.w.QuestClipPreload.context(),
+      'the decoding context is exposed for the game to adopt');
     t.close();
   }
 
@@ -99,27 +117,62 @@ function boot(page, opts) {
     t.close();
   }
 
-  for (const opts of [{ soundOff: true }, { audio: false }]) {
+  for (const opts of [{ soundOff: true }, { audio: false },
+                      { soundDisallowed: true }]) {
     const t = boot('addition-quest.html', opts);
     assert.equal(t.w.QuestClipPreload.started, false);
     assert.equal(t.requests.length, 0,
-      'muted or audio-less start fetches nothing');
+      'muted, parent-disallowed, or audio-less start fetches nothing');
     t.close();
   }
 
-  for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
+  for (const page of ['addition-quest.html', 'cancellation-quest.html',
+                      'free-play.html', 'games.html']) {
     const html = fs.readFileSync(path.join(__dirname, page), 'utf8');
     assert(html.indexOf('src="release-check.js') <
       html.indexOf('src="quest-clip-preload.js"'),
       page + ': release check still starts first');
     assert(html.indexOf('src="quest-clip-preload.js"') <
       html.indexOf('src="little-treasures-registry.js"'),
-      page + ': clip queue is installed before deferred game scripts');
+      page + ': early acquisition is installed before deferred game scripts');
     assert(!html.includes('src="quest-clip-preload.js" defer'),
       page + ': early fetcher is not deferred');
   }
 
-  console.log('quest clip preload: priority, bounded concurrency, ' +
+  {
+    // Explore reads its own cp-sound preference.
+    const off = boot('free-play.html', { soundOff: true });
+    assert.equal(off.w.QuestClipPreload.started, false,
+      'Explore muted start fetches nothing');
+    assert.equal(off.requests.length, 0);
+    off.close();
+    const on = boot('free-play.html', {});
+    assert.equal(on.w.QuestClipPreload.started, true,
+      'Explore acquires both sprites early like Solve');
+    assert.deepEqual(on.requests,
+      ['audio/boy/' + MANIFEST.files.boy + '.mp3',
+       'audio/girl/' + MANIFEST.files.girl + '.mp3']);
+    on.close();
+  }
+
+  {
+    // Game list warms the byte cache at low priority, without
+    // decoding (that work would be discarded on navigation).
+    const t = boot('games.html', {});
+    assert.equal(t.w.QuestClipPreload.started, true,
+      'game list warms both sprites while the child chooses');
+    assert.deepEqual(t.requests,
+      ['audio/boy/' + MANIFEST.files.boy + '.mp3',
+       'audio/girl/' + MANIFEST.files.girl + '.mp3']);
+    assert(t.inits.every((init) => init && init.priority === 'low' &&
+      init.cache === 'force-cache'), 'warming is low priority, force-cache');
+    await flush();
+    const taken = t.w.QuestClipPreload.take('boy', MANIFEST.files.boy);
+    assert.equal(taken, null, 'warmed bytes are released, cache keeps them');
+    t.close();
+  }
+
+  console.log('quest clip preload: eager fetch+decode, force-cache, ' +
     'failure shapes, muted silence and page wiring passed');
 })().catch(error => {
   console.error(error);
