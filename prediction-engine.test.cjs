@@ -5,7 +5,10 @@
  * late guesses still earn more than a normal finish, never less), the
  * leak-free badge, and the attempt-treasure state machine (weighted
  * treasure draw, exact remaining-tries phrases/clips, duplicate and
- * exhausted submissions never consume a try). */
+ * exhausted submissions never consume a try, every incorrect
+ * submission clears the entered answer at once, Back at
+ * exhaustion awaits a successful move, and that move replenishes
+ * three same-type treasures exactly once). */
 'use strict';
 const assert = require('node:assert/strict');
 const P = require('./prediction-engine.js');
@@ -94,7 +97,9 @@ assert.equal(P.MAX_ATTEMPTS, 3, 'three independent tries per exercise');
 let attempt = P.createAttemptState('celebrations/gem', 'girl');
 assert.equal(P.attemptsRemaining(attempt), 3, 'fresh exercise has three tries');
 assert.equal(P.attemptFeedback(attempt), null, 'no feedback before a wrong try');
+attempt.value = '72';
 let result = P.recordWrongAttempt(attempt, 72);
+check(attempt.value, '', 'first incorrect submission clears the entered answer');
 assert.deepEqual(result, { consumed: true, remaining: 2,
   feedback: { phrase: 'Try again. Two more tries.', clip: 'try-again-two' } },
   'first incorrect submission: exact phrase and clip');
@@ -102,17 +107,47 @@ result = P.recordWrongAttempt(attempt, 72);
 assert.equal(result.consumed, false, 'duplicate activation of the same answer spends no try');
 assert.equal(P.attemptsRemaining(attempt), 2, 'duplicate leaves two tries');
 attempt.lastWrongValue = null; // controller clears this on a genuine edit
+attempt.value = '72';
 result = P.recordWrongAttempt(attempt, 72);
+check(attempt.value, '', 'second incorrect submission clears the entered answer');
 assert.deepEqual(result.feedback,
   { phrase: 'Try again. One more try.', clip: 'try-again-one' },
   'edited resubmission is a new decision: second exact phrase');
+attempt.value = '71';
 result = P.recordWrongAttempt(attempt, 71);
+check(attempt.value, '', 'third incorrect submission clears the entered answer');
 assert.deepEqual(result, { consumed: true, remaining: 0,
   feedback: { phrase: "Let’s look again.", clip: 'look-again' } },
   'third incorrect submission exhausts the tries');
 result = P.recordWrongAttempt(attempt, 70);
 assert.equal(result.consumed, false, 'exhausted state consumes no further tries');
 assert.equal(attempt.wrong, 3, 'wrong count caps at three');
+check(P.attemptAwaitingMove(attempt), false,
+  'exhausted dialog still open is not yet awaiting a move');
+check(P.replenishAttemptsAfterMove(attempt), false,
+  'no replenishment before Back');
+check(P.markAttemptAwaitingMove(attempt), true,
+  'Back at exhaustion marks awaiting-move');
+check(P.attemptAwaitingMove(attempt), true, 'awaiting a successful move');
+check(P.replenishAttemptsAfterMove(attempt), true,
+  'successful move replenishes');
+check(P.attemptsRemaining(attempt), 3, 'three tries again');
+check(attempt.treasure, 'celebrations/gem', 'same treasure type, no reroll');
+check(attempt.value, '', 'replenished entry is cleared');
+check(attempt.lastWrongValue, null, 'replenished duplicate guard resets');
+check(P.replenishAttemptsAfterMove(attempt), false,
+  'replenishment is exactly once');
+let partial = P.createAttemptState('worlds/flame', 'boy');
+P.recordWrongAttempt(partial, 1);
+check(P.markAttemptAwaitingMove(partial), false,
+  'one wrong try never awaits a move');
+check(P.replenishAttemptsAfterMove(partial), false,
+  'move after one wrong try replenishes nothing');
+check(P.attemptsRemaining(partial), 2, 'partial tries stay spent');
+P.recordWrongAttempt(partial, 2);
+check(P.replenishAttemptsAfterMove(partial), false,
+  'move after two wrong tries replenishes nothing');
+check(P.attemptsRemaining(partial), 1, 'two spent tries stay spent');
 for (const remaining of [2, 1, 0]) {
   assert(!/\d/.test(P.ATTEMPT_FEEDBACK[remaining].phrase),
     'feedback phrase names no answer digit');
@@ -120,9 +155,23 @@ for (const remaining of [2, 1, 0]) {
 
 // --- persisted state validation ---
 assert.deepEqual(P.validateAttemptState(
-  { treasure: 'worlds/flame', voice: 'boy', wrong: 2, value: '72', lastWrongValue: 72 }),
-  { treasure: 'worlds/flame', voice: 'boy', wrong: 2, value: '72', lastWrongValue: 72 },
-  'a state this module wrote round-trips');
+  { treasure: 'worlds/flame', voice: 'boy', wrong: 2, value: '7', lastWrongValue: 72 }),
+  { treasure: 'worlds/flame', voice: 'boy', wrong: 2, value: '7', lastWrongValue: 72,
+    awaitingMove: false },
+  'an unsubmitted entry still round-trips');
+check(P.validateAttemptState(
+  { treasure: 'worlds/flame', voice: 'boy', wrong: 2, value: '72', lastWrongValue: 72 }).value,
+  '', 'a persisted submitted wrong answer never reappears');
+check(P.validateAttemptState(
+  { treasure: 'worlds/flame', voice: 'boy', wrong: 3, value: '70', lastWrongValue: 70 }).value,
+  '', 'an exhausted persisted entry clears to ?');
+check(P.validateAttemptState(
+  { treasure: 'worlds/flame', voice: 'boy', wrong: 3, value: '', lastWrongValue: 70,
+    awaitingMove: false }).awaitingMove,
+  true, 'persisted exhaustion resumes awaiting a move (reload closes dialog)');
+check(P.validateAttemptState(
+  { treasure: 'worlds/flame', voice: 'boy', wrong: 3, value: '', lastWrongValue: 70 }).awaitingMove,
+  true, 'legacy exhausted state resumes awaiting a move');
 for (const bad of [null, {}, { treasure: 'celebrations/star', voice: 'girl', wrong: 0, value: '', lastWrongValue: null },
     { treasure: 'celebrations/gem', voice: 'device', wrong: 0, value: '', lastWrongValue: null },
     { treasure: 'celebrations/gem', voice: 'girl', wrong: 4, value: '', lastWrongValue: null },

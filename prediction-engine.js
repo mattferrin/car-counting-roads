@@ -101,7 +101,14 @@
    * controllers persist this state by exercise id and restore it
    * verbatim on close/reopen/inspect/move/peek/reload. One treasure
    * type is rolled per exercise (gems favoured); each incorrect
-   * submission dims one, right to left. The phrases are exact —
+   * submission dims one, right to left, and clears the entered
+   * answer at once (the equation returns to ?; a submitted wrong
+   * answer never reappears on reopen). After the third, Back/Peek
+   * puts the exercise into awaitingMove: I know! is removed until
+   * the next successful mathematical move, which replenishes all
+   * three treasures of the same type (never a reroll). Moves
+   * after only one or two wrong tries replenish nothing. The
+   * phrases are exact —
    * visible and spoken (canonical recorded clips, never device
    * speech) — and never name the answer. */
   var ATTEMPT_TREASURES = [
@@ -148,7 +155,8 @@
       voice: voice === 'boy' ? 'boy' : 'girl',
       wrong: 0,
       value: '',
-      lastWrongValue: null
+      lastWrongValue: null,
+      awaitingMove: false
     };
   }
 
@@ -164,9 +172,29 @@
     if (!(raw.lastWrongValue === null ||
         (Number.isInteger(raw.lastWrongValue) &&
          raw.lastWrongValue >= 0 && raw.lastWrongValue <= MAX_ANSWER))) return null;
+    if (!(raw.awaitingMove === undefined ||
+        typeof raw.awaitingMove === 'boolean')) return null;
+    /* A submitted wrong answer must never reappear: clear a
+     * persisted entry that is the last wrong submission (states
+     * written before clearing shipped), and any entry at
+     * exhaustion, where the keypad is hidden so nothing typed
+     * can be unsubmitted. A genuinely unsubmitted entry (typed,
+     * not yet entered, different from the last wrong answer)
+     * still survives Back/reopen/reload as before. */
+    var value = raw.value;
+    if (raw.wrong >= MAX_ATTEMPTS ||
+        (raw.lastWrongValue !== null &&
+         parseGuess(value) === raw.lastWrongValue)) value = '';
+    /* A persisted exhausted state always resumes awaiting a
+     * move: awaitingMove=false only means "exhausted dialog
+     * still open" within the live page, and a reload closes
+     * that dialog — I know! must not reappear for a dialog
+     * with nothing to do but go back. */
+    var awaitingMove = raw.wrong >= MAX_ATTEMPTS;
     return {
       treasure: raw.treasure, voice: raw.voice, wrong: raw.wrong,
-      value: raw.value, lastWrongValue: raw.lastWrongValue
+      value: value, lastWrongValue: raw.lastWrongValue,
+      awaitingMove: awaitingMove
     };
   }
 
@@ -179,7 +207,10 @@
     return ATTEMPT_FEEDBACK[attemptsRemaining(state)] || null;
   }
 
-  /* One incorrect submission. Resubmitting the identical value
+  /* One incorrect submission: the entered answer clears
+   * immediately (state.value = ''), so the equation shows ?
+   * again and OK stays disabled until new digits are typed.
+   * Resubmitting the identical value
    * without an intervening edit (the controller clears
    * lastWrongValue on edit) is a duplicate activation, not a new
    * try; an exhausted state cannot consume further tries. Returns
@@ -193,9 +224,40 @@
     }
     state.wrong++;
     state.lastWrongValue = value;
+    state.value = '';
+    state.awaitingMove = false; // dialog still open; Back sets it
     remaining = attemptsRemaining(state);
     return { consumed: true, remaining: remaining,
       feedback: ATTEMPT_FEEDBACK[remaining] };
+  }
+
+  function attemptAwaitingMove(state) {
+    return !!(state && state.awaitingMove &&
+      attemptsRemaining(state) <= 0);
+  }
+
+  /* Back/Peek from the exhausted dialog: I know! is removed
+   * (not merely disabled) until a successful move, so the child
+   * cannot reopen a dialog with nothing to do but go back. */
+  function markAttemptAwaitingMove(state) {
+    if (!state || attemptsRemaining(state) > 0) return false;
+    state.awaitingMove = true;
+    state.value = '';
+    return true;
+  }
+
+  /* The next successful mathematical move earns a fresh set of
+   * three tries — same treasure type, never a reroll. Exactly
+   * once: the awaitingMove flag is the receipt, and only an
+   * exhausted-awaiting state can replenish (moves after one or
+   * two wrong tries change nothing). */
+  function replenishAttemptsAfterMove(state) {
+    if (!attemptAwaitingMove(state)) return false;
+    state.wrong = 0;
+    state.value = '';
+    state.lastWrongValue = null;
+    state.awaitingMove = false;
+    return true;
   }
 
   /* ---- attempt view: the shared keypad-dialog rendering ----
@@ -386,6 +448,9 @@
     attemptsRemaining: attemptsRemaining,
     attemptFeedback: attemptFeedback,
     recordWrongAttempt: recordWrongAttempt,
+    attemptAwaitingMove: attemptAwaitingMove,
+    markAttemptAwaitingMove: markAttemptAwaitingMove,
+    replenishAttemptsAfterMove: replenishAttemptsAfterMove,
     createAttemptView: createAttemptView,
     parseGuess: parseGuess,
     isCorrect: isCorrect,

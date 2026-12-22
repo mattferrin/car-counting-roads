@@ -518,8 +518,10 @@ function groupRows(t, k) {
       [...d.querySelectorAll('.attempt-treasure')]
         .map(el => el.classList.contains('dimmed')),
       [false, false, true], 'rightmost treasure dims in strategic mode');
-    assert.equal(display(t).textContent, '4',
-      'attempted answer preserved in strategic mode');
+    assert.equal(display(t).textContent, '?',
+      'incorrect strategic answer cleared');
+    assert.equal(key(t, 'ok').disabled, true,
+      'strategic OK disabled until new digits');
     d.querySelector('#keypad-close').click();
     assert(!d.querySelector('#i-know').disabled,
       'wrong strategic guess does not lock I know!');

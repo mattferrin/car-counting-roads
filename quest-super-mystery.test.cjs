@@ -21,9 +21,10 @@
  * light, treasure bursts OUT of the chest — with its own sound, and
  * the chest fades before the auto-demo checks the guess (remaining
  * attempt treasures converge on the answer in the dialog first); a
- * wrong guess dims one treasure right-to-left, keeps the keypad and
- * attempted answer, speaks the exact remaining-tries phrase, and
- * exhaustion emphasises Peek/Back into supported completion;
+ * wrong guess dims one treasure right-to-left, keeps the keypad,
+ * clears the entered answer at once, speaks the exact phrase,
+ * exhaustion emphasises Peek/Back, and Peek removes I know!
+ * until a successful move replenishes three same-type treasures;
  * peeking — keypad button or banner button — reveals the objects and
  * continues as an ordinary quest with every normal prediction reward
  * still available and no chest at all; an ordinary (non-super)
@@ -140,6 +141,10 @@ function dimmed(t) {
     .map(el => el.classList.contains('dimmed'));
 }
 function phrase(t) { return t.d.querySelector('#keypad-feedback').textContent; }
+function treasureArt(t) {
+  return [...t.d.querySelectorAll('.attempt-treasure')]
+    .map(el => el.querySelector('use')?.getAttribute('href'));
+}
 function clearAndType(t, str) {
   while (display(t).textContent !== '?') key(t, 'back').click();
   type(t, str);
@@ -307,7 +312,8 @@ async function startSuper(t, game) {
     assert.equal(sheet(t).hidden, false, 'keypad stays open after a wrong super guess');
     assert.equal(phrase(t), 'Try again. Two more tries.', 'exact first-wrong phrase in Super');
     assert(!phrase(t).includes(String(answer)), 'wrong guess never names the answer');
-    assert.equal(display(t).textContent, wrong, 'attempted answer preserved in Super');
+    assert.equal(display(t).textContent, '?', 'incorrect Super submission clears the answer');
+    assert.equal(key(t, 'ok').disabled, true, 'Super OK disabled until new digits');
     assert.deepEqual(dimmed(t), [false, false, true], 'rightmost treasure dims in Super');
     assert.equal(vis(t, '#left-grid .obj'), 'hidden',
       'treasures and phrase reveal nothing countable');
@@ -322,7 +328,7 @@ async function startSuper(t, game) {
     await tick();
     assert.equal(phrase(t), 'Try again. One more try.', 'exact second-wrong phrase in Super');
     assert.deepEqual(dimmed(t), [false, true, true], 'dimming moves left in Super');
-    assert.equal(display(t).textContent, wrong2, 'second attempted answer preserved');
+    assert.equal(display(t).textContent, '?', 'second incorrect Super answer cleared');
     assert.equal(sheet(t).hidden, false, 'still not trapped after two wrong guesses');
     // Correct on the third attempt: one treasure remains and the
     // unpeeked Super prize is still earned.
@@ -352,8 +358,8 @@ async function startSuper(t, game) {
     }
     assert.equal(phrase(t), "Let’s look again.", 'Super exhaustion phrase exact');
     assert.deepEqual(dimmed(t), [true, true, true], 'all Super treasures dimmed');
-    assert.equal(display(t).textContent, String(answer + 3),
-      'final Super attempt preserved');
+    assert.equal(display(t).textContent, '?',
+      'exhausted Super dialog shows ?, not the wrong answer');
     assert.equal(d.querySelector('.keypad-grid').hidden, true,
       'Super keypad hidden at exhaustion, not disabled');
     assert(d.querySelector('#keypad-close').classList.contains('attempt-back-emphasis'),
@@ -364,17 +370,41 @@ async function startSuper(t, game) {
       'objects stay concealed until the child chooses Peek');
     await sleep(5000); await tick();
     assert.equal(sheet(t).hidden, false, 'exhausted Super dialog never auto-dismisses');
+    const exhaustedArt = treasureArt(t);
     d.querySelector('#keypad-close').click();
     await tick();
     assert.equal(sheet(t).hidden, true, 'exhausted Peek dismisses the dialog');
     assert(!d.body.classList.contains('super-hidden'), 'exhausted Peek reveals the objects');
     assert.equal(vis(t, '#left-grid .obj'), 'visible', 'objects visible for supported play');
-    // Reopening shows the exhausted view; no fresh tries appear.
+    // I know! is removed until a successful move; no reopening
+    // a dialog with nothing to do but go back.
+    assert.equal(d.querySelector('#i-know').hidden, true,
+      'I know! removed after exhausted Peek');
+    assert.equal(d.querySelector('#route-or').hidden, true,
+      '"or" gone with I know! after exhausted Peek');
+    assert.equal(d.querySelector('#route-step').hidden, false,
+      'Tap to move remains after exhausted Peek');
+    d.querySelector('#i-know').click(); await tick();
+    assert.equal(sheet(t).hidden, true,
+      'blocked tap cannot reopen the exhausted dialog');
+    assert.equal(d.querySelector('#i-know').hidden, true,
+      'blocked tap does not restore I know!');
+    // One successful move replenishes three same-type treasures.
+    d.querySelector('.choice-btn').click(); await drive(t);
+    assert.notEqual(t.d.body.dataset.phase, 'complete',
+      'first supported move does not solve yet');
+    assert.equal(d.querySelector('#i-know').hidden, false,
+      'I know! returns after a successful move');
+    assert.equal(d.querySelector('#i-know').disabled, false,
+      'returned I know! is usable');
     d.querySelector('#i-know').click();
-    assert.equal(sheet(t).hidden, false, 'exhausted dialog reopens after peek');
-    assert.deepEqual(dimmed(t), [true, true, true], 'peek replenishes no tries');
-    assert.equal(d.querySelector('.keypad-grid').hidden, true,
-      'reopened exhausted dialog offers no entry');
+    assert.equal(sheet(t).hidden, false, 'replenished keypad opens');
+    assert.deepEqual(dimmed(t), [false, false, false],
+      'three coloured treasures again after Peek + move');
+    assert.deepEqual(treasureArt(t), exhaustedArt,
+      'same treasure type after replenishment, no reroll');
+    assert.equal(display(t).textContent, '?', 'replenished entry is ?');
+    assert.equal(phrase(t), '', 'no stale exhaustion phrase');
     d.querySelector('#keypad-close').click();
     await solveByHand(t);
     assert.equal(t.d.body.dataset.phase, 'complete',
@@ -401,12 +431,13 @@ async function startSuper(t, game) {
     assert.equal(vis(t, '#left-grid .obj'), 'visible', 'objects are visible after a peek');
     assert(!d.querySelector('.landmark, .choice-btn').disabled, 'destinations work after a peek');
     assert(!d.querySelector('#guess-invite'), 'no guess invite element after a peek');
-    // Peek preserved the attempt state; guessing now is an ordinary
+    // Peek preserved the attempt state (entry already cleared);
+    // guessing now is an ordinary
     // prediction: treasures converge, no chest, no SUPER.
     d.querySelector('#i-know').click();
     assert.deepEqual(dimmed(t), [false, false, true], 'peek preserves remaining tries');
-    assert.equal(display(t).textContent, String(answer + 1),
-      'peek preserves the attempted answer');
+    assert.equal(display(t).textContent, '?',
+      'peek does not resurrect the submitted wrong answer');
     clearAndType(t, String(answer)); key(t, 'ok').click();
     await tick();
     assert.equal(sheet(t).hidden, false, 'peeked correct answer converges in dialog');
