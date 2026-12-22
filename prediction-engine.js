@@ -1,11 +1,17 @@
-/* Answer prediction — pure logic shared by Addition Quest and
+/* Answer prediction — logic shared by Addition Quest and
  * Subtraction Quest.
  *
- * No DOM, no audio, no rendering here. The UI in each quest file owns
- * the keypad, the flyer and the auto-completion; this module only
- * answers the questions that must be the same in both games:
+ * The attempt-treasure state machine is pure. The one DOM factory
+ * at the bottom (createAttemptView) renders that state into the
+ * keypad dialog both quests already own, so the treasures, exact
+ * feedback phrases, exhausted layout and correct-answer
+ * convergence cannot drift between operations. Audio, exercise
+ * identity, persistence and the victory lifecycle stay with the
+ * quest controllers. This module answers the questions that must
+ * be the same in both games:
  *   - is this typed string a guess at all, and what number is it?
  *   - is the guess right?
+ *   - how many independent tries remain, and what exactly is said?
  *   - how much of the problem is still unsolved (the proportion of
  *     mathematical steps remaining), and how big should the reward be?
  *
@@ -90,15 +96,297 @@
    * the badge now says so without naming it. */
   var TOTAL_BADGE_TEXT = 'Total stays the same';
 
-  /* Gentle, brief, and it never names the answer. After a wrong guess
-   * the child does one ordinary move, then the "?" is tappable again. */
-  var WRONG_GUESS_TEXT = 'Not quite — that is not the answer. Move one more, then guess again!';
+  /* ---- independent-answer attempt treasures ----
+   * Three tries belong to the exercise, not to the dialog: the
+   * controllers persist this state by exercise id and restore it
+   * verbatim on close/reopen/inspect/move/peek/reload. One treasure
+   * type is rolled per exercise (gems favoured); each incorrect
+   * submission dims one, right to left. The phrases are exact —
+   * visible and spoken (canonical recorded clips, never device
+   * speech) — and never name the answer. */
+  var ATTEMPT_TREASURES = [
+    { name: 'celebrations/gem', weight: 0.40 },
+    { name: 'celebrations/glowing-star', weight: 0.12 },
+    { name: 'celebrations/party', weight: 0.12 },
+    { name: 'celebrations/money-bag', weight: 0.12 },
+    { name: 'celebrations/burst', weight: 0.12 },
+    { name: 'worlds/flame', weight: 0.12 }
+  ];
+  var MAX_ATTEMPTS = 3;
+  /* Keyed by tries remaining AFTER the incorrect submission. */
+  var ATTEMPT_FEEDBACK = {
+    2: { phrase: 'Try again. Two more tries.', clip: 'try-again-two' },
+    1: { phrase: 'Try again. One more try.', clip: 'try-again-one' },
+    0: { phrase: "Let's look again.", clip: 'look-again' }
+  };
+
+  /* randomValue is a number in [0, 1). The controllers supply it
+   * from crypto.getRandomValues where available, so the treasure
+   * draw consumes neither the problem-generation nor the
+   * celebration randomness stream. Boundaries are exact:
+   * [0,.40) gem, then .12 bands in list order. */
+  function pickAttemptTreasure(randomValue) {
+    var r = typeof randomValue === 'number' && isFinite(randomValue)
+      ? randomValue : 0;
+    if (r < 0) r = 0;
+    if (r >= 1) r = 1 - Number.EPSILON;
+    var edge = 0;
+    for (var i = 0; i < ATTEMPT_TREASURES.length; i++) {
+      edge += ATTEMPT_TREASURES[i].weight;
+      if (r < edge) return ATTEMPT_TREASURES[i].name;
+    }
+    return ATTEMPT_TREASURES[ATTEMPT_TREASURES.length - 1].name;
+  }
+
+  function isAttemptTreasure(name) {
+    return ATTEMPT_TREASURES.some(function (t) { return t.name === name; });
+  }
+
+  function createAttemptState(treasure, voice) {
+    return {
+      treasure: isAttemptTreasure(treasure) ? treasure : ATTEMPT_TREASURES[0].name,
+      voice: voice === 'boy' ? 'boy' : 'girl',
+      wrong: 0,
+      value: '',
+      lastWrongValue: null
+    };
+  }
+
+  /* Restore only a state this module could have written; anything
+   * else (older slice, hand-edited storage) is no state, and the
+   * controller rolls a fresh exercise state. */
+  function validateAttemptState(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (!isAttemptTreasure(raw.treasure)) return null;
+    if (raw.voice !== 'boy' && raw.voice !== 'girl') return null;
+    if (!Number.isInteger(raw.wrong) || raw.wrong < 0 || raw.wrong > MAX_ATTEMPTS) return null;
+    if (typeof raw.value !== 'string' || !/^[0-9]{0,3}$/.test(raw.value)) return null;
+    if (!(raw.lastWrongValue === null ||
+        (Number.isInteger(raw.lastWrongValue) &&
+         raw.lastWrongValue >= 0 && raw.lastWrongValue <= MAX_ANSWER))) return null;
+    return {
+      treasure: raw.treasure, voice: raw.voice, wrong: raw.wrong,
+      value: raw.value, lastWrongValue: raw.lastWrongValue
+    };
+  }
+
+  function attemptsRemaining(state) {
+    return state ? Math.max(0, MAX_ATTEMPTS - state.wrong) : MAX_ATTEMPTS;
+  }
+
+  function attemptFeedback(state) {
+    if (!state || state.wrong <= 0) return null;
+    return ATTEMPT_FEEDBACK[attemptsRemaining(state)] || null;
+  }
+
+  /* One incorrect submission. Resubmitting the identical value
+   * without an intervening edit (the controller clears
+   * lastWrongValue on edit) is a duplicate activation, not a new
+   * try; an exhausted state cannot consume further tries. Returns
+   * { consumed, remaining, feedback } and mutates state only when
+   * a try is genuinely consumed. */
+  function recordWrongAttempt(state, value) {
+    var remaining = attemptsRemaining(state);
+    if (!state || remaining <= 0 || value === state.lastWrongValue) {
+      return { consumed: false, remaining: remaining,
+        feedback: attemptFeedback(state) };
+    }
+    state.wrong++;
+    state.lastWrongValue = value;
+    remaining = attemptsRemaining(state);
+    return { consumed: true, remaining: remaining,
+      feedback: ATTEMPT_FEEDBACK[remaining] };
+  }
+
+  /* ---- attempt view: the shared keypad-dialog rendering ----
+   * opts: { document, treasuresEl, feedbackEl, gridEl, closeBtn,
+   * iconHtml(name, className), reducedMotion() }. The quest
+   * controllers own state/audio/submission; this view only paints
+   * treasures + phrase, hides the keypad when exhausted,
+   * emphasises Back, highlights the whole phrase while its clip
+   * actually plays, and converges remaining treasures onto the
+   * correct answer inside the dialog. */
+  function createAttemptView(opts) {
+    var doc = opts.document;
+    var treasuresEl = opts.treasuresEl;
+    var feedbackEl = opts.feedbackEl;
+    var gridEl = opts.gridEl;
+    var closeBtn = opts.closeBtn;
+    var convergeFinish = null;
+    var convergeAnimations = [];
+
+    function treasureNodes() {
+      return treasuresEl
+        ? Array.prototype.slice.call(treasuresEl.querySelectorAll('.attempt-treasure'))
+        : [];
+    }
+
+    function render(state) {
+      if (!state) return;
+      var remaining = attemptsRemaining(state);
+      if (treasuresEl) {
+        /* Rebuild only when the type changes; dimming toggles a
+         * class in place so silhouettes, spacing and positions
+         * never move between tries. */
+        if (treasuresEl.dataset.treasure !== state.treasure ||
+            treasureNodes().length !== MAX_ATTEMPTS) {
+          treasuresEl.dataset.treasure = state.treasure;
+          treasuresEl.innerHTML = '';
+          for (var i = 0; i < MAX_ATTEMPTS; i++) {
+            var span = doc.createElement('span');
+            span.className = 'attempt-treasure';
+            span.setAttribute('aria-hidden', 'true');
+            span.innerHTML = opts.iconHtml(state.treasure, 'attempt-treasure-icon');
+            treasuresEl.appendChild(span);
+          }
+        }
+        treasureNodes().forEach(function (node, index) {
+          node.classList.toggle('dimmed', index >= remaining);
+        });
+        treasuresEl.setAttribute('aria-label',
+          remaining === 1 ? '1 try left' : remaining + ' tries left');
+      }
+      var feedback = attemptFeedback(state);
+      if (feedbackEl) {
+        var phrase = feedback ? feedback.phrase : '';
+        var current = feedbackEl.querySelector('.attempt-phrase');
+        if (!current || current.textContent !== phrase) {
+          feedbackEl.innerHTML = '';
+          if (phrase) {
+            var phraseEl = doc.createElement('span');
+            phraseEl.className = 'attempt-phrase';
+            phraseEl.textContent = phrase;
+            feedbackEl.appendChild(phraseEl);
+          }
+        }
+      }
+      var exhausted = remaining <= 0;
+      if (gridEl) gridEl.hidden = exhausted;
+      if (closeBtn) closeBtn.classList.toggle('attempt-back-emphasis', exhausted);
+      if (treasuresEl && treasuresEl.parentNode &&
+          treasuresEl.parentNode.classList) {
+        treasuresEl.parentNode.classList.toggle('attempts-exhausted', exhausted);
+      }
+    }
+
+    function setHighlight(on) {
+      if (!feedbackEl) return;
+      var phraseEl = feedbackEl.querySelector('.attempt-phrase');
+      if (phraseEl) phraseEl.classList.toggle('attempt-speaking', !!on);
+    }
+
+    function cancelConverge() {
+      convergeAnimations.forEach(function (anim) {
+        try { anim.cancel(); } catch (e) {}
+      });
+      convergeAnimations = [];
+      if (convergeFinish) {
+        var finish = convergeFinish;
+        convergeFinish = null;
+        finish();
+      }
+    }
+
+    /* Remaining treasures pulse, then converge onto the correct
+     * answer in the dialog equation; dimmed treasures stay put.
+     * Resolves when the beat ends or cancelConverge() finishes it
+     * early (Back/Escape during the beat). Reduced motion: no
+     * travel, a brief still hold so the state change registers. */
+    function converge(targetEl) {
+      cancelConverge();
+      var remainingNodes = treasureNodes().filter(function (node) {
+        return !node.classList.contains('dimmed');
+      });
+      var reduced = opts.reducedMotion && opts.reducedMotion();
+      if (reduced || !targetEl || !remainingNodes.length ||
+          typeof remainingNodes[0].animate !== 'function') {
+        return new Promise(function (resolve) {
+          var timer = setTimeout(function () {
+            convergeFinish = null;
+            resolve();
+          }, reduced ? 120 : 0);
+          convergeFinish = function () {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+      }
+      var target = targetEl.getBoundingClientRect();
+      var targetX = target.left + target.width / 2;
+      var targetY = target.top + target.height / 2;
+      return new Promise(function (resolve) {
+        var done = false;
+        function finish() {
+          if (done) return;
+          done = true;
+          convergeAnimations = [];
+          convergeFinish = null;
+          resolve();
+        }
+        convergeFinish = finish;
+        var pending = remainingNodes.length;
+        remainingNodes.forEach(function (node, index) {
+          var rect = node.getBoundingClientRect();
+          var dx = targetX - (rect.left + rect.width / 2);
+          var dy = targetY - (rect.top + rect.height / 2);
+          var anim = node.animate([
+            { transform: 'translate(0px, 0px) scale(1)', opacity: 1, offset: 0 },
+            { transform: 'translate(0px, 0px) scale(1.28)', opacity: 1, offset: 0.28 },
+            { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(0.5)',
+              opacity: 0, offset: 1 }
+          ], {
+            duration: 720, delay: index * 70,
+            easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards'
+          });
+          convergeAnimations.push(anim);
+          anim.finished.then(function () {
+            if (--pending <= 0) finish();
+          }, function () {
+            if (--pending <= 0) finish();
+          });
+        });
+        /* Belt and braces: a hung animation never holds the
+         * victory lifecycle hostage. */
+        setTimeout(finish, 720 + remainingNodes.length * 70 + 250);
+      });
+    }
+
+    function clear() {
+      cancelConverge();
+      setHighlight(false);
+      if (treasuresEl) {
+        treasuresEl.innerHTML = '';
+        delete treasuresEl.dataset.treasure;
+        treasuresEl.removeAttribute('aria-label');
+      }
+      if (feedbackEl) feedbackEl.innerHTML = '';
+      if (gridEl) gridEl.hidden = false;
+      if (closeBtn) closeBtn.classList.remove('attempt-back-emphasis');
+    }
+
+    return {
+      render: render,
+      setHighlight: setHighlight,
+      converge: converge,
+      cancelConverge: cancelConverge,
+      clear: clear
+    };
+  }
 
   return {
     MAX_DIGITS: MAX_DIGITS,
     MAX_ANSWER: MAX_ANSWER,
     TOTAL_BADGE_TEXT: TOTAL_BADGE_TEXT,
-    WRONG_GUESS_TEXT: WRONG_GUESS_TEXT,
+    ATTEMPT_TREASURES: ATTEMPT_TREASURES,
+    MAX_ATTEMPTS: MAX_ATTEMPTS,
+    ATTEMPT_FEEDBACK: ATTEMPT_FEEDBACK,
+    pickAttemptTreasure: pickAttemptTreasure,
+    createAttemptState: createAttemptState,
+    validateAttemptState: validateAttemptState,
+    attemptsRemaining: attemptsRemaining,
+    attemptFeedback: attemptFeedback,
+    recordWrongAttempt: recordWrongAttempt,
+    createAttemptView: createAttemptView,
     parseGuess: parseGuess,
     isCorrect: isCorrect,
     stepsRemaining: stepsRemaining,

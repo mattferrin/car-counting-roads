@@ -19,9 +19,11 @@
  * waits in the peek banner while the child thinks; a correct guess
  * without peeking opens the big chest on screen — lid swings, gold
  * light, treasure bursts OUT of the chest — with its own sound, and
- * the chest fades before the auto-demo checks the guess; a wrong
- * guess stays gentle, keeps the keypad open, never locks the "?",
- * clears the typed digits, and after two wrong guesses nudges Peek;
+ * the chest fades before the auto-demo checks the guess (remaining
+ * attempt treasures converge on the answer in the dialog first); a
+ * wrong guess dims one treasure right-to-left, keeps the keypad and
+ * attempted answer, speaks the exact remaining-tries phrase, and
+ * exhaustion emphasises Peek/Back into supported completion;
  * peeking — keypad button or banner button — reveals the objects and
  * continues as an ordinary quest with every normal prediction reward
  * still available and no chest at all; an ordinary (non-super)
@@ -133,6 +135,15 @@ function guess(t, str) {
   if (sheet(t).hidden) t.d.querySelector('#i-know').click();
   type(t, str); key(t, 'ok').click();
 }
+function dimmed(t) {
+  return [...t.d.querySelectorAll('.attempt-treasure')]
+    .map(el => el.classList.contains('dimmed'));
+}
+function phrase(t) { return t.d.querySelector('#keypad-feedback').textContent; }
+function clearAndType(t, str) {
+  while (display(t).textContent !== '?') key(t, 'back').click();
+  type(t, str);
+}
 function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
 function chestCount(t) { return t.d.querySelectorAll('.chest-burst span').length; }
 function chestEl(t) { return t.d.querySelector('#super-chest'); }
@@ -223,13 +234,22 @@ async function startSuper(t, game) {
     assert.equal(chestEl(t).hidden, true, 'the big chest stays shut until the guess');
     assert.equal(eq(t).textContent, '?', 'equation still asks');
     assert(d.querySelector('.landmark, .choice-btn').disabled, 'destinations cannot move while hidden');
-    // The correct guess: instant SUPER cheer, and the chest opens —
-    // lid, gold light, treasure bursting OUT of the chest, plus one
-    // falling wave. The chest gets its own beat before the checking.
+    // The correct guess: treasures converge in the dialog first,
+    // then the SUPER cheer and chest — lid, gold light, treasure
+    // bursting OUT of the chest, plus one falling wave. The chest
+    // gets its own beat before the checking.
     guess(t, String(answer));
     await tick();
+    assert.equal(sheet(t).hidden, false,
+      'dialog stays open while treasures converge on the super answer');
+    assert.deepEqual(dimmed(t), [false, false, false],
+      'all treasures take part in a first-try super win');
+    assert.equal(d.querySelector('#guess-cheer').hidden, true,
+      'SUPER cheer waits for the convergence');
+    assert.equal(chestEl(t).hidden, true, 'chest waits for the convergence');
+    await sleep(200); await tick();
     const cheer = d.querySelector('#guess-cheer');
-    assert.equal(cheer.hidden, false, 'super cheer is instant');
+    assert.equal(cheer.hidden, false, 'super cheer follows the convergence');
     assert(cheer.textContent.includes('SUPER'), 'cheer says SUPER');
     assert(cheer.classList.contains('super'), 'super cheer is the big one');
     assert.equal(cheer.querySelector('.guess-cheer-big').textContent.trim(), 'SUPER!', 'super headline is short and big');
@@ -274,36 +294,94 @@ async function startSuper(t, game) {
     t.close();
   }
 
-  // --- Subtraction, mermaids: wrong guesses, peek nudge, retry, super win ---
+  // --- Subtraction, mermaids: two wrong, correct third still Super ---
   {
     const t = boot('cancellation', 'mermaids', 84, 27), d = t.d;
     const { p, answer } = await startSuper(t, 'cancellation');
     assert.equal(d.querySelector('#super-peek-btn').getAttribute('aria-label'), 'Peek at the mermaids', 'peek aria-label names the mermaids');
     assert.equal(vis(t, '#left-grid .obj'), 'hidden', 'mermaids are hidden');
     assert.equal(vis(t, '.nextmove'), 'hidden', 'next-move chip is hidden while super');
-    const wrong = String(answer === 0 ? 1 : answer - 1);
+    const wrong = String(answer + 1);
     guess(t, wrong);
     await tick();
     assert.equal(sheet(t).hidden, false, 'keypad stays open after a wrong super guess');
-    assert.equal(d.querySelector('#keypad-feedback').textContent, 'Try again!', 'wrong super guess feedback is short');
-    assert(!d.querySelector('#keypad-feedback').textContent.includes(String(answer)), 'wrong guess never names the answer');
-    assert(!eq(t).classList.contains('locked'), '"?" never locks in a super problem');
-    assert.equal(display(t).textContent, '?', 'typed digits clear for a fresh try');
+    assert.equal(phrase(t), 'Try again. Two more tries.', 'exact first-wrong phrase in Super');
+    assert(!phrase(t).includes(String(answer)), 'wrong guess never names the answer');
+    assert.equal(display(t).textContent, wrong, 'attempted answer preserved in Super');
+    assert.deepEqual(dimmed(t), [false, false, true], 'rightmost treasure dims in Super');
+    assert.equal(vis(t, '#left-grid .obj'), 'hidden',
+      'treasures and phrase reveal nothing countable');
     assert.equal(chestEl(t).hidden, true, 'a wrong guess does not open the chest');
     assert.equal(chestCount(t), 0, 'no treasure bursts on a wrong guess');
-    assert(!d.querySelector('#keypad-close').classList.contains('peek-nudge'), 'no nudge after one wrong guess');
-    guess(t, wrong);
+    assert(!d.querySelector('#keypad-close').classList.contains('attempt-back-emphasis'),
+      'Peek is not emphasised before exhaustion');
+    assert.equal(t.pending.length, 0,
+      'unavailable audio is visual-only: no device-speech fallback');
+    const wrong2 = String(answer + 2);
+    clearAndType(t, wrong2); key(t, 'ok').click();
     await tick();
-    assert.equal(d.querySelector('#keypad-feedback').textContent, 'Try again!', 'second wrong guess feedback stays short; the nudge points at Peek');
-    assert(d.querySelector('#keypad-close').classList.contains('peek-nudge'), 'Peek nudges after two wrong guesses');
+    assert.equal(phrase(t), 'Try again. One more try.', 'exact second-wrong phrase in Super');
+    assert.deepEqual(dimmed(t), [false, true, true], 'dimming moves left in Super');
+    assert.equal(display(t).textContent, wrong2, 'second attempted answer preserved');
     assert.equal(sheet(t).hidden, false, 'still not trapped after two wrong guesses');
-    guess(t, String(answer));
+    // Correct on the third attempt: one treasure remains and the
+    // unpeeked Super prize is still earned.
+    clearAndType(t, String(answer)); key(t, 'ok').click();
     await tick();
-    assert(d.querySelector('#guess-cheer').textContent.includes('SUPER'), 'retry can still win the super prize');
+    assert.equal(sheet(t).hidden, false, 'one remaining treasure converges first');
+    assert.deepEqual(dimmed(t), [false, true, true], 'dimmed treasures do not participate');
+    await sleep(200); await tick();
+    assert(d.querySelector('#guess-cheer').textContent.includes('SUPER'),
+      'third-attempt correct still wins the super prize');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'super retry completes');
     assert.equal(eq(t).textContent, String(answer), 'right answer lands after the retry');
     assert.equal(d.querySelector('#cheer').textContent, 'SUPER!', 'final cheer is the super one');
+    checks++;
+    t.close();
+  }
+
+  // --- Super exhaustion: emphasised Peek into supported completion ---
+  {
+    const t = boot('addition', 'cars', 47, 26), d = t.d;
+    const { answer } = await startSuper(t, 'addition');
+    for (const [i, wrong] of [answer + 1, answer + 2, answer + 3].entries()) {
+      if (i === 0) guess(t, String(wrong));
+      else { clearAndType(t, String(wrong)); key(t, 'ok').click(); }
+      await tick();
+    }
+    assert.equal(phrase(t), "Let's look again.", 'Super exhaustion phrase exact');
+    assert.deepEqual(dimmed(t), [true, true, true], 'all Super treasures dimmed');
+    assert.equal(display(t).textContent, String(answer + 3),
+      'final Super attempt preserved');
+    assert.equal(d.querySelector('.keypad-grid').hidden, true,
+      'Super keypad hidden at exhaustion, not disabled');
+    assert(d.querySelector('#keypad-close').classList.contains('attempt-back-emphasis'),
+      'Super Peek/Back emphasised at exhaustion');
+    assert(d.querySelector('#keypad-close').getAttribute('aria-label').includes('Peek'),
+      'exhausted Super Back is still Peek');
+    assert.equal(vis(t, '#left-grid .obj'), 'hidden',
+      'objects stay concealed until the child chooses Peek');
+    await sleep(5000); await tick();
+    assert.equal(sheet(t).hidden, false, 'exhausted Super dialog never auto-dismisses');
+    d.querySelector('#keypad-close').click();
+    await tick();
+    assert.equal(sheet(t).hidden, true, 'exhausted Peek dismisses the dialog');
+    assert(!d.body.classList.contains('super-hidden'), 'exhausted Peek reveals the objects');
+    assert.equal(vis(t, '#left-grid .obj'), 'visible', 'objects visible for supported play');
+    // Reopening shows the exhausted view; no fresh tries appear.
+    d.querySelector('#i-know').click();
+    assert.equal(sheet(t).hidden, false, 'exhausted dialog reopens after peek');
+    assert.deepEqual(dimmed(t), [true, true, true], 'peek replenishes no tries');
+    assert.equal(d.querySelector('.keypad-grid').hidden, true,
+      'reopened exhausted dialog offers no entry');
+    d.querySelector('#keypad-close').click();
+    await solveByHand(t);
+    assert.equal(t.d.body.dataset.phase, 'complete',
+      'supported moves complete after Super exhaustion');
+    assert.equal(eq(t).textContent, String(answer), 'supported answer lands');
+    assert(d.querySelector('#cheer').textContent !== 'SUPER!',
+      'peeked supported finish is ordinary, not Super');
     checks++;
     t.close();
   }
@@ -313,6 +391,8 @@ async function startSuper(t, game) {
     const t = boot('addition', 'mermaids', 47, 26), d = t.d;
     const { p, answer } = await startSuper(t, 'addition');
     assert(d.querySelector('#keypad-close').getAttribute('aria-label').includes('Peek'), 'keypad close is Peek');
+    guess(t, String(answer + 1));
+    assert.equal(phrase(t), 'Try again. Two more tries.', 'wrong try before peek');
     d.querySelector('#keypad-close').click();
     await tick();
     assert(!d.body.classList.contains('super-hidden'), 'peeking reveals the objects');
@@ -321,13 +401,18 @@ async function startSuper(t, game) {
     assert.equal(vis(t, '#left-grid .obj'), 'visible', 'objects are visible after a peek');
     assert(!d.querySelector('.landmark, .choice-btn').disabled, 'destinations work after a peek');
     assert(!d.querySelector('#guess-invite'), 'no guess invite element after a peek');
-    // Guessing now is an ordinary prediction: icon pop, stars but no treasure.
-    guess(t, String(answer));
+    // Peek preserved the attempt state; guessing now is an ordinary
+    // prediction: treasures converge, no chest, no SUPER.
+    d.querySelector('#i-know').click();
+    assert.deepEqual(dimmed(t), [false, false, true], 'peek preserves remaining tries');
+    assert.equal(display(t).textContent, String(answer + 1),
+      'peek preserves the attempted answer');
+    clearAndType(t, String(answer)); key(t, 'ok').click();
     await tick();
-    assert.equal(d.querySelector('#guess-cheer .brand-sr-only').textContent, 'You guessed it!', 'prediction cheer still announces after a peek, screen-reader only');
-    assert.equal(d.querySelectorAll('#guess-cheer .guess-cheer-big use[href="#lt-celebrations-party"]').length, 2, 'peeked guess pop is party icons only, no visible words');
-    assert(!d.querySelector('#guess-cheer').textContent.includes('SUPER'), 'a peeked problem earns the ordinary cheer, not the super one');
-    assert(!starText(t).includes('#lt-celebrations-money-bag'), 'a peeked problem earns stars, not treasure');
+    assert.equal(sheet(t).hidden, false, 'peeked correct answer converges in dialog');
+    assert.equal(d.querySelector('#guess-cheer').hidden, true,
+      'peeked guess has no duplicated cheer pop');
+    assert(!d.querySelector('#guess-cheer').textContent.includes('SUPER'), 'a peeked problem earns the ordinary finish, not the super one');
     assert.equal(chestEl(t).hidden, true, 'peeking never opens the chest');
     assert.equal(chestCount(t), 0, 'no chest burst after a peek');
     await drive(t, 30000, 'complete');
@@ -364,11 +449,11 @@ async function startSuper(t, game) {
     const answer = answerFor('addition', problem(t));
     guess(t, String(answer));
     await tick();
-    assert.equal(d.querySelector('#guess-cheer .brand-sr-only').textContent, 'You guessed it!', 'ordinary guess cheer announces to screen readers only');
-    assert.equal(d.querySelectorAll('#guess-cheer .guess-cheer-big use[href="#lt-celebrations-party"]').length, 2, 'ordinary guess pop is party icons only, no visible words');
+    assert.equal(sheet(t).hidden, false, 'ordinary correct answer converges in dialog');
+    assert.equal(d.querySelector('#guess-cheer').hidden, true,
+      'ordinary guess has no duplicated cheer pop');
     assert.equal(chestEl(t).hidden, true, 'an ordinary guess leaves the chest shut');
     assert.equal(chestCount(t), 0, 'no chest burst for an ordinary guess');
-    assert(!starText(t).includes('#lt-celebrations-money-bag'), 'an ordinary guess earns stars, not treasure');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'ordinary guessed problem completes');
     assert(!d.querySelector('#cheer').textContent.includes('treasure chest'), 'ordinary finish never mentions the chest');
@@ -439,8 +524,11 @@ async function startSuper(t, game) {
     await tick();
     assert.equal(sheet(t).hidden, false, 'keypad stays open after a wrong committed-Super guess');
     assert.equal(chestEl(t).hidden, true, 'a wrong guess does not open the chest');
-    guess(t, String(answer));
+    clearAndType(t, String(answer)); key(t, 'ok').click();
     await tick();
+    assert.equal(sheet(t).hidden, false,
+      'committed-Super treasures converge before the chest');
+    await sleep(200); await tick();
     assert.equal(chestEl(t).hidden, false, 'the right guess opens the chest');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'committed-Super problem completes');

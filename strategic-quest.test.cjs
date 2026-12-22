@@ -18,7 +18,7 @@
  * equation card, toggle reserved from problem start, first tap works
  * during the celebrate window and after complete);
  * prediction in strategic mode (early guess celebrates + auto-completes
- * via TOP with history intact, wrong guess locks ? until one move,
+ * via TOP with history intact, wrong guess dims an attempt treasure in the open keypad,
  * value-remaining tiers); Super Mystery (numbers/badges/history hidden
  * in place while hidden, peek restores, super solve auto-demos the TOP
  * path); formerly excluded close-number playthroughs (38-36, 29-27,
@@ -460,10 +460,10 @@ function groupRows(t, k) {
     await drive(t);
     guess(t, '5');
     await tick();
-    assert.equal(d.querySelector('#guess-cheer').hidden, false, 'strategic early guess celebrates instantly');
-    assert.equal(d.querySelector('#guess-cheer .brand-sr-only').textContent, 'You guessed it!', 'step-0 guess cheer announces to screen readers only');
-    assert(d.querySelector('#guess-cheer .guess-cheer-big'), 'step-0 guess pop structure present (icons render where the treasure sprite loads)');
-    assert.equal(d.querySelector('#guess-cheer').classList.contains('show'), true, 'step-0 guess pop animation hook present');
+    assert.equal(sheet(t).hidden, false,
+      'strategic early guess converges treasures in the dialog first');
+    assert.equal(d.querySelector('#guess-cheer').hidden, true,
+      'no duplicated instant cheer pop for an ordinary strategic guess');
     assert(!d.querySelector('#captions').textContent.includes('You guessed it!'), 'ordinary guess leaves no caption words');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'early guess auto-completes via TOP');
@@ -505,16 +505,31 @@ function groupRows(t, k) {
     t.close();
   }
 
-  // --- Prediction wrong guess: locks ? until one move, then reopens ---
+  // --- Prediction wrong guess: treasure dims, retry stays in dialog ---
   {
     const t = boot('cars', 32, 27, 'medium'), d = t.d;
     await drive(t);
     guess(t, '4');
-    assert(d.querySelector('#i-know').disabled, 'wrong strategic guess locks I know!');
-    assert.equal(sheet(t).hidden, true, 'wrong guess closes the keypad');
+    await tick();
+    assert.equal(sheet(t).hidden, false, 'wrong strategic guess keeps the keypad open');
+    assert.equal(d.querySelector('#keypad-feedback').textContent,
+      'Try again. Two more tries.', 'exact remaining-tries phrase in strategic mode');
+    assert.deepEqual(
+      [...d.querySelectorAll('.attempt-treasure')]
+        .map(el => el.classList.contains('dimmed')),
+      [false, false, true], 'rightmost treasure dims in strategic mode');
+    assert.equal(display(t).textContent, '4',
+      'attempted answer preserved in strategic mode');
+    d.querySelector('#keypad-close').click();
+    assert(!d.querySelector('#i-know').disabled,
+      'wrong strategic guess does not lock I know!');
     clickChoice(t, 2);
     await drive(t);
-    assert(!d.querySelector('#i-know').disabled, 'one ordinary move reopens guessing');
+    d.querySelector('#i-know').click();
+    assert.deepEqual(
+      [...d.querySelectorAll('.attempt-treasure')]
+        .map(el => el.classList.contains('dimmed')),
+      [false, false, true], 'strategic move does not replenish tries');
     checks++;
     t.close();
   }

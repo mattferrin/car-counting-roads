@@ -14,15 +14,19 @@
  * confirm does nothing, dismiss closes it), a correct guess flies into
  * the equation and auto-completes with a SCALED celebration (more stars
  * and warmer words than a normal finish, most of all for an early
- * guess), a wrong guess is gentle, names no answer and reopens only
- * after one ordinary move, zero-move problems offer no guess, zero is
+ * guess), a wrong guess dims one of three attempt treasures
+ * right-to-left, keeps the keypad and attempted answer, speaks the
+ * exact remaining-tries phrase from a recorded canonical clip, and
+ * exhaustion hides the keypad behind an emphasised Back into
+ * supported completion, zero-move problems offer no guess, zero is
  * a guessable answer, three-digit sums work, landmarks still work
  * after a prediction, and nothing on the page leaks the answer before
  * it is established (badge, captions, next-move chip).
  * v2 (Matt's play-test): the "?" is unmissable (visible invite pill at
  * the start of a problem, gone after the first move or guess, back on a
- * new problem), a correct guess celebrates INSTANTLY on screen before
- * the moves start, and the auto-completion that follows is voice-free
+ * new problem), a correct guess celebrates INSTANTLY in the dialog
+ * (remaining treasures converge on the answer) before the moves
+ * start, and the auto-completion that follows is voice-free
  * and fast while ordinary landmark play still counts out loud.
  * v3 (Matt's polish): the "?" bounce is calmer (2s, peak 1.07, no
  * tilt) and the finger sits inside the box, low on its right side —
@@ -128,6 +132,12 @@ function display(t) { return t.d.querySelector('#keypad-equation .q'); }
 function key(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
 function type(t, str) { for (const ch of str) key(t, ch).click(); }
 function guess(t, str) { t.d.querySelector('#i-know').click(); type(t, str); key(t, 'ok').click(); }
+function treasures(t) { return [...t.d.querySelectorAll('.attempt-treasure')]; }
+function dimmed(t) { return treasures(t).map(el => el.classList.contains('dimmed')); }
+function treasureArt(t) {
+  return treasures(t).map(el => el.querySelector('use')?.getAttribute('href'));
+}
+function phrase(t) { return t.d.querySelector('#keypad-feedback').textContent; }
 function starCount(t) {
   return Math.max(t.maxStars || 0,
     t.d.querySelectorAll('.stars span').length);
@@ -151,6 +161,11 @@ function starCount(t) {
     assert.equal(sheet(t).hidden, true, 'tapping the "?" does nothing');
     d.querySelector('#i-know').click();
     assert.equal(sheet(t).hidden, false, 'keypad opens from I know!');
+    assert.equal(treasures(t).length, 3, 'three attempt treasures shown');
+    assert.deepEqual(dimmed(t), [false, false, false], 'all treasures start coloured');
+    assert.equal(new Set(treasureArt(t)).size, 1, 'the three treasures are identical');
+    assert.equal(d.querySelector('#attempt-treasures').getAttribute('aria-label'),
+      '3 tries left', 'attempt state is labelled for screen readers');
     assert.equal(display(t).textContent, '?', 'display starts empty');
     assert.equal(key(t, 'ok').disabled, true, 'empty guess cannot be confirmed');
     assert.equal(d.querySelector('#keypad-equation').textContent.replace(/\s/g, ''), '47+26=?', 'keypad shows the problem, not the answer');
@@ -163,9 +178,12 @@ function starCount(t) {
     assert.equal(sheet(t).hidden, true, 'dismiss closes the keypad');
     assert.equal(t.d.body.dataset.phase, 'ready', 'game is still ready after dismissing');
     assert.equal(eq(t).textContent, '?', 'dismissing guesses nothing');
-    // The real guess: correct, before any move.
-    guess(t, '73');
-    assert.equal(sheet(t).hidden, true, 'keypad closes on a guess');
+    // Reopening preserves the attempted answer; submit it as-is.
+    d.querySelector('#i-know').click();
+    assert.equal(display(t).textContent, '73', 'reopening preserves the entered answer');
+    key(t, 'ok').click();
+    assert.equal(sheet(t).hidden, false,
+      'correct answer is celebrated in the dialog first (treasures converge)');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'auto-completion finishes the problem');
     assert.equal(eq(t).textContent, '73', 'the guessed answer ends up in the equation');
@@ -196,28 +214,101 @@ function starCount(t) {
     t.close();
   }
 
-  // --- Addition 47+26: wrong guess, locked until one move, then right ---
+  // --- Addition 47+26: wrong guess dims a treasure, retry in dialog ---
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     await drive(t);
     guess(t, '72');
-    assert.equal(d.querySelector('#captions').textContent, 'Try again! Tap to move.', 'wrong guess caption is short with the move instruction');
-    assert(!d.querySelector('#captions').textContent.includes('73'), 'wrong guess never names the answer');
-    assert(t.pending.some(u => u.text.includes('Not quite')), 'wrong guess is SPOKEN, not just captioned — the caption bar is visually hidden');
+    await tick();
+    assert.equal(sheet(t).hidden, false, 'keypad stays open after a wrong guess');
+    assert.equal(display(t).textContent, '72', 'attempted answer preserved for reflection');
+    assert.equal(phrase(t), 'Try again. Two more tries.', 'exact first-wrong phrase visible');
+    assert(!phrase(t).includes('73'), 'wrong guess never names the answer');
+    assert.deepEqual(dimmed(t), [false, false, true], 'rightmost treasure dims first');
+    assert.equal(d.querySelector('#attempt-treasures').getAttribute('aria-label'),
+      '2 tries left', 'remaining tries labelled');
+    assert(t.pending.some(u => u.text === 'audio/girl/try-again-two.mp3'),
+      'recorded canonical clip speaks the phrase, not device speech');
+    assert(d.querySelector('.attempt-phrase').classList.contains('attempt-speaking'),
+      'whole phrase highlights while the clip plays');
     assert.equal(eq(t).textContent, '?', 'a wrong guess does not enter the equation');
     assert.equal(t.d.body.dataset.phase, 'ready', 'game stays ready after a wrong guess');
-    assert(d.querySelector('#i-know').disabled, 'I know! locks after a wrong guess');
-    eq(t).click();
-    assert.equal(sheet(t).hidden, true, 'the plain "?" never reopens the keypad');
-    assert.match(d.querySelector('#i-know').getAttribute('aria-label'), /after one more move/, 'locked I know! says what to do');
+    const art = treasureArt(t);
+    const heardBefore = t.pending.length;
+    key(t, 'ok').click();
+    assert.deepEqual(dimmed(t), [false, false, true],
+      'duplicate OK on the same answer spends no try');
+    assert.equal(t.pending.length, heardBefore, 'duplicate OK does not replay feedback');
+    // Back and reopen: same treasures, same count, same answer.
+    d.querySelector('#keypad-close').click();
+    assert.equal(sheet(t).hidden, true, 'Back dismisses the dialog');
+    assert(!d.querySelector('#i-know').disabled,
+      'I know! does not lock after a wrong guess');
+    assert(!d.querySelector('.attempt-phrase').classList.contains('attempt-speaking'),
+      'Back cancels the phrase highlight');
+    d.querySelector('#i-know').click();
+    assert.deepEqual(treasureArt(t), art, 'reopening does not reroll the treasure');
+    assert.deepEqual(dimmed(t), [false, false, true], 'reopening does not replenish tries');
+    assert.equal(display(t).textContent, '72', 'reopening preserves the attempted answer');
+    // An ordinary move neither replenishes nor dims; then correct
+    // with two treasures remaining.
+    d.querySelector('#keypad-close').click();
     d.querySelector('.choice-btn').click();
-    assert.equal(t.pending.length, 0, 'the next move cancels the spoken line instead of talking over the count');
     await drive(t);
-    assert(!d.querySelector('#i-know').disabled, 'one ordinary move reopens guessing');
-    guess(t, '73');
+    d.querySelector('#i-know').click();
+    assert.deepEqual(dimmed(t), [false, false, true], 'moving does not replenish tries');
+    assert.equal(display(t).textContent, '72', 'moving preserves the attempted answer');
+    key(t, 'back').click(); type(t, '3');
+    assert.equal(display(t).textContent, '73', 'preserved answer is editable');
+    key(t, 'ok').click();
     await drive(t, 30000, 'complete');
-    assert.equal(t.d.body.dataset.phase, 'complete', 'the second guess completes the problem');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'correct with two remaining completes');
     assert.equal(eq(t).textContent, '73', 'the right answer lands after the retry');
+    checks++;
+    t.close();
+  }
+
+  // --- Exhaustion, both operations: Back into supported completion ---
+  for (const [game, theme, a, b, wrongs, answer] of [
+    ['addition', 'cars', 47, 26, ['72', '71', '70'], '73'],
+    ['cancellation', 'cars', 30, 12, ['19', '17', '16'], '18'],
+  ]) {
+    const t = boot(game, theme, a, b), d = t.d;
+    await drive(t);
+    guess(t, wrongs[0]);
+    assert.equal(phrase(t), 'Try again. Two more tries.', game + ': first phrase');
+    key(t, 'back').click(); type(t, wrongs[1].slice(1)); key(t, 'ok').click();
+    assert.equal(phrase(t), 'Try again. One more try.', game + ': second phrase');
+    assert.deepEqual(dimmed(t), [false, true, true], game + ': dimming moves left');
+    assert.equal(display(t).textContent, wrongs[1], game + ': second answer preserved');
+    key(t, 'back').click(); type(t, wrongs[2].slice(1)); key(t, 'ok').click();
+    await tick();
+    assert.equal(phrase(t), "Let's look again.", game + ': exhaustion phrase');
+    assert.deepEqual(dimmed(t), [true, true, true], game + ': all treasures dimmed');
+    assert.equal(display(t).textContent, wrongs[2], game + ': final answer preserved');
+    assert.equal(d.querySelector('.keypad-grid').hidden, true,
+      game + ': keypad hidden at exhaustion, not disabled');
+    assert(d.querySelector('#keypad-close').classList.contains('attempt-back-emphasis'),
+      game + ': Back is emphasised at exhaustion');
+    assert(t.pending.some(u => u.text.endsWith('/look-again.mp3')),
+      game + ': exhaustion clip is canonical recorded speech');
+    await sleep(5000); await tick();
+    assert.equal(sheet(t).hidden, false, game + ': exhausted dialog never auto-dismisses');
+    d.querySelector('#keypad-close').click();
+    assert.equal(sheet(t).hidden, true, game + ': Back fully dismisses');
+    assert.match(d.querySelector('#i-know').getAttribute('aria-label'), /See your tries/,
+      game + ': I know! still reaches the exhausted view');
+    d.querySelector('#i-know').click();
+    assert.equal(sheet(t).hidden, false, game + ': exhausted dialog reopens');
+    assert.deepEqual(dimmed(t), [true, true, true], game + ': reopening replenishes nothing');
+    assert.equal(d.querySelector('.keypad-grid').hidden, true,
+      game + ': reopened exhausted dialog offers no entry');
+    d.querySelector('#keypad-close').click();
+    while (t.d.body.dataset.phase !== 'complete') {
+      d.querySelector('.choice-btn').click(); await drive(t);
+    }
+    assert.equal(eq(t).textContent, answer,
+      game + ': supported moves complete after exhaustion');
     checks++;
     t.close();
   }
@@ -232,9 +323,13 @@ function starCount(t) {
     assert.equal(display(t).textContent, '123', 'keypad caps at three digits');
     t.d.querySelector('#keypad-close').click();
     // Two of the three moves by hand, then guess on the last one.
+    // The typed 123 is still there to edit away first.
     d.querySelector('.choice-btn').click(); await drive(t);
     d.querySelector('.choice-btn').click(); await drive(t);
-    guess(t, '15');
+    d.querySelector('#i-know').click();
+    assert.equal(display(t).textContent, '123', 'typed value survives moves and reopening');
+    key(t, 'back').click(); key(t, 'back').click(); key(t, 'back').click();
+    type(t, '15'); key(t, 'ok').click();
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'late guess still auto-completes');
     assert.equal(d.querySelector('#cheer').textContent, '', 'late guess final banner has no visible cheer words');
@@ -307,27 +402,28 @@ function starCount(t) {
     t.close();
   }
 
-  // --- Subtraction 30-12, cars: wrong guess, then a move, then right ---
+  // --- Subtraction 30-12: two wrong, then correct with one remaining ---
   {
     const t = boot('cancellation', 'cars', 30, 12), d = t.d;
     await drive(t);
     guess(t, '19');
-    assert.equal(d.querySelector('#captions').textContent, 'Try again! Tap to move.', 'subtraction wrong guess caption is short');
-    assert(!d.querySelector('#captions').textContent.includes('18'), 'subtraction wrong guess never names the answer');
-    assert(t.pending.some(u => u.text.includes('Not quite')), 'subtraction wrong guess is spoken too');
-    assert(d.querySelector('#i-know').disabled, 'subtraction I know! locks after a wrong guess');
-    d.querySelector('.choice-btn').click();
-    assert.equal(t.pending.length, 0, 'the next cancel silences the spoken line');
-    await drive(t);
-    assert(!d.querySelector('#i-know').disabled, 'subtraction guessing reopens after one cancel');
-    guess(t, '18');
+    await tick();
+    assert.equal(sheet(t).hidden, false, 'subtraction keypad stays open after a wrong guess');
+    assert.equal(phrase(t), 'Try again. Two more tries.', 'subtraction first phrase exact');
+    assert(!phrase(t).includes('18'), 'subtraction wrong guess never names the answer');
+    assert(t.pending.some(u => u.text === 'audio/girl/try-again-two.mp3'),
+      'subtraction feedback is the recorded canonical clip');
+    assert.deepEqual(dimmed(t), [false, false, true], 'subtraction dims rightmost first');
+    key(t, 'back').click(); type(t, '7'); key(t, 'ok').click();
+    assert.equal(phrase(t), 'Try again. One more try.', 'subtraction second phrase exact');
+    assert.deepEqual(dimmed(t), [false, true, true], 'subtraction dimming moves left');
+    key(t, 'back').click(); type(t, '8'); key(t, 'ok').click();
     await drive(t, 30000, 'complete');
-    assert.equal(t.d.body.dataset.phase, 'complete', 'subtraction retry completes');
-    assert.equal(eq(t).textContent, '18', 'the right difference lands after the retry');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'correct with one remaining completes');
+    assert.equal(eq(t).textContent, '18', 'the right difference lands after retries');
     checks++;
     t.close();
   }
-
 
   // --- Simplified: no guess invite; I know! opens the keypad, "?" is plain ---
   {
@@ -355,7 +451,7 @@ function starCount(t) {
     t.close();
   }
   {
-    // A wrong guess locks I know! (no invite to hide).
+    // A wrong guess keeps the dialog open (no invite to hide).
     const t = boot('cancellation', 'mermaids', 84, 27), d = t.d;
     await drive(t);
     assert(!d.querySelector('#guess-invite'), 'subtraction: no guess invite element');
@@ -366,12 +462,14 @@ function starCount(t) {
     d.querySelector('#keypad-close').click();
     assert.equal(sheet(t).hidden, true, 'subtraction keypad dismisses');
     guess(t, '56');
-    assert(d.querySelector('#i-know').disabled, 'locked I know! stays visibly locked');
+    assert.equal(sheet(t).hidden, false, 'wrong guess keeps the keypad open');
+    d.querySelector('#keypad-close').click();
+    assert(!d.querySelector('#i-know').disabled, 'I know! is not locked by a wrong guess');
     checks++;
     t.close();
   }
 
-  // --- v2: a correct guess celebrates INSTANTLY, on screen, before the moves ---
+  // --- A correct guess celebrates instantly in the dialog, before the moves ---
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     await drive(t);
@@ -386,18 +484,21 @@ function starCount(t) {
     guess(t, '73');
     await tick();
     const cheer = d.querySelector('#guess-cheer');
-    assert.equal(cheer.hidden, false, 'big cheer is on screen the moment ✓ is tapped');
-    assert.equal(cheer.querySelector('.brand-sr-only').textContent, 'You guessed it!', 'instant cheer announces the win to screen readers only');
-    assert.equal(cheer.querySelectorAll('.guess-cheer-big use[href="#lt-celebrations-party"]').length, 2, 'instant cheer pop is party icons only, no visible words');
+    assert.equal(sheet(t).hidden, false,
+      'dialog stays open while remaining treasures converge on the answer');
+    assert.deepEqual(dimmed(t), [false, false, false],
+      'all three treasures take part when none were spent');
+    assert.equal(cheer.hidden, true,
+      'no duplicated instant cheer pop on top of the convergence');
     assert(!d.querySelector('#captions').textContent.includes('You guessed it!'), 'ordinary guess leaves no caption words');
-    assert(starCount(t) > 26, `instant celebration already has more than 26 stars (got ${starCount(t)})`);
-    assert.equal(t.d.body.dataset.phase === 'complete', false, 'the moves have not finished yet — the cheer came first');
+    assert.equal(t.d.body.dataset.phase === 'complete', false, 'the moves have not finished yet — the celebration came first');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'voice-free auto-play still finishes');
     assert.deepEqual(heard,
       ['audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3', 'seventy-three'],
       'auto-play counting is silent; only victory narration sounds');
-    assert.equal(cheer.hidden, true, 'instant cheer hands over to the final banner');
+    assert.equal(cheer.hidden, true, 'ordinary guess never shows the old cheer pop');
+    assert(starCount(t) > 26, `final victory still bursts scaled stars (got ${starCount(t)})`);
     assert.equal(eq(t).textContent, '73', 'answer still lands after the fast finish');
     // Source-level: the auto-demo phase table really is collapsed —
     // 660 ms flights, faster than the 900 ms manual direct arc, never
@@ -406,7 +507,7 @@ function starCount(t) {
     assert(aqSrc.includes('auto: { signal: 0, telegraph: 140, direct: 660, directTen: 660, directHundred: 660, regroupHold: 140, settle: 140, rollStepMin: 16 }'), 'addition auto flights are 660ms');
     assert(aqSrc.includes('normal: { signal: 260, telegraph: 300, direct: 900, directTen: 1050, directHundred: 1350, regroupHold: 240, settle: 300, rollStepMin: 50 }'), 'addition manual flights are slower than auto');
     assert(read('addition-quest.js').includes('silentAuto || document.hidden'), 'addition auto-play has the voice-free guard');
-    assert(read('addition-quest.js').includes('setTimeout(hideGuessCheer, isSuper ? 2400 : 1800)'), 'cheer steps aside by itself so the moves stay visible');
+    assert(read('addition-quest.js').includes('setTimeout(hideGuessCheer, 2400)'), 'Super cheer steps aside by itself so the moves stay visible');
     checks++;
     t.close();
   }
@@ -419,7 +520,10 @@ function starCount(t) {
     t.pending.push = (...items) => { speaks += items.length; return origPush(...items); };
     guess(t, '57');
     await tick();
-    assert.equal(d.querySelector('#guess-cheer').hidden, false, 'subtraction cheer is instant too');
+    assert.equal(sheet(t).hidden, false,
+      'subtraction dialog stays open for the treasure convergence');
+    assert.equal(d.querySelector('#guess-cheer').hidden, true,
+      'subtraction ordinary guess has no duplicated cheer pop');
     await drive(t, 30000, 'complete');
     assert.equal(speaks, 3,
       `subtraction auto-play counting is silent; only victory narration sounds (heard ${speaks})`);
@@ -430,7 +534,7 @@ function starCount(t) {
     assert(cqSrc.includes('auto: { signal: 0, telegraph: 140, flight: 690, pairHold: 140, settle: 140 }'), 'subtraction auto flights are 460ms');
     assert(cqSrc.includes('normal: { signal: 280, telegraph: 300, flight: 915, pairHold: 250, settle: 300 }'), 'subtraction manual flights are slower than auto');
     assert(read('cancellation-quest.js').includes('silentAuto || document.hidden'), 'subtraction auto-play has the voice-free guard');
-    assert(read('cancellation-quest.js').includes('setTimeout(hideGuessCheer, isSuper ? 2400 : 1800)'), 'subtraction cheer steps aside by itself too');
+    assert(read('cancellation-quest.js').includes('setTimeout(hideGuessCheer, 2400)'), 'subtraction Super cheer steps aside by itself too');
     // A fresh problem, played by hand, still counts out loud.
     advanceReview(t); d.querySelector('#new-mystery').click();
     await drive(t);

@@ -283,11 +283,15 @@ async function firstTapRace(game, a, b, landmark) {
     const t = boot('cancellation', 78, 35, { audio: true, speech: 'speaking', holdFetch: true });
     const d = t.d;
     assert.deepEqual([...t.requests].sort(),
-      [BOY_SPRITE, 'audio/boy/victory-answer-is.mp3',
+      [BOY_SPRITE, 'audio/boy/look-again.mp3',
+       'audio/boy/try-again-one.mp3', 'audio/boy/try-again-two.mp3',
+       'audio/boy/victory-answer-is.mp3',
        'audio/boy/victory-got-it.mp3', GIRL_SPRITE,
+       'audio/girl/look-again.mp3',
+       'audio/girl/try-again-one.mp3', 'audio/girl/try-again-two.mp3',
        'audio/girl/victory-answer-is.mp3',
        'audio/girl/victory-got-it.mp3'].sort(),
-      'sprites + victory phrases preload eagerly at page load');
+      'sprites + victory + attempt-feedback phrases preload eagerly');
     assert(!d.querySelector('.choice-btn').disabled,
       'choice buttons stay open while sprites load');
     for (const def of t.fetchDeferreds.values()) def.resolve({ ok: true, arrayBuffer: async () => ({}) });
@@ -793,10 +797,19 @@ async function firstTapRace(game, a, b, landmark) {
     assert(src.includes('victory-voice-flip'),
       'victory gender alternation persisted');
     for (const kind of ['boy', 'girl']) {
-      for (const frag of ['victory-got-it', 'victory-answer-is']) {
+      for (const frag of ['victory-got-it', 'victory-answer-is',
+          'try-again-two', 'try-again-one', 'look-again']) {
         assert(fs.existsSync(path.join(__dirname, 'audio', kind, frag + '.mp3')),
           kind + ' ' + frag + ' clip exists');
       }
+    }
+    for (const game of ['addition', 'cancellation']) {
+      const questSrc = fs.readFileSync(
+        path.join(__dirname, game + '-quest.js'), 'utf8');
+      assert(!questSrc.includes('speechSynthesis'),
+        game + ' Solve uses no device speech');
+      assert(questSrc.includes('speakAttemptFeedback'),
+        game + ' attempt feedback is recorded canonical speech');
     }
     checks++;
   }

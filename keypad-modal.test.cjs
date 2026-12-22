@@ -56,12 +56,16 @@ for (const { html, css, js } of pages) {
      `${html}: return-to-objects control present`);
   ok(page.includes('id="keypad-equation"') && page.includes('id="keypad-feedback"'),
      `${html}: equation clone and feedback line present`);
+  ok(page.includes('id="attempt-treasures"') &&
+     page.indexOf('id="attempt-treasures"') > page.indexOf('id="keypad-equation"') &&
+     page.indexOf('id="attempt-treasures"') < page.indexOf('id="keypad-feedback"'),
+     `${html}: attempt treasures row between equation and feedback`);
 
   /* No duplicated per-quest keypad layout rules. */
   const questCss = read(css);
   for (const rule of ['.keypad-sheet {', '.keypad-card {', '.keypad-grid {',
                       '.keypad-key {', '.keypad-close {', '.keypad-feedback {',
-                      '@keyframes peek-nudge'])
+                      '.attempt-treasures {', '@keyframes attempt-back-pulse'])
     ok(!questCss.includes(rule), `${css}: ${rule} not duplicated (shared sheet owns it)`);
 
   /* Script contract: guarded native modal, [hidden] kept in sync,
@@ -77,11 +81,16 @@ for (const { html, css, js } of pages) {
   ok(script.includes('keypadSheet.hidden = false') &&
      script.includes('keypadSheet.hidden = true'),
      `${js}: [hidden] remains the visibility switch`);
+  const converge = script.indexOf('attemptView.converge(answerEl)');
   const capture = script.indexOf('var flightFrom = keypadEquation');
   const flight = script.indexOf('flyGuessIntoEquation(value, flightFrom');
   const closeAfter = script.indexOf('closeKeypad();', flight);
   ok(capture !== -1 && flight > capture && closeAfter > flight,
      `${js}: answer-flight start rect captured before the modal closes`);
+  ok(converge !== -1 && converge < capture,
+     `${js}: treasures converge in the dialog before the answer flight`);
+  ok(!script.includes('speechSynthesis') && !script.includes('speakLine'),
+     `${js}: no device speech in independent-answer feedback`);
 }
 
 /* Shared modal layout: centred in the safe viewport, dimmed
@@ -126,8 +135,20 @@ ok(/\.keypad-close \{[^}]*min-height: 52px/.test(modalCss),
    'return control keeps 52px touch target');
 ok(modalCss.includes('.keypad-key.confirm') && modalCss.includes('var(--good)'),
    'confirm key keeps its colour');
-ok(modalCss.includes('.keypad-close.peek-nudge'),
-   'Super Mystery peek nudge preserved in shared sheet');
+ok(!modalCss.includes('peek-nudge'),
+   'old Super peek nudge retired with unlimited retries');
+ok(/\.attempt-treasure\.dimmed \{ opacity: \.25; filter: grayscale\(1\); \}/.test(modalCss),
+   'dimmed treasure is grayscale at 25% opacity, silhouette preserved');
+ok(modalCss.includes('.keypad-grid[hidden] { display: none; }'),
+   'exhausted attempts hide the keypad, never disable its keys');
+ok(modalCss.includes('.keypad-close.attempt-back-emphasis') &&
+   modalCss.includes('@keyframes attempt-back-pulse'),
+   'exhausted Back is emphasised with a bounded pulse');
+ok(modalCss.includes('.attempt-phrase.attempt-speaking'),
+   'whole-phrase reading highlight while the clip plays');
+ok(modalCss.slice(modalCss.indexOf('@media (prefers-reduced-motion: reduce)'))
+     .includes('.keypad-close.attempt-back-emphasis { animation: none; }'),
+   'reduced motion keeps static Back emphasis, no pulse');
 /* UA dialog box fully reset, or the card would sit in a bordered
  * 1em-padded box capped at calc(100% - 2em). */
 for (const reset of ['border: 0', 'max-width: none', 'max-height: none',

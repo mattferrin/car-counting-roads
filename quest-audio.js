@@ -19,7 +19,7 @@ function create(options){
   var CountingNumbers=window.CountingNumbers, CountingPlan=window.CountingPlan;
   function updateSoundToggle(){if(options.updateSoundToggle)return options.updateSoundToggle.apply(null,arguments);}
   function paintStatus(){if(options.paintStatus)return options.paintStatus.apply(null,arguments);}
-  function cancelSpokenLine(){if(options.cancelSpokenLine)return options.cancelSpokenLine.apply(null,arguments);}
+  function cancelSpokenLine(){var fn=options.cancelAttemptFeedback||options.cancelSpokenLine;if(fn)return fn.apply(null,arguments);}
   function clearEmphasis(){if(options.clearEmphasis)return options.clearEmphasis.apply(null,arguments);}
   function emphasize(){if(options.emphasize)return options.emphasize.apply(null,arguments);}
   var RESUME_WAIT_MS = 800;  // background unlock attempt bound; never awaited by a move
@@ -128,7 +128,6 @@ function create(options){
     if (state.spriteRetryTimer) { clearTimeout(state.spriteRetryTimer); state.spriteRetryTimer = null; }
     state.speechToken++;
     cancelSpokenLine();
-    if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
     state.clipSources.forEach(function (s) { try { s.stop(); } catch (e) {} });
     state.clipSources = [];
     if (state.cancelPlayback) state.cancelPlayback();
@@ -156,6 +155,13 @@ function create(options){
     ['boy', 'girl'].forEach(function (kind) {
       loadClip(ctx, kind, 'victory-got-it');
       loadClip(ctx, kind, 'victory-answer-is');
+      /* Independent-answer feedback phrases, same canonical pair:
+       * warmed with the victory clips so a first wrong try can
+       * speak at once; a clip that has not landed is silence plus
+       * the visible phrase, never a substitute voice. */
+      loadClip(ctx, kind, 'try-again-two');
+      loadClip(ctx, kind, 'try-again-one');
+      loadClip(ctx, kind, 'look-again');
     });
     Promise.all(loads).then(function () {
       if (spritesDecoded()) {
@@ -530,24 +536,6 @@ function create(options){
     });
   }
 
-  /* Only for the controllers' dynamic wrong-guess line, which has
-   * no recording; counting and victory never use device speech. */
-  function pickVoices() {
-    if (!('speechSynthesis' in window)) return { boy: null, girl: null };
-    var all = window.speechSynthesis.getVoices().filter(function (v) {
-      return v.lang && v.lang.toLowerCase().indexOf('en') === 0;
-    });
-    if (!all.length) all = window.speechSynthesis.getVoices();
-    function pick(rx, fallback) {
-      for (var i = 0; i < all.length; i++) if (rx.test(all[i].name)) return all[i];
-      return fallback;
-    }
-    var boy = pick(/daniel|alex|fred|james|david|guy|george|google us english/i, all[0] || null);
-    var girl = pick(/samantha|victoria|karen|moira|zira|susan|aria|jenny|google uk english female/i,
-      all.filter(function (v) { return v !== boy; })[0] || boy);
-    return { boy: boy, girl: girl };
-  }
-
   /* Sequence boundary: the next counting sequence re-decides
    * canonical-or-silent from whatever is ready by its first
    * fragment. Decoded buffers and the context are preserved. */
@@ -588,7 +576,7 @@ function create(options){
     if(st==='unavailable'){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
     return st==='ready'?'mute':'unmute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,pickVoices:pickVoices,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });
