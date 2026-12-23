@@ -391,3 +391,19 @@ body[data-theme="mermaids"] .play-network > .stacked-garages + .play-road::befor
 .play-network .road-control,
 .play-network .road-control[data-available="false"] { background-image:none; }
 .play-network::before,.play-network::after { z-index:-1; }
+/* The speaking wave in Explore's number boxes: the shared strip rule
+ * (cancellation-quest.css) anchors the strip at left:0; right:0, so in
+ * these small boxes — above all the tight count-current pill (0 3px
+ * padding) — the seven bars fill the box edge to edge and read as a
+ * dotted line along the box's bottom border, with no space around
+ * them (device-reported 2026-12-22; measured at 390px: strip inset
+ * 0px, bar group within 1.7px of both edges of the "10" pill and
+ * wider than the digit ink itself). Solve's answer pill already
+ * solves this: its wave is inset .12em on both sides so it sits
+ * under the digits with clear space around the bars. Give Explore's
+ * number boxes the same spacing language — the strip inset .12em
+ * (of the number's own font size) on each side — in every state the
+ * wave appears: at rest and count-current, 1/2/3 digits, zero
+ * included, both sides. Bar shape, timing, colours and the
+ * reduced-motion behaviour stay the shared rules, unchanged. */
+.bignum > .voice-wave { left: .12em; right: .12em; }
