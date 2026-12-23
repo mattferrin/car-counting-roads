@@ -1,6 +1,6 @@
 'use strict';
 /* Build the Little Treasures inline SVG sprites from the exact asset
- * bytes in art/little-treasures/ (69 SVGs, hashes in
+ * bytes in art/little-treasures/ (70 SVGs, hashes in
  * art/little-treasures/manifest.json). Geometry and colors are
  * preserved exactly; the only transform is wrapping each asset in a
  * <symbol> and scoping its internal ids (gradients/clips) with the
@@ -9,11 +9,11 @@
  * The artwork is partitioned by consumer so navigation pages do not
  * parse and inject quest-only symbols:
  *   little-treasures-<holiday>.js — one lazy sprite per holiday
- *   little-treasures-controls.js — the 11 control icons
+ *   little-treasures-controls.js — the 12 control icons
  *   little-treasures-quest.js    — celebrations, victories, worlds
  * Each subset registers into the one shared LittleTreasures object
  * created by little-treasures-registry.js. The subsets are disjoint;
- * together they are exactly the canonical 69 assets.
+ * together they are exactly the canonical 70 assets.
  *
  * little-treasures.js remains as the standalone full sprite for at
  * least one deploy cycle. A page from the previous release can still

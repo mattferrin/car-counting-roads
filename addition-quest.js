@@ -2921,10 +2921,10 @@
         /* Keypad clone only: the entered digits get their own span
          * and a speaker button sits inside the answer box, right of
          * the digits, so the child can hear the number they typed
-         * without submitting it. The speaker's slot is reserved in
-         * every state: with no digits it is hidden (visibility, not
-         * display) and untappable, so the box never shifts when a
-         * number appears. The button carries no text, so
+         * without submitting it. With no digits the speaker takes
+         * no space at all (display:none via the empty class), so
+         * the box sits tight around the ? and grows naturally when
+         * digits and the speaker appear. The button carries no text, so
          * q.textContent still reads as exactly the digits (or ?).
          * The main equation's .q is never touched here and stays a
          * plain placeholder. */
@@ -2936,8 +2936,8 @@
         var speakerBtn = document.createElement('button');
         speakerBtn.type = 'button';
         speakerBtn.className = 'keypad-answer-speaker';
-        speakerBtn.setAttribute('aria-label', 'Hear your number');
-        speakerBtn.innerHTML = iconHtml('controls/sound-on');
+        speakerBtn.setAttribute('aria-label', 'Say the number aloud');
+        speakerBtn.innerHTML = iconHtml('controls/speak');
         if (keypadValue === '') {
           speakerBtn.classList.add('keypad-answer-speaker-empty');
           speakerBtn.tabIndex = -1;

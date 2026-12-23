@@ -9,7 +9,9 @@
  * (installCanonicalAudio: real quest-audio, sprites decoded, clips
  * land in `pending` as their number words). Replays are unlimited
  * and free: no attempt is consumed, nothing submits, the entry
- * does not change. Muted boots make no play call at all. The main
+ * does not change. Muted boots make no play call at all. With no
+ * number entered the speaker takes no space at all (display:none),
+ * so the empty box sits tight around the ?. The main
  * equation and the completed/celebration equation never get a
  * speaker. playFragment calls are recorded by wrapping
  * QuestAudio.create, so frag/kind/pan/detune/fallback are asserted
@@ -143,13 +145,12 @@ async function pumpUntilPlaying(t) {
      speakerRule[0].includes('min-width: 44px') &&
      speakerRule[0].includes('min-height: 44px'),
      'speaker touch target is at least 44x44px');
-  ok(/\.keypad-answer-speaker \.lt-icon \{[^}]*width: 24px; height: 24px/.test(modalCss),
-     'speaker icon is 24px');
+  ok(/\.keypad-answer-speaker \.lt-icon \{[^}]*width: 30px; height: 30px/.test(modalCss),
+     'speaker icon is 30px (the speak character, large enough to read)');
   const emptyRule = modalCss.match(/\.keypad-answer-speaker-empty \{[^}]*\}/);
-  ok(emptyRule && emptyRule[0].includes('visibility: hidden') &&
-     emptyRule[0].includes('pointer-events: none') &&
-     !emptyRule[0].includes('display'),
-     'empty state hides the speaker with visibility only — slot reserved, no display:none');
+  ok(emptyRule && emptyRule[0].includes('display: none') &&
+     !emptyRule[0].includes('visibility'),
+     'empty state removes the speaker from layout entirely — display:none, no reserved slot');
   ok(modalCss.includes('.keypad-answer-digits.keypad-speaking { background: #ffe9a8; }'),
      'digits take the soft #ffe9a8 reading highlight while the clip plays');
   ok(/\.keypad-equation \.q \{[^}]*display: inline-flex/.test(modalCss),
@@ -158,6 +159,8 @@ async function pumpUntilPlaying(t) {
     const script = read(game + '-quest.js');
     ok(script.includes('keypad-answer-speaker') && script.includes('speakEnteredNumber'),
        `${game}: speaker built in renderKeypad's clone and spoken by its own handler`);
+    ok(script.includes("iconHtml('controls/speak')"),
+       `${game}: speaker glyph is the controls/speak "Say it aloud" character`);
     ok(script.includes("'num-' + value") && script.includes('noSpeechFallback: true'),
        `${game}: pronounces num-<value> through canonical clips only`);
     ok(!script.includes('speechSynthesis'),
@@ -177,16 +180,19 @@ async function pumpUntilPlaying(t) {
     ok(mainQ.textContent === '?', `${game}: main equation .q is the plain ? placeholder`);
     ok(!mainQ.querySelector('button'), `${game}: main equation .q contains no button`);
 
-    /* Open the keypad: empty state reserves the slot, hidden. */
+    /* Open the keypad: empty state — speaker present in the DOM
+     * but occupying no space at all. */
     d.querySelector('#i-know').click();
     ok(sheet(t).hidden === false, `${game}: keypad opens`);
     ok(speaker(t), `${game}: speaker exists in the keypad clone even when empty`);
     ok(q(t).contains(speaker(t)) && digits(t).nextElementSibling === speaker(t),
        `${game}: speaker sits inside the box, immediately right of the digits`);
     ok(speaker(t).classList.contains('keypad-answer-speaker-empty'),
-       `${game}: empty entry marks the speaker hidden-but-reserved`);
-    ok(t.w.getComputedStyle(speaker(t)).visibility === 'hidden',
-       `${game}: empty speaker is visibility:hidden`);
+       `${game}: empty entry marks the speaker as empty`);
+    ok(t.w.getComputedStyle(speaker(t)).display === 'none',
+       `${game}: empty speaker is display:none — out of layout`);
+    ok(speaker(t).offsetWidth === 0 && speaker(t).offsetHeight === 0,
+       `${game}: empty speaker occupies zero space`);
     ok(speaker(t).tabIndex === -1, `${game}: empty speaker is out of the tab order`);
     ok(q(t).textContent === '?' && digits(t).textContent === '?',
        `${game}: q.textContent still reads exactly ? when empty (button carries no text)`);
@@ -197,11 +203,13 @@ async function pumpUntilPlaying(t) {
     ok(q(t).textContent === '47' && digits(t).textContent === '47',
        `${game}: q.textContent still reads exactly the digits with the speaker inside`);
     ok(!speaker(t).classList.contains('keypad-answer-speaker-empty') &&
-       t.w.getComputedStyle(speaker(t)).visibility === 'visible',
+       t.w.getComputedStyle(speaker(t)).display !== 'none',
        `${game}: speaker is visible once a number is entered`);
     ok(speaker(t).tabIndex === 0, `${game}: visible speaker is tappable/focusable`);
-    ok(speaker(t).querySelector('use').getAttribute('href') === '#lt-controls-sound-on',
-       `${game}: speaker uses the sound-on sprite, like the sound toggle`);
+    ok(speaker(t).querySelector('use').getAttribute('href') === '#lt-controls-speak',
+       `${game}: speaker uses the speak ("Say it aloud") sprite`);
+    ok(speaker(t).getAttribute('aria-label') === 'Say the number aloud',
+       `${game}: speaker keeps a meaningful accessible label`);
     ok(!d.querySelector('#keypad-ok').disabled, `${game}: confirm enabled with digits`);
 
     /* Tap the speaker: only num-47 plays, in the attempt voice,
@@ -258,8 +266,9 @@ async function pumpUntilPlaying(t) {
     ok(dimmed(t).filter(Boolean).length === 1,
        `${game}: the wrong guess (not the speaker) dimmed exactly one treasure`);
     ok(q(t).textContent === '?' &&
-       speaker(t).classList.contains('keypad-answer-speaker-empty'),
-       `${game}: cleared entry returns the speaker to its hidden reserved slot`);
+       speaker(t).classList.contains('keypad-answer-speaker-empty') &&
+       t.w.getComputedStyle(speaker(t)).display === 'none',
+       `${game}: cleared entry hides the speaker again, taking no space`);
 
     /* Close and solve by hand: the completed equation — the
      * celebration surface — has no speaker either. */
@@ -297,5 +306,5 @@ async function pumpUntilPlaying(t) {
     t.close();
   }
 
-  console.log(`Keypad answer speaker passed: ${checks} checks (speaker only in the keypad clone's answer box, hidden-but-reserved when empty, num-<value> in the attempt voice with highlight sync, free unlimited replays, muted silence, main + completed equations speaker-free, white 44px circular face).`);
+  console.log(`Keypad answer speaker passed: ${checks} checks (speaker only in the keypad clone's answer box, zero space when empty, num-<value> in the attempt voice with highlight sync, free unlimited replays, muted silence, main + completed equations speaker-free, white 44px circular face).`);
 })().catch(e => { console.error(e); process.exit(1); });
