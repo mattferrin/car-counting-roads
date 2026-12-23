@@ -1,0 +1,301 @@
+/* Keypad entered-number speaker — DOM integration tests for both
+ * quests, plus the shared CSS contract.
+ * Run:  NODE_PATH=/tmp/jsdom-deps/node_modules node keypad-answer-speaker.test.cjs
+ *
+ * The speaker button lives ONLY inside the keypad equation clone's
+ * answer box (.q), immediately right of the entered digits: tapping
+ * it pronounces only the typed number, in the exercise's
+ * attempt-feedback voice, through the canonical recorded clips
+ * (installCanonicalAudio: real quest-audio, sprites decoded, clips
+ * land in `pending` as their number words). Replays are unlimited
+ * and free: no attempt is consumed, nothing submits, the entry
+ * does not change. Muted boots make no play call at all. The main
+ * equation and the completed/celebration equation never get a
+ * speaker. playFragment calls are recorded by wrapping
+ * QuestAudio.create, so frag/kind/pan/detune/fallback are asserted
+ * exactly, not inferred from side effects. */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { JSDOM } = require('jsdom');
+const path = require('node:path');
+const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const { seedQuest, installVirtualTime, installCanonicalAudio } = require('./quest-test-harness.cjs');
+const tick = () => new Promise(setImmediate);
+let activeVt = null;
+const sleep = ms => activeVt.advance(ms);
+
+function rangeFor(a, b) {
+  for (const range of [{ lower: 2, upper: 20 }, { lower: 10, upper: 50 }, { lower: 20, upper: 100 }]) {
+    if (a >= range.lower && a <= range.upper && b >= range.lower && b <= range.upper) return range;
+  }
+  return { lower: 0, upper: Math.max(a, b) };
+}
+
+function boot(game, theme, a, b, opts) {
+  opts = opts || {};
+  const dom = new JSDOM(read(game + '-quest.html'), {
+    url: `https://example.test/test/${game}-quest.html?theme=${theme}`,
+    runScripts: 'outside-only', pretendToBeVisual: true
+  });
+  const w = dom.window, d = w.document, pending = [], playCalls = [];
+  const vt = installVirtualTime(w); activeVt = vt;
+  Object.defineProperty(d, 'readyState', { value: 'complete' });
+  w.matchMedia = () => ({ matches: true }); // reduced motion in tests
+  w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
+  const style = d.createElement('style');
+  style.textContent = read('counting-base.css') + '\n' + read('keypad-modal.css') +
+    '\n' + read(game + '-quest.css') + '\n' + read('storybook.css');
+  d.head.append(style);
+  installCanonicalAudio(w, pending);
+  w.__questProfile = 'default';
+  seedQuest(w, {
+    path: '/test/', quest: game, range: rangeFor(a, b),
+    independentAnswers: true,
+    active: { operation: game, a, b, mode: 'normal' }
+  });
+  if (opts.muted) {
+    w.localStorage.setItem('aq-sound', 'off');
+    w.localStorage.setItem('cq-sound', 'off');
+  }
+  for (const f of ['little-treasures.js', 'profiles.js', 'quest-range.js',
+    'addition-engine.js', 'cancellation-engine.js', game + '-layout.js',
+    ...(game === 'cancellation' ? ['cancellation-board.js'] : []),
+    'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
+    'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js',
+    'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js',
+    'counting-presentation.js', 'quest-audio.js', game + '-quest.js']) {
+    w.eval(read(f));
+    if (f === 'quest-audio.js') {
+      const origCreate = w.QuestAudio.create;
+      w.QuestAudio.create = function (createOpts) {
+        const api = origCreate(createOpts);
+        const origPlay = api.playFragment;
+        api.playFragment = function (p, frag, token) {
+          playCalls.push({ p, frag, token });
+          return origPlay(p, frag, token);
+        };
+        return api;
+      };
+    }
+  }
+  return { w, d, pending, playCalls, vt, close: () => w.close() };
+}
+
+async function drive(t, maxMs, want) {
+  activeVt = t.vt;
+  const limit = maxMs || 120000;
+  for (let elapsed = 0; elapsed < limit; elapsed += 100) {
+    await sleep(100);
+    const u = t.pending.shift();
+    if (u) u.onend();
+    await tick();
+    const phase = t.d.body.dataset.phase;
+    const review = t.d.querySelector('#review-next');
+    const resting = phase === 'ready' ||
+      (phase === 'complete' && (!t.d.querySelector('#new-mystery').disabled ||
+        (review && !review.hidden && !review.disabled)));
+    if (want) { if (phase === want && resting && !t.pending.length) return phase; }
+    else if (resting && !t.pending.length) return phase;
+  }
+  throw Error('Quest failed to settle: ' + t.d.body.dataset.phase);
+}
+
+function sheet(t) { return t.d.querySelector('#keypad-sheet'); }
+function q(t) { return t.d.querySelector('#keypad-equation .q'); }
+function digits(t) { return t.d.querySelector('#keypad-equation .keypad-answer-digits'); }
+function speaker(t) { return t.d.querySelector('#keypad-equation .keypad-answer-speaker'); }
+function key(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
+function type(t, str) { for (const ch of str) key(t, ch).click(); }
+function dimmed(t) {
+  return [...t.d.querySelectorAll('.attempt-treasure')].map(el => el.classList.contains('dimmed'));
+}
+/* Advance until the speaker clip has actually started (its clip
+ * is pending and the digits carry the reading highlight), without
+ * ending the clip. */
+async function pumpUntilPlaying(t) {
+  activeVt = t.vt;
+  for (let elapsed = 0; elapsed < 20000; elapsed += 100) {
+    await sleep(100);
+    await tick();
+    if (t.pending.length && digits(t) && digits(t).classList.contains('keypad-speaking')) return;
+  }
+  throw Error('speaker clip never started');
+}
+
+(async () => {
+  let checks = 0;
+  const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
+
+  /* ---------- shared CSS / source contract ---------- */
+  const modalCss = read('keypad-modal.css');
+  const speakerRule = modalCss.match(/\.keypad-answer-speaker \{[^}]*\}/);
+  ok(speakerRule && speakerRule[0].includes('background: #fff'),
+     'speaker has the white Button-Whites face');
+  ok(speakerRule && speakerRule[0].includes('border: 2px solid'),
+     'speaker has a 2px rim');
+  ok(speakerRule && speakerRule[0].includes('box-shadow: var(--tap-shadow)'),
+     'speaker carries the tap ledge shadow');
+  ok(speakerRule && speakerRule[0].includes('border-radius: 50%'),
+     'speaker is circular');
+  ok(speakerRule && speakerRule[0].includes('width: 44px') &&
+     speakerRule[0].includes('height: 44px') &&
+     speakerRule[0].includes('min-width: 44px') &&
+     speakerRule[0].includes('min-height: 44px'),
+     'speaker touch target is at least 44x44px');
+  ok(/\.keypad-answer-speaker \.lt-icon \{[^}]*width: 24px; height: 24px/.test(modalCss),
+     'speaker icon is 24px');
+  const emptyRule = modalCss.match(/\.keypad-answer-speaker-empty \{[^}]*\}/);
+  ok(emptyRule && emptyRule[0].includes('visibility: hidden') &&
+     emptyRule[0].includes('pointer-events: none') &&
+     !emptyRule[0].includes('display'),
+     'empty state hides the speaker with visibility only — slot reserved, no display:none');
+  ok(modalCss.includes('.keypad-answer-digits.keypad-speaking { background: #ffe9a8; }'),
+     'digits take the soft #ffe9a8 reading highlight while the clip plays');
+  ok(/\.keypad-equation \.q \{[^}]*display: inline-flex/.test(modalCss),
+     'keypad answer box lays digits + speaker out on one line');
+  for (const game of ['addition', 'cancellation']) {
+    const script = read(game + '-quest.js');
+    ok(script.includes('keypad-answer-speaker') && script.includes('speakEnteredNumber'),
+       `${game}: speaker built in renderKeypad's clone and spoken by its own handler`);
+    ok(script.includes("'num-' + value") && script.includes('noSpeechFallback: true'),
+       `${game}: pronounces num-<value> through canonical clips only`);
+    ok(!script.includes('speechSynthesis'),
+       `${game}: no device speech anywhere in Solve`);
+  }
+
+  /* ---------- both games: full behaviour ---------- */
+  for (const [game, a, b, wrong] of [['addition', 23, 18, '42'], ['cancellation', 38, 17, '22']]) {
+    const t = boot(game, 'cars', a, b), d = t.d;
+    await drive(t);
+    const answer = game === 'addition' ? a + b : a - b;
+
+    /* Main equation: plain placeholder, no speaker, ever. */
+    const mainQ = d.querySelector('#eq-q');
+    ok(mainQ && !mainQ.querySelector('.keypad-answer-speaker'),
+       `${game}: main equation .q has no speaker`);
+    ok(mainQ.textContent === '?', `${game}: main equation .q is the plain ? placeholder`);
+    ok(!mainQ.querySelector('button'), `${game}: main equation .q contains no button`);
+
+    /* Open the keypad: empty state reserves the slot, hidden. */
+    d.querySelector('#i-know').click();
+    ok(sheet(t).hidden === false, `${game}: keypad opens`);
+    ok(speaker(t), `${game}: speaker exists in the keypad clone even when empty`);
+    ok(q(t).contains(speaker(t)) && digits(t).nextElementSibling === speaker(t),
+       `${game}: speaker sits inside the box, immediately right of the digits`);
+    ok(speaker(t).classList.contains('keypad-answer-speaker-empty'),
+       `${game}: empty entry marks the speaker hidden-but-reserved`);
+    ok(t.w.getComputedStyle(speaker(t)).visibility === 'hidden',
+       `${game}: empty speaker is visibility:hidden`);
+    ok(speaker(t).tabIndex === -1, `${game}: empty speaker is out of the tab order`);
+    ok(q(t).textContent === '?' && digits(t).textContent === '?',
+       `${game}: q.textContent still reads exactly ? when empty (button carries no text)`);
+    ok(d.querySelector('#keypad-ok').disabled, `${game}: confirm stays disabled when empty`);
+
+    /* Type 47: speaker appears in the same slot, entry untouched. */
+    type(t, '47');
+    ok(q(t).textContent === '47' && digits(t).textContent === '47',
+       `${game}: q.textContent still reads exactly the digits with the speaker inside`);
+    ok(!speaker(t).classList.contains('keypad-answer-speaker-empty') &&
+       t.w.getComputedStyle(speaker(t)).visibility === 'visible',
+       `${game}: speaker is visible once a number is entered`);
+    ok(speaker(t).tabIndex === 0, `${game}: visible speaker is tappable/focusable`);
+    ok(speaker(t).querySelector('use').getAttribute('href') === '#lt-controls-sound-on',
+       `${game}: speaker uses the sound-on sprite, like the sound toggle`);
+    ok(!d.querySelector('#keypad-ok').disabled, `${game}: confirm enabled with digits`);
+
+    /* Tap the speaker: only num-47 plays, in the attempt voice,
+     * digits highlight while it plays, nothing else changes. */
+    const callsBefore = t.playCalls.length;
+    speaker(t).click();
+    await pumpUntilPlaying(t);
+    const speakerCalls = t.playCalls.slice(callsBefore).filter(c => c.frag === 'num-47');
+    ok(speakerCalls.length === 1, `${game}: one tap makes exactly one num-47 play call`);
+    const call = speakerCalls[0];
+    ok(call.p.kind === 'boy' || call.p.kind === 'girl',
+       `${game}: speaker voice is the attempt voice (boy/girl)`);
+    ok(call.p.noSpeechFallback === true && call.p.detuneCents === 0 &&
+       call.p.pan === (call.p.kind === 'boy' ? -0.4 : 0.4),
+       `${game}: canonical fallback, detune 0, pan by voice`);
+    ok(typeof call.token === 'number', `${game}: playback rides the shared speech token`);
+    ok(t.pending.some(u => u.text === 'forty-seven'),
+       `${game}: the clip that actually plays is the recorded forty-seven`);
+    ok(digits(t).classList.contains('keypad-speaking'),
+       `${game}: digits highlight while the clip plays`);
+    ok(q(t).textContent === '47' && sheet(t).hidden === false,
+       `${game}: entry and open keypad unchanged by the tap`);
+    ok(dimmed(t).every(x => !x) && d.querySelector('#keypad-feedback').textContent === '',
+       `${game}: no attempt consumed and no feedback from the tap`);
+    /* End the clip: highlight clears. */
+    const clip = t.pending.find(u => u.text === 'forty-seven');
+    clip.onend();
+    await tick(); await sleep(50);
+    ok(!digits(t).classList.contains('keypad-speaking'),
+       `${game}: highlight clears when playback ends`);
+
+    /* Replay: free, unlimited, still no attempt spent. */
+    const callsBefore2 = t.playCalls.length;
+    speaker(t).click();
+    await pumpUntilPlaying(t);
+    ok(t.playCalls.slice(callsBefore2).filter(c => c.frag === 'num-47').length === 1,
+       `${game}: replay plays num-47 again`);
+    ok(dimmed(t).every(x => !x) && q(t).textContent === '47',
+       `${game}: replay consumes nothing and changes no entry`);
+    const clip2 = t.pending.find(u => u.text === 'forty-seven');
+    if (clip2) clip2.onend();
+    await tick();
+
+    /* A wrong guess still works, in the SAME voice the speaker
+     * used (the exercise's one attempt voice), and afterwards the
+     * cleared entry hides the speaker in its reserved slot again. */
+    while (q(t).textContent !== '?') key(t, 'back').click();
+    type(t, wrong);
+    key(t, 'ok').click();
+    await drive(t);
+    const feedbackCall = t.playCalls.find(c => /^(try-again|look-again)/.test(c.frag));
+    ok(feedbackCall && feedbackCall.p.kind === call.p.kind,
+       `${game}: speaker voice matches the attempt-feedback voice`);
+    ok(dimmed(t).filter(Boolean).length === 1,
+       `${game}: the wrong guess (not the speaker) dimmed exactly one treasure`);
+    ok(q(t).textContent === '?' &&
+       speaker(t).classList.contains('keypad-answer-speaker-empty'),
+       `${game}: cleared entry returns the speaker to its hidden reserved slot`);
+
+    /* Close and solve by hand: the completed equation — the
+     * celebration surface — has no speaker either. */
+    d.querySelector('#keypad-close').click();
+    ok(sheet(t).hidden === true, `${game}: keypad closes`);
+    for (let i = 0; i < 30 && d.body.dataset.phase !== 'complete'; i++) {
+      await drive(t);
+      if (d.body.dataset.phase === 'complete') break;
+      d.querySelector('.landmark, .choice-btn').click();
+    }
+    await drive(t, 120000, 'complete');
+    ok(d.querySelector('#eq-q').textContent === String(answer),
+       `${game}: completed equation shows the answer`);
+    ok(!d.querySelector('#eq-q').querySelector('.keypad-answer-speaker') &&
+       !d.querySelector('#eq-q').querySelector('button'),
+       `${game}: completed/celebration equation has no speaker`);
+    t.close();
+  }
+
+  /* ---------- muted: no play call at all ---------- */
+  for (const game of ['addition', 'cancellation']) {
+    const t = boot(game, 'cars', 23, 18, { muted: true }), d = t.d;
+    await drive(t);
+    d.querySelector('#i-know').click();
+    type(t, '47');
+    const before = t.playCalls.length;
+    speaker(t).click();
+    await tick(); await sleep(200);
+    ok(t.playCalls.slice(before).filter(c => c.frag === 'num-47').length === 0,
+       `${game}: muted speaker tap makes no play call`);
+    ok(!t.pending.some(u => u.text === 'forty-seven'),
+       `${game}: muted speaker tap starts no clip`);
+    ok(q(t).textContent === '47' && dimmed(t).every(x => !x),
+       `${game}: muted tap leaves entry and attempts untouched`);
+    t.close();
+  }
+
+  console.log(`Keypad answer speaker passed: ${checks} checks (speaker only in the keypad clone's answer box, hidden-but-reserved when empty, num-<value> in the attempt voice with highlight sync, free unlimited replays, muted silence, main + completed equations speaker-free, white 44px circular face).`);
+})().catch(e => { console.error(e); process.exit(1); });
