@@ -235,7 +235,24 @@
       function settle() { if (!settled) { settled = true; resolve(); } }
       anim.finished.then(settle, settle);
       setTimeout(function () {
-        try { if (anim.finish) anim.finish(); } catch (e) {}
+        /* Never resurrect a cancelled animation. Landing adapters
+         * cancel a unit's transit fill before writing its canonical
+         * slot transform (see cancelAnimations), which leaves the
+         * animation idle; finish() on an idle animation re-attaches
+         * it in the finished state, re-applying its fill-forwards
+         * final keyframe over the slot transform indefinitely.
+         * That race fired whenever this bound landed after the
+         * adapter's cancel — i.e. for the later-staggered units of
+         * a group flight (device 2026-12-22, Power subtraction
+         * 12 - 4: the second cancelled pair's cars stayed pinned a
+         * flight's height below their corridor slots, one of them
+         * inside the Power panel, and the stage-2 bridging
+         * annotation box stretched down to meet it). Only an
+         * animation this flight still owns (running, paused or
+         * pending) may be finished at the bound. */
+        try {
+          if (anim.finish && anim.playState !== 'idle') anim.finish();
+        } catch (e) {}
         settle();
       }, Math.max(0, budgetMs || 0));
     });
