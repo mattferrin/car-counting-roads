@@ -24,6 +24,17 @@
     return 'lt-' + String(name).replace(/\//g, '-');
   }
   function has(name) { return !!known[name]; }
+  /* Actual availability, as opposed to registry membership: a
+   * subset can be registered while its sprite holder never
+   * injected (or was removed), and then has() is true while
+   * every <use> of the name renders blank. available() counts a
+   * name only when its symbol is really in the document. */
+  function available(name) {
+    if (!known[name] || !root.document || !root.document.getElementById) {
+      return false;
+    }
+    return !!root.document.getElementById(symbolId(name));
+  }
   function html(name, className) {
     return '<svg class="lt-icon' + (className ? ' ' + className : '') +
       '" aria-hidden="true" focusable="false"><use href="#' +
@@ -77,6 +88,7 @@
     html: html,
     icon: icon,
     has: has,
+    available: available,
     names: names,
     inject: inject,
     register: register
