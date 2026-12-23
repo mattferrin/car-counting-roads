@@ -75,7 +75,7 @@
    * border: the grammar keeps this card flat (no drop shadow
    * beyond the 1px shade below), and a border follows the
    * radius on every engine. */
-  background: #fff; border: 1px solid rgba(35, 63, 84, .18);
+  background: #fff; border: 1px solid rgba(35, 63, 84, .28);
   border-radius: 22px; box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
   width: 100%; max-width: 340px; padding: 14px 16px 16px; text-align: center;
   max-height: 100%; overflow-y: auto; overscroll-behavior: contain;

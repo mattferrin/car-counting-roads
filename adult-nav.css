@@ -76,15 +76,18 @@
 }
 .adult-overlay-card {
   background: #fdf8ec; border: 3px solid #fff; border-radius: 24px;
-  /* No solid ledge on the card: over the blurred backdrop the
-   * offset ledge renders as sharp square tabs at the rounded
-   * corners (seen on device and headless, Dec 22). A subtle
-   * outline ring follows the radius instead and defines the
-   * card against the blur; the ledge stays on buttons, where
-   * it means pressable. The keypad card carries the same
+  /* No drop shadow on this card at all — neither the solid
+   * ledge nor a blurred one: over the blurred backdrop, any
+   * box-shadow that extends past the card renders with a
+   * square silhouette, leaving sharp-cornered tabs behind the
+   * rounded bottom corners with a gap to the curve (owner
+   * device report + headless bisect, Dec 22: ledge, offset
+   * soft and symmetric soft shadows all tab; no shadow and
+   * ring-only are clean). Definition comes from a 1px outline
+   * ring in the app's universal tap-edge ink, which follows
+   * the radius exactly. The keypad card carries the same
    * outline as a border (its grammar keeps it shadow-flat). */
-  box-shadow: 0 0 0 1px rgba(35, 63, 84, .18),
-    0 18px 40px rgba(35, 63, 84, .35);
+  box-shadow: 0 0 0 1px rgba(35, 63, 84, .28);
   padding: 20px 22px 26px; overflow-y: auto;
   max-height: calc(100dvh - 24px); box-sizing: border-box;
   font-family: system-ui, sans-serif; line-height: 1.55;

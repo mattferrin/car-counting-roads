@@ -84,13 +84,15 @@ ok(!css.includes('rgba(35, 63, 84, .48)'),
    'css: old unblurred overlay backdrop retired');
 ok(!/(^|[^-])\bfilter:\s*blur/.test(css),
    'css: overlay card itself never blurred');
-/* Card edge: no solid ledge (it rendered as sharp square tabs at
- * the rounded corners over the blurred backdrop); a subtle
- * outline ring that follows the radius plus the soft shadow. */
-ok(/\.adult-overlay-card \{[^}]*box-shadow: 0 0 0 1px rgba\(35, 63, 84, \.18\),\s*0 18px 40px rgba\(35, 63, 84, \.35\);/.test(css),
-   'css: overlay card has subtle outline ring + soft shadow');
-ok(!/\.adult-overlay-card \{[^}]*0 5px 0/.test(css),
-   'css: overlay card has no solid ledge shadow');
+/* Card edge: no drop shadow at all — ledge, offset soft and
+ * symmetric soft shadows all rendered as sharp square tabs
+ * behind the rounded corners over the blurred backdrop (device
+ * + headless bisect). Only a 1px outline ring in the universal
+ * tap-edge ink, which follows the radius exactly. */
+const cardShadow = (/\.adult-overlay-card \{[^}]*box-shadow: ([^;]+);/
+  .exec(css) || [])[1];
+ok(cardShadow === '0 0 0 1px rgba(35, 63, 84, .28)',
+   'css: overlay card shadow is only the outline ring');
 ok(read('adult-nav.js').includes("dialog.setAttribute('tabindex', '-1')") &&
    read('adult-nav.js').includes('dialog.focus();') && !read('adult-nav.js').includes('back.focus()'),
    'js: overlay focuses dialog on open, Back rests like Play with no ring');
