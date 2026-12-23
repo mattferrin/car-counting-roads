@@ -307,12 +307,14 @@ body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button) {
   --tap-edge-pressed: var(--pc-pressed);
   box-shadow: var(--pc-raised);
 }
-/* Primary actions retain their approved solid world/brand/green colors. */
-/* Landing Play keeps its loved white outline (3px: stronger than the
- * pre-Porcelain 2px rim, calmer than the first Porcelain pass) over
- * the solid world face and the thinner ledge. */
-#gate .gate-start { background: var(--mh-action); color:#fff; border:3px solid #fff; }
-#gate .gate-start-play {background:#fff;box-shadow:none;}
+/* Button Whites (Matt, 2026-12-23, Option A): every pressable face is
+ * flat pure white; colour lives in text, icons and borders, so a
+ * four-year-old learns white + ledge = tap. Surfaces unchanged. */
+/* Landing Play inverted: white face, world-colour text and 3px border;
+ * the play medallion takes the world colour with a white triangle. */
+#gate .gate-start { background:#fff; color:var(--mh-action); border:3px solid var(--mh-action); }
+#gate .gate-start-play {background:var(--mh-action);box-shadow:none;}
+#gate .gate-start-play::before {border-left-color:#fff;}
 #games .choose-world.cars {background:#fff;color:var(--mh-car-action);border:2px solid var(--mh-car-action);}
 #games .choose-world.mermaids {background:#fff;color:var(--mh-mer-ink);border:2px solid var(--mh-mer-action);}
 #gate .level-card {background:#fff;}
@@ -326,7 +328,7 @@ body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button) {
 #gate .parent-choice-addition:has(input:checked) {border-color:#9FD3AE;}
 #gate .parent-choice-subtraction:has(input:checked) {border-color:#F0C491;}
 #gate .parent-choice:has(input:disabled) {box-shadow:none;}
-#gate .range-handle {background:var(--mh-action);border:3px solid #fff;}
+#gate .range-handle {background:#fff;border:3px solid var(--mh-action);}
 /* The rail is information; only true draggable range thumbs rise. */
 #gate .world-toggle,body:has(> .page .stacked-garages) #operation-switch {
   background:#fff;border:2px solid var(--pc-rim);
@@ -383,15 +385,15 @@ body:has(> .page .stacked-garages) .play-road button[data-action^="leave"].is-ex
 body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.confirm)) {background:#fff;border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .stacked-garages) .top-home-badge {box-shadow:none;}
 body:has(> .page .stacked-garages) .keypad-close {background:#fff;border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
-body:has(> .page .stacked-garages) .keypad-key.confirm {background:#17643F;border-color:#17643F;color:#fff;}
+body:has(> .page .stacked-garages) .keypad-key.confirm {background:#fff;border-color:#17643F;color:#17643F;}
 body:has(> .page .stacked-garages) .choice-btn {background:#fff;border:3px solid #f2b705;box-shadow:var(--pc-raised);}
 body:has(> .page .stacked-garages) .equation .i-know {background:#fff;border:2px solid var(--mh-action);color:var(--mh-action);}
 body:has(> .page .stacked-garages) .super-peek-btn {background:#fff;border:2px solid var(--mh-power-edge);color:var(--mh-power-ink);}
-/* Solid Next wears landing Play's white outline (3px, Matt
- * 2026-12-20: "too plain" without it); padding compensates the
- * extra border pixel so the banner does not shift. */
+/* Next inverted like Play (Button Whites A): white face, world-colour
+ * text and 3px border; padding compensates the border so the banner
+ * does not shift. */
 body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .new-mystery:not(.power-next,.transfer-next) {
-  background:var(--mh-action);border:3px solid #fff;color:#fff;box-shadow:var(--pc-raised);
+  background:#fff;border:3px solid var(--mh-action);color:var(--mh-action);box-shadow:var(--pc-raised);
   box-sizing:border-box;padding-top:7px;padding-bottom:7px;
 }
 body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .super-mystery {background:#fff;border:2px solid var(--mh-power-ink);color:var(--mh-power-ink);}
@@ -408,8 +410,9 @@ body:has(> .page .stacked-garages) .pattern-eraser:not(.armed) {background:#fff;
 body:has(> .page .stacked-garages) .pattern-eraser.armed {box-shadow:var(--pc-pressed);}
 body:has(> .page .stacked-garages) .pattern-token:not(.erasable) {box-shadow:none;}
 body:has(> .page .stacked-garages) .qc-down-cue {background:#fff;border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
-/* Install is an adult utility; retain brand rather than world identity. */
-#install .install-primary {background:#00687F;color:#fff;border:2px solid #00687F;}
+/* Install is an adult utility; brand teal lives in text/border on the
+ * same white face as every other pressable (Button Whites A). */
+#install .install-primary {background:#fff;color:#00687F;border:2px solid #00687F;}
 #install .install-play {background:#fff;color:#00687F;border:2px solid #7FA8B4;}
 body:has(> main:not(.page)) .privacy-return {background:#fff;border:2px solid var(--pc-rim);border-radius:12px;padding:0 12px;}
 /* Disabled, busy, pressed states must win even over existing invitation pulses.
@@ -455,9 +458,9 @@ body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token.f
   box-shadow:0 0 0 3px rgba(123,47,190,.45),var(--pc-raised);
 }
 /* Review Next is the ordinary continuation, not a pattern peer: it
- * stays solid world colour even while body.pattern-choices is set
- * for the arithmetic review (inventory: ordinary/review Next solid). */
+ * wears the same inverted treatment as ordinary Next (Button Whites A)
+ * even while body.pattern-choices is set for the arithmetic review. */
 body:has(> .page .stacked-garages) #celebrate-banner .new-mystery.review-next {
-  background:var(--mh-action);border:3px solid #fff;color:#fff;box-shadow:var(--pc-raised);
+  background:#fff;border:3px solid var(--mh-action);color:var(--mh-action);box-shadow:var(--pc-raised);
   box-sizing:border-box;padding-top:7px;padding-bottom:7px;
 }
