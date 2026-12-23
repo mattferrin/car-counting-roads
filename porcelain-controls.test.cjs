@@ -20,8 +20,8 @@ ok(porcelain.length > 1000, 'porcelain layer present in harmony (loaded last)');
 ok(porcelain.includes('--pc-ledge: #66777d'), 'shared neutral ledge colour');
 ok(porcelain.includes('--pc-raised: 0 5px 0 var(--pc-ledge)'), 'single 5px ledge');
 ok(!porcelain.includes('0 7px 0 var(--pc-ledge)'), 'no leftover 7px ledge anywhere');
-ok(porcelain.includes('#gate .gate-start { background: var(--mh-action); color:#fff; border:3px solid #fff; }'),
-   'landing Play keeps its white outline over the solid world face');
+ok(porcelain.includes('#gate .gate-start { background:#fff; color:var(--mh-action); border:3px solid var(--mh-action); }'),
+   'landing Play is inverted (Button Whites A): white face, world colour in text and border');
 ok(porcelain.includes('#games .choose-world.cars {background:#fff;color:var(--mh-car-action);border:2px solid var(--mh-car-action);}'),
    'chooser Cars card keeps its blue outline');
 ok(porcelain.includes('#games .choose-world.mermaids {background:#fff;color:var(--mh-mer-ink);border:2px solid var(--mh-mer-action);}'),
@@ -37,8 +37,9 @@ ok(!/parent-settings summary|parent-settings-chevron/.test(porcelain),
 const gate = new JSDOM(read('index.html')).window.document;
 ok(gate.querySelector('#gate .parent-settings summary'), 'grown-ups summary exists');
 ok(gate.querySelector('#gate .gate-start .gate-start-play'), 'Play medallion exists');
-ok(porcelain.includes('#gate .gate-start-play {background:#fff;box-shadow:none;}'),
-   'Play medallion is a flat glyph on the raised primary');
+ok(porcelain.includes('#gate .gate-start-play {background:var(--mh-action);box-shadow:none;}') &&
+   porcelain.includes('#gate .gate-start-play::before {border-left-color:#fff;}'),
+   'Play medallion takes the world colour on the white primary, white triangle inside');
 
 /* Explore arrows: six real buttons, thick SVG arrows, labels kept,
  * no nested interactive descendants, no text-glyph arrows left. */
@@ -86,10 +87,14 @@ ok(porcelain.includes('.equation .i-know {background:#fff'), 'I know! is white p
 ok(porcelain.includes('.super-peek-btn {background:#fff'), 'Peek loses its gradient');
 ok(porcelain.includes('#celebrate-banner .super-mystery {background:#fff'),
    'Super Mystery loses its purple/gold gradient');
-ok(porcelain.includes('.keypad-key.confirm {background:#17643F'),
-   'keypad confirm stays solid semantic green');
-ok(porcelain.includes('.new-mystery.review-next') && porcelain.includes('background:var(--mh-action);border:3px solid #fff;color:#fff'),
-   'review Next stays solid with landing Play white outline, not a white pattern peer');
+ok(porcelain.includes('.keypad-key.confirm {background:#fff;border-color:#17643F;color:#17643F;'),
+   'keypad confirm is inverted: semantic green on white');
+ok(porcelain.includes('.new-mystery.review-next') && porcelain.includes('background:#fff;border:3px solid var(--mh-action);color:var(--mh-action)'),
+   'review Next is inverted like Play (white face, world-colour text/border), not a pattern peer');
+ok(porcelain.includes('#install .install-primary {background:#fff;color:#00687F;border:2px solid #00687F;}'),
+   'install primary is inverted: brand teal on white');
+ok(porcelain.includes('#gate .range-handle {background:#fff;border:3px solid var(--mh-action);}'),
+   'range handle is inverted: white thumb, world-colour border');
 ok(porcelain.includes('body.pattern-choices') && porcelain.includes('border:3px solid #b97e06'),
    'pattern choices are equal white peers with gold rim');
 
