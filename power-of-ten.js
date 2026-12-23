@@ -3236,7 +3236,10 @@
       var hundreds = Math.floor(n / 100), tail = n % 100;
       return ONES[hundreds] + ' hundred' + (tail ? ' ' + words(tail) : '');
     }
-    function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+    /* Total by construction: a caption helper must never be able
+     * to throw inside the lesson choreography (the truncated words
+     * table did exactly that at anchor 80). */
+    function cap(s) { return typeof s === 'string' && s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
     function reduced() { return hooks.reducedMotion && hooks.reducedMotion(); }
     function wait(ms) {
       var scaled = reduced() ? Math.min(ms, 400) : ms;

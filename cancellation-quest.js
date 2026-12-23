@@ -1774,7 +1774,9 @@
       { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
       { transform: 'translate(' + (tx - sx) + 'px,' + (ty - sy) + 'px) scale(1)', opacity: 1 }
     ], { duration: durationMs, easing: 'ease-out', fill: 'forwards' });
-    anim.finished.catch(function () {}).then(guarded(token, function () { sig.remove(); }));
+    (window.RoadTransit && RoadTransit.boundedFinished
+      ? RoadTransit.boundedFinished(anim, durationMs + 350)
+      : anim.finished.catch(function () {})).then(guarded(token, function () { sig.remove(); }));
     return sig;
   }
 
@@ -2297,7 +2299,9 @@
       { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 80) + 'px) scale(1.25)', opacity: 1, offset: 0.6 },
       { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)', opacity: 1 }
     ], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
-    await anim.finished.catch(function () {});
+    await (window.RoadTransit && RoadTransit.boundedFinished
+      ? RoadTransit.boundedFinished(anim, dur + 350)
+      : anim.finished.catch(function () {}));
     {
       flyer.remove();
       renderEquation(); // swaps "?" for the answer with a pop
@@ -2760,7 +2764,9 @@
       { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 80) + 'px) scale(1.45)', opacity: 1, offset: 0.6 },
       { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)', opacity: 1 }
     ], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
-    await anim.finished.catch(function () {});
+    await (window.RoadTransit && RoadTransit.boundedFinished
+      ? RoadTransit.boundedFinished(anim, dur + 350)
+      : anim.finished.catch(function () {}));
     flyer.remove();
     eqQ.innerHTML = digitSpans(value);
     eqQ.classList.add('predicted');

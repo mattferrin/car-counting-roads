@@ -46,7 +46,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
-function boot() {
+function boot(problem) {
   const html = fs.readFileSync(path.join(__dirname, 'addition-quest.html'), 'utf8');
   const dom = new JSDOM(html, {
     url: 'https://example.org/test/addition-quest.html?theme=cars',
@@ -69,7 +69,7 @@ function boot() {
   session.dueIn = 99; session.sincePower = 99;
   session.journey = { sessionId: 'seed', nextId: 10, active: null,
     obligation: { kind: 'power', operation: 'addition',
-      problem: { operation: 'addition', a: 74, b: 9 } },
+      problem: problem || { operation: 'addition', a: 74, b: 9 } },
     reservation: null, presentation: null, reservationOperation: null };
   seedQuest(w, { path: '/test/', quest: 'addition',
     range: { lower: 0, upper: 100 }, session });
@@ -97,41 +97,43 @@ async function drive(t, pred, label, budgetMs = 120000) {
   return elapsed;
 }
 
-/* Play the seeded 74 + 9 Power lesson end to end through its own
- * in-panel choices (+6 to the anchor 80, then +3 to 83). With
- * stallFinal, every WAAPI finished promise hangs during the final
- * step, as a paused WebKit timeline would. */
-async function playLesson(t, stallFinal) {
-  const d = t.d;
+/* Play a seeded Power lesson end to end through its own in-panel
+ * choices: +distance to the anchor, then +remainder to the total.
+ * With stallFinal, every WAAPI finished promise hangs during the
+ * final step, as a paused WebKit timeline would. */
+async function playLesson(t, sc, stallFinal) {
+  const d = t.d, label = sc.a + ' + ' + sc.b;
   await drive(t, () => {
     const b = d.querySelector('#new-mystery');
     return b && !b.hidden && !b.disabled && b.dataset.powerNext === 'true';
-  }, 'Power continuation offered');
+  }, 'Power continuation offered (' + label + ')');
   d.querySelector('#new-mystery').click(); await flush();
   await drive(t, () =>
-    d.querySelector('#eq-a').textContent === '74' &&
-    d.querySelector('#eq-b').textContent === '9' &&
+    d.querySelector('#eq-a').textContent === String(sc.a) &&
+    d.querySelector('#eq-b').textContent === String(sc.b) &&
     !!d.querySelector('.power-ten'),
-    'Power lesson 74 + 9 started');
+    'Power lesson ' + label + ' started');
   const choice = k =>
     d.querySelector('.power-ten-choices button[data-value="' + k + '"]');
-  await drive(t, () => choice('6'), 'first Power question offers its choices');
-  choice('6').click(); await flush();
+  await drive(t, () => choice(String(sc.distance)),
+    'first Power question offers its choices (' + label + ')');
+  choice(String(sc.distance)).click(); await flush();
   await drive(t, () =>
-    d.querySelectorAll('#left-grid .obj').length === 80 &&
-    d.body.dataset.phase === 'ready', 'first Power step landed (+6 -> 80)');
-  eq(d.querySelectorAll('#right-grid .obj').length, 3,
-     'after +6 the bottom garage holds 3');
-  await drive(t, () => choice('3'), 'second Power question offers its choices');
+    d.querySelectorAll('#left-grid .obj').length === sc.anchor &&
+    d.body.dataset.phase === 'ready', 'first Power step landed (' + label + ')');
+  eq(d.querySelectorAll('#right-grid .obj').length, sc.remainder,
+     'after the anchor step the bottom garage holds the remainder (' + label + ')');
+  await drive(t, () => choice(String(sc.remainder)),
+    'second Power question offers its choices (' + label + ')');
   if (stallFinal) t.setStall(true);
-  choice('3').click(); await flush();
+  choice(String(sc.remainder)).click(); await flush();
   await drive(t, () => d.body.dataset.phase === 'complete',
-    'final Power step completes', 60000);
+    'final Power step completes (' + label + ')', 60000);
   if (stallFinal) t.setStall(false);
-  eq(d.querySelectorAll('#left-grid .obj').length, 83,
-     'final step lands: top garage holds 83');
+  eq(d.querySelectorAll('#left-grid .obj').length, sc.total,
+     'final step lands: top garage holds ' + sc.total + ' (' + label + ')');
   eq(d.querySelectorAll('#right-grid .obj').length, 0,
-     'final step lands: bottom garage empty');
+     'final step lands: bottom garage empty (' + label + ')');
   /* The completion handoff releases input: the banner's
    * continuation (or review Next) becomes usable, and the lesson
    * panel marks itself complete. */
@@ -169,24 +171,31 @@ async function playLesson(t, stallFinal) {
     t.close();
   }
 
-  /* The device scenario, healthy timelines: 74 + 9 must complete.
-   * On the pre-fix words table this died at the final result beat
-   * with a TypeError and never handed input back. */
-  {
-    const t = boot(); await flush();
-    await playLesson(t, false);
-    ok(true, '74 + 9 Power lesson completes with healthy timelines');
+  /* The words-table range, healthy timelines: lessons anchored at
+   * 70, 80 (the device scenario) and 100 must all complete. On the
+   * pre-fix table each died at a cap(words(...)) beat — 70/80 at
+   * the final result beat, 100 in its hundreds form — and never
+   * handed input back. */
+  const scenarios = [
+    { a: 65, b: 8, distance: 5, anchor: 70, remainder: 3, total: 73 },
+    { a: 74, b: 9, distance: 6, anchor: 80, remainder: 3, total: 83 },
+    { a: 92, b: 9, distance: 8, anchor: 100, remainder: 1, total: 101 }
+  ];
+  for (const sc of scenarios) {
+    const t = boot({ operation: 'addition', a: sc.a, b: sc.b }); await flush();
+    await playLesson(t, sc, false);
+    ok(true, sc.a + ' + ' + sc.b + ' Power lesson completes (anchor ' + sc.anchor + ')');
     t.close();
   }
 
-  /* Same lesson, final-step timelines stalled: boundedFinished
-   * must carry the flight (and settle) home anyway. */
+  /* The device lesson with final-step timelines stalled:
+   * boundedFinished must carry the flight (and settle) home. */
   {
     const t = boot(); await flush();
-    await playLesson(t, true);
+    await playLesson(t, scenarios[1], true);
     ok(true, '74 + 9 Power lesson completes despite stalled flight timelines');
     t.close();
   }
 
-  console.log(`Power flight freeze passed: ${checks} checks (words-table completion handoff at anchor 80, boundedFinished unit bound, stalled-timeline lesson completion).`);
+  console.log(`Power flight freeze passed: ${checks} checks (words-table completion handoffs at anchors 70/80/100, boundedFinished unit bound, stalled-timeline lesson completion).`);
 })().catch(e => { console.error(e); process.exitCode = 1; });
