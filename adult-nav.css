@@ -76,7 +76,15 @@
 }
 .adult-overlay-card {
   background: #fdf8ec; border: 3px solid #fff; border-radius: 24px;
-  box-shadow: 0 5px 0 #66777d, 0 18px 40px rgba(35, 63, 84, .35);
+  /* No solid ledge on the card: over the blurred backdrop the
+   * offset ledge renders as sharp square tabs at the rounded
+   * corners (seen on device and headless, Dec 22). A subtle
+   * outline ring follows the radius instead and defines the
+   * card against the blur; the ledge stays on buttons, where
+   * it means pressable. The keypad card carries the same
+   * outline as a border (its grammar keeps it shadow-flat). */
+  box-shadow: 0 0 0 1px rgba(35, 63, 84, .18),
+    0 18px 40px rgba(35, 63, 84, .35);
   padding: 20px 22px 26px; overflow-y: auto;
   max-height: calc(100dvh - 24px); box-sizing: border-box;
   font-family: system-ui, sans-serif; line-height: 1.55;
