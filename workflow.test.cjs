@@ -100,6 +100,21 @@ assert(suite.body.includes("steps.fresh.outputs.deploy == 'true'"),
   'test suite is gated on the early check');
 checks++;
 
+const calendarGate = step('verify', 'Verify Indian calendar generation and promotion coverage');
+assert(calendarGate.body.includes('NODE_PATH: /tmp/jsdom-deps/node_modules'));
+assert(calendarGate.body.includes('node scripts/seasonal/check-assembly.cjs ../trusted-src/scripts'));
+for (const file of ['scripts/assemble-pages.cjs', 'scripts/deployment/validate-artifact.cjs']) {
+  assert(step('verify', 'Check out trusted freshness tooling').body.includes(file));
+}
+assert(calendarGate.body.includes('npm ci --ignore-scripts --prefix scripts/seasonal/india'));
+assert(calendarGate.body.includes('node scripts/seasonal/india/generate.cjs --release'));
+assert(calendarGate.body.includes('steps.pointer.outputs.prod_sha'));
+assert(calendarGate.body.includes('github.event.pull_request.base.sha'));
+for (const job of ['prepare', 'deploy-cloudflare']) {
+  assert(!jobs[job].includes('scripts/seasonal/india'));
+}
+checks++;
+
 // (3) Job graph: verify -> prepare -> Cloudflare publication,
 // which needs verify+prepare and is gated on the early freshness
 // output (and main, checked in (9)). Verify and prepare are

@@ -66,14 +66,14 @@ assert.equal(legacy.names.length, 58,
   'legacy standalone sprite carries all 58 assets');
 assertSpriteFidelity('little-treasures.js', legacy);
 const subsets = {
-  holiday: parseSprite('little-treasures-holiday.js'),
+  'holiday-christmas': parseSprite('little-treasures-holiday-christmas.js'),
   controls: parseSprite('little-treasures-controls.js'),
   quest: parseSprite('little-treasures-quest.js')
 };
 for (const [id, parsed] of Object.entries(subsets)) {
   assertSpriteFidelity('little-treasures-' + id + '.js', parsed);
 }
-assert(subsets.holiday.names.every(n => n.startsWith('holidays/')),
+assert(subsets['holiday-christmas'].names.every(n => n.startsWith('holidays/')),
   'holiday subset contains only holiday artwork');
 assert(subsets.controls.names.every(n => n.startsWith('controls/')),
   'controls subset contains only control artwork');
@@ -98,17 +98,27 @@ assert.deepEqual([...partitioned].sort(), [...legacy.names].sort(),
   w.eval(read('little-treasures-controls.js'));
   assert(captured.has('controls/check'));
   assert(!captured.has('holidays/christmas/tree'));
-  w.eval(read('little-treasures-holiday.js'));
-  w.eval(read('little-treasures-holiday.js'));
+  const script = w.document.createElement('script');
+  Object.defineProperty(w.document, 'currentScript', { value: script });
+  w.eval(read('little-treasures-holiday-christmas.js'));
+  const { id, sprite, names } = script.artwork;
+  assert.equal(id, 'holiday-christmas');
+  assert(!captured.has('holidays/christmas/tree'), 'download is inert');
+  captured.register(id, sprite, names);
+  captured.register(id, sprite, names);
   assert(captured.has('holidays/christmas/tree'),
     'captured registry sees a later subset');
-  assert.equal(w.document.querySelectorAll('#lt-sprite-holiday').length, 1,
+  assert.equal(w.document.querySelectorAll('#lt-sprite-holiday-christmas').length, 1,
     'duplicate subset registration injects once');
   assert.equal(w.document.querySelectorAll('#lt-sprite-controls').length, 1,
     'each subset has its own holder');
   assert.equal(captured.names.length,
-    subsets.controls.names.length + subsets.holiday.names.length,
+    subsets.controls.names.length + subsets['holiday-christmas'].names.length,
     'registry names are the union of loaded subsets');
+  captured.unregister(id);
+  assert(!captured.has('holidays/christmas/tree'));
+  assert(captured.has('controls/check'));
+  assert(!w.document.getElementById('lt-sprite-' + id));
 }
 
 /* 3. Page wiring: each page loads only the subsets its consumers
@@ -116,12 +126,14 @@ assert.deepEqual([...partitioned].sort(), [...legacy.names].sort(),
  * sprite stays in the tree for previous-release pages but no current
  * page references it. */
 const expectedSubsets = {
-  'index.html': ['holiday'],
-  'games.html': ['holiday'],
-  'addition-play.html': ['controls', 'holiday'],
-  'cancellation-garage.html': ['holiday'],
-  'addition-quest.html': ['controls', 'quest', 'holiday'],
-  'cancellation-quest.html': ['controls', 'quest', 'holiday']
+  'index.html': [],
+  'install.html': [],
+  'free-play.html': ['controls'],
+  'games.html': [],
+  'addition-play.html': ['controls'],
+  'cancellation-garage.html': [],
+  'addition-quest.html': ['controls', 'quest'],
+  'cancellation-quest.html': ['controls', 'quest']
 };
 for (const [page, expected] of Object.entries(expectedSubsets)) {
   const html = read(page);
@@ -137,16 +149,16 @@ for (const [page, expected] of Object.entries(expectedSubsets)) {
     if (expected.includes(id)) {
       assert(at !== -1, page + ' loads ' + file);
       assert(registryAt < at, page + ': registry before ' + file);
-      assert(html.includes('src="' + file + '" defer'),
+      assert((html.includes('src="' + file + '" defer') || html.includes('defer src="' + file + '"')),
         page + ': ' + file + ' is deferred');
     } else {
       assert.equal(at, -1, page + ' does not load unused ' + file);
     }
   }
-  const holidayAt = html.indexOf('src="little-treasures-holiday.js"');
+  assert(!html.includes('little-treasures-holiday'));
   const holidayFxAt = html.indexOf('src="holiday-effects.js');
-  assert(holidayAt < holidayFxAt,
-    page + ': holiday artwork before holiday effects');
+  assert(registryAt < holidayFxAt,
+    page + ': registry before seasonal loader');
   for (const consumer of ['power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'addition-quest.js',
       'cancellation-quest.js', 'game.js']) {
     const at = html.indexOf('src="' + consumer);
@@ -208,10 +220,10 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
   const d = w.document;
   assert(d.querySelector('#lt-sprite-quest symbol#lt-victories-star'),
     page + ': quest sprite injected');
-  assert.equal(d.querySelectorAll('[id^="lt-sprite-"]').length, 3,
+  assert.equal(d.querySelectorAll('[id^="lt-sprite-"]').length, 2,
     page + ': exactly one holder per loaded subset');
-  assert.equal(w.LittleTreasures.names.length, 58,
-    page + ': all subsets registered');
+  assert.equal(w.LittleTreasures.names.length, 47,
+    page + ': only core subsets registered');
   const sound = d.querySelector('#sound-toggle');
   assert(sound.querySelector('use[href^="#lt-controls-"]'),
     page + ': sound toggle carries a control icon');
@@ -224,6 +236,7 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
     page + ': keypad confirm uses check asset');
   assert.equal(ok.getAttribute('aria-label'), 'Guess this answer',
     page + ': keypad confirm keeps its accessible name');
+  w.close();
 }
 
 console.log('little treasures: exact assets, sprite fidelity, ' +

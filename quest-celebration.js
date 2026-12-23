@@ -459,7 +459,12 @@
    * cancel audio — the guarantee holds within a normal
    * completion, it never traps the child. */
   var seasonalAccent = null;
-  function setSeasonalAccent(accent) { seasonalAccent = accent || null; }
+  const seasonalStops = new Set();
+  function setSeasonalAccent(accent) {
+    if (seasonalAccent === accent) return;
+    seasonalAccent = accent || null;
+    seasonalStops.forEach(stop => stop());
+  }
   function getSeasonalAccent() { return seasonalAccent; }
 
   /* ---------------- audio scheduling ----------------
@@ -919,6 +924,25 @@
     var startTimer = null;
     var seasonalTimer = null;
     var seasonalDone = false;
+    var seasonalAudio = null;
+    var motifDeadline = 0;
+    // Remove only the optional tail. Preserve the core motif, stage,
+    // presentation receipt, and any pending collection or fusion beat.
+    function stopSeasonal() {
+      seasonalStops.delete(stopSeasonal);
+      if (stage) {
+        stage.querySelectorAll('.qc-accent-flake').forEach(node => node.remove());
+        stage.classList.remove('qc-seasonal');
+      }
+      if (seasonalTimer) {
+        root.clearTimeout(seasonalTimer);
+        seasonalTimer = null;
+        finishDoneAfter(generation, Math.max(0, motifDeadline - root.performance.now()));
+      } else if (seasonalDone) finishDone(generation);
+      if (seasonalDone && lifecycle.phase === 'seasonal') lifecycle.mark('performance', lifeGen);
+      if (seasonalAudio) seasonalAudio.cancel();
+      seasonalAudio = null;
+    }
     var donePromise = Promise.resolve();
     var doneResolve = null;
     var doneTimer = null;
@@ -1212,6 +1236,8 @@
       });
     }
     function clearStage() {
+      seasonalStops.delete(stopSeasonal);
+      seasonalAudio = null;
       if (startTimer) { root.clearTimeout(startTimer); startTimer = null; }
       if (seasonalTimer) { root.clearTimeout(seasonalTimer); seasonalTimer = null; }
       cancelAudio();
@@ -1271,6 +1297,8 @@
         return false;
       }
       if (seasonalTimer) root.clearTimeout(seasonalTimer);
+      seasonalStops.add(stopSeasonal);
+      motifDeadline = root.performance.now() + delayMs - 280;
       seasonalTimer = root.setTimeout(function () {
         seasonalTimer = null;
         if (gen !== generation || seasonalDone) return;
@@ -1284,8 +1312,10 @@
         var sounding = !!(hooks.soundOn && hooks.soundOn());
         runningContext().then(function (ctx) {
           if (!ctx || gen !== generation || epoch !== audioEpoch) return;
-          audioHandles.push(scheduleSequence(ctx, accent.notes,
-            accent.stepMs || 160, { volume: 0.07 }));
+          if (accent !== getSeasonalAccent()) return;
+          seasonalAudio = scheduleSequence(ctx, accent.notes,
+            accent.stepMs || 160, { volume: 0.07 });
+          audioHandles.push(seasonalAudio);
         });
         /* done() resolves only after the guaranteed seasonal
          * music has fully played (a muted slot is brief: nobody
@@ -1302,6 +1332,7 @@
       opts = opts || {};
       cancel();
       var gen = generation;
+      if (getSeasonalAccent()) seasonalStops.add(stopSeasonal);
       donePromise = new Promise(function (resolve) { doneResolve = resolve; });
       /* Stall guard: a gated continuation (Power after pattern
        * completion) can never be held hostage by a stuck beat. */

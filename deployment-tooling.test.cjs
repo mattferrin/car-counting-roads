@@ -96,6 +96,16 @@ withArtifact((root) => {
   checks++;
 });
 
+for (const file of ['dev-config.html', 'seasonal-clock.js']) {
+  withArtifact(root => {
+    fs.writeFileSync(path.join(root, 'test', file), 'test');
+    validateArtifact(root, expected);
+    fs.writeFileSync(path.join(root, file), 'test');
+    assert.throws(() => validateArtifact(root, expected), /test-only asset in production/);
+    checks++;
+  });
+}
+
 // Freshness requires HEAD and every pointer to match exactly.
 assert.equal(evaluateFreshness(
   { head: TEST, prod: PROD },

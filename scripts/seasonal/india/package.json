@@ -1,0 +1,11 @@
+{
+  "name": "mathachoo-indian-calendar",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "generate": "node generate.cjs --write",
+    "test": "node --test verify.test.cjs",
+    "check": "node generate.cjs --check"
+  },
+  "devDependencies": { "panchang-ts": "5.6.0" }
+}

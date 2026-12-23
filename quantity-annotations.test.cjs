@@ -13,7 +13,7 @@ function rect(left, top, width, height) {
  * 1 = Power due after this win (dueIn 1), 0 = parked far off
  * (dueIn 99), null = the natural first-offer cadence (2 ordinary
  * wins). */
-function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0, independentAnswers = true) {
+function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0, independentAnswers = true, range) {
   const dom = new JSDOM(fs.readFileSync(`${quest}-quest.html`, 'utf8'), {
     url: `https://example.org${path}${quest}-quest.html?theme=${theme}`, runScripts: 'outside-only', pretendToBeVisual: true
   });
@@ -28,7 +28,7 @@ function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0, 
    * already-committed active exercise; mode null resumes directly
    * as normal. */
   seedQuest(w, { path, quest,
-    range: { lower: 0, upper: Math.max(50, a, b) },
+    range: range || { lower: 0, upper: Math.max(50, a, b) },
     independentAnswers,
     dueIn: reward === 1 ? 1 : reward === 0 ? 99 : 2,
     active: { operation: quest, a, b, mode: null } });
@@ -960,7 +960,8 @@ function assertHorizontalGrammar(stage) {
     // first Power after 2 wins, stamp tokens (no shells), and no
     // I know! anywhere (independent answers are the parent's choice,
     // not a profile ceiling).
-    const game = boot('cancellation', 12, 2, 'mermaids', true, '/test/', null, false);
+    const game = boot('cancellation', 12, 2, 'mermaids', true, '/test/', null, false,
+      { lower: 2, upper: 20 });
     const { d, w } = game;
     try {
       assert(d.querySelector('#i-know').hidden, 'independent answers off: no I know!');
