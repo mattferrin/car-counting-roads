@@ -60,6 +60,14 @@ function boot(file, now) {
     assert(!w.LittleTreasures.has('holidays/christmas/tree'));
   };
   jump('2026-12-26T01:00', 'pageshow');
+  /* Dec 26 schedules New Year: the Christmas load is superseded by a
+   * New Year load, then jumping back to Dec 25 supersedes that too. */
+  const supersededNewYear = requests.splice(0, 3);
+  assert.deepEqual(supersededNewYear.map(r =>
+    new URL(r.node.src || r.node.href).pathname.split('/').pop()).sort(),
+    ['holiday-new-year.css', 'holiday-new-year.js',
+     'little-treasures-holiday-new-year.js'],
+    'Dec 26 starts loading only the New Year pack');
   jump('2026-12-25T23:59:59', 'focus');
   stale.forEach(r => r.finish());
   await vt.advance(0);
@@ -73,6 +81,13 @@ function boot(file, now) {
     assert.equal(fx.status, 'failed');
     jump('2026-12-26T01:00', 'timechange');
     jump('2026-12-25T23:59:59', 'timezonechange');
+    /* The Dec 26 excursion started (and superseded) a New Year load;
+     * discard it — what remains is the fresh Christmas attempt, and
+     * neither clock event retried the failed pack itself. */
+    assert.deepEqual(requests.splice(0, 3).map(r =>
+      new URL(r.node.src || r.node.href).pathname.split('/').pop()).sort(),
+      ['holiday-new-year.css', 'holiday-new-year.js',
+       'little-treasures-holiday-new-year.js']);
   }
   for (let i = 0; i < 3; i++) {
     assert.equal(requests.length, 3);
@@ -92,6 +107,13 @@ function boot(file, now) {
     d.body.dataset.phase = 'ready';
     vt.clock.setSystemTime(local(i === 2 ? '2026-12-24T12:00' : '2026-12-25T23:59:59'));
     d.dispatchEvent(new w.Event('visibilitychange'));
+    /* The midnight crossing above started a New Year load (Dec 26),
+     * which returning to a Christmas date superseded; discard it so
+     * only the fresh Christmas attempt remains. */
+    assert.deepEqual(requests.splice(0, 3).map(r =>
+      new URL(r.node.src || r.node.href).pathname.split('/').pop()).sort(),
+      ['holiday-new-year.css', 'holiday-new-year.js',
+       'little-treasures-holiday-new-year.js']);
   }
   await vt.advance(15000);
   off();
@@ -116,8 +138,19 @@ function boot(file, now) {
   assert.equal(requests.length, 0);
   jump('2026-12-26T01:00', 'pageshow');
   reconnect();
-  off();
-  assert.equal(requests.length, 0);
+  /* Dec 26 is no longer a gap: the New Year pack loads, and a
+   * reconnect during loading does not duplicate the request. */
+  assert.equal(fx.status, 'loading');
+  assert.equal(requests.length, 3);
+  requests.splice(0).forEach(r => r.finish());
+  await vt.advance(0);
+  assert.equal(fx.status, 'active');
+  assert(d.querySelector('.holiday-snow'), 'New Year ambient is live on Dec 26');
+  assert(w.LittleTreasures.has('holidays/new-year/midnight-clock'));
+  assert(!w.LittleTreasures.has('holidays/christmas/tree'),
+    'the Christmas sprite is unregistered after the switch');
+  assert(!d.querySelector('#lt-sprite-holiday-christmas'),
+    'no mixed Christmas artwork after the switch');
   for (const [date, hours] of [['2026-03-08', 23], ['2026-11-01', 25]]) {
     jump(date + 'T00:00', 'pageshow');
     const start = w.seasonalNow();
@@ -134,7 +167,11 @@ function boot(file, now) {
   assert.equal(fx.status, 'loading', 'same instant is Christmas in Honolulu');
   process.env.TZ = 'America/Los_Angeles';
   vt.clock.tick(30000);
-  assert.equal(fx.status, 'default');
+  assert.equal(fx.status, 'loading',
+    'the same instant is Dec 26 in Los Angeles, so New Year loads');
+  jump('2027-01-02T12:00', 'pageshow');
+  assert.equal(fx.status, 'default',
+    'New Year decorations are gone once the next holiday is a packless one');
   w.close();
   const config = boot('scripts/seasonal/dev-config.html', local('2026-07-01T12:00'));
   const form = config.d.querySelector('form');

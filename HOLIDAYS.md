@@ -2,9 +2,12 @@
 
 The scheduler chooses today's celebration, then the nearest upcoming one.
 An unillustrated holiday leaves the game in its permanent appearance.
-Christmas is the only implemented pack. It runs from the day after
-Thanksgiving through December 25. On December 26 the schedule switches
-to New Year's and the game returns to its default appearance.
+Christmas and New Year are the implemented packs. Christmas runs from
+the day after Thanksgiving through December 25. On December 26 the
+schedule switches to New Year's (its celebration date is January 1),
+and the New Year pack takes over with its own artwork, palette and
+music; after January 1 the schedule moves on to the next holiday,
+which has no pack, and the game returns to its default appearance.
 
 ## Calendar
 
@@ -197,7 +200,15 @@ remains a separate decision.
    `holiday-effects.css`. Expose an effects object on the requesting
    script with an idempotent init(id) returning true on success and
    init(null) for cleanup. Register the ID in `seasonal-packs.json` only
-   when the pack is complete. New Year's artwork is a separate task.
+   when the pack is complete. The New Year pack (`holiday-new-year.js`,
+   `holiday-new-year.css`) follows exactly this contract: its eleven
+   approved icons are the pools, the firework is the fallback particle,
+   the midnight clock is the answer topper, its garland/landmark palette
+   is warm gold, soft blue, lavender, teal and muted rose with a gold
+   selected-control flash and a gold-and-lavender celebration glow, and
+   its music is a concise Auld Lang Syne melody with a two-note
+   midnight-bell chime, all through the same synthesized-audio path,
+   sound permissions and celebration sequencing as Christmas.
 3. Keep decorations noninteractive, hidden from assistive technology and
    responsive to reduced motion. Christmas uses all eleven icons, garland,
    move bursts, topper and sound preferences. Quest music follows the victory

@@ -14,7 +14,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 /* 1. Exact bytes: every manifest hash matches the copied asset. */
 const manifest = JSON.parse(read('art/little-treasures/manifest.json'));
-assert.equal(manifest.assets.length, 58, '58 assets in the package');
+assert.equal(manifest.assets.length, 69, '69 assets in the package');
 for (const asset of manifest.assets) {
   const rel = asset.path.replace(/^assets\//, '');
   const bytes = fs.readFileSync(
@@ -23,9 +23,9 @@ for (const asset of manifest.assets) {
     asset.sha256, rel + ' is byte-exact');
 }
 
-/* 2. Sprite fidelity: the legacy full sprite and the three
- * consumer subsets each carry exact symbols; subsets are disjoint
- * and together cover all 58 assets exactly once. */
+/* 2. Sprite fidelity: the legacy full sprite and the consumer
+ * subsets each carry exact symbols; subsets are disjoint
+ * and together cover all 69 assets exactly once. */
 function parseSprite(file) {
   const source = read(file);
   return {
@@ -62,27 +62,32 @@ function assertSpriteFidelity(file, parsed) {
   }
 }
 const legacy = parseSprite('little-treasures.js');
-assert.equal(legacy.names.length, 58,
-  'legacy standalone sprite carries all 58 assets');
+assert.equal(legacy.names.length, 69,
+  'legacy standalone sprite carries all 69 assets');
 assertSpriteFidelity('little-treasures.js', legacy);
 const subsets = {
   'holiday-christmas': parseSprite('little-treasures-holiday-christmas.js'),
+  'holiday-new-year': parseSprite('little-treasures-holiday-new-year.js'),
   controls: parseSprite('little-treasures-controls.js'),
   quest: parseSprite('little-treasures-quest.js')
 };
 for (const [id, parsed] of Object.entries(subsets)) {
   assertSpriteFidelity('little-treasures-' + id + '.js', parsed);
 }
-assert(subsets['holiday-christmas'].names.every(n => n.startsWith('holidays/')),
-  'holiday subset contains only holiday artwork');
+assert(subsets['holiday-christmas'].names.every(n => n.startsWith('holidays/christmas/')),
+  'christmas subset contains only christmas artwork');
+assert(subsets['holiday-new-year'].names.every(n => n.startsWith('holidays/new-year/')),
+  'new-year subset contains only new-year artwork');
+assert.equal(subsets['holiday-new-year'].names.length, 11,
+  'new-year subset carries all eleven approved icons');
 assert(subsets.controls.names.every(n => n.startsWith('controls/')),
   'controls subset contains only control artwork');
 assert(subsets.quest.names.every(n =>
   !n.startsWith('holidays/') && !n.startsWith('controls/')),
   'quest subset contains neither holiday nor control artwork');
 const partitioned = Object.values(subsets).flatMap(x => x.names);
-assert.equal(partitioned.length, 58, 'subsets cover all assets');
-assert.equal(new Set(partitioned).size, 58, 'subsets are disjoint');
+assert.equal(partitioned.length, 69, 'subsets cover all assets');
+assert.equal(new Set(partitioned).size, 69, 'subsets are disjoint');
 assert.deepEqual([...partitioned].sort(), [...legacy.names].sort(),
   'subsets and legacy sprite name the same canonical assets');
 

@@ -1,5 +1,5 @@
 {
-  "asset_count": 58,
+  "asset_count": 69,
   "assets": [
     {
       "path": "assets/celebrations/burst.svg",
@@ -132,6 +132,50 @@
     {
       "path": "assets/holidays/christmas/tree.svg",
       "sha256": "041b9e29ab30b9fde7df9e25bd4692f40f2a2dfffd912d51b95b8042d39f4d44"
+    },
+    {
+      "path": "assets/holidays/new-year/balloons.svg",
+      "sha256": "a8eb5e42b878d26ce2610b7b27c247613342f0a9b96499439ebf535ee8219fae"
+    },
+    {
+      "path": "assets/holidays/new-year/confetti-cannon.svg",
+      "sha256": "a57edad84fda27fa6f00e54dcbe6c7ac5c2620c739c96fc745dc05847c7f87fa"
+    },
+    {
+      "path": "assets/holidays/new-year/firework.svg",
+      "sha256": "bbe6ebea9aeb03a5a1d0a19ce67299de4272375f7ad0fb28051efeb286e390b9"
+    },
+    {
+      "path": "assets/holidays/new-year/january-one.svg",
+      "sha256": "72c1fd2c753100729c7e1b19b844ae5ea35f42a394d0713c6f5a64dac7a2fdaa"
+    },
+    {
+      "path": "assets/holidays/new-year/midnight-ball.svg",
+      "sha256": "a3eabd5f7221e6c0bd5c49987a088b1b89fec0097fdb23247b1b71f99e6ea8e3"
+    },
+    {
+      "path": "assets/holidays/new-year/midnight-bells.svg",
+      "sha256": "0759d8c40618eca6dd847c460dc0fb23c02610df8c006a394fb3afc737042cba"
+    },
+    {
+      "path": "assets/holidays/new-year/midnight-clock.svg",
+      "sha256": "34df31734e1a1a52155b60ab7aeed6d47fa3bcf4ec7a6847d41137abb2dd0999"
+    },
+    {
+      "path": "assets/holidays/new-year/party-blower.svg",
+      "sha256": "fbf7212862e29957d380ea2fa39fe3a16baba979c69749f1cadd44da87452386"
+    },
+    {
+      "path": "assets/holidays/new-year/party-face.svg",
+      "sha256": "5357e461ed7bd23a9cf657bc20d6fd388119373c15682f569aa32557333dd240"
+    },
+    {
+      "path": "assets/holidays/new-year/party-hat.svg",
+      "sha256": "22dc95adf1eaec190e0a1c742df2ee60e28a6240e62be98304c0ed8a7f41ec14"
+    },
+    {
+      "path": "assets/holidays/new-year/streamers.svg",
+      "sha256": "c003c4e1936453fc21c0c75b0c7aabbf66825f36df3651ef32750324297a5bf8"
     },
     {
       "path": "assets/victories/chest.svg",
