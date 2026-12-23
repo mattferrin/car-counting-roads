@@ -194,8 +194,8 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
   ok(board.includes('window.RoadTransit.cancelAnimations(node)'),
      'corridor canonical layout cancels stale transit fill');
   const harmony = read('mathachoo-harmony.css');
-  ok((harmony.match(/border:3px solid #fff;color:#fff;box-shadow:var\(--pc-raised\)/g) || []).length >= 2,
-     'solid Next (celebration + review) wears landing Play white outline, ledge kept');
+  ok((harmony.match(/border:3px solid var\(--mh-action\);color:var\(--mh-action\);box-shadow:var\(--pc-raised\)/g) || []).length >= 2,
+     'inverted Next (celebration + review) wears Play\u2019s white face with world-colour outline, ledge kept');
   console.log('stranded-unit + Next outline contract passed');
 }
 

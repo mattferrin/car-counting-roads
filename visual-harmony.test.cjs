@@ -43,8 +43,8 @@ ok(css.includes('--mh-action: var(--mh-car-action)') &&
    'primary action follows the selected world');
 ok(!/(^|[;{])\s*--(left|right|ones|tens|huns)\s*:/m.test(css),
    'legacy identity/effect tokens are not globally recoloured');
-ok(css.includes('#gate .gate-start { background: var(--mh-action);'),
-   'gate Play is the solid raised world-action object (Porcelain I)');
+ok(css.includes('#gate .gate-start { background:#fff; color:var(--mh-action); border:3px solid var(--mh-action); }'),
+   'gate Play is the inverted raised object (Button Whites A): white face, world colour in text/border');
 
 /* Board/lane: one opaque token paints both, and this layer changes
  * no lane geometry or stacking. */

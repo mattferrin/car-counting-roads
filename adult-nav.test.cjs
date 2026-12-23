@@ -60,8 +60,8 @@ ok(/\.adult-divider \{[^}]*width: 1px/.test(css),
    'css: subtle vertical divider');
 ok(css.includes('#gate .parent-settings:not([open]) { display: none; }'),
    'css: no redundant settings entry below Play');
-ok(/\.adult-back \{[^}]*min-height: 76px[^}]*border: 3px solid #fff[^}]*box-shadow: 0 5px 0 #66777d/.test(css),
-   'css: Back reuses Play dimensional treatment');
+ok(/\.adult-back \{[^}]*min-height: 76px[^}]*border: 3px solid #315f88[^}]*background: #fff[^}]*box-shadow: 0 5px 0 #66777d/.test(css),
+   'css: Back reuses Play dimensional treatment, inverted (white face, world-colour border)');
 ok(css.includes('animation: adult-back-breathe 2.2s ease-in-out 3'),
    'css: Back breathing is bounded');
 ok(css.includes('animation: adult-back-shine 3.4s ease-in-out 2') &&
