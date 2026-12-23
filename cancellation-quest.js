@@ -2282,22 +2282,57 @@
     });
   }
 
+  /* Missing-controller celebration: the shared, self-contained
+   * illustrated fallback (celebration-fallback.js; the reserve in
+   * quest-celebration.js covers its own absence). It celebrates
+   * every win — including wins without a receipt id, which get
+   * the illustrated beat and simply have no receipt to settle —
+   * and its handle is bound to this quest: starting a new
+   * problem or advancing the review cancels it, so it can never
+   * leave a stale overlay or settle a receipt late. */
+  var fallbackCelebration = null;
+  function cancelFallbackCelebration() {
+    if (!fallbackCelebration) return;
+    var handle = fallbackCelebration;
+    fallbackCelebration = null;
+    handle.cancel();
+  }
   function presentRequired(info) {
     if (!celebration) {
-      if (info.id) {
-        var label = info.achievement.completion ? 'Pattern complete!' :
-          info.achievement.discovery ? 'Pattern discovered!' :
-          'You earned a ' + info.achievement.stamp + ' stamp!';
-        var fallback = el('div', 'qc-stage qc-static-fallback', label);
-        celebrateBanner.insertBefore(fallback, celebrateBanner.querySelector('.victory-shelf'));
-        return new Promise(function (resolve) {
-          setTimeout(function () {
-            powerTen.finishPresentation(info.id, 'fallback');
-            resolve();
-          }, 500);
-        });
+      cancelFallbackCelebration();
+      var FB = window.CelebrationFallback;
+      var QC = window.QuestCelebration;
+      var presentFb = FB && FB.present
+        ? function (opts) { return FB.present(document, opts); }
+        : QC && QC.presentFallback
+          ? function (opts) { return QC.presentFallback(document, opts); }
+          : null;
+      if (!presentFb || !celebrateBanner) {
+        /* No illustrated fallback code survived at all: never
+         * trap continuation behind an unsettled receipt. Settle
+         * after the same bounded beat the old path used; the
+         * timer is bound to this quest and cancelled with it. */
+        if (!info.id || !powerTen) return Promise.resolve();
+        var failsafe = { promise: Promise.resolve(), cancel: null };
+        var timer = setTimeout(function () {
+          if (fallbackCelebration === failsafe) fallbackCelebration = null;
+          powerTen.finishPresentation(info.id, 'fallback');
+        }, 500);
+        failsafe.cancel = function () { clearTimeout(timer); };
+        fallbackCelebration = failsafe;
+        return failsafe.promise;
       }
-      return Promise.resolve();
+      var handle = presentFb({ banner: celebrateBanner,
+        before: celebrateBanner.querySelector('.victory-shelf'),
+        achievement: info.achievement || null, theme: theme,
+        still: reducedMotion() });
+      fallbackCelebration = handle;
+      return handle.promise.then(function (status) {
+        if (fallbackCelebration === handle) fallbackCelebration = null;
+        if (status === 'fallback' && info.id && powerTen) {
+          powerTen.finishPresentation(info.id, 'fallback');
+        }
+      });
     }
     if (!info.id) {
       celebration.present(info);
@@ -3684,6 +3719,7 @@
     }
     updateSuperUI();
     superCheerTimers.forEach(clearTimeout); superCheerTimers = [];
+    cancelFallbackCelebration();
     if (celebration) celebration.cancel();
     if (window.QuestCelebration) QuestCelebration.lifecycle.cancel();
     if (celebrateBanner) {
@@ -3823,21 +3859,23 @@
    * or example numbers paint while deferred scripts load. Release
    * only in the synchronous task that resolved the actual entry
    * activity; a forwarding page keeps the gate closed. An init
-   * error releases it as recovery rather than trapping a blank
-   * page (navigation remains available either way). */
+   * error keeps the gate closed and hands over to the startup
+   * guard's recovery surface instead: the speculative shell is
+   * not a playable game, and navigation was never gated. */
   function releaseInitialPresentation(force) {
     if (window.__questForward && !force) return;
     document.body.classList.remove('quest-initializing');
     var page = pageEl || document.querySelector('.page');
     if (page) page.removeAttribute('inert');
     window.__questPresentationReady = true;
+    if (window.__mathachooStartup) window.__mathachooStartup.ready();
   }
 
   function init() {
     try {
       initQuest();
     } catch (error) {
-      releaseInitialPresentation(true);
+      if (window.__mathachooStartup) window.__mathachooStartup.fail(error);
       throw error;
     }
   }
@@ -3916,6 +3954,7 @@
           // new pattern activity. The completed arithmetic stays intact
           // in the DOM, concealed by the existing pattern-entry phase.
           superCheerTimers.forEach(clearTimeout); superCheerTimers = [];
+          cancelFallbackCelebration();
           if (celebration) celebration.cancel();
           stopSpeech();
           document.querySelectorAll('.stars, #celebrate-banner .qc-static-fallback')

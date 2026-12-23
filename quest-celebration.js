@@ -697,15 +697,22 @@
   var MERMAID = '<svg viewBox="0 0 460 266" width="104" height="60" focusable="false" aria-hidden="true">' +
     '<use href="#mermaid-teal"></use></svg>';
 
+  /* Registry membership is not proof of artwork (see
+   * elementArtResolves in the controller): prefer the
+   * registry's actual-availability check when it offers one. */
+  function ltArtAvailable(LT, name) {
+    if (!LT) return false;
+    return LT.available ? LT.available(name) : !!(LT.has && LT.has(name));
+  }
   function actorHtml(actor) {
     if (actor.art === 'truck') return TRUCK;
     if (actor.art === 'mermaid') return MERMAID;
     var LT = root.LittleTreasures;
-    return LT && LT.has(actor.art) ? LT.html(actor.art, 'qc-actor-icon') : '';
+    return ltArtAvailable(LT, actor.art) ? LT.html(actor.art, 'qc-actor-icon') : '';
   }
   function propHtml(art) {
     var LT = root.LittleTreasures;
-    return LT && LT.has(art) ? LT.html(art, 'qc-prop-icon') : '';
+    return ltArtAvailable(LT, art) ? LT.html(art, 'qc-prop-icon') : '';
   }
 
   /* Build (but do not start) a stage for a composition. The
@@ -904,6 +911,172 @@
     return stage;
   }
 
+
+  /* ---------------- emergency fallback stage ----------------
+   * The reserve copy of the shared celebration fallback, used
+   * only when celebration-fallback.js itself failed to load.
+   * The canonical implementation lives in that file (full stamp
+   * artwork); this reserve keeps an illustrated, truthful stage
+   * — smiling star / pattern rosette / treasure chest artwork
+   * inlined from the same Little Treasures sources, the earned
+   * stamp named in the label and dataset, the pattern sequence
+   * spelled out — never a text-only, emoji or blank stage. */
+  var FALLBACK_ART = {"star":{"viewBox":"0 0 64 64","body":"<defs><linearGradient id=\"g\" x1=\".18\" y1=\"0\" x2=\".84\" y2=\"1\" gradientUnits=\"objectBoundingBox\"><stop stop-color=\"#fff6b7\"/><stop offset=\".55\" stop-color=\"#ffc647\"/><stop offset=\"1\" stop-color=\"#ed8d1a\"/></linearGradient></defs><path d=\"M32 6 C34 6 35.1 7.8 36.6 11.2 L42.4 23.2 55.8 25.1 C61.3 25.9 61.9 29.9 57.8 33.7 L48 43 50.5 56.1 C51.5 61.1 47.9 63 43.4 60.5 L32 54.1 20.6 60.5 C16.1 63 12.5 61.1 13.5 56.1 L16 43 6.2 33.7 C2.1 29.9 2.7 25.9 8.2 25.1 L21.6 23.2 27.4 11.2 C28.9 7.8 30 6 32 6Z\" transform=\"translate(0 -2) scale(1 .96)\" fill=\"url(#g)\" stroke=\"#955015\" stroke-width=\"2.7\" stroke-linejoin=\"round\"/><path d=\"M12 29 25 27 31 14\" fill=\"none\" stroke=\"#fffce0\" stroke-width=\"3.4\" stroke-linecap=\"round\" opacity=\".93\"/><path d=\"M20 52 32 46 44 52\" fill=\"none\" stroke=\"#df8b23\" stroke-width=\"2.3\" stroke-linecap=\"round\" opacity=\".65\"/><ellipse cx=\"24.9\" cy=\"35\" rx=\"4.05\" ry=\"5.05\" fill=\"#623421\"/><ellipse cx=\"39.1\" cy=\"35\" rx=\"4.05\" ry=\"5.05\" fill=\"#623421\"/><ellipse cx=\"23.6\" cy=\"33.3\" rx=\"1.5\" ry=\"1.7\" fill=\"#fff9df\"/><ellipse cx=\"37.8\" cy=\"33.3\" rx=\"1.5\" ry=\"1.7\" fill=\"#fff9df\"/><circle cx=\"26.5\" cy=\"37\" r=\".65\" fill=\"#ffcb86\"/><circle cx=\"40.7\" cy=\"37\" r=\".65\" fill=\"#ffcb86\"/><ellipse cx=\"19.3\" cy=\"41\" rx=\"3.5\" ry=\"2\" fill=\"#f58b76\" opacity=\".79\"/><ellipse cx=\"44.7\" cy=\"41\" rx=\"3.5\" ry=\"2\" fill=\"#f58b76\" opacity=\".79\"/><path d=\"M28.2 42 Q32 46.7 35.8 42\" fill=\"none\" stroke=\"#733b22\" stroke-width=\"2.35\" stroke-linecap=\"round\"/><path d=\"M16 27 24 25\" stroke=\"#fffdf0\" stroke-width=\"1.6\" stroke-linecap=\"round\" opacity=\".55\"/>"},"pattern":{"viewBox":"0 0 64 64","body":"<defs><linearGradient id=\"teal\" x1=\"0.15\" y1=\"0\" x2=\"0.85\" y2=\"1\"><stop offset=\"0\" stop-color=\"#b7fbef\"/><stop offset=\"0.5\" stop-color=\"#47cab8\"/><stop offset=\"1\" stop-color=\"#258d98\"/></linearGradient><linearGradient id=\"amber\" x1=\"0.15\" y1=\"0\" x2=\"0.85\" y2=\"1\"><stop offset=\"0\" stop-color=\"#fff3b1\"/><stop offset=\"0.5\" stop-color=\"#ffc75d\"/><stop offset=\"1\" stop-color=\"#dd8f38\"/></linearGradient><linearGradient id=\"center\" x1=\"0.15\" y1=\"0\" x2=\"0.85\" y2=\"1\"><stop offset=\"0\" stop-color=\"#fff9da\"/><stop offset=\"0.65\" stop-color=\"#f6d278\"/><stop offset=\"1\" stop-color=\"#d99a41\"/></linearGradient></defs><g transform=\"rotate(0 32 32)\"><path d=\"M32 32 C24 25 21 19 24 12 Q27 6 32 3 Q37 6 40 12 C43 19 40 25 32 32Z\" fill=\"url(#teal)\" stroke=\"#176d75\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/><path d=\"M27 14Q28 10 32 7\" fill=\"none\" stroke=\"#fff7d9\" stroke-opacity=\".85\" stroke-width=\"2\" stroke-linecap=\"round\"/></g><g transform=\"rotate(60 32 32)\"><path d=\"M32 32 C24 25 21 19 24 12 Q27 6 32 3 Q37 6 40 12 C43 19 40 25 32 32Z\" fill=\"url(#amber)\" stroke=\"#9b6328\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/><path d=\"M27 14Q28 10 32 7\" fill=\"none\" stroke=\"#fff7d9\" stroke-opacity=\".85\" stroke-width=\"2\" stroke-linecap=\"round\"/></g><g transform=\"rotate(120 32 32)\"><path d=\"M32 32 C24 25 21 19 24 12 Q27 6 32 3 Q37 6 40 12 C43 19 40 25 32 32Z\" fill=\"url(#teal)\" stroke=\"#176d75\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/><path d=\"M27 14Q28 10 32 7\" fill=\"none\" stroke=\"#fff7d9\" stroke-opacity=\".85\" stroke-width=\"2\" stroke-linecap=\"round\"/></g><g transform=\"rotate(180 32 32)\"><path d=\"M32 32 C24 25 21 19 24 12 Q27 6 32 3 Q37 6 40 12 C43 19 40 25 32 32Z\" fill=\"url(#amber)\" stroke=\"#9b6328\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/><path d=\"M27 14Q28 10 32 7\" fill=\"none\" stroke=\"#fff7d9\" stroke-opacity=\".85\" stroke-width=\"2\" stroke-linecap=\"round\"/></g><g transform=\"rotate(240 32 32)\"><path d=\"M32 32 C24 25 21 19 24 12 Q27 6 32 3 Q37 6 40 12 C43 19 40 25 32 32Z\" fill=\"url(#teal)\" stroke=\"#176d75\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/><path d=\"M27 14Q28 10 32 7\" fill=\"none\" stroke=\"#fff7d9\" stroke-opacity=\".85\" stroke-width=\"2\" stroke-linecap=\"round\"/></g><g transform=\"rotate(300 32 32)\"><path d=\"M32 32 C24 25 21 19 24 12 Q27 6 32 3 Q37 6 40 12 C43 19 40 25 32 32Z\" fill=\"url(#amber)\" stroke=\"#9b6328\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/><path d=\"M27 14Q28 10 32 7\" fill=\"none\" stroke=\"#fff7d9\" stroke-opacity=\".85\" stroke-width=\"2\" stroke-linecap=\"round\"/></g><circle cx=\"32\" cy=\"32\" r=\"13.8\" fill=\"url(#center)\" stroke=\"#825a35\" stroke-width=\"2\"/><circle cx=\"32\" cy=\"32\" r=\"10.8\" fill=\"none\" stroke=\"#fff8dd\" stroke-width=\"1.5\"/><path d=\"M25.8 32.4 30.1 36.7 38.8 27.5\" fill=\"none\" stroke=\"#256c65\" stroke-width=\"3.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"},"chest":{"viewBox":"0 0 64 64","body":"<defs><linearGradient id=\"wood\" x1=\".18\" y1=\"0\" x2=\".84\" y2=\"1\" gradientUnits=\"objectBoundingBox\"><stop stop-color=\"#d28a50\"/><stop offset=\".55\" stop-color=\"#9f4d35\"/><stop offset=\"1\" stop-color=\"#733329\"/></linearGradient><linearGradient id=\"gold\" x1=\".18\" y1=\"0\" x2=\".84\" y2=\"1\" gradientUnits=\"objectBoundingBox\"><stop stop-color=\"#fff4a2\"/><stop offset=\".55\" stop-color=\"#fbc34d\"/><stop offset=\"1\" stop-color=\"#d7841e\"/></linearGradient></defs><path d=\"M5 31Q5 11 20 10H44Q59 11 59 31L57 51Q56 56 51 57H13Q8 56 7 51Z\" fill=\"url(#wood)\" stroke=\"#542e2d\" stroke-width=\"2.8\"/><path d=\"M6 30H58V35H6Z\" fill=\"url(#gold)\" stroke=\"#8a4c21\" stroke-width=\"1.6\"/><path d=\"M14 14 20 11V56H14ZM44 11 50 14V56H44Z\" fill=\"url(#gold)\" stroke=\"#8a4c21\" stroke-width=\"1.6\"/><path d=\"M9 47H55\" stroke=\"#6c392b\" stroke-width=\"1.7\" opacity=\".7\"/><path d=\"M9 25Q10 15 20 15H43Q53 15 55 23\" fill=\"none\" stroke=\"#ffe1a2\" stroke-width=\"2.1\" stroke-linecap=\"round\"/><rect x=\"24\" y=\"28\" width=\"16\" height=\"19\" rx=\"5\" fill=\"url(#gold)\" stroke=\"#8a4c21\" stroke-width=\"2\"/><circle cx=\"32\" cy=\"35\" r=\"2.8\" fill=\"#5d3628\"/><path d=\"M32 37V41\" stroke=\"#5d3628\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M28 31H35\" stroke=\"#fff9cf\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><circle cx=\"17\" cy=\"49\" r=\"1.7\" fill=\"#fff0a4\"/><circle cx=\"47\" cy=\"49\" r=\"1.7\" fill=\"#fff0a4\"/>"}};
+  var fallbackInstance = 0;
+  function fallbackSvg(name, className) {
+    var art = FALLBACK_ART[name] || FALLBACK_ART.star;
+    fallbackInstance++;
+    var suffix = '-qf' + fallbackInstance;
+    var body = art.body
+      .replace(/id="([^"]+)"/g, 'id="$1' + suffix + '"')
+      .replace(/url\(#([^)]+)\)/g, 'url(#$1' + suffix + ')')
+      .replace(/href="#([^"]+)"/g, 'href="#$1' + suffix + '"');
+    return '<svg class="' + (className || '') + '" viewBox="' +
+      art.viewBox + '" aria-hidden="true" focusable="false">' +
+      body + '</svg>';
+  }
+  function buildFallbackStage(doc, opts) {
+    opts = opts || {};
+    var achievement = opts.achievement || null;
+    var pattern = achievement &&
+      (achievement.completion || achievement.discovery);
+    var subject = pattern &&
+      (achievement.completion || achievement.discovery);
+    var el = doc.createElement('div');
+    var wide = false;
+    if (pattern) {
+      var coreLen = ((subject && subject.core) || []).length;
+      wide = (achievement.completion ? 3 : 2) * coreLen +
+        (achievement.completion ? 1 : 0) + (achievement.stamp ? 1 : 0) > 6;
+    }
+    el.className = 'qc-stage qc-static-fallback qc-fallback-celebration' +
+      ' qc-theme-' + (opts.theme === 'mermaids' ? 'mermaids' : 'cars') +
+      (wide ? ' qc-fallback-wide' : '') +
+      (opts.still ? ' qc-fallback-still qc-still' : '');
+    el.setAttribute('role', 'status');
+    el.dataset.fallbackCelebration = 'true';
+    el.dataset.fallbackReserve = 'true';
+    if (achievement && achievement.stamp) {
+      el.dataset.achievementStamp = achievement.stamp;
+    }
+    var label;
+    var html = '<span class="qc-fallback-art">';
+    if (pattern) {
+      el.dataset.patternPhase = achievement.completion
+        ? 'completion' : 'discovery';
+      var core = (subject && subject.core) || [];
+      el.dataset.achievementCore = core.join(',');
+      label = (achievement.completion
+        ? 'Pattern complete! ' : 'Pattern discovered! ') +
+        core.join(' \u00b7 ');
+      if (achievement.stamp) {
+        html += '<span class="qc-fallback-stamp" data-stamp="' +
+          achievement.stamp + '">' +
+          fallbackSvg(achievement.stamp === 'chest' ? 'chest' : 'star',
+            'qc-fallback-icon') + '</span>';
+      }
+      var reps = achievement.completion ? 3 : 2;
+      for (var u = 0; u < reps; u++) {
+        html += '<span class="qc-fallback-unit">';
+        core.forEach(function (stamp, i) {
+          html += '<span class="qc-fallback-token" data-stamp="' +
+            stamp + '" style="animation-delay:' +
+            (u * 0.45 + i * 0.12).toFixed(2) + 's">' +
+            fallbackSvg('star', 'qc-fallback-icon') + '</span>';
+        });
+        html += '</span>';
+      }
+      if (achievement.completion) {
+        html += '<span class="qc-fallback-plus" aria-hidden="true">+</span>' +
+          '<span class="qc-fallback-token" data-stamp="pattern" ' +
+          'style="animation-delay:1.50s">' +
+          fallbackSvg('pattern', 'qc-fallback-icon') + '</span>';
+      }
+    } else if (achievement && achievement.stamp) {
+      label = 'You earned a ' + achievement.stamp + ' stamp!';
+      html += '<span class="qc-fallback-stamp" data-stamp="' +
+        achievement.stamp + '">' +
+        fallbackSvg(achievement.stamp === 'chest' ? 'chest'
+          : achievement.stamp === 'pattern' ? 'pattern' : 'star',
+          'qc-fallback-icon') + '</span>';
+    } else {
+      el.dataset.achievementStamp = '';
+      label = 'You did it!';
+      html += '<span class="qc-fallback-stamp qc-fallback-neutral">' +
+        fallbackSvg('star', 'qc-fallback-icon') + '</span>';
+    }
+    html += '</span><span class="qc-fallback-label">' + label + '</span>';
+    el.innerHTML = html;
+    return el;
+  }
+  /* Present a fallback stage with the same receipt contract as
+   * CelebrationFallback.present: resolve 'fallback' only after
+   * a foreground beat, 'cancelled' (with the element removed)
+   * when cancel() runs first. */
+  function presentFallbackStage(doc, opts) {
+    opts = opts || {};
+    var win = (doc && doc.defaultView) || root;
+    var el = buildFallbackStage(doc, opts);
+    var banner = opts.banner;
+    if (banner) {
+      if (opts.before && opts.before.parentNode === banner) {
+        banner.insertBefore(el, opts.before);
+      } else {
+        banner.appendChild(el);
+      }
+    }
+    try {
+      var rect = el.getBoundingClientRect();
+      var viewH = win.innerHeight || 0;
+      if (rect && rect.height > 0 && viewH &&
+          (rect.bottom <= 0 || rect.top >= viewH)) {
+        el.classList.add('qc-fallback-in-view');
+      }
+    } catch (e) {}
+    var settled = false;
+    var timer = null;
+    var resolvePromise;
+    var promise = new Promise(function (resolve) {
+      resolvePromise = resolve;
+    });
+    function cleanup() {
+      if (timer) { win.clearTimeout(timer); timer = null; }
+      if (doc) doc.removeEventListener('visibilitychange', onVisibility);
+    }
+    function finish(status) {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolvePromise(status);
+    }
+    function startHold() {
+      if (settled || !doc || doc.hidden) return;
+      if (timer) win.clearTimeout(timer);
+      timer = win.setTimeout(function () {
+        timer = null;
+        finish('fallback');
+      }, opts.holdMs != null ? opts.holdMs : 500);
+    }
+    function onVisibility() {
+      if (!doc) return;
+      if (doc.hidden) {
+        if (timer) { win.clearTimeout(timer); timer = null; }
+      } else {
+        startHold();
+      }
+    }
+    if (doc) doc.addEventListener('visibilitychange', onVisibility);
+    startHold();
+    return {
+      element: el,
+      promise: promise,
+      cancel: function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+        finish('cancelled');
+      }
+    };
+  }
+
   /* ---------------- quest controller ----------------
    * One per quest page. The quest reports lifecycle beats and
    * hands over the banner; the controller owns selection,
@@ -959,6 +1132,82 @@
     }
     var lastAchievement = null;
     var lifeGen = null;
+    var fallbackHandle = null;
+
+    /* Actual SVG validation: an element's art counts only when
+     * it contains drawing markup whose <use> references resolve
+     * to elements really in this document. Registry membership
+     * (LittleTreasures.has) is not proof — a subset can be
+     * registered while its sprite never injected, or a single
+     * symbol can be missing from the sprite that did. */
+    function elementArtResolves(item) {
+      if (!item) return false;
+      var svgs = item.querySelectorAll ? item.querySelectorAll('svg') : [];
+      var uses = item.querySelectorAll ? item.querySelectorAll('use') : [];
+      var resolved = svgs.length > 0;
+      uses.forEach(function (use) {
+        var href = use.getAttribute && use.getAttribute('href');
+        if (!href || href.charAt(0) !== '#' ||
+            !doc.getElementById || !doc.getElementById(href.slice(1))) {
+          resolved = false;
+        }
+      });
+      if (item.tagName && item.tagName.toLowerCase() === 'svg') {
+        resolved = uses.length >= 0;
+        uses.forEach(function (use) {
+          var href = use.getAttribute && use.getAttribute('href');
+          if (!href || href.charAt(0) !== '#' ||
+              !doc.getElementById || !doc.getElementById(href.slice(1))) {
+            resolved = false;
+          }
+        });
+        if (!uses.length) resolved = true;
+      }
+      return resolved;
+    }
+    /* The primary actor is repairable in place: if its sprite
+     * art did not resolve, swap in the self-contained fallback
+     * artwork so the dance still has a performer. Decorative
+     * elements (prop, accent flakes) are never repaired and
+     * never invalidate the celebration. */
+    function repairActorArt(stageEl) {
+      if (!stageEl || !stageEl.querySelector) return;
+      var inner = stageEl.querySelector('.qc-actor-inner');
+      if (inner && !elementArtResolves(inner)) {
+        var FB = root.CelebrationFallback;
+        inner.innerHTML = FB && FB.svgFor
+          ? FB.svgFor('star', 'qc-actor-icon')
+          : fallbackSvg('star', 'qc-actor-icon');
+      }
+      var stampEl = stageEl.querySelector('.qc-achievement-stamp');
+      if (stampEl && stampEl.dataset && stampEl.dataset.stamp &&
+          !elementArtResolves(stampEl)) {
+        var FB2 = root.CelebrationFallback;
+        stampEl.innerHTML = FB2 && FB2.stampSvg
+          ? FB2.stampSvg(stampEl.dataset.stamp, 'qc-prop-icon')
+          : fallbackSvg('star', 'qc-prop-icon');
+      }
+    }
+    /* Show the shared illustrated fallback in the established
+     * celebration location and hold it for one foreground beat.
+     * CelebrationFallback (loaded before this module on quest
+     * pages) is the canonical implementation; the reserve above
+     * covers its own absence. */
+    function presentFallbackBeat(opts) {
+      var banner = hooks.banner;
+      var before = banner && banner.querySelector
+        ? banner.querySelector('.victory-shelf, #new-mystery') : null;
+      var still = !!(hooks.reducedMotion && hooks.reducedMotion());
+      var FB = root.CelebrationFallback;
+      if (FB && FB.present) {
+        return FB.present(doc, { banner: banner, before: before,
+          achievement: opts.achievement || null, theme: opts.theme,
+          still: still });
+      }
+      return presentFallbackStage(doc, { banner: banner,
+        before: before, achievement: opts.achievement || null,
+        theme: opts.theme, still: still });
+    }
 
     function stopSounding() {
       audioHandles.forEach(function (h) { h.cancel(); });
@@ -1238,6 +1487,11 @@
     function clearStage() {
       seasonalStops.delete(stopSeasonal);
       seasonalAudio = null;
+      if (fallbackHandle) {
+        var handle = fallbackHandle;
+        fallbackHandle = null;
+        handle.cancel();
+      }
       if (startTimer) { root.clearTimeout(startTimer); startTimer = null; }
       if (seasonalTimer) { root.clearTimeout(seasonalTimer); seasonalTimer = null; }
       cancelAudio();
@@ -1266,7 +1520,13 @@
     }
 
     function runningContext() {
-      if (!hooks.soundOn || !hooks.soundOn() || !hooks.audioContext) {
+      /* Audio is an enhancement, never a prerequisite: any
+       * failure or throw in the sound hooks resolves null
+       * (silent visual playback) instead of breaking or
+       * stalling the performance start. */
+      var soundOn = false;
+      try { soundOn = !!(hooks.soundOn && hooks.soundOn()); } catch (e) {}
+      if (!soundOn || !hooks.audioContext) {
         return Promise.resolve(null);
       }
       var ctx = null;
@@ -1280,7 +1540,9 @@
       var unlock = hooks.unlock
         ? Promise.resolve().then(function () { return hooks.unlock(); })
             .catch(function () {})
-        : (ctx.resume ? Promise.resolve(ctx.resume()).catch(function () {})
+        : (ctx.resume ? Promise.resolve().then(function () {
+            return ctx.resume();
+          }).catch(function () {})
                       : Promise.resolve());
       return Promise.race([unlock,
         new Promise(function (res) { root.setTimeout(res, 800); })])
@@ -1309,18 +1571,29 @@
           stage.classList.add('qc-seasonal');
         }
         var epoch = audioEpoch;
-        var sounding = !!(hooks.soundOn && hooks.soundOn());
+        /* done() resolves after the seasonal music has fully
+         * played — but only music that actually starts. Until a
+         * running context schedules real notes, the slot is
+         * brief: nobody waits out an unavailable, suspended or
+         * stalled seasonal soundtrack, and a soundtrack that
+         * becomes ready only after the visual beat is never
+         * replayed late over the next problem. */
+        finishDoneAfter(gen, 2000);
         runningContext().then(function (ctx) {
-          if (!ctx || gen !== generation || epoch !== audioEpoch) return;
-          if (accent !== getSeasonalAccent()) return;
+          if (gen !== generation) return;
+          if (!ctx || epoch !== audioEpoch ||
+              accent !== getSeasonalAccent()) {
+            finishDoneAfter(gen, 300);
+            return;
+          }
           seasonalAudio = scheduleSequence(ctx, accent.notes,
             accent.stepMs || 160, { volume: 0.07 });
           audioHandles.push(seasonalAudio);
+          finishDoneAfter(gen, seasonalAudio.scheduled > 0
+            ? seasonalDurationMs(accent) + 120 : 300);
+        }).catch(function () {
+          if (gen === generation) finishDoneAfter(gen, 300);
         });
-        /* done() resolves only after the guaranteed seasonal
-         * music has fully played (a muted slot is brief: nobody
-         * waits out silence). */
-        finishDoneAfter(gen, sounding ? seasonalDurationMs(accent) + 120 : 300);
       }, delayMs);
       return true;
     }
@@ -1434,6 +1707,7 @@
         accentIcons: accent && accent.icons,
         achievement: opts.achievement || null
       });
+      repairActorArt(stage);
       /* While pattern/fusion is the focal point, the stage does
        * not compete for space or attention; it appears when its
        * own beat begins. */
@@ -1549,14 +1823,31 @@
       if (!explicitFallback) {
         try {
           present(opts);
-          var requiredArt = stage.querySelectorAll(pattern
-            ? '.qc-pattern-token, .qc-achievement-stamp'
-            : '.qc-actor, .qc-prop, .qc-achievement-stamp');
-          explicitFallback = !requiredArt.length || Array.from(requiredArt).some(function (item) {
-            var use = item.querySelector('use');
-            var href = use && use.getAttribute('href');
-            return !href || !doc.getElementById(href.slice(1));
-          });
+          /* Validate only the art the celebration's truth
+           * depends on, by actual SVG reference resolution:
+           * the primary actor (or, for a pattern stage, every
+           * pattern token and the earned-stamp medallion).
+           * Decorative elements — the prop, accent flakes,
+           * seasonal particles — may be missing without
+           * invalidating an otherwise successful celebration. */
+          if (!stage) {
+            explicitFallback = true;
+          } else if (pattern) {
+            var tokens = stage.querySelectorAll(
+              '.qc-pattern-token, .qc-pattern-rosette');
+            var medallion = stage.querySelector('.qc-achievement-stamp');
+            explicitFallback = !tokens.length ||
+              Array.from(tokens).some(function (item) {
+                return !elementArtResolves(item);
+              }) ||
+              (opts.achievement.stamp && (!medallion ||
+                !elementArtResolves(medallion)));
+          } else {
+            var actorEl = stage.querySelector('.qc-actor');
+            var stampEl = stage.querySelector('.qc-achievement-stamp');
+            explicitFallback = !elementArtResolves(actorEl) ||
+              (stampEl && !elementArtResolves(stampEl));
+          }
           finished = donePromise.then(function (status) { done = status; });
         } catch (error) {
           explicitFallback = true;
@@ -1587,35 +1878,20 @@
         check();
       });
       if (status === 'fallback') {
+        /* The fallback beat belongs to this presentation: it is
+         * created after cancelling the failed stage, held for
+         * one foreground beat by its own handle, and cancelled
+         * with the controller (clearStage) if the exercise is
+         * superseded — in which case no receipt is acknowledged
+         * for a beat the child never saw. */
         cancel();
-        var fallback = doc.createElement('div');
-        fallback.className = 'qc-stage qc-static-fallback';
-        fallback.setAttribute('role', 'status');
-        var achievement = opts.achievement || {};
-        var stamp = achievement.stamp;
-        fallback.textContent = pattern
-          ? (achievement.completion
-              ? 'Pattern complete! ' + achievement.completion.core.join(' · ')
-              : 'Pattern discovered! ' + achievement.discovery.core.join(' · '))
-          : 'You earned a ' + (stamp || 'victory') + ' stamp!';
-        placeStage(fallback, null);
-        await new Promise(function (resolve) {
-          var timer;
-          function foreground() {
-            root.clearTimeout(timer);
-            if (doc.hidden) return;
-            fallback.classList.toggle('qc-fallback-in-view', !visible(fallback));
-            timer = root.setTimeout(function () {
-              if (doc.hidden) return;
-              doc.removeEventListener('visibilitychange', foreground);
-              resolve();
-            }, 500);
-          }
-          doc.addEventListener('visibilitychange', foreground);
-          foreground();
-        });
-        fallback.classList.remove('qc-fallback-in-view');
-        stage = fallback;
+        fallbackHandle = presentFallbackBeat(opts);
+        stage = fallbackHandle.element;
+        var fbStatus = await fallbackHandle.promise;
+        if (fbStatus !== 'fallback') {
+          return 'cancelled';
+        }
+        fallbackHandle = null;
       }
       acknowledge(status);
       if (pattern && finished) await finished;
@@ -1657,6 +1933,7 @@
         combo: [actor.id, secondary.art, dance, current.motif].join('|') };
       selector.note(current);
       var fresh = buildStage(doc, current, { still: true, achievement: lastAchievement });
+      repairActorArt(fresh);
       fresh.classList.add('qc-playing');
       stage.parentNode.replaceChild(fresh, stage);
       stage = fresh;
@@ -1694,6 +1971,8 @@
     seasonalDurationMs: seasonalDurationMs,
     buildStage: buildStage,
     buildPatternStage: buildPatternStage,
+    buildFallback: buildFallbackStage,
+    presentFallback: presentFallbackStage,
     planFraming: planFraming,
     mathEchoModel: mathEchoModel,
     buildMathEcho: buildMathEcho,

@@ -19,6 +19,130 @@
      release-check.js (release.json SHA check).
      Audio files are intentionally unversioned (22 shared counting clips;
      re-downloading them every deploy would be wasteful). -->
+<!-- Startup resilience: this inline guard and its inline styles load
+     before every stylesheet and gameplay script, so a missing,
+     stalled or throwing gameplay script can never strand a player
+     on a blank page. The guard only watches: a controller that
+     finishes initializing calls ready() in the same task that
+     reveals gameplay; a controller whose initialization throws
+     calls fail(); a script that fails to load or throws before
+     ready() is treated as a suspected failure and confirmed only
+     after a grace period (a ready() inside the grace always wins,
+     so optional audio, artwork, seasonal and telemetry failures
+     are never fatal); and a long silence is prolonged loading,
+     never declared a failure. The guard never reloads on its own
+     and never reads or writes storage, settings or progress:
+     Retry is a player tap, Back is a plain link. -->
+<style>
+#startup-recovery{margin:24px auto;padding:0 16px;max-width:460px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+#startup-recovery[hidden]{display:none!important}
+.startup-recovery-actions [hidden]{display:none!important}
+.startup-recovery-card{background:#fffdf5;border:1px solid rgba(35,63,84,.28);border-radius:20px;padding:24px 22px;text-align:center;color:#23405c}
+.startup-recovery-title{font-size:22px;font-weight:800;margin:0 0 8px}
+.startup-recovery-text{font-size:16px;line-height:1.45;margin:0 0 18px}
+.startup-recovery-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.startup-recovery-actions button,.startup-recovery-actions a{background:#ffffff;border:2px solid #315f88;border-radius:999px;color:#23405c;font:inherit;font-weight:800;padding:10px 22px;min-height:48px;min-width:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(35,63,84,.35)}
+body.startup-blocked .page{visibility:hidden}
+</style>
+<script>
+(function () {
+  'use strict';
+  if (window.__mathachooStartup) return;
+  var SLOW_MS = 5000, FAIL_GRACE_MS = 2000;
+  var state = 'loading', slowTimer = null, failTimer = null;
+  function byId(id) { return document.getElementById(id); }
+  function clearSlow() { if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; } }
+  function clearFail() { if (failTimer) { clearTimeout(failTimer); failTimer = null; } }
+  function armSlow() {
+    clearSlow();
+    slowTimer = setTimeout(function () { slowTimer = null; show('slow'); }, SLOW_MS);
+  }
+  function hide() {
+    var el = byId('startup-recovery');
+    if (el) el.hidden = true;
+    if (document.body) document.body.classList.remove('startup-blocked');
+    var page = document.querySelector('.page');
+    if (page && page.getAttribute('data-startup-inert') === '1') {
+      page.removeAttribute('inert');
+      page.removeAttribute('data-startup-inert');
+    }
+  }
+  function show(mode) {
+    if (state === 'ready') return;
+    /* An intentional redirect guards itself on the destination
+     * page; never compete with a forwarding page. */
+    if (window.__questForward || window.__gateForward) return;
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', function () { show(mode); });
+      return;
+    }
+    var el = byId('startup-recovery');
+    if (!el) return;
+    /* Explore keeps its whole body hidden until ready: reveal only
+     * the navigation and this surface, and hold gameplay hidden
+     * and inert behind them. Solve's gate already does that, so
+     * this branch changes nothing there. */
+    if (document.body.hidden) {
+      document.body.hidden = false;
+      document.body.classList.add('startup-blocked');
+      var page = document.querySelector('.page');
+      if (page && !page.hasAttribute('inert')) {
+        page.setAttribute('inert', '');
+        page.setAttribute('data-startup-inert', '1');
+      }
+    }
+    var failed = mode === 'failed';
+    byId('startup-recovery-title').textContent =
+      failed ? "This game couldn't start." : 'Still loading…';
+    byId('startup-recovery-text').textContent = failed
+      ? "Something the game needs didn't load. Try again, or go back and choose another game."
+      : 'This game is taking longer than usual to start. You can keep waiting, or go back and choose another game.';
+    byId('startup-retry').hidden = !failed;
+    byId('startup-wait').hidden = failed;
+    el.hidden = false;
+  }
+  function ready() {
+    if (state === 'ready') return;
+    state = 'ready';
+    clearSlow(); clearFail();
+    hide();
+  }
+  function fail() {
+    if (state === 'ready' || state === 'failed') return;
+    state = 'failed';
+    clearSlow(); clearFail();
+    show('failed');
+  }
+  function suspect() {
+    if (state !== 'loading' || failTimer) return;
+    failTimer = setTimeout(function () { failTimer = null; fail(); }, FAIL_GRACE_MS);
+  }
+  window.addEventListener('error', function (event) {
+    if (state !== 'loading') return;
+    var target = event && event.target;
+    if (target && target.tagName === 'SCRIPT') { suspect(); return; }
+    /* Errors from images, audio and stylesheets are not startup
+     * failures; only a script's own load error (above) or an
+     * uncaught script exception (target is the window) counts. */
+    if (target && target !== window) return;
+    if (event && event.message) suspect();
+  }, true);
+  window.addEventListener('pagehide', function () { clearSlow(); clearFail(); });
+  function wire() {
+    var retry = byId('startup-retry'), wait = byId('startup-wait');
+    if (retry) retry.addEventListener('click', function () { window.location.reload(); });
+    if (wait) wait.addEventListener('click', function () { hide(); armSlow(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
+  else wire();
+  window.__mathachooStartup = {
+    ready: ready,
+    fail: fail,
+    state: function () { return state; }
+  };
+  armSlow();
+})();
+</script>
 <link rel="stylesheet" href="counting-base.css"><link rel="stylesheet" href="counting-board.css"><link rel="stylesheet" href="cancellation-quest.css?v=33"><link rel="stylesheet" href="keypad-modal.css"><link rel="stylesheet" href="little-treasures.css">
 <link rel="stylesheet" href="storybook.css?v=32"><link rel="stylesheet" href="brand-footer.css">
 <link rel="stylesheet" href="quantity-annotations.css">
@@ -32,6 +156,22 @@
 </head>
 <body data-theme="cars" class="quest-initializing">
 <nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html" aria-label="Back to games"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back</span></a><span class="adult-links"><a class="adult-link" data-adult-privacy href="privacy.html?return=games.html">Privacy</a><span class="adult-divider" aria-hidden="true"></span><button type="button" class="adult-link" data-adult-settings="guidance">Parental settings</button></span></span><button type="button" class="pill sound sound-nav" id="sound-toggle" aria-pressed="true" aria-label="Sound on"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-sound-on"></use></svg></button></nav>
+<!-- Startup recovery surface: static markup, outside the gameplay
+     region, shown only by the head's startup guard when startup is
+     confirmed failed or unusually slow. Navigation above it is
+     plain markup and works whether or not gameplay ever starts. -->
+<div id="startup-recovery" hidden role="alertdialog" aria-labelledby="startup-recovery-title" aria-describedby="startup-recovery-text">
+  <div class="startup-recovery-card">
+    <p class="startup-recovery-title" id="startup-recovery-title">Still loading…</p>
+    <p class="startup-recovery-text" id="startup-recovery-text">This game is taking longer than usual to start.</p>
+    <div class="startup-recovery-actions">
+      <button type="button" id="startup-retry" hidden>Retry</button>
+      <button type="button" id="startup-wait" hidden>Keep waiting</button>
+      <a href="games.html" id="startup-back">Back</a>
+    </div>
+  </div>
+</div>
+
 
 <!-- Inline SVG symbols: every car is one car, every mermaid is one mermaid.
      No x10 badges anywhere: a group of ten is ten separate symbols in a row. -->
@@ -225,6 +365,7 @@
 <script src="telemetry-registry.js" defer></script>
 <script src="telemetry.js" defer></script><script src="telemetry-ui.js" defer></script><script src="adult-nav.js" defer></script>
 <script src="quest-progression.js" defer></script>
+<script src="celebration-fallback.js" defer></script>
 <script src="power-of-ten.js" defer></script>
 <script src="quest-celebration.js" defer></script>
 <script src="road-motion.js" defer></script>
