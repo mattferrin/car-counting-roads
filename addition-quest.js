@@ -483,28 +483,57 @@
    * audio leaves the entry untouched. Cancellation rides the
    * shared speechToken, so mute/close/navigation stop it like
    * any other Solve speech. */
-  function speakEnteredNumber() {
+  /* The recorded whole-number sprites cover 0..200 — every number
+   * a Solve problem can ask for — but the keypad accepts any value
+   * to 999 for free exploration, and those taps used to request a
+   * num-<value> clip that does not exist, so the speaker silently
+   * did nothing (Matt's 666, 2026-12-23). Above 200 the number is
+   * spoken as its recorded parts in the same voice: hundred-<digit>
+   * ("six hundred") followed by the sprite clip for the remainder
+   * ("sixty-six"). The parts are preflighted all-or-none like the
+   * victory sentence, so a tap never plays half a number. */
+  function enteredNumberFrags(value) {
+    if (value <= 200) return ['num-' + value];
+    var frags = ['hundred-' + Math.floor(value / 100)];
+    if (value % 100) frags.push('num-' + (value % 100));
+    return frags;
+  }
+  async function speakEnteredNumber() {
     if (!soundOn || !attemptState || !keypadOpen) return;
     var value = P.parseGuess(keypadValue);
     if (value == null) return;
     var voice = attemptState.voice;
     var token = ++speakerAudioToken;
+    var speechToken = questAudio.state.speechToken;
     var digitsEl = keypadEquation
       ? keypadEquation.querySelector('.keypad-answer-digits') : null;
-    playFragment({
-      kind: voice, countSide: voice === 'boy' ? 'left' : 'right',
-      detuneCents: 0, pan: voice === 'boy' ? -0.4 : 0.4, gain: 1,
-      noSpeechFallback: true,
-      onStart: function () {
-        if (token === speakerAudioToken && digitsEl) {
-          digitsEl.classList.add('keypad-speaking');
-        }
+    var frags = enteredNumberFrags(value);
+    function stale() {
+      return token !== speakerAudioToken || !soundOn || !keypadOpen ||
+        speechToken !== questAudio.state.speechToken;
+    }
+    try {
+      var prepared = await questAudio.prepareFragments(
+        frags.map(function (frag) { return [voice, frag]; }));
+      if (!prepared || stale()) return;
+      for (var i = 0; i < frags.length; i++) {
+        var result = await playFragment({
+          kind: voice, countSide: voice === 'boy' ? 'left' : 'right',
+          detuneCents: 0, pan: voice === 'boy' ? -0.4 : 0.4, gain: 1,
+          noSpeechFallback: true,
+          onStart: function () {
+            if (token === speakerAudioToken && digitsEl) {
+              digitsEl.classList.add('keypad-speaking');
+            }
+          }
+        }, frags[i], speechToken);
+        if (!result || result.failed || stale()) break;
       }
-    }, 'num-' + value, questAudio.state.speechToken).then(function () {
+    } finally {
       if (token === speakerAudioToken && digitsEl) {
         digitsEl.classList.remove('keypad-speaking');
       }
-    });
+    }
   }
 
   /* ---------- little sounds (WebAudio, no files) ---------- */
@@ -3043,6 +3072,19 @@
        * edits back to the same digits. Editing itself, deletion
        * and navigation never consume a try. */
       attemptState.lastWrongValue = null;
+    }
+    if (keypadValue !== before && attemptState && soundOn) {
+      /* A typed number above the sprite range (201..999) warms
+       * its "X hundred" clip in the background, so the speaker
+       * tap that follows finds it decoded (loadClip dedups; a
+       * clip that has not landed by the tap is silence, never a
+       * substitute voice). */
+      var typed = P.parseGuess(keypadValue);
+      if (typed != null && typed > 200) {
+        var warmCtx = ensureAudioCtx();
+        if (warmCtx) loadClip(warmCtx, attemptState.voice,
+          'hundred-' + Math.floor(typed / 100));
+      }
     }
     syncAttemptValue();
     renderKeypad();

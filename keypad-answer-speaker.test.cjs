@@ -288,6 +288,78 @@ async function pumpUntilPlaying(t) {
     t.close();
   }
 
+  /* ---------- above the sprite range: 201..999 speak in parts ----------
+   * The whole-number sprites stop at 200, but the keypad accepts
+   * any value to 999 for exploration. Those numbers speak as
+   * hundred-<digit> + the sprite clip for the remainder, in the
+   * same attempt voice, preflighted so half a number never plays. */
+  for (const kind of ['boy', 'girl']) {
+    for (let h = 1; h <= 9; h++) {
+      const p = path.join(__dirname, 'audio', kind, `hundred-${h}.mp3`);
+      ok(fs.existsSync(p) && fs.statSync(p).size > 3000,
+         `${kind}: hundred-${h} clip exists and is non-trivial`);
+    }
+  }
+  async function pumpUntilClip(t, pred, what) {
+    activeVt = t.vt;
+    for (let elapsed = 0; elapsed < 20000; elapsed += 100) {
+      await sleep(100);
+      await tick();
+      const u = t.pending.find(pred);
+      if (u) return u;
+    }
+    throw Error('clip never started: ' + what);
+  }
+  for (const [game, a, b] of [['addition', 26, 51], ['cancellation', 78, 17]]) {
+    const t = boot(game, 'cars', a, b), d = t.d;
+    await drive(t);
+    d.querySelector('#i-know').click();
+    type(t, '666');
+    const before = t.playCalls.length;
+    speaker(t).click();
+    const hundred = await pumpUntilClip(t,
+      u => /\/hundred-6\.mp3$/.test(u.text), `${game}: hundred-6`);
+    const calls1 = t.playCalls.slice(before);
+    ok(calls1.length === 1 && calls1[0].frag === 'hundred-6',
+       `${game}: 666 speaks hundred-6 first`);
+    ok(calls1[0].p.noSpeechFallback === true &&
+       (calls1[0].p.kind === 'boy' || calls1[0].p.kind === 'girl'),
+       `${game}: hundred part uses the attempt voice, canonical only`);
+    ok(digits(t).classList.contains('keypad-speaking'),
+       `${game}: digits highlight while the hundred part plays`);
+    ok(q(t).textContent === '666' && dimmed(t).every(x => !x),
+       `${game}: 666 tap changes no entry and consumes no attempt`);
+    hundred.onend();
+    /* The remainder is a sprite slice; the harness names slices by
+     * offset, which can collide across voices (girl 66 vs boy 58),
+     * so match any non-hundred clip rather than the word label. */
+    const rest = await pumpUntilClip(t,
+      u => u.text && !/hundred/.test(u.text), `${game}: remainder slice`);
+    const calls2 = t.playCalls.slice(before);
+    ok(calls2.length === 2 && calls2[1].frag === 'num-66' &&
+       calls2[1].p.kind === calls2[0].p.kind,
+       `${game}: remainder follows as num-66 in the same voice`);
+    rest.onend();
+    await tick(); await sleep(50);
+    ok(!digits(t).classList.contains('keypad-speaking'),
+       `${game}: highlight clears after the last part`);
+
+    /* Round hundreds speak as the hundred part alone. */
+    while (q(t).textContent !== '?') key(t, 'back').click();
+    type(t, '600');
+    const before600 = t.playCalls.length;
+    speaker(t).click();
+    const h600 = await pumpUntilClip(t,
+      u => /\/hundred-6\.mp3$/.test(u.text), `${game}: 600 hundred-6`);
+    h600.onend();
+    await tick(); await sleep(300);
+    ok(t.playCalls.slice(before600).length === 1,
+       `${game}: 600 plays exactly one part, no remainder clip`);
+    ok(q(t).textContent === '600' && dimmed(t).every(x => !x),
+       `${game}: 600 tap changes no entry and consumes no attempt`);
+    t.close();
+  }
+
   /* ---------- muted: no play call at all ---------- */
   for (const game of ['addition', 'cancellation']) {
     const t = boot(game, 'cars', 23, 18, { muted: true }), d = t.d;
