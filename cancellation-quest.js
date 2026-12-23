@@ -613,9 +613,16 @@
         n.dataset.x = pos.x; n.dataset.y = pos.y;
         n.style.transform = target;
         if (animate && old && old !== target && n.animate) {
-          jobs.push(n.animate([{ transform: old }, { transform: target }], {
-            duration: durMs != null ? durMs : (fastSettle ? 120 : 620), easing: 'cubic-bezier(.25,.7,.3,1)'
-          }).finished.catch(function () {}));
+          var flipDur = durMs != null ? durMs : (fastSettle ? 120 : 620);
+          var flipAnim = n.animate([{ transform: old }, { transform: target }], {
+            duration: flipDur, easing: 'cubic-bezier(.25,.7,.3,1)'
+          });
+          /* Bounded like every flight: a paused WAAPI timeline must
+           * not be able to hold the settle (and the input lock in
+           * the caller's finally) open forever. */
+          jobs.push(window.RoadTransit && window.RoadTransit.boundedFinished
+            ? window.RoadTransit.boundedFinished(flipAnim, flipDur + 350)
+            : flipAnim.finished.catch(function () {}));
         }
       });
     });
@@ -1336,8 +1343,13 @@
     if (!defer) start();
     var finished = landed.then(function () {
       if (!holdMs || !wrap.isConnected || !wrap.animate) return;
-      return wrap.animate([{ transform: 'none' }, { transform: 'none' }],
-        { duration: holdMs, fill: 'forwards' }).finished.catch(function () {});
+      var holdAnim = wrap.animate([{ transform: 'none' }, { transform: 'none' }],
+        { duration: holdMs, fill: 'forwards' });
+      /* Bounded like every flight: a paused timeline must not hold
+       * the caller's finished await open forever. */
+      return window.RoadTransit && window.RoadTransit.boundedFinished
+        ? window.RoadTransit.boundedFinished(holdAnim, holdMs + 350)
+        : holdAnim.finished.catch(function () {});
     });
     function preserve() {
       nodes.forEach(function (node, i) {

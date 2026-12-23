@@ -892,13 +892,20 @@
         n.dataset.x = pos.x; n.dataset.y = pos.y;
         n.style.transform = target;
         if (animate && old && old !== target && n.animate) {
-          jobs.push(n.animate([{ transform: old }, { transform: target }], {
+          var flipDur = durMs != null ? durMs : (reducedMotion() ? 100 : (fastSettle ? 120 : 620));
+          var flipAnim = n.animate([{ transform: old }, { transform: target }], {
             // durMs is the move timeline's settle budget (the landing
             // FLIP is compressed toward 300 ms); without it the old
             // default stands: 100 ms reduced motion, 120 ms fast
             // settle, 620 ms otherwise.
-            duration: durMs != null ? durMs : (reducedMotion() ? 100 : (fastSettle ? 120 : 620)), easing: 'cubic-bezier(.25,.7,.3,1)'
-          }).finished.catch(function () {}));
+            duration: flipDur, easing: 'cubic-bezier(.25,.7,.3,1)'
+          });
+          /* Bounded like every flight: a paused WAAPI timeline must
+           * not be able to hold the settle (and the input lock in
+           * the caller's finally) open forever. */
+          jobs.push(window.RoadTransit && window.RoadTransit.boundedFinished
+            ? window.RoadTransit.boundedFinished(flipAnim, flipDur + 350)
+            : flipAnim.finished.catch(function () {}));
         }
       });
     });

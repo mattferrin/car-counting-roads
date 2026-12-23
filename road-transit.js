@@ -216,6 +216,31 @@
     return 3 * v * v * s * 0.42 + 3 * v * s * s * 0.58 + s * s * s;
   }
 
+  /* A WAAPI animation's finished promise settles on completion or
+   * cancellation, but NOT while its timeline is paused — and WebKit
+   * can leave a timeline paused after an interruption (app switch,
+   * system gesture, a flight created while the page was hidden),
+   * which stranded a Solve Power flight on device (2026-12-22: the
+   * final +3 of 74 + 9 sat staged forever, every control dead).
+   * boundedFinished races the promise against the animation's own
+   * scheduled end plus a grace: at the bound it tries finish() —
+   * which applies the final keyframe, so landing measurements still
+   * read the destination — and resolves regardless. It never hangs
+   * and never rejects. */
+  var FINISH_GRACE_MS = 350;
+  function boundedFinished(anim, budgetMs) {
+    if (!anim || !anim.finished) return Promise.resolve();
+    return new Promise(function (resolve) {
+      var settled = false;
+      function settle() { if (!settled) { settled = true; resolve(); } }
+      anim.finished.then(settle, settle);
+      setTimeout(function () {
+        try { if (anim.finish) anim.finish(); } catch (e) {}
+        settle();
+      }, Math.max(0, budgetMs || 0));
+    });
+  }
+
   /* Animate units along their routes.
    * units: [{node, from:{x,y}, to:{x,y}, width}] — centres in viewport
    * coordinates; each node's layout box is its source box, so the
@@ -226,8 +251,9 @@
    *        once when the unit has perceptibly left (through its
    *        arch), or on arrival if that never happens first.
    * Returns {finished, anims}. `finished` resolves on completion,
-   * cancellation, missing WAAPI or reduced motion — it never hangs
-   * and never rejects. */
+   * cancellation, missing WAAPI or reduced motion, and — via
+   * boundedFinished — even if a timeline pauses past its scheduled
+   * end; it never hangs and never rejects. */
   function animateUnits(units, opts) {
     var options = opts || {};
     var duration = options.duration || 0;
@@ -294,9 +320,8 @@
           timing[i].duration * easeInOutTimeFor(cf);
         setTimeout(clear, Math.max(0, at));
       }
-      var done = anim && anim.finished
-        ? anim.finished.catch(function () {})
-        : Promise.resolve();
+      var done = boundedFinished(anim,
+        delay + timing[i].delay + timing[i].duration + FINISH_GRACE_MS);
       return done.then(function () {
         clear();
         if (options.onArrive) options.onArrive(unit);
@@ -345,6 +370,7 @@
 
   return { createScene: createScene, sceneFor: sceneFor,
            animateUnits: animateUnits,
+           boundedFinished: boundedFinished,
            scaleAt: scaleAt,
            clearFraction: clearFraction,
            cancelAnimations: cancelAnimations,
