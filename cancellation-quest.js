@@ -3781,21 +3781,23 @@
    * or example numbers paint while deferred scripts load. Release
    * only in the synchronous task that resolved the actual entry
    * activity; a forwarding page keeps the gate closed. An init
-   * error releases it as recovery rather than trapping a blank
-   * page (navigation remains available either way). */
+   * error keeps the gate closed and hands over to the startup
+   * guard's recovery surface instead: the speculative shell is
+   * not a playable game, and navigation was never gated. */
   function releaseInitialPresentation(force) {
     if (window.__questForward && !force) return;
     document.body.classList.remove('quest-initializing');
     var page = pageEl || document.querySelector('.page');
     if (page) page.removeAttribute('inert');
     window.__questPresentationReady = true;
+    if (window.__mathachooStartup) window.__mathachooStartup.ready();
   }
 
   function init() {
     try {
       initQuest();
     } catch (error) {
-      releaseInitialPresentation(true);
+      if (window.__mathachooStartup) window.__mathachooStartup.fail(error);
       throw error;
     }
   }

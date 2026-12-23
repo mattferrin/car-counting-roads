@@ -127,7 +127,19 @@ profile name is exposed as `window.__questProfile`; Quest pages
 start behind a static, geometry-preserving initial-presentation
 gate (`.quest-initializing` + inert `.page`) that the controller
 releases only after resolving the actual entry activity, and
-keeps closed while forwarding. Fresh ordinary entry is normal;
+keeps closed while forwarding. An inline startup guard in
+`<head>` of both Quest pages and Explore (`free-play.html`, whose
+body starts `hidden` instead of gated) watches that release: it
+starts before any stylesheet or gameplay script, reveals a themed
+recovery surface (Retry on a player tap only, plus Back to the
+game list) outside the gameplay region when initialization is
+confirmed failed, offers the same Back with a keep-waiting choice
+when startup is merely slow (never declared a failure), and is
+dismissed by the controller's successful reveal; an initialization
+exception keeps the gate closed rather than revealing the
+speculative shell. It never reloads on its own, never touches
+storage, and never treats optional audio, artwork, seasonal or
+telemetry failures as fatal. Fresh ordinary entry is normal;
 Treasure Chest is reached through the post-completion banner
 switch or a committed/reserved Super exercise.
 Profile/config storage keys are namespaced per environment path, so
