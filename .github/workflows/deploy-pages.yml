@@ -49,7 +49,7 @@ permissions:
 # Advance this only in an explicit workflow change, to a reviewed commit
 # containing scripts/deployment/* and the deployment tooling below.
 env:
-  TRUSTED_TOOLING_SHA: 2161931f7c52f8b9be4c76ad634c3270044ae0df
+  TRUSTED_TOOLING_SHA: cc0d1de1bc437b4b03b6928b24cdda3aa94bf1f3
 
 jobs:
   verify:
@@ -71,6 +71,8 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             scripts/deployment/freshness.cjs
+            scripts/assemble-pages.cjs
+            scripts/deployment/validate-artifact.cjs
           sparse-checkout-cone-mode: false
 
       - name: Check out this ref (test source)
@@ -137,6 +139,21 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
+
+      # Generate in the unprivileged release gate. Compare only, never
+      # rewrite either immutable snapshot or run production snapshot code.
+      - name: Verify Indian calendar generation and promotion coverage
+        if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
+        env:
+          PROD_SHA: ${{ steps.pointer.outputs.prod_sha }}
+          NODE_PATH: /tmp/jsdom-deps/node_modules
+          PREVIOUS_REF: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+        working-directory: test-src
+        run: |
+          node scripts/seasonal/check-assembly.cjs ../trusted-src/scripts
+          npm ci --ignore-scripts --prefix scripts/seasonal/india
+          node --test scripts/seasonal/india/verify.test.cjs
+          node scripts/seasonal/india/generate.cjs --release
 
       - name: Install pinned telemetry tooling
         if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
