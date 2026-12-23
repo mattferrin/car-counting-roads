@@ -11,7 +11,8 @@
  *   /          production slice, from the --prod checkout's root
  *   /test/     staging slice, from the --test checkout (this run's HEAD)
  *
- * The slices are byte-identical copies of their snapshot's tree.
+ * Each slice uses its own snapshot. Seasonal markers expand only into
+ * verified asset descriptors and, in test, the two dev files and link.
  * Classic E is the only mermaid, in both slices. The test tree is
  * the checkout's `test/` subdirectory while the transitional
  * root+test/ layout is still in the repo, and the checkout's root
@@ -386,6 +387,55 @@ function assertNoSourceSeoTags(sourceText, htmlRel) {
   }
 }
 
+// Test assets live under scripts so even an older, pinned assembler
+// excludes them. Only these two fixed paths can cross that boundary.
+const DEV_FILES = ['dev-config.html', 'seasonal-clock.js'];
+function sourcePath(root, rel, isProd) {
+  if (!DEV_FILES.includes(rel)) return path.join(root, rel);
+  if (isProd || lstatOrNull(path.join(root, rel))) throw new Error('Reserved test asset: ' + rel);
+  const file = path.join(root, 'scripts', 'seasonal', rel);
+  if (!assertNoSymlinkComponents(path.resolve(root), file, 'test asset') ||
+      !fs.lstatSync(file).isFile()) throw new Error('Missing regular test asset: ' + rel);
+  return file;
+}
+
+function seasonalMarkup(source, rel, root, isProd) {
+  if (isProd && /dev-config\.html|seasonal-clock\.js/.test(source))
+    throw new Error('Test reference in production HTML: ' + rel);
+  if (rel === 'index.html') source = source.replace('<!--seasonal-nav-->', isProd ? '' :
+    '<p class="parent-install-link"><a href="dev-config.html">Seasonal clock</a></p>');
+  return source.replace('<!--seasonal-assets-->', () => {
+    const resolve = makeResolver(root, '.', { isProd });
+    const tags = [];
+    if (!isProd) {
+      const hash = contentHash12(sourcePath(root, 'seasonal-clock.js', false));
+      tags.push(`<script defer src="seasonal-clock.js?h=${hash}"></script>`);
+    }
+    // Inert metadata. The browser also verifies the full digest on load,
+    // even if a later release is already serving the same filename.
+    const manifest = resolve('seasonal-packs.json');
+    if (!fs.lstatSync(manifest).isFile() || fs.statSync(manifest).size > 4096)
+      throw new Error('Invalid seasonal manifest');
+    const ids = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+    if (!Array.isArray(ids) || new Set(ids).size !== ids.length ||
+        ids.some(id => typeof id !== 'string' || !/^[a-z][a-z0-9-]{0,39}$/.test(id)))
+      throw new Error('Invalid seasonal pack IDs');
+    for (const id of ids) {
+      for (const [kind, file] of Object.entries({
+        style: id === 'christmas' ? 'holiday-effects.css' : 'holiday-' + id + '.css',
+        sprite: 'little-treasures-holiday-' + id + '.js',
+        effects: 'holiday-' + id + '.js'
+      })) {
+        const target = resolve(file);
+        const hash = contentHash12(target);
+        const integrity = Buffer.from(sha256File(target), 'hex').toString('base64');
+        tags.push(`<meta data-pack="${id}" data-kind="${kind}" data-src="${file}?h=${hash}" data-integrity="sha256-${integrity}">`);
+      }
+    }
+    return tags.join('\n');
+  });
+}
+
 // Deterministic transform of one HTML source file. Returns { text,
 // rewritten } where rewritten counts the asset URLs rewritten. Throws on a
 // dangling asset reference or a page with neither <head> nor <html>.
@@ -411,7 +461,7 @@ function transformHtml(sourceText, htmlRel, sliceDir, sliceSha, analyticsRelease
   const resolve = makeResolver(sliceDir, refDir, { isProd });
   const hashFor = (target) => deployHash12(target, sliceDir, isProd);
   let rewritten = 0;
-  const rewrittenText = splitComments(sourceText).map(([isComment, chunk]) => {
+  let rewrittenText = splitComments(sourceText).map(([isComment, chunk]) => {
     if (isComment) return chunk;
     return chunk.replace(ATTR_RE, (m, pre, quote, url) => {
       const next = rewriteAssetUrl(url, resolve, hashFor);
@@ -420,6 +470,7 @@ function transformHtml(sourceText, htmlRel, sliceDir, sliceSha, analyticsRelease
       return pre + quote + next + quote;
     });
   }).join('');
+  rewrittenText = seasonalMarkup(rewrittenText, htmlRel, sliceDir, isProd);
   // Page identity: one meta line immediately after the opening <head...>,
   // or after <html...> for a page with no <head> (visual-review.html).
   // Exactly one new line: no blank line when a newline already follows.
@@ -486,9 +537,10 @@ function normalizeHtmlForScope(text) {
   }).join('');
 }
 
-function assertHtmlScope(sourceText, artifactText, label, htmlRel, isProd) {
+function assertHtmlScope(sourceText, artifactText, label, htmlRel, isProd, sourceDir) {
   const seo = seoMeta(htmlRel, isProd);
   assertNoSourceSeoTags(sourceText, htmlRel);
+  sourceText = seasonalMarkup(sourceText, htmlRel, sourceDir, isProd);
   // The transform inserts "\n<meta name="release-sha" ...>" after the
   // opening <head...> (or <html...>), plus a trailing "\n" when the source
   // has no newline there already — so the meta is always its own line.
@@ -646,12 +698,8 @@ function listFiles(dir, base = dir, pruneExcludedTop = false) {
 function copyTree(src, dest, isProd, sliceSha, analyticsRelease = 'unattributed') {
   if (typeof isProd !== 'boolean') throw new Error(`copyTree isProd must be an explicit boolean, got: ${isProd}`);
   assertGenuineDirectory(src, 'slice source root');
-  for (const rel of listFiles(src, src, true)) {
-    const top = rel.split('/')[0];
-    if (EXCLUDE_TOP.has(top)) continue;
-    if (isSensitiveFile(rel)) continue;
-    if (isProd && top === 'test') continue;
-    const from = path.join(src, rel);
+  for (const rel of expectedSourceFiles(src, isProd)) {
+    const from = sourcePath(src, rel, isProd);
     const to = path.join(dest, rel);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     if (rel.endsWith('.html')) {
@@ -665,13 +713,21 @@ function copyTree(src, dest, isProd, sliceSha, analyticsRelease = 'unattributed'
 }
 
 function expectedSourceFiles(sourceDir, isProd) {
-  return listFiles(sourceDir, sourceDir, true).filter((rel) => {
+  const files = listFiles(sourceDir, sourceDir, true).filter((rel) => {
+    if (DEV_FILES.includes(rel)) throw new Error('Reserved test asset: ' + rel);
     const top = rel.split('/')[0];
     if (EXCLUDE_TOP.has(top)) return false;
     if (isSensitiveFile(rel)) return false;
     if (isProd && top === 'test') return false;
     return true;
   });
+  if (!isProd && files.includes('seasonal-calendar.js')) {
+    for (const rel of DEV_FILES) {
+      sourcePath(sourceDir, rel, false);
+      files.push(rel);
+    }
+  }
+  return files;
 }
 
 function writeRelease(file, environment, sha, testSha) {
@@ -697,9 +753,11 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
   let checked = 0;
   let transformed = 0;
   let refs = 0;
+  const allowed = new Set(expectedSourceFiles(sourceDir, isProd));
   for (const rel of artifactFiles) {
+    if (!allowed.has(rel)) throw new Error(label + ': artifact file has no source: ' + rel);
     const artifactFile = path.join(artifactDir, rel);
-    const sourceFile = path.join(sourceDir, rel);
+    const sourceFile = sourcePath(sourceDir, rel, isProd);
     const sourceStat = lstatOrNull(sourceFile);
     if (!sourceStat) {
       throw new Error(`${label}: artifact file has no source: ${rel}`);
@@ -719,7 +777,7 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
       if (artifactText !== expected) {
         throw new Error(`${label}: HTML is not the deterministic transform of its source: ${rel}`);
       }
-      assertHtmlScope(sourceText, artifactText, `${label}: ${rel}`, rel, isProd);
+      assertHtmlScope(sourceText, artifactText, `${label}: ${rel}`, rel, isProd, sourceDir);
       refs += checkArtifactAssetRefs(artifactText, rel, artifactDir, `${label}: ${rel}`);
       transformed++;
     } else if (rel.endsWith('.webmanifest')) {
@@ -740,7 +798,7 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
     }
     checked++;
   }
-  for (const rel of expectedSourceFiles(sourceDir, isProd)) {
+  for (const rel of allowed) {
     if (!artifactFiles.includes(rel)) throw new Error(`${label}: source file missing from artifact: ${rel}`);
   }
   // (The artifact root also holds the test/ subdirectory; that is
