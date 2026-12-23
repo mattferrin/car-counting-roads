@@ -3928,8 +3928,8 @@
     }
     var config = parentConfig();
     var p = window.PowerOfTen
-      ? PowerOfTen.ordinaryProblem('addition', config.range, { gentle: profileName === 'aliya' })
-      : E.randomProblem(config.range, undefined, profileName === 'aliya' ? 'no-regroup' : undefined);
+      ? PowerOfTen.ordinaryProblem('addition', config.range)
+      : E.randomProblem(config.range, undefined, undefined);
     return p && newProblem(p.a, p.b);
   }
 
@@ -4033,12 +4033,11 @@
     mountChest();
 
     parseParams();
-    /* Learning profile (P2): the first-paint inline script resolved
-     * it from the serving path (and, under /test/, an adult's stored
-     * choice) into window.__questProfile before any game script ran;
-     * profiles.js turns the name into capabilities. A non-default
-     * profile's theme wins (mermaids on /aliya/, cars on /ayan/); a
-     * profile without mental answers starts in normal mode. With
+    /* Learning profile (P2): the first-paint inline script set
+     * window.__questProfile ('default' in every environment) before
+     * any game script ran; profiles.js turns the name into
+     * capabilities. A profile without mental answers starts in
+     * normal mode. With
      * no profiles.js (old cached page) the default keeps today's
      * behaviour exactly. */
     profileName = (typeof window.__questProfile === 'string' && window.__questProfile) || 'default';
@@ -4046,7 +4045,7 @@
     if (window.PowerOfTen && window.QuestProfiles && choiceRowEl && superChestEl) {
       var scope = QuestProfiles.storageKeyFor(location.pathname) + ':' + profileName;
       powerTen = PowerOfTen.create(choiceRowEl, 'addition', {
-        gentle: profileName === 'aliya',
+        gentle: false,
         sessionKey: 'counting-worlds:' + scope,
         /* Pattern Victories: the quest supplies the engine/range
          * for truthful category planning and starts the exact

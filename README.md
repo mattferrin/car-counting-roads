@@ -128,16 +128,17 @@ selectors, and URLs cannot override the parent setup (theme is the
 only URL entry choice).
 
 Current release status, verification, shared consumers and remaining work:
-[HANDOFF.md](HANDOFF.md). The canonical source is the repo root; the site deploys it as production, test, Ayan and Aliya environments (see AGENTS.md).
+[HANDOFF.md](HANDOFF.md). The canonical source is the repo root; the site deploys it as two environments — production and test — on Cloudflare only (see AGENTS.md).
 
-Quest profiles (`profiles.js`): the quest a visit plays is decided by the
-serving path alone — `/ayan/` plays Ayan's profile, `/aliya/` plays Aliya's,
-everywhere else (including `/test/`) plays the default. Ayan defaults to
-10–50 with independent answers; Aliya defaults to 2–20 guided-only and
-enters guided play directly behind the initial-presentation gate
-(theme forced to mermaids); a new general setup defaults to 0–20
-with independent answers on. Fresh ordinary Quest entry is normal
-for every profile; Treasure Chest is reached from the
+Quest profiles (`profiles.js`): there is one profile, `default`; the
+serving path only decides the environment (`/test/` is staging,
+everything else is production). A new setup defaults to 0–20 with
+independent answers on; parents adjust the world, operations, modes,
+independent answers and range on the landing page. (The retired
+`/ayan/` and `/aliya/` kid environments are gone; a one-time
+migration adopts a legacy kid-environment parent configuration into
+production when production has none stored.) Fresh ordinary Quest
+entry is normal; Treasure Chest is reached from the
 post-completion banner or a committed/reserved Super exercise.
 
 Additional checks: `node cancellation-garage.test.cjs`,

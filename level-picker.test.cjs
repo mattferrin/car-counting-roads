@@ -204,24 +204,20 @@ function examplesInRange(d, lower, upper) {
     examplesInRange(d, 5, 5);
     t.close(); checks++;
   }
-  // Kid defaults: Ayan 10-50 independent on; Aliya 2-20 guided-only.
-  {
-    const t = boot('/ayan');
-    assert.equal(t.d.querySelector('#gate-splash').hidden, false);
-    assert.equal(output(t.d, 'lower'), '10'); assert.equal(output(t.d, 'upper'), '50');
-    assert.equal(indBox(t.d).checked, true, 'Ayan independent answers on');
-    assert.equal(indBox(t.d).disabled, false);
-    assert.equal(t.d.querySelector('.parent-settings-done').hidden, false);
+  // The retired kid paths get the general defaults: no splash,
+  // 0-20, independent answers on and parent-controlled (no profile
+  // ceiling anywhere).
+  for (const kidPath of ['/ayan', '/aliya']) {
+    const t = boot(kidPath);
+    assert.equal(t.d.querySelector('#gate-splash').hidden, true, `${kidPath}: splash never shows`);
+    assert.equal(output(t.d, 'lower'), '0'); assert.equal(output(t.d, 'upper'), '20');
+    assert.equal(indBox(t.d).checked, true, `${kidPath}: independent answers on`);
+    assert.equal(indBox(t.d).disabled, false, `${kidPath}: independent answers parent-controlled`);
+    assert.equal(t.d.querySelector('.parent-settings-done').hidden, true,
+      `${kidPath}: done-hint hidden on the general gate`);
     t.close();
-    const a = boot('/aliya');
-    assert.equal(a.d.querySelector('#gate-splash').hidden, false);
-    assert.equal(output(a.d, 'lower'), '2'); assert.equal(output(a.d, 'upper'), '20');
-    assert.equal(indBox(a.d).checked, false);
-    assert.equal(indBox(a.d).disabled, true, 'Aliya independent answers disabled');
-    assert.equal(a.d.querySelector('.parent-independent-note').hidden, false);
-    assert.match(a.d.querySelector('.parent-independent-note').textContent, /guided-only/);
-    a.close(); checks++;
   }
+  checks++;
   // Legacy migration: stored level becomes its range (URL cannot
   // override it); equal legacy operation rows become shared choices.
   {
@@ -273,35 +269,39 @@ function examplesInRange(d, lower, upper) {
     assert.equal(w.__gateForward, 'games.html');
     t.close(); checks++;
   }
-  // Kid splash: opening Parental settings pauses auto-forward; tapping
-  // outside forwards. Unresolved legacy blocks forwarding entirely.
+  // Gate forwarding: opening Parental settings never forwards, Play
+  // is the only forward, and an unresolved legacy config blocks
+  // forwarding entirely until the parent resolves it. A gate booted
+  // at a retired kid path writes the production config key.
   {
     const t = boot('/ayan');
     const { d, w } = t;
     d.querySelector('.parent-settings summary').click();
     assert.equal(w.__gateForward, undefined, 'opening Parental settings does not forward');
     opBox(d, 'cancellation').click();
-    const cfg = stored(w, 'quest-config:/ayan/:ayan');
+    const cfg = stored(w, 'quest-config:/:default');
     assert.deepEqual(cfg.operations, { addition: true, cancellation: false },
-      'writes Ayan config key');
+      'writes the production config key');
     assert.equal(w.localStorage.getItem('quest-config:/test/:default'), null);
     await sleep(1700);
-    assert.equal(w.__gateForward, undefined, 'splash auto-forward paused while configuring');
+    assert.equal(w.__gateForward, undefined, 'no auto-forward while configuring');
     d.querySelector('#gate-splash').click();
-    assert.equal(w.__gateForward, 'games.html', 'tap outside Parental settings forwards');
+    assert.equal(w.__gateForward, undefined, 'no splash tap-forward remains');
+    d.querySelector('#gate-start').click();
+    assert.equal(w.__gateForward, 'games.html', 'Play forwards');
     t.close();
     const legacy = { quest: { addition: true, cancellation: false },
                      play: { addition: false, cancellation: true } };
     const r = boot('/ayan', '', (w2) => {
-      w2.localStorage.setItem('quest-config:/ayan/:ayan', JSON.stringify(legacy));
+      w2.localStorage.setItem('quest-config:/:default', JSON.stringify(legacy));
     });
     assert.equal(r.d.querySelector('.parent-settings').open, true);
-    r.d.querySelector('#gate-splash').click();
-    assert.equal(r.w.__gateForward, undefined, 'unresolved splash tap does not forward');
+    r.d.querySelector('#gate-start').click();
+    assert.equal(r.w.__gateForward, undefined, 'unresolved config blocks Play forwarding');
     r.d.querySelector('.parent-resolution-confirm').click();
-    r.d.querySelector('#gate-splash').click();
+    r.d.querySelector('#gate-start').click();
     assert.equal(r.w.__gateForward, 'games.html', 'forwarding unblocked after resolution');
     r.close(); checks++;
   }
-  console.log(`Landing parent config passed: ${checks} cases — defaults, checkbox invariants, independent visibility/Aliya ceiling, dual-handle keyboard+pointer, auto-save/isolation, legacy migration, resolution flow, splash pause, ?level= inert.`);
+  console.log(`Landing parent config passed: ${checks} cases — defaults, checkbox invariants, independent answers parent-controlled, dual-handle keyboard+pointer, auto-save/isolation, legacy migration, resolution flow, Play-only forwarding, ?level= inert.`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

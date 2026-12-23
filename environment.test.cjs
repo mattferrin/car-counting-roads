@@ -1,30 +1,30 @@
 /* NODE_PATH=/tmp/cq-test-deps/node_modules node environment.test.cjs
- * Environments: the canonical pages render Classic E everywhere except
- * under /aliya/, where a small runtime branch swaps in Aliya's Berry Star
- * (the SVG symbols and the theme button) before any game script runs.
- * /test/ is pure staging and renders exactly like production; /ayan/ is
- * Ayan's pinned environment and renders Classic E like production.
+ * Environments: two remain — production at / and staging at /test/ —
+ * and the canonical pages render Classic E everywhere (Berry Star and
+ * the /aliya/ runtime swap are gone; the old /ayan/ and /aliya/ paths
+ * resolve to the production environment and the default profile).
+ * /test/ is pure staging and renders exactly like production.
  * Titles carry no environment marker anywhere. Each page is booted with
  * only its inline scripts running (jsdom never loads the external scripts
  * without resources:'usable'), so this is the page exactly as it first
  * paints. The quest pages also resolve their profile at first paint
- * (window.__questProfile) from the serving path alone: 'ayan' under
- * /ayan/, 'aliya' under /aliya/, 'default' elsewhere — a stored /test/
- * profile choice is never honoured. Quest pages start behind the
- * static initial-presentation gate with no mode picker.
+ * (window.__questProfile) from the serving path alone: always
+ * 'default' — a stored profile choice is never honoured. Quest pages
+ * start behind the static initial-presentation gate with no mode
+ * picker.
  *
- * The landing gate is index.html and nothing else: Start button for
- * the General setup, themed splash on kid routes, and below them the
+ * The landing gate is index.html and nothing else: the header and the
+ * Start button (the splash is never shown), and below them the
  * collapsed Parental settings parent configuration — never the game cards,
  * no level cards, no profile picker or text links anywhere. The
  * config is deliberately not on games.html, where the kids are; the
  * game list only reads it and shows enabled modes/operations. The
  * game list lives on games.html, and the Addition Play board on
  * addition-play.html; no page the child can reach links back to the
- * gate. Start / splash tap forwards to games.html; the forward
- * decision is recorded as window.__gateForward, because jsdom cannot
- * perform the location.replace itself. The gate is themed from the
- * profile (cars for General and Ayan, mermaids for Aliya).
+ * gate. Start forwards to games.html; the forward decision is
+ * recorded as window.__gateForward, because jsdom cannot perform the
+ * location.replace itself. The gate is themed from the stored parent
+ * configuration (cars by default).
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -35,8 +35,10 @@ const PAGES = ['index.html', 'games.html', 'addition-play.html', 'addition-quest
 const ENVS = [
   { path: '', mermaid: 'classic-e-mermaid.png', label: 'production', profile: 'default' },
   { path: '/test', mermaid: 'classic-e-mermaid.png', label: 'test', profile: 'default' },
-  { path: '/ayan', mermaid: 'classic-e-mermaid.png', label: 'ayan', profile: 'ayan' },
-  { path: '/aliya', mermaid: 'berry-star.png', label: 'aliya', profile: 'aliya' },
+  // The retired kid environments: their old paths now resolve to the
+  // production environment, the default profile and Classic E.
+  { path: '/ayan', mermaid: 'classic-e-mermaid.png', label: 'legacy /ayan/', profile: 'default' },
+  { path: '/aliya', mermaid: 'classic-e-mermaid.png', label: 'legacy /aliya/', profile: 'default' },
 ];
 const { installVirtualTime } = require('./quest-test-harness.cjs');
 let activeVt = null; // virtual time, installed in beforeParse below
@@ -63,9 +65,7 @@ function boot(page, envPath, query = '', storedProfile, storedLevel, seed) {
       }
       if (seed) seed(window);
       if (storedLevel !== undefined) {
-        const levelKey = envPath === '/test' ? 'quest-level:/test/'
-          : envPath === '/ayan' ? 'quest-level:/ayan/'
-          : envPath === '/aliya' ? 'quest-level:/aliya/' : 'quest-level:/';
+        const levelKey = envPath === '/test' ? 'quest-level:/test/' : 'quest-level:/';
         window.localStorage.setItem(levelKey, storedLevel);
       }
     },
@@ -99,21 +99,23 @@ function mermaidRefs(d) {
     }
   }
 
-  // The merged first-paint script still applies the visit's theme at /aliya/,
-  // behind the initial gate; theme is forced to mermaids even over ?theme=cars.
+  // The merged first-paint script applies the visit's theme from
+  // ?theme= alone, behind the initial gate; no path forces a theme
+  // any more (the /aliya/ mermaids force is gone with the kid
+  // environments).
   for (const game of ['addition', 'cancellation']) {
-    const dom = boot(`${game}-quest.html`, '/aliya', '?theme=mermaids&a=47&b=26');
+    const dom = boot(`${game}-quest.html`, '/test', '?theme=mermaids&a=47&b=26');
     const d = dom.window.document;
-    assert.equal(d.body.dataset.theme, 'mermaids', `${game}: first-paint theme follows ?theme= at /aliya/`);
-    assert.equal(d.querySelector('#mode-picker'), null, `${game}: no mode picker at /aliya/`);
+    assert.equal(d.body.dataset.theme, 'mermaids', `${game}: first-paint theme follows ?theme=`);
+    assert.equal(d.querySelector('#mode-picker'), null, `${game}: no mode picker`);
     assert(d.body.classList.contains('quest-initializing'), `${game}: initial gate closed at first paint`);
     assert(d.querySelector('.page').hasAttribute('inert'), `${game}: speculative page inert at first paint`);
     dom.window.close();
-    const forced = boot(`${game}-quest.html`, '/aliya', '?theme=cars&a=47&b=26');
-    const fd = forced.window.document;
-    assert.equal(fd.body.dataset.theme, 'mermaids', `${game}: aliya forces the mermaid theme over ?theme=cars`);
-    assert.equal(fd.querySelector('#mode-picker'), null, `${game}: no mode picker at /aliya/ even with ?theme=cars`);
-    forced.window.close();
+    const cars = boot(`${game}-quest.html`, '/aliya', '?theme=cars&a=47&b=26');
+    const cd = cars.window.document;
+    assert.equal(cd.body.dataset.theme, 'cars', `${game}: legacy /aliya/ no longer forces the mermaid theme over ?theme=cars`);
+    assert.equal(cd.querySelector('#mode-picker'), null, `${game}: no mode picker at legacy /aliya/ either`);
+    cars.window.close();
     checks++;
   }
 
@@ -135,11 +137,11 @@ function mermaidRefs(d) {
         `${game}: no guess invite element (simplified gameplay)`);
       stored.window.close();
     }
-    const ayan = boot(`${game}-quest.html`, '/ayan', '');
-    assert.equal(ayan.window.__questProfile, 'ayan', `${game}: /ayan/ is ayan`);
-    assert.equal(ayan.window.document.querySelector('#mode-picker'), null,
-      `${game}: Ayan direct entry has no picker`);
-    ayan.window.close();
+    const legacyKid = boot(`${game}-quest.html`, '/ayan', '');
+    assert.equal(legacyKid.window.__questProfile, 'default', `${game}: legacy /ayan/ resolves to default`);
+    assert.equal(legacyKid.window.document.querySelector('#mode-picker'), null,
+      `${game}: legacy /ayan/ direct entry has no picker`);
+    legacyKid.window.close();
     const legacy = boot(`${game}-quest.html`, '/test', '', undefined, 'big');
     assert.equal(legacy.window.document.querySelector('#mode-picker'), null,
       `${game}: existing general setup direct entry has no picker`);
@@ -307,66 +309,39 @@ function mermaidRefs(d) {
     checks++;
   }
   for (const envPath of ['/ayan', '/aliya']) {
+    // The retired kid paths render the general gate: header and Play
+    // shown, splash never shown, Classic E gate art.
     const dom = boot('index.html', envPath);
     const d = dom.window.document;
     assert.equal(d.querySelector('[data-level]'), null, `gate ${envPath}: no level cards`);
-    assert.equal(d.querySelector('#gate-start-wrap').hidden, false, `gate ${envPath}: Play button under the splash`);
+    assert.equal(d.querySelector('#gate-start-wrap').hidden, false, `gate ${envPath}: Play button shows`);
     assert.equal(d.querySelector('#profile-picker'), null, `gate ${envPath}: no profile picker element`);
-    assert.equal(d.querySelector('#gate-header').hidden, true, `gate ${envPath}: no chooser header — the splash is the whole gate`);
+    assert.equal(d.querySelector('#gate-header').hidden, false, `gate ${envPath}: the chooser header shows`);
     const splash = d.querySelector('#gate-splash');
-    assert(splash && splash.hidden === false, `gate ${envPath}: the splash shows`);
+    assert(splash && splash.hidden === true, `gate ${envPath}: the splash never shows`);
+    assert.equal(d.body.dataset.theme, 'cars', `gate ${envPath}: themed cars like production`);
+    assert.equal(d.querySelector('#splash-title').textContent, 'Mathachoo!', `gate ${envPath}: splash heading carries no profile variation`);
     assert.equal(dom.window.localStorage.getItem('quest-level:/test/'), null, `gate ${envPath}: no level choice is written`);
     assert(d.querySelector('.parent-settings'), `gate ${envPath}: Parental settings configuration present`);
-    dom.window.close();
-    checks++;
-  }
-  {
-    // Ayan's splash: cars, themed cars, titled for his world. It
-    // waits for Play or a tap — never a timer — so a parent always
-    // has time to select Parental settings first.
-    const dom = boot('index.html', '/ayan');
-    const d = dom.window.document;
-    assert.equal(d.body.dataset.theme, 'cars', 'gate /ayan/: splash is themed cars');
-    assert.equal(d.querySelector('#splash-title').textContent, 'Mathachoo!', 'gate /ayan/: splash heading, no profile variation');
-    assert.equal(d.querySelector('#splash-art-cars').hasAttribute('hidden'), false, 'gate /ayan/: car art shows');
-    assert.equal(d.querySelector('#splash-art-mermaids').hasAttribute('hidden'), true, 'gate /ayan/: mermaid art hidden');
-    assert.equal(dom.window.__gateForward, undefined, 'gate /ayan/: nothing has moved forward yet');
-    d.body.click();
-    assert.equal(dom.window.__gateForward, 'games.html', 'gate /ayan/: a tap anywhere moves forward at once');
-    dom.window.close();
-    checks++;
-  }
-  {
-    // Aliya's splash: mermaids, themed mermaids, Berry Star art under
-    // /aliya/. With no tap it simply waits: no auto-forward race
-    // against a parent reaching for Parental settings.
-    const dom = boot('index.html', '/aliya');
-    const d = dom.window.document;
-    assert.equal(d.body.dataset.theme, 'mermaids', 'gate /aliya/: splash is themed mermaids');
-    assert.equal(d.querySelector('#splash-title').textContent, 'Mathachoo!', 'gate /aliya/: splash heading, no profile variation');
-    assert.equal(d.querySelector('#splash-art-cars').hasAttribute('hidden'), true, 'gate /aliya/: car art hidden');
-    assert.equal(d.querySelector('#splash-art-mermaids').hasAttribute('hidden'), false, 'gate /aliya/: mermaid art shows');
-    const mermaidImg = d.querySelector('#splash-art-mermaids img');
-    assert(mermaidImg.getAttribute('src').includes('berry-star.png'), 'gate /aliya/: splash mermaid is Berry Star');
-    assert.equal(dom.window.__gateForward, undefined, 'gate /aliya/: nothing has moved forward yet');
+    assert.equal(dom.window.__gateForward, undefined, `gate ${envPath}: nothing has moved forward yet`);
     await sleep(10000);
-    assert.equal(dom.window.__gateForward, undefined, 'gate /aliya/: the splash never moves forward by itself');
+    assert.equal(dom.window.__gateForward, undefined, `gate ${envPath}: the gate never moves forward by itself`);
     d.querySelector('#gate-start').click();
-    assert.equal(dom.window.__gateForward, 'games.html', 'gate /aliya/: Play moves forward');
+    assert.equal(dom.window.__gateForward, 'games.html', `gate ${envPath}: Play moves forward`);
     dom.window.close();
     checks++;
   }
 
 
   // Parental settings disclosure on the gate (index.html, every
-  // environment): collapsed by default below Start / the kid
-  // splash, one shared configuration (operations, modes,
-  // independent answers, dual-handle range). It is deliberately
-  // NOT on games.html — the parent config lives on the first page,
-  // not where the kids are; the game list only reads the stored
-  // config and renders enabled modes/operations. Writing the
-  // config touches only the env+profile localStorage key —
-  // sessionStorage (the victory session) is never touched.
+  // environment): collapsed by default below Start, one shared
+  // configuration (operations, modes, independent answers,
+  // dual-handle range). It is deliberately NOT on games.html — the
+  // parent config lives on the first page, not where the kids are;
+  // the game list only reads the stored config and renders enabled
+  // modes/operations. Writing the config touches only the
+  // env+profile localStorage key — sessionStorage (the victory
+  // session) is never touched.
   {
     const gateHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
     assert(gateHtml.includes('<details class="parent-settings" id="parental-settings"><summary>') &&
@@ -517,65 +492,66 @@ function mermaidRefs(d) {
         'games: unresolved legacy config forwards to the landing page');
       dom.window.close();
     }
-    // Kid splash: tapping Parental settings pauses the splash (no forward,
-    // timer cancelled past 1.5s), config writes Ayan's key only,
-    // the done-hint shows, and tapping outside forwards.
+    // Production gate: the splash never shows, the done-hint stays
+    // hidden on the general route, opening Parental settings never
+    // forwards, and config writes the production key only.
     {
-      const dom = loadGate('/ayan');
+      const dom = loadGate('');
       const d = dom.window.document;
-      assert.equal(d.querySelector('#gate-splash').hidden, false,
-        'gate /ayan/: splash shows with Parental settings below it');
-      assert.equal(d.querySelector('.parent-settings-done').hidden, false,
-        'gate /ayan/: done-hint shows on the kid route');
-      assert.equal(d.querySelector('[data-range-output="lower"]').textContent, '10');
-      assert.equal(d.querySelector('[data-range-output="upper"]').textContent, '50');
+      assert.equal(d.querySelector('#gate-splash').hidden, true,
+        'gate /: splash never shows');
+      assert.equal(d.querySelector('.parent-settings-done').hidden, true,
+        'gate /: done-hint hidden on the general route');
+      assert.equal(d.querySelector('[data-range-output="lower"]').textContent, '0');
+      assert.equal(d.querySelector('[data-range-output="upper"]').textContent, '20');
       d.querySelector('.parent-settings summary').click();
       assert.equal(dom.window.__gateForward, undefined,
-        'gate /ayan/: opening Parental settings does not forward');
+        'gate /: opening Parental settings does not forward');
       opBox(d, 'cancellation').click();
-      assert.deepEqual(storedCfg(dom.window, 'quest-config:/ayan/:ayan').operations,
-        { addition: true, cancellation: false }, 'gate /ayan/: writes Ayan config key');
+      assert.deepEqual(storedCfg(dom.window, 'quest-config:/:default').operations,
+        { addition: true, cancellation: false }, 'gate /: writes the production config key');
       assert.equal(dom.window.localStorage.getItem('quest-config:/test/:default'), null,
-        'gate /ayan/: never writes the test config key');
+        'gate /: never writes the test config key');
       assert.equal(dom.window.sessionStorage.getItem('victory-session-sentinel'),
-        'untouched', 'gate /ayan/: sessionStorage untouched');
+        'untouched', 'gate /: sessionStorage untouched');
       await sleep(1700);
       assert.equal(dom.window.__gateForward, undefined,
-        'gate /ayan/: no splash auto-forward to cancel');
-      d.querySelector('#gate-splash').click();
+        'gate /: no auto-forward');
+      d.querySelector('#gate-start').click();
       assert.equal(dom.window.__gateForward, 'games.html',
-        'gate /ayan/: tapping outside Parental settings forwards');
+        'gate /: Play forwards after Parental settings use');
       dom.window.close();
     }
-    // Config isolation on the game list: /ayan/ reads Ayan's key; a
-    // stored subtraction-only config shows Subtraction Quest + Play.
+    // Config isolation on the game list: production reads the
+    // production key; a stored subtraction-only config shows
+    // Subtraction Quest + Play.
     {
-      const dom = loadGames('/ayan', (w) => {
-        w.localStorage.setItem('quest-config:/ayan/:ayan', JSON.stringify(
+      const dom = loadGames('', (w) => {
+        w.localStorage.setItem('quest-config:/:default', JSON.stringify(
           { version: 2, operations: { addition: false, cancellation: true },
             modes: { guided: true, free: true }, independentAnswers: true,
             range: { lower: 10, upper: 50 } }));
       });
       assert.deepEqual(visibleCards(dom.window.document),
         [['cancellation-quest', 'Solve'], ['free-play', 'Explore']],
-        'games /ayan/: stored subtraction-only config shows its Solve and Explore');
+        'games /: stored subtraction-only config shows its Solve and Explore');
       assert.equal(dom.window.document.querySelector('[data-card="cancellation-quest"] p').textContent,
         'Every move helps solve the problem. Or enter your own answer.',
-        'games /ayan/: independent answers append the enter-your-own sentence');
+        'games /: independent answers append the enter-your-own sentence');
       dom.window.close();
     }
     // Corrupt stored config heals to profile defaults.
     {
-      const dom = loadGames('/aliya', (w) => {
-        w.localStorage.setItem('quest-config:/aliya/:aliya', '{corrupt');
+      const dom = loadGames('', (w) => {
+        w.localStorage.setItem('quest-config:/:default', '{corrupt');
       });
       assert.deepEqual(visibleCards(dom.window.document),
         [['addition-quest', 'Solve'], ['free-play', 'Explore']],
-        'games /aliya/: corrupt config heals to mixed Quest');
+        'games /: corrupt config heals to mixed Quest');
       dom.window.close();
     }
     checks++;
   }
 
-  console.log(`Environments: ${checks} checks passed; Classic E at /, /test/ and /ayan/, Berry Star at /aliya/, no (Test) titles, environment-only profiles and initial gate at first paint, the gate is Start / kid splash plus Parental settings parent configuration, the game list shows enabled modes/operations, the board is addition-play.html.`);
+  console.log(`Environments: ${checks} checks passed; Classic E at / and /test/ (and at the retired /ayan/ and /aliya/ paths), no Berry Star anywhere, no (Test) titles, default profile and initial gate at first paint, the gate is Start plus Parental settings parent configuration, the game list shows enabled modes/operations, the board is addition-play.html.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

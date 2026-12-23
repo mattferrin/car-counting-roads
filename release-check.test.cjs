@@ -107,11 +107,14 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
   assert.equal(ReleaseCheck.environmentFromPath('/cancellation-quest.html'), 'production');
   assert.equal(ReleaseCheck.environmentFromPath('/car-counting-roads/test/cancellation-quest.html'), 'test');
   assert.equal(ReleaseCheck.environmentFromPath('/test/cancellation-quest.html'), 'test');
-  assert.equal(ReleaseCheck.environmentFromPath('/car-counting-roads/aliya/cancellation-quest.html'), 'aliya');
-  assert.equal(ReleaseCheck.environmentFromPath('/aliya/cancellation-quest.html'), 'aliya');
+  // The retired kid environments resolve to production now.
+  assert.equal(ReleaseCheck.environmentFromPath('/car-counting-roads/aliya/cancellation-quest.html'), 'production');
+  assert.equal(ReleaseCheck.environmentFromPath('/aliya/cancellation-quest.html'), 'production');
+  assert.equal(ReleaseCheck.environmentFromPath('/ayan/cancellation-quest.html'), 'production');
   assert.deepEqual(ReleaseCheck.storageKeys('production'), { stored: 'cq-release-sha:production', reloadedFor: 'cq-reloaded-for-sha:production' });
   assert.deepEqual(ReleaseCheck.storageKeys('test'), { stored: 'cq-release-sha:test', reloadedFor: 'cq-reloaded-for-sha:test' });
-  assert.deepEqual(ReleaseCheck.storageKeys('aliya'), { stored: 'cq-release-sha:aliya', reloadedFor: 'cq-reloaded-for-sha:aliya' });
+  assert.deepEqual(ReleaseCheck.storageKeys(ReleaseCheck.environmentFromPath('/aliya/cancellation-quest.html')),
+    ReleaseCheck.storageKeys('production'), 'legacy kid paths share the production keys');
   assert.notEqual(ReleaseCheck.storageKeys('test').stored, ReleaseCheck.storageKeys('production').stored,
     'test and production stored keys differ');
   assert.equal(ReleaseCheck.storageKeys('test', true).reloadedFor, 'cq-reloaded-for-sha:test:nav',
@@ -655,7 +658,7 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
   // with the assembler's meta tag present (injected here to simulate a
   // deployed page), showVersionTags fills it with the short embedded
   // SHA and reveals it in every environment — /test/, production,
-  // /ayan/ and /aliya/ alike.
+  // the retired /ayan/ and /aliya/ paths alike (production now).
   {
     const html = fs.readFileSync(path.join(root, 'cancellation-quest.html'), 'utf8');
     const testDom = new JSDOM(html, { url: 'https://example.test/test/cancellation-quest.html', runScripts: 'dangerously' });

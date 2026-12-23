@@ -124,7 +124,7 @@ function check(src, file) {
   visit(ast, null);
 }
 
-const SKIP_DIRS = new Set(['.git', '.github', 'node_modules', 'scripts', 'site', 'test', 'ayan', 'aliya', 'art', 'audio']);
+const SKIP_DIRS = new Set(['.git', '.github', 'node_modules', 'scripts', 'site', 'test', 'art', 'audio']);
 const SKIP_FILES = new Set(['telemetry.js', 'telemetry-registry.js']);
 
 function walk(dir, depth = 0) {

@@ -22,31 +22,12 @@
   </defs>
 </svg><section id="games"><header class="home-welcome"><h1>Pick a game</h1></header><div class="choose-games"><article class="choose-game" data-card="addition-quest" hidden><svg class="card-art" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="100" cy="110" r="100" fill="#eff3f9" stroke="#ffffff" stroke-width="5"/><circle cx="260" cy="110" r="100" fill="#faf0e9" stroke="#ffffff" stroke-width="5"/></svg><h2>Solve</h2><p>Every move helps solve the problem.</p><div class="choose-worlds"><a class="choose-world cars" data-counting="false" href="addition-quest.html?theme=cars"><svg viewBox="0 0 44 26" width="46" height="28" aria-hidden="true"><use href="#car-gold"/></svg><span>Play</span><span class="choose-play" aria-hidden="true"></span></a><a class="choose-world mermaids" data-counting="false" href="addition-quest.html?theme=mermaids"><img src="art/classic-e-mermaid.png?v=1" width="46" height="28" style="width:46px;height:28px;object-fit:contain" alt=""><span>Play</span><span class="choose-play" aria-hidden="true"></span></a></div></article><article class="choose-game" data-card="cancellation-quest" hidden><svg class="card-art" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="110" cy="110" r="105" fill="#eff3f9" stroke="#ffffff" stroke-width="5"/><circle cx="238" cy="92" r="56" fill="#faf0e9" stroke="#ffffff" stroke-width="5"/></svg><h2>Solve</h2><p>Every move helps solve the problem.</p><div class="choose-worlds"><a class="choose-world cars" data-counting="false" href="cancellation-quest.html?theme=cars"><svg viewBox="0 0 44 26" width="46" height="28" aria-hidden="true"><use href="#car-gold"/></svg><span>Play</span><span class="choose-play" aria-hidden="true"></span></a><a class="choose-world mermaids" data-counting="false" href="cancellation-quest.html?theme=mermaids"><img src="art/classic-e-mermaid.png?v=1" width="46" height="28" style="width:46px;height:28px;object-fit:contain" alt=""><span>Play</span><span class="choose-play" aria-hidden="true"></span></a></div></article><article class="choose-game" data-card="free-play" hidden><svg class="card-art" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><ellipse cx="180" cy="58" rx="155" ry="72" transform="rotate(-16 180 58)" fill="#faf0e9" stroke="#ffffff" stroke-width="5"/><ellipse cx="180" cy="162" rx="155" ry="72" transform="rotate(16 180 162)" fill="#eff3f9" stroke="#ffffff" stroke-width="5"/></svg><h2>Explore</h2><p>Move, transfer, and cancel numbers freely.</p><div class="choose-worlds"><a class="choose-world cars" data-counting="true" href="free-play.html"><svg viewBox="0 0 44 26" width="46" height="28" aria-hidden="true"><use href="#car-gold"/></svg><span>Play</span><span class="choose-play" aria-hidden="true"></span></a><a class="choose-world mermaids" data-counting="true" href="free-play.html"><img src="art/classic-e-mermaid.png?v=1" width="46" height="28" style="width:46px;height:28px;object-fit:contain" alt=""><span>Play</span><span class="choose-play" aria-hidden="true"></span></a></div></article></div></section><footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer>
 <noscript><p>Turn on JavaScript to choose a world and play.</p></noscript><script>
-  // Environment: under /aliya/ Aliya's mermaid (Berry Star) replaces
-  // Classic E everywhere it appears - the SVG symbols and the theme
-  // button. Everywhere else Classic E stays. The branch is runtime so
-  // the deployed bytes are the committed bytes; see AGENTS.md.
   try {
-    if (location.pathname.indexOf('/aliya/') !== -1) {
-      var _envEls = document.querySelectorAll('image[href*="classic-e-mermaid.png"], img[src*="classic-e-mermaid.png"]');
-      for (var _i = 0; _i < _envEls.length; _i++) {
-        var _el = _envEls[_i];
-        if (_el.hasAttribute('href')) _el.setAttribute('href', _el.getAttribute('href').replace('classic-e-mermaid.png', 'berry-star.png'));
-        else _el.setAttribute('src', _el.getAttribute('src').replace('classic-e-mermaid.png', 'berry-star.png'));
-      }
-    }
-  } catch (e) {}
-  try {
-    var _profile = location.pathname.indexOf('/ayan/') !== -1 ? 'ayan'
-      : location.pathname.indexOf('/aliya/') !== -1 ? 'aliya' : 'default';
-    var _env = location.pathname.indexOf('/ayan/') !== -1 ? '/ayan/'
-      : location.pathname.indexOf('/aliya/') !== -1 ? '/aliya/'
-      : location.pathname.indexOf('/test/') !== -1 ? '/test/' : '/';
+    var _profile = 'default';
+    var _env = location.pathname.indexOf('/test/') !== -1 ? '/test/' : '/';
     var _config = JSON.parse(localStorage.getItem('quest-config:' + _env + ':' + _profile) || 'null');
     if (_config && (_config.theme === 'cars' || _config.theme === 'mermaids')) {
       document.body.dataset.theme = _config.theme;
-    } else if (_profile === 'aliya') {
-      document.body.dataset.theme = 'mermaids';
     }
   } catch (e) {}
 </script><script src="profiles.js?v=1" defer></script><script src="games.js?v=1" defer></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-holiday.js" defer></script><script src="holiday-effects.js?v=2" defer></script><script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="telemetry-ui.js" defer></script><script src="adult-nav.js" defer></script><script src="brand-footer.js"></script></body></html>

@@ -1028,12 +1028,10 @@ function boot(quest, options) {
   const opts = options || {};
   const html = fs.readFileSync(quest + '-quest.html', 'utf8');
   const path = opts.path || '/test/';
-  const aliya = path.includes('/aliya/');
   /* URLs carry only the theme. Parent configuration and the
    * committed exercise are seeded through the real storage
    * surfaces: v2 config (guided+free, independent answers on
-   * unless a case tests them off — Aliya's ceiling keeps them
-   * off regardless — and a range covering the seeded problem),
+   * unless a case tests them off, and a range covering the seeded problem),
    * pinned to the single operation this suite exercises (the
    * mixed-operation journey is unified-quest.test.cjs), plus a
    * session whose Power cadence is parked at dueIn 99 unless a
@@ -1042,8 +1040,8 @@ function boot(quest, options) {
    * directly as normal; problem: null boots at the entry/continuation banner
    * with nothing active; an obligation boots at the mandatory
    * Power/transfer continuation. */
-  const theme = opts.theme || (aliya ? 'mermaids' : 'cars');
-  const range = opts.range || (aliya ? RANGES.easy : RANGES.medium);
+  const theme = opts.theme || 'cars';
+  const range = opts.range || RANGES.medium;
   const dom = new JSDOM(html, {
     url: 'https://example.org' + path + quest + '-quest.html?theme=' + theme,
     runScripts: 'outside-only', pretendToBeVisual: true
@@ -1058,9 +1056,8 @@ function boot(quest, options) {
   w.speechSynthesis = { getVoices: () => [], cancel() {},
     speak: u => queueMicrotask(() => u.onend && u.onend()) };
   w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
-  // Mirror the first-paint inline profile resolution.
-  w.__questProfile = aliya ? 'aliya'
-    : path.includes('/ayan/') ? 'ayan' : 'default';
+  // Mirror the first-paint inline profile resolution: one profile.
+  w.__questProfile = 'default';
   const session = opts.session || startSession(patternSeed([]), 0);
   if (opts.dueIn !== undefined) session.dueIn = opts.dueIn;
   if (opts.obligation) {
@@ -1072,8 +1069,8 @@ function boot(quest, options) {
   if (opts.active !== undefined) {
     active = opts.active;
   } else if (!opts.obligation && opts.problem !== null) {
-    const problem = opts.problem || (aliya ? { a: 5, b: 3 }
-      : quest === 'addition' ? { a: 47, b: 26 } : { a: 44, b: 27 });
+    const problem = opts.problem ||
+      (quest === 'addition' ? { a: 47, b: 26 } : { a: 44, b: 27 });
     active = { operation: quest, a: problem.a, b: problem.b,
       mode: opts.mode !== undefined ? opts.mode : 'normal' };
   }
@@ -1407,19 +1404,18 @@ function startSession(pattern, wins) {
   }
 
   // Entry/resume with Power pending presents Power itself —
-  // navigation is not a bypass. Both quests and Aliya gentle.
+  // navigation is not a bypass. Both quests, both environments.
   for (const [quest, path, key] of [
     ['addition', '/test/', 'counting-worlds:quest-profile:/test/:default'],
     ['cancellation', '/test/', 'counting-worlds:quest-profile:/test/:default'],
-    ['addition', '/aliya/', 'counting-worlds:quest-profile:/aliya/:aliya']
+    ['addition', '/', 'counting-worlds:quest-profile:/:default']
   ]) {
     const session = startSession(patternSeed([A, B]), 2);
     const game = boot(quest, {
       path, session, sessionKey: key,
       obligation: { kind: 'power', operation: quest,
         problem: { operation: quest,
-          ...(quest === 'cancellation' ? { a: 31, b: 3 }
-            : path === '/aliya/' ? { a: 8, b: 5 } : { a: 27, b: 8 }) } }
+          ...(quest === 'cancellation' ? { a: 31, b: 3 } : { a: 27, b: 8 }) } }
     });
     try {
       const nm = game.d.querySelector('#new-mystery');
@@ -1550,26 +1546,25 @@ function startSession(pattern, wins) {
     } finally { game.close(); }
   }
 
-  // Aliya gentle profile: shells only, no pattern machinery.
+  // Uniformity: the setup that used to be the gentle kid profile
+  // (mermaids world, Easy range, small problem) now runs the full
+  // standard journey — stamp tokens, pattern machinery, choices.
   {
     const game = boot('cancellation', {
-      path: '/aliya/',
-      sessionKey: 'counting-worlds:quest-profile:/aliya/:aliya',
+      path: '/test/', theme: 'mermaids', range: RANGES.easy,
+      problem: { a: 5, b: 3 },
       session: { wins: 0, powerCount: 0, dueIn: 4, interval: 10,
         pending: false, sincePower: 99, collection: [] }
     });
     try {
       await solveByMoves(game);
       assert.equal(shelf(game).dataset.total, '1');
-      assert(shelf(game).querySelector('.victory-token.stamp-shell'),
-        'Aliya collects a shell');
-      assert(!shelf(game).querySelector('.pattern-active'),
-        'no pattern area for the gentle profile');
-      assert(!shelf(game).querySelector('.pattern-invitation'));
-      assert(game.d.querySelector('#regroup-mystery').hidden,
-        'no regroup choice for Aliya');
-      assert(game.d.querySelector('#super-mystery').hidden,
-        'no Super switch for Aliya');
+      assert(!shelf(game).querySelector('.victory-token.stamp-shell'),
+        'no shells any more: wins collect stamps');
+      assert(shelf(game).querySelector('.victory-token'),
+        'the win banks a token');
+      assert(shelf(game).querySelector('.pattern-active, .pattern-empty, .pattern-token'),
+        'pattern machinery present for every setup');
     } finally { game.close(); }
   }
 
@@ -2935,17 +2930,16 @@ function startSession(pattern, wins) {
     } finally { game.close(); }
   }
   {
+    // A legacy session carrying a shell token (from the retired
+    // gentle profile) still renders inside the standard pattern
+    // layer — old collections are data, not a separate journey.
     const session = startSession(patternSeed([], { collected: ['shell'] }), 1);
-    const game = boot('addition', {
-      path: '/aliya/',
-      session,
-      sessionKey: 'counting-worlds:quest-profile:/aliya/:aliya'
-    });
+    const game = boot('addition', { session });
     try {
-      assert(!shelf(game).querySelector('.pattern-active') &&
-        !shelf(game).querySelector('.pattern-empty') &&
-        !shelf(game).querySelector('.pattern-example'),
-        'Aliya gentle has no pattern layer to misread');
+      await solveByGuess(game);
+      await advanceReview(game);
+      assert(shelf(game).querySelector('.pattern-active, .pattern-empty, .pattern-token'),
+        'pattern layer renders for a session carrying a legacy shell');
     } finally { game.close(); }
   }
 
