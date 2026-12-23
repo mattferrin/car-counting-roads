@@ -135,6 +135,7 @@
   var attemptState = null;    // PredictionEngine attempt state or null
   var attemptView = null;     // shared dialog rendering (prediction-engine.js)
   var attemptAudioToken = 0;  // stale feedback clips never highlight
+  var speakerAudioToken = 0;  // stale entered-number clips never highlight
   var convergingGuess = false; // correct-answer treasure beat in dialog
   // Super Mystery: the same problem, but the objects hide until the
   // child guesses in their head or peeks. superMode is on for the
@@ -435,6 +436,42 @@
     }, feedback.clip, questAudio.state.speechToken).then(function () {
       if (token === attemptAudioToken && attemptView) {
         attemptView.setHighlight(false);
+      }
+    });
+  }
+
+  /* Entered-number speaker (keypad clone only): pronounce ONLY
+   * the number currently typed, on demand, in the exercise's
+   * attempt-feedback voice, through the same canonical recorded
+   * clips as every other Solve utterance (noSpeechFallback: a
+   * missing clip is silence, never device speech). Unlimited
+   * replays: this never touches attemptState, never submits and
+   * never consumes a try. The digits carry the attempt-phrase
+   * reading highlight only while the clip actually plays
+   * (onStart -> promise resolution); muted, unavailable or failed
+   * audio leaves the entry untouched. Cancellation rides the
+   * shared speechToken, so mute/close/navigation stop it like
+   * any other Solve speech. */
+  function speakEnteredNumber() {
+    if (!soundOn || !attemptState || !keypadOpen) return;
+    var value = P.parseGuess(keypadValue);
+    if (value == null) return;
+    var voice = attemptState.voice;
+    var token = ++speakerAudioToken;
+    var digitsEl = keypadEquation
+      ? keypadEquation.querySelector('.keypad-answer-digits') : null;
+    playFragment({
+      kind: voice, countSide: voice === 'boy' ? 'left' : 'right',
+      detuneCents: 0, pan: voice === 'boy' ? -0.4 : 0.4, gain: 1,
+      noSpeechFallback: true,
+      onStart: function () {
+        if (token === speakerAudioToken && digitsEl) {
+          digitsEl.classList.add('keypad-speaking');
+        }
+      }
+    }, 'num-' + value, questAudio.state.speechToken).then(function () {
+      if (token === speakerAudioToken && digitsEl) {
+        digitsEl.classList.remove('keypad-speaking');
       }
     });
   }
@@ -2611,7 +2648,34 @@
       var knowClone = keypadEquation.querySelector('.i-know');
       if (knowClone) knowClone.remove();
       var q = keypadEquation.querySelector('.q');
-      if (q) q.textContent = keypadValue === '' ? '?' : keypadValue;
+      if (q) {
+        /* Keypad clone only: the entered digits get their own span
+         * and a speaker button sits inside the answer box, right of
+         * the digits, so the child can hear the number they typed
+         * without submitting it. The speaker's slot is reserved in
+         * every state: with no digits it is hidden (visibility, not
+         * display) and untappable, so the box never shifts when a
+         * number appears. The button carries no text, so
+         * q.textContent still reads as exactly the digits (or ?).
+         * The main equation's .q is never touched here and stays a
+         * plain placeholder. */
+        q.textContent = '';
+        var digitsSpan = document.createElement('span');
+        digitsSpan.className = 'keypad-answer-digits';
+        digitsSpan.textContent = keypadValue === '' ? '?' : keypadValue;
+        q.appendChild(digitsSpan);
+        var speakerBtn = document.createElement('button');
+        speakerBtn.type = 'button';
+        speakerBtn.className = 'keypad-answer-speaker';
+        speakerBtn.setAttribute('aria-label', 'Hear your number');
+        speakerBtn.innerHTML = iconHtml('controls/sound-on');
+        if (keypadValue === '') {
+          speakerBtn.classList.add('keypad-answer-speaker-empty');
+          speakerBtn.tabIndex = -1;
+          speakerBtn.setAttribute('aria-hidden', 'true');
+        }
+        q.appendChild(speakerBtn);
+      }
     }
     if (keypadOk) keypadOk.disabled = keypadValue === '';
     renderAttemptState();
@@ -3944,6 +4008,16 @@
     if (keypadGrid) keypadGrid.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('.keypad-key') : null;
       if (b && b.dataset.digit) keypadPress(b.dataset.digit);
+    });
+    /* Speaker delegation: renderKeypad rebuilds the clone on
+     * every keypress, so the listener lives on keypadEquation
+     * itself. stopPropagation keeps the tap out of the keypad
+     * grid handler and every guess path. */
+    if (keypadEquation) keypadEquation.addEventListener('click', function (e) {
+      var sp = e.target.closest ? e.target.closest('.keypad-answer-speaker') : null;
+      if (!sp) return;
+      e.stopPropagation();
+      speakEnteredNumber();
     });
     var keypadClose = $('#keypad-close');
     keypadCloseBtn = keypadClose;
