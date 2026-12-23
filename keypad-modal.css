@@ -89,14 +89,15 @@
  * only (the main equation's .q stays a plain placeholder and gets
  * none of these rules' elements). The box becomes an inline flex
  * row — digits span + speaker — so the digits and the button sit
- * on one centred line at the unchanged equation font size. The
- * speaker's slot is part of the box in EVERY state: with no
- * number entered it is visibility:hidden (never display:none or
- * removed), untappable and out of the tab order, so showing or
- * hiding it can never shift the box or the equation. Variant A
- * (shipped): the Button-Whites language — flat pure-white face,
- * 2px rim, tap ledge shadow — so "white + ledge = tap" reads at a
- * glance inside the yellow box. */
+ * on one centred line at the unchanged equation font size. With
+ * no number entered the speaker occupies NO space (display:none
+ * via the empty class, out of the tab order), so the box sits
+ * tight around the ? and grows naturally once digits and the
+ * speaker appear. Variant A (shipped): the Button-Whites
+ * language — flat pure-white face, 2px rim, tap ledge shadow —
+ * so "white + ledge = tap" reads at a glance inside the yellow
+ * box. The glyph is the "Say it aloud" boy character
+ * (controls/speak) at 30px so the face reads inside the circle. */
 .keypad-equation .q {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
 }
@@ -117,8 +118,8 @@
   box-shadow: var(--tap-shadow); cursor: pointer; padding: 0; color: var(--ink);
 }
 .keypad-answer-speaker:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
-.keypad-answer-speaker .lt-icon { width: 24px; height: 24px; margin: 0; vertical-align: middle; }
-.keypad-answer-speaker-empty { visibility: hidden; pointer-events: none; }
+.keypad-answer-speaker .lt-icon { width: 30px; height: 30px; margin: 0; vertical-align: middle; }
+.keypad-answer-speaker-empty { display: none; }
 .keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .keypad-key {
   min-height: 56px; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums;

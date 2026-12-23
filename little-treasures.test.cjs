@@ -14,13 +14,31 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 /* 1. Exact bytes: every manifest hash matches the copied asset. */
 const manifest = JSON.parse(read('art/little-treasures/manifest.json'));
-assert.equal(manifest.assets.length, 69, '69 assets in the package');
+assert.equal(manifest.assets.length, 70, '70 assets in the package');
 for (const asset of manifest.assets) {
   const rel = asset.path.replace(/^assets\//, '');
   const bytes = fs.readFileSync(
     path.join(root, 'art/little-treasures', rel));
   assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),
     asset.sha256, rel + ' is byte-exact');
+}
+
+/* 1b. The December audio-icon refresh: sound-on / sound-off carry
+ * the owner-approved replacement bytes (hashes from the delivered
+ * package manifest), and the new controls/speak ("Say it aloud"
+ * boy) asset is in the package. */
+{
+  const byPath = Object.fromEntries(
+    manifest.assets.map(a => [a.path, a.sha256]));
+  assert.equal(byPath['assets/controls/sound-on.svg'],
+    'c374b3b7f78600779f2608e0918174e46222b2c56328b19192da30a1310134fe',
+    'sound-on carries the approved replacement artwork');
+  assert.equal(byPath['assets/controls/sound-off.svg'],
+    '53ce894ab39cbf2238d51ec9e88b5aa117d8223f74db70776409a1f51a928bb2',
+    'sound-off carries the approved replacement artwork');
+  assert.equal(byPath['assets/controls/speak.svg'],
+    '5ef1194fa7ae61879b710dca3cca11d37a309bb53a828ad649a17cd816a533df',
+    'speak carries the approved artwork');
 }
 
 /* 2. Sprite fidelity: the legacy full sprite and the consumer
@@ -62,8 +80,8 @@ function assertSpriteFidelity(file, parsed) {
   }
 }
 const legacy = parseSprite('little-treasures.js');
-assert.equal(legacy.names.length, 69,
-  'legacy standalone sprite carries all 69 assets');
+assert.equal(legacy.names.length, 70,
+  'legacy standalone sprite carries all 70 assets');
 assertSpriteFidelity('little-treasures.js', legacy);
 const subsets = {
   'holiday-christmas': parseSprite('little-treasures-holiday-christmas.js'),
@@ -82,12 +100,16 @@ assert.equal(subsets['holiday-new-year'].names.length, 11,
   'new-year subset carries all eleven approved icons');
 assert(subsets.controls.names.every(n => n.startsWith('controls/')),
   'controls subset contains only control artwork');
+assert(subsets.controls.names.includes('controls/speak'),
+  'controls subset carries the new speak icon');
+assert(subsets.controls.sprite.includes('<symbol id="lt-controls-speak"'),
+  'controls sprite has a resolvable #lt-controls-speak symbol');
 assert(subsets.quest.names.every(n =>
   !n.startsWith('holidays/') && !n.startsWith('controls/')),
   'quest subset contains neither holiday nor control artwork');
 const partitioned = Object.values(subsets).flatMap(x => x.names);
-assert.equal(partitioned.length, 69, 'subsets cover all assets');
-assert.equal(new Set(partitioned).size, 69, 'subsets are disjoint');
+assert.equal(partitioned.length, 70, 'subsets cover all assets');
+assert.equal(new Set(partitioned).size, 70, 'subsets are disjoint');
 assert.deepEqual([...partitioned].sort(), [...legacy.names].sort(),
   'subsets and legacy sprite name the same canonical assets');
 
@@ -227,7 +249,7 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
     page + ': quest sprite injected');
   assert.equal(d.querySelectorAll('[id^="lt-sprite-"]').length, 2,
     page + ': exactly one holder per loaded subset');
-  assert.equal(w.LittleTreasures.names.length, 47,
+  assert.equal(w.LittleTreasures.names.length, 48,
     page + ': only core subsets registered');
   const sound = d.querySelector('#sound-toggle');
   assert(sound.querySelector('use[href^="#lt-controls-"]'),
