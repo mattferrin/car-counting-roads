@@ -93,6 +93,9 @@ function validateArtifact(root, expected, expectedTreeSha256) {
   let largest = 0;
   const digest = crypto.createHash('sha256');
   for (const file of files) {
+    if (/^(?:dev-config\.html|seasonal-clock\.js)$/.test(file.rel)) {
+      throw new Error('test-only asset in production: ' + file.rel);
+    }
     if (FORBIDDEN_TOP.has(file.rel.split('/')[0])) {
       throw new Error(`forbidden artifact path: ${file.rel}`);
     }
