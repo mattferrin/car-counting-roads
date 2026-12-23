@@ -1,25 +1,22 @@
 'use strict';
 /**
- * Assemble the GitHub Pages artifact from four snapshots.
+ * Assemble the site artifact from two snapshots for publication to
+ * Cloudflare Workers Static Assets (the only host; GitHub Pages is
+ * retired).
  *
- *   node scripts/assemble-pages.cjs --prod <dir> --test <dir> --ayan <dir> --aliya <dir> \
- *     --out <dir> --prod-sha <40-hex> --test-sha <40-hex> --ayan-sha <40-hex> --aliya-sha <40-hex>
+ *   node scripts/assemble-pages.cjs --prod <dir> --test <dir> \
+ *     --out <dir> --prod-sha <40-hex> --test-sha <40-hex>
  *
  * Layout of the artifact:
  *   /          production slice, from the --prod checkout's root
  *   /test/     staging slice, from the --test checkout (this run's HEAD)
- *   /ayan/     Ayan's slice, from the --ayan checkout (the AYAN_SHA
- *              pointer commit). Classic E, like production and test.
- *   /aliya/    Aliya's slice, from the --aliya checkout (the ALIYA_SHA
- *              pointer commit). The mermaid difference is a runtime branch
- *              on the serving path, so slices from the same snapshot are
- *              byte-identical on disk; test and the pinned slices usually
- *              differ, because the pointers lag while test follows HEAD.
  *
- * The test, Ayan and Aliya trees are the checkout's `test/` subdirectory while
- * the transitional root+test/ layout is still in the repo, and the
- * checkout's root once the canonical refactor lands (the root is then the
- * single canonical source). The production tree is always the --prod
+ * The slices are byte-identical copies of their snapshot's tree.
+ * Classic E is the only mermaid, in both slices. The test tree is
+ * the checkout's `test/` subdirectory while the transitional
+ * root+test/ layout is still in the repo, and the checkout's root
+ * once the canonical refactor lands (the root is then the single
+ * canonical source). The production tree is always the --prod
  * checkout's root, ignoring any `test/` it contains.
  *
  * Source containment: every checkout and selected application root must
@@ -31,7 +28,7 @@
  * slice without passing through a link or an excluded/sensitive path.
  *
  * Excluded from every slice: .git, .github, .gitignore, PRODUCTION_SHA,
- * AYAN_SHA, ALIYA_SHA, scripts/ (deployment tooling, not part of the app),
+ * scripts/ (deployment tooling, not part of the app),
  * and credential/database/export/report files wherever they appear
  * (.env*, .dev.vars*, *.sqlite*, *.db, *.export.sql, telemetry reports).
  *
@@ -89,7 +86,7 @@
  *     constructed path ('audio/' + kind + '/' + place + '-' + count +
  *     '.mp3') with no query, and is NOT versioned: rewriting it would
  *     mean transforming .js bytes, which would break the byte-identity
- *     rule for gameplay code. Bound: GitHub Pages serves max-age=600,
+ *     rule for gameplay code. Bound: the host serves max-age=600,
  *     so a re-recorded clip can play stale for at most 10 minutes in a
  *     browser that already cached it, and only for that clip; the voice
  *     fallback (device speech) still covers a missing clip. The clips
@@ -98,14 +95,6 @@
  *     pages already records the intent. If clips ever start changing
  *     regularly, version them explicitly instead of widening this
  *     transform silently.
- *   - The /aliya/ runtime branch swaps 'classic-e-mermaid.png' for
- *     'berry-star.png' inside the already-versioned attribute value, so
- *     the deployed Aliya URL carries classic-e's ?h, not berry-star's.
- *     That is the pre-existing behaviour (the old ?v=1 rode along the
- *     same way) and is bounded the same way: berry-star.png can serve
- *     stale for at most max-age=600 after a change, and it has only ever
- *     been touched by two commits (871b32d, 5f49290). The static
- *     verification still proves the ?h on the un-swapped URL is correct.
  *   - The footer .version-tag spans are empty in the repo and are filled
  *     at runtime by release-check.js from the injected release-sha meta
  *     (Worker C's contract): the meta this assembler stamps in is the
@@ -129,10 +118,10 @@ function parseArgs(argv) {
       i++;
     }
   }
-  for (const key of ['prod', 'test', 'ayan', 'aliya', 'out', 'prod-sha', 'test-sha', 'ayan-sha', 'aliya-sha']) {
+  for (const key of ['prod', 'test', 'out', 'prod-sha', 'test-sha']) {
     if (!out[key]) throw new Error(`missing required --${key}`);
   }
-  for (const key of ['prod-sha', 'test-sha', 'ayan-sha', 'aliya-sha']) {
+  for (const key of ['prod-sha', 'test-sha']) {
     if (!/^[0-9a-f]{40}$/.test(out[key])) throw new Error(`--${key} is not a full commit SHA: ${out[key]}`);
   }
   return out;
@@ -606,7 +595,7 @@ function checkManifestAssetRefs(artifactText, manifestRel, artifactDir, label) {
   return refs;
 }
 
-const EXCLUDE_TOP = new Set(['.git', '.github', '.gitignore', 'PRODUCTION_SHA', 'AYAN_SHA', 'ALIYA_SHA', 'scripts']);
+const EXCLUDE_TOP = new Set(['.git', '.github', '.gitignore', 'PRODUCTION_SHA', 'scripts']);
 
 // Credential files, local databases, database exports, and private
 // telemetry reports must never reach a published slice, even if one is
@@ -700,11 +689,11 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
   if (typeof isProd !== 'boolean') throw new Error(`verifySlice isProd must be an explicit boolean, got: ${isProd}`);
   assertGenuineDirectory(artifactDir, 'artifact slice root');
   assertGenuineDirectory(sourceDir, 'slice source root');
-  // The production artifact directory also holds the test/, ayan/ and
-  // aliya/ subdirectories; they belong to their own slices, not this one.
+  // The production artifact directory also holds the test/
+  // subdirectory; it belongs to its own slice, not this one.
   const artifactFiles = listFiles(artifactDir)
     .filter((f) => f !== 'release.json')
-    .filter((f) => !isProd || (!f.startsWith('test/') && !f.startsWith('ayan/') && !f.startsWith('aliya/')));
+    .filter((f) => !isProd || !f.startsWith('test/'));
   let checked = 0;
   let transformed = 0;
   let refs = 0;
@@ -754,9 +743,9 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
   for (const rel of expectedSourceFiles(sourceDir, isProd)) {
     if (!artifactFiles.includes(rel)) throw new Error(`${label}: source file missing from artifact: ${rel}`);
   }
-  // (The artifact root also holds the test/, ayan/ and aliya/
-  // subdirectories; those are the other slices, verified separately
-  // below, not production files. The byte comparison above already
+  // (The artifact root also holds the test/ subdirectory; that is
+  // the other slice, verified separately below, not production
+  // files. The byte comparison above already
   // proves the production files are exactly the production checkout's
   // root files: a file smuggled in from the production checkout's own
   // test/ folder would have no source at the production root and fail
@@ -766,7 +755,7 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
       throw new Error(`${label}: artifact must not contain sensitive file ${rel}`);
     }
   }
-  for (const bad of ['.github', '.gitignore', 'PRODUCTION_SHA', 'AYAN_SHA', 'ALIYA_SHA', 'scripts']) {
+  for (const bad of ['.github', '.gitignore', 'PRODUCTION_SHA', 'scripts']) {
     if (fs.existsSync(path.join(artifactDir, bad))) {
       throw new Error(`${label}: artifact must not contain ${bad}`);
     }
@@ -780,11 +769,12 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
 // sources. Exported for tests: assemble once, tamper, re-verify, expect a
 // loud failure.
 function analyticsReleaseFor(sliceSha, shas) {
-  /* A SHA unique to a personalized slice would label that family's
-   * activity in aggregate statistics, so only releases shared with
-   * public production or public test keep their SHA; anything else
-   * joins the common unattributed cohort. */
-  return (sliceSha === shas.prod || sliceSha === shas.test) ? sliceSha : 'unattributed';
+  /* Both slices are public (production and test), so a slice SHA
+   * names its own public release. Anything else fails closed to the
+   * unattributed cohort (also the assembler's default for callers
+   * that do not pass a release; see copyTree/verifySlice defaults). */
+  return (sliceSha === shas.prod || sliceSha === shas.test)
+    ? sliceSha : 'unattributed';
 }
 
 function verifyArtifact(outDir, sources, shas) {
@@ -793,10 +783,6 @@ function verifyArtifact(outDir, sources, shas) {
       analyticsReleaseFor(shas.prod, shas)),
     test: verifySlice(path.join(outDir, 'test'), sources.test, 'test', false, shas.test,
       analyticsReleaseFor(shas.test, shas)),
-    ayan: verifySlice(path.join(outDir, 'ayan'), sources.ayan, 'ayan', false, shas.ayan,
-      analyticsReleaseFor(shas.ayan, shas)),
-    aliya: verifySlice(path.join(outDir, 'aliya'), sources.aliya, 'aliya', false, shas.aliya,
-      analyticsReleaseFor(shas.aliya, shas)),
   };
 }
 
@@ -804,13 +790,9 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   const prodDir = path.resolve(args.prod);
   const testCheckout = path.resolve(args.test);
-  const ayanCheckout = path.resolve(args.ayan);
-  const aliyaCheckout = path.resolve(args.aliya);
   const outDir = path.resolve(args.out);
   const prodSha = args['prod-sha'];
   const testSha = args['test-sha'];
-  const ayanSha = args['ayan-sha'];
-  const aliyaSha = args['aliya-sha'];
 
   // The app tree is the checkout's `test/` subdirectory while the
   // transitional root+test/ layout is still in the repo, and the
@@ -819,34 +801,26 @@ function main() {
   // before assembly reads its contents (see appTree).
   assertGenuineDirectory(prodDir, 'production checkout');
   const testDir = appTree(testCheckout, 'test checkout');
-  const ayanDir = appTree(ayanCheckout, 'ayan checkout');
-  const aliyaDir = appTree(aliyaCheckout, 'aliya checkout');
   console.log(`test tree: ${testDir}`);
-  console.log(`ayan tree: ${ayanDir}`);
-  console.log(`aliya tree: ${aliyaDir}`);
   console.log(`prod tree: ${prodDir}`);
 
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
 
-  const shas = { prod: prodSha, test: testSha, ayan: ayanSha, aliya: aliyaSha };
+  const shas = { prod: prodSha, test: testSha };
   copyTree(prodDir, outDir, true, prodSha, analyticsReleaseFor(prodSha, shas));
   copyTree(testDir, path.join(outDir, 'test'), false, testSha, analyticsReleaseFor(testSha, shas));
-  copyTree(ayanDir, path.join(outDir, 'ayan'), false, ayanSha, analyticsReleaseFor(ayanSha, shas));
-  copyTree(aliyaDir, path.join(outDir, 'aliya'), false, aliyaSha, analyticsReleaseFor(aliyaSha, shas));
 
   writeRelease(path.join(outDir, 'release.json'), 'production', prodSha, testSha);
   writeRelease(path.join(outDir, 'test', 'release.json'), 'test', testSha, testSha);
-  writeRelease(path.join(outDir, 'ayan', 'release.json'), 'ayan', ayanSha, testSha);
-  writeRelease(path.join(outDir, 'aliya', 'release.json'), 'aliya', aliyaSha, testSha);
 
-  const result = verifyArtifact(outDir, { prod: prodDir, test: testDir, ayan: ayanDir, aliya: aliyaDir },
-    { prod: prodSha, test: testSha, ayan: ayanSha, aliya: aliyaSha });
+  const result = verifyArtifact(outDir, { prod: prodDir, test: testDir },
+    { prod: prodSha, test: testSha });
 
   for (const [label, r] of Object.entries(result)) {
     console.log(`verified: ${label} ${r.checked} files (${r.transformed} transformed, ${r.refs} asset refs hash-checked)`);
   }
-  console.log(`production sha ${prodSha}, test sha ${testSha}, ayan sha ${ayanSha}, aliya sha ${aliyaSha}`);
+  console.log(`production sha ${prodSha}, test sha ${testSha}`);
 }
 
 if (require.main === module) main();

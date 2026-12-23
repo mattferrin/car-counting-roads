@@ -68,7 +68,7 @@
 
   function pageSuffix(pathname) {
     if (typeof pathname !== 'string') return null;
-    for (var prefix of ['', '/test', '/ayan', '/aliya']) {
+    for (var prefix of ['', '/test']) {
       if (pathname.startsWith(prefix)) {
         var rest = pathname.slice(prefix.length) || '/';
         if (PAGE_SUFFIXES.has(rest)) return rest;

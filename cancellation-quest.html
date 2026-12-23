@@ -98,36 +98,17 @@
   try {
     // Profile: which quest this visit plays (see profiles.js, mirrored
     // here so it resolves at first paint with no script-src dependency).
-    // /ayan/ -> 'ayan', /aliya/ -> 'aliya', everywhere else
-    // (including /test/) -> 'default'. Profile is environment-only;
-    // no stored or URL override. Game code reads
-    // window.__questProfile and QuestProfiles.getProfile(...) for the
-    // capabilities. When it is 'aliya' the theme below is forced to
-    // mermaids. The theme branch below is unchanged — Ayan stays cars
-    // (Classic E); there is no new theme branch for /ayan/.
+    // The profile is always 'default', in every environment
+    // (production and /test/): the retired kid environments no
+    // longer resolve a personalized profile, and no stored or URL
+    // override is honoured. Game code reads window.__questProfile
+    // and QuestProfiles.getProfile(...) for the capabilities.
     var _p = 'default';
-    if (location.pathname.indexOf('/ayan/') !== -1) _p = 'ayan';
-    else if (location.pathname.indexOf('/aliya/') !== -1) _p = 'aliya';
     window.__questProfile = _p;
     var _t = new URLSearchParams(location.search).get('theme');
     if (_t !== 'cars' && _t !== 'mermaids') { try { _t = localStorage.getItem('cq-theme'); } catch (e) { _t = null; } }
     if (_t !== 'cars' && _t !== 'mermaids') _t = 'cars';
-    // Aliya's profile is mermaids-only: force it over ?theme= and the
-    // stored theme, so no cars copy flashes first.
-    if (_p === 'aliya') _t = 'mermaids';
     document.body.dataset.theme = _t;
-    // Environment: under /aliya/ Aliya's mermaid (Berry Star) replaces
-    // Classic E everywhere it appears - the SVG symbols and the theme
-    // button. Everywhere else Classic E stays. The branch is runtime so
-    // the deployed bytes are the committed bytes; see AGENTS.md.
-    if (location.pathname.indexOf('/aliya/') !== -1) {
-      var _envEls = document.querySelectorAll('image[href*="classic-e-mermaid.png"], img[src*="classic-e-mermaid.png"]');
-      for (var _i = 0; _i < _envEls.length; _i++) {
-        var _el = _envEls[_i];
-        if (_el.hasAttribute('href')) _el.setAttribute('href', _el.getAttribute('href').replace('classic-e-mermaid.png', 'berry-star.png'));
-        else _el.setAttribute('src', _el.getAttribute('src').replace('classic-e-mermaid.png', 'berry-star.png'));
-      }
-    }
 
   } catch (e) {}
   </script>

@@ -35,10 +35,10 @@
  *
  * Storage is namespaced per environment (`cq-release-sha:<env>`,
  * `cq-reloaded-for-sha:<env>`, env from the pathname: '' or '/' is
- * production, '/test/' is test, '/ayan/' is ayan, '/aliya/' is aliya).
- * The four slices share one origin, so unscoped keys let one environment
+ * production, '/test/' is test).
+ * The two slices share one origin, so unscoped keys let one environment
  * poison another's comparison — a stored SHA from /test/ must never cause a reload
- * decision on / or /ayan/ or /aliya/ and vice versa. The reloaded-for
+ * decision on / and vice versa. The reloaded-for
  * guard is additionally scoped by page class (navigation pages use a
  * `:nav` suffix): a gameplay page healing first must not block a stale
  * landing page in the same session from healing, or vice versa; each
@@ -116,8 +116,6 @@
   function environmentFromPath(pathname) {
     pathname = pathname || '';
     if (pathname.indexOf('/test/') !== -1) return 'test';
-    if (pathname.indexOf('/ayan/') !== -1) return 'ayan';
-    if (pathname.indexOf('/aliya/') !== -1) return 'aliya';
     return 'production';
   }
 

@@ -25,7 +25,7 @@
  * the release-check design deliberately avoids stale service-worker
  * caching, and installation and offline support are separate.
  * Every link on the page is relative, so each environment slice
- * (production, /test/, /ayan/, /aliya/, GitHub Pages base path)
+ * (production or /test/)
  * stays inside itself. */
 (function (root) {
   'use strict';

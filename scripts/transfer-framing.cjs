@@ -32,7 +32,7 @@ function serve() {
   return new Promise(resolve => {
     const server = http.createServer((req, res) => {
       const p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-        .replace(/^\/(test|ayan|aliya)\//, '/');
+        .replace(/^\/test\//, '/');
       const file = path.join(REPO, p);
       if (!file.startsWith(REPO) || !fs.existsSync(file) ||
           fs.statSync(file).isDirectory()) {

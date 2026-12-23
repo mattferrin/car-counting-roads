@@ -13,15 +13,15 @@
  * prefix (without the flag; Pages has no _headers, so no
  * noindex/no-store assertions there).
  *
- * Per slice (production /, test /test/, ayan /ayan/, aliya /aliya/):
+ * Per slice (production /, test /test/):
  * release.json identity, the slice index (including a query-bearing
  * navigation), every root HTML page byte-for-byte with its release-sha
  * identity, manifest/icon/release-check assets, one real hashed script
  * URL (query included, hash re-derived from local bytes), one sample
  * audio clip per voice, and 404 for a missing asset and a missing page.
  * Cloudflare mode also asserts: release.json Cache-Control no-store,
- * X-Robots-Tag noindex on the non-production slices (and its absence
- * on production), the slash redirect for /test, /ayan, /aliya, and
+ * X-Robots-Tag noindex on the non-production slice (and its absence
+ * on production), the slash redirect for /test, and
  * that the _redirects/_headers/wrangler.jsonc control files are not
  * served as assets.
  *
@@ -33,7 +33,7 @@
  * attempt runs immediately with no unconditional waiting; only a
  * failed attempt waits, with delays of 3/6/12/20/20s between six
  * attempts (61s of delay at most, failure path only). Every attempt
- * is a complete verification of all four slices, so success always
+ * is a complete verification of both slices, so success always
  * establishes coherent release identity and byte integrity for the
  * exact artifact — a persistent mismatch, a routing failure, or a
  * superseded deployment (live identity newer than the artifact)
@@ -49,7 +49,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 
-const slices = [['production', ''], ['test', 'test/'], ['ayan', 'ayan/'], ['aliya', 'aliya/']];
+const slices = [['production', ''], ['test', 'test/']];
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 // Set by main() from the command line; module scope so the slice
 // verification below can share them. Requiring this file (tests)
@@ -202,7 +202,7 @@ async function verifySlice([env, p]) {
     `${p}${script.file}: ?h does not match deployed bytes`);
   await exact(`${p}${script.file}?${script.query}`, p + script.file, false);
 
-  // Sample audio per voice. Pinned slices (1923d17) and HEAD both ship
+  // Sample audio per voice. The pinned slice (1923d17) and HEAD both ship
   // audio/{boy,girl}/ with count-*/ones-*/hundreds-* clips plus a
   // hashed numbers-*.mp3 bundle; sample deterministically.
   for (const voice of ['boy', 'girl']) {

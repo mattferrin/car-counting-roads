@@ -194,8 +194,10 @@ async function main() {
       'install: neither artwork is hidden behind a theme');
     ok(!html.includes('localStorage') && !html.includes('data-theme'),
       'install: whole-app page, no saved-world theme dependence');
-    ok(html.includes('berry-star.png'),
-      'install: /aliya/ Berry Star environment branch kept');
+    ok(!html.includes('berry-star'),
+      'install: no Berry Star anywhere — Classic E is the only mermaid');
+    ok(html.includes('classic-e-mermaid.png'),
+      'install: Classic E mermaid artwork');
     ok(html.includes('<button type="button" class="install-primary" id="install-button" hidden>'),
       'install: native button starts hidden until a real offer exists');
     ok(html.includes('<a class="install-play" href="./">'),
@@ -240,7 +242,7 @@ async function main() {
 
   /* Every relative destination stays inside its own slice,
    * including the GitHub Pages base path. */
-  for (const slice of ['/', '/test/', '/ayan/', '/aliya/', '/car-counting-roads/test/']) {
+  for (const slice of ['/', '/test/', '/car-counting-roads/test/']) {
     const page = new URL(slice + 'install.html', 'https://example.invalid');
     assert.equal(new URL('./', page).pathname, slice, `Play stays in ${slice}`);
     assert.equal(new URL('./site.webmanifest', page).pathname,
@@ -253,7 +255,7 @@ async function main() {
   /* Release freshness: install is a navigation page (strict
    * interaction guard) in both spellings; gameplay is not. */
   {
-    for (const p of ['/install.html', '/test/install.html', '/aliya/install.html',
+    for (const p of ['/install.html', '/test/install.html',
       '/car-counting-roads/test/install.html', '/test/install']) {
       assert.equal(ReleaseCheck.isNavigationPath(p), true, `navigation path: ${p}`);
     }
@@ -262,9 +264,7 @@ async function main() {
   }
 
   /* Landing invitation: one quiet link inside the Parental settings
-   * disclosure only (so the kid splash timer/click-forward, which
-   * ignores clicks inside Parental settings, can never fight it), hidden
-   * once running as the installed app. */
+   * disclosure only, hidden once running as the installed app. */
   {
     const index = read('index.html');
     const detailsAt = index.indexOf('<details class="parent-settings" id="parental-settings">');
@@ -274,8 +274,10 @@ async function main() {
       'index: install link lives inside Parental settings');
     assert.equal((index.match(/href="install\.html"/g) || []).length, 1,
       'index: exactly one install link, none child-facing');
-    ok(index.includes("'.top-nav, .parent-settings, .adult-overlay, '"),
-      'index: splash tap-forward ignores adult navigation and settings clicks');
+    ok(!index.includes("'.top-nav, .parent-settings, .adult-overlay, '"),
+      'index: no splash tap-forward remains (the kid splash is gone)');
+    ok(index.includes("start.addEventListener('click', forward)"),
+      'index: Play is the gate forward');
     const worlds = read('counting-worlds.css');
     ok(worlds.includes('@media (display-mode:standalone),(display-mode:fullscreen){.parent-install-link{display:none}}'),
       'index: install link hidden in standalone display modes');

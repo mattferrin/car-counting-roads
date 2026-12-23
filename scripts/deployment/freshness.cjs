@@ -22,9 +22,7 @@ function evaluateFreshness(current, expected) {
     assertSha(name, value);
   }
   return current.head === expected.head &&
-    current.prod === expected.prod &&
-    current.ayan === expected.ayan &&
-    current.aliya === expected.aliya;
+    current.prod === expected.prod;
 }
 
 async function fetchJson(fetchImpl, url, token) {
@@ -51,8 +49,6 @@ async function fetchFreshness(fetchImpl, env) {
   const expected = {
     head: env.GITHUB_SHA,
     prod: env.EXPECTED_PROD_SHA,
-    ayan: env.EXPECTED_AYAN_SHA,
-    aliya: env.EXPECTED_ALIYA_SHA,
   };
   for (const [name, value] of Object.entries(expected)) assertSha(name, value);
 
@@ -63,8 +59,6 @@ async function fetchFreshness(fetchImpl, env) {
   const current = { head: branch && branch.commit && branch.commit.sha };
   for (const [key, file] of [
     ['prod', 'PRODUCTION_SHA'],
-    ['ayan', 'AYAN_SHA'],
-    ['aliya', 'ALIYA_SHA'],
   ]) {
     const data = await fetchJson(
       fetchImpl,

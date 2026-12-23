@@ -3,7 +3,7 @@
  * Validate an assembled Mathachoo site artifact as untrusted data.
  *
  * This script is executed only from the workflow's trusted tooling
- * checkout. It proves the four release identities, rejects links and
+ * checkout. It proves the two release identities, rejects links and
  * non-regular files, enforces publication size/count bounds, rejects
  * deployment-control or credential-like paths, and computes a tree hash
  * that publication jobs compare with prepare's output.
@@ -17,7 +17,7 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
 const SHA_RE = /^[0-9a-f]{40}$/;
 const FORBIDDEN_TOP = new Set([
-  '.git', '.github', 'scripts', 'PRODUCTION_SHA', 'AYAN_SHA', 'ALIYA_SHA',
+  '.git', '.github', 'scripts', 'PRODUCTION_SHA',
   '_redirects', '_headers', 'wrangler.jsonc',
 ]);
 
@@ -70,8 +70,6 @@ function validateArtifact(root, expected, expectedTreeSha256) {
   const slices = [
     ['', 'production', expected.prod],
     ['test', 'test', expected.test],
-    ['ayan', 'ayan', expected.ayan],
-    ['aliya', 'aliya', expected.aliya],
   ];
   for (const [prefix, environment, sha] of slices) {
     const releasePath = path.join(root, prefix, 'release.json');
@@ -125,8 +123,6 @@ function main() {
   const expected = {
     prod: process.env.EXPECTED_PROD_SHA,
     test: process.env.GITHUB_SHA,
-    ayan: process.env.EXPECTED_AYAN_SHA,
-    aliya: process.env.EXPECTED_ALIYA_SHA,
   };
   const result = validateArtifact(root, expected, process.env.EXPECTED_TREE_SHA256 || undefined);
   console.log(

@@ -61,9 +61,9 @@ function boot(theme, a, b, legacyRange, reduced, opts) {
     speak: u => { pending.push(u); u.onstart && u.onstart(); }
   };
   const ranges = { easy: { lower: 2, upper: 20 }, medium: { lower: 10, upper: 50 }, big: { lower: 20, upper: 100 } };
-  // First paint resolves the profile from the serving path before any
-  // game script runs (inline scripts do not run under outside-only).
-  w.__questProfile = envPath.includes('/aliya/') ? 'aliya' : envPath.includes('/ayan/') ? 'ayan' : 'default';
+  // First paint resolves the profile before any game script runs
+  // (inline scripts do not run under outside-only): always 'default'.
+  w.__questProfile = 'default';
   // World choice is parent-only now: seed it in the parent config,
   // not just the entry URL.
   seedQuest(w, { path: envPath, quest: 'cancellation', theme: theme, range: ranges[legacyRange] || ranges.medium,
@@ -296,12 +296,13 @@ function groupRows(t, k) {
     t.close();
   }
   {
-    // The personalized guided-only profile is preserved: Aliya stays
-    // on the single engine-move button even for a close number.
-    const t = boot('mermaids', 38, 36, 'easy', undefined, { path: '/aliya/' }), d = t.d;
+    // Uniformity: no guided-only profile remains. With independent
+    // answers off in the parent config, a close number in the
+    // mermaids world still gets the full strategic offer set.
+    const t = boot('mermaids', 38, 36, 'easy', undefined, { independentAnswers: false }), d = t.d;
     await drive(t);
-    assert.equal(d.querySelectorAll('button.choice-btn').length, 1, 'guided-only profile keeps exactly one button');
-    assert.deepEqual(choiceKs(t), [10], 'guided-only button shows the first engine move (10)');
+    assert.deepEqual(choiceKs(t), [1, 6, 10, 30],
+      'independent answers off: full strategic offers {1,6,10,30}, no guided-only suppression');
     checks++;
     t.close();
   }

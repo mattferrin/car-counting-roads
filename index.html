@@ -29,34 +29,18 @@
 <p class="parent-install-link"><a href="install.html">Install Mathachoo!</a> <span>Opens like an app, without browser bars.</span></p>
 <p class="parent-settings-note" aria-live="polite"></p><p class="parent-settings-done" hidden>Tap outside this box when you’re done.</p></details></section>
 <noscript><style>#gate .parent-settings:not([open]){display:block}</style><p>Turn on JavaScript to play.</p></noscript><script>
-  // Environment: under /aliya/ Aliya's mermaid (Berry Star) replaces
-  // Classic E everywhere it appears - the SVG symbols and the theme
-  // button. Everywhere else Classic E stays. The branch is runtime so
-  // the deployed bytes are the committed bytes; see AGENTS.md.
-  try {
-    if (location.pathname.indexOf('/aliya/') !== -1) {
-      var _envEls = document.querySelectorAll('image[href*="classic-e-mermaid.png"], img[src*="classic-e-mermaid.png"]');
-      for (var _i = 0; _i < _envEls.length; _i++) {
-        var _el = _envEls[_i];
-        if (_el.hasAttribute('href')) _el.setAttribute('href', _el.getAttribute('href').replace('classic-e-mermaid.png', 'berry-star.png'));
-        else _el.setAttribute('src', _el.getAttribute('src').replace('classic-e-mermaid.png', 'berry-star.png'));
-      }
-    }
-  } catch (e) {}
-</script><script>
-  // Landing page: every route shows the Play button; kid routes show
-  // it under a themed splash. The splash deliberately does not move
-  // on by itself: a parent who has just reopened Mathachoo! must
-  // always have time to select Parental settings before pressing
-  // Play, on every profile. The one parent configuration lives in
-  // the Parental settings disclosure here, never on the game list;
-  // the top-navigation Parental settings link opens it. Tapping the
-  // splash (outside the adult navigation, the disclosure, any
-  // overlay and the privacy-signal notice) forwards, as Play does.
-  // A legacy setup that needs explicit parent resolution opens the
-  // disclosure and blocks forwarding until the parent confirms
-  // (parent-settings.js owns the full config; this first-paint
-  // mirror only decides whether forwarding is blocked).
+  // Landing page: every route shows the header and the Play button
+  // (the splash markup is never shown — the kid environments that
+  // used it are gone). A parent who has just reopened Mathachoo!
+  // must always have time to select Parental settings before
+  // pressing Play. The one parent configuration lives in the
+  // Parental settings disclosure here, never on the game list;
+  // the top-navigation Parental settings link opens it. Play
+  // forwards to the game list. A legacy setup that needs explicit
+  // parent resolution opens the disclosure and blocks forwarding
+  // until the parent confirms (parent-settings.js owns the full
+  // config; this first-paint mirror only decides whether
+  // forwarding is blocked).
   (function () {
     var splash = document.getElementById('gate-splash');
     var header = document.getElementById('gate-header');
@@ -64,21 +48,14 @@
     var start = document.getElementById('gate-start');
     var artCars = document.getElementById('gate-art-cars');
     var artMermaids = document.getElementById('gate-art-mermaids');
-    var splashCars = document.getElementById('splash-art-cars');
-    var splashMermaids = document.getElementById('splash-art-mermaids');
     var settings = document.querySelector('.parent-settings');
     if (!splash) return;
     var forwarded = false;
     function currentProfile() {
-      var p = location.pathname;
-      if (p.indexOf('/ayan/') !== -1) return 'ayan';
-      if (p.indexOf('/aliya/') !== -1) return 'aliya';
       return 'default';
     }
     function environment() {
       var p = location.pathname;
-      if (p.indexOf('/ayan/') !== -1) return '/ayan/';
-      if (p.indexOf('/aliya/') !== -1) return '/aliya/';
       if (p.indexOf('/test/') !== -1) return '/test/';
       return '/';
     }
@@ -131,38 +108,16 @@
         storedTheme = storedConfig.theme;
       }
     } catch (e) {}
-    var mermaids = storedTheme ? storedTheme === 'mermaids' : profile === 'aliya';
+    var mermaids = storedTheme === 'mermaids';
     document.body.dataset.theme = mermaids ? 'mermaids' : 'cars';
     if (artCars) artCars.toggleAttribute('hidden', mermaids);
     if (artMermaids) artMermaids.toggleAttribute('hidden', !mermaids);
-    if (profile === 'ayan' || profile === 'aliya') {
-      if (header) header.hidden = true;
-      splash.hidden = false;
-      if (splashCars) splashCars.hidden = mermaids;
-      if (splashMermaids) splashMermaids.hidden = !mermaids;
-      if (startWrap) startWrap.hidden = false;
-      if (start) {
-        start.disabled = pending;
-        start.addEventListener('click', forward);
-      }
-      /* No auto-forward timer (see above); the pause hook remains
-       * for adult-nav.js, which calls it before opening overlays. */
-      window.__pauseGateSplash = function () {};
-      document.addEventListener('click', function (event) {
-        var target = event.target;
-        if (target && target.closest && target.closest(
-            '.top-nav, .parent-settings, .adult-overlay, ' +
-            '.mathachoo-gpc-banner')) return;
-        forward();
-      });
-    } else {
-      if (header) header.hidden = false;
-      splash.hidden = true;
-      if (startWrap) startWrap.hidden = false;
-      if (start) {
-        start.disabled = pending;
-        start.addEventListener('click', forward);
-      }
+    if (header) header.hidden = false;
+    splash.hidden = true;
+    if (startWrap) startWrap.hidden = false;
+    if (start) {
+      start.disabled = pending;
+      start.addEventListener('click', forward);
     }
   })();
 </script><script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="adult-nav.js" defer></script><script src="telemetry-ui.js" defer></script><script src="profiles.js?v=1" defer></script><script src="quest-range.js?v=1" defer></script><script src="theme-switch.js?v=1" defer></script><script src="parent-settings.js?v=1" defer></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-holiday.js" defer></script><script src="holiday-effects.js?v=2" defer></script><script src="brand-footer.js"></script></body></html>

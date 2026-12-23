@@ -532,8 +532,8 @@ test('client: opt-out/GPC-before-instant/wrong origin/policy-off means no collec
   c2.dispose();
 });
 
-test('client: family slices share policy, unattributed release, opt-out stops', async () => {
-  const w = fakeWindow({ location: { origin, pathname: '/ayan/addition-quest.html' } });
+test('client: production slice policy, unattributed release, opt-out stops', async () => {
+  const w = fakeWindow({ location: { origin, pathname: '/addition-quest.html' } });
   const client = create(w, { release: 'unattributed' });
   await settle(); await settle();
   assert.equal(client._state().eligible, true);

@@ -22,7 +22,7 @@
  * - Only well-formed 40-hex SHAs from this deploy are added.
  *   The Worker treats a list over 9 entries as invalid and turns
  *   statistics off, so the list is capped at 9: this deploy's SHAs
- *   (HEAD plus the production/Ayan/Aliya pointers, so production
+ *   (HEAD plus the production pointer, so production
  *   never ages out) and 'unattributed' are always kept, remaining
  *   slots go to the most recent prior entries, and the oldest are
  *   dropped. (Append-only growth reached 26 entries once and

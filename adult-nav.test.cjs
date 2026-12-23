@@ -410,46 +410,51 @@ async function main() {
     dom.window.close();
   }
 
-  /* Personalized splash: no auto-forward race. A parent has
-   * unlimited time; adult navigation never forwards; Play (or a
-   * splash tap) forwards and marks the session. */
+  /* The retired /aliya/ path renders the general gate: no splash,
+   * no auto-forward race. A parent has unlimited time; adult
+   * navigation never forwards; Play forwards and marks the session
+   * under the production environment key. Back artwork is Classic E
+   * (Berry Star is gone). */
   {
     const dom = boot('index.html', '/aliya/index.html');
     const { window } = dom;
     const d = window.document;
     stubTelemetry(window);
     loadAdultNav(dom);
-    ok(d.querySelector('#gate-splash').hidden === false,
-       'aliya: splash shows');
+    ok(d.querySelector('#gate-splash').hidden === true,
+       'legacy /aliya/: splash never shows');
+    ok(d.querySelector('#gate-header').hidden === false,
+       'legacy /aliya/: gate header shows');
     ok(d.querySelector('#gate-start-wrap').hidden === false,
-       'aliya: Play button shows under the splash');
+       'legacy /aliya/: Play button shows');
     await window.__vt.advance(10000);
     ok(window.__gateForward === undefined,
-       'aliya: splash does not auto-forward');
+       'legacy /aliya/: gate does not auto-forward');
     d.querySelector('[data-adult-settings]').click();
     ok(window.__gateForward === undefined &&
        d.querySelector('.parent-settings').open,
-       'aliya: Parental settings opens actual settings, no forward');
+       'legacy /aliya/: Parental settings opens actual settings, no forward');
     d.querySelector('[data-adult-settings]').click();
     d.querySelector('[data-adult-privacy]').click();
     await tick(); await tick();
     ok(window.__gateForward === undefined &&
        d.querySelector('.adult-overlay').hasAttribute('open'),
-       'aliya: Privacy overlay opens, no forward');
+       'legacy /aliya/: Privacy overlay opens, no forward');
     d.querySelector('.adult-overlay .adult-back').click();
     await tick(); await tick();
     ok(window.__gateForward === undefined,
-       'aliya: Back from privacy does not forward');
-    const backArt = d.querySelector(
-      '.adult-overlay .adult-back-art img');
-    ok(backArt && backArt.getAttribute('src').includes('berry-star.png'),
-       'aliya: Back artwork is Berry Star');
+       'legacy /aliya/: Back from privacy does not forward');
+    const backArt = d.querySelector('.adult-overlay .adult-back-art');
+    ok(backArt && backArt.querySelector('use') &&
+       backArt.querySelector('use').getAttribute('href') === '#car-gold' &&
+       !d.querySelector('.adult-overlay').innerHTML.includes('berry-star'),
+       'legacy /aliya/: Back artwork is the gold car (default world), no Berry Star');
     d.querySelector('#gate-start').click();
     ok(window.__gateForward === 'games.html',
-       'aliya: Play forwards to game selection');
+       'legacy /aliya/: Play forwards to game selection');
     ok(window.sessionStorage.getItem(
-       'mathachoo:entered:/aliya/') === '1',
-       'aliya: Play sets the entry marker');
+       'mathachoo:entered:/') === '1',
+       'legacy /aliya/: Play sets the production entry marker');
     dom.window.close();
   }
 
@@ -491,7 +496,7 @@ async function main() {
   console.log('Adult navigation passed: quiet Privacy | Parental ' +
     'settings family, actual settings on the opening screen, exact ' +
     'guidance after, single-source privacy overlay with working ' +
-    'choice, themed Back, splash without auto-forward (' +
+    'choice, themed Back, gate without auto-forward (' +
     checks + ' checks).');
 }
 

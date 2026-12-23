@@ -59,11 +59,8 @@
        * mirrors profiles.js (environment + profile from the path);
        * profiles.js itself has not loaded yet at this point. */
       var path = root.location.pathname;
-      var env = path.indexOf('/ayan/') !== -1 ? '/ayan/'
-        : path.indexOf('/aliya/') !== -1 ? '/aliya/'
-        : path.indexOf('/test/') !== -1 ? '/test/' : '/';
-      var profile = env === '/ayan/' ? 'ayan'
-        : env === '/aliya/' ? 'aliya' : 'default';
+      var env = path.indexOf('/test/') !== -1 ? '/test/' : '/';
+      var profile = 'default';
       var raw = root.localStorage.getItem(
         'quest-config:' + env + ':' + profile);
       if (raw && JSON.parse(raw).soundAllowed === false) return false;

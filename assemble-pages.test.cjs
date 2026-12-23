@@ -42,8 +42,6 @@ const A = require('./scripts/assemble-pages.cjs');
 const root = __dirname;
 const SHA_A = 'a'.repeat(40);
 const SHA_B = 'b'.repeat(40);
-const SHA_C = 'c'.repeat(40);
-const SHA_D = 'd'.repeat(40);
 
 function sha12(buf) {
   return crypto.createHash('sha256').update(Buffer.isBuffer(buf) ? buf : Buffer.from(buf)).digest('hex').slice(0, 12);
@@ -104,18 +102,16 @@ function fixtureFiles(aJs = "console.log('a v1');\n", pic = 'PNG-BYTES-V1') {
   };
 }
 
-function assembleFour(srcDir, outDir, shas) {
+function assembleTwo(srcDir, outDir, shas) {
   // Mirror main(): copy + transform each slice, write release.json files,
-  // then verify. The four slices share one fixture source here.
+  // then verify. The two slices share one fixture source here.
   A.copyTree(srcDir, outDir, true, shas.prod, A.analyticsReleaseFor(shas.prod, shas));
   A.copyTree(srcDir, path.join(outDir, 'test'), false, shas.test, A.analyticsReleaseFor(shas.test, shas));
-  A.copyTree(srcDir, path.join(outDir, 'ayan'), false, shas.ayan, A.analyticsReleaseFor(shas.ayan, shas));
-  A.copyTree(srcDir, path.join(outDir, 'aliya'), false, shas.aliya, A.analyticsReleaseFor(shas.aliya, shas));
-  for (const [sub, env, sha] of [['', 'production', shas.prod], ['test', 'test', shas.test], ['ayan', 'ayan', shas.ayan], ['aliya', 'aliya', shas.aliya]]) {
+  for (const [sub, env, sha] of [['', 'production', shas.prod], ['test', 'test', shas.test]]) {
     fs.writeFileSync(path.join(outDir, sub, 'release.json'),
       JSON.stringify({ environment: env, sha, test_sha: shas.test, built_at: '2026-01-01T00:00:00.000Z' }, null, 2) + '\n');
   }
-  return A.verifyArtifact(outDir, { prod: srcDir, test: srcDir, ayan: srcDir, aliya: srcDir }, shas);
+  return A.verifyArtifact(outDir, { prod: srcDir, test: srcDir }, shas);
 }
 
 (async () => {
@@ -210,8 +206,8 @@ function assembleFour(srcDir, outDir, shas) {
     // slice's HTML names the old bytes and those URLs still resolve.
     const outA = path.join(tmp, 'outA');
     const outB = path.join(tmp, 'outB');
-    const rA = assembleFour(srcDir, outA, { prod: SHA_A, test: SHA_A, ayan: SHA_A, aliya: SHA_A });
-    const rB = assembleFour(srcDir2, outB, { prod: SHA_B, test: SHA_B, ayan: SHA_B, aliya: SHA_B });
+    const rA = assembleTwo(srcDir, outA, { prod: SHA_A, test: SHA_A });
+    const rB = assembleTwo(srcDir2, outB, { prod: SHA_B, test: SHA_B });
     assert.equal(rA.production.checked, rB.production.checked, 'both states assemble the same file count');
     const htmlA = fs.readFileSync(path.join(outA, 'index.html'), 'utf8');
     const htmlB = fs.readFileSync(path.join(outB, 'index.html'), 'utf8');
@@ -223,15 +219,15 @@ function assembleFour(srcDir, outDir, shas) {
     // Every ?h in the old HTML resolves to the old slice's actual bytes.
     assert.equal(A.checkArtifactAssetRefs(htmlA, 'index.html', outA, 'rollback'), 9, 'old HTML refs all hash-check against old bytes');
     // Rollback is just re-pointing: the old slice still verifies clean.
-    A.verifyArtifact(outA, { prod: srcDir, test: srcDir, ayan: srcDir, aliya: srcDir }, { prod: SHA_A, test: SHA_A, ayan: SHA_A, aliya: SHA_A });
+    A.verifyArtifact(outA, { prod: srcDir, test: srcDir }, { prod: SHA_A, test: SHA_A });
     checks++;
 
     // (4) Verification fails loudly on tampering.
     function expectVerifyThrows(outDir, sources, shas, label) {
       assert.throws(() => A.verifyArtifact(outDir, sources, shas), Error, label);
     }
-    const sources = { prod: srcDir, test: srcDir, ayan: srcDir, aliya: srcDir };
-    const shas = { prod: SHA_A, test: SHA_A, ayan: SHA_A, aliya: SHA_A };
+    const sources = { prod: srcDir, test: srcDir };
+    const shas = { prod: SHA_A, test: SHA_A };
     {
       const tampered = path.join(tmp, 'tamper-js');
       fs.cpSync(outA, tampered, { recursive: true });
@@ -338,7 +334,7 @@ function assembleFour(srcDir, outDir, shas) {
         assert.equal(count(s, CANON), 0, `identical-SHA prod ${page}: no canonical`);
         assert.equal(count(s, NOINDEX), 0, `identical-SHA prod ${page}: no noindex`);
       }
-      for (const sub of ['test', 'ayan', 'aliya']) {
+      for (const sub of ['test']) {
         for (const page of ['index.html', 'other.html', 'nohead.html', 'sub/page.html']) {
           const s = fs.readFileSync(path.join(outA, sub, page), 'utf8');
           assert.equal(count(s, NOINDEX), 1, `identical-SHA ${sub}/${page}: exactly one noindex`);
@@ -350,7 +346,7 @@ function assembleFour(srcDir, outDir, shas) {
       for (const [label, file, from] of [
         ['prod canonical stripped', 'index.html', '\n' + CANON],
         ['test noindex stripped', path.join('test', 'index.html'), '\n' + NOINDEX],
-        ['aliya noindex altered', path.join('aliya', 'other.html'), 'content="noindex"'],
+        ['test other-page noindex altered', path.join('test', 'other.html'), 'content="noindex"'],
       ]) {
         const tampered = path.join(tmp, 'tamper-seo-' + label.replace(/\W+/g, '-'));
         fs.cpSync(outA, tampered, { recursive: true });
@@ -377,25 +373,29 @@ function assembleFour(srcDir, outDir, shas) {
     assert(text.includes(`site.webmanifest?h=${sha12(manifestOut.text)}`), 'HTML manifest URL names the deployed manifest hash');
     checks++;
 
-    // (6) Real repo end to end: assemble the canonical root as all four
+    // (6) Real repo end to end: assemble the canonical root as both
     // slices with distinct SHAs, verify, and prove the source is untouched.
     const before = {};
     for (const f of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'quest-celebration-preview.html', 'site.webmanifest', 'strategic-moves.js', 'profiles.js', 'games.js', 'parent-settings.js', 'quest-range.js']) {
       before[f] = sha12(fs.readFileSync(path.join(root, f)));
     }
     const outReal = path.join(tmp, 'outReal');
-    const realShas = { prod: SHA_A, test: SHA_B, ayan: SHA_D, aliya: SHA_C };
-    const rReal = assembleFour(root, outReal, realShas);
+    const realShas = { prod: SHA_A, test: SHA_B };
+    const rReal = assembleTwo(root, outReal, realShas);
     assert(rReal.production.checked > 100, 'real repo assembles over 100 files per slice');
     assert.equal(rReal.production.transformed, 12, '12 transformed files per slice (11 HTML + manifest)');
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
-    // The four slices all verify, each naming its own SHA.
-    assert.equal(rReal.ayan.checked, rReal.production.checked, 'ayan slice assembles the same file count as production');
-    assert.equal(rReal.aliya.checked, rReal.production.checked, 'aliya slice assembles the same file count as production');
+    // Both slices verify, each naming its own SHA, and the artifact
+    // contains no other environment directory.
+    assert.equal(rReal.test.checked, rReal.production.checked, 'test slice assembles the same file count as production');
+    assert(!fs.existsSync(path.join(outReal, 'ayan')) && !fs.existsSync(path.join(outReal, 'aliya')),
+      'artifact carries no kid-environment slices');
+    assert(!fs.existsSync(path.join(outReal, 'art', 'berry-star.png')),
+      'artifact carries no Berry Star asset');
     for (const f of Object.keys(before)) {
       assert.equal(sha12(fs.readFileSync(path.join(root, f))), before[f], `source untouched by assembly: ${f}`);
     }
-    for (const [sub, sha] of [['', SHA_A], ['test', SHA_B], ['ayan', SHA_D], ['aliya', SHA_C]]) {
+    for (const [sub, sha] of [['', SHA_A], ['test', SHA_B]]) {
       const dir = path.join(outReal, sub);
       for (const page of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'quest-celebration-preview.html', 'privacy.html', 'install.html']) {
         const pageHtml = fs.readFileSync(path.join(dir, page), 'utf8');
@@ -451,12 +451,10 @@ function assembleFour(srcDir, outDir, shas) {
           `${sub || 'prod'}: parent-config JS byte-identical: ${f}`);
       }
     }
-    // The /aliya/ runtime branch still swaps the mermaid on assembled
-    // HTML: the ?h rides along with the swap, as the old ?v=1 did. The
-    // /ayan/ slice keeps Classic E and names its own release SHA.
+    // Classic E is the only mermaid in every slice: no runtime swap
+    // remains, and each slice names its own release SHA.
     for (const [url, mermaid, sha, sub] of [
-      ['https://example.test/aliya/cancellation-quest.html', 'berry-star.png', SHA_C, 'aliya'],
-      ['https://example.test/ayan/cancellation-quest.html', 'classic-e-mermaid.png', SHA_D, 'ayan'],
+      ['https://example.test/test/cancellation-quest.html', 'classic-e-mermaid.png', SHA_B, 'test'],
       ['https://example.test/cancellation-quest.html', 'classic-e-mermaid.png', SHA_A, ''],
     ]) {
       const dom = new JSDOM(fs.readFileSync(path.join(outReal, sub, 'cancellation-quest.html'), 'utf8'),
@@ -470,15 +468,16 @@ function assembleFour(srcDir, outDir, shas) {
       assert.equal(d.querySelector('meta[name="release-sha"]').getAttribute('content'),
         sha, `${url}: release-sha meta readable in the DOM`);
       // The assembled quest page resolves its first-paint profile too.
-      assert.equal(dom.window.__questProfile, sub === 'aliya' ? 'aliya' : sub === 'ayan' ? 'ayan' : 'default',
-        `${url}: first-paint profile resolves after assembly`);
+      assert.equal(dom.window.__questProfile, 'default',
+        `${url}: first-paint profile resolves to default after assembly`);
+      assert(!fs.readFileSync(path.join(outReal, sub, 'cancellation-quest.html'), 'utf8').includes('berry-star'),
+        `${url}: assembled page carries no Berry Star reference`);
       dom.window.close();
     }
-    // The assembled test slice renders the split, too: the gate
+    // The assembled slices render the split, too: the gate
     // shows Start plus the collapsed Parental settings configuration and no
-    // game cards, the game list cards start hidden until games.js
-    // applies the parent configuration, and the kid slices show
-    // the splash with its Play button (no auto-forward).
+    // game cards, and the game list cards start hidden until games.js
+    // applies the parent configuration.
     {
       const testGate = new JSDOM(fs.readFileSync(path.join(outReal, 'test', 'index.html'), 'utf8'),
         { url: 'https://example.test/test/index.html', runScripts: 'dangerously' });
@@ -498,15 +497,14 @@ function assembleFour(srcDir, outDir, shas) {
         'assembled test games: cards hidden until games.js applies the parent configuration');
       assert.equal(td.querySelectorAll('a[href*="index.html"]').length, 0, 'assembled test games: no link to index.html');
       testGames.window.close();
-      for (const sub of ['ayan', 'aliya']) {
-        const kidGate = new JSDOM(fs.readFileSync(path.join(outReal, sub, 'index.html'), 'utf8'),
-          { url: `https://example.test/${sub}/index.html`, runScripts: 'dangerously' });
-        const kd = kidGate.window.document;
-        assert.equal(kd.querySelector('#gate-splash').hidden, false, `assembled ${sub} gate: the splash shows`);
-        assert.equal(kd.querySelector('#gate-start-wrap').hidden, false, `assembled ${sub} gate: Play button under the splash`);
-        assert(kd.querySelector('.parent-settings'), `assembled ${sub} gate: Parental settings configuration present`);
-        kidGate.window.close();
-      }
+      const prodGate = new JSDOM(fs.readFileSync(path.join(outReal, 'index.html'), 'utf8'),
+        { url: 'https://example.test/index.html', runScripts: 'dangerously' });
+      const pd = prodGate.window.document;
+      assert.equal(pd.querySelector('#gate-start-wrap').hidden, false, 'assembled production gate: Start shows');
+      assert.equal(pd.querySelector('#gate-splash').hidden, true, 'assembled production gate: no splash');
+      assert(pd.querySelector('.parent-settings'), 'assembled production gate: Parental settings configuration present');
+      assert.equal(pd.querySelector('article.choose-game'), null, 'assembled production gate: no game cards');
+      prodGate.window.close();
     }
     checks++;
 

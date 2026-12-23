@@ -11,8 +11,6 @@ const { freshSession } = require('./quest-progression.js');
 
 function envProfile(pathname) {
   const path = pathname || '/test/';
-  if (path.includes('/aliya/')) return { env: '/aliya/', profile: 'aliya' };
-  if (path.includes('/ayan/')) return { env: '/ayan/', profile: 'ayan' };
   if (path.includes('/test/')) return { env: '/test/', profile: 'default' };
   return { env: '/', profile: 'default' };
 }
@@ -26,9 +24,9 @@ function seedParentConfig(w, options = {}) {
     version: 2,
     operations,
     modes: options.modes || { guided: true, free: true },
-    independentAnswers: options.independentAnswers !== false && profile !== 'aliya',
+    independentAnswers: options.independentAnswers !== false,
     range: options.range || { lower: 0, upper: 100 },
-    theme: options.theme || new URLSearchParams(w.location.search).get('theme') || (profile === 'aliya' ? 'mermaids' : 'cars')
+    theme: options.theme || new URLSearchParams(w.location.search).get('theme') || 'cars'
   };
   if (options.needsResolution) config.needsResolution = options.needsResolution;
   w.localStorage.setItem(`quest-config:${env}:${profile}`, JSON.stringify(config));
