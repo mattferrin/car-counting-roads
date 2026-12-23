@@ -21,7 +21,7 @@ const RANGES = { easy: { lower: 2, upper: 20 },
   medium: { lower: 10, upper: 50 }, big: { lower: 20, upper: 100 } };
 
 const SESSION_KEY = 'counting-worlds:quest-profile:/test/:default';
-const ALIYA_SESSION_KEY = 'counting-worlds:quest-profile:/aliya/:aliya';
+const PROD_SESSION_KEY = 'counting-worlds:quest-profile:/:default';
 
 function snapshotStorage(w) {
   const dump = (store) => {
@@ -37,7 +37,7 @@ function snapshotStorage(w) {
 
 function boot(quest, options = {}) {
   const path = options.path || '/test/';
-  const theme = options.theme || (path.includes('/aliya/') ? 'mermaids' : 'cars');
+  const theme = options.theme || 'cars';
   const query = '?theme=' + theme;
   const vc = new VirtualConsole();
   vc.on('jsdomError', () => {}); // jsdom cannot navigate; __questForward records it
@@ -54,8 +54,7 @@ function boot(quest, options = {}) {
     speak: (u) => queueMicrotask(() => u.onend && u.onend()) };
   w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
   w.Math.random = () => 0; // scheduler always switches after one problem
-  w.__questProfile = path.includes('/aliya/') ? 'aliya'
-    : path.includes('/ayan/') ? 'ayan' : 'default';
+  w.__questProfile = 'default';
   if (options.storage) {
     /* Arrival/reload: the snapshot already carries the v2 parent
      * config and the committed journey; never reseed over it. */
@@ -68,15 +67,15 @@ function boot(quest, options = {}) {
   } else {
     /* Both operations enabled (the mixed journey is the point of
      * this suite) unless a case pins one via options.operations;
-     * guided+free, independent answers on (Aliya's ceiling keeps
-     * them off), a range covering the seeded problem, and Power
+     * guided+free, independent answers on unless a case turns them
+     * off in the parent config, a range covering the seeded problem,
+     * and Power
      * cadence parked via dueIn unless a session/obligation says
      * otherwise. A specific problem is a committed active
      * exercise; mode null resumes directly as normal. */
     seedQuest(w, { path,
       operations: options.operations || { addition: true, cancellation: true },
-      range: options.range ||
-        (path.includes('/aliya/') ? RANGES.easy : RANGES.medium),
+      range: options.range || RANGES.medium,
       independentAnswers: options.independentAnswers !== false,
       session: options.session || baseSession(),
       sessionKey: options.sessionKey,
@@ -86,7 +85,7 @@ function boot(quest, options = {}) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
   }
-  return { dom, w, d, quest, vt, close: () => dom.window.close(),
+  return { dom, w, d, quest, vt, path, close: () => dom.window.close(),
     snapshot: () => snapshotStorage(w) };
 }
 
@@ -97,8 +96,12 @@ async function waitFor(predicate, label) {
   }
   assert.fail('did not reach expected state: ' + (label || ''));
 }
+function sessionKeyOf(game) {
+  return game.path && game.path.includes('/test/') ? SESSION_KEY : PROD_SESSION_KEY;
+}
 function sessionOf(game, key) {
-  return JSON.parse(game.w.sessionStorage.getItem(key || SESSION_KEY));
+  return JSON.parse(game.w.sessionStorage.getItem(
+    key || (game.path && game.path.includes('/test/') ? SESSION_KEY : PROD_SESSION_KEY)));
 }
 function operands(game) {
   return [Number(game.d.querySelector('#eq-a').textContent),
@@ -117,7 +120,7 @@ async function solveByGuess(game) {
   }
   d.querySelector('.keypad-key[data-digit="ok"]').click();
   await waitFor(() => d.body.dataset.phase === 'complete', 'problem complete');
-  const key = game.w.__questProfile === 'aliya' ? ALIYA_SESSION_KEY : SESSION_KEY;
+  const key = sessionKeyOf(game);
   if (sessionOf(game, key)?.journey?.presentation?.celebration === 'character') {
     await waitFor(() => !sessionOf(game, key).journey.presentation,
       'character celebration settles');
@@ -134,7 +137,7 @@ async function solveByMoves(game) {
     await game.vt.advance(25);
   }
   assert.equal(d.body.dataset.phase, 'complete', 'solved by moves');
-  const key = game.w.__questProfile === 'aliya' ? ALIYA_SESSION_KEY : SESSION_KEY;
+  const key = sessionKeyOf(game);
   if (sessionOf(game, key)?.journey?.presentation) {
     await waitFor(() => !sessionOf(game, key).journey.presentation,
       'presentation settles');
@@ -190,7 +193,7 @@ function baseSession(overrides = {}) {
   // every migrated range (Easy included) can offer both genuine
   // categories when star+regroup are attainable in it; chest is
   // an ordinary-distribution Super problem, never a genuine
-  // category; gentle (Aliya) offers none.
+  // category; the gentle cadence offers none.
   {
     const game = boot('addition', {
       active: { operation: 'addition', a: 47, b: 26, mode: null } });
@@ -206,7 +209,7 @@ function baseSession(overrides = {}) {
           assert(!POT.patternCategories(op, range, false).includes('chest'),
             'chest is never a genuine category');
           assert.deepEqual([...POT.patternCategories(op, range, true)], [],
-            `${op} ${name} gentle offers no pattern categories`);
+            `${op} ${name} gentle cadence offers no pattern categories`);
           for (const stamp of ['star', 'regroup', 'chest']) {
             const p = POT.planCategoryProblem(op, range, stamp,
               { rand: () => 0.37 });
@@ -380,36 +383,39 @@ function baseSession(overrides = {}) {
     checks++;
   }
 
-  // Gentle alternation (Aliya, migrated Easy range 2-20): no
-  // pattern choices, the plain New Mystery alternates operations
-  // across pages, theme preserved.
+  // Plain alternation (parent config: independent answers off,
+  // migrated Easy range 2-20, mermaids world): the plain Next
+  // alternates operations across pages, theme preserved.
   {
-    const game = boot('addition', { path: '/aliya/',
+    const game = boot('addition', { path: '/test/', theme: 'mermaids',
+      range: RANGES.easy, independentAnswers: false,
       active: { operation: 'addition', a: 5, b: 3, mode: 'normal' } });
     let storage;
     try {
       await solveByMoves(game);
+      await advanceReview(game);
       const banner = game.d.querySelector('#new-mystery');
-      await waitFor(() => !banner.hidden && !banner.disabled, 'gentle continuation');
+      await waitFor(() => !banner.hidden && !banner.disabled, 'plain continuation');
       banner.click();
       assert.equal(game.w.__questForward, 'cancellation-quest.html?theme=mermaids',
-        'gentle ordinary alternates to subtraction, theme preserved');
-      assert.equal(sessionOf(game, ALIYA_SESSION_KEY).journey.active.operation,
-        'cancellation', 'gentle foreign ordinary committed before forwarding');
+        'plain ordinary alternates to subtraction, theme preserved');
+      assert.equal(sessionOf(game).journey.active.operation,
+        'cancellation', 'plain foreign ordinary committed before forwarding');
       storage = game.snapshot();
     } finally { game.close(); }
-    const arrived = boot('cancellation', { path: '/aliya/', storage });
+    const arrived = boot('cancellation', { path: '/test/', storage });
     try {
-      assert.equal(arrived.w.__questForward, undefined, 'gentle arrival stays');
+      assert.equal(arrived.w.__questForward, undefined, 'plain arrival stays');
       const cue = arrived.d.querySelector('.operation-cue');
       assert(cue && !cue.hidden && /Now taking away/.test(cue.textContent),
-        'gentle arrival cue names taking away');
+        'plain arrival cue names taking away');
       await solveByMoves(arrived);
+      await advanceReview(arrived);
       const banner = arrived.d.querySelector('#new-mystery');
-      await waitFor(() => !banner.hidden && !banner.disabled, 'gentle continuation back');
+      await waitFor(() => !banner.hidden && !banner.disabled, 'plain continuation back');
       banner.click();
       assert.equal(arrived.w.__questForward, 'addition-quest.html?theme=mermaids',
-        'gentle ordinary alternates back to addition');
+        'plain ordinary alternates back to addition');
     } finally { arrived.close(); }
     checks++;
   }
@@ -524,6 +530,6 @@ function baseSession(overrides = {}) {
 
   console.log('Unified quest passed: ' + checks + ' groups — source contract, ' +
     'cross-operation planning truthfulness, banner-choice exact resume, ' +
-    'reservation contrast, gentle alternation, super-hidden forward, ' +
+    'reservation contrast, plain alternation, super-hidden forward, ' +
     'config-disable honouring outstanding work, boot forwards.');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

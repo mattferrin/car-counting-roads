@@ -61,10 +61,6 @@
     } catch (e) { /* link simply stays visible */ }
   }
 
-  var doneHint = settings.querySelector('.parent-settings-done');
-  if (doneHint && (profileName === 'ayan' || profileName === 'aliya')) {
-    doneHint.hidden = false;
-  }
 
   function operationNames(row) {
     var names = [];

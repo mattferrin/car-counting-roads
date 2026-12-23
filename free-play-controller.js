@@ -2,7 +2,7 @@
 (function(root){'use strict';const doc=root.document,$=s=>doc.querySelector(s),P=root.CountingPresentation,M=root.FreePlayState,Q=root.QuestProfiles,config=Q.loadConfig(root.location.pathname).config;
 if(config.needsResolution||!config.modes.free){root.location.replace(config.needsResolution?'index.html':'games.html');return;}
 const enabled=Q.enabledOperations(config).map(o=>o==='cancellation'?'subtraction':o);if(!enabled.length){root.location.replace('games.html');return;}
-const theme=config.theme==='mermaids'?'mermaids':'cars',max=config.range.upper;doc.body.dataset.theme=theme;if(root.location.pathname.includes('/aliya/'))doc.querySelectorAll('image[href*="classic-e-mermaid.png"]').forEach(n=>n.setAttribute('href',n.getAttribute('href').replace('classic-e-mermaid.png','berry-star.png')));
+const theme=config.theme==='mermaids'?'mermaids':'cars',max=config.range.upper;doc.body.dataset.theme=theme;
 const requested=new URLSearchParams(root.location.search).get('operation');const initialOperation=enabled.includes(requested)?requested:enabled[0];
 const Road=root.ExploreRoadControls,[startLeft,startRight]=Road.startingInventory(max);
 let state=M.create(startLeft,startRight,max,initialOperation),busy=false,gesture=null,continuation=null,executing=null;const board=$('.stacked-garages'),B=root.FreePlayBoard.create({board,presentation:P,geometry:root.QuestGeometry,cancellationBoard:root.CancellationBoard,theme});

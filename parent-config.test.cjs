@@ -16,7 +16,7 @@ function storage(seed = {}) {
   };
 }
 
-test('new general, Ayan, and Aliya defaults preserve profile pedagogy', () => {
+test('one default profile everywhere: defaults are uniform', () => {
   assert.deepEqual(QP.loadConfig('/test/', storage()).config, {
     version: 2,
     operations: { addition: true, cancellation: true },
@@ -26,21 +26,29 @@ test('new general, Ayan, and Aliya defaults preserve profile pedagogy', () => {
     theme: 'cars',
     range: { lower: 0, upper: 20 }
   });
-  const ayan = QP.loadConfig('/ayan/', storage()).config;
-  assert.deepEqual(ayan.range, { lower: 10, upper: 50 });
-  assert.equal(QP.effectiveIndependentAnswers(ayan, 'ayan'), true);
-  const aliya = QP.loadConfig('/aliya/', storage()).config;
-  assert.deepEqual(aliya.range, { lower: 2, upper: 20 });
-  assert.equal(aliya.theme, 'mermaids', 'Aliya defaults to the mermaid world');
+  // The retired kid paths resolve to the same default profile and
+  // defaults — no per-kid pedagogy survives.
+  for (const kidPath of ['/ayan/', '/aliya/']) {
+    const cfg = QP.loadConfig(kidPath, storage()).config;
+    assert.deepEqual(cfg.range, { lower: 0, upper: 20 }, kidPath);
+    assert.equal(cfg.theme, 'cars', kidPath);
+    assert.equal(cfg.independentAnswers, true, kidPath);
+    assert.equal(QP.effectiveIndependentAnswers(cfg, 'default'), true, kidPath);
+  }
   assert.equal(QP.normalizeConfig({ version: 2, theme: 'mermaids' }, 'default').theme,
     'mermaids', 'a stored world choice survives normalization');
   assert.equal(QP.normalizeConfig({ version: 2, theme: 'space' }, 'default').theme,
     'cars', 'an unknown world falls back to the profile default');
-  assert.equal(aliya.independentAnswers, false);
+  // Independent answers are now purely a parent-config choice: no
+  // profile ceiling turns them off.
+  const off = QP.normalizeConfig({ version: 2, independentAnswers: false }, 'default');
+  assert.equal(off.independentAnswers, false);
+  assert.equal(QP.effectiveIndependentAnswers(off, 'default'), false);
   assert.equal(QP.effectiveIndependentAnswers(
-    { ...aliya, independentAnswers: true }, 'aliya'), false);
-  assert.equal(QP.getProfile('aliya').strategic, false);
+    { ...off, independentAnswers: true }, 'default'), true);
+  assert.equal(QP.getProfile('aliya').strategic, true, 'removed profiles fall back to default');
   assert.equal(QP.getProfile('ayan').strategic, true);
+  assert.deepEqual(QP.getProfile('aliya'), QP.getProfile('default'));
 });
 
 test('legacy levels migrate and existing general independent answers stay on', () => {
@@ -54,11 +62,13 @@ test('legacy levels migrate and existing general independent answers stay on', (
     'default');
   assert.deepEqual(legacyOnly.range, { lower: 0, upper: 20 });
   assert.equal(legacyOnly.independentAnswers, true);
-  // Kid profile ranges win over stray legacy level keys.
+  // Legacy level keys under the retired kid paths are read through
+  // the production environment key, not a kid key: the level stored
+  // for production applies, kid-path level keys are ignored.
   assert.deepEqual(QP.loadConfig('/ayan/', storage({ 'quest-level:/ayan/': 'easy' })).config.range,
-    { lower: 10, upper: 50 });
-  assert.deepEqual(QP.loadConfig('/aliya/', storage({ 'quest-level:/aliya/': 'big' })).config.range,
-    { lower: 2, upper: 20 });
+    { lower: 0, upper: 20 });
+  assert.deepEqual(QP.loadConfig('/aliya/', storage({ 'quest-level:/': 'big' })).config.range,
+    { lower: 20, upper: 100 });
 });
 
 test('legacy operation restrictions migrate only when representable', () => {
@@ -102,8 +112,10 @@ test('config persistence is isolated by environment and profile; stored profile 
   assert.deepEqual(loaded.config, saved);
   assert.deepEqual(QP.loadConfig('/addition-quest.html', store).config.range,
     { lower: 0, upper: 20 });
+  // The retired kid path shares the production environment, so it
+  // reads the same (default) config as production.
   assert.deepEqual(QP.loadConfig('/ayan/addition-quest.html', store).config.range,
-    { lower: 10, upper: 50 });
+    { lower: 0, upper: 20 });
   assert.equal(QP.resolveProfile('/test/', 'aliya'), 'default');
 });
 

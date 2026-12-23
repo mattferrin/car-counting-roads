@@ -1,25 +1,19 @@
 # Release safety
 
-One canonical source: the repo root. The site deploys it as four
-environments from four snapshots, via `.github/workflows/deploy-pages.yml`
-(GitHub Actions; the Pages source is Actions, not branch deploy):
+One canonical source: the repo root. The site deploys it as two
+environments from two snapshots, via `.github/workflows/deploy-pages.yml`
+(GitHub Actions), published only to Cloudflare Workers Static Assets
+(Worker `mathachoo`, served at mathachoo.com); GitHub Pages is retired:
 
 - `/` production, from the `PRODUCTION_SHA` pointer commit — Classic E mermaid.
 - `/test/` staging, from the workflow run's HEAD commit — Classic E.
-- `/ayan/` Ayan's environment, from the `AYAN_SHA` pointer commit — Classic E.
-- `/aliya/` Aliya's environment, from the `ALIYA_SHA` pointer commit — Berry Star.
 
 The slices are byte-identical copies of their snapshot's tree; the
-only difference is the serving path. The mermaid is a small runtime branch
-in each HTML page (`index.html`, `games.html`, `addition-play.html`,
-`addition-quest.html`, `cancellation-quest.html`,
-`cancellation-garage.html`): when the serving path contains `/aliya/`, Classic E references (the SVG symbols and the
-theme button) are swapped to Berry Star before any game script runs. In the
-Quest pages the branch lives inside the first-paint inline script; in
-Addition Play and Subtraction Play it is a standalone inline script just
-before the game scripts, and on the gate and the game list it is a
-standalone inline script of its own. Titles carry no environment marker anywhere.
-Keep the branch in the pages, not in the build: the assembler
+only difference is the serving path. Classic E is the only mermaid
+everywhere (Berry Star and the retired `/ayan/` and `/aliya/`
+kid environments are gone; there is no runtime mermaid swap).
+Titles carry no environment marker anywhere.
+Keep rendering differences out of the build: the assembler
 (`scripts/assemble-pages.cjs`) applies exactly one deterministic
 build-time transform — local asset URLs in HTML become
 `?h=<hash of that file's bytes in that slice>`, the manifest's icon
@@ -43,28 +37,28 @@ transform of source, nothing else. Never bump `?v=N` by hand any
 more: the pins still in the source are inert input the assembler
 replaces. If a future environment needs a different rendering, extend
 this same path branch; do not fork the files or add another transform.
-The Pages artifact is named per attempt
-(`github-pages-<run_attempt>`) so re-running a failed run cannot
-collide with an earlier attempt's artifact, and freshness (HEAD +
-all three pointers) is checked twice — early and immediately before
-upload — so a stale run can never publish. `release-check.js`
+Freshness (HEAD + the
+`PRODUCTION_SHA` pointer) is checked twice — early and immediately before
+publishing — so a stale run can never publish. `release-check.js`
 compares the running page's own embedded release SHA against fresh
 `release.json` for its own environment (storage keys are
-per-environment, including `/ayan/`); it never reloads when the fetch
+per-environment); it never reloads when the fetch
 fails, and its interaction guard is re-evaluated when the fetch
 resolves (navigation pages never reload after interaction in any
 environment; non-test gameplay likewise; /test/ gameplay may heal on
 return to a stale tab).
 
-Quest profiles and parent configuration (`profiles.js`): each visit
-resolves a profile from the serving path alone — `/ayan/` plays
-`ayan`, `/aliya/` plays `aliya`, everywhere else (including `/test/`)
-plays `default`. No stored or URL profile override is honoured.
-Profiles carry personalized pedagogy and defaults: Ayan starts at
-10–50 with independent answers, strategic movement and cars; Aliya
-starts at 2–20, guided-only (no independent answers, strategic
-movement or objectives) with mermaids; a new general setup starts at
-0–20 with independent answers on. The landing page (`index.html`)
+Quest profiles and parent configuration (`profiles.js`): there is
+one profile, `default`; the serving path only decides the
+environment (`/test/` staging, everywhere else production). No
+stored or URL profile override is honoured. A new setup starts at
+0–20 with independent answers on, strategic movement and cars.
+One-time migration: when production has no stored parent
+configuration, `loadConfig` adopts the first legacy
+kid-environment configuration (`quest-config:/ayan/:ayan`, then
+`quest-config:/aliya/:aliya`), normalized against the default
+profile and saved under the production key; no other storage
+migrates. The landing page (`index.html`)
 is the only parent-configuration surface: its Parental settings
 disclosure (`parent-settings.js`, opened from the top navigation;
 hidden while closed so there is no second entry point) holds one
@@ -75,7 +69,7 @@ future operation switch; previews on the gate and is the game
 list's default world, both worlds stay tappable there and in game),
 operations (Addition / Subtraction), learning modes (guided
 challenges / free exploration), independent answers (visible only
-with guided challenges; Aliya's ceiling keeps it off), and a 0–100
+with guided challenges), and a 0–100
 dual-handle starting-number range.
 At least one operation and one mode are required, guided challenges
 require upper bound ≥ 1, and changes save automatically. Legacy
@@ -83,11 +77,10 @@ Easy/Medium/Big levels migrate to 2–20 / 10–50 / 20–100; legacy
 per-mode operation restrictions migrate only when representable in
 the shared operations × modes shape, otherwise the landing page
 requires explicit parent resolution before anything is playable from
-the draft. Every route shows a Play button; kid routes show it under a
-themed splash that never forwards by itself (a parent who just
+the draft. Every route shows the header and a Play button (the splash markup
+is never shown); Play forwards (a parent who just
 reopened Mathachoo! must always have time to select Parental
-settings before pressing Play) — Play, or a tap outside the adult
-navigation/disclosure/overlay, forwards. Adult navigation
+settings before pressing Play). Adult navigation
 (`adult-nav.js`/`adult-nav.css`): one quiet `Privacy | Parental
 settings` family in the shared top navigation on the gate, game
 list, Solve, Explore and legacy Explore pages. On the gate,
@@ -108,7 +101,7 @@ allowlisted returns keep working, with the same inviting themed
 Back top and bottom); the statistics choice inside it binds through
 `telemetry-ui.js`'s repeatable `bind()`. Both overlays share one
 inviting Back control (Play's dimensional face, bounded breathing,
-reversed shine, current themed artwork incl. Berry Star); Back,
+reversed shine, current themed artwork — the gold car or Classic E); Back,
 Escape, backdrop and browser Back restore the exact originating
 screen. `install.html` deliberately keeps only its standalone
 Privacy link (no telemetry there, so no overlay choice could work).
@@ -138,7 +131,7 @@ keeps closed while forwarding. Fresh ordinary entry is normal;
 Treasure Chest is reached through the post-completion banner
 switch or a committed/reserved Super exercise.
 Profile/config storage keys are namespaced per environment path, so
-a `/test/` choice can never leak into `/ayan/` or `/aliya/`. The
+a `/test/` choice can never leak into production. The
 gate records its forward decision as `window.__gateForward`. The
 release checker (`release-check.js`) runs on the game pages and in
 `<head>` on the gate, game list, privacy and install pages — a cached installed
@@ -162,8 +155,7 @@ only on an explicit tap, manual device steps otherwise, standalone
 arrival state with Play first, and a quiet link inside the landing
 Parental settings disclosure (hidden when already standalone). It wears the
 brand hero with van and mermaid side by side in neutral whole-app
-colours (brand teal, blue/berry accents; Berry Star under
-`/aliya/`), registers no
+colours (brand teal, blue/berry accents), registers no
 service worker, adds no tracking or settings writes, and leaves the
 manifest name/icons/start URL/scope untouched.
 
@@ -196,10 +188,10 @@ There is no service worker; warm reloads reuse the hashed sprites via
 HTTP cache (`force-cache`, with a reload-mode retry so a cached
 error never latches).
 
-Promotion is updating a pointer (`PRODUCTION_SHA`, `AYAN_SHA` or `ALIYA_SHA`) to a
+Promotion is updating the `PRODUCTION_SHA` pointer to a
 verified HEAD commit; rollback is pointing it back. `/test/` follows
-HEAD, so iterating there is free; Ayan, Aliya and production only move when
-their pointer moves. Each pointer update is a pull request merged to protected
+HEAD, so iterating there is free; production only moves when
+the pointer moves. Each pointer update is a pull request merged to protected
 `main` after the required `verify` check. Never edit
 production by hand — change the pointer or the source and let the workflow
 deploy. A workflow run whose pointers or HEAD are no longer current when
@@ -217,30 +209,30 @@ runner discovers `test.cjs`, `test-themes.cjs`, and every
 (virtual time at production durations, intermediate-state and
 boundary assertions, completion lines) are in `scripts/TESTING.md`;
 follow them when adding or migrating suites.
-`environment.test.cjs` covers the four environments (Classic E at `/`,
-`/test/` and `/ayan/`, Berry Star at `/aliya/`, no "(Test)" titles;
-profiles resolve at first paint behind the initial gate;
-the gate is the Play button / kid splash (no auto-forward) plus
+`environment.test.cjs` covers the two environments (Classic E at `/`
+and `/test/`, and at the retired kid paths, which resolve to
+production; no Berry Star anywhere, no "(Test)" titles;
+the default profile resolves at first paint behind the initial gate;
+the gate is the Play button (no splash, no auto-forward) plus
 the Parental settings parent configuration, the game list is
 `games.html`, the board is `addition-play.html`).
-After a deploy, verify the live `release.json` files at `/`, `/test/`,
-`/ayan/` and `/aliya/` name the expected SHAs.
+After a deploy, verify the live `release.json` files at `/` and
+`/test/` name the expected SHAs.
 
-The same verified release is also published to Cloudflare Workers
-Static Assets (Worker `mathachoo`) when the repository variable
-`CLOUDFLARE_DEPLOY_ENABLED` is exactly `true` — disabled by default,
-additive only, GitHub Pages URLs unchanged. The workflow's prepare
-job assembles and byte-verifies the four slices once and uploads one
-shared artifact; the Pages and Cloudflare publication jobs are
-independent (neither needs the other), each serialized under its own
-concurrency group, each re-checking freshness immediately before
-publishing and verifying its live URL against the shared artifact.
+The verified release is published to Cloudflare Workers Static
+Assets (Worker `mathachoo`) on every push to `main` — Cloudflare is
+the only publisher; there is no enablement gate. The workflow's
+prepare job assembles and byte-verifies the two slices once and
+uploads one shared artifact; the Cloudflare publication job is
+serialized under its own concurrency group, re-checks freshness
+immediately before publishing, and verifies its live URL against
+the shared artifact.
 Cloudflare tooling (pinned Wrangler, `_redirects`/`_headers`
 templates, staging and verification scripts) lives under
 `scripts/cloudflare/`, which the assembler excludes from every
-slice; setup, enablement and rollback are documented in
-`scripts/cloudflare/README.md`. Pointer promotion/rollback moves
-both providers together; never roll Cloudflare back by changing a
+slice; setup and rollback are documented in
+`scripts/cloudflare/README.md`. Rollback is re-pointing
+`PRODUCTION_SHA`; never roll Cloudflare back by changing a
 pointer.
 
 Deployment trust boundary: HEAD-controlled code executes only in the
@@ -252,7 +244,7 @@ assembled artifact are data, validated by release identity, path safety,
 size/count bounds, immutable artifact ID, and tree hash. The operator
 address lives only in the main-only `site-assembly` environment secret
 and the Cloudflare token only in the main-only `cloudflare-production`
-environment secret; Pages uses main-only `github-pages`. No recurring
+environment secret. No recurring
 reviewer approval is configured. Updating deployment tooling requires
 reviewing the tooling change, then explicitly advancing
 `TRUSTED_TOOLING_SHA` in a workflow change through the owner's

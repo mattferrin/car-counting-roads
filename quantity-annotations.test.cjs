@@ -12,28 +12,25 @@ function rect(left, top, width, height) {
 /* reward seeds Power cadence through the session, not a URL:
  * 1 = Power due after this win (dueIn 1), 0 = parked far off
  * (dueIn 99), null = the natural first-offer cadence (2 ordinary
- * wins, 4 for gentle Aliya). */
-function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0) {
+ * wins). */
+function boot(quest, a, b, theme, reduced = false, path = '/test/', reward = 0, independentAnswers = true) {
   const dom = new JSDOM(fs.readFileSync(`${quest}-quest.html`, 'utf8'), {
     url: `https://example.org${path}${quest}-quest.html?theme=${theme}`, runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window;
   const d = w.document;
-  // Mirror the first-paint inline profile resolution.
-  w.__questProfile = path.includes('/aliya/') ? 'aliya'
-    : path.includes('/ayan/') ? 'ayan' : 'default';
+  // Mirror the first-paint inline profile resolution: one profile.
+  w.__questProfile = 'default';
   /* Pin to the single operation under test via the v2 parent
-   * config (guided + free, independent answers on — Aliya's
-   * ceiling keeps them off — and a range covering the seeded
-   * problem); the mixed journey is unified-quest.test.cjs. The
-   * specific problem is an already-committed active exercise;
-   * mode null resumes directly as normal. */
+   * config (guided + free, independent answers as passed, and a
+   * range covering the seeded problem); the mixed journey is
+   * unified-quest.test.cjs. The specific problem is an
+   * already-committed active exercise; mode null resumes directly
+   * as normal. */
   seedQuest(w, { path, quest,
-    range: path === '/aliya/' ? { lower: 2, upper: 20 }
-      : { lower: 0, upper: Math.max(50, a, b) },
-    independentAnswers: true,
-    dueIn: reward === 1 ? 1 : reward === 0 ? 99
-      : path === '/aliya/' ? 4 : 2,
+    range: { lower: 0, upper: Math.max(50, a, b) },
+    independentAnswers,
+    dueIn: reward === 1 ? 1 : reward === 0 ? 99 : 2,
     active: { operation: quest, a, b, mode: null } });
   const observations = [];
   const follows = [];
@@ -958,39 +955,47 @@ function assertHorizontalGrammar(stage) {
     } finally { game.close(); }
   }
   {
-    // Aliya (migrated Easy range 2-20): gentle in-flow Power — first-ten only, lower
-    // cadence (first offer after 4 wins), shell tokens, no stamps.
-    const game = boot('cancellation', 12, 2, 'mermaids', true, '/aliya/', null);
+    // Mermaids world, Easy range 2-20, independent answers off in
+    // the parent config: the standard journey applies unchanged —
+    // first Power after 2 wins, stamp tokens (no shells), and no
+    // I know! anywhere (independent answers are the parent's choice,
+    // not a profile ceiling).
+    const game = boot('cancellation', 12, 2, 'mermaids', true, '/test/', null, false);
     const { d, w } = game;
     try {
-      assert(d.querySelector('#i-know').hidden, 'Aliya: no I know!');
-      for (let win = 1; win <= 4; win++) {
+      assert(d.querySelector('#i-know').hidden, 'independent answers off: no I know!');
+      for (let win = 1; win <= 2; win++) {
         await solveByMoves(d);
-        assert.equal(d.querySelector('#new-mystery').dataset.powerNext, String(win === 4),
-          'gentle cadence: first Power after 4 wins');
-        if (win < 4) d.querySelector('#new-mystery').click();
+        assert.equal(d.querySelector('#new-mystery').dataset.powerNext, String(win === 2),
+          'standard cadence: first Power after 2 wins');
+        if (win < 2) d.querySelector('#new-mystery').click();
       }
       const shelf = d.querySelector('.victory-shelf');
-      assert.equal(shelf.dataset.total, '4');
-      assert.equal(shelf.querySelectorAll('.victory-token.stamp-shell').length, 4,
-        'Aliya collects shells, no stamps');
+      assert.equal(shelf.dataset.total, '2');
+      assert.equal(shelf.querySelectorAll('.victory-token.stamp-shell').length, 0,
+        'no shell tokens: stamps for every setup now');
+      assert(shelf.querySelectorAll('.victory-token').length >= 2 &&
+        [...shelf.querySelectorAll('.victory-token')]
+          .every((tok) => !tok.classList.contains('stamp-shell')),
+        'collected tokens are stamps, never shells');
       d.querySelector('#new-mystery').click();
       const start = operands(d);
       const spec = w.PowerOfTen.plan('cancellation', ...start);
-      assert(spec && spec.anchor === 10, 'Aliya Power stays on the first ten');
+      assert(spec && spec.anchor === 10, 'Power plan anchors on the first ten for this problem');
       assert(d.body.classList.contains('power-identity-power'));
       assert(d.querySelector('#i-know').hidden,
-        'no transfer answer pressure for Aliya');
+        'no transfer answer pressure with independent answers off');
       assert.deepEqual(game.errors, []);
     } finally { game.close(); }
   }
   // Ordinary play regrouping is range-aware: at every migrated
-  // range (Easy 2-20, Medium 10-50, Big 20-100) non-gentle draws
+  // range (Easy 2-20, Medium 10-50, Big 20-100) ordinary draws
   // mix ones-regrouping into everyday problems (about two in
   // five, any tens digit, including exact-ten addition with no
   // leftover) — the Easy range included, since star and regroup
-  // are both attainable there. Gentle (Aliya) draws never
-  // regroup, and pattern invitations suspend for gentle play.
+  // are both attainable there. (The gentle cadence machinery still
+  // exists at API level — its draws never regroup and its pattern
+  // invitations suspend — but no profile enables it any more.)
   {
     const game = boot('addition', 8, 5, 'cars');
     try {

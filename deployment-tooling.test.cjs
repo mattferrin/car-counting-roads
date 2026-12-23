@@ -16,9 +16,7 @@ const {
 
 const PROD = 'a'.repeat(40);
 const TEST = 'b'.repeat(40);
-const AYAN = 'c'.repeat(40);
-const ALIYA = 'd'.repeat(40);
-const expected = { prod: PROD, test: TEST, ayan: AYAN, aliya: ALIYA };
+const expected = { prod: PROD, test: TEST };
 
 let checks = 0;
 
@@ -27,8 +25,6 @@ function makeArtifact() {
   for (const [prefix, environment, sha] of [
     ['', 'production', PROD],
     ['test', 'test', TEST],
-    ['ayan', 'ayan', AYAN],
-    ['aliya', 'aliya', ALIYA],
   ]) {
     const dir = path.join(root, prefix);
     fs.mkdirSync(dir, { recursive: true });
@@ -57,7 +53,7 @@ withArtifact((root) => {
   const first = validateArtifact(root, expected);
   const second = validateArtifact(root, expected, first.treeSha256);
   assert.equal(second.treeSha256, first.treeSha256);
-  assert.equal(first.files, 8);
+  assert.equal(first.files, 4);
   checks++;
 });
 
@@ -102,12 +98,12 @@ withArtifact((root) => {
 
 // Freshness requires HEAD and every pointer to match exactly.
 assert.equal(evaluateFreshness(
-  { head: TEST, prod: PROD, ayan: AYAN, aliya: ALIYA },
-  { head: TEST, prod: PROD, ayan: AYAN, aliya: ALIYA },
+  { head: TEST, prod: PROD },
+  { head: TEST, prod: PROD },
 ), true);
 assert.equal(evaluateFreshness(
-  { head: TEST, prod: TEST, ayan: AYAN, aliya: ALIYA },
-  { head: TEST, prod: PROD, ayan: AYAN, aliya: ALIYA },
+  { head: TEST, prod: TEST },
+  { head: TEST, prod: PROD },
 ), false);
 checks++;
 
@@ -122,10 +118,6 @@ checks++;
       body = { commit: { sha: TEST } };
     } else if (url.includes('/contents/PRODUCTION_SHA')) {
       body = { encoding: 'base64', content: Buffer.from(`${PROD}\n`).toString('base64') };
-    } else if (url.includes('/contents/AYAN_SHA')) {
-      body = { encoding: 'base64', content: Buffer.from(`${AYAN}\n`).toString('base64') };
-    } else if (url.includes('/contents/ALIYA_SHA')) {
-      body = { encoding: 'base64', content: Buffer.from(`${ALIYA}\n`).toString('base64') };
     } else {
       throw new Error(`unexpected URL ${url}`);
     }
@@ -136,12 +128,10 @@ checks++;
     GITHUB_REPOSITORY: 'example/mathachoo',
     GITHUB_SHA: TEST,
     EXPECTED_PROD_SHA: PROD,
-    EXPECTED_AYAN_SHA: AYAN,
-    EXPECTED_ALIYA_SHA: ALIYA,
     GH_TOKEN: 'synthetic-token',
   });
   assert.equal(result.deploy, true);
-  assert.equal(seen.length, 4);
+  assert.equal(seen.length, 2);
   assert(seen.every(([url, auth]) => url.startsWith('https://api.github.test/') && auth === 'Bearer synthetic-token'));
   checks++;
   console.log(`Deployment tooling passed: ${checks} cases — artifact identity/tree-hash/link/control/credential rejection and exact main freshness.`);

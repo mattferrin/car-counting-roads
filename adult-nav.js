@@ -48,15 +48,10 @@
 
   function environment() {
     var p = location.pathname;
-    if (p.indexOf('/ayan/') !== -1) return '/ayan/';
-    if (p.indexOf('/aliya/') !== -1) return '/aliya/';
     if (p.indexOf('/test/') !== -1) return '/test/';
     return '/';
   }
   function profile() {
-    var p = location.pathname;
-    if (p.indexOf('/ayan/') !== -1) return 'ayan';
-    if (p.indexOf('/aliya/') !== -1) return 'aliya';
     return 'default';
   }
   function enteredKey() {
@@ -106,12 +101,11 @@
       if (config && (config.theme === 'cars' ||
           config.theme === 'mermaids')) return config.theme;
     } catch (e) {}
-    return profile() === 'aliya' ? 'mermaids' : 'cars';
+    return 'cars';
   }
 
   /* The actual themed artwork: the gold car symbol every game page
-   * defines, or the mermaid image — Classic E, or Berry Star under
-   * /aliya/ (the same runtime swap every page performs). */
+   * defines, or the mermaid image — Classic E, the only mermaid. */
   function artwork() {
     var span = document.createElement('span');
     span.className = 'adult-back-art';
@@ -119,8 +113,7 @@
     if (currentTheme() === 'mermaids') {
       var img = document.createElement('img');
       img.alt = '';
-      img.src = location.pathname.indexOf('/aliya/') !== -1
-        ? 'art/berry-star.png' : 'art/classic-e-mermaid.png';
+      img.src = 'art/classic-e-mermaid.png';
       span.appendChild(img);
     } else {
       span.innerHTML = '<svg viewBox="0 0 44 26" aria-hidden="true">' +

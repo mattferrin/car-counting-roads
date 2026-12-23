@@ -1,21 +1,22 @@
-/* Learning profiles + regrouping instruction — DOM integration tests.
- * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node profiles-quest.test.cjs
- * Covers, in both quests: the aliya profile never offers mental-answer
- * entry (no mode picker, no "?" invite, the keypad never opens, no
- * Super Mystery switch after solving, musical stage celebration),
- * plays guided only (one choice button even where strategic would offer
- * several), and never hears a "tap ? to guess" invite; the ayan
- * profile keeps direct entry, I know!, the keypad and Super Mystery;
- * the default profile with independent answers offered by the
- * parent keeps direct entry/keypad; the
- * keypad labels each typed digit with its place (tens/ones) without
- * revealing the answer; a ones-group move landing exactly on a tens
- * boundary names the regroup ("10 ones became 1 ten — 40 is 4 tens,
- * 0 ones" / "40 is 4 tens, 0 ones. Now take ones from a ten."); and a
- * multiple-of-ten answer names its zero ones in the celebration.
+/* Parent configuration + regrouping instruction — DOM integration
+ * tests. Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node profiles-quest.test.cjs
+ * Covers, in both quests: with independent answers off in the parent
+ * configuration, mental-answer entry is never offered (no mode
+ * picker, no "?" invite, the keypad never opens, no Super Mystery
+ * switch after solving) and the child never hears a "tap ? to guess"
+ * invite, while strategic move offers still appear (uniformity: no
+ * per-kid guided-only suppression remains); with independent answers
+ * on, direct entry, I know!, the keypad and Super Mystery are all
+ * available; the keypad labels each typed digit with its place
+ * (tens/ones) without revealing the answer; a ones-group move
+ * landing exactly on a tens boundary names the regroup ("10 ones
+ * became 1 ten — 40 is 4 tens, 0 ones" / "40 is 4 tens, 0 ones. Now
+ * take ones from a ten."); and a multiple-of-ten answer names its
+ * zero ones in the celebration.
  * The boot sets window.__questProfile before the quest script runs,
- * exactly as the first-paint inline script does; the path -> name
- * resolution itself is covered by profiles.test.cjs. */
+ * exactly as the first-paint inline script does (always 'default'
+ * now); the path -> name resolution itself is covered by
+ * profiles.test.cjs. */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -29,10 +30,13 @@ const tick = () => new Promise(setImmediate);
 let activeVt = null;
 const sleep = ms => activeVt.advance(ms);
 
-function boot(game, profile, a, b) {
-  const envPath = profile === 'aliya' ? '/aliya/' : profile === 'ayan' ? '/ayan/' : '/test/';
+function boot(game, mode, a, b) {
+  // mode: 'guided' = parent config with independent answers off;
+  // 'independent' = independent answers on. One profile ('default')
+  // everywhere; the mermaids world rides along with the guided cases.
+  const envPath = '/test/';
   const dom = new JSDOM(read(game + '-quest.html'), {
-    url: `https://example.test${envPath}${game}-quest.html?theme=${profile === 'aliya' ? 'mermaids' : 'cars'}`,
+    url: `https://example.test${envPath}${game}-quest.html?theme=${mode === 'guided' ? 'mermaids' : 'cars'}`,
     runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document, pending = [];
@@ -49,12 +53,12 @@ function boot(game, profile, a, b) {
     speak: u => { pending.push(u); u.onstart && u.onstart(); }
   };
   // First paint resolved the profile before any game script ran.
-  w.__questProfile = profile || 'default';
+  w.__questProfile = 'default';
   // Parent configuration + the specific problem as an
   // already-committed exercise (URLs carry theme only now).
   seedQuest(w, {
     path: envPath, quest: game,
-    independentAnswers: profile !== 'aliya',
+    independentAnswers: mode !== 'guided',
     range: { lower: 0, upper: 100 },
     active: { operation: game, a, b, mode: null }
   });
@@ -97,48 +101,49 @@ async function playChoice(t, k) {
   let checks = 0;
   function check(cond, msg) { checks++; assert(cond, msg); }
 
-  // --- Aliya, addition 36+7: no mental entry, guided only, regroup named ---
+  // --- Independent answers off, addition 36+7: no mental entry,
+  // strategic offers remain, regroup named ---
   {
-    const t = boot('addition', 'aliya', 36, 7), d = t.d;
+    const t = boot('addition', 'guided', 36, 7), d = t.d;
     await drive(t);
-    check(!d.querySelector('#mode-picker'), 'aliya: no mode picker');
-    check(d.querySelector('#i-know').hidden, 'aliya: no I know! (guided only)');
-    check(!eq(t).getAttribute('role') && !eq(t).hasAttribute('tabindex'), 'aliya: "?" is a plain placeholder');
-    check(!d.querySelector('#guess-invite'), 'aliya: no guess invite element');
-    check(!captions(t).includes('guess'), 'aliya: intro caption never invites a guess');
-    check(choiceBtns(t).length === 1, 'aliya: guided only — one choice button, not strategic offers');
-    check(choiceBtns(t)[0].dataset.choiceK === '1', 'aliya: the one button is the next guided move');
+    check(!d.querySelector('#mode-picker'), 'guided: no mode picker');
+    check(d.querySelector('#i-know').hidden, 'guided: no I know! (independent answers off)');
+    check(!eq(t).getAttribute('role') && !eq(t).hasAttribute('tabindex'), 'guided: "?" is a plain placeholder');
+    check(!d.querySelector('#guess-invite'), 'guided: no guess invite element');
+    check(!captions(t).includes('guess'), 'guided: intro caption never invites a guess');
+    check(choiceBtns(t).length > 1, 'guided: strategic offers several choices (no per-kid suppression)');
+    check(choiceBtns(t).some((b) => b.dataset.choiceK === '1'), 'guided: the next guided move is among the offers');
     eq(t).click();
     await drive(t);
-    check(sheet(t).hidden === true, 'aliya: tapping "?" never opens the keypad');
+    check(sheet(t).hidden === true, 'guided: tapping "?" never opens the keypad');
     // Four guided ones land the destination on 40 — the regroup is named.
-    await playChoice(t); await playChoice(t); await playChoice(t); await playChoice(t);
+    await playChoice(t, 1); await playChoice(t, 1); await playChoice(t, 1); await playChoice(t, 1);
     check(!captions(t).includes('10 ones became 1 ten — 40 is 4 tens, 0 ones.'),
       'addition regroup landing is named: ' + captions(t));
     // Finish: ordinary celebration, no Super switch; the musical
     // stage performance replaces the particle burst.
-    await playChoice(t); await playChoice(t); await playChoice(t);
+    await playChoice(t, 1); await playChoice(t, 1); await playChoice(t, 1);
     await drive(t, 30000, 'complete');
-    check(d.querySelector('#super-mystery').hidden === true, 'aliya: no Super Mystery switch after solving');
-    check(starCount(t) === 0, 'aliya: no particle burst for an ordinary win');
+    check(d.querySelector('#super-mystery').hidden === true, 'guided: no Super Mystery switch after solving');
+    check(starCount(t) === 0, 'guided: no particle burst for an ordinary win');
     check(d.querySelector('#celebrate-banner .qc-stage'),
-      'aliya: musical stage performance rewards guided completion');
-    check(!captions(t).includes('treasure'), 'aliya: celebration names no treasure');
+      'guided: musical stage performance rewards guided completion');
+    check(!captions(t).includes('treasure'), 'guided: celebration names no treasure');
     t.close();
   }
 
-  // --- Ayan, addition 26+14: keypad places, zero-ones answer named ---
+  // --- Independent answers on, addition 26+14: keypad places, zero-ones answer named ---
   {
-    const t = boot('addition', 'ayan', 26, 14), d = t.d;
+    const t = boot('addition', 'independent', 26, 14), d = t.d;
     await drive(t);
-    check(!d.querySelector('#mode-picker') && !d.body.classList.contains('quest-initializing'), 'ayan: direct entry, gate released');
-    check(!d.querySelector('#guess-invite'), 'ayan: no guess invite element either');
+    check(!d.querySelector('#mode-picker') && !d.body.classList.contains('quest-initializing'), 'independent: direct entry, gate released');
+    check(!d.querySelector('#guess-invite'), 'independent: no guess invite element either');
     eq(t).click();
-    check(sheet(t).hidden === true, 'ayan: plain "?" opens nothing');
-    check(!d.querySelector('#i-know').disabled, 'ayan: I know! available on direct entry');
+    check(sheet(t).hidden === true, 'independent: plain "?" opens nothing');
+    check(!d.querySelector('#i-know').disabled, 'independent: I know! available on direct entry');
     d.querySelector('#i-know').click();
     await drive(t);
-    check(sheet(t).hidden === false, 'ayan: keypad opens from I know!');
+    check(sheet(t).hidden === false, 'independent: keypad opens from I know!');
     check(display(t).textContent === '?', 'keypad display starts empty');
     check(!d.querySelector('.keypad-places') && !d.querySelector('#keypad-title'),
       'no denomination labels or heading on the keypad');
@@ -149,15 +154,15 @@ async function playChoice(t, k) {
     key(t, 'ok').click();
     await drive(t, 30000, 'complete');
     check(!captions(t).includes('40 is 4 tens'), 'no written breakdown at completion: ' + captions(t));
-    check(starCount(t) > 26, 'ayan: correct mental guess earns extra stars');
+    check(starCount(t) > 26, 'independent: correct mental guess earns extra stars');
     t.close();
   }
 
-  // --- Ayan, addition 36+7 strategic: the boundary move lands and is named ---
+  // --- Independent, addition 36+7 strategic: the boundary move lands and is named ---
   {
-    const t = boot('addition', 'ayan', 36, 7), d = t.d;
+    const t = boot('addition', 'independent', 36, 7), d = t.d;
     await drive(t);
-    check(choiceBtns(t).length > 1, 'ayan: strategic offers several choices');
+    check(choiceBtns(t).length > 1, 'independent: strategic offers several choices');
     // 36+7 offers {1,2}: 2 lands the destination on 38, then 2 more
     // land it on 40 — the regroup is named when it lands.
     await playChoice(t, 2);
@@ -167,37 +172,37 @@ async function playChoice(t, k) {
     t.close();
   }
 
-  // --- Aliya, subtraction 43-7: guided only, decomposition named ---
+  // --- Independent answers off, subtraction 43-7: decomposition named ---
   {
-    const t = boot('cancellation', 'aliya', 43, 7), d = t.d;
+    const t = boot('cancellation', 'guided', 43, 7), d = t.d;
     await drive(t);
-    check(!d.querySelector('#mode-picker'), 'aliya subtraction: no mode picker');
-    check(d.querySelector('#i-know').hidden, 'aliya subtraction: no I know!');
-    check(!captions(t).includes('guess'), 'aliya subtraction: intro caption never invites a guess');
-    check(choiceBtns(t).length === 1, 'aliya subtraction: guided only');
+    check(!d.querySelector('#mode-picker'), 'guided subtraction: no mode picker');
+    check(d.querySelector('#i-know').hidden, 'guided subtraction: no I know!');
+    check(!captions(t).includes('guess'), 'guided subtraction: intro caption never invites a guess');
+    check(choiceBtns(t).length > 1, 'guided subtraction: strategic offers remain');
     eq(t).click();
     await drive(t);
-    check(sheet(t).hidden === true, 'aliya subtraction: tapping "?" never opens the keypad');
+    check(sheet(t).hidden === true, 'guided subtraction: tapping "?" never opens the keypad');
     // Three guided ones land the left side on 40 — the decomposition is named.
-    await playChoice(t); await playChoice(t); await playChoice(t);
+    await playChoice(t, 1); await playChoice(t, 1); await playChoice(t, 1);
     check(!captions(t).includes('40 is 4 tens'),
       'subtraction boundary landing is not captioned: ' + captions(t));
-    await playChoice(t); await playChoice(t); await playChoice(t); await playChoice(t);
+    await playChoice(t, 1); await playChoice(t, 1); await playChoice(t, 1); await playChoice(t, 1);
     await drive(t, 30000, 'complete');
-    check(d.querySelector('#super-mystery').hidden === true, 'aliya subtraction: no Super Mystery switch after solving');
+    check(d.querySelector('#super-mystery').hidden === true, 'guided subtraction: no Super Mystery switch after solving');
     check(d.querySelector('#celebrate-banner .difference-stage'),
-      'aliya subtraction: a themed stunt rewards guided completion');
-    check(starCount(t) === 0, 'aliya subtraction: reduced motion skips particle travel');
+      'guided subtraction: a themed stunt rewards guided completion');
+    check(starCount(t) === 0, 'guided subtraction: reduced motion skips particle travel');
     t.close();
   }
 
-  // --- Ayan, subtraction 43-3: mental guess of a zero-ones answer ---
+  // --- Independent, subtraction 43-3: mental guess of a zero-ones answer ---
   {
-    const t = boot('cancellation', 'ayan', 43, 3), d = t.d;
+    const t = boot('cancellation', 'independent', 43, 3), d = t.d;
     await drive(t);
-    check(!d.querySelector('#mode-picker') && !d.body.classList.contains('quest-initializing'), 'ayan subtraction: direct entry, gate released');
+    check(!d.querySelector('#mode-picker') && !d.body.classList.contains('quest-initializing'), 'independent subtraction: direct entry, gate released');
     eq(t).click();
-    check(sheet(t).hidden === true, 'ayan subtraction: plain "?" opens nothing');
+    check(sheet(t).hidden === true, 'independent subtraction: plain "?" opens nothing');
     d.querySelector('#i-know').click();
     await drive(t);
     type(t, '4'); type(t, '0');
@@ -209,9 +214,9 @@ async function playChoice(t, k) {
     t.close();
   }
 
-  // --- Default profile, parent offers independent answers ---
+  // --- Default setup, parent offers independent answers ---
   {
-    const t = boot('addition', null, 36, 7), d = t.d;
+    const t = boot('addition', 'independent', 36, 7), d = t.d;
     await drive(t);
     check(!d.querySelector('#mode-picker'), 'default: direct entry, no mode picker');
     check(!d.querySelector('#i-know').hidden && !d.querySelector('#i-know').disabled, 'default: I know! available immediately');

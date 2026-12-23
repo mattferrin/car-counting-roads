@@ -19,12 +19,11 @@
  * second). Free Play permits each operand independently from zero
  * through range.upper. URLs never override this configuration.
  *
- * Profiles retain only personalized pedagogy/theme ceilings:
- *   ayan    strategic + objectives cycle, cars, default 10-50,
- *           independent answers on
- *   aliya   guided-only capabilities (no independent answers, no
- *           strategic moves), mermaids, default 2-20
- *   default strategic, cars, new default 0-20, independent on
+ * There is one profile, `default`: strategic moves on, cars,
+ * new default 0-20, independent answers on. The retired per-kid
+ * environments (/ayan/, /aliya/) and their personalized profiles
+ * are gone; parents differentiate through this configuration
+ * (range, theme, operations, modes, independent answers) alone.
  *
  * Legacy migration: a stored Easy/Medium/Big choice becomes
  * 2-20 / 10-50 / 20-100. The old per-mode operation matrix becomes
@@ -56,19 +55,13 @@
     big: { lower: 20, upper: 100 }
   };
 
-  /* mentalAnswer is a ceiling, not the effective setting: Aliya's
-   * guided-only profile can never offer independent answers, while
-   * Ayan/general follow the parent configuration. strategic and
-   * objectives are likewise personalized pedagogy, not parent
-   * configuration. questOperations/playOperations remain as the
-   * (currently both-operations) ceilings for older callers. */
+  /* mentalAnswer is a ceiling, not the effective setting: the
+   * single default profile follows the parent configuration.
+   * strategic and objectives are likewise profile-level pedagogy,
+   * not parent configuration. questOperations/playOperations
+   * remain as the (currently both-operations) ceilings for older
+   * callers. */
   var profiles = {
-    ayan: { mentalAnswer: true, strategic: true, objectives: 'cycle', theme: 'cars',
-      defaultRange: { lower: 10, upper: 50 }, defaultIndependentAnswers: true,
-      questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] },
-    aliya: { mentalAnswer: false, strategic: false, objectives: 'none', theme: 'mermaids',
-      defaultRange: { lower: 2, upper: 20 }, defaultIndependentAnswers: false,
-      questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] },
     default: { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars',
       defaultRange: { lower: 0, upper: 20 }, defaultIndependentAnswers: true,
       questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] }
@@ -81,19 +74,16 @@
   function getProfile(name) { return profiles[profileName(name)]; }
 
   function resolveProfile(pathname, storedOverride) {
-    pathname = pathname || '';
-    if (pathname.indexOf('/ayan/') !== -1) return 'ayan';
-    if (pathname.indexOf('/aliya/') !== -1) return 'aliya';
-    /* The retired /test/ stored profile override is never honoured:
-     * profile is a function of the serving environment alone. */
+    /* One profile for every environment: the retired kid
+     * environments no longer resolve a personalized profile, and
+     * no stored or URL override is honoured. */
+    void pathname;
     void storedOverride;
     return 'default';
   }
 
   function environmentFor(pathname) {
     pathname = pathname || '';
-    if (pathname.indexOf('/ayan/') !== -1) return '/ayan/';
-    if (pathname.indexOf('/aliya/') !== -1) return '/aliya/';
     if (pathname.indexOf('/test/') !== -1) return '/test/';
     return '/';
   }
@@ -172,9 +162,7 @@
 
   /* Normalize v2, migrate the legacy shape, or return the profile
    * default. legacy may be { level: 'easy'|'medium'|'big' } — the
-   * stored level for this environment, read by loadConfig(). A
-   * kid profile's own default range wins over any legacy level key
-   * in its environment (there was never a picker there). */
+   * stored level for this environment, read by loadConfig(). */
   function normalizeConfig(raw, name, legacy) {
     var prof = getProfile(name);
     var defaults = defaultConfig(name);
@@ -222,8 +210,7 @@
       var quest = legacyRow(parsed, 'quest');
       var play = legacyRow(parsed, 'play');
       var migrated = clone(defaults);
-      migrated.independentAnswers = !!prof.mentalAnswer &&
-        (profileName(name) === 'ayan' || profileName(name) === 'default');
+      migrated.independentAnswers = !!prof.mentalAnswer;
       migrated.operations = {
         addition: quest.addition || play.addition,
         cancellation: quest.cancellation || play.cancellation
@@ -277,10 +264,24 @@
     if (storage) return storage;
     try { return (typeof localStorage !== 'undefined' && localStorage) || null; } catch (e) { return null; }
   }
-  /* The one read path for every entry point. The profile comes from
-   * the serving path alone (the retired /test/ stored override is
-   * never honoured), and both the config and the legacy level are
-   * read under this environment's keys only. */
+  /* Legacy kid-environment config keys, retired with the /ayan/
+   * and /aliya/ environments. Read once by loadConfig's one-time
+   * adoption below; never written. */
+  var LEGACY_KID_CONFIG_KEYS = [
+    'quest-config:/ayan/:ayan',
+    'quest-config:/aliya/:aliya'
+  ];
+
+  /* The one read path for every entry point. The profile is always
+   * the default profile, and both the config and the legacy level
+   * are read under this environment's keys only.
+   *
+   * One-time adoption: when this environment has no stored config
+   * yet, a config saved under a retired kid environment is adopted
+   * (first found wins), normalized against the default profile,
+   * and saved under this environment's key, so a kid's iPad keeps
+   * the setup a parent configured there. Only the configuration
+   * migrates — no progress or other storage is touched. */
   function loadConfig(pathname, storage) {
     var store = storageOrNull(storage);
     var name = resolveProfile(pathname, null);
@@ -288,6 +289,22 @@
     var level = null;
     try { stored = store && store.getItem(configStorageKeyFor(pathname, name)); } catch (e) {}
     try { level = store && store.getItem(levelStorageKeyFor(pathname)); } catch (e) {}
+    if (stored === null && store && environmentFor(pathname) === '/') {
+      for (var i = 0; i < LEGACY_KID_CONFIG_KEYS.length; i++) {
+        var legacyStored = null;
+        try { legacyStored = store.getItem(LEGACY_KID_CONFIG_KEYS[i]); } catch (e) {}
+        if (legacyStored !== null) {
+          var adopted = normalizeConfig(legacyStored, name, { level: level });
+          try { store.setItem(configStorageKeyFor(pathname, name), JSON.stringify(adopted)); } catch (e) {}
+          return {
+            profileName: name,
+            profile: getProfile(name),
+            config: adopted,
+            configKey: configStorageKeyFor(pathname, name)
+          };
+        }
+      }
+    }
     return {
       profileName: name,
       profile: getProfile(name),
