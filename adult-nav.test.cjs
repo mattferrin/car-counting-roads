@@ -74,6 +74,16 @@ ok(/\.adult-back:focus-visible,\s*\.adult-overlay-content \.adult-back:focus-vis
    'css: Back keyboard focus matches Play focus style, no inset second ring');
 ok(/\.adult-overlay-loading \{ min-height: calc\(100dvh - 174px\); \}/.test(css),
    'css: privacy loading card opens at final height, no jump');
+/* Backdrop consistency with the answer keypad (keypad-modal.css):
+ * the same navy veil and 10px blur on the shared overlay backdrop,
+ * which serves both Privacy and Parental settings guidance; the
+ * card itself is never blurred. */
+ok(/\.adult-overlay::backdrop \{\s*background: rgba\(20, 40, 70, 0\.47\);\s*-webkit-backdrop-filter: blur\(10px\);\s*backdrop-filter: blur\(10px\);\s*\}/.test(css),
+   'css: overlay backdrop matches keypad veil + 10px blur with iOS prefix');
+ok(!css.includes('rgba(35, 63, 84, .48)'),
+   'css: old unblurred overlay backdrop retired');
+ok(!/(^|[^-])\bfilter:\s*blur/.test(css),
+   'css: overlay card itself never blurred');
 ok(read('adult-nav.js').includes("dialog.setAttribute('tabindex', '-1')") &&
    read('adult-nav.js').includes('dialog.focus();') && !read('adult-nav.js').includes('back.focus()'),
    'js: overlay focuses dialog on open, Back rests like Play with no ring');

@@ -64,7 +64,16 @@
   max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 24px);
 }
-.adult-overlay::backdrop { background: rgba(35, 63, 84, .48); }
+/* Backdrop matches the answer keypad's exactly (keypad-modal.css):
+ * the same navy veil and 10px blur, so every modal in the game
+ * settles the background the same way. backdrop-filter blurs only
+ * what is behind the backdrop — never the card above it.
+ * -webkit- prefix is required for iOS Safari. */
+.adult-overlay::backdrop {
+  background: rgba(20, 40, 70, 0.47);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
 .adult-overlay-card {
   background: #fdf8ec; border: 3px solid #fff; border-radius: 24px;
   box-shadow: 0 5px 0 #66777d, 0 18px 40px rgba(35, 63, 84, .35);
