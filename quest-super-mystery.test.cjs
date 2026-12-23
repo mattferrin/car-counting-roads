@@ -48,7 +48,7 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const { seedQuest, seedParentConfig, installVirtualTime } = require('./quest-test-harness.cjs');
+const { seedQuest, seedParentConfig, installVirtualTime, seedRandom } = require('./quest-test-harness.cjs');
 const tick = () => new Promise(setImmediate);
 /* Virtual time: sleep advances the active boot's clock by exactly ms
  * virtual milliseconds; production timers keep their real durations. */
@@ -72,6 +72,7 @@ function boot(game, theme, a, b, range, opts) {
   });
   const w = dom.window, d = w.document, pending = [];
   const vt = installVirtualTime(w); activeVt = vt;
+  if (opts.seed !== undefined) seedRandom(w, opts.seed);
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: true }); // reduced motion in tests
   w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
@@ -349,8 +350,34 @@ async function startSuper(t, game) {
 
   // --- Super exhaustion: emphasised Peek into supported completion ---
   {
-    const t = boot('addition', 'cars', 47, 26), d = t.d;
-    const { answer } = await startSuper(t, 'addition');
+    // This scenario needs a Super problem that one supported move
+    // cannot finish: after the Peek it clicks exactly one choice
+    // button and asserts the problem is still open, so the
+    // replenished I know! can be exercised mid-problem. The Super
+    // problem is drawn randomly from the configured 10–50 range,
+    // and a draw whose smaller operand is exactly 10 IS finished
+    // by that one move — the guided choice is a single ten
+    // transfer, which empties the smaller side (81 of the 1,681
+    // legal pairs, ~5% of draws; the old unconditional assertion
+    // failed in CI whenever one came up, e.g. runs 6 and 15 of a
+    // 2026-12-23 reproduction loop, while passing locally). That
+    // is correct game behaviour, not a bug, so unsuitable draws
+    // are discarded here — before any exhaustion or replenishment
+    // assertion runs, so a retry can never mask a failure in the
+    // behaviour under test. Each attempt boots with the next
+    // harness seed, so which attempt succeeds is reproducible,
+    // not a fresh roll of the dice per run. Ten unsuitable draws
+    // in a row is a generation failure, not bad luck, and fails
+    // loudly below.
+    let t = null, d = null, answer = null;
+    for (let attempt = 0; attempt < 10 && !t; attempt++) {
+      const candidate = boot('addition', 'cars', 47, 26, null, { seed: 1000 + attempt });
+      const drawn = await startSuper(candidate, 'addition');
+      if (candidate.w.AdditionEngine.solve(drawn.p.a, drawn.p.b).moves.length > 1) {
+        t = candidate; d = t.d; answer = drawn.answer;
+      } else candidate.close();
+    }
+    assert(t, 'drew a multi-move Super problem within 10 seeded tries');
     for (const [i, wrong] of [answer + 1, answer + 2, answer + 3].entries()) {
       if (i === 0) guess(t, String(wrong));
       else { clearAndType(t, String(wrong)); key(t, 'ok').click(); }
