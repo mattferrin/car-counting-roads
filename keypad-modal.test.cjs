@@ -113,7 +113,7 @@ ok(!/(^|[^-])\bfilter:\s*blur/.test(modalCss),
    'card itself never blurred');
 /* Same subtle outline as the adult-overlay card, as a border
  * (the grammar keeps this card flat: no drop-shadow ring). */
-ok(/\.keypad-card \{[^}]*border: 1px solid rgba\(35, 63, 84, \.18\);/.test(modalCss),
+ok(/\.keypad-card \{[^}]*border: 1px solid rgba\(35, 63, 84, \.28\);/.test(modalCss),
    'keypad card has the shared subtle outline border');
 ok(/\.keypad-sheet:not\(\[hidden\]\) \{ display: flex; \}/.test(modalCss),
    'sheet displays as flex centring layer when shown');
