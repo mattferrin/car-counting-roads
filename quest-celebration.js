@@ -1730,6 +1730,44 @@
           applyEmphasis(opts.math);
           stage.classList.remove('qc-waiting');
           stage.classList.add('qc-playing');
+          /* Ten in One substitution: for an ordinary win whose
+           * final move genuinely composed a ten (the quest passes
+           * opts.tenInOne), the song replaces the ordinary victory
+           * motif — narration and collection already happened
+           * before present(), and the completed board/equation
+           * still show the formed ten. Special celebrations keep
+           * their own music: pattern discoveries/completions take
+           * the branch above, and Power/Super kinds never reach
+           * this check. If the song cannot start, the motif plays
+           * instead, slightly late rather than never. */
+          var tenHandle = null;
+          if (ctx && epoch === audioEpoch && opts.tenInOne &&
+              opts.kind === 'ordinary' && hooks.playTenInOne) {
+            try { tenHandle = hooks.playTenInOne(); } catch (e) { tenHandle = null; }
+          }
+          if (tenHandle) {
+            audioHandles.push(tenHandle);
+            tenHandle.promise.then(function (started) {
+              if (gen !== generation) return;
+              if (started) {
+                var tenMs = tenHandle.durationMs || 6900;
+                if (!scheduleSeasonal(gen, tenMs + 280)) {
+                  finishDoneAfter(gen, tenMs);
+                }
+              } else if (ctx && epoch === audioEpoch) {
+                audioHandles.push(scheduleMotif(ctx,
+                  motifById(composition.motif), { volume: 0.09 }));
+                if (!scheduleSeasonal(gen,
+                    motifEndMs(motifById(composition.motif)) + 280)) {
+                  finishDoneAfter(gen, motifEndMs(motifById(composition.motif)));
+                }
+              } else if (!scheduleSeasonal(gen,
+                  motifEndMs(motifById(composition.motif)) + 280)) {
+                finishDoneAfter(gen, motifEndMs(motifById(composition.motif)));
+              }
+            });
+            return;
+          }
           if (ctx && epoch === audioEpoch) {
             audioHandles.push(scheduleMotif(ctx,
               motifById(composition.motif), {

@@ -127,6 +127,11 @@ const E=require('./addition-engine');
    assert(btn.disabled);
    assert(d.querySelector('.choice-btn').disabled, 'choice buttons locked while a move is in flight');
    assert.equal(d.querySelectorAll('.obj.speaking').length,played.moves[i]);
+   // Ten in One: the eligible 48 -> 50 move in this path starts
+   // the shared song as the move settles. It is music, not
+   // speech, so drain any song item before asserting that no
+   // speech is pending at this move's start.
+   for(let s=t.pending.length-1;s>=0;s--) if(t.pending[s].text==='audio/ten-in-one-smooth.mp3'){const u=t.pending.splice(s,1)[0]; if(u.onend)u.onend();}
    // Synchronized counting: the first spoken word establishes the
    // starting count (or continues the sequence) as movement begins.
    assert.equal(t.pending.length,0);
