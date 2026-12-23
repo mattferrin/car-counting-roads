@@ -60,7 +60,20 @@
     injectSubset(id);
   }
 
+  function unregister(id) {
+    const subset = subsets[id];
+    if (!subset) return;
+    delete subsets[id];
+    root.document.getElementById('lt-sprite-' + id)?.remove();
+    // Subsets form a disjoint partition. Preserve the public array identity.
+    for (const name of subset.names) {
+      delete known[name];
+      names.splice(names.indexOf(name), 1);
+    }
+  }
+
   root.LittleTreasures = {
+    unregister: unregister,
     html: html,
     icon: icon,
     has: has,

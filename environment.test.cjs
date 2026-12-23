@@ -81,6 +81,35 @@ function mermaidRefs(d) {
 
 (async () => {
   let checks = 0;
+  {
+    const assembler = require('./scripts/assemble-pages.cjs');
+    const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+    const key = 'mathachoo:/test/:seasonalOffsetMs';
+    for (const prod of [true, false]) {
+      const html = assembler.transformHtml(read('index.html'), 'index.html', __dirname,
+        'd'.repeat(40), 'unattributed', prod).text;
+      const w = new JSDOM(html, { runScripts: 'outside-only',
+        url: 'https://example.test/' + (prod ? '' : 'test/') }).window;
+      const vt = installVirtualTime(w, { now: new Date(2026, 11, 26, 12).getTime() });
+      w.localStorage.setItem(key, '-86400000');
+      for (const script of w.document.querySelectorAll('script[src]')) {
+        const file = script.getAttribute('src').split('?')[0];
+        if (file === 'seasonal-clock.js') w.eval(read('scripts/seasonal/' + file));
+        if (['seasonal-calendar.js', 'holiday-effects.js'].includes(file)) w.eval(read(file));
+      }
+      assert.equal(w.HolidayFX.refresh().id, prod ? 'new-year' : 'christmas');
+      assert.equal(w.Date.now(), new Date(2026, 11, 26, 12).getTime());
+      for (const invalid of ['Infinity', 'NaN', '1e8', '0xff', '8640000000000000']) {
+        w.localStorage.setItem(key, invalid);
+        assert.equal(w.HolidayFX.refresh().id, 'new-year');
+      }
+      Object.defineProperty(w, 'localStorage', { get() { throw new Error('unavailable'); } });
+      assert.equal(w.HolidayFX.refresh().id, 'new-year');
+      vt.uninstall();
+      w.close();
+      checks++;
+    }
+  }
   for (const page of PAGES) {
     for (const env of ENVS) {
       const dom = boot(page, env.path);

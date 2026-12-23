@@ -1,157 +1,234 @@
-# Holiday effects — how to turn them on, off, and add a new holiday
+# Seasonal calendar and decorations
 
-Test only. Nothing in this system touches production, game logic, art,
-buttons or icons, and it never replaces an existing effect — it adds
-its own sparkle alongside. Two files do all the work:
+The scheduler chooses today's celebration, then the nearest upcoming one.
+An unillustrated holiday leaves the game in its permanent appearance.
+Christmas is the only implemented pack. It runs from the day after
+Thanksgiving through December 25. On December 26 the schedule switches
+to New Year's and the game returns to its default appearance.
 
-- `holiday-effects.js` — the switch, the holiday packs, and the hooks.
-- `holiday-effects.css` — all visuals, scoped under `body[data-holiday]`.
+## Calendar
 
-Every game page (landing gate in `index.html`, game list in `games.html`,
-Addition Play in `addition-play.html`, both Quests,
-Subtraction Play in `cancellation-garage.html`) loads both files.
-The test suite is `holiday-effects.test.cjs` (8 cases, same jsdom
-pattern as the other suites).
+`seasonal-calendar.js` has no clock, storage, DOM, network or pack dependency.
+Call `schedule(year, month, day)` with the device's local Gregorian fields
+and a one-based month. It returns the holiday ID, inclusive celebration
+dates, next transition date and next ID. The transition is at local midnight.
+It compares the previous, current and next civil years. UTC day numbers
+are used only for date arithmetic. The runtime computes local midnight
+from the effective time, without assuming a 24-hour day.
 
-## Turn Christmas off / on
+The table is in descending collision priority. Priority also breaks ties
+while looking ahead. A losing single-day holiday has no window that year.
 
-One line, in `holiday-effects.js` at the top:
+| Celebration | Rule |
+| --- | --- |
+| Christmas | December 25 |
+| Halloween | October 31 |
+| Lunar New Year | Chinese 1/1 |
+| New Year's | January 1 |
+| Valentine's | February 14 |
+| Diwali | Lakshmi Puja in New Delhi |
+| Holi | Rangwali Holi in New Delhi |
+| Mid-Autumn | Chinese 8/15 |
+| Carnival | Western Gregorian Easter minus 47 days |
+| Thanksgiving | Fourth Thursday in November |
+| Nowruz | March 20 approximation |
+| Songkran | April 13–15 |
+| Children's Day | May 5 in Japan |
+| Onam | Thiruvonam in Thiruvananthapuram, Kerala |
+| Tanabata | August 6–8 in Sendai |
+| Day of the Dead | November 1–2 |
+| Festa Junina | June 24 |
+| Midsummer | Saturday in June 20–26 |
+| St. Patrick's | March 17 |
 
-```js
-var ACTIVE_HOLIDAY = 'christmas';  // on
-var ACTIVE_HOLIDAY = null;         // off — the script does nothing
+**Indian coverage is 2024–2045 inclusive.** All 19 observances participate
+in these years. Chinese lunar coverage is 2000–2099. The scheduler accepts
+1583–9998 and omits each unavailable calendar outside its own range.
+Dev Config shows the effective year's omissions. Calendar changes do not
+install any artwork.
+
+## Indian civil dates
+
+Only the unprivileged verification job runs the offline generator. The
+[festival API](https://dharmagya.app/docs/panchang/festivals) from
+[panchang-ts](https://github.com/ishankgupta95/panchang) is pinned at
+5.6.0 in `scripts/seasonal/india` with the npm integrity lock and MIT notice.
+The package runs on Node 22 or later. Release CI uses Node 24.
+
+| Festival key | Reference location | Coordinates | Options in addition to timezone 330 |
+| --- | --- | --- | --- |
+| holi, diwali | New Delhi | 28.6139, 77.2090 | purnimanta |
+| onam | Thiruvananthapuram | 8.5241, 76.9366 | amanta, region kerala |
+
+`computeFestivalsForYear(year, location, options)` returns entries containing
+`festival.key` and a Date for regional midnight. The generator requires
+one valid entry per key. It shifts the instant by 330 minutes before
+reading its Gregorian fields. The only generated browser payload is a
+first year and one string per year of three MMDD pairs in Holi, Onam,
+Diwali order. The device compares those civil labels to its own local
+date. No location permission, network lookup or runtime ephemeris is used.
+
+### Validation and regional choices
+
+The separate offline oracle `almanacs.csv` holds expected observations.
+The generator checks it after calculation and never uses it to fill gaps.
+A missing, extra or disagreeing result stops verification.
+
+- New Delhi dates were checked against the city-specific Drik Panchang
+  [Holi](https://www.drikpanchang.com/festivals/holi/festivals-holika-dahan-timings.html?geoname-id=1261481&year=2027)
+  and [Lakshmi Puja](https://www.drikpanchang.com/festivals/lakshmipuja/festivals-lakshmipuja-timings.html?geoname-id=1261481&year=2024)
+  listings where available through 2031, and AstroSage's Delhi
+  [Holi](https://panchang.astrosage.com/festival/holi/holika-dahan?date=2040)
+  and [Diwali](https://panchang.astrosage.com/festival/diwali/diwali-date-muhurat?date=2035)
+  listings across the interval. Change the year in these links to inspect
+  another year. When they differ, the specified New Delhi Drik observance
+  takes precedence. Future dates are projections.
+- Onam checks include [Prokerala](https://www.prokerala.com/when-is/onam.html)
+  through 2033 and [Drik for Thiruvananthapuram](https://www.drikpanchang.com/festivals/onam/onam-thiruvonam-date.html?geoname-id=1254163&year=2029)
+  for 2024–2031, 2036, 2040 and 2044. For later years, cross-check
+  the [Shravana intervals](https://panchang.astrosage.com/festival/onam/thiruvonam?date=2034)
+  against Kerala sunrise. A Delhi festival date alone cannot resolve a
+  close Kerala sunrise boundary.
+
+Two bounded adjustments reconcile the package with the reference convention.
+Both require the exact raw date and an independent check of the relevant
+evening conditions using the pinned library's daily and instant APIs.
+
+- **Holi 2027.** The package and AstroSage move Dahan to March 22 under
+  the extended Bhadra rule and return March 23 for colours. Drik observes
+  Dahan on March 21 during Pradosh with Bhadra. Purnima ends before the
+  next sunset. The generator checks that geometry and advances Rangwali
+  Holi one day earlier to March 22. It keeps March 4 in 2026.
+- **Diwali 2024.** Amavasya spans two sunsets. The package maximizes
+  Pradosh overlap and returns October 31. Both Delhi references select
+  November 1. The generator confirms Amavasya at both sunsets before
+  moving to the second evening. In 2025 Drik selects October 20 despite
+  a short second overlap. No blanket second-evening rule is applied.
+
+Onam in 2032 has two Shravana passages in Chingam. The package selects
+the later passage, September 16, matching Prokerala. In 2045 a single
+passage spans two local sunrises. The first is August 25, confirmed by
+the [city almanac](https://www.drikpanchang.com/tamil/tamil-day-panchangam.html?date=25%2F08%2F2045&time-format=24plushour).
+
+### Reproduction and release gate
+
+From the repository root, install once. Generation and checks then run offline.
+The promotion tests use the same jsdom installation as the main suite in
+AGENTS.md to parse snapshot HTML without running its scripts.
+
+```sh
+export NODE_PATH=/tmp/jsdom-deps/node_modules
+npm ci --ignore-scripts --prefix scripts/seasonal/india
+node scripts/seasonal/india/generate.cjs --write
+node scripts/seasonal/india/generate.cjs --check
+node --test scripts/seasonal/india/verify.test.cjs
 ```
 
-That is the whole toggle. With `null` the script installs no snow, no
-observers, no sound, and the stylesheet is inert because every rule
-needs `body[data-holiday]`, which is never set. Push that one-line
-change and the effects are gone everywhere. (You can also test it live
-from the browser console: `HolidayFX.init(null)` turns it off for that
-page load; `HolidayFX.init('christmas')` turns it back on.)
+Every release verification regenerates the full interval in memory. The
+committed bytes must already agree. The current UTC year, ten complete
+future years and one lookahead year must all match in the new source and
+the proposed production snapshot. Promotion reads the latter as data via
+Git, without importing its code. The unchanged pre-calendar production
+commit alone may stay pinned while this feature is staged. Switching the
+pointer to an uncovered commit fails. Prepare and deployment use the
+existing immutable artifacts and trusted tools. The generator, fixtures,
+license, lockfile and dependencies stay under excluded `scripts/`.
 
-## What Christmas does, and where the eye goes
+The current interval covers releases through 2034. Before the first 2035
+release, extend the validated interval and reference checks in one batch,
+regenerate and review. There is no yearly update. Investigate any mismatch
+before expanding the interval. Never edit the generated rows by hand.
 
-- **Everywhere (ambient):** slow falling Christmas icons — all
-  eleven from the list below, shuffled so the whole set is in the
-  air at once (14 on a narrow phone, 18 wider) — + a twinkle-light garland
-  along the top edge. Both are `pointer-events: none`, so they can
-  never block a tap. During play the snow falls *behind* the panels
-  and the equation bar — visible around the edges and between the
-  landmarks, never over the maths. On the chooser page it still falls
-  over the top, since there is no maths to cover there. The brief
-  solve/regroup snowfalls stay above: they are rewards, not weather.
-- **Your turn (Quests):** each landmark button gets one tiny
-  twinkling Christmas light at its top edge, in the garland's
-  colours, lit only while it is the kids' turn. The button they tap
-  flashes its light. The "?" keeps a dashed gold outline — the goal.
-- **Every move (Quests):** two extra Christmas icons ride the game's
-  own arrival burst, flying the same direction, rotating through
-  all eleven across bursts instead of the same pair every time.
-  The quest seasonal-accent stage particles likewise show eight
-  different icons per celebration, shuffled.
-- **A row collides or a ten regroups (Quests):** the game's double
-  burst becomes a Christmas explosion — extra 🎄🎅⛄🦌🎁🛷🧝🔔🍬🍪
-  flakes at the burst point, a snowfall, and a two-note bell chime
-  (sound-on only). Single moves stay small; only the big maths
-  moments explode.
-- **Solved (Quests):** a 36-flake snowfall from the Christmas list,
-  a little Christmas tree circles the answer once in one continuous
-  motion (0.8s, matching the answer-flyer flight) and then parks
-  beside it while the banner shows, a festive glow on the answer bar
-  and celebration banner, and a short synthesized Jingle Bells chime
-  — only when the page says sound is on. No audio files were added.
-  The tree is a child of #eq-q, so it stays glued to the answer when
-  the banner showing moves it — it is never measured once from the
-  viewport (that was the Dec 3 bug: a fixed tree stranded where the
-  answer used to be). The orbit itself is one line at a constant
-  speed: it closes the loop along the top edge and glides from the
-  top-right corner down to its parking spot, never a jump across
-  the answer.
-- **Play games:** no solve moment exists, so landing on a multiple of
-  10 (a real ±1/±10 move) gets a 16-flake snowfall + chime if sound
-  is on. In the Subtraction garage, reaching exactly 0 (both sides
-  equal) celebrates too. Subtraction Play is deliberately silent, so
-  it gets visuals only, never a jingle.
-- **Reduced motion:** no snow, no lights, no bursts, no topper, no
-  glow animation — checked in JS and in CSS.
+## Other movable dates
 
-## The Christmas vocabulary (the no-star rule)
+The Chinese calculations start on February 5, 2000 and accumulate
+29/30-day months, including leap months. Only the first occurrence of
+a repeated month is celebrated. The compact year codes derive from
+[Hong Kong Observatory conversion tables](https://www.hko.gov.hk/en/gts/time/conversion.htm),
+using the January 2100 boundary year as well. The tables represent the
+Observatory's projections, including its uncertainty for future dates.
+The independent check used lunar-javascript 1.7.9 Lunar.fromYmd for both
+dates in each year. The Carnival reference uses Python dateutil's Western
+Easter minus 47 days. The offline fixture in `scripts/seasonal/reference.csv`
+holds the checked results. Only tests read it.
 
-Every particle this layer adds comes from one list: snowflake ❄️,
-Christmas tree 🎄, Santa 🎅, snowman ⛄, reindeer 🦌, present 🎁,
-sleigh 🛷, elf 🧝, bell 🔔, candy 🍬, cookie 🍪. No generic stars
-(⭐) or sparkles (✨) anywhere — a five-pointed yellow star could
-just be a star to a kid. The test suite enforces this list
-(`holiday-effects.test.cjs`, case 9).
+## Previewing a date
 
-Two honest stand-ins: there is no candy-cane emoji in Unicode, so
-wrapped candy 🍬 stands in for candy canes; no gingerbread emoji
-either, so a cookie 🍪 stands in for gingerbread. Christmas lights
-are CSS dots (the garland, the landmark lights), not emoji — no
-Christmas-lights emoji exists. The games' own bursts keep their own
-characters (💥⭐✨); this layer only ever adds Christmas ones.
+Serve an assembled site. Open Parental settings → Seasonal clock on the
+test landing page, or visit `/test/dev-config.html`. Apply a device-local
+date and time. The test clock keeps advancing across reloads. Reset removes
+the offset. For a DST gap choose a valid wall time, and for a repeated
+time the device's standard Date parser chooses the earlier instant.
 
-Icicle / snow borders were considered and skipped for now: on a
-390px-wide phone a border risks eating play space and covering
-tappable areas. If one is ever wanted, the safe version is a thin
-snow strip on the chooser page only.
+The only saved value is `mathachoo:/test/:seasonalOffsetMs`, calculated as
+selected milliseconds minus Date.now(). Unavailable, invalid or out-of-range
+storage falls back to the device clock. The test page reports pack availability
+without fetching art. On a game page `HolidayFX.status` gives the actual
+load state. Gameplay, sound, telemetry and release checks retain real time.
 
-## Promotion (2026-11-12)
+The explicit assembler slice flag controls the link, script and two files
+under `scripts/seasonal/`. Production receives none of them, even on the
+same origin and commit. The review and tooling pin process in AGENTS.md
+applies. Review the isolated tooling commit before the workflow change.
+Preserve its Git identity. Squashing or cherry-picking the tooling change
+can leave the exact pinned commit unavailable to checkout.
 
-Promoted to production 2026-11-12, same rule as every promotion:
-everything except the mermaid. Root `holiday-effects.js` and
-`holiday-effects.css` are byte-identical to test; the four root HTML
-files carry the same two holiday lines (`holiday-effects.css?v=1`,
-`holiday-effects.js?v=1`); root keeps Classic E
-(`art/classic-e-mermaid.png`) and production titles — no Berry Star
-anywhere in root. `holiday-effects.test.cjs` lives at the repo root;
-the root suites (test.cjs, test-themes.cjs, all *.test.cjs) run with
-the holiday layer wired in and pass.
+The unprivileged verify job runs the pinned assembler and validator against
+the proposed site in both slice positions, before publishing anything. It
+checks the actual pages and re-verifies both slices against the source
+contract. This rejects an older assembler that silently leaves seasonal
+markers unexpanded or omits the test clock. Promotion also checks that the
+eight candidate pages include the asset marker and load the scheduler
+and registry before the loader using deferred classic scripts. The
+candidate manifest must include Christmas. The
+production snapshot is read as data. The dry run uses a temporary directory
+and does not replace the final artifact assembled by the trusted job.
 
-## Add a holiday (e.g. Valentine's Day)
+Raw source pages likewise have no assembled packs. Production promotion
+remains a separate decision.
 
-1. In `holiday-effects.js`, add one pack to `PACKS`:
-   ```js
-   valentines: {
-     snowIcon: 'holidays/valentines/heart',  // fallback single icon
-     ambientIcons: [ /* full falling set, Little Treasures names */ ],
-     accentIcons: [ /* quest seasonal stage particles */ ],
-     moveIcons: [ /* burst riders, rotated across bursts */ ],
-     solveIcons: [ /* solve snowfall */ ],
-     jingle: [ /* notes in Hz, 0 = rest */ ],
-     jingleStep: 0.16
-   }
-   ```
-2. In `holiday-effects.css`, copy the `body[data-holiday="christmas"]`
-   block, change the name to `valentines`, and pick its colours
-   (garland dots, ready glow, solved glow).
-3. Change the switch: `var ACTIVE_HOLIDAY = 'valentines';`
-4. Add cases to `holiday-effects.test.cjs` (switch-on for the new
-   pack is the important one) and run the suites.
+## Pack contract
 
-## How it hooks in (for the next person debugging this)
+1. Use the calendar ID. Put SVGs under `art/little-treasures/holidays/<id>/`.
+   Run `node scripts/build-little-treasures.cjs` and check the art manifest
+   and fidelity tests. Each generated script supplies its own inert artwork
+   on document.currentScript under subset ID `holiday-<id>`.
+2. Provide `holiday-<id>.css` and `holiday-<id>.js`. Christmas retains
+   `holiday-effects.css`. Expose an effects object on the requesting
+   script with an idempotent init(id) returning true on success and
+   init(null) for cleanup. Register the ID in `seasonal-packs.json` only
+   when the pack is complete. New Year's artwork is a separate task.
+3. Keep decorations noninteractive, hidden from assistive technology and
+   responsive to reduced motion. Christmas uses all eleven icons, garland,
+   move bursts, topper and sound preferences. Quest music follows the victory
+   motif. Removing the accent cancels only its particles, timers and notes,
+   preserving core presentation and completion.
 
-The script only observes DOM signals the games already produce —
-no game file was edited:
+The assembler emits inert metadata containing slice-relative content hashes
+and full SHA-256 integrity values. It verifies the transformed HTML, asset
+bytes and test-only file set. Only the selected pack's three assets are
+requested. Styles stay inactive until the artwork and effects also arrive.
+A superseded load cannot register anything. Errors and a 15-second timeout
+leave the plain game intact. When the browser comes online, a failed
+pack gets a fresh attempt if it is still scheduled. The clock check never
+retries downloads. Re-entry and reload also retry. Old cached assets can
+remain. Legacy sprite files support previously served pages.
 
-- `body[data-phase]` → `celebrating` means solved (the only place
-  the Quests set that phase). The tree topper appears then and leaves
-  when the phase returns to `ready` for the next problem.
-- `#eq-q` children changing while the phase is `celebrating` or
-  `complete` means the game rewrote the answer (the flyer lands,
-  then "?" becomes the digits) — that wipes a topper living inside
-  #eq-q, so the layer puts it back, already parked if its orbit
-  finished. A new problem's own rewrite never resurrects it: the
-  phase is already `ready` by then.
-- A `.burst` / `.arrival-burst` span appearing means a move landed;
-  the holiday sparkle copies its position and `--dx`/`--dy`. A
-  second batch at the same host within 300ms means a whole row
-  collided or a ten regrouped: the Christmas explosion.
-- `#total` changing means a Play move happened; only ±1/±10 deltas
-  count, so capacity changes and resets never celebrate.
+The runtime rechecks on launch, local midnight, resume, visibility, focus,
+page restoration and test storage changes. A 30-second foreground check
+covers unannounced device-clock and time-zone changes.
 
-## Deploy note
+## Verification
 
-New files start at `?v=1` in the four HTML pages. The repo's rule
-still applies: bump `?v=` on all local assets together on a deploy
-so a phone never mixes cached old files with new ones.
+Run the full suite as documented in AGENTS.md. The calendar test compares
+36,525 daily winners and transitions with a backwards sweep from January 1
+of the following year. Lifecycle tests use virtual time, failed and reordered
+requests, DST and zone switches. Assembly tests use identical and distinct
+release IDs and verify integrity metadata, isolation and containment.
+
+Generate the standalone proportional timelines from daily scheduler output
+outside the checkout.
+
+```sh
+node scripts/seasonal/timelines.cjs > /tmp/seasonal-timelines.html
+```

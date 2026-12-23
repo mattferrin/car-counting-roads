@@ -1,5 +1,5 @@
 'use strict';
-/* Holiday effects — toggleable per-holiday layer, test only.
+/* Christmas pack behaviour.
  * Run:  NODE_PATH=~/workspace/cancellation-quest/node_modules node holiday-effects.test.cjs
  * Covers: the switch (christmas on, null off, unknown name inert),
  * reduced-motion (no flakes), the solve hook (phase -> celebrating
@@ -33,11 +33,19 @@ function boot(reducedMotion) {
   const vt = installVirtualTime(w); activeVt = vt;
   w.matchMedia = q => ({ matches: !!reducedMotion && q.indexOf('reduce') !== -1 });
   w.eval(read('little-treasures.js'));
-  w.eval(read('holiday-effects.js'));
+  mount(w);
   return { w, d, vt };
 }
 
-function bootQuest(htmlFile, jsFile) {
+function mount(w) {
+  const script = w.document.createElement('script');
+  Object.defineProperty(w.document, 'currentScript', { value: script });
+  w.eval(read('holiday-christmas.js'));
+  w.HolidayFX = script.effects;
+  w.HolidayFX.init('christmas');
+}
+
+function bootQuest(htmlFile) {
   const dom = new JSDOM(read(htmlFile || 'addition-quest.html'), {
     url: 'https://example.test/test/addition-quest.html?a=3&b=9',
     runScripts: 'outside-only', pretendToBeVisual: true
@@ -46,7 +54,7 @@ function bootQuest(htmlFile, jsFile) {
   const vt = installVirtualTime(w); activeVt = vt;
   w.matchMedia = q => ({ matches: false });
   w.eval(read('little-treasures.js'));
-  w.eval(read(jsFile || 'holiday-effects.js'));
+  mount(w);
   return { w, d, vt };
 }
 
@@ -56,7 +64,7 @@ const sleep = ms => activeVt.advance(ms);
   /* 1. Christmas on: flag set, snow + lights appear. */
   {
     const { d } = boot(false);
-    assert.equal(d.body.dataset.holiday, 'christmas', 'switch defaults to christmas');
+    assert.equal(d.body.dataset.holiday, 'christmas', 'Christmas activation sets its flag');
     assert.ok(d.querySelector('.holiday-snow'), 'snow container exists');
     assert.ok(d.querySelectorAll('.holiday-flake').length >= 14, 'enough flakes for the full set');
     const ambientIcons = new Set([...d.querySelectorAll('.holiday-flake use')]
@@ -312,15 +320,14 @@ const sleep = ms => activeVt.advance(ms);
    * The gate, the game list and the board page load the layer too, so
    * the snow and lights cover the whole visit, not just the games. */
   {
-    const questHtml = read('addition-quest.html');
-    assert.ok(questHtml.includes('holiday-effects.css?v=3'), 'Quest page loads the new holiday CSS');
-    assert.ok(questHtml.includes('holiday-effects.js?v=2'), 'Quest page loads the new holiday JS');
-    for (const page of ['index.html', 'games.html', 'addition-play.html']) {
+    for (const page of ['index.html', 'games.html', 'addition-play.html', 'free-play.html',
+        'addition-quest.html', 'cancellation-quest.html', 'install.html', 'cancellation-garage.html']) {
       const html = read(page);
-      assert.ok(html.includes('holiday-effects.css?v=3'), `${page} loads the holiday CSS`);
-      assert.ok(html.includes('holiday-effects.js?v=2'), `${page} loads the holiday JS`);
+      assert(html.includes('<!--seasonal-assets-->') && html.includes('seasonal-calendar.js'));
+      assert(html.includes('src="holiday-effects.js"'));
+      assert(!/holiday-effects\.css|holiday-christmas\.js|little-treasures-holiday/.test(html));
     }
-    const { d } = bootQuest('addition-quest.html', 'holiday-effects.js');
+    const { d } = bootQuest();
     d.body.setAttribute('data-phase', 'celebrating');
     await tick();
     const topper = d.querySelector('.holiday-topper');

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mathachoo! · Seasonal timelines</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f5f3;color:#173739;font:16px/1.45 system-ui;margin:0}
+main{max-width:960px;margin:auto;padding:clamp(16px,4vw,44px)}
+header,nav,.months,.bar{display:flex;align-items:center}header{justify-content:space-between;flex-wrap:wrap;gap:12px}
+h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.045em;line-height:1.1;margin:.2em 0}
+strong{color:#116859;letter-spacing:.14em;font-size:12px}p{color:#436466}
+nav{gap:6px}button,select{font:bold 16px system-ui;background:white;border:1px solid #b2c9c2;border-radius:10px;padding:10px;color:inherit;cursor:pointer}
+button:disabled{opacity:.4}.panel{background:white;padding:clamp(12px,3vw,26px);border-radius:18px}
+.months span{font-size:12px;color:#416363;text-align:center}
+.bar{height:50px;overflow:hidden;border-radius:8px;margin:7px 0 22px}
+.bar span{height:100%}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{text-align:left;border-bottom:1px solid #e6edeb;padding:8px 2px}
+th{font-size:12px;letter-spacing:.04em;color:#416363}td:last-child,th:last-child{text-align:right}
+i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+tr.active{font-weight:650;background:#e5f5e9}
+@media(max-width:540px){table{font-size:13px}td,th{padding:9px 1px}i{margin-right:4px;width:8px;height:8px}.months span{font-size:10px}}
+</style></head><body><main>
+<header><div><strong>MATHACHOO! &nbsp; / &nbsp; 2000–2099</strong><h1>Seasonal timelines</h1></div>
+<nav aria-label="Choose year"><button aria-label="Previous year">←</button><select aria-label="Year"></select><button aria-label="Next year">→</button></nav></header>
+<p>Each band spans the days a holiday wins the schedule, including its lead-up. The highlighted row shows when decorations appear.</p>
+<div class="panel"><div class="months"></div><div class="bar" aria-hidden="true"></div>
+<table><thead><tr><th>Holiday</th><th>Scheduled dates</th><th>Days</th></tr></thead><tbody></tbody></table></div>
+<p>Holi, Onam and Diwali are included for 2024–2045. Coinciding celebrations follow the priority order. New Year’s appears at both ends of each year.</p>
+</main><script>
+const years = /*YEARS*/, packs = /*PACKS*/;
+const legend = {
+ holi:['Holi','#b63979'], onam:['Onam','#cb8d2d'], diwali:['Diwali','#944260'],
+ 'new-year':['New Year’s','#33589e'], 'lunar-new-year':['Lunar New Year','#b33c4d'],
+ carnival:['Carnival','#7754ab'], valentines:['Valentine’s','#e5859e'],
+ 'st-patricks':['St. Patrick’s','#37805a'], nowruz:['Nowruz','#98af51'],
+ songkran:['Songkran','#42a9b7'], 'childrens-day':['Children’s Day','#eaac3c'],
+ 'festa-junina':['Festa Junina','#cb5b33'], midsummer:['Midsummer','#e8c462'],
+ tanabata:['Tanabata','#5568ac'], 'mid-autumn':['Mid-Autumn','#197b85'],
+ halloween:['Halloween','#da7734'], 'day-of-the-dead':['Day of the Dead','#875798'],
+ thanksgiving:['Thanksgiving','#b55b43'], christmas:['Christmas','#16634a']
+};
+const select = document.querySelector('select');
+const [prev,next] = document.querySelectorAll('button');
+for (const year in years) select.add(new Option(year, year));
+const format = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+const label = iso => format.format(new Date(iso));
+function render(year) {
+  select.value = year;
+  prev.disabled = year === 2000;
+  next.disabled = year === 2099;
+  document.querySelector('.months').innerHTML = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
+    .map((m,i) => '<span style="flex:'+new Date(Date.UTC(year,i+1,0)).getUTCDate()+'">'+m+'</span>').join('');
+  const bar = document.querySelector('.bar'), rows = document.querySelector('tbody');
+  bar.replaceChildren();
+  rows.replaceChildren();
+  for (const {id,from,to,days} of years[year]) {
+    const [name,color] = legend[id];
+    const range = label(from) + (from===to ? '' : ' – '+label(to));
+    const band = document.createElement('span');
+    band.style.flex = days;
+    band.style.background = color;
+    band.title = name+' · '+range;
+    bar.append(band);
+    const row = rows.insertRow();
+    if (packs.includes(id)) row.className = 'active';
+    row.insertCell().innerHTML = '<i style="background:'+color+'"></i>'+name;
+    row.insertCell().textContent = range;
+    row.insertCell().textContent = days;
+  }
+}
+select.onchange = () => render(+select.value);
+prev.onclick = () => render(+select.value-1);
+next.onclick = () => render(+select.value+1);
+render(2026);
+</script></body></html>

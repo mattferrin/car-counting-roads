@@ -8,7 +8,7 @@
  *
  * The artwork is partitioned by consumer so navigation pages do not
  * parse and inject quest-only symbols:
- *   little-treasures-holiday.js  — the 11 Christmas icons
+ *   little-treasures-<holiday>.js — one lazy sprite per holiday
  *   little-treasures-controls.js — the 11 control icons
  *   little-treasures-quest.js    — celebrations, victories, worlds
  * Each subset registers into the one shared LittleTreasures object
@@ -74,13 +74,20 @@ function spriteFor(subset) {
     ).join('') + '</svg>';
 }
 
+const holidays = new Map();
+for (const symbol of symbols.filter(s => s.name.startsWith('holidays/'))) {
+  const match = /^holidays\/([a-z][a-z0-9-]*)\/.+/.exec(symbol.name);
+  if (!match) throw new Error('Invalid holiday directory: ' + symbol.name);
+  const id = match[1];
+  if (!holidays.has(id)) holidays.set(id, {
+    id: 'holiday-' + id,
+    file: 'little-treasures-holiday-' + id + '.js',
+    label: id + ' holiday', lazy: true, symbols: []
+  });
+  holidays.get(id).symbols.push(symbol);
+}
 const subsets = [
-  {
-    id: 'holiday',
-    file: 'little-treasures-holiday.js',
-    label: 'Christmas holiday',
-    symbols: symbols.filter(s => s.name.startsWith('holidays/'))
-  },
+  ...holidays.values(),
   {
     id: 'controls',
     file: 'little-treasures-controls.js',
@@ -112,9 +119,12 @@ function subsetSource(subset) {
   'use strict';
   var SPRITE = ${JSON.stringify(spriteFor(subset.symbols))};
   var NAMES = ${JSON.stringify(subset.symbols.map(s => s.name))};
-  if (root.LittleTreasures && root.LittleTreasures.register) {
+  ${subset.lazy ? `// Each download belongs only to the script element that requested it.
+  if (root.document.currentScript) root.document.currentScript.artwork = {
+    id: ${JSON.stringify(subset.id)}, sprite: SPRITE, names: NAMES
+  };` : `if (root.LittleTreasures && root.LittleTreasures.register) {
     root.LittleTreasures.register(${JSON.stringify(subset.id)}, SPRITE, NAMES);
-  }
+  }`}
 })(typeof self !== 'undefined' ? self : this);
 `;
 }

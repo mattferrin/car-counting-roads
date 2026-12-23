@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seasonal clock · Mathachoo! Test</title>
+<style>
+body{font:1.1rem/1.5 system-ui;background:#eef7f8;color:#14384a;margin:5vh auto;padding:1rem;max-width:32rem}
+main{background:white;padding:1.3rem;border-radius:1rem}h1{font-size:1.6rem}
+button,input{font:inherit;padding:.5rem;border:1px solid #547989;border-radius:.6rem;max-width:100%;box-sizing:border-box}
+input{display:block;margin:.5rem 0 1rem}button{color:white;background:#086464}button[type=button]{color:#086464;background:white}
+dt{margin-top:1rem;color:#476372}dd{margin:0;font-weight:600}a{color:#086464}
+</style>
+<!--seasonal-assets-->
+<script defer src="seasonal-calendar.js"></script>
+<script defer src="holiday-effects.js"></script>
+</head><body><main>
+<a href="index.html">Back to Mathachoo! Test</a>
+<h1>Seasonal clock</h1>
+<form id="seasonal-form">
+<label>Device-local date and time<input type="datetime-local" min="1583-01-01T00:00" max="9998-12-31T23:59:59" step="1" required></label>
+<button>Apply</button> <button type="button">Reset</button>
+<p role="status"></p>
+</form>
+<dl>
+<dt>Effective time</dt><dd id="effective"></dd>
+<dt>Scheduled holiday</dt><dd id="scheduled"></dd>
+<dt>Decorations on game pages</dt><dd id="decoration"></dd>
+<dt>Next transition</dt><dd id="transition"></dd>
+<dt>Calendar coverage</dt><dd id="coverage"></dd>
+</dl></main></body></html>

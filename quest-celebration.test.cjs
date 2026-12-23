@@ -303,6 +303,14 @@ async function settle(promise, limit) {
     await sleep(700);
     assert.equal(ctx.made.length, totalAfterSeasonal,
       'seasonal music scheduled exactly once');
+    const originalAccent = QC.getSeasonalAccent();
+    const coreStop = ctx.made[0].stopped;
+    QC.setSeasonalAccent(null);
+    assert.equal(ctx.made[0].stopped, coreStop, 'core audio is untouched');
+    assert.equal(ctx.made.at(-1).stopped, ctx.currentTime + 0.07, 'seasonal audio cancelled');
+    assert.equal(d.body.dataset.celebrationPhase, 'performance');
+    assert(!d.querySelector('.qc-accent-flake, .qc-seasonal'));
+    QC.setSeasonalAccent(originalAccent);
     /* Pattern completion: the separate celebration display
      * returns with the PATTERN ITSELF as the actor — actual
      * units dance centre-stage with the motif, no character or
@@ -367,15 +375,24 @@ async function settle(promise, limit) {
     assert.equal(ctx.made.length, afterCancel,
       'continuing cancels pending seasonal music');
     assert(afterCancel > beforeRapid, 'motif had started before cancel');
+    controller.present({ kind: 'ordinary', theme: 'mermaids', ready: Promise.resolve() });
+    await sleep(320);
+    const stage = controller.stage();
+    const motifOnly = ctx.made.length;
     QC.setSeasonalAccent(null);
+    assert.equal(controller.stage(), stage);
+    assert.equal(stage.querySelector('.qc-accent-flake'), null);
+    await settle(controller.done());
+    await sleep(2600);
+    assert.equal(ctx.made.length, motifOnly, 'teardown leaves the motif and cancels the pending jingle');
     assert.equal(QC.getSeasonalAccent(), null);
     onAdvance = null;
     w.close();
   }
   /* Holiday layer registers the FULL jingle, not an accent. */
-  assert(read('holiday-effects.js').includes('notes: (activePack.jingle || []).slice()'),
+  assert(read('holiday-christmas.js').includes('notes: (activePack.jingle || []).slice()'),
     'holiday registers full seasonal music');
-  assert(read('holiday-effects.js').includes("name: activeHoliday"),
+  assert(read('holiday-christmas.js').includes("name: activeHoliday"),
     'seasonal slot is holiday-generic for future packs');
 
   /* Seasonal accent: eight different icons ride one stage,
@@ -732,7 +749,7 @@ async function settle(promise, limit) {
   assert(power.includes('return presentationDone'),
     'presentWin returns presentation promise for sequencing');
   /* Holiday layer defers to the lifecycle on quest pages. */
-  const holiday = read('holiday-effects.js');
+  const holiday = read('holiday-christmas.js');
   assert(holiday.includes('setSeasonalAccent'), 'season registers as accent');
   assert(holiday.includes('isQuestPage()'), 'holiday knows quest pages');
   /* Preview fixture enumerates every composition. */

@@ -387,7 +387,37 @@ function assembleTwo(srcDir, outDir, shas) {
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
     // Both slices verify, each naming its own SHA, and the artifact
     // contains no other environment directory.
-    assert.equal(rReal.test.checked, rReal.production.checked, 'test slice assembles the same file count as production');
+    assert.equal(rReal.test.checked, rReal.production.checked + 2);
+    for (const file of A.listFiles(outReal)) {
+      assert(!/(^|\/)(scripts|node_modules|panchang-ts)(\/|$)|almanacs\.csv|generate\.cjs/.test(file), file);
+    }
+    const same = path.join(tmp, 'same-source-and-sha');
+    assembleTwo(root, same, { prod: SHA_A, test: SHA_A });
+    for (const sub of ['', 'test']) {
+      const dir = path.join(same, sub);
+      const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+      for (const name of ['dev-config.html', 'seasonal-clock.js']) {
+        assert.equal(fs.existsSync(path.join(dir, name)), !!sub);
+        assert.equal(html.includes(name), !!sub);
+      }
+      const assets = [...html.matchAll(/data-src="([^"?]+)\?h=([a-f0-9]{12})" data-integrity="sha256-([^"]+)"/g)];
+      assert.equal(assets.length, 3);
+      for (const [, file, hash, integrity] of assets) {
+        const bytes = fs.readFileSync(path.join(dir, file));
+        assert.equal(sha12(bytes), hash);
+        assert.equal(crypto.createHash('sha256').update(bytes).digest('base64'), integrity);
+      }
+    }
+    const dev = path.join(same, 'test', 'dev-config.html');
+    assert.match(fs.readFileSync(dev, 'utf8'), /name="robots" content="noindex"/);
+    fs.copyFileSync(dev, path.join(same, 'dev-config.html'));
+    assert.throws(() => A.verifySlice(same, root, 'prod', true, SHA_A, SHA_A), /artifact file has no source/);
+    const linked = path.join(tmp, 'linked-dev');
+    fs.mkdirSync(linked);
+    fs.writeFileSync(path.join(linked, 'seasonal-calendar.js'), '');
+    fs.symlinkSync(path.join(root, 'scripts'), path.join(linked, 'scripts'), 'dir');
+    assert.throws(() => A.copyTree(linked, path.join(tmp, 'bad-dev'), false, SHA_A), /symlink/);
+    checks++;
     assert(!fs.existsSync(path.join(outReal, 'ayan')) && !fs.existsSync(path.join(outReal, 'aliya')),
       'artifact carries no kid-environment slices');
     assert(!fs.existsSync(path.join(outReal, 'art', 'berry-star.png')),
