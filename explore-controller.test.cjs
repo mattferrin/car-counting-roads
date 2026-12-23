@@ -257,6 +257,27 @@ ok(controller.includes('strayPress') && controller.includes('e.stopPropagation()
    'a second touch pressing a button mid-drag cannot execute a move');
 ok(controller.includes('if(busy||gesture||caps[kind]<=1||e.button!==0)return;'),
    'one exclusive selector gesture owns quantity changes');
+/* Wave + freeze regressions (Matt device 2026-12-22): Explore's
+ * emphasize must build the same voice-wave Solve builds, and a
+ * selector gesture must be endable from the document level — a
+ * pointer the wheel never captured (or a page hide) must not be
+ * able to strand every control disabled with Back's click swallowed
+ * by the stray-press guard. Behavioural coverage is in
+ * explore-wave-freeze.test.cjs. */
+ok(controller.includes('function attachWave(numEl,side)') &&
+   controller.includes("wave.classList.add('speak-'+side)") &&
+   controller.includes('attachWave(speakingNode,p.attribution.side)'),
+   'Explore emphasize attaches the seven-bar voice wave in the speaking side colour');
+ok(controller.includes("doc.querySelectorAll('.voice-wave').forEach(n=>n.remove())"),
+   'clearEmphasis removes the wave document-wide (clip end / interruption)');
+ok(controller.includes("doc.addEventListener('pointerup',e=>{if(gestureEnder&&e.pointerId===gestureEnder.id)gestureEnder.up(e);});") &&
+   controller.includes("doc.addEventListener('pointercancel',e=>{if(gestureEnder&&e.pointerId===gestureEnder.id)gestureEnder.cancel();});"),
+   'document-level pointerup/pointercancel end the owning wheel gesture');
+ok(controller.includes('function cancelGesture()') &&
+   (controller.match(/cancelGesture\(\)/g)||[]).length>=3,
+   'visibilitychange and pagehide cancel any active gesture');
+ok((controller.match(/e\.target\.closest\('nav'\)/g)||[]).length>=2,
+   'stray-press guard never records or swallows top-navigation clicks');
 ok(css.includes('.play-wheel { position:relative;') &&
    /\.play-wheel \{[^}]*touch-action:none/.test(css),
    'adjustable selector itself never scrolls the page');

@@ -9,9 +9,21 @@ let state=M.create(startLeft,startRight,max,initialOperation),busy=false,gesture
 // Same recording transport as both Quests; parent restriction wins over saved preference.
 const soundAllowed=config.soundAllowed!==false;let soundOn=soundAllowed;try{soundOn=soundAllowed&&root.localStorage.getItem('cp-sound')!=='off';}catch(e){}
 const soundBtn=$('#sound-toggle');let speakingNode=null;
-function clearEmphasis(){if(speakingNode){speakingNode.classList.remove('speaking','speak-left','speak-right');speakingNode=null;}}
+function clearEmphasis(){doc.querySelectorAll('.voice-wave').forEach(n=>n.remove());if(speakingNode){speakingNode.classList.remove('speaking','speak-left','speak-right');speakingNode=null;}}
+/* The waveform strip under the number being spoken: seven small bars
+ * in the speaking side's colour, animated while the fragment really
+ * plays — the identical indicator Solve builds in its emphasize().
+ * It is attached in emphasize() (clip start) and removed by
+ * clearEmphasis() (clip end / stop), so it is exactly synchronized
+ * with the audio, never on a timer. It lives as a child of the
+ * bignum itself: the counting view re-seats that node per beat
+ * without rewriting it, and layoutRaw's digitSpans rewrite drops it
+ * with the digits, after which the next fragment's emphasize()
+ * re-attaches it — it can never leak into the digit markup or
+ * persist past the end of speech. */
+function attachWave(numEl,side){if(!numEl||numEl.querySelector('.voice-wave'))return;const wave=doc.createElement('span');wave.className='voice-wave';wave.classList.add('speak-'+side);wave.setAttribute('aria-hidden','true');for(let i=0;i<7;i++)wave.appendChild(doc.createElement('i'));numEl.appendChild(wave);}
 function paintSound(){if(!soundBtn)return;audio.paintSoundButton(soundBtn,icon=>root.LittleTreasures&&root.LittleTreasures.has(icon)?root.LittleTreasures.html(icon,'lt-inline'):null);if(!soundBtn.innerHTML)soundBtn.textContent=soundOn?'Sound':'Sound off';}
-const audio=root.QuestAudio.create({isSoundOn:()=>soundOn,isSoundAllowed:()=>soundAllowed,updateSoundToggle:paintSound,clearEmphasis,emphasize:p=>{clearEmphasis();if(p.attribution&&p.attribution.side){speakingNode=B.numbers[p.attribution.side];speakingNode.classList.add('speaking','speak-'+p.attribution.side);}}});
+const audio=root.QuestAudio.create({isSoundOn:()=>soundOn,isSoundAllowed:()=>soundAllowed,updateSoundToggle:paintSound,clearEmphasis,emphasize:p=>{clearEmphasis();if(p.attribution&&p.attribution.side){speakingNode=B.numbers[p.attribution.side];speakingNode.classList.add('speaking','speak-'+p.attribution.side);attachWave(speakingNode,p.attribution.side);}}});
 soundBtn.addEventListener('click',()=>{if(!soundAllowed)return;continuation=null;const tap=audio.soundTap();if(tap==='hurry'||tap==='retry'){paintSound();return;}soundOn=!soundOn;try{root.localStorage.setItem('cp-sound',soundOn?'on':'off');}catch(e){}if(soundOn){audio.resetUnlock();audio.unlockAudio();audio.retrySpritesNow();}else{audio.stopSpeech();}paintSound();});
 let caps=Road.capacities(M,state),quantities=Road.initialQuantities(caps);
 function refreshCaps(){const previousCaps=caps;caps=Road.capacities(M,state);quantities=Road.reconcileQuantities(quantities,previousCaps,caps);}
@@ -87,9 +99,14 @@ doc.addEventListener('touchmove',e=>{if(gesture)e.preventDefault();},{passive:fa
 // move()/change() already refuse while a gesture is active, but a press
 // that starts during the drag and releases after it would click into an
 // idle page; remember such presses and swallow exactly their click.
-let strayPress=null;
+// Top navigation is never a board press: Back, Privacy and the sound
+// toggle live in <nav> and must stay live whatever the board is doing,
+// so their presses are never recorded and their clicks never swallowed.
+let strayPress=null,gestureEnder=null;
 doc.addEventListener('pointerdown',e=>{
-  if(gesture&&e.target.closest&&e.target.closest('button,a,#operation-switch'))
+  if(!gesture)return;
+  if(e.target.closest&&e.target.closest('nav'))return;
+  if(e.target.closest&&e.target.closest('button,a,#operation-switch'))
     strayPress={id:e.pointerId,until:Infinity};
 },true);
 for(const type of ['pointerup','pointercancel'])
@@ -98,6 +115,7 @@ for(const type of ['pointerup','pointercancel'])
   },true);
 doc.addEventListener('click',e=>{
   if(!strayPress)return;
+  if(e.target.closest&&e.target.closest('nav'))return;
   if(Date.now()>strayPress.until){strayPress=null;return;}
   if(e.detail===0)return; // keyboard activation is never a stray touch
   strayPress=null;e.preventDefault();e.stopPropagation();
@@ -113,7 +131,8 @@ for(const w of doc.querySelectorAll('.play-wheel')){
     const strip=w.querySelector('.wheel-strip');
     if(strip.getAnimations)strip.getAnimations().forEach(animation=>animation.cancel());
     gesture=w;drag={id:e.pointerId,y:e.clientY,q:quantities[kind],moved:false};
-    try{w.setPointerCapture(e.pointerId);}catch(err){/* inactive pointer: drag still tracks over the wheel */}
+    gestureEnder={id:e.pointerId,up:ev=>finish(ev,false),cancel:()=>{if(drag)finish({pointerId:drag.id,clientY:drag.y},true);}};
+    try{w.setPointerCapture(e.pointerId);}catch(err){/* inactive pointer: the document-level pointerup/pointercancel below still ends the drag */}
     refresh();
   });
   w.addEventListener('pointermove',e=>{
@@ -125,6 +144,12 @@ for(const w of doc.querySelectorAll('.play-wheel')){
   });
   function finish(e,cancel){
     if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;gesture=null;
+    /* A stray press recorded during this gesture whose own pointerup
+     * was dropped would otherwise keep until:Infinity and swallow
+     * the next genuine tap whenever it arrives: gesture end caps
+     * every recorded stray press at the designed 600ms window. */
+    if(strayPress&&strayPress.until===Infinity)strayPress.until=Date.now()+600;
+    if(gestureEnder&&gestureEnder.id===d.id)gestureEnder=null;
     if(cancel)adjust(kind,d.q);
     else if(!d.moved){
       const rect=w.getBoundingClientRect(),y=e.clientY-rect.top;
@@ -158,7 +183,19 @@ for(const w of doc.querySelectorAll('.play-wheel')){
     root.clearTimeout(wheelTimer);wheelTimer=root.setTimeout(()=>{wheelCarry=0;},300);
   },{passive:false});
 }
-const delay=ms=>new Promise(r=>root.setTimeout(r,ms));let token=0;doc.addEventListener('visibilitychange',()=>{if(doc.hidden){token++;B.settle();audio.stopSpeech();continuation=null;}else if(soundOn){if(audio.state.unlockRefused)audio.resetUnlock();audio.unlockAudio();audio.retrySpritesNow();}});root.addEventListener('pagehide',()=>{token++;B.settle();audio.stopSpeech();continuation=null;});root.addEventListener('online',()=>{if(soundOn){audio.unlockAudio();audio.retrySpritesNow();}});doc.addEventListener('pointerdown',()=>{if(soundOn){if(audio.state.unlockRefused)audio.resetUnlock();audio.unlockAudio();if(!audio.state.spritesReady)audio.retrySpritesNow();}});
+/* A selector gesture must never strand the page. The wheel's own
+ * pointerup/pointercancel only fire for a pointer the wheel actually
+ * captured; if iOS drops that pointer (capture refused, a system
+ * gesture/interruption, an up outside the wheel) the wheel never
+ * hears the end and `gesture` would stay set forever — every control
+ * disabled, and the stray-press guard above swallowing later clicks.
+ * Document-level handlers are the backstop: any pointerup/cancel for
+ * the owning pointer finishes/cancels the drag wherever it lands,
+ * and hiding or leaving the page cancels it outright. */
+doc.addEventListener('pointerup',e=>{if(gestureEnder&&e.pointerId===gestureEnder.id)gestureEnder.up(e);});
+doc.addEventListener('pointercancel',e=>{if(gestureEnder&&e.pointerId===gestureEnder.id)gestureEnder.cancel();});
+function cancelGesture(){if(gestureEnder)gestureEnder.cancel();gesture=null;strayPress=null;}
+const delay=ms=>new Promise(r=>root.setTimeout(r,ms));let token=0;doc.addEventListener('visibilitychange',()=>{if(doc.hidden){token++;cancelGesture();B.settle();audio.stopSpeech();continuation=null;refresh();}else{/* A gesture never legitimately spans a hide/show cycle: one that began during the transition has untrustworthy end events, so showing the page is a recovery sweep too. */cancelGesture();refresh();if(soundOn){if(audio.state.unlockRefused)audio.resetUnlock();audio.unlockAudio();audio.retrySpritesNow();}}});root.addEventListener('pagehide',()=>{token++;cancelGesture();B.settle();audio.stopSpeech();continuation=null;});root.addEventListener('online',()=>{if(soundOn){audio.unlockAudio();audio.retrySpritesNow();}});doc.addEventListener('pointerdown',()=>{if(soundOn){if(audio.state.unlockRefused)audio.resetUnlock();audio.unlockAudio();if(!audio.state.spritesReady)audio.retrySpritesNow();}});
 async function change(op){if(busy||gesture||!enabled.includes(op)||op===state.operation)return;busy=true;refresh();try{state=M.change(state,op);continuation=null;B.view.reset(state.left.length,state.right.length);const road=B.animate(state,{duration:1050});equation();await road;}finally{busy=false;refreshCaps();updateWheels();}}
 async function move(kind){if(busy||gesture)return;const plan=M.plan(state,kind,quantities[kind],root.CountingPlan);if(!plan)return;executing=kind;const execBtn=doc.querySelector('[data-action="'+kind+'"]');if(execBtn)execBtn.classList.add('is-executing');const dest=destinations[kind],destSide=dest?$('#side-'+dest):null;if(destSide)destSide.classList.add('is-receiving');busy=true;refresh();let road=Promise.resolve();const stamp=++token;audio.beginMove();const speechToken=audio.state.speechToken,voiced=soundOn&&!doc.hidden;try{B.view.beginMove(plan);B.view.setDirections(plan,B.numbers.left,B.numbers.right);const ok=await P.runMove({plan,mode:voiced?(reduced()?'reduced':'voice'):'muted',speechEvents:root.CountingPlan.speech(plan,continuation),speak:(side,count,denomination,opts)=>{if(!soundOn||doc.hidden)return Promise.resolve();return audio.playFragment({kind:side==='left'?'boy':'girl',countSide:side,denomination,value:count,detuneCents:opts?.detuneCents,pan:opts?.pan,attribution:{side},onStart:opts?.onStart},'num-'+count,speechToken);},isCancelled:()=>stamp!==token,cancelSpeech:()=>audio.stopSpeech(),onSpeechFailure:()=>{continuation=null;audio.markSequenceSpeechFailed();},onInitial:seg=>B.view.revealInitial(seg,plan),onBeat:(beat,recovering)=>{state=M.applyBeat(state,beat);B.view.revealBeat(beat);if(recovering)B.layout(state);else road=B.animate(state,{action:kind,denomination:beat.denomination});equation();}});await road;refreshCaps();continuation=ok&&!doc.hidden&&(!voiced||(soundOn&&!audio.state.audioDegraded&&!audio.state.sequenceSpeechFailed))?plan.continuation:null;/* muted continuation retained: previous pair visually established the quantities; sound toggle clears it */}catch(error){continuation=null;B.layout(state);B.view.reset(state.left.length,state.right.length);equation();throw error;}finally{clearEmphasis();B.view.clearDirections(B.numbers.left,B.numbers.right);if(execBtn)execBtn.classList.remove('is-executing');if(destSide)destSide.classList.remove('is-receiving');executing=null;busy=false;/* Caps/visibility must describe the state actually reached even if the move threw mid-beat: a skipped refreshCaps froze the previous state's controls (feasible hidden, infeasible pale) on device. Reconciliation is idempotent, so this second call preserves the quantities the success path settled. */refreshCaps();updateWheels();}}
 doc.querySelectorAll('[data-action]').forEach(n=>n.addEventListener('click',()=>move(n.dataset.action)));root.addEventListener('resize',()=>B.layout(state));doc.body.hidden=false;B.view.reset(state.left.length,state.right.length);render();updateWheels();if(soundOn)audio.preloadClips();paintSound();

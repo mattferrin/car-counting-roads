@@ -3219,13 +3219,27 @@
 
     var COLORS = { base: '#1668d6', operand: '#b36608', gold: '#925006', purple: '#6633a1', green: '#17864e', tan: '#b36608' };
     var ONES = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
-    var TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty'];
+    /* Complete tens table, matching CountingPlan.numberWord — the
+     * truncated copy ('fifty' last) made words() return undefined
+     * for every exact ten from sixty up and "undefined-four" style
+     * strings for the rest of 60-99, and cap(words(anchor)) then
+     * threw inside the lesson's result beat, killing the completion
+     * handoff mid-flight for any Power lesson anchored at 60-90
+     * (device freeze, 74 + 9, 2026-12-22). */
+    var TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
     function words(n) {
       if (n < 20) return ONES[n];
-      var t = TENS[Math.floor(n / 10)], o = n % 10;
-      return o ? t + '-' + ONES[o] : t;
+      if (n < 100) {
+        var t = TENS[Math.floor(n / 10)], o = n % 10;
+        return o ? t + '-' + ONES[o] : t;
+      }
+      var hundreds = Math.floor(n / 100), tail = n % 100;
+      return ONES[hundreds] + ' hundred' + (tail ? ' ' + words(tail) : '');
     }
-    function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+    /* Total by construction: a caption helper must never be able
+     * to throw inside the lesson choreography (the truncated words
+     * table did exactly that at anchor 80). */
+    function cap(s) { return typeof s === 'string' && s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
     function reduced() { return hooks.reducedMotion && hooks.reducedMotion(); }
     function wait(ms) {
       var scaled = reduced() ? Math.min(ms, 400) : ms;

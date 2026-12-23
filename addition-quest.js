@@ -892,13 +892,20 @@
         n.dataset.x = pos.x; n.dataset.y = pos.y;
         n.style.transform = target;
         if (animate && old && old !== target && n.animate) {
-          jobs.push(n.animate([{ transform: old }, { transform: target }], {
+          var flipDur = durMs != null ? durMs : (reducedMotion() ? 100 : (fastSettle ? 120 : 620));
+          var flipAnim = n.animate([{ transform: old }, { transform: target }], {
             // durMs is the move timeline's settle budget (the landing
             // FLIP is compressed toward 300 ms); without it the old
             // default stands: 100 ms reduced motion, 120 ms fast
             // settle, 620 ms otherwise.
-            duration: durMs != null ? durMs : (reducedMotion() ? 100 : (fastSettle ? 120 : 620)), easing: 'cubic-bezier(.25,.7,.3,1)'
-          }).finished.catch(function () {}));
+            duration: flipDur, easing: 'cubic-bezier(.25,.7,.3,1)'
+          });
+          /* Bounded like every flight: a paused WAAPI timeline must
+           * not be able to hold the settle (and the input lock in
+           * the caller's finally) open forever. */
+          jobs.push(window.RoadTransit && window.RoadTransit.boundedFinished
+            ? window.RoadTransit.boundedFinished(flipAnim, flipDur + 350)
+            : flipAnim.finished.catch(function () {}));
         }
       });
     });
@@ -1505,7 +1512,9 @@
       { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
       { transform: 'translate(' + (to.x - from.x) + 'px,' + (to.y - from.y) + 'px) scale(1)', opacity: 1 }
     ], { duration: variant.signal, easing: 'ease-out', fill: 'forwards' });
-    anim.finished.catch(function () {}).then(function () { s.remove(); });
+    (window.RoadTransit && RoadTransit.boundedFinished
+      ? RoadTransit.boundedFinished(anim, variant.signal + 350)
+      : anim.finished.catch(function () {})).then(function () { s.remove(); });
     return anim;
   }
 
@@ -2558,7 +2567,9 @@
       { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 80) + 'px) scale(1.25)', opacity: 1, offset: 0.6 },
       { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)', opacity: 1 }
     ], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
-    await anim.finished.catch(function () {});
+    await (window.RoadTransit && RoadTransit.boundedFinished
+      ? RoadTransit.boundedFinished(anim, dur + 350)
+      : anim.finished.catch(function () {}));
     {
       flyer.remove();
       renderEquation(); // swaps "?" for the answer with a pop
@@ -3022,7 +3033,9 @@
       { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 80) + 'px) scale(1.45)', opacity: 1, offset: 0.6 },
       { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)', opacity: 1 }
     ], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
-    await anim.finished.catch(function () {});
+    await (window.RoadTransit && RoadTransit.boundedFinished
+      ? RoadTransit.boundedFinished(anim, dur + 350)
+      : anim.finished.catch(function () {}));
     flyer.remove();
     eqQ.innerHTML = digitSpans(value);
     eqQ.classList.add('predicted');
