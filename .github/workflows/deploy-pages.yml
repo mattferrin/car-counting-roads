@@ -1,17 +1,15 @@
-name: Deploy Pages (production, test, Ayan, Aliya)
+name: Deploy Mathachoo
 
-# Four slices from four snapshots:
+# Two slices from two snapshots:
 #   /        production, from PRODUCTION_SHA
 #   /test/   staging, from this run's HEAD
-#   /ayan/   Ayan, from AYAN_SHA
-#   /aliya/  Aliya, from ALIYA_SHA
 #
 # Trust boundary:
 # - verify is the only job that executes HEAD-controlled code. It runs on
 #   pull requests and main, has contents:read, no secrets, no environment,
 #   no cache, and checkout credentials are not persisted.
-# - prepare/deploy jobs never execute HEAD-controlled scripts, package
-#   manifests, lockfiles, configuration, templates, or local actions.
+# - prepare/deploy-cloudflare jobs never execute HEAD-controlled
+#   scripts, package manifests, lockfiles, configuration, templates, or local actions.
 #   Their executable tooling is checked out sparsely from the immutable
 #   TRUSTED_TOOLING_SHA named below. Snapshot trees and the assembled site
 #   are data. Updating deployment tooling therefore requires an explicit
@@ -20,21 +18,20 @@ name: Deploy Pages (production, test, Ayan, Aliya)
 # - prepare references the site-assembly environment (main only) for the
 #   operator-address secret. deploy-cloudflare references the
 #   cloudflare-production environment (main only) for the Cloudflare token.
-#   deploy-pages uses the github-pages environment (main only). No job has
-#   a recurring reviewer approval.
+#   No job has a recurring reviewer approval.
 # - prepare uploads one shared artifact and outputs its immutable artifact
-#   ID/digest plus a tree hash. Publication jobs download by artifact ID,
-#   revalidate release identities/path safety/limits/tree hash, re-check
-#   main freshness under their destination lock, and only then publish.
-# - Pages packaging is done inline with tar + SHA-pinned upload-artifact.
-#   actions/upload-pages-artifact is deliberately not used: the pinned
-#   composite action internally references actions/upload-artifact@v4.
+#   ID/digest plus a tree hash. The Cloudflare publication job downloads
+#   it by artifact ID, revalidates release identities/path safety/limits/
+#   tree hash, re-checks main freshness under its destination lock, and
+#   only then publishes. Cloudflare (mathachoo.com) is the sole publisher:
+#   deployment is unconditional on main, and the configuration check in
+#   deploy-cloudflare fails visibly if credentials are missing.
 # - All external actions are pinned to full commit SHAs. There are no
 #   Actions caches anywhere in this workflow.
 #
 # Promotion/rollback remains a pointer change merged to main. Pointer
 # commits must be ancestors of HEAD. Freshness is checked early and again
-# immediately before each publication, so a stale run cannot overwrite a
+# immediately before publication, so a stale run cannot overwrite a
 # newer release. Telemetry allowlist registration remains pending/manual;
 # no telemetry token is present in CI and statistics for new SHAs fail
 # closed until registration is done separately.
@@ -52,7 +49,7 @@ permissions:
 # Advance this only in an explicit workflow change, to a reviewed commit
 # containing scripts/deployment/* and the deployment tooling below.
 env:
-  TRUSTED_TOOLING_SHA: ed12f32e9f72d4950fb042b23e7b87f0512da42e
+  TRUSTED_TOOLING_SHA: 2161931f7c52f8b9be4c76ad634c3270044ae0df
 
 jobs:
   verify:
@@ -65,8 +62,6 @@ jobs:
     outputs:
       deploy: ${{ steps.fresh.outputs.deploy }}
       prod_sha: ${{ steps.pointer.outputs.prod_sha }}
-      ayan_sha: ${{ steps.pointer.outputs.ayan_sha }}
-      aliya_sha: ${{ steps.pointer.outputs.aliya_sha }}
     steps:
       - name: Check out trusted freshness tooling
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -90,9 +85,7 @@ jobs:
         id: pointer
         run: |
           PROD_SHA="$(tr -d '[:space:]' < test-src/PRODUCTION_SHA)"
-          AYAN_SHA="$(tr -d '[:space:]' < test-src/AYAN_SHA)"
-          ALIYA_SHA="$(tr -d '[:space:]' < test-src/ALIYA_SHA)"
-          for pair in "PRODUCTION_SHA:$PROD_SHA" "AYAN_SHA:$AYAN_SHA" "ALIYA_SHA:$ALIYA_SHA"; do
+          for pair in "PRODUCTION_SHA:$PROD_SHA"; do
             name="${pair%%:*}"
             sha="${pair#*:}"
             if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
@@ -109,11 +102,7 @@ jobs:
             fi
           done
           echo "prod_sha=$PROD_SHA" >> "$GITHUB_OUTPUT"
-          echo "ayan_sha=$AYAN_SHA" >> "$GITHUB_OUTPUT"
-          echo "aliya_sha=$ALIYA_SHA" >> "$GITHUB_OUTPUT"
           echo "Production SHA: $PROD_SHA"
-          echo "Ayan SHA: $AYAN_SHA"
-          echo "Aliya SHA: $ALIYA_SHA"
 
       - name: Skip if a newer run supersedes this one
         id: fresh
@@ -121,8 +110,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_PROD_SHA: ${{ steps.pointer.outputs.prod_sha }}
-          EXPECTED_AYAN_SHA: ${{ steps.pointer.outputs.ayan_sha }}
-          EXPECTED_ALIYA_SHA: ${{ steps.pointer.outputs.aliya_sha }}
         run: node trusted-src/scripts/deployment/freshness.cjs
 
       - name: Install jsdom and fake-timers for the test suites
@@ -202,64 +189,38 @@ jobs:
           path: prod-src
           persist-credentials: false
 
-      - name: Check out Ayan snapshot
-        id: checkout-ayan
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.verify.outputs.ayan_sha }}
-          path: ayan-src
-          persist-credentials: false
-
-      - name: Check out Aliya snapshot
-        id: checkout-aliya
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.verify.outputs.aliya_sha }}
-          path: aliya-src
-          persist-credentials: false
-
       - name: Validate snapshot provenance
         env:
           ACTUAL_TEST_SHA: ${{ steps.checkout-test.outputs.commit }}
           ACTUAL_PROD_SHA: ${{ steps.checkout-prod.outputs.commit }}
-          ACTUAL_AYAN_SHA: ${{ steps.checkout-ayan.outputs.commit }}
-          ACTUAL_ALIYA_SHA: ${{ steps.checkout-aliya.outputs.commit }}
           EXPECTED_PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
-          EXPECTED_AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
-          EXPECTED_ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
         run: |
           [ "$ACTUAL_TEST_SHA" = "$GITHUB_SHA" ]
           [ "$ACTUAL_PROD_SHA" = "$EXPECTED_PROD_SHA" ]
-          [ "$ACTUAL_AYAN_SHA" = "$EXPECTED_AYAN_SHA" ]
-          [ "$ACTUAL_ALIYA_SHA" = "$EXPECTED_ALIYA_SHA" ]
 
-      - name: Assemble the four slices and verify bytes
+      - name: Assemble the two slices and verify bytes
         env:
           OPERATOR_MAILING_ADDRESS: ${{ secrets.OPERATOR_MAILING_ADDRESS }}
           PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
-          AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
-          ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
         run: |
           if [ -z "$OPERATOR_MAILING_ADDRESS" ]; then
             echo "OPERATOR_MAILING_ADDRESS is not configured for site-assembly" >&2
             exit 1
           fi
           node trusted-src/scripts/assemble-pages.cjs \
-            --prod prod-src --test test-src --ayan ayan-src --aliya aliya-src \
-            --out site --prod-sha "$PROD_SHA" --test-sha "$GITHUB_SHA" \
-            --ayan-sha "$AYAN_SHA" --aliya-sha "$ALIYA_SHA"
+            --prod prod-src --test test-src \
+            --out site --prod-sha "$PROD_SHA" --test-sha "$GITHUB_SHA"
 
       - name: Validate assembled artifact
         id: validate
         env:
           EXPECTED_PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
-          EXPECTED_AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
-          EXPECTED_ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
         run: node trusted-src/scripts/deployment/validate-artifact.cjs site
 
-      # One shared artifact for both providers. Publication jobs download
-      # by the artifact ID output above, not by a reusable name. Overwrite
-      # keeps publish-only reruns working after prepare is re-run.
+      # One shared artifact for Cloudflare publication. The publication
+      # job downloads by the artifact ID output above, not by a reusable
+      # name. Overwrite keeps publish-only reruns working after prepare
+      # is re-run.
       - name: Upload shared site artifact
         id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -271,92 +232,9 @@ jobs:
           overwrite: true
           retention-days: 7
 
-  deploy-pages:
-    needs: [verify, prepare]
-    if: github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true'
-    runs-on: ubuntu-latest
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Check out trusted verification tooling
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ env.TRUSTED_TOOLING_SHA }}
-          path: trusted-src
-          persist-credentials: false
-          sparse-checkout: |
-            scripts/cloudflare/verify-deployment.cjs
-            scripts/deployment/freshness.cjs
-            scripts/deployment/validate-artifact.cjs
-          sparse-checkout-cone-mode: false
-
-      - name: Download shared site artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          artifact-ids: ${{ needs.prepare.outputs.artifact_id }}
-          path: site
-          merge-multiple: true
-
-      - name: Validate downloaded artifact
-        env:
-          EXPECTED_PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
-          EXPECTED_AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
-          EXPECTED_ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
-          EXPECTED_TREE_SHA256: ${{ needs.prepare.outputs.tree_sha256 }}
-        run: node trusted-src/scripts/deployment/validate-artifact.cjs site
-
-      - name: Re-check freshness immediately before upload
-        id: fresh-late
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EXPECTED_PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
-          EXPECTED_AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
-          EXPECTED_ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
-        run: node trusted-src/scripts/deployment/freshness.cjs
-
-      # Inline equivalent of upload-pages-artifact's tar step, without its
-      # mutable transitive actions/upload-artifact@v4 reference. The site
-      # was validated above to contain no symlinks or control files.
-      - name: Package Pages artifact
-        if: steps.fresh-late.outputs.deploy == 'true'
-        run: |
-          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='@0' \
-            --directory site -cf "$RUNNER_TEMP/artifact.tar" \
-            --exclude=.git --exclude=.github .
-
-      - name: Upload Pages artifact
-        if: steps.fresh-late.outputs.deploy == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: github-pages-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/artifact.tar
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        if: steps.fresh-late.outputs.deploy == 'true'
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
-        with:
-          artifact_name: github-pages-${{ github.run_attempt }}
-
-      - name: Verify GitHub Pages deployment
-        if: steps.fresh-late.outputs.deploy == 'true'
-        env:
-          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
-        run: node trusted-src/scripts/cloudflare/verify-deployment.cjs "$PAGES_URL" "$GITHUB_WORKSPACE/site"
-
   deploy-cloudflare:
     needs: [verify, prepare]
-    if: github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true' && vars.CLOUDFLARE_DEPLOY_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     concurrency:
       group: cloudflare
@@ -384,7 +262,8 @@ jobs:
             scripts/deployment/validate-artifact.cjs
           sparse-checkout-cone-mode: false
 
-      # Enabled but unconfigured must fail visibly, never skip silently.
+      # Unconfigured must fail visibly, never skip silently: Cloudflare
+      # deployment is unconditional on main.
       # Only the names of missing settings are printed, never values.
       - name: Require Cloudflare configuration
         env:
@@ -397,8 +276,8 @@ jobs:
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID(variable)"
           [ -n "$CLOUDFLARE_SITE_URL" ] || missing="$missing CLOUDFLARE_SITE_URL(variable)"
           if [ -n "$missing" ]; then
-            echo "CLOUDFLARE_DEPLOY_ENABLED=true but missing:$missing" >&2
-            echo "Configure them, or set CLOUDFLARE_DEPLOY_ENABLED to something other than 'true' to disable Cloudflare deployment." >&2
+            echo "Cloudflare deployment is missing required configuration:$missing" >&2
+            echo "Configure them (see scripts/cloudflare/README.md); Cloudflare deployment is unconditional on main." >&2
             exit 1
           fi
 
@@ -412,8 +291,6 @@ jobs:
       - name: Validate downloaded artifact
         env:
           EXPECTED_PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
-          EXPECTED_AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
-          EXPECTED_ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
           EXPECTED_TREE_SHA256: ${{ needs.prepare.outputs.tree_sha256 }}
         run: node trusted-src/scripts/deployment/validate-artifact.cjs site
 
@@ -448,8 +325,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_PROD_SHA: ${{ needs.verify.outputs.prod_sha }}
-          EXPECTED_AYAN_SHA: ${{ needs.verify.outputs.ayan_sha }}
-          EXPECTED_ALIYA_SHA: ${{ needs.verify.outputs.aliya_sha }}
         run: node trusted-src/scripts/deployment/freshness.cjs
 
       # Credentials are scoped to this step only. The config path is
