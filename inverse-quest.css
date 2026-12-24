@@ -89,6 +89,14 @@
     iv-shift .5s ease-out calc(var(--step,9) * .34s) both}
 .iv-compare .iv-fixed {
   animation:iv-shift .5s ease-out calc(var(--step,9) * .34s) both}
+/* Signs shift too: each operator/equals carries --off set in
+ * inverse-quest.js to the average of its two neighbours' offsets,
+ * so in the shifted resting state every sign sits centred in the
+ * gap between the two shifted number boxes around it (before this,
+ * signs never moved and sat visibly closer to one neighbour).
+ * During counting no sign carries an applied transform. */
+.iv-compare .iv-row > :is(.iv-op-add,.iv-op-sub,.iv-op-eq) {
+  animation:iv-shift .5s ease-out calc(var(--step,9) * .34s) both}
 .iv-compare .iv-left {--match:#b3e1ff}
 .iv-compare .iv-right {--match:#ffdf8d}
 [data-theme=mermaids] .iv-compare .iv-left {--match:#afe9da}

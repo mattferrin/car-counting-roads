@@ -114,6 +114,28 @@ async function verify(add, second, moves) {
     }
     assert.ok(css.includes('.iv-op-add') && css.includes('--mh-add-ink'), 'add operator uses the game add ink');
     assert.ok(css.includes('.iv-op-sub') && css.includes('--mh-sub-ink'), 'sub operator uses the game sub ink');
+    // Completion-shift sign centring: every operator/equals sign
+    // carries --off equal to the average of its two neighbours'
+    // value offsets (gold anchors at 3, blue/fixed at 10, .9cqw per
+    // step), so in the shifted resting state each sign sits centred
+    // between the shifted boxes around it; the shift animation
+    // applies to signs only under .iv-compare.
+    assert.ok(css.includes('.iv-compare .iv-row > :is(.iv-op-add,.iv-op-sub,.iv-op-eq)'),
+      'signs take the completion shift under .iv-compare only');
+    const offOf = el => {
+      const role = (el.className.match(/iv-(left|right|fixed)/) || [])[1];
+      const v = +el.textContent;
+      return role === 'right' ? (3 - v) * .9 : (v - 10) * .9;
+    };
+    for (const line of rows) {
+      const els = [...line.children];
+      for (const i of [1, 3]) {
+        const want = (offOf(els[i - 1]) + offOf(els[i + 1])) / 2;
+        const got = parseFloat(els[i].style.getPropertyValue('--off'));
+        assert.ok(Math.abs(got - want) < 1e-9,
+          `sign ${els[i].textContent} centred: --off ${got}cqw = neighbours' average ${want}cqw`);
+      }
+    }
     const byRoleValue = new Map();
     for (const line of rows) {
       for (const term of line.children) {

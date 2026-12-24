@@ -73,7 +73,40 @@
     if (typeof result === 'number')
       line.querySelector('.iv-fixed').style.setProperty('--step', 14 - result);
     if (!index) line.classList.add('iv-origin');
+    centreSigns(line);
     return line;
+  }
+
+  // Completion-shift offset (cqw) of a numeric term, by role and
+  // value — must mirror the .iv-compare rules in inverse-quest.css:
+  // blue/fixed anchor at 10, gold anchors at 3 and steps the other way.
+  function valueOffset(role, value) {
+    return role === 'right' ? (3 - value) * .9 : (value - 10) * .9;
+  }
+
+  // Give each operator/equals sign the average of its two neighbours'
+  // completion-shift offsets, so when the numbers shift at completion
+  // the sign shifts with them and stays centred in the gap between
+  // the two shifted boxes it stands between. A sign next to an
+  // unsolved '?' term is skipped here; complete() re-runs this once
+  // the fixed term is filled. During counting nothing here applies:
+  // the offset is only consumed by the .iv-compare shift animation.
+  function centreSigns(line) {
+    const els = [...line.children];
+    for (const i of [1, 3]) {
+      const a = els[i - 1], b = els[i + 1];
+      if (!a || !b) continue;
+      const ra = (a.className.match(/iv-(left|right|fixed)/) || [])[1];
+      const rb = (b.className.match(/iv-(left|right|fixed)/) || [])[1];
+      const va = +a.textContent, vb = +b.textContent;
+      if (!ra || !rb || Number.isNaN(va) || Number.isNaN(vb)) continue;
+      els[i].style.setProperty('--off',
+        (valueOffset(ra, va) + valueOffset(rb, vb)) / 2 + 'cqw');
+      const sa = parseFloat(a.style.getPropertyValue('--step'));
+      const sb = parseFloat(b.style.getPropertyValue('--step'));
+      if (!Number.isNaN(sa) && !Number.isNaN(sb))
+        els[i].style.setProperty('--step', String((sa + sb) / 2));
+    }
   }
 
   function history(add) {
@@ -310,6 +343,9 @@
         term.style.setProperty('--val', answer);
         term.style.setProperty('--step', 14 - +answer);
       });
+      // The fixed terms are known now, so the equals signs beside
+      // them can take their centred completion-shift offsets too.
+      lane.querySelectorAll('.iv-row').forEach(line => centreSigns(line));
       marks[Number(second)].classList.add('earned');
       if (!second) return;
       current.classList.remove('iv-live');
