@@ -42,6 +42,8 @@
     christmas: {
       /* Fallback single icon; the ambient layer uses the full set. */
       snowIcon: 'holidays/christmas/snowflake',
+      /* Signature icon: the tree tops the answer. */
+      topperIcon: 'holidays/christmas/tree',
       ambientIcons: CHRISTMAS_ICONS.slice(),
       accentIcons: CHRISTMAS_ICONS.slice(),
       /* Extra Christmas art riding on each existing move burst. */
@@ -311,8 +313,8 @@
     removeAll('.holiday-topper');
     var t = el('span', 'holiday-topper');
     t.setAttribute('aria-hidden', 'true');
-    t.appendChild(iconEl('holiday-topper-tree',
-      'holidays/christmas/tree'));
+    t.appendChild(iconEl('holiday-topper-icon',
+      activePack.topperIcon || activePack.snowIcon));
     if (parked) {
       t.classList.add('parked');
     } else {
