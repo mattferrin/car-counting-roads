@@ -412,7 +412,8 @@
     clearEmphasis();
     if (!p.attribution) return;
     var side = p.attribution.side || p.countSide;
-    var num = p.attribution.target ||
+    if (pair && p.countSide && !p.attribution.target) pair.highlight(side);
+    var num = p.attribution.target || (pair && p.countSide && pair.term(side)) ||
       (side === 'left' ? leftNum : rightNum);
     /* Whole-number speech emphasizes the whole quantity, not one
      * denomination digit. */
@@ -1063,7 +1064,10 @@
     }
   }
 
+  var pair = null;
+  var inverse = window.InverseQuest;
   function setPhase(value) {
+    if (pair && value === 'complete') pair.complete();
     phase = value; animating = value !== 'ready' && value !== 'complete';
     document.body.dataset.phase = phase;
     updateChoiceState();
@@ -1440,6 +1444,7 @@
     if (!strategicMode || !AM || !solution) return [];
     var st = solution.states[stepIndex];
     if (!st || st[solution.sourceSide] <= 0) return [];
+    if (pair) return Array.from({length: st.right}, function (_, i) { return {k: i + 1}; });
     return AM.selectMoves({ left: st.left, right: st.right, sourceSide: solution.sourceSide }, { maxChoices: 4 }).offered;
   }
   function refreshChoices() {
@@ -2381,6 +2386,7 @@
             });
           },
           onBeat: function (beat, recovering) {
+            if (pair) pair.beat(beat);
             if (!recovering) setCaption([]);
             startBeatFlight(beat.index);
             /* Both whole quantities change together on the beat,
@@ -3778,7 +3784,8 @@
   }
   function forwardToOperation(op) {
     disableBannerButtons();
-    window.__questForward = op + '-quest.html?theme=' + theme;
+    window.__questForward = op + '-quest.html?theme=' + theme +
+      (inverse && inverse.preview ? '&inverse=continue' : '');
     try { location.replace(window.__questForward); } catch (e) {}
     return true;
   }
@@ -3966,7 +3973,7 @@
 
   /* ---------- problem lifecycle ---------- */
   function syncUrl() {
-    var q = '?theme=' + theme;
+    var q = '?theme=' + theme + (inverse ? inverse.query : '');
     var powerStage = powerChallenge ? 'challenge' : powerFollowUp ? 'follow-up' : null;
     try { history.replaceState(powerStage ? { powerStage: powerStage } : null, '', q); } catch (e) {}
   }
@@ -3986,6 +3993,8 @@
     var authorized = powerTen && !opts.display
       ? powerTen.authorize(a, b, Object.assign({}, opts, { mode: requestedMode })) : null;
     if (powerTen && !opts.display && !authorized) return false;
+    if (pair) pair.remove();
+    pair = null;
     exercise = authorized;
     committedWin = null;
     tenInOneFinal = false;
@@ -4078,6 +4087,10 @@
     renderSideRoles();
     renderTotal();
     updatePredictionControl();
+    if (inverse && authorized && authorized.inverse) {
+      strategicMode = true;
+      pair = inverse.mount(authorized, THEMES[theme], reducedMotion, choiceRowEl);
+    }
     setPhase('ready');
     refreshChoices();
     updateChoiceState();
@@ -4163,6 +4176,7 @@
     clearCounting(); lastCounting = null;
     if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     theme = THEMES[t] ? t : 'cars';
+    if (pair) pair.theme(THEMES[theme]);
     document.body.dataset.theme = theme;
     if (celebration) celebration.themeChanged(theme);
     buildChoices();
@@ -4270,6 +4284,12 @@
     refreshProfile();
     if (window.PowerOfTen && window.QuestProfiles && choiceRowEl && superChestEl) {
       var scope = QuestProfiles.storageKeyFor(location.pathname) + ':' + profileName;
+      if (inverse && inverse.preview) {
+        scope += ':inverse';
+        if (inverse.first) {
+          try { sessionStorage.removeItem('counting-worlds:' + scope); } catch (e) {}
+        }
+      }
       powerTen = PowerOfTen.create(choiceRowEl, 'addition', {
         gentle: false,
         sessionKey: 'counting-worlds:' + scope,
@@ -4406,6 +4426,15 @@
     themeControl = window.ThemeSwitch.create(document.querySelector('.theme-switch'), { value: theme, isBusy: function () { return animating || !clipsReady; }, onChange: function (t) { setTheme(t); } });
     newMysteryBtn.addEventListener('click', function () {
       if (animating || !solved || (powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending()))) return;
+      if (pair && exercise.inverse === 1 && continuationProblem()) {
+        disableBannerButtons();
+        pair.restore().then(startRequired);
+        return;
+      }
+      if (pair && inverse.preview && exercise.inverse === 2) {
+        location.replace('games.html');
+        return;
+      }
       if (powerTen && powerTen.startChoiceForButton('new')) return;
       if (powerTen && continuationProblem()) { startRequired(); return; }
       newRandomProblem();
@@ -4476,7 +4505,10 @@
     document.body.dataset.theme = theme;
     buildChoices();
     renderSideRoles();
-    if (!showJourney()) {
+    var direct = inverse && inverse.first && powerTen &&
+      inverse.allowed(parentConfig()) &&
+      newProblem(PAGE_OPERATION === 'addition' ? 10 : 13, 3, { inverse: 1, mode: 'normal' });
+    if (!direct && !showJourney()) {
       if (showPatternEntry()) {
         /* The next board is authorized by the chosen stamp. */
       } else {

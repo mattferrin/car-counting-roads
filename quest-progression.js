@@ -355,6 +355,7 @@
         journey.active = { id, kind: request.kind, operation: request.operation,
           a: request.a, b: request.b, level: request.level, range: request.range || (choice && choice.range) || null, choice,
           mode: choice ? choice.mode : (request.mode || 'normal'), assisted: false };
+        if (request.inverse === 1) journey.active.inverse = 1;
         ledger.setPendingChoice(next.pattern, choice);
         return journey.active;
       });
@@ -466,7 +467,11 @@
         next.operationRun = next.operationRun.operation === operation
           ? { operation, count: next.operationRun.count + 1 }
           : { operation, count: 1 };
-        if (next.pending && !journey.obligation) {
+        // A committed inverse takes the next ordinary slot. A due lesson
+        // is checked again on the second win, without spending its credit.
+        if (exercise.inverse === 1) {
+          next.nextOrdinaryOperation = otherOperation(operation);
+        } else if (next.pending && !journey.obligation) {
           journey.obligation = { kind: 'power', operation, problem: null, level: exercise.level, range: exercise.range || null };
           if (preparePower(next, journey, exercise)) {
             const enabled = enabledOperations();
@@ -508,6 +513,18 @@
             explorationStarted: !!result.explorationStarted,
             before: achievementBefore, after: patternContext(next.pattern) } };
         journey.active = null;
+        // Commit the exact next exercise with the receipt. Reload cannot
+        // redraw it, repeat an award or overwrite a prior reservation.
+        const follow = exercise.inverse === 1;
+        const schedule = !exercise.inverse && !journey.obligation && !journey.reservation &&
+          next.wins % 10 === 5 && options.inverseRange && options.inverseRange();
+        if (follow || schedule) {
+          const op = next.nextOrdinaryOperation;
+          journey.active = { id: journey.sessionId + ':' + journey.nextId++,
+            kind: 'ordinary', operation: op, a: op === 'addition' ? 10 : 13, b: 3,
+            range: follow ? exercise.range : schedule, inverse: follow ? 2 : 1,
+            mode: 'normal', choice: null, assisted: false };
+        }
         journey.presentation = { id: win.id, operation, type: 'arithmetic',
           celebration: win.completion ? 'pattern'
             : win.discovery ? 'pattern-discovery' : 'character', win };
