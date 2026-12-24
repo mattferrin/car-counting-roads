@@ -161,10 +161,15 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     const t = aqBoot(69, 1), d = t.w.document;
     await aqSettle(t);
     const heard = await aqCollect(t, 1);
+    /* The solving move composes a ten (69 -> 70), so the Ten
+     * in One song sounds at the move itself — after the counts,
+     * before the victory narration. It is music, not speech:
+     * the spoken sequence is unchanged. */
     assert.deepEqual(heard, ['sixty-nine', 'one', 'seventy', 'zero',
+      'audio/ten-in-one-smooth.mp3',
       'audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3',
       'seventy'],
-      'AQ solving regroup counts to zero, then victory narration');
+      'AQ solving regroup counts to zero, then the song at the move, then victory narration');
     assert(!heard.some((x) => /became/.test(x)), 'AQ regroup note is never spoken, even at the answer');
     assert.equal(d.body.dataset.phase, 'complete');
     checks++;
