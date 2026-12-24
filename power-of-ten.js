@@ -2833,12 +2833,7 @@
             id: session.journey.presentation.id,
             ready: milestoneReady,
             achievement: session.journey.presentation.achievement,
-            math: (typeof lc.a === 'number' && typeof lc.b === 'number')
-              ? { a: lc.a, b: lc.b,
-                  op: operation === 'cancellation' ? '-' : '+',
-                  answer: operation === 'cancellation'
-                    ? lc.a - lc.b : lc.a + lc.b }
-              : null
+            math: root.QuestProgression.completedMath(lc, operation)
           });
         }
       } else {

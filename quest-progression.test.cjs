@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const ledger = require('./pattern-victories.js');
-const { create, chooseNextOperation } = require('./quest-progression.js');
+const { create, chooseNextOperation, completedMath } = require('./quest-progression.js');
 
 function fixture(operation, options = {}) {
   const a = operation === 'addition' ? 7 : 12;
@@ -492,7 +492,12 @@ for (const operation of ['addition', 'cancellation']) {
     assert.equal(resume.complete(first.id, f.outcome(first)), null);
     assert.equal(resume.settle(win.id, 'presented'), true);
     assert.equal(resume.start({...second, resume:true}).id, second.id);
-    assert.ok(resume.complete(second.id, f.outcome(second)));
+    const inverseWin = resume.complete(second.id, f.outcome(second));
+    const math = second.operation === 'addition'
+      ? { a: 10, b: 3, op: '+', answer: 13 }
+      : { a: 13, b: 3, op: '−', answer: 10 };
+    assert.deepEqual(completedMath(inverseWin, operation), math);
+    assert.deepEqual(completedMath(f.reload().snapshot().lastCompleted, operation), math);
     assert.equal(resume.complete(second.id, f.outcome(second)), null);
     assert.equal(resume.snapshot().wins, 2);
     assert.equal(resume.journey().obligation.kind, 'power');

@@ -3710,12 +3710,11 @@
 
   function presentCommitted(win, fallback) {
     if (!fallback) newProblem(win.a, win.b, { display: true });
-    var answer = solution.answer;
     openContinuation('');
     var ready = fallback ? Promise.resolve() : powerTen.presentWin(win, eqQ);
     presentRequired({ id: win.id, kind: win.kind, theme: theme, ready: ready,
       fallback: fallback, priority: !!(win.completion || win.discovery), achievement: win.achievement,
-      math: { a: win.a, b: win.b, op: "−", answer: answer } });
+      math: window.QuestProgression.completedMath(win, PAGE_OPERATION) });
   }
 
   function revealSuperObjects() {
