@@ -10,15 +10,20 @@ let state=M.create(startLeft,startRight,max,initialOperation),busy=false,gesture
  * memory, so any reload (a discarded idle tab, a crash) reset it
  * to the starting inventory, undoing everything the child had
  * built. The side quantities and operation now persist in
- * sessionStorage — the same session lifetime as Quest progress,
- * so a completely closed app still starts fresh — and a reload
- * in the same session restores them. Object ids are
+ * sessionStorage — the same session lifetime as Quest progress —
+ * and a reload in the same session restores them. Because iOS
+ * discards backgrounded tabs wholesale, session storage
+ * included, the record is also mirrored durably in localStorage
+ * (the same 'mathachoo:durable:' rule as the Quest journey and
+ * board records): a return after the tab was discarded restores
+ * from the mirror, which means a deliberate close/reopen also
+ * restores the Explore board as left. Object ids are
  * page-lifetime labels; the quantities are the kid-visible
  * state, so a restored state is rebuilt through M.create with
  * the saved lengths. */
 const exploreKey='mathachoo:explore:'+Q.storageKeyFor(root.location.pathname)+':default';
-function persistExplore(){try{root.sessionStorage.setItem(exploreKey,JSON.stringify({left:state.left.length,right:state.right.length,operation:state.operation}));}catch(e){}}
-(function restoreExplore(){try{const saved=JSON.parse(root.sessionStorage.getItem(exploreKey));if(saved&&Number.isInteger(saved.left)&&Number.isInteger(saved.right)&&saved.left>=0&&saved.right>=0&&saved.left<=max&&saved.right<=max&&enabled.includes(saved.operation))state=M.create(saved.left,saved.right,max,saved.operation);}catch(e){}})();const board=$('.stacked-garages'),B=root.FreePlayBoard.create({board,presentation:P,geometry:root.QuestGeometry,cancellationBoard:root.CancellationBoard,theme});
+function persistExplore(){try{const value=JSON.stringify({left:state.left.length,right:state.right.length,operation:state.operation});root.sessionStorage.setItem(exploreKey,value);try{root.localStorage.setItem('mathachoo:durable:'+exploreKey,value);}catch(e){}}catch(e){}}
+(function restoreExplore(){try{let raw=null;try{raw=root.sessionStorage.getItem(exploreKey);}catch(e){}if(raw==null){try{raw=root.localStorage.getItem('mathachoo:durable:'+exploreKey);}catch(e){}}const saved=JSON.parse(raw);if(saved&&Number.isInteger(saved.left)&&Number.isInteger(saved.right)&&saved.left>=0&&saved.right>=0&&saved.left<=max&&saved.right<=max&&enabled.includes(saved.operation))state=M.create(saved.left,saved.right,max,saved.operation);}catch(e){}})();const board=$('.stacked-garages'),B=root.FreePlayBoard.create({board,presentation:P,geometry:root.QuestGeometry,cancellationBoard:root.CancellationBoard,theme});
 // Same recording transport as both Quests; parent restriction wins over saved preference.
 const soundAllowed=config.soundAllowed!==false;let soundOn=soundAllowed;try{soundOn=soundAllowed&&root.localStorage.getItem('cp-sound')!=='off';}catch(e){}
 const soundBtn=$('#sound-toggle');let speakingNode=null;

@@ -295,16 +295,57 @@
      * quests per profile, and starts at zero in a new tab/browser
      * session. The quests pass hooks.sessionKey (environment +
      * profile); the storageKey argument still scopes the older
-     * per-quest observations. */
+     * per-quest observations.
+     *
+     * One exception, deliberate: while a journey has work in
+     * progress (an active exercise, an unsettled win presentation,
+     * or a Power/transfer obligation or reservation still owed),
+     * persist() also mirrors the session into localStorage. iOS
+     * discards backgrounded tabs/apps wholesale — sessionStorage
+     * and all — so a game left open and returned to came back as
+     * a brand-new arrival and bounced to the landing gate, the
+     * unfinished exercise gone with it. The mirror lets a return
+     * after that discard (or any relaunch) restore the unfinished
+     * exercise exactly; the owner accepted that a deliberate
+     * close/reopen therefore also restores it, since the platform
+     * offers no signal that tells the two apart. The mirror is
+     * removed the moment the journey settles idle, so a finished
+     * session never resurrects: wins and the collection still
+     * start at zero in a genuinely new session, exactly as
+     * before. */
     var gentle = !!hooks.gentle;
     var sessionKey = hooks.sessionKey || (storageKey + ':session');
     var PV = root.PatternVictories;
+    var durableKey = 'mathachoo:durable:' + sessionKey;
+    function journeyInProgress(session) {
+      var journey = session && session.journey;
+      return !!(journey && (journey.active || journey.presentation ||
+        journey.obligation || journey.reservation));
+    }
+    function validSession(stored) {
+      return !!(stored && Array.isArray(stored.collection) &&
+        Number.isInteger(stored.wins));
+    }
     function loadSession() {
       try {
         var stored = JSON.parse(root.sessionStorage.getItem(sessionKey));
-        return stored && Array.isArray(stored.collection) && Number.isInteger(stored.wins)
-          ? stored : null;
-      } catch (e) { return null; }
+        if (validSession(stored)) return stored;
+      } catch (e) {}
+      /* The tab session is gone (discarded while backgrounded, a
+       * relaunch, a new tab) but an unfinished journey was
+       * mirrored durably: restore it and rehydrate the session,
+       * so play continues from the exercise as left. A mirror
+       * whose journey is no longer in progress, or that fails the
+       * session shape check, is discarded whole. */
+      try {
+        var durable = JSON.parse(root.localStorage.getItem(durableKey));
+        if (validSession(durable) && journeyInProgress(durable)) {
+          try { root.sessionStorage.setItem(sessionKey, JSON.stringify(durable)); }
+          catch (e) {}
+          return durable;
+        }
+      } catch (e) {}
+      return null;
     }
     var initial = loadSession() || root.QuestProgression.freshSession(gentle);
     function currentRange() {
@@ -394,6 +435,19 @@
     function persist(next) {
       try { root.sessionStorage.setItem(sessionKey, JSON.stringify(next)); }
       catch (e) { storageAvailable = false; }
+      /* Durable mirror (see loadSession): keep a localStorage copy
+       * only while the journey has work in progress; remove it as
+       * soon as the journey settles idle, so a completed exercise
+       * — and a finished session — never resurrects. A mirror
+       * failure never marks the session storage unavailable: the
+       * session copy stays authoritative. */
+      try {
+        if (journeyInProgress(next)) {
+          root.localStorage.setItem(durableKey, JSON.stringify(next));
+        } else {
+          root.localStorage.removeItem(durableKey);
+        }
+      } catch (e) {}
     }
     var progression = root.QuestProgression.create({
       ledger: PV, initial: initial, operation: operation, mentalAnswer: mentalAnswerEnabled,

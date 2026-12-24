@@ -9,7 +9,13 @@
   function hasContinuation() {
     try {
       const scope = QuestProfiles.storageKeyFor(location.pathname) + ':default:inverse';
-      const saved = JSON.parse(sessionStorage.getItem('counting-worlds:' + scope));
+      /* The session record is the live source; its durable mirror
+       * (power-of-ten.js) is the fallback when the tab session was
+       * discarded while this continuation page was the one left
+       * open — this check runs before PowerOfTen can rehydrate
+       * the session, so it must look at the mirror itself. */
+      const saved = JSON.parse(sessionStorage.getItem('counting-worlds:' + scope)) ||
+        JSON.parse(localStorage.getItem('mathachoo:durable:counting-worlds:' + scope));
       return saved && saved.journey.active && saved.journey.active.inverse === 2 &&
         saved.journey.active.operation === op[1];
     } catch (_) { return false; }
@@ -309,6 +315,40 @@
           });
       }
     }
+    // Rebuild the lanes for moves already played when a stage is
+    // resumed after a return (the controller replayed the moves
+    // over its solution and the grids already show the restored
+    // quantities). Each played beat is applied at the resting end
+    // state the live beat leaves behind — row appended, gold slot
+    // spent, route marked — with no travel, speech or flight, so
+    // the pair returns exactly as it was left.
+    function beatRest(beat) {
+      const i = add ? beat.after.left - 11 : beat.after.left - 10;
+      const {blue, gold, upper, lower, cross} = routes[i];
+      append(beat.after);
+      gold.classList.add('iv-empty');
+      lower.classList.add('iv-old');
+      if (add) {
+        blue.classList.remove('iv-empty');
+        cross.classList.remove('iv-half');
+        if (!second) upper.classList.add('iv-old');
+        else upper.classList.remove('iv-old');
+      } else {
+        blue.classList.add('iv-empty');
+        cross.classList.add('iv-pair');
+        upper.classList.add('iv-old');
+      }
+    }
+    function restoreProgress(moves) {
+      let state = {left: exercise.a, right: exercise.b};
+      for (const amount of moves) {
+        const plan = CountingPlan.plan({operation: add ? 'addition' : 'subtraction',
+          left: state.left, right: state.right, amount, destSide: 'left'});
+        if (!plan.beats.length) return;
+        for (const b of plan.beats) beatRest(b);
+        state = plan.beats[plan.beats.length - 1].after;
+      }
+    }
     async function restore() {
       if (restoring) return;
       restoring = true;
@@ -445,7 +485,7 @@
           ? null : plan.continuation};
     }
     return {
-      beat, restore, advance, layout, move, complete, sign,
+      beat, restore, restoreProgress, advance, layout, move, complete, sign,
       label:k => add ? 'Move ' + k + ' from the smaller side to the bigger side' : 'Cancel ' + k + ' from both sides',
       theme(next) {
         art = next;
