@@ -67,3 +67,10 @@
 .iv-playing[data-theme=mermaids] .iv-group .iv-right {--match:#f7cade}
 .iv-playing[data-theme=mermaids] .iv-group .iv-left {--match:#afe9da}
 .iv-playing .iv-board .iv-car.emoji {font-size:7cqw}
+/* Keep the comparison above the compact footer, even before scrolling. */
+@media (max-height:680px) {
+  .iv-compare {align-content:start; padding-top:8px; gap:8px}
+  .iv-group .iv-row {font-size:17px; line-height:1.34}
+  .iv-compare button {top:28%}
+}
+.iv-focus .voice-wave {bottom:-6px; height:6px}
