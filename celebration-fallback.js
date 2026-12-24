@@ -55,6 +55,12 @@
     return svgFor(STAMP_ART[stamp] || 'star', className);
   }
 
+  /* The label is a nonvisible screen-reader description only:
+   * celebrations are entirely nonverbal on screen, so this text
+   * is rendered in a visually-hidden span (see .qc-fallback-label
+   * in quest-celebration.css) inside the role="status" stage,
+   * where assistive technology still announces it. It is never
+   * displayed to the child. */
   function labelFor(achievement) {
     if (achievement && achievement.completion) return 'Pattern complete!';
     if (achievement && achievement.discovery) return 'Pattern discovered!';

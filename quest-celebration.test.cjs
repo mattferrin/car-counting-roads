@@ -685,8 +685,12 @@ async function settle(promise, limit) {
       '500ms foreground hold), not instantly and not by timeout: ' +
       elapsed + ' virtual ms');
     const fallback = d.querySelector('.qc-static-fallback');
-    assert(fallback && fallback.textContent.includes('Pattern discovered!'),
-      'fallback names the discovery, not a completion');
+    const fbLabel = fallback && fallback.querySelector('.qc-fallback-label');
+    assert(fbLabel && fbLabel.textContent.startsWith('Pattern discovered!'),
+      'reserve fallback names the discovery for screen readers only');
+    assert.equal(fallback.textContent.replace(fbLabel.textContent, '')
+      .replace('+', '').trim(), '',
+      'reserve fallback shows no visible prose (the + symbol aside)');
     assert(!fallback.textContent.includes('complete'),
       'discovery fallback never claims completion');
     controller.cancel();

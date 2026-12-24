@@ -2473,12 +2473,13 @@
       { cls: 'left-voice', tag: 'Answer', text: 'The answer is ' + phrase + '!', spokenOnly: true }
     ];
     setCaption(captionLines);
-    /* No "You did it!" / "You guessed it!" — the celebration
-     * itself says it (minimum necessary reading). Only the Super
-     * Mystery word remains as visible text; an ordinary guess
-     * leaves the cheer empty and hidden, so no space is held. */
-    cheerEl.textContent = prediction && prediction.super ? 'SUPER!' : '';
-    cheerEl.hidden = !cheerEl.textContent;
+    /* No visible celebratory words at all — not "You did it!",
+     * "You guessed it!" or even "SUPER!": celebrations are
+     * entirely nonverbal, so the cheer stays empty and hidden for
+     * every win (Super included) and no space is ever held for it.
+     * The spoken victory narration still says it out loud. */
+    cheerEl.textContent = '';
+    cheerEl.hidden = true;
 
     // The surviving number flies from its panel into the "?" spot.
     if (!powerQuiet) {
@@ -3108,31 +3109,33 @@
       showGuessCheer(proportion, remaining, isSuper);
       openTreasureChest();
       treasureSound();
-      setCaption([{ cls: 'note', text: 'SUPER!' }]);
+      setCaption([{ cls: 'note', text: 'SUPER!', spokenOnly: true }]);
     } else {
       setCaption([]);
     }
   }
 
-  /* The big on-screen cheer for a correct Super guess: a fixed pop
-   * that sits over the game (pointer-events none, so it can never
-   * block a tap) and stays up while the moves check the guess.
-   * Hidden by the final celebration, which carries the banner
-   * instead. */
+  /* The big on-screen cheer for a correct Super guess: a fixed
+   * nonverbal pop of glowing stars over the game (pointer-events
+   * none, so it can never block a tap) that stays up while the
+   * moves check the guess. The word lives only in a
+   * screen-reader-only span for the aria-live announcement.
+   * Hidden by the final celebration. */
   function showGuessCheer(proportion, remaining, isSuper) {
     if (!guessCheerEl) return;
     guessCheerEl.innerHTML =
-      '<span class="guess-cheer-big">' + iconHtml('celebrations/glowing-star', 'lt-inline') +
-        'SUPER!' + iconHtml('celebrations/glowing-star', 'lt-after') +
-        '</span>';
+      '<span class="guess-cheer-big" aria-hidden="true">' +
+        iconHtml('celebrations/glowing-star', 'lt-inline') +
+        iconHtml('celebrations/glowing-star', 'lt-after') +
+        '</span><span class="guess-cheer-sr">SUPER!</span>';
     guessCheerEl.hidden = false;
     guessCheerEl.classList.toggle('super', !!isSuper);
     guessCheerEl.classList.remove('show');
     void guessCheerEl.offsetWidth; // restart the pop animation
     guessCheerEl.classList.add('show');
     if (guessCheerTimer) clearTimeout(guessCheerTimer);
-    // The super cheer stays up through the chest's whole beat, so the
-    // "I did it!" headline is still there while the treasure spills.
+    // The super cheer stays up through the chest's whole beat, so
+    // the star pop is still there while the treasure spills.
     guessCheerTimer = setTimeout(hideGuessCheer, 2400);
   }
   function hideGuessCheer() {
@@ -3709,10 +3712,10 @@
         // A replayed repair milestone is a pattern activity, not a
         // fresh arithmetic result to review.
         enterPatternView();
-        openContinuation(presentation.achievement &&
-          presentation.achievement.discovery &&
-          !presentation.achievement.completion
-          ? 'You discovered a pattern!' : 'You completed the pattern!');
+        /* No visible "You discovered/completed the pattern!"
+         * headline either: the replayed celebration stage itself
+         * carries the milestone, nonverbally. */
+        openContinuation('');
         presentRequired({ id: presentation.id, kind: 'ordinary', theme: theme,
           achievement: presentation.achievement, priority: true,
           ready: powerTen.presentWin(presentation.replay, null) });

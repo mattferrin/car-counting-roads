@@ -756,19 +756,21 @@ body.qc-pattern-dance .holiday-snow { opacity: .22; }
  * child sees when the normal stage cannot prove it rendered.
  * Same stage chrome and location as .qc-stage; the artwork is
  * the exact earned stamp or pattern sequence, bouncing in
- * sequence, with a small truthful label beneath. Reduced
+ * sequence, centred in the stage. Celebrations are entirely
+ * nonverbal: the truthful label is a screen-reader-only
+ * description (the stage carries role="status"), never visible
+ * text, and the space it once occupied below the artwork is
+ * reclaimed by enlarging the artwork itself. Reduced
  * motion (or the still variant) holds the illustrated pose. */
 .qc-fallback-celebration {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   height: auto;
-  min-height: 86px;
-  padding: 6px 8px 5px;
-  /* A soft uniform sky, not the stage's 74% ground split, so
-   * the label never lands on the dark ground band. */
+  min-height: 104px;
+  padding: 8px;
+  /* A soft uniform sky, not the stage's 74% ground split. */
   background: linear-gradient(#dff3ff, #fff3cf);
 }
 .qc-fallback-celebration.qc-theme-mermaids {
@@ -779,29 +781,37 @@ body.qc-pattern-dance .holiday-snow { opacity: .22; }
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
   max-width: 100%;
 }
 .qc-fallback-unit {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
 }
 .qc-fallback-stamp, .qc-fallback-token, .qc-fallback-accent {
   display: inline-grid;
   place-items: center;
 }
-.qc-fallback-stamp .qc-fallback-icon { width: 52px; height: 52px; }
-.qc-fallback-token .qc-fallback-icon { width: 30px; height: 30px; }
-.qc-fallback-accent .qc-fallback-icon { width: 30px; height: 30px; }
-.qc-fallback-plus { font-size: 20px; font-weight: 800; }
+.qc-fallback-stamp .qc-fallback-icon { width: 76px; height: 76px; }
+.qc-fallback-token .qc-fallback-icon { width: 42px; height: 42px; }
+.qc-fallback-accent .qc-fallback-icon { width: 42px; height: 42px; }
+.qc-fallback-plus { font-size: 26px; font-weight: 800; }
+/* Screen-reader-only: the label announces the achievement to
+ * assistive technology from inside the role="status" stage but
+ * takes no visible space, so the artwork stays centred and no
+ * text space is reserved. */
 .qc-fallback-label {
-  font-size: 13px;
-  line-height: 1.25;
-  background: rgba(255, 255, 255, .88);
-  border-radius: 999px;
-  padding: 1px 9px 3px;
-  margin-bottom: 4px;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 @keyframes qc-fallback-bounce {
   0% { transform: translateY(0) scale(1, 1); }
@@ -827,10 +837,11 @@ body.qc-pattern-dance .holiday-snow { opacity: .22; }
   .qc-fallback-celebration .qc-fallback-accent { animation: none; }
 }
 @media (max-width: 480px) {
-  .qc-fallback-token .qc-fallback-icon { width: 24px; height: 24px; }
-  .qc-fallback-stamp .qc-fallback-icon { width: 44px; height: 44px; }
-  .qc-fallback-art { gap: 5px; }
-  .qc-fallback-unit { gap: 2px; }
+  .qc-fallback-token .qc-fallback-icon { width: 34px; height: 34px; }
+  .qc-fallback-stamp .qc-fallback-icon { width: 64px; height: 64px; }
+  .qc-fallback-accent .qc-fallback-icon { width: 34px; height: 34px; }
+  .qc-fallback-art { gap: 7px; }
+  .qc-fallback-unit { gap: 3px; }
 }
 .qc-fallback-in-view {
   position: fixed;
@@ -843,7 +854,8 @@ body.qc-pattern-dance .holiday-snow { opacity: .22; }
   margin: .5rem;
   font-weight: 800;
 }
-.qc-fallback-wide .qc-fallback-stamp .qc-fallback-icon { width: 40px; height: 40px; }
-.qc-fallback-wide .qc-fallback-token .qc-fallback-icon { width: 24px; height: 24px; }
-.qc-fallback-wide .qc-fallback-art { gap: 5px; }
-.qc-fallback-wide .qc-fallback-unit { gap: 2px; }
+.qc-fallback-wide .qc-fallback-stamp .qc-fallback-icon { width: 56px; height: 56px; }
+.qc-fallback-wide .qc-fallback-token .qc-fallback-icon { width: 34px; height: 34px; }
+.qc-fallback-wide .qc-fallback-accent .qc-fallback-icon { width: 34px; height: 34px; }
+.qc-fallback-wide .qc-fallback-art { gap: 7px; }
+.qc-fallback-wide .qc-fallback-unit { gap: 3px; }
