@@ -142,6 +142,19 @@ durable-mirror, landing-gate and restore boundaries, and
 when a key pattern has no registry entry (or an entry matches
 nothing): a new storage key must be registered, with its boundary
 behaviour decided, in the same change that introduces it.
+Every pressable in the tree — every button-like control, plus
+the card surfaces whose shadows are ring-only — is likewise
+registered once in `pressable-registry.cjs` with its face class
+(Button Whites, or a declared exception with its reason), its
+raised ledge, its flat disabled state and its pressed behaviour,
+and `pressable-contract.test.cjs` resolves the real cascade
+(every linked sheet in link order, holiday and no-holiday,
+each registered theme/pattern/install state) for every entry
+and fails on any face declaration for an unregistered
+button-like selector, on any registered face resolving to
+something else, and on any entry or anchor matching nothing:
+a new pressable must be registered, with its face class
+decided, in the same change that introduces it.
 Privacy opens a nondestructive modal overlay fetched from the same
 slice's `privacy.html` (one source; the standalone URL and its
 allowlisted returns keep working, with the same inviting themed

@@ -428,6 +428,11 @@ body:has(> main:not(.page)) .privacy-return {background:#fff;border:2px solid va
 #gate .parent-choice:has(input:disabled),
 body:has(> .page .stacked-garages) :is(.choice-btn,.keypad-key,.keypad-close,.i-know,.super-peek-btn,.pattern-eraser,.power-ten-title button,.power-ten-choices button,.qc-down-cue,.pill.sound):disabled,
 body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery):disabled {box-shadow:none!important;}
+/* Install busy is flat too: install.css's own :disabled rule
+ * loses to the #install ownership rule above on specificity
+ * (#install :is(...) beats .install-primary:disabled), so the
+ * flat state is declared here, where the ID wins it back. */
+#install .install-primary:disabled {box-shadow:none;}
 #gate :is(.gate-start,.world-toggle,.parent-choice,.range-handle,.parent-resolution-confirm,.level-card):active,
 #games .choose-world:active,#install :is(.install-primary,.install-play):active,
 body:has(> main:not(.page)) .privacy-return:active,
