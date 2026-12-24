@@ -198,7 +198,7 @@ async function verify(add, second, moves) {
 async function danceTest(soundOff, reducedMotion) {
   const w = setup('/test/cancellation-quest.html?inverse=sub');
   const doc = w.document;
-  if (soundOff) w.localStorage.setItem('cp-sound', 'off');
+  if (soundOff) w.localStorage.setItem('aq-sound', 'off');
   const view = w.InverseQuest.mount({a:13, b:3, operation:'cancellation', inverse:2},
     {leftSym:'car-blue', rightSym:'car-gold'}, () => reducedMotion, doc.querySelector('#choice-row'));
   let left = 13, right = 3;
@@ -214,11 +214,19 @@ async function danceTest(soundOff, reducedMotion) {
   view.complete();
   const board = doc.querySelector('.iv-board');
   if (soundOff || reducedMotion) {
+    // No celebration stage exists in this harness, so the dance
+    // would begin on the fallback path after its watch window;
+    // wait past it and confirm the gate held.
+    await new Promise(r => setTimeout(r, 3600));
     assert.equal(board.classList.contains('iv-dancing'), false,
       'no dance when ' + (soundOff ? 'sound is off' : 'reduced motion'));
     assert.equal(doc.querySelectorAll('.iv-dance-a,.iv-dance-b').length, 0);
   } else {
-    assert.equal(board.classList.contains('iv-dancing'), true, 'dance starts at pair completion');
+    // Fallback path (no celebration stage in the harness): the
+    // dance begins once the song-hook watch window elapses.
+    for (let i = 0; i < 40 && !board.classList.contains('iv-dancing'); i++)
+      await new Promise(r => setTimeout(r, 150));
+    assert.equal(board.classList.contains('iv-dancing'), true, 'dance begins after the hook watch window');
     const phases = stage => {
       const lane = doc.querySelector('[data-stage="' + stage + '"]');
       const grab = role => [...lane.querySelectorAll('.iv-' + role)].map(n =>
