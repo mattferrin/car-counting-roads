@@ -1,4 +1,4 @@
-/* Early number-sprite acquisition for Solve and Explore.
+/* Early number-sprite and song acquisition for Solve and Explore.
  *
  * Whole-number counting uses one sprite per voice
  * (audio/<voice>/numbers-<content-hash>.mp3, 0..200). This tiny
@@ -23,6 +23,21 @@
  * without a revalidation round-trip. A cached error is retried
  * once with reload by the game, never latched.
  *
+ * The five songs (audio/<name>.mp3, the createJingle transport
+ * in quest-audio.js) are acquired the same way, after the
+ * sprites: fetched with force-cache and decoded here, then
+ * handed to the transport through takeSong(name) — the same
+ * one-shot adoption the sprites use. Without this, every page
+ * load discarded the AudioContext and every decoded song
+ * buffer with it, the songs' plain fetch() revalidated under
+ * max-age=0, and the opening song (never warmed at all) raced
+ * a cold fetch+decode on the first exercise of each fresh
+ * page. The song names carry no content hash, so force-cache
+ * comes with the sprites' discipline in reverse: replacing a
+ * song under the same name is not a deploy, it needs its name
+ * bumped (a new URL), exactly as a regenerated sprite gets a
+ * new hashed name.
+ *
  * On the game list (games.html) this script only warms the HTTP
  * cache at low priority while the child chooses: decoding there
  * would be discarded on navigation, but the bytes are then
@@ -32,6 +47,12 @@
   'use strict';
 
   var ORDER = [['boy', 'numbers-ef79dab0'], ['girl', 'numbers-e6bdbe46']];
+  /* The five createJingle songs, by file stem, in the order
+   * quest-audio.js declares them. Kept in sync by
+   * audio-preload.test.cjs, which pins this list against the
+   * transport's five URLs. */
+  var SONGS = ['ten-in-one-smooth', 'still-ten', 'here-to-stay',
+    'lets-find-out-why', 'look-again'];
 
   var jobs = Object.create(null);
   var started = false;
@@ -78,10 +99,14 @@
   }
   function enqueue(kind, frag) {
     var key = kind + ':' + frag;
+    /* Songs live directly under audio/ (kind 'song'); the
+     * sprites live under audio/<voice>/. */
+    var url = kind === 'song' ? 'audio/' + frag + '.mp3'
+      : 'audio/' + kind + '/' + frag + '.mp3';
     jobs[key] = new Promise(function (resolve) {
       function done(result) { resolve(result); }
       try {
-        root.fetch('audio/' + kind + '/' + frag + '.mp3',
+        root.fetch(url,
           { priority: warmOnly ? 'low' : 'high', cache: 'force-cache' })
           .then(function (response) {
             if (!response.ok) {
@@ -130,6 +155,7 @@
       (root.AudioContext || root.webkitAudioContext) && soundOn()) {
     started = true;
     ORDER.forEach(function (pair) { enqueue(pair[0], pair[1]); });
+    SONGS.forEach(function (name) { enqueue('song', name); });
   }
 
   root.QuestClipPreload = {
@@ -146,6 +172,17 @@
       var promise = jobs[key] || null;
       if (promise) delete jobs[key];
       return promise;
+    },
+    /* The five songs this script acquired, by file stem. */
+    songs: SONGS.slice(),
+    /* One-shot handoff of a song's acquisition, exactly like
+     * take(): the transport (createJingle.loadBuffer) adopts a
+     * decoded buffer, decodes handed-over bytes itself, or
+     * falls back to its own force-cache fetch on an error /
+     * missing report. Unknown names take nothing. */
+    takeSong: function (name) {
+      if (SONGS.indexOf(name) === -1) return null;
+      return this.take('song', name);
     }
   };
 })(typeof self !== 'undefined' ? self : this);

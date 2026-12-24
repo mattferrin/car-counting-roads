@@ -254,8 +254,13 @@ manifest name/icons/start URL/scope untouched.
 Counting audio is canonical-or-silent (`quest-audio.js` for Solve
 and Explore, `counting-voice.js` for the legacy play page;
 `quest-clip-preload.js` fetches and decodes both content-hashed
-number sprites early on Solve and Explore, warms their bytes at
-low priority on the game list, and the game adopts its context):
+number sprites and all five songs early on Solve and Explore,
+warms their bytes at low priority on the game list, and the game
+adopts its context and the decoded buffers — sprites via `take`,
+songs via `takeSong`, with a force-cache fetch as the transport's
+fallback; only the content-hashed sprites carry immutable
+`_headers` caching, and a song replaced under the same name
+needs its name bumped):
 a counting sequence voices only when both recorded
 voices are decoded and the context is running inside the bounded
 start budget, otherwise it counts visually in silence and the
