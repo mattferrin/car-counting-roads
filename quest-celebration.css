@@ -223,6 +223,24 @@
   50% { transform: translateX(9px) rotate(5deg); }
   100% { transform: translateX(-9px) rotate(-5deg); }
 }
+/* The pattern stage rides the same beat: while the song
+ * sounds, the pattern units sway on the shared 1170ms cycle
+ * and the tokens pulse on it — one duration, one start, and
+ * the stage builder's per-unit stagger delays overridden, so
+ * the whole pattern flips in unison on every beat instead of
+ * rippling off it. The rosette keeps its own one-shot pop. */
+.qc-stage.qc-pattern-stage.qc-look-again .qc-pattern-unit {
+  animation: qc-beat-sway 1170ms ease-in-out infinite;
+  animation-delay: 0s !important;
+}
+.qc-stage.qc-pattern-stage.qc-look-again .qc-pattern-token:not(.qc-pattern-rosette) {
+  animation: qc-pattern-beat-pulse 1170ms ease-in-out infinite;
+  animation-delay: 0s !important;
+}
+@keyframes qc-pattern-beat-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
 .qc-dance-duet { animation-name: qc-duet; }
 @keyframes qc-duet {
   0% { transform: translate(-64px, 6px) rotate(-4deg); }
@@ -487,6 +505,8 @@ body.qc-round-ten #eq-q.math-emphasis {
   .qc-down-cue { animation: none; }
   .qc-stage.qc-look-again .qc-actor-inner,
   .qc-stage.qc-look-again .qc-prop-inner { animation: none; }
+  .qc-stage.qc-look-again .qc-pattern-unit,
+  .qc-stage.qc-look-again .qc-pattern-token { animation: none; }
 }
 
 /* All-games is the compact bottom-right corner pill in every state
@@ -583,7 +603,10 @@ body.qc-pattern-dance .holiday-snow { opacity: .22; }
 
 /* Pattern-completion stage: the pattern itself is the actor.
  * Actual completed units dance rhythmically centre-stage with
- * the motif; no character/prop backdrop. Ghost example units
+ * the performance's music (the motif, or at a final
+ * celebration the celebration song — the .qc-look-again rules
+ * above then put the dance on the song's beat); no
+ * character/prop backdrop. Ghost example units
  * stay ghosted; earned units solid; rosette is the final beat.
  * Animations paused until .qc-playing, like every stage. */
 .qc-pattern-stage {

@@ -10,12 +10,16 @@
  * controller's single shared hook (playCelebrationSong).
  * While it sounds, the stage actor and prop sway together on
  * the song's beat (~585ms; one shared 1170ms cycle, a
- * direction switch on every beat). Two kept exceptions: the
- * pattern stage's motif accompanies a demonstration (the
- * pattern itself, dancing), so at a pattern final celebration
- * the motif still plays and the song follows it at done()
- * (no seasonal slot in between); and non-final presentations
- * (replays, re-presentations) keep the motif + seasonal
+ * direction switch on every beat). The pattern stage is no
+ * exception: at a pattern FINAL celebration the song is the
+ * pattern performance's only music too — no synthesized
+ * motif, no seasonal slot — the attempt fires at the pattern
+ * performance start, the pattern units and tokens dance on
+ * the same beat cycle anchored to the song's actual start,
+ * and done() holds until the song has ended as well as the
+ * performance, so the stage never settles to Next-only
+ * mid-song. Non-final presentations (replays, pattern
+ * milestones and re-presentations) keep the motif + seasonal
  * sequencing untouched — the song is never attempted there.
  *
  * Coverage:
@@ -53,8 +57,12 @@
  *    visual celebration (no motif fallback); sound-off is
  *    the same silent visual celebration; a seasonal accent
  *    still marks the stage visually (glow, no music); a
- *    pattern final celebration keeps its demonstration motif
- *    and the song follows at done() with no seasonal slot;
+ *    pattern final celebration schedules no motif either:
+ *    the song starts at the pattern performance start, the
+ *    pattern dance is beat-anchored to it, and done() holds
+ *    until the song ends; a non-final pattern presentation
+ *    keeps its motif and never attempts the song at the
+ *    performance start;
  *    one attempt per presentation plus ONE retry at the
  *    remaining trigger when the first attempt never started
  *    (the claim is taken only on an actual start, so a retry
@@ -131,7 +139,9 @@ function wiring() {
     'a final celebration fires the song attempt at the performance start');
   ok(qc.includes('donePromise.then(function () {') &&
      qc.includes('fireSongAttempt(seq);') && qc.includes('songStarted'),
-    'the done() trigger remains for the pattern stage, the fallback beat and non-final presentations, and re-anchors the dance after a re-stage');
+    'the done() trigger remains as the retry trigger, the fallback beat trigger and the non-final trigger, and re-anchors the dance after a re-stage');
+  ok(qc.includes('finishPatternFinalDone(gen, pComp.durationMs);'),
+    'a pattern final celebration gates done() on the song ending, not on a motif');
   ok(qc.includes('songAttempted = true;') && qc.includes('songAttempted = false;'),
     'one attempt per presentation, reset by the next presentation');
   ok(qc.includes('LOOK_AGAIN_BEAT_MS = 585') && qc.includes('LOOK_AGAIN_CYCLE_MS = 1170'),
@@ -147,9 +157,19 @@ function wiring() {
   ok(css.includes('@keyframes qc-beat-sway'), 'beat sway keyframes exist');
   const sway = css.slice(css.indexOf('@keyframes qc-beat-sway'), css.indexOf('@keyframes qc-beat-sway') + 220);
   ok(sway.includes('50%'), 'the sway reverses at the cycle midpoint — a direction switch every 585ms beat');
+  const patternBeatRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-unit\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
+  ok(!!patternBeatRule,
+    'one CSS rule gives the pattern units the same 1170ms beat cycle with the stagger delays overridden — unison flips on the beat');
+  const patternTokenRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-token:not\(\.qc-pattern-rosette\)\s*\{\s*animation: qc-pattern-beat-pulse 1170ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
+  ok(!!patternTokenRule,
+    'the pattern tokens pulse on the same 1170ms beat cycle, no delay (the rosette keeps its own pop)');
+  ok(css.includes('@keyframes qc-pattern-beat-pulse'),
+    'pattern beat pulse keyframes exist');
   const rmBlock = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
   ok(rmBlock.includes('.qc-stage.qc-look-again .qc-actor-inner'),
     'reduced-motion media query disables the beat dance');
+  ok(rmBlock.includes('.qc-stage.qc-look-again .qc-pattern-unit'),
+    'reduced-motion media query disables the pattern beat dance too');
 
   for (const game of ['addition', 'cancellation']) {
     const js = read(game + '-quest.js');
@@ -647,11 +667,15 @@ async function hookTests() {
     t.QC.setSeasonalAccent(null);
     t.close();
   }
-  /* FINAL celebration on the PATTERN stage: the pattern
-   * motif accompanies a demonstration — the pattern itself,
-   * dancing — so it is KEPT; the seasonal slot is still
-   * suppressed, and the song follows the motif at done()
-   * with nothing in between. */
+  /* FINAL celebration on the PATTERN stage: the song is
+   * the pattern performance's only music, exactly as on the
+   * ordinary stage — NO synthesized motif, no seasonal slot.
+   * The attempt fires at the pattern performance start (not
+   * after a motif), the pattern stage beat-dances anchored
+   * to the song's actual start, and done() — the gate the
+   * Next-only settle waits on — holds until the song has
+   * ended as well as the performance, so the celebration
+   * never clears to Next-only mid-song. */
   {
     const t = bootCelebration();
     t.QC.setSeasonalAccent({ name: 'test-season',
@@ -661,21 +685,92 @@ async function hookTests() {
       achievement: { stamp: 'regroup',
         completion: { core: ['regroup', 'star'], kind: 'invitation' } } });
     ok(comp && comp.pattern, 'pattern performance staged');
+    let doneResolved = false;
+    t.controller.done().then(() => { doneResolved = true; });
     const attempt = t.controller.playCelebrationSong();
     await t.vt.runUntil(() => t.d.querySelector('.qc-stage.qc-playing'),
       { label: 'pattern performance starts' });
-    const motifCount = t.ctx.made.length;
-    ok(motifCount >= 8, 'pattern demonstration motif still plays at a final celebration');
-    ok(t.song.plays === 0, 'song waits for the pattern demonstration motif');
-    ok(t.d.querySelector('.qc-stage').classList.contains('qc-seasonal'),
-      'seasonal visual glow marks the pattern stage too');
     await t.vt.runUntil(() => t.song.plays === 1,
-      { label: 'song attempted when the pattern motif ends' });
-    ok(await attempt === true, 'song starts after the pattern motif');
+      { label: 'song attempted at the pattern performance start' });
+    ok(t.ctx.made.length === 0,
+      'no motif notes scheduled at a pattern final celebration');
+    ok(await attempt === true, 'song starts with the pattern performance');
+    ok(!doneResolved, 'the song does not wait for done() at a pattern final celebration');
+    const stage = t.d.querySelector('.qc-stage');
+    ok(stage.classList.contains('qc-seasonal'),
+      'seasonal visual glow marks the pattern stage too');
+    ok(stage.classList.contains('qc-look-again'),
+      'pattern stage beat-dances while the song sounds');
+    ok(stage.dataset.lookAgainBeat === '1170',
+      'pattern stage carries the shared 1170ms beat cycle');
+    /* Past the whole pattern performance duration, done()
+     * still holds while the song is sounding: the stage
+     * cannot settle to Next-only before the song ends. */
+    await t.vt.advance(4000);
+    ok(!doneResolved, 'done() holds while the song is still sounding, past the performance duration');
+    ok(stage.classList.contains('qc-look-again'),
+      'beat dance still anchored to the sounding song');
+    /* The song ends: the beat dance is removed and done()
+     * resolves — song and performance end together. */
+    t.song.playing = false;
+    await t.vt.runUntil(() => doneResolved, { label: 'done resolves when the song ends' });
+    ok(doneResolved, 'done() resolves once the song has ended');
+    await t.vt.advance(400);
+    ok(!stage.classList.contains('qc-look-again'),
+      'beat dance removed when the song stops');
     await t.vt.advance(1500);
-    ok(t.ctx.made.length === motifCount,
-      'no seasonal notes after the pattern motif at a final celebration');
+    ok(t.ctx.made.length === 0,
+      'no motif notes and no seasonal notes at a pattern final celebration, ever');
+    ok(t.song.plays === 1, 'exactly one song attempt for the pattern presentation');
     t.QC.setSeasonalAccent(null);
+    t.close();
+  }
+  /* Pattern final celebration whose FIRST song attempt
+   * never starts: done() resolves on the performance
+   * schedule and the one permitted retry fires there, as on
+   * the ordinary stage — and still no motif is scheduled
+   * around either attempt. */
+  {
+    const t = bootCelebration({ playNullFirst: true });
+    const comp = t.controller.present({ kind: 'ordinary', theme: 'cars',
+      finalCelebration: true, ready: Promise.resolve(),
+      achievement: { stamp: 'regroup',
+        completion: { core: ['regroup', 'star'], kind: 'invitation' } } });
+    ok(comp && comp.pattern, 'pattern performance staged');
+    let doneResolved = false;
+    t.controller.done().then(() => { doneResolved = true; });
+    const attempt = t.controller.playCelebrationSong();
+    await t.vt.runUntil(() => t.song.plays === 1,
+      { label: 'first attempt at the pattern performance start' });
+    ok(await attempt === false, 'first attempt resolves false: no handle from the transport');
+    ok(t.ctx.made.length === 0, 'no motif scheduled around the failed pattern attempt');
+    await t.vt.runUntil(() => t.song.plays === 2,
+      { label: 'the retry fires at done()' });
+    ok(doneResolved, 'done() resolved on the performance schedule, undelayed by the failed attempt');
+    const stage = t.d.querySelector('.qc-stage');
+    await t.vt.runUntil(() => stage.classList.contains('qc-look-again'),
+      { label: 'beat dance anchors to the retried start' });
+    ok(t.ctx.made.length === 0, 'still no motif fallback around the pattern retry');
+    t.close();
+  }
+  /* NON-final PATTERN presentation (a pattern milestone /
+   * re-presentation): out of the song's scope entirely —
+   * its motif still plays, and no song attempt fires at
+   * the performance start. */
+  {
+    const t = bootCelebration();
+    const comp = t.controller.present({ kind: 'ordinary', theme: 'cars',
+      ready: Promise.resolve(),
+      achievement: { stamp: 'regroup',
+        completion: { core: ['regroup', 'star'], kind: 'invitation' } } });
+    ok(comp && comp.pattern, 'non-final pattern performance staged');
+    const attempt = t.controller.playCelebrationSong();
+    await t.vt.runUntil(() => t.d.querySelector('.qc-stage.qc-playing'),
+      { label: 'non-final pattern performance starts' });
+    ok(t.ctx.made.length >= 8, 'non-final pattern presentation still schedules its motif');
+    ok(t.song.plays === 0, 'non-final pattern: song not attempted at the performance start');
+    await t.vt.runUntil(() => t.song.plays === 1, { label: 'song attempted after done()' });
+    ok(await attempt === true, 'non-final pattern: the generic done() trigger still applies');
     t.close();
   }
   /* Reduced motion: the song is still attempted at the
@@ -940,8 +1035,10 @@ async function drives() {
   console.log('Look Again passed: ' + checks + ' checks — shared-transport wiring ' +
     'with its own per-exercise claim, the single celebration hook, and at a ' +
     'final celebration the song as the only music (no motif, no seasonal ' +
-    'slot; attempt at the performance start; the pattern stage keeps its ' +
-    'demonstration motif and the song follows it), beat-aligned dance ' +
+    'slot; attempt at the performance start — the pattern stage included: ' +
+    'no motif there either, its dance beat-anchored to the song, done() ' +
+    'held until the song ends; non-final pattern presentations keep ' +
+    'their motif), beat-aligned dance ' +
     '(shared 1170ms cycle, unison actor + prop, removed when the song ' +
     'stops, reduced-motion still), and full-page drives (ordinary addition ' +
     'with a final-move Ten in One, ordinary subtraction, Power follow-up round).');
