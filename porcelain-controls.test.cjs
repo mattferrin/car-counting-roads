@@ -26,8 +26,16 @@ ok(porcelain.includes('#games .choose-world.cars {background:#fff;color:var(--mh
    'chooser Cars card keeps its blue outline');
 ok(porcelain.includes('#games .choose-world.mermaids {background:#fff;color:var(--mh-mer-ink);border:2px solid var(--mh-mer-action);}'),
    'chooser Mermaids card keeps its berry outline');
-ok(porcelain.includes('.choice-row + .quantities.stacked-garages {margin-top:11px;}'),
-   'choice row shifted so the ledge clears the garage beneath');
+ok(porcelain.includes('.choice-row + .quantities.stacked-garages {margin-top:17px;}'),
+   'choice row shifted so the ledge + centred glow clear the garage beneath');
+ok(porcelain.includes('box-shadow:var(--pc-raised),0 2.5px 14px 1px rgba(232,163,61,.55)'),
+   'need-choice glow is centred on the face+ledge silhouette');
+ok(porcelain.includes('box-shadow:var(--pc-raised),0 2.5px 0 4px rgba(123,47,190,.45)'),
+   'fusion ring sits behind the ledge, centred on the silhouette');
+ok(porcelain.includes('#gate .level-card[aria-pressed="true"] {box-shadow:var(--pc-raised),inset 0 0 0 2px var(--mh-control-ink);}'),
+   'level-card selection ring is inset on the face (choose-world is-default precedent)');
+ok(!porcelain.includes('0 0 14px 1px rgba(232,163,61') && !porcelain.includes('0 0 0 3px rgba(123,47,190'),
+   'no box-centred halo layer remains in the porcelain layer');
 ok(!/^\s*button\s*\{/m.test(porcelain), 'no blanket button rule');
 
 /* The grown-ups entry is explicitly protected: no porcelain selector

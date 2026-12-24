@@ -159,6 +159,20 @@ async function verify(add, second, moves) {
       'replay press compresses the ledge to the 2px pressed form');
     assert.ok(css.includes('.iv-replay {animation:none; box-shadow:var(--pc-raised'),
       'reduced-motion replay keeps the ledge under its static gold ring');
+    // Halo centring (expert pass, 2026-12-24): the pulse ring/glow
+    // and the reduced-motion ring are offset +2.5px so the halo is
+    // centred on the perceived object (face + 5px ledge), not the
+    // flat circle; the strip's 7px padding gives the centred ring
+    // clear space on every side.
+    assert.ok(pulseBlock.includes('0 2.5px 0 5px #f2b23455') &&
+      pulseBlock.includes('0 2.5px 14px 3px #f2b23488'),
+      'replay pulse halo is centred on the face+ledge silhouette');
+    assert.ok(!pulseBlock.includes('0 0 0 5px') && !pulseBlock.includes('0 0 14px'),
+      'no box-centred halo layer remains in the replay pulse');
+    assert.ok(css.includes('0 2.5px 0 2px #f2b23466'),
+      'reduced-motion replay ring is silhouette-centred too');
+    assert.ok(/\.iv-progress \{[^}]*padding:7px/.test(css),
+      'progress strip padding gives the centred ring breathing room');
     assert.ok(css.includes('.iv-medal-fly'), 'fly-off clone is styled');
     assert.ok(source.includes("badge('inverse')") && !source.includes("'outward','inverse'"),
       'strip carries only the inverse medallion');

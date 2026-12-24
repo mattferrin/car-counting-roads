@@ -297,10 +297,10 @@ for (const [file, css] of quests) {
   has(css, '.choice-btn', 'position: relative;', file);
   has(css, '.choice-btn::before', 'inset: -4px;', file);
   has(css, '.choice-btn::before', 'border-radius: 20px;', file);
-  has(css, '.choice-btn', '0 0 12px 1px rgba(242, 183, 5, .55)', file);
+  has(css, '.choice-btn', '0 2.5px 12px 1px rgba(242, 183, 5, .55)', file);
   const glow = /@keyframes choice-glow \{[^}]*\}[^}]*\}/.exec(css);
-  ok(glow && glow[0].includes('0 0 12px 1px rgba(242, 183, 5, .55)') &&
-     glow[0].includes('0 0 18px 3px rgba(242, 183, 5, .8)') &&
+  ok(glow && glow[0].includes('0 2.5px 12px 1px rgba(242, 183, 5, .55)') &&
+     glow[0].includes('0 2.5px 18px 3px rgba(242, 183, 5, .8)') &&
      !glow[0].includes('0 0 0 3px #fff'),
      file + ': choice-glow is ambient only, no white ring boundary');
   ok(!css.includes('.equation .q::before'), file + ': ? has no hit-area extension');
@@ -309,6 +309,32 @@ for (const [file, css] of quests) {
 }
 ok(!base.includes('.equation .q:focus-visible'),
    'counting-base.css: plain ? has no focus ring (never focusable)');
+
+/* ---- Halo centring on raised buttons (expert pass, 2026-12-24) ----
+ * A glow/ring layered on a raised button is centred on the
+ * perceived object (face + 5px ledge), not the flat layout box:
+ * every halo layer carries a +2.5px vertical offset, fitted rings
+ * that cannot be offset (outline) are replaced or moved inset,
+ * and no box-centred (0 0) halo layer survives on a raised
+ * control. Negative control: the old 0 0 glow strings are gone. */
+for (const [file, css] of quests) {
+  ok(!css.includes('0 0 12px 1px rgba(242, 183, 5') &&
+     !css.includes('0 0 18px 3px rgba(242, 183, 5'),
+     file + ': no box-centred choice glow remains');
+  for (const sel of ['.new-mystery', '.super-mystery', '.normal-mystery'])
+    has(css, sel, '--tap-cue-shadow: var(--tap-edge), 0 8px 22px', file);
+}
+ok(base.includes('@keyframes tap-cue-static') &&
+   base.includes('0 2.5px 0 3px rgba(242, 183, 5, .9)') &&
+   base.includes('var(--tap-cue-shadow, var(--tap-shadow))'),
+   'counting-base: static cue is a silhouette-centred box-shadow halo, not an outline');
+ok(power.includes('0 2.5px 14px 1px rgba(232, 163, 61, .55)'),
+   'power-of-ten: need-choice glow is silhouette-centred');
+ok(!power.includes('0 0 14px 1px rgba(232, 163, 61'),
+   'power-of-ten: no box-centred need-choice glow remains');
+ok(worlds.includes('box-shadow:var(--tap-shadow),inset 0 0 0 2px #1668d6') &&
+   !worlds.includes(',0 0 0 2px #1668d6'),
+   'counting-worlds: level-card selection ring is inset on the face, not a fitted ring over the ledge');
 
 /* ---- One boundary per button + Power choice contrast ----
  * The tap edge sits under the button's own border; no lighter

@@ -9,7 +9,7 @@
 .iv-board .quest-seam:has(.road-seam) {height:56px; min-height:56px}
 .iv-board .cancel-corridor {margin:0; padding-block:0}
 .iv-board .quest-seam :is(.minus-badge,.plus-badge) {display:none}
-.iv-progress {display:flex; gap:4px; position:absolute; left:66%; transform:translate(-50%,-50%); z-index:65; align-items:center; background:#fff9ee; padding:4px; border-radius:24px; box-shadow:0 1px 4px #263c5550}
+.iv-progress {display:flex; gap:4px; position:absolute; left:66%; transform:translate(-50%,-50%); z-index:65; align-items:center; background:#fff9ee; padding:7px; border-radius:24px; box-shadow:0 1px 4px #263c5550}
 .iv-medal,.iv-medal svg {width:31px; height:31px; display:block}
 .iv-medal:not(.earned) {opacity:.3; filter:grayscale(1)}
 .iv-board[data-inverse-stage="2"] .iv-medal {opacity:1;filter:none; outline:2px dotted #46768e; border-radius:50%}
@@ -154,15 +154,21 @@
  * keeps the ledge in every frame — the gold glow is added around
  * it, never instead of it — and a press compresses the ledge to
  * the standard 2px pressed form. border-box keeps the rim from
- * growing the 40px circle, so nothing shifts when it appears. */
+ * growing the 40px circle, so nothing shifts when it appears.
+ * The pulse ring/glow layers are offset +2.5px so the halo is
+ * centred on the perceived object (face + ledge), not the flat
+ * box; the strip's 7px padding gives that centred ring room
+ * inside the 56px seam on every side (5.5px above, 0.5px below
+ * the ring's outer edge; the blur tail beyond it paints only
+ * over non-interactive seam art). */
 .iv-replay {width:40px;height:40px; font-size:26px; box-sizing:border-box; padding:0;
   border:2px solid var(--pc-rim,#a1adb1);border-radius:50%;background:white;color:#205974;
   box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12));z-index:6;cursor:pointer;
   animation:iv-replay-pulse 1s ease-in-out 3}
 .iv-replay:active {box-shadow:var(--pc-pressed,0 2px 0 #66777d)}
 @keyframes iv-replay-pulse {
-  0%,100% {box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 0 0 0 #f2b23400}
-  50% {box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 0 0 5px #f2b23455, 0 0 14px 3px #f2b23488}
+  0%,100% {box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 0 #f2b23400}
+  50% {box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 5px #f2b23455, 0 2.5px 14px 3px #f2b23488}
 }
 /* The strip medallion's fly-off clone: fixed at the medallion's
  * rect, animated to the earned stamp's celebration home. */
@@ -170,7 +176,7 @@
 .iv-medal-fly svg {width:100%; height:100%; display:block}
 @media(prefers-reduced-motion:reduce) {
   .iv-board.iv-compare .iv-row,.iv-board.iv-compare .iv-row span {animation-duration:0s;animation-delay:0s}
-  .iv-replay {animation:none; box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 0 0 2px #f2b23466}
+  .iv-replay {animation:none; box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466}
 }
 
 .iv-playing .choice-row,.iv-playing .choice-btn {height:70px}
