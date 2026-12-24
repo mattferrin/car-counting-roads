@@ -2318,8 +2318,8 @@
            * celebration music is sounding. Playback never extends
            * the move or delays interaction — it rides along while
            * the child chooses the next move, and fades on that
-           * continuation. A final move defers to the celebration
-           * substitution in showVictory instead (stillTenFinal,
+           * continuation. A final move defers to the celebration's
+           * own song moment in showVictory instead (stillTenFinal,
            * set above). */
           questAudio.playStillTen();
         }
@@ -2561,12 +2561,17 @@
       ready: ready, priority: !!(win && (win.completion || win.discovery)), lifeGen: lifeGen,
       math: { a: solution.a, b: solution.b, op: "−", answer: answer },
       achievement: win ? win.achievement : null,
-      /* Still Ten final-move substitution: only an ordinary win
-       * whose solving move genuinely decomposed a ten (and whose
-       * answer narration + collection above already played). The
-       * celebration controller substitutes the song for the
-       * ordinary motif; Super/Power/pattern wins keep theirs. */
-      stillTen: stillTenFinal && winKind === 'ordinary' && !powerQuiet,
+      /* Still Ten on a final move: any Solve win whose solving
+       * move genuinely decomposed a ten (and whose answer
+       * narration + collection above already played) — ordinary,
+       * Super, pattern and Power follow-up (transfer) wins
+       * alike. The celebration controller plays the song as its
+       * own moment first, then the win's own celebration music;
+       * the song never substitutes for it. The guided Power of
+       * Ten lesson's win is the one exclusion: it is powerQuiet,
+       * and its moves are Power moves, which never set
+       * stillTenFinal in the first place. */
+      stillTen: stillTenFinal && !powerQuiet,
       personality: powerQuiet ? 'triumphant' : undefined });
     // The banner just pushed the content down — the answer caption may
     // have slid behind the footer on a tall problem. (The zero-move
