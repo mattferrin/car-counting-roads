@@ -145,7 +145,7 @@
   // superMode on so the final celebration is the super one.
   var superMode = false;
   var superHidden = false;
-  var chosenMode = 'normal'; // fresh ordinary entry is normal; committed/sticky Super and the banner switch may change it
+  var chosenMode = 'normal'; // the mode of the exercise in progress only: fresh ordinary entry is normal; a committed pattern/reserved Super exercise sets it for that one exercise, and completing that exercise resets it — Super never sticks into the next ordinary draw
   var keypadOpen = false;
   var autoCompleting = false; // the remaining moves are playing themselves
   var evaluatingGuess = false;
@@ -1551,6 +1551,108 @@
       return active && active.id ? String(active.id) : null;
     } catch (e) { return null; }
   }
+  /* Let's Find Out Why: the start-of-exercise song. Point the
+   * audio layer at this exercise's identity and attempt the
+   * song under its own once-per-exercise claim (see
+   * quest-audio): a restored presentation of the same
+   * exercise reports the same id, so its claim survives a
+   * reload, while the next exercise starts unclaimed. The
+   * attempt itself is the transport's discipline — sound on
+   * and allowed, page visible, context running, nothing
+   * else sounding, with the bounded deferred start if a
+   * sound tail is still draining — and it never delays or
+   * blocks the presentation: an unsuitable moment is
+   * skipped silently and the slot stays unclaimed. */
+  function startExerciseSong() {
+    if (!questAudio.playFindOutWhy) return;
+    if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
+    var handle = questAudio.playFindOutWhy();
+    if (handle && handle.promise) {
+      handle.promise.then(function (started) {
+        if (started) beginSongDance(handle.durationMs);
+      });
+    }
+  }
+
+  /* The start song's beat dance: while — and only while —
+   * the song is actually sounding, the equation dances on
+   * its beat (~111 BPM, one beat every 540ms), anchored to
+   * the moment playback actually began (the transport
+   * handle's start resolution in startExerciseSong above —
+   * never to the exercise's presentation). One fixed grid
+   * for every element: an 8-beat phrase cycle that walks a
+   * gentle wave across the equation — first operand,
+   * operator, second operand, equals, ? — rests a beat,
+   * pulses everything together once on the phrase accent,
+   * and rests again. One element featured at a time, a few
+   * px of transform only (see .eq-dancing in
+   * counting-base.css): no layout shift, no reflow, and
+   * every element returns to its exact resting place. The
+   * dance stops and settles the moment the song stops —
+   * its end, the tap-to-end fade (settling inside that
+   * ~0.4s fade), a new problem, page hide — checked both on
+   * the beat grid and on a short poll, so counting or any
+   * board animation (which always begins with a tap, and
+   * every tap stops the dance first) never shares the
+   * stage with it. No song, no dance; reduced motion never
+   * dances. */
+  var FIND_OUT_WHY_BEAT_MS = 540;
+  var songDanceTimer = null, songDancePoll = null;
+  var songDanceStart = 0, songDanceBeat = -1, songDanceDeadline = 0;
+  var songDanceEq = null, songDanceEls = [];
+  function applySongDanceBeat(beat) {
+    var phase = beat % 8;
+    songDanceEls.forEach(function (n) { n.classList.remove('eq-featured'); });
+    if (songDanceEq) songDanceEq.classList.toggle('eq-accent', phase === 6);
+    if (phase < 5 && songDanceEls[phase]) {
+      songDanceEls[phase].classList.add('eq-featured');
+    }
+  }
+  function stopSongDance() {
+    if (songDanceTimer) { clearTimeout(songDanceTimer); songDanceTimer = null; }
+    if (songDancePoll) { clearInterval(songDancePoll); songDancePoll = null; }
+    songDanceEls.forEach(function (n) { n.classList.remove('eq-featured'); });
+    if (songDanceEq) songDanceEq.classList.remove('eq-dancing', 'eq-accent');
+    songDanceEq = null;
+    songDanceEls = [];
+    songDanceBeat = -1;
+  }
+  function beginSongDance(durationMs) {
+    stopSongDance();
+    if (reducedMotion()) return;
+    if (!eqA || !eqA.closest) return;
+    var eq = eqA.closest('.equation');
+    if (!eq) return;
+    var els = [eqA, eq.querySelector('.op-sign'), eqB,
+      eq.querySelector('.op:not(.op-sign)'), eqQ].filter(Boolean);
+    if (els.length < 3) return;
+    songDanceEq = eq;
+    songDanceEls = els;
+    eq.classList.add('eq-dancing');
+    songDanceStart = Date.now();
+    songDanceBeat = -1;
+    songDanceDeadline = songDanceStart + (durationMs || 18100) + 600;
+    var step = function () {
+      songDanceTimer = null;
+      if (!songDanceEq) return;
+      if (!questAudio.findOutWhyPlaying || !questAudio.findOutWhyPlaying() ||
+          Date.now() > songDanceDeadline) { stopSongDance(); return; }
+      var elapsed = Date.now() - songDanceStart;
+      var beat = Math.floor(elapsed / FIND_OUT_WHY_BEAT_MS);
+      if (beat !== songDanceBeat) {
+        songDanceBeat = beat;
+        applySongDanceBeat(beat);
+      }
+      var nextAt = (beat + 1) * FIND_OUT_WHY_BEAT_MS;
+      songDanceTimer = setTimeout(step, Math.max(30, nextAt - elapsed));
+    };
+    step();
+    songDancePoll = setInterval(function () {
+      if (!questAudio.findOutWhyPlaying || !questAudio.findOutWhyPlaying()) {
+        stopSongDance();
+      }
+    }, 150);
+  }
   /* Still Ten eligibility, from the move's own CountingPlan:
    * some beat genuinely decomposes one ten into ten ones — a
    * grouping event { type: 'decompose', size: 10 } on either
@@ -2712,32 +2814,24 @@
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
-    // The banner offers the OTHER mode as the switch: New Mystery keeps
-    // the visit's mode (the mode just played),
-    // so the switch is the only way back. Either switch stays hidden
-    // for a zero-move problem, which never had anything to hide.
-    /* No mode switch when a reserved "For you" problem is the
-     * continuation: the child already chose it, so one button. */
-    var reservedNext = !!(powerTen && powerTen.journey &&
-      powerTen.journey().reservation && !powerTen.journey().active);
-    var canSwitch = solution.moves.length > 0 && !reservedNext &&
-      !(powerTen && powerTen.powerPending());
-    var superChosen = chosenMode === 'super';
-    /* The Super switch is a mental-answer feature: a profile without
-     * it (Aliya) never sees the switch — no locked or greyed option,
-     * simply no offer. */
-    var superOffered = canSwitch && profile.mentalAnswer;
+    /* One forward choice only: Next. There is no banner mode
+     * switch — Super Mystery is entered solely as the pattern
+     * fork's chest stamp choice, and the completed exercise's
+     * mode is consumed here, so the single Next after any win
+     * (Super included) leads onward in ordinary mode. The two
+     * switch buttons stay hidden and disabled; power-of-ten
+     * re-shows them only as decorated pattern stamp choices
+     * when a genuine fork is on offer. */
+    chosenMode = 'normal';
     if (superMysteryBtn) {
-      superMysteryBtn.hidden = superChosen || !superOffered;
-      superMysteryBtn.disabled = superChosen || !superOffered;
-      superMysteryBtn.classList.toggle('show', !superChosen && superOffered);
+      superMysteryBtn.hidden = true;
+      superMysteryBtn.disabled = true;
+      superMysteryBtn.classList.remove('show');
     }
     if (normalMysteryBtn) {
-      normalMysteryBtn.hidden = !superChosen || !canSwitch;
-      normalMysteryBtn.disabled = !superChosen || !canSwitch;
-      normalMysteryBtn.classList.toggle('show', superChosen && canSwitch);
-      if (superChosen) normalMysteryBtn.innerHTML =
-        iconHtml('controls/eyes', 'lt-inline') + 'See the ' + THEMES[theme].things;
+      normalMysteryBtn.hidden = true;
+      normalMysteryBtn.disabled = true;
+      normalMysteryBtn.classList.remove('show');
     }
     var collectionReady = (win && powerTen)
       ? powerTen.presentWin(win, (prediction && prediction.super) ? superChestEl : eqQ)
@@ -3527,10 +3621,11 @@
    * the "?":
    * the keypad stays open for another try, and after two wrong
    * guesses the Peek button nudges.
-   * Entry: a first-visit picker offers the choice up front (See them /
-   * Treasure Chest), the banner switch offers the other mode after a
-   * solve, and the picked mode sticks for the visit — New Mystery
-   * keeps it. Peeking is per-problem help, never a mode change. */
+   * Entry: only through the pattern fork — the chest stamp choice
+   * when "What comes next?" is asked — or as a committed/reserved
+   * Super exercise. There is no banner mode switch and the mode
+   * never sticks: it belongs to the one exercise that earned it.
+   * Peeking is per-problem help, never a mode change. */
   var TREASURE_CHARS = ['celebrations/money-bag', 'celebrations/star',
     'celebrations/party', 'celebrations/sparkles', 'celebrations/gem'];
 
@@ -3704,23 +3799,23 @@
     refreshProfile();
     if (!solved || animating || !profile.mentalAnswer ||
         (powerTen && powerTen.reviewPending())) return;
+    /* The ONLY way into a Super Mystery: the pattern fork's chest
+     * stamp choice, starting the exact pre-drawn problem behind
+     * it. There is no standalone banner entry — when no genuine
+     * chest choice is on offer this does nothing. Power + transfer
+     * obligations are non-optional: startChoice honours a pending
+     * Power lesson by reserving the choice across it, and with no
+     * choice started there is nothing here that may skip them. */
     if (powerTen && powerTen.startChoice('chest')) return;
     if (powerTen && (powerTen.powerPending() ||
-        (powerTen.transferNext && powerTen.transferNext()))) return; /* Power + transfer are non-optional */
-    chosenMode = 'super';
-    newRandomProblem(false);
-    // newProblem's tail already turned the new problem super (the mode
-    // is 'super' now); this is the backstop if the draw had nothing
-    // to hide. Same difficulty as a normal quest — only the objects
-    // hide, and the keypad opens by itself, so guessing needs no
-    // extra tap.
-    applySuperToCurrentProblem();
+        (powerTen.transferNext && powerTen.transferNext()))) return;
   }
 
   /* Turn the CURRENT problem super — same numbers, objects hidden,
-   * keypad open. Idempotent: the banner
-   * switch and newProblem's tail funnel through here, so a visit's
-   * mode sticks across New Mystery without ever re-drawing. */
+   * keypad open. Idempotent: newProblem's tail funnels through
+   * here for an exercise whose own authorized mode is 'super'
+   * (a pattern chest choice, a reservation, a committed resume) —
+   * the mode belongs to that exercise, never to the visit. */
   function applySuperToCurrentProblem() {
     refreshProfile();
     if (!solution || solved || superHidden || !profile.mentalAnswer) return;
@@ -3766,7 +3861,11 @@
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
-    if (superMysteryBtn && profile.mentalAnswer) {
+    if (superMysteryBtn && profile.mentalAnswer &&
+        superMysteryBtn.dataset.patternStamp) {
+      /* Pattern entry only: the button shows solely as the fork's
+       * decorated chest stamp choice — never as a standalone
+       * Super Mystery entry beside the pattern choices. */
       superMysteryBtn.hidden = false;
       superMysteryBtn.disabled = false;
       superMysteryBtn.classList.add('show');
@@ -4091,6 +4190,7 @@
     superHidden = false;
     hideTreasureChest(true);
     stopSpeech();
+    stopSongDance(); // a new problem ends any previous exercise's beat dance
     // A new problem is a clean slate for prediction too: no remembered
     // guess, no open keypad, nothing auto-playing. Attempt state is
     // the exercise's: a resumed exercise restores its persisted
@@ -4222,9 +4322,24 @@
       layoutPools(false);
       setCaption([]);
       updateChoiceState();
-    } else if (chosenMode === 'super' && !(authorized && authorized.assisted)) {
+    } else if (authorized && authorized.mode === 'super' && !authorized.assisted) {
+      /* Only this exercise's own authorized mode can turn it
+       * super — a pattern chest choice, a reservation, or a
+       * committed resume. No visit-level mode leaks in. */
       applySuperToCurrentProblem();
     }
+    /* A genuinely new exercise beginning sings the start
+     * song once. Excluded: display/presentation boards
+     * (opts.display returned above — a replayed win is not a
+     * beginning), the guided Power of Ten lesson (its own
+     * spoken questions own that moment; Power follow-up
+     * practice rounds are ordinary exercises and do sing),
+     * and a mid-exercise restore (board progress restored
+     * above left stepIndex past the start, and the exercise's
+     * claim covers the rest). An inverse pair's in-place
+     * stage change is a new exercise under its own identity
+     * and sings again, like any other new exercise. */
+    if (!opts.powerChallenge && stepIndex === 0) startExerciseSong();
     return true;
   }
 
@@ -4587,10 +4702,13 @@
     });
     if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () {
       if (animating || !solved || (powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending()))) return;
+      /* Pattern fork only: this button carries the star stamp
+       * choice when the fork assigns it one. There is no banner
+       * "See them" switch back to ordinary play — after a Super
+       * exercise the single Next already leads onward in
+       * ordinary mode. */
       if (powerTen && powerTen.startChoice('star')) return;
       if (powerTen && continuationProblem()) return;
-      chosenMode = 'normal';
-      newRandomProblem(false);
     });
     if (superPeekBtn) superPeekBtn.addEventListener('click', function () { revealSuperObjects(); });
     // Answer prediction: I know! opens the keypad; the "?" is a
@@ -4637,13 +4755,31 @@
     });
     window.addEventListener('resize', scheduleResize);
     document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else { /* Return from idle: release a final-move song wait whose timers died with the backgrounded page, and let PowerOfTen settle any win presentation or review whose beats died too, so continuation can never stay disabled. */ reviveStillTenMoment(); if (powerTen && powerTen.recoverOnReturn) powerTen.recoverOnReturn(); if (soundOn) { if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } } });
-    window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); });
+    window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); stopSongDance(); });
     window.addEventListener('online', function () { if (soundOn) { unlockAudio(); retrySpritesNow(); } });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A
     // refused unlock gets a fresh attempt here, so it may already be
     // running by the time the button is tapped.
     document.addEventListener('pointerdown', function () { if (soundOn) { if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); if (!questAudio.state.spritesReady) retrySpritesNow(); } });
+    /* Start-song tap-to-end: any button tap while Let's Find
+     * Out Why is sounding fades it out (the audio layer gives
+     * this song its ~0.4s peter-out) and stops it; it never
+     * resumes for that exercise. Capture phase, so the fade
+     * begins with the tap itself, before the button's own
+     * action runs — a Next tap that begins a new exercise
+     * fades the old exercise's song first, and the new
+     * exercise's own attempt happens later, in newProblem.
+     * (Move taps also reach it via stopSpeech/beginMove;
+     * this listener covers every other button — keypad,
+     * Peek, Back, sound, banner choices — the same way.) */
+    document.addEventListener('click', function (e) {
+      var t = e && e.target;
+      if (t && t.closest && t.closest('button') && questAudio.fadeFindOutWhy) {
+        questAudio.fadeFindOutWhy();
+        stopSongDance(); // the tap ends the dance with the song, settling inside its fade
+      }
+    }, true);
 
     document.body.dataset.theme = theme;
     buildChoices();

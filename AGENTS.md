@@ -170,8 +170,11 @@ exception keeps the gate closed rather than revealing the
 speculative shell. It never reloads on its own, never touches
 storage, and never treats optional audio, artwork, seasonal or
 telemetry failures as fatal. Fresh ordinary entry is normal;
-Treasure Chest is reached through the post-completion banner
-switch or a committed/reserved Super exercise.
+Treasure Chest is reached only through the pattern fork's chest
+stamp choice or a committed/reserved Super exercise — the
+post-completion banner offers exactly one forward choice (Next),
+and a Super exercise's mode never sticks into the next ordinary
+draw.
 Profile/config storage keys are namespaced per environment path, so
 a `/test/` choice can never leak into production. The
 gate records its forward decision as `window.__gateForward`. The
