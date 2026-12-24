@@ -165,7 +165,6 @@
       superChestEl, superChestMiniEl, superFlashEl,
       iKnowBtn, routeStepEl, routeOrEl;
   var exercise = null, committedWin = null;
-  var tenInOneFinal = false; // the solving move genuinely composed a ten (Ten in One)
   var celebration = null; // shared QuestCelebration controller
   var superCheerTimers = [];
   var flightToken = 0;  // each move takes a token; a stale burst (from a
@@ -2566,13 +2565,20 @@
       else if (!strategicMode && !E.isSolved(st, solution)) buildChoices(); // guided: the single button shows the NEXT engine move
       if (E.isSolved(st, solution)) {
         solved = true;
-        tenInOneFinal = tenInOneMove;
         updatePredictionControl();
         setPhase('celebrating');
         /* Power of Ten: ordinary celebration waits for the
          * choreography's finished hook; counting narration would
          * answer the pending question, so it never runs here. */
-        if (!powerAmount) await celebrate();
+        if (!powerAmount) {
+          /* Final-move Ten in One: attempted at the move
+           * moment, exactly like an intermediate move, and the
+           * win sequence waits for the song's moment before it
+           * begins (see tenInOneMoment). The celebration itself
+           * carries no song. */
+          if (tenInOneMove) await tenInOneMoment(questAudio.playTenInOne());
+          await celebrate();
+        }
       } else if (powerAmount) {
         setPhase('narrating');
         setCaption([]);
@@ -2587,10 +2593,7 @@
            * above), and no speech or celebration music is
            * sounding. Playback never extends the move or delays
            * interaction — it rides along while the child chooses
-           * the next move, and fades on that continuation. A
-           * final move defers to the celebration's own song
-           * moment in showVictory instead (tenInOneFinal, set
-           * above). */
+           * the next move, and fades on that continuation. */
           questAudio.playTenInOne();
         }
       }
@@ -2621,6 +2624,48 @@
       // the move-start check.
       ensureCaptionClear();
     }
+  }
+
+  /* The final move's Ten in One moment. The song belongs to
+   * the move, not to the celebration: it is attempted in
+   * onChoice at the same point an intermediate move plays it
+   * (counting finished, the fused ten visibly established),
+   * and the win sequence — answer narration, collection, the
+   * celebration performance — waits for the song's moment to
+   * end before it begins, so the song never overlaps the
+   * narration and the celebration that follows is entirely
+   * its own. The wait is bounded on every side: a song that
+   * cannot start (no handle, or the attempt resolves
+   * not-started) releases the win sequence at once; a song
+   * that is faded or cancelled (continuation, page hide,
+   * mute — the transport's usual interruptions, all of which
+   * stop playback) releases it as soon as playback stops; and
+   * an absolute bound — the transport's deferral window plus
+   * the song's full length plus a grace — caps even a stuck
+   * song, so the win can never be held hostage. While the
+   * wait runs the move is still animating, so no new problem
+   * can begin; an interruption that stops the song simply
+   * lets the win sequence proceed, exactly as an interruption
+   * during the narration already does. */
+  function tenInOneMoment(handle) {
+    if (!handle) return Promise.resolve();
+    return new Promise(function (resolve) {
+      var finished = false;
+      function finish() {
+        if (finished) return;
+        finished = true;
+        resolve();
+      }
+      setTimeout(finish, 2500 + 6900 + 1000);
+      handle.promise.then(function (started) {
+        if (!started) { finish(); return; }
+        (function poll() {
+          if (finished) return;
+          if (!questAudio.tenInOnePlaying()) { finish(); return; }
+          setTimeout(poll, 100);
+        })();
+      }, finish);
+    });
   }
 
   /* ---------- celebration ---------- */
@@ -2831,17 +2876,6 @@
       ready: ready, priority: !!(win && (win.completion || win.discovery)), lifeGen: lifeGen,
       math: { a: solution.a, b: solution.b, op: "+", answer: answer },
       achievement: win ? win.achievement : null,
-      /* Ten in One on a final move: any Solve win whose solving
-       * move genuinely composed a ten (and whose answer
-       * narration + collection above already played) — ordinary,
-       * Super, pattern and Power follow-up (transfer) wins
-       * alike. The celebration controller plays the song as its
-       * own moment first, then the win's own celebration music;
-       * the song never substitutes for it. The guided Power of
-       * Ten lesson's win is the one exclusion: it is powerQuiet,
-       * and its moves are Power moves, which never set
-       * tenInOneFinal in the first place. */
-      tenInOne: tenInOneFinal && !powerQuiet,
       personality: powerQuiet ? 'triumphant' : undefined });
     // The banner just pushed the content down — the answer caption may
     // have slid behind the footer on a tall problem. (The zero-move
@@ -4081,7 +4115,6 @@
     pair = null;
     exercise = authorized;
     committedWin = null;
-    tenInOneFinal = false;
     if (authorized && (opts.resume || opts.choice || opts.reserved ||
         opts.powerChallenge || opts.powerFollowUp)) chosenMode = authorized.mode || 'normal';
     if (opts.powerChallenge || opts.powerFollowUp) chosenMode = 'normal';
@@ -4467,7 +4500,6 @@
         soundOn: function () { return soundOn; },
         audioContext: function () { return ensureAudioCtx(); },
         unlock: function () { return unlockAudio(); },
-        playTenInOne: function () { return questAudio.playTenInOne(); },
         reducedMotion: reducedMotion
       });
     }

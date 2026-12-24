@@ -222,11 +222,16 @@ async function cqPlayMove(t) {
       await t.vt.advance(50);
     }
     await aqSettle(t);
+    /* The solving move composes a ten (99 -> 100), so the Ten
+     * in One song sounds at the move itself — after the counts,
+     * before the victory narration. It is music, not speech:
+     * the spoken sequence is unchanged. */
     assert.deepEqual(heard, ['ninety-six', 'four', 'ninety-seven', 'three',
       'ninety-eight', 'two', 'ninety-nine', 'one', 'one hundred', 'zero',
+      'audio/ten-in-one-smooth.mp3',
       'audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3',
       'one hundred'],
-      'whole quantities count through the hundred to zero, then victory');
+      'whole quantities count through the hundred to zero, then the song at the move, then victory');
     assert.equal(bands(t, 'left'), 1, '100: one hundred-band once the hundred forms');
     const band = d.querySelector('#left-grid .hundred-band');
     assert.equal(parseFloat(band.style.top), -1, '100: band starts 1px above row 0');

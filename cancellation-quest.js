@@ -156,7 +156,6 @@
   var chestBurstTimer = null, chestSpillTimer = null, flashTimer = null; // the staged beats of the super win
   var keypadValue = '';
   var exercise = null, committedWin = null;
-  var stillTenFinal = false; // the solving move genuinely decomposed a ten (Still Ten)
   var celebration = null; // shared QuestCelebration controller
   var superCheerTimers = [];
   var moveToken = 0;        // guards delayed move visuals (signal/ring cleanup) against a stale move — CQ's flightToken (AQ precedent)
@@ -2316,10 +2315,17 @@
       else if (!strategicMode && !E.isSolved(st)) buildChoices(); // guided: the single button shows the NEXT engine move (was stuck on the first move — button said 10 while the game moved 1)
       if (E.isSolved(st)) {
         solved = true;
-        stillTenFinal = stillTenMove;
         updatePredictionControl();
         setPhase('celebrating');
-        if (!powerAmount) await celebrate();
+        if (!powerAmount) {
+          /* Final-move Still Ten: attempted at the move
+           * moment, exactly like an intermediate move, and the
+           * win sequence waits for the song's moment before it
+           * begins (see stillTenMoment). The celebration itself
+           * carries no song. */
+          if (stillTenMove) await stillTenMoment(questAudio.playStillTen());
+          await celebrate();
+        }
       } else if (powerAmount) {
         setPhase('narrating');
         setCaption([]);
@@ -2335,9 +2341,7 @@
            * celebration music is sounding. Playback never extends
            * the move or delays interaction — it rides along while
            * the child chooses the next move, and fades on that
-           * continuation. A final move defers to the celebration's
-           * own song moment in showVictory instead (stillTenFinal,
-           * set above). */
+           * continuation. */
           questAudio.playStillTen();
         }
       }
@@ -2364,6 +2368,48 @@
         replenishAttemptsAfterSuccessfulMove();
       }
       }
+  }
+
+  /* The final move's Still Ten moment. The song belongs to
+   * the move, not to the celebration: it is attempted in
+   * onChoice at the same point an intermediate move plays it
+   * (counting finished, the opened ten's ones visibly
+   * established), and the win sequence — answer narration,
+   * collection, the celebration performance — waits for the
+   * song's moment to end before it begins, so the song never
+   * overlaps the narration and the celebration that follows
+   * is entirely its own. The wait is bounded on every side: a
+   * song that cannot start (no handle, or the attempt
+   * resolves not-started) releases the win sequence at once;
+   * a song that is faded or cancelled (continuation, page
+   * hide, mute — the transport's usual interruptions, all of
+   * which stop playback) releases it as soon as playback
+   * stops; and an absolute bound — the transport's deferral
+   * window plus the song's full length plus a grace — caps
+   * even a stuck song, so the win can never be held hostage.
+   * While the wait runs the move is still animating, so no
+   * new problem can begin; an interruption that stops the
+   * song simply lets the win sequence proceed, exactly as an
+   * interruption during the narration already does. */
+  function stillTenMoment(handle) {
+    if (!handle) return Promise.resolve();
+    return new Promise(function (resolve) {
+      var finished = false;
+      function finish() {
+        if (finished) return;
+        finished = true;
+        resolve();
+      }
+      setTimeout(finish, 2500 + 4940 + 1000);
+      handle.promise.then(function (started) {
+        if (!started) { finish(); return; }
+        (function poll() {
+          if (finished) return;
+          if (!questAudio.stillTenPlaying()) { finish(); return; }
+          setTimeout(poll, 100);
+        })();
+      }, finish);
+    });
   }
 
   /* ---------- celebration ----------
@@ -2579,17 +2625,6 @@
       ready: ready, priority: !!(win && (win.completion || win.discovery)), lifeGen: lifeGen,
       math: { a: solution.a, b: solution.b, op: "−", answer: answer },
       achievement: win ? win.achievement : null,
-      /* Still Ten on a final move: any Solve win whose solving
-       * move genuinely decomposed a ten (and whose answer
-       * narration + collection above already played) — ordinary,
-       * Super, pattern and Power follow-up (transfer) wins
-       * alike. The celebration controller plays the song as its
-       * own moment first, then the win's own celebration music;
-       * the song never substitutes for it. The guided Power of
-       * Ten lesson's win is the one exclusion: it is powerQuiet,
-       * and its moves are Power moves, which never set
-       * stillTenFinal in the first place. */
-      stillTen: stillTenFinal && !powerQuiet,
       personality: powerQuiet ? 'triumphant' : undefined });
     // The banner just pushed the content down — the answer caption may
     // have slid behind the footer on a tall problem. (The zero-move
@@ -3828,7 +3863,6 @@
     pair = null;
     exercise = authorized;
     committedWin = null;
-    stillTenFinal = false;
     if (authorized && (opts.resume || opts.choice || opts.reserved ||
         opts.powerChallenge || opts.powerFollowUp)) chosenMode = authorized.mode || 'normal';
     if (opts.powerChallenge || opts.powerFollowUp) chosenMode = 'normal';
@@ -4224,7 +4258,6 @@
         soundOn: function () { return soundOn; },
         audioContext: function () { return ensureAudioCtx(); },
         unlock: function () { return unlockAudio(); },
-        playStillTen: function () { return questAudio.playStillTen(); },
         reducedMotion: reducedMotion
       });
     }

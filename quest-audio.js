@@ -456,9 +456,9 @@ function create(options){
    *    drains, re-validating throughout (see play());
    *  - continuation, new narration, mute, navigation and page
    *    hiding fade both songs out promptly (stopSpeech,
-   *    beginMove and playFragment all fade them), and cancel()
-   *    silences a song for the celebration controller's audio
-   *    handles. */
+   *    beginMove and playFragment all fade them), and a
+   *    handle's cancel() silences its song outright (a pending
+   *    attempt is aborted, a sounding song faded fast). */
   var TEN_IN_ONE_URL = 'audio/ten-in-one-smooth.mp3';
   var TEN_IN_ONE_SESSION_KEY = 'mathachoo:ten-in-one-played:';
   var STILL_TEN_URL = 'audio/still-ten.mp3';
