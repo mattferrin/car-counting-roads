@@ -526,6 +526,20 @@ function create(options){
       ? transportOpts.fadeSec : 0.15;
     var cancelSec = transportOpts && transportOpts.cancelSec
       ? transportOpts.cancelSec : 0.06;
+    /* The start-of-exercise song passes closeOnFade: for it,
+     * ANY supersession (a tap, a move beginning, narration,
+     * mute, page hide — every path that reaches this jingle's
+     * surface fade) closes its window for the exercise, not
+     * merely aborts the attempt of the moment. An aborted
+     * pending attempt otherwise leaves the slot unclaimed, and
+     * a later re-trigger in the same exercise could then start
+     * the song after counting had begun (device, 2026-12-24:
+     * the opening song heard sounding over counting after a
+     * tap). The move songs do NOT pass it: their routine fades
+     * leave the slot unclaimed so a later eligible move can
+     * still sing; their window closes only through close()
+     * (answer entry — see closeSongWindows). */
+    var closeOnFade = !!(transportOpts && transportOpts.closeOnFade);
     var exerciseId = null;  // current exercise scope, or null
     var memoryClaims = {};  // claimKey -> true (storage mirror)
     var buffer = undefined; // undefined: not loaded; null: failed
@@ -601,6 +615,25 @@ function create(options){
       if (ctx && ctx.state !== 'closed') loadBuffer(ctx);
     }
     function fadeCurrent() {
+      if (!current) return;
+      /* A closeOnFade song's window closes with the fade: claim
+       * the in-flight attempt's exercise slot before fading, so
+       * a pending attempt ended here can never be re-triggered
+       * later in the same exercise. (A sounding song claimed
+       * its slot at its start; this is the pending case.) */
+      if (closeOnFade) markPlayed(current.claimKey);
+      current.fade();
+    }
+    /* Close this song's window for the exercise in scope
+     * (Matt, 2026-12-24: clicking to solve independently closes
+     * the window for ALL songs): fade/abort any attempt of the
+     * moment AND claim the exercise slot, so no later trigger
+     * in this exercise can start the song — whether it was
+     * sounding, still pending/loading/deferred, or not yet
+     * attempted. A new exercise (a new scope id) starts with
+     * its window open again. */
+    function close() {
+      markPlayed(current ? current.claimKey : claimKey());
       if (current) current.fade();
     }
     function playing() { return !!current; }
@@ -668,7 +701,7 @@ function create(options){
       var resumeKicked = false;
       var resolveAttempt = null;
       var handle = {
-        started: false, durationMs: 0, promise: null,
+        started: false, durationMs: 0, promise: null, claimKey: attemptKey,
         cancel: function () { fade(cancelSec); },
         fade: function () { fade(fadeSec); }
       };
@@ -800,7 +833,7 @@ function create(options){
       });
       return handle;
     }
-    return { play: play, warm: warm, fade: fadeCurrent,
+    return { play: play, warm: warm, fade: fadeCurrent, close: close,
       played: played, playing: playing, scopeExercise: scopeExercise };
   }
 
@@ -808,7 +841,8 @@ function create(options){
   var stillTenJingle = createJingle(STILL_TEN_URL, STILL_TEN_SESSION_KEY, 'still-ten');
   var hereToStayJingle = createJingle(HERE_TO_STAY_URL, HERE_TO_STAY_SESSION_KEY, 'here-to-stay');
   var findOutWhyJingle = createJingle(FIND_OUT_WHY_URL, FIND_OUT_WHY_SESSION_KEY,
-    'find-out-why', { fadeSec: FIND_OUT_WHY_FADE_SEC, cancelSec: FIND_OUT_WHY_FADE_SEC });
+    'find-out-why', { fadeSec: FIND_OUT_WHY_FADE_SEC, cancelSec: FIND_OUT_WHY_FADE_SEC,
+      closeOnFade: true });
   var lookAgainJingle = createJingle(LOOK_AGAIN_URL, LOOK_AGAIN_SESSION_KEY, 'look-again');
 
   /* Point all five jingles at the exercise now being played. The
@@ -845,6 +879,21 @@ function create(options){
   function playFindOutWhy() { return findOutWhyJingle.play(); }
   function warmFindOutWhy() { findOutWhyJingle.warm(); }
   function fadeFindOutWhy() { findOutWhyJingle.fade(); }
+  function closeTenInOne() { tenInOneJingle.close(); }
+  function closeStillTen() { stillTenJingle.close(); }
+  function closeHereToStay() { hereToStayJingle.close(); }
+  function closeFindOutWhy() { findOutWhyJingle.close(); }
+  /* Answer entry (the keypad opening — "I know!", a Super
+   * exercise's auto-open) closes every song window for the
+   * exercise: the opening song and all three move jingles.
+   * A sounding song fades, a pending one is aborted, and each
+   * song's once-per-exercise slot is claimed, so none of them
+   * can start over answer entry, counting or narration later
+   * in the exercise. Look Again is not a move/opening song —
+   * its celebration lifecycle is untouched. */
+  function closeSongWindows() {
+    closeFindOutWhy(); closeTenInOne(); closeStillTen(); closeHereToStay();
+  }
   function findOutWhyPlayed() { return findOutWhyJingle.played(); }
   function findOutWhyPlaying() { return findOutWhyJingle.playing(); }
   function playLookAgain() { return lookAgainJingle.play(); }
@@ -1050,7 +1099,7 @@ function create(options){
   /* Sequence boundary: the next counting sequence re-decides
    * canonical-or-silent from whatever is ready by its first
    * fragment. Decoded buffers and the context are preserved. */
-  function beginMove(){fadeJingles();if(state.unlockRefused)resetUnlock();state.audioDegraded=false;state.sequenceClipFailed=false;state.sequenceSpeechFailed=false;state.sequencePolicy=null;state.sequenceVoiced=false;state.sequenceSkipped=false;if(options.isSoundOn()){unlockAudio();warmClips();}updateSoundToggle();paintStatus();}
+  function beginMove(){fadeJingles();if(state.unlockRefused)resetUnlock();state.audioDegraded=false;state.audioDegradedShown=false;state.sequenceClipFailed=false;state.sequenceSpeechFailed=false;state.sequencePolicy=null;state.sequenceVoiced=false;state.sequenceSkipped=false;if(options.isSoundOn()){unlockAudio();warmClips();}updateSoundToggle();paintStatus();}
   /* The presentation calls this only when a sequence ends with
    * no word ever started (every pair skipped, or a hard failure
    * it already reported): the sequence then counts as failed, so
@@ -1105,7 +1154,7 @@ function create(options){
     if(st==='unavailable'){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
     return st==='ready'?'mute':'unmute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,setJingleExercise:setJingleExercise,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,setJingleExercise:setJingleExercise,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });

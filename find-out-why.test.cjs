@@ -66,8 +66,9 @@ function wiring() {
   ok(qa.includes('FIND_OUT_WHY_FADE_SEC = 0.4'), 'the tap-to-end fade is 0.4s');
   ok(qa.includes("createJingle(FIND_OUT_WHY_URL, FIND_OUT_WHY_SESSION_KEY,"),
     'the start song is a createJingle instance on the shared transport');
-  ok(qa.includes("'find-out-why', { fadeSec: FIND_OUT_WHY_FADE_SEC, cancelSec: FIND_OUT_WHY_FADE_SEC })"),
-    'its fade() and cancel() both use the longer tap-to-end fade');
+  ok(qa.includes("'find-out-why', { fadeSec: FIND_OUT_WHY_FADE_SEC, cancelSec: FIND_OUT_WHY_FADE_SEC,") &&
+     qa.includes('closeOnFade: true })'),
+    'its fade() and cancel() both use the longer tap-to-end fade, and any supersession closes its window (closeOnFade)');
   ok(qa.includes('transportOpts && transportOpts.fadeSec') &&
      qa.includes('transportOpts && transportOpts.cancelSec'),
     'createJingle takes per-song fade durations, defaulting to the move songs\' 0.15s / 0.06s');
