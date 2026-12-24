@@ -9,9 +9,11 @@
  * strategic-moves modules are omitted, so play is guided one engine
  * move at a time, as this suite drives it. Power cadence is seeded
  * far away (dueIn) so no Power obligation interrupts a scenario.
- * Covers, in both games and both themes: the celebration banner offers
- * a distinct Super Mystery button next to the unchanged New Mystery
- * button; starting one hides every countable thing (objects, panel
+ * Covers, in both games and both themes: the celebration banner
+ * offers exactly one forward choice (Next) — Super Mystery is
+ * entered only as the pattern fork's chest stamp choice after a
+ * solve (review, then the pattern view), where it sits as a
+ * distinct button beside the star choice; starting one hides every countable thing (objects, panel
  * numbers, tens/ones captions, next-move chip, landmark strips /
  * choice row) while
  * keeping the layout, opens the keypad by itself in the SAME
@@ -31,10 +33,13 @@
  * correct guess never opens the chest; theme switching while
  * hidden keeps the objects hidden; a zero-move problem solves
  * itself and the settled banner still offers Super Mystery for
- * the NEXT problem; and the Play games are untouched. Direct
- * entry is normal, Treasure Chest starts from the banner or a
- * committed Super exercise, and that mode sticks across New
- * Mystery with the banner offering the OTHER mode as the switch.
+ * the NEXT problem (as the pattern chest choice); and the Play
+ * games are untouched. Direct
+ * entry is normal, Treasure Chest starts from the pattern fork's
+ * chest stamp choice or a committed Super exercise, and the mode
+ * never sticks: the single Next after a Super solve leads onward
+ * in ordinary mode, and the banner offers no mode switch in
+ * either direction.
  * A staged
  * super win — gold wash, bigger chest, second burst, spilled pile —
  * with the extra beats skipped in reduced motion, where the win stays
@@ -174,13 +179,17 @@ function problem(t) {
   return { a, b };
 }
 function answerFor(game, p) { return game === 'addition' ? p.a + p.b : p.a - p.b; }
-// Solve by hand, tap Super Mystery, wait for the hidden problem.
+// Solve by hand, advance the review into the pattern view, tap
+// the fork's chest choice (Super Mystery), wait for the hidden
+// problem. The banner itself never offers Super Mystery.
 async function startSuper(t, game) {
   await solveByHand(t);
   assert.equal(t.d.body.dataset.phase, 'complete', 'problem solves by hand first');
   advanceReview(t);
   const btn = t.d.querySelector('#super-mystery');
   assert(btn && !btn.hidden && !btn.disabled, 'Super Mystery is offered after a solve');
+  assert.equal(btn.dataset.patternStamp, 'chest',
+    'the offered Super Mystery is the pattern fork chest choice');
   btn.click();
   await drive(t);
   assert.equal(t.d.body.dataset.phase, 'ready', 'super problem is ready');
@@ -191,25 +200,34 @@ async function startSuper(t, game) {
 (async () => {
   let checks = 0;
 
-  // --- The banner: Super Mystery next to New Mystery, distinct ---
+  // --- One forward choice in the banner; Super only in the fork ---
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     await solveByHand(t);
+    // The settled banner itself offers no Super Mystery and no
+    // switch back: neither mode-switch button is actionable, and
+    // the only live forward control is the review's Next.
+    assert(d.querySelector('#super-mystery').hidden || d.querySelector('#super-mystery').disabled,
+      'Super Mystery is not actionable in the celebration banner');
+    assert(d.querySelector('#normal-mystery').hidden || d.querySelector('#normal-mystery').disabled,
+      'the Normal switch is not actionable in the celebration banner');
     advanceReview(t);
     const nm = d.querySelector('#new-mystery');
     const sm = d.querySelector('#super-mystery');
-    assert(!nm.hidden && !nm.disabled, 'New Mystery is still there');
-    assert(!sm.hidden && !sm.disabled, 'Super Mystery is offered too');
-    assert(d.querySelector('#normal-mystery').hidden, 'the Normal switch hides after a normal solve — there is nothing to switch back from');
+    assert(!nm.hidden && !nm.disabled, 'the star choice (Next) is offered in the pattern view');
+    assert(!sm.hidden && !sm.disabled, 'the chest choice (Super Mystery) is offered in the pattern view');
+    assert.equal(sm.dataset.patternStamp, 'chest', 'Super Mystery rides the fork as the chest stamp choice');
+    assert.equal(nm.dataset.patternStamp, 'star', 'Next rides the fork as the star stamp choice');
+    assert(d.querySelector('#normal-mystery').hidden, 'no Normal switch beside the pattern choices either');
     assert(sm.textContent.includes('Super Mystery'), 'super button names itself');
     assert.notEqual(sm.className, nm.className, 'super button is a different control');
     assert(read('addition-quest.css').includes('.super-mystery'), 'super button is styled');
     assert(read('addition-quest.css').includes('#7b2fbe'), 'super button is purple, not the pink New Mystery');
     assert(read('addition-quest.css').includes('super-pulse'), 'super button has its own pulse');
-    // New Mystery still starts an ordinary problem.
+    // The star choice still starts an ordinary problem.
     nm.click();
     await drive(t);
-    assert(!d.body.classList.contains('super-hidden'), 'New Mystery is an ordinary problem');
+    assert(!d.body.classList.contains('super-hidden'), 'the star choice is an ordinary problem');
     assert.equal(sheet(t).hidden, true, 'no keypad pops up on an ordinary problem');
     assert(!d.querySelector('#guess-invite'), 'no guess invite element');
     checks++;
@@ -290,14 +308,23 @@ async function startSuper(t, game) {
     assert.equal(d.querySelector('#cheer').textContent, '', 'final super banner shows no visible cheer word');
     assert.equal(d.querySelector('#cheer').hidden, true, 'final super cheer stays hidden, holding no space');
     assert.equal(d.querySelectorAll('#left-grid .obj').length + d.querySelectorAll('#right-grid .obj').length, answer, 'objects conserved through the super finish');
-    // New Mystery IS the super-again button now (the mode sticks), so
-    // the Super button hides and the Normal switch takes its place.
-    assert(d.querySelector('#super-mystery').hidden, 'Super Mystery hides after a super solve — New Mystery is the super-again button');
-    assert(!d.querySelector('#new-mystery').hidden, 'New Mystery is offered again too');
+    // The banner after a super solve offers one forward choice:
+    // Next. Super Mystery is not re-offered as a sticky mode and
+    // there is no "See them" switch — the win consumed the mode.
+    assert(d.querySelector('#super-mystery').hidden || d.querySelector('#super-mystery').disabled,
+      'Super Mystery is not actionable in the banner after a super solve');
+    assert(!d.querySelector('#new-mystery').hidden, 'Next is offered after a super solve');
     advanceReview(t);
+    // In the pattern view the fork replans in ordinary mode: the
+    // chest choice exists again only as a pattern stamp, the star
+    // choice is Next, and no Normal switch rides beside them.
     const nm2 = d.querySelector('#normal-mystery');
-    assert(!nm2.hidden && !nm2.disabled, 'the Normal switch is offered after a super solve');
-    assert(nm2.textContent.includes('See them'), 'the Normal switch names what you will see');
+    assert(nm2.hidden && nm2.disabled, 'no Normal switch beside the pattern choices after a super solve');
+    const sm2 = d.querySelector('#super-mystery');
+    assert(!sm2.hidden && !sm2.disabled && sm2.dataset.patternStamp === 'chest',
+      'Super Mystery returns only as the pattern chest choice');
+    assert(d.querySelector('#new-mystery').dataset.patternStamp === 'star',
+      'Next in the pattern view is the ordinary star choice');
     checks++;
     t.close();
   }
@@ -556,6 +583,37 @@ async function startSuper(t, game) {
     t.close();
   }
 
+  // --- No pattern fork on offer: the banner holds Next only ---
+  // The reported screenshot state: a win whose range suspends the
+  // pattern (fewer than two genuine stamp categories attainable),
+  // so no fork and no review exist — the old banner then offered
+  // Super Mystery as a second, flat forward button beside Next.
+  // Now both switch buttons stay hidden and disabled, a forced
+  // click on the hidden Super button starts nothing, and the
+  // single Next draws an ordinary problem.
+  for (const [game, a, b] of [['addition', 3, 2], ['cancellation', 4, 1]]) {
+    const t = boot(game, 'cars', a, b, { lower: 0, upper: 4 }), d = t.d;
+    await solveByHand(t);
+    assert.equal(t.d.body.dataset.phase, 'complete', game + ': small-range problem solves');
+    const sm = d.querySelector('#super-mystery');
+    const nm = d.querySelector('#normal-mystery');
+    assert(sm.hidden && sm.disabled, game + ': no Super Mystery beside Next when no pattern fork is on offer');
+    assert(nm.hidden && nm.disabled, game + ': no Normal switch beside Next when no pattern fork is on offer');
+    assert(!d.querySelector('#new-mystery').hidden && !d.querySelector('#new-mystery').disabled,
+      game + ': Next is the single actionable forward choice');
+    sm.click();
+    await drive(t);
+    assert.equal(t.d.body.dataset.phase, 'complete', game + ': a click on the hidden Super button starts nothing');
+    assert(!d.body.classList.contains('super-hidden'), game + ': still the finished ordinary problem, not a Super start');
+    d.querySelector('#new-mystery').click();
+    await drive(t);
+    assert.equal(t.d.body.dataset.phase, 'ready', game + ': Next starts the next problem');
+    assert(!d.body.classList.contains('super-hidden'), game + ': the next problem is ordinary');
+    assert.equal(sheet(t).hidden, true, game + ': no keypad pops up on the next ordinary problem');
+    checks++;
+    t.close();
+  }
+
   // --- Direct entry: fresh/legacy-null is normal, no picker ---
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
@@ -599,39 +657,38 @@ async function startSuper(t, game) {
     t.close();
   }
 
-  // --- Banner Super sticks across New Mystery; banner switches back ---
+  // --- Super never sticks: one Next after a Super solve, ordinary ---
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     await startSuper(t, 'addition');
     let p = problem(t);
     guess(t, String(answerFor('addition', p)));
     await drive(t, 30000, 'complete');
-    assert.equal(t.d.body.dataset.phase, 'complete', 'banner-super solve completes');
-    // New Mystery keeps the mode: the next problem is super again.
+    assert.equal(t.d.body.dataset.phase, 'complete', 'pattern-super solve completes');
+    // No switch in either direction rides the banner.
+    assert(d.querySelector('#normal-mystery').hidden, 'no Normal switch after a super solve');
+    assert(d.querySelector('#super-mystery').hidden || d.querySelector('#super-mystery').disabled,
+      'no Super re-offer in the banner after a super solve');
+    // The single Next (the review's, then the fork's star choice)
+    // leads onward in ordinary mode — the next problem is NOT
+    // super again, and no keypad pops up for it.
     advanceReview(t);
     d.querySelector('#new-mystery').click();
     await drive(t);
-    assert(d.body.classList.contains('super-hidden'), 'New Mystery keeps super mode');
-    assert.equal(sheet(t).hidden, false, 'keypad opens by itself on the kept mode');
-    p = problem(t);
-    guess(t, String(answerFor('addition', p)));
-    await drive(t, 30000, 'complete');
-    assert.equal(t.d.body.dataset.phase, 'complete', 'kept-mode super solve completes');
-    // The Normal switch is the way back: one tap, ordinary problem.
-    advanceReview(t);
-    assert(!d.querySelector('#normal-mystery').hidden, 'Normal switch is offered after a kept-mode super solve');
-    d.querySelector('#normal-mystery').click();
-    await drive(t);
-    assert(!d.body.classList.contains('super-hidden'), 'Normal switch gives an ordinary problem');
-    assert.equal(sheet(t).hidden, true, 'no keypad pops up after switching back');
+    assert(!d.body.classList.contains('super-hidden'), 'Next after a super solve is an ordinary problem');
+    assert.equal(sheet(t).hidden, true, 'no keypad pops up on the ordinary problem after a super solve');
     await solveByHand(t);
-    assert.equal(t.d.body.dataset.phase, 'complete', 'switched-back problem solves by hand');
-    assert(d.querySelector('#super-mystery') && !d.querySelector('#super-mystery').hidden, 'Super Mystery is offered again after switching back');
+    assert.equal(t.d.body.dataset.phase, 'complete', 'ordinary problem after a super solve completes');
+    // And its banner is again a single choice: no Super button and
+    // no Normal switch are actionable beside Next.
+    assert(d.querySelector('#super-mystery').hidden || d.querySelector('#super-mystery').disabled,
+      'Super Mystery is not actionable in the banner after the follow-on ordinary solve');
+    assert(d.querySelector('#normal-mystery').hidden, 'Normal switch stays hidden after the follow-on ordinary solve');
     checks++;
     t.close();
   }
 
-  // --- A peeked super solve offers the Normal switch, not Super again ---
+  // --- A peeked super solve: banner offers only Next, no switch ---
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     const { answer } = await startSuper(t, 'addition');
@@ -642,10 +699,14 @@ async function startSuper(t, game) {
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'peeked problem completes');
     assert(d.querySelector('#cheer').textContent !== 'SUPER!', 'peeked finish is ordinary');
-    // The visit mode is still super (peeking is per-problem help), so
-    // the banner offers the way back, not another Super button.
-    assert(d.querySelector('#super-mystery').hidden, 'no Super button after a peeked super solve');
-    assert(!d.querySelector('#normal-mystery').hidden, 'Normal switch is offered after a peeked super solve');
+    // Peeking was per-problem help; the finished banner holds a
+    // single forward choice — Super is not actionable there (it
+    // can only return as a review-gated pattern choice), and
+    // there is no Normal switch.
+    assert(d.querySelector('#super-mystery').hidden || d.querySelector('#super-mystery').disabled,
+      'Super Mystery is not actionable in the banner after a peeked super solve');
+    assert(d.querySelector('#normal-mystery').hidden, 'no Normal switch after a peeked super solve');
+    assert(!d.querySelector('#new-mystery').hidden, 'Next is the one forward choice after a peeked super solve');
     checks++;
     t.close();
   }
