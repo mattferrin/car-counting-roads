@@ -49,15 +49,44 @@
 .iv-half .iv-mark {display:none}
 .iv-return {opacity:.65; outline:2px dashed #bf800f}
 .iv-compare .iv-fixed {background:#e2dcfa; color:#563e99}
-.iv-compare .iv-row {animation:iv-indent .35s ease-out calc(var(--indent) * .24s) forwards}
+/* Straightness, always: a numeric term's horizontal offset is a
+ * function of its VALUE only, never of its row, its pill width or a
+ * highlight. It is applied from the moment the row is written, so at
+ * every settled counting beat identical values sit on identical
+ * offsets in every row and both lanes (the 10s form one rail, the
+ * 13s form one rail) and a value one less sits exactly one 4px step
+ * away (13,12,11,10 form an even stair). Blue and fixed terms anchor
+ * at 10; gold anchors at 3 and steps the other way as it counts
+ * down, mirroring blue. Rows and operators never move. The
+ * iv-match scale is an independent property, so highlighting never
+ * moves a term's anchor. */
+.iv-row .iv-right {--anchor:3; --dir:-1}
+.iv-row .iv-left,.iv-row .iv-right,.iv-row .iv-fixed {
+  --off:calc(var(--dir,1) * (var(--val,10) - var(--anchor,10)) * 4px);
+  transform:translateX(var(--off))}
+/* Operator colour: the game's existing add/remove inks, the same
+ * ones the prompt equation's operator uses (harmony palette, with
+ * the per-page operator colours as fallback). '=' stays neutral. */
+.iv-row .iv-op-add {color:var(--mh-add-ink,#1c7a38); font-weight:900}
+.iv-row .iv-op-sub {color:var(--mh-sub-ink,#c25e00); font-weight:900}
+/* Completion reveal (only after both solves): matching value groups
+ * slide together by value step — a brief shared excursion that
+ * returns every term to its value position, so the resting state
+ * still obeys position = value — while the stepped highlight runs. */
 .iv-compare .iv-left,.iv-compare .iv-right {
-  animation:iv-match .32s ease-out calc(var(--step,9) * .34s) forwards}
+  animation:iv-match .32s ease-out calc(var(--step,9) * .34s) forwards,
+    iv-group .5s ease-out calc(var(--step,9) * .34s) both}
+.iv-compare .iv-fixed {
+  animation:iv-group .5s ease-out calc(var(--step,9) * .34s) both}
 .iv-compare .iv-left {--match:#b3e1ff}
 .iv-compare .iv-right {--match:#ffdf8d}
 [data-theme=mermaids] .iv-compare .iv-left {--match:#afe9da}
 [data-theme=mermaids] .iv-compare .iv-right {--match:#f7cade}
 .iv-compare .iv-origin {background:#fff; border-radius:8px; color:#12324a; font-weight:950}
-@keyframes iv-indent {to {transform:translateX(calc((var(--indent) - 1.5) * 6%))}}
+@keyframes iv-group {
+  0% {transform:translateX(var(--off))}
+  45% {transform:translateX(calc(var(--off) + 6px))}
+  100% {transform:translateX(var(--off))}}
 @keyframes iv-match {65% {scale:1.08} to {background:var(--match)}}
 .iv-replay {width:40px;height:40px; font-size:26px;
   border:0;border-radius:50%;background:white;color:#205974; box-shadow:0 2px 4px #0002;z-index:6}

@@ -106,8 +106,11 @@ function bootQC(extraScripts) {
     assert(stampEl, 'fallback carries the exact stamp');
     assert(stampEl.querySelector('svg path'), 'stamp art is real drawing markup');
     assert(!el.querySelector('use'), 'fallback art never references a sprite');
-    assert(el.textContent.includes('You earned a regroup stamp!'),
-      'fallback label names the earned stamp');
+    const srLabel = el.querySelector('.qc-fallback-label');
+    assert(srLabel && srLabel.textContent === 'You earned a regroup stamp!',
+      'fallback label names the earned stamp for screen readers');
+    assert.equal(el.textContent.replace(srLabel.textContent, '').trim(), '',
+      'fallback shows no visible text besides the screen-reader label');
     /* Reduced motion / still variant keeps the illustration. */
     const still = FB.build(d, { achievement: { stamp: 'regroup' }, still: true });
     assert(still.classList.contains('qc-fallback-still'));
@@ -122,7 +125,12 @@ function bootQC(extraScripts) {
       .map(t => t.dataset.stamp), ['star', 'regroup', 'star', 'regroup'],
       'discovery fallback preserves the exact sequence, twice');
     assert(!disc.querySelector('.qc-fallback-plus'), 'discovery has no completion rosette');
-    assert(disc.textContent.includes('Pattern discovered!'));
+    assert.equal(disc.querySelector('.qc-fallback-label').textContent,
+      'Pattern discovered!', 'discovery label is screen-reader-only text');
+    assert.equal(disc.textContent
+      .replace(disc.querySelector('.qc-fallback-label').textContent, '')
+      .replace('+', '').trim(), '',
+      'discovery fallback shows no visible prose (the + symbol aside)');
     assert(!disc.textContent.includes('complete'), 'discovery never claims completion');
     /* Pattern completion: three units plus the rosette. */
     const comp = FB.build(d, { achievement: { stamp: 'regroup',
@@ -132,7 +140,12 @@ function bootQC(extraScripts) {
       .map(t => t.dataset.stamp),
       ['regroup', 'star', 'regroup', 'star', 'regroup', 'star', 'pattern'],
       'completion fallback preserves the sequence, thrice, plus rosette');
-    assert(comp.textContent.includes('Pattern complete!'));
+    assert.equal(comp.querySelector('.qc-fallback-label').textContent,
+      'Pattern complete!', 'completion label is screen-reader-only text');
+    assert.equal(comp.textContent
+      .replace(comp.querySelector('.qc-fallback-label').textContent, '')
+      .replace('+', '').trim(), '',
+      'completion fallback shows no visible prose (the + symbol aside)');
     /* No achievement: neutral artwork, no fabricated stamp. */
     const neutral = FB.build(d, {});
     assert.equal(neutral.dataset.achievementStamp, '');
@@ -140,6 +153,8 @@ function bootQC(extraScripts) {
       'neutral fallback is illustrated');
     assert(!/You earned a/.test(neutral.textContent),
       'neutral fallback fabricates no reward');
+    assert.equal(neutral.querySelector('.qc-fallback-label').textContent,
+      'You did it!', 'neutral label is screen-reader-only text');
 
     /* present(): foreground beat, then the receipt. */
     const handle = FB.present(d, { banner,
@@ -427,6 +442,20 @@ function bootQC(extraScripts) {
       game + ' duplicated text fallback is removed');
     assert(!js.includes("'You earned a ' + info.achievement"),
       game + ' no longer fabricates its own fallback label');
+    /* Nonverbal celebrations: no visible celebratory prose in
+     * either quest — the final banner cheer is never filled,
+     * the Super caption is spoken-only, the instant Super pop
+     * carries its word in a screen-reader-only span, and the
+     * pattern continuation headline is gone. */
+    assert(!js.includes("cheerEl.textContent = prediction"),
+      game + ' final banner never fills the cheer with SUPER!');
+    assert(js.includes("text: 'SUPER!', spokenOnly: true"),
+      game + ' Super caption is spoken-only, never visible');
+    assert(js.includes('guess-cheer-sr'),
+      game + ' instant Super pop keeps SUPER! screen-reader-only');
+    assert(!js.includes("'You discovered a pattern!'") &&
+      !js.includes("'You completed the pattern!'"),
+      game + ' pattern continuation shows no visible headline');
     const html = read(game + '-quest.html');
     assert(html.indexOf('celebration-fallback.js') !== -1 &&
       html.indexOf('celebration-fallback.js') < html.indexOf('power-of-ten.js') &&
@@ -448,6 +477,18 @@ function bootQC(extraScripts) {
     'fallback celebration is animated');
   assert(/prefers-reduced-motion: reduce\) \{\n  \.qc-fallback-celebration/.test(css),
     'reduced motion stills the fallback animation');
+  /* Nonverbal celebrations: the fallback label is visually
+   * hidden (screen-reader-only) and the artwork is enlarged
+   * into the space the visible label once occupied. */
+  const labelRule = css.match(/\.qc-fallback-label \{[^}]*\}/);
+  assert(labelRule && /position:\s*absolute/.test(labelRule[0]) &&
+    /width:\s*1px/.test(labelRule[0]) && /clip-path:\s*inset\(50%\)/.test(labelRule[0]),
+    'fallback label is visually hidden, screen-reader-only');
+  assert(css.includes('.qc-fallback-stamp .qc-fallback-icon { width: 76px; height: 76px; }'),
+    'fallback stamp artwork is enlarged into the reclaimed label space');
+  assert(css.includes('.qc-fallback-celebration {') &&
+    css.includes('min-height: 104px'),
+    'fallback stage is sized for the enlarged centred artwork');
   assert(css.includes('.qc-fallback-still'), 'still variant is styled');
   const qc = read('quest-celebration.js');
   assert(!qc.includes("fallback.textContent = pattern"),

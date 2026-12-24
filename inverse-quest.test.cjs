@@ -79,6 +79,45 @@ async function verify(add, second, moves) {
       assert.equal(+x, +y + +z);
       assert.ok(['−', '='].includes(sign));
     }
+    // Completion alignment: every numeric term carries its own value
+    // (--val) and a step grouped by value, so identical values receive
+    // identical offsets in both lanes and successive values differ by
+    // exactly one step. The shift itself is CSS-only under .iv-compare
+    // (nothing moves during solving, no whole-row indent remains).
+    const css = readFileSync('inverse-quest.css', 'utf8');
+    assert.ok(css.includes('@keyframes iv-group'), 'completion group-slide keyframes exist');
+    assert.ok(!css.includes('iv-indent'), 'whole-row indent stagger is gone');
+    assert.ok(css.includes('.iv-row .iv-left'), 'value offset applies during counting, not only at completion');
+    // Operator colour-coding: '+' rows carry the add ink class, '−'
+    // rows the sub ink class, '=' stays neutral, in both lanes.
+    for (const line of rows) {
+      const ops = [...line.children].filter(t => !/iv-(left|right|fixed)/.test(t.className));
+      assert.equal(ops.length, 2);
+      const [first, second] = ops.map(t => t.textContent);
+      const arith = first === '=' ? ops[1] : ops[0];
+      const eq = first === '=' ? ops[0] : ops[1];
+      assert.equal(eq.className, 'iv-op-eq', "'=' stays neutral");
+      assert.equal(arith.className, arith.textContent === '+' ? 'iv-op-add' : 'iv-op-sub',
+        'operator ' + arith.textContent + ' colour-coded');
+    }
+    assert.ok(css.includes('.iv-op-add') && css.includes('--mh-add-ink'), 'add operator uses the game add ink');
+    assert.ok(css.includes('.iv-op-sub') && css.includes('--mh-sub-ink'), 'sub operator uses the game sub ink');
+    const byRoleValue = new Map();
+    for (const line of rows) {
+      for (const term of line.children) {
+        const role = (term.className.match(/iv-(left|right|fixed)/) || [])[1];
+        if (!role) continue;
+        const value = +term.textContent;
+        assert.equal(term.style.getPropertyValue('--val'), String(value),
+          role + ' term carries its value ' + value);
+        const step = term.style.getPropertyValue('--step');
+        if (role === 'fixed') assert.equal(step, String(14 - value), 'fixed step groups by value');
+        const key = role + ':' + value;
+        if (byRoleValue.has(key)) assert.equal(step, byRoleValue.get(key),
+          'same ' + key + ' shares one step across lanes');
+        else byRoleValue.set(key, step);
+      }
+    }
   } else {
     const retained = [...doc.querySelectorAll('.iv-row, [data-slot]')];
     await view.restore();

@@ -54,12 +54,22 @@
     const terms = add ? [result, '=', state.right, '+', state.left]
       : [state.left, '−', state.right, '=', result];
     const roles = add ? ['fixed', '', 'right', '', 'left'] : ['left', '', 'right', '', 'fixed'];
-    terms.forEach((value, i) => element(line, roles[i] ? 'iv-' + roles[i] : '', value));
+    terms.forEach((value, i) => {
+      // The arithmetic operator is colour-coded with the game's own
+      // add/remove inks (see inverse-quest.css); '=' stays neutral.
+      const opCls = value === '=' ? 'iv-op-eq' : add ? 'iv-op-add' : 'iv-op-sub';
+      const term = element(line, roles[i] ? 'iv-' + roles[i] : opCls, value);
+      // Completion alignment is a function of the term's own value:
+      // every numeric term carries its value so the compare reveal can
+      // place identical values on identical offsets in both lanes.
+      if (roles[i] && typeof value === 'number') term.style.setProperty('--val', value);
+    });
     const index = 3 - state.right;
-    line.style.setProperty('--indent', index);
     line.querySelector('.iv-left').style.setProperty('--step',
       parent.dataset.stage === '1' ? index + 1 : 4 - index);
     line.querySelector('.iv-right').style.setProperty('--step', 5 + index);
+    if (typeof result === 'number')
+      line.querySelector('.iv-fixed').style.setProperty('--step', 14 - result);
     if (!index) line.classList.add('iv-origin');
     return line;
   }
@@ -293,7 +303,11 @@
       done = true;
       const lane = lanes[Number(second)];
       const answer = current.querySelector('.iv-left').textContent;
-      lane.querySelectorAll('.iv-fixed').forEach(term => { term.textContent = answer; });
+      lane.querySelectorAll('.iv-fixed').forEach(term => {
+        term.textContent = answer;
+        term.style.setProperty('--val', answer);
+        term.style.setProperty('--step', 14 - +answer);
+      });
       marks[Number(second)].classList.add('earned');
       if (!second) return;
       current.classList.remove('iv-live');
