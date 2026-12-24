@@ -354,6 +354,18 @@
   line-height: 1.2;
   margin: 0 0 2px;
 }
+/* Breathing room above the forward button: with no pattern shelf
+ * between them, the stage's bottom edge sat directly on the Next
+ * button (measured 0px — stage margin-bottom 0, button margin-top
+ * 0). The button now carries the 8px top margin the banner already
+ * uses (the stage's own top margin; the stacked banner buttons'
+ * margin-top), so stage and button never touch. Pattern-choice
+ * peers keep their shared fork margin (excluded here), the review
+ * Next keeps its own 4px rule in solve-clarity.css, and where the
+ * shelf sits between stage and button its own separations govern. */
+body:not(.pattern-choices) .page:has(#celebrate-banner.show) .celebrate-banner .new-mystery {
+  margin-top: 8px;
+}
 .page:has(#celebrate-banner.show) .victory-shelf {
   margin: 2px auto 4px;
   padding: 4px 8px;
