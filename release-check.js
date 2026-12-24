@@ -50,12 +50,17 @@
  * reload. The check re-runs when a page returns from the back-forward
  * cache (`pageshow` with `persisted`) or a hidden tab becomes visible.
  * The interaction guard is re-evaluated when the fetch resolves, not
- * only when it starts: navigation pages (landing, game list, privacy, install)
- * never reload after a pointerdown/keydown in any environment, so a
- * parent opening Grown-ups, changing a setting, tapping Play, or
- * toggling a privacy choice, or tapping Install, is never yanked mid-action; gameplay pages
- * keep the same guard outside /test/, while /test/ gameplay may still
- * heal on return to a stale tab. A suppressed reload does not consume
+ * only when it starts: no page ever reloads after a pointerdown/keydown
+ * in any environment, so a parent opening Grown-ups, changing a
+ * setting, tapping Play, or toggling a privacy choice, or tapping
+ * Install, is never yanked mid-action — and a game a child is playing
+ * is never yanked back to its start by a deploy that lands while the
+ * game sits idle. (Gameplay once healed on return to a stale /test/
+ * tab even after interaction; that reload restarted the exercise and
+ * lost the child's moves, so the exception was removed: a stale
+ * gameplay page now heals on its next fresh entry instead, and an
+ * in-session reload restores the exercise's board progress from
+ * sessionStorage.) A suppressed reload does not consume
  * the reloaded-for guard, so the next fresh load can still heal. A
  * pagehide (splash auto-forward or any navigation away) also suppresses
  * a late reload. One check runs at a time.
@@ -282,13 +287,12 @@
     var leaving = false;
     var navigation = isNavigationPath(pathname);
     function markInteracted() { interacted = true; }
-    /* Returning to a stale tab heals it: /test/ gameplay may check
-     * even after interaction, while navigation pages (parent settings,
-     * Play, privacy choices) and non-test gameplay keep the
-     * never-reload-after-interaction guard. The same predicate is
+    /* Never reload after interaction, on any page in any
+     * environment: returning to a stale tab must not restart a game
+     * in progress (see the header note). The same predicate is
      * consulted again when an in-flight fetch resolves. */
     function reloadAllowed() {
-      return !leaving && (!interacted || (!navigation && isTestPath(pathname)));
+      return !leaving && !interacted;
     }
     var checker = createChecker({
       fetchFn: typeof win.fetch === 'function' ? win.fetch.bind(win) : undefined,

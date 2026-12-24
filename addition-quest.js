@@ -2471,6 +2471,11 @@
       moveCompleted = true;
       var st = solution.states[stepIndex];
       commitSolvedExercise(st);
+      /* Persist the board as left (or clear it when this move
+       * solved the exercise) so an in-session reload restores
+       * these moves instead of restarting the exercise. */
+      if (E.isSolved(st, solution)) clearBoardProgress();
+      else persistBoardProgress();
       // regroup was pre-computed pre-flight (bridging definition) —
       // no post-landing recomputation here.
       // The reduced-motion static highlight is the moved objects plus
@@ -2993,6 +2998,82 @@
     try {
       return P.validateAttemptState(JSON.parse(sessionStorage.getItem(key)));
     } catch (e) { return null; }
+  }
+
+  /* ---- board progress: moves within the active exercise ----
+   * The journey persists the exercise itself in sessionStorage,
+   * but the moves a child had already made on it lived only in
+   * memory: any reload — the browser discarding a tab that sat
+   * idle, a crash, a stale-tab heal — resumed the same exercise
+   * at its first state, undoing every move. The played move
+   * amounts now persist in sessionStorage by exercise id under
+   * the same environment+profile scope and session lifetime as
+   * the attempt state (a genuinely new session, e.g. the app
+   * completely closed and reopened, still starts fresh), and a
+   * resume replays them silently over the freshly solved
+   * solution — states are a pure function of the move amounts —
+   * so the board returns exactly as it was left. Nothing is
+   * re-committed on restore: commitSolvedExercise fires only on
+   * the live move that actually solves, and a solved exercise's
+   * record is cleared rather than saved, so a completed exercise
+   * never resurrects and no reward is ever duplicated. */
+  function boardStorageKey() {
+    return exercise && exercise.id
+      ? 'mathachoo:board:' + attemptScopeKey() + ':' + exercise.id
+      : null;
+  }
+  function persistBoardProgress() {
+    var key = boardStorageKey();
+    if (!key || !solution) return;
+    try {
+      if (stepIndex <= 0) { sessionStorage.removeItem(key); return; }
+      sessionStorage.setItem(key, JSON.stringify({
+        moves: solution.moves.slice(0, stepIndex) }));
+      /* Prune other exercises' board records in this scope: the
+       * current exercise is the only one that can resume. */
+      var prefix = 'mathachoo:board:' + attemptScopeKey() + ':';
+      var stale = [];
+      for (var i = 0; i < sessionStorage.length; i++) {
+        var k = sessionStorage.key(i);
+        if (k && k.indexOf(prefix) === 0 && k !== key) stale.push(k);
+      }
+      stale.forEach(function (k) { sessionStorage.removeItem(k); });
+    } catch (e) {}
+  }
+  function clearBoardProgress() {
+    var key = boardStorageKey();
+    if (!key) return;
+    try { sessionStorage.removeItem(key); } catch (e) {}
+  }
+  /* Replay a resumed exercise's persisted moves over the fresh
+   * solution and leave stepIndex on the restored state. Any
+   * inconsistency (short/corrupt storage, a move that no longer
+   * fits) discards the whole record and starts the exercise
+   * clean rather than restoring a half-valid board. */
+  function restoreBoardProgress() {
+    var key = boardStorageKey();
+    if (!key || !solution) return false;
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(key)); } catch (e) {}
+    if (!saved || !Array.isArray(saved.moves) || !saved.moves.length) return false;
+    for (var i = 0; i < saved.moves.length; i++) {
+      var cur = solution.states[i];
+      var amount = saved.moves[i];
+      if (!cur || !Number.isInteger(amount) || amount < 1 ||
+          amount > cur[solution.sourceSide]) {
+        solution = E.solve(solution.a, solution.b);
+        stepIndex = 0;
+        clearBoardProgress();
+        return false;
+      }
+      solution.moves[i] = amount;
+      var next = { left: cur.left, right: cur.right, moved: amount };
+      next[solution.sourceSide] = cur[solution.sourceSide] - amount;
+      next[solution.destSide] = cur[solution.destSide] + amount;
+      solution.states[i + 1] = next;
+    }
+    stepIndex = saved.moves.length;
+    return true;
   }
   function ensureAttemptState() {
     if (attemptState) return attemptState;
@@ -4079,11 +4160,16 @@
     cheerEl.hidden = true;
     hideGuessCheer();
     cheerEl.textContent = '';
+    /* A resumed exercise restores its persisted board progress
+     * before the first render, so the board paints the state the
+     * child left — not the problem's first state. */
+    if (opts.resume && !opts.display) restoreBoardProgress();
+    var boardSt = solution.states[stepIndex];
     renderEquation();
-    renderSide('left', solution.a, false);
-    renderSide('right', solution.b, false);
+    renderSide('left', boardSt.left, false);
+    renderSide('right', boardSt.right, false);
     layoutPools(false);
-    resetCounting(solution.a, solution.b);
+    resetCounting(boardSt.left, boardSt.right);
     renderSideRoles();
     renderTotal();
     updatePredictionControl();
