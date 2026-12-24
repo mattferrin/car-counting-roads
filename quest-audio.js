@@ -154,7 +154,7 @@ function create(options){
   }
 
   function stopSpeech() {
-    fadeTenInOne();
+    fadeJingles();
     if (state.spriteRetryTimer) { clearTimeout(state.spriteRetryTimer); state.spriteRetryTimer = null; }
     state.speechToken++;
     cancelSpokenLine();
@@ -417,131 +417,188 @@ function create(options){
       });
   }
 
-  /* ---------------- Ten in One ----------------
-   * A short shared song (audio/ten-in-one-smooth.mp3, not a
-   * per-voice clip) that reinforces one genuine composition of
-   * ten ones landing exactly on a multiple of ten in Addition
-   * Solve. Eligibility is decided by the Addition controller;
-   * this transport owns only playback discipline:
-   *  - at most once per tab session, across exercises and themes
-   *    (sessionStorage, scoped to the serving directory so /test/
-   *    and production never share a flag; an in-realm memory
-   *    mirror covers storage failure);
-   *  - it starts only at a live opportunity: sound on and
+  /* ---------------- Place-value jingles ----------------
+   * Two short shared songs (not per-voice clips), mathematical
+   * inverses of each other:
+   *  - Ten in One (audio/ten-in-one-smooth.mp3) reinforces one
+   *    genuine composition of ten ones landing exactly on a
+   *    multiple of ten in Addition Solve;
+   *  - Still Ten (audio/still-ten.mp3) reinforces one genuine
+   *    decomposition of one ten into ten ones in Subtraction
+   *    Solve.
+   * Eligibility is decided by the quest controllers; this
+   * transport owns only playback discipline, shared by both:
+   *  - each song plays at most once per tab session, across
+   *    exercises and themes, under its OWN session flag
+   *    (sessionStorage, scoped to the serving directory so
+   *    /test/ and production never share a flag; an in-realm
+   *    memory mirror covers storage failure) — playing one
+   *    song never consumes the other's slot;
+   *  - a song starts only at a live opportunity: sound on and
    *    allowed, page visible, context already running, and no
-   *    speech or other tracked playback sounding. It is never
-   *    queued — an opportunity that is not suitable right now is
-   *    skipped silently and the session slot stays unclaimed, so
-   *    a later eligible move can still use it;
+   *    speech or other tracked playback sounding (a playing
+   *    jingle registers in clipSources, so the two songs can
+   *    never overlap each other either). It is never queued —
+   *    an opportunity that is not suitable right now is skipped
+   *    silently and that song's session slot stays unclaimed,
+   *    so a later eligible move can still use it;
    *  - the slot is claimed only when playback actually starts;
+   *  - a trigger that arrives while tracked speech/music is
+   *    still sounding is not dropped: the attempt stays live
+   *    for a short bounded window and starts when the sound
+   *    drains, re-validating throughout (see play());
    *  - continuation, new narration, mute, navigation and page
-   *    hiding fade it out promptly (stopSpeech, beginMove and
-   *    playFragment all fade it), and cancel() silences it for
-   *    the celebration controller's audio handles. */
+   *    hiding fade both songs out promptly (stopSpeech,
+   *    beginMove and playFragment all fade them), and cancel()
+   *    silences a song for the celebration controller's audio
+   *    handles. */
   var TEN_IN_ONE_URL = 'audio/ten-in-one-smooth.mp3';
   var TEN_IN_ONE_SESSION_KEY = 'mathachoo:ten-in-one-played:';
-  var tenInOneMemoryPlayed = false;
-  var tenInOneBuffer = undefined; // undefined: not loaded; null: failed
-  var tenInOneLoad = null;
-  var tenInOneCurrent = null;     // in-flight or playing handle
-  var tenInOneAttemptSeq = 0;
+  var STILL_TEN_URL = 'audio/still-ten.mp3';
+  var STILL_TEN_SESSION_KEY = 'mathachoo:still-ten-played:';
+  /* Bounded deferral for a trigger that lands while this move's
+   * own counting tail is still sounding (see createJingle.play). */
+  var JINGLE_DEFER_MS = 2500;
+  var JINGLE_POLL_MS = 100;
 
-  function tenInOneScope() {
+  function jingleScope() {
     try {
       var p = (window.location && window.location.pathname) || '';
       return p.slice(0, p.lastIndexOf('/') + 1);
     } catch (e) { return ''; }
   }
-  function tenInOnePlayed() {
-    if (tenInOneMemoryPlayed) return true;
-    try {
-      if (window.sessionStorage &&
-          window.sessionStorage.getItem(TEN_IN_ONE_SESSION_KEY + tenInOneScope()) === '1') {
-        tenInOneMemoryPlayed = true;
-        return true;
-      }
-    } catch (e) {}
-    return false;
-  }
-  function markTenInOnePlayed() {
-    tenInOneMemoryPlayed = true;
-    try {
-      if (window.sessionStorage) {
-        window.sessionStorage.setItem(TEN_IN_ONE_SESSION_KEY + tenInOneScope(), '1');
-      }
-    } catch (e) {}
-  }
-  function loadTenInOneBuffer(ctx) {
-    if (tenInOneBuffer) return Promise.resolve(tenInOneBuffer);
-    if (tenInOneLoad) return tenInOneLoad;
-    if (typeof fetch !== 'function' || !ctx || typeof ctx.decodeAudioData !== 'function') {
-      return Promise.resolve(null);
-    }
-    var load = fetch(TEN_IN_ONE_URL).then(function (r) {
-      if (!r.ok) throw new Error('ten-in-one fetch ' + r.status);
-      return r.arrayBuffer();
-    }).then(function (buf) { return ctx.decodeAudioData(buf); })
-      .then(function (decoded) {
-        if (tenInOneLoad === load) { tenInOneBuffer = decoded; tenInOneLoad = null; }
-        return decoded;
-      }, function () {
-        /* A failed load never latches and never claims the
-         * session slot: a later eligible move may retry. */
-        if (tenInOneLoad === load) { tenInOneBuffer = null; tenInOneLoad = null; }
-        return null;
-      });
-    tenInOneLoad = load;
-    return load;
-  }
-  /* Warm the song's bytes during an eligible move's counting, so
-   * the trigger at counting-finish can start without a wait.
-   * Warming never claims the session slot and never plays. */
-  function warmTenInOne() {
-    if (tenInOnePlayed() || tenInOneBuffer) return;
-    var ctx = ensureAudioCtx();
-    if (ctx && ctx.state !== 'closed') loadTenInOneBuffer(ctx);
-  }
   function speechBusy() {
     return !!state.cancelPlayback || state.clipSources.length > 0;
   }
-  function fadeTenInOne() {
-    if (tenInOneCurrent) tenInOneCurrent.fade();
-  }
-  function tenInOnePlaying() { return !!tenInOneCurrent; }
 
-  /* Attempt playback now. Returns a handle { promise, started,
-   * durationMs, cancel, fade } or null when this is not a
-   * suitable opportunity (already played this session, muted or
-   * disallowed, page hidden, context not running, speech/music
-   * sounding, or an attempt already in flight). The handle's
-   * promise resolves true only if the song actually started. */
-  function playTenInOne() {
-    if (tenInOnePlayed() || tenInOneCurrent) return null;
-    if (!options.isSoundOn()) return null;
-    if (options.isSoundAllowed && !options.isSoundAllowed()) return null;
-    if (window.document && window.document.hidden) return null;
-    if (speechBusy()) return null;
-    var ctx = ensureAudioCtx();
-    if (!ctx || ctx.state !== 'running') return null;
-    var seq = ++tenInOneAttemptSeq;
-    var speechTokenAtCall = state.speechToken;
-    var src = null, gainNode = null, settled = false;
-    var handle = {
-      started: false, durationMs: 0, promise: null,
-      cancel: function () { fade(0.06); },
-      fade: function () { fade(0.15); }
-    };
-    function release() {
-      if (src) {
-        state.clipSources = state.clipSources.filter(function (x) { return x !== src; });
-      }
-      if (tenInOneCurrent === handle) tenInOneCurrent = null;
+  function createJingle(url, sessionKey, fetchName) {
+    var memoryPlayed = false;
+    var buffer = undefined; // undefined: not loaded; null: failed
+    var load = null;
+    var current = null;     // in-flight or playing handle
+    var attemptSeq = 0;
+
+    function played() {
+      if (memoryPlayed) return true;
+      try {
+        if (window.sessionStorage &&
+            window.sessionStorage.getItem(sessionKey + jingleScope()) === '1') {
+          memoryPlayed = true;
+          return true;
+        }
+      } catch (e) {}
+      return false;
     }
-    function fade(fadeSeconds) {
-      if (settled && !src) { release(); return; }
-      settled = true;
-      tenInOneAttemptSeq++; // a loading attempt can no longer start
-      if (src) {
+    function markPlayed() {
+      memoryPlayed = true;
+      try {
+        if (window.sessionStorage) {
+          window.sessionStorage.setItem(sessionKey + jingleScope(), '1');
+        }
+      } catch (e) {}
+    }
+    function loadBuffer(ctx) {
+      if (buffer) return Promise.resolve(buffer);
+      if (load) return load;
+      if (typeof fetch !== 'function' || !ctx || typeof ctx.decodeAudioData !== 'function') {
+        return Promise.resolve(null);
+      }
+      var thisLoad = fetch(url).then(function (r) {
+        if (!r.ok) throw new Error(fetchName + ' fetch ' + r.status);
+        return r.arrayBuffer();
+      }).then(function (buf) { return ctx.decodeAudioData(buf); })
+        .then(function (decoded) {
+          if (load === thisLoad) { buffer = decoded; load = null; }
+          return decoded;
+        }, function () {
+          /* A failed load never latches and never claims the
+           * session slot: a later eligible move may retry. */
+          if (load === thisLoad) { buffer = null; load = null; }
+          return null;
+        });
+      load = thisLoad;
+      return thisLoad;
+    }
+    /* Warm the song's bytes during an eligible move's counting,
+     * so the trigger at counting-finish can start without a
+     * wait. Warming never claims the session slot and never
+     * plays. */
+    function warm() {
+      if (played() || buffer) return;
+      var ctx = ensureAudioCtx();
+      if (ctx && ctx.state !== 'closed') loadBuffer(ctx);
+    }
+    function fadeCurrent() {
+      if (current) current.fade();
+    }
+    function playing() { return !!current; }
+
+    /* Attempt playback now. Returns a handle { promise, started,
+     * durationMs, cancel, fade } or null when this is not a
+     * suitable opportunity at all (already played this session,
+     * muted or disallowed, page hidden, context not running, or
+     * an attempt already in flight). The handle's promise
+     * resolves true only if the song actually started.
+     *
+     * One bounded exception to "never queued": the trigger
+     * instant is defined as the moment counting finishes, which
+     * inherently races the tail of the counting audio pipeline —
+     * a tracked counting clip can still be sounding (or the
+     * song's decode still be landing) at that exact instant, and
+     * dropping the trigger there would silently lose the move's
+     * only reinforcement. So when the ONLY blocker is tracked
+     * speech/music still sounding, the attempt stays live for up
+     * to JINGLE_DEFER_MS, re-validating continuously, and starts
+     * the moment the sound drains. It aborts silently — slot
+     * unclaimed — if a new speech token/narration begins (every
+     * such path fades the jingles, which cancels a pending
+     * attempt), sound turns off or is disallowed, the page
+     * hides, the context stops running, another move begins, or
+     * the window lapses: stale reinforcement is still never
+     * queued, and interaction never waits on any of this. */
+    function play() {
+      if (played() || current) return null;
+      if (!options.isSoundOn()) return null;
+      if (options.isSoundAllowed && !options.isSoundAllowed()) return null;
+      if (window.document && window.document.hidden) return null;
+      var ctx = ensureAudioCtx();
+      if (!ctx || ctx.state !== 'running') return null;
+      var speechTokenAtCall = state.speechToken;
+      var src = null, gainNode = null, settled = false;
+      var bufferReady = null;
+      var deferTimer = null;
+      var deadline = Date.now() + JINGLE_DEFER_MS;
+      var resolveAttempt = null;
+      var handle = {
+        started: false, durationMs: 0, promise: null,
+        cancel: function () { fade(0.06); },
+        fade: function () { fade(0.15); }
+      };
+      handle.promise = new Promise(function (res) { resolveAttempt = res; });
+      function clearDefer() {
+        if (deferTimer) { clearTimeout(deferTimer); deferTimer = null; }
+      }
+      function release() {
+        if (src) {
+          state.clipSources = state.clipSources.filter(function (x) { return x !== src; });
+        }
+        if (current === handle) current = null;
+      }
+      /* Silent abort of a not-yet-started attempt: nothing
+       * sounds, the session slot stays unclaimed, and a later
+       * eligible move can still use it. */
+      function abort() {
+        if (settled) { release(); return; }
+        settled = true;
+        clearDefer();
+        release();
+        resolveAttempt(false);
+      }
+      function fade(fadeSeconds) {
+        if (!src) { abort(); return; } // pending attempt: cancel outright
+        if (settled) { release(); return; }
+        settled = true;
+        clearDefer();
         try {
           var now = ctx.currentTime;
           if (gainNode && gainNode.gain) {
@@ -556,52 +613,83 @@ function create(options){
         } catch (e) {
           try { src.stop(); } catch (e2) {}
         }
+        release();
       }
-      release();
-    }
-    tenInOneCurrent = handle;
-    handle.promise = loadTenInOneBuffer(ctx).then(function (buffer) {
-      if (!buffer) { release(); return false; }
-      /* Re-validate at start time: nothing stale is ever queued.
-       * If the opportunity passed while the song loaded (new
-       * narration, mute, hide, a superseding attempt), skip
-       * silently and leave the session slot unclaimed. */
-      if (tenInOneCurrent !== handle || seq !== tenInOneAttemptSeq ||
-          state.speechToken !== speechTokenAtCall || speechBusy() ||
+      function conditionsBroken() {
+        return state.speechToken !== speechTokenAtCall ||
           !options.isSoundOn() ||
           (options.isSoundAllowed && !options.isSoundAllowed()) ||
           (window.document && window.document.hidden) ||
-          !state.audioCtx || state.audioCtx.state !== 'running') {
-        release();
-        return false;
+          !state.audioCtx || state.audioCtx.state !== 'running';
       }
-      try {
-        src = ctx.createBufferSource();
-        src.buffer = buffer;
-        if (ctx.createGain) {
-          gainNode = ctx.createGain();
-          if (gainNode.gain) gainNode.gain.value = 1;
-          src.connect(gainNode);
-          gainNode.connect(ctx.destination);
-        } else {
-          src.connect(ctx.destination);
+      function tryStart() {
+        if (settled) return;
+        if (conditionsBroken()) { abort(); return; }
+        if (speechBusy()) {
+          /* The tail of this move's own counting (or another
+           * tracked sound) is still draining: stay live within
+           * the bounded window, then start the moment it ends. */
+          if (Date.now() >= deadline) { abort(); return; }
+          clearDefer();
+          deferTimer = setTimeout(function () {
+            deferTimer = null;
+            tryStart();
+          }, JINGLE_POLL_MS);
+          return;
         }
-        handle.started = true;
-        handle.durationMs = Math.round((buffer.duration || 0) * 1000);
-        markTenInOnePlayed();
-        markProven();
-        src.onended = function () { settled = true; release(); };
-        state.clipSources.push(src);
-        src.start();
-        return true;
-      } catch (e) {
-        src = null;
-        release();
-        return false;
+        if (Date.now() > deadline) { abort(); return; }
+        try {
+          src = ctx.createBufferSource();
+          src.buffer = bufferReady;
+          if (ctx.createGain) {
+            gainNode = ctx.createGain();
+            if (gainNode.gain) gainNode.gain.value = 1;
+            src.connect(gainNode);
+            gainNode.connect(ctx.destination);
+          } else {
+            src.connect(ctx.destination);
+          }
+          handle.started = true;
+          handle.durationMs = Math.round((bufferReady.duration || 0) * 1000);
+          markPlayed();
+          markProven();
+          src.onended = function () { settled = true; clearDefer(); release(); };
+          state.clipSources.push(src);
+          src.start();
+          resolveAttempt(true);
+        } catch (e) {
+          src = null;
+          abort();
+        }
       }
-    });
-    return handle;
+      current = handle;
+      loadBuffer(ctx).then(function (decoded) {
+        if (!decoded) { abort(); return; }
+        bufferReady = decoded;
+        tryStart();
+      });
+      return handle;
+    }
+    return { play: play, warm: warm, fade: fadeCurrent,
+      played: played, playing: playing };
   }
+
+  var tenInOneJingle = createJingle(TEN_IN_ONE_URL, TEN_IN_ONE_SESSION_KEY, 'ten-in-one');
+  var stillTenJingle = createJingle(STILL_TEN_URL, STILL_TEN_SESSION_KEY, 'still-ten');
+
+  function playTenInOne() { return tenInOneJingle.play(); }
+  function warmTenInOne() { tenInOneJingle.warm(); }
+  function fadeTenInOne() { tenInOneJingle.fade(); }
+  function tenInOnePlayed() { return tenInOneJingle.played(); }
+  function tenInOnePlaying() { return tenInOneJingle.playing(); }
+  function playStillTen() { return stillTenJingle.play(); }
+  function warmStillTen() { stillTenJingle.warm(); }
+  function fadeStillTen() { stillTenJingle.fade(); }
+  function stillTenPlayed() { return stillTenJingle.played(); }
+  function stillTenPlaying() { return stillTenJingle.playing(); }
+  /* Continuation, new narration, mute, navigation and page
+   * hiding interrupt whichever jingle is sounding. */
+  function fadeJingles() { fadeTenInOne(); fadeStillTen(); }
 
   /* One fragment. Resolves {started, failed} — failed means the
    * caller must silence the rest of its sequence, except when
@@ -625,9 +713,9 @@ function create(options){
     if (!options.isSoundOn() || token !== state.speechToken) {
       return Promise.resolve({ started: false, failed: true, cancelled: true, retryNextPair: false });
     }
-    /* New narration supersedes the Ten in One song: fade it out
+    /* New narration supersedes the jingles: fade them out
      * promptly rather than ever overlapping speech. */
-    fadeTenInOne();
+    fadeJingles();
     var counting = frag.indexOf('num-') === 0 && !p.noSpeechFallback;
     if (counting && state.sequencePolicy === 'silent') {
       return Promise.resolve({ started: false, failed: true, retryNextPair: false });
@@ -797,7 +885,7 @@ function create(options){
   /* Sequence boundary: the next counting sequence re-decides
    * canonical-or-silent from whatever is ready by its first
    * fragment. Decoded buffers and the context are preserved. */
-  function beginMove(){fadeTenInOne();if(state.unlockRefused)resetUnlock();state.audioDegraded=false;state.sequenceClipFailed=false;state.sequenceSpeechFailed=false;state.sequencePolicy=null;state.sequenceVoiced=false;state.sequenceSkipped=false;if(options.isSoundOn()){unlockAudio();warmClips();}updateSoundToggle();paintStatus();}
+  function beginMove(){fadeJingles();if(state.unlockRefused)resetUnlock();state.audioDegraded=false;state.sequenceClipFailed=false;state.sequenceSpeechFailed=false;state.sequencePolicy=null;state.sequenceVoiced=false;state.sequenceSkipped=false;if(options.isSoundOn()){unlockAudio();warmClips();}updateSoundToggle();paintStatus();}
   /* The presentation calls this only when a sequence ends with
    * no word ever started (every pair skipped, or a hard failure
    * it already reported): the sequence then counts as failed, so
@@ -852,7 +940,7 @@ function create(options){
     if(st==='unavailable'){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
     return st==='ready'?'mute':'unmute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });
