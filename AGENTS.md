@@ -44,9 +44,11 @@ compares the running page's own embedded release SHA against fresh
 `release.json` for its own environment (storage keys are
 per-environment); it never reloads when the fetch
 fails, and its interaction guard is re-evaluated when the fetch
-resolves (navigation pages never reload after interaction in any
-environment; non-test gameplay likewise; /test/ gameplay may heal on
-return to a stale tab).
+resolves (no page ever reloads after interaction in any
+environment — a game in progress is never restarted by a deploy
+landing while it sits idle; a stale gameplay page heals on its next
+fresh entry, and an in-session reload restores the active
+exercise's board progress from sessionStorage).
 
 Quest profiles and parent configuration (`profiles.js`): there is
 one profile, `default`; the serving path only decides the
