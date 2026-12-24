@@ -160,6 +160,99 @@ function assertPair(op, pair, range, label) {
     assert.notEqual(keyOf('addition', pair.problem), '7,5', 'lesson is not the just-won problem');
     assert.notEqual(keyOf('addition', pair.transfer), '7,5', 'follow-up is not the just-won problem');
   }
+  // Previous ANSWER avoided, not just the previous problem:
+  // 9+3, 8+4, 7+5 and 6+6 are different problems that all answer
+  // 12, and a child reads them as the same lesson repeating.
+  for (const previous of [{ a: 8, b: 4 }, { a: 9, b: 3 }, { a: 6, b: 6 }]) {
+    const rand = lcg(5);
+    for (let i = 0; i < 200; i++) {
+      const pair = P.powerPair('addition', previous,
+        { lower: 0, upper: 20 }, { rand });
+      assertPair('addition', pair, { lower: 0, upper: 20 }, 'answer anti-repeat');
+      assert.notEqual(pair.problem.a + pair.problem.b, 12,
+        'lesson never repeats the previous answer 12');
+    }
+  }
+  {
+    const rand = lcg(6);
+    for (let i = 0; i < 200; i++) {
+      const pair = P.powerPair('cancellation', { a: 13, b: 5 },
+        { lower: 0, upper: 20 }, { rand });
+      assertPair('cancellation', pair, { lower: 0, upper: 20 }, 'subtraction anti-repeat');
+      assert.notEqual(pair.problem.a - pair.problem.b, 8,
+        'subtraction lesson never repeats the previous answer 8');
+    }
+  }
+  // Fall-back sweep: the answer filter must never defer a lesson
+  // the unfiltered draw would offer. For every range up to 0-20,
+  // both operations, and every in-pool previous problem, a pair is
+  // offered exactly when the pool holds >= 2 problems; and
+  // whenever a different-answer lesson exists beside the previous
+  // problem, the drawn lesson's answer differs from the previous.
+  for (let lower = 0; lower <= 20; lower++) {
+    for (let upper = lower; upper <= 20; upper++) {
+      const range = { lower, upper };
+      for (const op of ['addition', 'cancellation']) {
+        const pool = P.crossingProblems(op, range);
+        const previouses = pool.length
+          ? pool.map((s) => ({ a: s.base, b: s.operand })) : [{ a: 0, b: 0 }];
+        for (const previous of previouses) {
+          const pair = P.powerPair(op, previous, range, { rand: lcg(lower * 131 + upper * 17 + 3) });
+          assert.equal(!!pair, pool.length >= 2,
+            `${op} ${lower}-${upper} prev ${previous.a},${previous.b}: filter never strands an offered lesson`);
+          if (!pair) continue;
+          const prevSpec = P.plan(op, previous.a, previous.b);
+          const lessonSpec = P.plan(op, pair.problem.a, pair.problem.b);
+          const differentExists = pool.some((s) =>
+            !(s.base === prevSpec.base && s.operand === prevSpec.operand) &&
+            s.answer !== prevSpec.answer);
+          if (differentExists) {
+            assert.notEqual(lessonSpec.answer, prevSpec.answer,
+              `${op} ${lower}-${upper}: lesson answer differs from previous ${prevSpec.answer}`);
+          }
+        }
+      }
+    }
+  }
+  // Answer distribution at the default 0-20 range: within a tier
+  // every distinct answer is ~equally likely (first-ten answers
+  // 11-18 at 0.6/8 = 7.5% each, later-ten 21-28 at 0.4/8 = 5%).
+  // The old operand weighting put ~14.7% on 12 alone and ~32% on
+  // 11+12 combined.
+  {
+    const rand = lcg(2024);
+    const counts = new Map();
+    const draws = 6000;
+    for (let i = 0; i < draws; i++) {
+      const pair = P.powerPair('addition', { a: 0, b: 0 },
+        { lower: 0, upper: 20 }, { rand });
+      const answer = pair.problem.a + pair.problem.b;
+      counts.set(answer, (counts.get(answer) || 0) + 1);
+    }
+    const share = (a) => (counts.get(a) || 0) / draws;
+    assert(share(12) > 0.04 && share(12) < 0.11, 'answer 12 now ~7.5%: ' + share(12));
+    assert(share(11) + share(12) < 0.20, '11+12 combined now ~15%: ' + (share(11) + share(12)));
+    for (let a = 11; a <= 18; a++) {
+      assert(share(a) > 0.045 && share(a) < 0.105, `first-ten answer ${a} ~7.5%: ` + share(a));
+    }
+    for (let a = 21; a <= 28; a++) {
+      assert(share(a) > 0.025 && share(a) < 0.08, `later-ten answer ${a} ~5%: ` + share(a));
+    }
+    // Subtraction at 0-20 is a single (first-ten) tier: answers
+    // 2-9 uniform at 12.5% each.
+    const subCounts = new Map();
+    const subRand = lcg(77);
+    for (let i = 0; i < draws; i++) {
+      const pair = P.powerPair('cancellation', { a: 0, b: 0 },
+        { lower: 0, upper: 20 }, { rand: subRand });
+      const answer = pair.problem.a - pair.problem.b;
+      subCounts.set(answer, (subCounts.get(answer) || 0) + 1);
+    }
+    for (let a = 2; a <= 9; a++) {
+      const s = (subCounts.get(a) || 0) / draws;
+      assert(s > 0.085 && s < 0.165, `subtraction answer ${a} ~12.5%: ` + s);
+    }
+  }
   // Transfer planner: in-range distinct, null when impossible,
   // legacy fallback only for committed lessons.
   const spec = P.plan('addition', 7, 5);
