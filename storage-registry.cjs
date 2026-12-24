@@ -252,6 +252,7 @@ module.exports = [
     sites: [
       'quest-audio.js::played::key',
       'quest-audio.js::markPlayed::key',
+      'quest-audio.js::unclaim::key',
     ],
     anchors: [
       'mathachoo:ten-in-one-played:',
@@ -263,7 +264,7 @@ module.exports = [
     boundary: {
       mirror: 'No durable mirror — deliberately: claims live in sessionStorage, so a genuinely new tab session starts unclaimed. An in-realm memory mirror covers storage failure within the page only.',
       gate: 'Cleared at gate arrival: claims live only in sessionStorage, which the gate clears wholesale before Play, so a gate-passed session starts with every song unclaimed.',
-      restore: 'A reload or restore of the same exercise keeps its claim, because the claim is keyed by the persisted exercise identity; a new exercise starts unclaimed.',
+      restore: 'A reload or restore of the same exercise keeps its claim, because the claim is keyed by the persisted exercise identity; a new exercise starts unclaimed. One exception (Matt, 2026-12-24): an exercise restored untouched — no moves made, no answer entered — has its Find Out Why claim removed at presentation (quest-audio.js::unclaim, driven by the Solve controllers) so the opening song plays on the return as if new; the other four songs\u2019 claims survive every restore.',
       claim: 'Once per exercise per song — each of the five songs has its OWN claim and playing one never consumes another\u2019s slot. With no exercise identity supplied, the claim falls back to the serving directory alone (once per session at most). A fade caused by answer entry also claims the slot (closeOnFade / closeSongWindows), so a superseded song can never start late.',
     },
   },

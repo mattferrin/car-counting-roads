@@ -583,17 +583,85 @@ function create(options){
         }
       } catch (e) {}
     }
+    /* Forget this song's claim for the exercise in scope —
+     * both the storage record and the in-realm mirror. Only
+     * the opening song exposes this (resetFindOutWhyClaim):
+     * an exercise restored untouched is initial-state again,
+     * so its claim — including a tap-closed window — resets
+     * and the song may play on the return presentation. The
+     * move songs and Look Again keep their claims across
+     * restores, as before. */
+    function unclaim() {
+      var key = claimKey();
+      delete memoryClaims[key];
+      try {
+        if (window.sessionStorage) {
+          window.sessionStorage.removeItem(key);
+        }
+      } catch (e) {}
+    }
+    /* This song's file stem ('audio/<stem>.mp3'), the key the
+     * early preload script acquired it under (takeSong). */
+    var songStem = url.indexOf('audio/') === 0 && url.slice(-4) === '.mp3'
+      ? url.slice('audio/'.length, url.length - '.mp3'.length) : null;
+    function fetchSongBuffer() {
+      /* Songs are fetched with force-cache, never a plain
+       * fetch: the preload script and the game-list warmer may
+       * already have put the bytes in the HTTP cache (a plain
+       * fetch revalidated them under max-age=0 on every page).
+       * The names carry no content hash, so a same-name song
+       * replacement needs its name bumped — see the discipline
+       * note in quest-clip-preload.js. */
+      return fetch(url, { cache: 'force-cache' }).then(function (r) {
+        if (!r.ok) throw new Error(fetchName + ' fetch ' + r.status);
+        return r.arrayBuffer();
+      });
+    }
     function loadBuffer(ctx) {
       if (buffer) return Promise.resolve(buffer);
       if (load) return load;
-      if (typeof fetch !== 'function' || !ctx || typeof ctx.decodeAudioData !== 'function') {
+      if (!ctx || typeof ctx.decodeAudioData !== 'function') {
         return Promise.resolve(null);
       }
-      var thisLoad = fetch(url).then(function (r) {
-        if (!r.ok) throw new Error(fetchName + ' fetch ' + r.status);
-        return r.arrayBuffer();
-      }).then(function (buf) { return ctx.decodeAudioData(buf); })
-        .then(function (decoded) {
+      var takeSong = songStem && window.QuestClipPreload &&
+        window.QuestClipPreload.takeSong;
+      if (typeof fetch !== 'function' && !takeSong) {
+        return Promise.resolve(null);
+      }
+      /* Adoption first, exactly as the counting sprites are
+       * adopted in loadClip: the preload script fetched AND
+       * decoded this song before the game scripts ran, on the
+       * context ensureAudioCtx adopts, so a fresh page no
+       * longer races a cold fetch+decode at the first trigger.
+       * A decoded buffer is used as-is; handed-over bytes are
+       * decoded here; an error/missing report (or no preload
+       * at all) falls back to the force-cache fetch — a cached
+       * error never latches, because the fallback result is
+       * what decides, and a failure still returns null below. */
+      var acquired;
+      var early = null;
+      try { early = takeSong ? window.QuestClipPreload.takeSong(songStem) : null; }
+      catch (e) { early = null; }
+      if (early) {
+        acquired = early.then(function (result) {
+          if (result && result.decoded) return result.decoded;
+          if (result && result.buffer) return ctx.decodeAudioData(result.buffer);
+          return fetchSongBuffer().then(function (buf) {
+            return ctx.decodeAudioData(buf);
+          });
+        }, function () {
+          return fetchSongBuffer().then(function (buf) {
+            return ctx.decodeAudioData(buf);
+          });
+        });
+      } else if (typeof fetch === 'function') {
+        acquired = fetchSongBuffer().then(function (buf) {
+          return ctx.decodeAudioData(buf);
+        });
+      } else {
+        return Promise.resolve(null);
+      }
+      var thisLoad = acquired.then(function (decoded) {
           if (load === thisLoad) { buffer = decoded; load = null; }
           return decoded;
         }, function () {
@@ -834,7 +902,8 @@ function create(options){
       return handle;
     }
     return { play: play, warm: warm, fade: fadeCurrent, close: close,
-      played: played, playing: playing, scopeExercise: scopeExercise };
+      played: played, playing: playing, scopeExercise: scopeExercise,
+      unclaim: unclaim };
   }
 
   var tenInOneJingle = createJingle(TEN_IN_ONE_URL, TEN_IN_ONE_SESSION_KEY, 'ten-in-one');
@@ -877,6 +946,14 @@ function create(options){
   function hereToStayPlayed() { return hereToStayJingle.played(); }
   function hereToStayPlaying() { return hereToStayJingle.playing(); }
   function playFindOutWhy() { return findOutWhyJingle.play(); }
+  /* Untouched-restore reset for the opening song only (Matt,
+   * 2026-12-24): the controllers call this when a restored
+   * exercise has zero moves and no answer entered — that
+   * exercise is in its initial state, so its once-per-exercise
+   * claim (including a window a tap closed) resets and the
+   * song plays on the return as if the exercise were new.
+   * Mid-exercise restores never call it and stay silent. */
+  function resetFindOutWhyClaim() { findOutWhyJingle.unclaim(); }
   function warmFindOutWhy() { findOutWhyJingle.warm(); }
   function fadeFindOutWhy() { findOutWhyJingle.fade(); }
   function closeTenInOne() { tenInOneJingle.close(); }
@@ -1189,7 +1266,7 @@ function create(options){
     if(!spritesDecoded()||!ctx||ctx.state!=='running'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
     return 'mute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,setJingleExercise:setJingleExercise,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,setJingleExercise:setJingleExercise,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });

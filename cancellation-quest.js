@@ -1618,9 +1618,34 @@
    * sound tail is still draining — and it never delays or
    * blocks the presentation: an unsuitable moment is
    * skipped silently and the slot stays unclaimed. */
-  function startExerciseSong() {
+  /* Whether the child has entered any answer on this
+   * exercise: a submitted wrong guess, or an unsubmitted
+   * entry still sitting in the keypad record. The attempt
+   * state is the exercise's own persisted record, loaded at
+   * the top of newProblem; a fresh or untouched exercise has
+   * none, or one with no entry and no wrong guess. */
+  function answerEntered() {
+    return !!(attemptState &&
+      (attemptState.wrong > 0 ||
+       (attemptState.value != null && attemptState.value !== '') ||
+       attemptState.lastWrongValue != null));
+  }
+  /* untouchedRestore: this presentation is a return to an
+   * exercise that was left exactly as it began — a resume
+   * with no board progress restored and no answer entered.
+   * That exercise is in its initial state (Matt, 2026-12-24),
+   * so the song's claim for it — including a window a tap
+   * closed in the earlier presentation — resets before the
+   * attempt, and the song plays on the return as if the
+   * exercise were new. A mid-exercise restore (any move or
+   * any entered answer) passes false and stays silent, its
+   * claim intact. */
+  function startExerciseSong(untouchedRestore) {
     if (!questAudio.playFindOutWhy) return;
     if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
+    if (untouchedRestore && questAudio.resetFindOutWhyClaim) {
+      questAudio.resetFindOutWhyClaim();
+    }
     var handle = questAudio.playFindOutWhy();
     if (handle && handle.promise) {
       handle.promise.then(function (started) {
@@ -4421,10 +4446,16 @@
      * practice rounds are ordinary exercises and do sing),
      * and a mid-exercise restore (board progress restored
      * above left stepIndex past the start, and the exercise's
-     * claim covers the rest). An inverse pair's in-place
+     * claim covers the rest). A restore with NO progress —
+     * no board progress restored and no answer entered — is
+     * not mid-exercise: the exercise is in its initial state,
+     * so its claim resets and it sings on the return as if
+     * new (see startExerciseSong). An inverse pair's in-place
      * stage change is a new exercise under its own identity
      * and sings again, like any other new exercise. */
-    if (!opts.powerChallenge && stepIndex === 0) startExerciseSong();
+    if (!opts.powerChallenge && stepIndex === 0) {
+      startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered());
+    }
     return true;
   }
 
@@ -4752,6 +4783,7 @@
       try { localStorage.setItem('aq-sound', soundOn ? 'on' : 'off'); } catch (e) {}
       if (!soundOn) {
         stopSpeech();
+        stopSongDance(); // muting ends the opening song (via stopSpeech): its dance settles with it, at once
         if (celebration) celebration.cancelAudio();
         // Muting ends the wait: there is no audio to load any more.
         if (!clipsReady) { clipsReady = true; document.body.dataset.audio = 'ready'; updateChoiceState(); renderNextMove(); paintStatus(); }
@@ -4860,10 +4892,23 @@
      * exercise's own attempt happens later, in newProblem.
      * (Move taps also reach it via stopSpeech/beginMove;
      * this listener covers every other button — keypad,
-     * Peek, Back, sound, banner choices — the same way.) */
+     * Peek, Back, banner choices — the same way.)
+     * The ONE exemption is the sound toggle, in both of the
+     * song's states (Matt, 2026-12-24): while the song is
+     * still pending, a toggle tap is a hurry/retry — it must
+     * never fade the attempt or claim its slot, or the song
+     * it was meant to revive can never load (device: a mute
+     * toggle on a still-loading song killed it outright);
+     * while the song is sounding, the toggle's own semantics
+     * decide — a hurry/retry tap leaves the song and its
+     * dance alone (the same exemption the completion dance's
+     * stopper gives the toggle in inverse-quest.js), and a
+     * genuine mute ends the song through the toggle handler's
+     * stopSpeech, which settles the dance there. */
     document.addEventListener('click', function (e) {
       var t = e && e.target;
       if (t && t.closest && t.closest('button') && questAudio.fadeFindOutWhy) {
+        if (t.closest('#sound-toggle')) return;
         questAudio.fadeFindOutWhy();
         stopSongDance(); // the tap ends the dance with the song, settling inside its fade
       }

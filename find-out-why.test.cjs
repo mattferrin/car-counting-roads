@@ -31,9 +31,11 @@
  *    beginning (the song is sounding over the fresh board,
  *    a move tap stops it, later moves never restart it), the
  *    next exercise after Next sings again under its own
- *    identity, a reload with the claim already written does
- *    not replay it, a reload with board progress restored
- *    does not replay it, a Power follow-up (transfer) round
+ *    identity, a reload of an untouched exercise (claim
+ *    already written, but no move made and no answer
+ *    entered) replays it as if new — its claim resets on
+ *    the untouched restore — while a reload with board
+ *    progress restored does not replay it, a Power follow-up (transfer) round
  *    sings at its beginning, the guided Power of Ten lesson
  *    never sings, a replayed presentation board does not
  *    sing, and an inverse pair sings at stage 1 and again at
@@ -86,12 +88,15 @@ function wiring() {
     'asset present at audio/lets-find-out-why.mp3');
   for (const f of ['addition-quest.js', 'cancellation-quest.js']) {
     const src = read(f);
-    ok(src.includes('function startExerciseSong()'), f + ': start trigger helper present');
+    ok(src.includes('function startExerciseSong(untouchedRestore)'), f + ': start trigger helper present');
     ok(src.includes('questAudio.playFindOutWhy()'), f + ': trigger attempts the song');
     ok(src.includes('questAudio.setJingleExercise(currentExerciseId())'),
       f + ': trigger scopes the song to the current exercise first');
-    ok(src.includes('if (!opts.powerChallenge && stepIndex === 0) startExerciseSong();'),
-      f + ': newProblem tail trigger — guided Power lesson and mid-exercise restores excluded');
+    ok(src.includes('startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered())'),
+      f + ': newProblem tail trigger — guided Power lesson and mid-exercise restores excluded, untouched restores marked for the claim reset');
+    ok(src.includes('function answerEntered()') &&
+       src.includes('questAudio.resetFindOutWhyClaim()'),
+      f + ': untouched-restore detection (no answer entered) and the claim reset are wired');
     ok(src.includes("document.addEventListener('click', function (e) {") &&
        src.includes("t.closest('button')") && src.includes('questAudio.fadeFindOutWhy()'),
       f + ': any-button tap-to-end click listener present');
@@ -107,8 +112,8 @@ function wiring() {
       f + ': a button tap stops the dance with the song');
     ok(src.includes("stopSongDance(); // a new problem ends any previous exercise's beat dance"),
       f + ': a new problem stops any previous dance');
-    ok(src.split('startExerciseSong();').length - 1 === 1,
-      f + ': exactly one trigger call site (the newProblem tail)');
+    ok(src.split('startExerciseSong(').length - 1 === 2,
+      f + ': exactly one definition and one trigger call site (the newProblem tail)');
   }
   const qc = read('quest-celebration.js');
   ok(!qc.includes('findOutWhy') && !qc.includes('find-out-why'),
@@ -587,11 +592,14 @@ async function drives() {
     ok(t.songs.length === 1, 'subtraction: no restart after the move');
     t.close();
   }
-  /* (c) Reloads of the same exercise do not replay it:
-   * (c1) the claim is already written (the song played, no
-   * move made yet); (c2) board progress was restored
-   * mid-exercise. Both boot a fresh window on the exact
-   * storage the first window left behind. */
+  /* (c) Reloads of the same exercise: (c1) the claim is
+   * already written but the exercise is UNTOUCHED (the song
+   * played, no move made, no answer entered) — that is an
+   * initial-state restore, so the claim resets and the song
+   * replays as if new (Matt, 2026-12-24); (c2) board
+   * progress was restored mid-exercise — that restore stays
+   * silent. Both boot a fresh window on the exact storage
+   * the first window left behind. */
   {
     const t = bootQuestPage('addition',
       { kind: 'ordinary', operation: 'addition', a: 10, b: 3 }, null);
@@ -603,9 +611,12 @@ async function drives() {
     const t2 = bootQuestPage('addition',
       { kind: 'ordinary', operation: 'addition', a: 10, b: 3 }, null,
       { applyStorage: (w) => applySnap(w, snap) });
-    await until(t2, () => t2.d.body.dataset.phase === 'ready', 'reload c1: restored exercise rests ready');
-    await pump(t2, 500);
-    ok(t2.songs.length === 0, 'reload c1: the claimed exercise does not replay the song');
+    await until(t2, () => t2.d.body.dataset.phase === 'ready' && t2.songs.length >= 1,
+      'reload c1: untouched restore rests ready with the song sounding again');
+    ok(t2.songs.length === 1,
+      'reload c1: the untouched restore replays the song (its claim reset on return)');
+    ok(t2.w.sessionStorage.getItem(CLAIM + 'test-session:1') === '1',
+      'reload c1: the replay re-claims the exercise slot at its start');
     t2.close();
   }
   {
@@ -830,13 +841,19 @@ async function drives() {
     t.close();
   }
   {
+    // A claimed exercise presented again MID-exercise (board
+    // progress restored) stays silent — the untouched-restore
+    // reset does not apply — so there is no dance either.
     const t = bootQuestPage('addition',
       { kind: 'ordinary', operation: 'addition', a: 10, b: 3 }, null,
-      { fullMotion: true, preClaims: [CLAIM + 'test-session:1'] });
+      { fullMotion: true, preClaims: [CLAIM + 'test-session:1'],
+        applyStorage: (w) => w.sessionStorage.setItem(
+          'mathachoo:board:quest-profile:/test/:default:test-session:1',
+          JSON.stringify({ moves: [3] })) });
     await until(t, () => t.d.body.dataset.phase === 'ready',
-      'dance-nosong: claimed exercise rests ready');
+      'dance-nosong: mid-exercise restore rests ready');
     await pump(t, 2500);
-    ok(t.songs.length === 0, 'dance-nosong: the claimed exercise stays silent');
+    ok(t.songs.length === 0, 'dance-nosong: the mid-exercise restore stays silent');
     const s = danceState(t);
     ok(!s.dancing && s.featured === -1 && !s.accent,
       'dance-nosong: no song, no dance');
