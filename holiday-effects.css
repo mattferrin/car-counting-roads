@@ -137,7 +137,7 @@ body[data-holiday] .holiday-topper.parked {
   transform: translate(0, -50%);
   animation: none;
 }
-body[data-holiday] .holiday-topper-tree {
+body[data-holiday] .holiday-topper-icon {
   display: inline-block;
   animation: holiday-topper-twinkle 1.6s ease-in-out .8s infinite;
 }
@@ -185,6 +185,6 @@ body[data-holiday] .holiday-burst .lt-icon,
 body[data-holiday] .holiday-stars span .lt-icon {
   width: 1.15em; height: 1.15em; display: block;
 }
-body[data-holiday] .holiday-topper-tree .lt-icon {
+body[data-holiday] .holiday-topper-icon .lt-icon {
   width: 30px; height: 30px; display: block;
 }

@@ -198,5 +198,72 @@ function boot(file, now) {
   form.requestSubmit();
   assert.match(config.d.querySelector('#coverage').textContent, /Omitted in 2046.*holi, onam, diwali/);
   config.w.close();
-  console.log('Seasonal lifecycle passed for midnight, DST, resume, stale and failed loads, teardown and overrides.');
+
+  /* Lazy loading, pinned: a packless date fetches nothing at all,
+   * and a Christmas date fetches exactly the three Christmas
+   * assets — no New Year file is ever requested. */
+  const filenames = reqs => reqs.map(r =>
+    new URL(r.node.src || r.node.href).pathname.split('/').pop()).sort();
+  {
+    const idle = boot('addition-quest.html', local('2026-07-04T12:00'));
+    await idle.vt.advance(1000);
+    assert.equal(idle.requests.length, 0, 'a packless date loads no pack assets');
+    assert.equal(idle.w.HolidayFX.status, 'default');
+    idle.w.close();
+  }
+  {
+    const xmas = boot('addition-quest.html', local('2026-12-25T12:00'));
+    await xmas.vt.advance(1000);
+    assert.deepEqual(filenames(xmas.requests.splice(0)),
+      ['holiday-christmas.js', 'holiday-effects.css',
+       'little-treasures-holiday-christmas.js'],
+      'Christmas loads only its own three assets');
+    xmas.w.close();
+  }
+
+  /* The seamless switch, pinned: one live session crosses from
+   * Christmas (Dec 25) to New Year (Dec 26) with no reload. The
+   * Christmas pack is torn down completely — decorations, topper
+   * and sprite registration — the New Year pack takes its place,
+   * and a solve afterwards raises exactly one topper: the new
+   * pack's clock, never a leftover tree, never both. */
+  {
+    const s = boot('addition-quest.html', local('2026-12-25T12:00'));
+    await s.vt.advance(1000);
+    s.requests.splice(0).forEach(r => r.finish());
+    await s.vt.advance(0);
+    assert.equal(s.d.body.dataset.holiday, 'christmas');
+    s.d.body.dataset.phase = 'celebrating';
+    await s.vt.advance(0);
+    assert(s.d.querySelector('.holiday-topper'), 'Christmas topper live before the switch');
+    s.vt.clock.setSystemTime(local('2026-12-26T01:00'));
+    s.w.dispatchEvent(new s.w.Event('pageshow'));
+    const ny = s.requests.splice(0);
+    assert.equal(ny.length, 3, 'the switch loads the three New Year assets');
+    ny.forEach(r => r.finish());
+    await s.vt.advance(0);
+    assert.equal(s.w.HolidayFX.status, 'active');
+    assert.equal(s.d.body.dataset.holiday, 'new-year', 'New Year is the live pack after the switch');
+    assert(!s.d.querySelector('#lt-sprite-holiday-christmas'),
+      'the Christmas sprite node is gone after the switch');
+    assert(!s.w.LittleTreasures.has('holidays/christmas/tree'),
+      'the Christmas artwork is unregistered after the switch');
+    assert(s.w.LittleTreasures.has('holidays/new-year/midnight-clock'),
+      'the New Year artwork is registered after the switch');
+    assert.equal(s.d.querySelectorAll('use[href*="christmas"]').length, 0,
+      'no Christmas artwork remains anywhere after the switch');
+    assert(s.d.querySelector('.holiday-snow'), 'New Year ambient is live after the switch');
+    assert.equal(s.d.querySelector('.holiday-topper'), null,
+      'the old topper does not survive the switch');
+    s.d.body.dataset.phase = 'ready';
+    await s.vt.advance(0);
+    s.d.body.dataset.phase = 'celebrating';
+    await s.vt.advance(0);
+    const toppers = s.d.querySelectorAll('.holiday-topper');
+    assert.equal(toppers.length, 1, 'exactly one topper after the switch — never both packs\'');
+    assert(toppers[0].querySelector('use[href="#lt-holidays-new-year-midnight-clock"]'),
+      'the post-switch topper is the New Year clock');
+    s.w.close();
+  }
+  console.log('Seasonal lifecycle passed for midnight, DST, resume, stale and failed loads, teardown and overrides, lazy pack loading and the seamless in-place holiday switch.');
 })().catch(e => { console.error(e); process.exitCode = 1; });
