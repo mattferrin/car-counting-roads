@@ -124,7 +124,16 @@ after that discard restores the unfinished exercise from the
 mirror (a deliberate close/reopen therefore restores it too —
 the platform offers no distinguishing signal). The mirrors are
 removed when the journey settles idle / the exercise completes,
-so a finished session or exercise never resurrects.
+so a finished session or exercise never resurrects. One hard
+boundary overrides the mirrors: arriving at the landing gate is
+a new human play session (Matt, 2026-12-24 — two kids, each
+starts at zero), so the gate's inline script first clears the
+whole tab session and this environment's durable mirrors and
+Power observation history, before Play can be pressed; settings
+(parent configuration, theme, sound, telemetry consent) are
+never cleared there. Restoration therefore happens only for
+returns that land on a gameplay page; a return that lands on
+the gate starts fresh.
 Privacy opens a nondestructive modal overlay fetched from the same
 slice's `privacy.html` (one source; the standalone URL and its
 allowlisted returns keep working, with the same inviting themed

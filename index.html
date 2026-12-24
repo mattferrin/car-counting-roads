@@ -43,6 +43,44 @@
   // config; this first-paint mirror only decides whether
   // forwarding is blocked).
   (function () {
+    /* Arriving at this gate is a new human play session (Matt,
+     * 2026-12-24): two kids share play and each one starts at
+     * zero — wins, stamp collection, the exercise in progress.
+     * Clear the previous session before anything on this page
+     * reads gameplay state. The tab session goes wholesale: the
+     * quest journey, board and attempt records, Explore state,
+     * song claims and the entered marker (Play re-sets it on the
+     * way out). The release checker's stored SHAs go too; its
+     * documented fallback with no stored SHA is to do nothing,
+     * and its stale-page decision compares the page's own
+     * embedded SHA, never the stored one, so this cannot weaken
+     * it. Durable localStorage records for THIS environment go
+     * by prefix plus the full 'quest-profile:<env>:' segment —
+     * the 'mathachoo:durable:' mirrors (journey, board, attempts,
+     * Explore) and the 'power-ten:' observation history — so the
+     * other environment's records can never match. Settings are
+     * not gameplay state and are never touched: parent
+     * configuration ('quest-config:'), theme and sound keys,
+     * telemetry consent, voice-parity toggles and test tooling
+     * all survive. Returns that land on a gameplay page (reload,
+     * background-discard restore, idle return) never load this
+     * page, so in-session resilience is unchanged. */
+    try { sessionStorage.clear(); } catch (e) {}
+    try {
+      var scopeSegment = 'quest-profile:' + environment() + ':';
+      var doomed = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var storedKey = localStorage.key(i);
+        if (storedKey && storedKey.indexOf(scopeSegment) !== -1 &&
+            (storedKey.indexOf('mathachoo:durable:') === 0 ||
+             storedKey.indexOf('power-ten:') === 0)) {
+          doomed.push(storedKey);
+        }
+      }
+      for (var j = 0; j < doomed.length; j++) {
+        localStorage.removeItem(doomed[j]);
+      }
+    } catch (e) {}
     var splash = document.getElementById('gate-splash');
     var header = document.getElementById('gate-header');
     var startWrap = document.getElementById('gate-start-wrap');
