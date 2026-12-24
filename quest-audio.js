@@ -418,7 +418,7 @@ function create(options){
   }
 
   /* ---------------- Place-value jingles ----------------
-   * Four short shared songs (not per-voice clips):
+   * Five short shared songs (not per-voice clips):
    *  - Ten in One (audio/ten-in-one-smooth.mp3) reinforces one
    *    genuine composition of ten ones landing exactly on a
    *    multiple of ten in Addition Solve;
@@ -428,6 +428,16 @@ function create(options){
    *  - Here to Stay (audio/here-to-stay.mp3) reinforces a
    *    subtraction move leaving only whole tens to subtract
    *    with unmatched ones remaining on the larger side;
+   *  - Let's Find Out Why (audio/lets-find-out-why.mp3) is
+   *    the start-of-exercise song: it plays once per exercise
+   *    when a new Solve exercise begins, over the freshly
+   *    presented board. The quest controllers own that
+   *    trigger (startExerciseSong in the two Solve
+   *    controllers); this transport owns only the playback
+   *    discipline, exactly as for the move songs, with one
+   *    difference: its interruption fade is longer — a tap
+   *    that ends it peters out over FIND_OUT_WHY_FADE_SEC
+   *    (quick, in a moment, but not a sudden cut);
    *  - Look Again (audio/look-again.mp3) is the celebration
    *    song: it plays once per exercise at the final
    *    celebration, after the victory narration and the
@@ -437,7 +447,7 @@ function create(options){
    *    quest-celebration.js); this transport owns only the
    *    playback discipline, exactly as for the move songs.
    * Eligibility is decided by the quest controllers; this
-   * transport owns only playback discipline, shared by all four:
+   * transport owns only playback discipline, shared by all five:
    *  - each song plays at most once per exercise, under its
    *    OWN claim (sessionStorage, scoped to the serving
    *    directory so /test/ and production never share a claim,
@@ -475,6 +485,13 @@ function create(options){
   var STILL_TEN_SESSION_KEY = 'mathachoo:still-ten-played:';
   var HERE_TO_STAY_URL = 'audio/here-to-stay.mp3';
   var HERE_TO_STAY_SESSION_KEY = 'mathachoo:here-to-stay-played:';
+  var FIND_OUT_WHY_URL = 'audio/lets-find-out-why.mp3';
+  var FIND_OUT_WHY_SESSION_KEY = 'mathachoo:find-out-why-played:';
+  /* The start song's tap-to-end fade, in seconds: quick, in
+   * a moment, but not a sudden cut. The move songs fade in
+   * 0.15s (cancel 0.06s); this song's fade() and cancel()
+   * both use this longer fade (see createJingle's opts). */
+  var FIND_OUT_WHY_FADE_SEC = 0.4;
   var LOOK_AGAIN_URL = 'audio/look-again.mp3';
   var LOOK_AGAIN_SESSION_KEY = 'mathachoo:look-again-played:';
   /* Bounded deferral for a trigger that lands while this move's
@@ -492,7 +509,18 @@ function create(options){
     return !!state.cancelPlayback || state.clipSources.length > 0;
   }
 
-  function createJingle(url, sessionKey, fetchName) {
+  /* opts may carry { fadeSec, cancelSec }: how long a
+   * sounding song takes to peter out when interrupted via
+   * the handle's fade() / cancel(). The move songs use the
+   * defaults (0.15s / 0.06s); the start-of-exercise song
+   * passes its longer tap-to-end fade for both. A pending
+   * (not yet sounding) attempt is always aborted outright,
+   * whatever the durations. */
+  function createJingle(url, sessionKey, fetchName, transportOpts) {
+    var fadeSec = transportOpts && transportOpts.fadeSec
+      ? transportOpts.fadeSec : 0.15;
+    var cancelSec = transportOpts && transportOpts.cancelSec
+      ? transportOpts.cancelSec : 0.06;
     var exerciseId = null;  // current exercise scope, or null
     var memoryClaims = {};  // claimKey -> true (storage mirror)
     var buffer = undefined; // undefined: not loaded; null: failed
@@ -615,8 +643,8 @@ function create(options){
       var resolveAttempt = null;
       var handle = {
         started: false, durationMs: 0, promise: null,
-        cancel: function () { fade(0.06); },
-        fade: function () { fade(0.15); }
+        cancel: function () { fade(cancelSec); },
+        fade: function () { fade(fadeSec); }
       };
       handle.promise = new Promise(function (res) { resolveAttempt = res; });
       function clearDefer() {
@@ -721,19 +749,23 @@ function create(options){
   var tenInOneJingle = createJingle(TEN_IN_ONE_URL, TEN_IN_ONE_SESSION_KEY, 'ten-in-one');
   var stillTenJingle = createJingle(STILL_TEN_URL, STILL_TEN_SESSION_KEY, 'still-ten');
   var hereToStayJingle = createJingle(HERE_TO_STAY_URL, HERE_TO_STAY_SESSION_KEY, 'here-to-stay');
+  var findOutWhyJingle = createJingle(FIND_OUT_WHY_URL, FIND_OUT_WHY_SESSION_KEY,
+    'find-out-why', { fadeSec: FIND_OUT_WHY_FADE_SEC, cancelSec: FIND_OUT_WHY_FADE_SEC });
   var lookAgainJingle = createJingle(LOOK_AGAIN_URL, LOOK_AGAIN_SESSION_KEY, 'look-again');
 
-  /* Point all four jingles at the exercise now being played. The
+  /* Point all five jingles at the exercise now being played. The
    * controllers call this on every committed-move computation
    * with the journey's active exercise id (see the claim-key
    * note in createJingle): the first eligible move of each
-   * exercise may play each move song once, the celebration of
+   * exercise may play each move song once, each exercise's
+   * beginning may play the start song once, the celebration of
    * each exercise may play Look Again once, and a restored
    * exercise keeps the claims it already made. */
   function setJingleExercise(id) {
     tenInOneJingle.scopeExercise(id);
     stillTenJingle.scopeExercise(id);
     hereToStayJingle.scopeExercise(id);
+    findOutWhyJingle.scopeExercise(id);
     lookAgainJingle.scopeExercise(id);
   }
 
@@ -752,6 +784,11 @@ function create(options){
   function fadeHereToStay() { hereToStayJingle.fade(); }
   function hereToStayPlayed() { return hereToStayJingle.played(); }
   function hereToStayPlaying() { return hereToStayJingle.playing(); }
+  function playFindOutWhy() { return findOutWhyJingle.play(); }
+  function warmFindOutWhy() { findOutWhyJingle.warm(); }
+  function fadeFindOutWhy() { findOutWhyJingle.fade(); }
+  function findOutWhyPlayed() { return findOutWhyJingle.played(); }
+  function findOutWhyPlaying() { return findOutWhyJingle.playing(); }
   function playLookAgain() { return lookAgainJingle.play(); }
   function warmLookAgain() { lookAgainJingle.warm(); }
   function fadeLookAgain() { lookAgainJingle.fade(); }
@@ -759,7 +796,7 @@ function create(options){
   function lookAgainPlaying() { return lookAgainJingle.playing(); }
   /* Continuation, new narration, mute, navigation and page
    * hiding interrupt whichever jingle is sounding. */
-  function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); fadeLookAgain(); }
+  function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); fadeLookAgain(); fadeFindOutWhy(); }
 
   /* One fragment. Resolves {started, failed} — failed means the
    * caller must silence the rest of its sequence, except when
@@ -1010,7 +1047,7 @@ function create(options){
     if(st==='unavailable'){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
     return st==='ready'?'mute':'unmute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,setJingleExercise:setJingleExercise,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,setJingleExercise:setJingleExercise,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });
