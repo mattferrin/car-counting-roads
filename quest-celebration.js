@@ -493,12 +493,17 @@
    * the seasonal-music slot is not scheduled — and the attempt
    * fires at the performance start, with the dance, after the
    * victory narration (which always precedes present()). The
-   * pattern stage is the one exception inside a final
-   * celebration: its motif accompanies a demonstration (the
-   * pattern itself, dancing), so it is kept, and there the
-   * attempt fires when done() resolves — after that motif,
-   * with no seasonal slot in between. The art-failure fallback
-   * beat and any non-final presentation also fire at done().
+   * pattern stage is no exception: at a pattern final
+   * celebration no motif is scheduled there either, the
+   * attempt fires at the pattern performance start, the
+   * pattern units and tokens beat-dance to the song, and
+   * done() holds until the song has ended as well as the
+   * performance, so the stage never settles to Next-only
+   * mid-song. Non-final pattern presentations (milestones,
+   * replays) keep their motif and seasonal sequencing, and
+   * there — as at the art-failure fallback beat and any
+   * non-final presentation — a song attempt, if one is made
+   * at all, fires at done().
    * The song can never overlap narration or a move jingle (a
    * move jingle has ended before the win sequence begins, and
    * the transport additionally refuses to start while any
@@ -517,6 +522,10 @@
    * beats per full sway, a direction switch on every beat),
    * started at the moment playback begins, so every dancer
    * shares one duration and one start and flips in unison.
+   * On the pattern stage the same class drives the pattern
+   * units and tokens on the identical cycle, with the stage
+   * builder's per-unit stagger delays overridden so the whole
+   * pattern flips together on the beat.
    * When the song does not play, the dance keeps exactly the
    * timing it has today; reduced motion never beat-dances. */
   var LOOK_AGAIN_BEAT_MS = 585;
@@ -870,7 +879,9 @@
    * ghost examples, no plus, no rosette) and completion (three
    * units, ghost examples still ghosted on a generated
    * completion, rosette as the final beat). The actual units
-   * dance rhythmically centre-stage with the musical motif — no
+   * dance rhythmically centre-stage with the performance's
+   * music — the motif, or at a final celebration the
+   * celebration song, to whose beat they then dance — no
    * character, no prop backdrop competing (that is what "focus
    * only on the pattern" means; the stage itself absolutely
    * still happens). Seasonal particles ride subdued.
@@ -1189,6 +1200,37 @@
         doneTimer = null; finishDone(gen, status);
       }, Math.max(0, ms));
     }
+    /* Pattern-final done gate: at a final celebration on the
+     * pattern stage, done() — the beat the Next-only settle
+     * waits on — resolves only when BOTH the pattern
+     * performance's own duration has elapsed AND the
+     * celebration song has ended (or never started), so the
+     * pattern stage never clears away mid-song. Polls the
+     * same transport state the beat dance polls, on the same
+     * cap, so a stuck song can never trap the presentation:
+     * past the cap done() resolves regardless. A song attempt
+     * still in flight counts as live — its outcome decides. */
+    var patternDoneTimer = null;
+    function finishPatternFinalDone(gen, performanceMs) {
+      var startedAt = Date.now();
+      var deadline = startedAt + 7550 + 2500 + 1000;
+      (function poll() {
+        patternDoneTimer = null;
+        if (gen !== generation) return;
+        var playing = false;
+        try {
+          playing = !!(hooks.celebrationSong &&
+            hooks.celebrationSong.isPlaying());
+        } catch (e) {}
+        var songLive = songInFlight || (songStarted && playing);
+        if ((Date.now() - startedAt >= performanceMs && !songLive) ||
+            Date.now() > deadline) {
+          finishDone(gen);
+          return;
+        }
+        patternDoneTimer = root.setTimeout(poll, 150);
+      })();
+    }
     var lastAchievement = null;
     var lifeGen = null;
     var fallbackHandle = null;
@@ -1262,11 +1304,12 @@
      * resolves true only if the song actually started. Never
      * delays the celebration: callers fire and forget it.
      * The attempt fires at the first of two triggers: the final
-     * celebration's performance start (start() calls
-     * fireSongAttempt when the dance begins — or registration
-     * finds that start already live), and this presentation's
-     * done() (the pattern stage's kept demonstration motif,
-     * the fallback beat, and non-final presentations). One
+     * celebration's performance start (start() — and, on the
+     * pattern stage, startPattern() — calls fireSongAttempt
+     * when the dance begins, or registration finds that start
+     * already live), and this presentation's done() (the
+     * fallback beat, non-final presentations, and the one
+     * permitted retry when the first attempt never started). One
      * bounded exception to once-per-presentation: if the first
      * attempt NEVER STARTED (the transport returned no handle,
      * or its handle resolved not-started — a suspended context
@@ -1843,15 +1886,16 @@
        * pattern shake, rosette inside the outline, collapse,
        * fusion — opts.ready), THEN the separate celebration
        * display where the pattern itself dances centre-stage
-       * with the musical motif. No character/prop backdrop
+       * with the performance's music. No character/prop backdrop
        * competes; Christmas particles ride subdued and the
        * guaranteed seasonal music keeps its own slot after the
        * motif, never overlapping (at a final celebration the
-       * slot is the one thing suppressed — the pattern motif
-       * is a demonstration and stays). Suppressing the stage
-       * entirely was an over-correction: "focus only on the
-       * pattern" means the pattern is the actor, not that the
-       * celebration display disappears. */
+       * slot is suppressed AND the motif is too — the
+       * celebration song is the pattern performance's only
+       * music there, and the pattern beat-dances to it).
+       * Suppressing the stage entirely was an over-correction:
+       * "focus only on the pattern" means the pattern is the
+       * actor, not that the celebration display disappears. */
       if (opts.achievement &&
           (opts.achievement.completion || opts.achievement.discovery)) {
         var pCompletion = opts.achievement.completion;
@@ -1895,16 +1939,23 @@
             if (gen !== generation || !stage) return;
             var pMotifObj = motifById(pComp.motif);
             function playPatternMusic() {
-              /* The pattern motif accompanies a demonstration
-               * — the pattern itself, dancing — so it plays
-               * even at a final celebration; only the seasonal
-               * music is suppressed there (scheduleSeasonal
-               * refuses, and done() then resolves at the
-               * motif's own end, where a final celebration's
-               * song attempt fires). The seasonal stage glow
-               * still marks the season. */
-              if (finalCelebration && pAccent) {
-                stage.classList.add('qc-seasonal');
+              if (finalCelebration) {
+                /* A final exercise celebration on the pattern
+                 * stage: the celebration song is the pattern
+                 * performance's ONLY music — no synthesized
+                 * motif is scheduled and the seasonal slot is
+                 * refused (scheduleSeasonal), so nothing beeps
+                 * before — or instead of — the song. The song
+                 * attempt fires at this same performance start
+                 * (just below), the pattern beat-dances to it
+                 * through .qc-look-again, and done() holds
+                 * until the song has ended as well as the
+                 * performance, so the stage never settles to
+                 * Next-only mid-song. The seasonal stage glow
+                 * still marks the season. */
+                if (pAccent) stage.classList.add('qc-seasonal');
+                finishPatternFinalDone(gen, pComp.durationMs);
+                return;
               }
               if (ctx && epoch === audioEpoch) {
                 audioHandles.push(scheduleMotif(ctx, pMotifObj,
@@ -1915,12 +1966,24 @@
               }
             }
             /* The pattern performance itself — reveal, dance
-             * and motif sharing one start. */
+             * and music sharing one start. */
             lifecycle.mark('performance', lifeGen);
             applyEmphasis(opts.math);
             stage.classList.remove('qc-waiting');
             stage.classList.add('qc-playing');
             playPatternMusic();
+            if (finalCelebration) {
+              /* The song starts with the dance it accompanies:
+               * the attempt fires at the pattern performance
+               * start, and the beat dance anchors to the
+               * transport's actual start resolution
+               * (beginBeatDance), exactly as on the ordinary
+               * stage. A song that cannot start leaves a
+               * silent visual performance — the motif is
+               * removed, never a fallback. */
+              songLiveSeq = presentSeq;
+              fireSongAttempt(presentSeq);
+            }
           });
         };
         Promise.race([ready.catch(function () {}),
