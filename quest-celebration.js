@@ -772,7 +772,8 @@
       var STAMP_ART = { star: 'victories/star', regroup: 'victories/regroup',
         chest: 'victories/chest', hundred: 'victories/hundred',
         power: 'victories/power', transfer: 'victories/transfer',
-        shell: 'victories/shell', pattern: 'victories/pattern' };
+        shell: 'victories/shell', pattern: 'victories/pattern',
+        outward: 'victories/outward', inverse: 'victories/inverse' };
       stage.dataset.achievementStamp = achievement.stamp;
       if (achievement.completion && achievement.completion.core) {
         stage.dataset.achievementCore =
@@ -823,7 +824,8 @@
     regroup: 'victories/regroup', chest: 'victories/chest',
     hundred: 'victories/hundred', power: 'victories/power',
     transfer: 'victories/transfer', shell: 'victories/shell',
-    pattern: 'victories/pattern' };
+    pattern: 'victories/pattern', outward: 'victories/outward',
+    inverse: 'victories/inverse' };
   function buildPatternStage(doc, achievement, opts) {
     opts = opts || {};
     var completion = achievement && achievement.completion;

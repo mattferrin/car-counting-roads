@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="rim" x1=".15" y1="0" x2=".85" y2="1"><stop stop-color="#e0fbff"/><stop offset=".42" stop-color="#68c6e5"/><stop offset="1" stop-color="#2771aa"/></linearGradient>
+    <linearGradient id="enamel" x1=".15" y1="0" x2=".85" y2="1"><stop stop-color="#fffef4"/><stop offset=".55" stop-color="#e0f5fc"/><stop offset="1" stop-color="#a7d2e8"/></linearGradient>
+    <linearGradient id="blue" x1=".15" y1="0" x2=".85" y2="1"><stop stop-color="#85c9ee"/><stop offset=".48" stop-color="#388dc4"/><stop offset="1" stop-color="#245a96"/></linearGradient>
+  </defs>
+  <path d="M23 4Q32 1.6 41 4L53 11Q56 13 57 17L61 29Q62 32 61 36L57 48Q56 52 52 54L41 60Q32 62.4 23 60L11 53Q8 51 7 47L3 35Q2 32 3 28L7 16Q8 12 12 10Z" fill="url(#rim)" stroke="#225d89" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M24 9Q32 6.8 40 9L49 14Q52 16 53 19L56 29Q57 32 56 35L53 45Q52 48 49 50L40 55Q32 57.2 24 55L15 50Q12 48 11 45L8 35Q7 32 8 29L11 19Q12 16 15 14Z" fill="url(#enamel)" stroke="#3986ae" stroke-width="1.1" stroke-linejoin="round"/>
+  <path d="M9 24Q11 15 23 8" fill="none" stroke="#f4feff" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M13 28Q13 25 16 25H34V19Q34 16 37 18L51 30Q53 32 51 34L37 46Q34 48 34 45V39H16Q13 39 13 36Z" fill="url(#blue)" stroke="#245783" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M18 28.5H30" fill="none" stroke="#e5f9ff" stroke-width="2.1" stroke-linecap="round"/>
+</svg>
