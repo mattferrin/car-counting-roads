@@ -29,17 +29,19 @@
  *    mute (stopSpeech / beginMove / playFragment entry), and
  *    the celebration cancel contract;
  *  - final-move delivery (quest-celebration.js in JSDOM): the
- *    song is its own celebration moment, never a substitute —
- *    on a final move it plays first and the win's own
- *    celebration music is sequenced after it, uniformly for
+ *    song is its own moment, never a substitute — on a final
+ *    move it plays first, over the finished board, while the
+ *    celebration stage stays waiting (no qc-playing, no
+ *    dance, no celebration music scheduled); when the song
+ *    ends the whole celebration performance begins intact —
+ *    reveal, dance and motif together — uniformly for
  *    ordinary, Super, Power, transfer (Power follow-up) and
  *    pattern celebrations in both themes and reduced motion;
- *    a song that cannot start leaves the celebration music
- *    exactly where it was, with no added delay; and proceeding
- *    (the celebration controller's cancel) cancels the song
- *    whether it is sounding or only pending, together with
- *    the celebration music scheduled behind it — the
- *    click-past contract;
+ *    a song that cannot start leaves the celebration exactly
+ *    where it was, with no added delay; and proceeding (the
+ *    celebration controller's cancel) during the song cancels
+ *    the song whether it is sounding or only pending, and the
+ *    held performance never begins — the click-past contract;
  *  - Power follow-up practice rounds (full-page drives): a
  *    seeded transfer exercise plays like an ordinary Solve
  *    exercise — an intermediate eligible move sings, a final
@@ -181,9 +183,10 @@ function wiring() {
      fs.statSync(path.join(__dirname, 'audio', 'ten-in-one-smooth.mp3')).size > 100000,
     'asset present at audio/ten-in-one-smooth.mp3');
   const qc = read('quest-celebration.js');
-  ok(qc.includes('opts.tenInOne') && qc.includes('playCelebrationMusic') &&
-     qc.includes('delayMs: delay') && qc.includes('playPatternMusic'),
-    'celebration plays the song as its own moment, then sequences its own music after it (stage and pattern branches)');
+  ok(qc.includes('opts.tenInOne') && qc.includes('function jingleFirst') &&
+     qc.includes('jingleFirst(gen, opts, beginPerformance)') &&
+     qc.includes('jingleFirst(gen, opts, beginPatternPerformance)'),
+    'celebration holds the whole performance for the song\'s own moment, then begins it intact (stage and pattern branches)');
   ok(!qc.includes("opts.kind === 'ordinary'"),
     'no ordinary-only gate on the final-move song');
   for (const f of ['cancellation-quest.js', 'free-play-controller.js',
@@ -527,42 +530,60 @@ async function celebrationCase(opts, label) {
   });
   controller.present(Object.assign(
     { kind: 'ordinary', theme: 'cars', ready: Promise.resolve() }, opts.present || {}));
+  const songStarts = !!opts.expectTenCall && opts.ten === 'ok';
+  const songMs = 6860; // the fake song's duration (see the hook above)
   await vsleep(600);
   const stage = d.querySelector('.qc-stage');
-  ok(stage && stage.classList.contains('qc-playing'), label + ': stage performs');
+  ok(!!stage, label + ': stage staged');
   ok(tenCalls === (opts.expectTenCall ? 1 : 0),
     label + ': Ten in One hook ' + (opts.expectTenCall ? 'used exactly once' : 'not used'));
-  /* The celebration's own music is ALWAYS scheduled — the song
-   * is an added moment before it, never a substitute. When the
-   * song starts, the motif is scheduled on the audio clock
-   * behind the song's full duration plus a breath (fake ctx
-   * currentTime is 10, the fake song lasts 6860ms, so the first
-   * motif note lands at ~17.1s); when the song cannot start,
-   * the motif keeps its immediate slot (~10.0s) — no added
-   * delay. */
+  if (songStarts) {
+    /* The song's own moment comes FIRST: while it sounds, the
+     * celebration stage stays in its waiting state — no
+     * qc-playing reveal, no dance — and none of the
+     * celebration's own music is scheduled. Only when the song
+     * ends does the performance begin, whole and synchronized:
+     * reveal + dance + motif together, the motif in its
+     * immediate slot relative to the performance start (fake
+     * ctx currentTime is fixed at 10, so its first note lands
+     * at ~10.0s whenever it is scheduled with no delay). */
+    ok(!stage.classList.contains('qc-playing'),
+      label + ': stage still waiting while the song plays');
+    ok(ctx.made.length === 0,
+      label + ': no celebration music scheduled during the song');
+    await vsleep(songMs - 600 - 100);
+    ok(!stage.classList.contains('qc-playing'),
+      label + ': stage still waiting just before the song ends');
+    ok(ctx.made.length === 0,
+      label + ': celebration music still unscheduled just before the song ends');
+    await vsleep(1000);
+  }
+  ok(stage.classList.contains('qc-playing'), label + ': stage performs');
+  /* The celebration's own music is ALWAYS scheduled once the
+   * performance begins — the song is an added moment before
+   * it, never a substitute — and it is scheduled with no delay
+   * relative to the performance start: when the song could not
+   * start, that is the pre-song timing exactly, no added wait. */
   const starts = ctx.made.map((o) => o.started)
     .filter((t) => typeof t === 'number');
   const firstNote = starts.length ? Math.min.apply(null, starts) : null;
   if (opts.expectMotif) {
     ok(ctx.made.length >= 8, label + ': own celebration music scheduled as well');
+    ok(firstNote !== null && firstNote < 12,
+      label + ': celebration music in its immediate slot at the performance start, no added delay (first note at ' + firstNote + ')');
   } else {
     ok(ctx.made.length === 0, label + ': no celebration music scheduled');
-  }
-  if (opts.motifAfterSong) {
-    ok(firstNote !== null && firstNote >= 10 + 6.5,
-      label + ': celebration music sequenced after the song (first note at ' + firstNote + ')');
-  } else if (opts.expectMotif) {
-    ok(firstNote !== null && firstNote < 12,
-      label + ': celebration music in its immediate slot, no added delay (first note at ' + firstNote + ')');
   }
   controller.cancel();
   w.close();
 }
 /* Proceeding past a final-move song: when the player moves on
- * (Next / continuation), the controller reaches the celebration
- * controller's cancel(), whose clearStage -> cancelAudio
- * cancels every audio handle — including the jingle's, whether
- * the song is already sounding or only pending (deferred). */
+ * (Next / continuation) during the song's own moment, the
+ * controller reaches the celebration controller's cancel(),
+ * whose clearStage -> cancelAudio cancels the jingle handle —
+ * whether the song is already sounding or only pending
+ * (deferred) — and the held celebration performance never
+ * begins: the child clicked past both. */
 async function clickPastCase(mode, label) {
   const dom = new JSDOM('<!DOCTYPE html><body><div id="celebrate-banner"></div>' +
     '<svg><symbol id="car-gold" viewBox="0 0 44 26"></symbol>' +
@@ -594,55 +615,114 @@ async function clickPastCase(mode, label) {
     ready: Promise.resolve(), tenInOne: true });
   await vsleep(600);
   ok(tenCalls === 1, label + ': jingle hook used for the final move');
-  if (mode === 'playing') {
-    /* The song started, so the celebration's own music is
-     * already scheduled behind it on the audio clock. */
-    ok(ctx.made.length >= 8,
-      label + ': celebration music scheduled behind the song');
-  } else {
-    ok(ctx.made.length === 0,
-      label + ': no celebration music scheduled while the song is pending');
-  }
+  /* While the song sounds (or is still pending), the
+   * celebration performance has NOT begun: the stage is still
+   * waiting and no celebration music is scheduled. */
+  const stage = d.querySelector('.qc-stage');
+  ok(!!stage && !stage.classList.contains('qc-playing'),
+    label + ': performance still waiting while the song is ' +
+      (mode === 'playing' ? 'sounding' : 'pending'));
+  ok(ctx.made.length === 0,
+    label + ': no celebration music scheduled while the song is ' + mode);
   controller.cancel(); // the player proceeds: Next / continuation
   ok(handle.cancelled === true,
     label + ': proceeding cancels the ' + mode + ' jingle');
-  if (mode === 'playing') {
-    ok(ctx.made.every((o) => o.stopped != null),
-      label + ': proceeding also cancels the celebration music scheduled behind the song');
-  }
+  /* Nothing may start late afterwards: the held performance
+   * never begins and no music is ever scheduled. */
+  await vsleep(9000);
+  ok(!d.querySelector('.qc-stage.qc-playing'),
+    label + ': held performance never starts after proceeding');
+  ok(ctx.made.length === 0,
+    label + ': no celebration music scheduled late after proceeding');
   w.close();
 }
 async function clickPast() {
   await clickPastCase('playing', 'final-move click-past (song sounding)');
   await clickPastCase('pending', 'final-move click-past (song pending)');
 }
-async function substitution() {
-  await celebrationCase({ present: { tenInOne: true, theme: 'cars' }, ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
-    'ordinary cars final: song, then celebration music');
-  await celebrationCase({ present: { tenInOne: true, theme: 'mermaids' }, ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
-    'ordinary mermaids final: song, then celebration music');
-  await celebrationCase({ present: { tenInOne: true, theme: 'cars' }, ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true, reduced: true },
-    'ordinary reduced-motion final: song, then celebration music');
-  await celebrationCase({ present: { tenInOne: true, kind: 'super' }, ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
-    'Super final: song, then its own celebration music');
-  await celebrationCase({ present: { tenInOne: true, kind: 'power' }, ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
-    'Power-kind final: song, then its own celebration music');
-  await celebrationCase({ present: { tenInOne: true, kind: 'transfer' }, ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
-    'transfer (Power follow-up) final: song, then its own celebration music');
+/* The presentation-receipt path (presentRequired) must read
+ * the song's moment as an intentional wait, not a stalled
+ * performance: its non-pattern stall bound (3800ms) is shorter
+ * than the song, so without the registered wait the receipt
+ * would abandon the stage mid-song and hand over to the
+ * fallback beat. In jsdom's layout-less DOM the receipt still
+ * ends in the fallback beat — but only AFTER the performance
+ * has played, exactly as a win without the song. */
+async function requiredCase() {
+  const dom = new JSDOM('<!DOCTYPE html><body><div id="celebrate-banner"></div>' +
+    '<svg><symbol id="car-gold" viewBox="0 0 44 26"></symbol>' +
+    '<symbol id="mermaid-teal" viewBox="0 0 460 266"></symbol></svg></body>',
+    { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
+  const w = dom.window, d = w.document;
+  Object.defineProperty(d, 'hidden', { value: false, configurable: true });
+  const vt = installVirtualTime(w);
+  const vsleep = async (ms) => {
+    for (let left = ms; left > 0; left -= 50) await vt.advance(Math.min(50, left));
+  };
+  w.eval(read('little-treasures.js'));
+  w.eval(read('quest-celebration.js'));
+  const QC = w.QuestCelebration;
+  const ctx = fakeCtx();
+  const controller = QC.createController({
+    banner: d.getElementById('celebrate-banner'),
+    soundOn: () => true,
+    audioContext: () => ctx,
+    reducedMotion: () => false,
+    playTenInOne: () => ({ promise: Promise.resolve(true),
+      durationMs: 6860, cancel() {}, fade() {} }),
+    seed: 42
+  });
+  let ack = null;
+  const pending = controller.presentRequired(
+    { kind: 'ordinary', theme: 'cars', ready: Promise.resolve(), tenInOne: true },
+    (s) => { ack = s; });
+  pending.then(() => {}, () => {});
+  await vsleep(4500); // past the 3800ms stall bound; the song still sounds
+  ok(ack === null, 'required: no receipt while the song plays, past the stall bound');
+  ok(!d.querySelector('.qc-fallback-celebration'),
+    'required: no fallback handover during the song');
+  const stage = d.querySelector('.qc-stage');
+  ok(!!stage && !stage.classList.contains('qc-playing'),
+    'required: stage still waiting during the song');
+  ok(ctx.made.length === 0, 'required: no celebration music during the song');
+  await vsleep(6860 - 4500 + 1200);
+  ok(stage.classList.contains('qc-playing'),
+    'required: performance begins when the song ends');
+  ok(ctx.made.length >= 8,
+    'required: celebration music scheduled at the performance start');
+  for (let t = 0; t < 12000 && ack === null; t += 50) await vsleep(50);
+  ok(ack === 'fallback',
+    'required: receipt completes through the performance (jsdom layout ends in the fallback beat), got ' + ack);
+  controller.cancel();
+  w.close();
+}
+async function delivery() {
+  await celebrationCase({ present: { tenInOne: true, theme: 'cars' }, ten: 'ok', expectTenCall: true, expectMotif: true },
+    'ordinary cars final: song first, then the whole celebration');
+  await celebrationCase({ present: { tenInOne: true, theme: 'mermaids' }, ten: 'ok', expectTenCall: true, expectMotif: true },
+    'ordinary mermaids final: song first, then the whole celebration');
+  await celebrationCase({ present: { tenInOne: true, theme: 'cars' }, ten: 'ok', expectTenCall: true, expectMotif: true, reduced: true },
+    'ordinary reduced-motion final: song first, then the whole celebration');
+  await celebrationCase({ present: { tenInOne: true, kind: 'super' }, ten: 'ok', expectTenCall: true, expectMotif: true },
+    'Super final: song first, then its own celebration');
+  await celebrationCase({ present: { tenInOne: true, kind: 'power' }, ten: 'ok', expectTenCall: true, expectMotif: true },
+    'Power-kind final: song first, then its own celebration');
+  await celebrationCase({ present: { tenInOne: true, kind: 'transfer' }, ten: 'ok', expectTenCall: true, expectMotif: true },
+    'transfer (Power follow-up) final: song first, then its own celebration');
   await celebrationCase({ present: { tenInOne: true,
       achievement: { stamp: 'regroup', discovery: { core: ['star', 'regroup'] } } },
-    ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
-    'pattern discovery final: song, then the pattern music');
+    ten: 'ok', expectTenCall: true, expectMotif: true },
+    'pattern discovery final: song first, then the pattern celebration');
   await celebrationCase({ present: { tenInOne: true,
       achievement: { stamp: 'regroup', completion: { core: ['regroup', 'star'], kind: 'invitation' } } },
-    ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
-    'pattern completion final: song, then the pattern music');
+    ten: 'ok', expectTenCall: true, expectMotif: true },
+    'pattern completion final: song first, then the pattern celebration');
   await celebrationCase({ present: { tenInOne: true }, ten: 'null', expectTenCall: true, expectMotif: true },
-    'song unavailable: celebration music proceeds, no added delay');
+    'song unavailable: celebration proceeds at once, no added delay');
   await celebrationCase({ present: { tenInOne: true }, ten: 'fail', expectTenCall: true, expectMotif: true },
-    'song fails to start: celebration music proceeds, no added delay');
+    'song fails to start: celebration proceeds at once, no added delay');
   await celebrationCase({ present: { tenInOne: false }, ten: 'ok', expectTenCall: false, expectMotif: true },
-    'ordinary win without a composed ten: celebration music only');
+    'ordinary win without a composed ten: celebration only');
 }
 
 /* ============ Power follow-up rounds + guided lesson (full page) ============
@@ -820,13 +900,15 @@ async function followUps() {
   await eligibility();
   wiring();
   await playback();
-  await substitution();
+  await delivery();
   await clickPast();
+  await requiredCase();
   await followUps();
   console.log('Ten in One passed: ' + checks + ' checks — eligibility table ' +
     '(both themes, reduced + animated boots), genuine-move wiring, ' +
     'once-per-exercise playback, interruption/conflict/lifecycle rules, ' +
     'final-move delivery as its own moment before every Solve ' +
-    'celebration\'s own music, Power follow-up rounds eligible with ' +
+    'celebration performance (which then begins whole), Power ' +
+    'follow-up rounds eligible with ' +
     'an independent claim, and the guided Power lesson excluded.');
 })().catch((e) => { console.error(e); process.exitCode = 1; });
