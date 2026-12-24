@@ -75,15 +75,36 @@
   /* The persisted Solve session for this environment, if any.
    * The quests keep it in session storage under a profile-scoped
    * key (profiles.js storageKeyFor); the profile is always the
-   * default profile. Read-only here: this module never writes it. */
+   * default profile. Inverse pairs keep their own session under
+   * the ':inverse' scope. While a journey has work in progress
+   * the quests also mirror the session durably (localStorage,
+   * 'mathachoo:durable:' + the session key — see power-of-ten.js):
+   * iOS discards backgrounded tabs wholesale, session storage
+   * included, so the durable mirror is the only evidence a
+   * returning arrival ever passed Play. The live session wins
+   * when both exist. Read-only here: this module never writes
+   * any of these records — entry is derived from the journey,
+   * never from a persisted marker of its own. */
   function questSession() {
+    var base = 'counting-worlds:quest-profile:' + environment() + ':default';
+    var keys = [base, base + ':inverse'];
     try {
-      var raw = sessionStorage.getItem(
-        'counting-worlds:quest-profile:' + environment() + ':default');
-      if (!raw) return null;
-      var parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? parsed : null;
-    } catch (e) { return null; }
+      for (var i = 0; i < keys.length; i++) {
+        var raw = sessionStorage.getItem(keys[i]);
+        if (!raw) continue;
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (e) {}
+    try {
+      for (var j = 0; j < keys.length; j++) {
+        var durable = localStorage.getItem('mathachoo:durable:' + keys[j]);
+        if (!durable) continue;
+        var restored = JSON.parse(durable);
+        if (restored && typeof restored === 'object') return restored;
+      }
+    } catch (e) {}
+    return null;
   }
   /* A journey with work in progress: an exercise underway, a win
    * presentation not yet settled, or a Power/transfer obligation
@@ -104,9 +125,13 @@
         (Array.isArray(session.collection) &&
          session.collection.length))) return true;
     try {
-      var explore = sessionStorage.getItem('mathachoo:explore:' +
-        'quest-profile:' + environment() + ':default');
+      var exploreKey = 'mathachoo:explore:' +
+        'quest-profile:' + environment() + ':default';
+      var explore = sessionStorage.getItem(exploreKey);
       if (explore && JSON.parse(explore)) return true;
+      var durableExplore = localStorage.getItem(
+        'mathachoo:durable:' + exploreKey);
+      if (durableExplore && JSON.parse(durableExplore)) return true;
     } catch (e) {}
     return false;
   }
@@ -126,8 +151,13 @@
    * journey in a session where the marker is absent. That
    * session's first fresh navigation — Back to the picker, or a
    * cross-operation forward — then bounced to the gate in the
-   * middle of the child's game. So: an arrival that carries a
-   * journey in progress is a continuation, not a fresh arrival —
+   * middle of the child's game. The same arrival happens when
+   * iOS discards a backgrounded tab outright: the return is a
+   * plain fresh navigation with no session at all, and only the
+   * journey's durable mirror (power-of-ten.js) survives to tell
+   * it apart from a first-ever visit. So: an arrival that carries
+   * a journey in progress — in the live session or in its durable
+   * mirror — is a continuation, not a fresh arrival —
    * the marker is restored and nothing bounces, on any post-Play
    * page. The picker additionally accepts an established session
    * (nothing in progress): it is the Back destination the game

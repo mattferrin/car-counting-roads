@@ -96,7 +96,21 @@ session entry marker (`mathachoo:entered:<env>`); a fresh
 navigation to a post-Play page without it (restored session or
 relaunched app landing in gameplay, direct bookmark) replaces to
 the gate, while reload/history/BFCache never bounce and storage
-failure fails open. The marker never locks the gate.
+failure fails open. The marker never locks the gate. One repair:
+an arrival carrying a journey in progress — in the live session
+or in the journey's durable mirror (below) — is a continuation,
+not a fresh arrival: the marker is restored and nothing bounces.
+While a Quest journey has work in progress (active exercise,
+unsettled presentation, Power/transfer obligation or
+reservation), the session, the exercise's board/attempt records
+and Explore's quantities are also mirrored into localStorage
+under `mathachoo:durable:` keys, because iOS discards
+backgrounded tabs wholesale, session storage included; a return
+after that discard restores the unfinished exercise from the
+mirror (a deliberate close/reopen therefore restores it too —
+the platform offers no distinguishing signal). The mirrors are
+removed when the journey settles idle / the exercise completes,
+so a finished session or exercise never resurrects.
 Privacy opens a nondestructive modal overlay fetched from the same
 slice's `privacy.html` (one source; the standalone URL and its
 allowlisted returns keep working, with the same inviting themed
