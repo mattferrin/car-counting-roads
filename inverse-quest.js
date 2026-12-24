@@ -5,7 +5,15 @@
   const op = location.pathname.match(/^\/test\/(addition|cancellation)-quest(?:\.html)?$/);
   const key = op && new URLSearchParams(location.search).get('inverse');
   const first = !!op && key === (op[1] === 'addition' ? 'add' : 'sub');
-  const preview = first || key === 'continue';
+  const preview = first || (key === 'continue' && hasContinuation());
+  function hasContinuation() {
+    try {
+      const scope = QuestProfiles.storageKeyFor(location.pathname) + ':default:inverse';
+      const saved = JSON.parse(sessionStorage.getItem('counting-worlds:' + scope));
+      return saved && saved.journey.active && saved.journey.active.inverse === 2 &&
+        saved.journey.active.operation === op[1];
+    } catch (_) { return false; }
+  }
   const inRange = range => range.lower <= 3 && range.upper >= 13;
 
   function element(parent, cls, text) {
@@ -29,7 +37,7 @@
   }
 
   function history(add) {
-    const plan = CountingPlan.plan({operation: add ? 'addition' : 'cancellation',
+    const plan = CountingPlan.plan({operation: add ? 'addition' : 'subtraction',
       left: add ? 10 : 13, right: 3, amount: 3, destSide: 'left'});
     return [plan.beats[0].before, ...plan.beats.map(b => b.after)];
   }
@@ -41,6 +49,8 @@
     document.body.classList.add('iv-playing');
     document.body.classList.toggle('iv-locked', !second || preview);
     const view = element(board, 'iv-board');
+    view.setAttribute('role', 'group');
+    view.setAttribute('aria-label', 'Counting trail');
     const lanes = {};
     const slots = [];
     const routes = [];
@@ -69,13 +79,16 @@
         slots.push(node);
       }
     }
-    const road = element(view, 'iv-road');
+    element(view, 'iv-road');
     for (let i = 0; i < 3; i++) {
       const path = element(view, 'iv-path');
       path.style.left = (47 + i * 10.7) + '%';
       const upper = element(path, 'iv-upper');
       const lower = element(path, 'iv-lower');
-      const cross = element(path, 'iv-cross', '×');
+      const cross = element(path, 'iv-cross');
+      paint(element(cross, 'iv-shadow'), 'left');
+      paint(element(cross, 'iv-shadow'), 'right');
+      element(cross, 'iv-mark', '×');
       const blue = slots[10 + i], gold = slots[13 + i];
       routes.push({blue, gold, upper, lower, cross});
       if (add) blue.classList.add('iv-empty');
@@ -94,6 +107,8 @@
           if (live) line.classList.add('iv-live');
         });
       }
+      lanes.right.setAttribute('aria-hidden', 'true');
+      lanes.left.setAttribute('aria-live', 'polite');
       const next = add ? states.length - 1 : 3 - states.length;
       routes.forEach(({upper, lower}, i) => {
         for (const part of [upper, lower]) {
@@ -127,7 +142,8 @@
     function retrace(part, duration, delay = 0) {
       part.classList.remove('iv-old');
       if (!reduced() && part.animate) {
-        part.animate([{transform:'scaleY(1)'}, {transform:'scaleY(0)'}],
+        part.animate([{transform:'scaleY(1)', background:'currentColor', opacity:.4},
+          {transform:'scaleY(0)', background:'currentColor', opacity:.4}],
           {duration, delay, fill:'backwards'});
       }
     }
@@ -139,7 +155,10 @@
       const moving = car(view, 'right', i, 69);
       gold.classList.add('iv-empty');
       lower.classList.add('iv-old');
-      if (second) retrace(upper, 145, add ? 145 : 0);
+      if (second) {
+        upper.style.transformOrigin = add ? 'top' : 'bottom';
+        retrace(upper, 145, add ? 145 : 0);
+      }
       if (add) {
         travel(moving, 69, 31, 290, () => {
           paint(moving, 'left');
@@ -178,10 +197,10 @@
     }
     function compare() {
       comparison = element(view, 'iv-compare');
-      const groups = [!add, add].map(plus => {
+      [!add, add].forEach(plus => {
         const panel = element(comparison, 'iv-group');
         const rows = history(plus);
-        return rows.map((state, i) => {
+        rows.forEach((state, i) => {
           const line = row(panel, plus, state, rows[3].left);
           const blue = line.querySelector('.iv-left');
           const gold = line.querySelector('.iv-right');
@@ -189,7 +208,7 @@
           gold.style.setProperty('--step', 5 + i);
           if (!i) line.classList.add('iv-origin');
           if (!i || i === 3) blue.classList.add('iv-endpoint');
-          return line;
+
         });
       });
       const replay = document.createElement('button');

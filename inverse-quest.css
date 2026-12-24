@@ -28,7 +28,7 @@
 .iv-path {position:absolute; top:31%; height:38%; width:2px; background:transparent; color:#325f76}
 .iv-upper,.iv-lower {position:absolute; inset:0 0 50%; transform-origin:top}
 .iv-lower {inset:50% 0 0; transform-origin:bottom}
-.iv-old,.iv-next,.iv-path :is(.iv-upper,.iv-lower):has(+ .iv-next) {background:currentColor; opacity:.35}
+.iv-old,.iv-next {background:currentColor; opacity:.35}
 .iv-next {opacity:.85}
 .iv-next:after,.iv-old:after {content:'';position:absolute; left:-4px; bottom:26%; width:8px; height:8px;
   border-right:3px solid; border-bottom:3px solid; transform:rotate(45deg)}
@@ -56,3 +56,14 @@
   .iv-group .iv-row,.iv-group .iv-row span {animation:none; background-color:var(--match)}
   .iv-compare button {display:none}
 }
+.iv-cross {width:9cqw;border:none; background:transparent; line-height:0}
+.iv-shadow svg {display:block; width:100%; opacity:.6; filter:grayscale(1)}
+.iv-mark {position:absolute; inset:50% 0 auto; color:#8f352a; text-shadow:0 0 3px white}
+.iv-half .iv-mark {display:none}
+.iv-board .iv-half {opacity:.8}
+.iv-playing[data-theme=mermaids] .iv-garage.iv-left {background:linear-gradient(#c8efe9,#edfffa)}
+.iv-playing[data-theme=mermaids] .iv-garage.iv-right {background:linear-gradient(#fff2f7,#f5d6e9)}
+.iv-playing[data-theme=mermaids] .iv-right .iv-focus {color:#903c65; box-shadow:0 0 0 2px #bf6994}
+.iv-playing[data-theme=mermaids] .iv-group .iv-right {--match:#f7cade}
+.iv-playing[data-theme=mermaids] .iv-group .iv-left {--match:#afe9da}
+.iv-playing .iv-board .iv-car.emoji {font-size:7cqw}

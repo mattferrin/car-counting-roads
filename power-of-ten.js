@@ -398,7 +398,7 @@
     var progression = root.QuestProgression.create({
       ledger: PV, initial: initial, operation: operation, mentalAnswer: mentalAnswerEnabled,
       legacyProblem: hooks.legacyProblem && Object.assign({ operation: operation, range: currentRange() }, hooks.legacyProblem),
-      gentle: gentle, forcePower: null,
+      gentle: gentle, forcePower: root.InverseQuest && root.InverseQuest.preview ? false : null,
       inverseRange: function () {
         return root.InverseQuest && !root.InverseQuest.preview && guidedEnabled() &&
           enabledOps().length === 2 && root.InverseQuest.inRange(currentRange()) && currentRange();
@@ -3174,13 +3174,14 @@
      * the offer does not appear at all (completion gate). */
     function renderBannerOffer() {
       renderReservation();
+      const paired = session.journey.active && session.journey.active.inverse;
       var pending = !!obligation('power') && !session.journey.active;
       /* Transfer next is the other forced continuation: a single
        * button carrying the transfer bolt it will bank in the
        * tray — never a pattern stamp implying a slot fill, and
        * never above active holes (the pattern is paused). */
       var transferNext = !!obligation('transfer') && !session.journey.active;
-      if ((pending && !plannedChoices) || transferNext ||
+      if (paired || (pending && !plannedChoices) || transferNext ||
           (session.journey.reservation && !session.journey.active && !pending)) {
         hideChoiceFork();
         [superButton, normalButton, regroupButton].forEach(function (b) {
