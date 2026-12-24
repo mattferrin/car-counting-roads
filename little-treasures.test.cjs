@@ -14,7 +14,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 /* 1. Exact bytes: every manifest hash matches the copied asset. */
 const manifest = JSON.parse(read('art/little-treasures/manifest.json'));
-assert.equal(manifest.assets.length, 70, '70 assets in the package');
+assert.equal(manifest.assets.length, 72, '72 assets in the package');
 for (const asset of manifest.assets) {
   const rel = asset.path.replace(/^assets\//, '');
   const bytes = fs.readFileSync(
@@ -39,11 +39,20 @@ for (const asset of manifest.assets) {
   assert.equal(byPath['assets/controls/speak.svg'],
     '5ef1194fa7ae61879b710dca3cca11d37a309bb53a828ad649a17cd816a533df',
     'speak carries the approved artwork');
+  /* The Round 5 Challenger B inverse badges (owner-approved final
+   * artwork): byte-exact approved SVGs under the outward/inverse
+   * stamp ids. */
+  assert.equal(byPath['assets/victories/outward.svg'],
+    '61a5e11a3b6668180b21bbac24ab0cc246e82a4f1758ac646def99e789b79d7f',
+    'outward carries the approved Round 5 badge artwork');
+  assert.equal(byPath['assets/victories/inverse.svg'],
+    '4c672bb823b97e994695bd990c6e6b508eb8e69d79f514264d471d5a431d55ef',
+    'inverse carries the approved Round 5 badge artwork');
 }
 
 /* 2. Sprite fidelity: the legacy full sprite and the consumer
  * subsets each carry exact symbols; subsets are disjoint
- * and together cover all 69 assets exactly once. */
+ * and together cover all assets exactly once. */
 function parseSprite(file) {
   const source = read(file);
   return {
@@ -80,8 +89,8 @@ function assertSpriteFidelity(file, parsed) {
   }
 }
 const legacy = parseSprite('little-treasures.js');
-assert.equal(legacy.names.length, 70,
-  'legacy standalone sprite carries all 70 assets');
+assert.equal(legacy.names.length, 72,
+  'legacy standalone sprite carries all 72 assets');
 assertSpriteFidelity('little-treasures.js', legacy);
 const subsets = {
   'holiday-christmas': parseSprite('little-treasures-holiday-christmas.js'),
@@ -108,8 +117,8 @@ assert(subsets.quest.names.every(n =>
   !n.startsWith('holidays/') && !n.startsWith('controls/')),
   'quest subset contains neither holiday nor control artwork');
 const partitioned = Object.values(subsets).flatMap(x => x.names);
-assert.equal(partitioned.length, 70, 'subsets cover all assets');
-assert.equal(new Set(partitioned).size, 70, 'subsets are disjoint');
+assert.equal(partitioned.length, 72, 'subsets cover all assets');
+assert.equal(new Set(partitioned).size, 72, 'subsets are disjoint');
 assert.deepEqual([...partitioned].sort(), [...legacy.names].sort(),
   'subsets and legacy sprite name the same canonical assets');
 
@@ -249,7 +258,7 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
     page + ': quest sprite injected');
   assert.equal(d.querySelectorAll('[id^="lt-sprite-"]').length, 2,
     page + ': exactly one holder per loaded subset');
-  assert.equal(w.LittleTreasures.names.length, 48,
+  assert.equal(w.LittleTreasures.names.length, 50,
     page + ': only core subsets registered');
   const sound = d.querySelector('#sound-toggle');
   assert(sound.querySelector('use[href^="#lt-controls-"]'),

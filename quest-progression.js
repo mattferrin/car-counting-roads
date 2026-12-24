@@ -779,7 +779,18 @@
       retargetNextOperation, retargetReservationOperation, ensureNextOperation, nextOrdinaryOperation });
   }
 
-  const api = { create, freshSession, cadenceWin, chooseNextOperation };
+  // An inverse can finish on the opposite operation's page. Replays and
+  // pattern repairs must describe the receipt, even after a reload.
+  function completedMath(receipt, legacyOperation) {
+    if (!receipt || typeof receipt.a !== 'number' || typeof receipt.b !== 'number') return null;
+    const { a, b } = receipt;
+    const op = receipt.operation || legacyOperation;
+    if (!OPERATIONS.includes(op)) return null;
+    return op === 'addition' ? { a, b, op: '+', answer: a + b }
+      : { a, b, op: '−', answer: a - b };
+  }
+
+  const api = { create, completedMath, freshSession, cadenceWin, chooseNextOperation };
   root.QuestProgression = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);

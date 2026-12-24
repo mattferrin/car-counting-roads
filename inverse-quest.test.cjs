@@ -4,9 +4,10 @@ const { JSDOM } = require('jsdom');
 const source = readFileSync('inverse-quest.js', 'utf8');
 
 function setup(path) {
-  const {window} = new JSDOM('<section class="quantities"></section>', {
+  const {window} = new JSDOM(readFileSync(path.includes('addition') ? 'addition-quest.html' : 'cancellation-quest.html', 'utf8'), {
     url: 'https://mathachoo.com' + path, runScripts: 'outside-only'
   });
+  window.QuestGeometry = require('./quest-geometry.js');
   window.CountingPlan = require('./counting-plan.js');
   window.CountingPresentation = require('./counting-presentation.js');
   window.QuestProfiles = require('./profiles.js');
@@ -25,15 +26,16 @@ async function verify(add, second, moves) {
   assert.equal(w.InverseQuest.preview, true);
   const a = add ? 10 : 13;
   const view = w.InverseQuest.mount({a, b:3, operation:op, inverse:second ? 2 : 1},
-    {leftSym:'car-blue', rightSym:'car-gold'}, () => true, doc);
+    {leftSym:'car-blue', rightSym:'car-gold'}, () => true, doc.querySelector('#choice-row'));
+  const lane = doc.querySelector(second ? '[data-stage="2"]' : '[data-stage="1"]');
   let left = a, right = 3;
   function check() {
     for (const [side, value] of [['left', left], ['right', right]]) {
       assert.equal(doc.querySelectorAll('[data-slot^="' + side + '"]:not(.iv-empty)').length, value);
       assert.equal(view.term(side).textContent, String(value));
     }
-    assert.equal(doc.querySelectorAll('.iv-lane .iv-fixed').length, 2 * (4 - right));
-    for (const term of doc.querySelectorAll('.iv-fixed')) assert.equal(term.textContent, '?');
+    assert.equal(lane.querySelectorAll('.iv-fixed').length, 4 - right);
+    for (const term of lane.querySelectorAll('.iv-fixed')) assert.equal(term.textContent, '?');
   }
   check();
   for (const amount of moves) {
@@ -68,15 +70,99 @@ async function verify(add, second, moves) {
   view.complete();
   assert.equal(doc.querySelectorAll('.iv-compare .iv-row').length, second ? 8 : 0);
   if (second) {
-    for (const line of doc.querySelectorAll('.iv-compare .iv-row')) {
+    const rows = [...doc.querySelectorAll('.iv-compare .iv-row')];
+    doc.querySelector('.iv-replay').click();
+    assert.equal(doc.querySelectorAll('.iv-medal.earned').length, 2);
+    assert.ok(rows.every(line => line.isConnected));
+    for (const line of rows) {
       const [x, sign, y, , z] = [...line.children].map(t => t.textContent);
       assert.equal(+x, +y + +z);
       assert.ok(['−', '='].includes(sign));
     }
+    // Fixed places while counting, shift only at completion: every
+    // numeric term carries its own value (--val) and a step grouped
+    // by value, so in the completion shift identical values receive
+    // identical offsets in both lanes and successive values differ
+    // by exactly one step. During counting every term sits on its
+    // fixed place: the row grid is one fixed five-place template
+    // (same columns in every row and lane), and the value offset
+    // (translateX(var(--off))) exists only inside the .iv-compare
+    // shift keyframes — no transform applies while solving, and no
+    // whole-row indent remains.
+    const css = readFileSync('inverse-quest.css', 'utf8');
+    assert.ok(css.includes('@keyframes iv-shift'), 'completion shift keyframes exist');
+    assert.ok(!css.includes('@keyframes iv-group'), 'old completion excursion is gone');
+    assert.ok(!css.includes('iv-indent'), 'whole-row indent stagger is gone');
+    assert.ok(css.includes('grid-template-columns:13cqw 7cqw 9cqw 7cqw 13cqw'),
+      'rows use one fixed five-place grid');
+    assert.ok(css.includes('column-gap:2cqw'), 'places keep a fixed gap so pills clear operators');
+    assert.equal((css.match(/translateX\(var\(--off\)\)/g) || []).length, 1,
+      'value offset is used only by the completion shift keyframes');
+    assert.ok(!/\.iv-row[^{]*\{[^}]*transform/.test(css),
+      'no transform on rows or terms outside the completion shift');
+    // Operator colour-coding: '+' rows carry the add ink class, '−'
+    // rows the sub ink class, '=' stays neutral, in both lanes.
+    for (const line of rows) {
+      const ops = [...line.children].filter(t => !/iv-(left|right|fixed)/.test(t.className));
+      assert.equal(ops.length, 2);
+      const [first, second] = ops.map(t => t.textContent);
+      const arith = first === '=' ? ops[1] : ops[0];
+      const eq = first === '=' ? ops[0] : ops[1];
+      assert.equal(eq.className, 'iv-op-eq', "'=' stays neutral");
+      assert.equal(arith.className, arith.textContent === '+' ? 'iv-op-add' : 'iv-op-sub',
+        'operator ' + arith.textContent + ' colour-coded');
+    }
+    assert.ok(css.includes('.iv-op-add') && css.includes('--mh-add-ink'), 'add operator uses the game add ink');
+    assert.ok(css.includes('.iv-op-sub') && css.includes('--mh-sub-ink'), 'sub operator uses the game sub ink');
+    // Completion-shift sign centring: every operator/equals sign
+    // carries --off equal to the average of its two neighbours'
+    // value offsets (gold anchors at 3, blue/fixed at 10, .9cqw per
+    // step), so in the shifted resting state each sign sits centred
+    // between the shifted boxes around it; the shift animation
+    // applies to signs only under .iv-compare.
+    assert.ok(css.includes('.iv-compare .iv-row > :is(.iv-op-add,.iv-op-sub,.iv-op-eq)'),
+      'signs take the completion shift under .iv-compare only');
+    const offOf = el => {
+      const role = (el.className.match(/iv-(left|right|fixed)/) || [])[1];
+      const v = +el.textContent;
+      return role === 'right' ? (3 - v) * .9 : (v - 10) * .9;
+    };
+    for (const line of rows) {
+      const els = [...line.children];
+      for (const i of [1, 3]) {
+        const want = (offOf(els[i - 1]) + offOf(els[i + 1])) / 2;
+        const got = parseFloat(els[i].style.getPropertyValue('--off'));
+        assert.ok(Math.abs(got - want) < 1e-9,
+          `sign ${els[i].textContent} centred: --off ${got}cqw = neighbours' average ${want}cqw`);
+      }
+    }
+    const byRoleValue = new Map();
+    for (const line of rows) {
+      for (const term of line.children) {
+        const role = (term.className.match(/iv-(left|right|fixed)/) || [])[1];
+        if (!role) continue;
+        const value = +term.textContent;
+        assert.equal(term.style.getPropertyValue('--val'), String(value),
+          role + ' term carries its value ' + value);
+        const step = term.style.getPropertyValue('--step');
+        if (role === 'fixed') assert.equal(step, String(14 - value), 'fixed step groups by value');
+        const key = role + ':' + value;
+        if (byRoleValue.has(key)) assert.equal(step, byRoleValue.get(key),
+          'same ' + key + ' shares one step across lanes');
+        else byRoleValue.set(key, step);
+      }
+    }
   } else {
+    const retained = [...doc.querySelectorAll('.iv-row, [data-slot]')];
     await view.restore();
     assert.equal(doc.querySelectorAll('.iv-return').length, 3);
-    assert.equal(doc.querySelectorAll('.iv-lane .iv-row').length, 8);
+    assert.equal(doc.querySelectorAll('.iv-row').length, 4);
+    view.advance({a:left, b:3, operation:add ? 'cancellation' : 'addition', inverse:2});
+    assert.ok(retained.every(node => node.isConnected));
+    assert.equal(doc.querySelectorAll('.iv-row').length, 5);
+    assert.equal(doc.querySelectorAll('.iv-medal.earned').length, 1);
+    assert.equal(doc.querySelector('.iv-live').textContent, add ? '13−3=?' : '?=3+10');
+    for (const term of lane.querySelectorAll('.iv-fixed')) assert.equal(term.textContent, String(left));
   }
   view.remove();
   assert.equal(doc.querySelector('.iv-board'), null);
