@@ -68,13 +68,22 @@ async function aqSettle(t) {
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
 }
+/* The start-of-exercise song is music, not speech: drain its
+ * entry wherever a speech accessor would otherwise meet it
+ * (its deferred start can land after the boot settle drains). */
+function skipSong(t) {
+  while (t.pending[0] && t.pending[0].text === 'audio/lets-find-out-why.mp3') {
+    const u = t.pending.shift(); if (u.onend) u.onend();
+  }
+}
 async function aqSpeech(t) {
   // Production counting gaps space the words; advance bounded
   // virtual time until the next utterance is queued.
-  for (let i = 0; i < 400; i++) { await flush(); if (t.pending[0]) return t.pending[0]; await t.vt.advance(25); }
+  for (let i = 0; i < 400; i++) { await flush(); skipSong(t); if (t.pending[0]) return t.pending[0]; await t.vt.advance(25); }
   throw new Error('no speech started (AQ)');
 }
 function aqFire(t) {
+  skipSong(t);
   const u = t.pending.shift();
   assert(u, 'expected a spoken fragment (AQ)');
   if (u.onend) u.onend();
@@ -143,6 +152,7 @@ async function cqSettle(t) {
 async function cqSpeech(t) {
   for (let i = 0; i < 400; i++) {
     await flush();
+    skipSong(t);
     if (t.pending[0]) return t.pending[0];
     cqResolveAnims(t);
     await t.vt.advance(25); // production counting gaps space the words
@@ -150,6 +160,7 @@ async function cqSpeech(t) {
   return t.pending[0];
 }
 function cqFire(t) {
+  skipSong(t);
   const u = t.pending.shift();
   assert(u, 'expected a spoken fragment (CQ)');
   if (u.onend) u.onend();
@@ -224,9 +235,14 @@ async function cqPlayMove(t) {
     await aqSettle(t);
     /* The solving move composes a ten (99 -> 100), so the Ten
      * in One song sounds at the move itself — after the counts,
-     * before the victory narration. It is music, not speech:
-     * the spoken sequence is unchanged. */
-    assert.deepEqual(heard, ['ninety-six', 'four', 'ninety-seven', 'three',
+     * before the victory narration. The Let's Find Out Why
+     * start-of-exercise song heads the collection: it began
+     * this exercise (its deferred start landed after the boot
+     * settle's drains) and this collector is the first to drain
+     * its entry. Both songs are music, not speech: the spoken
+     * sequence is unchanged. */
+    assert.deepEqual(heard, ['audio/lets-find-out-why.mp3',
+      'ninety-six', 'four', 'ninety-seven', 'three',
       'ninety-eight', 'two', 'ninety-nine', 'one', 'one hundred', 'zero',
       'audio/ten-in-one-smooth.mp3',
       'audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3',
@@ -280,7 +296,13 @@ async function cqPlayMove(t) {
       }
       await cqSettle(t);
     }
-    assert.deepEqual(heard, ['one hundred twenty-four', 'thirty',
+    /* The Let's Find Out Why start-of-exercise song heads the
+     * collection: it began this exercise (its deferred start
+     * landed after the boot settle's drains) and this collector
+     * is the first to drain its entry. It is music, not speech:
+     * the spoken sequence is unchanged. */
+    assert.deepEqual(heard, ['audio/lets-find-out-why.mp3',
+      'one hundred twenty-four', 'thirty',
       'one hundred fourteen', 'twenty', 'one hundred four', 'ten',
       'ninety-four', 'zero',
       'audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3',

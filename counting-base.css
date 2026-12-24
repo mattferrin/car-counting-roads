@@ -112,6 +112,27 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
   padding: 2px .18em;
 }
 .equation .q.revealed { border-style: solid; background: #fff1a8; animation: answer-pop .7s ease; }
+/* Let's Find Out Why beat dance (Solve only — the classes are
+ * only ever added by the two Solve controllers, and only while
+ * the start-of-exercise song is actually sounding): the beat
+ * steps a gentle wave across the equation — one element
+ * featured at a time, an occasional all-together pulse on the
+ * phrase accent. Transform-only, a few px on flex items: the
+ * numbers keep their exact places, nothing reflows or
+ * overlaps, and every element returns to its exact resting
+ * place when the classes come off. The .27s transition is
+ * half a beat, so each step rises and settles inside its own
+ * beat. Reduced motion never dances (the controllers also
+ * refuse to start it). */
+.equation.eq-dancing > span { transition: transform .27s ease-in-out; }
+.equation.eq-dancing > span.eq-featured { transform: translateY(-.09em) rotate(-2deg) scale(1.07); }
+.equation.eq-dancing > span:nth-child(even).eq-featured { transform: translateY(-.09em) rotate(2deg) scale(1.07); }
+.equation.eq-dancing.eq-accent > span { transform: translateY(-.045em) scale(1.03); }
+@media (prefers-reduced-motion: reduce) {
+  .equation.eq-dancing > span { transition: none; }
+  .equation.eq-dancing > span.eq-featured,
+  .equation.eq-dancing.eq-accent > span { transform: none; }
+}
 .d-hun { color: var(--huns); } .d-tens { color: var(--tens); } .d-ones { color: var(--ones); }
 .eqbar .toggles { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
 .pill {
