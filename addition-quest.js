@@ -147,7 +147,7 @@
   // superMode on so the final celebration is the super one.
   var superMode = false;
   var superHidden = false;
-  var chosenMode = 'normal'; // fresh ordinary entry is normal; committed/sticky Super and the banner switch may change it
+  var chosenMode = 'normal'; // the mode of the exercise in progress only: fresh ordinary entry is normal; a committed pattern/reserved Super exercise sets it for that one exercise, and completing that exercise resets it — Super never sticks into the next ordinary draw
   var keypadOpen = false;
   var autoCompleting = false; // the remaining moves are playing themselves
   var evaluatingGuess = false;
@@ -3079,32 +3079,24 @@
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
-    // The banner offers the OTHER mode as the switch: New Mystery keeps
-    // the visit's mode (the mode just played),
-    // so the switch is the only way back. Either switch stays hidden
-    // for a zero-move problem, which never had anything to hide.
-    /* No mode switch when a reserved "For you" problem is the
-     * continuation: the child already chose it, so one button. */
-    var reservedNext = !!(powerTen && powerTen.journey &&
-      powerTen.journey().reservation && !powerTen.journey().active);
-    var canSwitch = solution.moves.length > 0 && !reservedNext &&
-      !(powerTen && powerTen.powerPending());
-    var superChosen = chosenMode === 'super';
-    /* The Super switch is a mental-answer feature: a profile without
-     * it (Aliya) never sees the switch — no locked or greyed option,
-     * simply no offer. */
-    var superOffered = canSwitch && profile.mentalAnswer;
+    /* One forward choice only: Next. There is no banner mode
+     * switch — Super Mystery is entered solely as the pattern
+     * fork's chest stamp choice, and the completed exercise's
+     * mode is consumed here, so the single Next after any win
+     * (Super included) leads onward in ordinary mode. The two
+     * switch buttons stay hidden and disabled; power-of-ten
+     * re-shows them only as decorated pattern stamp choices
+     * when a genuine fork is on offer. */
+    chosenMode = 'normal';
     if (superMysteryBtn) {
-      superMysteryBtn.hidden = superChosen || !superOffered;
-      superMysteryBtn.disabled = superChosen || !superOffered;
-      superMysteryBtn.classList.toggle('show', !superChosen && superOffered);
+      superMysteryBtn.hidden = true;
+      superMysteryBtn.disabled = true;
+      superMysteryBtn.classList.remove('show');
     }
     if (normalMysteryBtn) {
-      normalMysteryBtn.hidden = !superChosen || !canSwitch;
-      normalMysteryBtn.disabled = !superChosen || !canSwitch;
-      normalMysteryBtn.classList.toggle('show', superChosen && canSwitch);
-      if (superChosen) normalMysteryBtn.innerHTML =
-        iconHtml('controls/eyes', 'lt-inline') + 'See the ' + THEMES[theme].things;
+      normalMysteryBtn.hidden = true;
+      normalMysteryBtn.disabled = true;
+      normalMysteryBtn.classList.remove('show');
     }
     var collectionReady = (win && powerTen)
       ? powerTen.presentWin(win, (prediction && prediction.super) ? superChestEl : eqQ)
@@ -3900,10 +3892,11 @@
    * the "?":
    * the keypad stays open for another try, and after two wrong
    * guesses the Peek button nudges.
-   * Entry: a first-visit picker offers the choice up front (See them /
-   * Treasure Chest), the banner switch offers the other mode after a
-   * solve, and the picked mode sticks for the visit — New Mystery
-   * keeps it. Peeking is per-problem help, never a mode change. */
+   * Entry: only through the pattern fork — the chest stamp choice
+   * when "What comes next?" is asked — or as a committed/reserved
+   * Super exercise. There is no banner mode switch and the mode
+   * never sticks: it belongs to the one exercise that earned it.
+   * Peeking is per-problem help, never a mode change. */
   var TREASURE_CHARS = ['celebrations/money-bag', 'celebrations/star',
     'celebrations/party', 'celebrations/sparkles', 'celebrations/gem'];
 
@@ -4077,23 +4070,23 @@
     refreshProfile();
     if (!solved || animating || !profile.mentalAnswer ||
         (powerTen && powerTen.reviewPending())) return;
+    /* The ONLY way into a Super Mystery: the pattern fork's chest
+     * stamp choice, starting the exact pre-drawn problem behind
+     * it. There is no standalone banner entry — when no genuine
+     * chest choice is on offer this does nothing. Power + transfer
+     * obligations are non-optional: startChoice honours a pending
+     * Power lesson by reserving the choice across it, and with no
+     * choice started there is nothing here that may skip them. */
     if (powerTen && powerTen.startChoice('chest')) return;
     if (powerTen && (powerTen.powerPending() ||
-        (powerTen.transferNext && powerTen.transferNext()))) return; /* Power + transfer are non-optional */
-    chosenMode = 'super';
-    newRandomProblem();
-    // newProblem's tail already turned the new problem super (the mode
-    // is 'super' now); this is the backstop if the draw had nothing
-    // to hide. Same difficulty as a normal quest — only the objects
-    // hide, and the keypad opens by itself, so guessing needs no
-    // extra tap.
-    applySuperToCurrentProblem();
+        (powerTen.transferNext && powerTen.transferNext()))) return;
   }
 
   /* Turn the CURRENT problem super — same numbers, objects hidden,
-   * keypad open. Idempotent: the banner
-   * switch and newProblem's tail funnel through here, so a visit's
-   * mode sticks across New Mystery without ever re-drawing. */
+   * keypad open. Idempotent: newProblem's tail funnels through
+   * here for an exercise whose own authorized mode is 'super'
+   * (a pattern chest choice, a reservation, a committed resume) —
+   * the mode belongs to that exercise, never to the visit. */
   function applySuperToCurrentProblem() {
     refreshProfile();
     if (!solution || solved || superHidden || !profile.mentalAnswer) return;
@@ -4139,7 +4132,11 @@
     newMysteryBtn.hidden = false;
     newMysteryBtn.disabled = false;
     newMysteryBtn.classList.add('show');
-    if (superMysteryBtn && profile.mentalAnswer) {
+    if (superMysteryBtn && profile.mentalAnswer &&
+        superMysteryBtn.dataset.patternStamp) {
+      /* Pattern entry only: the button shows solely as the fork's
+       * decorated chest stamp choice — never as a standalone
+       * Super Mystery entry beside the pattern choices. */
       superMysteryBtn.hidden = false;
       superMysteryBtn.disabled = false;
       superMysteryBtn.classList.add('show');
@@ -4594,7 +4591,10 @@
       powerTen.start(PowerOfTen.plan('addition', a, b));
       setCaption([]);
       updateChoiceState();
-    } else if (chosenMode === 'super' && !(authorized && authorized.assisted)) {
+    } else if (authorized && authorized.mode === 'super' && !authorized.assisted) {
+      /* Only this exercise's own authorized mode can turn it
+       * super — a pattern chest choice, a reservation, or a
+       * committed resume. No visit-level mode leaks in. */
       applySuperToCurrentProblem();
     }
     /* A genuinely new exercise beginning sings the start
@@ -4972,10 +4972,13 @@
     });
     if (normalMysteryBtn) normalMysteryBtn.addEventListener('click', function () {
       if (animating || !solved || (powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending()))) return;
+      /* Pattern fork only: this button carries the star stamp
+       * choice when the fork assigns it one. There is no banner
+       * "See them" switch back to ordinary play — after a Super
+       * exercise the single Next already leads onward in
+       * ordinary mode. */
       if (powerTen && powerTen.startChoice('star')) return;
       if (powerTen && continuationProblem()) return;
-      chosenMode = 'normal';
-      newRandomProblem();
     });
     if (superPeekBtn) superPeekBtn.addEventListener('click', function () { revealSuperObjects(); });
     // Answer prediction: I know! opens the keypad; the "?" is a

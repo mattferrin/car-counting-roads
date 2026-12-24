@@ -2278,12 +2278,14 @@
         updateSession();
       }
       if (!engineFor(nextOp) || !patternOfferable(nextOp)) { hideChoiceFork(); return null; }
-      var mode = !reservable && hooks.chosenMode ? hooks.chosenMode() : 'normal';
-      if (!mentalAnswerEnabled()) mode = 'normal';
+      /* The fork always plans in ordinary mode: a Super exercise
+       * is a single pattern-chosen exercise, never a visit mode,
+       * so there is no "stay super / See them" fork variant. The
+       * chest stamp — the only Super entry — always rides the
+       * Super Mystery button, the star always rides Next. */
       var chestAvailable = mentalAnswerEnabled();
-      var starAvailable = mode !== 'super' || (normalButton && !normalButton.hidden);
       var wanted = [];
-      if (starAvailable) wanted.push('star');
+      wanted.push('star');
       wanted.push('regroup');
       if (chestAvailable) wanted.push('chest');
       if (wanted.length < 2) { hideChoiceFork(); return null; }
@@ -2308,24 +2310,17 @@
       });
       var available = Object.keys(plannedChoices);
       if (!plannedChoices.star || !plannedChoices.regroup) { hideChoiceFork(); return null; }
-      if (mode === 'super') {
-        if (plannedChoices.chest) choiceButtons.chest = bannerButton;
-        if (plannedChoices.star) choiceButtons.star = normalButton;
-      } else {
-        if (plannedChoices.star) choiceButtons.star = bannerButton;
-        if (plannedChoices.chest) choiceButtons.chest = superButton;
-      }
+      if (plannedChoices.star) choiceButtons.star = bannerButton;
+      if (plannedChoices.chest) choiceButtons.chest = superButton;
       if (plannedChoices.regroup) choiceButtons.regroup = regroupButton;
       if (choiceButtons.star) {
-        decorateChoiceButton(choiceButtons.star, 'star',
-          mode === 'super' ? 'See them' : 'Next', nextOp);
+        decorateChoiceButton(choiceButtons.star, 'star', 'Next', nextOp);
       }
       if (choiceButtons.regroup) {
         regroupButton.hidden = false;
         regroupButton.disabled = false;
         regroupButton.classList.add('show');
-        decorateChoiceButton(regroupButton, 'regroup',
-          mode === 'super' ? 'See them' : 'Mystery', nextOp);
+        decorateChoiceButton(regroupButton, 'regroup', 'Mystery', nextOp);
       } else {
         regroupButton.hidden = true;
         regroupButton.disabled = true;
@@ -2335,7 +2330,7 @@
         choiceButtons.chest.disabled = false;
         choiceButtons.chest.classList.add('show');
         decorateChoiceButton(choiceButtons.chest, 'chest',
-          mode === 'super' ? 'Next' : 'Super Mystery', nextOp);
+          'Super Mystery', nextOp);
       }
       doc.body.classList.add('pattern-choices');
       doc.body.classList.toggle('pattern-choices-2', available.length === 2);
