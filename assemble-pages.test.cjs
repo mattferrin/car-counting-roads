@@ -15,6 +15,15 @@
  *     every nonproduction HTML page exactly one robots noindex, other
  *     production pages neither; source canonical/robots rejected;
  *     removed/altered SEO tags fail scope + artifact verification.
+ *   - Assembler-generated production SEO files: sitemap.xml (exactly
+ *     the SITEMAP_PAGES URLs, valid sitemap XML, loc only) and
+ *     robots.txt (only the Sitemap line, no crawl directives) exist
+ *     in the production slice only, byte-exact; a source-carried
+ *     sitemap.xml/robots.txt is rejected, a listed page missing from
+ *     the production source fails the build, and an edited, extra,
+ *     misplaced, or missing generated file fails verification. On the
+ *     real repo every source HTML page is either sitemap-listed or
+ *     explicitly excluded, so a new page forces a sitemap decision.
  *   - Changed asset gets a new URL with no manual bump; unchanged asset
  *     keeps its URL; rollback works (an older slice's HTML names the old
  *     bytes and those URLs still resolve to them).
@@ -84,6 +93,8 @@ function fixtureFiles(aJs = "console.log('a v1');\n", pic = 'PNG-BYTES-V1') {
       + '<script src="../a.js?v=7"></script><img src="../art/pic.png"></body></html>\n',
     'nohead.html': '<!doctype html><html lang="en"><meta charset="utf-8"><title>No head</title><p>hi</p></html>\n',
     'other.html': '<!DOCTYPE html><html lang="en"><head><title>Other</title></head><body>x</body></html>\n',
+    'privacy.html': '<!DOCTYPE html><html lang="en"><head><title>Privacy</title></head><body>p</body></html>\n',
+    'install.html': '<!DOCTYPE html><html lang="en"><head><title>Install</title></head><body>i</body></html>\n',
     'a.js': aJs,
     'a.css': 'body { color: red; }\n',
     'sub/b.css': 'p { margin: 0; }\n',
@@ -359,6 +370,92 @@ function assembleTwo(srcDir, outDir, shas) {
     }
     checks++;
 
+    // (4c) Assembler-generated production SEO files: sitemap.xml +
+    // robots.txt, production slice only, byte-exact, tamper-proof.
+    {
+      const EXPECTED_SITEMAP = '<?xml version="1.0" encoding="UTF-8"?>\n'
+        + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + '  <url>\n    <loc>https://mathachoo.com/</loc>\n  </url>\n'
+        + '  <url>\n    <loc>https://mathachoo.com/privacy.html</loc>\n  </url>\n'
+        + '  <url>\n    <loc>https://mathachoo.com/install.html</loc>\n  </url>\n'
+        + '</urlset>\n';
+      const EXPECTED_ROBOTS = 'Sitemap: https://mathachoo.com/sitemap.xml\n';
+      assert.equal(A.buildSitemapXml(), EXPECTED_SITEMAP, 'sitemap bytes are exactly the generated document');
+      assert.equal(A.buildRobotsTxt(), EXPECTED_ROBOTS, 'robots.txt is exactly the one Sitemap line');
+      assert(!/user-agent|disallow|allow:/i.test(A.buildRobotsTxt()), 'robots.txt carries no crawl directives');
+      assert(!/lastmod|changefreq|priority/.test(A.buildSitemapXml()), 'sitemap is loc only, no fabricated metadata');
+      assert.deepEqual(A.SITEMAP_PAGES.map((rel) => A.sitemapUrlFor(rel)),
+        ['https://mathachoo.com/', 'https://mathachoo.com/privacy.html', 'https://mathachoo.com/install.html'],
+        'sitemap URL list is the production origin only — no /test/, /ayan/, or /aliya/');
+      // The generated sitemap parses as XML and yields the same locs.
+      const xmlDom = new JSDOM(A.buildSitemapXml(), { contentType: 'text/xml' });
+      assert.equal(xmlDom.window.document.querySelector('parsererror'), null, 'sitemap is well-formed XML');
+      assert.deepEqual([...xmlDom.window.document.querySelectorAll('loc')].map((el) => el.textContent),
+        ['https://mathachoo.com/', 'https://mathachoo.com/privacy.html', 'https://mathachoo.com/install.html'],
+        'parsed sitemap locs match the URL list');
+      xmlDom.window.close();
+      // Assembled fixture (outA): production carries both files with
+      // the exact bytes; the test slice carries neither.
+      assert.equal(fs.readFileSync(path.join(outA, 'sitemap.xml'), 'utf8'), EXPECTED_SITEMAP,
+        'production slice carries the exact sitemap');
+      assert.equal(fs.readFileSync(path.join(outA, 'robots.txt'), 'utf8'), EXPECTED_ROBOTS,
+        'production slice carries the exact robots.txt');
+      assert(!fs.existsSync(path.join(outA, 'test', 'sitemap.xml')), 'test slice has no sitemap');
+      assert(!fs.existsSync(path.join(outA, 'test', 'robots.txt')), 'test slice has no robots.txt');
+      // Tamper cases fail verification: an added nonproduction URL, a
+      // crawl directive smuggled into robots.txt, a missing sitemap,
+      // and a sitemap leaked into the test slice.
+      for (const [label, mutate] of [
+        ['sitemap gains a /test/ URL', (dir) => {
+          const f = path.join(dir, 'sitemap.xml');
+          fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('</urlset>',
+            '  <url>\n    <loc>https://mathachoo.com/test/</loc>\n  </url>\n</urlset>'));
+        }],
+        ['sitemap lists a noindex-bound page', (dir) => {
+          const f = path.join(dir, 'sitemap.xml');
+          fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('privacy.html', 'games.html'));
+        }],
+        ['robots.txt gains a Disallow directive', (dir) => {
+          fs.appendFileSync(path.join(dir, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
+        }],
+        ['production sitemap deleted', (dir) => fs.rmSync(path.join(dir, 'sitemap.xml'))],
+        ['production robots.txt deleted', (dir) => fs.rmSync(path.join(dir, 'robots.txt'))],
+        ['sitemap leaked into the test slice', (dir) => {
+          fs.writeFileSync(path.join(dir, 'test', 'sitemap.xml'), EXPECTED_SITEMAP);
+        }],
+        ['robots.txt leaked into the test slice', (dir) => {
+          fs.writeFileSync(path.join(dir, 'test', 'robots.txt'), EXPECTED_ROBOTS);
+        }],
+      ]) {
+        const tampered = path.join(tmp, 'tamper-gen-' + label.replace(/\W+/g, '-'));
+        fs.cpSync(outA, tampered, { recursive: true });
+        mutate(tampered);
+        expectVerifyThrows(tampered, sources, shas, `generated-file tamper: ${label}`);
+      }
+      // Source guard: a source tree carrying its own sitemap.xml or
+      // robots.txt is rejected before anything is copied, in either
+      // slice — the assembler is the single source of both files.
+      for (const rel of ['sitemap.xml', 'robots.txt']) {
+        const dirty = path.join(tmp, 'src-smuggled-' + rel);
+        writeTree(dirty, { ...fixtureFiles(), [rel]: 'smuggled\n' });
+        assert.throws(() => A.copyTree(dirty, path.join(tmp, 'out-smuggled-' + rel), true, SHA_A),
+          /Reserved assembler-generated file/, `source ${rel} rejected for production`);
+        assert.throws(() => A.copyTree(dirty, path.join(tmp, 'out-smuggled-t-' + rel), false, SHA_A),
+          /Reserved assembler-generated file/, `source ${rel} rejected for test`);
+      }
+      // A listed page missing from the production source fails the
+      // build instead of silently dropping out of the sitemap.
+      const incomplete = path.join(tmp, 'src-incomplete');
+      const incompleteFiles = fixtureFiles();
+      delete incompleteFiles['install.html'];
+      writeTree(incomplete, incompleteFiles);
+      assert.throws(() => A.copyTree(incomplete, path.join(tmp, 'out-incomplete'), true, SHA_A),
+        /sitemap page missing from the production source: install\.html/,
+        'missing sitemap page fails the production build');
+      A.copyTree(incomplete, path.join(tmp, 'out-incomplete-test'), false, SHA_A);
+    }
+    checks++;
+
     // (5) Manifest: icons gain ?h; the manifest URL in HTML names the
     // hash of the deployed (transformed) manifest bytes.
     const manifestOut = A.transformManifest(
@@ -386,8 +483,31 @@ function assembleTwo(srcDir, outDir, shas) {
     assert.equal(rReal.production.transformed, 12, '12 transformed files per slice (11 HTML + manifest)');
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
     // Both slices verify, each naming its own SHA, and the artifact
-    // contains no other environment directory.
-    assert.equal(rReal.test.checked, rReal.production.checked + 2);
+    // contains no other environment directory. Slice file counts now
+    // balance: the production slice's two assembler-generated files
+    // (sitemap.xml, robots.txt) offset the test slice's two dev files.
+    assert.equal(rReal.test.checked, rReal.production.checked);
+    // The real production slice carries the exact generated sitemap
+    // and robots.txt, and every source HTML page is accounted for:
+    // either sitemap-listed or explicitly excluded here (app screens
+    // behind the Play entry marker, and dev/preview pages), so adding
+    // a page to the repo forces a deliberate sitemap decision.
+    assert.equal(fs.readFileSync(path.join(outReal, 'sitemap.xml'), 'utf8'), A.buildSitemapXml(),
+      'real production slice carries the exact generated sitemap');
+    assert.equal(fs.readFileSync(path.join(outReal, 'robots.txt'), 'utf8'), A.buildRobotsTxt(),
+      'real production slice carries the exact generated robots.txt');
+    assert(!fs.existsSync(path.join(outReal, 'test', 'sitemap.xml')), 'real test slice has no sitemap');
+    assert(!fs.existsSync(path.join(outReal, 'test', 'robots.txt')), 'real test slice has no robots.txt');
+    const SITEMAP_EXCLUDED = ['games.html', 'addition-play.html', 'addition-quest.html',
+      'cancellation-quest.html', 'cancellation-garage.html', 'free-play.html',
+      'visual-review.html', 'quest-celebration-preview.html'];
+    const sourceHtmlPages = fs.readdirSync(root, { withFileTypes: true })
+      .filter((e) => e.isFile() && e.name.endsWith('.html')).map((e) => e.name);
+    assert.deepEqual([...sourceHtmlPages].sort(), [...A.SITEMAP_PAGES, ...SITEMAP_EXCLUDED].sort(),
+      'every source HTML page is sitemap-listed or explicitly excluded');
+    for (const rel of A.SITEMAP_PAGES) {
+      assert(sourceHtmlPages.includes(rel), `sitemap page exists in the real source: ${rel}`);
+    }
     for (const file of A.listFiles(outReal)) {
       assert(!/(^|\/)(scripts|node_modules|panchang-ts)(\/|$)|almanacs\.csv|generate\.cjs/.test(file), file);
     }

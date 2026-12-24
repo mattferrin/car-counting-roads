@@ -60,6 +60,21 @@
  *     control. Source pages must not carry their own canonical or
  *     robots meta — the transform fails closed if they do, so the
  *     deployed tag is always exactly the one derived here.
+ *   - The production slice additionally gets two assembler-generated
+ *     files, written only there (never in a nonproduction slice, and
+ *     rejected if a source tree tries to carry its own — the same
+ *     guard pattern as the SEO tags): sitemap.xml, listing exactly
+ *     SITEMAP_PAGES (the standalone public pages a visitor or crawler
+ *     can arrive at directly: the gate, the privacy notice, and the
+ *     shareable install page — session-gated app screens behind Play
+ *     and dev/preview pages are deliberately not listed), and
+ *     robots.txt, whose only line points at that sitemap. No
+ *     User-agent/Allow/Disallow directives are ever emitted:
+ *     nonproduction exclusion stays with the noindex mechanism above.
+ *     Cloudflare prepends its content-signals comment preamble to the
+ *     served robots.txt; that preamble is serve-time only and is not
+ *     part of these bytes. Verification re-derives both files' exact
+ *     bytes, so an edited, extra, or missing one fails the build.
  *   - site.webmanifest is transformed the same way: each icon src gains
  *     ?h=<hash of the icon's bytes>, so a changed icon changes the
  *     manifest bytes, which changes the manifest's own ?h= in the HTML.
@@ -361,14 +376,52 @@ function splitComments(text) {
 // slices still differ correctly. Fail closed: anything but a boolean
 // throws, because a forgotten flag must never silently leave a
 // nonproduction page indexable (or stamp canonical/noindex wrongly).
+const SITE_ORIGIN = 'https://mathachoo.com';
 function seoMeta(htmlRel, isProd) {
   if (typeof isProd !== 'boolean') {
     throw new Error(`isProd must be an explicit boolean slice flag, got: ${isProd}`);
   }
   if (!isProd) return '\n<meta name="robots" content="noindex">';
   return htmlRel === 'index.html'
-    ? '\n<link rel="canonical" href="https://mathachoo.com/">'
+    ? `\n<link rel="canonical" href="${SITE_ORIGIN}/">`
     : '';
+}
+
+// Assembler-generated production-only SEO files (see the header note).
+// SITEMAP_PAGES is the deliberate inclusion list: standalone public
+// pages a visitor or crawler can arrive at directly. Every other HTML
+// page in the source is an app screen behind the Play entry marker
+// (a fresh direct arrival is replaced to the gate, so listing it
+// would advertise a bounce) or a dev/preview page; the assembler test
+// enumerates the source pages and requires each one to be either
+// listed here or explicitly excluded there, so a new page forces a
+// deliberate sitemap decision. loc only, no lastmod: nothing in the
+// pipeline maintains a truthful per-page modification date, and a
+// fabricated one is worse than none.
+const SITEMAP_PAGES = ['index.html', 'privacy.html', 'install.html'];
+const GENERATED_FILES = ['sitemap.xml', 'robots.txt'];
+
+function sitemapUrlFor(htmlRel) {
+  return htmlRel === 'index.html' ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}/${htmlRel}`;
+}
+
+function buildSitemapXml() {
+  const urls = SITEMAP_PAGES.map((rel) =>
+    `  <url>\n    <loc>${sitemapUrlFor(rel)}</loc>\n  </url>\n`).join('');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n'
+    + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + urls
+    + '</urlset>\n';
+}
+
+function buildRobotsTxt() {
+  return `Sitemap: ${SITE_ORIGIN}/sitemap.xml\n`;
+}
+
+function generatedFileBytes(rel) {
+  if (rel === 'sitemap.xml') return buildSitemapXml();
+  if (rel === 'robots.txt') return buildRobotsTxt();
+  throw new Error(`not an assembler-generated file: ${rel}`);
 }
 
 // Source pages carry no SEO tags of their own; the assembler is the
@@ -698,7 +751,8 @@ function listFiles(dir, base = dir, pruneExcludedTop = false) {
 function copyTree(src, dest, isProd, sliceSha, analyticsRelease = 'unattributed') {
   if (typeof isProd !== 'boolean') throw new Error(`copyTree isProd must be an explicit boolean, got: ${isProd}`);
   assertGenuineDirectory(src, 'slice source root');
-  for (const rel of expectedSourceFiles(src, isProd)) {
+  const files = expectedSourceFiles(src, isProd);
+  for (const rel of files) {
     const from = sourcePath(src, rel, isProd);
     const to = path.join(dest, rel);
     fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -710,11 +764,26 @@ function copyTree(src, dest, isProd, sliceSha, analyticsRelease = 'unattributed'
       fs.copyFileSync(from, to);
     }
   }
+  if (isProd) {
+    // A sitemap that silently drops a listed page is worse than a
+    // loud failure: every SITEMAP_PAGES entry must exist in this
+    // slice's source, or the build stops.
+    for (const rel of SITEMAP_PAGES) {
+      if (!files.includes(rel)) {
+        throw new Error(`sitemap page missing from the production source: ${rel}`);
+      }
+    }
+    fs.mkdirSync(dest, { recursive: true });
+    for (const rel of GENERATED_FILES) {
+      fs.writeFileSync(path.join(dest, rel), generatedFileBytes(rel));
+    }
+  }
 }
 
 function expectedSourceFiles(sourceDir, isProd) {
   const files = listFiles(sourceDir, sourceDir, true).filter((rel) => {
     if (DEV_FILES.includes(rel)) throw new Error('Reserved test asset: ' + rel);
+    if (GENERATED_FILES.includes(rel)) throw new Error('Reserved assembler-generated file: ' + rel);
     const top = rel.split('/')[0];
     if (EXCLUDE_TOP.has(top)) return false;
     if (isSensitiveFile(rel)) return false;
@@ -754,9 +823,20 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
   let transformed = 0;
   let refs = 0;
   const allowed = new Set(expectedSourceFiles(sourceDir, isProd));
+  if (isProd) for (const rel of GENERATED_FILES) allowed.add(rel);
   for (const rel of artifactFiles) {
     if (!allowed.has(rel)) throw new Error(label + ': artifact file has no source: ' + rel);
     const artifactFile = path.join(artifactDir, rel);
+    if (GENERATED_FILES.includes(rel)) {
+      // Assembler-generated (production only; a nonproduction slice
+      // carrying one already failed the allowed check above): the
+      // deployed bytes must be exactly the generated bytes.
+      if (fs.readFileSync(artifactFile, 'utf8') !== generatedFileBytes(rel)) {
+        throw new Error(`${label}: generated file is not the assembler's exact bytes: ${rel}`);
+      }
+      checked++;
+      continue;
+    }
     const sourceFile = sourcePath(sourceDir, rel, isProd);
     const sourceStat = lstatOrNull(sourceFile);
     if (!sourceStat) {
@@ -887,6 +967,13 @@ module.exports = {
   appTree,
   assertGenuineDirectory,
   seoMeta,
+  SITE_ORIGIN,
+  SITEMAP_PAGES,
+  GENERATED_FILES,
+  sitemapUrlFor,
+  buildSitemapXml,
+  buildRobotsTxt,
+  generatedFileBytes,
   transformHtml,
   transformManifest,
   rewriteAssetUrl,
