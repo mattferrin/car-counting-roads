@@ -418,16 +418,18 @@ function create(options){
   }
 
   /* ---------------- Place-value jingles ----------------
-   * Two short shared songs (not per-voice clips), mathematical
-   * inverses of each other:
+   * Three short shared songs (not per-voice clips):
    *  - Ten in One (audio/ten-in-one-smooth.mp3) reinforces one
    *    genuine composition of ten ones landing exactly on a
    *    multiple of ten in Addition Solve;
    *  - Still Ten (audio/still-ten.mp3) reinforces one genuine
    *    decomposition of one ten into ten ones in Subtraction
-   *    Solve.
+   *    Solve;
+   *  - Here to Stay (audio/here-to-stay.mp3) reinforces a
+   *    subtraction move leaving only whole tens to subtract
+   *    with unmatched ones remaining on the larger side.
    * Eligibility is decided by the quest controllers; this
-   * transport owns only playback discipline, shared by both:
+   * transport owns only playback discipline, shared by all three:
    *  - each song plays at most once per exercise, under its
    *    OWN claim (sessionStorage, scoped to the serving
    *    directory so /test/ and production never share a claim,
@@ -444,7 +446,7 @@ function create(options){
    *  - a song starts only at a live opportunity: sound on and
    *    allowed, page visible, context already running, and no
    *    speech or other tracked playback sounding (a playing
-   *    jingle registers in clipSources, so the two songs can
+   *    jingle registers in clipSources, so the songs can
    *    never overlap each other either). It is never queued —
    *    an opportunity that is not suitable right now is skipped
    *    silently and that song's exercise slot stays unclaimed,
@@ -455,7 +457,7 @@ function create(options){
    *    for a short bounded window and starts when the sound
    *    drains, re-validating throughout (see play());
    *  - continuation, new narration, mute, navigation and page
-   *    hiding fade both songs out promptly (stopSpeech,
+   *    hiding fade the songs out promptly (stopSpeech,
    *    beginMove and playFragment all fade them), and a
    *    handle's cancel() silences its song outright (a pending
    *    attempt is aborted, a sounding song faded fast). */
@@ -463,6 +465,8 @@ function create(options){
   var TEN_IN_ONE_SESSION_KEY = 'mathachoo:ten-in-one-played:';
   var STILL_TEN_URL = 'audio/still-ten.mp3';
   var STILL_TEN_SESSION_KEY = 'mathachoo:still-ten-played:';
+  var HERE_TO_STAY_URL = 'audio/here-to-stay.mp3';
+  var HERE_TO_STAY_SESSION_KEY = 'mathachoo:here-to-stay-played:';
   /* Bounded deferral for a trigger that lands while this move's
    * own counting tail is still sounding (see createJingle.play). */
   var JINGLE_DEFER_MS = 2500;
@@ -706,8 +710,9 @@ function create(options){
 
   var tenInOneJingle = createJingle(TEN_IN_ONE_URL, TEN_IN_ONE_SESSION_KEY, 'ten-in-one');
   var stillTenJingle = createJingle(STILL_TEN_URL, STILL_TEN_SESSION_KEY, 'still-ten');
+  var hereToStayJingle = createJingle(HERE_TO_STAY_URL, HERE_TO_STAY_SESSION_KEY, 'here-to-stay');
 
-  /* Point both jingles at the exercise now being played. The
+  /* Point all three jingles at the exercise now being played. The
    * controllers call this on every committed-move computation
    * with the journey's active exercise id (see the claim-key
    * note in createJingle): the first eligible move of each
@@ -716,6 +721,7 @@ function create(options){
   function setJingleExercise(id) {
     tenInOneJingle.scopeExercise(id);
     stillTenJingle.scopeExercise(id);
+    hereToStayJingle.scopeExercise(id);
   }
 
   function playTenInOne() { return tenInOneJingle.play(); }
@@ -728,9 +734,14 @@ function create(options){
   function fadeStillTen() { stillTenJingle.fade(); }
   function stillTenPlayed() { return stillTenJingle.played(); }
   function stillTenPlaying() { return stillTenJingle.playing(); }
+  function playHereToStay() { return hereToStayJingle.play(); }
+  function warmHereToStay() { hereToStayJingle.warm(); }
+  function fadeHereToStay() { hereToStayJingle.fade(); }
+  function hereToStayPlayed() { return hereToStayJingle.played(); }
+  function hereToStayPlaying() { return hereToStayJingle.playing(); }
   /* Continuation, new narration, mute, navigation and page
    * hiding interrupt whichever jingle is sounding. */
-  function fadeJingles() { fadeTenInOne(); fadeStillTen(); }
+  function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); }
 
   /* One fragment. Resolves {started, failed} — failed means the
    * caller must silence the rest of its sequence, except when
@@ -981,7 +992,7 @@ function create(options){
     if(st==='unavailable'){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
     return st==='ready'?'mute':'unmute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,setJingleExercise:setJingleExercise,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,setJingleExercise:setJingleExercise,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });
