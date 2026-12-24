@@ -299,15 +299,21 @@ async function playback() {
     const h = w.audio.playFindOutWhy();
     ok(h && await h.promise === true, 'visible later attempt plays');
   }
-  // Suspended context (autoplay has not unlocked it): skip
-  // silently, do not queue.
+  // Suspended context: the shared transport kicks ONE bounded
+  // resume through the unlock machinery instead of giving up
+  // instantly (the discipline the Look Again fix gave all five
+  // songs). A resumable context revives and the song starts,
+  // claimed at the start. On a fresh load a gesture-less resume
+  // cannot flip a real context to running, so the accepted
+  // first-load skip is unchanged there — the attempt simply
+  // aborts unclaimed at its window, and any tap fades/cancels
+  // a still-pending attempt before it could sound late.
   {
     const w = freshAudio({ ctxState: 'suspended' });
-    ok(w.audio.playFindOutWhy() === null, 'suspended context: no handle');
-    ok(w.audio.findOutWhyPlayed() === false, 'suspended: slot unclaimed');
-    w.audio.ensureAudioCtx().state = 'running';
     const h = w.audio.playFindOutWhy();
-    ok(h && await h.promise === true, 'running later attempt plays');
+    ok(h, 'suspended but resumable context: the attempt returns a handle');
+    ok(await h.promise === true, 'the bounded resume revives the context and the song starts');
+    ok(w.audio.findOutWhyPlayed() === true, 'slot claimed at the actual start');
   }
   // Asset unavailable: skip silently, slot unclaimed, retry works.
   {

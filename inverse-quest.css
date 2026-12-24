@@ -52,7 +52,18 @@
 .iv-live .iv-left,.iv-live .iv-right {background:white; color:var(--left); box-shadow:0 0 0 1.5px currentColor}
 .iv-live .iv-right {color:var(--right)}
 .iv-live .speaking {outline:2px solid currentColor}
-.iv-live .voice-wave {bottom:-5px; height:6px}
+/* The speaking wave in a live row is the canonical strip from the
+ * quest pages — 8px tall, sitting INSIDE the pill at its base,
+ * inset from the pill's sides like the equation answer pill's wave
+ * (.equation .q.speaking > .voice-wave) — not the old squished
+ * override (6px, hung 5px BELOW the pill), which crushed the seven
+ * bars into the zero-gap row stack and overlapped the row below.
+ * The live pills carry a little bottom padding so the wave sits in
+ * the pill's own descender space under the glyphs, as it does in
+ * the bignum/equation hosts; places and centres do not move —
+ * vertical room only, inside the live row's own pill. */
+.iv-live .voice-wave {bottom:0; height:8px; left:3px; right:3px}
+.iv-live .iv-left,.iv-live .iv-right {padding-bottom:5px}
 .iv-board .iv-car {cursor:pointer; border-radius:7px; pointer-events:auto}
 .iv-board .iv-car.speaking {background:#fff; box-shadow:0 0 0 2px #4787ad}
 .iv-board .iv-empty {opacity:.28; filter:grayscale(1); outline:1px dashed #33596e; cursor:default}

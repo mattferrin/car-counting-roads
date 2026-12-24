@@ -35,7 +35,11 @@
  *    three move songs' claims; a second exercise plays again;
  *    a restored presentation of the same exercise cannot
  *    replay; suitable-opportunity discipline (mute, parental
- *    allow, hidden page, suspended context), silent skip +
+ *    allow, hidden page; a suspended context gets ONE bounded
+ *    resume through the unlock machinery — resumable revives
+ *    and plays, never-resuming aborts unclaimed — and the
+ *    defer window opens at buffer-ready, so a cold load slower
+ *    than the old deadline still starts), silent skip +
  *    unclaimed slot when the asset is unavailable, no overlap
  *    with a sounding move jingle (the final-move case: the
  *    celebration attempt defers, then starts after it), and
@@ -51,7 +55,10 @@
  *    still marks the stage visually (glow, no music); a
  *    pattern final celebration keeps its demonstration motif
  *    and the song follows at done() with no seasonal slot;
- *    one attempt per presentation, the beat dance starts at
+ *    one attempt per presentation plus ONE retry at the
+ *    remaining trigger when the first attempt never started
+ *    (the claim is taken only on an actual start, so a retry
+ *    can never double-play), the beat dance starts at
  *    playback start with the shared 1170ms cycle on actor and
  *    prop and is removed when playback stops, reduced motion
  *    never beat-dances, and a controller built without the
@@ -163,6 +170,8 @@ function wiring() {
       game + ': the final opt is on the showVictory presentation, before the song trigger');
     ok(js.includes('if (questAudio.warmLookAgain) questAudio.warmLookAgain();'),
       game + ': the win sequence warms the song (warming never claims)');
+    ok(js.split('questAudio.warmLookAgain()').length - 1 >= 3,
+      game + ': the song also warms at the exercise start (newProblem) and at the first move (onChoice), not only at celebrate() — a first exercise no longer races a cold fetch/decode at its own celebration');
     const victoryAt = js.indexOf('celebration.playCelebrationSong()');
     const narrateAt = js.indexOf('await narrateVictory(answer);');
     ok(narrateAt !== -1 && victoryAt > narrateAt,
@@ -205,7 +214,7 @@ function freshAudio(opts) {
       this.currentTime = 0;
       this.destination = {};
     }
-    resume() { this.state = 'running'; return Promise.resolve(); }
+    resume() { if (!opts.ctxNeverResume) this.state = 'running'; return Promise.resolve(); }
     decodeAudioData() {
       return Promise.resolve({ duration: 7.55, sampleRate: 48000,
         length: 362400, numberOfChannels: 2, getChannelData: () => new Float32Array(8) });
@@ -336,14 +345,47 @@ async function playback() {
     const h = w.audio.playLookAgain();
     ok(h && await h.promise === true, 'visible later attempt plays');
   }
-  // Suspended context: skip silently, do not queue.
+  // Suspended context: the attempt kicks ONE bounded resume
+  // through the shared unlock machinery — the recovery the
+  // counting voices already had, and the one the speaker tap's
+  // hurry/retry performed manually when this song was lost on
+  // device — instead of giving up instantly. A resumable
+  // context revives and the song starts, claimed at the start.
   {
     const w = freshAudio({ ctxState: 'suspended' });
-    ok(w.audio.playLookAgain() === null, 'suspended context: no handle');
-    ok(w.audio.lookAgainPlayed() === false, 'suspended: slot unclaimed');
-    w.audio.ensureAudioCtx().state = 'running';
     const h = w.audio.playLookAgain();
-    ok(h && await h.promise === true, 'running later attempt plays');
+    ok(h, 'suspended but resumable context: the attempt returns a handle');
+    ok(await h.promise === true, 'the bounded resume revives the context and the song starts');
+    ok(w.audio.lookAgainPlayed() === true, 'slot claimed at the actual start');
+    ok(w.log.starts.length === 1, 'exactly one start after the resume');
+  }
+  // Suspended context that never resumes: the attempt stays
+  // live only for its bounded window, then aborts silently —
+  // slot unclaimed, nothing sounded, no stale queue — and a
+  // later running attempt can still use the slot.
+  {
+    const w = freshAudio({ ctxState: 'suspended', ctxNeverResume: true });
+    const h = w.audio.playLookAgain();
+    ok(h, 'never-resuming context: the attempt still returns a handle');
+    ok(await h.promise === false, 'never-resuming context: attempt resolves not-started');
+    ok(w.audio.lookAgainPlayed() === false, 'never-resumed: slot unclaimed');
+    ok(w.log.starts.length === 0, 'never-resumed: nothing sounded');
+    w.audio.ensureAudioCtx().state = 'running';
+    const h2 = w.audio.playLookAgain();
+    ok(h2 && await h2.promise === true, 'running later attempt plays');
+  }
+  // Cold load slower than the old fixed deadline: the defer
+  // window opens when the buffer is decoded, so fetch/decode
+  // time no longer consumes it (the first-exercise loss).
+  {
+    const w = freshAudio({ fetch: (url) => new Promise((res) => {
+      setTimeout(() => res({ ok: true, arrayBuffer: async () => ({ url }) }), 2700);
+    }) });
+    const h = w.audio.playLookAgain();
+    ok(h, 'slow cold load: the attempt returns a handle');
+    ok(await h.promise === true, 'song starts after a 2.7s cold load, past the old 2.5s-from-trigger deadline');
+    ok(w.audio.lookAgainPlayed() === true, 'slow load: slot claimed at the actual start');
+    ok(w.log.starts.length === 1, 'slow load: exactly one start');
   }
   // Asset unavailable: skip silently, slot unclaimed, retry works.
   {
@@ -422,6 +464,10 @@ function bootCelebration(opts) {
          * itself, so the controller-level attempt still fires
          * and is simply refused. */
         if (opts.playNull || opts.soundOff) return null;
+        /* playNullFirst: only the FIRST attempt gets no handle
+         * (a context that had not recovered / a cold asset at
+         * the performance start); later attempts can start. */
+        if (opts.playNullFirst && song.plays === 1) return null;
         song.playing = true;
         return { promise: Promise.resolve(true) };
       },
@@ -522,6 +568,35 @@ async function hookTests() {
     ok(!stage.classList.contains('qc-look-again'), 'no beat dance when the song does not start');
     await t.vt.runUntil(() => doneResolved, { label: 'done resolves' });
     ok(doneResolved, 'done() resolved on the performance schedule, undelayed by the failed attempt');
+    t.close();
+  }
+  /* FIRST attempt never starts, the retry at done() does:
+   * the performance-start attempt is not the only chance a
+   * presentation gets. A failed attempt (no handle from the
+   * transport) unlatches, done() makes exactly ONE second
+   * attempt, and when that one starts the beat dance anchors
+   * to it. The per-exercise claim lives in the transport and
+   * is taken only on an actual start, so the retry can never
+   * double-play. */
+  {
+    const t = bootCelebration({ playNullFirst: true });
+    t.controller.present({ kind: 'ordinary', theme: 'cars',
+      finalCelebration: true, ready: Promise.resolve() });
+    let doneResolved = false;
+    t.controller.done().then(() => { doneResolved = true; });
+    const attempt = t.controller.playCelebrationSong();
+    await t.vt.runUntil(() => t.song.plays === 1,
+      { label: 'first attempt at the performance start' });
+    ok(await attempt === false, 'first attempt resolves false: the transport returned no handle');
+    const stage = t.d.querySelector('.qc-stage');
+    ok(!stage.classList.contains('qc-look-again'), 'no beat dance after the failed first attempt');
+    await t.vt.runUntil(() => t.song.plays === 2,
+      { label: 'the retry fires at done()' });
+    ok(t.song.plays === 2, 'exactly one retry — two attempts total for the presentation');
+    await t.vt.runUntil(() => stage.classList.contains('qc-look-again'),
+      { label: 'beat dance anchors to the retried start' });
+    ok(doneResolved, 'done() resolved on the performance schedule, undelayed by either attempt');
+    ok(t.ctx.made.length === 0, 'still no motif fallback around the retry');
     t.close();
   }
   /* FINAL celebration with sound off: the transport refuses

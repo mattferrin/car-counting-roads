@@ -267,6 +267,73 @@ async function danceTest(soundOff, reducedMotion) {
   w.close();
 }
 
+async function danceSoundToggleTest() {
+  // The sound toggle is exempt from the dance's any-button-tap
+  // stopper: its hurry/retry tap is how a parent revives the
+  // audio the dance rides on, so it must not kill the dance it
+  // is trying to save. Other buttons still stop it at once.
+  const w = setup('/test/cancellation-quest.html?inverse=sub');
+  const doc = w.document;
+  const view = w.InverseQuest.mount({a:13, b:3, operation:'cancellation', inverse:2},
+    {leftSym:'car-blue', rightSym:'car-gold'}, () => false, doc.querySelector('#choice-row'));
+  const plan = w.CountingPlan.plan({operation:'subtraction',
+    left:13, right:3, destSide:'left', amount:3});
+  for (const beat of plan.beats) { view.beat(beat); view.highlight('left'); await Promise.resolve(); }
+  view.complete();
+  const board = doc.querySelector('.iv-board');
+  for (let i = 0; i < 40 && !board.classList.contains('iv-dancing'); i++)
+    await new Promise(r => setTimeout(r, 150));
+  assert.equal(board.classList.contains('iv-dancing'), true, 'dance running before the toggle tap');
+  doc.querySelector('#sound-toggle').click();
+  assert.equal(board.classList.contains('iv-dancing'), true,
+    'sound-toggle (audio revive) tap does NOT stop the dance');
+  assert.ok(doc.querySelectorAll('.iv-dance-a,.iv-dance-b').length > 0,
+    'dance classes survive the sound-toggle tap');
+  const other = doc.createElement('button');
+  doc.body.append(other);
+  other.click();
+  assert.equal(board.classList.contains('iv-dancing'), false,
+    'any other button tap still stops the dance at once');
+  view.remove();
+  w.close();
+}
+
+async function danceHookedTest() {
+  // Hooked path: with a celebration stage present, the dance
+  // starts when the .qc-look-again mark appears (the song
+  // actually sounding — the mark the celebration controller
+  // sets at playback start) and stops the moment it goes.
+  const w = setup('/test/cancellation-quest.html?inverse=sub');
+  const doc = w.document;
+  const stage = doc.createElement('div');
+  stage.className = 'qc-stage';
+  doc.body.append(stage);
+  const view = w.InverseQuest.mount({a:13, b:3, operation:'cancellation', inverse:2},
+    {leftSym:'car-blue', rightSym:'car-gold'}, () => false, doc.querySelector('#choice-row'));
+  const plan = w.CountingPlan.plan({operation:'subtraction',
+    left:13, right:3, destSide:'left', amount:3});
+  for (const beat of plan.beats) { view.beat(beat); view.highlight('left'); await Promise.resolve(); }
+  view.complete();
+  const board = doc.querySelector('.iv-board');
+  // Stage present but the song has not sounded: no dance yet
+  // (the fallback path is only for pages with no stage at all).
+  await new Promise(r => setTimeout(r, 700));
+  assert.equal(board.classList.contains('iv-dancing'), false,
+    'stage present, song not sounding: dance waits for the song hook');
+  stage.classList.add('qc-look-again');
+  for (let i = 0; i < 20 && !board.classList.contains('iv-dancing'); i++)
+    await new Promise(r => setTimeout(r, 150));
+  assert.equal(board.classList.contains('iv-dancing'), true,
+    'dance starts when the song hook appears (song actually sounding)');
+  stage.classList.remove('qc-look-again');
+  for (let i = 0; i < 20 && board.classList.contains('iv-dancing'); i++)
+    await new Promise(r => setTimeout(r, 150));
+  assert.equal(board.classList.contains('iv-dancing'), false,
+    'dance stops when the song hook goes (song ended)');
+  view.remove();
+  w.close();
+}
+
 (async () => {
   for (const add of [false,true]) for (const second of [false,true]) {
     for (const moves of [[3],[1,2],[2,1],[1,1,1]]) await verify(add,second,moves);
@@ -274,10 +341,21 @@ async function danceTest(soundOff, reducedMotion) {
   await danceTest(false, false);
   await danceTest(true, false);
   await danceTest(false, true);
+  await danceSoundToggleTest();
+  await danceHookedTest();
   const css = readFileSync('inverse-quest.css', 'utf8');
   assert.ok(css.includes('@keyframes iv-dance {0%,100% {translate:0 0} 50% {translate:0 -3px}}'),
     'dance bobs gently on the independent translate property');
   assert.ok(css.includes('.iv-dancing .iv-dance-b {animation:iv-dance 1.17s ease-in-out -0.585s 6 both}'),
     'phase B sits half a two-beat period out of phase');
+  // Voice-wave geometry in live rows: the canonical strip, not
+  // the squished override that hung a 6px wave below the pill
+  // into the next row.
+  assert.ok(!css.includes('bottom:-5px'), 'the squished below-the-pill wave override is gone');
+  const waveRule = css.match(/\.iv-live \.voice-wave \{([^}]*)\}/);
+  assert.ok(waveRule && waveRule[1].includes('height:8px') && waveRule[1].includes('bottom:0'),
+    'live wave is the canonical 8px strip sitting inside the pill at its base');
+  assert.ok(/\.iv-live \.iv-left,\.iv-live \.iv-right \{padding-bottom:5px\}/.test(css),
+    'live pills carry descender room so the wave sits under the glyphs, not over the row below');
   console.log('Inverse Solve passed all 16 order, stage and move partition cases.');
 })().catch(error => {console.error(error); process.exitCode = 1;});

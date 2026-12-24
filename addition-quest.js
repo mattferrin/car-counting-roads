@@ -419,6 +419,22 @@
     num.classList.add('speaking');
     num.classList.add('speak-' + side);
     attachWave(num, side);
+    /* Inverse pair: the equation-row term above REPLACED the
+     * boxed counting number as the emphasis target, so the same
+     * number in the count trail's current box never lit and the
+     * two displays read as different numbers. In pair mode the
+     * boxed number lights AT THE SAME TIME, in the same side
+     * colour with its own wave — it is the same number, and the
+     * child must see that. clearEmphasis strips every .speaking
+     * element, so both clear together. */
+    if (pair && p.countSide && !p.attribution.target) {
+      var boxed = side === 'left' ? leftNum : rightNum;
+      if (boxed && boxed !== num) {
+        boxed.classList.add('speaking');
+        boxed.classList.add('speak-' + side);
+        attachWave(boxed, side);
+      }
+    }
     ((p.attribution && p.attribution.objects) || []).forEach(function (n) { n.classList.add('speaking'); });
   }
 
@@ -2180,6 +2196,11 @@
      * once-per-exercise claim is checked and made against the
      * exercise this move belongs to. */
     if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
+    /* The celebration song warms alongside the move songs from
+     * the first move of the exercise (newProblem already warmed
+     * at the exercise's start; this covers entries that reach a
+     * move without one). Warming never claims its slot. */
+    if (questAudio.warmLookAgain) questAudio.warmLookAgain();
     var tenInOneMove = !!countPlan && !auto && !powerAmount && !superHidden &&
       tenInOneComposeInPlan(countPlan, dstSide);
     if (tenInOneMove) questAudio.warmTenInOne();
@@ -4396,6 +4417,17 @@
     clearRmHold(); // a new problem drops the reduced-motion static highlight
     hideTreasureChest(true);
     stopSpeech();
+    /* Warm the celebration song from the exercise's start, not
+     * only at celebrate(): the move songs warm during the move,
+     * and a first exercise whose Look Again fetch/decode only
+     * begins at the win raced (and lost to) its own celebration.
+     * Scoping first, so the warm checks this exercise's claim;
+     * warming never claims the slot and never plays. Display
+     * boards are not exercises and skip both. */
+    if (!opts.display) {
+      if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
+      if (questAudio.warmLookAgain) questAudio.warmLookAgain();
+    }
     stopSongDance(); // a new problem ends any previous exercise's beat dance
     // A new problem is a clean slate for prediction too: no remembered
     // guess, no open keypad, nothing auto-playing. Attempt state is

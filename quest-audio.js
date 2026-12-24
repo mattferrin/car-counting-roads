@@ -462,18 +462,23 @@ function create(options){
    *    supplied the claim falls back to the serving directory
    *    alone (once per session at most, never more often);
    *  - a song starts only at a live opportunity: sound on and
-   *    allowed, page visible, context already running, and no
-   *    speech or other tracked playback sounding (a playing
-   *    jingle registers in clipSources, so the songs can
-   *    never overlap each other either). It is never queued —
-   *    an opportunity that is not suitable right now is skipped
-   *    silently and that song's exercise slot stays unclaimed,
-   *    so a later eligible move can still use it;
+   *    allowed, page visible, context running, and no speech
+   *    or other tracked playback sounding (a playing jingle
+   *    registers in clipSources, so the songs can never
+   *    overlap each other either). It is never queued past its
+   *    bounded window — an opportunity that never becomes
+   *    suitable is skipped silently and that song's exercise
+   *    slot stays unclaimed, so a later eligible move can
+   *    still use it;
    *  - the slot is claimed only when playback actually starts;
    *  - a trigger that arrives while tracked speech/music is
-   *    still sounding is not dropped: the attempt stays live
-   *    for a short bounded window and starts when the sound
-   *    drains, re-validating throughout (see play());
+   *    still sounding, or while the context is merely
+   *    suspended/interrupted, is not dropped: the attempt
+   *    stays live for a short bounded window (opened when the
+   *    buffer is decoded, so load time never consumes it),
+   *    kicks one bounded context resume, and starts when the
+   *    sound drains / the context returns, re-validating
+   *    throughout (see play());
    *  - continuation, new narration, mute, navigation and page
    *    hiding fade the songs out promptly (stopSpeech,
    *    beginMove and playFragment all fade them), and a
@@ -603,9 +608,10 @@ function create(options){
     /* Attempt playback now. Returns a handle { promise, started,
      * durationMs, cancel, fade } or null when this is not a
      * suitable opportunity at all (already played in this
-     * exercise, muted or disallowed, page hidden, context not
-     * running, or an attempt already in flight). The handle's
-     * promise resolves true only if the song actually started.
+     * exercise, muted or disallowed, page hidden, no context or
+     * a closed one, or an attempt already in flight). The
+     * handle's promise resolves true only if the song actually
+     * started.
      *
      * One bounded exception to "never queued": the trigger
      * instant is defined as the moment counting finishes, which
@@ -616,20 +622,36 @@ function create(options){
      * only reinforcement. So when the ONLY blocker is tracked
      * speech/music still sounding, the attempt stays live for up
      * to JINGLE_DEFER_MS, re-validating continuously, and starts
-     * the moment the sound drains. It aborts silently — slot
-     * unclaimed — if a new speech token/narration begins (every
-     * such path fades the jingles, which cancels a pending
-     * attempt), sound turns off or is disallowed, the page
-     * hides, the context stops running, another move begins, or
-     * the window lapses: stale reinforcement is still never
-     * queued, and interaction never waits on any of this. */
+     * the moment the sound drains. The window starts when the
+     * song's buffer is actually decoded and ready — a cold
+     * first-exercise fetch/decode no longer consumes it (that
+     * race silently lost Look Again on a session's first
+     * celebration while the counting voices, warmed from the
+     * page's preload gate, were already decoded).
+     *
+     * A merely suspended/interrupted context is the same kind
+     * of transient blocker, not a refusal: iOS suspends contexts
+     * on route changes and interruptions, and the counting
+     * voices recover from exactly that (the speaker tap's
+     * hurry/retry is a manual reset + resume). The attempt
+     * therefore kicks ONE bounded resume through the shared
+     * unlock machinery and stays live within the same window;
+     * if the context never comes back it aborts silently —
+     * slot unclaimed — exactly as a never-draining tail does.
+     * It aborts silently — slot unclaimed — if a new speech
+     * token/narration begins (every such path fades the jingles,
+     * which cancels a pending attempt), sound turns off or is
+     * disallowed, the page hides, the context closes, another
+     * move begins, or the window lapses: stale reinforcement is
+     * still never queued, and interaction never waits on any
+     * of this. */
     function play() {
       if (played() || current) return null;
       if (!options.isSoundOn()) return null;
       if (options.isSoundAllowed && !options.isSoundAllowed()) return null;
       if (window.document && window.document.hidden) return null;
       var ctx = ensureAudioCtx();
-      if (!ctx || ctx.state !== 'running') return null;
+      if (!ctx || ctx.state === 'closed') return null;
       /* The claim belongs to the exercise in scope at the
        * trigger: capture its key now, so the start (possibly
        * deferred) always claims for this exercise even if the
@@ -639,7 +661,11 @@ function create(options){
       var src = null, gainNode = null, settled = false;
       var bufferReady = null;
       var deferTimer = null;
-      var deadline = Date.now() + JINGLE_DEFER_MS;
+      /* The defer window opens only once the buffer is decoded
+       * and ready (set in the load callback below): fetch/decode
+       * time never consumes the speech-drain / resume window. */
+      var deadline = null;
+      var resumeKicked = false;
       var resolveAttempt = null;
       var handle = {
         started: false, durationMs: 0, promise: null,
@@ -687,26 +713,54 @@ function create(options){
         }
         release();
       }
+      /* Hard blockers abort at once; a non-running context is
+       * NOT one of them (see the play() note): it defers below. */
       function conditionsBroken() {
         return state.speechToken !== speechTokenAtCall ||
           !options.isSoundOn() ||
           (options.isSoundAllowed && !options.isSoundAllowed()) ||
           (window.document && window.document.hidden) ||
-          !state.audioCtx || state.audioCtx.state !== 'running';
+          !state.audioCtx || state.audioCtx.state === 'closed';
+      }
+      function schedulePoll() {
+        clearDefer();
+        deferTimer = setTimeout(function () {
+          deferTimer = null;
+          tryStart();
+        }, JINGLE_POLL_MS);
+      }
+      /* One bounded resume attempt per play() attempt, through
+       * the shared unlock machinery (the same reset + resume the
+       * sound toggle's hurry/retry tap performs manually). */
+      function kickResume() {
+        if (resumeKicked) return;
+        resumeKicked = true;
+        try {
+          resetUnlock();
+          var p = unlockAudio();
+          if (p && p.then) p.then(function () {
+            if (!settled) tryStart();
+          }, function () {});
+        } catch (e) {}
       }
       function tryStart() {
         if (settled) return;
         if (conditionsBroken()) { abort(); return; }
+        if (!state.audioCtx || state.audioCtx.state !== 'running') {
+          /* Suspended/interrupted context: kick the bounded
+           * resume and stay live within the window; abort
+           * unclaimed if it never comes back. */
+          kickResume();
+          if (deadline !== null && Date.now() >= deadline) { abort(); return; }
+          schedulePoll();
+          return;
+        }
         if (speechBusy()) {
           /* The tail of this move's own counting (or another
            * tracked sound) is still draining: stay live within
            * the bounded window, then start the moment it ends. */
           if (Date.now() >= deadline) { abort(); return; }
-          clearDefer();
-          deferTimer = setTimeout(function () {
-            deferTimer = null;
-            tryStart();
-          }, JINGLE_POLL_MS);
+          schedulePoll();
           return;
         }
         if (Date.now() > deadline) { abort(); return; }
@@ -738,6 +792,10 @@ function create(options){
       loadBuffer(ctx).then(function (decoded) {
         if (!decoded) { abort(); return; }
         bufferReady = decoded;
+        /* The bounded defer window starts now — when the song
+         * can actually start — not at the trigger instant, so a
+         * cold fetch/decode cannot consume it. */
+        deadline = Date.now() + JINGLE_DEFER_MS;
         tryStart();
       });
       return handle;
