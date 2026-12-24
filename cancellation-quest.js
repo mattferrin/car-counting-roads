@@ -136,6 +136,7 @@
   var attemptView = null;     // shared dialog rendering (prediction-engine.js)
   var attemptAudioToken = 0;  // stale feedback clips never highlight
   var speakerAudioToken = 0;  // stale entered-number clips never highlight
+  var speakerSpeaking = false; // an entered-number utterance is in flight: the speaker button stays disabled until it ends, so rapid taps cannot stack overlapping playbacks
   var convergingGuess = false; // correct-answer treasure beat in dialog
   // Super Mystery: the same problem, but the objects hide until the
   // child guesses in their head or peeks. superMode is on for the
@@ -484,7 +485,34 @@
     if (value % 100) frags.push('num-' + (value % 100));
     return frags;
   }
+  /* The speaker button's disabled state mirrors speakerSpeaking.
+   * renderKeypad rebuilds the button on every keypress, so the
+   * flag — not the DOM node — is the source of truth: a button
+   * rebuilt mid-utterance syncs disabled from it, and the finally
+   * below re-enables whichever button is current when the
+   * utterance ends. The empty (no-digits) button is never
+   * disabled: it is display:none and out of the tab order. */
+  function syncSpeakerButton() {
+    var btn = keypadEquation
+      ? keypadEquation.querySelector('.keypad-answer-speaker') : null;
+    if (!btn) return;
+    var off = speakerSpeaking &&
+      !btn.classList.contains('keypad-answer-speaker-empty');
+    btn.disabled = !!off;
+    if (off) btn.setAttribute('aria-disabled', 'true');
+    else btn.removeAttribute('aria-disabled');
+  }
+  function setSpeakerSpeaking(on) {
+    speakerSpeaking = !!on;
+    syncSpeakerButton();
+  }
   async function speakEnteredNumber() {
+    /* One utterance at a time (Matt, 2026-12-24): a second tap
+     * while the number is sounding used to start a second,
+     * overlapping playback — an echo that teaches nothing. The
+     * button is disabled synchronously below, before any await,
+     * and this guard stops any activation that still arrives. */
+    if (speakerSpeaking) return;
     if (!soundOn || !attemptState || !keypadOpen) return;
     var value = P.parseGuess(keypadValue);
     if (value == null) return;
@@ -498,6 +526,7 @@
       return token !== speakerAudioToken || !soundOn || !keypadOpen ||
         speechToken !== questAudio.state.speechToken;
     }
+    setSpeakerSpeaking(true);
     try {
       var prepared = await questAudio.prepareFragments(
         frags.map(function (frag) { return [voice, frag]; }));
@@ -516,8 +545,18 @@
         if (!result || result.failed || stale()) break;
       }
     } finally {
-      if (token === speakerAudioToken && digitsEl) {
-        digitsEl.classList.remove('keypad-speaking');
+      /* Every exit lands here — last fragment finished, prepare
+       * or playback failed, mute/close/navigation made the token
+       * stale — so the button always re-enables and never
+       * latches disabled. Only the owning utterance clears the
+       * flag; syncSpeakerButton targets the CURRENT button, which
+       * may have been rebuilt since this utterance started. */
+      if (token === speakerAudioToken) {
+        if (digitsEl) digitsEl.classList.remove('keypad-speaking');
+        var curDigits = keypadEquation
+          ? keypadEquation.querySelector('.keypad-answer-digits') : null;
+        if (curDigits) curDigits.classList.remove('keypad-speaking');
+        setSpeakerSpeaking(false);
       }
     }
   }
@@ -3274,6 +3313,12 @@
           speakerBtn.tabIndex = -1;
           speakerBtn.setAttribute('aria-hidden', 'true');
         }
+        if (speakerSpeaking && keypadValue !== '') {
+          /* Rebuilt mid-utterance: the new button inherits the
+           * disabled state until the utterance ends. */
+          speakerBtn.disabled = true;
+          speakerBtn.setAttribute('aria-disabled', 'true');
+        }
         q.appendChild(speakerBtn);
       }
     }
@@ -4760,6 +4805,9 @@
       var sp = e.target.closest ? e.target.closest('.keypad-answer-speaker') : null;
       if (!sp) return;
       e.stopPropagation();
+      /* A disabled speaker (utterance in flight) fires nothing;
+       * speakEnteredNumber's own guard backs this up. */
+      if (sp.disabled) return;
       speakEnteredNumber();
     });
     var keypadClose = $('#keypad-close');

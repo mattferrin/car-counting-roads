@@ -118,6 +118,16 @@
   box-shadow: var(--tap-shadow); cursor: pointer; padding: 0; color: var(--ink);
 }
 .keypad-answer-speaker:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
+/* While the entered number is sounding the speaker is disabled
+ * (one utterance at a time — rapid taps must not stack echoes).
+ * Disabled reads as not pressable in the game's button grammar:
+ * flat, the tap ledge gone, no press effect, default cursor.
+ * The face stays white and the 44px slot is unchanged, so the
+ * button never hides and nothing shifts; the glyph dims modestly
+ * and stays clearly visible. */
+.keypad-answer-speaker:disabled { box-shadow: none; cursor: default; }
+.keypad-answer-speaker:disabled:active { box-shadow: none; filter: none; }
+.keypad-answer-speaker:disabled .lt-icon { opacity: .55; }
 .keypad-answer-speaker .lt-icon { width: 30px; height: 30px; margin: 0; vertical-align: middle; }
 .keypad-answer-speaker-empty { display: none; }
 .keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
