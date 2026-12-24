@@ -331,7 +331,7 @@
     if (!solved && solution && solution.moves.length > 0 && stepIndex === 0) setIntroCaption();
     // A super problem started before the voices were
     // ready waits for them: open its keypad now that guessing works.
-    if (superHidden && !keypadOpen && !solved) openKeypad();
+    if (superHidden && !keypadOpen && !solved) openKeypad(true);
   }
   function startPreloadGate() {
     if (preloadGateArmed) return;
@@ -3532,13 +3532,21 @@
     renderAttemptState();
   }
 
-  function openKeypad() {
+  function openKeypad(autoOpen) {
     if (!canPredict()) {
       if (!clipsReady && soundOn) {
         setCaption([{ cls: 'note', text: 'Getting the voices ready…' }]);
       }
       return;
     }
+    /* Solving independently closes every song window for this
+     * exercise (Matt, 2026-12-24): a sounding opening/move song
+     * fades, a still-pending one is aborted and its slot
+     * claimed, so no song can start over answer entry. A Super
+     * exercise's AUTO-open (autoOpen === true) is not a click
+     * to solve independently — the exercise is only just
+     * beginning, and its opening song keeps its window. */
+    if (autoOpen !== true && questAudio.closeSongWindows) questAudio.closeSongWindows();
     ensureAttemptState();
     keypadValue = attemptState.value;
     renderKeypad();
@@ -4096,7 +4104,7 @@
     hideTreasureChest(true);
     updateSuperUI();
     setIntroCaption();
-    openKeypad();
+    openKeypad(true);
   }
 
   /* Entry/resume pattern opportunity: fresh entry, quest
@@ -5027,7 +5035,7 @@
       if (e.key === 'Escape' && keypadOpen) closeKeypad();
     });
     window.addEventListener('resize', scheduleResize);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else { /* Return from idle: release a final-move song wait whose timers died with the backgrounded page, and let PowerOfTen settle any win presentation or review whose beats died too, so continuation can never stay disabled. */ reviveTenInOneMoment(); if (powerTen && powerTen.recoverOnReturn) powerTen.recoverOnReturn(); if (soundOn) { if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } } });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else { /* Return from idle: release a final-move song wait whose timers died with the backgrounded page, and let PowerOfTen settle any win presentation or review whose beats died too, so continuation can never stay disabled. */ reviveTenInOneMoment(); if (powerTen && powerTen.recoverOnReturn) powerTen.recoverOnReturn(); if (soundOn) { questAudio.state.audioDegradedShown = false; if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } } });
     window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); stopSongDance(); });
     window.addEventListener('online', function () { if (soundOn) { unlockAudio(); retrySpritesNow(); } });
     // Warm audio on the first tap anywhere, so the choice-button tap
