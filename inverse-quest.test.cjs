@@ -195,9 +195,64 @@ async function verify(add, second, moves) {
   w.close();
 }
 
+async function danceTest(soundOff, reducedMotion) {
+  const w = setup('/test/cancellation-quest.html?inverse=sub');
+  const doc = w.document;
+  if (soundOff) w.localStorage.setItem('cp-sound', 'off');
+  const view = w.InverseQuest.mount({a:13, b:3, operation:'cancellation', inverse:2},
+    {leftSym:'car-blue', rightSym:'car-gold'}, () => reducedMotion, doc.querySelector('#choice-row'));
+  let left = 13, right = 3;
+  const plan = w.CountingPlan.plan({operation:'subtraction',
+    left, right, destSide:'left', amount:3});
+  for (const beat of plan.beats) {
+    view.beat(beat);
+    view.highlight('left');
+    await Promise.resolve();
+    await Promise.resolve();
+    left = beat.after.left; right = beat.after.right;
+  }
+  view.complete();
+  const board = doc.querySelector('.iv-board');
+  if (soundOff || reducedMotion) {
+    assert.equal(board.classList.contains('iv-dancing'), false,
+      'no dance when ' + (soundOff ? 'sound is off' : 'reduced motion'));
+    assert.equal(doc.querySelectorAll('.iv-dance-a,.iv-dance-b').length, 0);
+  } else {
+    assert.equal(board.classList.contains('iv-dancing'), true, 'dance starts at pair completion');
+    const phases = stage => {
+      const lane = doc.querySelector('[data-stage="' + stage + '"]');
+      const grab = role => [...lane.querySelectorAll('.iv-' + role)].map(n =>
+        n.classList.contains('iv-dance-a') ? 'a' : n.classList.contains('iv-dance-b') ? 'b' : '?');
+      return {left: grab('left'), right: grab('right'), fixed: grab('fixed')};
+    };
+    const one = phases('1'), two = phases('2');
+    // Every term of a group carries the group's phase (rigid unit).
+    for (const p of [one, two]) for (const role of ['left','right','fixed'])
+      assert.ok(p[role].length > 0 && p[role].every(x => x === p[role][0]), 'group moves as one unit');
+    // Inverse counterparts in opposite phase; results together.
+    assert.notEqual(one.left[0], two.left[0], 'blue groups dance in opposite phase');
+    assert.notEqual(one.right[0], two.right[0], 'gold mirror groups dance in opposite phase');
+    assert.equal(one.fixed[0], two.fixed[0], 'result groups dance together');
+    // Replay stops the dance at once.
+    doc.querySelector('.iv-replay').click();
+    assert.equal(board.classList.contains('iv-dancing'), false, 'replay tap stops the dance');
+    assert.equal(doc.querySelectorAll('.iv-dance-a,.iv-dance-b').length, 0, 'dance classes removed on stop');
+  }
+  view.remove();
+  w.close();
+}
+
 (async () => {
   for (const add of [false,true]) for (const second of [false,true]) {
     for (const moves of [[3],[1,2],[2,1],[1,1,1]]) await verify(add,second,moves);
   }
+  await danceTest(false, false);
+  await danceTest(true, false);
+  await danceTest(false, true);
+  const css = readFileSync('inverse-quest.css', 'utf8');
+  assert.ok(css.includes('@keyframes iv-dance {0%,100% {translate:0 0} 50% {translate:0 -3px}}'),
+    'dance bobs gently on the independent translate property');
+  assert.ok(css.includes('.iv-dancing .iv-dance-b {animation:iv-dance 1.17s ease-in-out -0.585s 6 both}'),
+    'phase B sits half a two-beat period out of phase');
   console.log('Inverse Solve passed all 16 order, stage and move partition cases.');
 })().catch(error => {console.error(error); process.exitCode = 1;});

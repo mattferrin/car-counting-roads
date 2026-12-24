@@ -391,6 +391,58 @@
       current.classList.remove('iv-live');
       board.classList.add('iv-compare');
       flyOff();
+      startDance();
+    }
+
+    // Completion group dance: when the pair completes and the
+    // groups form, the matched number groups bob gently together
+    // on the celebration clip's beat grid (Look Again: ~103 BPM,
+    // one beat every 0.585s; the dance period is two beats). Each
+    // (lane, role) column is one group and moves as a rigid unit —
+    // every span in the group carries the same phase class, and
+    // the motion is the independent `translate` property only, so
+    // it composes with the completion shift and can never disturb
+    // the fixed places. Matching groups move together; inverse
+    // counterparts move in opposite phase: the blue groups cross
+    // (13->10 against 10->13) and the gold groups mirror (3->0 at
+    // both ends), so lane 2 takes the opposite phase for both,
+    // while the two result groups — each is the other operation's
+    // starting number — move together. Anchored to the completion
+    // reveal's start on the same beat grid the song will use.
+    // No dance when sound is off, under reduced motion, or without
+    // animation support; any button tap stops it at once.
+    let danceTimer = 0, danceStopper = null;
+    function startDance() {
+      let soundOff = false;
+      try { soundOff = localStorage.getItem('cp-sound') === 'off'; } catch (_) {}
+      if (reduced() || soundOff) return;
+      const phases = laneEl => ({
+        left: laneEl.dataset.stage === '1' ? 'a' : 'b',
+        right: laneEl.dataset.stage === '1' ? 'b' : 'a',
+        fixed: 'a'
+      });
+      board.querySelectorAll('.iv-lane').forEach(laneEl => {
+        const phase = phases(laneEl);
+        ['left', 'right', 'fixed'].forEach(role =>
+          laneEl.querySelectorAll('.iv-' + role).forEach(term =>
+            term.classList.add('iv-dance-' + phase[role])));
+      });
+      board.classList.add('iv-dancing');
+      danceStopper = event => {
+        if (event.target.closest && event.target.closest('button')) stopDance();
+      };
+      document.addEventListener('click', danceStopper, true);
+      danceTimer = setTimeout(stopDance, 7550);
+    }
+    function stopDance() {
+      if (danceTimer) { clearTimeout(danceTimer); danceTimer = 0; }
+      if (danceStopper) {
+        document.removeEventListener('click', danceStopper, true);
+        danceStopper = null;
+      }
+      board.classList.remove('iv-dancing');
+      board.querySelectorAll('.iv-dance-a,.iv-dance-b').forEach(term =>
+        term.classList.remove('iv-dance-a', 'iv-dance-b'));
     }
 
     function showReplay() {
@@ -401,6 +453,7 @@
       replay.textContent = '↻';
       replay.setAttribute('aria-label', 'Replay the pattern');
       replay.onclick = () => {
+        stopDance();
         board.classList.remove('iv-compare');
         void board.offsetWidth;
         board.classList.add('iv-compare');
@@ -501,9 +554,10 @@
         }
       },
       remove() {
+        stopDance();
         if (observer) observer.disconnect();
         board.removeEventListener('click', tap);
-        board.classList.remove('iv-board','iv-compare','iv-setup');
+        board.classList.remove('iv-board','iv-compare','iv-setup','iv-dancing');
         delete board.dataset.inverseStage;
         delete board.dataset.inverseOp;
         routes.forEach(r => r.path.remove());
