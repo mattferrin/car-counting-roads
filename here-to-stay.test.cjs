@@ -181,8 +181,8 @@ function wiring() {
     'quest-audio exports the full Here to Stay surface');
   ok(qa.includes('hereToStayJingle.scopeExercise(id)'),
     'setJingleExercise scopes Here to Stay alongside the other jingles');
-  ok(qa.includes('function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); }'),
-    'fadeJingles fades all three songs');
+  ok(qa.includes('function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); fadeLookAgain(); }'),
+    'fadeJingles fades all four songs (Look Again joined with its increment)');
   ok(fs.existsSync(path.join(__dirname, 'audio', 'here-to-stay.mp3')) &&
      fs.statSync(path.join(__dirname, 'audio', 'here-to-stay.mp3')).size > 100000,
     'asset present at audio/here-to-stay.mp3');
