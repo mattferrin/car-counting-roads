@@ -24,16 +24,23 @@
     return node;
   }
 
+  /* The approved Round 5 badge artwork lives in the Little
+   * Treasures pipeline as victories/outward and victories/inverse;
+   * render it through the shared sprite when it is in the document
+   * (its gradient ids are symbol-scoped by the sprite build). The
+   * inline fallback carries the exact approved artwork with
+   * per-stamp namespaced gradient ids, so the two badges can never
+   * recolour each other if the sprite is unavailable. */
+  const BADGE_FALLBACK = {
+    outward: "<svg class=\"stamp-icon\" viewBox=\"0 0 64 64\" aria-hidden=\"true\" focusable=\"false\"><defs>\n    <linearGradient id=\"iv-outward-rim\" x1=\".15\" y1=\"0\" x2=\".85\" y2=\"1\"><stop stop-color=\"#e0fbff\"/><stop offset=\".42\" stop-color=\"#68c6e5\"/><stop offset=\"1\" stop-color=\"#2771aa\"/></linearGradient>\n    <linearGradient id=\"iv-outward-enamel\" x1=\".15\" y1=\"0\" x2=\".85\" y2=\"1\"><stop stop-color=\"#fffef4\"/><stop offset=\".55\" stop-color=\"#e0f5fc\"/><stop offset=\"1\" stop-color=\"#a7d2e8\"/></linearGradient>\n    <linearGradient id=\"iv-outward-blue\" x1=\".15\" y1=\"0\" x2=\".85\" y2=\"1\"><stop stop-color=\"#85c9ee\"/><stop offset=\".48\" stop-color=\"#388dc4\"/><stop offset=\"1\" stop-color=\"#245a96\"/></linearGradient>\n  </defs>\n  <path d=\"M23 4Q32 1.6 41 4L53 11Q56 13 57 17L61 29Q62 32 61 36L57 48Q56 52 52 54L41 60Q32 62.4 23 60L11 53Q8 51 7 47L3 35Q2 32 3 28L7 16Q8 12 12 10Z\" fill=\"url(#iv-outward-rim)\" stroke=\"#225d89\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/>\n  <path d=\"M24 9Q32 6.8 40 9L49 14Q52 16 53 19L56 29Q57 32 56 35L53 45Q52 48 49 50L40 55Q32 57.2 24 55L15 50Q12 48 11 45L8 35Q7 32 8 29L11 19Q12 16 15 14Z\" fill=\"url(#iv-outward-enamel)\" stroke=\"#3986ae\" stroke-width=\"1.1\" stroke-linejoin=\"round\"/>\n  <path d=\"M9 24Q11 15 23 8\" fill=\"none\" stroke=\"#f4feff\" stroke-width=\"2.8\" stroke-linecap=\"round\"/>\n  <path d=\"M13 28Q13 25 16 25H34V19Q34 16 37 18L51 30Q53 32 51 34L37 46Q34 48 34 45V39H16Q13 39 13 36Z\" fill=\"url(#iv-outward-blue)\" stroke=\"#245783\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/>\n  <path d=\"M18 28.5H30\" fill=\"none\" stroke=\"#e5f9ff\" stroke-width=\"2.1\" stroke-linecap=\"round\"/></svg>",
+    inverse: "<svg class=\"stamp-icon\" viewBox=\"0 0 64 64\" aria-hidden=\"true\" focusable=\"false\"><defs>\n    <linearGradient id=\"iv-inverse-rim\" x1=\".15\" y1=\"0\" x2=\".85\" y2=\"1\"><stop stop-color=\"#fff6be\"/><stop offset=\".48\" stop-color=\"#ffc85c\"/><stop offset=\"1\" stop-color=\"#d98426\"/></linearGradient>\n    <linearGradient id=\"iv-inverse-enamel\" x1=\".15\" y1=\"0\" x2=\".85\" y2=\"1\"><stop stop-color=\"#fffef4\"/><stop offset=\".55\" stop-color=\"#fff1cf\"/><stop offset=\"1\" stop-color=\"#ebc991\"/></linearGradient>\n    <linearGradient id=\"iv-inverse-blue\" x1=\".15\" y1=\"0\" x2=\".85\" y2=\"1\"><stop stop-color=\"#a4e4ff\"/><stop offset=\".48\" stop-color=\"#459dd0\"/><stop offset=\"1\" stop-color=\"#276da4\"/></linearGradient>\n    <linearGradient id=\"iv-inverse-amber\" x1=\".15\" y1=\"0\" x2=\".85\" y2=\"1\"><stop stop-color=\"#ffe69a\"/><stop offset=\".5\" stop-color=\"#f9bc48\"/><stop offset=\"1\" stop-color=\"#d98426\"/></linearGradient>\n  </defs>\n  <path d=\"M23 4Q32 1.6 41 4L53 11Q56 13 57 17L61 29Q62 32 61 36L57 48Q56 52 52 54L41 60Q32 62.4 23 60L11 53Q8 51 7 47L3 35Q2 32 3 28L7 16Q8 12 12 10Z\" fill=\"url(#iv-inverse-rim)\" stroke=\"#97511c\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/>\n  <path d=\"M24 9Q32 6.8 40 9L49 14Q52 16 53 19L56 29Q57 32 56 35L53 45Q52 48 49 50L40 55Q32 57.2 24 55L15 50Q12 48 11 45L8 35Q7 32 8 29L11 19Q12 16 15 14Z\" fill=\"url(#iv-inverse-enamel)\" stroke=\"#be7e2e\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/>\n  <path d=\"M9 24Q11 15 23 8\" fill=\"none\" stroke=\"#fff9e1\" stroke-width=\"2.8\" stroke-linecap=\"round\"/>\n  <path d=\"M14 17Q14 15 16 15H37V12Q37 10 39 11.5L51 22Q52 23 51 24L39 34Q37 35.5 37 33V30H16Q14 30 14 28Z\" fill=\"url(#iv-inverse-blue)\" stroke=\"#245783\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n  <path d=\"M50 36Q50 34 48 34H27V31Q27 29 25 30.5L13 41Q12 42 13 43L25 53Q27 54.5 27 52V49H48Q50 49 50 47Z\" fill=\"url(#iv-inverse-amber)\" stroke=\"#995d1c\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n  <path d=\"M18 18H29M35 37H46\" fill=\"none\" stroke=\"#fff9e1\" stroke-width=\"1.5\" stroke-linecap=\"round\" opacity=\".8\"/>\n  <path d=\"M23 23H33M28 18V28\" stroke=\"#22527d\" stroke-width=\"5\" stroke-linecap=\"round\"/>\n  <path d=\"M23 23H33M28 18V28\" stroke=\"#fffdf2\" stroke-width=\"2.8\" stroke-linecap=\"round\"/>\n  <path d=\"M31 42H41\" stroke=\"#754723\" stroke-width=\"5.2\" stroke-linecap=\"round\"/>\n  <path d=\"M31 42H41\" stroke=\"#fffdf2\" stroke-width=\"3.1\" stroke-linecap=\"round\"/></svg>"
+  };
   function badge(stamp) {
-    const both = stamp === 'inverse';
-    return '<svg class="stamp-icon" viewBox="0 0 48 48" aria-hidden="true">' +
-      '<circle cx="24" cy="24" r="22" fill="' + (both ? '#fff1bd' : '#e1f6ff') +
-      '" stroke="' + (both ? '#ce8521' : '#3986ae') + '" stroke-width="3"/>' +
-      '<g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path stroke="#266997" d="' + (both ? 'M11 20Q18 9 35 16M29 9L36 16L27 20' :
-        'M11 24H36M27 15L36 24L27 33') + '"/>' +
-      (both ? '<path stroke="#b66613" d="M37 28Q30 39 13 32M19 39L12 32L21 28"/>' : '') +
-      '</g></svg>';
+    const LT = window.LittleTreasures;
+    if (LT && LT.available && LT.available('victories/' + stamp)) {
+      return LT.html('victories/' + stamp, 'stamp-icon');
+    }
+    return BADGE_FALLBACK[stamp] || BADGE_FALLBACK.outward;
   }
 
   function solve(problem) {

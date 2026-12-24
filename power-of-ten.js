@@ -777,7 +777,8 @@
       regroup: 'victories/regroup', hundred: 'victories/hundred',
       power: 'victories/power', transfer: 'victories/transfer',
       chest: 'victories/chest', shell: 'victories/shell',
-      pattern: 'victories/pattern' };
+      pattern: 'victories/pattern', outward: 'victories/outward',
+      inverse: 'victories/inverse' };
     var FALLBACK_STAMP_SVG = '<svg class="stamp-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><linearGradient id="g-pt" x1=".18" y1="0" x2=".84" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff6b7"/><stop offset=".55" stop-color="#ffc647"/><stop offset="1" stop-color="#ed8d1a"/></linearGradient></defs><path d="M32 6 C34 6 35.1 7.8 36.6 11.2 L42.4 23.2 55.8 25.1 C61.3 25.9 61.9 29.9 57.8 33.7 L48 43 50.5 56.1 C51.5 61.1 47.9 63 43.4 60.5 L32 54.1 20.6 60.5 C16.1 63 12.5 61.1 13.5 56.1 L16 43 6.2 33.7 C2.1 29.9 2.7 25.9 8.2 25.1 L21.6 23.2 27.4 11.2 C28.9 7.8 30 6 32 6Z" transform="translate(0 -2) scale(1 .96)" fill="url(#g-pt)" stroke="#955015" stroke-width="2.7" stroke-linejoin="round"/><path d="M12 29 25 27 31 14" fill="none" stroke="#fffce0" stroke-width="3.4" stroke-linecap="round" opacity=".93"/><path d="M20 52 32 46 44 52" fill="none" stroke="#df8b23" stroke-width="2.3" stroke-linecap="round" opacity=".65"/><ellipse cx="24.9" cy="35" rx="4.05" ry="5.05" fill="#623421"/><ellipse cx="39.1" cy="35" rx="4.05" ry="5.05" fill="#623421"/><ellipse cx="23.6" cy="33.3" rx="1.5" ry="1.7" fill="#fff9df"/><ellipse cx="37.8" cy="33.3" rx="1.5" ry="1.7" fill="#fff9df"/><circle cx="26.5" cy="37" r=".65" fill="#ffcb86"/><circle cx="40.7" cy="37" r=".65" fill="#ffcb86"/><ellipse cx="19.3" cy="41" rx="3.5" ry="2" fill="#f58b76" opacity=".79"/><ellipse cx="44.7" cy="41" rx="3.5" ry="2" fill="#f58b76" opacity=".79"/><path d="M28.2 42 Q32 46.7 35.8 42" fill="none" stroke="#733b22" stroke-width="2.35" stroke-linecap="round"/><path d="M16 27 24 25" stroke="#fffdf0" stroke-width="1.6" stroke-linecap="round" opacity=".55"/></svg>';
     var STAMP_LABELS = { outward: 'first step', inverse: 'inverse pair', star: 'star', regroup: 'ten-crossing', hundred: 'hundred-crossing',
       power: 'power bolt', transfer: 'transfer bolt', chest: 'treasure chest',
@@ -786,10 +787,6 @@
      * never used for an arithmetic win, so its arrival
      * unmistakably means "the pattern paid one extra". */
     function fillToken(token, stamp) {
-      if (root.InverseQuest && (stamp === 'outward' || stamp === 'inverse')) {
-        token.innerHTML = root.InverseQuest.badge(stamp);
-        return;
-      }
       var name = gentle ? STAMP_ICONS.shell
         : (STAMP_ICONS[stamp] || STAMP_ICONS.star);
       var icon = iconHtml(name, 'stamp-icon');
