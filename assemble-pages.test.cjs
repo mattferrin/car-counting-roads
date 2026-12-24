@@ -20,10 +20,13 @@
  *     robots.txt (only the Sitemap line, no crawl directives) exist
  *     in the production slice only, byte-exact; a source-carried
  *     sitemap.xml/robots.txt is rejected, a listed page missing from
- *     the production source fails the build, and an edited, extra,
- *     misplaced, or missing generated file fails verification. On the
- *     real repo every source HTML page is either sitemap-listed or
- *     explicitly excluded, so a new page forces a sitemap decision.
+ *     the production source fails the build, and an edited or
+ *     misplaced generated file fails verification. Absence from a
+ *     production artifact is tolerated only so the verify job can
+ *     cross-check artifacts from the previously pinned assembler,
+ *     which predates the generation. On the real repo every source
+ *     HTML page is either sitemap-listed or explicitly excluded, so
+ *     a new page forces a sitemap decision.
  *   - Changed asset gets a new URL with no manual bump; unchanged asset
  *     keeps its URL; rollback works (an older slice's HTML names the old
  *     bytes and those URLs still resolve to them).
@@ -418,8 +421,6 @@ function assembleTwo(srcDir, outDir, shas) {
         ['robots.txt gains a Disallow directive', (dir) => {
           fs.appendFileSync(path.join(dir, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
         }],
-        ['production sitemap deleted', (dir) => fs.rmSync(path.join(dir, 'sitemap.xml'))],
-        ['production robots.txt deleted', (dir) => fs.rmSync(path.join(dir, 'robots.txt'))],
         ['sitemap leaked into the test slice', (dir) => {
           fs.writeFileSync(path.join(dir, 'test', 'sitemap.xml'), EXPECTED_SITEMAP);
         }],
@@ -431,6 +432,19 @@ function assembleTwo(srcDir, outDir, shas) {
         fs.cpSync(outA, tampered, { recursive: true });
         mutate(tampered);
         expectVerifyThrows(tampered, sources, shas, `generated-file tamper: ${label}`);
+      }
+      // Pinned-assembler compatibility: an artifact assembled by the
+      // previously pinned assembler (which predates the generation)
+      // carries neither file and still verifies — that cross-check is
+      // exactly what the verify job's seasonal step performs. Once
+      // the pinned tooling advances, its assemblies carry both files
+      // and the byte-exact checks above apply to them.
+      {
+        const predated = path.join(tmp, 'predated-artifact');
+        fs.cpSync(outA, predated, { recursive: true });
+        fs.rmSync(path.join(predated, 'sitemap.xml'));
+        fs.rmSync(path.join(predated, 'robots.txt'));
+        A.verifyArtifact(predated, sources, shas);
       }
       // Source guard: a source tree carrying its own sitemap.xml or
       // robots.txt is rejected before anything is copied, in either
