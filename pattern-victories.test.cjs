@@ -1878,27 +1878,32 @@ function startSession(pattern, wins) {
       const done = shelf(game).querySelector('.pattern-completion');
       assert(done && done.querySelectorAll('.pattern-done-token').length === 6,
         'full AB x3 structure shown before collecting');
-      await waitFor(() => {
-        const el = shelf(game).querySelector('.pattern-completion');
-        return el && el.classList.contains('celebrating-structure');
-      }, 'celebrate-the-structure beat outlines the whole pattern');
-      const celebrating = shelf(game).querySelector('.pattern-completion');
-      assert.equal(celebrating.dataset.celebrating, 'true',
-        'structure celebration precedes collapse/transfer');
-      assert(!celebrating.classList.contains('transfer'),
-        'no transfer during the structure celebration');
-      assert(celebrating.querySelector('.pattern-plus-wrap'),
-        'rosette space reserved inside the outline from the start');
+      /* One pattern, one dance (Matt, 2026-12-24): the completed
+       * structure in the shelf is the accounting surface — stamps
+       * transform and travel from it, the rosette reveals inside
+       * it — but it is never outlined/shaken as a performance of
+       * its own. The pattern's single dance is the separate
+       * celebration stage that follows (asserted below). */
+      const structure = shelf(game).querySelector('.pattern-completion');
+      assert(structure, 'full structure shown before collecting');
+      assert(!structure.classList.contains('celebrating-structure'),
+        'shelf structure never celebrates — no first pattern dance');
+      assert.equal(structure.dataset.celebrating, 'false',
+        'structure celebration flag stays off');
+      assert(!structure.classList.contains('transfer'),
+        'no transfer before the rewards have travelled');
+      assert(structure.querySelector('.pattern-plus-wrap'),
+        'rosette space reserved inside the structure from the start');
       await waitFor(() => {
         const el = shelf(game).querySelector('.pattern-completion');
         return el && el.dataset.rosetteVisible === 'true';
       }, 'rosette reveals');
-      const outlined = shelf(game).querySelector('.pattern-completion');
-      assert(outlined.classList.contains('celebrating-structure'),
-        'outline persists through the rosette reveal');
-      assert(outlined.querySelector(
+      const revealed = shelf(game).querySelector('.pattern-completion');
+      assert(!revealed.classList.contains('celebrating-structure'),
+        'no outline performance around the rosette reveal either');
+      assert(revealed.querySelector(
         '.pattern-plus-wrap.revealed .pattern-bonus-token'),
-        'rosette revealed inside the outlined enclosure');
+        'rosette revealed inside the structure enclosure');
       /* The arithmetic one regroups 9 -> 10 after arriving;
        * the bonus one then settles 10 + 1. */
       await waitFor(() => game.d.querySelector('.reward-groups .victory-denom.denom-10') &&
@@ -2945,20 +2950,37 @@ function startSession(pattern, wins) {
 
 
   // Discovery milestone end-to-end (both quests): ABA + chosen B
-  // forms BABA-style two units — shelf structure outlined, gate
-  // holds continuation, separate stage dances two units with the
-  // forming stamp medallion, no bonus, then choices return.
+  // forms BABA-style two units — shelf structure rendered as the
+  // accounting surface (never celebrated there: the pattern
+  // dances once, on the stage), gate holds continuation, the
+  // single stage dances two units with the forming stamp
+  // medallion, no bonus, then choices return.
   for (const quest of ['addition', 'cancellation']) {
     const game = boot(quest, {
       session: startSession(patternSeed([A, B, A]), 3)
     });
     try {
       await solveByGuess(game);
+      const priorStage = game.d.querySelector('.qc-stage');
+      const stageFlags = { pattern: false, multiple: false,
+        character: false };
       const seen = { structure: false, stage: false, gate: false,
         medallion: false, rosette: false };
       const record = () => {
         if (shelf(game).querySelector('.pattern-discovery-structure')) {
           seen.structure = true;
+        }
+        /* Every live stage of THIS win (the previous win's stage
+         * excluded) must be the one pattern performance — its
+         * primary form or its art-failure fallback form, never
+         * two at once and never a character stage. */
+        const live = [...game.d.querySelectorAll('.qc-stage')]
+          .filter(el => el !== priorStage);
+        if (live.length > 1) stageFlags.multiple = true;
+        for (const el of live) {
+          if (el.classList.contains('qc-pattern-stage') ||
+              el.dataset.patternPhase) stageFlags.pattern = true;
+          else stageFlags.character = true;
         }
         const stage = game.d.querySelector(
           '.qc-pattern-stage[data-pattern-phase="discovery"]');
@@ -2995,6 +3017,12 @@ function startSession(pattern, wins) {
       assert(seen.structure,
         quest + ': first two units outlined as a discovery structure');
       assert(seen.stage, quest + ': discovery stage dances separately');
+      assert(stageFlags.pattern,
+        quest + ': the one pattern stage presented the discovery');
+      assert(!stageFlags.multiple,
+        quest + ': never two celebration stages at once');
+      assert(!stageFlags.character,
+        quest + ': no character stage stacked on a pattern win');
       assert(seen.medallion,
         quest + ': forming stamp rides in the stage medallion');
       assert(!seen.rosette, quest + ': discovery stage has no rosette');
@@ -3202,8 +3230,10 @@ function startSession(pattern, wins) {
     } finally { game.close(); }
   }
   {
-    // Discovery (ABAB): structure celebrated first, then only the
-    // newly earned stamp travels; 4 -> 5 regroups after arrival.
+    // Discovery (ABAB): the shelf structure is never celebrated
+    // (no first pattern dance — the pattern dances once, on the
+    // celebration stage); only the newly earned stamp travels;
+    // 4 -> 5 regroups after arrival.
     const game = boot('addition', {
       session: startSession(patternSeed([A, B, A],
         { collected: [A] }), 4),
@@ -3214,8 +3244,8 @@ function startSession(pattern, wins) {
       const snaps = await recordReward(game, () =>
         game.d.querySelector('.reward-groups .denom-5') &&
         !shelf(game).dataset.rewardPhase, 'discovery 4->5');
-      assert(snaps.some(snap => snap.celebrating),
-        'discovery structure celebrated');
+      assert(snaps.every(snap => !snap.celebrating),
+        'discovery structure never celebrates in the shelf');
       assert.deepEqual(phaseOrder(snaps),
         ['celebrate', 'transform', 'travel', 'arrived',
           'regroup-establish', 'regroup-converge',
@@ -3272,6 +3302,8 @@ function startSession(pattern, wins) {
       assert(snaps.filter(snap => snap.flyers.length)
         .every(snap => snap.completion),
         'attempt stamps remain in the structure while rewards travel');
+      assert(snaps.every(snap => !snap.celebrating),
+        'completion structure never celebrates in the shelf');
       assert.equal(shelf(game).dataset.total, '10');
     } finally { game.close(); }
   }
