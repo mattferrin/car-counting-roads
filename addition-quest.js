@@ -412,7 +412,7 @@
     clearEmphasis();
     if (!p.attribution) return;
     var side = p.attribution.side || p.countSide;
-    if (pair && p.countSide) pair.highlight(side);
+    if (pair && p.countSide && !p.attribution.target) pair.highlight(side);
     var num = p.attribution.target || (pair && p.countSide && pair.term(side)) ||
       (side === 'left' ? leftNum : rightNum);
     /* Whole-number speech emphasizes the whole quantity, not one

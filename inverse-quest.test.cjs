@@ -41,8 +41,25 @@ async function verify(add, second, moves) {
       left, right, destSide:'left', amount});
     for (const beat of plan.beats) {
       view.beat(beat);
+      // Count from clip start through landing. For an arrival the
+      // moving car must carry the new unit until its slot takes over.
+      view.highlight('left');
+      const spoken = beat.after.left;
+      const lit = () => doc.querySelectorAll('.iv-car.speaking').length;
+      assert.equal(lit(), spoken, 'spoken quantity at departure');
+      assert.equal(doc.querySelectorAll('.iv-empty.speaking').length, 0);
+      assert.equal(doc.querySelectorAll('.iv-car.speaking:not([data-slot])').length, add ? 1 : 0);
+      const interrupted = moves.length === 3;
+      const clear = () => doc.querySelectorAll('.speaking').forEach(n => n.classList.remove('speaking'));
+      if (interrupted) clear();
       await Promise.resolve();
       await Promise.resolve();
+      assert.equal(lit(), interrupted ? 0 : spoken, 'landing respects current speech');
+      assert.equal(doc.querySelectorAll('[data-slot^="left"].speaking').length, lit());
+      clear();
+      view.highlight('right');
+      assert.equal(lit(), beat.after.right);
+      clear();
       left += add ? 1 : -1;
       right--;
       check();

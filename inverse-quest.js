@@ -54,6 +54,9 @@
     const lanes = {};
     const slots = [];
     const routes = [];
+    // The equation credits the destination at the start of each beat.
+    // While its slot is hollow, the moving car represents that unit.
+    const arrivals = new Map();
     const states = [{left: exercise.a, right: exercise.b}];
     const end = history(add)[3].left;
     let done = false;
@@ -160,12 +163,16 @@
         retrace(upper, 145, add ? 145 : 0);
       }
       if (add) {
+        arrivals.set(blue, moving);
         travel(moving, 69, 31, 290, () => {
           paint(moving, 'left');
           cross.classList.remove('iv-half');
         }).then(() => {
-          moving.remove();
+          arrivals.delete(blue);
           blue.classList.remove('iv-empty');
+          // Mute, navigation or clip end may have cleared the emphasis.
+          blue.classList.toggle('speaking', moving.classList.contains('speaking'));
+          moving.remove();
           if (!second) upper.classList.add('iv-old');
         });
       } else {
@@ -234,8 +241,11 @@
       },
       term(side) { return lanes[side].querySelector('.iv-focus'); },
       highlight(side) {
-        slots.filter(n => n.dataset.paint === side && !n.classList.contains('iv-empty'))
-          .forEach(n => n.classList.add('speaking'));
+        for (const slot of slots) {
+          if (slot.dataset.paint !== side) continue;
+          const car = arrivals.get(slot) || slot;
+          if (!car.classList.contains('iv-empty')) car.classList.add('speaking');
+        }
       },
       remove() {
         view.remove();
