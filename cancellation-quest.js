@@ -1516,6 +1516,21 @@
    * ones-budget by this beat alone; that is the beat's cost, paid
    * only when a group actually opens. */
   function decompHoldMs(auto) { return auto ? 140 : 350; }
+  /* The current exercise's progression identity, used to scope
+   * the place-value jingles to once per exercise. The journey's
+   * active id is minted once per exercise and persisted with
+   * the journey, so a reload or restore of the same exercise
+   * reports the same id (its jingle claim survives) while the
+   * next exercise reports a fresh one. Null when no exercise is
+   * active — the audio layer then falls back to its
+   * session-wide claim, never a wider one. */
+  function currentExerciseId() {
+    try {
+      var journey = powerTen && powerTen.journey ? powerTen.journey() : null;
+      var active = journey && journey.active;
+      return active && active.id ? String(active.id) : null;
+    } catch (e) { return null; }
+  }
   /* Still Ten eligibility, from the move's own CountingPlan:
    * some beat genuinely decomposes one ten into ten ones — a
    * grouping event { type: 'decompose', size: 10 } on either
@@ -2001,6 +2016,11 @@
      * presentations of restored or recovered exercises never call
      * onChoice at all. Reduced motion keeps the same plan and the
      * same eligibility — only the presentation differs. */
+    /* The jingles belong to this exercise: point the audio
+     * layer at its identity before any warm/play below, so the
+     * once-per-exercise claim is checked and made against the
+     * exercise this move belongs to. */
+    if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
     var stillTenMove = !!countPlan && !auto && !powerAmount && !superHidden &&
       stillTenDecomposeInPlan(countPlan);
     if (stillTenMove) questAudio.warmStillTen();

@@ -14,11 +14,17 @@
  *    intermediate trigger and the final-move flag, and the
  *    absence of any Ten in One wiring in Explore, Subtraction
  *    Solve and the Power of Ten lesson module;
- *  - playback (quest-audio.js, mocked transport): once per tab
- *    session across QuestAudio instances, suitable-opportunity
- *    checks (mute, parental allow, hidden page, suspended
- *    context, speech busy), silent skip + unclaimed slot when
- *    the asset is unavailable, no stale queue after an
+ *  - playback (quest-audio.js, mocked transport): once per
+ *    exercise — the claim is keyed to the exercise identity
+ *    the controllers supply (setJingleExercise), so two
+ *    exercises in one session each play once, a second
+ *    eligible move in the same exercise does not, and a
+ *    restored presentation of the same exercise (a new
+ *    QuestAudio instance scoped to the same identity) keeps
+ *    the claim it already made; suitable-opportunity checks
+ *    (mute, parental allow, hidden page, suspended context,
+ *    speech busy), silent skip + unclaimed slot when the
+ *    asset is unavailable, no stale queue after an
  *    interrupted load, fade on continuation / new narration /
  *    mute (stopSpeech / beginMove / playFragment entry), and
  *    the celebration cancel contract;
@@ -26,7 +32,10 @@
  *    ordinary wins in both themes and reduced motion use the
  *    song instead of the motif; Super, Power and pattern
  *    celebrations keep their own music; a song that cannot
- *    start falls back to the ordinary motif.
+ *    start falls back to the ordinary motif; and proceeding
+ *    (the celebration controller's cancel) cancels the song
+ *    whether it is sounding or only pending — the click-past
+ *    contract.
  * Mocked transport / jsdom establish control flow, not device
  * audio fidelity. */
 const assert = require('node:assert/strict');
@@ -135,12 +144,18 @@ function wiring() {
     'eligibility read from the move CountingPlan');
   ok(aq.includes('questAudio.warmTenInOne()'), 'eligible move warms the song during counting');
   ok(aq.includes('questAudio.playTenInOne()'), 'intermediate trigger present');
+  ok(aq.includes('questAudio.setJingleExercise(currentExerciseId())'),
+    'controller scopes the jingles to the current exercise on every move computation');
+  ok(aq.includes('function currentExerciseId()') &&
+     aq.includes('journey.active') && aq.includes('active.id'),
+    'exercise identity read from the progression journey active exercise');
   ok(aq.includes('tenInOneFinal = tenInOneMove'), 'final move records eligibility for the celebration');
   ok(aq.includes("tenInOne: tenInOneFinal && winKind === 'ordinary' && !powerQuiet"),
     'substitution requested only for ordinary wins');
   ok(aq.includes('playTenInOne: function () { return questAudio.playTenInOne(); }'),
     'celebration controller receives the shared playback hook');
   const qa = read('quest-audio.js');
+  ok(qa.includes('setJingleExercise'), 'audio layer exposes exercise scoping');
   ok(qa.includes("TEN_IN_ONE_URL = 'audio/ten-in-one-smooth.mp3'"), 'shared asset path in quest-audio');
   ok(fs.existsSync(path.join(__dirname, 'audio', 'ten-in-one-smooth.mp3')) &&
      fs.statSync(path.join(__dirname, 'audio', 'ten-in-one-smooth.mp3')).size > 100000,
@@ -221,10 +236,17 @@ function freshAudio(opts) {
 }
 
 async function playback() {
-  // Starts once; the session slot spans QuestAudio instances
-  // (exercises/themes) in the same tab session.
+  // Once per exercise (owner's direction, superseding the
+  // original once-per-session rule): two eligible attempts
+  // inside one exercise produce exactly one start; the claim
+  // is keyed to the exercise identity, so a restored
+  // presentation of the SAME exercise (a new QuestAudio
+  // instance scoped to the same identity, as after a reload)
+  // keeps the claim, while the next exercise in the same
+  // session starts unclaimed and plays again.
   {
     const w = freshAudio();
+    w.audio.setJingleExercise('journey:1');
     const h = w.audio.playTenInOne();
     ok(h, 'suitable opportunity returns a handle');
     ok(await h.promise === true, 'song starts');
@@ -232,13 +254,31 @@ async function playback() {
     ok(w.log.starts.length === 1, 'exactly one source started');
     ok(w.log.fetches.filter((u) => u === 'audio/ten-in-one-smooth.mp3').length === 1,
       'fetched the shared asset path');
-    ok(w.audio.tenInOnePlayed() === true, 'session slot claimed at start');
-    ok([...storage.map.keys()].some((k) => k.includes('/test/') && k.includes('ten-in-one')),
-      'session flag stored, scoped to the serving directory');
-    ok(w.audio.playTenInOne() === null, 'second attempt in the same session refused');
-    const again = w.QuestAudio.create({ isSoundOn: () => true, isSoundAllowed: () => true });
-    ok(again.playTenInOne() === null, 'a new QuestAudio instance (new exercise/theme) still refused');
-    ok(w.log.starts.length === 1, 'still exactly one start across instances');
+    ok(w.audio.tenInOnePlayed() === true, 'exercise slot claimed at start');
+    ok([...storage.map.keys()].some((k) => k.includes('/test/') && k.includes('ten-in-one') && k.includes('journey:1')),
+      'claim stored, scoped to the serving directory and the exercise');
+    ok(w.audio.playTenInOne() === null, 'second eligible move in the same exercise refused');
+    const restored = w.QuestAudio.create({ isSoundOn: () => true, isSoundAllowed: () => true });
+    restored.setJingleExercise('journey:1');
+    ok(restored.tenInOnePlayed() === true, 'restored instance reads the same exercise claim');
+    ok(restored.playTenInOne() === null, 'restored presentation of the same exercise cannot replay it');
+    restored.setJingleExercise('journey:2');
+    ok(restored.tenInOnePlayed() === false, 'next exercise in the session starts unclaimed');
+    const h2 = restored.playTenInOne();
+    ok(h2 && await h2.promise === true, 'second exercise in the session gets the song');
+    ok(restored.playTenInOne() === null, 'second exercise: second eligible move refused');
+    ok(w.log.starts.length === 2, 'exactly one start per exercise across the session');
+    restored.setJingleExercise('journey:1');
+    ok(restored.tenInOnePlayed() === true, 'first exercise claim still reads claimed');
+  }
+  // No exercise identity supplied (a page that never scopes):
+  // the claim falls back to the serving directory alone —
+  // once per session at most, never more often.
+  {
+    const w = freshAudio();
+    const h = w.audio.playTenInOne();
+    ok(h && await h.promise === true, 'unscoped: first attempt plays');
+    ok(w.audio.playTenInOne() === null, 'unscoped: second attempt refused (session fallback)');
   }
   // Muted: silent skip, slot unclaimed; unmuting can still use it.
   {
@@ -328,6 +368,23 @@ async function playback() {
     ok(await h.promise === false, 'stopSpeech aborts the deferred attempt');
     ok(w.audio.tenInOnePlayed() === false, 'slot unclaimed after the stopSpeech abort');
   }
+  // The celebration cancel contract for a PENDING attempt:
+  // cancel() on the handle (what the celebration controller's
+  // cancelAudio reaches when the player proceeds) aborts the
+  // deferred attempt outright — it never starts after the
+  // drain, and the exercise slot stays unclaimed.
+  {
+    const w = freshAudio();
+    w.audio.state.clipSources.push({ stop() {} });
+    const h = w.audio.playTenInOne();
+    ok(h, 'pending case: deferred attempt live');
+    h.cancel();
+    ok(await h.promise === false, 'handle cancel aborts the pending attempt');
+    w.audio.state.clipSources.length = 0;
+    await sleep(200);
+    ok(w.log.starts.length === 0, 'cancelled pending attempt never starts');
+    ok(w.audio.tenInOnePlayed() === false, 'slot unclaimed after the pending cancel');
+  }
   // Speech that never drains: the bounded window lapses and the
   // attempt aborts silently — no stale reinforcement, and the
   // slot survives for a later eligible move.
@@ -348,7 +405,7 @@ async function playback() {
     const w = freshAudio({ fetch: () => Promise.reject(new Error('offline')) });
     const h = w.audio.playTenInOne();
     ok(h && await h.promise === false, 'unavailable asset resolves not-started');
-    ok(w.audio.tenInOnePlayed() === false, 'failed start does not claim the session slot');
+    ok(w.audio.tenInOnePlayed() === false, 'failed start does not claim the exercise slot');
     ok(w.log.starts.length === 0, 'nothing sounded');
     w.setFetch((url) => Promise.resolve({ ok: true, arrayBuffer: async () => ({ url }) }));
     const h2 = w.audio.playTenInOne();
@@ -460,6 +517,51 @@ async function celebrationCase(opts, label) {
   controller.cancel();
   w.close();
 }
+/* Proceeding past a final-move song: when the player moves on
+ * (Next / continuation), the controller reaches the celebration
+ * controller's cancel(), whose clearStage -> cancelAudio
+ * cancels every audio handle — including the jingle's, whether
+ * the song is already sounding or only pending (deferred). */
+async function clickPastCase(mode, label) {
+  const dom = new JSDOM('<!DOCTYPE html><body><div id="celebrate-banner"></div>' +
+    '<svg><symbol id="car-gold" viewBox="0 0 44 26"></symbol>' +
+    '<symbol id="mermaid-teal" viewBox="0 0 460 266"></symbol></svg></body>',
+    { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
+  const w = dom.window, d = w.document;
+  const vt = installVirtualTime(w);
+  const vsleep = async (ms) => {
+    for (let left = ms; left > 0; left -= 50) await vt.advance(Math.min(50, left));
+  };
+  w.eval(read('little-treasures.js'));
+  w.eval(read('quest-celebration.js'));
+  const QC = w.QuestCelebration;
+  const ctx = fakeCtx();
+  let tenCalls = 0;
+  const handle = { durationMs: 6860, cancelled: false,
+    promise: mode === 'pending' ? new Promise(() => {})
+      : Promise.resolve(true),
+    cancel() { this.cancelled = true; }, fade() {} };
+  const controller = QC.createController({
+    banner: d.getElementById('celebrate-banner'),
+    soundOn: () => true,
+    audioContext: () => ctx,
+    reducedMotion: () => false,
+    playTenInOne: () => { tenCalls++; return handle; },
+    seed: 42
+  });
+  controller.present({ kind: 'ordinary', theme: 'cars',
+    ready: Promise.resolve(), tenInOne: true });
+  await vsleep(600);
+  ok(tenCalls === 1, label + ': jingle hook used for the final move');
+  controller.cancel(); // the player proceeds: Next / continuation
+  ok(handle.cancelled === true,
+    label + ': proceeding cancels the ' + mode + ' jingle');
+  w.close();
+}
+async function clickPast() {
+  await clickPastCase('playing', 'final-move click-past (song sounding)');
+  await clickPastCase('pending', 'final-move click-past (song pending)');
+}
 async function substitution() {
   await celebrationCase({ present: { tenInOne: true, theme: 'cars' }, ten: 'ok', expectTenCall: true, expectMotif: false },
     'ordinary cars final');
@@ -487,8 +589,9 @@ async function substitution() {
   wiring();
   await playback();
   await substitution();
+  await clickPast();
   console.log('Ten in One passed: ' + checks + ' checks — eligibility table ' +
     '(both themes, reduced + animated boots), genuine-move wiring, ' +
-    'once-per-session playback, interruption/conflict/lifecycle rules, ' +
+    'once-per-exercise playback, interruption/conflict/lifecycle rules, ' +
     'and final-move substitution with special celebrations preserved.');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

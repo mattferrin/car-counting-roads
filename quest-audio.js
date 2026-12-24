@@ -428,19 +428,26 @@ function create(options){
    *    Solve.
    * Eligibility is decided by the quest controllers; this
    * transport owns only playback discipline, shared by both:
-   *  - each song plays at most once per tab session, across
-   *    exercises and themes, under its OWN session flag
-   *    (sessionStorage, scoped to the serving directory so
-   *    /test/ and production never share a flag; an in-realm
-   *    memory mirror covers storage failure) — playing one
-   *    song never consumes the other's slot;
+   *  - each song plays at most once per exercise, under its
+   *    OWN claim (sessionStorage, scoped to the serving
+   *    directory so /test/ and production never share a claim,
+   *    and keyed to the exercise identity the controllers
+   *    supply via setJingleExercise — the progression journey's
+   *    active exercise id, minted once per exercise and
+   *    persisted with the journey, so a reload or restore of
+   *    the same exercise keeps its claim while the next
+   *    exercise starts unclaimed; an in-realm memory mirror
+   *    covers storage failure) — playing one song never
+   *    consumes the other's slot, and with no exercise identity
+   *    supplied the claim falls back to the serving directory
+   *    alone (once per session at most, never more often);
    *  - a song starts only at a live opportunity: sound on and
    *    allowed, page visible, context already running, and no
    *    speech or other tracked playback sounding (a playing
    *    jingle registers in clipSources, so the two songs can
    *    never overlap each other either). It is never queued —
    *    an opportunity that is not suitable right now is skipped
-   *    silently and that song's session slot stays unclaimed,
+   *    silently and that song's exercise slot stays unclaimed,
    *    so a later eligible move can still use it;
    *  - the slot is claimed only when playback actually starts;
    *  - a trigger that arrives while tracked speech/music is
@@ -472,28 +479,46 @@ function create(options){
   }
 
   function createJingle(url, sessionKey, fetchName) {
-    var memoryPlayed = false;
+    var exerciseId = null;  // current exercise scope, or null
+    var memoryClaims = {};  // claimKey -> true (storage mirror)
     var buffer = undefined; // undefined: not loaded; null: failed
     var load = null;
     var current = null;     // in-flight or playing handle
     var attemptSeq = 0;
 
+    /* The claim key for the exercise in scope: the song's own
+     * key, the serving directory, and — when the controllers
+     * have supplied one — the exercise identity. A restored
+     * presentation of the same exercise supplies the same id,
+     * so its claim survives a reload; a new exercise supplies
+     * a new id and starts unclaimed. No identity supplied:
+     * the directory alone, the original session-wide claim. */
+    function claimKey() {
+      return sessionKey + jingleScope() +
+        (exerciseId ? '#' + exerciseId : '');
+    }
+    function scopeExercise(id) {
+      exerciseId = (id === null || id === undefined || id === '')
+        ? null : String(id);
+    }
     function played() {
-      if (memoryPlayed) return true;
+      var key = claimKey();
+      if (memoryClaims[key]) return true;
       try {
         if (window.sessionStorage &&
-            window.sessionStorage.getItem(sessionKey + jingleScope()) === '1') {
-          memoryPlayed = true;
+            window.sessionStorage.getItem(key) === '1') {
+          memoryClaims[key] = true;
           return true;
         }
       } catch (e) {}
       return false;
     }
-    function markPlayed() {
-      memoryPlayed = true;
+    function markPlayed(key) {
+      key = key || claimKey();
+      memoryClaims[key] = true;
       try {
         if (window.sessionStorage) {
-          window.sessionStorage.setItem(sessionKey + jingleScope(), '1');
+          window.sessionStorage.setItem(key, '1');
         }
       } catch (e) {}
     }
@@ -512,7 +537,7 @@ function create(options){
           return decoded;
         }, function () {
           /* A failed load never latches and never claims the
-           * session slot: a later eligible move may retry. */
+           * exercise slot: a later eligible move may retry. */
           if (load === thisLoad) { buffer = null; load = null; }
           return null;
         });
@@ -521,7 +546,7 @@ function create(options){
     }
     /* Warm the song's bytes during an eligible move's counting,
      * so the trigger at counting-finish can start without a
-     * wait. Warming never claims the session slot and never
+     * wait. Warming never claims the exercise slot and never
      * plays. */
     function warm() {
       if (played() || buffer) return;
@@ -535,10 +560,10 @@ function create(options){
 
     /* Attempt playback now. Returns a handle { promise, started,
      * durationMs, cancel, fade } or null when this is not a
-     * suitable opportunity at all (already played this session,
-     * muted or disallowed, page hidden, context not running, or
-     * an attempt already in flight). The handle's promise
-     * resolves true only if the song actually started.
+     * suitable opportunity at all (already played in this
+     * exercise, muted or disallowed, page hidden, context not
+     * running, or an attempt already in flight). The handle's
+     * promise resolves true only if the song actually started.
      *
      * One bounded exception to "never queued": the trigger
      * instant is defined as the moment counting finishes, which
@@ -563,6 +588,11 @@ function create(options){
       if (window.document && window.document.hidden) return null;
       var ctx = ensureAudioCtx();
       if (!ctx || ctx.state !== 'running') return null;
+      /* The claim belongs to the exercise in scope at the
+       * trigger: capture its key now, so the start (possibly
+       * deferred) always claims for this exercise even if the
+       * scope is re-pointed before the song lands. */
+      var attemptKey = claimKey();
       var speechTokenAtCall = state.speechToken;
       var src = null, gainNode = null, settled = false;
       var bufferReady = null;
@@ -585,7 +615,7 @@ function create(options){
         if (current === handle) current = null;
       }
       /* Silent abort of a not-yet-started attempt: nothing
-       * sounds, the session slot stays unclaimed, and a later
+       * sounds, the exercise slot stays unclaimed, and a later
        * eligible move can still use it. */
       function abort() {
         if (settled) { release(); return; }
@@ -651,7 +681,7 @@ function create(options){
           }
           handle.started = true;
           handle.durationMs = Math.round((bufferReady.duration || 0) * 1000);
-          markPlayed();
+          markPlayed(attemptKey);
           markProven();
           src.onended = function () { settled = true; clearDefer(); release(); };
           state.clipSources.push(src);
@@ -671,11 +701,22 @@ function create(options){
       return handle;
     }
     return { play: play, warm: warm, fade: fadeCurrent,
-      played: played, playing: playing };
+      played: played, playing: playing, scopeExercise: scopeExercise };
   }
 
   var tenInOneJingle = createJingle(TEN_IN_ONE_URL, TEN_IN_ONE_SESSION_KEY, 'ten-in-one');
   var stillTenJingle = createJingle(STILL_TEN_URL, STILL_TEN_SESSION_KEY, 'still-ten');
+
+  /* Point both jingles at the exercise now being played. The
+   * controllers call this on every committed-move computation
+   * with the journey's active exercise id (see the claim-key
+   * note in createJingle): the first eligible move of each
+   * exercise may play each song once, and a restored exercise
+   * keeps the claim it already made. */
+  function setJingleExercise(id) {
+    tenInOneJingle.scopeExercise(id);
+    stillTenJingle.scopeExercise(id);
+  }
 
   function playTenInOne() { return tenInOneJingle.play(); }
   function warmTenInOne() { tenInOneJingle.warm(); }
@@ -940,7 +981,7 @@ function create(options){
     if(st==='unavailable'){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
     return st==='ready'?'mute':'unmute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,setJingleExercise:setJingleExercise,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });
