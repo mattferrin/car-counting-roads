@@ -2608,7 +2608,7 @@
 
   async function celebrate(opts) {
     /* Warm the celebration song during the win sequence, so
-     * the controller's attempt after the performance can start
+     * the controller's attempt at the performance can start
      * without a wait. Warming never claims its exercise slot. */
     if (questAudio.warmLookAgain) questAudio.warmLookAgain();
     try {
@@ -2702,8 +2702,9 @@
     } else if (!celebration) {
       cheerSound(); // module absent (old cache): the classic cheer
     }
-    /* Otherwise the performance motif is the victory music,
-     * starting after collection arrival — see present below. */
+    /* Otherwise the celebration song is the victory music,
+     * starting with the stage performance after collection
+     * arrival — see present below. */
     // The banner sits right under the sticky equation bar, in their
     // face: big cheer plus a big pulsing New Mystery button — the same
     // treatment Addition Quest has.
@@ -2745,15 +2746,19 @@
       ? Promise.all([collectionReady, new Promise(function (resolve) { setTimeout(resolve, 1700); })])
       : collectionReady;
     presentRequired({ id: win && win.id, kind: winKind, theme: theme,
+      finalCelebration: true,
       ready: ready, priority: !!(win && (win.completion || win.discovery)), lifeGen: lifeGen,
       math: { a: solution.a, b: solution.b, op: pair ? pair.sign() : "−", answer: answer },
       achievement: win ? win.achievement : null,
       personality: powerQuiet ? 'triumphant' : undefined });
     /* Look Again, the celebration song: attempted once for
      * this exercise, through the celebration controller's
-     * single shared hook — it waits out the performance and
-     * the seasonal slot, then plays over the finished board
-     * and the celebration display. Fire-and-forget: the win
+     * single shared hook. This presentation is the final
+     * celebration (finalCelebration above), so the song is
+     * its only music — no synthesized motif, no seasonal
+     * slot — and the attempt starts with the stage
+     * performance, over the finished board and the
+     * celebration display. Fire-and-forget: the win
      * sequence never waits on it, and a song that cannot
      * start is skipped silently. (Replays of an already
      * committed win and pattern-milestone re-presentations

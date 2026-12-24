@@ -457,7 +457,12 @@
    * { name, icons, notes, stepMs }; no rotation/scheduling
    * architecture lives here. Mute and rapid continuation still
    * cancel audio — the guarantee holds within a normal
-   * completion, it never traps the child. */
+   * completion, it never traps the child.
+   * The one exception is a FINAL exercise celebration
+   * (opts.finalCelebration): there the celebration song is the
+   * celebration's only music, so the slot is never scheduled
+   * (scheduleSeasonal refuses); the seasonal visual accent —
+   * the stage glow — still marks the season. */
   var seasonalAccent = null;
   const seasonalStops = new Set();
   function setSeasonalAccent(accent) {
@@ -481,19 +486,30 @@
    * celebration finish that bypasses showVictory calls that
    * same single method — there is no second trigger.
    *
-   * Sequencing, by construction: the attempt waits for this
-   * presentation's done() — the performance motif and the
-   * guaranteed seasonal slot fully finished — and the victory
-   * narration always precedes present(), so the song can never
-   * overlap narration, the motif, seasonal music or a move
-   * jingle (a move jingle has ended before the win sequence
-   * begins, and the transport additionally refuses to start
-   * while any tracked sound is playing). Nothing waits on the
-   * song: the attempt is fire-and-forget from the win path, a
-   * song that cannot start (sound off, context down, asset
-   * missing, slot already claimed for this exercise) is skipped
-   * silently, and continuation, muting, hiding or a new
-   * presentation ends it through the transport's usual fades.
+   * Sequencing, by construction: a presentation the quests
+   * mark as a final exercise celebration (opts.finalCelebration,
+   * set only on the live-win path) has the song as its ONLY
+   * music — the synthesized victory motif does not play and
+   * the seasonal-music slot is not scheduled — and the attempt
+   * fires at the performance start, with the dance, after the
+   * victory narration (which always precedes present()). The
+   * pattern stage is the one exception inside a final
+   * celebration: its motif accompanies a demonstration (the
+   * pattern itself, dancing), so it is kept, and there the
+   * attempt fires when done() resolves — after that motif,
+   * with no seasonal slot in between. The art-failure fallback
+   * beat and any non-final presentation also fire at done().
+   * The song can never overlap narration or a move jingle (a
+   * move jingle has ended before the win sequence begins, and
+   * the transport additionally refuses to start while any
+   * tracked sound is playing). Nothing waits on the song: the
+   * attempt is fire-and-forget from the win path, a song that
+   * cannot start (sound off, context down, asset missing,
+   * slot already claimed for this exercise) is skipped
+   * silently — a final celebration whose song cannot start
+   * is a silent visual performance, never a motif fallback —
+   * and continuation, muting, hiding or a new presentation
+   * ends it through the transport's usual fades.
    *
    * Beat dance: the song's beat is ~585ms (~103 BPM). While —
    * and only while — the song is actually sounding, the stage
@@ -1176,6 +1192,13 @@
     var lastAchievement = null;
     var lifeGen = null;
     var fallbackHandle = null;
+    /* True while the current presentation is a final exercise
+     * celebration (opts.finalCelebration, live-win path only):
+     * the celebration song is its only music — no synthesized
+     * motif, no seasonal-music slot. Set by present(), kept
+     * across a mid-presentation theme change, cleared when the
+     * stage is cleared. */
+    var finalCelebration = false;
     /* Look Again celebration song: one attempt per presentation
      * (the transport's per-exercise claim is the hard guarantee),
      * plus the beat-dance poll while it sounds. The attempt is
@@ -1184,6 +1207,10 @@
      * and re-stages within the same presentation, and the song
      * belongs to the presentation, whichever stage carries it. */
     var songAttempted = false;
+    var songFired = false;
+    var songStarted = false;
+    var songResolve = null;
+    var songLiveSeq = -1;
     var songTimer = null;
     var presentSeq = 0;
 
@@ -1228,24 +1255,57 @@
      * per live win by the quest controllers (and by any future
      * celebration finish presenting through this controller);
      * resolves true only if the song actually started. Never
-     * delays the celebration: callers fire and forget it. */
+     * delays the celebration: callers fire and forget it.
+     * The attempt fires at the first of two triggers, once:
+     * the final celebration's performance start (start() calls
+     * fireSongAttempt when the dance begins — or registration
+     * finds that start already live), and this presentation's
+     * done() (the pattern stage's kept demonstration motif,
+     * the fallback beat, and non-final presentations). */
     function playCelebrationSong() {
       if (!hooks.celebrationSong || songAttempted) {
         return Promise.resolve(false);
       }
       songAttempted = true;
       var seq = presentSeq;
-      return donePromise.then(function () {
-        if (seq !== presentSeq || !stage) return false;
-        var handle = null;
-        try { handle = hooks.celebrationSong.play(); } catch (e) {}
-        if (!handle) return false;
-        return handle.promise.then(function (started) {
-          if (!started) return false;
-          beginBeatDance(seq);
-          return true;
-        }, function () { return false; });
+      var promise = new Promise(function (resolve) {
+        songResolve = resolve;
       });
+      if (songLiveSeq === seq) fireSongAttempt(seq);
+      donePromise.then(function () {
+        fireSongAttempt(seq);
+        /* If the attempt fired at the performance start and
+         * the presentation was then re-staged (the art-failure
+         * fallback beat cancels and replaces the stage within
+         * this same presentation), the beat dance was stripped
+         * with the old stage: re-anchor it on the stage that
+         * now carries the presentation, while the song is
+         * still sounding. */
+        if (songStarted && seq === presentSeq && stage) {
+          var playing = false;
+          try { playing = !!hooks.celebrationSong.isPlaying(); }
+          catch (e) {}
+          if (playing) beginBeatDance(seq);
+        }
+      });
+      return promise;
+    }
+    function fireSongAttempt(seq) {
+      if (!songAttempted || songFired || seq !== presentSeq) return;
+      songFired = true;
+      var resolve = songResolve;
+      songResolve = null;
+      function settle(value) { if (resolve) resolve(value); }
+      if (!stage) { settle(false); return; }
+      var handle = null;
+      try { handle = hooks.celebrationSong.play(); } catch (e) {}
+      if (!handle) { settle(false); return; }
+      handle.promise.then(function (started) {
+        if (!started) { settle(false); return; }
+        songStarted = true;
+        beginBeatDance(seq);
+        settle(true);
+      }, function () { settle(false); });
     }
 
     /* Actual SVG validation: an element's art counts only when
@@ -1600,6 +1660,7 @@
     }
     function clearStage() {
       stopBeatDance();
+      finalCelebration = false;
       seasonalStops.delete(stopSeasonal);
       seasonalAudio = null;
       if (fallbackHandle) {
@@ -1667,8 +1728,13 @@
     }
 
     /* The guaranteed seasonal slot: the holiday's full music,
-     * exactly once, at its own deliberate time. */
+     * exactly once, at its own deliberate time. A final
+     * exercise celebration never takes the slot — the
+     * celebration song is its only music — so this refuses
+     * and callers resolve done() on the performance schedule,
+     * exactly as when no season is active. */
     function scheduleSeasonal(gen, delayMs) {
+      if (finalCelebration) return false;
       var accent = getSeasonalAccent();
       if (!accent || !accent.notes || !accent.notes.length || seasonalDone) {
         return false;
@@ -1720,6 +1786,11 @@
       opts = opts || {};
       cancel();
       songAttempted = false;
+      songFired = false;
+      songStarted = false;
+      songResolve = null;
+      songLiveSeq = -1;
+      finalCelebration = !!opts.finalCelebration;
       presentSeq++;
       var gen = generation;
       if (getSeasonalAccent()) seasonalStops.add(stopSeasonal);
@@ -1737,7 +1808,9 @@
        * with the musical motif. No character/prop backdrop
        * competes; Christmas particles ride subdued and the
        * guaranteed seasonal music keeps its own slot after the
-       * motif, never overlapping. Suppressing the stage
+       * motif, never overlapping (at a final celebration the
+       * slot is the one thing suppressed — the pattern motif
+       * is a demonstration and stays). Suppressing the stage
        * entirely was an over-correction: "focus only on the
        * pattern" means the pattern is the actor, not that the
        * celebration display disappears. */
@@ -1784,6 +1857,17 @@
             if (gen !== generation || !stage) return;
             var pMotifObj = motifById(pComp.motif);
             function playPatternMusic() {
+              /* The pattern motif accompanies a demonstration
+               * — the pattern itself, dancing — so it plays
+               * even at a final celebration; only the seasonal
+               * music is suppressed there (scheduleSeasonal
+               * refuses, and done() then resolves at the
+               * motif's own end, where a final celebration's
+               * song attempt fires). The seasonal stage glow
+               * still marks the season. */
+              if (finalCelebration && pAccent) {
+                stage.classList.add('qc-seasonal');
+              }
               if (ctx && epoch === audioEpoch) {
                 audioHandles.push(scheduleMotif(ctx, pMotifObj,
                   { volume: 0.09, delayMs: 0 }));
@@ -1847,6 +1931,23 @@
           if (gen !== generation || !stage) return;
           var celebrationMotif = motifById(composition.motif);
           function playCelebrationMusic() {
+            if (finalCelebration) {
+              /* A final exercise celebration: the celebration
+               * song is the only music. No synthesized motif
+               * is scheduled and the seasonal slot is refused
+               * (scheduleSeasonal), so nothing beeps before —
+               * or instead of — the song. done() resolves on
+               * the performance's own schedule, the
+               * composition's dance duration, so the visual
+               * performance keeps exactly its length and
+               * choreography; the seasonal stage glow still
+               * marks the season (a visual accent, not music).
+               * The song attempt itself fires just below, at
+               * this same performance start. */
+              if (accent) stage.classList.add('qc-seasonal');
+              finishDoneAfter(gen, composition.durationMs);
+              return;
+            }
             if (ctx && epoch === audioEpoch) {
               audioHandles.push(scheduleMotif(ctx, celebrationMotif, {
                 volume: opts.kind === 'power' ? 0.075 : 0.09,
@@ -1871,6 +1972,18 @@
           stage.classList.remove('qc-waiting');
           stage.classList.add('qc-playing');
           playCelebrationMusic();
+          if (finalCelebration) {
+            /* The song starts with the dance it accompanies:
+             * the attempt fires at the performance start, and
+             * the beat dance anchors to the transport's actual
+             * start resolution (beginBeatDance), so a song
+             * that takes a moment to start still lands its
+             * sway on the playback. A song that cannot start
+             * leaves a silent visual performance — the motif
+             * is removed, never a fallback. */
+            songLiveSeq = presentSeq;
+            fireSongAttempt(presentSeq);
+          }
         });
       }
       /* The performance waits for the meaningful beats: answer
@@ -2074,7 +2187,8 @@
       presentRequired: presentRequired,
       playCelebrationSong: playCelebrationSong,
       /* Resolves when this presentation is 100% finished:
-       * performance plus the guaranteed seasonal slot. The
+       * performance plus the guaranteed seasonal slot (a final
+       * celebration has no slot: performance only). The
        * Power offer after a pattern completion gates on it. */
       done: function () { return donePromise; },
       cancel: cancel,

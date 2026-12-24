@@ -1,24 +1,35 @@
 'use strict';
 /* Look Again — the celebration song (audio/look-again.mp3).
- * It plays exactly once per exercise at the FINAL celebration:
- * after the victory narration and after the celebration's own
- * music (the performance motif and the guaranteed seasonal
- * slot), over the finished board and the celebration display,
- * through the celebration controller's single shared hook
- * (playCelebrationSong). While it sounds, the stage actor and
- * prop sway together on the song's beat (~585ms; one shared
- * 1170ms cycle, a direction switch on every beat).
+ * It plays exactly once per exercise at the FINAL celebration,
+ * and it is that celebration's ONLY music: the presentation
+ * the quests mark finalCelebration schedules no synthesized
+ * victory motif and no seasonal-music slot — the song
+ * replaces both, starting at the performance start, with the
+ * dance, after the victory narration, over the finished board
+ * and the celebration display, through the celebration
+ * controller's single shared hook (playCelebrationSong).
+ * While it sounds, the stage actor and prop sway together on
+ * the song's beat (~585ms; one shared 1170ms cycle, a
+ * direction switch on every beat). Two kept exceptions: the
+ * pattern stage's motif accompanies a demonstration (the
+ * pattern itself, dancing), so at a pattern final celebration
+ * the motif still plays and the song follows it at done()
+ * (no seasonal slot in between); and non-final presentations
+ * (replays, re-presentations) keep the motif + seasonal
+ * sequencing untouched — the song is never attempted there.
  *
  * Coverage:
  *  - wiring: the shared transport surface in quest-audio.js
  *    (fourth createJingle instance, own claim key), the single
- *    shared trigger in quest-celebration.js (waits for done(),
- *    beat-dance class + CSS cycle), exactly one call site per
- *    Solve controller in the live-win path (showVictory) —
- *    committed-win replays and pattern-milestone
- *    re-presentations never call it — the celebrationSong hook
- *    both quests pass to createController, and no wiring at
- *    all in Explore;
+ *    shared trigger in quest-celebration.js (finalCelebration
+ *    opt, seasonal-slot refusal, beat-dance class + CSS
+ *    cycle), exactly one call site per Solve controller in
+ *    the live-win path (showVictory, which also passes
+ *    finalCelebration: true) — committed-win replays and
+ *    pattern-milestone re-presentations never call it and
+ *    never pass the opt — the celebrationSong hook both
+ *    quests pass to createController, and no wiring at all
+ *    in Explore;
  *  - playback (quest-audio.js, mocked transport): once per
  *    exercise under Look Again's OWN claim, independent of the
  *    three move songs' claims; a second exercise plays again;
@@ -30,15 +41,23 @@
  *    celebration attempt defers, then starts after it), and
  *    fade on continuation / new narration;
  *  - the celebration hook (quest-celebration.js controller in
- *    jsdom): the song is attempted only after done() resolves
- *    (motif first; seasonal slot first when a season is
- *    active), the celebration is never delayed by the song,
+ *    jsdom): at a final celebration no motif notes and no
+ *    seasonal notes are scheduled (a counting fake context
+ *    stays empty), the song is attempted at the performance
+ *    start — before done() — and the celebration is never
+ *    delayed by it; a song that cannot start leaves a silent
+ *    visual celebration (no motif fallback); sound-off is
+ *    the same silent visual celebration; a seasonal accent
+ *    still marks the stage visually (glow, no music); a
+ *    pattern final celebration keeps its demonstration motif
+ *    and the song follows at done() with no seasonal slot;
  *    one attempt per presentation, the beat dance starts at
  *    playback start with the shared 1170ms cycle on actor and
- *    prop and is removed when playback stops, no dance (and no
- *    timing change) when the song does not start, reduced
- *    motion never beat-dances, and a controller built without
- *    the song hook is untouched;
+ *    prop and is removed when playback stops, reduced motion
+ *    never beat-dances, and a controller built without the
+ *    song hook is untouched. A presentation WITHOUT the final
+ *    opt keeps the original sequencing (motif, then seasonal
+ *    slot, then a done()-gated attempt);
  *  - full-page drives: an ordinary addition win whose final
  *    move also sings Ten in One (move song at the move, then
  *    narration, then Look Again at the celebration, each
@@ -96,8 +115,16 @@ function wiring() {
   ok(qc.includes('function playCelebrationSong()'), 'the shared celebration-song hook exists');
   ok(qc.includes('hooks.celebrationSong.play()'), 'the hook plays through the wired transport');
   ok(qc.includes('hooks.celebrationSong.isPlaying()'), 'the beat dance polls the wired transport');
-  ok(qc.includes('return donePromise.then(function () {'),
-    'the attempt waits for the presentation done() — motif and seasonal slot first');
+  ok(qc.includes('finalCelebration = !!opts.finalCelebration'),
+    'the controller reads the final-celebration opt from present()');
+  ok(qc.includes('if (finalCelebration) return false;'),
+    'the seasonal-music slot refuses a final celebration');
+  ok(qc.includes('songLiveSeq = presentSeq;') &&
+     qc.includes('fireSongAttempt(presentSeq);'),
+    'a final celebration fires the song attempt at the performance start');
+  ok(qc.includes('donePromise.then(function () {') &&
+     qc.includes('fireSongAttempt(seq);') && qc.includes('songStarted'),
+    'the done() trigger remains for the pattern stage, the fallback beat and non-final presentations, and re-anchors the dance after a re-stage');
   ok(qc.includes('songAttempted = true;') && qc.includes('songAttempted = false;'),
     'one attempt per presentation, reset by the next presentation');
   ok(qc.includes('LOOK_AGAIN_BEAT_MS = 585') && qc.includes('LOOK_AGAIN_CYCLE_MS = 1170'),
@@ -128,6 +155,12 @@ function wiring() {
       game + ': exactly one playCelebrationSong call — the live-win path in showVictory');
     ok(js.split('playCelebrationSong').length - 1 === 3,
       game + ': no other playCelebrationSong references (replays / pattern re-presentations never trigger it)');
+    ok(js.split('finalCelebration: true').length - 1 === 1,
+      game + ': exactly one finalCelebration opt — the live-win presentation in showVictory');
+    const finalAt = js.indexOf('finalCelebration: true');
+    ok(finalAt > js.indexOf('async function showVictory') &&
+       finalAt < js.indexOf('celebration.playCelebrationSong()'),
+      game + ': the final opt is on the showVictory presentation, before the song trigger');
     ok(js.includes('if (questAudio.warmLookAgain) questAudio.warmLookAgain();'),
       game + ': the win sequence warms the song (warming never claims)');
     const victoryAt = js.indexOf('celebration.playCelebrationSong()');
@@ -374,7 +407,7 @@ function bootCelebration(opts) {
   const song = { plays: 0, playing: false };
   const hooks = {
     banner: d.getElementById('celebrate-banner'),
-    soundOn: () => true,
+    soundOn: () => !opts.soundOff,
     audioContext: () => ctx,
     reducedMotion: () => !!opts.reduced,
     seed: 42
@@ -383,7 +416,12 @@ function bootCelebration(opts) {
     hooks.celebrationSong = {
       play: () => {
         song.plays++;
-        if (opts.playNull) return null;
+        /* playNull: the transport cannot start the song.
+         * soundOff: the transport refuses while muted — the
+         * production transport checks the sound settings
+         * itself, so the controller-level attempt still fires
+         * and is simply refused. */
+        if (opts.playNull || opts.soundOff) return null;
         song.playing = true;
         return { promise: Promise.resolve(true) };
       },
@@ -395,29 +433,41 @@ function bootCelebration(opts) {
 }
 
 async function hookTests() {
-  /* Sequencing + beat dance: the attempt waits for done()
-   * (the performance motif), then the song starts and the
-   * stage beat-dances on the shared cycle until playback stops. */
+  /* FINAL celebration, ordinary stage: the song is the only
+   * music. No motif notes are ever scheduled (the counting
+   * fake context stays empty), the attempt fires at the
+   * performance start — not after done() — and the stage
+   * beat-dances on the shared cycle until playback stops. */
   {
     const t = bootCelebration();
     const comp = t.controller.present({ kind: 'ordinary', theme: 'cars',
-      ready: Promise.resolve() });
+      finalCelebration: true, ready: Promise.resolve() });
     ok(comp && comp.actor, 'performance staged');
+    let doneResolved = false;
+    t.controller.done().then(() => { doneResolved = true; });
     const attempt = t.controller.playCelebrationSong();
     let attemptValue = null;
     attempt.then((v) => { attemptValue = v; });
     await t.vt.runUntil(() => t.d.querySelector('.qc-stage.qc-playing'),
       { label: 'performance starts' });
-    ok(t.song.plays === 0, 'song not attempted while the performance motif is still playing');
-    const stage = t.d.querySelector('.qc-stage');
-    ok(!stage.classList.contains('qc-look-again'), 'no beat dance before the song');
-    await t.vt.runUntil(() => t.song.plays === 1, { label: 'song attempted after done()' });
+    await t.vt.runUntil(() => t.song.plays === 1,
+      { label: 'song attempted at the performance start' });
+    ok(t.ctx.made.length === 0,
+      'no motif notes scheduled at a final celebration');
+    ok(!doneResolved, 'the song does not wait for done() at a final celebration');
     ok(attemptValue === true, 'attempt resolves true once the song starts');
+    const stage = t.d.querySelector('.qc-stage');
     ok(stage.classList.contains('qc-look-again'), 'beat dance starts when playback starts');
     ok(stage.dataset.lookAgainBeat === '1170', 'stage carries the shared 1170ms cycle');
     const actor = stage.querySelector('.qc-actor-inner');
     const prop = stage.querySelector('.qc-prop-inner');
     ok(!!actor && !!prop, 'actor and prop both ride the one stage class (one duration, one start, unison)');
+    /* done() resolves on the performance's own schedule —
+     * the composition's dance duration — undelayed by the
+     * song (which is still sounding past it). */
+    await t.vt.runUntil(() => doneResolved, { label: 'done resolves' });
+    ok(t.song.playing, 'song still sounding past done(): done never waited on it');
+    ok(t.ctx.made.length === 0, 'still no synthesized notes after done()');
     /* A second call in the same presentation is refused. */
     ok(await t.controller.playCelebrationSong() === false,
       'second trigger in the same presentation resolves false');
@@ -428,53 +478,138 @@ async function hookTests() {
     ok(!stage.classList.contains('qc-look-again'), 'beat dance removed when the song stops');
     ok(stage.dataset.lookAgainBeat === undefined, 'beat dataset cleaned up');
     /* The next presentation may attempt again. */
-    t.controller.present({ kind: 'ordinary', theme: 'cars', ready: Promise.resolve() });
+    t.controller.present({ kind: 'ordinary', theme: 'cars',
+      finalCelebration: true, ready: Promise.resolve() });
     const attempt2 = t.controller.playCelebrationSong();
     ok(await t.vt.runUntil(() => t.song.plays === 2, { label: 'second presentation attempts' }) >= 0,
       'a new presentation attempts the song again');
     ok(await attempt2 === true, 'second presentation attempt starts');
     t.close();
   }
-  /* The song cannot start: no dance, and done() keeps exactly
-   * the timing it has without the song (celebration never
-   * delayed). */
+  /* NON-final presentation (the replay contract): nothing
+   * changes — the motif plays, and a song attempt (never
+   * made by the quests here) still waits for done(). */
+  {
+    const t = bootCelebration();
+    t.controller.present({ kind: 'ordinary', theme: 'cars',
+      ready: Promise.resolve() });
+    const attempt = t.controller.playCelebrationSong();
+    await t.vt.runUntil(() => t.d.querySelector('.qc-stage.qc-playing'),
+      { label: 'performance starts' });
+    ok(t.ctx.made.length >= 8, 'non-final presentation still schedules its motif');
+    ok(t.song.plays === 0, 'non-final: song not attempted while the motif is playing');
+    await t.vt.runUntil(() => t.song.plays === 1, { label: 'song attempted after done()' });
+    ok(await attempt === true, 'non-final: attempt starts after done()');
+    t.close();
+  }
+  /* FINAL celebration, the song cannot start: a silent
+   * visual performance — and NO motif fallback (the motif
+   * is removed, not a substitute). done() keeps the
+   * performance schedule. */
   {
     const t = bootCelebration({ playNull: true });
-    t.controller.present({ kind: 'ordinary', theme: 'cars', ready: Promise.resolve() });
+    t.controller.present({ kind: 'ordinary', theme: 'cars',
+      finalCelebration: true, ready: Promise.resolve() });
     let doneResolved = false;
     t.controller.done().then(() => { doneResolved = true; });
     const attempt = t.controller.playCelebrationSong();
-    await t.vt.runUntil(() => t.song.plays === 1, { label: 'attempt made after done()' });
+    await t.vt.runUntil(() => t.song.plays === 1, { label: 'attempt made at the performance start' });
     ok(await attempt === false, 'no handle from the transport: attempt resolves false');
-    ok(doneResolved, 'done() resolved on the performance schedule, undelayed by the song attempt');
+    ok(t.ctx.made.length === 0, 'song blocked: no motif scheduled as a fallback');
     const stage = t.d.querySelector('.qc-stage');
+    ok(stage && stage.classList.contains('qc-playing'),
+      'the visual performance still plays, silently');
     ok(!stage.classList.contains('qc-look-again'), 'no beat dance when the song does not start');
+    await t.vt.runUntil(() => doneResolved, { label: 'done resolves' });
+    ok(doneResolved, 'done() resolved on the performance schedule, undelayed by the failed attempt');
     t.close();
   }
-  /* Seasonal slot first: with a holiday accent active, the
-   * song waits for the seasonal music too (done() carries the
-   * slot), so the three musics never overlap. */
+  /* FINAL celebration with sound off: the transport refuses
+   * the attempt, and the celebration is a silent visual
+   * performance — no motif, no seasonal music either. */
+  {
+    const t = bootCelebration({ soundOff: true });
+    t.QC.setSeasonalAccent({ name: 'test-season',
+      icons: ['holidays/christmas/snowflake'], notes: [523, 659, 784], stepMs: 100 });
+    t.controller.present({ kind: 'ordinary', theme: 'cars',
+      finalCelebration: true, ready: Promise.resolve() });
+    const attempt = t.controller.playCelebrationSong();
+    await t.vt.runUntil(() => t.song.plays === 1, { label: 'attempt made' });
+    ok(await attempt === false, 'sound off: the transport refuses the song');
+    await t.vt.runUntil(() => t.d.querySelector('.qc-stage.qc-playing'),
+      { label: 'performance starts' });
+    await t.vt.advance(6000);
+    ok(t.ctx.made.length === 0,
+      'sound off at a final celebration: no motif and no seasonal notes, ever');
+    const stage = t.d.querySelector('.qc-stage');
+    ok(stage.classList.contains('qc-playing'), 'sound off: the dance still performs');
+    ok(!stage.classList.contains('qc-look-again'), 'sound off: no beat dance');
+    t.QC.setSeasonalAccent(null);
+    t.close();
+  }
+  /* FINAL celebration in a season: the seasonal-music slot
+   * is NOT scheduled — the song starts at the performance
+   * start instead of after a jingle — while the seasonal
+   * stage glow (a visual accent, not music) still marks
+   * the season. */
+  {
+    const t = bootCelebration();
+    t.QC.setSeasonalAccent({ name: 'test-season',
+      icons: ['holidays/christmas/snowflake'], notes: [523, 659, 784], stepMs: 100 });
+    t.controller.present({ kind: 'ordinary', theme: 'cars',
+      finalCelebration: true, ready: Promise.resolve() });
+    const attempt = t.controller.playCelebrationSong();
+    await t.vt.runUntil(() => t.song.plays === 1,
+      { label: 'song attempted at the performance start, not after a seasonal slot' });
+    ok(await attempt === true, 'song starts with the performance');
+    const stage = t.d.querySelector('.qc-stage');
+    ok(stage.classList.contains('qc-seasonal'),
+      'the seasonal visual glow still marks the stage');
+    await t.vt.advance(6000);
+    ok(t.ctx.made.length === 0,
+      'no motif notes and no seasonal notes at a final celebration');
+    ok(t.song.plays === 1, 'exactly one attempt');
+    t.QC.setSeasonalAccent(null);
+    t.close();
+  }
+  /* FINAL celebration on the PATTERN stage: the pattern
+   * motif accompanies a demonstration — the pattern itself,
+   * dancing — so it is KEPT; the seasonal slot is still
+   * suppressed, and the song follows the motif at done()
+   * with nothing in between. */
   {
     const t = bootCelebration();
     t.QC.setSeasonalAccent({ name: 'test-season',
       icons: ['holidays/christmas/snowflake'], notes: [523, 659, 784], stepMs: 100 });
     const comp = t.controller.present({ kind: 'ordinary', theme: 'cars',
-      ready: Promise.resolve() });
+      finalCelebration: true, ready: Promise.resolve(),
+      achievement: { stamp: 'regroup',
+        completion: { core: ['regroup', 'star'], kind: 'invitation' } } });
+    ok(comp && comp.pattern, 'pattern performance staged');
     const attempt = t.controller.playCelebrationSong();
-    await t.vt.runUntil(() => t.d.querySelector('.qc-stage.qc-seasonal'),
-      { label: 'seasonal slot begins' });
-    ok(t.song.plays === 0, 'song not attempted while the seasonal music is scheduled');
-    await t.vt.runUntil(() => t.song.plays === 1, { label: 'song attempted after the seasonal slot' });
-    ok(await attempt === true, 'song starts after the seasonal slot finishes');
-    ok(t.song.plays === 1, 'exactly one attempt across motif + seasonal');
+    await t.vt.runUntil(() => t.d.querySelector('.qc-stage.qc-playing'),
+      { label: 'pattern performance starts' });
+    const motifCount = t.ctx.made.length;
+    ok(motifCount >= 8, 'pattern demonstration motif still plays at a final celebration');
+    ok(t.song.plays === 0, 'song waits for the pattern demonstration motif');
+    ok(t.d.querySelector('.qc-stage').classList.contains('qc-seasonal'),
+      'seasonal visual glow marks the pattern stage too');
+    await t.vt.runUntil(() => t.song.plays === 1,
+      { label: 'song attempted when the pattern motif ends' });
+    ok(await attempt === true, 'song starts after the pattern motif');
+    await t.vt.advance(1500);
+    ok(t.ctx.made.length === motifCount,
+      'no seasonal notes after the pattern motif at a final celebration');
     t.QC.setSeasonalAccent(null);
     t.close();
   }
-  /* Reduced motion: the song is still attempted, but the stage
-   * never beat-dances (still composition, as today). */
+  /* Reduced motion: the song is still attempted at the
+   * performance, but the stage never beat-dances (still
+   * composition, as today). */
   {
     const t = bootCelebration({ reduced: true });
-    t.controller.present({ kind: 'ordinary', theme: 'cars', ready: Promise.resolve() });
+    t.controller.present({ kind: 'ordinary', theme: 'cars',
+      finalCelebration: true, ready: Promise.resolve() });
     const attempt = t.controller.playCelebrationSong();
     await t.vt.runUntil(() => t.song.plays === 1, { label: 'song attempted' });
     ok(await attempt === true, 'reduced motion: song still plays');
@@ -486,17 +621,21 @@ async function hookTests() {
   /* No song hook wired: the controller is exactly as before. */
   {
     const t = bootCelebration({ noSong: true });
-    t.controller.present({ kind: 'ordinary', theme: 'cars', ready: Promise.resolve() });
+    t.controller.present({ kind: 'ordinary', theme: 'cars',
+      finalCelebration: true, ready: Promise.resolve() });
     ok(await t.controller.playCelebrationSong() === false,
       'no celebrationSong hook: trigger resolves false, nothing throws');
     await t.vt.runUntil(() => t.d.querySelector('.qc-stage.qc-playing'),
       { label: 'performance proceeds without the hook' });
+    ok(t.ctx.made.length === 0,
+      'final celebration without the hook: still no motif (the song hook is not the music)');
     t.close();
   }
   /* Cancellation removes a sounding beat dance with the stage. */
   {
     const t = bootCelebration();
-    t.controller.present({ kind: 'ordinary', theme: 'cars', ready: Promise.resolve() });
+    t.controller.present({ kind: 'ordinary', theme: 'cars',
+      finalCelebration: true, ready: Promise.resolve() });
     const attempt = t.controller.playCelebrationSong();
     await t.vt.runUntil(() => t.song.plays === 1, { label: 'song attempted' });
     ok(await attempt === true, 'song started');
@@ -724,9 +863,11 @@ async function drives() {
   await hookTests();
   await drives();
   console.log('Look Again passed: ' + checks + ' checks — shared-transport wiring ' +
-    'with its own per-exercise claim, the single celebration hook sequenced ' +
-    'after narration + motif + seasonal slot, beat-aligned dance (shared ' +
-    '1170ms cycle, unison actor + prop, removed when the song stops, ' +
-    'reduced-motion still), and full-page drives (ordinary addition with a ' +
-    'final-move Ten in One, ordinary subtraction, Power follow-up round).');
+    'with its own per-exercise claim, the single celebration hook, and at a ' +
+    'final celebration the song as the only music (no motif, no seasonal ' +
+    'slot; attempt at the performance start; the pattern stage keeps its ' +
+    'demonstration motif and the song follows it), beat-aligned dance ' +
+    '(shared 1170ms cycle, unison actor + prop, removed when the song ' +
+    'stops, reduced-motion still), and full-page drives (ordinary addition ' +
+    'with a final-move Ten in One, ordinary subtraction, Power follow-up round).');
 })().catch((e) => { console.error(e); process.exitCode = 1; });
