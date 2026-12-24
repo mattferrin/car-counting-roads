@@ -41,6 +41,13 @@ function boot(game, theme, a, b, opts) {
     runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window, d = w.document, pending = [], playCalls = [];
+  /* Test control over prepareFragments (the speaker's preflight):
+   * count calls, fail the next prepares, or hold one open so a
+   * test can tap during the preflight window. Other speech paths
+   * use the same entry point, so a test only arms these flags
+   * around its own speaker tap and disarms them right after. */
+  const audioControl = { prepareCalls: 0, failPrepare: false,
+    holdPrepare: false, releasePrepare: null };
   const vt = installVirtualTime(w); activeVt = vt;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: true }); // reduced motion in tests
@@ -77,11 +84,25 @@ function boot(game, theme, a, b, opts) {
           playCalls.push({ p, frag, token });
           return origPlay(p, frag, token);
         };
+        const origPrepare = api.prepareFragments;
+        api.prepareFragments = function (pairs, graceMs) {
+          audioControl.prepareCalls++;
+          if (audioControl.failPrepare) return Promise.resolve(false);
+          if (audioControl.holdPrepare) {
+            return new Promise(resolve => {
+              audioControl.releasePrepare = () => {
+                audioControl.holdPrepare = false;
+                resolve(origPrepare(pairs, graceMs));
+              };
+            });
+          }
+          return origPrepare(pairs, graceMs);
+        };
         return api;
       };
     }
   }
-  return { w, d, pending, playCalls, vt, close: () => w.close() };
+  return { w, d, pending, playCalls, vt, audioControl, close: () => w.close() };
 }
 
 async function drive(t, maxMs, want) {
@@ -147,6 +168,13 @@ async function pumpUntilPlaying(t) {
      'speaker touch target is at least 44x44px');
   ok(/\.keypad-answer-speaker \.lt-icon \{[^}]*width: 30px; height: 30px/.test(modalCss),
      'speaker icon is 30px (the speak character, large enough to read)');
+  const disabledRule = modalCss.match(/\.keypad-answer-speaker:disabled \{[^}]*\}/);
+  ok(disabledRule && disabledRule[0].includes('box-shadow: none') &&
+     disabledRule[0].includes('cursor: default') &&
+     !disabledRule[0].includes('display: none'),
+     'disabled speaker is flat (ledge gone), default cursor, never hidden');
+  ok(/\.keypad-answer-speaker:disabled:active \{[^}]*box-shadow: none/.test(modalCss),
+     'disabled speaker has no press effect');
   const emptyRule = modalCss.match(/\.keypad-answer-speaker-empty \{[^}]*\}/);
   ok(emptyRule && emptyRule[0].includes('display: none') &&
      !emptyRule[0].includes('visibility'),
@@ -161,6 +189,9 @@ async function pumpUntilPlaying(t) {
        `${game}: speaker built in renderKeypad's clone and spoken by its own handler`);
     ok(script.includes("iconHtml('controls/speak')"),
        `${game}: speaker glyph is the controls/speak "Say it aloud" character`);
+    ok(script.includes('speakerSpeaking') && script.includes('syncSpeakerButton') &&
+       script.includes('setSpeakerSpeaking(true)') && script.includes('setSpeakerSpeaking(false)'),
+       `${game}: module-level in-flight flag disables the speaker for the whole utterance and re-enables it in the finally path`);
     ok(script.includes("'num-' + value") && script.includes('noSpeechFallback: true'),
        `${game}: pronounces num-<value> through canonical clips only`);
     ok(!script.includes('speechSynthesis'),
@@ -360,6 +391,169 @@ async function pumpUntilPlaying(t) {
     t.close();
   }
 
+  /* ---------- disabled while speaking: one utterance at a time ----------
+   * Matt, 2026-12-24: Ayan found he could tap the speaker over
+   * and over and stack the number on itself, echoing a gazillion
+   * times. The button now disables synchronously on tap — before
+   * the preflight — stays disabled for the whole utterance
+   * (across keypad rebuilds), and re-enables on EVERY exit: end,
+   * failed preflight, mute, close. Replays after it finishes
+   * stay free and unlimited. */
+  async function settleSpeaker(t, ms) {
+    activeVt = t.vt;
+    await tick(); await sleep(ms || 150); await tick();
+  }
+  /* End the most recent 'one hundred' clip (splice it out of
+   * pending so a later find cannot re-end a spent unit). */
+  async function endHundred(t) {
+    let idx = -1;
+    t.pending.forEach((u, i) => { if (u.text === 'one hundred') idx = i; });
+    if (idx >= 0) t.pending.splice(idx, 1)[0].onend();
+    await settleSpeaker(t);
+  }
+  for (const [game, a, b] of [['addition', 23, 18], ['cancellation', 38, 17]]) {
+    const t = boot(game, 'cars', a, b), d = t.d, ctl = t.audioControl;
+    await drive(t);
+    d.querySelector('#i-know').click();
+    type(t, '100');
+    ok(speaker(t).disabled === false,
+       `${game}: speaker starts enabled with digits entered`);
+
+    /* (a)+(c)+(g) burst while playing: exactly one sequence,
+     * disabled from the tap itself, extra activations fire
+     * nothing at all. */
+    const prep0 = ctl.prepareCalls, play0 = t.playCalls.length;
+    speaker(t).click();
+    ok(speaker(t).disabled === true &&
+       speaker(t).getAttribute('aria-disabled') === 'true',
+       `${game}: speaker disables synchronously on tap, before playback starts`);
+    speaker(t).click(); speaker(t).click();
+    speaker(t).dispatchEvent(new t.w.MouseEvent('click', { bubbles: true }));
+    ok(ctl.prepareCalls === prep0 + 1,
+       `${game}: activations on the disabled speaker start no new preflight`);
+    await pumpUntilPlaying(t);
+    ok(t.playCalls.slice(play0).filter(c => c.frag === 'num-100').length === 1,
+       `${game}: a burst of taps makes exactly one num-100 playback`);
+    ok(speaker(t).disabled === true,
+       `${game}: speaker stays disabled while the clip plays`);
+    ok(digits(t).classList.contains('keypad-speaking'),
+       `${game}: digits highlight while it plays`);
+
+    /* (f) keypress rebuild mid-utterance: the new button is
+     * disabled too, and stays so when digits are retyped. */
+    const oldBtn = speaker(t);
+    key(t, 'back').click();
+    ok(q(t).textContent === '10' && speaker(t) !== oldBtn,
+       `${game}: editing rebuilds the speaker button mid-utterance`);
+    ok(speaker(t).disabled === true,
+       `${game}: rebuilt speaker renders disabled mid-utterance`);
+    key(t, '0').click();
+    ok(q(t).textContent === '100' && speaker(t).disabled === true,
+       `${game}: retyped digits still render disabled until the utterance ends`);
+
+    /* End: re-enabled, highlight gone. (d) a fresh tap plays
+     * the number again. */
+    await endHundred(t);
+    ok(speaker(t).disabled === false &&
+       speaker(t).getAttribute('aria-disabled') === null,
+       `${game}: speaker re-enables when the utterance ends`);
+    ok(!digits(t).classList.contains('keypad-speaking'),
+       `${game}: highlight clears at the end`);
+    const play1 = t.playCalls.length;
+    speaker(t).click();
+    await pumpUntilPlaying(t);
+    ok(t.playCalls.slice(play1).filter(c => c.frag === 'num-100').length === 1,
+       `${game}: tap after it finishes plays the number again`);
+    await endHundred(t);
+    ok(speaker(t).disabled === false,
+       `${game}: re-enabled after the replay too`);
+
+    /* (b) taps during the preflight window: still exactly one
+     * sequence — the disable lands before prepareFragments. */
+    ctl.holdPrepare = true;
+    const prep2 = ctl.prepareCalls, play2 = t.playCalls.length;
+    speaker(t).click();
+    ok(speaker(t).disabled === true,
+       `${game}: disabled from the tap, while the preflight is still open`);
+    speaker(t).click(); speaker(t).click();
+    ok(ctl.prepareCalls === prep2 + 1,
+       `${game}: preflight-window taps start no second preflight`);
+    ctl.releasePrepare();
+    await pumpUntilPlaying(t);
+    ok(t.playCalls.slice(play2).filter(c => c.frag === 'num-100').length === 1,
+       `${game}: the held preflight resolves to exactly one playback`);
+    await endHundred(t);
+    ok(speaker(t).disabled === false,
+       `${game}: re-enabled after the preflight-window utterance`);
+
+    /* (e) failed preflight: nothing plays, nothing latches,
+     * and the next tap works. */
+    ctl.failPrepare = true;
+    const play3 = t.playCalls.length;
+    speaker(t).click();
+    ok(speaker(t).disabled === true,
+       `${game}: a tap disables even when the preflight will fail`);
+    await settleSpeaker(t, 300);
+    ctl.failPrepare = false;
+    ok(t.playCalls.slice(play3).length === 0,
+       `${game}: failed preflight plays nothing`);
+    ok(speaker(t).disabled === false,
+       `${game}: failed preflight re-enables the speaker (no latch)`);
+    speaker(t).click();
+    await pumpUntilPlaying(t);
+    ok(t.playCalls.slice(play3).filter(c => c.frag === 'num-100').length === 1,
+       `${game}: speaker works again after the failed preflight`);
+    await endHundred(t);
+
+    /* (e) mute mid-utterance: re-enables, and the speaker
+     * works again after unmuting. */
+    speaker(t).click();
+    await pumpUntilPlaying(t);
+    ok(speaker(t).disabled === true,
+       `${game}: disabled while playing before the mute`);
+    d.querySelector('#sound-toggle').click();
+    await settleSpeaker(t, 300);
+    ok(speaker(t).disabled === false,
+       `${game}: muting mid-utterance re-enables the speaker (no latch)`);
+    t.pending.length = 0; // the cancelled clip's harness unit is spent
+    d.querySelector('#sound-toggle').click();
+    await settleSpeaker(t, 200);
+    const play4 = t.playCalls.length;
+    speaker(t).click();
+    await pumpUntilPlaying(t);
+    ok(t.playCalls.slice(play4).filter(c => c.frag === 'num-100').length === 1,
+       `${game}: speaker plays again after unmuting`);
+    await endHundred(t);
+    ok(speaker(t).disabled === false,
+       `${game}: re-enabled after the post-mute replay`);
+
+    /* (e) close mid-utterance: re-enables; reopening keeps the
+     * entry and the speaker works again. */
+    speaker(t).click();
+    await pumpUntilPlaying(t);
+    ok(speaker(t).disabled === true,
+       `${game}: disabled while playing before the close`);
+    d.querySelector('#keypad-close').click();
+    await settleSpeaker(t, 300);
+    ok(sheet(t).hidden === true, `${game}: keypad closes mid-utterance`);
+    ok(speaker(t).disabled === false,
+       `${game}: closing mid-utterance re-enables the speaker (no latch)`);
+    t.pending.length = 0; // the cancelled clip's harness unit is spent
+    d.querySelector('#i-know').click();
+    ok(sheet(t).hidden === false && q(t).textContent === '100' &&
+       speaker(t).disabled === false,
+       `${game}: reopened keypad keeps the entry with an enabled speaker`);
+    const play5 = t.playCalls.length;
+    speaker(t).click();
+    await pumpUntilPlaying(t);
+    ok(t.playCalls.slice(play5).filter(c => c.frag === 'num-100').length === 1,
+       `${game}: speaker plays again after reopening`);
+    await endHundred(t);
+    ok(dimmed(t).every(x => !x),
+       `${game}: no attempt consumed by any speaker tap in this section`);
+    t.close();
+  }
+
   /* ---------- muted: no play call at all ---------- */
   for (const game of ['addition', 'cancellation']) {
     const t = boot(game, 'cars', 23, 18, { muted: true }), d = t.d;
@@ -375,8 +569,10 @@ async function pumpUntilPlaying(t) {
        `${game}: muted speaker tap starts no clip`);
     ok(q(t).textContent === '47' && dimmed(t).every(x => !x),
        `${game}: muted tap leaves entry and attempts untouched`);
+    ok(speaker(t).disabled === false,
+       `${game}: muted tap never disables the speaker`);
     t.close();
   }
 
-  console.log(`Keypad answer speaker passed: ${checks} checks (speaker only in the keypad clone's answer box, zero space when empty, num-<value> in the attempt voice with highlight sync, free unlimited replays, muted silence, main + completed equations speaker-free, white 44px circular face).`);
+  console.log(`Keypad answer speaker passed: ${checks} checks (speaker only in the keypad clone's answer box, zero space when empty, num-<value> in the attempt voice with highlight sync, free unlimited replays, disabled for the whole utterance with re-enable on end/failure/mute/close, muted silence, main + completed equations speaker-free, white 44px circular face).`);
 })().catch(e => { console.error(e); process.exit(1); });
