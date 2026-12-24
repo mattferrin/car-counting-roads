@@ -2577,8 +2577,9 @@
            * sounding. Playback never extends the move or delays
            * interaction — it rides along while the child chooses
            * the next move, and fades on that continuation. A
-           * final move defers to the celebration substitution
-           * in showVictory instead (tenInOneFinal, set above). */
+           * final move defers to the celebration's own song
+           * moment in showVictory instead (tenInOneFinal, set
+           * above). */
           questAudio.playTenInOne();
         }
       }
@@ -2818,12 +2819,17 @@
       ready: ready, priority: !!(win && (win.completion || win.discovery)), lifeGen: lifeGen,
       math: { a: solution.a, b: solution.b, op: "+", answer: answer },
       achievement: win ? win.achievement : null,
-      /* Ten in One final-move substitution: only an ordinary win
-       * whose solving move genuinely composed a ten (and whose
-       * answer narration + collection above already played). The
-       * celebration controller substitutes the song for the
-       * ordinary motif; Super/Power/pattern wins keep theirs. */
-      tenInOne: tenInOneFinal && winKind === 'ordinary' && !powerQuiet,
+      /* Ten in One on a final move: any Solve win whose solving
+       * move genuinely composed a ten (and whose answer
+       * narration + collection above already played) — ordinary,
+       * Super, pattern and Power follow-up (transfer) wins
+       * alike. The celebration controller plays the song as its
+       * own moment first, then the win's own celebration music;
+       * the song never substitutes for it. The guided Power of
+       * Ten lesson's win is the one exclusion: it is powerQuiet,
+       * and its moves are Power moves, which never set
+       * tenInOneFinal in the first place. */
+      tenInOne: tenInOneFinal && !powerQuiet,
       personality: powerQuiet ? 'triumphant' : undefined });
     // The banner just pushed the content down — the answer caption may
     // have slid behind the footer on a tall problem. (The zero-move

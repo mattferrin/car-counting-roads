@@ -1669,15 +1669,47 @@
             applyEmphasis(opts.math);
             stage.classList.remove('qc-waiting');
             stage.classList.add('qc-playing');
+            /* Place-value jingle, same uniform delivery as
+             * every Solve celebration: when the win's final
+             * move genuinely regrouped a ten (opts.tenInOne /
+             * opts.stillTen), the song is its own moment first
+             * and the pattern celebration's own motif follows
+             * it, sequenced on the audio clock — the song never
+             * replaces the pattern music. A song that cannot
+             * start leaves the motif exactly where it was. */
+            var pMotifObj = motifById(pComp.motif);
+            function playPatternMusic(delayMs) {
+              var delay = delayMs || 0;
+              if (ctx && epoch === audioEpoch) {
+                audioHandles.push(scheduleMotif(ctx, pMotifObj,
+                  { volume: 0.09, delayMs: delay }));
+              }
+              if (!scheduleSeasonal(gen,
+                  delay + motifEndMs(pMotifObj) + 280)) {
+                finishDoneAfter(gen, delay + motifEndMs(pMotifObj));
+              }
+            }
+            var jingleHandle = null;
+            var jingleFallbackMs = 6900;
             if (ctx && epoch === audioEpoch) {
-              audioHandles.push(scheduleMotif(ctx,
-                motifById(pComp.motif), { volume: 0.09 }));
+              if (opts.tenInOne && hooks.playTenInOne) {
+                try { jingleHandle = hooks.playTenInOne(); } catch (e) { jingleHandle = null; }
+              } else if (opts.stillTen && hooks.playStillTen) {
+                jingleFallbackMs = 4940;
+                try { jingleHandle = hooks.playStillTen(); } catch (e) { jingleHandle = null; }
+              }
             }
-            if (!scheduleSeasonal(gen,
-                motifEndMs(motifById(pComp.motif)) + 280)) {
-              finishDoneAfter(gen,
-                motifEndMs(motifById(pComp.motif)));
+            if (jingleHandle) {
+              audioHandles.push(jingleHandle);
+              jingleHandle.promise.then(function (started) {
+                if (gen !== generation || !stage) return;
+                playPatternMusic(started
+                  ? (jingleHandle.durationMs || jingleFallbackMs) + 280
+                  : 0);
+              });
+              return;
             }
+            playPatternMusic(0);
           });
         };
         Promise.race([ready.catch(function () {}),
@@ -1730,21 +1762,46 @@
           applyEmphasis(opts.math);
           stage.classList.remove('qc-waiting');
           stage.classList.add('qc-playing');
-          /* Place-value jingle substitution: for an ordinary win
-           * whose final move genuinely composed a ten (Addition
-           * passes opts.tenInOne) or decomposed one ten into ten
-           * ones (Subtraction passes opts.stillTen), that quest's
-           * song replaces the ordinary victory motif — narration
-           * and collection already happened before present(), and
-           * the completed board/equation still show the formed
-           * ten (or the opened ten's ones). Special celebrations
-           * keep their own music: pattern discoveries/completions
-           * take the branch above, and Power/Super kinds never
-           * reach this check. If the song cannot start, the motif
-           * plays instead, slightly late rather than never. */
+          /* Place-value jingle: for a win whose final move
+           * genuinely composed a ten (Addition passes
+           * opts.tenInOne) or decomposed one ten into ten ones
+           * (Subtraction passes opts.stillTen), that quest's
+           * song is its OWN celebration moment — it plays first,
+           * while the completed board/equation still show the
+           * formed ten (or the opened ten's ones), and this
+           * win's normal celebration music then runs separately,
+           * sequenced after it on the audio clock, never
+           * overlapping. The delivery is uniform for every Solve
+           * celebration kind (ordinary, pattern, Super, Power
+           * follow-up): the song never replaces the celebration's
+           * own music. Narration and collection already happened
+           * before present(). If the song cannot start, the
+           * celebration music proceeds exactly as without it,
+           * with no added delay; proceeding (cancel) silences
+           * the song and the scheduled music together, so the
+           * celebration is never held hostage beyond the song's
+           * natural end or the child's proceed action. */
+          var celebrationMotif = motifById(composition.motif);
+          function playCelebrationMusic(delayMs) {
+            var delay = delayMs || 0;
+            if (ctx && epoch === audioEpoch) {
+              audioHandles.push(scheduleMotif(ctx, celebrationMotif, {
+                volume: opts.kind === 'power' ? 0.075 : 0.09,
+                delayMs: delay
+              }));
+            }
+            /* Victory motif first — including its cadence
+             * tail — a breath, then the holiday music in full.
+             * Two musical things, different times, neither
+             * cancelling the other. */
+            if (!scheduleSeasonal(gen,
+                delay + motifEndMs(celebrationMotif) + 280)) {
+              finishDoneAfter(gen, delay + motifEndMs(celebrationMotif));
+            }
+          }
           var jingleHandle = null;
           var jingleFallbackMs = 6900;
-          if (ctx && epoch === audioEpoch && opts.kind === 'ordinary') {
+          if (ctx && epoch === audioEpoch) {
             if (opts.tenInOne && hooks.playTenInOne) {
               try { jingleHandle = hooks.playTenInOne(); } catch (e) { jingleHandle = null; }
             } else if (opts.stillTen && hooks.playStillTen) {
@@ -1757,38 +1814,19 @@
             jingleHandle.promise.then(function (started) {
               if (gen !== generation) return;
               if (started) {
+                /* The song's own moment, then a breath, then
+                 * this celebration's music — scheduled on the
+                 * audio clock, so a proceed/cancel in between
+                 * silences both through the same handles. */
                 var jingleMs = jingleHandle.durationMs || jingleFallbackMs;
-                if (!scheduleSeasonal(gen, jingleMs + 280)) {
-                  finishDoneAfter(gen, jingleMs);
-                }
-              } else if (ctx && epoch === audioEpoch) {
-                audioHandles.push(scheduleMotif(ctx,
-                  motifById(composition.motif), { volume: 0.09 }));
-                if (!scheduleSeasonal(gen,
-                    motifEndMs(motifById(composition.motif)) + 280)) {
-                  finishDoneAfter(gen, motifEndMs(motifById(composition.motif)));
-                }
-              } else if (!scheduleSeasonal(gen,
-                  motifEndMs(motifById(composition.motif)) + 280)) {
-                finishDoneAfter(gen, motifEndMs(motifById(composition.motif)));
+                playCelebrationMusic(jingleMs + 280);
+              } else {
+                playCelebrationMusic(0);
               }
             });
             return;
           }
-          if (ctx && epoch === audioEpoch) {
-            audioHandles.push(scheduleMotif(ctx,
-              motifById(composition.motif), {
-                volume: opts.kind === 'power' ? 0.075 : 0.09
-              }));
-          }
-          /* Victory motif first — including its cadence tail —
-           * a breath, then the holiday music in full. Two
-           * musical things, different times, neither cancelling
-           * the other. */
-          if (!scheduleSeasonal(gen,
-              motifEndMs(motifById(composition.motif)) + 280)) {
-            finishDoneAfter(gen, motifEndMs(motifById(composition.motif)));
-          }
+          playCelebrationMusic(0);
         });
       }
       /* The performance waits for the meaningful beats: answer

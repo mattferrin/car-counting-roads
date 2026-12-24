@@ -28,21 +28,36 @@
  *    interrupted load, fade on continuation / new narration /
  *    mute (stopSpeech / beginMove / playFragment entry), and
  *    the celebration cancel contract;
- *  - final-move substitution (quest-celebration.js in JSDOM):
- *    ordinary wins in both themes and reduced motion use the
- *    song instead of the motif; Super, Power and pattern
- *    celebrations keep their own music; a song that cannot
- *    start falls back to the ordinary motif; and proceeding
+ *  - final-move delivery (quest-celebration.js in JSDOM): the
+ *    song is its own celebration moment, never a substitute —
+ *    on a final move it plays first and the win's own
+ *    celebration music is sequenced after it, uniformly for
+ *    ordinary, Super, Power, transfer (Power follow-up) and
+ *    pattern celebrations in both themes and reduced motion;
+ *    a song that cannot start leaves the celebration music
+ *    exactly where it was, with no added delay; and proceeding
  *    (the celebration controller's cancel) cancels the song
- *    whether it is sounding or only pending — the click-past
- *    contract.
+ *    whether it is sounding or only pending, together with
+ *    the celebration music scheduled behind it — the
+ *    click-past contract;
+ *  - Power follow-up practice rounds (full-page drives): a
+ *    seeded transfer exercise plays like an ordinary Solve
+ *    exercise — an intermediate eligible move sings, a final
+ *    eligible move sings into its celebration, and its claim
+ *    scope is its own exercise identity, independent of the
+ *    lesson exercise that preceded it;
+ *  - guided Power of Ten lessons (full-page drive): the lesson
+ *    drives its bridging move with Power moves and celebrates
+ *    powerQuiet — no song is fetched, started or claimed.
  * Mocked transport / jsdom establish control flow, not device
  * audio fidelity. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
-const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime, installCanonicalAudio, sessionKey } = require('./quest-test-harness.cjs');
+const { freshSession } = require('./quest-progression.js');
+const PatternVictories = require('./pattern-victories.js');
 const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
@@ -150,10 +165,15 @@ function wiring() {
      aq.includes('journey.active') && aq.includes('active.id'),
     'exercise identity read from the progression journey active exercise');
   ok(aq.includes('tenInOneFinal = tenInOneMove'), 'final move records eligibility for the celebration');
-  ok(aq.includes("tenInOne: tenInOneFinal && winKind === 'ordinary' && !powerQuiet"),
-    'substitution requested only for ordinary wins');
+  ok(aq.includes('tenInOne: tenInOneFinal && !powerQuiet'),
+    'final-move song requested for every Solve win kind; the powerQuiet guided-lesson win is the only exclusion');
   ok(aq.includes('playTenInOne: function () { return questAudio.playTenInOne(); }'),
     'celebration controller receives the shared playback hook');
+  ok(aq.includes('powerFollowUp = !!(opts && opts.powerFollowUp)') &&
+     aq.includes("powerFollowUp: kind === 'transfer'"),
+    'follow-up practice rounds enter as transfer exercises under their own controller flag');
+  ok(aq.includes("finished: function () { return celebrate({ power: true }); }"),
+    'the guided lesson celebrates through the powerQuiet path (its exclusion seam)');
   const qa = read('quest-audio.js');
   ok(qa.includes('setJingleExercise'), 'audio layer exposes exercise scoping');
   ok(qa.includes("TEN_IN_ONE_URL = 'audio/ten-in-one-smooth.mp3'"), 'shared asset path in quest-audio');
@@ -161,8 +181,11 @@ function wiring() {
      fs.statSync(path.join(__dirname, 'audio', 'ten-in-one-smooth.mp3')).size > 100000,
     'asset present at audio/ten-in-one-smooth.mp3');
   const qc = read('quest-celebration.js');
-  ok(qc.includes("opts.tenInOne") && qc.includes("opts.kind === 'ordinary'"),
-    'celebration substitutes only for ordinary wins');
+  ok(qc.includes('opts.tenInOne') && qc.includes('playCelebrationMusic') &&
+     qc.includes('delayMs: delay') && qc.includes('playPatternMusic'),
+    'celebration plays the song as its own moment, then sequences its own music after it (stage and pattern branches)');
+  ok(!qc.includes("opts.kind === 'ordinary'"),
+    'no ordinary-only gate on the final-move song');
   for (const f of ['cancellation-quest.js', 'free-play-controller.js',
                    'free-play-board.js', 'power-of-ten.js']) {
     const src = read(f);
@@ -457,7 +480,7 @@ async function playback() {
   }
 }
 
-/* ================= final-move substitution ================= */
+/* ================= final-move delivery ================= */
 function fakeCtx() {
   const made = [];
   return { state: 'running', currentTime: 10, destination: {}, made,
@@ -509,10 +532,28 @@ async function celebrationCase(opts, label) {
   ok(stage && stage.classList.contains('qc-playing'), label + ': stage performs');
   ok(tenCalls === (opts.expectTenCall ? 1 : 0),
     label + ': Ten in One hook ' + (opts.expectTenCall ? 'used exactly once' : 'not used'));
+  /* The celebration's own music is ALWAYS scheduled — the song
+   * is an added moment before it, never a substitute. When the
+   * song starts, the motif is scheduled on the audio clock
+   * behind the song's full duration plus a breath (fake ctx
+   * currentTime is 10, the fake song lasts 6860ms, so the first
+   * motif note lands at ~17.1s); when the song cannot start,
+   * the motif keeps its immediate slot (~10.0s) — no added
+   * delay. */
+  const starts = ctx.made.map((o) => o.started)
+    .filter((t) => typeof t === 'number');
+  const firstNote = starts.length ? Math.min.apply(null, starts) : null;
   if (opts.expectMotif) {
-    ok(ctx.made.length >= 8, label + ': own victory music scheduled');
+    ok(ctx.made.length >= 8, label + ': own celebration music scheduled as well');
   } else {
-    ok(ctx.made.length === 0, label + ': ordinary motif substituted (no motif notes)');
+    ok(ctx.made.length === 0, label + ': no celebration music scheduled');
+  }
+  if (opts.motifAfterSong) {
+    ok(firstNote !== null && firstNote >= 10 + 6.5,
+      label + ': celebration music sequenced after the song (first note at ' + firstNote + ')');
+  } else if (opts.expectMotif) {
+    ok(firstNote !== null && firstNote < 12,
+      label + ': celebration music in its immediate slot, no added delay (first note at ' + firstNote + ')');
   }
   controller.cancel();
   w.close();
@@ -553,9 +594,22 @@ async function clickPastCase(mode, label) {
     ready: Promise.resolve(), tenInOne: true });
   await vsleep(600);
   ok(tenCalls === 1, label + ': jingle hook used for the final move');
+  if (mode === 'playing') {
+    /* The song started, so the celebration's own music is
+     * already scheduled behind it on the audio clock. */
+    ok(ctx.made.length >= 8,
+      label + ': celebration music scheduled behind the song');
+  } else {
+    ok(ctx.made.length === 0,
+      label + ': no celebration music scheduled while the song is pending');
+  }
   controller.cancel(); // the player proceeds: Next / continuation
   ok(handle.cancelled === true,
     label + ': proceeding cancels the ' + mode + ' jingle');
+  if (mode === 'playing') {
+    ok(ctx.made.every((o) => o.stopped != null),
+      label + ': proceeding also cancels the celebration music scheduled behind the song');
+  }
   w.close();
 }
 async function clickPast() {
@@ -563,25 +617,203 @@ async function clickPast() {
   await clickPastCase('pending', 'final-move click-past (song pending)');
 }
 async function substitution() {
-  await celebrationCase({ present: { tenInOne: true, theme: 'cars' }, ten: 'ok', expectTenCall: true, expectMotif: false },
-    'ordinary cars final');
-  await celebrationCase({ present: { tenInOne: true, theme: 'mermaids' }, ten: 'ok', expectTenCall: true, expectMotif: false },
-    'ordinary mermaids final');
-  await celebrationCase({ present: { tenInOne: true, theme: 'cars' }, ten: 'ok', expectTenCall: true, expectMotif: false, reduced: true },
-    'ordinary reduced-motion final');
-  await celebrationCase({ present: { tenInOne: true, kind: 'super' }, ten: 'ok', expectTenCall: false, expectMotif: true },
-    'Super final keeps its music');
-  await celebrationCase({ present: { tenInOne: true, kind: 'power' }, ten: 'ok', expectTenCall: false, expectMotif: true },
-    'Power final keeps its music');
+  await celebrationCase({ present: { tenInOne: true, theme: 'cars' }, ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
+    'ordinary cars final: song, then celebration music');
+  await celebrationCase({ present: { tenInOne: true, theme: 'mermaids' }, ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
+    'ordinary mermaids final: song, then celebration music');
+  await celebrationCase({ present: { tenInOne: true, theme: 'cars' }, ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true, reduced: true },
+    'ordinary reduced-motion final: song, then celebration music');
+  await celebrationCase({ present: { tenInOne: true, kind: 'super' }, ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
+    'Super final: song, then its own celebration music');
+  await celebrationCase({ present: { tenInOne: true, kind: 'power' }, ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
+    'Power-kind final: song, then its own celebration music');
+  await celebrationCase({ present: { tenInOne: true, kind: 'transfer' }, ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
+    'transfer (Power follow-up) final: song, then its own celebration music');
   await celebrationCase({ present: { tenInOne: true,
       achievement: { stamp: 'regroup', discovery: { core: ['star', 'regroup'] } } },
-    ten: 'ok', expectTenCall: false, expectMotif: true }, 'pattern discovery keeps its music');
+    ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
+    'pattern discovery final: song, then the pattern music');
+  await celebrationCase({ present: { tenInOne: true,
+      achievement: { stamp: 'regroup', completion: { core: ['regroup', 'star'], kind: 'invitation' } } },
+    ten: 'ok', expectTenCall: true, expectMotif: true, motifAfterSong: true },
+    'pattern completion final: song, then the pattern music');
   await celebrationCase({ present: { tenInOne: true }, ten: 'null', expectTenCall: true, expectMotif: true },
-    'song unavailable: motif remains');
+    'song unavailable: celebration music proceeds, no added delay');
   await celebrationCase({ present: { tenInOne: true }, ten: 'fail', expectTenCall: true, expectMotif: true },
-    'song fails to start: motif falls back');
+    'song fails to start: celebration music proceeds, no added delay');
   await celebrationCase({ present: { tenInOne: false }, ten: 'ok', expectTenCall: false, expectMotif: true },
-    'ordinary win without a composed ten: motif remains');
+    'ordinary win without a composed ten: celebration music only');
+}
+
+/* ============ Power follow-up rounds + guided lesson (full page) ============
+ * The follow-up practice round is a progression exercise of
+ * kind 'transfer', entered through newProblem's powerFollowUp
+ * flag: a full Solve exercise the child plays with ordinary
+ * moves (no powerAmount — that path is the guided lesson's
+ * alone). Seeding the exact persisted journey state the game
+ * itself produces (active transfer exercise + matching
+ * transfer obligation) resumes the round in place. */
+function seedJourney(active, obligation) {
+  const session = freshSession(false);
+  session.pattern = PatternVictories.createState();
+  session.dueIn = 99; session.sincePower = 99;
+  session.journey = { sessionId: 'test-session', nextId: 2,
+    active: Object.assign({ id: 'test-session:1', mode: 'normal',
+      range: { lower: 0, upper: 100 }, choice: null, assisted: false }, active),
+    obligation: obligation || null, reservation: null,
+    presentation: null, reservationOperation: null };
+  session.nextOrdinaryOperation = active.operation;
+  session.operationRun = { operation: active.operation, count: 1 };
+  return session;
+}
+function bootQuestPage(active, obligation, preClaims) {
+  const dom = new JSDOM(read('addition-quest.html'),
+    { url: 'https://example.org/test/addition-quest.html?theme=cars', runScripts: 'outside-only', pretendToBeVisual: true });
+  const w = dom.window, d = w.document;
+  Object.defineProperty(d, 'readyState', { value: 'complete' });
+  Object.defineProperty(w, 'innerWidth', { value: 390, configurable: true });
+  Object.defineProperty(w, 'innerHeight', { value: 844, configurable: true });
+  w.matchMedia = () => ({ matches: true });
+  w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
+  const vt = installVirtualTime(w);
+  const pending = [];
+  installCanonicalAudio(w, pending);
+  for (const id of ['left-grid', 'right-grid']) {
+    Object.defineProperty(d.getElementById(id), 'clientWidth', { value: 250, configurable: true });
+  }
+  w.__questProfile = 'default';
+  seedQuest(w, { path: '/test/', quest: 'addition', range: { lower: 0, upper: 100 },
+    independentAnswers: true, session: seedJourney(active, obligation) });
+  for (const key of preClaims || []) w.sessionStorage.setItem(key, '1');
+  for (const script of d.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    /* addition-moves omitted: guided one-engine-move play, as
+     * in the quest-completion harness. */
+    if (['release-check.js', 'quest-clip-preload.js', 'addition-moves.js'].includes(filename)) continue;
+    w.eval(read(filename));
+  }
+  Object.defineProperty(d, 'hidden', { value: false });
+  return { w, d, vt, pending, close: () => dom.window.close() };
+}
+async function drainUntil(t, heard, pred, label) {
+  for (let elapsed = 0; elapsed < 90000; elapsed += 50) {
+    await flush();
+    const u = t.pending.shift();
+    if (u) { heard.push(u.text); if (u.onend) u.onend(); continue; }
+    if (pred()) return;
+    await t.vt.advance(50);
+  }
+  ok(pred(), label);
+}
+async function driveMove(t, heard) {
+  const btn = t.d.querySelector('.choice-btn');
+  ok(!!btn, 'a move choice is offered');
+  btn.click();
+  await drainUntil(t, heard,
+    () => ['ready', 'complete'].includes(t.d.body.dataset.phase) && !t.pending.length,
+    'move settles');
+}
+function storedSession(t) {
+  return JSON.parse(t.w.sessionStorage.getItem(sessionKey('/test/')));
+}
+const TEN_CLAIM = 'mathachoo:ten-in-one-played:/test/#';
+
+async function followUps() {
+  /* Intermediate: 27 + 8 played by ones — the third move lands
+   * 29 -> 30, a genuine composition mid-exercise. The lesson
+   * exercise's claim (a different exercise identity) is
+   * pre-seeded: the follow-up round's own slot is independent
+   * of it, so the song still plays, exactly once. */
+  {
+    const t = bootQuestPage(
+      { kind: 'transfer', operation: 'addition', a: 27, b: 8 },
+      { kind: 'transfer', operation: 'addition',
+        problem: { operation: 'addition', a: 27, b: 8 } },
+      [TEN_CLAIM + 'test-session:0']);
+    const heard = [];
+    await drainUntil(t, heard, () => t.d.body.dataset.phase === 'ready', 'follow-up round rests ready');
+    ok(storedSession(t).journey.active.kind === 'transfer',
+      'the round in play is the transfer (follow-up) exercise');
+    ok(t.d.querySelector('#eq-a').textContent === '27' &&
+       t.d.querySelector('#eq-b').textContent === '8',
+      'follow-up problem on the board');
+    await driveMove(t, heard); // 27 -> 28
+    await driveMove(t, heard); // 28 -> 29
+    ok(!heard.includes('audio/ten-in-one-smooth.mp3'),
+      'no song before the composing move');
+    await driveMove(t, heard); // 29 -> 30: intermediate composition
+    ok(heard.filter((x) => x === 'audio/ten-in-one-smooth.mp3').length === 1,
+      'intermediate eligible move in a follow-up round sings, despite the lesson claim');
+    ok(t.w.sessionStorage.getItem(TEN_CLAIM + 'test-session:1') === '1',
+      'the claim is made under the follow-up exercise identity');
+    for (let i = 0; i < 5; i++) await driveMove(t, heard); // 30 -> 35, solving
+    ok(heard.filter((x) => x === 'audio/ten-in-one-smooth.mp3').length === 1,
+      'once per follow-up exercise: no second song');
+    ok(t.d.body.dataset.phase === 'complete', 'follow-up round completed');
+    t.close();
+  }
+  /* Final: 8 + 2 by ones — the solving move (9 -> 10) is the
+   * only eligible move, and it is the final move: the song
+   * plays as the celebration's own first moment and the
+   * celebration itself proceeds (banner, completed phase). */
+  {
+    const t = bootQuestPage(
+      { kind: 'transfer', operation: 'addition', a: 8, b: 2 },
+      { kind: 'transfer', operation: 'addition',
+        problem: { operation: 'addition', a: 8, b: 2 } });
+    const heard = [];
+    await drainUntil(t, heard, () => t.d.body.dataset.phase === 'ready', 'follow-up round rests ready');
+    await driveMove(t, heard); // 8 -> 9
+    ok(!heard.includes('audio/ten-in-one-smooth.mp3'), 'no song on the non-composing move');
+    await driveMove(t, heard); // 9 -> 10: final, composing
+    await drainUntil(t, heard,
+      () => heard.includes('audio/ten-in-one-smooth.mp3'),
+      'final eligible move in a follow-up round sings into its celebration');
+    ok(heard.filter((x) => x === 'audio/ten-in-one-smooth.mp3').length === 1,
+      'exactly one song for the follow-up final');
+    ok(t.d.body.dataset.phase === 'complete', 'follow-up celebration completed the round');
+    ok(storedSession(t).journey.presentation.win.kind === 'transfer',
+      'the win is the transfer win');
+    t.close();
+  }
+  /* The guided Power of Ten lesson itself (27 + 8, the same
+   * crossing problem): the lesson drives its bridging move
+   * with Power moves and celebrates powerQuiet. No song is
+   * fetched, started or claimed at any point. */
+  {
+    const t = bootQuestPage(
+      { kind: 'power', operation: 'addition', a: 27, b: 8 },
+      { kind: 'power', operation: 'addition',
+        problem: { operation: 'addition', a: 27, b: 8 } });
+    const heard = [];
+    const panel = () => t.d.querySelector('.power-ten');
+    await drainUntil(t, heard,
+      () => panel() && !panel().hidden && panel().dataset.beat === 'question1',
+      'guided lesson reaches its first question');
+    ok(t.d.body.classList.contains('power-ten-playing'), 'the guided lesson is live');
+    const pick = (v) => {
+      const b = Array.from(t.d.querySelectorAll('.power-ten-choices button'))
+        .find((n) => n.dataset.value === String(v));
+      ok(!!b, 'lesson offers the answer ' + v);
+      b.click();
+    };
+    pick(3); // distance to the ten
+    await drainUntil(t, heard, () => panel().dataset.beat === 'question2',
+      'guided lesson reaches its second question');
+    pick(5); // remainder
+    await drainUntil(t, heard,
+      () => panel().classList.contains('power-ten-complete'),
+      'guided lesson completes');
+    ok(!heard.includes('audio/ten-in-one-smooth.mp3'),
+      'guided Power of Ten lesson: the song never sounds');
+    const claimKeys = [];
+    for (let i = 0; i < t.w.sessionStorage.length; i++) {
+      const k = t.w.sessionStorage.key(i);
+      if (k && k.indexOf('mathachoo:ten-in-one-played:') === 0) claimKeys.push(k);
+    }
+    ok(claimKeys.length === 0, 'guided lesson: no Ten in One claim written');
+    t.close();
+  }
 }
 
 (async () => {
@@ -590,8 +822,11 @@ async function substitution() {
   await playback();
   await substitution();
   await clickPast();
+  await followUps();
   console.log('Ten in One passed: ' + checks + ' checks — eligibility table ' +
     '(both themes, reduced + animated boots), genuine-move wiring, ' +
     'once-per-exercise playback, interruption/conflict/lifecycle rules, ' +
-    'and final-move substitution with special celebrations preserved.');
+    'final-move delivery as its own moment before every Solve ' +
+    'celebration\'s own music, Power follow-up rounds eligible with ' +
+    'an independent claim, and the guided Power lesson excluded.');
 })().catch((e) => { console.error(e); process.exitCode = 1; });
