@@ -2804,6 +2804,10 @@
   }
 
   async function celebrate(opts) {
+    /* Warm the celebration song during the win sequence, so
+     * the controller's attempt after the performance can start
+     * without a wait. Warming never claims its exercise slot. */
+    if (questAudio.warmLookAgain) questAudio.warmLookAgain();
     try {
       await showVictory(opts);
     } catch (error) {
@@ -2942,6 +2946,19 @@
       math: { a: solution.a, b: solution.b, op: pair ? pair.sign() : "+", answer: answer },
       achievement: win ? win.achievement : null,
       personality: powerQuiet ? 'triumphant' : undefined });
+    /* Look Again, the celebration song: attempted once for
+     * this exercise, through the celebration controller's
+     * single shared hook — it waits out the performance and
+     * the seasonal slot, then plays over the finished board
+     * and the celebration display. Fire-and-forget: the win
+     * sequence never waits on it, and a song that cannot
+     * start is skipped silently. (Replays of an already
+     * committed win and pattern-milestone re-presentations
+     * never reach this call — they present through
+     * presentCommitted / showJourney, not showVictory.) */
+    if (celebration && celebration.playCelebrationSong) {
+      celebration.playCelebrationSong();
+    }
     // The banner just pushed the content down — the answer caption may
     // have slid behind the footer on a tall problem. (The zero-move
     // solve reaches here without any onChoice, so this is its only
@@ -4591,7 +4608,15 @@
         soundOn: function () { return soundOn; },
         audioContext: function () { return ensureAudioCtx(); },
         unlock: function () { return unlockAudio(); },
-        reducedMotion: reducedMotion
+        reducedMotion: reducedMotion,
+        /* Look Again, the celebration song: the controller's
+         * playCelebrationSong is the single shared trigger; the
+         * transport lives in quest-audio under its own
+         * per-exercise claim. */
+        celebrationSong: {
+          play: function () { return questAudio.playLookAgain(); },
+          isPlaying: function () { return questAudio.lookAgainPlaying(); }
+        }
       });
     }
     var pcTheme = parentConfig();

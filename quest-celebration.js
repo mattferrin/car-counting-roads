@@ -467,6 +467,45 @@
   }
   function getSeasonalAccent() { return seasonalAccent; }
 
+  /* ---------------- Look Again: the celebration song ----------------
+   * One shared hook for the celebration song (audio/look-again.mp3,
+   * transported by quest-audio.js under its own per-exercise
+   * claim). The quest controllers wire the transport in through
+   * the createController hooks (celebrationSong: { play,
+   * isPlaying }) and call the controller's playCelebrationSong()
+   * once, from the live-win celebration path (showVictory),
+   * immediately after the presentation is staged. Inverse-pair
+   * exercises are ordinary controller exercises and finish
+   * through this same path (their compare display is a
+   * progression hook, not a celebration of its own); any future
+   * celebration finish that bypasses showVictory calls that
+   * same single method — there is no second trigger.
+   *
+   * Sequencing, by construction: the attempt waits for this
+   * presentation's done() — the performance motif and the
+   * guaranteed seasonal slot fully finished — and the victory
+   * narration always precedes present(), so the song can never
+   * overlap narration, the motif, seasonal music or a move
+   * jingle (a move jingle has ended before the win sequence
+   * begins, and the transport additionally refuses to start
+   * while any tracked sound is playing). Nothing waits on the
+   * song: the attempt is fire-and-forget from the win path, a
+   * song that cannot start (sound off, context down, asset
+   * missing, slot already claimed for this exercise) is skipped
+   * silently, and continuation, muting, hiding or a new
+   * presentation ends it through the transport's usual fades.
+   *
+   * Beat dance: the song's beat is ~585ms (~103 BPM). While —
+   * and only while — the song is actually sounding, the stage
+   * actor and prop sway together on a shared 1170ms cycle (two
+   * beats per full sway, a direction switch on every beat),
+   * started at the moment playback begins, so every dancer
+   * shares one duration and one start and flips in unison.
+   * When the song does not play, the dance keeps exactly the
+   * timing it has today; reduced motion never beat-dances. */
+  var LOOK_AGAIN_BEAT_MS = 585;
+  var LOOK_AGAIN_CYCLE_MS = 1170;
+
   /* ---------------- audio scheduling ----------------
    * Schedules a motif on a supplied context. Returns a handle
    * whose cancel() silences notes already scheduled against the
@@ -1137,6 +1176,77 @@
     var lastAchievement = null;
     var lifeGen = null;
     var fallbackHandle = null;
+    /* Look Again celebration song: one attempt per presentation
+     * (the transport's per-exercise claim is the hard guarantee),
+     * plus the beat-dance poll while it sounds. The attempt is
+     * keyed to the presentation sequence, NOT the audio
+     * generation: presentRequired's art-failure fallback cancels
+     * and re-stages within the same presentation, and the song
+     * belongs to the presentation, whichever stage carries it. */
+    var songAttempted = false;
+    var songTimer = null;
+    var presentSeq = 0;
+
+    function stopBeatDance() {
+      if (songTimer) { root.clearTimeout(songTimer); songTimer = null; }
+      if (stage && stage.classList) stage.classList.remove('qc-look-again');
+      if (stage && stage.dataset) delete stage.dataset.lookAgainBeat;
+    }
+    /* Start the shared beat sway on the current stage, anchored
+     * to the moment playback actually began (this runs from the
+     * transport handle's start resolution). The poll removes it
+     * the moment the song stops — end, fade, cancel, mute, page
+     * hide, or a superseding presentation — with an absolute
+     * cap so it can never outlive the song by more than a grace. */
+    function beginBeatDance(seq) {
+      stopBeatDance();
+      if (seq !== presentSeq || !stage) return;
+      if (hooks.reducedMotion && hooks.reducedMotion()) return;
+      if (stage.classList.contains('qc-still')) return;
+      var danceStage = stage;
+      danceStage.classList.add('qc-look-again');
+      danceStage.dataset.lookAgainBeat = String(LOOK_AGAIN_CYCLE_MS);
+      var deadline = Date.now() + 7550 + 2500 + 1000;
+      var poll = function () {
+        songTimer = null;
+        var playing = false;
+        try {
+          playing = !!(hooks.celebrationSong &&
+            hooks.celebrationSong.isPlaying());
+        } catch (e) {}
+        if (!playing || seq !== presentSeq || stage !== danceStage ||
+            Date.now() > deadline) {
+          danceStage.classList.remove('qc-look-again');
+          delete danceStage.dataset.lookAgainBeat;
+          return;
+        }
+        songTimer = root.setTimeout(poll, 150);
+      };
+      songTimer = root.setTimeout(poll, 150);
+    }
+    /* The single shared celebration-song trigger. Called once
+     * per live win by the quest controllers (and by any future
+     * celebration finish presenting through this controller);
+     * resolves true only if the song actually started. Never
+     * delays the celebration: callers fire and forget it. */
+    function playCelebrationSong() {
+      if (!hooks.celebrationSong || songAttempted) {
+        return Promise.resolve(false);
+      }
+      songAttempted = true;
+      var seq = presentSeq;
+      return donePromise.then(function () {
+        if (seq !== presentSeq || !stage) return false;
+        var handle = null;
+        try { handle = hooks.celebrationSong.play(); } catch (e) {}
+        if (!handle) return false;
+        return handle.promise.then(function (started) {
+          if (!started) return false;
+          beginBeatDance(seq);
+          return true;
+        }, function () { return false; });
+      });
+    }
 
     /* Actual SVG validation: an element's art counts only when
      * it contains drawing markup whose <use> references resolve
@@ -1489,6 +1599,7 @@
       });
     }
     function clearStage() {
+      stopBeatDance();
       seasonalStops.delete(stopSeasonal);
       seasonalAudio = null;
       if (fallbackHandle) {
@@ -1608,6 +1719,8 @@
     function present(opts) {
       opts = opts || {};
       cancel();
+      songAttempted = false;
+      presentSeq++;
       var gen = generation;
       if (getSeasonalAccent()) seasonalStops.add(stopSeasonal);
       donePromise = new Promise(function (resolve) { doneResolve = resolve; });
@@ -1959,6 +2072,7 @@
     return {
       present: present,
       presentRequired: presentRequired,
+      playCelebrationSong: playCelebrationSong,
       /* Resolves when this presentation is 100% finished:
        * performance plus the guaranteed seasonal slot. The
        * Power offer after a pattern completion gates on it. */
@@ -1984,6 +2098,8 @@
     getSeasonalAccent: getSeasonalAccent,
     scheduleMotif: scheduleMotif,
     scheduleSequence: scheduleSequence,
+    LOOK_AGAIN_BEAT_MS: LOOK_AGAIN_BEAT_MS,
+    LOOK_AGAIN_CYCLE_MS: LOOK_AGAIN_CYCLE_MS,
     seasonalDurationMs: seasonalDurationMs,
     buildStage: buildStage,
     buildPatternStage: buildPatternStage,
