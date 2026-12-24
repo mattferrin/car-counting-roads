@@ -391,6 +391,103 @@
       current.classList.remove('iv-live');
       board.classList.add('iv-compare');
       flyOff();
+      startDance();
+    }
+
+    // Completion group dance: when the pair completes and the
+    // groups form, the matched number groups bob gently together
+    // on the celebration song's beat grid (Look Again: ~103 BPM,
+    // one beat every 0.585s; the dance period is two beats). Each
+    // (lane, role) column is one group and moves as a rigid unit —
+    // every span in the group carries the same phase class, and
+    // the motion is the independent `translate` property only, so
+    // it composes with the completion shift and can never disturb
+    // the fixed places. Matching groups move together; inverse
+    // counterparts move in opposite phase: the blue groups cross
+    // (13->10 against 10->13) and the gold groups mirror (3->0 at
+    // both ends), so lane 2 takes the opposite phase for both,
+    // while the two result groups — each is the other operation's
+    // starting number — move together.
+    //
+    // Anchoring: the celebration controller marks its stage with
+    // .qc-look-again while — and only while — the song is
+    // actually sounding, starting at the moment playback begins.
+    // When that hook is in the page, the dance starts when the
+    // mark appears and stops the moment it goes (song end, mute,
+    // superseding presentation): sound off or blocked means the
+    // mark never appears and there is no dance. Finishes with no
+    // celebration stage at all fall back to starting at the
+    // completion reveal on the same grid, still gated on the
+    // sound setting. Reduced motion never dances; any button tap
+    // stops the dance at once.
+    let danceTimer = 0, danceStopper = null, danceWatch = 0, dancePoll = 0;
+    function startDance() {
+      if (reduced()) return;
+      let waited = 0, stageSeen = false;
+      const tick = () => {
+        danceWatch = 0;
+        if (!board.isConnected) return;
+        if (document.querySelector('.qc-look-again')) { beginDance(true); return; }
+        if (document.querySelector('.qc-stage')) stageSeen = true;
+        waited += 150;
+        if (stageSeen) {
+          // The celebration exists but the song never started
+          // (off, blocked, or the reveal was dismissed first).
+          if (waited > 20000) return;
+        } else if (waited >= 3000) {
+          // This page's own sound toggle key (the quest pages
+          // store it per operation page, not under cp-sound).
+          let soundOff = false;
+          try {
+            soundOff = localStorage.getItem(
+              op[1] === 'addition' ? 'cq-sound' : 'aq-sound') === 'off';
+          } catch (_) {}
+          if (!soundOff) beginDance(false);
+          return;
+        }
+        if (waited > 20000) return;
+        danceWatch = setTimeout(tick, 150);
+      };
+      danceWatch = setTimeout(tick, 150);
+    }
+    function beginDance(hooked) {
+      const phases = laneEl => ({
+        left: laneEl.dataset.stage === '1' ? 'a' : 'b',
+        right: laneEl.dataset.stage === '1' ? 'b' : 'a',
+        fixed: 'a'
+      });
+      board.querySelectorAll('.iv-lane').forEach(laneEl => {
+        const phase = phases(laneEl);
+        ['left', 'right', 'fixed'].forEach(role =>
+          laneEl.querySelectorAll('.iv-' + role).forEach(term =>
+            term.classList.add('iv-dance-' + phase[role])));
+      });
+      board.classList.add('iv-dancing');
+      danceStopper = event => {
+        if (event.target.closest && event.target.closest('button')) stopDance();
+      };
+      document.addEventListener('click', danceStopper, true);
+      danceTimer = setTimeout(stopDance, 7550 + 1000);
+      if (hooked) {
+        const poll = () => {
+          dancePoll = 0;
+          if (!document.querySelector('.qc-look-again')) { stopDance(); return; }
+          dancePoll = setTimeout(poll, 150);
+        };
+        dancePoll = setTimeout(poll, 150);
+      }
+    }
+    function stopDance() {
+      if (danceTimer) { clearTimeout(danceTimer); danceTimer = 0; }
+      if (danceWatch) { clearTimeout(danceWatch); danceWatch = 0; }
+      if (dancePoll) { clearTimeout(dancePoll); dancePoll = 0; }
+      if (danceStopper) {
+        document.removeEventListener('click', danceStopper, true);
+        danceStopper = null;
+      }
+      board.classList.remove('iv-dancing');
+      board.querySelectorAll('.iv-dance-a,.iv-dance-b').forEach(term =>
+        term.classList.remove('iv-dance-a', 'iv-dance-b'));
     }
 
     function showReplay() {
@@ -401,6 +498,7 @@
       replay.textContent = '↻';
       replay.setAttribute('aria-label', 'Replay the pattern');
       replay.onclick = () => {
+        stopDance();
         board.classList.remove('iv-compare');
         void board.offsetWidth;
         board.classList.add('iv-compare');
@@ -501,9 +599,10 @@
         }
       },
       remove() {
+        stopDance();
         if (observer) observer.disconnect();
         board.removeEventListener('click', tap);
-        board.classList.remove('iv-board','iv-compare','iv-setup');
+        board.classList.remove('iv-board','iv-compare','iv-setup','iv-dancing');
         delete board.dataset.inverseStage;
         delete board.dataset.inverseOp;
         routes.forEach(r => r.path.remove());

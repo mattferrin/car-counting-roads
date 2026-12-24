@@ -116,6 +116,25 @@
 .iv-compare .iv-origin {background:#fff; border-radius:8px; color:#12324a; font-weight:950}
 @keyframes iv-shift {from {transform:translateX(0)} to {transform:translateX(var(--off))}}
 @keyframes iv-match {65% {scale:1.08} to {background:var(--match)}}
+/* Completion group dance (inverse-quest.js adds .iv-dancing and
+ * one phase class per group at pair completion): a gentle 3px bob
+ * on the two-beat period (1.17s = 2 x 0.585s, the Look Again beat
+ * grid), six iterations ~ the clip's 7.55s. The motion uses the
+ * independent `translate` property, which composes with the
+ * completion shift's transform and the match pulse's scale, so a
+ * dancing group moves as one rigid piece and settles back to its
+ * exact shifted resting position — the fixed places are never
+ * disturbed. Phase B starts half a period in (negative delay), so
+ * inverse counterparts are always at the opposite point of the
+ * bob. No keyframes under reduced motion: the board never gets
+ * .iv-dancing there (JS gate), and this block keeps it still even
+ * if the class were present. */
+.iv-dancing .iv-dance-a {animation:iv-dance 1.17s ease-in-out 6 both}
+.iv-dancing .iv-dance-b {animation:iv-dance 1.17s ease-in-out -0.585s 6 both}
+@keyframes iv-dance {0%,100% {translate:0 0} 50% {translate:0 -3px}}
+@media(prefers-reduced-motion:reduce) {
+  .iv-dancing .iv-dance-a,.iv-dancing .iv-dance-b {animation:none}
+}
 .iv-replay {width:40px;height:40px; font-size:26px;
   border:0;border-radius:50%;background:white;color:#205974; box-shadow:0 2px 4px #0002;z-index:6;
   animation:iv-replay-pulse 1s ease-in-out 3}
