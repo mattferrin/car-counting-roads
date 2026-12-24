@@ -205,9 +205,15 @@ body:has(> .page .stacked-garages):not([data-holiday]) .celebrate-banner {
 }
 body:has(> .page .stacked-garages) .celebrate-banner .cheer {color:var(--mh-success-ink);}
 body:has(> .page .stacked-garages):not(.pattern-choices):not([data-holiday]) #celebrate-banner .new-mystery:not(.power-next,.transfer-next) {
-  background:linear-gradient(145deg,var(--mh-action-hi),var(--mh-action) 55%,var(--mh-action-deep));color:#FFF;
-  box-shadow:var(--tap-shadow);
-  /* Keep the existing invitation cadence, avoid pink glow on blue UI. */
+  /* Invitation cadence only: mh-reward-pulse animates box-shadow and
+   * tap-cue animates outline, so the pulse survives without a coloured
+   * face. The face itself is Button Whites A in EVERY state (white
+   * face, world-colour text and 3px border, raised ledge — the
+   * .new-mystery Whites rule below). No background, color or
+   * box-shadow may be declared here: this selector's extra
+   * :not([data-holiday]) gives it higher specificity than the Whites
+   * rule, so any face declaration here defeats Button Whites whenever
+   * no holiday is active (the solid-blue Next Matt reported). */
   animation-name:mh-reward-pulse,tap-cue;
 }
 @keyframes mh-reward-pulse {
