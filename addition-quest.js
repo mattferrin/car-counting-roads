@@ -735,6 +735,21 @@
     if (legacy.halfTen) return [5];
     return [];
   }
+  /* The current exercise's progression identity, used to scope
+   * the place-value jingles to once per exercise. The journey's
+   * active id is minted once per exercise and persisted with
+   * the journey, so a reload or restore of the same exercise
+   * reports the same id (its jingle claim survives) while the
+   * next exercise reports a fresh one. Null when no exercise is
+   * active — the audio layer then falls back to its
+   * session-wide claim, never a wider one. */
+  function currentExerciseId() {
+    try {
+      var journey = powerTen && powerTen.journey ? powerTen.journey() : null;
+      var active = journey && journey.active;
+      return active && active.id ? String(active.id) : null;
+    } catch (e) { return null; }
+  }
   /* Ten in One eligibility, from the move's own CountingPlan:
    * some beat genuinely composes ten ones (a grouping event
    * { type: 'compose', size: 10 } on the destination side) AND
@@ -2007,6 +2022,11 @@
      * presentations of restored or recovered exercises never call
      * onChoice at all. Reduced motion keeps the same plan and the
      * same eligibility — only the flight variant differs. */
+    /* The jingles belong to this exercise: point the audio
+     * layer at its identity before any warm/play below, so the
+     * once-per-exercise claim is checked and made against the
+     * exercise this move belongs to. */
+    if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
     var tenInOneMove = !!countPlan && !auto && !powerAmount && !superHidden &&
       tenInOneComposeInPlan(countPlan, dstSide);
     if (tenInOneMove) questAudio.warmTenInOne();
