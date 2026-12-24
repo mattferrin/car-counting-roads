@@ -4,9 +4,10 @@ const { JSDOM } = require('jsdom');
 const source = readFileSync('inverse-quest.js', 'utf8');
 
 function setup(path) {
-  const {window} = new JSDOM('<section class="quantities"></section>', {
+  const {window} = new JSDOM(readFileSync(path.includes('addition') ? 'addition-quest.html' : 'cancellation-quest.html', 'utf8'), {
     url: 'https://mathachoo.com' + path, runScripts: 'outside-only'
   });
+  window.QuestGeometry = require('./quest-geometry.js');
   window.CountingPlan = require('./counting-plan.js');
   window.CountingPresentation = require('./counting-presentation.js');
   window.QuestProfiles = require('./profiles.js');
@@ -25,15 +26,16 @@ async function verify(add, second, moves) {
   assert.equal(w.InverseQuest.preview, true);
   const a = add ? 10 : 13;
   const view = w.InverseQuest.mount({a, b:3, operation:op, inverse:second ? 2 : 1},
-    {leftSym:'car-blue', rightSym:'car-gold'}, () => true, doc);
+    {leftSym:'car-blue', rightSym:'car-gold'}, () => true, doc.querySelector('#choice-row'));
+  const lane = doc.querySelector(second ? '[data-stage="2"]' : '[data-stage="1"]');
   let left = a, right = 3;
   function check() {
     for (const [side, value] of [['left', left], ['right', right]]) {
       assert.equal(doc.querySelectorAll('[data-slot^="' + side + '"]:not(.iv-empty)').length, value);
       assert.equal(view.term(side).textContent, String(value));
     }
-    assert.equal(doc.querySelectorAll('.iv-lane .iv-fixed').length, 2 * (4 - right));
-    for (const term of doc.querySelectorAll('.iv-fixed')) assert.equal(term.textContent, '?');
+    assert.equal(lane.querySelectorAll('.iv-fixed').length, 4 - right);
+    for (const term of lane.querySelectorAll('.iv-fixed')) assert.equal(term.textContent, '?');
   }
   check();
   for (const amount of moves) {
@@ -74,9 +76,16 @@ async function verify(add, second, moves) {
       assert.ok(['−', '='].includes(sign));
     }
   } else {
+    const retained = [...doc.querySelectorAll('.iv-row, [data-slot]')];
     await view.restore();
     assert.equal(doc.querySelectorAll('.iv-return').length, 3);
-    assert.equal(doc.querySelectorAll('.iv-lane .iv-row').length, 8);
+    assert.equal(doc.querySelectorAll('.iv-row').length, 4);
+    view.advance({a:left, b:3, operation:add ? 'cancellation' : 'addition', inverse:2});
+    assert.ok(retained.every(node => node.isConnected));
+    assert.equal(doc.querySelectorAll('.iv-row').length, 5);
+    assert.equal(doc.querySelectorAll('.iv-medal.earned').length, 1);
+    assert.equal(doc.querySelector('.iv-live').textContent, add ? '13−3=?' : '?=3+10');
+    for (const term of lane.querySelectorAll('.iv-fixed')) assert.equal(term.textContent, String(left));
   }
   view.remove();
   assert.equal(doc.querySelector('.iv-board'), null);

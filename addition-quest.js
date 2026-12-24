@@ -1038,6 +1038,7 @@
   }
   function rememberGridWidths() { lastGridWidths = gridWidths(); }
   function applyResize(force) {
+    if (pair) { pair.layout(); return; }
     if (!solution || !leftGrid || !rightGrid) return;
     var widths = gridWidths();
     if (!force && lastGridWidths &&
@@ -1511,6 +1512,7 @@
         (need && k === need ? ' — fills the empty spaces to make a ten' : ''));
       b.innerHTML = badgeHtml(k);
       b.addEventListener('click', function () { onChoice(b); });
+      if (pair) b.setAttribute('aria-label', pair.label(k));
       choiceRowEl.appendChild(b);
     });
     updateChoiceState();
@@ -1920,6 +1922,43 @@
     if ((!btn && !auto) || !clipsReady || animating || solved || !movesRemain()) return;
     if (superHidden && !auto) return; // nothing visible to move — peek or guess first
     if (autoCompleting && !auto) return;
+    if (pair) {
+      var state = solution.states[stepIndex];
+      var k = auto ? state.right : Number(btn.dataset.choiceK);
+      if (!Number.isInteger(k) || k < 1 || k > state.right) return;
+      stopSpeech();
+      if (questAudio.state.unlockRefused) resetUnlock();
+      unlockAudio();
+      warmClips();
+      setPhase('moving');
+      var generation = ++countingToken;
+      try {
+        var result = await pair.move(state, k, {
+          auto: auto, voiced: soundOn && !silentAuto, audio: questAudio,
+          previous: lastCounting, speak: speakCountWord, view: countingView,
+          cancelled: function () { return generation !== countingToken; },
+          render: function (after) {
+            renderSide('left', after.left, true);
+            renderSide('right', after.right, true);
+          }
+        });
+        lastCounting = result.continuation;
+        solution.moves[stepIndex] = k;
+        solution.states[++stepIndex] = result.state;
+        if (!movesRemain()) {
+          commitSolvedExercise(result.state);
+          solved = true;
+          updatePredictionControl();
+          setPhase('celebrating');
+          await celebrate();
+        } else refreshChoices();
+      } finally {
+        clearEmphasis();
+        setPhase(solved ? 'complete' : 'ready');
+        if (!auto) replenishAttemptsAfterSuccessfulMove();
+      }
+      return;
+    }
     var amount;
     if (strategicMode || powerAmount) {
       var cur = solution.states[stepIndex];
@@ -2386,7 +2425,6 @@
             });
           },
           onBeat: function (beat, recovering) {
-            if (pair) pair.beat(beat);
             if (!recovering) setCaption([]);
             startBeatFlight(beat.index);
             /* Both whole quantities change together on the beat,
@@ -2823,7 +2861,7 @@
       : collectionReady;
     presentRequired({ id: win && win.id, kind: winKind, theme: theme,
       ready: ready, priority: !!(win && (win.completion || win.discovery)), lifeGen: lifeGen,
-      math: { a: solution.a, b: solution.b, op: "+", answer: answer },
+      math: { a: solution.a, b: solution.b, op: pair ? pair.sign() : "+", answer: answer },
       achievement: win ? win.achievement : null,
       /* Ten in One on a final move: any Solve win whose solving
        * move genuinely composed a ten (and whose answer
@@ -3227,7 +3265,7 @@
    * Power observation (record() itself is once-only); duplicate
    * activations and later tries never re-record. */
   function recordGuessObservation(correct) {
-    if (powerTen && !superMode && stepIndex === 0) {
+    if (powerTen && !superMode && stepIndex === 0 && !(pair && inverse.preview)) {
       powerTen.record(solution.a, solution.b, correct);
     }
   }
@@ -3993,8 +4031,10 @@
     var authorized = powerTen && !opts.display
       ? powerTen.authorize(a, b, Object.assign({}, opts, { mode: requestedMode })) : null;
     if (powerTen && !opts.display && !authorized) return false;
-    if (pair) pair.remove();
-    pair = null;
+    if (pair && !opts.inPlace) {
+      pair.remove();
+      pair = null;
+    }
     exercise = authorized;
     committedWin = null;
     tenInOneFinal = false;
@@ -4003,7 +4043,7 @@
     if (opts.powerChallenge || opts.powerFollowUp) chosenMode = 'normal';
     /* A fresh problem's focal point is the top equation; if the
      * child is scrolled down from the last celebration, frame it. */
-    if (window.scrollY > 40 && !(opts && opts.powerChallenge)) {
+    if (!opts.inPlace && window.scrollY > 40 && !(opts && opts.powerChallenge)) {
       try { window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); }
       catch (e) { window.scrollTo(0, 0); }
     }
@@ -4038,7 +4078,7 @@
       attemptView.clear();
       renderAttemptState();
     }
-    solution = E.solve(a, b);
+    solution = opts.inPlace ? inverse.solve(authorized) : E.solve(a, b);
     regroupLabelRows.clear();
     if (window.QuantityAnnotations && QuantityAnnotations.reserveBoard) {
       QuantityAnnotations.reserveBoard(solution.destSide === 'left' ? leftGrid : rightGrid, solution.total);
@@ -4080,16 +4120,17 @@
     hideGuessCheer();
     cheerEl.textContent = '';
     renderEquation();
-    renderSide('left', solution.a, false);
-    renderSide('right', solution.b, false);
-    layoutPools(false);
+    renderSide('left', solution.a, !!opts.inPlace);
+    renderSide('right', solution.b, !!opts.inPlace);
+    if (!opts.inPlace) layoutPools(false);
     resetCounting(solution.a, solution.b);
     renderSideRoles();
     renderTotal();
     updatePredictionControl();
     if (inverse && authorized && authorized.inverse) {
       strategicMode = true;
-      pair = inverse.mount(authorized, THEMES[theme], reducedMotion, choiceRowEl);
+      if (opts.inPlace) pair.advance(authorized);
+      else pair = inverse.mount(authorized, THEMES[theme], reducedMotion, choiceRowEl);
     }
     setPhase('ready');
     refreshChoices();
@@ -4428,7 +4469,13 @@
       if (animating || !solved || (powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending()))) return;
       if (pair && exercise.inverse === 1 && continuationProblem()) {
         disableBannerButtons();
-        pair.restore().then(startRequired);
+        var next = continuationProblem();
+        setPhase('restoring');
+        pair.restore().then(function () {
+          animating = false;
+          if (!newProblem(next.a, next.b, { operation: next.operation, mode: 'normal',
+              inPlace: true, resume: true, cue: false })) setPhase('complete');
+        });
         return;
       }
       if (pair && inverse.preview && exercise.inverse === 2) {

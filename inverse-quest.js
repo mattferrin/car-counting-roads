@@ -24,15 +24,36 @@
     return node;
   }
 
-  function row(parent, add, state, result, side) {
+  function badge(stamp) {
+    const both = stamp === 'inverse';
+    return '<svg class="stamp-icon" viewBox="0 0 48 48" aria-hidden="true">' +
+      '<circle cx="24" cy="24" r="22" fill="' + (both ? '#fff1bd' : '#e1f6ff') +
+      '" stroke="' + (both ? '#ce8521' : '#3986ae') + '" stroke-width="3"/>' +
+      '<g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path stroke="#266997" d="' + (both ? 'M11 20Q18 9 35 16M29 9L36 16L27 20' :
+        'M11 24H36M27 15L36 24L27 33') + '"/>' +
+      (both ? '<path stroke="#b66613" d="M37 28Q30 39 13 32M19 39L12 32L21 28"/>' : '') +
+      '</g></svg>';
+  }
+
+  function solve(problem) {
+    const engine = problem.operation === 'addition' ? AdditionEngine : CancellationEngine;
+    return Object.assign({sourceSide:'right', destSide:'left', small:problem.b},
+      engine.solve(problem.a, problem.b));
+  }
+
+  function row(parent, add, state, result) {
     const line = element(parent, 'iv-row');
     const terms = add ? [result, '=', state.right, '+', state.left]
       : [state.left, '−', state.right, '=', result];
     const roles = add ? ['fixed', '', 'right', '', 'left'] : ['left', '', 'right', '', 'fixed'];
-    terms.forEach((value, i) => {
-      const term = element(line, roles[i] ? 'iv-' + roles[i] : '', value);
-      if (side && roles[i] === side) term.classList.add('iv-focus');
-    });
+    terms.forEach((value, i) => element(line, roles[i] ? 'iv-' + roles[i] : '', value));
+    const index = 3 - state.right;
+    line.style.setProperty('--indent', index);
+    line.querySelector('.iv-left').style.setProperty('--step',
+      parent.dataset.stage === '1' ? index + 1 : 4 - index);
+    line.querySelector('.iv-right').style.setProperty('--step', 5 + index);
+    if (!index) line.classList.add('iv-origin');
     return line;
   }
 
@@ -43,49 +64,84 @@
   }
 
   function mount(exercise, art, reduced, choices) {
-    const add = exercise.operation === 'addition';
-    const second = exercise.inverse === 2;
+    let add = exercise.operation === 'addition';
+    let second = exercise.inverse === 2;
     const board = document.querySelector('.quantities');
-    document.body.classList.add('iv-playing');
-    document.body.classList.toggle('iv-locked', !second || preview);
-    const view = element(board, 'iv-board');
-    view.setAttribute('role', 'group');
-    view.setAttribute('aria-label', 'Counting trail');
-    const lanes = {};
-    const slots = [];
-    const routes = [];
-    // The equation credits the destination at the start of each beat.
-    // While its slot is hollow, the moving car represents that unit.
-    const arrivals = new Map();
-    const states = [{left: exercise.a, right: exercise.b}];
-    const end = history(add)[3].left;
-    let done = false;
-    let restoring = false;
-    let comparison;
+    board.classList.add('iv-board');
+    const sign = () => add ? '+' : '−';
+    const header = document.querySelector('.eqbar .equation');
+    const symbol = header.querySelector('.op-sign');
+    const original = [symbol.textContent, header.getAttribute('aria-label'), choices.getAttribute('aria-label')];
+    const seam = board.querySelector('.quest-seam');
+    const progress = element(board, 'iv-progress');
+    const marks = ['outward','inverse'].map(stamp => {
+      const mark = element(progress, 'iv-medal');
+      mark.innerHTML = badge(stamp);
+      return mark;
+    });
+    const grids = ['left','right'].map(side => document.getElementById(side + '-grid'));
+    const lanes = grids.map((grid, i) => {
+      const lane = element(grid.closest('.side'), 'iv-lane');
+      lane.dataset.stage = String(i + 1);
+      lane.setAttribute('aria-live','polite');
+      if (i) grid.closest('.side').prepend(lane);
+      return lane;
+    });
+    const slots = [], routes = [], arrivals = new Map();
+    let done = false, restoring = false, current, replay;
+    let flights = [];
     function paint(node, side) {
       node.dataset.paint = side;
       CountingPresentation.paintObject(node, art[side + 'Sym'], art.emoji);
     }
+    // Keep the controller's actual garage objects. Reserve the three
+    // ones places even when empty so the second half retraces them.
+    grids.forEach((grid, sideIndex) => {
+      const side = sideIndex ? 'right' : 'left';
+      const objects = Array.from(grid.querySelectorAll('.obj'));
+      for (let i = 0; i < (sideIndex ? 3 : 13); i++) {
+        const node = objects[i] || element(grid, 'obj');
+        node.classList.add('iv-car');
+        node.dataset.slot = side + i;
+        if (!objects[i]) paint(node, side);
+        node.dataset.paint = side;
+        slots.push(node);
+      }
+    });
     function car(parent, side, i, y) {
-      const node = element(parent, 'iv-car');
-      node.style.left = (47 + (i % 5) * 10.7) + '%';
+      const node = element(routes[i].path, 'iv-car iv-travel');
       node.style.top = y + '%';
       paint(node, side);
       return node;
     }
-    for (const side of ['left', 'right']) {
-      const garage = element(view, 'iv-garage iv-' + side);
-      lanes[side] = element(garage, 'iv-lane');
-      for (let i = 0; i < (side === 'left' ? 13 : 3); i++) {
-        const node = car(view, side, i, side === 'right' ? 69 : 9 + 11 * Math.floor(i / 5));
-        node.dataset.slot = side + i;
-        slots.push(node);
+    function layout() {
+      grids.forEach((grid, index) => {
+        const geometry = QuestGeometry.create(grid.clientWidth, document.body.dataset.theme);
+        const bands = index ? ['one'] : ['ten','one'];
+        const height = geometry.rows(0, bands.length).height + 'px';
+        grid.style.height = grid.parentElement.style.height = height;
+        CountingPresentation.paintGarageDecorations(grid, document.body.dataset.theme,
+          bands.map((kind, i) => ({kind, box:geometry.rows(i, 1)})), []);
+        slots.slice(index ? 13 : 0, index ? 16 : 13).forEach((node, i) => {
+          const r = geometry.slot(i % 10, Math.floor(i / 10));
+          node.style.width = r.width + 'px';
+          node.style.height = r.height + 'px';
+          node.style.transform = 'translate(' + r.left + 'px,' + r.top + 'px)';
+        });
+      });
+      const base = board.getBoundingClientRect();
+      progress.style.top = seam.getBoundingClientRect().top - base.top + seam.offsetHeight / 2 + 'px';
+      for (const {path, blue, gold} of routes) {
+        const a = blue.getBoundingClientRect(), b = gold.getBoundingClientRect();
+        path.style.left = a.left - base.left + a.width / 2 + 'px';
+        path.style.top = a.top - base.top + a.height / 2 + 'px';
+        path.style.height = b.top - a.top + 'px';
+        path.style.setProperty('--unit', a.width + 'px');
       }
+      if (window.RoadTransit) RoadTransit.sceneFor(board).sync();
     }
-    element(view, 'iv-road');
     for (let i = 0; i < 3; i++) {
-      const path = element(view, 'iv-path');
-      path.style.left = (47 + i * 10.7) + '%';
+      const path = element(board, 'iv-path');
       const upper = element(path, 'iv-upper');
       const lower = element(path, 'iv-lower');
       const cross = element(path, 'iv-cross');
@@ -93,26 +149,24 @@
       paint(element(cross, 'iv-shadow'), 'right');
       element(cross, 'iv-mark', '×');
       const blue = slots[10 + i], gold = slots[13 + i];
-      routes.push({blue, gold, upper, lower, cross});
+      routes.push({path, blue, gold, upper, lower, cross});
       if (add) blue.classList.add('iv-empty');
       if (second) {
         upper.classList.add('iv-old');
         if (add) cross.classList.add('iv-half');
       }
     }
-    function render() {
-      for (const side of ['left', 'right']) {
-        const lane = lanes[side];
-        lane.replaceChildren();
-        states.forEach((state, i) => {
-          const live = i === states.length - 1;
-          const line = row(lane, add, state, done ? end : '?', live ? side : null);
-          if (live) line.classList.add('iv-live');
-        });
-      }
-      lanes.right.setAttribute('aria-hidden', 'true');
-      lanes.left.setAttribute('aria-live', 'polite');
-      const next = add ? states.length - 1 : 3 - states.length;
+    // Reconstruction is only for a persisted second stage after a reload.
+    if (second) {
+      const previous = history(!add);
+      previous.forEach(state => row(lanes[0], !add, state, previous[3].left));
+      marks[0].classList.add('earned');
+    }
+    function append(state) {
+      if (current) current.classList.remove('iv-live');
+      current = row(lanes[Number(second)], add, state, '?');
+      current.classList.add('iv-live');
+      const next = add ? 3 - state.right : state.right - 1;
       routes.forEach(({upper, lower}, i) => {
         for (const part of [upper, lower]) {
           part.classList.toggle('iv-next', i === next);
@@ -120,12 +174,26 @@
         }
       });
     }
-    render();
-    view.addEventListener('click', event => {
+    function start() {
+      document.body.classList.add('iv-playing');
+      document.body.classList.toggle('iv-locked', !second || preview);
+      board.dataset.inverseStage = second ? '2' : '1';
+      board.dataset.inverseOp = exercise.operation;
+      header.setAttribute('aria-label', add ? 'Addition problem' : 'Subtraction problem');
+      symbol.textContent = sign();
+      choices.setAttribute('aria-label', add ? 'Choose how much to move' : 'Choose how much to cancel');
+      append({left:exercise.a, right:exercise.b});
+      layout();
+    }
+    start();
+    const observer = window.ResizeObserver && new ResizeObserver(layout);
+    if (observer) observer.observe(board);
+    function tap(event) {
       if (!event.target.closest('[data-slot]:not(.iv-empty)') || done) return;
       const one = choices.querySelector('[data-choice-k="1"]');
       if (one) one.click();
-    });
+    }
+    board.addEventListener('click', tap);
     function travel(node, from, to, duration, change) {
       if (reduced() || !node.animate) {
         if (change) change();
@@ -134,7 +202,7 @@
       const animation = node.animate([{top: from + '%'}, {top: to + '%'}], {duration});
       if (change) {
         const swap = () => {
-          if (!view.isConnected || animation.playState === 'idle') return;
+          if (!node.isConnected || animation.playState === 'idle') return;
           if (animation.currentTime >= duration / 2 || animation.playState === 'finished') change();
           else requestAnimationFrame(swap);
         };
@@ -153,9 +221,8 @@
     function beat(beat) {
       const i = add ? beat.after.left - 11 : beat.after.left - 10;
       const {blue, gold, upper, lower, cross} = routes[i];
-      states.push(beat.after);
-      render();
-      const moving = car(view, 'right', i, 69);
+      append(beat.after);
+      const moving = car(board, 'right', i, 100);
       gold.classList.add('iv-empty');
       lower.classList.add('iv-old');
       if (second) {
@@ -164,7 +231,7 @@
       }
       if (add) {
         arrivals.set(blue, moving);
-        travel(moving, 69, 31, 290, () => {
+        return travel(moving, 100, 0, 290, () => {
           paint(moving, 'left');
           cross.classList.remove('iv-half');
         }).then(() => {
@@ -176,9 +243,9 @@
           if (!second) upper.classList.add('iv-old');
         });
       } else {
-        const partner = car(view, 'left', i, 31);
+        const partner = car(board, 'left', i, 0);
         blue.classList.add('iv-empty');
-        Promise.all([travel(moving, 69, 52, 180), travel(partner, 31, 48, 180)])
+        return Promise.all([travel(moving, 100, 53, 180), travel(partner, 0, 47, 180)])
           .then(() => {
             partner.remove();
             moving.remove();
@@ -190,56 +257,91 @@
     async function restore() {
       if (restoring) return;
       restoring = true;
-      view.classList.add('iv-setup');
+      board.classList.add('iv-setup');
       for (const i of add ? [2, 1, 0] : [0, 1, 2]) {
         const {gold, lower, cross} = routes[i];
         cross.classList.replace('iv-pair', 'iv-half');
-        const returning = car(view, 'right', i, 69);
+        const returning = car(board, 'right', i, 100);
         returning.classList.add('iv-return');
         retrace(lower, 300);
-        await travel(returning, 50, 69, 300);
+        await travel(returning, 50, 100, 300);
         returning.remove();
         gold.classList.replace('iv-empty', 'iv-return');
       }
     }
-    function compare() {
-      comparison = element(view, 'iv-compare');
-      [!add, add].forEach(plus => {
-        const panel = element(comparison, 'iv-group');
-        const rows = history(plus);
-        rows.forEach((state, i) => {
-          const line = row(panel, plus, state, rows[3].left);
-          const blue = line.querySelector('.iv-left');
-          const gold = line.querySelector('.iv-right');
-          blue.style.setProperty('--step', plus === add ? 4 - i : i + 1);
-          gold.style.setProperty('--step', 5 + i);
-          if (!i) line.classList.add('iv-origin');
-          if (!i || i === 3) blue.classList.add('iv-endpoint');
-
-        });
-      });
-      const replay = document.createElement('button');
+    function advance(next) {
+      for (const {gold} of routes) gold.classList.remove('iv-return');
+      board.classList.remove('iv-setup');
+      exercise = next;
+      add = next.operation === 'addition';
+      second = true;
+      done = false;
+      start();
+    }
+    function complete() {
+      if (done) return;
+      done = true;
+      const lane = lanes[Number(second)];
+      const answer = current.querySelector('.iv-left').textContent;
+      lane.querySelectorAll('.iv-fixed').forEach(term => { term.textContent = answer; });
+      marks[Number(second)].classList.add('earned');
+      if (!second) return;
+      current.classList.remove('iv-live');
+      board.classList.add('iv-compare');
+      replay = document.createElement('button');
+      replay.className = 'iv-replay';
       replay.type = 'button';
       replay.textContent = '↻';
       replay.setAttribute('aria-label', 'Replay the pattern');
       replay.onclick = () => {
-        comparison.getAnimations({subtree:true}).forEach(a => { a.currentTime = 0; a.play(); });
+        board.classList.remove('iv-compare');
+        void board.offsetWidth;
+        board.classList.add('iv-compare');
       };
-      comparison.append(replay);
+      progress.append(replay);
+      layout();
+    }
+
+    async function move(state, amount, hooks) {
+      const {audio, view, auto, voiced} = hooks;
+      const plan = CountingPlan.plan({operation:add ? 'addition' : 'subtraction',
+        left:state.left, right:state.right, amount, destSide:'left'});
+      const mode = auto ? 'auto' : !voiced ? 'muted' : reduced() ? 'reduced' : 'voice';
+      const nums = ['left','right'].map(side => document.getElementById(side + '-num'));
+      view.beginMove(plan);
+      view.setDirections(plan, ...nums);
+      if (voiced && !auto) audio.beginMove();
+      flights = [];
+      const ok = await CountingPresentation.runMove({
+        plan, mode, isCancelled:hooks.cancelled,
+        speechEvents:CountingPlan.speech(plan, auto ? null : hooks.previous),
+        cancelSpeech:() => audio.stopSpeech(),
+        onSpeechFailure:() => audio.markSequenceSpeechFailed(),
+        speak:(side, value, unit, opts, b) => hooks.speak(side, value, unit, [], b.celebrateZero[side], opts),
+        onInitial:segment => view.revealInitial(segment, plan),
+        onBeat:b => {
+          flights.push(beat(b));
+          hooks.render(b.after);
+          view.revealBeat(b);
+        }
+      });
+      await Promise.all(flights);
+      view.finish();
+      view.clearDirections(...nums);
+      return {state:plan.beats[plan.beats.length - 1].after,
+        continuation:auto || !ok || document.hidden ||
+          (voiced && (audio.state.audioDegraded || audio.state.sequenceSpeechFailed))
+          ? null : plan.continuation};
     }
     return {
-      beat, restore,
-      complete() {
-        if (done) return;
-        done = true;
-        render();
-        if (second) compare();
-      },
+      beat, restore, advance, layout, move, complete, sign,
+      label:k => add ? 'Move ' + k + ' from the smaller side to the bigger side' : 'Cancel ' + k + ' from both sides',
       theme(next) {
         art = next;
-        view.querySelectorAll('[data-paint]').forEach(node => paint(node, node.dataset.paint));
+        board.querySelectorAll('[data-paint]').forEach(node => paint(node, node.dataset.paint));
+        layout();
       },
-      term(side) { return lanes[side].querySelector('.iv-focus'); },
+      term(side) { return current.querySelector('.iv-' + side); },
       highlight(side) {
         for (const slot of slots) {
           if (slot.dataset.paint !== side) continue;
@@ -248,12 +350,24 @@
         }
       },
       remove() {
-        view.remove();
+        if (observer) observer.disconnect();
+        board.removeEventListener('click', tap);
+        board.classList.remove('iv-board','iv-compare','iv-setup');
+        delete board.dataset.inverseStage;
+        delete board.dataset.inverseOp;
+        routes.forEach(r => r.path.remove());
+        lanes.forEach(lane => lane.remove());
+        grids.forEach(grid => { grid.parentElement.style.height = ''; });
+        progress.remove();
+        if (replay) replay.remove();
+        symbol.textContent = original[0];
+        header.setAttribute('aria-label', original[1]);
+        choices.setAttribute('aria-label', original[2]);
         document.body.classList.remove('iv-playing', 'iv-locked');
       }
     };
   }
-  window.InverseQuest = {mount, first, preview, inRange, query: preview ? '&inverse=' + key : '',
+  window.InverseQuest = {mount, solve, badge, first, preview, inRange, query: preview ? '&inverse=' + key : '',
     allowed: config => !!config && !config.needsResolution && config.modes.guided &&
       QuestProfiles.enabledOperations(config).length === 2 && inRange(config.range)};
 })();

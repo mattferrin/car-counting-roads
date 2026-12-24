@@ -798,8 +798,9 @@
         var carried = doc.createElement('span');
         carried.className = 'qc-achievement-stamp';
         carried.dataset.stamp = achievement.stamp;
-        carried.innerHTML = propHtml(
-          STAMP_ART[achievement.stamp] || STAMP_ART.star);
+        carried.innerHTML = root.InverseQuest && ['outward', 'inverse'].includes(achievement.stamp)
+          ? root.InverseQuest.badge(achievement.stamp)
+          : propHtml(STAMP_ART[achievement.stamp] || STAMP_ART.star);
         stage.appendChild(carried);
       }
     }
