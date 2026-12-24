@@ -256,11 +256,12 @@ async function startSuper(t, game) {
     await sleep(200); await tick();
     const cheer = d.querySelector('#guess-cheer');
     assert.equal(cheer.hidden, false, 'super cheer follows the convergence');
-    assert(cheer.textContent.includes('SUPER'), 'cheer says SUPER');
+    assert(cheer.textContent.includes('SUPER'), 'cheer announces SUPER to screen readers');
     assert(cheer.classList.contains('super'), 'super cheer is the big one');
-    assert.equal(cheer.querySelector('.guess-cheer-big').textContent.trim(), 'SUPER!', 'super headline is short and big');
-    assert.equal(cheer.querySelectorAll('.guess-cheer-big use[href="#lt-celebrations-glowing-star"]').length, 2, 'glowing-star assets flank SUPER');
-    assert.equal(cheer.textContent.trim(), 'SUPER!', 'super cheer has no explanatory subline');
+    assert.equal(cheer.querySelector('.guess-cheer-big').textContent.trim(), '', 'super pop shows no visible word — the stars alone carry it');
+    assert.equal(cheer.querySelectorAll('.guess-cheer-big use[href="#lt-celebrations-glowing-star"]').length, 2, 'two glowing stars carry the super pop');
+    assert.equal(cheer.querySelector('.guess-cheer-sr').textContent.trim(), 'SUPER!', 'the SUPER word is screen-reader-only, inside the aria-live pop');
+    assert.equal(cheer.textContent.trim(), 'SUPER!', 'super cheer has no other text, visible or otherwise');
     assert.equal(chestEl(t).hidden, false, 'the big chest opens on a super guess');
     assert(chestEl(t).classList.contains('open'), 'the chest lid opens');
     assert(chestEl(t).querySelector('svg .chest-lid'), 'the chest has a lid to open');
@@ -286,7 +287,8 @@ async function startSuper(t, game) {
     // grid alone is a coin flip on the random problem).
     assert([...d.querySelectorAll('#left-grid .obj, #right-grid .obj')].every(o => t.w.getComputedStyle(o).visibility === 'visible'), 'objects are visible again');
     assert.equal(eq(t).textContent, String(answer), 'the guessed answer lands');
-    assert.equal(d.querySelector('#cheer').textContent, 'SUPER!', 'final super cheer is the big word only');
+    assert.equal(d.querySelector('#cheer').textContent, '', 'final super banner shows no visible cheer word');
+    assert.equal(d.querySelector('#cheer').hidden, true, 'final super cheer stays hidden, holding no space');
     assert.equal(d.querySelectorAll('#left-grid .obj').length + d.querySelectorAll('#right-grid .obj').length, answer, 'objects conserved through the super finish');
     // New Mystery IS the super-again button now (the mode sticks), so
     // the Super button hides and the Normal switch takes its place.
@@ -340,10 +342,13 @@ async function startSuper(t, game) {
     await sleep(200); await tick();
     assert(d.querySelector('#guess-cheer').textContent.includes('SUPER'),
       'third-attempt correct still wins the super prize');
+    assert.equal(d.querySelector('#guess-cheer .guess-cheer-big').textContent.trim(), '',
+      'third-attempt super pop is nonverbal too');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'super retry completes');
     assert.equal(eq(t).textContent, String(answer), 'right answer lands after the retry');
-    assert.equal(d.querySelector('#cheer').textContent, 'SUPER!', 'final cheer is the super one');
+    assert.equal(d.querySelector('#cheer').textContent, '', 'final super banner shows no visible cheer word');
+    assert.equal(d.querySelector('#cheer').hidden, true, 'final super cheer stays hidden, holding no space');
     checks++;
     t.close();
   }
