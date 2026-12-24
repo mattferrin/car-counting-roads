@@ -485,6 +485,14 @@ for (const operation of ['addition', 'cancellation']) {
     const resume = f.reload();
     const second = resume.journey().active;
     assert.equal(second.inverse, 2);
+    /* Claim scoping for the songs: stage 2 is a NEW exercise
+     * identity, never stage 1's — the jingle claim keys are the
+     * journey's active exercise id (quest-audio setJingleExercise
+     * via the controllers' currentExerciseId), so stage 2's
+     * Look Again slot starts unclaimed even though stage 1's
+     * celebration may already have claimed its own. */
+    assert.notEqual(second.id, first.id,
+      'stage 2 carries a fresh exercise id, so it cannot inherit stage 1\u2019s per-exercise song claim');
     assert.notEqual(second.operation, operation);
     assert.equal(second.a, f.outcome(first).answer);
     assert.equal(second.b, 3);

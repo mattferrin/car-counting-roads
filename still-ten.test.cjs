@@ -384,13 +384,16 @@ async function playback() {
     const h = w.audio.playStillTen();
     ok(h && await h.promise === true, 'visible later attempt plays');
   }
-  // Suspended context: skip silently, do not queue.
+  // Suspended context: the shared transport kicks ONE bounded
+  // resume through the unlock machinery instead of giving up
+  // instantly (the counting voices' recovery); a resumable
+  // context revives and the song starts, claimed at the start.
   {
     const w = freshAudio({ ctxState: 'suspended' });
-    ok(w.audio.playStillTen() === null, 'suspended context: no handle');
-    w.audio.ensureAudioCtx().state = 'running';
     const h = w.audio.playStillTen();
-    ok(h && await h.promise === true, 'running later attempt plays');
+    ok(h, 'suspended but resumable context: the attempt returns a handle');
+    ok(await h.promise === true, 'the bounded resume revives the context and the song starts');
+    ok(w.audio.stillTenPlayed() === true, 'slot claimed at the actual start');
   }
   // Speech sounding at the trigger instant: never overlap, and
   // the trigger is not dropped — the attempt stays live within

@@ -290,8 +290,18 @@ async function firstTapRace(game, a, b, landmark) {
        'audio/girl/look-again.mp3',
        'audio/girl/try-again-one.mp3', 'audio/girl/try-again-two.mp3',
        'audio/girl/victory-answer-is.mp3',
-       'audio/girl/victory-got-it.mp3'].sort(),
-      'sprites + victory + attempt-feedback phrases preload eagerly');
+       'audio/girl/victory-got-it.mp3',
+       /* The celebration song itself also warms at the exercise's
+        * start (newProblem), not only at celebrate() — warming
+        * fetches its bytes without claiming its slot. */
+       'audio/look-again.mp3',
+       /* The opening song's start-of-exercise attempt also loads
+        * its buffer here: a suspended context no longer returns
+        * before the fetch — the shared transport loads while its
+        * one bounded resume runs, then aborts unclaimed if the
+        * context never comes back. */
+       'audio/lets-find-out-why.mp3'].sort(),
+      'sprites + victory + attempt-feedback phrases preload eagerly, and the celebration song warms at exercise start');
     assert(!d.querySelector('.choice-btn').disabled,
       'choice buttons stay open while sprites load');
     for (const def of t.fetchDeferreds.values()) def.resolve({ ok: true, arrayBuffer: async () => ({}) });

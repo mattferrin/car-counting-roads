@@ -1199,8 +1199,10 @@
      * across a mid-presentation theme change, cleared when the
      * stage is cleared. */
     var finalCelebration = false;
-    /* Look Again celebration song: one attempt per presentation
-     * (the transport's per-exercise claim is the hard guarantee),
+    /* Look Again celebration song: one attempt per presentation,
+     * plus one retry at the remaining trigger if the first
+     * attempt never started (the transport's per-exercise claim,
+     * taken only on an actual start, is the hard guarantee),
      * plus the beat-dance poll while it sounds. The attempt is
      * keyed to the presentation sequence, NOT the audio
      * generation: presentRequired's art-failure fallback cancels
@@ -1209,6 +1211,9 @@
     var songAttempted = false;
     var songFired = false;
     var songStarted = false;
+    var songAttempts = 0;
+    var songInFlight = false;
+    var songDoneSeen = false;
     var songResolve = null;
     var songLiveSeq = -1;
     var songTimer = null;
@@ -1256,12 +1261,20 @@
      * celebration finish presenting through this controller);
      * resolves true only if the song actually started. Never
      * delays the celebration: callers fire and forget it.
-     * The attempt fires at the first of two triggers, once:
-     * the final celebration's performance start (start() calls
+     * The attempt fires at the first of two triggers: the final
+     * celebration's performance start (start() calls
      * fireSongAttempt when the dance begins — or registration
      * finds that start already live), and this presentation's
      * done() (the pattern stage's kept demonstration motif,
-     * the fallback beat, and non-final presentations). */
+     * the fallback beat, and non-final presentations). One
+     * bounded exception to once-per-presentation: if the first
+     * attempt NEVER STARTED (the transport returned no handle,
+     * or its handle resolved not-started — a suspended context
+     * that did not recover in its window, a cold asset that
+     * failed), the remaining trigger makes ONE second attempt.
+     * The transport's per-exercise claim is taken only on an
+     * actual start, so a retry can never double-play; a song
+     * that started is never re-attempted. */
     function playCelebrationSong() {
       if (!hooks.celebrationSong || songAttempted) {
         return Promise.resolve(false);
@@ -1273,6 +1286,7 @@
       });
       if (songLiveSeq === seq) fireSongAttempt(seq);
       donePromise.then(function () {
+        songDoneSeen = true;
         fireSongAttempt(seq);
         /* If the attempt fired at the performance start and
          * the presentation was then re-staged (the art-failure
@@ -1291,21 +1305,42 @@
       return promise;
     }
     function fireSongAttempt(seq) {
-      if (!songAttempted || songFired || seq !== presentSeq) return;
+      if (!songAttempted || seq !== presentSeq) return;
+      /* In flight, already sounding, or the one permitted
+       * retry already spent: nothing more to fire. A FAILED
+       * attempt unlatches songFired below, so the remaining
+       * trigger (done(), or this function's own tail when
+       * done() already passed) can make the second attempt. */
+      if (songInFlight || songStarted || songAttempts >= 2) return;
+      if (songFired && songAttempts > 0) return;
+      songAttempts++;
       songFired = true;
       var resolve = songResolve;
       songResolve = null;
       function settle(value) { if (resolve) resolve(value); }
-      if (!stage) { settle(false); return; }
+      function failed() {
+        if (songAttempts < 2 && seq === presentSeq) {
+          songFired = false;
+          /* done() already passed while this attempt was in
+           * flight: its trigger is gone, so the retry fires
+           * from here instead of waiting for a trigger that
+           * will never come again. */
+          if (songDoneSeen) fireSongAttempt(seq);
+        }
+        settle(false);
+      }
+      if (!stage) { failed(); return; }
       var handle = null;
       try { handle = hooks.celebrationSong.play(); } catch (e) {}
-      if (!handle) { settle(false); return; }
+      if (!handle) { failed(); return; }
+      songInFlight = true;
       handle.promise.then(function (started) {
-        if (!started) { settle(false); return; }
+        songInFlight = false;
+        if (!started) { failed(); return; }
         songStarted = true;
         beginBeatDance(seq);
         settle(true);
-      }, function () { settle(false); });
+      }, function () { songInFlight = false; failed(); });
     }
 
     /* Actual SVG validation: an element's art counts only when
@@ -1788,6 +1823,9 @@
       songAttempted = false;
       songFired = false;
       songStarted = false;
+      songAttempts = 0;
+      songInFlight = false;
+      songDoneSeen = false;
       songResolve = null;
       songLiveSeq = -1;
       finalCelebration = !!opts.finalCelebration;

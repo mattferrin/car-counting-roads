@@ -464,6 +464,11 @@
       });
       board.classList.add('iv-dancing');
       danceStopper = event => {
+        /* The sound toggle is exempt: its hurry/retry tap is how
+         * a parent REVIVES the audio this dance rides on, so it
+         * must never kill the dance it is trying to save. Every
+         * other button tap still stops the dance at once. */
+        if (event.target.closest && event.target.closest('#sound-toggle')) return;
         if (event.target.closest && event.target.closest('button')) stopDance();
       };
       document.addEventListener('click', danceStopper, true);
