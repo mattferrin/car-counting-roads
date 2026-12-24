@@ -54,11 +54,17 @@
    * follow-up is guaranteed before the lesson starts. Ranges that
    * cannot form two — narrow, equal-bound, or with a lower bound
    * above the single-digit operand the lesson splits — defer.
-   * Within the feasible pool the old shape is preserved: about
+   * Within the feasible pool the tier shape is preserved: about
    * 60% cross the first ten when both tiers are attainable (the
-   * share renormalizes over the tiers that exist), smaller
-   * operands are weighted up, and the gentle profile stays on
-   * the first ten. */
+   * share renormalizes over the tiers that exist), and the gentle
+   * profile stays on the first ten. Within a tier the draw is by
+   * ANSWER first — every distinct answer the tier can teach is
+   * equally likely, then a problem making that answer is drawn
+   * uniformly — so no answer (11 and 12 used to take ~32% of
+   * lessons between them under the old small-operand weighting)
+   * dominates, and a new lesson never repeats the previous
+   * lesson's answer when a different answer with a viable
+   * follow-up exists. */
   function normalizePowerRange(range) {
     if (root.QuestRange) return root.QuestRange.normalizeRange(range);
     var source = range && typeof range === 'object' ? range : {};
@@ -165,24 +171,51 @@
       var withoutPrevious = pool.filter(function (c) { return !sameSpec(c, prev); });
       if (withoutPrevious.length) lessons = withoutPrevious;
     }
-    var firstTen = lessons.filter(function (c) { return c.anchor === 10; });
-    var laterTen = lessons.filter(function (c) { return c.anchor !== 10; });
-    var candidates = !laterTen.length ? firstTen
-      : !firstTen.length ? laterTen
-      : r() < 0.6 ? firstTen : laterTen;
-    var totalWeight = 0;
-    candidates.forEach(function (c) { totalWeight += 10 - c.operand; });
-    var draw = r() * totalWeight;
-    var lesson = candidates[candidates.length - 1];
-    for (var i = 0; i < candidates.length; i++) {
-      draw -= 10 - candidates[i].operand;
-      if (draw <= 0) { lesson = candidates[i]; break; }
+    /* Draw one lesson + follow-up pair from a candidate pool:
+     * the tier split is unchanged (~60% first ten when both tiers
+     * exist), but within the tier the ANSWER is drawn uniformly
+     * among the distinct answers present, then the problem is
+     * drawn uniformly among that answer's problems — no operand
+     * weighting, so no answer dominates the lesson. */
+    function drawPair(candidates0) {
+      var firstTen = candidates0.filter(function (c) { return c.anchor === 10; });
+      var laterTen = candidates0.filter(function (c) { return c.anchor !== 10; });
+      var candidates = !laterTen.length ? firstTen
+        : !firstTen.length ? laterTen
+        : r() < 0.6 ? firstTen : laterTen;
+      if (!candidates.length) return null;
+      var answers = [];
+      candidates.forEach(function (c) {
+        if (answers.indexOf(c.answer) === -1) answers.push(c.answer);
+      });
+      var answer = answers[Math.min(answers.length - 1,
+        Math.floor(r() * answers.length))];
+      var matching = candidates.filter(function (c) { return c.answer === answer; });
+      var lesson = matching[Math.min(matching.length - 1,
+        Math.floor(r() * matching.length))];
+      var followUp = chooseFollowUp(operation, lesson, pool, r, prev);
+      if (!followUp) return null;
+      return { problem: presentProblem(operation, lesson, r),
+        transfer: presentProblem(operation, followUp, r),
+        range: normalizePowerRange(range) };
     }
-    var followUp = chooseFollowUp(operation, lesson, pool, r, prev);
-    if (!followUp) return null;
-    return { problem: presentProblem(operation, lesson, r),
-      transfer: presentProblem(operation, followUp, r),
-      range: normalizePowerRange(range) };
+    /* Anti-repeat at the answer level: 9+3, 8+4, 7+5 and 6+6 are
+     * different problems but the same lesson to the child — all
+     * answer 12. When the previous problem's answer can be
+     * excluded without emptying the pool or stranding the
+     * follow-up, draw from the answer-filtered pool; otherwise
+     * fall back to the unfiltered pool, so a lesson the old draw
+     * would have offered is never deferred by this rule. */
+    if (prev) {
+      var differentAnswer = lessons.filter(function (c) {
+        return c.answer !== prev.answer;
+      });
+      if (differentAnswer.length) {
+        var pair = drawPair(differentAnswer);
+        if (pair) return pair;
+      }
+    }
+    return drawPair(lessons);
   }
   function freshProblem(operation, previous, range, options) {
     var pair = powerPair(operation, previous, range, options);

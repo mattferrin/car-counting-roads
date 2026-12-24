@@ -116,7 +116,12 @@ for (const op of ['addition', 'cancellation']) {
   }
 }
 
-// ---- Power numbers: ~60% first ten, smaller operands ----
+// ---- Power numbers: ~60% first ten, answers drawn uniformly ----
+// (Was "smaller operands weighted": the (10 - operand) weighting
+// concentrated ~32% of lessons on answers 11 and 12. The draw now
+// picks the answer uniformly within the tier, so the operand mean
+// rises to the unweighted ~6.65 and no answer dominates; the
+// distribution itself is asserted in power-range.test.cjs.)
 {
   const rand = lcg(99);
   let first = 0, operandSum = 0;
@@ -130,7 +135,8 @@ for (const op of ['addition', 'cancellation']) {
   }
   const share = first / draws;
   assert(share > 0.54 && share < 0.66, 'first-ten share ~60%: ' + share);
-  assert(operandSum / draws < 5.6, 'small operands weighted: ' + operandSum / draws);
+  assert(operandSum / draws > 6.2 && operandSum / draws < 7.1,
+    'operands no longer weighted small: ' + operandSum / draws);
 }
 
 // ---- stamps + denominations counting integrity ----
