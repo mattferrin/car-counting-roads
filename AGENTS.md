@@ -133,7 +133,15 @@ Power observation history, before Play can be pressed; settings
 (parent configuration, theme, sound, telemetry consent) are
 never cleared there. Restoration therefore happens only for
 returns that land on a gameplay page; a return that lands on
-the gate starts fresh.
+the gate starts fresh. Every storage
+key in the codebase — gameplay records, settings, consent,
+bookkeeping, tooling, cosmetic — is registered in
+`storage-registry.cjs` with its class and its behaviour at the
+durable-mirror, landing-gate and restore boundaries, and
+`storage-registry.test.cjs` statically scans the source and fails
+when a key pattern has no registry entry (or an entry matches
+nothing): a new storage key must be registered, with its boundary
+behaviour decided, in the same change that introduces it.
 Privacy opens a nondestructive modal overlay fetched from the same
 slice's `privacy.html` (one source; the standalone URL and its
 allowlisted returns keep working, with the same inviting themed
