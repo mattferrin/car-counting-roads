@@ -151,6 +151,12 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
 /* Idle attention cue: after a delay, two gold outline rings expand
  * and fade — "this is the thing to tap" without reading. Finite
  * (applied with iteration count 2 at each call site), outline only.
+ * The animated cue stays an outline ripple on purpose: it is a
+ * transient expanding wave (transparent at its widest), not a
+ * fitted frame, and outline is the only channel that composes with
+ * the box-shadow pulses (choice-glow, banner-pulse) running on the
+ * same buttons. The fitted reduced-motion ring is different — see
+ * tap-cue-static below.
  * Reduced motion gets tap-cue-static instead: the ring simply
  * appears, still, after the same delay (explicit at each call site,
  * never relying on a global reduced-motion collapse). */
@@ -159,7 +165,17 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
   25% { outline-color: rgba(242, 183, 5, .95); }
   100% { outline: 3px solid rgba(242, 183, 5, 0); outline-offset: 7px; }
 }
+/* The static cue is a FITTED ring, so unlike the expanding ripple
+ * above it cannot stay an outline: an outline hugs the flat layout
+ * box and cuts across the 5px ledge under a raised button. It is a
+ * box-shadow halo instead, offset +2.5px so its centre matches the
+ * perceived object (face + ledge). Elements whose resting shadow
+ * carries their own coloured ambient set --tap-cue-shadow (ledge +
+ * ambient, no ring) so the cue keeps it under the ring the
+ * keyframes append; the default keeps the shared tap shadow. */
 @keyframes tap-cue-static {
-  from { outline: 3px solid rgba(242, 183, 5, 0); outline-offset: 3px; }
-  to { outline: 3px solid rgba(242, 183, 5, .9); outline-offset: 3px; }
+  from { outline: 3px solid rgba(242, 183, 5, 0); outline-offset: 3px;
+    box-shadow: var(--tap-cue-shadow, var(--tap-shadow)), 0 2.5px 0 3px rgba(242, 183, 5, 0); }
+  to { outline: 3px solid rgba(242, 183, 5, 0); outline-offset: 3px;
+    box-shadow: var(--tap-cue-shadow, var(--tap-shadow)), 0 2.5px 0 3px rgba(242, 183, 5, .9); }
 }

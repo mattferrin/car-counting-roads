@@ -148,6 +148,12 @@ ok(modalCss.includes('.keypad-grid[hidden] { display: none; }'),
 ok(modalCss.includes('.keypad-close.attempt-back-emphasis') &&
    modalCss.includes('@keyframes attempt-back-pulse'),
    'exhausted Back is emphasised with a bounded pulse');
+ok(modalCss.includes('0 2.5px 0 5px rgba(227, 179, 65, .5)') &&
+   !modalCss.includes('0 0 0 5px rgba(227, 179, 65') &&
+   !modalCss.includes('0 0 0 4px rgba(227, 179, 65'),
+   'exhausted Back ring is centred on the face+ledge silhouette, not the flat box');
+ok(modalCss.includes('.keypad-card .keypad-close.attempt-back-emphasis'),
+   'garage-page Back emphasis outranks the harmony ownership paint (the .keypad-card step breaks the specificity tie the ring used to lose)');
 ok(modalCss.includes('.attempt-phrase.attempt-speaking'),
    'whole-phrase reading highlight while the clip plays');
 ok(modalCss.slice(modalCss.indexOf('@media (prefers-reduced-motion: reduce)'))

@@ -208,16 +208,22 @@
 .keypad-close.attempt-back-emphasis {
   min-width: 188px; min-height: 64px; margin-top: 14px;
   border-color: #d99a16; background: #ffedb3;
-  box-shadow: var(--tap-shadow), 0 0 0 4px rgba(227, 179, 65, .45);
+  box-shadow: var(--tap-shadow), 0 2.5px 0 4px rgba(227, 179, 65, .45);
   animation: attempt-back-pulse .9s ease-in-out 3;
 }
 .keypad-close.attempt-back-emphasis .keypad-back-arrow { font-size: 32px; }
 .keypad-close.attempt-back-emphasis .keypad-return-art { width: 64px; height: 40px; }
 /* Harmony cascade paints ordinary keypad controls white; the
- * exhausted emphasis must win over that ordinary paint. */
-body:has(> .page .stacked-garages) .keypad-close.attempt-back-emphasis {
+ * exhausted emphasis must win over that ordinary paint. The
+ * .keypad-card step is load-bearing: without it this rule ties
+ * the harmony ownership rule on specificity and loses on sheet
+ * order, so the ring never painted at all on garage pages
+ * (found in the 2026-12-24 halo-centring audit, verified against
+ * the computed style). The ring itself is offset +2.5px so it is
+ * centred on the perceived object (face + 5px ledge). */
+body:has(> .page .stacked-garages) .keypad-card .keypad-close.attempt-back-emphasis {
   background: #ffedb3; border: 3px solid #d99a16;
-  box-shadow: var(--tap-shadow), 0 0 0 5px rgba(227, 179, 65, .5);
+  box-shadow: var(--tap-shadow), 0 2.5px 0 5px rgba(227, 179, 65, .5);
 }
 @keyframes attempt-back-pulse {
   0%, 100% { transform: scale(1); }

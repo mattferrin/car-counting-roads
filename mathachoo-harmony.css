@@ -112,7 +112,7 @@ body:has(> #install) {
 #gate :is(.range-values output,.parent-range-examples,.parent-settings-chevron) {border-color:var(--mh-line);}
 #gate .range-track {background:var(--mh-track);border-color:#A7B7BE;}
 #gate :is(.range-fill,.range-handle) {background:var(--mh-action);}
-#gate .level-card[aria-pressed="true"] {background:var(--mh-tint);border-color:var(--mh-control-line);box-shadow:var(--tap-shadow),0 0 0 2px var(--mh-control-ink);}
+#gate .level-card[aria-pressed="true"] {background:var(--mh-tint);border-color:var(--mh-control-line);box-shadow:var(--tap-shadow),inset 0 0 0 2px var(--mh-control-ink);}
 #gate .parent-choice:has(input:focus-visible),
 #gate :is(.gate-start,.world-choice,.range-handle,.level-card,.parent-resolution-confirm,.parent-settings summary):focus-visible,
 #games .choose-world:focus-visible {outline:3px solid var(--mh-focus);outline-offset:3px;}
@@ -318,7 +318,7 @@ body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button) {
 #games .choose-world.cars {background:#fff;color:var(--mh-car-action);border:2px solid var(--mh-car-action);}
 #games .choose-world.mermaids {background:#fff;color:var(--mh-mer-ink);border:2px solid var(--mh-mer-action);}
 #gate .level-card {background:#fff;}
-#gate .level-card[aria-pressed="true"] {box-shadow:var(--pc-raised);outline:2px solid var(--mh-control-ink);outline-offset:1px;}
+#gate .level-card[aria-pressed="true"] {box-shadow:var(--pc-raised),inset 0 0 0 2px var(--mh-control-ink);}
 #gate .parent-resolution-confirm {background:#fff;border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
 /* For grown-ups summary and its chevron intentionally untouched. The controls
  * INSIDE the disclosure may be lightly harmonized without making the entry
@@ -438,15 +438,16 @@ body:has(> .page .stacked-garages) .play-road button:not(:disabled):active {tran
  * teaching cues and nested-medallion flatness the isolated candidate
  * could not see. The need-choice dashed dark-gold border is a math cue
  * (completing/opening a ten), not decoration: keep it, with the ledge. */
-/* Solve choice ledge clearance: the choice row sits 8px above the
- * garage (stacked-garages margin-top), so the first pass's 7px ledge
- * stopped 1px short and its ambient shadow was covered by the opaque
- * garage panel. The 5px ledge plus this 3px shift leaves 6px of
- * clear space under the ledge at every width. */
-body:has(> .page .stacked-garages) .choice-row + .quantities.stacked-garages {margin-top:11px;}
+/* Solve choice clearance: the choice row sits above the garage
+ * (stacked-garages margin-top). The 5px ledge plus this gap leaves
+ * 12px of clear space under the ledge at every width — enough for
+ * the silhouette-centred choice glow's visible core (offset
+ * +2.5px, see choice-glow in the quest sheets) to clear the opaque
+ * garage panel instead of crowding it. */
+body:has(> .page .stacked-garages) .choice-row + .quantities.stacked-garages {margin-top:17px;}
 body:has(> .page .stacked-garages) .choice-btn.need-choice {
   border-color:#b36608;border-style:dashed;
-  box-shadow:var(--pc-raised),0 0 14px 1px rgba(232,163,61,.55);
+  box-shadow:var(--pc-raised),0 2.5px 14px 1px rgba(232,163,61,.55);
 }
 body:has(> .page .stacked-garages) .choice-btn.need-choice:disabled {box-shadow:none!important;}
 /* One raised boundary per control: medallions inside Play/Install and
@@ -455,7 +456,7 @@ body:has(> .page .stacked-garages) .choice-btn.need-choice:disabled {box-shadow:
 /* Fusion ring is a regrouping cue on a reward token, not a control:
  * keep the ring; an erasable (actionable) token keeps ring + ledge. */
 body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token.fusion-next {
-  box-shadow:0 0 0 3px rgba(123,47,190,.45),var(--pc-raised);
+  box-shadow:var(--pc-raised),0 2.5px 0 4px rgba(123,47,190,.45);
 }
 /* Review Next is the ordinary continuation, not a pattern peer: it
  * wears the same inverted treatment as ordinary Next (Button Whites A)
