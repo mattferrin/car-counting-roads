@@ -383,7 +383,8 @@
     clearEmphasis();
     if (!p.attribution) return;
     var side = p.attribution.side || p.countSide;
-    var num = p.attribution.target ||
+    if (pair && p.countSide && !p.attribution.target) pair.highlight(side);
+    var num = p.attribution.target || (pair && p.countSide && pair.term(side)) ||
       (side === 'left' ? leftNum : rightNum);
     num.classList.add('speaking');
     num.classList.add('speak-' + side);
@@ -770,7 +771,10 @@
     }
   }
 
+  var pair = null;
+  var inverse = window.InverseQuest;
   function setPhase(value) {
+    if (pair && value === 'complete') pair.complete();
     phase = value; animating = value !== 'ready' && value !== 'complete';
     document.body.dataset.phase = phase;
     updateChoiceState();
@@ -1069,6 +1073,7 @@
     if (!strategicMode || !SM || !solution) return [];
     var st = solution.states[stepIndex];
     if (!st || st.right <= 0) return [];
+    if (pair) return Array.from({length: st.right}, function (_, i) { return {k: i + 1}; });
     return SM.selectMoves({ left: st.left, right: st.right }, { maxChoices: 4 }).offered;
   }
   function refreshChoices() {
@@ -2207,6 +2212,7 @@
           },
           onPairing: function () { return preparePairing(); },
           onBeat: function (beat, recovering) {
+            if (pair) pair.beat(beat);
             if (!recovering) setCaption([]);
             /* Only this beat's pair leaves the garages, and it
              * cancels exactly on the numeric step: movement, cross,
@@ -3515,7 +3521,8 @@
   }
   function forwardToOperation(op) {
     disableBannerButtons();
-    window.__questForward = op + '-quest.html?theme=' + theme;
+    window.__questForward = op + '-quest.html?theme=' + theme +
+      (inverse && inverse.preview ? '&inverse=continue' : '');
     try { location.replace(window.__questForward); } catch (e) {}
     return true;
   }
@@ -3703,7 +3710,7 @@
 
   /* ---------- problem lifecycle ---------- */
   function syncUrl() {
-    var q = '?theme=' + theme;
+    var q = '?theme=' + theme + (inverse ? inverse.query : '');
     var powerStage = powerChallenge ? 'challenge' : powerFollowUp ? 'follow-up' : null;
     try { history.replaceState(powerStage ? { powerStage: powerStage } : null, '', q); } catch (e) {}
   }
@@ -3723,6 +3730,8 @@
     var authorized = powerTen && !opts.display
       ? powerTen.authorize(a, b, Object.assign({}, opts, { mode: requestedMode })) : null;
     if (powerTen && !opts.display && !authorized) return false;
+    if (pair) pair.remove();
+    pair = null;
     exercise = authorized;
     committedWin = null;
     stillTenFinal = false;
@@ -3821,6 +3830,10 @@
     renderSide('right', solution.b, false);
     layoutPools(false);
     resetCounting(solution.a, solution.b);
+    if (inverse && authorized && authorized.inverse) {
+      strategicMode = true;
+      pair = inverse.mount(authorized, THEMES[theme], reducedMotion, choiceRowEl);
+    }
     setPhase('ready');
     renderNextMove();
     refreshChoices();
@@ -3898,6 +3911,7 @@
     if (animating) return;
     clearCounting(); lastCounting = null;
     theme = THEMES[t] ? t : 'cars';
+    if (pair) pair.theme(THEMES[theme]);
     document.body.dataset.theme = theme;
     if (celebration) celebration.themeChanged(theme);
     buildChoices();
@@ -4019,6 +4033,12 @@
     refreshProfile();
     if (window.PowerOfTen && window.QuestProfiles && choiceRowEl && superChestEl) {
       var scope = QuestProfiles.storageKeyFor(location.pathname) + ':' + profileName;
+      if (inverse && inverse.preview) {
+        scope += ':inverse';
+        if (inverse.first) {
+          try { sessionStorage.removeItem('counting-worlds:' + scope); } catch (e) {}
+        }
+      }
       powerTen = PowerOfTen.create(choiceRowEl, 'cancellation', {
         keepFinalAnnotations: true,
         gentle: false,
@@ -4153,6 +4173,15 @@
     themeControl = window.ThemeSwitch.create(document.querySelector('.theme-switch'), { value: theme, isBusy: function () { return animating || !clipsReady; }, onChange: function (t) { setTheme(t); } });
     newMysteryBtn.addEventListener('click', function () {
       if (animating || !solved || (powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending()))) return;
+      if (pair && exercise.inverse === 1 && continuationProblem()) {
+        disableBannerButtons();
+        pair.restore().then(startRequired);
+        return;
+      }
+      if (pair && inverse.preview && exercise.inverse === 2) {
+        location.replace('games.html');
+        return;
+      }
       if (powerTen && powerTen.startChoiceForButton('new')) return;
       if (powerTen && continuationProblem()) { startRequired(); return; }
       newRandomProblem(false);
@@ -4222,7 +4251,10 @@
 
     document.body.dataset.theme = theme;
     buildChoices();
-    if (!showJourney()) {
+    var direct = inverse && inverse.first && powerTen &&
+      inverse.allowed(parentConfig()) &&
+      newProblem(PAGE_OPERATION === 'addition' ? 10 : 13, 3, { inverse: 1, mode: 'normal' });
+    if (!direct && !showJourney()) {
       if (showPatternEntry()) {
         /* The next board is authorized by the chosen stamp. */
       } else {

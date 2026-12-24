@@ -398,7 +398,11 @@
     var progression = root.QuestProgression.create({
       ledger: PV, initial: initial, operation: operation, mentalAnswer: mentalAnswerEnabled,
       legacyProblem: hooks.legacyProblem && Object.assign({ operation: operation, range: currentRange() }, hooks.legacyProblem),
-      gentle: gentle, forcePower: null,
+      gentle: gentle, forcePower: root.InverseQuest && root.InverseQuest.preview ? false : null,
+      inverseRange: function () {
+        return root.InverseQuest && !root.InverseQuest.preview && guidedEnabled() &&
+          enabledOps().length === 2 && root.InverseQuest.inRange(currentRange()) && currentRange();
+      },
       enabledOperations: function () { return enabledOps(); },
       rand: hooks.rand,
       load: function () { return storageAvailable ? loadSession() : progression.snapshot(); },
@@ -2055,6 +2059,11 @@
      * state can be derived from the actual choices, and so
      * redraws (erase, resize, animation) never re-randomize. */
     function planChoices(avoid, entry) {
+      if ((session.journey.active && session.journey.active.inverse) ||
+          (root.InverseQuest && root.InverseQuest.preview)) {
+        hideChoiceFork();
+        return null;
+      }
       /* Reservable on any page: the reserved stamp is planned in
        * the journey's reservationOperation (the contrast operation
        * when both are enabled), which may be this page's operation
@@ -3165,13 +3174,14 @@
      * the offer does not appear at all (completion gate). */
     function renderBannerOffer() {
       renderReservation();
+      const paired = session.journey.active && session.journey.active.inverse;
       var pending = !!obligation('power') && !session.journey.active;
       /* Transfer next is the other forced continuation: a single
        * button carrying the transfer bolt it will bank in the
        * tray — never a pattern stamp implying a slot fill, and
        * never above active holes (the pattern is paused). */
       var transferNext = !!obligation('transfer') && !session.journey.active;
-      if ((pending && !plannedChoices) || transferNext ||
+      if (paired || (pending && !plannedChoices) || transferNext ||
           (session.journey.reservation && !session.journey.active && !pending)) {
         hideChoiceFork();
         [superButton, normalButton, regroupButton].forEach(function (b) {
@@ -4172,7 +4182,7 @@
         a: a, b: b, range: opts.range || currentRange(),
         kind: opts.powerChallenge ? 'power' : opts.powerFollowUp ? 'transfer'
           : opts.reserved ? 'reserved' : 'ordinary',
-        mode: opts.mode, choice: opts.choice, resume: opts.resume, replace: opts.replace
+        inverse: opts.inverse, mode: opts.mode, choice: opts.choice, resume: opts.resume, replace: opts.replace
       });
       updateSession();
       if (exercise && opts.cue !== false) showOperationCue(exercise.operation);

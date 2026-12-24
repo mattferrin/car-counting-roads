@@ -20,6 +20,7 @@ function fixture(operation, options = {}) {
       gentle: !!options.gentle,
       /* Existing fixtures pin the single operation they exercise;
        * mixed-operation tests pass both explicitly. */
+      inverseRange: options.inverseRange,
       enabledOperations: () => options.enabled || [operation],
       rand: options.rand,
       planPower: () => ({ a: lesson.a, b: lesson.b }),
@@ -472,4 +473,42 @@ test('legacy migration: run from lastCompleted, Power reservation defaults', () 
   assert.equal(snap2.journey.reservationOperation, 'cancellation',
     'pre-journey legacy Power migrates reservationOperation to its operation');
   assert.deepEqual(snap2.operationRun, { operation: 'cancellation', count: 1 });
+});
+
+for (const operation of ['addition', 'cancellation']) {
+  test(operation + ' inverse survives reload, protects both receipts and defers a due lesson', () => {
+    const f = fixture(operation, {enabled: ['addition', 'cancellation']});
+    const model = f.reload();
+    const first = model.start({kind:'ordinary', operation, inverse:1,
+      a:operation === 'addition' ? 10 : 13, b:3});
+    const win = model.complete(first.id, f.outcome(first));
+    const resume = f.reload();
+    const second = resume.journey().active;
+    assert.equal(second.inverse, 2);
+    assert.notEqual(second.operation, operation);
+    assert.equal(second.a, f.outcome(first).answer);
+    assert.equal(second.b, 3);
+    assert.equal(resume.start({...second, resume:true}), null);
+    assert.equal(resume.complete(first.id, f.outcome(first)), null);
+    assert.equal(resume.settle(win.id, 'presented'), true);
+    assert.equal(resume.start({...second, resume:true}).id, second.id);
+    assert.ok(resume.complete(second.id, f.outcome(second)));
+    assert.equal(resume.complete(second.id, f.outcome(second)), null);
+    assert.equal(resume.snapshot().wins, 2);
+    assert.equal(resume.journey().obligation.kind, 'power');
+  });
+}
+
+test('schedule only in a compatible free slot after the fifth win', () => {
+  for (const allowed of [false, true]) {
+    const f = fixture('addition', {enabled:['addition','cancellation'], dueAt:20,
+      inverseRange: () => allowed && {lower:0,upper:20}});
+    const model = f.reload();
+    for (let i = 0; i < 5; i++) {
+      const active = model.start({kind:'ordinary', operation:'addition', a:8, b:1});
+      const win = model.complete(active.id, f.outcome(active));
+      model.settle(win.id, 'presented');
+      assert.equal(!!model.journey().active, allowed && i === 4);
+    }
+  }
 });
