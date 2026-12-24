@@ -67,12 +67,21 @@ async function verify(add, second, moves) {
       check();
     }
   }
+  // The strip carries exactly one medallion (the inverse +/−
+  // stamp) during play, in both stages.
+  assert.equal(doc.querySelectorAll('.iv-medal').length, 1,
+    'one strip medallion during play');
   view.complete();
   assert.equal(doc.querySelectorAll('.iv-compare .iv-row').length, second ? 8 : 0);
   if (second) {
     const rows = [...doc.querySelectorAll('.iv-compare .iv-row')];
+    // At pair completion the medallion flies off to become the
+    // reward (immediate under this harness's reduced motion): the
+    // strip medallion is gone and Replay stands in its place.
+    assert.equal(doc.querySelectorAll('.iv-medal').length, 0,
+      'strip medallion flew off at completion');
+    assert.ok(doc.querySelector('.iv-replay'), 'replay appears after the fly-off');
     doc.querySelector('.iv-replay').click();
-    assert.equal(doc.querySelectorAll('.iv-medal.earned').length, 2);
     assert.ok(rows.every(line => line.isConnected));
     for (const line of rows) {
       const [x, sign, y, , z] = [...line.children].map(t => t.textContent);
@@ -122,6 +131,20 @@ async function verify(add, second, moves) {
     // applies to signs only under .iv-compare.
     assert.ok(css.includes('.iv-compare .iv-row > :is(.iv-op-add,.iv-op-sub,.iv-op-eq)'),
       'signs take the completion shift under .iv-compare only');
+    // Lane-edge clipping (device-found): a live pill's painted ring
+    // and speaking outline extend past its layout box; the lane
+    // keeps a clear strip inside both edges and paints above the
+    // opaque count lane, the row height floor never drops to the
+    // pill height, and the short-viewport override keeps the floor.
+    assert.ok(css.includes('--line:clamp(26px,3.2svh,31px)'), 'row height floor keeps live pills inside their row');
+    assert.ok(css.includes('.iv-board {--line:26px}'), 'short-viewport override keeps the row floor');
+    assert.ok(/\.iv-lane \{[^}]*padding-block:5px/.test(css), 'lane keeps a clear strip inside its edges');
+    assert.ok(/\.iv-lane \{[^}]*z-index:70/.test(css), 'lane paints above the count lane background');
+    // Strip fly-off + replay attention cue.
+    assert.ok(css.includes('@keyframes iv-replay-pulse'), 'replay draws attention with a bounded pulse');
+    assert.ok(css.includes('.iv-medal-fly'), 'fly-off clone is styled');
+    assert.ok(source.includes("badge('inverse')") && !source.includes("'outward','inverse'"),
+      'strip carries only the inverse medallion');
     const offOf = el => {
       const role = (el.className.match(/iv-(left|right|fixed)/) || [])[1];
       const v = +el.textContent;
@@ -160,7 +183,10 @@ async function verify(add, second, moves) {
     view.advance({a:left, b:3, operation:add ? 'cancellation' : 'addition', inverse:2});
     assert.ok(retained.every(node => node.isConnected));
     assert.equal(doc.querySelectorAll('.iv-row').length, 5);
-    assert.equal(doc.querySelectorAll('.iv-medal.earned').length, 1);
+    // Stage 1 completion does not earn the strip medallion: the
+    // single inverse medallion is still present and unearned.
+    assert.equal(doc.querySelectorAll('.iv-medal').length, 1);
+    assert.equal(doc.querySelectorAll('.iv-medal.earned').length, 0);
     assert.equal(doc.querySelector('.iv-live').textContent, add ? '13−3=?' : '?=3+10');
     for (const term of lane.querySelectorAll('.iv-fixed')) assert.equal(term.textContent, String(left));
   }
