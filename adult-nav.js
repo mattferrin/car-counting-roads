@@ -78,6 +78,8 @@
     } catch (e) {}
     if (type !== 'navigate') return false;
     if (hasEntered() !== false) return false;
+    if (window.InverseQuest && window.InverseQuest.preview &&
+        window.InverseQuest.allowed(window.QuestProfiles.loadConfig(location.pathname).config)) return false;
     /* If the marker cannot be written, Play could never set it and
      * bouncing would loop the gate: fail open instead. */
     try {
