@@ -126,11 +126,12 @@
     const original = [symbol.textContent, header.getAttribute('aria-label'), choices.getAttribute('aria-label')];
     const seam = board.querySelector('.quest-seam');
     const progress = element(board, 'iv-progress');
-    const marks = ['outward','inverse'].map(stamp => {
-      const mark = element(progress, 'iv-medal');
-      mark.innerHTML = badge(stamp);
-      return mark;
-    });
+    // One strip medallion only: the inverse (+/−) stamp the pair is
+    // working toward. The first operation's outward stamp is still
+    // awarded by the controller's own celebration; it no longer
+    // sits in this strip.
+    const mark = element(progress, 'iv-medal');
+    mark.innerHTML = badge('inverse');
     const grids = ['left','right'].map(side => document.getElementById(side + '-grid'));
     const gridLabels = grids.map(grid => grid.getAttribute('aria-label'));
     const lanes = grids.map((grid, i) => {
@@ -213,7 +214,6 @@
     if (second) {
       const previous = history(!add);
       previous.forEach(state => row(lanes[0], !add, state, previous[3].left));
-      marks[0].classList.add('earned');
     }
     function append(state) {
       if (current) current.classList.remove('iv-live');
@@ -346,10 +346,15 @@
       // The fixed terms are known now, so the equals signs beside
       // them can take their centred completion-shift offsets too.
       lane.querySelectorAll('.iv-row').forEach(line => centreSigns(line));
-      marks[Number(second)].classList.add('earned');
       if (!second) return;
+      mark.classList.add('earned');
       current.classList.remove('iv-live');
       board.classList.add('iv-compare');
+      flyOff();
+    }
+
+    function showReplay() {
+      if (replay) return;
       replay = document.createElement('button');
       replay.className = 'iv-replay';
       replay.type = 'button';
@@ -362,6 +367,50 @@
       };
       progress.append(replay);
       layout();
+    }
+
+    // At pair completion the strip medallion flies off to become
+    // the reward: a clone travels from the strip to the earned
+    // stamp's celebration home (falling back to the equation bar),
+    // the strip medallion is gone, and Replay appears in its place
+    // with a brief attention pulse (see inverse-quest.css). Under
+    // reduced motion — or with no animation support — the swap is
+    // immediate: no flight, medallion gone, Replay present.
+    function flyOff() {
+      const target = document.querySelector('.qc-achievement-stamp') ||
+        document.querySelector('#celebrate-banner') ||
+        document.querySelector('.eqbar');
+      if (reduced() || !mark.animate || !target || !mark.isConnected) {
+        mark.remove();
+        showReplay();
+        return;
+      }
+      const from = mark.getBoundingClientRect();
+      const to = target.getBoundingClientRect();
+      if (!from.width || !to.width) { mark.remove(); showReplay(); return; }
+      const clone = mark.cloneNode(true);
+      clone.classList.add('iv-medal-fly');
+      Object.assign(clone.style, {left: from.left + 'px', top: from.top + 'px',
+        width: from.width + 'px', height: from.height + 'px'});
+      document.body.append(clone);
+      mark.style.visibility = 'hidden';
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      const flight = clone.animate([
+        {transform: 'translate(0,0) scale(1)', opacity: 1},
+        {transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.7)', opacity: .9}
+      ], {duration: 650, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards'});
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clone.remove();
+        mark.remove();
+        showReplay();
+      };
+      if (flight && flight.finished) flight.finished.then(finish, finish);
+      else finish();
+      setTimeout(finish, 1200);
     }
 
     async function move(state, amount, hooks) {
@@ -425,6 +474,7 @@
           else grid.setAttribute('aria-label', gridLabels[i]);
         });
         progress.remove();
+        document.querySelectorAll('.iv-medal-fly').forEach(n => n.remove());
         if (replay) replay.remove();
         symbol.textContent = original[0];
         header.setAttribute('aria-label', original[1]);
