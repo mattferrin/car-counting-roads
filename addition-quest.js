@@ -1944,13 +1944,21 @@
         lastCounting = result.continuation;
         solution.moves[stepIndex] = k;
         solution.states[++stepIndex] = result.state;
+        /* A pair's moves persist like any other exercise's (and
+         * clear when the stage solves), so a return — in-session
+         * or after the tab was discarded — resumes the stage
+         * where the child left it instead of restarting it. */
         if (!movesRemain()) {
           commitSolvedExercise(result.state);
+          clearBoardProgress();
           solved = true;
           updatePredictionControl();
           setPhase('celebrating');
           await celebrate();
-        } else refreshChoices();
+        } else {
+          persistBoardProgress();
+          refreshChoices();
+        }
       } finally {
         clearEmphasis();
         setPhase(solved ? 'complete' : 'ready');
@@ -3076,11 +3084,40 @@
       ? 'mathachoo:attempts:' + attemptScopeKey() + ':' + exercise.id
       : null;
   }
+  /* ---- durable mirrors of the exercise-scoped records ----
+   * The attempt and board records below live in sessionStorage,
+   * but iOS discards backgrounded tabs wholesale — session
+   * storage included — so a game left open and returned to lost
+   * them along with the journey. Each record is therefore also
+   * mirrored into localStorage under a 'mathachoo:durable:'
+   * prefix while its exercise is unfinished (the journey mirror
+   * in power-of-ten.js follows the same rule), and a load falls
+   * back to the mirror when the session copy is gone. Mirrors
+   * are cleared and pruned with their session records, so a
+   * completed exercise leaves nothing behind in either store
+   * and never resurrects. */
+  function durableRecordKey(key) { return 'mathachoo:durable:' + key; }
+  function mirrorRecord(key, value) {
+    try { localStorage.setItem(durableRecordKey(key), value); } catch (e) {}
+  }
+  function clearDurableRecord(key) {
+    try { localStorage.removeItem(durableRecordKey(key)); } catch (e) {}
+  }
+  function readRecord(key) {
+    try {
+      var value = sessionStorage.getItem(key);
+      if (value != null) return value;
+    } catch (e) {}
+    try { return localStorage.getItem(durableRecordKey(key)); }
+    catch (e) { return null; }
+  }
   function persistAttemptState() {
     var key = attemptStorageKey();
     if (!key || !attemptState) return;
     try {
-      sessionStorage.setItem(key, JSON.stringify(attemptState));
+      var attemptValue = JSON.stringify(attemptState);
+      sessionStorage.setItem(key, attemptValue);
+      mirrorRecord(key, attemptValue);
       /* Prune other exercises' attempt states in this scope: the
        * current exercise is the only one that can resume. */
       var prefix = 'mathachoo:attempts:' + attemptScopeKey() + ':';
@@ -3089,14 +3126,17 @@
         var k = sessionStorage.key(i);
         if (k && k.indexOf(prefix) === 0 && k !== key) stale.push(k);
       }
-      stale.forEach(function (k) { sessionStorage.removeItem(k); });
+      stale.forEach(function (k) {
+        sessionStorage.removeItem(k);
+        clearDurableRecord(k);
+      });
     } catch (e) {}
   }
   function loadAttemptState() {
     var key = attemptStorageKey();
     if (!key) return null;
     try {
-      return P.validateAttemptState(JSON.parse(sessionStorage.getItem(key)));
+      return P.validateAttemptState(JSON.parse(readRecord(key)));
     } catch (e) { return null; }
   }
 
@@ -3107,10 +3147,11 @@
    * idle, a crash, a stale-tab heal — resumed the same exercise
    * at its first state, undoing every move. The played move
    * amounts now persist in sessionStorage by exercise id under
-   * the same environment+profile scope and session lifetime as
-   * the attempt state (a genuinely new session, e.g. the app
-   * completely closed and reopened, still starts fresh), and a
-   * resume replays them silently over the freshly solved
+   * the same environment+profile scope as the attempt state,
+   * mirrored durably alongside it (see the durable-mirror note
+   * above: a discarded tab takes the session with it, so the
+   * mirror is what a return after that discard restores from),
+   * and a resume replays them silently over the freshly solved
    * solution — states are a pure function of the move amounts —
    * so the board returns exactly as it was left. Nothing is
    * re-committed on restore: commitSolvedExercise fires only on
@@ -3126,9 +3167,15 @@
     var key = boardStorageKey();
     if (!key || !solution) return;
     try {
-      if (stepIndex <= 0) { sessionStorage.removeItem(key); return; }
-      sessionStorage.setItem(key, JSON.stringify({
-        moves: solution.moves.slice(0, stepIndex) }));
+      if (stepIndex <= 0) {
+        sessionStorage.removeItem(key);
+        clearDurableRecord(key);
+        return;
+      }
+      var boardValue = JSON.stringify({
+        moves: solution.moves.slice(0, stepIndex) });
+      sessionStorage.setItem(key, boardValue);
+      mirrorRecord(key, boardValue);
       /* Prune other exercises' board records in this scope: the
        * current exercise is the only one that can resume. */
       var prefix = 'mathachoo:board:' + attemptScopeKey() + ':';
@@ -3137,13 +3184,17 @@
         var k = sessionStorage.key(i);
         if (k && k.indexOf(prefix) === 0 && k !== key) stale.push(k);
       }
-      stale.forEach(function (k) { sessionStorage.removeItem(k); });
+      stale.forEach(function (k) {
+        sessionStorage.removeItem(k);
+        clearDurableRecord(k);
+      });
     } catch (e) {}
   }
   function clearBoardProgress() {
     var key = boardStorageKey();
     if (!key) return;
     try { sessionStorage.removeItem(key); } catch (e) {}
+    clearDurableRecord(key);
   }
   /* Replay a resumed exercise's persisted moves over the fresh
    * solution and leave stepIndex on the restored state. Any
@@ -3154,22 +3205,39 @@
     var key = boardStorageKey();
     if (!key || !solution) return false;
     var saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem(key)); } catch (e) {}
+    try { saved = JSON.parse(readRecord(key)); } catch (e) {}
     if (!saved || !Array.isArray(saved.moves) || !saved.moves.length) return false;
+    /* An inverse pair's second stage is the other operation on
+     * this page: replay by the exercise's own operation, not the
+     * page's. A cancellation stage cancels from both sides; an
+     * addition stage transfers source to destination. Ordinary
+     * exercises always match the page operation, so the
+     * cancellation branch here is inverse-only. */
+    var cancelPair = !!(exercise && exercise.inverse &&
+      exercise.operation === 'cancellation');
     for (var i = 0; i < saved.moves.length; i++) {
       var cur = solution.states[i];
       var amount = saved.moves[i];
-      if (!cur || !Number.isInteger(amount) || amount < 1 ||
-          amount > cur[solution.sourceSide]) {
-        solution = E.solve(solution.a, solution.b);
+      var fits = !!cur && Number.isInteger(amount) && amount >= 1 &&
+        (cancelPair ? (amount <= cur.right && amount <= cur.left)
+                    : amount <= cur[solution.sourceSide]);
+      if (!fits) {
+        solution = (exercise && exercise.inverse && inverse)
+          ? inverse.solve(exercise) : E.solve(solution.a, solution.b);
         stepIndex = 0;
         clearBoardProgress();
         return false;
       }
       solution.moves[i] = amount;
-      var next = { left: cur.left, right: cur.right, moved: amount };
-      next[solution.sourceSide] = cur[solution.sourceSide] - amount;
-      next[solution.destSide] = cur[solution.destSide] + amount;
+      var next;
+      if (cancelPair) {
+        next = { left: cur.left - amount, right: cur.right - amount,
+          removed: amount };
+      } else {
+        next = { left: cur.left, right: cur.right, moved: amount };
+        next[solution.sourceSide] = cur[solution.sourceSide] - amount;
+        next[solution.destSide] = cur[solution.destSide] + amount;
+      }
       solution.states[i + 1] = next;
     }
     stepIndex = saved.moves.length;
@@ -4266,13 +4334,17 @@
      * before the first render, so the board paints the state the
      * child left — not the problem's first state. */
     /* Board-progress restore replays moves over a freshly solved
-     * solution, but an inverse pair owns its board: the in-place
-     * stage change starts the second operation at its initial
-     * state on the existing board, and a mounted pair rebuilds its
-     * own history — replaying recorded moves into either would
-     * desync the controller from the pair's lanes and slots. */
-    if (opts.resume && !opts.display && !opts.inPlace &&
-        !(authorized && authorized.inverse)) restoreBoardProgress();
+     * solution. An inverse pair owns its lanes' rendering, so for
+     * a pair the replay stops at the solution: the mounted pair
+     * rebuilds its lanes from the replayed moves below
+     * (pair.restoreProgress), keeping controller and lanes in
+     * sync. The in-place stage change is not a resume — the
+     * second operation starts at its initial state on the
+     * existing board, as before. */
+    var restoredBoard = false;
+    if (opts.resume && !opts.display && !opts.inPlace) {
+      restoredBoard = restoreBoardProgress();
+    }
     var boardSt = solution.states[stepIndex];
     renderEquation();
     renderSide('left', boardSt.left, !!opts.inPlace);
@@ -4286,6 +4358,9 @@
       strategicMode = true;
       if (opts.inPlace) pair.advance(authorized);
       else pair = inverse.mount(authorized, THEMES[theme], reducedMotion, choiceRowEl);
+      if (!opts.inPlace && restoredBoard && pair && pair.restoreProgress) {
+        pair.restoreProgress(solution.moves.slice(0, stepIndex));
+      }
     }
     setPhase('ready');
     refreshChoices();
@@ -4483,7 +4558,20 @@
       if (inverse && inverse.preview) {
         scope += ':inverse';
         if (inverse.first) {
-          try { sessionStorage.removeItem('counting-worlds:' + scope); } catch (e) {}
+          /* A fresh entry in a live session restarts the pair:
+           * drop the session journey and its durable mirror. But
+           * when the session record is already gone — the tab
+           * was discarded while the game sat open — the durable
+           * mirror is a game in progress returning, not a fresh
+           * entry: leave it for PowerOfTen to restore, and the
+           * resume below picks the pair up where it was left. */
+          try {
+            if (sessionStorage.getItem('counting-worlds:' + scope)) {
+              sessionStorage.removeItem('counting-worlds:' + scope);
+              localStorage.removeItem(
+                'mathachoo:durable:counting-worlds:' + scope);
+            }
+          } catch (e) {}
         }
       }
       powerTen = PowerOfTen.create(choiceRowEl, 'addition', {
