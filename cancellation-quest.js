@@ -2436,15 +2436,21 @@
    * new problem can begin; an interruption that stops the
    * song simply lets the win sequence proceed, exactly as an
    * interruption during the narration already does. */
+  var stillTenMomentWait = null; /* the outstanding moment wait,
+                                  * kept so a return to the page can
+                                  * release it (see below) */
   function stillTenMoment(handle) {
     if (!handle) return Promise.resolve();
     return new Promise(function (resolve) {
       var finished = false;
+      var wait = { finish: finish, until: Date.now() + 2500 + 4940 + 1000 };
       function finish() {
         if (finished) return;
         finished = true;
+        if (stillTenMomentWait === wait) stillTenMomentWait = null;
         resolve();
       }
+      stillTenMomentWait = wait;
       setTimeout(finish, 2500 + 4940 + 1000);
       handle.promise.then(function (started) {
         if (!started) { finish(); return; }
@@ -2455,6 +2461,27 @@
         })();
       }, finish);
     });
+  }
+
+  /* Return liveness for the moment wait: every release above is
+   * a timer or an audio promise, and a page left idle with the
+   * win sequence parked here can lose all of them (iOS discards
+   * a backgrounded page's timers and audio), stranding the
+   * solved board before the celebration even begins. On return,
+   * release the wait if the song has stopped or its bound has
+   * lapsed; a song still sounding inside its bound keeps its
+   * moment, with one re-check armed by the return itself at the
+   * bound, so the win sequence can never wait past it. */
+  function reviveStillTenMoment() {
+    var wait = stillTenMomentWait;
+    if (!wait) return;
+    if (Date.now() >= wait.until || !questAudio.stillTenPlaying()) {
+      wait.finish();
+      return;
+    }
+    setTimeout(function () {
+      if (stillTenMomentWait === wait) wait.finish();
+    }, wait.until - Date.now() + 250);
   }
 
   /* ---------- celebration ----------
@@ -4248,6 +4275,23 @@
           cheerEl.textContent = '';
           enterPatternView();
         },
+        /* Return liveness: the celebration stage counts as live
+         * only while it is actually playing — a controller-local
+         * fallback handle is itself a timer beat, never proof of
+         * life. When PowerOfTen settles a presentation whose
+         * beats died with a backgrounded page, the stale stage is
+         * cancelled with it so it cannot linger over the next
+         * problem or acknowledge a receipt late. */
+        presentationLive: function () {
+          var stage = celebration && celebration.stage
+            ? celebration.stage() : null;
+          return !!(stage && stage.classList &&
+            stage.classList.contains('qc-playing'));
+        },
+        onPresentationRecovered: function () {
+          cancelFallbackCelebration();
+          if (celebration) celebration.cancel();
+        },
         /* Collection-induced pattern milestone (discovery or
          * completion): same separate celebration display
          * (pattern dances centre-stage) after the shelf beat;
@@ -4417,7 +4461,7 @@
       if (e.key === 'Escape' && keypadOpen) closeKeypad();
     });
     window.addEventListener('resize', scheduleResize);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else if (soundOn) { if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else { /* Return from idle: release a final-move song wait whose timers died with the backgrounded page, and let PowerOfTen settle any win presentation or review whose beats died too, so continuation can never stay disabled. */ reviveStillTenMoment(); if (powerTen && powerTen.recoverOnReturn) powerTen.recoverOnReturn(); if (soundOn) { if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } } });
     window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); });
     window.addEventListener('online', function () { if (soundOn) { unlockAudio(); retrySpritesNow(); } });
     // Warm audio on the first tap anywhere, so the choice-button tap
@@ -4441,6 +4485,10 @@
     releaseInitialPresentation(false);
     window.addEventListener('pageshow', function (event) {
       if (event.persisted && powerTen) location.reload();
+      else if (powerTen && powerTen.recoverOnReturn) {
+        reviveStillTenMoment();
+        powerTen.recoverOnReturn();
+      }
     });
 
 

@@ -23,7 +23,13 @@
  *   screen instead of stranding the parent in guidance. Reloads,
  *   back/forward and BFCache restores never bounce, storage failure
  *   fails open (playable, guidance only), and the marker's presence
- *   never locks the opening screen.
+ *   never locks the opening screen. One repair: an arrival that
+ *   carries a Solve journey in progress (a restored session whose
+ *   marker is absent) is a continuation, not a fresh arrival —
+ *   the marker is restored and nothing bounces, so the game's own
+ *   Back to the picker and cross-operation forwards cannot eject
+ *   a live game to the gate; the picker likewise accepts an
+ *   established session. See bounceIfNotEntered.
  * - Privacy opens a nondestructive overlay whose content is fetched
  *   from this slice's own privacy.html, so the notice has exactly
  *   one source and the standalone URL keeps working. If the fetch
@@ -66,18 +72,90 @@
   function markEntered() {
     try { sessionStorage.setItem(enteredKey(), '1'); } catch (e) {}
   }
+  /* The persisted Solve session for this environment, if any.
+   * The quests keep it in session storage under a profile-scoped
+   * key (profiles.js storageKeyFor); the profile is always the
+   * default profile. Read-only here: this module never writes it. */
+  function questSession() {
+    try {
+      var raw = sessionStorage.getItem(
+        'counting-worlds:quest-profile:' + environment() + ':default');
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (e) { return null; }
+  }
+  /* A journey with work in progress: an exercise underway, a win
+   * presentation not yet settled, or a Power/transfer obligation
+   * or reservation still owed. */
+  function journeyInProgress(session) {
+    var journey = session && session.journey;
+    return !!(journey && (journey.active || journey.presentation ||
+      journey.obligation || journey.reservation));
+  }
+  /* An established session: a journey in progress, or a finished
+   * one with wins on record — evidence this browser session
+   * already passed Play and played, even if nothing is in
+   * progress right now. Explore state counts too: the picker is
+   * its Back destination as much as Solve's. */
+  function sessionEstablished(session) {
+    if (journeyInProgress(session)) return true;
+    if (session && (session.lastCompleted || session.wins > 0 ||
+        (Array.isArray(session.collection) &&
+         session.collection.length))) return true;
+    try {
+      var explore = sessionStorage.getItem('mathachoo:explore:' +
+        'quest-profile:' + environment() + ':default');
+      if (explore && JSON.parse(explore)) return true;
+    } catch (e) {}
+    return false;
+  }
+  function isPicker() {
+    return (location.pathname || '').split('/').pop() === 'games.html';
+  }
+
   /* Rescue a fresh arrival on a post-Play page that never passed
    * Play in this session (see header). Only a plain navigation
    * bounces: reload (including release-check self-heal), history
-   * traversal and BFCache restore keep the exact screen. */
+   * traversal and BFCache restore keep the exact screen.
+   *
+   * One divergence is repaired, not rescued: the entry marker is
+   * written exactly once, by the gate's Play forward, while a
+   * restored session (reload / BFCache / relaunched app landing
+   * back in gameplay — all bounce-exempt) can carry a live
+   * journey in a session where the marker is absent. That
+   * session's first fresh navigation — Back to the picker, or a
+   * cross-operation forward — then bounced to the gate in the
+   * middle of the child's game. So: an arrival that carries a
+   * journey in progress is a continuation, not a fresh arrival —
+   * the marker is restored and nothing bounces, on any post-Play
+   * page. The picker additionally accepts an established session
+   * (nothing in progress): it is the Back destination the game
+   * itself promises, it holds no gameplay and no configuration,
+   * and bouncing a returning player from it to the gate serves
+   * nothing. A fresh arrival with no journey at all still
+   * bounces exactly as before, and the marker still never locks
+   * the opening screen. */
   function bounceIfNotEntered() {
     var type = null;
     try {
       var entries = performance.getEntriesByType('navigation');
       if (entries && entries[0]) type = entries[0].type;
     } catch (e) {}
-    if (type !== 'navigate') return false;
+    if (type !== 'navigate') {
+      if (hasEntered() === false &&
+          journeyInProgress(questSession())) {
+        markEntered();
+      }
+      return false;
+    }
     if (hasEntered() !== false) return false;
+    var session = questSession();
+    if (journeyInProgress(session) ||
+        (isPicker() && sessionEstablished(session))) {
+      markEntered();
+      return false;
+    }
     if (window.InverseQuest && window.InverseQuest.preview &&
         window.InverseQuest.allowed(window.QuestProfiles.loadConfig(location.pathname).config)) return false;
     /* If the marker cannot be written, Play could never set it and

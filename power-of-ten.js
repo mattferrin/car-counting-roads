@@ -590,6 +590,96 @@
       if (first && first.focus) first.focus({ preventScroll: true });
       return true;
     }
+    /* ---- return liveness ----
+     * Every beat that can release the continuation gate — the
+     * celebration receipt (finishPresentation), the reward
+     * flights, the review watchdog below — is an in-page timer
+     * or promise. A page left idle can lose those beats without
+     * losing the page itself: iOS suspends and discards timers,
+     * animations and audio while a tab sits in the background,
+     * and the child who returns finds the win exactly as
+     * committed but its Next disabled forever, because nothing
+     * re-examines the pending state. (Device report, 2026-12-24:
+     * a completed 63 − 9 left idle came back with Next flat and
+     * dead indefinitely.)
+     *
+     * The controllers therefore report every return to a visible
+     * page via recoverOnReturn(). If a presentation receipt or
+     * the arithmetic review is still pending, a short foreground
+     * grace is armed — armed BY the return, in a live page, not
+     * a timer left running across the idle — keyed to the exact
+     * pending episode, so a later win can never be settled by an
+     * earlier return's timer. Whatever is still pending when the
+     * grace fires settles to the already-committed state: the
+     * presentation through finishPresentation with the
+     * 'fallback' status (the beat did not complete as presented;
+     * settle() is id-keyed, so a late normal receipt cannot
+     * double-settle), and a stalled review exactly as the review
+     * watchdog settles it. A celebration genuinely playing again
+     * after the return defers the settle in short rechecks up to
+     * a hard bound. No rewards move here: accounting was
+     * committed before any of these beats began. */
+    var returnRecoveryTimer = null;
+    var returnRecoveryKey = null;
+    var returnRecoveryDeadline = 0;
+    var RETURN_RECOVERY_GRACE_MS = 5000;
+    var RETURN_RECOVERY_RECHECK_MS = 3000;
+    var RETURN_RECOVERY_BOUND_MS = 30000;
+    function settleStalledReview() {
+      shelfAnimGen++;
+      doc.querySelectorAll('.victory-flight, .reward-one-flight')
+        .forEach(function (n) { n.remove(); });
+      settlePresentation();
+    }
+    function runReturnRecovery() {
+      returnRecoveryTimer = null;
+      if (doc.hidden) return;
+      var key = returnRecoveryKey;
+      returnRecoveryKey = null;
+      var presentation = session.journey.presentation;
+      if (presentation && key === 'p:' + presentation.id) {
+        var live = false;
+        if (hooks.presentationLive) {
+          try { live = !!hooks.presentationLive(); } catch (e) {}
+        }
+        if (live && Date.now() < returnRecoveryDeadline) {
+          returnRecoveryKey = key;
+          returnRecoveryTimer = root.setTimeout(runReturnRecovery,
+            RETURN_RECOVERY_RECHECK_MS);
+          return;
+        }
+        if (hooks.onPresentationRecovered) {
+          try { hooks.onPresentationRecovered(presentation.id); }
+          catch (e) {}
+        }
+        finishPresentation(presentation.id, 'fallback');
+        if (reviewPhase === 'waiting' && plannedChoices) {
+          settleStalledReview();
+        }
+        return;
+      }
+      if (!presentation && reviewPhase === 'waiting' && plannedChoices &&
+          (key === 'review' || (key && key.indexOf('p:') === 0))) {
+        /* The armed episode's receipt landed through the normal
+         * chain after all; its review beats are the ones that
+         * died. Settle them as the review watchdog would. */
+        settleStalledReview();
+      }
+    }
+    function recoverOnReturn() {
+      if (doc.hidden) return false;
+      var presentation = session.journey.presentation;
+      if (!presentation && reviewPhase !== 'waiting') return false;
+      if (!returnRecoveryTimer) {
+        returnRecoveryKey = presentation
+          ? 'p:' + presentation.id : 'review';
+        returnRecoveryDeadline = Date.now() + RETURN_RECOVERY_BOUND_MS;
+        returnRecoveryTimer = root.setTimeout(runReturnRecovery,
+          RETURN_RECOVERY_GRACE_MS);
+      }
+      return true;
+    }
+
     function gateButtons() {
       return [bannerButton, regroupButton, superButton, normalButton].filter(Boolean);
     }
@@ -4479,6 +4569,7 @@
       showOperationCue: showOperationCue,
       commitExercise: commitExercise,
       finishPresentation: finishPresentation,
+      recoverOnReturn: recoverOnReturn,
       awaitingPresentation: awaitingPresentation,
       reviewPending: reviewPending,
       changeMode: function (id, mode) { progression.changeMode(id, mode); updateSession(); },
