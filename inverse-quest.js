@@ -59,9 +59,11 @@
       // add/remove inks (see inverse-quest.css); '=' stays neutral.
       const opCls = value === '=' ? 'iv-op-eq' : add ? 'iv-op-add' : 'iv-op-sub';
       const term = element(line, roles[i] ? 'iv-' + roles[i] : opCls, value);
-      // Completion alignment is a function of the term's own value:
-      // every numeric term carries its value so the compare reveal can
-      // place identical values on identical offsets in both lanes.
+      // The completion shift is a function of the term's own value:
+      // every numeric term carries its value so that, only after both
+      // solves, the compare reveal can shift identical values by
+      // identical amounts. During counting no offset is applied —
+      // every term sits on its fixed place (see inverse-quest.css).
       if (roles[i] && typeof value === 'number') term.style.setProperty('--val', value);
     });
     const index = 3 - state.right;

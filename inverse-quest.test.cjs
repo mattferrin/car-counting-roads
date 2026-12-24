@@ -79,15 +79,27 @@ async function verify(add, second, moves) {
       assert.equal(+x, +y + +z);
       assert.ok(['−', '='].includes(sign));
     }
-    // Completion alignment: every numeric term carries its own value
-    // (--val) and a step grouped by value, so identical values receive
-    // identical offsets in both lanes and successive values differ by
-    // exactly one step. The shift itself is CSS-only under .iv-compare
-    // (nothing moves during solving, no whole-row indent remains).
+    // Fixed places while counting, shift only at completion: every
+    // numeric term carries its own value (--val) and a step grouped
+    // by value, so in the completion shift identical values receive
+    // identical offsets in both lanes and successive values differ
+    // by exactly one step. During counting every term sits on its
+    // fixed place: the row grid is one fixed five-place template
+    // (same columns in every row and lane), and the value offset
+    // (translateX(var(--off))) exists only inside the .iv-compare
+    // shift keyframes — no transform applies while solving, and no
+    // whole-row indent remains.
     const css = readFileSync('inverse-quest.css', 'utf8');
-    assert.ok(css.includes('@keyframes iv-group'), 'completion group-slide keyframes exist');
+    assert.ok(css.includes('@keyframes iv-shift'), 'completion shift keyframes exist');
+    assert.ok(!css.includes('@keyframes iv-group'), 'old completion excursion is gone');
     assert.ok(!css.includes('iv-indent'), 'whole-row indent stagger is gone');
-    assert.ok(css.includes('.iv-row .iv-left'), 'value offset applies during counting, not only at completion');
+    assert.ok(css.includes('grid-template-columns:13cqw 7cqw 9cqw 7cqw 13cqw'),
+      'rows use one fixed five-place grid');
+    assert.ok(css.includes('column-gap:2cqw'), 'places keep a fixed gap so pills clear operators');
+    assert.equal((css.match(/translateX\(var\(--off\)\)/g) || []).length, 1,
+      'value offset is used only by the completion shift keyframes');
+    assert.ok(!/\.iv-row[^{]*\{[^}]*transform/.test(css),
+      'no transform on rows or terms outside the completion shift');
     // Operator colour-coding: '+' rows carry the add ink class, '−'
     // rows the sub ink class, '=' stays neutral, in both lanes.
     for (const line of rows) {
