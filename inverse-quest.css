@@ -2,7 +2,7 @@
 .iv-board { --line:clamp(23px,3svh,30px); container-type:inline-size }
 .iv-board .garage-floor .grid { position:relative; top:0!important; bottom:auto!important; min-height:0 }
 .iv-board .garage-floor {margin:0!important; padding:0!important}
-.iv-board .count-lane {width:57%; margin:0 0 0 auto; padding:0; background:transparent; height:50px}
+.iv-board .count-lane {width:57%; margin:0 0 0 auto; padding:0; background:transparent; height:59px}
 .iv-board .count-trail {grid-template-columns:repeat(4,minmax(0,1fr)) 16px; height:27px}
 .iv-board .count-brackets {grid-template-columns:repeat(8,minmax(0,1fr)) 16px}
 .iv-board .count-cell .bignum.count-current-num {font-size:21px}
@@ -14,7 +14,7 @@
 .iv-medal:not(.earned) {opacity:.3; filter:grayscale(1)}
 .iv-board[data-inverse-stage="1"] .iv-medal:first-child,
 .iv-board[data-inverse-stage="2"] .iv-medal:last-child {opacity:1;filter:none; outline:2px dotted #46768e; border-radius:50%}
-.iv-board .iv-progress .earned {outline:none!important; filter:none; opacity:1}
+.iv-board .iv-progress .earned {outline:none!important; filter:none; opacity:1; box-shadow:0 0 0 2px #398759; border-radius:50%}
 .iv-lane {position:relative; display:flex; flex-direction:column; height:calc(var(--line) * 4);
   justify-content:flex-start; margin-left:34%; font-weight:800; color:#486073; font-variant-numeric:tabular-nums}
 .iv-lane[data-stage="2"] {flex-direction:column-reverse}
@@ -66,8 +66,11 @@
   .iv-replay {display:none}
 }
 
-.iv-playing .choice-row,.iv-playing .choice-btn {height:72px}
+.iv-playing .choice-row,.iv-playing .choice-btn {height:70px}
 .iv-playing .brand-footer {position:relative; margin-top:24px}
 .iv-playing .iv-board .side {display:block}
-.iv-board .count-current-num {margin:0}
-.iv-board .iv-progress .earned {box-shadow:0 0 0 2px #398759;border-radius:50%}
+.iv-board .count-lane[data-position="bottom"] {padding-top:6px; box-sizing:border-box}
+@media(max-height:740px) {
+  .iv-playing .choice-row,.iv-playing .choice-btn {height:64px}
+  .iv-board {--line:23px}
+}

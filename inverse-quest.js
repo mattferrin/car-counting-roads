@@ -80,6 +80,7 @@
       return mark;
     });
     const grids = ['left','right'].map(side => document.getElementById(side + '-grid'));
+    const gridLabels = grids.map(grid => grid.getAttribute('aria-label'));
     const lanes = grids.map((grid, i) => {
       const lane = element(grid.closest('.side'), 'iv-lane');
       lane.dataset.stage = String(i + 1);
@@ -181,6 +182,8 @@
       board.dataset.inverseOp = exercise.operation;
       header.setAttribute('aria-label', add ? 'Addition problem' : 'Subtraction problem');
       symbol.textContent = sign();
+      grids[0].setAttribute('aria-label', add ? 'First addend' : 'Minuend');
+      grids[1].setAttribute('aria-label', add ? 'Second addend' : 'Subtrahend');
       choices.setAttribute('aria-label', add ? 'Choose how much to move' : 'Choose how much to cancel');
       append({left:exercise.a, right:exercise.b});
       layout();
@@ -357,7 +360,11 @@
         delete board.dataset.inverseOp;
         routes.forEach(r => r.path.remove());
         lanes.forEach(lane => lane.remove());
-        grids.forEach(grid => { grid.parentElement.style.height = ''; });
+        grids.forEach((grid, i) => {
+          grid.parentElement.style.height = '';
+          if (gridLabels[i] === null) grid.removeAttribute('aria-label');
+          else grid.setAttribute('aria-label', gridLabels[i]);
+        });
         progress.remove();
         if (replay) replay.remove();
         symbol.textContent = original[0];

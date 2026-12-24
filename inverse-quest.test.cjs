@@ -70,7 +70,11 @@ async function verify(add, second, moves) {
   view.complete();
   assert.equal(doc.querySelectorAll('.iv-compare .iv-row').length, second ? 8 : 0);
   if (second) {
-    for (const line of doc.querySelectorAll('.iv-compare .iv-row')) {
+    const rows = [...doc.querySelectorAll('.iv-compare .iv-row')];
+    doc.querySelector('.iv-replay').click();
+    assert.equal(doc.querySelectorAll('.iv-medal.earned').length, 2);
+    assert.ok(rows.every(line => line.isConnected));
+    for (const line of rows) {
       const [x, sign, y, , z] = [...line.children].map(t => t.textContent);
       assert.equal(+x, +y + +z);
       assert.ok(['−', '='].includes(sign));
