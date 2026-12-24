@@ -207,6 +207,22 @@
   66% { transform: translateY(-6px) rotate(-4deg) scale(1.06); }
   100% { transform: translateY(-12px) rotate(2deg) scale(1.04); }
 }
+/* Look Again beat dance: while the celebration song sounds,
+ * the actor and the prop sway together on the song's beat —
+ * one shared 1170ms cycle for both (two ~585ms beats per full
+ * sway, so a direction switch lands on every beat), started by
+ * the controller at the moment playback begins and removed the
+ * moment it stops. Identical duration and no delay on both
+ * dancers: they always switch direction in unison. */
+.qc-stage.qc-look-again .qc-actor-inner,
+.qc-stage.qc-look-again .qc-prop-inner {
+  animation: qc-beat-sway 1170ms ease-in-out infinite;
+}
+@keyframes qc-beat-sway {
+  0% { transform: translateX(-9px) rotate(-5deg); }
+  50% { transform: translateX(9px) rotate(5deg); }
+  100% { transform: translateX(-9px) rotate(-5deg); }
+}
 .qc-dance-duet { animation-name: qc-duet; }
 @keyframes qc-duet {
   0% { transform: translate(-64px, 6px) rotate(-4deg); }
@@ -469,6 +485,8 @@ body.qc-round-ten #eq-q.math-emphasis {
 @media (prefers-reduced-motion: reduce) {
   .math-emphasis { animation: none; }
   .qc-down-cue { animation: none; }
+  .qc-stage.qc-look-again .qc-actor-inner,
+  .qc-stage.qc-look-again .qc-prop-inner { animation: none; }
 }
 
 /* All-games is the compact bottom-right corner pill in every state

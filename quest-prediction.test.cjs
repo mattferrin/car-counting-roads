@@ -541,8 +541,9 @@ function starCount(t) {
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'voice-free auto-play still finishes');
     assert.deepEqual(heard,
-      ['audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3', 'seventy-three'],
-      'auto-play counting is silent; only victory narration sounds');
+      ['audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3', 'seventy-three',
+       'audio/look-again.mp3'],
+      'auto-play counting is silent; victory narration sounds, then the celebration song (Look Again) at the final celebration');
     assert.equal(cheer.hidden, true, 'ordinary guess never shows the old cheer pop');
     assert(starCount(t) > 26, `final victory still bursts scaled stars (got ${starCount(t)})`);
     assert.equal(eq(t).textContent, '73', 'answer still lands after the fast finish');
@@ -571,8 +572,8 @@ function starCount(t) {
     assert.equal(d.querySelector('#guess-cheer').hidden, true,
       'subtraction ordinary guess has no duplicated cheer pop');
     await drive(t, 30000, 'complete');
-    assert.equal(speaks, 3,
-      `subtraction auto-play counting is silent; only victory narration sounds (heard ${speaks})`);
+    assert.equal(speaks, 4,
+      `subtraction auto-play counting is silent; victory narration sounds, then the celebration song (Look Again) at the final celebration (heard ${speaks})`);
     // Source-level: the auto-demo phase table really is collapsed —
     // 690 ms flights, faster than the 915 ms manual flight, never the
     // old 160 ms strobe.
