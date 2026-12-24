@@ -1191,17 +1191,16 @@
       return row;
     }
     /* Discovery structure: the first two complete units enclosed
-     * as one discovered object (gentler than completion: outline
-     * and glow, no shake, no rosette — the pattern is recognized,
-     * not yet paid). */
+     * as one discovered object — a static grouping enclosure so
+     * the accounting reads clearly (no shake, no rosette — the
+     * pattern is recognized, not yet paid). The enclosure is
+     * never celebrated here: the pattern dances once, on the
+     * celebration stage, so dataset.celebrating stays 'false'. */
     function discoveryStructureEl(children) {
       var wrap = doc.createElement('div');
-      wrap.className = 'pattern-discovery-structure' +
-        (discoveryShown && discoveryShown.celebrating
-          ? ' celebrating-structure' : '');
+      wrap.className = 'pattern-discovery-structure';
       wrap.dataset.discovery = discoveryShown ? discoveryShown.key : '';
-      wrap.dataset.celebrating = discoveryShown && discoveryShown.celebrating
-        ? 'true' : 'false';
+      wrap.dataset.celebrating = 'false';
       children.forEach(function (child) { wrap.appendChild(child); });
       return wrap;
     }
@@ -1370,13 +1369,13 @@
         var done = doc.createElement('div');
         done.className = 'pattern-completion' +
           (completionShown.core.length >= 4 ? ' stacked' : completionShown.core.length === 3 ? ' stacked-narrow' : '') +
-          (completionShown.phase === 'transfer' ? ' transfer' : '') +
-          (completionShown.celebrating ? ' celebrating-structure' : '');
+          (completionShown.phase === 'transfer' ? ' transfer' : '');
         done.setAttribute('role', 'status');
         done.setAttribute('aria-label', 'Pattern complete: one extra victory');
         done.dataset.kind = completionShown.kind;
-        done.dataset.celebrating = completionShown.celebrating
-          ? 'true' : 'false';
+        /* Never celebrated in the shelf (see discoveryStructureEl):
+         * the pattern dances once, on the celebration stage. */
+        done.dataset.celebrating = 'false';
         done.dataset.rosetteVisible = completionShown.rosetteVisible
           ? 'true' : 'false';
         done.dataset.attemptIds = completionShown.attemptIds.join(',');
@@ -2720,9 +2719,8 @@
      *      previously counted attempt stamps) transforms into a
      *      numerical 1, travels to the reward row, increments
      *      the counter on arrival and regroups if needed;
-     *   3. the rosette reveals inside the outline and is
-     *      celebrated, then follows the same sequence as the
-     *      one new bonus reward;
+     *   3. the rosette reveals inside the structure, then
+     *      follows the same sequence as the one new bonus reward;
      *   4. the completed structure fades in place (examples and
      *      attempt stamps never travel or count again), then
      *      settle to the committed quantity. */
@@ -2741,29 +2739,23 @@
       if (gen !== shelfAnimGen || completionShown !== shown) return;
       await frameFocal([shelf]);
       if (gen !== shelfAnimGen || completionShown !== shown) return;
-      /* Celebrate the structure before collapsing it: the entire
-       * completed pattern — every actual unit, ghost examples
-       * still distinguished on a generated completion — is
-       * outlined as one glowing object and given a gentle joyful
-       * shake with a few synchronized notes, held a perceptible
-       * moment. Only then the rosette, transfer and fusion. No
-       * connector to the celebration below: that would confuse
-       * which pattern is which. Reduced motion keeps the outline
-       * and hold, drops the shake. Rapid continuation cancels
-       * via the generation guard; accounting is already exact. */
-      shown.celebrating = true;
-      renderShelf(null);
-      renderFork();
-      [659, 784, 988, 1319].forEach(function (freq, i) {
-        tone(freq, i * 150, 420, 'triangle', 0.05);
-      });
-      await beatWait(reduced() ? 900 : 1250);
-      if (gen !== shelfAnimGen || completionShown !== shown) return;
-      /* The arithmetic stamp was just celebrated as part of the
-       * structure; now its reward representation transforms
-       * into a 1 and travels. Previously counted attempt stamps
-       * stay exactly where they are. A repair completion has no
-       * arithmetic reward — only the bonus below is new. */
+      /* No structure celebration in the shelf (Matt, 2026-12-24:
+       * one pattern, one dance). The completed structure — every
+       * actual unit, ghost examples still distinguished on a
+       * generated completion — stays rendered as the accounting
+       * surface: the arithmetic stamp transforms from its slot
+       * in it, the rosette reveals inside it, and it collapses
+       * in place below. It is never outlined/shaken as a
+       * performance of its own; the pattern's single dance is
+       * the separate celebration stage the quest presents after
+       * this beat (presentWin is its ready promise). Rapid
+       * continuation cancels via the generation guard;
+       * accounting is already exact. */
+      /* The arithmetic stamp sits in the completed structure;
+       * its reward representation now transforms into a 1 and
+       * travels. Previously counted attempt stamps stay exactly
+       * where they are. A repair completion has no arithmetic
+       * reward — only the bonus below is new. */
       if (shown.arithmeticReward) {
         var doneTokens = shelf.querySelectorAll(
           '.pattern-completion .pattern-done-token');
@@ -2777,26 +2769,21 @@
         if (!arithOk || gen !== shelfAnimGen ||
             completionShown !== shown) return;
       }
-      /* The outline persists through the rosette reveal: the
-       * rosette's space is reserved inside the enclosure from
-       * the start (the plus-wrap occupies its slot while
-       * invisible), so the reward appears INSIDE the outlined
-       * pattern — the outline never disappears first and the
-       * reward never looks like extra space added to it. The
-       * counter does not increment yet: the rosette is first
-       * celebrated, then transforms and travels like every
-       * other newly earned reward. */
+      /* The rosette's space is reserved inside the structure
+       * from the start (the plus-wrap occupies its slot while
+       * invisible), so the bonus appears INSIDE the completed
+       * pattern — never as extra space added to it. It gets no
+       * in-place celebration hold of its own: the counter does
+       * not increment yet, and the rosette transforms and
+       * travels through the same unified reward sequence as
+       * every other newly earned reward (presentRewardOne
+       * below), incrementing only on its arrival. */
       if (!shown.rosetteVisible) {
         shown.rosetteVisible = true;
         fusionLive.textContent =
           'Pattern complete: one extra victory.';
-        MUSIC.chord(true);
-        tone(1319, 120, 700, 'triangle', 0.07);
-        setRewardPhase('celebrate');
         renderShelf(null);
         renderFork();
-        await beatWait(reduced() ? 700 : 900);
-        if (gen !== shelfAnimGen || completionShown !== shown) return;
       }
       if (shown.bonusReward) {
         var bonusEl = shelf.querySelector(
@@ -2809,7 +2796,6 @@
         if (!bonusOk || gen !== shelfAnimGen ||
             completionShown !== shown) return;
       }
-      shown.celebrating = false;
       /* Collapse in place: the completed structure fades where
        * it stands and remaining stamps slide into the closed-up
        * sequence. Nothing travels to the collection here —
@@ -2848,19 +2834,19 @@
       flipRender(settlePresentation);
       renderFork();
     }
-    /* Discovery choreography, presentation only — the two units
-     * stay active and unpaid; only recognition is celebrated.
-     * The final stamp arrives, the shelf frames, the first two
-     * units glow as one discovered structure with two gentle
-     * notes and a hold (outline + hold under reduced motion, no
-     * shake), then the newly earned stamp transforms into a 1,
-     * travels, increments on arrival and regroups if needed.
+    /* Discovery accounting, presentation only — the two units
+     * stay active and unpaid. The final stamp arrives, the shelf
+     * frames, recognition is announced (live region only), then
+     * the newly earned stamp transforms into a 1, travels,
+     * increments on arrival and regroups if needed. The
+     * discovered structure is NOT celebrated in the shelf (Matt,
+     * 2026-12-24: one pattern, one dance): no glow performance,
+     * no notes, no hold — the pattern's single dance is the
+     * separate celebration stage that follows via the quest's
+     * ready promise, exactly like completion; the gate holds
+     * continuation until stage + seasonal slot finish.
      * Previously counted stamps (including any swept into the
-     * collection by the bound) never travel or count again.
-     * The separate
-     * celebration stage follows via the quest's ready promise,
-     * exactly like completion; the gate holds continuation until
-     * stage + seasonal slot finish. */
+     * collection by the bound) never travel or count again. */
     async function runDiscovery(gen, arrival, beforeCollected, afterCollected) {
       try {
         await runDiscoveryInner(gen, arrival, beforeCollected, afterCollected);
@@ -2877,18 +2863,12 @@
       if (gen !== shelfAnimGen || discoveryShown !== shown) return;
       await frameFocal([shelf]);
       if (gen !== shelfAnimGen || discoveryShown !== shown) return;
-      shown.celebrating = true;
       fusionLive.textContent = 'Pattern discovered: repeating ' +
         shown.core.map(function (stamp) {
           return STAMP_LABELS[stamp] || stamp;
         }).join(', ') + '.';
       renderShelf(null);
       renderFork();
-      [784, 988].forEach(function (freq, i) {
-        tone(freq, i * 180, 420, 'triangle', 0.05);
-      });
-      await beatWait(reduced() ? 650 : 850);
-      if (gen !== shelfAnimGen || discoveryShown !== shown) return;
       if (shown.reward) {
         var slotEl = shown.reward.eventId
           ? shelf.querySelector('[data-event-id="' +
@@ -2964,7 +2944,7 @@
         if (reduced()) MUSIC.chord(true);
       } else if (result.discovery) {
         discoveryShown = Object.assign({}, result.discovery,
-          { celebrating: false, reward: null });
+          { reward: null });
       }
       renderShelf(null);
       renderFork();
@@ -4506,7 +4486,7 @@
           };
         } else if (win.discovery) {
           discoveryShown = Object.assign({}, win.discovery,
-            { celebrating: false, reward: arithmeticReward });
+            { reward: arithmeticReward });
         }
       }
       if (PV && patternEnabled() && (!forcedContext() || obligation('power')) && !completionShown && !discoveryShown) {

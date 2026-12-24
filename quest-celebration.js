@@ -1882,14 +1882,18 @@
       lifeGen = opts.lifeGen != null ? opts.lifeGen : null;
       var ready = opts.ready && typeof opts.ready.then === 'function'
         ? opts.ready : Promise.resolve();
-      /* Pattern completion: first the shelf beat (outlined
-       * pattern shake, rosette inside the outline, collapse,
-       * fusion — opts.ready), THEN the separate celebration
-       * display where the pattern itself dances centre-stage
-       * with the performance's music. No character/prop backdrop
-       * competes; Christmas particles ride subdued and the
-       * guaranteed seasonal music keeps its own slot after the
-       * motif, never overlapping (at a final celebration the
+      /* Pattern completion/discovery: first the shelf accounting
+       * beat (stamp arrival, reward transforms and travels,
+       * rosette bonus, collapse, fusion — opts.ready), THEN the
+       * one celebration display where the pattern itself dances
+       * centre-stage with the performance's music. The shelf
+       * beat no longer performs the pattern a first time (it
+       * used to outline/shake the whole structure with notes
+       * and a hold before this stage danced it again — Matt,
+       * 2026-12-24: one pattern, one dance). No character/prop
+       * backdrop competes; Christmas particles ride subdued and
+       * the guaranteed seasonal music keeps its own slot after
+       * the motif, never overlapping (at a final celebration the
        * slot is suppressed AND the motif is too — the
        * celebration song is the pattern performance's only
        * music there, and the pattern beat-dances to it).

@@ -144,11 +144,16 @@ body.super-hidden main > :not(.super-peek) { visibility: hidden; }
 
 /* Arithmetic review: retain the reward/celebration order, the actual
  * completed board and the exact planned choices. Only the presentation
- * changes. During reward choreography retain the choice-row geometry;
- * once it settles, replace the competing controls with one Next. */
+ * changes. During reward choreography the competing controls take no
+ * room at all — a button that is not on offer yet must not reserve
+ * its height under the animation (Matt, 2026-12-24: the banner held
+ * an invisible button's worth of empty space under the pattern
+ * animation; visibility:hidden used to retain the choice-row geometry
+ * here). Once the review settles, the same controls are replaced by
+ * the one Next (review-ready below already display:none's them). */
 #celebrate-banner #review-next[hidden] { display: none !important; }
 body.quest-review-waiting #celebrate-banner :is(#new-mystery, #regroup-mystery, #super-mystery, #normal-mystery) {
-  visibility: hidden !important;
+  display: none !important;
 }
 body.quest-review-ready #celebrate-banner :is(#new-mystery, #regroup-mystery, #super-mystery, #normal-mystery) {
   display: none !important;

@@ -24,9 +24,16 @@ body.transfer-next #celebrate-banner :is(#super-mystery, #normal-mystery, #regro
 /* Pattern-completion gate: while the completed pattern dances,
  * collapses and fuses (and the seasonal slot plays), no
  * continuation is presented — the Power offer appears only
- * after the celebration has finished 100%. Visibility (not
- * display) keeps the layout from jumping when choices return. */
-body.pattern-completion-gated #celebrate-banner :is(#new-mystery, #regroup-mystery, #super-mystery, #normal-mystery, .qc-down-cue, .pattern-fork) {
+ * after the celebration has finished 100%. The gated controls
+ * take no layout room while gated (display, not visibility —
+ * Matt, 2026-12-24: an invisible button must not reserve its
+ * height under the pattern animation; the room appears with
+ * the choices when the gate lifts). The down-cue is fixed
+ * positioned and reserves nothing, so it keeps visibility. */
+body.pattern-completion-gated #celebrate-banner :is(#new-mystery, #regroup-mystery, #super-mystery, #normal-mystery, .pattern-fork) {
+  display: none !important;
+}
+body.pattern-completion-gated #celebrate-banner .qc-down-cue {
   visibility: hidden !important;
 }
 
@@ -1285,55 +1292,19 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
 }
 .pattern-strip .pattern-trailing-future { padding: 3px 1px; gap: 4px; }
 
-/* Celebrate-the-structure beat: the whole completed pattern is
- * enclosed in a glowing outline and shakes gently as one object
- * before it collapses into the collection. Reduced motion keeps
- * the outline and hold, no shake. */
-.pattern-completion.celebrating-structure {
-  outline: 3px solid rgba(185, 126, 6, .85);
-  outline-offset: 2px;
-  background: rgba(255, 243, 196, .65);
-  box-shadow: 0 0 0 4px rgba(255, 217, 77, .45),
-    0 0 22px rgba(242, 160, 7, .55);
-  box-sizing: border-box;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .pattern-completion.celebrating-structure {
-    animation: pattern-celebrate-shake 1.15s ease-in-out;
-  }
-  @keyframes pattern-celebrate-shake {
-    0%, 100% { transform: rotate(0deg) translateY(0) scale(1); }
-    15% { transform: rotate(-1.6deg) translateY(-3px) scale(1.03); }
-    35% { transform: rotate(1.6deg) translateY(1px) scale(1.04); }
-    55% { transform: rotate(-1.2deg) translateY(-2px) scale(1.03); }
-    75% { transform: rotate(.8deg) translateY(0) scale(1.015); }
-  }
-}
-
-/* The units dance inside the outlined whole: staggered rhythmic
- * bounce per unit row, whole structure shaking as one object. */
-@media (prefers-reduced-motion: no-preference) {
-  .pattern-completion.celebrating-structure .pattern-unit-row,
-  .pattern-completion.celebrating-structure .example-unit,
-  .pattern-completion.celebrating-structure .continuation-unit {
-    animation: pattern-unit-dance .58s ease-in-out 2;
-  }
-  .pattern-completion.celebrating-structure > :nth-child(2) {
-    animation-delay: .12s;
-  }
-  .pattern-completion.celebrating-structure > :nth-child(3) {
-    animation-delay: .24s;
-  }
-  @keyframes pattern-unit-dance {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-5px); }
-  }
-}
+/* The completed pattern in the shelf is an accounting surface,
+ * never a stage: stamps transform and travel from the structure
+ * and it collapses into the collection, but it is not outlined,
+ * shaken or danced here — the pattern's one dance is the
+ * celebration stage (Matt, 2026-12-24: one pattern, one dance;
+ * the old celebrate-the-structure beat and its keyframes were
+ * removed with the state that triggered them). */
 
 /* Discovery structure: the first two complete units enclosed as
- * one discovered object. Gentler than completion — outline and
- * glow only, no shake, no rosette, no layout shift (outline and
- * shadow, never padding). Reduced motion keeps outline + hold. */
+ * one discovered object — a static grouping enclosure (outline
+ * and shadow, never padding, so no layout shift), no shake, no
+ * rosette, and no glow performance: the pattern is recognized
+ * here, and danced once on the celebration stage. */
 .pattern-discovery-structure {
   display: inline-flex; flex-wrap: wrap; gap: 14px;
   align-items: center; justify-content: center;
@@ -1344,29 +1315,12 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
   box-shadow: 0 0 0 4px rgba(20, 145, 155, .18),
     0 0 18px rgba(20, 145, 155, .35);
 }
-.pattern-discovery-structure.celebrating-structure {
-  outline-color: rgba(14, 110, 118, .95);
-  background: rgba(217, 244, 241, .7);
-  box-shadow: 0 0 0 5px rgba(20, 145, 155, .28),
-    0 0 26px rgba(20, 145, 155, .55);
-}
 .pattern-row.stacked .pattern-discovery-structure,
 .pattern-row.stacked-narrow .pattern-discovery-structure {
   flex-direction: column; flex-wrap: nowrap;
   align-items: flex-start; gap: 6px;
 }
 .pattern-paused-sequence .pattern-discovery-structure { gap: 8px; }
-@media (prefers-reduced-motion: no-preference) {
-  .pattern-discovery-structure.celebrating-structure {
-    animation: pattern-discovery-glow .85s ease-in-out;
-  }
-  @keyframes pattern-discovery-glow {
-    0%, 100% { box-shadow: 0 0 0 4px rgba(20, 145, 155, .18),
-      0 0 18px rgba(20, 145, 155, .35); }
-    50% { box-shadow: 0 0 0 7px rgba(20, 145, 155, .32),
-      0 0 32px rgba(20, 145, 155, .65); }
-  }
-}
 
 /* ---- Child-perspective paused pattern ----
  * When the next problem is not a genuine pattern choice (Power
