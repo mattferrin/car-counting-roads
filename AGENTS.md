@@ -220,11 +220,20 @@ both sprites are already decoded but the context is merely
 suspended/interrupted, only the current spoken pair is skipped
 and canonical voices may join at the next pair boundary, on the
 unchanged presentation grid (no added wait or shift). The sound
-button is truthful about that state: ready only when the voices
-are decoded and the context is actually running; loading while
-the context is missing/suspended/interrupted/resuming or the
-voices are still loading (tap hurries, never mutes); unavailable
-only for genuinely degraded/missing/closed/no-capability audio. Independent-answer feedback is also
+button paints the voices' state, not the context's (Matt,
+2026-12-24, superseding the PR #30 "ready only while running"
+rule, which spun endlessly on arrival because iOS cannot run a
+context before the first gesture): ready once the voices are
+decoded, whatever the context is doing; loading only while the
+voices are actually fetching/decoding or a resume attempt is in
+flight for a sound trying to play now (bounded, so it always
+settles back to ready); unavailable only for genuinely
+degraded/missing/closed/no-capability audio. The tap is decided
+by the real context, not the paint: a tap while the context is
+not running hurries/unlocks and never mutes; only a tap with
+the context actually running mutes, and the ready aria label
+says "tap to turn off" only in that state (plain "Sound on"
+while the context is not running). Independent-answer feedback is also
 recorded canonical speech (the exact remaining-tries phrases in
 both voices, `audio/{boy,girl}/try-again-*.mp3` and
 `look-again.mp3`, one voice per exercise, whole-phrase highlight

@@ -1115,12 +1115,27 @@ function create(options){
   /* One sound-state model for Explore and both Solves: saved
    * preference (options.isSoundOn) and parent policy
    * (options.isSoundAllowed) are separate from operational
-   * availability. Ready is strictly operational: the voices are
-   * decoded AND the context is actually running. A missing,
-   * suspended or interrupted context — or voices still loading —
-   * is loading, however proven earlier audio was. Loading tap
-   * hurries (Matt, 2026-12-19); it never mutes. Ready tap mutes;
-   * unavailable tap retries. */
+   * availability. Painted state (Matt, 2026-12-24, superseding
+   * the PR #30 model): once the voices are decoded the button
+   * is calm ready, whether the context is missing, suspended
+   * or interrupted — iOS cannot run a context before the first
+   * gesture, and suspends it when idle, so the PR #30 rule
+   * (ready only while actually running) spun the spinner
+   * continuously on every arrival and every idle return,
+   * although nothing was loading. Loading is only real,
+   * transient loading: the voices still fetching/decoding, or
+   * a resume attempt in flight for a sound trying to play now
+   * (bounded by RESUME_WAIT_MS, so it always settles back to
+   * ready on its own). Unavailable stays reserved for genuinely
+   * degraded/missing/closed/no-capability audio. */
+  function spritesLoading(){
+    var files=window.CountingNumbers&&CountingNumbers.files;
+    if(!files)return false;
+    return !!(state.clipLoads['boy:'+files.boy]||state.clipLoads['girl:'+files.girl]);
+  }
+  function unlockInFlight(){
+    return !!(state.unlockPromise&&!state.unlockSettled);
+  }
   function soundState(){
     if(options.isSoundAllowed&&!options.isSoundAllowed())return 'off';
     if(!options.isSoundOn())return 'off';
@@ -1128,16 +1143,27 @@ function create(options){
     var ctx=state.audioCtx;
     if(ctx&&ctx.state==='closed')return 'unavailable';
     if(state.audioDegradedShown||state.spriteMissing)return 'unavailable';
-    if(!ctx||ctx.state!=='running'||!spritesDecoded())return 'loading';
+    if(!spritesDecoded())return (spritesLoading()||state.spriteRetryTimer||!state.loadFailed)?'loading':'ready';
+    if(unlockInFlight())return 'loading';
     return 'ready';
   }
-  var SOUND_LABELS={off:'Sound off — tap to turn on',loading:'Getting sound ready — tap to hurry',ready:'Sound on — tap to turn off',unavailable:'Sound unavailable — tap to retry'};
+  var SOUND_LABELS={off:'Sound off — tap to turn on',loading:'Getting sound ready — tap to hurry',ready:'Sound on — tap to turn off',readyPending:'Sound on',unavailable:'Sound unavailable — tap to retry'};
   function paintSoundButton(btn,iconHtml){
     if(!btn)return soundState();
     var st=soundState();
     btn.hidden=!!(options.isSoundAllowed&&!options.isSoundAllowed());
     btn.dataset.soundState=st;
-    btn.setAttribute('aria-label',SOUND_LABELS[st]);
+    /* The ready label must not lie about the tap: with the
+     * voices decoded but the context not yet running, a tap
+     * hurries the unlock (see soundTap) instead of muting, so
+     * that state is labelled plainly 'Sound on'; only a running
+     * context's tap turns sound off, and its label says so. */
+    var label=st;
+    if(st==='ready'){
+      var ctx=state.audioCtx;
+      label=(ctx&&ctx.state==='running')?'ready':'readyPending';
+    }
+    btn.setAttribute('aria-label',SOUND_LABELS[label]);
     btn.setAttribute('aria-pressed',String(st!=='off'));
     btn.classList.toggle('ready',st==='loading');
     var icon=(st==='off'||st==='unavailable')?'controls/sound-off':'controls/sound-on';
@@ -1147,12 +1173,21 @@ function create(options){
   }
   /* Tap handling shared by all three games. Returns 'hurry',
    * 'retry', 'mute' or 'unmute' so the caller can persist a
-   * preference change only when one actually happened. */
+   * preference change only when one actually happened. The tap
+   * decides from the REAL operational state, never from the
+   * painted state (Matt, 2026-12-19 + 2026-12-24): whenever a
+   * sound cannot actually play yet — voices not decoded, or
+   * the context not running — the tap hurries/unlocks/retries
+   * and never mutes, even though the button may paint calm
+   * ready. Only a tap with the voices decoded AND the context
+   * actually running mutes. */
   function soundTap(){
     var st=soundState();
-    if(st==='loading'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
+    if(st==='off')return 'unmute';
     if(st==='unavailable'){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
-    return st==='ready'?'mute':'unmute';
+    var ctx=state.audioCtx;
+    if(!spritesDecoded()||!ctx||ctx.state!=='running'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
+    return 'mute';
   }
   return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,setJingleExercise:setJingleExercise,START_BUDGET_MS:START_BUDGET_MS};
 }

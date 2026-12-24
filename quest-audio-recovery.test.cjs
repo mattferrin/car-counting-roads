@@ -795,12 +795,17 @@ async function firstTapRace(game, a, b, landmark) {
     await t.vt.advance(2300); // next backoff lands (virtual ms)
     await flush();
     // The recordings have recovered, but this context never
-    // resumed (no gesture in this case), so the truthful toggle
-    // state is loading — ready requires decoded voices AND a
-    // running context. The next tap hurries the resume.
-    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), READY,
-      'recovered voices with a still-suspended context read loading, not ready');
-    assert.equal(d.querySelector('#sound-toggle').dataset.soundState, 'loading');
+    // resumed (no gesture in this case). UPDATED 2026-12-24:
+    // PR #30 asserted this state as loading ("ready requires
+    // decoded voices AND a running context") — that is exactly
+    // the endless arrival spinner Matt rejected, since iOS can
+    // never run a context before a gesture. Under the current
+    // model the toggle is calm ready: dataset 'ready', label
+    // plain 'Sound on' (not "tap to turn off" — a tap here
+    // hurries the resume instead of muting; see soundTap).
+    assert.equal(d.querySelector('#sound-toggle').getAttribute('aria-label'), 'Sound on',
+      'recovered voices with a still-suspended context read ready, not loading (2026-12-24)');
+    assert.equal(d.querySelector('#sound-toggle').dataset.soundState, 'ready');
     t.close(); checks++;
   }
   {

@@ -10,8 +10,13 @@
  * Warm-context exception: both sprites already decoded but the
  * context still resuming skips only the current pair
  * (retryNextPair) and canonical voices join at the next pair.
- * The sound button is truthful: ready requires decoded voices
- * AND a running context; suspended/interrupted is loading.
+ * The sound button (model of 2026-12-24, superseding PR #30's
+ * "ready only while running" rule, which spun endlessly on
+ * arrival because iOS cannot run a context before the first
+ * gesture): decoded voices paint calm ready even while the
+ * context is suspended/interrupted; loading is only a load in
+ * flight or a resume attempt in flight; the tap still hurries
+ * whenever the context is not running. See sound-spinner.test.cjs.
  * Mocked transport only: this establishes control flow, not iOS
  * audio fidelity (device playtest is the verdict for that). */
 const assert = require('node:assert/strict');
@@ -158,13 +163,17 @@ function world(opts) {
     // Warm sprites, slow resume (~600ms): only the current pair
     // is skipped; the next pair of the SAME sequence voices once
     // the context lands — no whole-sequence silence, no new move
-    // needed, and the button reads loading (not ready) meanwhile.
+    // needed. (Button model updated 2026-12-24: decoded voices
+    // paint ready while merely suspended — the PR #30 assertion
+    // here read 'loading', which is exactly the endless arrival
+    // spinner Matt rejected; loading now appears only once a
+    // resume attempt is actually in flight, next assertion.)
     const w = world({ resumeDelay: 600 });
     w.audio.preloadClips();
     await sleep(60); // decoded, context still suspended
     assert.equal(w.audio.spritesDecoded(), true);
-    assert.equal(w.audio.soundState(), 'loading',
-      'decoded but suspended context is loading, never ready');
+    assert.equal(w.audio.soundState(), 'ready',
+      'decoded but suspended context paints ready (2026-12-24 model)');
     w.audio.beginMove();
     assert.deepEqual(await w.frag('boy', 5),
       { started: false, failed: true, retryNextPair: true },
@@ -186,13 +195,19 @@ function world(opts) {
     checks++;
   }
   {
-    // Loading tap hurries: it starts the resume and never mutes.
+    // Tap hurries while the context is not running: it starts
+    // the resume and never mutes. (Updated 2026-12-24: the
+    // painted state here is now 'ready' — decoded voices, merely
+    // suspended — but the tap is decided by the real context,
+    // not the paint, so it still hurries; PR #30 painted this
+    // 'loading', the endless-spinner model Matt superseded.)
     const w = world({ resumeDelay: 30 });
     w.audio.preloadClips();
     await sleep(60);
-    assert.equal(w.audio.soundState(), 'loading');
+    assert.equal(w.audio.soundState(), 'ready',
+      'decoded + suspended paints ready under the 2026-12-24 model');
     assert.equal(w.audio.soundTap(), 'hurry',
-      'loading tap hurries instead of muting');
+      'tap with a non-running context hurries instead of muting');
     await sleep(80);
     assert.equal(w.audio.soundState(), 'ready',
       'hurried resume reaches ready once running');
@@ -214,7 +229,8 @@ function world(opts) {
     assert.equal(w.audio.state.sequenceSpeechFailed, true,
       'never-voiced sequence is failed at its end');
     assert.equal(w.audio.soundState(), 'loading',
-      'a suspended context is loading, not unavailable');
+      'a resume attempt still in flight is loading, not unavailable ' +
+      '(2026-12-24: merely being suspended would paint ready)');
     checks++;
   }
 
