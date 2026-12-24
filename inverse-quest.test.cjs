@@ -142,6 +142,23 @@ async function verify(add, second, moves) {
     assert.ok(/\.iv-lane \{[^}]*z-index:70/.test(css), 'lane paints above the count lane background');
     // Strip fly-off + replay attention cue.
     assert.ok(css.includes('@keyframes iv-replay-pulse'), 'replay draws attention with a bounded pulse');
+    // Raised Replay (device-found, Matt 2026-12-24): white + ledge
+    // = tap applies to Replay too — a rim and the shared 5px ledge
+    // at rest, the ledge kept in every pulse frame and under
+    // reduced motion (gold ring/glow added around it, never
+    // instead of it), and the standard 2px pressed ledge on press.
+    const replayBase = (css.match(/\.iv-replay \{[^}]*\}/) || [])[0] || '';
+    assert.ok(/border:2px solid var\(--pc-rim/.test(replayBase),
+      'replay carries the small-white-circle rim (speaker precedent)');
+    assert.ok(replayBase.includes('box-shadow:var(--pc-raised'),
+      'replay rests on the shared 5px ledge');
+    const pulseBlock = (css.match(/@keyframes iv-replay-pulse \{([\s\S]*?)\n\}/) || [])[1] || '';
+    assert.equal((pulseBlock.match(/var\(--pc-raised/g) || []).length, 2,
+      'every pulse keyframe keeps the ledge');
+    assert.ok(/\.iv-replay:active \{box-shadow:var\(--pc-pressed/.test(css),
+      'replay press compresses the ledge to the 2px pressed form');
+    assert.ok(css.includes('.iv-replay {animation:none; box-shadow:var(--pc-raised'),
+      'reduced-motion replay keeps the ledge under its static gold ring');
     assert.ok(css.includes('.iv-medal-fly'), 'fly-off clone is styled');
     assert.ok(source.includes("badge('inverse')") && !source.includes("'outward','inverse'"),
       'strip carries only the inverse medallion');
