@@ -142,6 +142,23 @@ durable-mirror, landing-gate and restore boundaries, and
 when a key pattern has no registry entry (or an entry matches
 nothing): a new storage key must be registered, with its boundary
 behaviour decided, in the same change that introduces it.
+Two growth rules bind that registry (Matt, 2026-12-24): one
+logical state = one lifetime — keys in a registry `group` share
+a `lifetime`, and a member whose lifetime differs must declare
+the bridging rule in its entry (the entered marker is the
+standing example: never mirrored, because entry is re-derived
+from a surviving journey); and the boundary sets are derived
+from the registry, never hand-listed — the gate-clear set is
+every entry with `gateAction: cleared` (a local entry carries
+the `gatePrefix` the gate loop matches, which is how the
+`power-ten:` history is cleared by class, not by naming
+pattern) and the durable-mirror set is every entry with
+`mirrored` progress-gated or unconditional, each pinned by
+`mirrorEvidence` in the mirror code, while a stored record
+that can be served back must name a `validators` entry whose
+read-path call the suite finds in the source.
+`storage-registry.test.cjs` enforces both rules and fails on
+drift in either direction.
 Every pressable in the tree — every button-like control, plus
 the card surfaces whose shadows are ring-only — is likewise
 registered once in `pressable-registry.cjs` with its face class
