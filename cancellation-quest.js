@@ -1064,6 +1064,7 @@
     isBoundaryMove: isBoundaryMove,
     separationOffsetFor: separationOffsetFor,
     stillTenDecomposeInPlan: stillTenDecomposeInPlan,
+    hereToStayInPlan: hereToStayInPlan,
     token: function () { return moveToken; },
     guarded: guarded
   };
@@ -1572,6 +1573,27 @@
       });
     });
   }
+  /* Here to Stay eligibility, from the move's own CountingPlan:
+   * the move ENTERS the state where only whole tens remain to
+   * subtract (right is a positive multiple of ten) while at
+   * least one unmatched one remains on the larger (left) side.
+   * A move that starts already in that state does not trigger,
+   * and neither does a move with no unmatched ones at its end.
+   * Corollary: solved means right === 0, so a qualifying end
+   * state (right > 0) can never be a final move — this song
+   * needs no final-move/celebration moment gate; it is
+   * intermediate-only, fire-and-forget like the other songs'
+   * intermediate triggers, never blocking gameplay. Pure over
+   * the plan, so the suite can pin the whole table. */
+  function hereToStayInPlan(plan) {
+    if (!plan || plan.operation !== 'subtraction' ||
+        !plan.start || !plan.end) return false;
+    function qualifies(state) {
+      return !!state && state.right > 0 && state.right % 10 === 0 &&
+        state.left % 10 !== 0;
+    }
+    return qualifies(plan.end) && !qualifies(plan.start);
+  }
   /* Focal discipline for one beat: only the focal elements carry
    * --focal; every other completed boundary on the board carries
    * --quiet while the beat runs. */
@@ -2040,6 +2062,14 @@
     var stillTenMove = !!countPlan && !auto && !powerAmount && !superHidden &&
       stillTenDecomposeInPlan(countPlan);
     if (stillTenMove) questAudio.warmStillTen();
+    /* Here to Stay: identical gates to Still Ten — no auto
+     * verification, no guided Power lesson moves, no hidden
+     * moves. Power follow-up transfer rounds and inverse
+     * follow-up exercises are ordinary moves through this path
+     * and ARE eligible; no extra condition applies to them. */
+    var hereToStayMove = !!countPlan && !auto && !powerAmount && !superHidden &&
+      hereToStayInPlan(countPlan);
+    if (hereToStayMove) questAudio.warmHereToStay();
     var countToken = ++countingToken;
     var signal = null, ring = null;
     var annotation = null;
@@ -2334,14 +2364,29 @@
         // disconnected post-move narration. Replenishment (only
         // from exhausted-awaiting) happens in the finally, once
         // the phase has settled ready.
-        if (stillTenMove) {
-          /* Intermediate Still Ten: counting has finished, the
-           * opened ten's ones are visibly established (flights
-           * landed and pools settled above), and no speech or
-           * celebration music is sounding. Playback never extends
-           * the move or delays interaction — it rides along while
-           * the child chooses the next move, and fades on that
-           * continuation. */
+        if (hereToStayMove) {
+          /* Priority for moves that qualify for BOTH songs (a
+           * move can decompose a ten and enter the Here to Stay
+           * state on the same move): Here to Stay is attempted
+           * first, because its entering transition cannot recur
+           * on a later move if the child simply takes tens next,
+           * while a decomposition can recur. Still Ten is
+           * attempted on this move only if the Here to Stay
+           * attempt returns no handle (for example, its slot was
+           * already claimed by an earlier entry into the state
+           * in the same exercise — the re-entry case, where
+           * Still Ten should then get its chance). If Here to
+           * Stay returns a handle, Still Ten is not attempted on
+           * this move and its slot stays unclaimed.
+           * Intermediate playback (both songs): counting has
+           * finished, the board state is visibly established
+           * (flights landed and pools settled above), and no
+           * speech or celebration music is sounding. Playback
+           * never extends the move or delays interaction — it
+           * rides along while the child chooses the next move,
+           * and fades on that continuation. */
+          if (!questAudio.playHereToStay() && stillTenMove) questAudio.playStillTen();
+        } else if (stillTenMove) {
           questAudio.playStillTen();
         }
       }
