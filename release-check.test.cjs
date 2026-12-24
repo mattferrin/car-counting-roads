@@ -549,9 +549,10 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     checks++;
   }
   {
-    // Gameplay guards: production tap during the in-flight fetch
-    // suppresses the reload; /test/ gameplay still heals when a stale
-    // tab becomes visible again after interaction.
+    // Gameplay guards: a tap during the in-flight fetch suppresses
+    // the reload in production, and /test/ gameplay no longer heals
+    // on return to a stale tab after interaction either — that reload
+    // restarted the exercise and lost the child's moves.
     const listeners = {};
     let resolveFetch;
     let reloaded = 0;
@@ -602,7 +603,7 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     fetchedSha = NEW_SHA; // a deploy lands while the tab sits stale
     listeners.visibilitychange();
     await new Promise((r) => setImmediate(r));
-    assert.equal(reloaded, 1, '/test/ gameplay: return to stale tab still heals after interaction');
+    assert.equal(reloaded, 0, '/test/ gameplay: return to stale tab does not reload after interaction');
     checks++;
   }
 
