@@ -128,10 +128,12 @@ const E=require('./addition-engine');
    assert(d.querySelector('.choice-btn').disabled, 'choice buttons locked while a move is in flight');
    assert.equal(d.querySelectorAll('.obj.speaking').length,played.moves[i]);
    // Ten in One: the eligible 48 -> 50 move in this path starts
-   // the shared song as the move settles. It is music, not
-   // speech, so drain any song item before asserting that no
-   // speech is pending at this move's start.
-   for(let s=t.pending.length-1;s>=0;s--) if(t.pending[s].text==='audio/ten-in-one-smooth.mp3'){const u=t.pending.splice(s,1)[0]; if(u.onend)u.onend();}
+   // the shared song as the move settles. The start-of-exercise
+   // song (Let's Find Out Why) can likewise surface here when
+   // its deferred start lands late. Both are music, not speech,
+   // so drain any song item before asserting that no speech is
+   // pending at this move's start.
+   for(let s=t.pending.length-1;s>=0;s--) if(['audio/ten-in-one-smooth.mp3','audio/lets-find-out-why.mp3'].includes(t.pending[s].text)){const u=t.pending.splice(s,1)[0]; if(u.onend)u.onend();}
    // Synchronized counting: the first spoken word establishes the
    // starting count (or continues the sequence) as movement begins.
    assert.equal(t.pending.length,0);
@@ -193,6 +195,10 @@ const E=require('./addition-engine');
   assert.equal(d.body.dataset.phase,'moving');
   assert(btn.disabled, 'tapped button locks while its move is in flight');
   assert.equal(d.querySelectorAll('.obj.speaking').length,1);
+  // The start-of-exercise song is music, not an announcement:
+  // drain its entry (its deferred start can land during the
+  // boot settle) before asserting nothing is pending.
+  for(let s=t.pending.length-1;s>=0;s--) if(t.pending[s].text==='audio/lets-find-out-why.mp3'){const u=t.pending.splice(s,1)[0]; if(u.onend)u.onend();}
   assert.equal(t.pending.length,0, 'no pre-move amount announcement via button either');
   await settle(t);
   assert.equal(+d.querySelector('#left-num').textContent,48);
@@ -266,7 +272,9 @@ const E=require('./addition-engine');
   for(let w=0;w<100 && seen.length<4;w++){
     await flush();
     const u=t.pending.shift();
-    if(u){seen.push(u.text);u.onend();}
+    // The start-of-exercise song is music, not a count: its
+    // entry never counts toward the spoken fragments.
+    if(u){if(u.text!=='audio/lets-find-out-why.mp3')seen.push(u.text);u.onend();}
     await t.vt.advance(50);
   }
   assert.deepEqual(seen, a===69 ? ['sixty-nine','four','seventy','three'] : ['four','sixty-nine','three','seventy'],

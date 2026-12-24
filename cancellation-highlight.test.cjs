@@ -54,9 +54,18 @@ async function settle(t) {
 // flight, the paired hold and the settle in turn (each is a recorded
 // animation the test resolves), then the first spoken fragment is
 // pending. Returns it.
+/* The start-of-exercise song is music, not speech: drain its
+ * entry wherever a speech accessor would otherwise meet it
+ * (its deferred start can land after the boot settle drains). */
+function skipSong(t) {
+  while (t.pending[0] && t.pending[0].text === 'audio/lets-find-out-why.mp3') {
+    const u = t.pending.shift(); if (u.onend) u.onend();
+  }
+}
 async function advanceUntilSpeech(t) {
   for (let i = 0; i < 400; i++) {
     await flush();
+    skipSong(t);
     if (t.pending[0]) return t.pending[0];
     resolveAnims(t);
     await t.vt.advance(25); // production counting gaps space the words
@@ -65,6 +74,7 @@ async function advanceUntilSpeech(t) {
 }
 // Fire the next spoken fragment and return its words.
 function fireNext(t) {
+  skipSong(t);
   const u = t.pending.shift();
   assert(u, 'expected a spoken fragment to be playing');
   if (u.onend) u.onend();

@@ -750,6 +750,108 @@
       return active && active.id ? String(active.id) : null;
     } catch (e) { return null; }
   }
+  /* Let's Find Out Why: the start-of-exercise song. Point the
+   * audio layer at this exercise's identity and attempt the
+   * song under its own once-per-exercise claim (see
+   * quest-audio): a restored presentation of the same
+   * exercise reports the same id, so its claim survives a
+   * reload, while the next exercise starts unclaimed. The
+   * attempt itself is the transport's discipline — sound on
+   * and allowed, page visible, context running, nothing
+   * else sounding, with the bounded deferred start if a
+   * sound tail is still draining — and it never delays or
+   * blocks the presentation: an unsuitable moment is
+   * skipped silently and the slot stays unclaimed. */
+  function startExerciseSong() {
+    if (!questAudio.playFindOutWhy) return;
+    if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
+    var handle = questAudio.playFindOutWhy();
+    if (handle && handle.promise) {
+      handle.promise.then(function (started) {
+        if (started) beginSongDance(handle.durationMs);
+      });
+    }
+  }
+
+  /* The start song's beat dance: while — and only while —
+   * the song is actually sounding, the equation dances on
+   * its beat (~111 BPM, one beat every 540ms), anchored to
+   * the moment playback actually began (the transport
+   * handle's start resolution in startExerciseSong above —
+   * never to the exercise's presentation). One fixed grid
+   * for every element: an 8-beat phrase cycle that walks a
+   * gentle wave across the equation — first operand,
+   * operator, second operand, equals, ? — rests a beat,
+   * pulses everything together once on the phrase accent,
+   * and rests again. One element featured at a time, a few
+   * px of transform only (see .eq-dancing in
+   * counting-base.css): no layout shift, no reflow, and
+   * every element returns to its exact resting place. The
+   * dance stops and settles the moment the song stops —
+   * its end, the tap-to-end fade (settling inside that
+   * ~0.4s fade), a new problem, page hide — checked both on
+   * the beat grid and on a short poll, so counting or any
+   * board animation (which always begins with a tap, and
+   * every tap stops the dance first) never shares the
+   * stage with it. No song, no dance; reduced motion never
+   * dances. */
+  var FIND_OUT_WHY_BEAT_MS = 540;
+  var songDanceTimer = null, songDancePoll = null;
+  var songDanceStart = 0, songDanceBeat = -1, songDanceDeadline = 0;
+  var songDanceEq = null, songDanceEls = [];
+  function applySongDanceBeat(beat) {
+    var phase = beat % 8;
+    songDanceEls.forEach(function (n) { n.classList.remove('eq-featured'); });
+    if (songDanceEq) songDanceEq.classList.toggle('eq-accent', phase === 6);
+    if (phase < 5 && songDanceEls[phase]) {
+      songDanceEls[phase].classList.add('eq-featured');
+    }
+  }
+  function stopSongDance() {
+    if (songDanceTimer) { clearTimeout(songDanceTimer); songDanceTimer = null; }
+    if (songDancePoll) { clearInterval(songDancePoll); songDancePoll = null; }
+    songDanceEls.forEach(function (n) { n.classList.remove('eq-featured'); });
+    if (songDanceEq) songDanceEq.classList.remove('eq-dancing', 'eq-accent');
+    songDanceEq = null;
+    songDanceEls = [];
+    songDanceBeat = -1;
+  }
+  function beginSongDance(durationMs) {
+    stopSongDance();
+    if (reducedMotion()) return;
+    if (!eqA || !eqA.closest) return;
+    var eq = eqA.closest('.equation');
+    if (!eq) return;
+    var els = [eqA, eq.querySelector('.op-sign'), eqB,
+      eq.querySelector('.op:not(.op-sign)'), eqQ].filter(Boolean);
+    if (els.length < 3) return;
+    songDanceEq = eq;
+    songDanceEls = els;
+    eq.classList.add('eq-dancing');
+    songDanceStart = Date.now();
+    songDanceBeat = -1;
+    songDanceDeadline = songDanceStart + (durationMs || 18100) + 600;
+    var step = function () {
+      songDanceTimer = null;
+      if (!songDanceEq) return;
+      if (!questAudio.findOutWhyPlaying || !questAudio.findOutWhyPlaying() ||
+          Date.now() > songDanceDeadline) { stopSongDance(); return; }
+      var elapsed = Date.now() - songDanceStart;
+      var beat = Math.floor(elapsed / FIND_OUT_WHY_BEAT_MS);
+      if (beat !== songDanceBeat) {
+        songDanceBeat = beat;
+        applySongDanceBeat(beat);
+      }
+      var nextAt = (beat + 1) * FIND_OUT_WHY_BEAT_MS;
+      songDanceTimer = setTimeout(step, Math.max(30, nextAt - elapsed));
+    };
+    step();
+    songDancePoll = setInterval(function () {
+      if (!questAudio.findOutWhyPlaying || !questAudio.findOutWhyPlaying()) {
+        stopSongDance();
+      }
+    }, 150);
+  }
   /* Ten in One eligibility, from the move's own CountingPlan:
    * some beat genuinely composes ten ones (a grouping event
    * { type: 'compose', size: 10 } on the destination side) AND
@@ -4204,6 +4306,7 @@
     clearRmHold(); // a new problem drops the reduced-motion static highlight
     hideTreasureChest(true);
     stopSpeech();
+    stopSongDance(); // a new problem ends any previous exercise's beat dance
     // A new problem is a clean slate for prediction too: no remembered
     // guess, no open keypad, nothing auto-playing. Attempt state is
     // the exercise's: a resumed exercise restores its persisted
@@ -4320,6 +4423,18 @@
     } else if (chosenMode === 'super' && !(authorized && authorized.assisted)) {
       applySuperToCurrentProblem();
     }
+    /* A genuinely new exercise beginning sings the start
+     * song once. Excluded: display/presentation boards
+     * (opts.display returned above — a replayed win is not a
+     * beginning), the guided Power of Ten lesson (its own
+     * spoken questions own that moment; Power follow-up
+     * practice rounds are ordinary exercises and do sing),
+     * and a mid-exercise restore (board progress restored
+     * above left stepIndex past the start, and the exercise's
+     * claim covers the rest). An inverse pair's in-place
+     * stage change is a new exercise under its own identity
+     * and sings again, like any other new exercise. */
+    if (!opts.powerChallenge && stepIndex === 0) startExerciseSong();
     return true;
   }
 
@@ -4712,13 +4827,31 @@
     });
     window.addEventListener('resize', scheduleResize);
     document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else { /* Return from idle: release a final-move song wait whose timers died with the backgrounded page, and let PowerOfTen settle any win presentation or review whose beats died too, so continuation can never stay disabled. */ reviveTenInOneMoment(); if (powerTen && powerTen.recoverOnReturn) powerTen.recoverOnReturn(); if (soundOn) { if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } } });
-    window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); });
+    window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); stopSongDance(); });
     window.addEventListener('online', function () { if (soundOn) { unlockAudio(); retrySpritesNow(); } });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A
     // refused unlock gets a fresh attempt here, so it may already be
     // running by the time the button is tapped.
     document.addEventListener('pointerdown', function () { if (soundOn) { if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); if (!questAudio.state.spritesReady) retrySpritesNow(); } });
+    /* Start-song tap-to-end: any button tap while Let's Find
+     * Out Why is sounding fades it out (the audio layer gives
+     * this song its ~0.4s peter-out) and stops it; it never
+     * resumes for that exercise. Capture phase, so the fade
+     * begins with the tap itself, before the button's own
+     * action runs — a Next tap that begins a new exercise
+     * fades the old exercise's song first, and the new
+     * exercise's own attempt happens later, in newProblem.
+     * (Move taps also reach it via stopSpeech/beginMove;
+     * this listener covers every other button — keypad,
+     * Peek, Back, sound, banner choices — the same way.) */
+    document.addEventListener('click', function (e) {
+      var t = e && e.target;
+      if (t && t.closest && t.closest('button') && questAudio.fadeFindOutWhy) {
+        questAudio.fadeFindOutWhy();
+        stopSongDance(); // the tap ends the dance with the song, settling inside its fade
+      }
+    }, true);
 
     document.body.dataset.theme = theme;
     buildChoices();
