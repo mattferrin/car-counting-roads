@@ -172,6 +172,16 @@ button-like selector, on any registered face resolving to
 something else, and on any entry or anchor matching nothing:
 a new pressable must be registered, with its face class
 decided, in the same change that introduces it.
+The two Solve controllers (`addition-quest.js` and
+`cancellation-quest.js`) are hand-mirrored twins: every function
+in either is registered once in `twin-parity-registry.cjs` as
+mirrored, declared-difference (reason written, both bodies
+hash-pinned) or operation-only, and `twin-parity.test.cjs`
+fails on an unregistered function, an undeclared difference, a
+change to a declared difference that is not re-declared, or a
+registry entry matching nothing: a change to a mirrored
+behaviour lands in both controllers, or the difference is
+declared, in the same change that makes it.
 Privacy opens a nondestructive modal overlay fetched from the same
 slice's `privacy.html` (one source; the standalone URL and its
 allowlisted returns keep working, with the same inviting themed
