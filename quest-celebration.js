@@ -1096,6 +1096,10 @@
     var current = null;
     var startTimer = null;
     var seasonalTimer = null;
+    var jingleTimer = null;   /* performance start held for a sounding song */
+    var jingleWait = null;    /* { gen, until }: the song's own moment is
+                               * an intentional wait, not a stalled beat —
+                               * presentRequired's watchdog honours it */
     var seasonalDone = false;
     var seasonalAudio = null;
     var motifDeadline = 0;
@@ -1493,6 +1497,8 @@
         handle.cancel();
       }
       if (startTimer) { root.clearTimeout(startTimer); startTimer = null; }
+      if (jingleTimer) { root.clearTimeout(jingleTimer); jingleTimer = null; }
+      jingleWait = null;
       if (seasonalTimer) { root.clearTimeout(seasonalTimer); seasonalTimer = null; }
       cancelAudio();
       if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
@@ -1598,6 +1604,55 @@
       return true;
     }
 
+    /* Place-value jingle first: for a win whose final move
+     * genuinely composed a ten (Addition passes opts.tenInOne)
+     * or decomposed one ten into ten ones (Subtraction passes
+     * opts.stillTen), the song is its OWN moment, played over
+     * the finished board/equation while the formed ten (or the
+     * opened ten's ones) is still visible — BEFORE the
+     * celebration performance begins. Returns true when a song
+     * attempt is in flight; the caller's beginPerformance then
+     * runs only once the song has ended, or at once if the song
+     * cannot start, so the performance always begins whole —
+     * stage reveal, graphic, dance and motif together,
+     * synchronized, exactly as a win without the song. (An
+     * earlier delivery revealed the stage first and merely
+     * delayed the motif behind the song; that broke the
+     * performance's shared start and the song effectively
+     * replaced the celebration's graphic and dance.) Returns
+     * false when this win has no song to wait for. Proceeding
+     * (cancel) bumps the generation, so a performance held for
+     * the song can never start late afterwards. */
+    function jingleFirst(gen, opts, beginPerformance) {
+      var handle = null;
+      var fallbackMs = 6900;
+      if (opts.tenInOne && hooks.playTenInOne) {
+        try { handle = hooks.playTenInOne(); } catch (e) { handle = null; }
+      } else if (opts.stillTen && hooks.playStillTen) {
+        fallbackMs = 4940;
+        try { handle = hooks.playStillTen(); } catch (e) { handle = null; }
+      }
+      if (!handle) return false;
+      audioHandles.push(handle);
+      handle.promise.then(function (songStarted) {
+        if (gen !== generation) return;
+        if (!songStarted) { beginPerformance(); return; }
+        /* The song is sounding: hold the performance in its
+         * waiting state for the song's remaining length, then
+         * begin it whole. The wait is registered so the
+         * presentation watchdog reads it as the song's moment,
+         * not a stall. */
+        var songMs = handle.durationMs || fallbackMs;
+        jingleWait = { gen: gen, until: Date.now() + songMs + 1000 };
+        if (jingleTimer) root.clearTimeout(jingleTimer);
+        jingleTimer = root.setTimeout(function () {
+          jingleTimer = null;
+          beginPerformance();
+        }, songMs);
+      });
+      return true;
+    }
+
     /* Stage a completed win after its collection or pattern beat.
      * The returned composition describes the staged subject.
      * presentRequired() observes the meaningful beat. */
@@ -1665,51 +1720,35 @@
           var epoch = audioEpoch;
           runningContext().then(function (ctx) {
             if (gen !== generation || !stage) return;
-            lifecycle.mark('performance', lifeGen);
-            applyEmphasis(opts.math);
-            stage.classList.remove('qc-waiting');
-            stage.classList.add('qc-playing');
-            /* Place-value jingle, same uniform delivery as
-             * every Solve celebration: when the win's final
-             * move genuinely regrouped a ten (opts.tenInOne /
-             * opts.stillTen), the song is its own moment first
-             * and the pattern celebration's own motif follows
-             * it, sequenced on the audio clock — the song never
-             * replaces the pattern music. A song that cannot
-             * start leaves the motif exactly where it was. */
             var pMotifObj = motifById(pComp.motif);
-            function playPatternMusic(delayMs) {
-              var delay = delayMs || 0;
+            function playPatternMusic() {
               if (ctx && epoch === audioEpoch) {
                 audioHandles.push(scheduleMotif(ctx, pMotifObj,
-                  { volume: 0.09, delayMs: delay }));
+                  { volume: 0.09, delayMs: 0 }));
               }
-              if (!scheduleSeasonal(gen,
-                  delay + motifEndMs(pMotifObj) + 280)) {
-                finishDoneAfter(gen, delay + motifEndMs(pMotifObj));
-              }
-            }
-            var jingleHandle = null;
-            var jingleFallbackMs = 6900;
-            if (ctx && epoch === audioEpoch) {
-              if (opts.tenInOne && hooks.playTenInOne) {
-                try { jingleHandle = hooks.playTenInOne(); } catch (e) { jingleHandle = null; }
-              } else if (opts.stillTen && hooks.playStillTen) {
-                jingleFallbackMs = 4940;
-                try { jingleHandle = hooks.playStillTen(); } catch (e) { jingleHandle = null; }
+              if (!scheduleSeasonal(gen, motifEndMs(pMotifObj) + 280)) {
+                finishDoneAfter(gen, motifEndMs(pMotifObj));
               }
             }
-            if (jingleHandle) {
-              audioHandles.push(jingleHandle);
-              jingleHandle.promise.then(function (started) {
-                if (gen !== generation || !stage) return;
-                playPatternMusic(started
-                  ? (jingleHandle.durationMs || jingleFallbackMs) + 280
-                  : 0);
-              });
-              return;
+            /* The pattern performance itself — reveal, dance
+             * and motif sharing one start, exactly as a win
+             * without the song. A jingle-eligible win holds
+             * this in its waiting state until the song's own
+             * moment has ended (see jingleFirst). */
+            var pBegan = false;
+            function beginPatternPerformance() {
+              if (pBegan || gen !== generation || !stage) return;
+              pBegan = true;
+              if (jingleWait && jingleWait.gen === gen) jingleWait = null;
+              lifecycle.mark('performance', lifeGen);
+              applyEmphasis(opts.math);
+              stage.classList.remove('qc-waiting');
+              stage.classList.add('qc-playing');
+              playPatternMusic();
             }
-            playPatternMusic(0);
+            if (ctx && epoch === audioEpoch &&
+                jingleFirst(gen, opts, beginPatternPerformance)) return;
+            beginPatternPerformance();
           });
         };
         Promise.race([ready.catch(function () {}),
@@ -1752,81 +1791,56 @@
         if (started || gen !== generation || !stage) return;
         started = true;
         var epoch = audioEpoch;
-        /* Dance and music share one start: resolve the audio
-         * context first (bounded unlock), then reveal + play
-         * together. A suspended context means a silent dance,
-         * never music bursting in late against it. */
+        /* Resolve the audio context first (bounded unlock):
+         * the performance below never waits on a late context. */
         runningContext().then(function (ctx) {
           if (gen !== generation || !stage) return;
-          lifecycle.mark('performance', lifeGen);
-          applyEmphasis(opts.math);
-          stage.classList.remove('qc-waiting');
-          stage.classList.add('qc-playing');
-          /* Place-value jingle: for a win whose final move
-           * genuinely composed a ten (Addition passes
-           * opts.tenInOne) or decomposed one ten into ten ones
-           * (Subtraction passes opts.stillTen), that quest's
-           * song is its OWN celebration moment — it plays first,
-           * while the completed board/equation still show the
-           * formed ten (or the opened ten's ones), and this
-           * win's normal celebration music then runs separately,
-           * sequenced after it on the audio clock, never
-           * overlapping. The delivery is uniform for every Solve
-           * celebration kind (ordinary, pattern, Super, Power
-           * follow-up): the song never replaces the celebration's
-           * own music. Narration and collection already happened
-           * before present(). If the song cannot start, the
-           * celebration music proceeds exactly as without it,
-           * with no added delay; proceeding (cancel) silences
-           * the song and the scheduled music together, so the
-           * celebration is never held hostage beyond the song's
-           * natural end or the child's proceed action. */
           var celebrationMotif = motifById(composition.motif);
-          function playCelebrationMusic(delayMs) {
-            var delay = delayMs || 0;
+          function playCelebrationMusic() {
             if (ctx && epoch === audioEpoch) {
               audioHandles.push(scheduleMotif(ctx, celebrationMotif, {
                 volume: opts.kind === 'power' ? 0.075 : 0.09,
-                delayMs: delay
+                delayMs: 0
               }));
             }
             /* Victory motif first — including its cadence
              * tail — a breath, then the holiday music in full.
              * Two musical things, different times, neither
              * cancelling the other. */
-            if (!scheduleSeasonal(gen,
-                delay + motifEndMs(celebrationMotif) + 280)) {
-              finishDoneAfter(gen, delay + motifEndMs(celebrationMotif));
+            if (!scheduleSeasonal(gen, motifEndMs(celebrationMotif) + 280)) {
+              finishDoneAfter(gen, motifEndMs(celebrationMotif));
             }
           }
-          var jingleHandle = null;
-          var jingleFallbackMs = 6900;
-          if (ctx && epoch === audioEpoch) {
-            if (opts.tenInOne && hooks.playTenInOne) {
-              try { jingleHandle = hooks.playTenInOne(); } catch (e) { jingleHandle = null; }
-            } else if (opts.stillTen && hooks.playStillTen) {
-              jingleFallbackMs = 4940;
-              try { jingleHandle = hooks.playStillTen(); } catch (e) { jingleHandle = null; }
-            }
+          /* The performance itself: dance and music share one
+           * start — resolve the audio context first (bounded
+           * unlock), then reveal + play together. A suspended
+           * context means a silent dance, never music bursting
+           * in late against it. For a jingle-eligible win the
+           * song's own moment comes first, over the completed
+           * board/equation (narration and collection already
+           * happened before present()); this performance is
+           * held in its waiting state until the song ends and
+           * then begins whole, exactly as without the song —
+           * the song never replaces the celebration's graphic,
+           * dance or music, and proceeding (cancel) silences
+           * the song and skips the held performance together,
+           * so the celebration is never held hostage beyond
+           * the song's natural end or the child's proceed
+           * action. */
+          var began = false;
+          function beginPerformance() {
+            if (began || gen !== generation || !stage) return;
+            began = true;
+            if (jingleWait && jingleWait.gen === gen) jingleWait = null;
+            lifecycle.mark('performance', lifeGen);
+            applyEmphasis(opts.math);
+            stage.classList.remove('qc-waiting');
+            stage.classList.add('qc-playing');
+            playCelebrationMusic();
           }
-          if (jingleHandle) {
-            audioHandles.push(jingleHandle);
-            jingleHandle.promise.then(function (started) {
-              if (gen !== generation) return;
-              if (started) {
-                /* The song's own moment, then a breath, then
-                 * this celebration's music — scheduled on the
-                 * audio clock, so a proceed/cancel in between
-                 * silences both through the same handles. */
-                var jingleMs = jingleHandle.durationMs || jingleFallbackMs;
-                playCelebrationMusic(jingleMs + 280);
-              } else {
-                playCelebrationMusic(0);
-              }
-            });
-            return;
-          }
-          playCelebrationMusic(0);
+          if (ctx && epoch === audioEpoch &&
+              jingleFirst(gen, opts, beginPerformance)) return;
+          beginPerformance();
         });
       }
       /* The performance waits for the meaningful beats: answer
@@ -1899,6 +1913,7 @@
      * animation, even one that was interrupted offscreen, carries no receipt. */
     async function presentRequired(opts, acknowledge) {
       var done = false;
+      var presentGen = null;
       var explicitFallback = opts.fallback;
       var pattern = !!(opts.achievement &&
         (opts.achievement.completion || opts.achievement.discovery));
@@ -1906,6 +1921,7 @@
       if (!explicitFallback) {
         try {
           present(opts);
+          presentGen = generation;
           /* Validate only the art the celebration's truth
            * depends on, by actual SVG reference resolution:
            * the primary actor (or, for a pattern stage, every
@@ -1948,11 +1964,20 @@
             visibleFor = 0;
           }
           last = now;
+          /* A sounding place-value song holds the performance
+           * in its waiting state on purpose (see jingleFirst):
+           * that registered wait is the song's own moment, not
+           * a stalled beat, so the stall bound below does not
+           * run against it. The wait itself is bounded by the
+           * song's length; once it lapses the bound applies
+           * again from the original start. */
+          var songWait = !!(jingleWait && presentGen !== null &&
+            jingleWait.gen === presentGen && now <= jingleWait.until);
           if (visibleFor >= 450 && (!pattern || done === 'finished')) {
             resolve('presented');
           } else if (explicitFallback || done ||
               (stage && stage.classList.contains('qc-playing') && !stage.getBoundingClientRect().height) ||
-              now - startedAt > (pattern ? 25000 : 3800)) {
+              (now - startedAt > (pattern ? 25000 : 3800) && !songWait)) {
             resolve('fallback');
           } else {
             root.setTimeout(check, 50);
