@@ -517,3 +517,86 @@ test('schedule only in a compatible free slot after the fifth win', () => {
     }
   }
 });
+
+/* Drive wins until the session reaches `target` wins, playing
+ * whatever the progression commits next: a scheduled pair's two
+ * stages, a Power obligation (lesson then transfer), or an
+ * ordinary exercise. Returns the lead operation of each pair
+ * scheduled along the way. */
+function driveToWins(f, model, target, leads) {
+  let guard = 0;
+  while (model.snapshot().wins < target && guard++ < 200) {
+    const journey = model.journey();
+    let exercise;
+    if (journey.active) {
+      exercise = model.start({ ...journey.active, resume: true });
+      if (journey.active.inverse === 1) leads.push(journey.active.operation);
+    } else if (journey.obligation) {
+      exercise = journey.obligation.kind === 'power'
+        ? model.start({ ...f.lesson, kind: 'power' })
+        : model.start({ ...f.practice, kind: 'transfer' });
+    } else {
+      exercise = model.start({ kind: 'ordinary', operation: 'addition', a: 8, b: 1 });
+    }
+    const win = model.complete(exercise.id, f.outcome(exercise));
+    model.settle(win.id, 'presented');
+  }
+  assert.equal(model.snapshot().wins, target);
+}
+
+test('inverse pairs are capped at two per session; the third slot stays ordinary', () => {
+  const f = fixture('addition', {enabled:['addition','cancellation'], dueAt:1000,
+    inverseRange: () => ({lower:0,upper:20})});
+  const model = f.reload();
+  const leads = [];
+  driveToWins(f, model, 5, leads);
+  assert.equal(model.journey().active.inverse, 1, 'first pair at win 5');
+  assert.equal(model.snapshot().inversePairs, 1);
+  driveToWins(f, model, 14, leads);
+  assert.equal(model.snapshot().inversePairs, 1, 'pair stages count as wins, not as pairs');
+  driveToWins(f, model, 15, leads);
+  assert.equal(model.journey().active.inverse, 1, 'second pair at win 15');
+  assert.equal(model.snapshot().inversePairs, 2);
+  driveToWins(f, model, 25, leads);
+  assert.equal(model.snapshot().inversePairs, 2, 'cap reached at two pairs');
+  assert.equal(model.journey().active, null, 'third eligible slot (win 25) produces an ordinary exercise');
+  assert.equal(leads.length, 2, 'exactly two pairs were scheduled');
+  assert.equal(model.snapshot().powerCount, 0, 'inverse wins never trigger Power by themselves');
+});
+
+test('inverse lead operation alternates from pair to pair', () => {
+  const f = fixture('addition', {enabled:['addition','cancellation'], dueAt:1000,
+    inverseRange: () => ({lower:0,upper:20})});
+  const model = f.reload();
+  const leads = [];
+  driveToWins(f, model, 17, leads);
+  assert.equal(leads.length, 2);
+  assert.notEqual(leads[1], leads[0], 'second pair leads with the opposite operation');
+  assert.equal(model.snapshot().inverseLead, leads[1], 'last lead persisted in session state');
+  // Stage 2 is always the opposite operation of its stage 1.
+  const resume = f.reload();
+  assert.equal(resume.snapshot().inverseLead, leads[1], 'lead survives reload');
+});
+
+test('no pair within two ordinary wins after a Power lesson or transfer', () => {
+  const f = fixture('addition', {enabled:['addition','cancellation'], dueAt:2,
+    inverseRange: () => ({lower:0,upper:20})});
+  const model = f.reload();
+  const leads = [];
+  // Natural cadence: lesson after win 2, its transfer next, so the
+  // transfer completes at win 4 and win 5 is only one ordinary win
+  // later — the win-5 slot must be skipped, consuming nothing.
+  driveToWins(f, model, 5, leads);
+  assert.equal(model.journey().active, null, 'win-5 slot skipped inside the spacing window');
+  assert.equal(model.snapshot().inversePairs, 0, 'skipped slot consumes no pair');
+  assert.equal(leads.length, 0);
+  // Once spacing is satisfied the next slot (win 15) commits again.
+  driveToWins(f, model, 15, leads);
+  assert.equal(model.journey().active.inverse, 1, 'pair committed at win 15 once spacing is satisfied');
+  assert.equal(model.snapshot().inversePairs, 1);
+  assert.equal(model.snapshot().inverseLead, model.journey().active.operation,
+    'the committed pair records its lead operation');
+  driveToWins(f, model, 16, leads);
+  assert.equal(leads.length, 1, 'the recorded lead is the pair that was played');
+  assert.equal(leads[0], model.snapshot().inverseLead);
+});

@@ -144,6 +144,12 @@
     return { wins: 0, powerCount: 0, dueIn: config.firstDue,
       interval: config.intervalBase, pending: false, powerDueOperation: null,
       sincePower: 99,
+      /* Inverse-pair incorporation: pairs committed this session
+       * (capped like Power's lessons), the lead operation of the
+       * most recent pair (the next pair leads with the other one),
+       * and ordinary wins since the last Power lesson or transfer
+       * completed (a pair never schedules inside that spacing). */
+      inversePairs: 0, inverseLead: null, inverseSpacing: 99,
       collection: [], operationRun: { operation: null, count: 0 },
       nextOrdinaryOperation: null };
   }
@@ -454,6 +460,14 @@
           journey.reservation = null;
         }
         cadenceWin(next, kind, options.gentle, rand, options.forcePower);
+        /* Inverse spacing counter: a Power lesson or transfer
+         * completion restarts it; ordinary wins (inverse stages
+         * included — they are ordinary solves) advance it. */
+        if (kind === 'power' || kind === 'transfer') next.inverseSpacing = 0;
+        else if (kind === 'ordinary') {
+          const spacing = next.inverseSpacing === undefined ? 99 : next.inverseSpacing;
+          next.inverseSpacing = Math.min(spacing + 1, 99);
+        }
         /* Scheduler: every completed kind extends (or resets) the
          * operation run. A just-created Power obligation fixes the
          * reservation operation now — the contrast operation when
@@ -515,11 +529,28 @@
         journey.active = null;
         // Commit the exact next exercise with the receipt. Reload cannot
         // redraw it, repeat an award or overwrite a prior reservation.
+        // A pair schedules only in the win-5 slot of a 10-win block,
+        // only in a free slot (Power keeps precedence, as above), at
+        // most twice per session like Power's lessons, and never
+        // within two ordinary wins after a Power lesson or transfer
+        // completed — a skipped slot is simply ordinary play and
+        // consumes nothing. The lead operation alternates pair to
+        // pair; the first pair of a session leads with the
+        // scheduler's queued operation. Stage 2 always takes the
+        // opposite operation (forced above on the stage-1 win).
         const follow = exercise.inverse === 1;
         const schedule = !exercise.inverse && !journey.obligation && !journey.reservation &&
-          next.wins % 10 === 5 && options.inverseRange && options.inverseRange();
+          next.wins % 10 === 5 && (next.inversePairs || 0) < 2 &&
+          (next.inverseSpacing === undefined || next.inverseSpacing >= 2) &&
+          options.inverseRange && options.inverseRange();
         if (follow || schedule) {
-          const op = next.nextOrdinaryOperation;
+          const op = follow ? next.nextOrdinaryOperation
+            : next.inverseLead ? otherOperation(next.inverseLead)
+              : next.nextOrdinaryOperation;
+          if (schedule) {
+            next.inversePairs = (next.inversePairs || 0) + 1;
+            next.inverseLead = op;
+          }
           journey.active = { id: journey.sessionId + ':' + journey.nextId++,
             kind: 'ordinary', operation: op, a: op === 'addition' ? 10 : 13, b: 3,
             range: follow ? exercise.range : schedule, inverse: follow ? 2 : 1,
