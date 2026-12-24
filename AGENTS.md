@@ -28,7 +28,21 @@ nonproduction HTML page gets
 `<meta name="robots" content="noindex">` (pages stay crawlable so
 crawlers can read it; it is not access control). Source pages must
 not carry their own canonical/robots tags — the assembler rejects
-them. Because the assembler at HEAD builds every slice, this SEO
+them. The production slice also gets two assembler-generated files:
+`sitemap.xml`, listing exactly the standalone public pages (the
+gate, `privacy.html`, and the shareable `install.html` — the app
+screens behind Play are session-gated and dev/preview pages are
+not public, so neither is listed), and `robots.txt`, carrying only
+the `Sitemap:` line for it (no crawl directives are ever emitted;
+Cloudflare prepends its content-signals comment preamble at serve
+time, which is not part of the file). Source trees must not carry
+their own `sitemap.xml` or `robots.txt` — the assembler rejects
+those too — and no nonproduction slice gets either file.
+Verification requires their exact bytes when present; absence is
+tolerated only in artifacts assembled by the previously pinned
+assembler, until `TRUSTED_TOOLING_SHA` advances past this change
+in a separate reviewed workflow change — that advance, not a
+pointer promotion, is what first puts the sitemap on production. Because the assembler at HEAD builds every slice, this SEO
 policy takes effect for all slices on deploy even when pointers do
 not move; source title/description changes still reach production
 only on promotion. Non-HTML/non-manifest
