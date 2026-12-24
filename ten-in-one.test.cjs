@@ -273,17 +273,75 @@ async function playback() {
     const h = w.audio.playTenInOne();
     ok(h && await h.promise === true, 'running later attempt plays');
   }
-  // Speech sounding: never overlap narration.
+  // Speech sounding at the trigger instant: never overlap, and
+  // the trigger is not dropped — the attempt stays live within
+  // its bounded window and starts when the sound drains. (The
+  // device-reported drop: 14 + 42, the +4 move landing 46 -> 50
+  // as the first eligible landing of the session produced no
+  // song, because a single-shot play() refused the instant and
+  // nothing ever retried.)
   {
     const w = freshAudio();
     w.audio.state.cancelPlayback = () => {};
-    ok(w.audio.playTenInOne() === null, 'speech in flight: no handle');
+    const h = w.audio.playTenInOne();
+    ok(h, 'speech in flight: a live deferred handle, not a drop');
+    ok(w.log.starts.length === 0, 'nothing starts over speech');
     w.audio.state.cancelPlayback = null;
     w.audio.state.clipSources.push({ stop() {} });
-    ok(w.audio.playTenInOne() === null, 'a sounding clip: no handle');
-    w.audio.state.clipSources.length = 0;
+    await sleep(250);
+    ok(w.log.starts.length === 0, 'still nothing while a clip sounds');
+    w.audio.state.clipSources.length = 0; // the counting tail drains
+    ok(await h.promise === true, 'song starts once the speech drains');
+    ok(w.log.starts.length === 1, 'exactly one start after the drain');
+    ok(w.audio.tenInOnePlayed() === true, 'slot claimed at the deferred start');
+  }
+  // Deferred attempt aborted by new narration (playFragment
+  // entry fades the jingles): never starts, slot unclaimed.
+  {
+    const w = freshAudio();
+    w.audio.state.clipSources.push({ stop() {} });
     const h = w.audio.playTenInOne();
-    ok(h && await h.promise === true, 'quiet later attempt plays');
+    ok(h, 'narration case: deferred attempt live');
+    // The narration's own loads fail here, so the fragment never
+    // starts a source of its own: any later start could only be
+    // the aborted jingle (the song's fetch already happened).
+    w.setFetch(() => Promise.reject(new Error('offline')));
+    const p = w.audio.playFragment(
+      { kind: 'boy', countSide: 'left', noSpeechFallback: true },
+      'victory-got-it', w.audio.state.speechToken);
+    ok(await h.promise === false, 'new narration aborts the deferred attempt');
+    w.audio.state.clipSources.length = 0;
+    await sleep(200);
+    ok(w.log.starts.length === 0, 'aborted attempt never starts after the drain');
+    ok(w.audio.tenInOnePlayed() === false, 'slot unclaimed after the narration abort');
+    await p.catch(() => {});
+    ok(w.log.starts.length === 0, 'no source ever started in the narration case');
+  }
+  // Deferred attempt aborted when speech is stopped (mute,
+  // pagehide, next move all reach the jingles through here).
+  {
+    const w = freshAudio();
+    w.audio.state.clipSources.push({ stop() {} });
+    const h = w.audio.playTenInOne();
+    ok(h, 'stopSpeech case: deferred attempt live');
+    w.audio.stopSpeech();
+    ok(await h.promise === false, 'stopSpeech aborts the deferred attempt');
+    ok(w.audio.tenInOnePlayed() === false, 'slot unclaimed after the stopSpeech abort');
+  }
+  // Speech that never drains: the bounded window lapses and the
+  // attempt aborts silently — no stale reinforcement, and the
+  // slot survives for a later eligible move.
+  {
+    const w = freshAudio();
+    w.audio.state.clipSources.push({ stop() {} });
+    const h = w.audio.playTenInOne();
+    ok(h, 'lapse case: deferred attempt live');
+    ok(await h.promise === false, 'undrained speech: window lapses, no start');
+    ok(w.log.starts.length === 0, 'nothing sounded');
+    ok(w.audio.tenInOnePlayed() === false, 'slot unclaimed after the lapse');
+    w.audio.state.clipSources.length = 0;
+    const h2 = w.audio.playTenInOne();
+    ok(h2 && await h2.promise === true, 'a later eligible move can still use the slot');
   }
   // Asset unavailable: skip silently, slot unclaimed, retry works.
   {

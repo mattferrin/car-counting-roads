@@ -1730,29 +1730,36 @@
           applyEmphasis(opts.math);
           stage.classList.remove('qc-waiting');
           stage.classList.add('qc-playing');
-          /* Ten in One substitution: for an ordinary win whose
-           * final move genuinely composed a ten (the quest passes
-           * opts.tenInOne), the song replaces the ordinary victory
-           * motif — narration and collection already happened
-           * before present(), and the completed board/equation
-           * still show the formed ten. Special celebrations keep
-           * their own music: pattern discoveries/completions take
-           * the branch above, and Power/Super kinds never reach
-           * this check. If the song cannot start, the motif plays
-           * instead, slightly late rather than never. */
-          var tenHandle = null;
-          if (ctx && epoch === audioEpoch && opts.tenInOne &&
-              opts.kind === 'ordinary' && hooks.playTenInOne) {
-            try { tenHandle = hooks.playTenInOne(); } catch (e) { tenHandle = null; }
+          /* Place-value jingle substitution: for an ordinary win
+           * whose final move genuinely composed a ten (Addition
+           * passes opts.tenInOne) or decomposed one ten into ten
+           * ones (Subtraction passes opts.stillTen), that quest's
+           * song replaces the ordinary victory motif — narration
+           * and collection already happened before present(), and
+           * the completed board/equation still show the formed
+           * ten (or the opened ten's ones). Special celebrations
+           * keep their own music: pattern discoveries/completions
+           * take the branch above, and Power/Super kinds never
+           * reach this check. If the song cannot start, the motif
+           * plays instead, slightly late rather than never. */
+          var jingleHandle = null;
+          var jingleFallbackMs = 6900;
+          if (ctx && epoch === audioEpoch && opts.kind === 'ordinary') {
+            if (opts.tenInOne && hooks.playTenInOne) {
+              try { jingleHandle = hooks.playTenInOne(); } catch (e) { jingleHandle = null; }
+            } else if (opts.stillTen && hooks.playStillTen) {
+              jingleFallbackMs = 4940;
+              try { jingleHandle = hooks.playStillTen(); } catch (e) { jingleHandle = null; }
+            }
           }
-          if (tenHandle) {
-            audioHandles.push(tenHandle);
-            tenHandle.promise.then(function (started) {
+          if (jingleHandle) {
+            audioHandles.push(jingleHandle);
+            jingleHandle.promise.then(function (started) {
               if (gen !== generation) return;
               if (started) {
-                var tenMs = tenHandle.durationMs || 6900;
-                if (!scheduleSeasonal(gen, tenMs + 280)) {
-                  finishDoneAfter(gen, tenMs);
+                var jingleMs = jingleHandle.durationMs || jingleFallbackMs;
+                if (!scheduleSeasonal(gen, jingleMs + 280)) {
+                  finishDoneAfter(gen, jingleMs);
                 }
               } else if (ctx && epoch === audioEpoch) {
                 audioHandles.push(scheduleMotif(ctx,

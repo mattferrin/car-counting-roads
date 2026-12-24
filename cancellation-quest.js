@@ -156,6 +156,7 @@
   var chestBurstTimer = null, chestSpillTimer = null, flashTimer = null; // the staged beats of the super win
   var keypadValue = '';
   var exercise = null, committedWin = null;
+  var stillTenFinal = false; // the solving move genuinely decomposed a ten (Still Ten)
   var celebration = null; // shared QuestCelebration controller
   var superCheerTimers = [];
   var moveToken = 0;        // guards delayed move visuals (signal/ring cleanup) against a stale move — CQ's flightToken (AQ precedent)
@@ -1047,6 +1048,7 @@
     rowsFor: rowsFor,
     isBoundaryMove: isBoundaryMove,
     separationOffsetFor: separationOffsetFor,
+    stillTenDecomposeInPlan: stillTenDecomposeInPlan,
     token: function () { return moveToken; },
     guarded: guarded
   };
@@ -1514,6 +1516,31 @@
    * ones-budget by this beat alone; that is the beat's cost, paid
    * only when a group actually opens. */
   function decompHoldMs(auto) { return auto ? 140 : 350; }
+  /* Still Ten eligibility, from the move's own CountingPlan:
+   * some beat genuinely decomposes one ten into ten ones — a
+   * grouping event { type: 'decompose', size: 10 } on either
+   * side. CountingPlan emits that event only when a side
+   * counting ones down from an exact multiple of ten first
+   * establishes ten ones (40 -> 39 counts the opened ten's ones
+   * 10 -> 9), so the plan alone separates the genuine article
+   * from its lookalikes: ones moves inside a decade emit no
+   * grouping at all, an intact-ten move (30 -> 20) counts by
+   * tens with no ones decomposition, a tens move off a hundred
+   * (100 -> 90) decomposes at size 100, and landing exactly on
+   * a ten (12 -> 10) opens nothing. The predicate deliberately
+   * reads the plan, not the presentation's boundary flags: a
+   * move landing on a multiple of ten can show an opening beat
+   * for a ten an earlier move broke, and that presentation echo
+   * must not earn the song. Pure over the plan, so the suite
+   * can pin the whole table. */
+  function stillTenDecomposeInPlan(plan) {
+    if (!plan || plan.operation !== 'subtraction') return false;
+    return (plan.beats || []).some(function (beat) {
+      return (beat.grouping || []).some(function (g) {
+        return g.type === 'decompose' && g.size === 10;
+      });
+    });
+  }
   /* Focal discipline for one beat: only the focal elements carry
    * --focal; every other completed boundary on the board carries
    * --quiet while the beat runs. */
@@ -1962,6 +1989,21 @@
       operation: 'subtraction', left: fromSt.left, right: fromSt.right,
       amount: amount
     }) : null;
+    /* Still Ten: only a genuine committed player move counts.
+     * The gates are the game's own path flags, not parallel
+     * state: an automatic-verification move (auto, after a
+     * correct prediction) has no new discovery to reinforce; a
+     * Power move (powerAmount) is the guided Power of Ten lesson
+     * itself, which is excluded — its follow-up exercises play
+     * through this same path as ordinary moves and ARE eligible;
+     * super-hidden moves have no visible counting (countPlan is
+     * null for them, as it is for Power moves); and entry/replay
+     * presentations of restored or recovered exercises never call
+     * onChoice at all. Reduced motion keeps the same plan and the
+     * same eligibility — only the presentation differs. */
+    var stillTenMove = !!countPlan && !auto && !powerAmount && !superHidden &&
+      stillTenDecomposeInPlan(countPlan);
+    if (stillTenMove) questAudio.warmStillTen();
     var countToken = ++countingToken;
     var signal = null, ring = null;
     var annotation = null;
@@ -2231,6 +2273,7 @@
       else if (!strategicMode && !E.isSolved(st)) buildChoices(); // guided: the single button shows the NEXT engine move (was stuck on the first move — button said 10 while the game moved 1)
       if (E.isSolved(st)) {
         solved = true;
+        stillTenFinal = stillTenMove;
         updatePredictionControl();
         setPhase('celebrating');
         if (!powerAmount) await celebrate();
@@ -2242,6 +2285,18 @@
         // disconnected post-move narration. Replenishment (only
         // from exhausted-awaiting) happens in the finally, once
         // the phase has settled ready.
+        if (stillTenMove) {
+          /* Intermediate Still Ten: counting has finished, the
+           * opened ten's ones are visibly established (flights
+           * landed and pools settled above), and no speech or
+           * celebration music is sounding. Playback never extends
+           * the move or delays interaction — it rides along while
+           * the child chooses the next move, and fades on that
+           * continuation. A final move defers to the celebration
+           * substitution in showVictory instead (stillTenFinal,
+           * set above). */
+          questAudio.playStillTen();
+        }
       }
       retainAnnotation = !!annotation;
       displayedAnnotation = annotation;
@@ -2480,6 +2535,12 @@
       ready: ready, priority: !!(win && (win.completion || win.discovery)), lifeGen: lifeGen,
       math: { a: solution.a, b: solution.b, op: "−", answer: answer },
       achievement: win ? win.achievement : null,
+      /* Still Ten final-move substitution: only an ordinary win
+       * whose solving move genuinely decomposed a ten (and whose
+       * answer narration + collection above already played). The
+       * celebration controller substitutes the song for the
+       * ordinary motif; Super/Power/pattern wins keep theirs. */
+      stillTen: stillTenFinal && winKind === 'ordinary' && !powerQuiet,
       personality: powerQuiet ? 'triumphant' : undefined });
     // The banner just pushed the content down — the answer caption may
     // have slid behind the footer on a tall problem. (The zero-move
@@ -3639,6 +3700,7 @@
     if (powerTen && !opts.display && !authorized) return false;
     exercise = authorized;
     committedWin = null;
+    stillTenFinal = false;
     if (authorized && (opts.resume || opts.choice || opts.reserved ||
         opts.powerChallenge || opts.powerFollowUp)) chosenMode = authorized.mode || 'normal';
     if (opts.powerChallenge || opts.powerFollowUp) chosenMode = 'normal';
@@ -4018,6 +4080,7 @@
         soundOn: function () { return soundOn; },
         audioContext: function () { return ensureAudioCtx(); },
         unlock: function () { return unlockAudio(); },
+        playStillTen: function () { return questAudio.playStillTen(); },
         reducedMotion: reducedMotion
       });
     }
