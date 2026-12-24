@@ -59,6 +59,35 @@
  *            entry's calls (helper-mediated access)
  *   boundary { mirror, gate, restore, claim } — prose, decided
  *            per key; 'n/a' where a boundary does not apply.
+ *
+ * Growth rules (2026-12-24, from the bug-cause retrospective —
+ * the registry is the one declaration point, not a list other
+ * code copies by hand):
+ *   group / lifetime / bridge — one logical state = one
+ *            lifetime. Entries in a group must share a lifetime;
+ *            an entry whose lifetime differs must name the
+ *            bridging rule in `bridge` (the #62 shape: a marker
+ *            in one lifetime, its journey in another, with entry
+ *            re-derived from the journey — bridged, not mirrored).
+ *   mirrored / gateAction / gatePrefix / mirrorEvidence — the
+ *            boundary sets are DERIVED from these fields: the
+ *            gate-clear set is every entry with
+ *            gateAction 'cleared' (session entries go with the
+ *            wholesale session clear; local entries must each
+ *            carry the gatePrefix the gate loop in index.html
+ *            actually matches), and the durable-mirror set is
+ *            every entry with mirrored 'progress-gated' or
+ *            'unconditional', each pinned by mirrorEvidence
+ *            found in the real mirror code. The suite verifies
+ *            the parsed gate/mirror code produces exactly these
+ *            derived sets — no hand-maintained second list.
+ *   servedBack / validators — a stored record that can be
+ *            served back to the game must name its validator(s);
+ *            the suite asserts each validator exists and its
+ *            read-path call actually appears in the source
+ *            (the #31 shape: a stored Power follow-up served
+ *            unvalidated — here pinned by validFollowUp, which
+ *            power-of-ten supplies and quest-progression calls).
  */
 module.exports = [
   {
@@ -66,6 +95,13 @@ module.exports = [
     pattern: 'counting-worlds:quest-profile:<env>:<profile>[:inverse]',
     stores: ['session'],
     cls: 'gameplay',
+    group: 'quest-session',
+    lifetime: 'session-mirrored',
+    mirrored: 'progress-gated',
+    gateAction: 'cleared',
+    mirrorEvidence: ['root.localStorage.setItem(durableKey'],
+    servedBack: true,
+    validators: [{ name: 'validSession', file: 'power-of-ten.js', contains: ['validSession(stored)', 'validSession(durable)'] }, { name: 'validFollowUp', file: 'power-of-ten.js', contains: ['validFollowUp: function'], callFile: 'quest-progression.js', callContains: 'options.validFollowUp(exercise, stored)' }],
     scope: 'environment + profile; the :inverse suffix scopes an inverse pair',
     shapes: [/^counting-worlds:§$/],
     sites: [
@@ -86,6 +122,13 @@ module.exports = [
     pattern: 'mathachoo:durable:<any registered session key>',
     stores: ['local'],
     cls: 'gameplay',
+    group: 'quest-session',
+    lifetime: 'mirror-store',
+    bridge: 'This entry IS the mirror store for the quest-session group: its primary store is local by definition, but its endpoint is the group endpoint — the gate loop removes this environment’s mirrors at the same arrival that clears the session copies, and a mirror is only ever read as a fallback for a session record that is itself validated on serve.',
+    mirrored: 'itself',
+    gateAction: 'cleared',
+    gatePrefix: 'mathachoo:durable:',
+    servedBack: false,
     scope: 'Prefix mirror of the inner key, which carries the env + profile scope',
     shapes: [/^mathachoo:durable:§$/, /^mathachoo:durable:counting-worlds:§$/],
     sites: [
@@ -111,6 +154,13 @@ module.exports = [
     pattern: 'mathachoo:attempts:quest-profile:<env>:<profile>:<exId>',
     stores: ['session'],
     cls: 'gameplay',
+    group: 'quest-session',
+    lifetime: 'session-mirrored',
+    mirrored: 'progress-gated',
+    gateAction: 'cleared',
+    mirrorEvidence: ['mirrorRecord(key, attemptValue)'],
+    servedBack: true,
+    validators: [{ name: 'validateAttemptState', file: 'prediction-engine.js', contains: ['function validateAttemptState'], callFile: 'addition-quest.js', callContains: 'P.validateAttemptState(JSON.parse(readRecord(key)))' }, { name: 'validateAttemptState', file: 'prediction-engine.js', contains: ['function validateAttemptState'], callFile: 'cancellation-quest.js', callContains: 'P.validateAttemptState(JSON.parse(readRecord(key)))' }],
     scope: 'environment + profile + exercise id',
     shapes: [],
     sites: [
@@ -134,6 +184,13 @@ module.exports = [
     pattern: 'mathachoo:board:quest-profile:<env>:<profile>:<exId>',
     stores: ['session'],
     cls: 'gameplay',
+    group: 'quest-session',
+    lifetime: 'session-mirrored',
+    mirrored: 'progress-gated',
+    gateAction: 'cleared',
+    mirrorEvidence: ['mirrorRecord(key, boardValue)'],
+    servedBack: true,
+    validators: [{ name: 'restoreBoardProgress', file: 'addition-quest.js', contains: ['function restoreBoardProgress', 'Array.isArray(saved.moves)'] }, { name: 'restoreBoardProgress', file: 'cancellation-quest.js', contains: ['function restoreBoardProgress', 'Array.isArray(saved.moves)'] }],
     scope: 'environment + profile + exercise id',
     shapes: [],
     sites: [
@@ -157,6 +214,13 @@ module.exports = [
     pattern: 'mathachoo:explore:quest-profile:<env>:<profile>',
     stores: ['session'],
     cls: 'gameplay',
+    group: 'quest-session',
+    lifetime: 'session-mirrored',
+    mirrored: 'unconditional',
+    gateAction: 'cleared',
+    mirrorEvidence: ['root.localStorage.setItem(\'mathachoo:durable:\'+exploreKey'],
+    servedBack: true,
+    validators: [{ name: 'restoreExplore', file: 'free-play-controller.js', contains: ['restoreExplore', 'Number.isInteger(saved.left)', 'enabled.includes(saved.operation)'] }],
     scope: 'environment + profile',
     shapes: [],
     sites: [
@@ -177,6 +241,12 @@ module.exports = [
     pattern: 'mathachoo:(ten-in-one|still-ten|here-to-stay|find-out-why|look-again)-played:<dir>[#<exId>]',
     stores: ['session'],
     cls: 'gameplay',
+    group: 'quest-session',
+    lifetime: 'session-only',
+    bridge: 'Claims are session-only by design and are NOT mirrored: a claim is a once-per-exercise flag, not progress, and the gate’s wholesale session clear already gives every gate-passed session a fully unclaimed set — the group endpoint. Mirroring claims would resurrect spent song slots after an iOS discard, the opposite of the group’s restore semantics.',
+    mirrored: 'none',
+    gateAction: 'cleared',
+    servedBack: false,
     scope: 'Serving directory (so /test/ and production never share a claim) + exercise id when the controllers supply one',
     shapes: [],
     sites: [
@@ -202,6 +272,12 @@ module.exports = [
     pattern: 'mathachoo:entered:<env>',
     stores: ['session'],
     cls: 'gameplay',
+    group: 'quest-session',
+    lifetime: 'session-only',
+    bridge: 'The marker is session-only and never mirrored — the #62 failure shape (marker in one lifetime, journey in another, Back bouncing to the gate) is bridged by re-derivation, not by mirroring the marker: after an iOS discard, adult-nav re-derives entry from a surviving journey (live or mirrored) and never from this marker alone, so the marker’s shorter lifetime can never strand a restored journey.',
+    mirrored: 'none',
+    gateAction: 'cleared',
+    servedBack: false,
     scope: 'environment',
     shapes: [/^mathachoo:entered:§$/],
     sites: [
@@ -221,6 +297,11 @@ module.exports = [
     pattern: 'mathachoo:entered-probe',
     stores: ['session'],
     cls: 'deploy-bookkeeping',
+    group: null,
+    lifetime: 'transient',
+    mirrored: 'none',
+    gateAction: 'self-removed',
+    servedBack: false,
     scope: 'none (fixed key)',
     shapes: [/^mathachoo:entered-probe$/],
     sites: [],
@@ -237,6 +318,14 @@ module.exports = [
     pattern: 'power-ten:(addition|cancellation):quest-profile:<env>:<profile>:(regrouping|other)',
     stores: ['local'],
     cls: 'gameplay',
+    group: 'quest-session',
+    lifetime: 'local-gate-cleared',
+    bridge: 'Power’s last-three observations are local, not session, because they must survive the addition↔subtraction page forwards that carry a session through mixed Solve — but their endpoint is the group endpoint: the gate loop deletes this environment’s power-ten: keys at arrival, so per-child history starts at zero for each gate-passed session exactly like the rest of the group. This entry is in the gate-clear set by its registered class, not by its naming pattern (the #86 near-miss).',
+    mirrored: 'none',
+    gateAction: 'cleared',
+    gatePrefix: 'power-ten:',
+    servedBack: true,
+    validators: [{ name: 'observations', file: 'power-of-ten.js', contains: ['function observations', 'typeof value === \'boolean\''] }],
     scope: 'operation + environment + profile + regrouping kind',
     shapes: [/^§:§$/],
     sites: [],
@@ -253,6 +342,12 @@ module.exports = [
     pattern: 'quest-config:<env>:<profile>',
     stores: ['local'],
     cls: 'settings',
+    group: 'parent-config',
+    lifetime: 'local-kept',
+    mirrored: 'none',
+    gateAction: 'kept',
+    servedBack: true,
+    validators: [{ name: 'normalizeConfig', file: 'profiles.js', contains: ['function normalizeConfig', 'normalizeConfig(stored, name'] }],
     scope: 'environment + profile',
     shapes: [/^quest-config:§:§$/],
     sites: [
@@ -272,6 +367,12 @@ module.exports = [
     pattern: 'quest-config:/ayan/:ayan | quest-config:/aliya/:aliya',
     stores: ['local'],
     cls: 'settings',
+    group: 'parent-config',
+    lifetime: 'local-kept',
+    mirrored: 'none',
+    gateAction: 'kept',
+    servedBack: true,
+    validators: [{ name: 'normalizeConfig', file: 'profiles.js', contains: ['function normalizeConfig'], callFile: 'profiles.js', callContains: 'normalizeConfig(legacyStored, name' }],
     scope: 'retired kid environments (fixed keys)',
     shapes: [],
     sites: ['profiles.js::loadConfig::LEGACY_KID_CONFIG_KEYS[i]'],
@@ -288,6 +389,11 @@ module.exports = [
     pattern: 'quest-level:<env>',
     stores: ['local'],
     cls: 'settings',
+    group: 'parent-config',
+    lifetime: 'local-kept',
+    mirrored: 'none',
+    gateAction: 'kept',
+    servedBack: false,
     scope: 'environment',
     shapes: [],
     sites: ['profiles.js::loadConfig::levelStorageKeyFor(pathname)'],
@@ -304,6 +410,11 @@ module.exports = [
     pattern: '(aq|cq)-<name>',
     stores: ['local'],
     cls: 'settings',
+    group: 'parent-config',
+    lifetime: 'local-kept',
+    mirrored: 'none',
+    gateAction: 'kept',
+    servedBack: false,
     scope: 'Per-quest prefix (aq = addition quest page, cq = cancellation quest page); the store()/read() helpers in each quest',
     shapes: [/^aq-§$/, /^cq-§$/],
     sites: [],
@@ -320,6 +431,11 @@ module.exports = [
     pattern: '(aq|cq)-theme',
     stores: ['local'],
     cls: 'settings',
+    group: 'parent-config',
+    lifetime: 'local-kept',
+    mirrored: 'none',
+    gateAction: 'kept',
+    servedBack: false,
     scope: 'Per-quest prefix; values cars | mermaids',
     shapes: [/^aq-theme$/, /^cq-theme$/],
     sites: [],
@@ -337,6 +453,11 @@ module.exports = [
     pattern: '(aq|cq|cp)-sound',
     stores: ['local'],
     cls: 'settings',
+    group: 'parent-config',
+    lifetime: 'local-kept',
+    mirrored: 'none',
+    gateAction: 'kept',
+    servedBack: false,
     scope: 'Per-surface prefix: aq/cq for the two Solve quests, cp for Explore and the legacy game',
     shapes: [/^aq-sound$/, /^cq-sound$/, /^cp-sound$/, /cq-sound§aq-sound/],
     sites: [
@@ -357,6 +478,11 @@ module.exports = [
     pattern: '(aq|cq)-victory-voice-flip:<profile>',
     stores: ['local'],
     cls: 'cosmetic',
+    group: 'voice-parity',
+    lifetime: 'local-kept',
+    mirrored: 'none',
+    gateAction: 'kept',
+    servedBack: false,
     scope: 'Per-quest prefix + profile',
     shapes: [],
     sites: [],
@@ -374,6 +500,11 @@ module.exports = [
     pattern: 'mathachoo:attempt-voice-flip:quest-profile:<env>:<profile>',
     stores: ['local'],
     cls: 'cosmetic',
+    group: 'voice-parity',
+    lifetime: 'local-kept',
+    mirrored: 'none',
+    gateAction: 'kept',
+    servedBack: false,
     scope: 'environment + profile (the attempt scope)',
     shapes: [],
     sites: [
@@ -393,6 +524,11 @@ module.exports = [
     pattern: 'cq-release-sha:<env> | cq-reloaded-for-sha:<env>[:nav]',
     stores: ['session'],
     cls: 'deploy-bookkeeping',
+    group: null,
+    lifetime: 'session-only',
+    mirrored: 'none',
+    gateAction: 'cleared',
+    servedBack: false,
     scope: 'environment (storage keys are per-environment; release-check never compares across slices)',
     shapes: [],
     sites: [
@@ -412,6 +548,11 @@ module.exports = [
     pattern: 'mathachoo:analytics-opt-out',
     stores: ['local'],
     cls: 'consent',
+    group: 'consent',
+    lifetime: 'local-kept',
+    mirrored: 'none',
+    gateAction: 'kept',
+    servedBack: false,
     scope: 'none (fixed key, per origin)',
     shapes: [],
     sites: [
@@ -431,6 +572,11 @@ module.exports = [
     pattern: 'mathachoo:analytics-probe',
     stores: ['local'],
     cls: 'consent',
+    group: null,
+    lifetime: 'transient',
+    mirrored: 'none',
+    gateAction: 'self-removed',
+    servedBack: false,
     scope: 'none (fixed key)',
     shapes: [],
     sites: [
@@ -449,6 +595,11 @@ module.exports = [
     pattern: 'mathachoo:gpc-notice-ack',
     stores: ['local'],
     cls: 'consent',
+    group: 'consent',
+    lifetime: 'local-kept',
+    mirrored: 'none',
+    gateAction: 'kept',
+    servedBack: false,
     scope: 'none (fixed key)',
     shapes: [],
     sites: ['telemetry.js::acknowledged::ACK_KEY'],
@@ -465,6 +616,11 @@ module.exports = [
     pattern: 'mathachoo:/test/:seasonalOffsetMs',
     stores: ['local'],
     cls: 'test-tooling',
+    group: null,
+    lifetime: 'local-kept',
+    mirrored: 'none',
+    gateAction: 'kept',
+    servedBack: false,
     scope: 'Test environment only (fixed key; the tooling page exists only in the test slice)',
     shapes: [],
     sites: [
@@ -484,6 +640,11 @@ module.exports = [
     pattern: '(no key — the gate\u2019s whole-store constructs in index.html)',
     stores: ['session', 'local'],
     cls: 'gameplay',
+    group: null,
+    lifetime: 'mechanism',
+    mirrored: 'none',
+    gateAction: 'mechanism',
+    servedBack: false,
     scope: 'This environment: the session side is the whole tab session; the local side is filtered to this env\u2019s full \u2018quest-profile:<env>:\u2019 segment under the \u2018mathachoo:durable:\u2019 / \u2018power-ten:\u2019 prefixes',
     shapes: [],
     sites: ['index.html::<top>::doomed[j]'],
@@ -504,6 +665,11 @@ module.exports = [
     pattern: '(no key — sessionStorage.key(i) prune loops in the two Solve quests)',
     stores: ['session'],
     cls: 'gameplay',
+    group: null,
+    lifetime: 'mechanism',
+    mirrored: 'none',
+    gateAction: 'mechanism',
+    servedBack: false,
     scope: 'The calling record\u2019s own scope (environment + profile, via the attempt scope key)',
     shapes: [],
     sites: [],

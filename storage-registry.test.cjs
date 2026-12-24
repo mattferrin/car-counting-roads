@@ -37,6 +37,13 @@
  *      minus one entry must be rejected against the real source,
  *      and a fixture with an unclaimed dummy clear() must be
  *      rejected.
+ *   6. Growth rules (retrospective §4): one logical state = one
+ *      lifetime — group members share a lifetime or declare the
+ *      bridging rule; the gate-clear and durable-mirror sets are
+ *      derived from the registry and the parsed gate/mirror code
+ *      must produce exactly those sets; a served-back record
+ *      must name a validator that the read path actually calls.
+ *      Negative controls (d)–(g) prove each can fail.
  *
  * The scan is purely static (this file only reads source text);
  * runtime behaviour is untouched. Source set: root *.js / *.html
@@ -333,6 +340,191 @@ function coverageErrors(registry, scanResult) {
   return errors;
 }
 
+/* ---------------- growth rules ----------------
+ * Rule 1: one logical state = one lifetime. Entries sharing a
+ * `group` must share a `lifetime`; a member whose lifetime
+ * differs must declare the bridging rule in `bridge`.
+ * Rule 2: the gate-clear and durable-mirror sets are derived
+ * from the registry (gateAction / mirrored), and the parsed
+ * real gate and mirror code must produce exactly those sets.
+ * Plus the validator rule: a record that can be served back
+ * must name a validator whose read-path call is in the source. */
+
+const LIFETIMES = new Set(['session-mirrored', 'session-only',
+  'mirror-store', 'local-gate-cleared', 'local-kept', 'transient',
+  'mechanism']);
+const MIRRORED = new Set(['progress-gated', 'unconditional',
+  'itself', 'none']);
+const GATE_ACTIONS = new Set(['cleared', 'kept', 'self-removed',
+  'mechanism']);
+
+function growthErrors(registry) {
+  const errors = [];
+  for (const e of registry) {
+    if (!LIFETIMES.has(e.lifetime)) {
+      errors.push(e.id + ': lifetime not declared/valid: ' + e.lifetime);
+    }
+    if (!MIRRORED.has(e.mirrored)) {
+      errors.push(e.id + ': mirrored not declared/valid: ' + e.mirrored);
+    }
+    if (!GATE_ACTIONS.has(e.gateAction)) {
+      errors.push(e.id + ': gateAction not declared/valid: ' + e.gateAction);
+    }
+    if (e.group !== null && typeof e.group !== 'string') {
+      errors.push(e.id + ': group must be a string or null');
+    }
+    if (e.bridge !== undefined &&
+        (typeof e.bridge !== 'string' || e.bridge.length < 40)) {
+      errors.push(e.id + ': bridge declared but not explained');
+    }
+  }
+  const groups = new Map();
+  for (const e of registry) {
+    if (!e.group) continue;
+    if (!groups.has(e.group)) groups.set(e.group, []);
+    groups.get(e.group).push(e);
+  }
+  for (const [name, members] of groups) {
+    const counts = new Map();
+    for (const e of members) {
+      counts.set(e.lifetime, (counts.get(e.lifetime) || 0) + 1);
+    }
+    let canonical = null, best = -1;
+    for (const e of members) {
+      if (counts.get(e.lifetime) > best) {
+        best = counts.get(e.lifetime); canonical = e.lifetime;
+      }
+    }
+    for (const e of members) {
+      if (e.lifetime !== canonical && !e.bridge) {
+        errors.push('group ' + name + ': ' + e.id + ' has lifetime ' +
+          e.lifetime + ' but the group lifetime is ' + canonical +
+          ' and no bridging rule is declared');
+      }
+    }
+  }
+  return errors;
+}
+
+function boundaryErrors(registry, texts) {
+  const errors = [];
+  const allText = Object.values(texts).join('\n');
+  const gateText = texts['index.html'] || '';
+  // Gate, session side: the wholesale clear must exist, and every
+  // non-mechanism session entry must be gate-cleared (or
+  // self-removed inside its own check).
+  if (!gateText.includes('sessionStorage.clear()')) {
+    errors.push('gate code: sessionStorage.clear() not found in index.html');
+  }
+  for (const e of registry) {
+    if (e.lifetime === 'mechanism') continue;
+    if ((e.stores || []).includes('session') &&
+        e.gateAction !== 'cleared' && e.gateAction !== 'self-removed') {
+      errors.push(e.id + ': lives in sessionStorage but gateAction is ' +
+        e.gateAction + ' — the gate clears the session wholesale');
+    }
+  }
+  // Gate, local side: the prefixes the gate loop actually matches
+  // must be exactly the gatePrefixes of the registry-derived
+  // local gate-clear set.
+  const gatePrefixes = new Set();
+  {
+    const re = /storedKey\.indexOf\('([^']+)'\) === 0/g;
+    let m;
+    while ((m = re.exec(gateText))) gatePrefixes.add(m[1]);
+  }
+  const localCleared = registry.filter((e) =>
+    (e.stores || []).includes('local') && e.gateAction === 'cleared');
+  const derivedPrefixes = new Set();
+  for (const e of localCleared) {
+    if (!e.gatePrefix) {
+      errors.push(e.id + ': in the derived local gate-clear set but ' +
+        'declares no gatePrefix');
+    } else derivedPrefixes.add(e.gatePrefix);
+  }
+  for (const p of derivedPrefixes) {
+    if (!gatePrefixes.has(p)) {
+      errors.push('gate code does not clear the registry-derived ' +
+        'prefix ' + JSON.stringify(p) + ' (derived local gate-clear ' +
+        'set: ' + localCleared.map((e) => e.id).join(', ') + ')');
+    }
+  }
+  for (const p of gatePrefixes) {
+    if (!derivedPrefixes.has(p)) {
+      errors.push('gate code clears local prefix ' + JSON.stringify(p) +
+        ' but no registry entry with gateAction cleared derives it');
+    }
+  }
+  if (!gateText.includes("'quest-profile:'")) {
+    errors.push('gate code: environment segment quest-profile: not found');
+  }
+  // Mirror set: derived from `mirrored`, pinned by evidence in
+  // the real mirror code; the mechanism entry must be 'itself'.
+  for (const e of registry) {
+    if (e.mirrored === 'progress-gated' || e.mirrored === 'unconditional') {
+      if (!e.mirrorEvidence || !e.mirrorEvidence.length) {
+        errors.push(e.id + ': in the derived mirror set but declares ' +
+          'no mirrorEvidence');
+      } else {
+        for (const ev of e.mirrorEvidence) {
+          if (!allText.includes(ev)) {
+            errors.push(e.id + ': mirror evidence not found in ' +
+              'source: ' + JSON.stringify(ev));
+          }
+        }
+      }
+    }
+    if (e.mirrored === 'none' && e.mirrorEvidence) {
+      errors.push(e.id + ': declares mirrorEvidence but mirrored is none');
+    }
+  }
+  const mirrorEntry = registry.find((e) => e.id === 'durable-mirror');
+  if (!mirrorEntry || mirrorEntry.mirrored !== 'itself') {
+    errors.push('durable-mirror entry must declare mirrored: itself');
+  }
+  return errors;
+}
+
+function validatorErrors(registry, texts) {
+  const errors = [];
+  for (const e of registry) {
+    if (e.servedBack) {
+      if (!e.validators || !e.validators.length) {
+        errors.push(e.id + ': served back but names no validator');
+        continue;
+      }
+      for (const v of e.validators) {
+        const fileText = texts[v.file];
+        if (fileText === undefined) {
+          errors.push(e.id + ': validator file not in source set: ' + v.file);
+          continue;
+        }
+        if (!fileText.includes(v.name)) {
+          errors.push(e.id + ': validator ' + v.name + ' not found in ' +
+            v.file);
+        }
+        for (const c of v.contains || []) {
+          if (!fileText.includes(c)) {
+            errors.push(e.id + ': validator ' + v.name + ' evidence ' +
+              'not found in ' + v.file + ': ' + JSON.stringify(c));
+          }
+        }
+        if (v.callFile) {
+          const callText = texts[v.callFile];
+          if (callText === undefined || !callText.includes(v.callContains)) {
+            errors.push(e.id + ': validator ' + v.name + ' is never ' +
+              'called: ' + JSON.stringify(v.callContains) + ' not found ' +
+              'in ' + v.callFile);
+          }
+        }
+      }
+    } else if (e.validators && e.validators.length) {
+      errors.push(e.id + ': names validators but servedBack is false');
+    }
+  }
+  return errors;
+}
+
 /* ---------------- the guard on the real tree ---------------- */
 
 const real = scan(ROOT);
@@ -343,6 +535,23 @@ console.log('  real tree: ' + real.shapes.size + ' call shapes, ' +
   real.sites.length + ' opaque sites, ' + real.constructs.length +
   ' whole-store constructs, ' +
   keyLiterals(real.texts).size + ' key literals — all registered');
+
+/* Growth rules on the real tree. */
+const realGrowth = growthErrors(REGISTRY);
+ok(realGrowth.length === 0,
+  'growth rule 1 (one logical state = one lifetime) failed:\n' +
+  realGrowth.join('\n'));
+const realBoundary = boundaryErrors(REGISTRY, real.texts);
+ok(realBoundary.length === 0,
+  'growth rule 2 (boundary sets derived from the registry) failed:\n' +
+  realBoundary.join('\n'));
+const realValidators = validatorErrors(REGISTRY, real.texts);
+ok(realValidators.length === 0,
+  'validator rule failed:\n' + realValidators.join('\n'));
+console.log('  growth rules: lifetime groups consistent (bridges ' +
+  'declared where lifetimes differ), gate/mirror sets derived ' +
+  'from the registry match the parsed gate/mirror code, and ' +
+  'every served-back record names a validator that is called');
 
 /* ---------------- negative control (a): dummy writer ---------------- */
 
@@ -400,9 +609,78 @@ console.log('  real tree: ' + real.shapes.size + ' call shapes, ' +
   console.log('  negative control (c): unclaimed dummy clear()/key() rejected');
 }
 
+/* -------- negative control (d): mutated group lifetime -------- */
+
+{
+  const mutated = REGISTRY.map((e) => e.id === 'journey-session'
+    ? { ...e, lifetime: 'local-kept' } : e);
+  const errs = growthErrors(mutated);
+  ok(errs.some((e) => e.includes('journey-session') &&
+      e.includes('lifetime')),
+    'negative control (d) failed: mutating journey-session\u2019s ' +
+    'lifetime was NOT rejected. Errors seen: ' + errs.join(' | '));
+  console.log('  negative control (d): mutated group lifetime rejected');
+}
+
+/* -------- negative control (e): dummy mismatched member -------- */
+
+{
+  const dummy = {
+    id: 'dummy-group-member', pattern: 'dummy:', stores: ['local'],
+    cls: 'gameplay', scope: 'none', shapes: [], sites: [], anchors: [],
+    group: 'quest-session', lifetime: 'local-kept', mirrored: 'none',
+    gateAction: 'kept', servedBack: false,
+    boundary: { mirror: 'x', gate: 'x', restore: 'x', claim: 'x' },
+  };
+  const errs = growthErrors([...REGISTRY, dummy]);
+  ok(errs.some((e) => e.includes('dummy-group-member')),
+    'negative control (e) failed: dummy mismatched group member ' +
+    'was NOT rejected. Errors seen: ' + errs.join(' | '));
+  console.log('  negative control (e): dummy mismatched group member rejected');
+}
+
+/* -------- negative control (f): validator removed -------- */
+
+{
+  const stripped = REGISTRY.map((e) => e.id === 'journey-session'
+    ? { ...e, validators: [] } : e);
+  const errs = validatorErrors(stripped, real.texts);
+  ok(errs.some((e) => e.includes('journey-session') &&
+      e.includes('no validator')),
+    'negative control (f) failed: removing journey-session\u2019s ' +
+    'validators was NOT rejected. Errors seen: ' + errs.join(' | '));
+  const noCallTexts = { ...real.texts,
+    'quest-progression.js': real.texts['quest-progression.js']
+      .replace('options.validFollowUp(exercise, stored)', 'true') };
+  const callErrs = validatorErrors(REGISTRY, noCallTexts);
+  ok(callErrs.some((e) => e.includes('validFollowUp') &&
+      e.includes('never called')),
+    'negative control (f) failed: removing the validFollowUp call ' +
+    'was NOT rejected. Errors seen: ' + callErrs.join(' | '));
+  console.log('  negative control (f): validator declaration and ' +
+    'validator call both provably required');
+}
+
+/* -------- negative control (g): gate set drift -------- */
+
+{
+  const driftTexts = { ...real.texts,
+    'index.html': real.texts['index.html']
+      .replace("storedKey.indexOf('power-ten:') === 0", 'false') };
+  const errs = boundaryErrors(REGISTRY, driftTexts);
+  ok(errs.some((e) => e.includes('power-ten:')),
+    'negative control (g) failed: gate code dropping the ' +
+    'power-ten: prefix was NOT rejected. Errors seen: ' +
+    errs.join(' | '));
+  console.log('  negative control (g): gate-clear set drift rejected ' +
+    '(power-ten: is derived, not remembered)');
+}
+
 console.log('Storage registry passed: ' + checks + ' checks — ' +
   REGISTRY.length + ' key patterns registered (' +
   REGISTRY.map((e) => e.id).join(', ') + '); every storage call ' +
   'shape, opaque site, key literal and whole-store construct in ' +
   'the source is claimed, and the guard provably rejects an ' +
-  'unregistered writer, a missing entry and an unclaimed clear().');
+  'unregistered writer, a missing entry, an unclaimed clear(), ' +
+  'a lifetime-inconsistent group member, a missing or uncalled ' +
+  'validator, and gate-clear set drift.');
