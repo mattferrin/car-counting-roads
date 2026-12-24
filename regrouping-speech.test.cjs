@@ -140,7 +140,12 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     await aqSettle(t);
     for (let i = 0; i < 3; i++) await aqDrainMove(t, 1);
     const heard = await aqCollect(t, 1);
-    assert.deepEqual(heard, ['thirty', 'one'],
+    /* The landing on 30 is a genuine composition of ten ones, so
+     * the Ten in One song follows the counting words (recorded
+     * by this harness like the victory clips); it is music, not
+     * speech — the spoken sequence is still exactly the counts,
+     * with no explanation. */
+    assert.deepEqual(heard, ['thirty', 'one', 'audio/ten-in-one-smooth.mp3'],
       'AQ regroup landing counts whole quantities through ten, no explanation');
     assert(!heard.some((x) => /became/.test(x)), 'AQ regroup note is never spoken');
     assert(!captions(t).includes('10 ones became 1 ten — 30 is 3 tens, 0 ones.'),

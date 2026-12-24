@@ -165,6 +165,7 @@
       superChestEl, superChestMiniEl, superFlashEl,
       iKnowBtn, routeStepEl, routeOrEl;
   var exercise = null, committedWin = null;
+  var tenInOneFinal = false; // the solving move genuinely composed a ten (Ten in One)
   var celebration = null; // shared QuestCelebration controller
   var superCheerTimers = [];
   var flightToken = 0;  // each move takes a token; a stale burst (from a
@@ -733,6 +734,27 @@
     if (legacy.fifty) return [50];
     if (legacy.halfTen) return [5];
     return [];
+  }
+  /* Ten in One eligibility, from the move's own CountingPlan:
+   * some beat genuinely composes ten ones (a grouping event
+   * { type: 'compose', size: 10 } on the destination side) AND
+   * the move's FINAL destination quantity is an exact multiple
+   * of ten. The final-quantity requirement is what excludes
+   * crossing a ten mid-move (8 + 5 passes through 10 on its way
+   * to 13 but lands on 13, so nothing is reinforced). An intact
+   * ten move (20 -> 30) produces no ones composition at all, and
+   * a ten-tens composition is size 100, not 10 — both excluded.
+   * Pure over the plan, so the suite can pin the whole table. */
+  function tenInOneComposeInPlan(plan, destSide) {
+    if (!plan || plan.operation !== 'addition' || !destSide ||
+        !plan.end || plan.end[destSide] % 10 !== 0 || plan.end[destSide] <= 0) {
+      return false;
+    }
+    return (plan.beats || []).some(function (beat) {
+      return (beat.grouping || []).some(function (g) {
+        return g.type === 'compose' && g.size === 10 && g.side === destSide;
+      });
+    });
   }
   /* The destination ring's style for a composition: the hundred and
    * the ten take the regroup composition style, the fifty its double
@@ -1973,6 +1995,21 @@
       operation: 'addition', left: prevState.left, right: prevState.right,
       amount: amount, destSide: dstSide
     }) : null;
+    /* Ten in One: only a genuine committed player move counts.
+     * The gates are the game's own path flags, not parallel
+     * state: an automatic-verification move (auto, after a
+     * correct prediction) has no new discovery to reinforce; a
+     * Power move (powerAmount) is the guided Power of Ten lesson
+     * itself, which is excluded — its follow-up exercises play
+     * through this same path as ordinary moves and ARE eligible;
+     * super-hidden moves have no visible counting (countPlan is
+     * null for them, as it is for Power moves); and entry/replay
+     * presentations of restored or recovered exercises never call
+     * onChoice at all. Reduced motion keeps the same plan and the
+     * same eligibility — only the flight variant differs. */
+    var tenInOneMove = !!countPlan && !auto && !powerAmount && !superHidden &&
+      tenInOneComposeInPlan(countPlan, dstSide);
+    if (tenInOneMove) questAudio.warmTenInOne();
     var countToken = ++countingToken;
     var glow = glowClassFor(amount);
     var ring = null;
@@ -2498,6 +2535,7 @@
       else if (!strategicMode && !E.isSolved(st, solution)) buildChoices(); // guided: the single button shows the NEXT engine move
       if (E.isSolved(st, solution)) {
         solved = true;
+        tenInOneFinal = tenInOneMove;
         updatePredictionControl();
         setPhase('celebrating');
         /* Power of Ten: ordinary celebration waits for the
@@ -2512,6 +2550,17 @@
         // disconnected post-move narration. Replenishment (only
         // from exhausted-awaiting) happens in the finally, once
         // the phase has settled ready.
+        if (tenInOneMove) {
+          /* Intermediate Ten in One: counting has finished, the
+           * fused ten is visibly established (composition settle
+           * above), and no speech or celebration music is
+           * sounding. Playback never extends the move or delays
+           * interaction — it rides along while the child chooses
+           * the next move, and fades on that continuation. A
+           * final move defers to the celebration substitution
+           * in showVictory instead (tenInOneFinal, set above). */
+          questAudio.playTenInOne();
+        }
       }
       retainAnnotation = !!annotation;
     } finally {
@@ -2749,6 +2798,12 @@
       ready: ready, priority: !!(win && (win.completion || win.discovery)), lifeGen: lifeGen,
       math: { a: solution.a, b: solution.b, op: "+", answer: answer },
       achievement: win ? win.achievement : null,
+      /* Ten in One final-move substitution: only an ordinary win
+       * whose solving move genuinely composed a ten (and whose
+       * answer narration + collection above already played). The
+       * celebration controller substitutes the song for the
+       * ordinary motif; Super/Power/pattern wins keep theirs. */
+      tenInOne: tenInOneFinal && winKind === 'ordinary' && !powerQuiet,
       personality: powerQuiet ? 'triumphant' : undefined });
     // The banner just pushed the content down — the answer caption may
     // have slid behind the footer on a tall problem. (The zero-move
@@ -3907,6 +3962,7 @@
     if (powerTen && !opts.display && !authorized) return false;
     exercise = authorized;
     committedWin = null;
+    tenInOneFinal = false;
     if (authorized && (opts.resume || opts.choice || opts.reserved ||
         opts.powerChallenge || opts.powerFollowUp)) chosenMode = authorized.mode || 'normal';
     if (opts.powerChallenge || opts.powerFollowUp) chosenMode = 'normal';
@@ -4276,6 +4332,7 @@
         soundOn: function () { return soundOn; },
         audioContext: function () { return ensureAudioCtx(); },
         unlock: function () { return unlockAudio(); },
+        playTenInOne: function () { return questAudio.playTenInOne(); },
         reducedMotion: reducedMotion
       });
     }
@@ -4420,7 +4477,7 @@
    * is exposed so the suite can drive the roll's rAF loop against a
    * fake flight clock and pin the telegraph subtraction. */
   if (typeof window !== 'undefined') {
-    window.AdditionQuestFlight = { rollDigits: rollDigits, startRoll: startRoll, phases: PHASES, flightDurationFor: flightDurationFor, compositionSizes: compositionSizes, stagingRectFor: stagingRectFor, ringClassFor: ringClassFor };
+    window.AdditionQuestFlight = { rollDigits: rollDigits, startRoll: startRoll, phases: PHASES, flightDurationFor: flightDurationFor, compositionSizes: compositionSizes, stagingRectFor: stagingRectFor, ringClassFor: ringClassFor, tenInOneComposeInPlan: tenInOneComposeInPlan };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
