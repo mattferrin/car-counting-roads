@@ -26,8 +26,8 @@ test('browser collection is policy-gated and pages load it in order', () => {
     const progression = html.indexOf('quest-progression.js');
     assert.ok(registry !== -1 && clientAt > registry && progression > clientAt, page);
   }
-  for (const page of ['index.html', 'games.html', 'addition-play.html',
-    'cancellation-garage.html', 'free-play.html', 'privacy.html']) {
+  for (const page of ['index.html', 'games.html',
+    'free-play.html', 'privacy.html']) {
     assert.ok(read(page).includes('telemetry.js'), page);
   }
   assert.match(read('index.html'), /data-analytics-sharing/);

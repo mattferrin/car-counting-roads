@@ -535,7 +535,7 @@ function transformHtml(sourceText, htmlRel, sliceDir, sliceSha, analyticsRelease
   }).join('');
   rewrittenText = seasonalMarkup(rewrittenText, htmlRel, sliceDir, isProd);
   // Page identity: one meta line immediately after the opening <head...>,
-  // or after <html...> for a page with no <head> (visual-review.html).
+  // or after <html...> for a page with no <head>.
   // Exactly one new line: no blank line when a newline already follows.
   const meta = `<meta name="release-sha" content="${sliceSha}">\n<meta name="analytics-release" content="${analyticsRelease}">` + seo;
   const headMatch = /<head(\s[^>]*)?>/i.exec(rewrittenText);

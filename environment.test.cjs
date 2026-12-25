@@ -19,8 +19,8 @@
  * no level cards, no profile picker or text links anywhere. The
  * config is deliberately not on games.html, where the kids are; the
  * game list only reads it and shows enabled modes/operations. The
- * game list lives on games.html, and the Addition Play board on
- * addition-play.html; no page the child can reach links back to the
+ * game list lives on games.html, and the Explore board on
+ * free-play.html; no page the child can reach links back to the
  * gate. Start forwards to games.html; the forward decision is
  * recorded as window.__gateForward, because jsdom cannot perform the
  * location.replace itself. The gate is themed from the stored parent
@@ -31,7 +31,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
-const PAGES = ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html'];
+const PAGES = ['index.html', 'games.html', 'addition-quest.html', 'cancellation-quest.html'];
 const ENVS = [
   { path: '', mermaid: 'classic-e-mermaid.png', label: 'production', profile: 'default' },
   { path: '/test', mermaid: 'classic-e-mermaid.png', label: 'test', profile: 'default' },
@@ -201,13 +201,13 @@ function mermaidRefs(d) {
   }
 
   // The gate is index.html only: it holds no game cards and no board.
-  // The game list lives on games.html; the board on addition-play.html.
+  // The game list lives on games.html; the board on free-play.html.
   {
     const gateHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
     assert(!gateHtml.includes('Pick a game'), 'gate: no game-list header');
     assert(!gateHtml.includes('Addition Quest') && !gateHtml.includes('Addition Play'),
       'gate: no game cards');
-    assert(!gateHtml.includes('id="game"'), 'gate: no Addition Play board');
+    assert(!gateHtml.includes('id="game"'), 'gate: no game board');
     assert(!gateHtml.includes('game.js'), 'gate: no play scripts (the gate is inline-only plus the holiday layer)');
     const gamesHtml = fs.readFileSync(path.join(__dirname, 'games.html'), 'utf8');
     assert(gamesHtml.includes('<h1>Pick a game</h1>'), 'games: simplified heading');
@@ -219,10 +219,6 @@ function mermaidRefs(d) {
     assert(!gateHtml.includes('data-level='),
       'gate: no level cards');
     assert(!gamesHtml.includes('index.html'), 'games: no link back to the gate');
-    const playHtml = fs.readFileSync(path.join(__dirname, 'addition-play.html'), 'utf8');
-    assert(playHtml.includes('id="game"'), 'addition-play: the board lives here');
-    assert(!playHtml.includes('Pick a game'), 'addition-play: no game list');
-    assert(!playHtml.includes('level-picker') && !playHtml.includes('data-max='), 'addition-play: no level/capacity picker');
     checks++;
   }
 
@@ -247,25 +243,6 @@ function mermaidRefs(d) {
     assert.deepEqual(links, ['free-play.html', 'free-play.html'],
       'games: Explore links enter the unified free-play page');
     assert.equal(d.querySelectorAll('[data-max]').length, 0, 'games: no capacity pickers');
-    dom.window.close();
-    checks++;
-  }
-
-  // The Addition Play board page: the board markup is here, its
-  // upper-nav home link points at games.html, and there is no gate
-  // content on it.
-  {
-    const dom = boot('addition-play.html', '');
-    const d = dom.window.document;
-    assert(d.querySelector('#game'), 'addition-play: the board is present');
-    assert(d.querySelector('#map'), 'addition-play: the road map is present');
-    assert.equal(d.querySelector('.top-home').getAttribute('href'), 'games.html',
-      'addition-play: home link points at the game list');
-    assert.equal(d.querySelector('#level-picker'), null, 'addition-play: no level picker');
-    assert.equal(d.querySelector('[data-max]'), null, 'addition-play: no capacity picker');
-    assert.equal(d.querySelector('.choose-games'), null, 'addition-play: no game cards');
-    assert(fs.readFileSync(path.join(__dirname, 'addition-play.html'), 'utf8').includes('<script src="profiles.js?v=1" defer></script>'),
-      'addition-play: the board page loads profiles.js');
     dom.window.close();
     checks++;
   }
@@ -582,5 +559,5 @@ function mermaidRefs(d) {
     checks++;
   }
 
-  console.log(`Environments: ${checks} checks passed; Classic E at / and /test/ (and at the retired /ayan/ and /aliya/ paths), no Berry Star anywhere, no (Test) titles, default profile and initial gate at first paint, the gate is Start plus Parental settings parent configuration, the game list shows enabled modes/operations, the board is addition-play.html.`);
+  console.log(`Environments: ${checks} checks passed; Classic E at / and /test/ (and at the retired /ayan/ and /aliya/ paths), no Berry Star anywhere, no (Test) titles, default profile and initial gate at first paint, the gate is Start plus Parental settings parent configuration, the game list shows enabled modes/operations, the board is the unified Explore on free-play.html.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

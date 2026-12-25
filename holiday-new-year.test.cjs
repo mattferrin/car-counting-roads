@@ -6,8 +6,8 @@
  * cross-pack dependency either way.
  * Run:  NODE_PATH=/tmp/jsdom-deps/node_modules node holiday-new-year.test.cjs
  * The game files are NOT loaded here: the layer only watches DOM
- * signals, so addition-play.html alone supplies every hook it
- * needs, except the topper cases, which boot addition-quest.html
+ * signals, so free-play.html alone supplies every hook it needs,
+ * except the topper cases, which boot addition-quest.html
  * for its #eq-q. */
 const assert = require('node:assert/strict');
 const { runHolidayBattery, createPackHarness, read } = require('./holiday-pack-battery.cjs');

@@ -4,7 +4,7 @@ const path = require('node:path');
 const { install } = require('./no-zoom.js');
 
 const root = __dirname;
-const pages = ['addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html'];
+const pages = ['addition-quest.html', 'cancellation-quest.html'];
 
 // All three no-zoom layers are present on every test game page.
 for (const page of pages) {
@@ -43,4 +43,4 @@ for (const page of ['index.html', 'games.html']) {
   assert(!html.includes('maximum-scale=1'), `${page}: viewport leaves scaling alone on a non-game page`);
 }
 
-console.log('no-zoom checks passed: 4 canonical pages, 3 layers each; gate and game list carry no guard.');
+console.log('no-zoom checks passed: 2 canonical pages, 3 layers each; gate and game list carry no guard.');

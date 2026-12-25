@@ -166,8 +166,6 @@ const expectedSubsets = {
   'install.html': [],
   'free-play.html': ['controls'],
   'games.html': [],
-  'addition-play.html': ['controls'],
-  'cancellation-garage.html': [],
   'addition-quest.html': ['controls', 'quest'],
   'cancellation-quest.html': ['controls', 'quest']
 };
@@ -207,8 +205,7 @@ for (const [page, expected] of Object.entries(expectedSubsets)) {
 assert(read('games.html').indexOf('src="games.js') <
   read('games.html').indexOf('src="little-treasures-registry.js"'),
   'games: capacity wiring is not gated behind holiday artwork');
-for (const page of ['addition-quest.html', 'cancellation-quest.html',
-    'cancellation-garage.html']) {
+for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
   const html = read(page);
   assert(html.indexOf('src="release-check.js') <
     html.indexOf('src="little-treasures-registry.js"'),

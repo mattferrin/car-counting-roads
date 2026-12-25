@@ -37,8 +37,7 @@ for (const s of ["'Explore numbers: 0 to '", "'Before: Solve offered '",
  * other files are deliberately not scanned.) */
 for (const f of ['index.html', 'games.html', 'privacy.html', 'install.html',
                  'addition-quest.html', 'cancellation-quest.html',
-                 'free-play.html', 'addition-play.html',
-                 'cancellation-garage.html'])
+                 'free-play.html'])
   ok(!/guided challenges|free exploration|free play|addition play|subtraction play/i.test(read(f)),
      f + ': no former mode alias in page copy');
 ok(!read('game.js').includes('Addition Play —') &&
@@ -47,11 +46,6 @@ ok(!read('game.js').includes('Addition Play —') &&
    'game.js: runtime title/world-line say Addition Explore');
 ok(read('cancellation-garage.js').includes("+' · Subtraction Explore'"),
    'cancellation-garage.js: runtime world-line says Subtraction Explore');
-ok(read('addition-play.html').includes('<title>Addition Explore — Mathachoo!</title>'),
-   'addition-play: title');
-ok(read('cancellation-garage.html').includes('<title>Subtraction Explore — Mathachoo!</title>') &&
-   read('cancellation-garage.html').includes('Explore positive and negative differences.'),
-   'cancellation-garage: title + description');
 const privacy = read('privacy.html');
 ok(privacy.includes('a problem started or completed') &&
    !privacy.includes('a quest started'),
@@ -59,7 +53,7 @@ ok(privacy.includes('a problem started or completed') &&
 
 /* Every privacy link carries its explicit return destination:
  * landing/install return to themselves, picker and gameplay
- * (including unified Explore and the legacy pages) to the picker. */
+ * (including unified Explore) to the picker. */
 const links = {
   'index.html': ['index.html', 'index.html'],
   'install.html': ['install.html'],
@@ -67,8 +61,6 @@ const links = {
   'addition-quest.html': ['games.html'],
   'cancellation-quest.html': ['games.html'],
   'free-play.html': ['games.html'],
-  'addition-play.html': ['games.html'],
-  'cancellation-garage.html': ['games.html'],
 };
 for (const [page, targets] of Object.entries(links)) {
   const found = [...read(page).matchAll(/href="privacy\.html\?return=([a-z]+\.html)"/g)]
