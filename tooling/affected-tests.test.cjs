@@ -362,9 +362,9 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
 // touched set it is given.
 {
   const caps = require('../scripts/size-caps.cjs');
-  check(caps.FILE_LINES_CAP === 1200, 'size caps: file cap is the recorded 1200');
-  check(caps.FUNCTION_LINES_CAP === 100, 'size caps: function lines cap is the recorded 100');
-  check(caps.FUNCTION_COMPLEXITY_CAP === 25, 'size caps: function complexity cap is the recorded 25');
+  check(caps.FILE_LINES_CAP === 600, 'size caps: file cap is the recorded 600');
+  check(caps.FUNCTION_LINES_CAP === 60, 'size caps: function lines cap is the recorded 60');
+  check(caps.FUNCTION_COMPLEXITY_CAP === 15, 'size caps: function complexity cap is the recorded 15');
   const baseline = caps.loadBaseline(root);
   const baseFnKeys = new Set(baseline.functions.map((e) => `${e.file}:${e.name}`));
   check(baseline.functions.length === baseFnKeys.size, 'size caps: baseline functions have no duplicates');
