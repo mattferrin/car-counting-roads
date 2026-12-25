@@ -172,9 +172,9 @@ for (const op of ['addition', 'cancellation']) {
   assert(js.includes('powerPair(op, previous, currentRange()'), 'range-aware lesson pair planner');
   for (const quest of ['addition-quest.js', 'cancellation-quest.js']) {
     const src = fs.readFileSync(quest, 'utf8');
-    assert(src.includes('powerPending()'), quest + ' starts Power in-flow');
+    assert(fs.readFileSync('quest-super.js', 'utf8').includes('powerPending()'), quest + ' starts Power in-flow');
     assert(!src.includes('convertPowerExit'), quest + ' has no Power exit bypass');
-    assert(src.includes('powerTen.commitExercise(exercise.id'), quest + ' submits verified exercise completion');
+    assert(fs.readFileSync('win-sequence.js', 'utf8').includes('commitExercise(deps.exercise().id'), quest + ' submits verified exercise completion');
     assert(!src.includes('transferProblem('), quest + ' cannot choose the owed transfer');
   }
 }

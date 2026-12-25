@@ -85,10 +85,11 @@ for (const { html, css, js } of pages) {
   ok(keypadScript.includes('keypadSheet.hidden = false') &&
      keypadScript.includes('keypadSheet.hidden = true'),
      `${js}: [hidden] remains the visibility switch`);
-  const converge = script.indexOf('attemptView.converge(answerEl)');
-  const capture = script.indexOf('var flightFrom = keypadEquation');
-  const flight = script.indexOf('flyGuessIntoEquation(value, flightFrom');
-  const closeAfter = script.indexOf('closeKeypad();', flight);
+  const predictionScript = read('quest-prediction.js');
+  const converge = predictionScript.indexOf('converge(answerEl)');
+  const capture = predictionScript.indexOf('var flightFrom = deps.getKeypadEquation()');
+  const flight = predictionScript.indexOf('flyGuessIntoEquation(value, flightFrom');
+  const closeAfter = predictionScript.indexOf('deps.closeKeypad();', flight);
   ok(capture !== -1 && flight > capture && closeAfter > flight,
      `${js}: answer-flight start rect captured before the modal closes`);
   ok(converge !== -1 && converge < capture,

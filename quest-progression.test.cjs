@@ -278,7 +278,8 @@ test('quest source can submit engine outcomes but cannot mutate the pattern ledg
     assert.match(read(quest + '-quest.html'), /quest-progression\.js[\s\S]*power-of-ten\.js/);
     const source = read(quest + '-quest.js');
     assert.equal((source.match(/powerTen\.authorize\(/g) || []).length, 1);
-    assert.equal((source.match(/powerTen\.commitExercise\(/g) || []).length, 1);
+    assert.equal((read('win-sequence.js').match(/\.commitExercise\(/g) || []).length, 1,
+      'exactly one verified-completion submission, in the shared win sequence');
     assert.doesNotMatch(source, /\.recordWin\(|\.cadenceStart\(|\.transferProblem\(/);
   }
   assert.doesNotMatch(read('power-of-ten.js'), /PV\.(recordWin|erase|setPendingChoice)\(/);

@@ -60,9 +60,10 @@ for (const game of ['addition', 'cancellation']) {
     game + ': fresh ordinary entry defaults normal');
   assert(js.includes('chosenMode = authorized.mode || \'normal\';'),
     game + ': legacy null mode resumes locally as normal');
-  assert(js.includes('if (window.__questForward && !force) return;'),
+  const bootJs = read('quest-boot.js');
+  assert(bootJs.includes('if (window.__questForward && !force) return;'),
     game + ': gate stays closed while forwarding');
-  assert(js.includes('window.__mathachooStartup.fail(error);'),
+  assert(bootJs.includes('window.__mathachooStartup.fail(error);'),
     game + ': init error signals startup failure to the guard');
   assert(!js.includes('releaseInitialPresentation(true);'),
     game + ': init error never releases the speculative gate');
