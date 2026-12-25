@@ -512,7 +512,6 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
 }
 .power-ten-line.dashed { stroke-dasharray: 4 3; stroke-dashoffset: 0; animation: power-ten-line-fade .3s ease-out; }
 .power-ten-line-dot { opacity: .95; animation: power-ten-line-fade .3s ease-out; }
-@keyframes power-ten-line-draw { to { stroke-dashoffset: 0; } }
 @keyframes power-ten-line-fade { from { opacity: 0; } to { opacity: .95; } }
 .power-ten-groupbox {
   position: absolute;

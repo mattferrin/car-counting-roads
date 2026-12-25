@@ -1704,7 +1704,6 @@
         var phase = fusionShown.phase;
         var counts = phase === 'recognize'
           ? wave.countsAfter : wave.countsBefore;
-        var onesTotal = counts[1] || 0;
         var nextWave = fusionShown.waves[fusionShown.waveIndex + 1];
         var nextNeeded = phase === 'recognize' && nextWave
           ? nextWave.per * nextWave.groups : 0;
