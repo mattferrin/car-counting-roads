@@ -73,7 +73,7 @@ function boot(game, theme, a, b, opts) {
     'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
     'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js',
     'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js',
-    'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'win-sequence.js', game + '-quest.js']) {
+    'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js', game + '-quest.js']) {
     w.eval(read(f));
     if (f === 'quest-audio.js') {
       const origCreate = w.QuestAudio.create;
@@ -184,7 +184,10 @@ async function pumpUntilPlaying(t) {
   ok(/\.keypad-equation \.q \{[^}]*display: inline-flex/.test(modalCss),
      'keypad answer box lays digits + speaker out on one line');
   for (const game of ['addition', 'cancellation']) {
-    const script = read(game + '-quest.js');
+    /* The keypad + speaker are single-source in quest-keypad.js
+     * (slice 8): the source pins below read the shared module —
+     * pin intent unchanged. */
+    const script = read('quest-keypad.js');
     ok(script.includes('keypad-answer-speaker') && script.includes('speakEnteredNumber'),
        `${game}: speaker built in renderKeypad's clone and spoken by its own handler`);
     ok(script.includes("iconHtml('controls/speak')"),
@@ -192,9 +195,9 @@ async function pumpUntilPlaying(t) {
     ok(script.includes('speakerSpeaking') && script.includes('syncSpeakerButton') &&
        script.includes('setSpeakerSpeaking(true)') && script.includes('setSpeakerSpeaking(false)'),
        `${game}: module-level in-flight flag disables the speaker for the whole utterance and re-enables it in the finally path`);
-    ok(script.includes("'num-' + value") && script.includes('noSpeechFallback: true'),
+    ok(read('quest-dom.js').includes("'num-' + value") && script.includes('noSpeechFallback: true'),
        `${game}: pronounces num-<value> through canonical clips only`);
-    ok(!script.includes('speechSynthesis'),
+    ok(!script.includes('speechSynthesis') && !read(game + '-quest.js').includes('speechSynthesis'),
        `${game}: no device speech anywhere in Solve`);
   }
 

@@ -764,7 +764,8 @@ function assertHorizontalGrammar(stage) {
       }
       assert(questCss.includes('.chest-burst { position: absolute;'),
         'chest burst host is document-anchored');
-      assert((questJs.match(/window\.scrollY/g) || []).length >= 5,
+      const questAllJs = questJs + ['quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js'].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+      assert((questAllJs.match(/window\.scrollY/g) || []).length >= 5,
         'anchored overlay geometry adds the scroll offset at creation');
       assert(questJs.includes('userScrolledRecently'),
         'auto-scroll stands down after a deliberate user scroll');

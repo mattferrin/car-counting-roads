@@ -89,34 +89,41 @@ function wiring() {
   ok(fs.existsSync(path.join(__dirname, 'audio', 'lets-find-out-why.mp3')) &&
      fs.statSync(path.join(__dirname, 'audio', 'lets-find-out-why.mp3')).size > 100000,
     'asset present at audio/lets-find-out-why.mp3');
+  /* startExerciseSong / beginSongDance / stopSongDance /
+   * applySongDanceBeat are single-source in quest-song-dance.js
+   * (slice 10); the pins for the moved bodies read that module,
+   * intent unchanged — the call-site pins below still read the
+   * controllers. */
+  const sd = read('quest-song-dance.js');
   for (const f of ['addition-quest.js', 'cancellation-quest.js']) {
     const src = read(f);
-    ok(src.includes('function startExerciseSong(untouchedRestore)'), f + ': start trigger helper present');
-    ok(src.includes('questAudio.playFindOutWhy()'), f + ': trigger attempts the song');
-    ok(src.includes('questAudio.setJingleExercise(currentExerciseId())'),
+    ok(sd.includes('function startExerciseSong(untouchedRestore)'), f + ': start trigger helper present');
+    ok(sd.includes('questAudio.playFindOutWhy()'), f + ': trigger attempts the song');
+    ok(sd.includes('questAudio.setJingleExercise(currentExerciseId())'),
       f + ': trigger scopes the song to the current exercise first');
     ok(src.includes('startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered())'),
       f + ': newProblem tail trigger — guided Power lesson and mid-exercise restores excluded, untouched restores marked for the claim reset');
-    ok(src.includes('function answerEntered()') &&
-       src.includes('questAudio.resetFindOutWhyClaim()'),
-      f + ': untouched-restore detection (no answer entered) and the claim reset are wired');
+    ok(read('quest-keypad.js').includes('function answerEntered()') &&
+       sd.includes('questAudio.resetFindOutWhyClaim()'),
+      f + ': untouched-restore detection (no answer entered; answerEntered single-source in quest-keypad.js, slice 8) and the claim reset are wired');
     ok(src.includes("document.addEventListener('click', function (e) {") &&
        src.includes("t.closest('button')") && src.includes('questAudio.fadeFindOutWhy()'),
       f + ': any-button tap-to-end click listener present');
-    ok(src.includes('FIND_OUT_WHY_BEAT_MS = 540'),
+    ok(sd.includes('FIND_OUT_WHY_BEAT_MS = 540'),
       f + ': the beat grid is 540ms (~111 BPM)');
-    ok(src.includes('function beginSongDance(durationMs)') &&
-       src.includes('function stopSongDance()') &&
-       src.includes('if (started) beginSongDance(handle.durationMs);'),
+    ok(sd.includes('function beginSongDance(durationMs)') &&
+       sd.includes('function stopSongDance()') &&
+       sd.includes('if (started) beginSongDance(handle.durationMs);'),
       f + ': the dance begins from the transport handle\'s start resolution, anchored to actual playback');
-    ok(src.includes('if (reducedMotion()) return;'),
+    ok(sd.includes('if (reducedMotion()) return;'),
       f + ': reduced motion never dances');
     ok(src.includes('stopSongDance(); // the tap ends the dance with the song'),
       f + ': a button tap stops the dance with the song');
     ok(src.includes("stopSongDance(); // a new problem ends any previous exercise's beat dance"),
       f + ': a new problem stops any previous dance');
-    ok(src.split('startExerciseSong(').length - 1 === 2,
-      f + ': exactly one definition and one trigger call site (the newProblem tail)');
+    ok(src.split('startExerciseSong(').length - 1 === 1 &&
+       sd.split('startExerciseSong(').length - 1 === 1,
+      f + ': exactly one definition (in quest-song-dance.js, slice 10) and one trigger call site (the newProblem tail)');
   }
   const qc = read('quest-celebration.js');
   ok(!qc.includes('findOutWhy') && !qc.includes('find-out-why'),

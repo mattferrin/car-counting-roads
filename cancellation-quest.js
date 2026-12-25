@@ -15,33 +15,64 @@
   var SM = window.StrategicMoves; // undefined when the engine file is not loaded — guided mode then
 
   /* ---------- tiny helpers ---------- */
-  function $(s, r) { return (r || document).querySelector(s); }
-  function $all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
-  function el(tag, cls, text) {
-    var n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
-    return n;
-  }
-  function reducedMotion() {
-    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
-  function store(k, v) { try { localStorage.setItem('cq-' + k, v); } catch (e) {} }
-  function read(k, d) { try { var v = localStorage.getItem('cq-' + k); return v == null ? d : v; } catch (e) { return d; } }
+  /* Storage & the durable record are single-source in
+   * quest-storage.js (QuestStorage.create, twin-controller
+   * unification slice 4): the shared functions are bound to the
+   * same local names, so no call site changed. The ONE declared
+   * parameter is this quest's storage prefix ('cq-'),
+   * passed as deps.prefix; the live profile/exercise/solution/
+   * stepIndex state arrives through deps accessors closing over
+   * THIS controller's own var slots — one slot per variable,
+   * never a copy — so the shared key builders always scope to
+   * the hosting controller's live exercise, including a hosted
+   * inverse stage. restoreBoardProgress stays below: its board
+   * reconstruction is a declared twin difference. */
+  var questStorage = window.QuestStorage.create({
+    prefix: 'cq-',
+    profileName: function () { return profileName; },
+    exercise: function () { return exercise; },
+    solution: function () { return solution; },
+    stepIndex: function () { return stepIndex; }
+  });
+  var store = questStorage.store;
+  var read = questStorage.read;
+  var mirrorRecord = questStorage.mirrorRecord;
+  var readRecord = questStorage.readRecord;
+  var durableRecordKey = questStorage.durableRecordKey;
+  var clearDurableRecord = questStorage.clearDurableRecord;
+  var boardStorageKey = questStorage.boardStorageKey;
+  var clearBoardProgress = questStorage.clearBoardProgress;
+  var persistBoardProgress = questStorage.persistBoardProgress;
+  var attemptStorageKey = questStorage.attemptStorageKey;
+  var attemptScopeKey = questStorage.attemptScopeKey;
 
-  /* Little Treasures artwork: local SVG icons replace native
-   * decorative emoji everywhere the collection covers the use.
-   * Icons are aria-hidden; surrounding text carries the meaning. */
-  function iconHtml(name, className) {
-    var LT = window.LittleTreasures;
-    return LT && LT.has(name) ? LT.html(name, className) : '';
-  }
-  function iconSpan(name, cls) {
-    var span = el('span', cls);
-    span.innerHTML = iconHtml(name);
-    span.setAttribute('aria-hidden', 'true');
-    return span;
-  }
+  /* Leaf DOM/utilities are single-source in quest-dom.js
+   * (QuestDom.create, twin-controller unification slice 1): the
+   * shared functions are bound to the same local names, so no
+   * call site changed. The deps accessors hand the factory this
+   * quest's live state (theme symbol, groupRows, caption bar,
+   * last-scroll stamp) in the QuestAudio/WinSequence pattern. */
+  var questDom = window.QuestDom.create({
+    themeLeftSym: function () { return THEMES[theme].leftSym; },
+    groupRows: function () { return groupRows.apply(null, arguments); },
+    captionBar: function () { return captionBar; },
+    lastUserScrollAt: function () { return lastUserScrollAt; }
+  });
+  var $ = questDom.$;
+  var $all = questDom.$all;
+  var el = questDom.el;
+  var sleep = questDom.sleep;
+  var vibrate = questDom.vibrate;
+  var reducedMotion = questDom.reducedMotion;
+  var userScrolledRecently = questDom.userScrolledRecently;
+  var iconHtml = questDom.iconHtml;
+  var iconSpan = questDom.iconSpan;
+  var badgeIconHtml = questDom.badgeIconHtml;
+  var badgeIconPx = questDom.badgeIconPx;
+  var badgeHtml = questDom.badgeHtml;
+  var setCaption = questDom.setCaption;
+  var setIntroCaption = questDom.setIntroCaption;
+  var enteredNumberFrags = questDom.enteredNumberFrags;
 
   /* ---------- themes ---------- */
   var THEMES = {
@@ -111,6 +142,13 @@
     exercise: function () { return exercise; },
     solution: function () { return solution; },
     committedWin: function () { return committedWin; },
+    prediction: function () { return prediction; },
+    setCommittedWin: function (v) { committedWin = v; },
+    stateShape: {
+      isSolved: function (st) { return E.isSolved(st); },
+      answerOf: function (st) { return st.left; },
+      remainingOf: function (st) { return st.right; }
+    },
     questAudio: function () { return questAudio; },
     playFragment: playFragment,
     read: read,
@@ -131,6 +169,598 @@
   var presentRequired = winSeq.presentRequired;
   var presentCommitted = winSeq.presentCommitted;
   var cancelFallbackCelebration = winSeq.cancelFallbackCelebration;
+  var commitSolvedExercise = winSeq.commitSolvedExercise;
+  /* Little sounds are single-source in quest-sounds.js
+   * (QuestSounds.create, twin-controller unification slice 2):
+   * bound to the same local names, so no call site changed. The
+   * quest-audio transport reaches the factory through the ONE
+   * deps.audio() accessor, returning this quest's stable
+   * transport bundle (its QuestAudio instance, its
+   * ensureAudioCtx and a live soundOn read). */
+  var soundTransport = { questAudio: questAudio, ensureAudioCtx: ensureAudioCtx,
+    isSoundOn: function () { return soundOn; } };
+  var questSounds = window.QuestSounds.create({
+    audio: function () { return soundTransport; }
+  });
+  var blip = questSounds.blip;
+  var popSound = questSounds.popSound;
+  var boomSound = questSounds.boomSound;
+  var whooshSound = questSounds.whooshSound;
+  var cheerSound = questSounds.cheerSound;
+  var bigCheerSound = questSounds.bigCheerSound;
+  var treasureSound = questSounds.treasureSound;
+  /* Resize/layout plumbing is single-source in quest-resize.js
+   * (QuestResize.create, twin-controller unification slice 3):
+   * bound to the same local names, so no call site changed. The
+   * get/set deps accessors close over THIS controller's own
+   * lastGridWidths / pendingResize / animating / phase var slots
+   * — the same slots applyResize (a declared difference, staying
+   * below) and paintStatus use directly — so there is one
+   * storage slot per variable, never a copy; resizeFrame alone
+   * moved into the factory, as only scheduleResize touched it. */
+  var questResize = window.QuestResize.create({
+    leftGrid: function () { return leftGrid; },
+    rightGrid: function () { return rightGrid; },
+    getLastGridWidths: function () { return lastGridWidths; },
+    setLastGridWidths: function (v) { lastGridWidths = v; },
+    getPendingResize: function () { return pendingResize; },
+    setPendingResize: function (v) { pendingResize = v; },
+    isAnimating: function () { return animating; },
+    setAnimating: function (v) { animating = v; },
+    getPhase: function () { return phase; },
+    setPhase: function (v) { phase = v; },
+    pair: function () { return pair; },
+    applyResize: function () { return applyResize.apply(null, arguments); },
+    updateChoiceState: function () { return updateChoiceState.apply(null, arguments); },
+    paintStatus: function () { return paintStatus.apply(null, arguments); }
+  });
+  var gridWidths = questResize.gridWidths;
+  var rememberGridWidths = questResize.rememberGridWidths;
+  var flushPendingResize = questResize.flushPendingResize;
+  var scheduleResize = questResize.scheduleResize;
+  var setPhase = questResize.setPhase;
+  /* Attempt-state core is single-source in quest-attempt.js
+   * (QuestAttempt.create, twin-controller unification slice 5):
+   * bound to the same local names, so no call site changed. The
+   * factory reads NO exercise or solution directly: exercise
+   * scoping arrives through this controller's own QuestStorage
+   * instance (slice 4), and attemptState / keypadValue /
+   * attemptView / keypadSheet / powerTen arrive through get/set
+   * deps accessors closing over THIS controller's own var slots
+   * — one slot per variable, never a copy, never the other
+   * quest's instance — so a hosted inverse stage's attempt state
+   * is always scoped by the hosting controller's live exercise.
+   * P and the QuestStorage instance are stable per page and are
+   * passed as values; parentConfig is apply-wrapped. */
+  var questAttempt = window.QuestAttempt.create({
+    prediction: P,
+    storage: questStorage,
+    getAttemptState: function () { return attemptState; },
+    setAttemptState: function (v) { attemptState = v; },
+    getKeypadValue: function () { return keypadValue; },
+    setKeypadValue: function (v) { keypadValue = v; },
+    getAttemptView: function () { return attemptView; },
+    getKeypadSheet: function () { return keypadSheet; },
+    getPowerTen: function () { return powerTen; },
+    parentConfig: function () { return parentConfig.apply(null, arguments); }
+  });
+  var ensureAttemptState = questAttempt.ensureAttemptState;
+  var loadAttemptState = questAttempt.loadAttemptState;
+  var persistAttemptState = questAttempt.persistAttemptState;
+  var renderAttemptState = questAttempt.renderAttemptState;
+  var syncAttemptValue = questAttempt.syncAttemptValue;
+  var attemptAwaitingMove = questAttempt.attemptAwaitingMove;
+  var currentExerciseId = questAttempt.currentExerciseId;
+  var continuationProblem = questAttempt.continuationProblem;
+  var enabledQuestOperations = questAttempt.enabledQuestOperations;
+  /* Prediction/guess UI is single-source in quest-prediction.js
+   * (QuestPrediction.create, twin-controller unification slice 6):
+   * bound to the same local names, so no call site changed. Live
+   * solving state arrives through get/set deps accessors closing
+   * over THIS controller's own var slots — one slot per variable,
+   * never a copy — the PredictionEngine and this controller's
+   * QuestAttempt instance (slice 5) are passed as stable values,
+   * and controller functions are apply-wrapped in the
+   * WinSequence pattern. celebratePrediction deliberately
+   * stays in this controller (mirrored): the factory reaches
+   * it only through its apply-wrapped dep, so no celebration
+   * timing is rewired. onCorrectGuess is the factory's own
+   * since slice 12 (its state-shape difference is the
+   * remainingOf / getOriginalRemaining parameter pair below).
+   * attemptAudioToken moved into the factory, as only
+   * the two feedback functions touched it. */
+  var questPrediction = window.QuestPrediction.create({
+    prediction: P,
+    attempt: questAttempt,
+    parentConfig: function () { return parentConfig.apply(null, arguments); },
+    refreshProfile: function () { return refreshProfile.apply(null, arguments); },
+    ordinarySolving: function () { return ordinarySolving.apply(null, arguments); },
+    movesRemain: function () { return movesRemain.apply(null, arguments); },
+    updateSolveRoutes: function () { return updateSolveRoutes.apply(null, arguments); },
+    renderKeypad: function () { return renderKeypad.apply(null, arguments); },
+    ensureFocalVisible: function () { return ensureFocalVisible.apply(null, arguments); },
+    digitSpans: function () { return digitSpans.apply(null, arguments); },
+    playFragment: playFragment,
+    stopSpeech: stopSpeech,
+    setCaption: setCaption,
+    el: el,
+    reducedMotion: reducedMotion,
+    getSpeechToken: function () { return questAudio.state.speechToken; },
+    isSoundOn: function () { return soundOn; },
+    getProfile: function () { return profile; },
+    getProfileName: function () { return profileName; },
+    getSolution: function () { return solution; },
+    getPowerTen: function () { return powerTen; },
+    getSolved: function () { return solved; },
+    getAnimating: function () { return animating; },
+    getClipsReady: function () { return clipsReady; },
+    getKeypadOpen: function () { return keypadOpen; },
+    getAutoCompleting: function () { return autoCompleting; },
+    getPrediction: function () { return prediction; },
+    getEvaluatingGuess: function () { return evaluatingGuess; },
+    getConvergingGuess: function () { return convergingGuess; },
+    setEvaluatingGuess: function (v) { evaluatingGuess = v; },
+    setConvergingGuess: function (v) { convergingGuess = v; },
+    getStrategicMode: function () { return strategicMode; },
+    remainingOf: function (st) { return st.right; },
+    getOriginalRemaining: function () { return originalR; },
+    getSuperHidden: function () { return superHidden; },
+    setSuperHidden: function (v) { superHidden = v; },
+    setPrediction: function (v) { prediction = v; },
+    getKeypadFeedback: function () { return keypadFeedback; },
+    bigCheerSound: bigCheerSound,
+    celebratePrediction: function () { return celebratePrediction.apply(null, arguments); },
+    closeKeypad: function () { return closeKeypad.apply(null, arguments); },
+    sleep: sleep,
+    updateSuperUI: function () { return updateSuperUI.apply(null, arguments); },
+    autoCompleteRemaining: function () { return autoCompleteRemaining.apply(null, arguments); },
+    getAttemptState: function () { return attemptState; },
+    getKeypadValue: function () { return keypadValue; },
+    setKeypadValue: function (v) { keypadValue = v; },
+    getSuperMode: function () { return superMode; },
+    getStepIndex: function () { return stepIndex; },
+    getPair: function () { return pair; },
+    getInverse: function () { return inverse; },
+    getAttemptView: function () { return attemptView; },
+    getExercise: function () { return exercise; },
+    getKeypadEquation: function () { return keypadEquation; },
+    getEqQ: function () { return eqQ; },
+    setLastCounting: function (v) { lastCounting = v; }
+  });
+  var canPredict = questPrediction.canPredict;
+  var independentAnswersEnabled = questPrediction.independentAnswersEnabled;
+  var predictRouteShown = questPrediction.predictRouteShown;
+  var stepRouteShown = questPrediction.stepRouteShown;
+  var updatePredictionControl = questPrediction.updatePredictionControl;
+  var submitGuess = questPrediction.submitGuess;
+  var onCorrectGuess = questPrediction.onCorrectGuess;
+  var onWrongGuess = questPrediction.onWrongGuess;
+  var recordGuessObservation = questPrediction.recordGuessObservation;
+  var replenishAttemptsAfterSuccessfulMove = questPrediction.replenishAttemptsAfterSuccessfulMove;
+  var cancelAttemptFeedback = questPrediction.cancelAttemptFeedback;
+  var speakAttemptFeedback = questPrediction.speakAttemptFeedback;
+  var flyGuessIntoEquation = questPrediction.flyGuessIntoEquation;
+  /* Treasure chest is single-source in quest-chest.js
+   * (QuestChest.create, twin-controller unification slice 7):
+   * bound to the same local names, so no call site changed —
+   * celebratePrediction above and the finish/new-exercise paths
+   * call the aliases exactly as before. The chest DOM elements
+   * arrive through deps accessors closing over THIS controller's
+   * own var slots; the QuestDom helpers are passed as values and
+   * showSuperFlash is apply-wrapped; starBurst is the
+   * factory's own since slice 12 (markAriaHidden flag).
+   * guessCheerTimer and the chest timers moved into the factory
+   * (only the chest functions touched them); flashTimer stays a
+   * controller slot because showSuperFlash also writes it, so
+   * the factory reaches it through the get/set pair below.
+   * TREASURE_CHARS and CHEST_SVG are the factory's own
+   * constants; TREASURE_CHARS is aliased back here because the
+   * win path's falling-wave call still reads it. */
+  var questChest = window.QuestChest.create({
+    el: el,
+    iconHtml: iconHtml,
+    iconSpan: iconSpan,
+    reducedMotion: reducedMotion,
+    markAriaHidden: true,
+    showSuperFlash: function () { return showSuperFlash.apply(null, arguments); },
+    getSuperChestEl: function () { return superChestEl; },
+    getSuperChestMiniEl: function () { return superChestMiniEl; },
+    getSuperFlashEl: function () { return superFlashEl; },
+    getGuessCheerEl: function () { return guessCheerEl; },
+    getFlashTimer: function () { return flashTimer; },
+    setFlashTimer: function (v) { flashTimer = v; }
+  });
+  var mountChest = questChest.mountChest;
+  var openTreasureChest = questChest.openTreasureChest;
+  var hideTreasureChest = questChest.hideTreasureChest;
+  var chestBurst = questChest.chestBurst;
+  var starBurst = questChest.starBurst;
+  var showGuessCheer = questChest.showGuessCheer;
+  var hideGuessCheer = questChest.hideGuessCheer;
+  var TREASURE_CHARS = questChest.TREASURE_CHARS;
+  /* Keypad + entered-number speaker are single-source in
+   * quest-keypad.js (QuestKeypad.create, twin-controller
+   * unification slice 8): bound to the same local names, so no
+   * call site changed. Live keypad/attempt state arrives
+   * through get/set deps accessors closing over THIS
+   * controller's own var slots — one slot per variable, never
+   * a copy — and every accessor is a direct slot read or write
+   * in the same call order and on the same synchronous paths
+   * as the mirrored bodies, so no call timing changes by
+   * construction. The PredictionEngine, this controller's
+   * QuestAttempt (slice 5) and QuestPrediction (slice 6)
+   * instances and its QuestAudio transport are stable per page
+   * and passed as values; the QuestDom helpers are the same
+   * function objects; updateChoiceState is apply-wrapped.
+   * speakerSpeaking and speakerAudioToken moved into the
+   * factory (only the slice's functions read or wrote them).
+   * openKeypad's closeSongWindows call moves verbatim inside
+   * the shared body: no jingle semantics change, and the
+   * call-site dedup stays slice 11's work. */
+  var questKeypad = window.QuestKeypad.create({
+    prediction: P,
+    attempt: questAttempt,
+    predictionUI: questPrediction,
+    questAudio: questAudio,
+    playFragment: playFragment,
+    stopSpeech: stopSpeech,
+    ensureAudioCtx: ensureAudioCtx,
+    loadClip: loadClip,
+    iconHtml: iconHtml,
+    enteredNumberFrags: enteredNumberFrags,
+    setCaption: setCaption,
+    updateChoiceState: function () { return updateChoiceState.apply(null, arguments); },
+    isSoundOn: function () { return soundOn; },
+    getClipsReady: function () { return clipsReady; },
+    getAttemptState: function () { return attemptState; },
+    getKeypadValue: function () { return keypadValue; },
+    setKeypadValue: function (v) { keypadValue = v; },
+    getKeypadOpen: function () { return keypadOpen; },
+    setKeypadOpen: function (v) { keypadOpen = v; },
+    getEvaluatingGuess: function () { return evaluatingGuess; },
+    getConvergingGuess: function () { return convergingGuess; },
+    getAttemptView: function () { return attemptView; },
+    getKeypadEquation: function () { return keypadEquation; },
+    getKeypadSheet: function () { return keypadSheet; },
+    getKeypadOk: function () { return keypadOk; },
+    getIKnowBtn: function () { return iKnowBtn; }
+  });
+  var renderKeypad = questKeypad.renderKeypad;
+  var openKeypad = questKeypad.openKeypad;
+  var closeKeypad = questKeypad.closeKeypad;
+  var keypadPress = questKeypad.keypadPress;
+  var syncSpeakerButton = questKeypad.syncSpeakerButton;
+  var setSpeakerSpeaking = questKeypad.setSpeakerSpeaking;
+  var speakEnteredNumber = questKeypad.speakEnteredNumber;
+  var answerEntered = questKeypad.answerEntered;
+  /* Counting sync is single-source in quest-counting.js
+   * (QuestCounting.create, twin-controller unification
+   * slice 9): bound to the same local names, so no call site
+   * changed. The factory consumes board/geometry ONLY through
+   * these deps accessors over THIS controller's own var slots:
+   * the counting view is created from this page's own grids
+   * and numbers at call time, so no other quest's display
+   * geometry is baked in. countingView and countingToken stay
+   * THIS controller's var slots (the counting sequences below
+   * read and write them directly), reached by the factory
+   * through the get/set pairs below — one slot per variable,
+   * never a copy. The QuestDom helpers and playFragment are
+   * the same function objects, the QuestAudio transport is
+   * this controller's stable instance, and popSound is its
+   * QuestSounds (slice 2) function. rollDigits stays in this
+   * controller as a declared twin difference and calls the
+   * shared rollUnit/rollSteps aliases. */
+  var questCounting = window.QuestCounting.create({
+    $: $,
+    $all: $all,
+    questAudio: questAudio,
+    playFragment: playFragment,
+    popSound: popSound,
+    isSoundOn: function () { return soundOn; },
+    getSilentAuto: function () { return silentAuto; },
+    getCountingView: function () { return countingView; },
+    setCountingView: function (v) { countingView = v; },
+    getCountingToken: function () { return countingToken; },
+    setCountingToken: function (v) { countingToken = v; },
+    getLeftGrid: function () { return leftGrid; },
+    extraBoundaryClass: 'group-boundary--opening',
+    getLeftNum: function () { return leftNum; },
+    getRightNum: function () { return rightNum; }
+  });
+  var ensureCountingView = questCounting.ensureCountingView;
+  var syncCounting = questCounting.syncCounting;
+  var clearCounting = questCounting.clearCounting;
+  var resetCounting = questCounting.resetCounting;
+  var speakCountWord = questCounting.speakCountWord;
+  var rollSteps = questCounting.rollSteps;
+  var rollUnit = questCounting.rollUnit;
+  var groupRows = questCounting.groupRows;
+  var quietBoundaries = questCounting.quietBoundaries;
+  var clearBoundaryMarks = questCounting.clearBoundaryMarks;
+  var roadScene = questCounting.roadScene;
+  var attachWave = questCounting.attachWave;
+  /* Status/equation presentation is single-source in
+   * quest-status.js (QuestStatus.create, twin-controller
+   * unification slice 11): bound to the same local names, so
+   * no call site changed — QuestAudio and QuestResize reach
+   * updateSoundToggle / paintStatus through their existing
+   * apply-wrapped deps. The status/equation state and DOM
+   * slots stay THIS controller's var slots, read by the
+   * factory through deps getters at call time; $ / iconHtml /
+   * the QuestAudio transport are the same objects this
+   * controller held, and digitSpans is apply-wrapped. The
+   * aq-/cq- sound-key dual-write is NOT here: it lives in
+   * initQuest below (a declared difference, untouched). */
+  var questStatus = window.QuestStatus.create({
+    $: $,
+    questAudio: questAudio,
+    iconHtml: iconHtml,
+    digitSpans: function () { return digitSpans.apply(null, arguments); },
+    getPowerTen: function () { return powerTen; },
+    getPhase: function () { return phase; },
+    getSolution: function () { return solution; },
+    getSolved: function () { return solved; },
+    getPrediction: function () { return prediction; },
+    getPowerChallenge: function () { return powerChallenge; },
+    getEqA: function () { return eqA; },
+    getEqB: function () { return eqB; },
+    getEqQ: function () { return eqQ; }
+  });
+  var updateSoundToggle = questStatus.updateSoundToggle;
+  var paintStatus = questStatus.paintStatus;
+  var renderEquation = questStatus.renderEquation;
+  /* Start-of-exercise song trigger + its equation beat dance
+   * are single-source in quest-song-dance.js
+   * (QuestSongDance.create, twin-controller unification
+   * slice 10): bound to the same local names, so no call site
+   * changed — newProblem's tail, the mute/pagehide paths and
+   * the tap-to-end listener call the aliases exactly as
+   * before, and no jingle trigger or cancellation semantics
+   * moved. The song-dance state and the 540ms beat constant
+   * moved into the factory, as only these four functions ever
+   * touched them; the QuestAudio transport and this
+   * controller's QuestAttempt currentExerciseId and QuestDom
+   * reducedMotion functions are passed as stable values, and
+   * the equation DOM slots (eqA / eqB / eqQ) stay THIS
+   * controller's var slots, read by the factory through deps
+   * getters at call time. */
+  var questSongDance = window.QuestSongDance.create({
+    questAudio: questAudio,
+    currentExerciseId: currentExerciseId,
+    reducedMotion: reducedMotion,
+    getEqA: function () { return eqA; },
+    getEqB: function () { return eqB; },
+    getEqQ: function () { return eqQ; }
+  });
+  var startExerciseSong = questSongDance.startExerciseSong;
+  var beginSongDance = questSongDance.beginSongDance;
+  var stopSongDance = questSongDance.stopSongDance;
+  var applySongDanceBeat = questSongDance.applySongDanceBeat;
+  /* Solve-route state is single-source in quest-solve-routes.js
+   * (QuestSolveRoutes.create, twin-controller unification
+   * slice 11): bound to the same local names, so no call site
+   * changed — QuestPrediction reaches ordinarySolving /
+   * updateSolveRoutes through its existing apply-wrapped deps.
+   * The solving state and route DOM slots stay THIS
+   * controller's var slots, reached by the factory through
+   * deps getters/setters — direct slot reads/writes in the
+   * same call order and on the same synchronous paths as the
+   * mirrored bodies. predictRouteShown / stepRouteShown are
+   * this controller's QuestPrediction functions;
+   * updateChoiceState / onChoice are apply-wrapped;
+   * movesRemain is the factory's own (slice 12), reached
+   * through the remainingOf declared parameter below. */
+  var questSolveRoutes = window.QuestSolveRoutes.create({
+    predictRouteShown: predictRouteShown,
+    stepRouteShown: stepRouteShown,
+    sleep: sleep,
+    reducedMotion: reducedMotion,
+    getStrategicMode: function () { return strategicMode; },
+    getStepIndex: function () { return stepIndex; },
+    remainingOf: function (st) { return st.right; },
+    updateChoiceState: function () { return updateChoiceState.apply(null, arguments); },
+    onChoice: function () { return onChoice.apply(null, arguments); },
+    getSolution: function () { return solution; },
+    getSolved: function () { return solved; },
+    getSuperHidden: function () { return superHidden; },
+    getPrediction: function () { return prediction; },
+    getPowerTen: function () { return powerTen; },
+    getPatternEntry: function () { return patternEntry; },
+    getAnimating: function () { return animating; },
+    getClipsReady: function () { return clipsReady; },
+    getKeypadOpen: function () { return keypadOpen; },
+    getIKnowBtn: function () { return iKnowBtn; },
+    getRouteStepEl: function () { return routeStepEl; },
+    getRouteOrEl: function () { return routeOrEl; },
+    getAutoCompleting: function () { return autoCompleting; },
+    setAutoCompleting: function (v) { autoCompleting = v; },
+    setSilentAuto: function (v) { silentAuto = v; },
+    setFastSettle: function (v) { fastSettle = v; }
+  });
+  var movesRemain = questSolveRoutes.movesRemain;
+  var ordinarySolving = questSolveRoutes.ordinarySolving;
+  var updateSolveRoutes = questSolveRoutes.updateSolveRoutes;
+  var autoCompleteRemaining = questSolveRoutes.autoCompleteRemaining;
+  /* Speech emphasis / focal visibility is single-source in
+   * quest-emphasis.js (QuestEmphasis.create, twin-controller
+   * unification slice 11): bound to the same local names, so
+   * no call site changed — QuestAudio and QuestPrediction
+   * reach these through their existing apply-wrapped deps.
+   * The pair handle and counting numbers are THIS controller's
+   * own slots, read by the factory through deps getters at
+   * call time; $all / attachWave / reducedMotion / sleep are
+   * the same function objects this controller held. */
+  var questEmphasis = window.QuestEmphasis.create({
+    $all: $all,
+    attachWave: attachWave,
+    reducedMotion: reducedMotion,
+    sleep: sleep,
+    getPair: function () { return pair; },
+    getLeftNum: function () { return leftNum; },
+    getRightNum: function () { return rightNum; }
+  });
+  var clearEmphasis = questEmphasis.clearEmphasis;
+  var emphasize = questEmphasis.emphasize;
+  var ensureFocalVisible = questEmphasis.ensureFocalVisible;
+  /* Pattern-entry / continuation presentation is single-source
+   * in quest-pattern-entry.js (QuestPatternEntry.create,
+   * twin-controller unification slice 11): bound to the same
+   * local names, so no call site changed. patternEntry and
+   * solved stay THIS controller's var slots (newProblem writes
+   * patternEntry directly; quest-solve-routes reads it),
+   * reached by the factory through set deps accessors — direct
+   * slot writes in the same call order and on the same
+   * synchronous paths as the mirrored bodies. refreshProfile
+   * (quest-boot) is apply-wrapped and updatePredictionControl
+   * is this controller's QuestPrediction function. */
+  var questPatternEntry = window.QuestPatternEntry.create({
+    refreshProfile: function () { return refreshProfile.apply(null, arguments); },
+    updatePredictionControl: updatePredictionControl,
+    getPowerTen: function () { return powerTen; },
+    getProfile: function () { return profile; },
+    getCelebrateBanner: function () { return celebrateBanner; },
+    getCheerEl: function () { return cheerEl; },
+    getNewMysteryBtn: function () { return newMysteryBtn; },
+    getSuperMysteryBtn: function () { return superMysteryBtn; },
+    getNormalMysteryBtn: function () { return normalMysteryBtn; },
+    setSolved: function (v) { solved = v; },
+    setPatternEntry: function (v) { patternEntry = v; }
+  });
+  var enterPatternView = questPatternEntry.enterPatternView;
+  var showPatternEntry = questPatternEntry.showPatternEntry;
+  var openContinuation = questPatternEntry.openContinuation;
+  /* Super Mystery core is single-source in quest-super.js
+   * (QuestSuper.create, twin-controller unification slice 11):
+   * bound to the same local names, so no call site changed.
+   * superMode / superHidden / flashTimer and the super DOM
+   * slots stay THIS controller's var slots (quest-chest.js
+   * reaches flashTimer through its own pair), reached by the
+   * factory through get/set deps accessors — one slot per
+   * variable, never a copy, direct reads/writes in the same
+   * call order and on the same synchronous paths as the
+   * mirrored bodies. THEMES is this page's own theme table;
+   * hideTreasureChest / openKeypad / setIntroCaption /
+   * iconHtml / updatePredictionControl are the same function
+   * objects this controller held; refreshProfile (quest-boot)
+   * and updateChoiceState are apply-wrapped. */
+  var questSuper = window.QuestSuper.create({
+    themes: THEMES,
+    iconHtml: iconHtml,
+    setIntroCaption: setIntroCaption,
+    hideTreasureChest: hideTreasureChest,
+    openKeypad: openKeypad,
+    updatePredictionControl: updatePredictionControl,
+    refreshProfile: function () { return refreshProfile.apply(null, arguments); },
+    updateChoiceState: function () { return updateChoiceState.apply(null, arguments); },
+    getProfile: function () { return profile; },
+    getSolved: function () { return solved; },
+    getAnimating: function () { return animating; },
+    getPowerTen: function () { return powerTen; },
+    getSolution: function () { return solution; },
+    getTheme: function () { return theme; },
+    getSuperFlashEl: function () { return superFlashEl; },
+    getSuperPeekEl: function () { return superPeekEl; },
+    getSuperPeekBtn: function () { return superPeekBtn; },
+    getKeypadCloseBtn: function () { return keypadCloseBtn; },
+    getFlashTimer: function () { return flashTimer; },
+    setFlashTimer: function (v) { flashTimer = v; },
+    getSuperHidden: function () { return superHidden; },
+    setSuperHidden: function (v) { superHidden = v; },
+    setSuperMode: function (v) { superMode = v; }
+  });
+  var showSuperFlash = questSuper.showSuperFlash;
+  var updateSuperUI = questSuper.updateSuperUI;
+  var startSuperMystery = questSuper.startSuperMystery;
+  var applySuperToCurrentProblem = questSuper.applySuperToCurrentProblem;
+  /* Journey/planning/routing core is single-source in
+   * quest-planners.js (QuestPlanners.create, twin-controller
+   * unification slice 11): bound to the same local names, so no
+   * call site changed. Live state arrives through deps getters
+   * closing over THIS controller's own var slots — direct slot
+   * reads in the same call order and on the same synchronous
+   * paths as the mirrored bodies, so no call timing changes by
+   * construction (disableBannerButtons still disables
+   * synchronously inside the forwards). PAGE_OPERATION is this
+   * page's declared parameter, reached through its accessor;
+   * the QuestAttempt and WinSequence functions are stable
+   * values from this controller's own instances, and
+   * newProblem / computeOffers / buildChoices /
+   * enterPatternView / openContinuation are apply-wrapped. */
+  var questPlanners = window.QuestPlanners.create({
+    pageOperation: function () { return PAGE_OPERATION; },
+    continuationProblem: continuationProblem,
+    enabledQuestOperations: enabledQuestOperations,
+    presentCommitted: presentCommitted,
+    presentRequired: presentRequired,
+    newProblem: function () { return newProblem.apply(null, arguments); },
+    computeOffers: function () { return computeOffers.apply(null, arguments); },
+    buildChoices: function () { return buildChoices.apply(null, arguments); },
+    enterPatternView: function () { return enterPatternView.apply(null, arguments); },
+    openContinuation: function () { return openContinuation.apply(null, arguments); },
+    getPowerTen: function () { return powerTen; },
+    getAnimating: function () { return animating; },
+    getSolved: function () { return solved; },
+    getTheme: function () { return theme; },
+    getInverse: function () { return inverse; },
+    getCheerEl: function () { return cheerEl; },
+    getNewMysteryBtn: function () { return newMysteryBtn; },
+    getSuperMysteryBtn: function () { return superMysteryBtn; },
+    getNormalMysteryBtn: function () { return normalMysteryBtn; },
+    setStrategicOffers: function (v) { strategicOffers = v; }
+  });
+  var parentConfig = questPlanners.parentConfig;
+  var guidedEnabled = questPlanners.guidedEnabled;
+  var disableBannerButtons = questPlanners.disableBannerButtons;
+  var forwardToOperation = questPlanners.forwardToOperation;
+  var forwardToLandingOrGames = questPlanners.forwardToLandingOrGames;
+  var startPlannedChoice = questPlanners.startPlannedChoice;
+  var startPlannedOrdinary = questPlanners.startPlannedOrdinary;
+  var startRequired = questPlanners.startRequired;
+  var showJourney = questPlanners.showJourney;
+  var refreshChoices = questPlanners.refreshChoices;
+  /* Boot/config/presentation-gate core is single-source in
+   * quest-boot.js (QuestBoot.create, twin-controller unification
+   * slice 11): bound to the same local names, so no call site
+   * changed. Live state arrives through get/set deps accessors
+   * closing over THIS controller's own var slots — one slot per
+   * variable, never a copy — and every accessor is a direct
+   * slot read or write in the same call order and on the same
+   * synchronous paths as the mirrored bodies, so no call timing
+   * changes by construction. THEMES, the QuestStorage read
+   * alias, the QuestAudio transport and its preload/markDegraded
+   * aliases and this controller's QuestPrediction
+   * independentAnswersEnabled are stable per page and passed as
+   * values; onClipsReady and initQuest are apply-wrapped. */
+  var questBoot = window.QuestBoot.create({
+    themes: THEMES,
+    read: read,
+    questAudio: questAudio,
+    preloadClips: preloadClips,
+    markDegraded: markDegraded,
+    independentAnswersEnabled: independentAnswersEnabled,
+    onClipsReady: function () { return onClipsReady.apply(null, arguments); },
+    initQuest: function () { return initQuest.apply(null, arguments); },
+    isSoundOn: function () { return soundOn; },
+    getTheme: function () { return theme; },
+    setTheme: function (v) { theme = v; },
+    getProfileName: function () { return profileName; },
+    getProfile: function () { return profile; },
+    setProfile: function (v) { profile = v; },
+    getExercise: function () { return exercise; },
+    getSolved: function () { return solved; },
+    getInverse: function () { return inverse; },
+    getPowerChallenge: function () { return powerChallenge; },
+    getPowerFollowUp: function () { return powerFollowUp; },
+    getPageEl: function () { return pageEl; },
+    getPreloadGateArmed: function () { return preloadGateArmed; },
+    setPreloadGateArmed: function (v) { preloadGateArmed = v; }
+  });
+  var refreshProfile = questBoot.refreshProfile;
+  var parseParams = questBoot.parseParams;
+  var syncUrl = questBoot.syncUrl;
+  var releaseInitialPresentation = questBoot.releaseInitialPresentation;
+  var init = questBoot.init;
+  var startPreloadGate = questBoot.startPreloadGate;
   var solution = null;      // engine result for the current problem
   var stepIndex = 0;        // next move to play
   /* Strategic Arithmetic prototype (Phase 2, test-only): offer 1–4 best
@@ -148,7 +778,6 @@
   var animating = false;
   var phase = 'ready';
   var lastGridWidths = null;
-  var resizeFrame = 0;
   var pendingResize = false;
   var solved = false;
   // Answer prediction: a correct guess is remembered (with how much
@@ -160,9 +789,6 @@
   var prediction = null;      // {answer, proportion, stepsRemaining, totalMoves} or null
   var attemptState = null;    // PredictionEngine attempt state or null
   var attemptView = null;     // shared dialog rendering (prediction-engine.js)
-  var attemptAudioToken = 0;  // stale feedback clips never highlight
-  var speakerAudioToken = 0;  // stale entered-number clips never highlight
-  var speakerSpeaking = false; // an entered-number utterance is in flight: the speaker button stays disabled until it ends, so rapid taps cannot stack overlapping playbacks
   var convergingGuess = false; // correct-answer treasure beat in dialog
   // Super Mystery: the same problem, but the objects hide until the
   // child guesses in their head or peeks. superMode is on for the
@@ -178,9 +804,7 @@
   var evaluatingGuess = false;
   var silentAuto = false; // v2: during post-prediction auto-play no voice counts — the maths is seen, not heard
   var fastSettle = false; // v2: during auto-play the survivors settle quickly, not in a slow FLIP
-  var guessCheerTimer = null; // v2: the instant cheer steps aside on its own
-  var chestTimer = null, chestFadeTimer = null; // the treasure chest opens once, then fades
-  var chestBurstTimer = null, chestSpillTimer = null, flashTimer = null; // the staged beats of the super win
+  var flashTimer = null; // the super-flash beat (showSuperFlash); the chest/cheer timers live in quest-chest.js (slice 7)
   var keypadValue = '';
   var exercise = null, committedWin = null;
   var celebration = null; // shared QuestCelebration controller
@@ -191,30 +815,14 @@
   var countingView = null;
   var lastCounting = null;
   var countingToken = 0;
-  /* Persistent counting lanes (see Addition Quest): each accepted
-   * visible mathematical move starts a fresh trail. */
-  function ensureCountingView() {
-    if (!countingView && window.CountingPresentation) {
-      countingView = window.CountingPresentation.createView({
-        board: leftGrid.closest('.quantities'),
-        lanes: { left: $('#left-lane'), right: $('#right-lane') },
-        numbers: { left: leftNum, right: rightNum }
-      });
-    }
-    return countingView;
-  }
-  function clearCounting() {
-    countingToken++;
-    if (countingView) countingView.clearDirections(leftNum, rightNum);
-  }
-  function resetCounting(left, right) {
-    var view = ensureCountingView();
-    if (view) view.reset(left, right);
-  }
-  function syncCounting(left, right) {
-    var view = ensureCountingView();
-    if (view) view.sync(left, right);
-  }
+  /* The counting-view lifecycle (ensureCountingView, clearCounting,
+   * resetCounting, syncCounting) is single-source in quest-counting.js
+   * (slice 9; the full counting note lives in the header there).
+   * countingView / lastCounting / countingToken stay as this
+   * controller's var slots above: the factory reaches countingView
+   * and countingToken through get/set deps accessors, and the
+   * counting sequences below keep reading and writing the slots
+   * directly. */
   var reserveHistory, displayedAnnotation;
 
   var eqA, eqB, eqQ, leftNum, rightNum, leftGrid, rightGrid,
@@ -266,36 +874,9 @@
    * too, so a transient failure retries on the next tap. */
 
 
-  /* The sound toggle is the only audio status on the page. Four
-   * states, all honest: muted is the user's choice; "getting ready"
-   * while the voices are still loading or the audio context is
-   * not actually running (suspended/interrupted/resuming); the
-   * plain on-state only once the voices are decoded and the
-   * context is running; and "isn't playing" when loading failed
-   * or audio is genuinely unavailable (the stored preference is
-   * untouched — tapping retries). */
-  function updateSoundToggle() {
-    var toggle = $('#sound-toggle');
-    if (!toggle) return;
-    questAudio.paintSoundButton(toggle, function (icon) {
-      return iconHtml(icon, 'lt-inline');
-    });
-  }
+  
 
-  /* The progress line while narrating: plain once audio has proven
-   * itself, and while it has not, a quiet pointer at the one thing
-   * the game cannot see — the device volume. There is no browser API
-   * that reads the hardware volume, so this says only what is true:
-   * the game is counting out loud, and if nothing is heard the
-   * device volume is the place to check. */
-  function paintStatus() {
-    var status = $('#progress-status');
-    if (!status) return;
-    if (powerTen && powerTen.active()) { status.textContent = ''; return; }
-    status.textContent = phase === 'narrating' ? (questAudio.state.sequenceSpeechFailed || questAudio.state.audioDegraded ? 'Count with them…' : questAudio.state.audioProven ? 'Listen to the count…' : 'Counting out loud — if you can\'t hear it, check the device volume.') :
-      phase === 'moving' ? 'Count with them…' : phase === 'celebrating' ? 'You found the answer!' :
-      questAudio.soundState() === 'loading' ? 'Getting the voices ready…' : '';
-  }
+  
 
 
   /* Whole-number counting speech: one synthesized sprite per voice
@@ -338,29 +919,7 @@
     // ready waits for them: open its keypad now that guessing works.
     if (superHidden && !keypadOpen && !solved) openKeypad(true);
   }
-  function startPreloadGate() {
-    if (preloadGateArmed) return;
-    preloadGateArmed = true;
-    var preloads = preloadClips();
-    onClipsReady(true);
-    /* Honesty: counting has no substitute voice, so if both
-     * sprites are genuinely missing (or there is no audio
-     * capability at all) nothing can sound — mark degraded
-     * (retry on the toggle) instead of leaving "Sound on" up
-     * silently. A transient failure stays a loading state while
-     * background retry continues. */
-    if (!preloads.length) {
-      if (soundOn) { questAudio.state.audioNeverStarted = true; markDegraded(); }
-    } else if (soundOn) {
-      Promise.all(preloads).then(function (buffers) {
-        if (soundOn && questAudio.state.spriteMissing &&
-            buffers.every(function (b) { return !b; })) {
-          questAudio.state.audioNeverStarted = true;
-          markDegraded();
-        }
-      });
-    }
-  }
+  
   /* Synchronous slice from an already-decoded sprite, or null.
    * Slicing happens in the shared transport; a sprite that lands
    * mid-sequence voices the next sequence, never the rest of
@@ -371,68 +930,10 @@
    * p.frags is the exact fragment list to play (changing place, or the
    * full count for the answer); p.text is the same words, for the
    * captions and screen readers, never a substitute voice. */
-  function clearEmphasis() {
-    $all('.voice-wave').forEach(function (n) { n.remove(); });
-    $all('.speaking').forEach(function (n) { n.classList.remove('speaking'); n.classList.remove('speak-left'); n.classList.remove('speak-right'); });
-  }
+  
 
-  /* The waveform strip under the number being spoken: seven small bars
-   * in the speaking side's colour, animated while the fragment really
-   * plays. It is attached in emphasize() — which fires on clip start /
-   * speech onstart — and removed by clearEmphasis() on end, so it is
-   * exactly synchronized with the audio, never on a timer. It sits
-   * under the whole speaking quantity — never under the caption
-   * or the objects. */
-  function attachWave(numEl, side) {
-    if (!numEl || numEl.querySelector('.voice-wave')) return;
-    var wave = document.createElement('span');
-    wave.className = 'voice-wave';
-    // The wave carries its own side colour.
-    wave.classList.add('speak-' + side);
-    wave.setAttribute('aria-hidden', 'true');
-    for (var i = 0; i < 7; i++) wave.appendChild(document.createElement('i'));
-    numEl.appendChild(wave);
-  }
-  /* Speech attribution: a localized speaking indicator belongs
-   * only to speech about a specific quantity, and the caller must
-   * say which quantity that is (p.attribution). Counting words
-   * attribute to their side's whole quantity and the beat's actual
-   * objects; the spoken answer attributes to the equation answer.
-   * General narration — congratulations, "The answer is…" — passes
-   * no attribution and gets no localized indicator, however the
-   * voice is cast: voice identity (kind/countSide, which place the
-   * voice left/right) is not quantity attribution, and must never
-   * light whichever panel that voice happens to map to (after a
-   * completion that panel is often the depleted zero). Failing
-   * closed here keeps future narration from inheriting a panel. */
-  function emphasize(p, frag) {
-    clearEmphasis();
-    if (!p.attribution) return;
-    var side = p.attribution.side || p.countSide;
-    if (pair && p.countSide && !p.attribution.target) pair.highlight(side);
-    var num = p.attribution.target || (pair && p.countSide && pair.term(side)) ||
-      (side === 'left' ? leftNum : rightNum);
-    num.classList.add('speaking');
-    num.classList.add('speak-' + side);
-    attachWave(num, side);
-    /* Inverse pair: the equation-row term above REPLACED the
-     * boxed counting number as the emphasis target, so the same
-     * number in the count trail's current box never lit and the
-     * two displays read as different numbers. In pair mode the
-     * boxed number lights AT THE SAME TIME, in the same side
-     * colour with its own wave — it is the same number, and the
-     * child must see that. clearEmphasis strips every .speaking
-     * element, so both clear together. */
-    if (pair && p.countSide && !p.attribution.target) {
-      var boxed = side === 'left' ? leftNum : rightNum;
-      if (boxed && boxed !== num) {
-        boxed.classList.add('speaking');
-        boxed.classList.add('speak-' + side);
-        attachWave(boxed, side);
-      }
-    }
-    ((p.attribution && p.attribution.objects) || []).forEach(function (n) { n.classList.add('speaking'); });
-  }
+  /* attachWave is single-source in quest-counting.js (slice 9). */
+  
 
   // Each short recorded fragment completes via onended. Synthesized
   // fragments use actual start/boundary/end events, never guessed timing.
@@ -458,176 +959,21 @@
    * never blocks editing or resubmission. Cancellation (Back,
    * close, move, correct, mute, navigation, new exercise) rides
    * stopSpeech(), which calls cancelAttemptFeedback below. */
-  function cancelAttemptFeedback() {
-    attemptAudioToken++;
-    if (attemptView) attemptView.setHighlight(false);
-  }
-  function speakAttemptFeedback(feedback) {
-    if (!feedback || !attemptState || !soundOn || document.hidden) return;
-    var token = ++attemptAudioToken;
-    var exerciseId = exercise && exercise.id;
-    var voice = attemptState.voice;
-    playFragment({
-      kind: voice, countSide: voice === 'boy' ? 'left' : 'right',
-      detuneCents: 0, pan: voice === 'boy' ? -0.4 : 0.4, gain: 1,
-      noSpeechFallback: true,
-      onStart: function () {
-        if (token === attemptAudioToken && keypadOpen && attemptView &&
-            (!exerciseId || (exercise && exercise.id === exerciseId))) {
-          attemptView.setHighlight(true);
-        }
-      }
-    }, feedback.clip, questAudio.state.speechToken).then(function () {
-      if (token === attemptAudioToken && attemptView) {
-        attemptView.setHighlight(false);
-      }
-    });
-  }
+  /* cancelAttemptFeedback / speakAttemptFeedback are single-source
+   * in quest-prediction.js (slice 6; the full feedback note lives
+   * in the header there). */
 
-  /* Entered-number speaker (keypad clone only): pronounce ONLY
-   * the number currently typed, on demand, in the exercise's
-   * attempt-feedback voice, through the same canonical recorded
-   * clips as every other Solve utterance (noSpeechFallback: a
-   * missing clip is silence, never device speech). Unlimited
-   * replays: this never touches attemptState, never submits and
-   * never consumes a try. The digits carry the attempt-phrase
-   * reading highlight only while the clip actually plays
-   * (onStart -> promise resolution); muted, unavailable or failed
-   * audio leaves the entry untouched. Cancellation rides the
-   * shared speechToken, so mute/close/navigation stop it like
-   * any other Solve speech. */
-  /* The recorded whole-number sprites cover 0..200 — every number
-   * a Solve problem can ask for — but the keypad accepts any value
-   * to 999 for free exploration, and those taps used to request a
-   * num-<value> clip that does not exist, so the speaker silently
-   * did nothing (Matt's 666, 2026-12-23). Above 200 the number is
-   * spoken as its recorded parts in the same voice: hundred-<digit>
-   * ("six hundred") followed by the sprite clip for the remainder
-   * ("sixty-six"). The parts are preflighted all-or-none like the
-   * victory sentence, so a tap never plays half a number. */
-  function enteredNumberFrags(value) {
-    if (value <= 200) return ['num-' + value];
-    var frags = ['hundred-' + Math.floor(value / 100)];
-    if (value % 100) frags.push('num-' + (value % 100));
-    return frags;
-  }
-  /* The speaker button's disabled state mirrors speakerSpeaking.
-   * renderKeypad rebuilds the button on every keypress, so the
-   * flag — not the DOM node — is the source of truth: a button
-   * rebuilt mid-utterance syncs disabled from it, and the finally
-   * below re-enables whichever button is current when the
-   * utterance ends. The empty (no-digits) button is never
-   * disabled: it is display:none and out of the tab order. */
-  function syncSpeakerButton() {
-    var btn = keypadEquation
-      ? keypadEquation.querySelector('.keypad-answer-speaker') : null;
-    if (!btn) return;
-    var off = speakerSpeaking &&
-      !btn.classList.contains('keypad-answer-speaker-empty');
-    btn.disabled = !!off;
-    if (off) btn.setAttribute('aria-disabled', 'true');
-    else btn.removeAttribute('aria-disabled');
-  }
-  function setSpeakerSpeaking(on) {
-    speakerSpeaking = !!on;
-    syncSpeakerButton();
-  }
-  async function speakEnteredNumber() {
-    /* One utterance at a time (Matt, 2026-12-24): a second tap
-     * while the number is sounding used to start a second,
-     * overlapping playback — an echo that teaches nothing. The
-     * button is disabled synchronously below, before any await,
-     * and this guard stops any activation that still arrives. */
-    if (speakerSpeaking) return;
-    if (!soundOn || !attemptState || !keypadOpen) return;
-    var value = P.parseGuess(keypadValue);
-    if (value == null) return;
-    var voice = attemptState.voice;
-    var token = ++speakerAudioToken;
-    var speechToken = questAudio.state.speechToken;
-    var digitsEl = keypadEquation
-      ? keypadEquation.querySelector('.keypad-answer-digits') : null;
-    var frags = enteredNumberFrags(value);
-    function stale() {
-      return token !== speakerAudioToken || !soundOn || !keypadOpen ||
-        speechToken !== questAudio.state.speechToken;
-    }
-    setSpeakerSpeaking(true);
-    try {
-      var prepared = await questAudio.prepareFragments(
-        frags.map(function (frag) { return [voice, frag]; }));
-      if (!prepared || stale()) return;
-      for (var i = 0; i < frags.length; i++) {
-        var result = await playFragment({
-          kind: voice, countSide: voice === 'boy' ? 'left' : 'right',
-          detuneCents: 0, pan: voice === 'boy' ? -0.4 : 0.4, gain: 1,
-          noSpeechFallback: true,
-          onStart: function () {
-            if (token === speakerAudioToken && digitsEl) {
-              digitsEl.classList.add('keypad-speaking');
-            }
-          }
-        }, frags[i], speechToken);
-        if (!result || result.failed || stale()) break;
-      }
-    } finally {
-      /* Every exit lands here — last fragment finished, prepare
-       * or playback failed, mute/close/navigation made the token
-       * stale — so the button always re-enables and never
-       * latches disabled. Only the owning utterance clears the
-       * flag; syncSpeakerButton targets the CURRENT button, which
-       * may have been rebuilt since this utterance started. */
-      if (token === speakerAudioToken) {
-        if (digitsEl) digitsEl.classList.remove('keypad-speaking');
-        var curDigits = keypadEquation
-          ? keypadEquation.querySelector('.keypad-answer-digits') : null;
-        if (curDigits) curDigits.classList.remove('keypad-speaking');
-        setSpeakerSpeaking(false);
-      }
-    }
-  }
+  /* Entered-number speaker (syncSpeakerButton, setSpeakerSpeaking,
+   * speakEnteredNumber and its nested stale guard) is single-source
+   * in quest-keypad.js (slice 8; the full speaker note lives in the
+   * header there). */
 
-  /* ---------- little sounds (WebAudio, no files) ---------- */
-  function blip(freq, dur, type, vol) {
-    if (!soundOn) return;
-    try {
-      questAudio.state.audioCtx = ensureAudioCtx(); if (!questAudio.state.audioCtx) return;
-      if (questAudio.state.audioCtx.state === 'suspended') questAudio.state.audioCtx.resume();
-      var o = questAudio.state.audioCtx.createOscillator(), g = questAudio.state.audioCtx.createGain();
-      o.type = type || 'sine'; o.frequency.value = freq;
-      g.gain.setValueAtTime(vol || 0.08, questAudio.state.audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, questAudio.state.audioCtx.currentTime + dur);
-      o.connect(g).connect(questAudio.state.audioCtx.destination);
-      o.start(); o.stop(questAudio.state.audioCtx.currentTime + dur);
-    } catch (e) {}
-  }
-  function popSound() { blip(520, 0.12, 'triangle', 0.09); setTimeout(function () { blip(760, 0.14, 'triangle', 0.07); }, 90); }
-  function boomSound() { blip(170, 0.3, 'sine', 0.12); setTimeout(function () { blip(95, 0.35, 'sine', 0.12); }, 110); popSound(); }
-  /* A rising whoosh as the rows leave — the sound of the flight. */
-  function whooshSound() {
-    if (!soundOn) return;
-    try {
-      var ctx = ensureAudioCtx(); if (!ctx) return;
-      var o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(280, ctx.currentTime);
-      o.frequency.exponentialRampToValueAtTime(920, ctx.currentTime + 0.45);
-      g.gain.setValueAtTime(0.0001, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.07, ctx.currentTime + 0.08);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
-      o.connect(g).connect(ctx.destination);
-      o.start(); o.stop(ctx.currentTime + 0.55);
-    } catch (e) {}
-  }
-  function cheerSound() { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { blip(f, 0.25, 'sine', 0.1); }, i * 130); }); }
-  /* v2: the instant fanfare for a correct guess — the cheer twice
-   * (three times for the earliest guesses), so the moment the ✓ is
-   * tapped the room hears the win before anything has moved. */
-  function bigCheerSound(proportion) {
-    cheerSound();
-    setTimeout(cheerSound, 260);
-    if (proportion >= 0.75) setTimeout(cheerSound, 520);
-  }
+  
+  
+  
+  
+  
+  
 
   /* ---------- rendering ---------- */
   var digitSpans = window.CountingPresentation.digitSpans;
@@ -654,7 +1000,6 @@
   var corridorExpanded = false;
   var corridorRows = 0;
   function corridorEl() { return $('#corridor-pairs'); }
-  function historyGrid(side) { return corridorEl(); }
   function corridorMetrics() {
     var host = corridorEl();
     var width = (host && host.clientWidth) || leftGrid.clientWidth || 300;
@@ -677,13 +1022,6 @@
       slots.forEach(ensurePairMarks);
     }
     layoutCorridor();
-  }
-  function placeObject(node, box) {
-    node.style.left = '0px';
-    node.style.top = '0px';
-    node.style.width = box.width + 'px';
-    node.style.height = box.height + 'px';
-    node.style.transform = 'translate(' + box.left + 'px,' + box.top + 'px)';
   }
 
   function geometryFor(grid) {
@@ -806,24 +1144,7 @@
     }
     return amount === 1 ? nodes.slice(-1) : nodes.slice(0, amount);
   }
-  function selectedObjects(amount) {
-    return [leftGrid, rightGrid].flatMap(function (grid) { return pickedNodes(grid, amount); });
-  }
-  /* Resize invalidation is keyed to the geometry the board actually
-   * uses: grid width. A height-only resize (the iOS toolbar
-   * collapsing while a child scrolls to read a retained annotation)
-   * changes no slot, band or annotation coordinate, so it must not
-   * clear teaching state, rebuild both pools, or re-ask a Power
-   * question. A real width change is coalesced to one animation
-   * frame; if it arrives mid-move it is remembered and applied once
-   * when the phase settles, never dropped and never laid out against
-   * the move's preview state. Height-sensitive surfaces (Power
-   * lesson lines, celebration cue) keep their own handlers. */
-  function gridWidths() {
-    return [leftGrid ? leftGrid.clientWidth : 0,
-      rightGrid ? rightGrid.clientWidth : 0];
-  }
-  function rememberGridWidths() { lastGridWidths = gridWidths(); }
+
   function applyResize(force) {
     if (pair) { pair.layout(); return; }
     if (!solution || !leftGrid || !rightGrid) return;
@@ -839,42 +1160,20 @@
     if (displayedAnnotation) displayedAnnotation.settle();
     if (powerTen) powerTen.refresh('resize');
   }
-  function flushPendingResize() {
-    if (pendingResize && !animating) applyResize(true);
-  }
-  function scheduleResize() {
-    if (resizeFrame) return;
-    var run = function () { resizeFrame = 0; applyResize(false); };
-    if (window.requestAnimationFrame) {
-      resizeFrame = window.requestAnimationFrame(run);
-    } else {
-      resizeFrame = setTimeout(run, 0);
-    }
-  }
+  
+  
 
   var pair = null;
   var inverse = window.InverseQuest;
-  function setPhase(value) {
-    if (pair && value === 'complete') pair.complete();
-    phase = value; animating = value !== 'ready' && value !== 'complete';
-    document.body.dataset.phase = phase;
-    updateChoiceState();
-    paintStatus();
-    if (!animating) flushPendingResize();
-  }
+  
 
   /* Moves remain: in guided mode the engine's fixed list decides; in
    * strategic mode the list is rewritten as moves are played (and the
    * strategic path can outgrow the guided list), so the current
    * state's right side decides instead. */
-  function movesRemain() {
-    if (!solution) return false;
-    if (strategicMode || powerTen && powerTen.active()) {
-      var st = solution.states[stepIndex];
-      return !!st && st.right > 0;
-    }
-    return stepIndex < solution.moves.length;
-  }
+  /* movesRemain is single-source in quest-solve-routes.js
+   * (slice 12; its state-shape difference is the factory's
+   * remainingOf declared parameter). */
 
 
   function renderSide(which, value, flash) {
@@ -906,24 +1205,7 @@
     }
   }
 
-  function renderEquation() {
-    eqA.innerHTML = digitSpans(solution.a);
-    eqB.innerHTML = digitSpans(solution.b);
-    if (solved) {
-      eqQ.innerHTML = digitSpans(solution.answer);
-      eqQ.classList.add('revealed');
-      eqQ.classList.remove('predicted');
-    } else if (prediction) {
-      // A correct guess already flew in: the equation shows it while
-      // the remaining moves play out and check it.
-      eqQ.innerHTML = digitSpans(prediction.answer);
-      eqQ.classList.add('predicted');
-    } else {
-      eqQ.textContent = powerChallenge ? '…' : '?';
-      eqQ.classList.remove('revealed');
-      eqQ.classList.remove('predicted');
-    }
-  }
+  
 
   function renderNextMove() {
     if (!solution) return;
@@ -943,137 +1225,19 @@
     nextChip.innerHTML = 'Next: <span class="amt">' + E.describeMove(amt) + '</span> from each side — tap the button!';
   }
 
-  function setCaption(lines) {
-    // lines: [{cls, tag, text}] — the exact words the voices say.
-    captionBar.innerHTML = '';
-    lines.forEach(function (l) {
-      var p = el('p', 'line ' + l.cls + (l.spokenOnly ? ' spoken-only' : ''));
-      if (l.tag) { var tag = el('span', 'who-tag', l.tag); p.appendChild(tag); }
-      p.appendChild(document.createTextNode(l.text));
-      captionBar.appendChild(p);
-    });
-  }
+  
 
-  /* After a move, only the place that just changed is counted — the
-   * changing place is the counting; the rest is already on screen.
-   * No name tags on the lines: the voices don't belong to the kids,
-   * and the two lines are told apart by colour and order, left then
-   * right. (The answer is still spoken — and captioned — in full.) */
-  function speakCountWord(side, value, denomination, objects, celebrateZero, voiceOpts) {
-    if (!soundOn || silentAuto || document.hidden) return Promise.resolve();
-    return playFragment({
-      kind: side === 'left' ? 'boy' : 'girl',
-      countSide: side, denomination: denomination, value: value,
-      detuneCents: voiceOpts && voiceOpts.detuneCents,
-      pan: voiceOpts && voiceOpts.pan,
-      attribution: { side: side, objects: objects || [] },
-      onStart: voiceOpts && voiceOpts.onStart
-    }, 'num-' + value, questAudio.state.speechToken).then(function () {
-      if (celebrateZero && soundOn && !document.hidden) popSound();
-    });
-  }
+  /* speakCountWord is single-source in quest-counting.js (slice 9). */
 
 
   /* ---------- strategic choice badges ----------
-   * groupRows(k): split a quantity into rows as equal as possible,
-   * bigger row(s) on top — the grouping rule for a choice badge.
-   * Pure and unit-testable. Returns { rows, tens, onesRow }:
-   *   rows — row lengths (per-unit counts, or ten-block counts when
-   *     tens is true); onesRow — a trailing row of single icons when
-   *     k > 30 is not a multiple of ten (e.g. a HALF move of 35 is
-   *     3 tens + 5 ones).
-   *   k <= 15: 2 rows, ceil on top (5 -> [3,2], 7 -> [4,3]).
-   *   16 <= k <= 30: 3 rows, as equal as possible (20 -> [7,7,6]).
-   *   k > 30: ten-group blocks instead of per-unit icons — 2 rows
-   *     when blocks <= 4, else 3 rows, as equal as possible
-   *     (40 -> [2,2] blocks, 50 -> [2,2,1], 90 -> [3,3,3]).
-   *   The numeral always carries the exact count. */
-  function groupRows(k) {
-    var rows;
-    if (k <= 1) return { rows: [1], tens: false, onesRow: 0 };
-    if (k <= 15) {
-      var top = Math.ceil(k / 2);
-      rows = [top, k - top];
-    } else if (k <= 30) {
-      var base = Math.floor(k / 3), rem = k % 3;
-      rows = [base + (rem > 0 ? 1 : 0), base + (rem > 1 ? 1 : 0), base];
-    } else {
-      var blocks = Math.floor(k / 10);
-      if (blocks <= 4) {
-        var btop = Math.ceil(blocks / 2);
-        rows = [btop, blocks - btop];
-      } else {
-        var bbase = Math.floor(blocks / 3), brem = blocks % 3;
-        rows = [bbase + (brem > 0 ? 1 : 0), bbase + (brem > 1 ? 1 : 0), bbase];
-      }
-      return { rows: rows.filter(function (n) { return n > 0; }), tens: true, onesRow: k % 10 };
-    }
-    return { rows: rows.filter(function (n) { return n > 0; }), tens: false, onesRow: 0 };
-  }
+   * groupRows is single-source in quest-counting.js (slice 9; the
+   * full grouping note lives in the header there). */
 
-  /* One icon of the theme's primary (left-side) object — the blue car /
-   * teal mermaid — reusing the existing SVG symbols, never emoji. */
-  function badgeIconHtml(sizePx) {
-    var sym = THEMES[theme].leftSym;
-    var wide = sym.indexOf('mermaid') === 0;
-    var vb = wide ? '0 0 460 266' : '0 0 44 26';
-    var h = Math.max(2, Math.round(sizePx * (wide ? 266 / 460 : 26 / 44)));
-    return '<svg viewBox="' + vb + '" width="' + sizePx + '" height="' + h + '" aria-hidden="true"><use href="#' + sym + '"></use></svg>';
-  }
+  
 
-  /* The badge on a choice button: a big numeral plus the same amount
-   * as grouped icons (groupRows). Icon size shrinks with row length so
-   * a row never exceeds the button width. Ten-blocks show a mini
-   * ten-grid (5x2) while the minis stay >= 3px; past that they render
-   * as solid ten-chips — still countable as tens, with the numeral
-   * carrying the exact count. */
-  /* Icon size for one badge row of n icons (UX-REVIEW §d): the row
-   * budget is 62px inside the 84px button (78px shrunk), gap 3px,
-   * or 2px when the row has >= 8 icons; px is clamped to [4, cap]. */
-  function badgeIconPx(n, cap) {
-    var gap = n >= 8 ? 2 : 3;
-    return Math.max(4, Math.min(cap, Math.floor((62 - gap * (n - 1)) / n)));
-  }
-  function badgeHtml(k) {
-    var g = groupRows(k);
-    var html = '<span class="choice-badge">';
-    html += '<span class="choice-num">' + k + '</span>';
-    if (!g.tens) {
-      var maxRow = Math.max.apply(null, g.rows);
-      var px = badgeIconPx(maxRow, 20);
-      g.rows.forEach(function (n) {
-        html += '<span class="badge-row"' + (n >= 8 ? ' style="gap:2px"' : '') + '>';
-        for (var i = 0; i < n; i++) html += badgeIconHtml(px);
-        html += '</span>';
-      });
-    } else {
-      var maxBlocks = Math.max.apply(null, g.rows);
-      var blockPx = Math.floor((62 - (maxBlocks - 1) * 3) / maxBlocks);
-      var miniPx = Math.floor((blockPx - 4) / 5);
-      var solid = miniPx < 3;
-      g.rows.forEach(function (n) {
-        html += '<span class="badge-row">';
-        for (var b = 0; b < n; b++) {
-          if (solid) {
-            html += '<span class="ten-block solid" style="width:' + blockPx + 'px;height:' + Math.max(8, Math.round(blockPx * 0.58)) + 'px"></span>';
-          } else {
-            html += '<span class="ten-block" style="width:' + blockPx + 'px">';
-            for (var m = 0; m < 10; m++) html += badgeIconHtml(miniPx);
-            html += '</span>';
-          }
-        }
-        html += '</span>';
-      });
-      if (g.onesRow > 0) {
-        var opx = badgeIconPx(g.onesRow, 12);
-        html += '<span class="badge-row"' + (g.onesRow >= 8 ? ' style="gap:2px"' : '') + '>';
-        for (var j = 0; j < g.onesRow; j++) html += badgeIconHtml(opx);
-        html += '</span>';
-      }
-    }
-    html += '</span>';
-    return html;
-  }
+  
+  
 
   /* Test hook (precedent: Addition Quest's window.AdditionQuestFlight):
    * the pure grouping rule, so the UI test can pin it without DOM. */
@@ -1117,10 +1281,7 @@
     if (pair) return Array.from({length: st.right}, function (_, i) { return {k: i + 1}; });
     return SM.selectMoves({ left: st.left, right: st.right }, { maxChoices: 4 }).offered;
   }
-  function refreshChoices() {
-    strategicOffers = computeOffers();
-    buildChoices();
-  }
+  
 
   /* The ordinary-play borrow cue, the mirror of Addition Quest's
    * empty spaces: when the remaining ones to cancel outnumber the
@@ -1206,12 +1367,7 @@
    * board-relative; the board is the offset parent. Falls back to
    * the page host only if the board is somehow absent. */
 
-  /* Shared road scene: gate facades over the seam slots, re-synced
-   * after every layout because the seam moves as garages grow. */
-  function roadScene() {
-    if (!window.RoadTransit || !leftGrid || !leftGrid.closest) return null;
-    return window.RoadTransit.sceneFor(leftGrid.closest('.quantities'));
-  }
+  /* roadScene is single-source in quest-counting.js (slice 9). */
 
   function boardOverlay() {
     var board = leftGrid && leftGrid.closest
@@ -1253,27 +1409,13 @@
   ['wheel', 'touchmove'].forEach(function (type) {
     window.addEventListener(type, function () { lastUserScrollAt = window.__lastUserScrollAt = Date.now(); }, { passive: true });
   });
-  function userScrolledRecently() { return Date.now() - lastUserScrollAt < 2500; }
+  
 
 
   /* Focal visibility: a brief effect whose focal point is offscreen
    * is an effect the child never sees. Before such moments (answer
    * flight, guess flight), scroll just enough to frame the focal
    * elements; no scroll when already visible. */
-  async function ensureFocalVisible(els) {
-    var rects = (els || []).filter(Boolean).map(function (e) { return e.getBoundingClientRect(); })
-      .filter(function (r) { return r.width || r.height; });
-    if (!rects.length || !window.innerHeight) return;
-    var top = Math.min.apply(null, rects.map(function (r) { return r.top; }));
-    var bottom = Math.max.apply(null, rects.map(function (r) { return r.bottom; }));
-    var margin = 10;
-    if (top >= margin && bottom <= window.innerHeight - margin) return;
-    var dest = Math.max(0, window.scrollY + top - margin);
-    if (Math.abs(dest - window.scrollY) < 4) return;
-    try { window.scrollTo({ top: dest, behavior: reducedMotion() ? 'auto' : 'smooth' }); }
-    catch (e) { window.scrollTo(0, dest); }
-    if (!reducedMotion()) await sleep(480);
-  }
 
   function focusMeeting() {
     if (powerTen && powerTen.active()) return;
@@ -1323,10 +1465,7 @@
     setTimeout(function () { s.remove(); }, 650);
   }
 
-  /* A tiny buzz when the rows collide — phones only, harmless elsewhere. */
-  function vibrate(amount) {
-    try { if (navigator.vibrate) navigator.vibrate(amount >= 10 ? 30 : 12); } catch (e) {}
-  }
+  
 
   /* ---------- flight to the pressed button ----------
    * The cancellation first shows in place: the matching objects sit
@@ -1563,148 +1702,11 @@
    * ones-budget by this beat alone; that is the beat's cost, paid
    * only when a group actually opens. */
   function decompHoldMs(auto) { return auto ? 140 : 350; }
-  /* The current exercise's progression identity, used to scope
-   * the place-value jingles to once per exercise. The journey's
-   * active id is minted once per exercise and persisted with
-   * the journey, so a reload or restore of the same exercise
-   * reports the same id (its jingle claim survives) while the
-   * next exercise reports a fresh one. Null when no exercise is
-   * active — the audio layer then falls back to its
-   * session-wide claim, never a wider one. */
-  function currentExerciseId() {
-    try {
-      var journey = powerTen && powerTen.journey ? powerTen.journey() : null;
-      var active = journey && journey.active;
-      return active && active.id ? String(active.id) : null;
-    } catch (e) { return null; }
-  }
-  /* Let's Find Out Why: the start-of-exercise song. Point the
-   * audio layer at this exercise's identity and attempt the
-   * song under its own once-per-exercise claim (see
-   * quest-audio): a restored presentation of the same
-   * exercise reports the same id, so its claim survives a
-   * reload, while the next exercise starts unclaimed. The
-   * attempt itself is the transport's discipline — sound on
-   * and allowed, page visible, context running, nothing
-   * else sounding, with the bounded deferred start if a
-   * sound tail is still draining — and it never delays or
-   * blocks the presentation: an unsuitable moment is
-   * skipped silently and the slot stays unclaimed. */
-  /* Whether the child has entered any answer on this
-   * exercise: a submitted wrong guess, or an unsubmitted
-   * entry still sitting in the keypad record. The attempt
-   * state is the exercise's own persisted record, loaded at
-   * the top of newProblem; a fresh or untouched exercise has
-   * none, or one with no entry and no wrong guess. */
-  function answerEntered() {
-    return !!(attemptState &&
-      (attemptState.wrong > 0 ||
-       (attemptState.value != null && attemptState.value !== '') ||
-       attemptState.lastWrongValue != null));
-  }
-  /* untouchedRestore: this presentation is a return to an
-   * exercise that was left exactly as it began — a resume
-   * with no board progress restored and no answer entered.
-   * That exercise is in its initial state (Matt, 2026-12-24),
-   * so the song's claim for it — including a window a tap
-   * closed in the earlier presentation — resets before the
-   * attempt, and the song plays on the return as if the
-   * exercise were new. A mid-exercise restore (any move or
-   * any entered answer) passes false and stays silent, its
-   * claim intact. */
-  function startExerciseSong(untouchedRestore) {
-    if (!questAudio.playFindOutWhy) return;
-    if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
-    if (untouchedRestore && questAudio.resetFindOutWhyClaim) {
-      questAudio.resetFindOutWhyClaim();
-    }
-    var handle = questAudio.playFindOutWhy();
-    if (handle && handle.promise) {
-      handle.promise.then(function (started) {
-        if (started) beginSongDance(handle.durationMs);
-      });
-    }
-  }
-
-  /* The start song's beat dance: while — and only while —
-   * the song is actually sounding, the equation dances on
-   * its beat (~111 BPM, one beat every 540ms), anchored to
-   * the moment playback actually began (the transport
-   * handle's start resolution in startExerciseSong above —
-   * never to the exercise's presentation). One fixed grid
-   * for every element: an 8-beat phrase cycle that walks a
-   * gentle wave across the equation — first operand,
-   * operator, second operand, equals, ? — rests a beat,
-   * pulses everything together once on the phrase accent,
-   * and rests again. One element featured at a time, a few
-   * px of transform only (see .eq-dancing in
-   * counting-base.css): no layout shift, no reflow, and
-   * every element returns to its exact resting place. The
-   * dance stops and settles the moment the song stops —
-   * its end, the tap-to-end fade (settling inside that
-   * ~0.4s fade), a new problem, page hide — checked both on
-   * the beat grid and on a short poll, so counting or any
-   * board animation (which always begins with a tap, and
-   * every tap stops the dance first) never shares the
-   * stage with it. No song, no dance; reduced motion never
-   * dances. */
-  var FIND_OUT_WHY_BEAT_MS = 540;
-  var songDanceTimer = null, songDancePoll = null;
-  var songDanceStart = 0, songDanceBeat = -1, songDanceDeadline = 0;
-  var songDanceEq = null, songDanceEls = [];
-  function applySongDanceBeat(beat) {
-    var phase = beat % 8;
-    songDanceEls.forEach(function (n) { n.classList.remove('eq-featured'); });
-    if (songDanceEq) songDanceEq.classList.toggle('eq-accent', phase === 6);
-    if (phase < 5 && songDanceEls[phase]) {
-      songDanceEls[phase].classList.add('eq-featured');
-    }
-  }
-  function stopSongDance() {
-    if (songDanceTimer) { clearTimeout(songDanceTimer); songDanceTimer = null; }
-    if (songDancePoll) { clearInterval(songDancePoll); songDancePoll = null; }
-    songDanceEls.forEach(function (n) { n.classList.remove('eq-featured'); });
-    if (songDanceEq) songDanceEq.classList.remove('eq-dancing', 'eq-accent');
-    songDanceEq = null;
-    songDanceEls = [];
-    songDanceBeat = -1;
-  }
-  function beginSongDance(durationMs) {
-    stopSongDance();
-    if (reducedMotion()) return;
-    if (!eqA || !eqA.closest) return;
-    var eq = eqA.closest('.equation');
-    if (!eq) return;
-    var els = [eqA, eq.querySelector('.op-sign'), eqB,
-      eq.querySelector('.op:not(.op-sign)'), eqQ].filter(Boolean);
-    if (els.length < 3) return;
-    songDanceEq = eq;
-    songDanceEls = els;
-    eq.classList.add('eq-dancing');
-    songDanceStart = Date.now();
-    songDanceBeat = -1;
-    songDanceDeadline = songDanceStart + (durationMs || 18100) + 600;
-    var step = function () {
-      songDanceTimer = null;
-      if (!songDanceEq) return;
-      if (!questAudio.findOutWhyPlaying || !questAudio.findOutWhyPlaying() ||
-          Date.now() > songDanceDeadline) { stopSongDance(); return; }
-      var elapsed = Date.now() - songDanceStart;
-      var beat = Math.floor(elapsed / FIND_OUT_WHY_BEAT_MS);
-      if (beat !== songDanceBeat) {
-        songDanceBeat = beat;
-        applySongDanceBeat(beat);
-      }
-      var nextAt = (beat + 1) * FIND_OUT_WHY_BEAT_MS;
-      songDanceTimer = setTimeout(step, Math.max(30, nextAt - elapsed));
-    };
-    step();
-    songDancePoll = setInterval(function () {
-      if (!questAudio.findOutWhyPlaying || !questAudio.findOutWhyPlaying()) {
-        stopSongDance();
-      }
-    }, 150);
-  }
+  /* answerEntered is single-source in quest-keypad.js (slice 8). */
+  /* startExerciseSong is single-source in quest-song-dance.js
+   * (QuestSongDance.create, twin-controller unification slice 10). */
+  /* applySongDanceBeat / beginSongDance / stopSongDance are
+   * single-source in quest-song-dance.js (slice 10). */
   /* Still Ten eligibility, from the move's own CountingPlan:
    * some beat genuinely decomposes one ten into ten ones — a
    * grouping event { type: 'decompose', size: 10 } on either
@@ -1751,21 +1753,10 @@
     }
     return qualifies(plan.end) && !qualifies(plan.start);
   }
-  /* Focal discipline for one beat: only the focal elements carry
-   * --focal; every other completed boundary on the board carries
-   * --quiet while the beat runs. */
-  function quietBoundaries(focal) {
-    $all('.group-boundary').forEach(function (b) {
-      if (focal.indexOf(b) < 0) b.classList.add('group-boundary--quiet');
-    });
-  }
-  function clearBoundaryMarks() {
-    $all('.group-boundary--opening, .group-boundary--quiet, .group-boundary--focal').forEach(function (b) {
-      b.classList.remove('group-boundary--opening');
-      b.classList.remove('group-boundary--quiet');
-      b.classList.remove('group-boundary--focal');
-    });
-  }
+  /* quietBoundaries is single-source in quest-counting.js (slice 9). */
+  /* clearBoundaryMarks is single-source in quest-counting.js
+   * (slice 12; its one-token difference is the factory's
+   * extraBoundaryClass declared parameter). */
   /* The band(s) a decomposition opens, in the left grid before the
    * lift: the rowband at the picked group's bottom row — the LAST
    * picked object, the bottom-most row of the group — (the ten, or
@@ -1901,41 +1892,9 @@
     return function () { if (token === moveToken) fn(); };
   }
 
-  /* Place-digit roll (pure): the digits to display at `progress`
-   * (0..1) of a move from `from` to `to`. A ten moves as a unit —
-   * the tens digit steps once, ones frozen; a hundred steps hundreds
-   * once; a multi-unit move steps hundreds, then tens, then ones
-   * (the engine's own decomposition), ones wrapping through 0 at
-   * tens boundaries with the tens ticking at the wrap. Steps are
-   * spread evenly across the flight, the last step landing just
-   * before the flight ends so the snap at landing confirms it.
-   * Tens boundaries are a linked event, never a smooth roll: when
-   * the move starts on a round ten and its first business is a ones
-   * step that wraps (70 -> 69, 100 -> 99), the digits hold at `from`
-   * for the whole flight — the decomposition beat plays first, then
-   * both digits change together at the snap. */
-  /* The roll step unit (§8): an intact group steps once at its own
-   * scale — a fifty leaving steps 150 -> 100 in one step, a hundred
-   * 100 -> 0 in one — never five tens or ten tens for one intact
-   * group. Smaller or mixed moves keep the place roll (hundreds,
-   * then tens, then ones), so a 27 still rolls tens then ones and
-   * a 5 still rolls in ones. Grouping.numericSteps is the step
-   * list when the script loaded; the local list is identical when
-   * it did not. */
-  function rollUnit(k) {
-    if (k % 100 === 0) return 100;
-    if (k % 50 === 0) return 50;
-    return 0;
-  }
-  function rollSteps(from, to, unit) {
-    var G = (typeof Grouping !== 'undefined') ? Grouping : null;
-    if (G && typeof G.numericSteps === 'function') {
-      try { return G.numericSteps(from, to, unit); } catch (e) {}
-    }
-    var steps = [], dir = to > from ? 1 : -1, cur = from;
-    while (cur !== to) { var nx = cur + dir * unit; steps.push({ from: cur, to: nx, unit: unit }); cur = nx; }
-    return steps;
-  }
+  /* rollUnit / rollSteps are single-source in quest-counting.js
+   * (slice 9; rollDigits stays in this controller as a declared
+   * twin difference and calls the shared aliases). */
   function rollDigits(from, to, progress) {
     if (progress == null || !(progress >= 0)) progress = 0;
     if (progress > 1) progress = 1;
@@ -2696,13 +2655,9 @@
    * system in quest-celebration.js, used identically by both
    * quests. The original combinations survive as curated
    * compositions and as each theme's opening delight. */
-  function commitSolvedExercise(st) {
-    if (!powerTen || !exercise || committedWin || !E.isSolved(st)) return;
-    committedWin = powerTen.commitExercise(exercise.id, {
-      operation: exercise.operation, a: solution.a, b: solution.b, answer: st.left, remaining: st.right,
-      mental: !!(prediction && prediction.super)
-    });
-  }
+  /* commitSolvedExercise is single-source in win-sequence.js
+   * (slice 12; its engine state-shape difference is the
+   * WinSequence stateShape declared parameter). */
 
   async function showVictory(opts) {
     refreshProfile();
@@ -2850,22 +2805,9 @@
     // clearance check.)
   }
 
-  function starBurst(count, chars) {
-    var host = el('div', 'stars');
-    host.setAttribute('aria-hidden', 'true');
-    chars = chars || ['celebrations/star', 'celebrations/sparkles',
-      'celebrations/party', 'celebrations/heart'];
-    var n = count || 26;
-    for (var i = 0; i < n; i++) {
-      var s = iconSpan(chars[i % chars.length]);
-      s.style.left = (4 + Math.random() * 92) + 'vw';
-      s.style.top = (-4 - Math.random() * 10) + 'vh';
-      s.style.animationDelay = (Math.random() * 0.5) + 's';
-      host.appendChild(s);
-    }
-    document.body.appendChild(host);
-    setTimeout(function () { host.remove(); }, 2600);
-  }
+  /* starBurst is single-source in quest-chest.js
+   * (slice 12; its aria-hidden difference is the factory's
+   * markAriaHidden declared parameter). */
 
   /* ---------- answer prediction ----------
    * The "?" in the equation is a control: tap it and a small number
@@ -2882,214 +2824,24 @@
    * keypad hides and Back is emphasised, and Back removes
    * I know! until a successful move replenishes three same-type
    * treasures (or supported moves complete the exercise). */
-  function sleep(ms) {
-    return new Promise(function (res) { setTimeout(res, ms); });
-  }
+  
 
-  /* Solve clarity: the two routes, derived from the same state
-   * the controls themselves use — never a parallel state machine.
-   * Structural eligibility (does this route exist on this problem?)
-   * is split from temporary locks (animating, voices loading,
-   * keypad open): a temporarily locked route
-   * stays geometrically present but disabled/muted, so nothing
-   * jumps; a structurally absent route (guided-only, hidden
-   * objects, Power, solved, auto-completing, entry presentations)
-   * shows no invitation at all. */
-  function ordinarySolving() {
-    return !!solution && !solved && !superHidden && !autoCompleting && !prediction &&
-      !(powerTen && powerTen.active()) &&
-      !(powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending())) &&
-      !patternEntry && movesRemain();
-  }
-  function predictRouteShown() {
-    refreshProfile();
-    /* Exhausted and awaiting a successful move: I know! (and
-     * the "or") are removed entirely, exactly as in guided-only
-     * play — Tap to move remains. It returns, replenished, only
-     * when a mathematical move succeeds. */
-    return ordinarySolving() && profile.mentalAnswer && !prediction &&
-      !attemptAwaitingMove();
-  }
-  function stepRouteShown() {
-    return ordinarySolving();
-  }
+  
+  /* predictRouteShown / stepRouteShown / canPredict /
+   * updatePredictionControl are single-source in
+   * quest-prediction.js (slice 6). */
 
-  function canPredict() {
-    refreshProfile();
-    /* Mental-answer entry is a profile capability: when it is off
-     * (Aliya) there is no guess to make — the "?" stays a plain
-     * answer placeholder, the keypad never opens, and no prediction
-     * reward path can trigger. Exhausted-awaiting-move also
-     * removes the route: no reopening the exhausted dialog. */
-    return !(powerTen && powerTen.active()) && profile.mentalAnswer && !!solution && !solved && !animating && clipsReady && !keypadOpen &&
-      !autoCompleting && !prediction && !evaluatingGuess &&
-      !attemptAwaitingMove() &&
-      movesRemain();
-  }
-
-  function updatePredictionControl() {
-    /* The "?" always renders the simple way: a plain placeholder,
-     * never a control. I know! is the one answer-entry button. */
-    updateSolveRoutes(canPredict());
-  }
-
-  /* Paint the route labels from current state. The I know! button
-   * is the one answer control; the "?" beside it is a plain
-   * placeholder in every state, so there is exactly one target
-   * for the keypad. */
-  function updateSolveRoutes(predictOk) {
-    var showKnow = predictRouteShown();
-    var showStep = stepRouteShown();
-    if (iKnowBtn) {
-      iKnowBtn.hidden = !showKnow;
-      iKnowBtn.disabled = !predictOk;
-      iKnowBtn.setAttribute('aria-label', 'I know! Enter your answer');
-    }
-    if (routeStepEl) {
-      routeStepEl.hidden = !showStep;
-      routeStepEl.classList.toggle('route-muted',
-        animating || !clipsReady || keypadOpen);
-    }
-    if (routeOrEl) routeOrEl.hidden = !showKnow;
-  }
+  
 
   /* ---- attempt treasures: exercise-scoped state ----
-   * Rolled lazily on first keypad open for an exercise (guided,
-   * Power-lesson and display paths never roll), persisted in
-   * sessionStorage by exercise id under the environment+profile
-   * scope, and restored verbatim on resume/reload. Closing,
-   * reopening and inspecting keep the same treasure type,
-   * remaining tries and feedback voice; submitted wrong answers
-   * clear at once. Back/Peek at exhaustion removes I know!
-   * until the next successful move replenishes three same-type
-   * treasures; moves after one or two wrong tries replenish
-   * nothing. Only a genuinely new exercise (new id) rerolls.
-   * Without a committed exercise id the state is in-memory for
-   * this problem only. */
-  function attemptScopeKey() {
-    try {
-      return window.QuestProfiles
-        ? QuestProfiles.storageKeyFor(location.pathname) + ':' + profileName
-        : 'quest-profile:/:' + profileName;
-    } catch (e) { return 'quest-profile:/:' + profileName; }
-  }
-  function attemptStorageKey() {
-    return exercise && exercise.id
-      ? 'mathachoo:attempts:' + attemptScopeKey() + ':' + exercise.id
-      : null;
-  }
-  /* ---- durable mirrors of the exercise-scoped records ----
-   * The attempt and board records below live in sessionStorage,
-   * but iOS discards backgrounded tabs wholesale — session
-   * storage included — so a game left open and returned to lost
-   * them along with the journey. Each record is therefore also
-   * mirrored into localStorage under a 'mathachoo:durable:'
-   * prefix while its exercise is unfinished (the journey mirror
-   * in power-of-ten.js follows the same rule), and a load falls
-   * back to the mirror when the session copy is gone. Mirrors
-   * are cleared and pruned with their session records, so a
-   * completed exercise leaves nothing behind in either store
-   * and never resurrects. */
-  function durableRecordKey(key) { return 'mathachoo:durable:' + key; }
-  function mirrorRecord(key, value) {
-    try { localStorage.setItem(durableRecordKey(key), value); } catch (e) {}
-  }
-  function clearDurableRecord(key) {
-    try { localStorage.removeItem(durableRecordKey(key)); } catch (e) {}
-  }
-  function readRecord(key) {
-    try {
-      var value = sessionStorage.getItem(key);
-      if (value != null) return value;
-    } catch (e) {}
-    try { return localStorage.getItem(durableRecordKey(key)); }
-    catch (e) { return null; }
-  }
-  function persistAttemptState() {
-    var key = attemptStorageKey();
-    if (!key || !attemptState) return;
-    try {
-      var attemptValue = JSON.stringify(attemptState);
-      sessionStorage.setItem(key, attemptValue);
-      mirrorRecord(key, attemptValue);
-      /* Prune other exercises' attempt states in this scope: the
-       * current exercise is the only one that can resume. */
-      var prefix = 'mathachoo:attempts:' + attemptScopeKey() + ':';
-      var stale = [];
-      for (var i = 0; i < sessionStorage.length; i++) {
-        var k = sessionStorage.key(i);
-        if (k && k.indexOf(prefix) === 0 && k !== key) stale.push(k);
-      }
-      stale.forEach(function (k) {
-        sessionStorage.removeItem(k);
-        clearDurableRecord(k);
-      });
-    } catch (e) {}
-  }
-  function loadAttemptState() {
-    var key = attemptStorageKey();
-    if (!key) return null;
-    try {
-      return P.validateAttemptState(JSON.parse(readRecord(key)));
-    } catch (e) { return null; }
-  }
+   * Single-source in quest-attempt.js (slice 5; the full
+   * attempt-treasures note lives in the header there). */
 
-  /* ---- board progress: moves within the active exercise ----
-   * The journey persists the exercise itself in sessionStorage,
-   * but the moves a child had already made on it lived only in
-   * memory: any reload — the browser discarding a tab that sat
-   * idle, a crash, a stale-tab heal — resumed the same exercise
-   * at its first state, undoing every move. The played move
-   * amounts now persist in sessionStorage by exercise id under
-   * the same environment+profile scope as the attempt state,
-   * mirrored durably alongside it (see the durable-mirror note
-   * above: a discarded tab takes the session with it, so the
-   * mirror is what a return after that discard restores from),
-   * and a resume replays them silently over the freshly solved
-   * solution — states are a pure function of the move amounts —
-   * so the board returns exactly as it was left. Nothing is
-   * re-committed on restore: commitSolvedExercise fires only on
-   * the live move that actually solves, and a solved exercise's
-   * record is cleared rather than saved, so a completed exercise
-   * never resurrects and no reward is ever duplicated. */
-  function boardStorageKey() {
-    return exercise && exercise.id
-      ? 'mathachoo:board:' + attemptScopeKey() + ':' + exercise.id
-      : null;
-  }
-  function persistBoardProgress() {
-    var key = boardStorageKey();
-    if (!key || !solution) return;
-    try {
-      if (stepIndex <= 0) {
-        sessionStorage.removeItem(key);
-        clearDurableRecord(key);
-        return;
-      }
-      var boardValue = JSON.stringify({
-        moves: solution.moves.slice(0, stepIndex) });
-      sessionStorage.setItem(key, boardValue);
-      mirrorRecord(key, boardValue);
-      /* Prune other exercises' board records in this scope: the
-       * current exercise is the only one that can resume. */
-      var prefix = 'mathachoo:board:' + attemptScopeKey() + ':';
-      var stale = [];
-      for (var i = 0; i < sessionStorage.length; i++) {
-        var k = sessionStorage.key(i);
-        if (k && k.indexOf(prefix) === 0 && k !== key) stale.push(k);
-      }
-      stale.forEach(function (k) {
-        sessionStorage.removeItem(k);
-        clearDurableRecord(k);
-      });
-    } catch (e) {}
-  }
-  function clearBoardProgress() {
-    var key = boardStorageKey();
-    if (!key) return;
-    try { sessionStorage.removeItem(key); } catch (e) {}
-    clearDurableRecord(key);
-  }
+  /* Board-progress persistence (boardStorageKey,
+   * persistBoardProgress, clearBoardProgress) is single-source
+   * in quest-storage.js (slice 4, see the header there for the
+   * full board-progress note); the replay below stays in this
+   * controller as a declared twin difference. */
   /* Replay a resumed exercise's persisted moves over the fresh
    * solution and leave stepIndex on the restored state. Any
    * inconsistency (short/corrupt storage, a move that no longer
@@ -3136,296 +2888,22 @@
     stepIndex = saved.moves.length;
     return true;
   }
-  function ensureAttemptState() {
-    if (attemptState) return attemptState;
-    attemptState = loadAttemptState();
-    if (!attemptState) {
-      /* Treasure draw from crypto where available, so it consumes
-       * neither problem-generation nor celebration randomness.
-       * Voice alternates across exercises (persisted flip, shared
-       * across operations in this scope) and then stays fixed for
-       * every attempt in the exercise. */
-      var r;
-      try {
-        var buf = new Uint32Array(1);
-        window.crypto.getRandomValues(buf);
-        r = buf[0] / 4294967296;
-      } catch (e) { r = Math.random(); }
-      var flipKey = 'mathachoo:attempt-voice-flip:' + attemptScopeKey();
-      var flip = false;
-      try {
-        flip = localStorage.getItem(flipKey) === '1';
-        localStorage.setItem(flipKey, flip ? '0' : '1');
-      } catch (e) {}
-      attemptState = P.createAttemptState(
-        P.pickAttemptTreasure(r), flip ? 'boy' : 'girl');
-    }
-    keypadValue = attemptState.value;
-    persistAttemptState();
-    return attemptState;
-  }
-  function syncAttemptValue() {
-    if (!attemptState) return;
-    attemptState.value = keypadValue;
-    persistAttemptState();
-  }
-  function attemptAwaitingMove() {
-    return P.attemptAwaitingMove(attemptState);
-  }
   /* A successful mathematical move (accepted, landed, phase
    * settled ready) replenishes an exhausted-awaiting exercise:
    * three coloured treasures of the same type and I know!
    * returns usable. Blocked taps never reach here, auto/Power
    * moves never call it, and a solving move leaves victory to
    * proceed with no I know!. */
-  function replenishAttemptsAfterSuccessfulMove() {
-    if (!attemptState || solved) return;
-    if (P.replenishAttemptsAfterMove(attemptState)) {
-      keypadValue = '';
-      persistAttemptState();
-      renderAttemptState();
-      updatePredictionControl();
-    }
-  }
-  function renderAttemptState() {
-    if (attemptView && attemptState) attemptView.render(attemptState);
-    if (keypadSheet) {
-      keypadSheet.setAttribute('aria-label',
-        attemptState && P.attemptsRemaining(attemptState) <= 0
-          ? 'Your tries' : 'Enter your answer');
-    }
-  }
+  /* replenishAttemptsAfterSuccessfulMove is single-source in
+   * quest-prediction.js (slice 6). */
 
-  function renderKeypad() {
-    if (!keypadEquation) return;
-    /* The keypad equation is the main equation, same styling and
-     * place-value colours; entered digits replace the question
-     * mark inside it. */
-    var main = document.querySelector('.eqbar .equation');
-    if (main) {
-      keypadEquation.innerHTML = main.innerHTML;
-      keypadEquation.querySelectorAll('[id]').forEach(function (n) {
-        n.removeAttribute('id');
-      });
-      var knowClone = keypadEquation.querySelector('.i-know');
-      if (knowClone) knowClone.remove();
-      var q = keypadEquation.querySelector('.q');
-      if (q) {
-        /* Keypad clone only: the entered digits get their own span
-         * and a speaker button sits inside the answer box, right of
-         * the digits, so the child can hear the number they typed
-         * without submitting it. With no digits the speaker takes
-         * no space at all (display:none via the empty class), so
-         * the box sits tight around the ? and grows naturally when
-         * digits and the speaker appear. The button carries no text, so
-         * q.textContent still reads as exactly the digits (or ?).
-         * The main equation's .q is never touched here and stays a
-         * plain placeholder. */
-        q.textContent = '';
-        var digitsSpan = document.createElement('span');
-        digitsSpan.className = 'keypad-answer-digits';
-        digitsSpan.textContent = keypadValue === '' ? '?' : keypadValue;
-        q.appendChild(digitsSpan);
-        var speakerBtn = document.createElement('button');
-        speakerBtn.type = 'button';
-        speakerBtn.className = 'keypad-answer-speaker';
-        speakerBtn.setAttribute('aria-label', 'Say the number aloud');
-        speakerBtn.innerHTML = iconHtml('controls/speak');
-        if (keypadValue === '') {
-          speakerBtn.classList.add('keypad-answer-speaker-empty');
-          speakerBtn.tabIndex = -1;
-          speakerBtn.setAttribute('aria-hidden', 'true');
-        }
-        if (speakerSpeaking && keypadValue !== '') {
-          /* Rebuilt mid-utterance: the new button inherits the
-           * disabled state until the utterance ends. */
-          speakerBtn.disabled = true;
-          speakerBtn.setAttribute('aria-disabled', 'true');
-        }
-        q.appendChild(speakerBtn);
-      }
-    }
-    if (keypadOk) keypadOk.disabled = keypadValue === '';
-    renderAttemptState();
-  }
+  /* renderKeypad / openKeypad / closeKeypad / keypadPress are
+   * single-source in quest-keypad.js (slice 8; their notes live
+   * with them there). */
 
-  function openKeypad(autoOpen) {
-    if (!canPredict()) {
-      if (!clipsReady && soundOn) {
-        setCaption([{ cls: 'note', text: 'Getting the voices ready…' }]);
-      }
-      return;
-    }
-    /* Solving independently closes every song window for this
-     * exercise (Matt, 2026-12-24): a sounding opening/move song
-     * fades, a still-pending one is aborted and its slot
-     * claimed, so no song can start over answer entry. A Super
-     * exercise's AUTO-open (autoOpen === true) is not a click
-     * to solve independently — the exercise is only just
-     * beginning, and its opening song keeps its window. */
-    if (autoOpen !== true && questAudio.closeSongWindows) questAudio.closeSongWindows();
-    ensureAttemptState();
-    keypadValue = attemptState.value;
-    renderKeypad();
-    keypadOpen = true;
-    if (keypadSheet) {
-      keypadSheet.hidden = false;
-      /* Native modal dialog: the browser top layer lifts the
-       * keypad out of .page's stacking context (holiday effects
-       * give .page z-index 2, below nav/branding/garland), dims
-       * everything behind via ::backdrop and makes it inert.
-       * Focus lands on the card; closing restores it to whatever
-       * opened the keypad (I know!). Without showModal the sheet
-       * is a plain fixed overlay outside .page — [hidden] is the
-       * visibility switch either way. */
-      if (typeof keypadSheet.showModal === 'function' && !keypadSheet.open) {
-        try { keypadSheet.showModal(); } catch (e) {}
-        var keypadCard = keypadSheet.querySelector('.keypad-card');
-        if (keypadCard && keypadCard.focus) {
-          try { keypadCard.focus({ preventScroll: true }); }
-          catch (e) { keypadCard.focus(); }
-        }
-      }
-    }
-    updateChoiceState();
-    updatePredictionControl();
-  }
-
-  function closeKeypad() {
-    if (convergingGuess) {
-      /* Back/Escape/backdrop during the correct-answer treasure
-       * beat finishes the beat at once; the correct answer still
-       * verifies. It never un-submits or traps the child. */
-      if (attemptView) attemptView.cancelConverge();
-      return;
-    }
-    if (!keypadOpen) return;
-    keypadOpen = false;
-    /* Back/Peek/Escape/backdrop from the exhausted dialog:
-     * I know! is removed until a successful move (persisted,
-     * so reload-resume keeps it removed). */
-    if (attemptState && P.markAttemptAwaitingMove(attemptState)) {
-      keypadValue = '';
-    }
-    syncAttemptValue();
-    stopSpeech(); // feedback clip + highlight end with the dialog
-    /* Re-enable the controls behind the modal BEFORE closing it:
-     * the dialog restores focus to whatever opened it (I know!),
-     * which cannot take focus while it is still disabled. */
-    updateChoiceState();
-    updatePredictionControl();
-    if (keypadSheet) {
-      if (keypadSheet.open && typeof keypadSheet.close === 'function') {
-        try { keypadSheet.close(); } catch (e) {}
-      }
-      keypadSheet.hidden = true;
-    }
-    /* Native Escape closes the dialog before this runs, so its
-     * focus restoration already failed against the disabled
-     * button; restore explicitly when focus fell to the page. */
-    if (iKnowBtn && !iKnowBtn.hidden && !iKnowBtn.disabled &&
-        (!document.activeElement || document.activeElement === document.body)) {
-      try { iKnowBtn.focus({ preventScroll: true }); }
-      catch (e) { iKnowBtn.focus(); }
-    }
-  }
-
-  function keypadPress(d) {
-    if (!keypadOpen || evaluatingGuess || convergingGuess) return;
-    if (attemptState && P.attemptsRemaining(attemptState) <= 0) return;
-    var before = keypadValue;
-    if (d === 'back') {
-      keypadValue = keypadValue.slice(0, -1);
-    } else if (d === 'ok') {
-      submitGuess();
-      return;
-    } else {
-      if (keypadValue.length >= P.MAX_DIGITS) return;
-      // A leading zero is replaced, not kept: "0" then "5" is 5.
-      keypadValue = keypadValue === '0' ? d : keypadValue + d;
-    }
-    if (keypadValue !== before && attemptState) {
-      /* A genuine edit ends the duplicate-activation guard: the
-       * next submission is a new decision, even if the child
-       * edits back to the same digits. Editing itself, deletion
-       * and navigation never consume a try. */
-      attemptState.lastWrongValue = null;
-    }
-    if (keypadValue !== before && attemptState && soundOn) {
-      /* A typed number above the sprite range (201..999) warms
-       * its "X hundred" clip in the background, so the speaker
-       * tap that follows finds it decoded (loadClip dedups; a
-       * clip that has not landed by the tap is silence, never a
-       * substitute voice). */
-      var typed = P.parseGuess(keypadValue);
-      if (typed != null && typed > 200) {
-        var warmCtx = ensureAudioCtx();
-        if (warmCtx) loadClip(warmCtx, attemptState.voice,
-          'hundred-' + Math.floor(typed / 100));
-      }
-    }
-    syncAttemptValue();
-    renderKeypad();
-  }
-
-  function submitGuess() {
-    lastCounting = null; // a guess interrupts the counting sequence
-    if (evaluatingGuess || convergingGuess || !keypadOpen) return;
-    ensureAttemptState();
-    if (P.attemptsRemaining(attemptState) <= 0) return;
-    var guess = P.parseGuess(keypadValue);
-    if (guess == null) return; // empty/non-guess never consumes a try
-    if (P.isCorrect(guess, solution.answer)) onCorrectGuess(guess);
-    else onWrongGuess(guess);
-  }
-
-  /* First genuine submission at the untouched problem is the
-   * Power observation (record() itself is once-only); duplicate
-   * activations and later tries never re-record. */
-  function recordGuessObservation(correct) {
-    if (powerTen && !superMode && stepIndex === 0 && !(pair && inverse.preview)) {
-      powerTen.record(solution.a, solution.b, correct);
-    }
-  }
-
-  /* The typed number flies from the keypad into the equation — the
-   * same arc the answer flies at the normal celebration — and only
-   * then does the equation show it. */
-  async function flyGuessIntoEquation(value, fromRect, fromScrollY) {
-    await ensureFocalVisible([eqQ]);
-    /* The start rect is captured by the caller BEFORE the modal
-     * closes: once hidden, the keypad equation's rect is all
-     * zeroes and the number would fly from the page corner.
-     * Re-express it in current viewport coordinates in case
-     * ensureFocalVisible scrolled meanwhile. */
-    var from = fromRect ? {
-      left: fromRect.left, width: fromRect.width, height: fromRect.height,
-      top: fromRect.top + (fromScrollY || 0) - window.scrollY
-    } : (keypadEquation ? keypadEquation.getBoundingClientRect()
-                        : { left: 0, top: 0, width: 0, height: 0 });
-    var to = eqQ.getBoundingClientRect();
-    var flyer = el('div', 'guess-flyer');
-    flyer.innerHTML = digitSpans(value);
-    flyer.style.left = (from.left + window.scrollX) + 'px';
-    flyer.style.top = (from.top + window.scrollY) + 'px';
-    document.body.appendChild(flyer);
-    var dx = to.left + to.width / 2 - (from.left + from.width / 2);
-    var dy = to.top + to.height / 2 - (from.top + from.height / 2);
-    var dur = reducedMotion() ? 120 : 350;
-    var anim = flyer.animate([
-      { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
-      { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 80) + 'px) scale(1.45)', opacity: 1, offset: 0.6 },
-      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)', opacity: 1 }
-    ], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
-    await (window.RoadTransit && RoadTransit.boundedFinished
-      ? RoadTransit.boundedFinished(anim, dur + 350)
-      : anim.finished.catch(function () {}));
-    flyer.remove();
-    eqQ.innerHTML = digitSpans(value);
-    eqQ.classList.add('predicted');
-    updatePredictionControl();
-  }
-
+  /* submitGuess / recordGuessObservation / flyGuessIntoEquation
+   * are single-source in quest-prediction.js (slice 6; their
+   * notes live with them there). */
   /* Super correct guess: the chest remains its own distinct beat
    * after the treasures converge in the dialog. Ordinary correct
    * guesses get no second instant fanfare here — the treasure
@@ -3443,162 +2921,16 @@
     }
   }
 
-  /* The big on-screen cheer for a correct Super guess: a fixed
-   * nonverbal pop of glowing stars over the game (pointer-events
-   * none, so it can never block a tap) that stays up while the
-   * moves check the guess. The word lives only in a
-   * screen-reader-only span for the aria-live announcement.
-   * Hidden by the final celebration. */
-  function showGuessCheer(proportion, remaining, isSuper) {
-    if (!guessCheerEl) return;
-    guessCheerEl.innerHTML =
-      '<span class="guess-cheer-big" aria-hidden="true">' +
-        iconHtml('celebrations/glowing-star', 'lt-inline') +
-        iconHtml('celebrations/glowing-star', 'lt-after') +
-        '</span><span class="guess-cheer-sr">SUPER!</span>';
-    guessCheerEl.hidden = false;
-    guessCheerEl.classList.toggle('super', !!isSuper);
-    guessCheerEl.classList.remove('show');
-    void guessCheerEl.offsetWidth; // restart the pop animation
-    guessCheerEl.classList.add('show');
-    if (guessCheerTimer) clearTimeout(guessCheerTimer);
-    // The super cheer stays up through the chest's whole beat, so
-    // the star pop is still there while the treasure spills.
-    guessCheerTimer = setTimeout(hideGuessCheer, 2400);
-  }
-  function hideGuessCheer() {
-    if (guessCheerTimer) { clearTimeout(guessCheerTimer); guessCheerTimer = null; }
-    if (!guessCheerEl) return;
-    guessCheerEl.hidden = true;
-    guessCheerEl.classList.remove('show');
-  }
+  /* showGuessCheer / hideGuessCheer are single-source in
+   * quest-chest.js (slice 7; their notes live with them there). */
 
-  async function onCorrectGuess(value) {
-    if (evaluatingGuess) return;
-    evaluatingGuess = true;
-    convergingGuess = true;
-    recordGuessObservation(true);
-    var winningProblem = solution;
-    var totalMoves = solution.moves.length;
-    var remaining, proportion;
-    if (strategicMode) {
-      // Value remaining, not moves remaining: the number of moves
-      // left is unknowable on a branching path, but
-      // S_current / S_original is well-defined at every state.
-      var rCurrent = solution.states[stepIndex].right;
-      proportion = originalR > 0 ? rCurrent / originalR : 1;
-      remaining = rCurrent;
-      prediction = { answer: value, proportion: proportion, stepsRemaining: remaining, totalMoves: totalMoves, super: superHidden, valueBased: true };
-    } else {
-      remaining = P.stepsRemaining(totalMoves, stepIndex);
-      proportion = P.remainingProportion(totalMoves, stepIndex);
-      prediction = { answer: value, proportion: proportion, stepsRemaining: remaining, totalMoves: totalMoves, super: superHidden, valueBased: false };
-    }
-    /* Immediate celebration, in the dialog: remaining coloured
-     * treasures pulse and converge onto the correct answer while
-     * the existing cheer sounds once. Dimmed treasures stay put.
-     * Then the established sequence takes over unchanged — answer
-     * flight, auto-verification, victory, reward 1 at its verified
-     * origin — so the payoff reads as one experience. */
-    stopSpeech();
-    if (keypadFeedback) keypadFeedback.innerHTML = '';
-    if (!superHidden) bigCheerSound(proportion);
-    renderAttemptState();
-    if (keypadFeedback) keypadFeedback.innerHTML = '';
-    var answerEl = keypadEquation
-      ? keypadEquation.querySelector('.q') : null;
-    try {
-      if (attemptView) await attemptView.converge(answerEl);
-    } finally {
-      convergingGuess = false;
-    }
-    if (solution !== winningProblem) {
-      evaluatingGuess = false;
-      return;
-    }
-    celebratePrediction(proportion, remaining, superHidden);
-    // Capture the flight's start position while the keypad is
-    // still visible, start the flight, then close the modal.
-    var flightFrom = keypadEquation ? keypadEquation.getBoundingClientRect() : null;
-    var flight = flyGuessIntoEquation(value, flightFrom, window.scrollY);
-    closeKeypad();
-    if (superHidden) {
-      // The guess was right without ever seeing them: the objects
-      // appear NOW, so the child watches the maths check the guess
-      // with the real objects in view. superMode stays on so the
-      // final celebration is the super one.
-      superHidden = false;
-      updateSuperUI();
-    }
-    try {
-      await flight;
-      if (solution !== winningProblem) return;
-      if (prediction && prediction.super) {
-        // The chest gets its own beat: the auto-demo waits until the
-        // lid is open, the second burst has flown and the treasure has
-        // spilled — about two seconds — so the reward is watched on
-        // its own instead of competing with moving cars. Ordinary
-        // guesses keep the old fast handover.
-        await sleep(reducedMotion() ? 150 : 2000);
-      }
-      if (solution === winningProblem) await autoCompleteRemaining();
-    } finally {
-      if (solution === winningProblem) evaluatingGuess = false;
-    }
-  }
+  /* onCorrectGuess is single-source in quest-prediction.js
+   * (slice 12; its state-shape difference is the factory's
+   * remainingOf / getOriginalRemaining declared parameters). */
+  /* onWrongGuess is single-source in quest-prediction.js
+   * (slice 6). */
 
-  function onWrongGuess(value) {
-    ensureAttemptState();
-    var result = P.recordWrongAttempt(attemptState, value);
-    if (!result.consumed) return; // duplicate activation: no try spent
-    recordGuessObservation(false);
-    /* The entered answer clears at once on every incorrect
-     * submission (Matt's device verdict): equation back to ?,
-     * OK disabled until new digits, and the cleared entry is
-     * what persists, so a submitted wrong answer never
-     * reappears on reopen. The keypad stays for the first two
-     * incorrect submissions. After the third, renderAttemptState
-     * hides the keypad (never disabled keys), keeps the dimmed
-     * treasures and phrase over ?, and emphasises Back — the
-     * child decides when to leave, and supported moves then
-     * complete the exercise. Ordinary and Super share this
-     * exactly; Super Back is Peek/reveal. */
-    keypadValue = '';
-    syncAttemptValue();
-    renderKeypad();
-    setCaption([{ cls: 'note', text: result.feedback.phrase }]);
-    stopSpeech();
-    speakAttemptFeedback(result.feedback);
-    updatePredictionControl();
-  }
-
-  /* Play the remaining moves, one after another, each with its usual
-   * counting — but with quick flights that meet in the gap instead of
-   * at a button. The final move ends in the ordinary celebration,
-   * scaled by the remembered prediction. A short beat first, so the
-   * guess celebration is actually seen before the moving starts.
-   * In strategic mode each auto move plays TOP (selectMoves → topMove
-   * each step) through the same auto flags — demo is repeat-TOP
-   * (DECISION.md §4.6: new behavior, not preservation). */
-  async function autoCompleteRemaining() {
-    autoCompleting = true;
-    silentAuto = true; // v2: no spoken counting while the moves check the guess
-    fastSettle = true; // v2: survivors settle quickly between the fast flights
-    updateChoiceState();
-    try {
-      // The celebration has already been seen — only a short beat
-      // before the checking starts, so the finish feels exciting.
-      await sleep(reducedMotion() ? 80 : 150);
-      while (solution && movesRemain() && !solved) {
-        await onChoice(null, { auto: true });
-      }
-    } finally {
-      silentAuto = false;
-      fastSettle = false;
-      autoCompleting = false;
-      updateChoiceState();
-    }
-  }
+  
 
 
   /* ---------- Super Mystery ----------
@@ -3623,279 +2955,30 @@
    * Super exercise. There is no banner mode switch and the mode
    * never sticks: it belongs to the one exercise that earned it.
    * Peeking is per-problem help, never a mode change. */
-  var TREASURE_CHARS = ['celebrations/money-bag', 'celebrations/star',
-    'celebrations/party', 'celebrations/sparkles', 'celebrations/gem'];
+  /* TREASURE_CHARS and CHEST_SVG are single-source in
+   * quest-chest.js (slice 7); TREASURE_CHARS reaches this
+   * controller through the questChest alias below. */
 
-  /* The treasure chest — one SVG string, used small and locked in the
-   * peek banner while the child thinks, and big in the overlay when
-   * the guess opens it. No treasure-chest emoji exists, so this is
-   * drawn: wood body, gold bands and lock, domed lid on a hinge, and
-   * gold light that only shows once the lid is open. The coins at
-   * the rim sit half under the closed lid, so a little treasure
-   * already peeks out while the chest is locked. */
-  var CHEST_SVG =
-    '<svg viewBox="0 0 200 150" aria-hidden="true">' +
-    '<defs><radialGradient id="chestGlow" cx="50%" cy="50%" r="50%">' +
-    '<stop offset="0%" stop-color="#fff3b0" stop-opacity=".95"/>' +
-    '<stop offset="55%" stop-color="#ffd94d" stop-opacity=".55"/>' +
-    '<stop offset="100%" stop-color="#ffd94d" stop-opacity="0"/></radialGradient></defs>' +
-    '<rect x="24" y="66" width="152" height="64" rx="10" fill="#7a4a21" stroke="#5d3413" stroke-width="3"/>' +
-    '<rect x="54" y="66" width="10" height="64" fill="#f2b705"/>' +
-    '<rect x="136" y="66" width="10" height="64" fill="#f2b705"/>' +
-    '<rect x="86" y="80" width="28" height="30" rx="7" fill="#f2b705" stroke="#b8860b" stroke-width="2"/>' +
-    '<circle cx="100" cy="90" r="5.5" fill="#5d3413"/><rect x="97.5" y="92" width="5" height="11" fill="#5d3413"/>' +
-    '<circle cx="82" cy="64" r="7" fill="#ffd94d" stroke="#c98a04" stroke-width="2"/>' +
-    '<circle cx="118" cy="64" r="7" fill="#ffd94d" stroke="#c98a04" stroke-width="2"/>' +
-    '<ellipse class="chest-glow" cx="100" cy="58" rx="44" ry="16" fill="url(#chestGlow)" opacity="0"/>' +
-    '<g class="chest-lid"><path d="M24,66 Q24,16 100,16 Q176,16 176,66 Z" fill="#a06a2c" stroke="#5d3413" stroke-width="3" stroke-linejoin="round"/>' +
-    '<rect x="94" y="18" width="12" height="48" fill="#f2b705"/>' +
-    '<rect x="24" y="60" width="152" height="8" fill="#7a4a21"/></g>' +
-    '</svg>';
+  
+  /* mountChest / openTreasureChest / hideTreasureChest /
+   * chestBurst are single-source in quest-chest.js (slice 7;
+   * their notes live with them there). */
 
-  function mountChest() {
-    /* Locked mini chests use the supplied closed-chest asset; the
-     * big chest keeps its animated lid/glow choreography below. */
-    if (superChestMiniEl) superChestMiniEl.innerHTML =
-      iconHtml('celebrations/treasure-chest-closed', 'chest-mini-icon');
-    // The big chest carries its spilled pile with it: hidden until the
-    // 'spill' beat, and it fades with the chest because it lives inside
-    // the overlay.
-    if (superChestEl) superChestEl.innerHTML = CHEST_SVG +
-      '<div class="chest-pile" aria-hidden="true">' +
-      ['celebrations/money-bag', 'celebrations/star', 'celebrations/gem',
-       'celebrations/coin', 'celebrations/money-bag', 'celebrations/star',
-       'celebrations/gem'].map(function (n) { return iconHtml(n); }).join('') +
-      '</div>';
-  }
 
-  /* The payoff, and the one moment in the game that looks and sounds
-   * like nothing else — now a staged moment, not a single pop. Beat 1:
-   * the whole screen flashes gold and the chest pops in big. Beat 2
-   * (lid, delayed so the pop settles first): the lid swings open,
-   * gold light spills out, and treasure bursts OUT of the chest.
-   * Beat 3: a second, bigger burst, then treasure spilling at the
-   * chest's feet — something that STAYS while the flying pieces are
-   * gone. One falling wave still follows. The first burst and the wave
-   * are exactly as they were, so reduced motion still sees the same
-   * 30 + 26; the extra beats are skipped there. The chest fades on
-   * its own before the maths checks the guess, so the reward and the
-   * verification get separate beats. */
-  function showSuperFlash() {
-    if (!superFlashEl) return;
-    superFlashEl.hidden = false;
-    superFlashEl.classList.remove('go');
-    void superFlashEl.offsetWidth; // restart the wash animation
-    superFlashEl.classList.add('go');
-    if (flashTimer) clearTimeout(flashTimer);
-    flashTimer = setTimeout(function () {
-      if (superFlashEl) { superFlashEl.hidden = true; superFlashEl.classList.remove('go'); }
-    }, 900);
-  }
+  
 
-  function openTreasureChest() {
-    if (!superChestEl) return;
-    hideTreasureChest(true);
-    superChestEl.hidden = false;
-    superChestEl.classList.remove('show', 'spill');
-    void superChestEl.offsetWidth; // restart the pop animation
-    superChestEl.classList.add('show');
-    superChestEl.classList.add('open');
-    chestBurst(30);
-    starBurst(26, TREASURE_CHARS);
-    if (!reducedMotion()) {
-      showSuperFlash();
-      chestBurstTimer = setTimeout(function () { chestBurst(24, 38); }, 450);
-      chestSpillTimer = setTimeout(function () { superChestEl.classList.add('spill'); }, 750);
-    }
-    if (chestTimer) clearTimeout(chestTimer);
-    chestTimer = setTimeout(function () { hideTreasureChest(); }, reducedMotion() ? 300 : 2100);
-  }
+  
 
-  function hideTreasureChest(now) {
-    if (chestTimer) { clearTimeout(chestTimer); chestTimer = null; }
-    if (chestFadeTimer) { clearTimeout(chestFadeTimer); chestFadeTimer = null; }
-    if (chestBurstTimer) { clearTimeout(chestBurstTimer); chestBurstTimer = null; }
-    if (chestSpillTimer) { clearTimeout(chestSpillTimer); chestSpillTimer = null; }
-    if (flashTimer) { clearTimeout(flashTimer); flashTimer = null; }
-    if (superFlashEl) { superFlashEl.hidden = true; superFlashEl.classList.remove('go'); }
-    if (!superChestEl || superChestEl.hidden) return;
-    if (now) {
-      superChestEl.hidden = true;
-      superChestEl.classList.remove('open', 'show', 'fade', 'spill');
-      return;
-    }
-    superChestEl.classList.add('fade');
-    chestFadeTimer = setTimeout(function () {
-      superChestEl.hidden = true;
-      superChestEl.classList.remove('open', 'show', 'fade', 'spill');
-    }, 350);
-  }
+  
 
-  /* Treasure pieces start at the chest's centre and fly outwards on
-   * their own --dx/--dy (the burst-fly keyframe), so the reward
-   * visibly comes FROM the chest instead of raining from nowhere. */
-  function chestBurst(count, size) {
-    if (!superChestEl) return;
-    var r = superChestEl.getBoundingClientRect();
-    var cx = r.left + r.width / 2 + window.scrollX, cy = r.top + r.height * 0.45 + window.scrollY;
-    var host = el('div', 'chest-burst');
-    var n = count || 30;
-    for (var i = 0; i < n; i++) {
-      var s = iconSpan(TREASURE_CHARS[i % TREASURE_CHARS.length]);
-      s.style.left = cx + 'px';
-      s.style.top = cy + 'px';
-      if (size) s.style.fontSize = size + 'px';
-      s.style.setProperty('--dx', (Math.random() * 280 - 140) + 'px');
-      s.style.setProperty('--dy', (-40 - Math.random() * 130) + 'px');
-      s.style.animationDelay = (Math.random() * 0.15) + 's';
-      host.appendChild(s);
-    }
-    document.body.appendChild(host);
-    setTimeout(function () { host.remove(); }, 1400);
-  }
-
-  /* The super win sounds like nothing else in the game: a low unlock
-   * click, then a rising run that climbs PAST the ordinary cheer
-   * (which tops out at 1047) to a sparkle at the top. The ordinary
-   * cheer arpeggio is deliberately not repeated here — one distinct
-   * tune for one distinct win, instead of the same tune four times. */
-  function treasureSound() {
-    blip(220, 0.12, 'triangle', 0.12);
-    [330, 392, 523, 659, 784, 1047, 1319].forEach(function (f, i) {
-      setTimeout(function () { blip(f, 0.22, 'sine', 0.1); }, 120 + i * 90);
-    });
-    setTimeout(function () { blip(1568, 0.3, 'sine', 0.06); }, 120 + 7 * 90);
-    // Second phrase, after the lid is open: a bright chord together,
-    // then one last high sparkle — the sound builds instead of stopping.
-    setTimeout(function () { blip(523, 0.3, 'sine', 0.1); blip(659, 0.3, 'sine', 0.1); blip(784, 0.3, 'sine', 0.1); blip(1047, 0.35, 'sine', 0.08); }, 900);
-    setTimeout(function () { blip(1760, 0.35, 'sine', 0.06); }, 1250);
-  }
-
-  function updateSuperUI() {
-    refreshProfile();
-    var T = THEMES[theme];
-    if (superPeekEl) superPeekEl.hidden = !superHidden;
-    if (superPeekBtn) {
-      superPeekBtn.innerHTML =
-        iconHtml('controls/eyes', 'lt-inline') + 'Peek.';
-      superPeekBtn.setAttribute('aria-label', 'Peek at the ' + T.things);
-    }
-    if (keypadCloseBtn) {
-      keypadCloseBtn.innerHTML = '<span class="keypad-back-arrow" aria-hidden="true">\u2190</span>' +
-        '<svg class="keypad-return-art" viewBox="0 0 44 26" aria-hidden="true" focusable="false"><use href="#' +
-        (theme === 'mermaids' ? 'mermaid-teal' : 'car-gold') + '"></use></svg>';
-      keypadCloseBtn.setAttribute('aria-label', superHidden
-        ? 'Peek at the ' + T.things : 'Back to the ' + T.things);
-    }
-    document.body.classList.toggle('super-hidden', superHidden);
-    updateChoiceState();
-    updatePredictionControl();
-  }
-
-  function startSuperMystery() {
-    refreshProfile();
-    if (!solved || animating || !profile.mentalAnswer ||
-        (powerTen && powerTen.reviewPending())) return;
-    /* The ONLY way into a Super Mystery: the pattern fork's chest
-     * stamp choice, starting the exact pre-drawn problem behind
-     * it. There is no standalone banner entry — when no genuine
-     * chest choice is on offer this does nothing. Power + transfer
-     * obligations are non-optional: startChoice honours a pending
-     * Power lesson by reserving the choice across it, and with no
-     * choice started there is nothing here that may skip them. */
-    if (powerTen && powerTen.startChoice('chest')) return;
-    if (powerTen && (powerTen.powerPending() ||
-        (powerTen.transferNext && powerTen.transferNext()))) return;
-  }
-
-  /* Turn the CURRENT problem super — same numbers, objects hidden,
-   * keypad open. Idempotent: newProblem's tail funnels through
-   * here for an exercise whose own authorized mode is 'super'
-   * (a pattern chest choice, a reservation, a committed resume) —
-   * the mode belongs to that exercise, never to the visit. */
-  function applySuperToCurrentProblem() {
-    refreshProfile();
-    if (!solution || solved || superHidden || !profile.mentalAnswer) return;
-    if (solution.moves.length === 0) return;
-    superMode = true;
-    superHidden = true;
-    hideTreasureChest(true);
-    updateSuperUI();
-    setIntroCaption();
-    openKeypad(true);
-  }
-
-  /* Entry/resume pattern opportunity: fresh entry, quest
-   * navigation return, difficulty transition into pattern play,
-   * or resume after a completed problem. Restores the actionable
-   * building interface with genuine stamp choices; records and
-   * celebrates nothing. The board underneath is not a problem to
-   * preserve in these flows — choosing starts the exact planned
-   * first problem. */
+  
   var patternEntry = false;
-  function enterPatternView() {
-    patternEntry = true;
-    if (document.activeElement && document.activeElement.closest &&
-        document.activeElement.closest('.eqbar, .route-step, main')) {
-      document.activeElement.blur();
-    }
-    solved = true;
-    updatePredictionControl();
-    document.body.classList.add('pattern-entry');
-  }
+  
 
-  function showPatternEntry() {
-    refreshProfile();
-    if (window.__questForward) return false;
-    if (!powerTen || !powerTen.entryOpportunity()) return false;
-    enterPatternView();
-    if (celebrateBanner) {
-      celebrateBanner.hidden = false;
-      celebrateBanner.classList.add('show');
-    }
-    cheerEl.hidden = true;
-    cheerEl.textContent = '';
-    newMysteryBtn.hidden = false;
-    newMysteryBtn.disabled = false;
-    newMysteryBtn.classList.add('show');
-    if (superMysteryBtn && profile.mentalAnswer &&
-        superMysteryBtn.dataset.patternStamp) {
-      /* Pattern entry only: the button shows solely as the fork's
-       * decorated chest stamp choice — never as a standalone
-       * Super Mystery entry beside the pattern choices. */
-      superMysteryBtn.hidden = false;
-      superMysteryBtn.disabled = false;
-      superMysteryBtn.classList.add('show');
-    }
-    if (normalMysteryBtn) {
-      normalMysteryBtn.hidden = true;
-      normalMysteryBtn.disabled = true;
-    }
-    return true;
-  }
+  
 
-  /* Entry/resume with Power pending: Power is non-optional, so
-   * returning to the game presents the Power Mystery itself —
-   * never an ordinary problem that would let the
-   * lesson be deferred by navigation. The frozen pattern and
-   * banked collection ride in the banner shelf as usual. */
-  function openContinuation(message) {
-    solved = true;
-    updatePredictionControl();
-    celebrateBanner.hidden = false;
-    celebrateBanner.classList.add('show');
-    cheerEl.textContent = message;
-    cheerEl.hidden = !message;
-    newMysteryBtn.hidden = false;
-    newMysteryBtn.disabled = false;
-    newMysteryBtn.classList.add('show');
-  }
+  
 
-  function continuationProblem() {
-    var journey = powerTen.journey();
-    return journey.active || (journey.obligation && journey.obligation.problem) ||
-      journey.reservation;
-  }
 
   /* ---- unified mixed-operation Quest ----
    * One journey across both operations: the scheduler (in
@@ -3907,194 +2990,18 @@
    * only the theme — never a/b, the committed exercise in the
    * shared session is the exact problem to resume. */
   var PAGE_OPERATION = 'cancellation';
-  function parentConfig() {
-    if (!window.QuestProfiles) return null;
-    return window.QuestProfiles.loadConfig(location.pathname).config;
-  }
-  function guidedEnabled() {
-    var config = parentConfig();
-    return !!config && !config.needsResolution && config.modes.guided;
-  }
-  function independentAnswersEnabled() {
-    var config = parentConfig();
-    return !!config && window.QuestProfiles.effectiveIndependentAnswers(config, profileName);
-  }
-  function refreshProfile() {
-    if (window.QuestProfiles && window.QuestProfiles.getProfile) {
-      var base = window.QuestProfiles.getProfile(profileName);
-      profile = Object.assign({}, base, { mentalAnswer: independentAnswersEnabled() ||
-        !!(typeof exercise !== 'undefined' && exercise && exercise.mode === 'super' && !solved) });
-    }
-    return profile;
-  }
-  function enabledQuestOperations() {
-    var config = parentConfig();
-    if (!config || config.needsResolution || !config.modes.guided) return [];
-    return window.QuestProfiles.enabledOperations(config);
-  }
-  function forwardToLandingOrGames() {
-    var config = parentConfig();
-    var target = config && config.needsResolution ? 'index.html' : 'games.html';
-    disableBannerButtons();
-    window.__questForward = target;
-    try { location.replace(target); } catch (e) {}
-    return true;
-  }
-  function disableBannerButtons() {
-    [newMysteryBtn, superMysteryBtn, normalMysteryBtn,
-     document.querySelector('#regroup-mystery')].forEach(function (b) {
-      if (b) b.disabled = true;
-    });
-  }
-  function forwardToOperation(op) {
-    disableBannerButtons();
-    window.__questForward = op + '-quest.html?theme=' + theme +
-      (inverse && inverse.preview ? '&inverse=continue' : '');
-    try { location.replace(window.__questForward); } catch (e) {}
-    return true;
-  }
-  /* A planned stamp choice in the other operation: disable the
-   * banner synchronously (double-tap safe), commit the exact
-   * choice as the active exercise, then forward. The destination
-   * page resumes it verbatim — stamp, mode and numbers. */
-  function startPlannedChoice(choice) {
-    if (choice.operation === PAGE_OPERATION) {
-      return !animating && solved &&
-        newProblem(choice.a, choice.b, { choice: choice });
-    }
-    if (animating || !solved || !powerTen) return false;
-    disableBannerButtons();
-    var committed = powerTen.commitChoice(choice);
-    if (!committed) return false;
-    return forwardToOperation(choice.operation);
-  }
-  /* A planned non-pattern ordinary problem (gentle /
-   * entry / Super fallback): draw it here, or
-   * commit it as the active ordinary exercise and forward. */
-  function startPlannedOrdinary(planned, opts) {
-    opts = opts || {};
-    if (!planned) return false;
-    if (planned.operation === PAGE_OPERATION) {
-      return newProblem(planned.a, planned.b,
-        Object.assign({}, opts, { mode: planned.mode }));
-    }
-    if (!powerTen) return false;
-    disableBannerButtons();
-    var committed = powerTen.authorizeExact({
-      kind: 'ordinary', operation: planned.operation,
-      a: planned.a, b: planned.b, range: planned.range,
-      mode: planned.mode, replace: !!opts.replace });
-    if (!committed) return false;
-    return forwardToOperation(planned.operation);
-  }
+  
+  
+  
+  
+  
+  
+  
+  
 
-  function startRequired() {
-    if (!powerTen) return false;
-    var journey = powerTen.journey();
-    if (powerTen.awaitingPresentation()) {
-      /* A presentation owed in the other operation forwards
-       * without settling it — the destination presents it. */
-      var pres = journey.presentation;
-      if (pres && pres.operation && pres.operation !== PAGE_OPERATION) {
-        return forwardToOperation(pres.operation);
-      }
-      return false;
-    }
-    var problem = continuationProblem();
-    if (!problem) return false;
-    var kind = journey.active ? journey.active.kind
-      : journey.obligation ? journey.obligation.kind : 'reserved';
-    if (problem.operation !== PAGE_OPERATION) {
-      /* Commit the exact required exercise first (active resume /
-       * Power or transfer obligation / reservation), then forward
-       * — never a resume link, never a redraw. */
-      disableBannerButtons();
-      var committed = powerTen.authorizeExact({
-        kind: kind, operation: problem.operation,
-        a: problem.a, b: problem.b, range: problem.range,
-        mode: problem.mode, resume: !!journey.active });
-      if (!committed) return false;
-      return forwardToOperation(problem.operation);
-    }
-    return newProblem(problem.a, problem.b, { powerChallenge: kind === 'power',
-      powerFollowUp: kind === 'transfer', reserved: kind === 'reserved',
-      resume: !!journey.active, mode: problem.mode });
-  }
+  
 
-  function showJourney() {
-    if (!powerTen) return false;
-    var journey = powerTen.journey();
-    var problem = continuationProblem();
-    var operation = journey.presentation ? journey.presentation.operation : problem && problem.operation;
-    if (operation && operation !== PAGE_OPERATION) {
-      /* Outstanding work in the other operation auto-forwards —
-       * presentation without settling, anything else committed
-       * exactly first (startRequired). */
-      if (journey.presentation) return forwardToOperation(operation);
-      return startRequired();
-    }
-    if (journey.presentation) {
-      var presentation = journey.presentation;
-      if (presentation.type === 'arithmetic') {
-        presentCommitted(presentation.win, false);
-      } else {
-        if (powerTen.lastCompleted() && powerTen.lastCompleted().operation === operation) {
-          var completed = powerTen.lastCompleted();
-          newProblem(completed.a, completed.b, { display: true });
-        }
-        // A replayed repair milestone is a pattern activity, not a
-        // fresh arithmetic result to review.
-        enterPatternView();
-        /* No visible "You discovered/completed the pattern!"
-         * headline either: the replayed celebration stage itself
-         * carries the milestone, nonverbally. */
-        openContinuation('');
-        presentRequired({ id: presentation.id, kind: 'ordinary', theme: theme,
-          achievement: presentation.achievement, priority: true,
-          ready: powerTen.presentWin(presentation.replay, null) });
-      }
-      return true;
-    }
-    if (journey.active) {
-      /* A legacy committed exercise whose mode is null resumes
-       * exactly as normal; committed Super is honoured by the
-       * existing authorization/resume path. No entry choice. */
-      return startRequired();
-    }
-    if (problem) {
-      var done = powerTen.lastCompleted();
-      if (done && done.operation === operation) newProblem(done.a, done.b, { display: true });
-      openContinuation(journey.obligation && journey.obligation.kind === 'power'
-        ? 'Power Mystery time!' : 'Your next mystery is ready.');
-      if (powerTen.powerEntry()) {
-        // On navigation/resume no additional review tap is owed. A
-        // genuine reservation choice gets the existing pattern-only view.
-        if (powerTen.plannedChoices()) {
-          enterPatternView();
-          cheerEl.hidden = true;
-          cheerEl.textContent = '';
-        }
-      } else if (!powerTen.transferEntry()) powerTen.continuationEntry();
-      return true;
-    }
-    /* Nothing outstanding: unresolved legacy choices go back to
-     * the landing page for explicit parent resolution; guided
-     * challenges off goes to the game list; a disabled page
-     * operation or persisted next operation forwards before the
-     * entry shows. Outstanding work above is always
-     * honoured first, even if settings changed after commitment. */
-    if (!guidedEnabled()) return forwardToLandingOrGames();
-    var enabled = enabledQuestOperations();
-    powerTen.retargetNextOperation(enabled);
-    if (enabled.indexOf(PAGE_OPERATION) === -1) {
-      return forwardToOperation(enabled[0]);
-    }
-    var nextOp = powerTen.nextOperation();
-    if (nextOp && nextOp !== PAGE_OPERATION) {
-      return forwardToOperation(nextOp);
-    }
-    return false;
-  }
+  
 
   function revealSuperObjects() {
     if (convergingGuess) {
@@ -4126,18 +3033,9 @@
   }
 
   /* ---------- problem lifecycle ---------- */
-  function syncUrl() {
-    var q = '?theme=' + theme + (inverse ? inverse.query : '');
-    var powerStage = powerChallenge ? 'challenge' : powerFollowUp ? 'follow-up' : null;
-    try { history.replaceState(powerStage ? { powerStage: powerStage } : null, '', q); } catch (e) {}
-  }
+  
 
-  /* No persistent instruction caption: the numbers, objects and
-   * controls carry the problem. Clearing here also removes the
-   * transient loading caption once the voices are ready. */
-  function setIntroCaption() {
-    setCaption([]);
-  }
+  
 
   function newProblem(a, b, opts) {
     if (animating) return false;
@@ -4416,43 +3314,11 @@
   }
 
   /* ---------- boot ---------- */
-  function parseParams() {
-    /* Theme is the only URL entry choice. Parent configuration
-     * (operations, modes, independent answers, starting range)
-     * comes only from the landing page's stored configuration;
-     * level/a/b/powerProblem and any other URL values are ignored. */
-    var q = new URLSearchParams(location.search);
-    var t = q.get('theme');
-    if (THEMES[t]) theme = t; else theme = read('theme', 'cars');
-    if (!THEMES[theme]) theme = 'cars';
-    return null;
-  }
+  
 
-  /* Initial-presentation gate: static HTML starts .page inert and
-   * visibility-hidden (geometry preserved) so no speculative shell
-   * or example numbers paint while deferred scripts load. Release
-   * only in the synchronous task that resolved the actual entry
-   * activity; a forwarding page keeps the gate closed. An init
-   * error keeps the gate closed and hands over to the startup
-   * guard's recovery surface instead: the speculative shell is
-   * not a playable game, and navigation was never gated. */
-  function releaseInitialPresentation(force) {
-    if (window.__questForward && !force) return;
-    document.body.classList.remove('quest-initializing');
-    var page = pageEl || document.querySelector('.page');
-    if (page) page.removeAttribute('inert');
-    window.__questPresentationReady = true;
-    if (window.__mathachooStartup) window.__mathachooStartup.ready();
-  }
+  
 
-  function init() {
-    try {
-      initQuest();
-    } catch (error) {
-      if (window.__mathachooStartup) window.__mathachooStartup.fail(error);
-      throw error;
-    }
-  }
+  
 
   function initQuest() {
     eqA = $('#eq-a'); eqB = $('#eq-b'); eqQ = $('#eq-q');

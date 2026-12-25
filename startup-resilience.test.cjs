@@ -160,7 +160,7 @@ function storageSnapshot(w) {
   eq(snippets[0].split('location.reload').length - 1, 1,
     'the guard reloads in exactly one place (the Retry tap)');
   for (const game of ['addition', 'cancellation']) {
-    const js = read(game + '-quest.js');
+    const js = read('quest-boot.js');
     ok(js.includes('window.__mathachooStartup.ready();'),
       game + ': successful reveal signals startup ready');
     ok(js.includes('window.__mathachooStartup.fail(error);'),

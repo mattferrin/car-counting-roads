@@ -1,0 +1,394 @@
+/* Quest Keypad — the shared answer-entry keypad and
+ * entered-number speaker of the two Solve quests, extracted
+ * from the twin controllers (addition-quest.js /
+ * cancellation-quest.js) on 2026-12-24 (twin-controller
+ * unification slice 8).
+ *
+ * What lives here, single-source: the keypad sheet itself
+ * (renderKeypad, openKeypad, closeKeypad, keypadPress), the
+ * entered-number speaker (syncSpeakerButton, setSpeakerSpeaking,
+ * speakEnteredNumber and its nested stale guard), and the
+ * entered-answer probe the song trigger consults
+ * (answerEntered). These functions were byte-identical in both
+ * controllers.
+ *
+ * Timing (the slice's adversarial fact): a deps-accessor
+ * indirection that changed call timing by one tick could
+ * regress the speaker button — its synchronous disable on tap,
+ * the focus restore on close, the keypad's focus landing on
+ * open — in ways no suite can see. The extraction therefore
+ * changes NO timing by construction: every deps accessor is a
+ * direct slot read or write over the hosting controller's own
+ * var slots, executed in the same call order and on the same
+ * synchronous paths as the mirrored bodies — no promise, no
+ * queue, no deferral is introduced anywhere, and the shared
+ * functions are bound to the same local names, so every call
+ * site (including the speaker button's own click handler,
+ * wired in init) runs exactly when it ran before. The
+ * keypad-answer-speaker suite (195 checks) and the full UI
+ * suite set are the executable evidence; the residual the
+ * suites cannot close — keypad blur and the iOS cold tap on a
+ * real device — was already a device verdict owed BEFORE this
+ * extraction and stays one (do-later, not a blocker and not
+ * dismissed: the extraction moves code, it does not retime
+ * it).
+ *
+ * State: keypadValue / keypadOpen / attemptState and the
+ * keypad DOM slots arrive through get/set deps accessors over
+ * each controller's own var slots — one slot per variable,
+ * never a copy. speakerSpeaking and speakerAudioToken are
+ * factory instance state: exhaustive search showed they were
+ * read and written ONLY by the functions below (renderKeypad
+ * included, in this same slice), one instance per quest page
+ * (the resizeFrame / attemptAudioToken precedent, slices 3
+ * and 6). The PredictionEngine (deps.prediction), the hosting
+ * controller's QuestAttempt instance (deps.attempt, slice 5)
+ * and QuestPrediction instance (deps.predictionUI, slice 6)
+ * and its QuestAudio transport (deps.questAudio) are stable
+ * per page and passed as values; the QuestDom helpers
+ * (iconHtml, enteredNumberFrags) and the QuestAudio aliases
+ * (playFragment, stopSpeech, ensureAudioCtx, loadClip) are
+ * the same function objects the controllers held;
+ * updateChoiceState — a controller function — arrives
+ * apply-wrapped in the WinSequence pattern.
+ *
+ * EXCLUSIONS honoured: openKeypad's closeSongWindows call
+ * moves verbatim inside the shared body — the call, its
+ * autoOpen guard and its position in the open sequence are
+ * exactly as they were, so no jingle trigger or cancellation
+ * semantics change; the duplicated call-site dedup is slice
+ * 11's work and is NOT done here.
+ *
+ * Behaviour is the verbatim pre-extraction behaviour: same
+ * open/close sequence, same focus handling, same speaker
+ * disable/re-enable discipline. A change here lands in both
+ * quests at once; the twin-parity registry declares these
+ * functions shared (hash-pinned in quest-keypad.js) and its
+ * suite fails if a controller re-introduces a private copy
+ * of any of them.
+ */
+(function (root) {
+  'use strict';
+
+  function createQuestKeypad(deps) {
+    var P = deps.prediction;
+    var questAudio = deps.questAudio;
+    var ensureAttemptState = deps.attempt.ensureAttemptState;
+    var syncAttemptValue = deps.attempt.syncAttemptValue;
+    var renderAttemptState = deps.attempt.renderAttemptState;
+    var canPredict = deps.predictionUI.canPredict;
+    var updatePredictionControl = deps.predictionUI.updatePredictionControl;
+    var submitGuess = deps.predictionUI.submitGuess;
+    var playFragment = deps.playFragment;
+    var stopSpeech = deps.stopSpeech;
+    var ensureAudioCtx = deps.ensureAudioCtx;
+    var loadClip = deps.loadClip;
+    var iconHtml = deps.iconHtml;
+    var enteredNumberFrags = deps.enteredNumberFrags;
+    var setCaption = deps.setCaption;
+    var updateChoiceState = deps.updateChoiceState;
+    var speakerAudioToken = 0;  // stale entered-number clips never highlight
+    var speakerSpeaking = false; // an entered-number utterance is in flight: the speaker button stays disabled until it ends, so rapid taps cannot stack overlapping playbacks
+
+    /* Entered-number speaker (keypad clone only): pronounce ONLY
+     * the number currently typed, on demand, in the exercise's
+     * attempt-feedback voice, through the same canonical recorded
+     * clips as every other Solve utterance (noSpeechFallback: a
+     * missing clip is silence, never device speech). Unlimited
+     * replays: this never touches attemptState, never submits and
+     * never consumes a try. The digits carry the attempt-phrase
+     * reading highlight only while the clip actually plays
+     * (onStart -> promise resolution); muted, unavailable or failed
+     * audio leaves the entry untouched. Cancellation rides the
+     * shared speechToken, so mute/close/navigation stop it like
+     * any other Solve speech. */
+
+    /* The speaker button's disabled state mirrors speakerSpeaking.
+     * renderKeypad rebuilds the button on every keypress, so the
+     * flag — not the DOM node — is the source of truth: a button
+     * rebuilt mid-utterance syncs disabled from it, and the finally
+     * below re-enables whichever button is current when the
+     * utterance ends. The empty (no-digits) button is never
+     * disabled: it is display:none and out of the tab order. */
+    function syncSpeakerButton() {
+      var keypadEquation = deps.getKeypadEquation();
+      var btn = keypadEquation
+        ? keypadEquation.querySelector('.keypad-answer-speaker') : null;
+      if (!btn) return;
+      var off = speakerSpeaking &&
+        !btn.classList.contains('keypad-answer-speaker-empty');
+      btn.disabled = !!off;
+      if (off) btn.setAttribute('aria-disabled', 'true');
+      else btn.removeAttribute('aria-disabled');
+    }
+    function setSpeakerSpeaking(on) {
+      speakerSpeaking = !!on;
+      syncSpeakerButton();
+    }
+    async function speakEnteredNumber() {
+      /* One utterance at a time (Matt, 2026-12-24): a second tap
+       * while the number is sounding used to start a second,
+       * overlapping playback — an echo that teaches nothing. The
+       * button is disabled synchronously below, before any await,
+       * and this guard stops any activation that still arrives. */
+      if (speakerSpeaking) return;
+      if (!deps.isSoundOn() || !deps.getAttemptState() || !deps.getKeypadOpen()) return;
+      var value = P.parseGuess(deps.getKeypadValue());
+      if (value == null) return;
+      var voice = deps.getAttemptState().voice;
+      var token = ++speakerAudioToken;
+      var speechToken = questAudio.state.speechToken;
+      var keypadEquation = deps.getKeypadEquation();
+      var digitsEl = keypadEquation
+        ? keypadEquation.querySelector('.keypad-answer-digits') : null;
+      var frags = enteredNumberFrags(value);
+      function stale() {
+        return token !== speakerAudioToken || !deps.isSoundOn() || !deps.getKeypadOpen() ||
+          speechToken !== questAudio.state.speechToken;
+      }
+      setSpeakerSpeaking(true);
+      try {
+        var prepared = await questAudio.prepareFragments(
+          frags.map(function (frag) { return [voice, frag]; }));
+        if (!prepared || stale()) return;
+        for (var i = 0; i < frags.length; i++) {
+          var result = await playFragment({
+            kind: voice, countSide: voice === 'boy' ? 'left' : 'right',
+            detuneCents: 0, pan: voice === 'boy' ? -0.4 : 0.4, gain: 1,
+            noSpeechFallback: true,
+            onStart: function () {
+              if (token === speakerAudioToken && digitsEl) {
+                digitsEl.classList.add('keypad-speaking');
+              }
+            }
+          }, frags[i], speechToken);
+          if (!result || result.failed || stale()) break;
+        }
+      } finally {
+        /* Every exit lands here — last fragment finished, prepare
+         * or playback failed, mute/close/navigation made the token
+         * stale — so the button always re-enables and never
+         * latches disabled. Only the owning utterance clears the
+         * flag; syncSpeakerButton targets the CURRENT button, which
+         * may have been rebuilt since this utterance started. */
+        if (token === speakerAudioToken) {
+          if (digitsEl) digitsEl.classList.remove('keypad-speaking');
+          var curKeypadEquation = deps.getKeypadEquation();
+          var curDigits = curKeypadEquation
+            ? curKeypadEquation.querySelector('.keypad-answer-digits') : null;
+          if (curDigits) curDigits.classList.remove('keypad-speaking');
+          setSpeakerSpeaking(false);
+        }
+      }
+    }
+
+    /* Whether the child has entered any answer on this
+     * exercise: a submitted wrong guess, or an unsubmitted
+     * entry still sitting in the keypad record. The attempt
+     * state is the exercise's own persisted record, loaded at
+     * the top of newProblem; a fresh or untouched exercise has
+     * none, or one with no entry and no wrong guess. */
+    function answerEntered() {
+      var attemptState = deps.getAttemptState();
+      return !!(attemptState &&
+        (attemptState.wrong > 0 ||
+         (attemptState.value != null && attemptState.value !== '') ||
+         attemptState.lastWrongValue != null));
+    }
+
+    function renderKeypad() {
+      var keypadEquation = deps.getKeypadEquation();
+      if (!keypadEquation) return;
+      /* The keypad equation is the main equation, same styling and
+       * place-value colours; entered digits replace the question
+       * mark inside it. */
+      var main = document.querySelector('.eqbar .equation');
+      if (main) {
+        keypadEquation.innerHTML = main.innerHTML;
+        keypadEquation.querySelectorAll('[id]').forEach(function (n) {
+          n.removeAttribute('id');
+        });
+        var knowClone = keypadEquation.querySelector('.i-know');
+        if (knowClone) knowClone.remove();
+        var q = keypadEquation.querySelector('.q');
+        if (q) {
+          /* Keypad clone only: the entered digits get their own span
+           * and a speaker button sits inside the answer box, right of
+           * the digits, so the child can hear the number they typed
+           * without submitting it. With no digits the speaker takes
+           * no space at all (display:none via the empty class), so
+           * the box sits tight around the ? and grows naturally when
+           * digits and the speaker appear. The button carries no text, so
+           * q.textContent still reads as exactly the digits (or ?).
+           * The main equation's .q is never touched here and stays a
+           * plain placeholder. */
+          q.textContent = '';
+          var digitsSpan = document.createElement('span');
+          digitsSpan.className = 'keypad-answer-digits';
+          digitsSpan.textContent = deps.getKeypadValue() === '' ? '?' : deps.getKeypadValue();
+          q.appendChild(digitsSpan);
+          var speakerBtn = document.createElement('button');
+          speakerBtn.type = 'button';
+          speakerBtn.className = 'keypad-answer-speaker';
+          speakerBtn.setAttribute('aria-label', 'Say the number aloud');
+          speakerBtn.innerHTML = iconHtml('controls/speak');
+          if (deps.getKeypadValue() === '') {
+            speakerBtn.classList.add('keypad-answer-speaker-empty');
+            speakerBtn.tabIndex = -1;
+            speakerBtn.setAttribute('aria-hidden', 'true');
+          }
+          if (speakerSpeaking && deps.getKeypadValue() !== '') {
+            /* Rebuilt mid-utterance: the new button inherits the
+             * disabled state until the utterance ends. */
+            speakerBtn.disabled = true;
+            speakerBtn.setAttribute('aria-disabled', 'true');
+          }
+          q.appendChild(speakerBtn);
+        }
+      }
+      var keypadOk = deps.getKeypadOk();
+      if (keypadOk) keypadOk.disabled = deps.getKeypadValue() === '';
+      renderAttemptState();
+    }
+
+    function openKeypad(autoOpen) {
+      if (!canPredict()) {
+        if (!deps.getClipsReady() && deps.isSoundOn()) {
+          setCaption([{ cls: 'note', text: 'Getting the voices ready…' }]);
+        }
+        return;
+      }
+      /* Solving independently closes every song window for this
+       * exercise (Matt, 2026-12-24): a sounding opening/move song
+       * fades, a still-pending one is aborted and its slot
+       * claimed, so no song can start over answer entry. A Super
+       * exercise's AUTO-open (autoOpen === true) is not a click
+       * to solve independently — the exercise is only just
+       * beginning, and its opening song keeps its window. */
+      if (autoOpen !== true && questAudio.closeSongWindows) questAudio.closeSongWindows();
+      ensureAttemptState();
+      deps.setKeypadValue(deps.getAttemptState().value);
+      renderKeypad();
+      deps.setKeypadOpen(true);
+      var keypadSheet = deps.getKeypadSheet();
+      if (keypadSheet) {
+        keypadSheet.hidden = false;
+        /* Native modal dialog: the browser top layer lifts the
+         * keypad out of .page's stacking context (holiday effects
+         * give .page z-index 2, below nav/branding/garland), dims
+         * everything behind via ::backdrop and makes it inert.
+         * Focus lands on the card; closing restores it to whatever
+         * opened the keypad (I know!). Without showModal the sheet
+         * is a plain fixed overlay outside .page — [hidden] is the
+         * visibility switch either way. */
+        if (typeof keypadSheet.showModal === 'function' && !keypadSheet.open) {
+          try { keypadSheet.showModal(); } catch (e) {}
+          var keypadCard = keypadSheet.querySelector('.keypad-card');
+          if (keypadCard && keypadCard.focus) {
+            try { keypadCard.focus({ preventScroll: true }); }
+            catch (e) { keypadCard.focus(); }
+          }
+        }
+      }
+      updateChoiceState();
+      updatePredictionControl();
+    }
+
+    function closeKeypad() {
+      if (deps.getConvergingGuess()) {
+        /* Back/Escape/backdrop during the correct-answer treasure
+         * beat finishes the beat at once; the correct answer still
+         * verifies. It never un-submits or traps the child. */
+        var attemptView = deps.getAttemptView();
+        if (attemptView) attemptView.cancelConverge();
+        return;
+      }
+      if (!deps.getKeypadOpen()) return;
+      deps.setKeypadOpen(false);
+      /* Back/Peek/Escape/backdrop from the exhausted dialog:
+       * I know! is removed until a successful move (persisted,
+       * so reload-resume keeps it removed). */
+      var attemptState = deps.getAttemptState();
+      if (attemptState && P.markAttemptAwaitingMove(attemptState)) {
+        deps.setKeypadValue('');
+      }
+      syncAttemptValue();
+      stopSpeech(); // feedback clip + highlight end with the dialog
+      /* Re-enable the controls behind the modal BEFORE closing it:
+       * the dialog restores focus to whatever opened it (I know!),
+       * which cannot take focus while it is still disabled. */
+      updateChoiceState();
+      updatePredictionControl();
+      var keypadSheet = deps.getKeypadSheet();
+      if (keypadSheet) {
+        if (keypadSheet.open && typeof keypadSheet.close === 'function') {
+          try { keypadSheet.close(); } catch (e) {}
+        }
+        keypadSheet.hidden = true;
+      }
+      /* Native Escape closes the dialog before this runs, so its
+       * focus restoration already failed against the disabled
+       * button; restore explicitly when focus fell to the page. */
+      var iKnowBtn = deps.getIKnowBtn();
+      if (iKnowBtn && !iKnowBtn.hidden && !iKnowBtn.disabled &&
+          (!document.activeElement || document.activeElement === document.body)) {
+        try { iKnowBtn.focus({ preventScroll: true }); }
+        catch (e) { iKnowBtn.focus(); }
+      }
+    }
+
+    function keypadPress(d) {
+      if (!deps.getKeypadOpen() || deps.getEvaluatingGuess() || deps.getConvergingGuess()) return;
+      var attemptState = deps.getAttemptState();
+      if (attemptState && P.attemptsRemaining(attemptState) <= 0) return;
+      var before = deps.getKeypadValue();
+      if (d === 'back') {
+        deps.setKeypadValue(deps.getKeypadValue().slice(0, -1));
+      } else if (d === 'ok') {
+        submitGuess();
+        return;
+      } else {
+        if (deps.getKeypadValue().length >= P.MAX_DIGITS) return;
+        // A leading zero is replaced, not kept: "0" then "5" is 5.
+        deps.setKeypadValue(deps.getKeypadValue() === '0' ? d : deps.getKeypadValue() + d);
+      }
+      if (deps.getKeypadValue() !== before && attemptState) {
+        /* A genuine edit ends the duplicate-activation guard: the
+         * next submission is a new decision, even if the child
+         * edits back to the same digits. Editing itself, deletion
+         * and navigation never consume a try. */
+        attemptState.lastWrongValue = null;
+      }
+      if (deps.getKeypadValue() !== before && attemptState && deps.isSoundOn()) {
+        /* A typed number above the sprite range (201..999) warms
+         * its "X hundred" clip in the background, so the speaker
+         * tap that follows finds it decoded (loadClip dedups; a
+         * clip that has not landed by the tap is silence, never a
+         * substitute voice). */
+        var typed = P.parseGuess(deps.getKeypadValue());
+        if (typed != null && typed > 200) {
+          var warmCtx = ensureAudioCtx();
+          if (warmCtx) loadClip(warmCtx, attemptState.voice,
+            'hundred-' + Math.floor(typed / 100));
+        }
+      }
+      syncAttemptValue();
+      renderKeypad();
+    }
+
+    return {
+      renderKeypad: renderKeypad,
+      openKeypad: openKeypad,
+      closeKeypad: closeKeypad,
+      keypadPress: keypadPress,
+      syncSpeakerButton: syncSpeakerButton,
+      setSpeakerSpeaking: setSpeakerSpeaking,
+      speakEnteredNumber: speakEnteredNumber,
+      answerEntered: answerEntered
+    };
+  }
+
+  var api = { create: createQuestKeypad };
+  root.QuestKeypad = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof self !== 'undefined' ? self : this);

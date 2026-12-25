@@ -171,9 +171,10 @@ function wiring() {
   ok(cq.includes('questAudio.playStillTen()'), 'intermediate trigger present');
   ok(cq.includes('questAudio.setJingleExercise(currentExerciseId())'),
     'controller scopes the jingles to the current exercise on every move computation');
-  ok(cq.includes('function currentExerciseId()') &&
-     cq.includes('journey.active') && cq.includes('active.id'),
-    'exercise identity read from the progression journey active exercise');
+  const qAttempt = read('quest-attempt.js');
+  ok(qAttempt.includes('function currentExerciseId()') &&
+     qAttempt.includes('journey.active') && qAttempt.includes('active.id'),
+    'exercise identity read from the progression journey active exercise (single-source in quest-attempt.js, slice 5)');
   ok(cq.includes('if (stillTenMove) await stillTenMoment(questAudio.playStillTen());'),
     'final move attempts the song in the move path, before the win sequence');
   ok(cq.includes('function stillTenMoment(handle)'),
@@ -181,7 +182,7 @@ function wiring() {
   ok(!cq.includes('stillTenFinal') && !cq.includes('stillTen:'),
     'no jingle flag is recorded for, or passed to, the celebration any more');
   ok(cq.includes('powerFollowUp = !!(opts && opts.powerFollowUp)') &&
-     cq.includes("powerFollowUp: kind === 'transfer'"),
+     read('quest-planners.js').includes("powerFollowUp: kind === 'transfer'"),
     'follow-up practice rounds enter as transfer exercises under their own controller flag');
   ok(cq.includes("finished: function () { return celebrate({ power: true }); }"),
     'the guided lesson celebrates through the powerQuiet path (its exclusion seam)');

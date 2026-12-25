@@ -95,7 +95,7 @@ function bootAddition(theme, reduced) {
   w.__questProfile = 'default';
   seedQuest(w, { path: '/test/', quest: 'addition', range: { lower: 10, upper: 50 },
     active: { operation: 'addition', a: 27, b: 3, mode: null } });
-  for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'quest-geometry.js', 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'road-motion.js', 'road-transit.js', 'win-sequence.js','addition-quest.js']) {
+  for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'quest-geometry.js', 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'road-motion.js', 'road-transit.js', 'quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js','addition-quest.js']) {
     w.eval(read(name));
   }
   return { w, vt, close: () => dom.window.close() };
@@ -171,17 +171,22 @@ function wiring() {
   ok(aq.includes('questAudio.playTenInOne()'), 'intermediate trigger present');
   ok(aq.includes('questAudio.setJingleExercise(currentExerciseId())'),
     'controller scopes the jingles to the current exercise on every move computation');
-  ok(aq.includes('function currentExerciseId()') &&
-     aq.includes('journey.active') && aq.includes('active.id'),
-    'exercise identity read from the progression journey active exercise');
+  const qAttempt = read('quest-attempt.js');
+  ok(qAttempt.includes('function currentExerciseId()') &&
+     qAttempt.includes('journey.active') && qAttempt.includes('active.id'),
+    'exercise identity read from the progression journey active exercise (single-source in quest-attempt.js, slice 5)');
   ok(aq.includes('if (tenInOneMove) await tenInOneMoment(questAudio.playTenInOne());'),
     'final move attempts the song in the move path, before the win sequence');
   ok(aq.includes('function tenInOneMoment(handle)'),
     'the win sequence waits for the final-move song moment (bounded gate)');
   ok(!aq.includes('tenInOneFinal') && !aq.includes('tenInOne:'),
     'no jingle flag is recorded for, or passed to, the celebration any more');
+  /* startRequired is single-source in quest-planners.js (slice 11);
+   * its powerFollowUp: kind === 'transfer' mapping moved verbatim
+   * inside the shared body — pin intent unchanged. */
+  const qp = read('quest-planners.js');
   ok(aq.includes('powerFollowUp = !!(opts && opts.powerFollowUp)') &&
-     aq.includes("powerFollowUp: kind === 'transfer'"),
+     qp.includes("powerFollowUp: kind === 'transfer'"),
     'follow-up practice rounds enter as transfer exercises under their own controller flag');
   ok(aq.includes("finished: function () { return celebrate({ power: true }); }"),
     'the guided lesson celebrates through the powerQuiet path (its exclusion seam)');

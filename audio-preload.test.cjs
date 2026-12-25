@@ -365,14 +365,18 @@ async function untouchedRestore() {
   // entered — and the trigger stays the single call site.
   for (const f of ['addition-quest.js', 'cancellation-quest.js']) {
     const src = read(f);
-    ok(src.includes('function answerEntered()'),
-      f + ': the controller can tell an entered answer from an untouched exercise');
+    ok(read('quest-keypad.js').includes('function answerEntered()'),
+      f + ': the controller can tell an entered answer from an untouched exercise (answerEntered single-source in quest-keypad.js, slice 8)');
     ok(src.includes('startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered())'),
       f + ': the tail trigger passes untouched-restore (resume + no board + no answer) to the song');
-    ok(src.includes('questAudio.resetFindOutWhyClaim()'),
+    /* startExerciseSong is single-source in quest-song-dance.js
+     * (slice 10); its claim-reset pin and definition count read
+     * that module, intent unchanged. */
+    ok(read('quest-song-dance.js').includes('questAudio.resetFindOutWhyClaim()'),
       f + ': the song trigger performs the claim reset when told it is an untouched restore');
-    ok(src.split('startExerciseSong(').length - 1 === 2,
-      f + ': one definition, one call site for the song trigger');
+    ok(src.split('startExerciseSong(').length - 1 === 1 &&
+       read('quest-song-dance.js').split('startExerciseSong(').length - 1 === 1,
+      f + ': one definition (in quest-song-dance.js), one call site for the song trigger');
   }
 }
 
