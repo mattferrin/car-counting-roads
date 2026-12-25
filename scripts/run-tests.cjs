@@ -47,6 +47,20 @@ function discover() {
     files.push(name);
   }
   for (const name of entries.filter((f) => f.endsWith('.test.cjs')).sort()) files.push(name);
+  // Silo folders (2026-12-25): suites that have moved into a silo
+  // folder sit one level down and are discovered by relative path;
+  // the map still names suites by bare file name, and --only below
+  // matches either form. Tooling directories whose suites are not
+  // part of this inventory are not silos.
+  const SKIP_DIRS = new Set(['.git', 'node_modules', 'scripts', 'audio', 'art', '.github']);
+  for (const name of entries.sort()) {
+    if (SKIP_DIRS.has(name)) continue;
+    const dir = path.join(root, name);
+    if (!fs.statSync(dir).isDirectory()) continue;
+    for (const inner of fs.readdirSync(dir).filter((f) => f.endsWith('.test.cjs')).sort()) {
+      files.push(`${name}/${inner}`);
+    }
+  }
   return files;
 }
 
@@ -133,9 +147,10 @@ async function main() {
   }
   if (opts.only) {
     const wanted = new Set(opts.only);
-    const unknown = opts.only.filter((f) => !files.includes(f));
+    const unknown = opts.only.filter((f) =>
+      !files.includes(f) && !files.some((d) => d.split('/').pop() === f));
     if (unknown.length) throw new Error(`--only names undiscovered entry points: ${unknown.join(', ')}`);
-    files = files.filter((f) => wanted.has(f));
+    files = files.filter((f) => wanted.has(f) || wanted.has(f.split('/').pop()));
     if (!files.length) throw new Error('--only selected no entry points');
   }
   if (opts.filters.length) {
