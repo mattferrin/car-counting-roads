@@ -197,9 +197,16 @@ remains a separate decision.
    and fidelity tests. Each generated script supplies its own inert artwork
    on document.currentScript under subset ID `holiday-<id>`.
 2. Provide `holiday-<id>.css` and `holiday-<id>.js`. Christmas retains
-   `holiday-effects.css`. Expose an effects object on the requesting
-   script with an idempotent init(id) returning true on success and
-   init(null) for cleanup. Register the ID in `seasonal-packs.json` only
+   `holiday-effects.css`. There is ONE shared engine: `holiday-<id>.js`
+   is data only (icon pools, fallback, topper, jingle/chime) and hands
+   it to `holiday-engine.js` (`HolidayEngine.create`), which every page
+   loads before the loader and which exposes the effects object on the
+   requesting script with an idempotent init(id) returning true on
+   success and init(null) for cleanup; a pack file whose engine is
+   missing stays inert. Likewise `holiday-<id>.css` imports
+   `holiday-shared.css` — every structural rule lives there once — and
+   carries only the pack's colours (five garland/landmark light
+   colours and the solved-state glow). Register the ID in `seasonal-packs.json` only
    when the pack is complete. The New Year pack (`holiday-new-year.js`,
    `holiday-new-year.css`) follows exactly this contract: its eleven
    approved icons are the pools, the firework is the fallback particle,

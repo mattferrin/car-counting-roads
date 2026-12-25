@@ -60,7 +60,7 @@ for (const quest of ['addition', 'cancellation']) {
     'counting-base.css', 'counting-board.css', `${quest}-quest.css`, 'quest-shared.css', 'little-treasures.css',
     'storybook.css', 'quantity-annotations.css',
     'counting-presentation.css', 'power-of-ten.css',
-    'quest-celebration.css', 'holiday-effects.css',
+    'quest-celebration.css', 'holiday-shared.css',
   ]);
   const js = read(`${quest}-quest.js`);
 
