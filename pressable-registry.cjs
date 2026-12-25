@@ -798,8 +798,12 @@ const ENTRIES = [
     element: { tag: 'button', classes: ['pattern-play-undo'] },
     ancestors: [],
     exception: null,
+    /* Demoted utility pressable (Matt, 2026-12-25): same white
+     * Button Whites face, but the compact 44px size carries the
+     * shallower --pc-raised-small ledge instead of RAISED, so it
+     * reads as a utility control under the primary buttons. */
     expect: {
-      rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--mh-control-line)', shadow: RAISED },
+      rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--mh-control-line)', shadow: 'var(--pc-raised-small)' },
       disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },

@@ -936,8 +936,8 @@ body.fusion-focus .burst {
   65% { transform: rotate(10deg); }
 }
 /* Pattern Play (2026-12-25 rework): the icon pattern, its ghost
- * proposal, the palette tray, the last-only Undo and the
- * floating redo. Placed icons sit in pattern units; ghost icons
+ * proposal, the palette tray and the last-only Undo / Put back
+ * toggle. Placed icons sit in pattern units; ghost icons
  * are dimmed and dotted — visible as a suggestion, never
  * mistaken for placed pieces. Every control is flat pure white
  * with the raised ledge (Button Whites A). */
@@ -970,23 +970,38 @@ body.fusion-focus .burst {
 .pattern-play-choice svg { width: 36px; height: 36px; }
 .pattern-play-choice:active { box-shadow: var(--pc-pressed); }
 .pattern-play-choice:disabled { box-shadow: none; opacity: .45; cursor: default; }
+/* Demoted utility size (Matt, 2026-12-25): the Undo / Put back
+ * toggle is a compact utility button, not a primary action —
+ * 44px tall (never under a 44px tap target) against the
+ * palette's 52px, with the shallower --pc-raised-small ledge.
+ * Still a white raised pressable while enabled; flat only when
+ * disabled, as the button grammar requires. On the standalone
+ * pattern screen it is centred in its row by default and the
+ * render anchors it under the last placed icon's slot (inline
+ * align-self/margin from positionPatternUndo). */
 .pattern-play-undo {
-  align-self: flex-start; min-width: 96px; height: 52px;
-  border-radius: 16px; cursor: pointer; padding: 4px 14px;
+  align-self: center; min-width: 84px; height: 44px;
+  border-radius: 14px; cursor: pointer; padding: 2px 10px;
   box-sizing: border-box; font-family: inherit;
-  display: inline-flex; align-items: center; gap: 6px;
+  display: inline-flex; align-items: center; gap: 5px;
   background: #ffffff; border: 2px solid var(--mh-control-line);
-  box-shadow: var(--pc-raised);
+  box-shadow: var(--pc-raised-small);
+}
+/* The mid-exercise strip keeps the mitten at its left edge
+ * (board reading flow); only the standalone pattern screen
+ * centres it on the card axis with the pattern and palette. */
+.pattern-play-controls.exercise .pattern-play-undo {
+  align-self: flex-start;
 }
 .pattern-play-undo .pattern-play-undo-label {
-  font-size: 17px; font-weight: 800; color: var(--mh-control-ink, #233);
+  font-size: 14px; font-weight: 800; color: var(--mh-control-ink, #233);
 }
-.pattern-play-undo .pattern-play-mitten { width: 26px; height: 26px; flex: 0 0 26px; }
+.pattern-play-undo .pattern-play-mitten { width: 20px; height: 20px; flex: 0 0 20px; }
 .pattern-play-undo .pattern-play-held {
   display: inline-flex; align-items: center; justify-content: center;
-  margin-left: -14px; margin-top: 10px;
+  margin-left: -10px; margin-top: 7px;
 }
-.pattern-play-undo .pattern-play-held svg { width: 20px; height: 20px; }
+.pattern-play-undo .pattern-play-held svg { width: 16px; height: 16px; }
 .pattern-play-undo:active { box-shadow: var(--pc-pressed); }
 .pattern-play-undo:disabled { box-shadow: none; opacity: .45; cursor: default; }
 .pattern-play-flight {

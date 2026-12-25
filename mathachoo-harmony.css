@@ -294,6 +294,10 @@ body:has(> main:not(.page)) .privacy-return:hover {text-decoration:underline;}
 :root {
   --pc-ledge: #66777d;
   --pc-raised: 0 5px 0 var(--pc-ledge), 0 7px 10px rgba(35,63,84,.12);
+  /* Shallower ledge for compact utility pressables (the pattern
+   * Undo / Put back toggle): still plainly raised, visibly less
+   * prominent than the primary --pc-raised buttons. */
+  --pc-raised-small: 0 3px 0 var(--pc-ledge), 0 4px 6px rgba(35,63,84,.10);
   --pc-pressed: 0 2px 0 var(--pc-ledge);
   --pc-rim: #a1adb1;
 }

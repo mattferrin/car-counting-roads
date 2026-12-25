@@ -631,6 +631,13 @@
     var pendingPrize = null;
     var patternVisitKey = null;
     var patternCelebration = null;
+    /* Viewport centre of the slot the held (undone) icon left,
+     * captured while the icon was still placed, with the
+     * controls width at capture: the Put back toggle stays
+     * anchored under that slot at that layout (see
+     * positionPatternUndo). */
+    var patternUndoSlotCenter = null;
+    var patternUndoSlotWidth = null;
     function patternPlayEnabled() {
       return !!PP && !!progression && guidedEnabled();
     }
@@ -1288,7 +1295,7 @@
      * ghost proposal dimmed ahead of them (two full example units
      * when nothing is placed yet). On the pattern screen only,
      * the palette tray and the last-only Undo mitten appear; the
-     * undone icon floats at the pattern end as the redo. Nothing
+     * mitten toggles to Put back while a redo is pending. Nothing
      * here ever touches the rewards counter: placements, Undo and
      * Redo are pattern edits, and the counter moved at complete()
      * (or catches up from pendingPrize when the visit ends). */
@@ -1401,6 +1408,7 @@
         main.appendChild(patternPlayUndoOnly(play));
       }
       (shelf._building || shelf).appendChild(area);
+      if (visit) positionPatternUndo(area, play);
       return true;
     }
     /* The mid-exercise control row: the Undo mitten alone. It is
@@ -1576,29 +1584,114 @@
        * render replaces them: the removed icon flies INTO the
        * mitten, so the child sees where it went. */
       var fromRect = null, toRect = null;
-      if (!reduced()) {
-        var tokens = shelf.querySelectorAll(
-          '.pattern-play-token:not(.pattern-play-ghost)');
-        var btn = shelf.querySelector('.pattern-play-undo');
-        if (tokens.length && btn) {
-          fromRect = tokens[tokens.length - 1].getBoundingClientRect();
-          toRect = btn.getBoundingClientRect();
-        }
+      var tokens = shelf.querySelectorAll(
+        '.pattern-play-token:not(.pattern-play-ghost)');
+      var btn = shelf.querySelector('.pattern-play-undo');
+      if (tokens.length && btn) {
+        fromRect = tokens[tokens.length - 1].getBoundingClientRect();
+        toRect = btn.getBoundingClientRect();
+        patternUndoSlotCenter = fromRect.left + fromRect.width / 2;
+        patternUndoSlotWidth = btn.parentElement
+          ? btn.parentElement.getBoundingClientRect().width : null;
       }
       var removed = patternPlayMutate(function (play) {
         return PP.undo(play);
       });
       if (removed) patternCelebration = null;
       renderPatternSurface();
-      if (removed && fromRect && toRect) {
+      if (removed && !reduced() && fromRect && toRect) {
         flyPatternIcon(removed, fromRect, toRect, false);
       }
     }
     function onPatternRedo() {
       if (!patternEditLive()) return;
       patternPlayMutate(function (play) { return PP.redo(play); });
+      patternUndoSlotCenter = null;
+      patternUndoSlotWidth = null;
       renderPatternSurface();
     }
+    /* Placement (Matt, 2026-12-25): on the standalone pattern
+     * screen the Undo / Put back toggle sits centred under the
+     * LAST PLACED icon's slot — co-located with the icon it acts
+     * on. The anchor is the slot, not the icon's presence: while
+     * a put-back is pending, the centre captured when the icon
+     * left its slot (re-measured from the rendered slot after a
+     * layout change) holds the button in exactly the same place,
+     * so the toggle never jumps between states. The button is
+     * wider than one icon,
+     * so the centred position is clamped to stay fully inside
+     * the controls row. With no placed icon, the stylesheet's
+     * row-centring is the fallback. The mid-exercise strip never
+     * comes through here; its mitten keeps its left position. */
+    function positionPatternUndo(area, play) {
+      var btn = area.querySelector('.pattern-play-undo');
+      if (!btn) return;
+      var controls = btn.parentElement;
+      if (!controls ||
+          !controls.classList.contains('pattern-play-controls') ||
+          controls.classList.contains('exercise')) return;
+      var seq = area.querySelector('.pattern-play-sequence');
+      var cRect = controls.getBoundingClientRect();
+      var slotCenter = null;
+      if (play.redoIcon) {
+        /* Same layout as the capture: the captured centre IS
+         * the slot (unit regrouping can move the token now
+         * flowing through it, so it must not win here). A changed
+         * layout (resize, wrap) re-measures from the rendered
+         * slot instead: the token now at the held icon's flow
+         * position, with the capture as the last fallback. */
+        if (patternUndoSlotCenter != null &&
+            patternUndoSlotWidth != null &&
+            Math.abs(cRect.width - patternUndoSlotWidth) < 1) {
+          slotCenter = patternUndoSlotCenter;
+        } else {
+          var flow = seq
+            ? seq.querySelectorAll('.pattern-play-token') : [];
+          var slotEl = flow[play.icons.length];
+          if (slotEl) {
+            var sr = slotEl.getBoundingClientRect();
+            slotCenter = sr.left + sr.width / 2;
+          } else if (patternUndoSlotCenter != null) {
+            slotCenter = patternUndoSlotCenter;
+          }
+        }
+      } else if (play.icons.length && seq) {
+        var placed = seq.querySelectorAll(
+          '.pattern-play-token:not(.pattern-play-ghost)');
+        var last = placed[placed.length - 1];
+        if (last) {
+          var lr = last.getBoundingClientRect();
+          slotCenter = lr.left + lr.width / 2;
+          patternUndoSlotCenter = slotCenter;
+          patternUndoSlotWidth = cRect.width;
+        }
+      }
+      if (slotCenter == null) {
+        btn.style.alignSelf = '';
+        btn.style.marginLeft = '';
+        return;
+      }
+      var padL = 0, padR = 0;
+      if (root.getComputedStyle) {
+        var style = root.getComputedStyle(controls);
+        padL = parseFloat(style.paddingLeft) || 0;
+        padR = parseFloat(style.paddingRight) || 0;
+      }
+      var width = btn.offsetWidth;
+      if (!width || !cRect.width) return;
+      var minLeft = cRect.left + padL;
+      var maxLeft = cRect.right - padR - width;
+      var left = slotCenter - width / 2;
+      if (left < minLeft) left = minLeft;
+      if (left > maxLeft) left = maxLeft;
+      btn.style.alignSelf = 'flex-start';
+      btn.style.marginLeft = (left - minLeft) + 'px';
+    }
+    root.addEventListener('resize', function () {
+      var area = doc.querySelector('.pattern-play');
+      var play = patternPlayState();
+      if (area && play) positionPatternUndo(area, play);
+    });
     /* Leaving the pattern screen: any deferred prize count lands
      * — the ledger counted the win at complete(), so this only
      * catches the display up; a count can never be stranded.
