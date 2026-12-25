@@ -43,7 +43,6 @@ body[data-theme="mermaids"] .side.right .ten-row { border-color: rgba(214, 51, 1
  * the background/box-shadow highlight and the wrapper glow remain. */
 .flying { position: absolute; z-index: 60; pointer-events: none; margin: 0; }
 .flying .obj.speaking { filter: none; }
-.flying-row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; padding: 3px; }
 
 /* Telegraph: the row glows in place a beat before it flies. The glow
  * colour is the place that is moving — blue for a ten, orange for a

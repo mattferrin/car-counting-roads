@@ -65,7 +65,6 @@ body[data-operation="subtraction"] .equation .op-sign { color:#c25e00; }
   transition:transform .07s ease,box-shadow .07s ease,filter .07s ease;
 }
 .play-road .move-arrow { font-size:25px; font-weight:800; line-height:1; }
-.play-road .move-qty { font-size:22px; }
 .play-road button[data-action^="enter"] { --face-hi:var(--move-add-hi); --face:var(--move-add); --face-deep:var(--move-add-deep); --edge:var(--move-add-edge); --flat-bg:#e0f0e3; --flat-ink:#7fae8c; --flat-border:#c2ddc9; }
 .play-road button[data-action^="leave"] { --face-hi:var(--move-remove-hi); --face:var(--move-remove); --face-deep:var(--move-remove-deep); --edge:var(--move-remove-edge); --flat-bg:#f8ead9; --flat-ink:#c0956d; --flat-border:#ecd3b4; }
 body[data-theme="mermaids"] .play-road button[data-action="up"],
@@ -102,7 +101,6 @@ body[data-theme="mermaids"] .play-road button[data-action="down"] { --flat-bg:#d
 .quest-seam .plus-badge[hidden],.quest-seam .minus-badge[hidden] { display:none; }
 .quest-seam .plus-badge { width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#2fa84f,#1c7a38 70%);border:3px solid #14532d;box-shadow:0 3px 10px rgba(20,83,45,.45);display:grid;place-items:center;color:white;pointer-events:none; }
 .quest-seam .plus-badge svg { width:18px;height:18px; }
-.play-candidate-note { font-size:12px; text-align:center; color:var(--soft-ink); }
 @media (prefers-reduced-motion:reduce) { #operation-switch::before, #operation-switch .segment-label { transition:none; } .play-road button, .side { transition:none; } }
 /* Explore sets grid height in the board adapter but, unlike Quest, never
    sizes .garage-floor; with the Quest absolute grid the floor collapses

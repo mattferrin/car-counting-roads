@@ -353,16 +353,6 @@
   padding: 3px 10px;
   font-size: 12px;
 }
-.page:has(#celebrate-banner.show) .eqbar .history {
-  margin-top: 3px;
-  padding-top: 3px;
-}
-.page:has(#celebrate-banner.show) .history-toggle { display: none; }
-.page:has(#celebrate-banner.show) .history-list { margin-top: 0; }
-.page:has(#celebrate-banner.show) .history-line {
-  font-size: 14px;
-  padding: 0;
-}
 .page:has(#celebrate-banner.show) .celebrate-banner {
   padding: 6px 10px 14px;
   margin-top: 6px;
@@ -501,8 +491,7 @@ body.qc-round-ten #eq-q.math-emphasis {
  * so equation, stage, choices and the board's meaningful top
  * share the screen. */
 @media (max-height: 500px) {
-  .page:has(#celebrate-banner.show) .eqbar .toggles,
-  .page:has(#celebrate-banner.show) .eqbar .history { display: none; }
+  .page:has(#celebrate-banner.show) .eqbar .toggles { display: none; }
   .page:has(#celebrate-banner.show) .equation { font-size: 28px; }
   .page:has(#celebrate-banner.show) .celebrate-banner .cheer { font-size: 15px; }
   .qc-stage { height: 62px; margin-top: 4px; }
@@ -546,8 +535,7 @@ body.qc-round-ten #eq-q.math-emphasis {
  * board + lesson + banner). Once the banner is up, the profile /
  * sound toggles and step history yield so the solved equation
  * itself stays in frame with board, lesson, stage and choices. */
-.page:has(#celebrate-banner.show):has(.power-ten:not([hidden])) .eqbar .toggles,
-.page:has(#celebrate-banner.show):has(.power-ten:not([hidden])) .eqbar .history {
+.page:has(#celebrate-banner.show):has(.power-ten:not([hidden])) .eqbar .toggles {
   display: none;
 }
 .page:has(#celebrate-banner.show):has(.power-ten:not([hidden])) .power-ten {
