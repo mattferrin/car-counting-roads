@@ -512,7 +512,6 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
 }
 .power-ten-line.dashed { stroke-dasharray: 4 3; stroke-dashoffset: 0; animation: power-ten-line-fade .3s ease-out; }
 .power-ten-line-dot { opacity: .95; animation: power-ten-line-fade .3s ease-out; }
-@keyframes power-ten-line-draw { to { stroke-dashoffset: 0; } }
 @keyframes power-ten-line-fade { from { opacity: 0; } to { opacity: .95; } }
 .power-ten-groupbox {
   position: absolute;
@@ -525,7 +524,6 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
 .power-ten-groupbox.dashed { border-style: dashed; opacity: .75; }
 .power-ten-tenbox { box-shadow: 0 0 0 3px #d9ffe0, 0 0 18px #37ad7280; }
 .power-ten-finalbox { box-shadow: 0 0 0 4px #d9ffe0, 0 0 26px #37ad72aa; }
-.power-ten-followbox { border-style: solid; opacity: .9; }
 .power-ten-flight-num {
   position: absolute;
   z-index: 95;
@@ -724,13 +722,10 @@ body.power-ten-playing:has(.power-ten[data-beat="question2"]) .side .bignum { vi
 }
 /* Loose ones are earned stamps: small round tokens, clearly worth
  * one — a loose '10' stamp never reads as a ten tile. */
-.victory-token.collected-one { width: 23px; height: 23px; flex-basis: 23px; font-size: 10px; }
 .victory-token.stamp-pattern {
   background: radial-gradient(circle at 35% 30%, #fff, #e6d4ff 75%);
   border-color: #7b2fbe; color: #7b2fbe;
 }
-.pattern-rosette { width: 20px; height: 20px; fill: #e85a9b; stroke: #7b2fbe; stroke-width: .7; }
-.pattern-rosette .rosette-centre { fill: #ffd94d; }
 /* Fusion choreography: Establish -> Converge -> Fuse/recognize.
  * Constituents stay in their collected-row positions inside a
  * soft group with plus signs and an equation line; they then
@@ -930,9 +925,6 @@ body.fusion-focus .burst {
 .pattern-eraser:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
 .pattern-eraser:disabled { box-shadow: var(--tap-edge-pressed); filter: saturate(.5); cursor: default; }
 .pattern-eraser svg { width: 28px; height: 22px; }
-.pattern-eraser .eraser-body { fill: #ffb3c8; stroke: #7a3a52; stroke-width: 1.8; stroke-linejoin: round; }
-.pattern-eraser .eraser-sleeve { fill: #7b2fbe; opacity: .45; }
-.pattern-eraser .eraser-line { stroke: #7a6a4d; stroke-width: 2; stroke-linecap: round; fill: none; }
 .pattern-eraser.armed {
   background: #ffd94d; border-color: #7a5200;
   box-shadow: var(--tap-edge), 0 4px 10px rgba(146, 80, 6, .45);
@@ -1028,7 +1020,6 @@ body.pattern-choices-2 #celebrate-banner :is(.new-mystery, .super-mystery, .norm
   color: inherit; -webkit-text-stroke: 0;
 }
 .victory-token .stamp-icon { width: 100%; height: 100%; display: block; }
-.victory-token.collected-one { width: 24px; height: 24px; flex-basis: 24px; }
 .pattern-token { width: 28px; height: 28px; flex-basis: 28px; }
 body.pattern-choices .choice-token { width: 32px; height: 32px; flex-basis: 32px; }
 .pattern-example {
