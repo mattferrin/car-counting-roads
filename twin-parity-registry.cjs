@@ -22,8 +22,17 @@
  *   shared              the name is defined in NEITHER controller:
  *                       it was extracted, single-source, into the
  *                       shared module named by the entry's
- *                       sharedIn (today win-sequence.js, the
- *                       2026-12-24 win-sequence extraction), its
+ *                       sharedIn (win-sequence.js from the
+ *                       2026-12-24 win-sequence extraction;
+ *                       quest-dom.js / quest-sounds.js /
+ *                       quest-resize.js from the 2026-12-24
+ *                       twin-controller unification slices 1-3;
+ *                       quest-storage.js from slice 4;
+ *                       quest-attempt.js from slice 5;
+ *                       quest-prediction.js from slice 6;
+ *                       quest-chest.js from slice 7;
+ *                       quest-keypad.js from slice 8;
+ *                       quest-counting.js from slice 9), its
  *                       body hash-pinned as sharedHash so a change
  *                       must be re-declared in the same change,
  *                       and any function definition with this name
@@ -134,163 +143,223 @@ const SCENARIOS = [
 const ENTRIES = [
  {
   "name": "$",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "522b3f6c533da572",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): $ was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "$all",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "94b24f25d22b6a0a",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): $all was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "answerEntered",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-keypad.js",
+  "sharedHash": "bdd7f12ad829ba10",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): answerEntered was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "applySongDanceBeat",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-song-dance.js",
+  "sharedHash": "7adc3471b0bedc1b",
+  "reason": "Single-source in quest-song-dance.js since the 2026-12-24 twin-controller unification (slice 10, song dance): applySongDanceBeat was byte-identical in both controllers; it now lives in the QuestSongDance factory and reads only factory instance state (songDanceEls / songDanceEq) that moved into the factory with it, because only the four song-dance functions ever read or wrote that state in either controller (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "applySuperToCurrentProblem",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-super.js",
+  "sharedHash": "82ec390381b07afe",
+  "reason": "Single-source in quest-super.js since the 2026-12-24 twin-controller unification (slice 11, Super Mystery): applySuperToCurrentProblem was byte-identical in both controllers; it now lives in the QuestSuper factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. superMode/superHidden are written through set accessors over the controller slots; hideTreasureChest/openKeypad/setIntroCaption are the same function objects the controllers held. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "attachWave",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-counting.js",
+  "sharedHash": "7c11e2467b92525b",
+  "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): attachWave was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "attemptAwaitingMove",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-attempt.js",
+  "sharedHash": "4d02249bd418ef3e",
+  "reason": "Single-source in quest-attempt.js since the 2026-12-24 twin-controller unification (slice 5, attempt-state core): attemptAwaitingMove was byte-identical in both controllers; it now lives in the QuestAttempt factory, which reads no exercise or solution directly \u2014 exercise scoping arrives through the same controller's QuestStorage instance (slice 4) and live attemptState/keypadValue/attemptView/keypadSheet/powerTen state through get/set deps accessors over the hosting controller's own var slots, so a hosted inverse stage's attempt state is scoped by the hosting controller's live exercise. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "attemptScopeKey",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-storage.js",
+  "sharedHash": "a645fc2793f5153a",
+  "reason": "Single-source in quest-storage.js since the 2026-12-24 twin-controller unification (slice 4, storage & durable record): attemptScopeKey was byte-identical in both controllers; it now lives in the QuestStorage factory and reaches each quest's live state only through deps accessors (profileName/exercise/solution/stepIndex), with the aq-/cq- storage prefix as the slice's one declared parameter (deps.prefix). Key inventory is pinned by storage-registry.cjs, whose sites for this function were re-declared in the same change. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "attemptStorageKey",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-storage.js",
+  "sharedHash": "3b240ca77fe5d769",
+  "reason": "Single-source in quest-storage.js since the 2026-12-24 twin-controller unification (slice 4, storage & durable record): attemptStorageKey was byte-identical in both controllers; it now lives in the QuestStorage factory and reaches each quest's live state only through deps accessors (profileName/exercise/solution/stepIndex), with the aq-/cq- storage prefix as the slice's one declared parameter (deps.prefix). Key inventory is pinned by storage-registry.cjs, whose sites for this function were re-declared in the same change. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "autoCompleteRemaining",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-solve-routes.js",
+  "sharedHash": "9b91887d4c12d7cf",
+  "reason": "Single-source in quest-solve-routes.js since the 2026-12-24 twin-controller unification (slice 11, solve routes): autoCompleteRemaining was byte-identical in both controllers; it now lives in the QuestSolveRoutes factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. autoCompleting/silentAuto/fastSettle are written through set accessors over the controller slots the counting and flight code reads directly; onChoice/updateChoiceState are apply-wrapped, so the move engine is not rewired. Hash re-pinned in slice 12: its loop condition now calls the factory's own movesRemain directly instead of deps.movesRemain (movesRemain moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "badgeHtml",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "c5328b92a30e1008",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): badgeHtml was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "badgeIconHtml",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "ac5551bb55b13238",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): badgeIconHtml was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "badgeIconPx",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "ede608162c3fee5a",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): badgeIconPx was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "beginSongDance",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-song-dance.js",
+  "sharedHash": "52c82391ec1aa242",
+  "reason": "Single-source in quest-song-dance.js since the 2026-12-24 twin-controller unification (slice 10, song dance): beginSongDance was byte-identical in both controllers; it now lives in the QuestSongDance factory, with the song-dance state and the 540ms FIND_OUT_WHY_BEAT_MS grid as factory instance state (only the four song-dance functions ever touched them), the QuestAudio transport and reducedMotion passed as stable values, and the equation DOM slots eqA/eqB/eqQ — which stay controller slots — read through deps getters at call time in the same order the mirrored body read them, so no call timing changes by construction. It calls the factory's own stopSongDance / applySongDanceBeat directly. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "bigCheerSound",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-sounds.js",
+  "sharedHash": "e70c58d78d799fbc",
+  "reason": "Single-source in quest-sounds.js since the 2026-12-24 twin-controller unification (slice 2, sound one-liners): bigCheerSound was byte-identical in both controllers; it now lives in the QuestSounds factory and reaches the quest-audio transport only through the one deps.audio() accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "blip",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-sounds.js",
+  "sharedHash": "ab1d451dbab7d398",
+  "reason": "Single-source in quest-sounds.js since the 2026-12-24 twin-controller unification (slice 2, sound one-liners): blip was byte-identical in both controllers; it now lives in the QuestSounds factory and reaches the quest-audio transport only through the one deps.audio() accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "boardStorageKey",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-storage.js",
+  "sharedHash": "f091b41180a829b0",
+  "reason": "Single-source in quest-storage.js since the 2026-12-24 twin-controller unification (slice 4, storage & durable record): boardStorageKey was byte-identical in both controllers; it now lives in the QuestStorage factory and reaches each quest's live state only through deps accessors (profileName/exercise/solution/stepIndex), with the aq-/cq- storage prefix as the slice's one declared parameter (deps.prefix). Key inventory is pinned by storage-registry.cjs, whose sites for this function were re-declared in the same change. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "boomSound",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-sounds.js",
+  "sharedHash": "cf30ea4d44b689d1",
+  "reason": "Single-source in quest-sounds.js since the 2026-12-24 twin-controller unification (slice 2, sound one-liners): boomSound was byte-identical in both controllers; it now lives in the QuestSounds factory and reaches the quest-audio transport only through the one deps.audio() accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "canPredict",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "b161b9128aa5a699",
+  "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): canPredict was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "cancelAttemptFeedback",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "a9082d6901f9a92a",
+  "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): cancelAttemptFeedback was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "cancelFallbackCelebration",
@@ -324,51 +393,69 @@ const ENTRIES = [
  },
  {
   "name": "cheerSound",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-sounds.js",
+  "sharedHash": "82c8f27828378c33",
+  "reason": "Single-source in quest-sounds.js since the 2026-12-24 twin-controller unification (slice 2, sound one-liners): cheerSound was byte-identical in both controllers; it now lives in the QuestSounds factory and reaches the quest-audio transport only through the one deps.audio() accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "chestBurst",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-chest.js",
+  "sharedHash": "3f902407de541a24",
+  "reason": "Single-source in quest-chest.js since the 2026-12-24 twin-controller unification (slice 7, treasure chest): chestBurst was byte-identical in both controllers; it now lives in the QuestChest factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the QuestDom helpers passed as values and controller functions apply-wrapped. Hash re-pinned in slice 12: it now calls the factory's own starBurst directly instead of deps.starBurst (starBurst moved into this factory in slice 12). The chest/cheer timers are factory instance state except flashTimer, which stays a controller slot (showSuperFlash, which stays in the controllers, also writes it) and arrives through a get/set accessor pair. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "clearBoardProgress",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-storage.js",
+  "sharedHash": "37a27b70230e1e9e",
+  "reason": "Single-source in quest-storage.js since the 2026-12-24 twin-controller unification (slice 4, storage & durable record): clearBoardProgress was byte-identical in both controllers; it now lives in the QuestStorage factory and reaches each quest's live state only through deps accessors (profileName/exercise/solution/stepIndex), with the aq-/cq- storage prefix as the slice's one declared parameter (deps.prefix). Key inventory is pinned by storage-registry.cjs, whose sites for this function were re-declared in the same change. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "clearCounting",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-counting.js",
+  "sharedHash": "797fa4e62762d2d5",
+  "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): clearCounting was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "clearDurableRecord",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-storage.js",
+  "sharedHash": "6114877f044cd5d5",
+  "reason": "Single-source in quest-storage.js since the 2026-12-24 twin-controller unification (slice 4, storage & durable record): clearDurableRecord was byte-identical in both controllers; it now lives in the QuestStorage factory and reaches each quest's live state only through deps accessors (profileName/exercise/solution/stepIndex), with the aq-/cq- storage prefix as the slice's one declared parameter (deps.prefix). Key inventory is pinned by storage-registry.cjs, whose sites for this function were re-declared in the same change. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "clearEmphasis",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-emphasis.js",
+  "sharedHash": "3bc2207934abf4f9",
+  "reason": "Single-source in quest-emphasis.js since the 2026-12-24 twin-controller unification (slice 11, speech emphasis/focal visibility): clearEmphasis was byte-identical in both controllers; it now lives in the QuestEmphasis factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. $all is the hosting controller's QuestDom function passed as a value. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "clip",
@@ -383,163 +470,223 @@ const ENTRIES = [
  },
  {
   "name": "closeKeypad",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-keypad.js",
+  "sharedHash": "2a5cc8021e24e997",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): closeKeypad was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "continuationProblem",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-attempt.js",
+  "sharedHash": "2f9b5e0f4339a429",
+  "reason": "Single-source in quest-attempt.js since the 2026-12-24 twin-controller unification (slice 5, attempt-state core): continuationProblem was byte-identical in both controllers; it now lives in the QuestAttempt factory, which reads no exercise or solution directly \u2014 exercise scoping arrives through the same controller's QuestStorage instance (slice 4) and live attemptState/keypadValue/attemptView/keypadSheet/powerTen state through get/set deps accessors over the hosting controller's own var slots, so a hosted inverse stage's attempt state is scoped by the hosting controller's live exercise. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "currentExerciseId",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-attempt.js",
+  "sharedHash": "ed5cca89554bf06a",
+  "reason": "Single-source in quest-attempt.js since the 2026-12-24 twin-controller unification (slice 5, attempt-state core): currentExerciseId was byte-identical in both controllers; it now lives in the QuestAttempt factory, which reads no exercise or solution directly \u2014 exercise scoping arrives through the same controller's QuestStorage instance (slice 4) and live attemptState/keypadValue/attemptView/keypadSheet/powerTen state through get/set deps accessors over the hosting controller's own var slots, so a hosted inverse stage's attempt state is scoped by the hosting controller's live exercise. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "disableBannerButtons",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-planners.js",
+  "sharedHash": "3918261b7e3f9b53",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): disableBannerButtons was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). The banner DOM slots arrive through getters, so the disable still happens synchronously inside the forward calls, double-tap safe as before. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "durableRecordKey",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-storage.js",
+  "sharedHash": "654f35c545ec1e9f",
+  "reason": "Single-source in quest-storage.js since the 2026-12-24 twin-controller unification (slice 4, storage & durable record): durableRecordKey was byte-identical in both controllers; it now lives in the QuestStorage factory and reaches each quest's live state only through deps accessors (profileName/exercise/solution/stepIndex), with the aq-/cq- storage prefix as the slice's one declared parameter (deps.prefix). Key inventory is pinned by storage-registry.cjs, whose sites for this function were re-declared in the same change. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "el",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "4fad4fd18732dc69",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): el was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "emphasize",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-emphasis.js",
+  "sharedHash": "67c11ad9fae16ac5",
+  "reason": "Single-source in quest-emphasis.js since the 2026-12-24 twin-controller unification (slice 11, speech emphasis/focal visibility): emphasize was byte-identical in both controllers; it now lives in the QuestEmphasis factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The pair handle and counting numbers are read through getters over the controller slots at call time; attachWave is the hosting controller's QuestCounting function passed as a value. Speech attribution still fails closed exactly as before. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "enabledQuestOperations",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-attempt.js",
+  "sharedHash": "46f1a46fcc46d801",
+  "reason": "Single-source in quest-attempt.js since the 2026-12-24 twin-controller unification (slice 5, attempt-state core): enabledQuestOperations was byte-identical in both controllers; it now lives in the QuestAttempt factory, which reads no exercise or solution directly \u2014 exercise scoping arrives through the same controller's QuestStorage instance (slice 4) and live attemptState/keypadValue/attemptView/keypadSheet/powerTen state through get/set deps accessors over the hosting controller's own var slots, so a hosted inverse stage's attempt state is scoped by the hosting controller's live exercise. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "ensureAttemptState",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-attempt.js",
+  "sharedHash": "4bb282117c5d6c2e",
+  "reason": "Single-source in quest-attempt.js since the 2026-12-24 twin-controller unification (slice 5, attempt-state core): ensureAttemptState was byte-identical in both controllers; it now lives in the QuestAttempt factory, which reads no exercise or solution directly \u2014 exercise scoping arrives through the same controller's QuestStorage instance (slice 4) and live attemptState/keypadValue/attemptView/keypadSheet/powerTen state through get/set deps accessors over the hosting controller's own var slots, so a hosted inverse stage's attempt state is scoped by the hosting controller's live exercise. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "ensureCountingView",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-counting.js",
+  "sharedHash": "9d46250c9966d79f",
+  "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): ensureCountingView was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "ensureFocalVisible",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-emphasis.js",
+  "sharedHash": "d478573c5fc22c71",
+  "reason": "Single-source in quest-emphasis.js since the 2026-12-24 twin-controller unification (slice 11, speech emphasis/focal visibility): ensureFocalVisible was byte-identical in both controllers; it now lives in the QuestEmphasis factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. reducedMotion/sleep are the hosting controller's QuestDom functions passed as values; QuestPrediction reaches it through its existing apply-wrapped dep, unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "enterPatternView",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-pattern-entry.js",
+  "sharedHash": "e3e09b76de79a167",
+  "reason": "Single-source in quest-pattern-entry.js since the 2026-12-24 twin-controller unification (slice 11, pattern entry/continuation presentation): enterPatternView was byte-identical in both controllers; it now lives in the QuestPatternEntry factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. patternEntry/solved stay controller slots written through set accessors (newProblem writes patternEntry directly and quest-solve-routes.js reads the same slot); its dedicated comment moved with it and the var patternEntry declaration stays in the controllers. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "enteredNumberFrags",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "cf5f68825e555e04",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): enteredNumberFrags was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "flushPendingResize",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-resize.js",
+  "sharedHash": "68da7927c2db32ae",
+  "reason": "Single-source in quest-resize.js since the 2026-12-24 twin-controller unification (slice 3, resize/layout plumbing): flushPendingResize was byte-identical in both controllers; it now lives in the QuestResize factory, holds its own resizeFrame instance state, and reaches each quest's live layout state only through deps accessors (grids, lastGridWidths/pendingResize get-set, animating/phase get-set, pair, applyResize, updateChoiceState, paintStatus). applyResize stays in the controllers as a declared difference and can adopt the same plain get/set accessor shape unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "flyGuessIntoEquation",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "b0bb1895b722f2c4",
+  "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): flyGuessIntoEquation was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "forwardToLandingOrGames",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-planners.js",
+  "sharedHash": "d50916afaf5edeac",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): forwardToLandingOrGames was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot).  Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "forwardToOperation",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-planners.js",
+  "sharedHash": "184e4097dd9c3387",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): forwardToOperation was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot).  Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "gridWidths",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-resize.js",
+  "sharedHash": "d9906bbb7a87ae47",
+  "reason": "Single-source in quest-resize.js since the 2026-12-24 twin-controller unification (slice 3, resize/layout plumbing): gridWidths was byte-identical in both controllers; it now lives in the QuestResize factory, holds its own resizeFrame instance state, and reaches each quest's live layout state only through deps accessors (grids, lastGridWidths/pendingResize get-set, animating/phase get-set, pair, applyResize, updateChoiceState, paintStatus). applyResize stays in the controllers as a declared difference and can adopt the same plain get/set accessor shape unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "groupRows",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-counting.js",
+  "sharedHash": "dd6f09f8df52e19f",
+  "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): groupRows was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "guidedEnabled",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-planners.js",
+  "sharedHash": "d057998dbd56810b",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): guidedEnabled was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot).  Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "has",
@@ -551,59 +698,80 @@ const ENTRIES = [
  },
  {
   "name": "hideGuessCheer",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-chest.js",
+  "sharedHash": "9970ca298a12ed16",
+  "reason": "Single-source in quest-chest.js since the 2026-12-24 twin-controller unification (slice 7, treasure chest): hideGuessCheer was byte-identical in both controllers; it now lives in the QuestChest factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the QuestDom helpers passed as values and controller functions apply-wrapped. Hash re-pinned in slice 12: it now calls the factory's own starBurst directly instead of deps.starBurst (starBurst moved into this factory in slice 12). The chest/cheer timers are factory instance state except flashTimer, which stays a controller slot (showSuperFlash, which stays in the controllers, also writes it) and arrives through a get/set accessor pair. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "hideTreasureChest",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-chest.js",
+  "sharedHash": "6586354056281188",
+  "reason": "Single-source in quest-chest.js since the 2026-12-24 twin-controller unification (slice 7, treasure chest): hideTreasureChest was byte-identical in both controllers; it now lives in the QuestChest factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the QuestDom helpers passed as values and controller functions apply-wrapped. Hash re-pinned in slice 12: it now calls the factory's own starBurst directly instead of deps.starBurst (starBurst moved into this factory in slice 12). The chest/cheer timers are factory instance state except flashTimer, which stays a controller slot (showSuperFlash, which stays in the controllers, also writes it) and arrives through a get/set accessor pair. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "iconHtml",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "04649b00ad940d8b",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): iconHtml was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "iconSpan",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "dc68ad416a8ed97b",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): iconSpan was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "independentAnswersEnabled",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "6794c6aaafea392f",
+  "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): independentAnswersEnabled was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "init",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-boot.js",
+  "sharedHash": "40bbb51ed775181b",
+  "reason": "Single-source in quest-boot.js since the 2026-12-24 twin-controller unification (slice 11, boot/config/presentation-gate): init was byte-identical in both controllers; it now lives in the QuestBoot factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. initQuest stays in the controllers as a declared twin difference and arrives apply-wrapped, so the boot sequence itself is not rewired. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "keypadPress",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-keypad.js",
+  "sharedHash": "910305581e5925cc",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): keypadPress was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "lifeMark",
@@ -615,27 +783,36 @@ const ENTRIES = [
  },
  {
   "name": "loadAttemptState",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-attempt.js",
+  "sharedHash": "e5a310d004cb00bd",
+  "reason": "Single-source in quest-attempt.js since the 2026-12-24 twin-controller unification (slice 5, attempt-state core): loadAttemptState was byte-identical in both controllers; it now lives in the QuestAttempt factory, which reads no exercise or solution directly \u2014 exercise scoping arrives through the same controller's QuestStorage instance (slice 4) and live attemptState/keypadValue/attemptView/keypadSheet/powerTen state through get/set deps accessors over the hosting controller's own var slots, so a hosted inverse stage's attempt state is scoped by the hosting controller's live exercise. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "mirrorRecord",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-storage.js",
+  "sharedHash": "4b1d487be268fd7d",
+  "reason": "Single-source in quest-storage.js since the 2026-12-24 twin-controller unification (slice 4, storage & durable record): mirrorRecord was byte-identical in both controllers; it now lives in the QuestStorage factory and reaches each quest's live state only through deps accessors (profileName/exercise/solution/stepIndex), with the aq-/cq- storage prefix as the slice's one declared parameter (deps.prefix). Key inventory is pinned by storage-registry.cjs, whose sites for this function were re-declared in the same change. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "mountChest",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-chest.js",
+  "sharedHash": "aed47fae348c08eb",
+  "reason": "Single-source in quest-chest.js since the 2026-12-24 twin-controller unification (slice 7, treasure chest): mountChest was byte-identical in both controllers; it now lives in the QuestChest factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the QuestDom helpers passed as values and controller functions apply-wrapped. Hash re-pinned in slice 12: it now calls the factory's own starBurst directly instead of deps.starBurst (starBurst moved into this factory in slice 12). The chest/cheer timers are factory instance state except flashTimer, which stays a controller slot (showSuperFlash, which stays in the controllers, also writes it) and arrives through a get/set accessor pair. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "narrateVictory",
@@ -650,83 +827,113 @@ const ENTRIES = [
  },
  {
   "name": "onWrongGuess",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "c0cdc0c33c3a8da5",
+  "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): onWrongGuess was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "openContinuation",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-pattern-entry.js",
+  "sharedHash": "52e14173024e949f",
+  "reason": "Single-source in quest-pattern-entry.js since the 2026-12-24 twin-controller unification (slice 11, pattern entry/continuation presentation): openContinuation was byte-identical in both controllers; it now lives in the QuestPatternEntry factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. WinSequence reaches it through its existing apply-wrapped dep, unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "openKeypad",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-keypad.js",
+  "sharedHash": "20d5dbc214d24c9f",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): openKeypad was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "openTreasureChest",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-chest.js",
+  "sharedHash": "dcf8e88a819d593f",
+  "reason": "Single-source in quest-chest.js since the 2026-12-24 twin-controller unification (slice 7, treasure chest): openTreasureChest was byte-identical in both controllers; it now lives in the QuestChest factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the QuestDom helpers passed as values and controller functions apply-wrapped. Hash re-pinned in slice 12: it now calls the factory's own starBurst directly instead of deps.starBurst (starBurst moved into this factory in slice 12). The chest/cheer timers are factory instance state except flashTimer, which stays a controller slot (showSuperFlash, which stays in the controllers, also writes it) and arrives through a get/set accessor pair. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "ordinarySolving",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-solve-routes.js",
+  "sharedHash": "2b180e6d188ac23f",
+  "reason": "Single-source in quest-solve-routes.js since the 2026-12-24 twin-controller unification (slice 11, solve routes): ordinarySolving was byte-identical in both controllers; it now lives in the QuestSolveRoutes factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. patternEntry is read through a getter over the controller slot quest-pattern-entry.js writes through its set accessor; movesRemain was apply-wrapped until slice 12, when it moved into this same factory (its state-shape difference is the factory's remainingOf parameter), so ordinarySolving now calls the factory's own movesRemain directly — hash re-pinned in slice 12 for that call change only. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "paintStatus",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-status.js",
+  "sharedHash": "fc18fd6b5cfdabd3",
+  "reason": "Single-source in quest-status.js since the 2026-12-24 twin-controller unification (slice 11, status/equation presentation): paintStatus was byte-identical in both controllers; it now lives in the QuestStatus factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. phase is read through a getter over the controller slot quest-resize.js writes through its own pair; the QuestAudio transport is passed as a value. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "parentConfig",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-planners.js",
+  "sharedHash": "929485b5ddc5ec4c",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): parentConfig was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot).  Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "parseParams",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-boot.js",
+  "sharedHash": "7104d8f6aa1b3a1a",
+  "reason": "Single-source in quest-boot.js since the 2026-12-24 twin-controller unification (slice 11, boot/config/presentation-gate): parseParams was byte-identical in both controllers; it now lives in the QuestBoot factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. THEMES is the hosting page's own theme table passed as a value, and theme is written only through its set accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "persistAttemptState",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-attempt.js",
+  "sharedHash": "5ca405d4dcefd8bb",
+  "reason": "Single-source in quest-attempt.js since the 2026-12-24 twin-controller unification (slice 5, attempt-state core): persistAttemptState was byte-identical in both controllers; it now lives in the QuestAttempt factory, which reads no exercise or solution directly \u2014 exercise scoping arrives through the same controller's QuestStorage instance (slice 4) and live attemptState/keypadValue/attemptView/keypadSheet/powerTen state through get/set deps accessors over the hosting controller's own var slots, so a hosted inverse stage's attempt state is scoped by the hosting controller's live exercise. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "persistBoardProgress",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-storage.js",
+  "sharedHash": "06737fabbe9d520c",
+  "reason": "Single-source in quest-storage.js since the 2026-12-24 twin-controller unification (slice 4, storage & durable record): persistBoardProgress was byte-identical in both controllers; it now lives in the QuestStorage factory and reaches each quest's live state only through deps accessors (profileName/exercise/solution/stepIndex), with the aq-/cq- storage prefix as the slice's one declared parameter (deps.prefix). Key inventory is pinned by storage-registry.cjs, whose sites for this function were re-declared in the same change. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "poll",
@@ -738,19 +945,25 @@ const ENTRIES = [
  },
  {
   "name": "popSound",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-sounds.js",
+  "sharedHash": "f52232b6c1e4dacc",
+  "reason": "Single-source in quest-sounds.js since the 2026-12-24 twin-controller unification (slice 2, sound one-liners): popSound was byte-identical in both controllers; it now lives in the QuestSounds factory and reaches the quest-audio transport only through the one deps.audio() accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "predictRouteShown",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "4feca6a0595073ff",
+  "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): predictRouteShown was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "presentCommitted",
@@ -784,427 +997,586 @@ const ENTRIES = [
  },
  {
   "name": "quietBoundaries",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-counting.js",
+  "sharedHash": "963ffac9800fcec6",
+  "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): quietBoundaries was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "read",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-storage.js",
+  "sharedHash": "179359e83c4d70c6",
+  "reason": "Single-source in quest-storage.js since the 2026-12-24 twin-controller unification (slice 4, storage & durable record): read differed between the controllers ONLY by the aq-/cq- storage prefix; it now lives in the QuestStorage factory with that prefix as the slice's one declared parameter (deps.prefix, 'aq-' in addition-quest.js, 'cq-' in cancellation-quest.js), so every key it produces is identical to the pre-extraction key for that quest (proven against storage-registry.cjs, whose quest-prefixed-settings sites were re-declared in the same change). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "readRecord",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-storage.js",
+  "sharedHash": "af0f9cf168b6b907",
+  "reason": "Single-source in quest-storage.js since the 2026-12-24 twin-controller unification (slice 4, storage & durable record): readRecord was byte-identical in both controllers; it now lives in the QuestStorage factory and reaches each quest's live state only through deps accessors (profileName/exercise/solution/stepIndex), with the aq-/cq- storage prefix as the slice's one declared parameter (deps.prefix). Key inventory is pinned by storage-registry.cjs, whose sites for this function were re-declared in the same change. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "recordGuessObservation",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "07ab17a4907a71d1",
+  "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): recordGuessObservation was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "reducedMotion",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "43f4041d7da3c0a8",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): reducedMotion was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "refreshChoices",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-planners.js",
+  "sharedHash": "a7b1695bfe0b5727",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): refreshChoices was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). computeOffers/buildChoices are apply-wrapped (declared twin differences in the controllers); strategicOffers is written through its set accessor over the controller slot buildChoices reads. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "refreshProfile",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-boot.js",
+  "sharedHash": "f1a1f49f94d0580b",
+  "reason": "Single-source in quest-boot.js since the 2026-12-24 twin-controller unification (slice 11, boot/config/presentation-gate): refreshProfile was byte-identical in both controllers; it now lives in the QuestBoot factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. theme/profile/preloadGateArmed stay controller slots reached through get/set pairs; the original typeof-exercise guard was always true (exercise is a declared slot, null until a problem starts) and is read through the exercise getter. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "releaseInitialPresentation",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-boot.js",
+  "sharedHash": "74729d6ce78e159e",
+  "reason": "Single-source in quest-boot.js since the 2026-12-24 twin-controller unification (slice 11, boot/config/presentation-gate): releaseInitialPresentation was byte-identical in both controllers; it now lives in the QuestBoot factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. pageEl is read through a getter over the hosting controller's own slot. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "rememberGridWidths",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-resize.js",
+  "sharedHash": "73f6acbaf5b4d83d",
+  "reason": "Single-source in quest-resize.js since the 2026-12-24 twin-controller unification (slice 3, resize/layout plumbing): rememberGridWidths was byte-identical in both controllers; it now lives in the QuestResize factory, holds its own resizeFrame instance state, and reaches each quest's live layout state only through deps accessors (grids, lastGridWidths/pendingResize get-set, animating/phase get-set, pair, applyResize, updateChoiceState, paintStatus). applyResize stays in the controllers as a declared difference and can adopt the same plain get/set accessor shape unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "renderAttemptState",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-attempt.js",
+  "sharedHash": "40f6b3511087202d",
+  "reason": "Single-source in quest-attempt.js since the 2026-12-24 twin-controller unification (slice 5, attempt-state core): renderAttemptState was byte-identical in both controllers; it now lives in the QuestAttempt factory, which reads no exercise or solution directly \u2014 exercise scoping arrives through the same controller's QuestStorage instance (slice 4) and live attemptState/keypadValue/attemptView/keypadSheet/powerTen state through get/set deps accessors over the hosting controller's own var slots, so a hosted inverse stage's attempt state is scoped by the hosting controller's live exercise. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "renderEquation",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-status.js",
+  "sharedHash": "273b90a4fdc51073",
+  "reason": "Single-source in quest-status.js since the 2026-12-24 twin-controller unification (slice 11, status/equation presentation): renderEquation was byte-identical in both controllers; it now lives in the QuestStatus factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. digitSpans is apply-wrapped (the controllers hold the CountingPresentation function in a var assigned after the factory block, the quest-prediction.js precedent); the equation DOM slots arrive through getters. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "renderKeypad",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-keypad.js",
+  "sharedHash": "f01658df0c4ac505",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): renderKeypad was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "replenishAttemptsAfterSuccessfulMove",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "65608578e509a027",
+  "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): replenishAttemptsAfterSuccessfulMove was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "resetCounting",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-counting.js",
+  "sharedHash": "ee65dbfe068eccbe",
+  "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): resetCounting was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "roadScene",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-counting.js",
+  "sharedHash": "ed9e623170592f99",
+  "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): roadScene was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "rollSteps",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-counting.js",
+  "sharedHash": "a75c7b26313b6b90",
+  "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): rollSteps was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "rollUnit",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-counting.js",
+  "sharedHash": "3dbe2b4d10ec6c79",
+  "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): rollUnit was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "scheduleResize",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-resize.js",
+  "sharedHash": "9d3ff563b48c06fa",
+  "reason": "Single-source in quest-resize.js since the 2026-12-24 twin-controller unification (slice 3, resize/layout plumbing): scheduleResize was byte-identical in both controllers; it now lives in the QuestResize factory, holds its own resizeFrame instance state, and reaches each quest's live layout state only through deps accessors (grids, lastGridWidths/pendingResize get-set, animating/phase get-set, pair, applyResize, updateChoiceState, paintStatus). applyResize stays in the controllers as a declared difference and can adopt the same plain get/set accessor shape unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "setCaption",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "3bf0df0c7aa2d19a",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): setCaption was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "setIntroCaption",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "847aff55f571b272",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): setIntroCaption was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "setPhase",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-resize.js",
+  "sharedHash": "ec0a4bcf3fcf7705",
+  "reason": "Single-source in quest-resize.js since the 2026-12-24 twin-controller unification (slice 3, resize/layout plumbing): setPhase was byte-identical in both controllers; it now lives in the QuestResize factory, holds its own resizeFrame instance state, and reaches each quest's live layout state only through deps accessors (grids, lastGridWidths/pendingResize get-set, animating/phase get-set, pair, applyResize, updateChoiceState, paintStatus). applyResize stays in the controllers as a declared difference and can adopt the same plain get/set accessor shape unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "setSpeakerSpeaking",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-keypad.js",
+  "sharedHash": "8ab4e7a92a9838ae",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): setSpeakerSpeaking was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "showGuessCheer",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-chest.js",
+  "sharedHash": "6821d86944775f50",
+  "reason": "Single-source in quest-chest.js since the 2026-12-24 twin-controller unification (slice 7, treasure chest): showGuessCheer was byte-identical in both controllers; it now lives in the QuestChest factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the QuestDom helpers passed as values and controller functions apply-wrapped. Hash re-pinned in slice 12: it now calls the factory's own starBurst directly instead of deps.starBurst (starBurst moved into this factory in slice 12). The chest/cheer timers are factory instance state except flashTimer, which stays a controller slot (showSuperFlash, which stays in the controllers, also writes it) and arrives through a get/set accessor pair. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "showJourney",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-planners.js",
+  "sharedHash": "2396d584f57b2d5b",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): showJourney was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). At 74 lines the largest mirrored body in either controller. presentCommitted/presentRequired are the hosting controller's WinSequence functions passed as values; enterPatternView/openContinuation (quest-pattern-entry.js, slice 11) and newProblem are apply-wrapped. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "showPatternEntry",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-pattern-entry.js",
+  "sharedHash": "4f068eae21c2cb3d",
+  "reason": "Single-source in quest-pattern-entry.js since the 2026-12-24 twin-controller unification (slice 11, pattern entry/continuation presentation): showPatternEntry was byte-identical in both controllers; it now lives in the QuestPatternEntry factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. refreshProfile (quest-boot.js) is apply-wrapped; the banner DOM slots arrive through getters. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "showSuperFlash",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-super.js",
+  "sharedHash": "4b10db88638ca173",
+  "reason": "Single-source in quest-super.js since the 2026-12-24 twin-controller unification (slice 11, Super Mystery): showSuperFlash was byte-identical in both controllers; it now lives in the QuestSuper factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. superFlashEl/flashTimer stay controller slots reached through get/set pairs (quest-chest.js reaches flashTimer through its own pair); the 900ms timer callback re-reads the superFlashEl slot at fire time, exactly as the mirrored closure read the var. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "sleep",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "631d910df529a03f",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): sleep was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "speakAttemptFeedback",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "90b8e71be7260a2e",
+  "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): speakAttemptFeedback was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "speakCountWord",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-counting.js",
+  "sharedHash": "c801f0da2b0aaf41",
+  "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): speakCountWord was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "speakEnteredNumber",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-keypad.js",
+  "sharedHash": "2736c0b946fa2183",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): speakEnteredNumber was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "stale",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-keypad.js",
+  "sharedHash": "6319162288e12503",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): stale is the nested staleness guard inside speakEnteredNumber, byte-identical in both controllers, and moved with its parent into the QuestKeypad factory, where it reads the factory's speakerAudioToken plus the hosting controller's live sound/keypad state through the same deps accessors as its parent, in the same order and on the same synchronous path. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "startExerciseSong",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-song-dance.js",
+  "sharedHash": "57ba4043cbe4e07b",
+  "reason": "Single-source in quest-song-dance.js since the 2026-12-24 twin-controller unification (slice 10, song dance): startExerciseSong was byte-identical in both controllers; it now lives in the QuestSongDance factory, with the QuestAudio transport and currentExerciseId (the hosting controller's QuestAttempt function, slice 5) passed as stable values, and it calls the factory's own beginSongDance directly from the transport handle's start resolution — the claim/reset/attempt discipline and every jingle trigger or cancellation semantic are the verbatim body, unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "startPlannedChoice",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-planners.js",
+  "sharedHash": "d8a0f6c70dba0143",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): startPlannedChoice was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). newProblem is apply-wrapped (a declared twin difference in the controllers). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "startPlannedOrdinary",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-planners.js",
+  "sharedHash": "8b35492aad96fa8a",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): startPlannedOrdinary was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). newProblem is apply-wrapped (a declared twin difference in the controllers). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "startPreloadGate",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-boot.js",
+  "sharedHash": "f474816e53717d15",
+  "reason": "Single-source in quest-boot.js since the 2026-12-24 twin-controller unification (slice 11, boot/config/presentation-gate): startPreloadGate was byte-identical in both controllers; it now lives in the QuestBoot factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. preloadClips/markDegraded are the hosting controller's QuestAudio aliases passed as values and onClipsReady is apply-wrapped; preloadGateArmed stays a controller slot reached through a get/set pair. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "startRequired",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-planners.js",
+  "sharedHash": "9bea75beeed69fa7",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): startRequired was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). continuationProblem is the hosting controller's QuestAttempt function passed as a value; newProblem is apply-wrapped. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "startSuperMystery",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-super.js",
+  "sharedHash": "26499ad95d1f5e15",
+  "reason": "Single-source in quest-super.js since the 2026-12-24 twin-controller unification (slice 11, Super Mystery): startSuperMystery was byte-identical in both controllers; it now lives in the QuestSuper factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The entry guards are verbatim: the pattern fork's chest stamp choice remains the only way in and Power/transfer obligations still cannot be skipped. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "stepRouteShown",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "9457b466ffa76be4",
+  "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): stepRouteShown was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "stopSongDance",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-song-dance.js",
+  "sharedHash": "5dde76d11ef6454e",
+  "reason": "Single-source in quest-song-dance.js since the 2026-12-24 twin-controller unification (slice 10, song dance): stopSongDance was byte-identical in both controllers; it now lives in the QuestSongDance factory and touches only factory instance state (the dance timers, element list, equation handle and beat) that moved into the factory with it, because only the four song-dance functions ever read or wrote that state; every controller call site (new problem, mute, pagehide, tap-to-end) calls the same local alias, so no cancellation timing changes. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "store",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-storage.js",
+  "sharedHash": "8666f19c9c13039a",
+  "reason": "Single-source in quest-storage.js since the 2026-12-24 twin-controller unification (slice 4, storage & durable record): store differed between the controllers ONLY by the aq-/cq- storage prefix; it now lives in the QuestStorage factory with that prefix as the slice's one declared parameter (deps.prefix, 'aq-' in addition-quest.js, 'cq-' in cancellation-quest.js), so every key it produces is identical to the pre-extraction key for that quest (proven against storage-registry.cjs, whose quest-prefixed-settings sites were re-declared in the same change). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "submitGuess",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "3c157abaf8bf2fe1",
+  "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): submitGuess was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "syncAttemptValue",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-attempt.js",
+  "sharedHash": "6c4c7f59ad8382fb",
+  "reason": "Single-source in quest-attempt.js since the 2026-12-24 twin-controller unification (slice 5, attempt-state core): syncAttemptValue was byte-identical in both controllers; it now lives in the QuestAttempt factory, which reads no exercise or solution directly \u2014 exercise scoping arrives through the same controller's QuestStorage instance (slice 4) and live attemptState/keypadValue/attemptView/keypadSheet/powerTen state through get/set deps accessors over the hosting controller's own var slots, so a hosted inverse stage's attempt state is scoped by the hosting controller's live exercise. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "syncCounting",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-counting.js",
+  "sharedHash": "4d937c9d273cf680",
+  "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): syncCounting was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "syncSpeakerButton",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-keypad.js",
+  "sharedHash": "42d222b2f9756572",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): syncSpeakerButton was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "syncUrl",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-boot.js",
+  "sharedHash": "c1b6bdae4709a331",
+  "reason": "Single-source in quest-boot.js since the 2026-12-24 twin-controller unification (slice 11, boot/config/presentation-gate): syncUrl was byte-identical in both controllers; it now lives in the QuestBoot factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. inverse/powerChallenge/powerFollowUp/theme are read only through getters over the hosting controller's own slots. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "treasureSound",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-sounds.js",
+  "sharedHash": "7d27479544aa1af5",
+  "reason": "Single-source in quest-sounds.js since the 2026-12-24 twin-controller unification (slice 2, sound one-liners): treasureSound was byte-identical in both controllers; it now lives in the QuestSounds factory and reaches the quest-audio transport only through the one deps.audio() accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "updatePredictionControl",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "923f93e6920598d0",
+  "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): updatePredictionControl was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "updateSolveRoutes",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-solve-routes.js",
+  "sharedHash": "f9e048545ba41213",
+  "reason": "Single-source in quest-solve-routes.js since the 2026-12-24 twin-controller unification (slice 11, solve routes): updateSolveRoutes was byte-identical in both controllers; it now lives in the QuestSolveRoutes factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. predictRouteShown/stepRouteShown are the hosting controller's QuestPrediction functions passed as values; the route DOM slots arrive through getters. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "updateSoundToggle",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-status.js",
+  "sharedHash": "7240da3dd12f8539",
+  "reason": "Single-source in quest-status.js since the 2026-12-24 twin-controller unification (slice 11, status/equation presentation): updateSoundToggle was byte-identical in both controllers; it now lives in the QuestStatus factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The body carries no per-page difference and no sound key: the aq-/cq- sound-key dual-write lives in initQuest (addition falls back to 'cq-sound', cancellation to 'aq-sound'), which stays in the controllers as a declared twin difference, hash-pinned and untouched by this slice — the cross-wiring is preserved byte-for-byte by not moving it. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "updateSuperUI",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-super.js",
+  "sharedHash": "ce3123af562a4ff7",
+  "reason": "Single-source in quest-super.js since the 2026-12-24 twin-controller unification (slice 11, Super Mystery): updateSuperUI was byte-identical in both controllers; it now lives in the QuestSuper factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. THEMES is the hosting page's own theme table passed as a value; refreshProfile (quest-boot.js) and updateChoiceState are apply-wrapped and updatePredictionControl is the hosting controller's QuestPrediction function passed as a value. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "userScrolledRecently",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "226e4a77d7ead0aa",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): userScrolledRecently was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "vibrate",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "bde307d752883422",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): vibrate was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "whooshSound",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-sounds.js",
+  "sharedHash": "bbf2818396a2d401",
+  "reason": "Single-source in quest-sounds.js since the 2026-12-24 twin-controller unification (slice 2, sound one-liners): whooshSound was byte-identical in both controllers; it now lives in the QuestSounds factory and reaches the quest-audio transport only through the one deps.audio() accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "applyResize",
@@ -1241,25 +1613,25 @@ const ENTRIES = [
  },
  {
   "name": "clearBoundaryMarks",
-  "kind": "declared-difference",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
+   "addition": 0,
+   "cancellation": 0
   },
-  "reason": "Cancellation additionally clears the 'group-boundary--opening' state from its opening/separation bands; addition has no opening boundary state.",
-  "addHash": "28afec9994602b0f",
-  "canHash": "c93ab3b06e5ec8f2"
+  "sharedIn": "quest-counting.js",
+  "sharedHash": "7997f90c819b8780",
+  "reason": "Single-source in quest-counting.js since twin slice 12 (declared-differences parameterization, group (ii) one-token): the two bodies differed ONLY by one class token — cancellation additionally clears 'group-boundary--opening' from its opening/separation bands, addition has no opening boundary state — now the ONE declared parameter deps.extraBoundaryClass (addition null, cancellation 'group-boundary--opening'), which the shared body prepends to the same selector list and removal list in the same order, so both quests' selector strings and removal orders are byte-equivalent to the originals. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "commitSolvedExercise",
-  "kind": "declared-difference",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
+   "addition": 0,
+   "cancellation": 0
   },
-  "reason": "Engine API shape: E.isSolved(st, solution) with dest/source sides (addition) vs E.isSolved(st) with left/right (cancellation); the committed answer/remaining fields follow the same split.",
-  "addHash": "b2f1d9f7725e98b6",
-  "canHash": "2a2e6d79d66100cb"
+  "sharedIn": "win-sequence.js",
+  "sharedHash": "6ce57af157bc322f",
+  "reason": "Single-source in win-sequence.js since twin slice 12 (declared-differences parameterization, group (i) state-shape): the two bodies differed ONLY by the engine state shape — E.isSolved(st, solution) with dest/source sides (addition) vs E.isSolved(st) with left/right (cancellation), and the committed answer/remaining fields following the same split — now the ONE declared parameter deps.stateShape { isSolved, answerOf, remainingOf }, supplied per controller as exactly those expressions over its own engine and live solution. Every other token is the verbatim shared body. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "computeOffers",
@@ -1329,14 +1701,14 @@ const ENTRIES = [
  },
  {
   "name": "movesRemain",
-  "kind": "declared-difference",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
+   "addition": 0,
+   "cancellation": 0
   },
-  "reason": "Engine state shape: addition reads st[solution.sourceSide]; cancellation reads st.right.",
-  "addHash": "9e188f4468efb42b",
-  "canHash": "ed24e09916fe2134"
+  "sharedIn": "quest-solve-routes.js",
+  "sharedHash": "eb8ee5191c52a554",
+  "reason": "Single-source in quest-solve-routes.js since twin slice 12 (declared-differences parameterization, group (i) state-shape): the two bodies differed ONLY by the remaining-value field — addition reads st[solution.sourceSide], cancellation reads st.right — now the ONE declared parameter deps.remainingOf(state), supplied per controller as that exact expression over its live solution. Every other token is the verbatim shared body. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "newProblem",
@@ -1367,8 +1739,8 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Move execution semantics differ by operation: addition transfers source->dest and detects compositions; cancellation cancels left/right and detects boundary moves. The surrounding contract (validate the amount, write the state, stop speech, unlock audio, phase + flight token) is shared. This function contains the guided buildChoices() branch whose one-sided loss was the Dec 5 divergence, so its bodies are hash-pinned: any change on either side must be re-declared here in the same change.",
-  "addHash": "060f7472acb244af",
+  "reason": "Move execution semantics differ by operation: addition transfers source->dest and detects compositions; cancellation cancels left/right and detects boundary moves. The surrounding contract (validate the amount, write the state, stop speech, unlock audio, phase + flight token) is shared. This function contains the guided buildChoices() branch whose one-sided loss was the Dec 5 divergence, so its bodies are hash-pinned: any change on either side must be re-declared here in the same change. Re-declared 2026-12-24 (D7 dead-code removal): the addition body lost only its two dead nested locals rectOfIds/destRectOfIds, proven to have zero call sites repo-wide; the declared difference itself is unchanged.",
+  "addHash": "e9db9a6789c2547f",
   "canHash": "526af0230b4b9382"
  },
  {
@@ -1384,14 +1756,14 @@ const ENTRIES = [
  },
  {
   "name": "onCorrectGuess",
-  "kind": "declared-difference",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
+   "addition": 0,
+   "cancellation": 0
   },
-  "reason": "Prediction proportion/remaining read the engine state shape: st[solution.sourceSide] (addition) vs st.right (cancellation).",
-  "addHash": "223102a476327618",
-  "canHash": "15be99c05516e76c"
+  "sharedIn": "quest-prediction.js",
+  "sharedHash": "9fc4a969bcedd2fd",
+  "reason": "Single-source in quest-prediction.js since twin slice 12 (declared-differences parameterization, group (i) state-shape): the two bodies differed ONLY by the remaining-value state shape — solution.states[stepIndex][solution.sourceSide] with originalS (addition) vs solution.states[stepIndex].right with originalR (cancellation) — now the ONE declared parameter pair deps.remainingOf(state) + deps.getOriginalRemaining(), supplied per controller as exactly those expressions over its live solution and its own original-value slot. Every other token, await and celebration beat is the verbatim shared body. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "powerOfTenCues",
@@ -1494,14 +1866,14 @@ const ENTRIES = [
  },
  {
   "name": "starBurst",
-  "kind": "declared-difference",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
+   "addition": 0,
+   "cancellation": 0
   },
-  "reason": "Cancellation sets aria-hidden on the burst host element; addition does not. Minor and recorded.",
-  "addHash": "572b112ccf81b18d",
-  "canHash": "35bb55c21fb4ad62"
+  "sharedIn": "quest-chest.js",
+  "sharedHash": "24c7496289bf471d",
+  "reason": "Single-source in quest-chest.js since twin slice 12 (declared-differences parameterization, group (ii) one-flag): the two bodies differed ONLY by one flag — cancellation sets aria-hidden='true' on the burst host element, addition does not — now the ONE declared parameter deps.markAriaHidden (addition false, cancellation true), so addition's host still carries no aria-hidden attribute and cancellation's still does. Every other token is the verbatim shared body. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "startBeatFlight",
@@ -1598,15 +1970,6 @@ const ENTRIES = [
    "cancellation": 0
   },
   "reason": "Composition detection: the group sizes a move forms between two states."
- },
- {
-  "name": "destRectOfIds",
-  "kind": "addition-only",
-  "counts": {
-   "addition": 1,
-   "cancellation": 0
-  },
-  "reason": "Addition display-board geometry: destination bounding rect of a set of object ids."
  },
  {
   "name": "displayOnesRow",
@@ -1778,15 +2141,6 @@ const ENTRIES = [
    "cancellation": 0
   },
   "reason": "Addition rAF roll engine internal: roll progress clamp helper."
- },
- {
-  "name": "rectOfIds",
-  "kind": "addition-only",
-  "counts": {
-   "addition": 1,
-   "cancellation": 0
-  },
-  "reason": "Addition display-board geometry: bounding rect of a set of object ids."
  },
  {
   "name": "renderSideRoles",
@@ -2086,15 +2440,6 @@ const ENTRIES = [
   "reason": "Here to Stay plan test: whether a move enters the whole-tens-remaining state (cancellation song family)."
  },
  {
-  "name": "historyGrid",
-  "kind": "cancellation-only",
-  "counts": {
-   "addition": 0,
-   "cancellation": 1
-  },
-  "reason": "Cancellation board: the history grid element for completed rows."
- },
- {
   "name": "isBoundaryMove",
   "kind": "cancellation-only",
   "counts": {
@@ -2212,15 +2557,6 @@ const ENTRIES = [
   "reason": "Cancellation board picking: the nodes picked for a move."
  },
  {
-  "name": "placeObject",
-  "kind": "cancellation-only",
-  "counts": {
-   "addition": 0,
-   "cancellation": 1
-  },
-  "reason": "Cancellation board construction: places one object node."
- },
- {
   "name": "preparePairing",
   "kind": "cancellation-only",
   "counts": {
@@ -2291,15 +2627,6 @@ const ENTRIES = [
    "cancellation": 1
   },
   "reason": "Cancellation roll internals: rows for a roll step."
- },
- {
-  "name": "selectedObjects",
-  "kind": "cancellation-only",
-  "counts": {
-   "addition": 0,
-   "cancellation": 1
-  },
-  "reason": "Cancellation board picking: the currently selected objects."
  },
  {
   "name": "separationOffsetFor",

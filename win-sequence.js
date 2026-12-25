@@ -13,7 +13,8 @@
  * difference — the answer flyer anchors differently per
  * operation), commitSolvedExercise (engine shapes differ), the
  * move-song families (Ten in One vs Still Ten / Here to Stay),
- * and every per-operation state variable.
+ * and every per-operation state variable. (Slice 12 update:
+ * commitSolvedExercise now lives here too — see below.)
  *
  * The split follows quest-audio.js: create(deps) is a factory,
  * each quest passes accessor closures over its own live state
@@ -28,6 +29,19 @@
  * functions shared (hash-pinned in win-sequence.js, including
  * narrateVictory's nested clip helper) and its suite fails if
  * a controller re-introduces a private copy of any of them.
+ *
+ * Slice 12 (declared-differences parameterization, group (i)
+ * state-shape): commitSolvedExercise's two bodies differed
+ * ONLY by the engine state shape — E.isSolved(st, solution)
+ * with dest/source sides (addition) vs E.isSolved(st) with
+ * left/right (cancellation), the committed answer/remaining
+ * fields following the same split — so that shape is the ONE
+ * declared parameter, deps.stateShape { isSolved, answerOf,
+ * remainingOf }, supplied per controller as exactly those
+ * expressions over its own engine and live solution. The
+ * difference is preserved as the parameter, never flattened.
+ * committedWin stays a controller slot, written through
+ * deps.setCommittedWin; prediction is read through a getter.
  */
 (function (root) {
   'use strict';
@@ -171,12 +185,24 @@
         fallback: fallback, priority: !!(win.completion || win.discovery), achievement: win.achievement,
         math: deps.completedMath(win) });
     }
+    /* Commit a solved exercise to Power exactly once. Verbatim
+     * pre-extraction body with the engine state shape as the
+     * declared deps.stateShape parameter. */
+    function commitSolvedExercise(st) {
+      if (!deps.powerTen() || !deps.exercise() || deps.committedWin() || !deps.stateShape.isSolved(st)) return;
+      deps.setCommittedWin(deps.powerTen().commitExercise(deps.exercise().id, {
+        operation: deps.exercise().operation, a: deps.solution().a, b: deps.solution().b, answer: deps.stateShape.answerOf(st), remaining: deps.stateShape.remainingOf(st),
+        mental: !!(deps.prediction() && deps.prediction().super)
+      }));
+    }
+
     return {
       narrateVictory: narrateVictory,
       celebrate: celebrate,
       presentRequired: presentRequired,
       presentCommitted: presentCommitted,
-      cancelFallbackCelebration: cancelFallbackCelebration
+      cancelFallbackCelebration: cancelFallbackCelebration,
+      commitSolvedExercise: commitSolvedExercise
     };
   }
 

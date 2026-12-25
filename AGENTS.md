@@ -213,10 +213,250 @@ changed. Those functions are registered in
 hash-pinned in the shared file): a change to a shared win
 function is made once in `win-sequence.js` and re-declared
 there in the same change, and a private copy reappearing in
-either controller fails the suite. `showVictory` and
-`commitSolvedExercise` deliberately stay in the controllers
-as declared differences, and the move-song families stay
-operation-only.
+either controller fails the suite. `showVictory` deliberately stays in the controllers
+as a declared difference, and the move-song families stay
+operation-only. `commitSolvedExercise` moved into
+`win-sequence.js` in slice 12: its bodies differed only by
+the engine state shape, now the WinSequence factory's ONE
+declared parameter `deps.stateShape` ({isSolved, answerOf,
+remainingOf}), supplied per controller as exactly the
+original expressions over its own engine and live solution.
+The leaf DOM/utilities ($, $all, el, sleep, vibrate,
+reducedMotion, userScrolledRecently, the icon/badge/caption
+helpers, enteredNumberFrags) are likewise single-source in
+`quest-dom.js` (`QuestDom.create(deps)`, twin-controller
+unification slice 1, 2026-12-24): a dependency-free module —
+no imports, only DOM/window globals plus deps accessors for
+the four live-state touches (theme symbol, groupRows, caption
+bar, last-scroll stamp) — loaded by both Quest pages
+immediately before `win-sequence.js` and the controller, with
+the shared functions bound to the same local names.
+The little sounds (blip, popSound, boomSound, whooshSound,
+cheerSound, bigCheerSound, treasureSound) are likewise
+single-source in `quest-sounds.js` (`QuestSounds.create(deps)`,
+slice 2, 2026-12-24): the quest-audio transport reaches the
+factory through the ONE `deps.audio()` accessor returning the
+quest's stable transport bundle, and the seven functions
+contain no aq-/cq- key — the keyed song/jingle functions and
+their documented cross-wiring stay untouched in the
+controllers and `quest-audio.js`.
+The resize/layout plumbing (gridWidths, rememberGridWidths,
+flushPendingResize, scheduleResize, setPhase) is likewise
+single-source in `quest-resize.js` (`QuestResize.create(deps)`,
+slice 3, 2026-12-24): plain get/set deps accessors close over
+each controller's own lastGridWidths / pendingResize /
+animating / phase slots — one storage slot per variable, no
+copy — so `applyResize`, a declared difference, stays in the
+controllers and can adopt the same accessor shape unchanged;
+only resizeFrame (touched solely by scheduleResize) moved
+into the factory.
+The storage & durable record (read, store, mirrorRecord,
+readRecord, durableRecordKey, clearDurableRecord,
+boardStorageKey, clearBoardProgress, persistBoardProgress,
+attemptStorageKey, attemptScopeKey) is likewise single-source
+in `quest-storage.js` (`QuestStorage.create(deps)`, slice 4,
+2026-12-24): the ONE declared parameter is the quest's
+storage prefix (`aq-` / `cq-`, passed as `deps.prefix`); every
+other key shape is shared verbatim, live
+profile/exercise/solution/stepIndex state arrives through
+deps accessors over each controller's own var slots, and the
+produced-key inventory is pinned by `storage-registry.cjs`
+(whose sites for these functions were re-declared in the same
+change). `restoreBoardProgress` deliberately stays in the
+controllers as a declared difference — its board
+reconstruction carries the cancelPair/addPair inverse-stage
+difference — and calls the shared helpers through the
+controllers' local aliases unchanged.
+The attempt-state core (ensureAttemptState, loadAttemptState,
+persistAttemptState, renderAttemptState, syncAttemptValue,
+attemptAwaitingMove, currentExerciseId, continuationProblem,
+enabledQuestOperations) is likewise single-source in
+`quest-attempt.js` (`QuestAttempt.create(deps)`, slice 5,
+2026-12-24): the factory reads no exercise or solution
+directly — exercise scoping arrives through the same
+controller's `QuestStorage` instance (slice 4), and live
+attemptState/keypadValue/attemptView/keypadSheet/powerTen
+state arrives through get/set deps accessors over the hosting
+controller's own var slots, so a hosted inverse stage's
+attempt state is always scoped by the hosting controller's
+live exercise; the PredictionEngine is passed as a value and
+`parentConfig` apply-wrapped.
+The prediction/guess UI (predictRouteShown, stepRouteShown,
+canPredict, updatePredictionControl, independentAnswersEnabled,
+submitGuess, onWrongGuess, recordGuessObservation,
+replenishAttemptsAfterSuccessfulMove, cancelAttemptFeedback,
+speakAttemptFeedback, flyGuessIntoEquation) is likewise
+single-source in `quest-prediction.js` (`QuestPrediction.create(deps)`,
+slice 6, 2026-12-24): live solving state arrives through
+get/set deps accessors over each controller's own var slots,
+the PredictionEngine and the controller's QuestAttempt
+instance (slice 5) are passed as stable values, and controller
+functions are apply-wrapped. `celebratePrediction` (mirrored)
+deliberately stays in the controllers — the factory reaches
+it only through its apply-wrapped dep — so no celebration
+timing is rewired, and no `closeSongWindows` call site moved.
+`onCorrectGuess` joined this factory in slice 12: its bodies
+differed only by the remaining-value state shape, now the
+factory's declared parameter pair `deps.remainingOf(state)` /
+`deps.getOriginalRemaining()`, supplied per controller as
+exactly the original expressions (addition
+`st[solution.sourceSide]` / `originalS`; cancellation
+`st.right` / `originalR`).
+attemptAudioToken is factory instance state, as only the two
+feedback functions touched it.
+The treasure chest (mountChest, openTreasureChest,
+hideTreasureChest, chestBurst, showGuessCheer, hideGuessCheer)
+is likewise single-source in `quest-chest.js`
+(`QuestChest.create(deps)`, slice 7, 2026-12-24), together
+with the TREASURE_CHARS / CHEST_SVG constants (TREASURE_CHARS
+is aliased back into each controller for the win path's
+falling-wave call). The chest DOM elements arrive through
+deps accessors over each controller's own var slots and
+showSuperFlash is apply-wrapped; the chest and
+cheer timers are factory instance state, while flashTimer
+stays a controller slot (showSuperFlash, which stays in the
+controllers, also writes it) reached through a get/set pair.
+`celebratePrediction` stays in the controllers and calls the
+chest aliases exactly as before, so the staged beats are
+unchanged; their on-device feel remains a device verdict.
+`starBurst` joined this factory in slice 12: its bodies
+differed only by cancellation's aria-hidden host attribute,
+now the factory's ONE declared parameter
+`deps.markAriaHidden` (addition false, cancellation true).
+The keypad and entered-number speaker (renderKeypad,
+openKeypad, closeKeypad, keypadPress, syncSpeakerButton,
+setSpeakerSpeaking, speakEnteredNumber with its nested stale
+guard, answerEntered) are likewise single-source in
+`quest-keypad.js` (`QuestKeypad.create(deps)`, slice 8,
+2026-12-24): live keypad/attempt state arrives through get/set
+deps accessors over each controller's own var slots — direct
+slot reads and writes in the same call order and on the same
+synchronous paths as the mirrored bodies, so no call timing
+changes by construction — the PredictionEngine and the
+controller's QuestAttempt/QuestPrediction instances are
+passed as stable values, and updateChoiceState is
+apply-wrapped. speakerSpeaking and speakerAudioToken are
+factory instance state (only these functions read or wrote
+them). openKeypad's `closeSongWindows` call moves verbatim
+inside the shared body: no jingle trigger or cancellation
+semantics change, and the duplicated call-site dedup remains
+slice 11's work. Keypad blur and the iOS cold tap remain
+device verdicts owed, as they were before the extraction.
+The counting sync (ensureCountingView, syncCounting,
+clearCounting, resetCounting, speakCountWord, rollUnit,
+rollSteps, groupRows, quietBoundaries, roadScene, attachWave)
+is likewise single-source in `quest-counting.js`
+(`QuestCounting.create(deps)`, slice 9, 2026-12-24): the
+factory consumes board/geometry ONLY through deps accessors
+over each controller's own var slots — the counting view is
+created at call time from the hosting page's own grids and
+numbers, so no quest's display geometry is baked in — and
+countingView / countingToken stay controller slots (the
+counting sequences read and write them directly), reached
+through get/set accessor pairs. rollDigits stays in the
+controllers as a declared difference and calls the shared
+rollUnit/rollSteps aliases; lastCounting stays a controller
+`clearBoundaryMarks` joined this factory in slice 12: its
+bodies differed only by cancellation's extra
+`group-boundary--opening` class token, now the factory's ONE
+declared parameter `deps.extraBoundaryClass` (addition null,
+cancellation `'group-boundary--opening'`).
+slot, untouched.
+The boot/config/presentation-gate core (refreshProfile,
+parseParams, syncUrl, releaseInitialPresentation, init,
+startPreloadGate) is likewise single-source in
+`quest-boot.js` (`QuestBoot.create(deps)`, slice 11,
+2026-12-24): live state arrives through get/set deps
+accessors over each controller's own var slots, THEMES and
+the QuestAudio transport are passed as values, and
+onClipsReady / initQuest are apply-wrapped — initQuest stays
+in the controllers as a declared difference, so the boot
+sequence itself is not rewired. refreshProfile's original
+typeof-exercise guard was always true (exercise is a
+declared slot) and is read through the exercise getter.
+The journey/planning/routing core (parentConfig,
+guidedEnabled, disableBannerButtons, forwardToOperation,
+forwardToLandingOrGames, startPlannedChoice,
+startPlannedOrdinary, startRequired, showJourney,
+refreshChoices) is likewise single-source in
+`quest-planners.js` (`QuestPlanners.create(deps)`, slice
+11, 2026-12-24): the page operation is the one declared
+parameter (the controller's own PAGE_OPERATION slot, the
+quest-storage prefix pattern), live state arrives through
+deps getters over each controller's own var slots, the
+QuestAttempt / WinSequence functions are passed as values,
+and newProblem / computeOffers / buildChoices /
+enterPatternView / openContinuation are apply-wrapped.
+showJourney (74 lines) was the largest mirrored body in
+either controller.
+The Super Mystery core (showSuperFlash, updateSuperUI,
+startSuperMystery, applySuperToCurrentProblem) is likewise
+single-source in `quest-super.js` (`QuestSuper.create(deps)`,
+slice 11, 2026-12-24): superMode / superHidden / flashTimer
+and the super DOM slots stay controller slots reached
+through get/set deps accessor pairs (quest-chest reaches
+flashTimer through its own pair), THEMES is passed as a
+value, and refreshProfile / updateChoiceState are
+apply-wrapped.
+The pattern-entry / continuation presentation
+(enterPatternView, showPatternEntry, openContinuation) is
+likewise single-source in `quest-pattern-entry.js`
+(`QuestPatternEntry.create(deps)`, slice 11, 2026-12-24):
+patternEntry and solved stay controller slots written
+through set deps accessors (newProblem writes patternEntry
+directly; quest-solve-routes reads the same slot), and
+refreshProfile is apply-wrapped.
+The speech emphasis / focal visibility core (clearEmphasis,
+emphasize, ensureFocalVisible) is likewise single-source in
+`quest-emphasis.js` (`QuestEmphasis.create(deps)`, slice 11,
+2026-12-24): the pair handle and counting numbers are
+controller slots read through deps getters at call time,
+and $all / attachWave / reducedMotion / sleep are passed
+as values.
+The solve-route state (ordinarySolving, updateSolveRoutes,
+autoCompleteRemaining) is likewise single-source in
+`quest-solve-routes.js` (`QuestSolveRoutes.create(deps)`,
+slice 11, 2026-12-24): the solving state and route DOM
+slots stay controller slots reached through deps
+getters/setters, predictRouteShown / stepRouteShown are
+passed as values, and movesRemain / updateChoiceState /
+onChoice are apply-wrapped.
+The remaining-move predicate (`movesRemain`) is likewise
+single-source in `quest-solve-routes.js` (`QuestSolveRoutes.create`,
+slice 12, 2026-12-24): its two bodies differed only by the
+engine state-shape field (addition `st[solution.sourceSide]`,
+cancellation `st.right`), which is now the factory's ONE
+declared parameter `deps.remainingOf(state)`, supplied per
+controller as exactly that expression over its live solution;
+strategicMode / stepIndex arrive through get deps accessors.
+The status/equation presentation (updateSoundToggle,
+paintStatus, renderEquation) is likewise single-source in
+`quest-status.js` (`QuestStatus.create(deps)`, slice 11,
+2026-12-24): the status/equation state and DOM slots stay
+controller slots read through deps getters, $ / iconHtml /
+the QuestAudio transport are passed as values, and
+digitSpans is apply-wrapped. updateSoundToggle carries no
+per-page difference and no sound key — the aq-/cq-
+sound-key dual-write lives in initQuest (a declared
+difference, untouched), preserved byte-for-byte by not
+moving it.
+The start-of-exercise song trigger and its equation beat
+dance (startExerciseSong, beginSongDance, stopSongDance,
+applySongDanceBeat) are likewise single-source in
+`quest-song-dance.js` (`QuestSongDance.create(deps)`,
+slice 10, 2026-12-24): the four bodies were byte-identical
+in both controllers, comments included. The song-dance
+state and the 540ms FIND_OUT_WHY_BEAT_MS grid are factory
+instance state (only these four functions ever touched
+them); the QuestAudio transport, the hosting controller's
+QuestAttempt currentExerciseId and its QuestDom
+reducedMotion are passed as stable values, and the equation
+DOM slots (eqA / eqB / eqQ) stay controller slots read
+through deps getters at call time. No jingle trigger or
+cancellation semantics changed: the dance still begins only
+from the transport handle's start resolution inside
+startExerciseSong, and every stopSongDance call site in the
+controllers calls the same local alias.
 Privacy opens a nondestructive modal overlay fetched from the same
 slice's `privacy.html` (one source; the standalone URL and its
 allowlisted returns keep working, with the same inviting themed

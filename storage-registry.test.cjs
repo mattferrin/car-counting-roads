@@ -310,11 +310,22 @@ function coverageErrors(registry, scanResult) {
   }
 
   // 3. Every entry matches something real (no stale entries).
+  // A `via` carrier counts as real when it is itself matched —
+  // by a shape, or by claimed sites/constructs (each claimed
+  // site/construct is independently verified above to exist and
+  // to be claimed exactly once). Site-carried carriers became
+  // possible when the prefixed read()/store() helpers moved
+  // single-source into quest-storage.js (twin unification
+  // slice 4, 2026-12-24): their storage calls take the prefix
+  // as a factory parameter, so they scan as opaque sites rather
+  // than aq-§/cq-§ shapes, and the entries they carry
+  // (victory-voice-flip) are still carried by something real.
+  const carrierLive = (e) => matchedEntries.has(e.id) ||
+    (e.sites || []).length > 0 || (e.constructs || []).length > 0;
   for (const e of registry) {
-    const hasSites = (e.sites || []).length > 0;
-    const hasConstructs = (e.constructs || []).length > 0;
-    if (matchedEntries.has(e.id) || hasSites || hasConstructs) continue;
-    if (e.via && ids.has(e.via) && matchedEntries.has(e.via)) continue;
+    if (carrierLive(e)) continue;
+    if (e.via && ids.has(e.via) &&
+        carrierLive(registry.find((x) => x.id === e.via))) continue;
     errors.push('stale registry entry (matches no shape or site): ' + e.id);
   }
 

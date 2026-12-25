@@ -236,13 +236,25 @@ async function main() {
     const qa = read('quest-audio.js');
     ok(qa.includes('closeSongWindows:closeSongWindows'),
       'H: quest-audio exports closeSongWindows');
+    const keypadSrc = read('quest-keypad.js');
     for (const f of ['addition-quest.js', 'cancellation-quest.js']) {
       const src = read(f);
-      const open = src.slice(src.indexOf('function openKeypad('),
-        src.indexOf('function openKeypad(') + 1100);
+      /* openKeypad is single-source in quest-keypad.js (slice 8);
+       * its closeSongWindows call moved verbatim inside the
+       * shared body — pin intent unchanged. */
+      const open = keypadSrc.slice(keypadSrc.indexOf('function openKeypad('),
+        keypadSrc.indexOf('function openKeypad(') + 1100);
       ok(open.includes('closeSongWindows'),
         f + ': opening the keypad (answer entry) closes the song windows');
-      ok((src.match(/openKeypad\(true\)/g) || []).length === 2 &&
+      /* applySuperToCurrentProblem is single-source in
+       * quest-super.js (slice 11); its openKeypad(true) auto-open
+       * moved verbatim inside the shared body — pin intent
+       * unchanged: the two auto-opens per quest are onClipsReady's
+       * (still in the controller) and applySuperToCurrentProblem's
+       * (now in quest-super.js). */
+      const superSrc = read('quest-super.js');
+      ok((src.match(/openKeypad\(true\)/g) || []).length +
+         (superSrc.match(/openKeypad\(true\)/g) || []).length === 2 &&
          open.includes('autoOpen !== true'),
         f + ': a Super exercise auto-open is not a solve-independently click (opening song keeps its window)');
       const vis = src.slice(src.indexOf("addEventListener('visibilitychange'"),

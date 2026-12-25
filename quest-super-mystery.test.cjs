@@ -100,7 +100,7 @@ function boot(game, theme, a, b, range, opts) {
     ...(game === 'cancellation' ? ['cancellation-board.js'] : []),
     'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
     'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js',
-    'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'win-sequence.js', game + '-quest.js']) w.eval(read(f));
+    'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js', game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, vt, close: () => w.close() };
 }
 
@@ -801,7 +801,7 @@ async function startSuper(t, game) {
     assert(html.includes('First-paint profile/theme/environment'), game + ': first-paint script present');
     assert(html.includes(game === 'addition' ? 'aq-theme' : 'cq-theme'), game + ': first-paint script reads the stored theme');
     const js = read(game + '-quest.js');
-    assert(js.includes('CHEST_SVG'), game + ': chest art is defined');
+    assert(read('quest-chest.js').includes('CHEST_SVG'), game + ': chest art is defined (single-source in quest-chest.js, slice 7)');
     assert(js.includes('treasureSound'), game + ': super win has its own sound');
     checks++;
   }

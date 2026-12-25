@@ -71,15 +71,19 @@ for (const { html, css, js } of pages) {
   /* Script contract: guarded native modal, [hidden] kept in sync,
    * native dismissal resynced, flight start captured pre-close. */
   const script = read(js);
-  ok(script.includes("typeof keypadSheet.showModal === 'function'"),
+  /* openKeypad/closeKeypad are single-source in quest-keypad.js
+   * (slice 8): the modal open/close pins read the shared module —
+   * pin intent unchanged. */
+  const keypadScript = read('quest-keypad.js');
+  ok(keypadScript.includes("typeof keypadSheet.showModal === 'function'"),
      `${js}: showModal feature-detected (fallback preserved)`);
-  ok(script.includes('keypadSheet.showModal()'), `${js}: opens as native modal`);
-  ok(script.includes("typeof keypadSheet.close === 'function'"),
+  ok(keypadScript.includes('keypadSheet.showModal()'), `${js}: opens as native modal`);
+  ok(keypadScript.includes("typeof keypadSheet.close === 'function'"),
      `${js}: dialog close feature-detected`);
   ok(script.includes("keypadSheet.addEventListener('close'"),
      `${js}: native Escape dismissal syncs game state`);
-  ok(script.includes('keypadSheet.hidden = false') &&
-     script.includes('keypadSheet.hidden = true'),
+  ok(keypadScript.includes('keypadSheet.hidden = false') &&
+     keypadScript.includes('keypadSheet.hidden = true'),
      `${js}: [hidden] remains the visibility switch`);
   const converge = script.indexOf('attemptView.converge(answerEl)');
   const capture = script.indexOf('var flightFrom = keypadEquation');

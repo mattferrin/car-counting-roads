@@ -57,7 +57,7 @@ function bootAdd(a, b, reduced) {
   w.__questProfile = 'default';
   seedQuest(w, {path:'/test/', quest:'addition', range:{lower:10,upper:50},
     active:{operation:'addition', a, b, mode:null}});
-  for (const f of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-songs.js','quest-audio.js','road-motion.js','road-transit.js','win-sequence.js','addition-quest.js']) w.eval(read(f));
+  for (const f of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-songs.js', 'quest-audio.js','road-motion.js','road-transit.js','quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js','addition-quest.js']) w.eval(read(f));
   return { w, d, pending, vt, close: () => w.close() };
 }
 
@@ -82,7 +82,7 @@ function bootSub(a, b, reduced) {
   w.__questProfile = 'default';
   seedQuest(w, {path:'/test/', quest:'cancellation', range:{lower:10,upper:50},
     active:{operation:'cancellation', a, b, mode:null}});
-  for (const f of ['profiles.js','quest-range.js','cancellation-engine.js','addition-engine.js','cancellation-layout.js','theme-switch.js','prediction-engine.js','strategic-moves.js','quest-geometry.js','cancellation-board.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-songs.js','quest-audio.js','road-motion.js','road-transit.js','win-sequence.js','cancellation-quest.js']) w.eval(read(f));
+  for (const f of ['profiles.js','quest-range.js','cancellation-engine.js','addition-engine.js','cancellation-layout.js','theme-switch.js','prediction-engine.js','strategic-moves.js','quest-geometry.js','cancellation-board.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-songs.js', 'quest-audio.js','road-motion.js','road-transit.js','quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js','cancellation-quest.js']) w.eval(read(f));
   return { w, d, pending, vt, close: () => w.close() };
 }
 

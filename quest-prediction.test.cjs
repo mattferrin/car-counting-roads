@@ -88,7 +88,7 @@ function boot(game, theme, a, b) {
     ...(game === 'cancellation' ? ['cancellation-board.js'] : []),
     'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
     'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js',
-    'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'win-sequence.js', game + '-quest.js']) w.eval(read(f));
+    'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js', game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, vt, close: () => w.close() };
 }
 
@@ -553,8 +553,8 @@ function starCount(t) {
     const aqSrc = read('addition-quest.js');
     assert(aqSrc.includes('auto: { signal: 0, telegraph: 140, direct: 660, directTen: 660, directHundred: 660, regroupHold: 140, settle: 140, rollStepMin: 16 }'), 'addition auto flights are 660ms');
     assert(aqSrc.includes('normal: { signal: 260, telegraph: 300, direct: 900, directTen: 1050, directHundred: 1350, regroupHold: 240, settle: 300, rollStepMin: 50 }'), 'addition manual flights are slower than auto');
-    assert(read('addition-quest.js').includes('silentAuto || document.hidden'), 'addition auto-play has the voice-free guard');
-    assert(read('addition-quest.js').includes('setTimeout(hideGuessCheer, 2400)'), 'Super cheer steps aside by itself so the moves stay visible');
+    assert(read('quest-counting.js').includes('getSilentAuto() || document.hidden'), 'addition auto-play has the voice-free guard (speakCountWord single-source in quest-counting.js, slice 9)');
+    assert(read('quest-chest.js').includes('setTimeout(hideGuessCheer, 2400)'), 'Super cheer steps aside by itself so the moves stay visible (single-source in quest-chest.js, slice 7)');
     checks++;
     t.close();
   }
@@ -580,8 +580,8 @@ function starCount(t) {
     const cqSrc = read('cancellation-quest.js');
     assert(cqSrc.includes('auto: { signal: 0, telegraph: 140, flight: 690, pairHold: 140, settle: 140 }'), 'subtraction auto flights are 460ms');
     assert(cqSrc.includes('normal: { signal: 280, telegraph: 300, flight: 915, pairHold: 250, settle: 300 }'), 'subtraction manual flights are slower than auto');
-    assert(read('cancellation-quest.js').includes('silentAuto || document.hidden'), 'subtraction auto-play has the voice-free guard');
-    assert(read('cancellation-quest.js').includes('setTimeout(hideGuessCheer, 2400)'), 'subtraction Super cheer steps aside by itself too');
+    assert(read('quest-counting.js').includes('getSilentAuto() || document.hidden'), 'subtraction auto-play has the voice-free guard (speakCountWord single-source in quest-counting.js, slice 9)');
+    assert(read('quest-chest.js').includes('setTimeout(hideGuessCheer, 2400)'), 'subtraction Super cheer steps aside by itself too (single-source in quest-chest.js, slice 7)');
     // A fresh problem, played by hand, still counts out loud.
     advanceReview(t); d.querySelector('#new-mystery').click();
     await drive(t);

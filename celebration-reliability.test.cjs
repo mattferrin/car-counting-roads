@@ -455,8 +455,8 @@ function bootQC(extraScripts) {
       game + ' final banner never fills the cheer with SUPER!');
     assert(js.includes("text: 'SUPER!', spokenOnly: true"),
       game + ' Super caption is spoken-only, never visible');
-    assert(js.includes('guess-cheer-sr'),
-      game + ' instant Super pop keeps SUPER! screen-reader-only');
+    assert(read('quest-chest.js').includes('guess-cheer-sr'),
+      game + ' instant Super pop keeps SUPER! screen-reader-only (single-source in quest-chest.js, slice 7)');
     assert(!js.includes("'You discovered a pattern!'") &&
       !js.includes("'You completed the pattern!'"),
       game + ' pattern continuation shows no visible headline');

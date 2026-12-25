@@ -171,9 +171,10 @@ function wiring() {
   ok(cq.includes('questAudio.playStillTen()'), 'intermediate trigger present');
   ok(cq.includes('questAudio.setJingleExercise(currentExerciseId())'),
     'controller scopes the jingles to the current exercise on every move computation');
-  ok(cq.includes('function currentExerciseId()') &&
-     cq.includes('journey.active') && cq.includes('active.id'),
-    'exercise identity read from the progression journey active exercise');
+  const qAttempt = read('quest-attempt.js');
+  ok(qAttempt.includes('function currentExerciseId()') &&
+     qAttempt.includes('journey.active') && qAttempt.includes('active.id'),
+    'exercise identity read from the progression journey active exercise (single-source in quest-attempt.js, slice 5)');
   ok(cq.includes('if (stillTenMove) await stillTenMoment(questAudio.playStillTen());'),
     'final move attempts the song in the move path, before the win sequence');
   ok(cq.includes('function stillTenMoment(handle)'),

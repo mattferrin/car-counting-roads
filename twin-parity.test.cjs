@@ -301,13 +301,18 @@ function checkParity(addSrc, canSrc, entries, sharedSrcs) {
 
 const addSrc = read('addition-quest.js');
 const canSrc = read('cancellation-quest.js');
-const SHARED_SRCS = { 'win-sequence.js': read('win-sequence.js') };
+const SHARED_SRCS = { 'win-sequence.js': read('win-sequence.js'), 'quest-dom.js': read('quest-dom.js'), 'quest-sounds.js': read('quest-sounds.js'), 'quest-resize.js': read('quest-resize.js'), 'quest-storage.js': read('quest-storage.js'), 'quest-attempt.js': read('quest-attempt.js'), 'quest-prediction.js': read('quest-prediction.js'), 'quest-chest.js': read('quest-chest.js'), 'quest-keypad.js': read('quest-keypad.js'), 'quest-counting.js': read('quest-counting.js'), 'quest-status.js': read('quest-status.js'), 'quest-song-dance.js': read('quest-song-dance.js'), 'quest-solve-routes.js': read('quest-solve-routes.js'), 'quest-emphasis.js': read('quest-emphasis.js'), 'quest-pattern-entry.js': read('quest-pattern-entry.js'), 'quest-super.js': read('quest-super.js'), 'quest-planners.js': read('quest-planners.js'), 'quest-boot.js': read('quest-boot.js') };
 const realFailures = checkParity(addSrc, canSrc, ENTRIES, SHARED_SRCS);
 ok(realFailures.length === 0,
   'twin-parity violations in the real controllers:\n  ' + realFailures.join('\n  '));
 const kindCounts = {};
 for (const e of ENTRIES) kindCounts[e.kind] = (kindCounts[e.kind] || 0) + 1;
-ok(kindCounts.mirrored > 100, 'sanity: over a hundred mirrored functions, got ' + kindCounts.mirrored);
+/* Sanity counts the mirrored-or-shared population together:
+ * every successful extraction slice moves names from mirrored
+ * to shared (126 mirrored at the guard's birth, 99 after
+ * unification slices 1-3), so a mirrored-only floor would fail
+ * precisely when the unification succeeds. */
+ok(kindCounts.mirrored + kindCounts.shared > 100, 'sanity: over a hundred mirrored-or-shared functions, got ' + (kindCounts.mirrored + kindCounts.shared) + ' (' + kindCounts.mirrored + ' mirrored, ' + kindCounts.shared + ' shared)');
 ok(kindCounts['declared-difference'] >= 25, 'sanity: the declared differences are enumerated, got ' + kindCounts['declared-difference']);
 ok(kindCounts.shared >= 1, 'sanity: the shared (extracted) functions are enumerated, got ' + kindCounts.shared);
 for (const e of ENTRIES) {
@@ -414,7 +419,7 @@ function bootGuided(game) {
     'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
     'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js',
     'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js',
-    'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'win-sequence.js', game + '-quest.js']) {
+    'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js', game + '-quest.js']) {
     w.eval(read(f));
   }
   return { w, d, pending, vt, close: () => w.close() };
