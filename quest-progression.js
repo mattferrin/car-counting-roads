@@ -579,20 +579,29 @@
         journey.active = null;
         // Commit the exact next exercise with the receipt. Reload cannot
         // redraw it, repeat an award or overwrite a prior reservation.
-        // A pair schedules only in the win-5 slot of a 10-win block,
+        // A pair schedules only in the win-6 slot of a 10-win block,
         // only in a free slot (Power keeps precedence, as above), at
         // most twice per session like Power's lessons, and never
         // within two ordinary wins after a Power lesson or transfer
         // completed — a skipped slot is simply ordinary play and
-        // consumes nothing. The lead operation alternates pair to
-        // pair; the first pair of a session leads with the
-        // scheduler's queued operation. Stage 2 always takes the
-        // opposite operation (forced above on the stage-1 win).
+        // consumes nothing. The slot is win 6, not win 5, because
+        // the natural Power cadence (first lesson after win 2, its
+        // transfer at win 4) leaves the spacing counter at 1 on
+        // win 5 in every session where both are eligible, so a
+        // win-5 pair could first appear at exercise 16 and never
+        // appeared in a 15-win session at all (scheduler audit,
+        // 2026-12-25: 0 of 1,000 simulated sessions in each
+        // eligible configuration). Win 6 is the first slot where
+        // the spacing rule can ever hold after that cadence. The
+        // lead operation alternates pair to pair; the first pair
+        // of a session leads with the scheduler's queued operation.
+        // Stage 2 always takes the opposite operation (forced
+        // above on the stage-1 win).
         const follow = exercise.inverse === 1;
         const inverseRange = !exercise.inverse && !journey.obligation && !journey.reservation &&
           options.inverseRange && options.inverseRange();
         const schedule = inverseRange &&
-          next.wins % 10 === 5 && (next.inversePairs || 0) < 2 &&
+          next.wins % 10 === 6 && (next.inversePairs || 0) < 2 &&
           (next.inverseSpacing === undefined || next.inverseSpacing >= 2);
         /* The pair's numbers are drawn at commit time by the
          * caller's planner (the shared selection module's inverse
@@ -649,8 +658,12 @@
           next.superSince = Math.min(99,
             (Number.isInteger(next.superSince) ? next.superSince : 0) + 1);
         }
+        /* A Super never starts immediately after an inverse pair:
+         * on a stage-2 completion the flag waits one ordinary
+         * exercise, mirroring the pair's own post-Power spacing —
+         * two special events never sit back to back. */
         if (!journey.active && !journey.obligation && !journey.reservation &&
-            kind !== 'super' && mentalAnswerEnabled() &&
+            kind !== 'super' && exercise.inverse !== 2 && mentalAnswerEnabled() &&
             (Number.isInteger(next.superSince) ? next.superSince : 0) >= 4) {
           next.superNext = true;
         }

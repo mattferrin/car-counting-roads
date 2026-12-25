@@ -519,19 +519,19 @@ for (const operation of ['addition', 'cancellation']) {
   });
 }
 
-test('schedule only in a compatible free slot after the fifth win', () => {
+test('schedule only in a compatible free slot after the sixth win', () => {
   for (const allowed of [false, true]) {
     const f = fixture('addition', {enabled:['addition','cancellation'], dueAt:20,
       inverseRange: () => allowed && {lower:0,upper:20}});
     const model = f.reload();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       const active = model.start({kind:'ordinary', operation:'addition', a:8, b:1});
       /* A scheduler-rotated Super (2026-12-25 rework) completes
        * only with an independent (mental) outcome. */
       const win = model.complete(active.id,
         f.outcome(active, active.mode === 'super'));
       model.settle(win.id, 'presented');
-      assert.equal(!!model.journey().active, allowed && i === 4);
+      assert.equal(!!model.journey().active, allowed && i === 5);
     }
   }
 });
@@ -568,17 +568,17 @@ test('inverse pairs are capped at two per session; the third slot stays ordinary
     inverseRange: () => ({lower:0,upper:20})});
   const model = f.reload();
   const leads = [];
-  driveToWins(f, model, 5, leads);
-  assert.equal(model.journey().active.inverse, 1, 'first pair at win 5');
+  driveToWins(f, model, 6, leads);
+  assert.equal(model.journey().active.inverse, 1, 'first pair at win 6');
   assert.equal(model.snapshot().inversePairs, 1);
   driveToWins(f, model, 14, leads);
   assert.equal(model.snapshot().inversePairs, 1, 'pair stages count as wins, not as pairs');
-  driveToWins(f, model, 15, leads);
-  assert.equal(model.journey().active.inverse, 1, 'second pair at win 15');
+  driveToWins(f, model, 16, leads);
+  assert.equal(model.journey().active.inverse, 1, 'second pair at win 16');
   assert.equal(model.snapshot().inversePairs, 2);
-  driveToWins(f, model, 25, leads);
+  driveToWins(f, model, 26, leads);
   assert.equal(model.snapshot().inversePairs, 2, 'cap reached at two pairs');
-  assert.equal(model.journey().active, null, 'third eligible slot (win 25) produces an ordinary exercise');
+  assert.equal(model.journey().active, null, 'third eligible slot (win 26) produces an ordinary exercise');
   assert.equal(leads.length, 2, 'exactly two pairs were scheduled');
   assert.equal(model.snapshot().powerCount, 0, 'inverse wins never trigger Power by themselves');
 });
@@ -604,18 +604,22 @@ test('no pair within two ordinary wins after a Power lesson or transfer', () => 
   const leads = [];
   // Natural cadence: lesson after win 2, its transfer next, so the
   // transfer completes at win 4 and win 5 is only one ordinary win
-  // later — the win-5 slot must be skipped, consuming nothing.
+  // later — no pair may start there, and nothing is consumed.
   driveToWins(f, model, 5, leads);
-  assert.equal(model.journey().active, null, 'win-5 slot skipped inside the spacing window');
-  assert.equal(model.snapshot().inversePairs, 0, 'skipped slot consumes no pair');
+  assert.equal(model.journey().active, null, 'no pair one ordinary win after a transfer');
+  assert.equal(model.snapshot().inversePairs, 0, 'the spacing window consumes no pair');
   assert.equal(leads.length, 0);
-  // Once spacing is satisfied the next slot (win 15) commits again.
-  driveToWins(f, model, 15, leads);
-  assert.equal(model.journey().active.inverse, 1, 'pair committed at win 15 once spacing is satisfied');
+  // Win 6 is the first slot where the spacing rule can hold after
+  // that cadence (two ordinary wins since the transfer), and the
+  // pair commits there — before the fix the slot was win 5, so a
+  // pair could not appear until exercise 16 and never appeared in
+  // a 15-win session (scheduler audit, 2026-12-25).
+  driveToWins(f, model, 6, leads);
+  assert.equal(model.journey().active.inverse, 1, 'pair committed at win 6 once spacing is satisfied');
   assert.equal(model.snapshot().inversePairs, 1);
   assert.equal(model.snapshot().inverseLead, model.journey().active.operation,
     'the committed pair records its lead operation');
-  driveToWins(f, model, 16, leads);
+  driveToWins(f, model, 7, leads);
   assert.equal(leads.length, 1, 'the recorded lead is the pair that was played');
   assert.equal(leads[0], model.snapshot().inverseLead);
 });
@@ -695,16 +699,33 @@ test('Super rotation: a flag set while enabled is cleared unused when answers tu
 });
 
 test('Super rotation: Inverse takes precedence on a shared slot', () => {
+  /* The shared slot is win 6 after the natural Power cadence:
+   * the transfer lands at win 4, ordinary wins 5 and 6 satisfy
+   * both the pair's spacing rule and Super's four-ordinary-wins
+   * cadence on the same completion. */
   const f = fixture('addition', { enabled: ['addition', 'cancellation'],
-    dueAt: 1000, inverseRange: () => ({ lower: 0, upper: 20 }) });
+    dueAt: 2, rand: () => 0.99,
+    inverseRange: () => ({ lower: 0, upper: 20 }) });
   const model = f.reload();
   const modes = [];
-  driveOrdinary(f, model, 5, modes);
+  driveOrdinary(f, model, 6, modes);
   const journey = model.journey();
   assert.equal(journey.active && journey.active.inverse, 1,
-    'the win-5 slot belongs to the inverse pair');
+    'the win-6 slot belongs to the inverse pair');
   assert.equal(model.snapshot().superNext, false,
     'Super defers: no flag banked alongside a committed pair');
+  /* And a Super never starts immediately after the pair either:
+   * the exercise following stage 2 is ordinary, and only the one
+   * after that may be a Super. */
+  driveOrdinary(f, model, 2, modes);
+  assert.equal(model.snapshot().superNext, false,
+    'no Super flag on the stage-2 completion itself');
+  driveOrdinary(f, model, 1, modes);
+  assert.notEqual(modes[modes.length - 1], 'super',
+    'the exercise after the pair is ordinary');
+  driveOrdinary(f, model, 1, modes);
+  assert.equal(modes[modes.length - 1], 'super',
+    'Super follows once one ordinary exercise separates it from the pair');
 });
 
 test('patternPlayUpdate mutates only the pattern-play state', () => {
