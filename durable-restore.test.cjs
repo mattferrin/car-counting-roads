@@ -30,77 +30,22 @@
  * gate bounce. On the unfixed code every scenario fails at the
  * wipe: the reboot finds no journey, restarts the exercise at
  * its first state, and (for the pair) restarts stage 1. */
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+/* Boot, storage, counters and quest driving are single-source in
+ * test-helpers/base.cjs (shared with idle-restore.test.cjs); this
+ * suite declares only what is its own: durableKeys, the inverse-pair
+ * and gate-page boots, and the win-settling drivers below. */
 const { JSDOM } = require('jsdom');
-const { seedQuest, seedParentConfig, installVirtualTime, installCanonicalAudio } =
-  require('./quest-test-harness.cjs');
-const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
-let checks = 0;
-const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
-const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
-const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const { seedParentConfig } = require('./quest-test-harness.cjs');
+const { read, flush, createCounters, dumpStorage, wiped, sessionOf,
+  DOCUMENT_SCRIPT_EXCLUSIONS, bootQuest, bootAddition, bootCancellation,
+  bootExplore, driveTo, settleQuest, quantities } =
+  require('./test-helpers/base.cjs');
+const counters = createCounters();
+const { ok, eq } = counters;
 
-function dumpStorage(w) {
-  const snap = { session: {}, local: {} };
-  for (let i = 0; i < w.sessionStorage.length; i++) {
-    const k = w.sessionStorage.key(i); snap.session[k] = w.sessionStorage.getItem(k);
-  }
-  for (let i = 0; i < w.localStorage.length; i++) {
-    const k = w.localStorage.key(i); snap.local[k] = w.localStorage.getItem(k);
-  }
-  return snap;
-}
-function applyStorage(w, snap) {
-  if (!snap) return;
-  for (const [k, v] of Object.entries(snap.local)) w.localStorage.setItem(k, v);
-  for (const [k, v] of Object.entries(snap.session)) w.sessionStorage.setItem(k, v);
-  /* A discarded tab loses the whole session and nothing else:
-   * the reboot must live on the durable records alone. */
-  if (snap.wipe) w.sessionStorage.clear();
-}
-function wiped(snap) { return { session: {}, local: snap.local, wipe: true }; }
 function durableKeys(snap, part) {
   return Object.keys(snap.local).filter(k =>
     k.startsWith('mathachoo:durable:') && (!part || k.includes(part)));
-}
-function sessionOf(snap, inverse) {
-  const suffix = inverse ? ':inverse' : '';
-  const key = Object.keys(snap.session).find(k =>
-    k.startsWith('counting-worlds:') && k.endsWith(suffix) &&
-    (inverse || !k.endsWith(':inverse')));
-  return key ? JSON.parse(snap.session[key]) : null;
-}
-function quantities(t) {
-  const d = t.w.document;
-  return {
-    left: Number(d.querySelector('#left-num').textContent),
-    right: Number(d.querySelector('#right-num').textContent),
-    eqA: d.querySelector('#eq-a').textContent,
-    eqB: d.querySelector('#eq-b').textContent,
-  };
-}
-async function driveTo(t, want, maxMs = 120000) {
-  for (let elapsed = 0; elapsed < maxMs; elapsed += 100) {
-    await t.vt.advance(100);
-    const u = t.pending.shift();
-    if (u) u.onend();
-    await flush();
-    const phase = t.w.document.body.dataset.phase;
-    if (want ? phase === want : (phase === 'ready' || phase === 'complete')) return phase;
-  }
-  throw new Error('Quest failed to settle: ' + t.w.document.body.dataset.phase);
-}
-async function settleQuest(t) {
-  for (let i = 0; i < 4000 && !['ready', 'complete'].includes(t.w.document.body.dataset.phase); i++) {
-    await flush();
-    const u = t.pending.shift();
-    if (u) u.onend();
-    await t.vt.advance(100);
-  }
-  await flush();
-  assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase), 'quest settles');
 }
 function choiceBtn(t, k) {
   return [...t.w.document.querySelectorAll('.choice-btn')]
@@ -138,103 +83,28 @@ async function drainUntil(t, pred, label, maxMs = 120000) {
   throw new Error('Timed out waiting for: ' + label);
 }
 
-/* ---------- Addition Solve (boot as idle-restore) ---------- */
-function bootAddition(a, b, snap) {
-  const dom = new JSDOM(read('addition-quest.html'),
-    { url: 'https://example.org/test/addition-quest.html', runScripts: 'outside-only' });
-  const w = dom.window, pending = [];
-  Object.defineProperty(w.document, 'readyState', { value: 'complete' });
-  Object.defineProperty(w, 'innerWidth', { value: 390, configurable: true });
-  Object.defineProperty(w, 'innerHeight', { value: 844, configurable: true });
-  w.matchMedia = () => ({ matches: true });
-  w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
-  const vt = installVirtualTime(w);
-  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
-  w.speechSynthesis = { getVoices: () => [], cancel: () => { pending.length = 0; },
-    speak: u => { pending.push(u); u.onstart && u.onstart(); } };
-  for (const id of ['left-grid', 'right-grid']) {
-    Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
-  }
-  w.__questProfile = 'default';
-  seedQuest(w, { path: '/test/', quest: 'addition', range: { lower: 10, upper: 50 },
-    active: { operation: 'addition', a, b, mode: null } });
-  applyStorage(w, snap);
-  for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'quest-geometry.js', 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'road-motion.js', 'road-transit.js', 'win-sequence.js','addition-quest.js']) {
-    w.eval(read(name));
-  }
-  return { w, pending, vt, close: () => dom.window.close() };
-}
-
-/* ---------- Subtraction Solve (boot as idle-restore) ---------- */
-function bootCancellation(a, b, snap) {
-  const dom = new JSDOM(read('cancellation-quest.html'),
-    { url: 'https://example.org/test/cancellation-quest.html?theme=cars', runScripts: 'outside-only', pretendToBeVisual: true });
-  const w = dom.window, pending = [];
-  Object.defineProperty(w.document, 'readyState', { value: 'complete' });
-  w.matchMedia = () => ({ matches: false });
-  w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
-  const vt = installVirtualTime(w);
-  installCanonicalAudio(w, pending);
-  seedQuest(w, { path: '/test/', quest: 'cancellation', range: { lower: 0, upper: 100 },
-    independentAnswers: true, active: { operation: 'cancellation', a, b, mode: null } });
-  applyStorage(w, snap);
-  for (const script of w.document.querySelectorAll('script[src]')) {
-    const filename = new URL(script.src).pathname.split('/').pop();
-    if (!['release-check.js', 'quest-clip-preload.js', 'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-holiday.js', 'holiday-effects.js', 'quantity-annotations.js', 'grouping.js', 'quest-grouping.js'].includes(filename) && filename !== 'strategic-moves.js') {
-      w.eval(read(filename));
-    }
-  }
-  return { w, pending, vt, close: () => dom.window.close() };
-}
-
-/* ---------- Inverse pair pages (full script set, canonical audio) ---------- */
+/* ---------- Inverse pair pages: this suite's declared extension
+ * of the shared bootQuest (full document script set, canonical
+ * audio; strategic-moves.js stays in — pair choices are strategic
+ * offers, unlike the guided suites that skip it). ---------- */
 function bootInverse(page, param, snap) {
-  const dom = new JSDOM(read(page),
-    { url: 'https://example.org/test/' + page + '?theme=cars&inverse=' + param,
-      runScripts: 'outside-only', pretendToBeVisual: true });
-  const w = dom.window, pending = [];
-  Object.defineProperty(w.document, 'readyState', { value: 'complete' });
-  w.matchMedia = () => ({ matches: false });
-  w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
-  const vt = installVirtualTime(w);
-  installCanonicalAudio(w, pending);
-  seedParentConfig(w, { path: '/test/', range: { lower: 0, upper: 20 } });
-  applyStorage(w, snap);
-  for (const script of w.document.querySelectorAll('script[src]')) {
-    const filename = new URL(script.src).pathname.split('/').pop();
-    /* strategic-moves.js stays in: pair choices are strategic
-     * offers, unlike the guided suites that skip it. */
-    if (!['release-check.js', 'quest-clip-preload.js', 'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-holiday.js', 'holiday-effects.js', 'quantity-annotations.js', 'grouping.js', 'quest-grouping.js'].includes(filename)) {
-      w.eval(read(filename));
-    }
-  }
-  return { w, pending, vt, close: () => dom.window.close() };
+  return bootQuest({
+    page,
+    url: 'https://example.org/test/' + page + '?theme=cars&inverse=' + param,
+    pretendToBeVisual: true,
+    matchMediaMatches: false,
+    audio: 'canonical',
+    seed(w) {
+      seedParentConfig(w, { path: '/test/', range: { lower: 0, upper: 20 } });
+    },
+    storage: snap,
+    scripts: { mode: 'document', exclude: DOCUMENT_SCRIPT_EXCLUSIONS },
+  });
 }
 function inverseBoard(t) { return t.w.document.querySelector('.quantities'); }
 function laneRows(t, stage) {
   const lane = t.w.document.querySelector('[data-stage="' + stage + '"]');
   return lane ? lane.querySelectorAll('.iv-row').length : -1;
-}
-
-/* ---------- Explore (boot as idle-restore) ---------- */
-const EXPLORE_SCRIPTS = ['quest-range.js', 'profiles.js', 'theme-switch.js',
-  'quest-geometry.js', 'cancellation-board.js', 'counting-plan.js',
-  'counting-presentation.js', 'counting-numbers.js', 'quest-songs.js', 'quest-audio.js',
-  'free-play-state.js', 'road-controls.js', 'road-motion.js',
-  'road-transit.js', 'free-play-board.js', 'free-play-controller.js'];
-function bootExplore(snap) {
-  const dom = new JSDOM(read('free-play.html'),
-    { url: 'https://example.org/test/free-play.html', runScripts: 'outside-only' });
-  const w = dom.window, d = w.document, pending = [];
-  Object.defineProperty(d, 'readyState', { value: 'complete', configurable: true });
-  w.matchMedia = () => ({ matches: true, addEventListener() {}, addListener() {} });
-  w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve(), cancel() {} }; };
-  const vt = installVirtualTime(w);
-  installCanonicalAudio(w, pending);
-  seedParentConfig(w, { path: '/test/', range: { lower: 0, upper: 20 } });
-  applyStorage(w, snap);
-  for (const name of EXPLORE_SCRIPTS) w.eval(read(name));
-  return { w, d, pending, vt, close: () => dom.window.close() };
 }
 
 /* ---------- adult-nav gate boots (as stuck-next-recovery) ---------- */
@@ -597,5 +467,5 @@ function setNavType(w, type) {
     }
   }
 
-  console.log(`Durable restore: a discarded session restores the unfinished exercise — journey, board and pair stage — from localStorage mirrors in both Solve operations, the inverse pair in both orders, and Explore; completed work clears its mirrors and never resurrects; the gate derives entry from the surviving journey — ${checks} checks passed.`);
+  console.log(`Durable restore: a discarded session restores the unfinished exercise — journey, board and pair stage — from localStorage mirrors in both Solve operations, the inverse pair in both orders, and Explore; completed work clears its mirrors and never resurrects; the gate derives entry from the surviving journey — ${counters.checks} checks passed.`);
 })().catch(err => { console.error(err); process.exit(1); });
