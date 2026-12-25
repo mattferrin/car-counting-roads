@@ -171,6 +171,7 @@ function wiring() {
   ok(rmBlock.includes('.qc-stage.qc-look-again .qc-pattern-unit'),
     'reduced-motion media query disables the pattern beat dance too');
 
+  const winSeqSrc = read('win-sequence.js');
   for (const game of ['addition', 'cancellation']) {
     const js = read(game + '-quest.js');
     ok(js.includes('celebrationSong: {'), game + ': createController receives the celebrationSong hook');
@@ -188,9 +189,11 @@ function wiring() {
     ok(finalAt > js.indexOf('async function showVictory') &&
        finalAt < js.indexOf('celebration.playCelebrationSong()'),
       game + ': the final opt is on the showVictory presentation, before the song trigger');
-    ok(js.includes('if (questAudio.warmLookAgain) questAudio.warmLookAgain();'),
+    ok(winSeqSrc.includes('if (deps.questAudio().warmLookAgain) deps.questAudio().warmLookAgain();') &&
+       js.includes('var celebrate = winSeq.celebrate;'),
       game + ': the win sequence warms the song (warming never claims)');
-    ok(js.split('questAudio.warmLookAgain()').length - 1 >= 3,
+    ok((js.split('questAudio.warmLookAgain()').length - 1) +
+       (winSeqSrc.split('deps.questAudio().warmLookAgain()').length - 1) >= 3,
       game + ': the song also warms at the exercise start (newProblem) and at the first move (onChoice), not only at celebrate() — a first exercise no longer races a cold fetch/decode at its own celebration');
     const victoryAt = js.indexOf('celebration.playCelebrationSong()');
     const narrateAt = js.indexOf('await narrateVictory(answer);');

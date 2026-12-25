@@ -14,9 +14,13 @@
  *   the normalization below), declared-difference (reason written,
  *   both bodies hash-pinned: any one-sided change fails until the
  *   difference is re-declared in the same change), or operation-
- *   only (reason written). A registry entry that matches nothing
- *   fails. Negative controls prove the guard can fail, including
- *   the Dec 5 mechanism itself.
+ *   only (reason written), or shared (extracted single-source
+ *   into a shared module — today win-sequence.js — with the body
+ *   hash-pinned in that file; a function definition with a
+ *   shared name reappearing in either controller fails, as does
+ *   an undeclared change to the shared body). A registry entry
+ *   that matches nothing fails. Negative controls prove the
+ *   guard can fail, including the Dec 5 mechanism itself.
  *
  *   Behavioural half — the registry's SCENARIOS map names the
  *   suites that drive each shared scenario class on each
@@ -225,12 +229,16 @@ function expectFail(failures, needle, label) {
     (failures.length ? failures.join(' | ') : '(no failures)'));
 }
 
-/* checkParity(addSrc, canSrc, entries) -> array of failure strings.
- * Pure text in, failures out, so the negative controls below can
- * run the exact same guard against mutated in-memory sources. */
-function checkParity(addSrc, canSrc, entries) {
+/* checkParity(addSrc, canSrc, entries, sharedSrcs) -> array of
+ * failure strings. sharedSrcs maps a shared module filename to
+ * its source text (for 'shared' entries). Pure text in, failures
+ * out, so the negative controls below can run the exact same
+ * guard against mutated in-memory sources. */
+function checkParity(addSrc, canSrc, entries, sharedSrcs) {
   const failures = [];
   const A = inventory(addSrc), C = inventory(canSrc);
+  const sharedInv = {};
+  for (const f of Object.keys(sharedSrcs || {})) sharedInv[f] = inventory(sharedSrcs[f]);
   const seen = new Set();
   for (const e of entries) {
     if (seen.has(e.name)) failures.push(e.name + ': duplicate registry entry');
@@ -255,6 +263,13 @@ function checkParity(addSrc, canSrc, entries) {
       } else {
         if (defHash(aDefs) !== e.addHash) failures.push(e.name + ': addition body changed since the difference was declared — re-declare it in twin-parity-registry.cjs in the same change');
         if (defHash(cDefs) !== e.canHash) failures.push(e.name + ': cancellation body changed since the difference was declared — re-declare it in twin-parity-registry.cjs in the same change');
+      }
+    } else if (e.kind === 'shared') {
+      const sDefs = (sharedInv[e.sharedIn] && sharedInv[e.sharedIn].get(e.name)) || [];
+      if (sDefs.length !== 1) {
+        failures.push(e.name + ': shared entry must match exactly one definition in ' + e.sharedIn + ', found ' + sDefs.length);
+      } else if (defHash(sDefs) !== e.sharedHash) {
+        failures.push(e.name + ': shared body in ' + e.sharedIn + ' changed since it was declared — re-declare sharedHash in twin-parity-registry.cjs in the same change');
       }
     } else if (e.kind === 'addition-only') {
       if (!aDefs.length || cDefs.length) failures.push(e.name + ': registered addition-only but the definition counts do not match that');
@@ -286,13 +301,15 @@ function checkParity(addSrc, canSrc, entries) {
 
 const addSrc = read('addition-quest.js');
 const canSrc = read('cancellation-quest.js');
-const realFailures = checkParity(addSrc, canSrc, ENTRIES);
+const SHARED_SRCS = { 'win-sequence.js': read('win-sequence.js') };
+const realFailures = checkParity(addSrc, canSrc, ENTRIES, SHARED_SRCS);
 ok(realFailures.length === 0,
   'twin-parity violations in the real controllers:\n  ' + realFailures.join('\n  '));
 const kindCounts = {};
 for (const e of ENTRIES) kindCounts[e.kind] = (kindCounts[e.kind] || 0) + 1;
 ok(kindCounts.mirrored > 100, 'sanity: over a hundred mirrored functions, got ' + kindCounts.mirrored);
 ok(kindCounts['declared-difference'] >= 25, 'sanity: the declared differences are enumerated, got ' + kindCounts['declared-difference']);
+ok(kindCounts.shared >= 1, 'sanity: the shared (extracted) functions are enumerated, got ' + kindCounts.shared);
 for (const e of ENTRIES) {
   if (e.kind !== 'mirrored') ok(typeof e.reason === 'string' && e.reason.length > 20,
     e.name + ': every non-mirrored entry carries a written reason');
@@ -308,27 +325,39 @@ for (const e of ENTRIES) {
  * to a declared difference is a new difference until re-declared. */
 const GUIDED_BRANCH = 'else if (!strategicMode && !E.isSolved(st)) buildChoices();';
 ok(canSrc.includes(GUIDED_BRANCH), 'control (i) premise: the guided branch exists in cancellation-quest.js');
-expectFail(checkParity(addSrc, canSrc.replace(GUIDED_BRANCH, ''), ENTRIES),
+expectFail(checkParity(addSrc, canSrc.replace(GUIDED_BRANCH, ''), ENTRIES, SHARED_SRCS),
   'onChoice', 'control (i): removing the guided buildChoices() branch from one controller');
 
 /* (ii) Delete a declared-difference entry: the onChoice difference
  * becomes undeclared and the name unregistered. */
-expectFail(checkParity(addSrc, canSrc, ENTRIES.filter((e) => e.name !== 'onChoice')),
+expectFail(checkParity(addSrc, canSrc, ENTRIES.filter((e) => e.name !== 'onChoice'), SHARED_SRCS),
   'onChoice', 'control (ii): registry minus the onChoice entry');
 
 /* (iii) A dummy function defined in one controller only. */
-expectFail(checkParity(addSrc + '\nfunction twinParityDummyShared() { return 1; }\n', canSrc, ENTRIES),
+expectFail(checkParity(addSrc + '\nfunction twinParityDummyShared() { return 1; }\n', canSrc, ENTRIES, SHARED_SRCS),
   'twinParityDummyShared', 'control (iii): dummy function in one controller only');
 
 /* (iv) A stale registry entry that matches nothing. */
 expectFail(checkParity(addSrc, canSrc, ENTRIES.concat([
   { name: 'twinParityNoSuchFunction', kind: 'mirrored', counts: { addition: 1, cancellation: 1 } },
-])), 'twinParityNoSuchFunction', 'control (iv): registry entry matching nothing');
+]), SHARED_SRCS), 'twinParityNoSuchFunction', 'control (iv): registry entry matching nothing');
 
 /* (v) A definition shape the inventory cannot see (arrow
  * assignment) must fail closed, not ship unregistered. */
-expectFail(checkParity(addSrc + '\nconst twinParityArrow = () => 1;\n', canSrc, ENTRIES),
+expectFail(checkParity(addSrc + '\nconst twinParityArrow = () => 1;\n', canSrc, ENTRIES, SHARED_SRCS),
   'arrow', 'control (v): arrow-function definition in one controller');
+
+/* (vi) The extraction control: a controller re-introducing its
+ * own private copy of an extracted (shared) function must fail —
+ * the shared entry expects zero definitions in the controllers. */
+expectFail(checkParity(addSrc + '\nfunction narrateVictory(answer) { return answer; }\n', canSrc, ENTRIES, SHARED_SRCS),
+  'narrateVictory', 'control (vi): private copy of a shared function re-introduced in one controller');
+
+/* (vii) An undeclared change to a shared body in the shared
+ * module itself must fail on its hash pin. */
+expectFail(checkParity(addSrc, canSrc, ENTRIES,
+  { 'win-sequence.js': SHARED_SRCS['win-sequence.js'].replace('victory-got-it', 'victory-got-it-x') }),
+  'narrateVictory', 'control (vii): shared body changed without re-declaring sharedHash');
 
 /* ------------------------------------------------------------------ */
 /* Behavioural half, part 1: the scenario map stays real               */
@@ -385,7 +414,7 @@ function bootGuided(game) {
     'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
     'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js',
     'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js',
-    'counting-presentation.js', 'quest-audio.js', game + '-quest.js']) {
+    'counting-presentation.js', 'quest-audio.js', 'win-sequence.js', game + '-quest.js']) {
     w.eval(read(f));
   }
   return { w, d, pending, vt, close: () => w.close() };
@@ -430,7 +459,8 @@ async function guidedScenario(game) {
   await guidedScenario('addition');
   await guidedScenario('cancellation');
   console.log('twin-parity: ' + checks + ' checks passed (' +
-    kindCounts.mirrored + ' mirrored, ' + kindCounts['declared-difference'] +
+    kindCounts.mirrored + ' mirrored, ' + kindCounts.shared + ' shared, ' +
+    kindCounts['declared-difference'] +
     ' declared differences, ' + kindCounts['addition-only'] + ' addition-only, ' +
     kindCounts['cancellation-only'] + ' cancellation-only; guided Dec 5 scenario green on both quests)');
 })().catch((err) => { console.error(err); process.exit(1); });

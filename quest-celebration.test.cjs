@@ -705,17 +705,25 @@ async function settle(promise, limit) {
     assert(html.indexOf('quest-celebration.js') < html.indexOf(game + '-quest.js'),
       game + ' celebration loads before the quest');
     const js = read(game + '-quest.js');
+    const ws = read('win-sequence.js');
     assert(js.includes('QuestCelebration.createController'), game + ' creates controller');
     assert(js.includes("lifeMark('narration')"), game + ' narration beat');
     // Narration/accounting finish before music: the celebration's
     // ready promise is the win presentation (which narrates first).
-    assert(js.includes('powerTen.presentWin(win, eqQ)'),
+    // (presentCommitted lives in the shared win-sequence.js since
+    // the 2026-12-24 extraction; the controller binds it from
+    // WinSequence.)
+    assert(ws.includes('deps.powerTen().presentWin(win, deps.eqQ())') &&
+      js.includes('var presentCommitted = winSeq.presentCommitted;'),
       game + ' celebration ready is gated on the win presentation');
-    assert(js.includes('celebration.present('), game + ' presents performance');
+    assert(ws.includes('celebration.present(info)') &&
+      js.includes('var presentRequired = winSeq.presentRequired;'),
+      game + ' presents performance');
     assert(js.includes('math: { a: solution.a'), game + ' passes math context');
     assert(!js.includes('celebration && !(prediction && prediction.super)'),
       game + ' Super still reaches the seasonal slot');
-    assert(js.includes('async function narrateVictory'),
+    assert(ws.includes('async function narrateVictory') &&
+      js.includes('var narrateVictory = winSeq.narrateVictory;'),
       game + ' async narration helper returns a promise');
     assert(js.includes('celebration.cancel()'), game + ' cancels on new problem');
     assert(js.includes('audioContext: function () { return ensureAudioCtx(); }'),

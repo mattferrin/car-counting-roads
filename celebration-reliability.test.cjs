@@ -434,7 +434,11 @@ function bootQC(extraScripts) {
   /* ---- D. wiring: one shared fallback, no duplicated text ---- */
   for (const game of ['addition', 'cancellation']) {
     const js = read(game + '-quest.js');
-    assert(js.includes('CelebrationFallback'),
+    /* The missing-controller path lives in the shared
+     * win-sequence.js since the 2026-12-24 extraction; the
+     * controller binds it from WinSequence. */
+    assert(read('win-sequence.js').includes('CelebrationFallback') &&
+      js.includes('var presentRequired = winSeq.presentRequired;'),
       game + ' missing-controller path uses the shared fallback');
     assert(js.includes('cancelFallbackCelebration'),
       game + ' binds the fallback to the exercise lifecycle');

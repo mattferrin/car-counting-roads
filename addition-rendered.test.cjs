@@ -148,7 +148,7 @@ function boot(a, b, theme, reduced = true) {
   w.__questProfile = 'default';
   seedQuest(w, {path:'/test/', quest:'addition', range:{lower:10,upper:50},
     active:{operation:'addition', a, b, mode:null}});
-  for (const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-audio.js','road-motion.js','road-transit.js','addition-quest.js']) {
+  for (const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-audio.js','road-motion.js','road-transit.js','win-sequence.js','addition-quest.js']) {
     w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
   }
   return { w, pending, watchdogs, anims, vt, close: () => dom.window.close() };

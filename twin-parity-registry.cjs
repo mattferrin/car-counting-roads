@@ -19,6 +19,15 @@
  *                       change.
  *   addition-only /     the name exists in one controller only,
  *   cancellation-only   with the reason it has no twin.
+ *   shared              the name is defined in NEITHER controller:
+ *                       it was extracted, single-source, into the
+ *                       shared module named by the entry's
+ *                       sharedIn (today win-sequence.js, the
+ *                       2026-12-24 win-sequence extraction), its
+ *                       body hash-pinned as sharedHash so a change
+ *                       must be re-declared in the same change,
+ *                       and any function definition with this name
+ *                       reappearing in a controller fails.
  *
  * Why this exists (Matt, 2026-12-24): the two controllers are
  * hand-mirrored copies — 161 shared function names, most of them
@@ -75,6 +84,10 @@
  *            declared-difference entries only: first 16 hex of
  *            the SHA-256 of the side's normalized canonical text
  *            (params + body per definition, source order)
+ *   sharedIn / sharedHash
+ *            shared entries only: the shared module file, and
+ *            the first 16 hex of the SHA-256 of the function's
+ *            normalized canonical text in that file.
  *
  * SCENARIOS below maps the shared behavioural contract classes to
  * the suites that drive them on each operation. guided-multi-move
@@ -281,19 +294,25 @@ const ENTRIES = [
  },
  {
   "name": "cancelFallbackCelebration",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "win-sequence.js",
+  "sharedHash": "c93e7891c7736e0d",
+  "reason": "Single-source in win-sequence.js since the 2026-12-24 win-sequence extraction: cancelling the illustrated-fallback celebration handle was byte-identical in both controllers; the handle itself is WinSequence factory instance state, shared with presentRequired in the same factory. Hash-pinned here; a private copy in a controller fails the suite."
  },
  {
   "name": "celebrate",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "win-sequence.js",
+  "sharedHash": "29717c0e4064fd25",
+  "reason": "Single-source in win-sequence.js since the 2026-12-24 win-sequence extraction: the celebrate() entry (warm the celebration song, await the quest’s own showVictory, fall back to the committed-win presentation on error) was byte-identical in both controllers; showVictory itself stays in each controller as a declared difference and is passed in through deps. Hash-pinned here; a private copy in a controller fails the suite."
  },
  {
   "name": "celebratePrediction",
@@ -353,11 +372,14 @@ const ENTRIES = [
  },
  {
   "name": "clip",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "win-sequence.js",
+  "sharedHash": "55e61edc2fd9b51b",
+  "reason": "Single-source in win-sequence.js since the 2026-12-24 win-sequence extraction: clip is the nested fragment player inside narrateVictory and moved with it into the WinSequence factory; it is registered separately because the parity inventory counts nested definitions. Hash-pinned here; a private copy in a controller fails the suite."
  },
  {
   "name": "closeKeypad",
@@ -617,11 +639,14 @@ const ENTRIES = [
  },
  {
   "name": "narrateVictory",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "win-sequence.js",
+  "sharedHash": "c715092f7a2ba808",
+  "reason": "Single-source in win-sequence.js since the 2026-12-24 win-sequence extraction: the spoken victory narration was byte-identical in both controllers; it now lives in the WinSequence factory and reads each quest’s live state through deps accessors (sound, exercise, solution, profile, voice-flip read/store, questAudio, playFragment, eqQ). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "onWrongGuess",
@@ -729,19 +754,25 @@ const ENTRIES = [
  },
  {
   "name": "presentCommitted",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "win-sequence.js",
+  "sharedHash": "79be57d0b08ad620",
+  "reason": "Single-source in win-sequence.js since the 2026-12-24 win-sequence extraction: the committed-win replay presentation was byte-identical in both controllers; it now lives in the WinSequence factory, with newProblem/openContinuation passed through deps and the operation supplied by each quest’s completedMath dep (its own PAGE_OPERATION). Hash-pinned here; a private copy in a controller fails the suite."
  },
  {
   "name": "presentRequired",
-  "kind": "mirrored",
+  "kind": "shared",
   "counts": {
-   "addition": 1,
-   "cancellation": 1
-  }
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "win-sequence.js",
+  "sharedHash": "c7c9f460d653510d",
+  "reason": "Single-source in win-sequence.js since the 2026-12-24 win-sequence extraction: the required-presentation path (shared celebration controller, illustrated fallback, no-code failsafe) was byte-identical in both controllers; the fallback handle is WinSequence factory instance state and the quest’s celebration/powerTen/banner/theme are read through deps accessors. Hash-pinned here; a private copy in a controller fails the suite."
  },
  {
   "name": "push",
