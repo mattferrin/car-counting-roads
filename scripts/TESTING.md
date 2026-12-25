@@ -101,6 +101,27 @@ delta against a scratch git history: fresh PR, un-updated branch,
 merge-updated branch, and a fallback-class file arriving in the
 delta.
 
+### Workflow-step inventory (the rule applies to the workflow too)
+
+The one-inventory rule covers every step of
+`.github/workflows/deploy-pages.yml`, not just suites. Each step is
+declared exactly once in `WORKFLOW_STEPS` in `scripts/test-map.cjs`:
+as an inventory run (the suite subset pre-merge / the full suite
+post-merge, or one of the two gates), as the selection machinery
+itself, or as a named **exception** carrying its scope and the
+reason it has no subset path (post-merge-only steps operate on the
+merged snapshots, the shared artifact, or the live site; where
+their logic is suite-covered, the declaration says which suite is
+the pre-merge form of the same check). Checks that run outside the
+workflow are declared in `NON_WORKFLOW_CHECKS` the same way. The
+map lock (`affected-tests.test.cjs`, §9) parses the workflow and
+fails if any step is undeclared, any declaration is stale, or any
+exception lacks its scope/reason — so a new check cannot land
+without either a co-located subset path or a reviewed exception.
+Post-merge failures are recorded in
+`scripts/pipeline-failure-log.md`, whose main-run ledger must
+account for every red run on main before the next merge.
+
 ### Future refinement (recorded, not built)
 
 A **subset-disjointness exemption**: if the files main brought in

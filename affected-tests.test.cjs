@@ -216,4 +216,85 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
   }
 }
 
+// 9. Workflow-step inventory (pipeline-principles enforcement,
+// 2026-12-25): every step of the deploy workflow is declared in the
+// map exactly once — as an inventory run (suites/gates, two scopes),
+// as the selection machinery, or as a named exception carrying its
+// scope and reason. A new workflow step, gate, or check therefore
+// cannot land without either a subset path or a reviewed exception.
+{
+  const yaml = fs.readFileSync(
+    path.join(root, '.github', 'workflows', 'deploy-pages.yml'), 'utf8');
+  // Job blocks and step names, parsed as text (no YAML parser is
+  // vendored; same approach as workflow.test.cjs).
+  const jobs = {};
+  {
+    let current = null;
+    let inJobs = false;
+    for (const line of yaml.split('\n')) {
+      if (line === 'jobs:') { inJobs = true; continue; }
+      const m = inJobs && line.match(/^  ([a-z][a-z0-9-]*):$/);
+      if (m) { current = m[1]; jobs[current] = []; }
+      else if (current) {
+        const s = line.match(/^      - name: (.+)$/);
+        if (s) jobs[current].push(s[1]);
+      }
+    }
+  }
+  check(Object.keys(jobs).length > 0, 'workflow inventory: parsed at least one job');
+  for (const [jobId, stepNames] of Object.entries(jobs)) {
+    const declared = map.WORKFLOW_STEPS[jobId];
+    check(Array.isArray(declared), `workflow inventory: job declared in map: ${jobId}`);
+    if (!Array.isArray(declared)) continue;
+    const declaredNames = declared.map((d) => d.step);
+    check(new Set(declaredNames).size === declaredNames.length,
+      `workflow inventory: no step declared twice in job ${jobId}`);
+    for (const name of stepNames) {
+      check(declaredNames.includes(name),
+        `workflow inventory: undeclared step in ${jobId}: "${name}" — declare it in scripts/test-map.cjs WORKFLOW_STEPS (inventory run, machinery, or named exception)`);
+    }
+    for (const name of declaredNames) {
+      check(stepNames.includes(name),
+        `workflow inventory: declared step no longer exists in ${jobId}: "${name}"`);
+    }
+    for (const d of declared) {
+      check(['inventory-suites', 'inventory-gate', 'inventory-machinery', 'exception'].includes(d.kind),
+        `workflow inventory: known class for ${jobId} step "${d.step}"`);
+      check(typeof d.scope === 'string' && d.scope.length > 0,
+        `workflow inventory: scope recorded for ${jobId} step "${d.step}"`);
+      if (d.kind === 'exception') {
+        check(typeof d.reason === 'string' && d.reason.length > 0,
+          `workflow inventory: exception carries its reason: ${jobId} step "${d.step}"`);
+      }
+      if (d.kind === 'inventory-gate') {
+        check(map.GATES.includes(d.gate),
+          `workflow inventory: gate step names a real gate: "${d.step}"`);
+      }
+    }
+  }
+  for (const jobId of Object.keys(map.WORKFLOW_STEPS)) {
+    check(Object.prototype.hasOwnProperty.call(jobs, jobId),
+      `workflow inventory: declared job exists in workflow: ${jobId}`);
+  }
+  // The two scopes of the suite inventory are both present, and both
+  // gates appear as gate steps.
+  const allDeclared = Object.values(map.WORKFLOW_STEPS).flat();
+  const suiteScopes = allDeclared.filter((d) => d.kind === 'inventory-suites').map((d) => d.scope);
+  check(suiteScopes.some((s) => s.startsWith('subset')), 'workflow inventory: a subset-scope suite step is declared');
+  check(suiteScopes.some((s) => s.startsWith('full')), 'workflow inventory: a full-scope suite step is declared');
+  for (const g of map.GATES) {
+    check(allDeclared.some((d) => d.kind === 'inventory-gate' && d.gate === g),
+      `workflow inventory: gate declared as a workflow step: ${g}`);
+  }
+  // Non-workflow checks are declared too, name real files, and carry
+  // scope + reason.
+  for (const c of map.NON_WORKFLOW_CHECKS) {
+    check(trackedSet.has(c.name), `workflow inventory: non-workflow check exists: ${c.name}`);
+    check(typeof c.scope === 'string' && c.scope.length > 0,
+      `workflow inventory: non-workflow check scope recorded: ${c.name}`);
+    check(typeof c.reason === 'string' && c.reason.length > 0,
+      `workflow inventory: non-workflow check reason recorded: ${c.name}`);
+  }
+}
+
 console.log(`Affected-tests map lock passed: ${checks} checks over ${tracked.length} tracked files, ${suites.length} suites`);
