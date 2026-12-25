@@ -152,6 +152,25 @@ counting → explore → power → seasonal → quest → site suites.
 Quest is last deliberately: 44 subjects, both pages' load sets,
 and the most cross-references.
 
+## Ride-along: PR #133 rides with the quest silo move
+
+Recorded so this fix cannot get stranded (Matt's decision,
+2026-12-25). PR #133 is the scheduler Inverse-starvation fix —
+the inverse pair's slot moves from win 5 to win 6, and a Super
+never starts immediately after an inverse pair; it is tested,
+green, and left open. It cannot merge alone: the forced-on-touch
+gates from PR #131 require `quest-progression.js` to be
+restructured in the same change that touches it.
+
+So the quest silo move carries it: when `quest-progression.js`,
+`quest-progression.test.cjs`, and `inverse-variety.test.cjs`
+move into their silos (with `create` / `start` / `complete`
+brought under the size caps), PR #133's two behavioural changes
+come with them — rebase #133 onto the moved tree or cherry-pick
+its diff, and keep its updated tests. Until that move lands,
+#133 stays open and the starvation stays on /test/ only;
+production is unaffected (inverse is /test/-only).
+
 ## Per-area adversarial check (strongest reason NOT to move it)
 
 - **addition** — its page loads both engines and half the quest
@@ -198,21 +217,29 @@ and the most cross-references.
 
 ## Size caps (same gradual model, built with this plan)
 
-Measured 2026-12-25 (scanner in `scripts/size-caps.cjs`; 244 code
-files, 2,985 functions). The standard: a cap is right when a whole
-file (or function) fits comfortably in one read and can be
-reasoned about as one unit.
+Measured 2026-12-25 (scanner in `scripts/size-caps.cjs`). The
+standard: a cap is right when a whole file (or function) fits
+comfortably in one read and can be reasoned about as one unit.
 
-- **File ≤ 1,200 lines** — fits in one comfortable read; file p95
-  is 1,009, so normal files pass and only the 10 true outliers
-  (up to 5,331) are caught.
-- **Function ≤ 100 own lines** (nested bodies excluded) — one
-  screenful of logic, one unit; p95 is 52, 60 functions over.
-- **Function complexity ≤ 25** (own decision points + 1) — the
-  most branching a single unit should hold; p95 is 17, 60 over.
+First set at the measured p95 (file 1,200 / function 100 /
+complexity 25), then tightened the same day: 1,200 was a loose
+outlier ceiling, not a good size — a 1,200-line file does not
+fit one read. Re-measured at the tightening (245 code files,
+2,998 functions; file p95 1,030, function p95 52 own lines /
+17 complexity):
+
+- **File ≤ 600 lines** — fits in one comfortable read; 40 files
+  over, baselined.
+- **Function ≤ 60 own lines** (nested bodies excluded) — one
+  unit of logic; just above p95 (52).
+- **Function complexity ≤ 15** (own decision points + 1) — the
+  most branching a single unit should hold; just below p95
+  (17), deliberately, because branching is the first thing
+  that stops a function being one unit of reasoning.
 
 Legacy over-cap entries are baselined in
-`scripts/size-baseline.json` (10 files, 79 functions) and never
+`scripts/size-baseline.json` (40 files, 194 functions; was
+10 files, 79 functions under the first caps) and never
 fail while untouched; touching one forces bringing it under cap
 in that change; nothing new may cross a cap. Stated preference:
 **one clear purpose per file, related functions together, size
