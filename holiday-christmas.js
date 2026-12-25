@@ -72,7 +72,6 @@
   var topperParked = false;
   var topperTimer = null;
 
-  function $(sel) { return document.querySelector(sel); }
 
   function prefersReducedMotion() {
     try {

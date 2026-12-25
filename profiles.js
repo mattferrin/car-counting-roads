@@ -226,9 +226,6 @@
     return defaults;
   }
 
-  function resolveConfig(name, storedJson, legacy) {
-    return normalizeConfig(storedJson, name, legacy);
-  }
 
   function enabledOperations(config) {
     var flags = config && config.operations ? config.operations : {};
@@ -337,7 +334,6 @@
     isKnownLevel: isKnownLevel,
     defaultConfig: defaultConfig,
     normalizeConfig: normalizeConfig,
-    resolveConfig: resolveConfig,
     enabledOperations: enabledOperations,
     enabledModes: enabledModes,
     enabledQuestOperations: enabledQuestOperations,

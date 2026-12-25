@@ -317,7 +317,6 @@
 
   if (resolving) {
     settings.open = true;
-    if (root.__pauseGateSplash) root.__pauseGateSplash();
   }
   render();
 })(typeof window === 'undefined' ? globalThis : window);
