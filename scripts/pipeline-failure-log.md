@@ -54,6 +54,33 @@ class identified once becomes a selection rule, not a hope.
 - Selection/structure improvement: none for subsetting. Process note: a gate that reads its requirements from a pinned tree needs its requirements re-audited whenever a change retires something the gate enumerates — PR #115 updated every repo-side surface and the pinned surface was the one place that audit could not reach by construction.
 - Corrected counts after this entry: 2 recorded post-merge failures under the new model, both this single root cause; (a) 0, (b) 0, (c) 0 after correction. Subset-miss rate: 0.
 
+## Main-run ledger (since PR #117, the first merge under the subset model)
+
+Every `push` run on main, from the Actions record. A red run MUST
+have an entry below (or an explicit same-root-cause line here)
+before the next merge lands — an unlogged red run is itself a
+process failure, because the subset-miss rate is computed from
+this log.
+
+| Main run | Merge | Result | Entry |
+|---|---|---|---|
+| 51805065538 | PR #117 (aeedfc9) | red — deploy-cloudflare / Verify Cloudflare deployment | corrected entry below (stale gate definition) |
+| 51810171770 | PR #118 (5106252) | red — same step, same assertion | corrected entry below (stale gate definition) |
+| 51818609595 | PR #119 (536d354) | red — same step | completion entry below (same root cause, previously unlogged) |
+| 51819466278 | PR #120 (debf3ec) | red — same step | completion entry below (same root cause, previously unlogged) |
+| 51820828043 | PR #121 (3b0e45c) | green — first fully green run under the new model | pin advance landed the verifier fix |
+| 51824195012 | PR #122 (0fdb85e) | green | — |
+
+## Entries (continued)
+
+### 2026-12-25 — PR #119 + PR #120 / main runs 51818609595 and 51819466278 — COMPLETION ENTRY
+- Failing check(s): deploy-cloudflare job, step "Verify Cloudflare deployment" — identical to the two runs in the corrected entry above (job/step record read from the Actions API 2026-12-25: verify job green on the full inventory in both runs, prepare green, deploy step failed at live verification).
+- Classification: same root cause as the corrected entry — the proposed **(d) STALE GATE DEFINITION** (pinned verifier requiring the pages PR #115 retired). Not (a): no subset selection exists on main and the failing check is a post-merge-only exception (see WORKFLOW_STEPS in `scripts/test-map.cjs`). Not (b): all suites passed on the exact combined trees. Not (c): deterministic, identical assertion, and already locally reproduced in the corrected entry.
+- Evidence: this entry exists because the original log recorded only the first two red runs; the pipeline-principles audit (2026-12-25) compared the log against the full Actions record and found these two runs missing from it. The log, not the classification, was incomplete.
+- Fix (code): already landed — PR #121 advanced `TRUSTED_TOOLING_SHA` to 536d354, and the two main runs after it (51820828043, 51824195012) are fully green.
+- Selection/structure improvement: the main-run ledger above is now part of this log, with the rule that every red main run is entered or explicitly cross-referenced here before the next merge. The workflow-step inventory lock in `affected-tests.test.cjs` also now declares this check as a named post-merge-only exception whose requirements live in pinned tooling, so a future requirements change in a deletion PR has a declared surface to audit against.
+- Corrected totals after this entry: 4 red main runs under the new model, all one root cause (proposed class (d)); (a) 0, (b) 0, (c) 0. **Subset-miss rate: 0 per 6 merges to main since PR #117.**
+
 <!-- New post-merge failures go here, newest first:
 ### YYYY-MM-DD — PR #NNN / main run <id>
 - Failing check(s):

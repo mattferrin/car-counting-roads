@@ -394,6 +394,90 @@ const PAGE_LOADS = {
 // they run when their scope is touched or the mode is full.
 const GATES = ['seasonal', 'telemetry'];
 
+// ---------------------------------------------------------------------
+// Workflow-step inventory (pipeline-principles enforcement, 2026-12-25).
+//
+// The one-inventory rule applies to the workflow itself, not just to
+// suites: EVERY step of .github/workflows/deploy-pages.yml is declared
+// here, exactly once, in one of these classes:
+//
+//   - 'inventory-suites' — the step runs the suite inventory above
+//     (scope: 'subset' pre-merge, 'full' post-merge; same inventory).
+//   - 'inventory-gate'   — the step runs one of GATES (gate field);
+//     subset-selected pre-merge, always run post-merge.
+//   - 'inventory-machinery' — the selection machinery itself.
+//   - 'exception'        — the step is NOT part of the two-scopes
+//     inventory. Every exception carries its scope and the reason no
+//     subset path exists or is wanted. Post-merge-only checks are
+//     exceptions by position (they operate on the merged snapshots,
+//     the shared artifact, or the live site); where their LOGIC is
+//     covered by an inventory suite, the reason says so — the suite
+//     is the pre-merge form of the same check.
+//
+// The map lock (affected-tests.test.cjs) parses the workflow and
+// fails if a step exists that is not declared here, a declaration
+// names a step that no longer exists, or an exception lacks its
+// reason/scope. Adding a workflow step therefore requires declaring
+// its class in the same change — a check with no subset path and no
+// named exception cannot land silently.
+// ---------------------------------------------------------------------
+const WORKFLOW_STEPS = {
+  verify: [
+    { step: 'Check out trusted freshness tooling', kind: 'exception', scope: 'both', reason: 'infrastructure: sparse checkout of pinned tooling; runs no check' },
+    { step: 'Check out this ref (test source)', kind: 'exception', scope: 'both', reason: 'infrastructure: source checkout; runs no check' },
+    { step: 'Read promotion pointers', kind: 'exception', scope: 'both (always, unsubsetted)', reason: 'promotion-pointer validation must run on every PR including docs-only ones; a subset path could let a pointer change skip it. Cost is seconds of shell; placement re-measured like every check' },
+    { step: 'Skip if a newer run supersedes this one', kind: 'exception', scope: 'post-merge + dispatch', reason: 'freshness/supersession control flow (trusted freshness.cjs), not a check; pull requests are never superseded-skipped' },
+    { step: 'Select the affected test subset (pull requests)', kind: 'inventory-machinery', scope: 'pre-merge', reason: 'the selector itself (scripts/affected-tests.cjs over this map)' },
+    { step: 'Install jsdom and fake-timers for the test suites', kind: 'exception', scope: 'both', reason: 'infrastructure: pinned test dependencies for the inventory; runs no check' },
+    { step: 'Run the affected test subset (pull requests)', kind: 'inventory-suites', scope: 'subset (pre-merge)' },
+    { step: 'No suites selected (docs-only change)', kind: 'inventory-machinery', scope: 'pre-merge', reason: 'reporting step: a docs-only selection is announced, never silently green' },
+    { step: 'Run the full test suite (HEAD source)', kind: 'inventory-suites', scope: 'full (post-merge; also full-mode PRs)' },
+    { step: 'Set up Node for telemetry tooling', kind: 'exception', scope: 'both', reason: 'infrastructure: runtime setup for the gates; runs no check' },
+    { step: 'Verify Indian calendar generation and promotion coverage', kind: 'inventory-gate', gate: 'seasonal', scope: 'subset-selected pre-merge; always post-merge' },
+    { step: 'Install pinned telemetry tooling', kind: 'exception', scope: 'both', reason: 'infrastructure: pinned dependencies for the telemetry gate; runs no check' },
+    { step: 'Run telemetry adversarial tests and call-site validator', kind: 'inventory-gate', gate: 'telemetry', scope: 'subset-selected pre-merge; always post-merge' },
+  ],
+  prepare: [
+    { step: 'Check out trusted assembly tooling', kind: 'exception', scope: 'post-merge only', reason: 'infrastructure: sparse checkout of pinned tooling; runs no check' },
+    { step: 'Check out the verified commit (test source)', kind: 'exception', scope: 'post-merge only', reason: 'infrastructure: snapshot checkout; runs no check' },
+    { step: 'Check out production snapshot', kind: 'exception', scope: 'post-merge only', reason: 'infrastructure: snapshot checkout; runs no check' },
+    { step: 'Validate snapshot provenance', kind: 'exception', scope: 'post-merge only', reason: 'check on the two merged snapshots, which do not exist pre-merge; its pre-merge counterpart is the pointer validation in verify' },
+    { step: 'Assemble the two slices and verify bytes', kind: 'exception', scope: 'post-merge only', reason: 'operates on both snapshots together (post-merge by construction); the assembler logic itself is inventory-covered pre-merge by assemble-pages.test.cjs' },
+    { step: 'Validate assembled artifact', kind: 'exception', scope: 'post-merge only', reason: 'operates on the assembled artifact, which exists only post-merge; the validator logic is inventory-covered pre-merge by deployment-verification.test.cjs' },
+    { step: 'Upload shared site artifact', kind: 'exception', scope: 'post-merge only', reason: 'infrastructure: artifact hand-off to the publication job; runs no check' },
+  ],
+  'deploy-cloudflare': [
+    { step: 'Check out trusted Cloudflare tooling', kind: 'exception', scope: 'post-merge only', reason: 'infrastructure: sparse checkout of pinned tooling; runs no check' },
+    { step: 'Require Cloudflare configuration', kind: 'exception', scope: 'post-merge only', reason: 'check on this job\u2019s own secrets/variables, which exist only in the publication job; failing visibly here is the check' },
+    { step: 'Download shared site artifact', kind: 'exception', scope: 'post-merge only', reason: 'infrastructure: artifact retrieval by immutable ID; runs no check' },
+    { step: 'Validate downloaded artifact', kind: 'exception', scope: 'post-merge only', reason: 're-validation of the artifact as received; validator logic is inventory-covered pre-merge by deployment-verification.test.cjs' },
+    { step: 'Set up Node for Wrangler', kind: 'exception', scope: 'post-merge only', reason: 'infrastructure: runtime setup; runs no check' },
+    { step: 'Install pinned Wrangler', kind: 'exception', scope: 'post-merge only', reason: 'infrastructure: pinned tooling install from the trusted lockfile; runs no check' },
+    { step: 'Stage Cloudflare copy of the verified artifact', kind: 'exception', scope: 'post-merge only', reason: 'transform of the verified artifact for publication; staging limits are asserted pre-merge by workflow.test.cjs / deployment-tooling.test.cjs in the inventory' },
+    { step: 'Validate staged Cloudflare configuration', kind: 'exception', scope: 'post-merge only', reason: 'check on the staged copy, which exists only in this job; the config invariants are asserted pre-merge by workflow.test.cjs in the inventory' },
+    { step: 'Re-check freshness immediately before Cloudflare deploy', kind: 'exception', scope: 'post-merge only', reason: 'late freshness gate: its position immediately before publication is the check; the same freshness.cjs also runs in verify' },
+    { step: 'Deploy to Cloudflare Workers Static Assets', kind: 'exception', scope: 'post-merge only', reason: 'the publication action itself, not a check' },
+    { step: 'Verify Cloudflare deployment', kind: 'exception', scope: 'post-merge only', reason: 'live-site verification: no deployed tree exists pre-merge, so no subset path is possible. Its requirements live in TRUSTED_TOOLING_SHA-pinned tooling — the failure class behind the 2026-12-25 stale-gate entries in scripts/pipeline-failure-log.md; a pin advance is a separate owner decision' },
+    { step: 'Report telemetry allowlist registration pending (manual)', kind: 'exception', scope: 'post-merge only', reason: 'reporting step (step summary), not a check; runs last so it can never mask a verification failure' },
+  ],
+};
+
+// Checks that exist in the repo but run OUTSIDE the workflow. Each is
+// declared so the lock can require the declaration to stay honest;
+// none may be added silently either.
+const NON_WORKFLOW_CHECKS = [
+  {
+    name: 'scripts/check-publication.cjs',
+    scope: 'pre-push, manual (AGENTS.md publishing rule)',
+    reason: 'scans the exact staged content and outbound text an agent is about to publish — a set CI never sees. Its behaviour is inventory-covered by publication-safety.test.cjs; the scan itself stays manual because its input is the act of publishing, not a tree',
+  },
+  {
+    name: 'scripts/counting-lane-occlusion.cjs',
+    scope: 'local, manual diagnostic',
+    reason: 'standalone diagnostic script; its assertions live in the inventory as counting-lane-occlusion.test.cjs, which is what CI runs',
+  },
+];
+
 function isSuiteFile(rel) {
   return !rel.includes('/') &&
     (rel.endsWith('.test.cjs') || rel === 'test.cjs' || rel === 'test-themes.cjs');
@@ -499,6 +583,7 @@ function resolveChangeSet(files) {
 
 module.exports = {
   AREAS, DIRECTORY_RULES, FULL_SUITE_FILES, PER_FILE_EXCEPTIONS,
-  DOCS_PATTERNS, PAGE_SUITES, PAGE_LOADS, GATES, isSuiteFile, isDocsFile,
+  DOCS_PATTERNS, PAGE_SUITES, PAGE_LOADS, GATES, WORKFLOW_STEPS,
+  NON_WORKFLOW_CHECKS, isSuiteFile, isDocsFile,
   resolveFile, resolveChangeSet,
 };
