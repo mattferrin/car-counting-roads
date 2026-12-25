@@ -936,14 +936,15 @@ body.fusion-focus .burst {
   65% { transform: rotate(10deg); }
 }
 /* Pattern Play (2026-12-25 rework): the icon pattern, its ghost
- * proposal, the palette tray and the last-only Undo / Put back
- * toggle. Placed icons sit in pattern units; ghost icons
+ * proposal, the palette tray and the last-only Undo button.
+ * Placed icons sit in pattern units; ghost icons
  * are dimmed and dotted — visible as a suggestion, never
  * mistaken for placed pieces. Every control is flat pure white
  * with the raised ledge (Button Whites A). */
 .pattern-play-sequence {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px;
 }
+.pattern-play .pattern-unit { align-items: flex-end; }
 .pattern-play-token {
   width: 34px; height: 34px; display: inline-flex;
   align-items: center; justify-content: center;
@@ -953,6 +954,22 @@ body.fusion-focus .burst {
   opacity: .38; filter: saturate(.55);
   outline: 2px dotted rgba(90, 110, 120, .55); outline-offset: -2px;
   border-radius: 10px;
+}
+/* The newest placed icon (and the redo ghost standing in its
+ * slot) is a little larger — 40px against 34px, bottom-aligned
+ * in its unit so the row grows from the baseline, never jumps —
+ * marking the one icon Undo would remove (Matt, 2026-12-25). */
+.pattern-play-token.pattern-play-newest {
+  width: 40px; height: 40px;
+}
+.pattern-play-token.pattern-play-newest svg { width: 36px; height: 36px; }
+/* The redo ghost is a button wearing the ghost's clothes: no
+ * face, no border, no ledge — tapping the faded icon itself
+ * puts it back. */
+button.pattern-play-redo {
+  background: none; border: 0; box-shadow: none;
+  padding: 0; margin: 0; font-family: inherit; cursor: pointer;
+  flex: 0 0 auto;
 }
 .pattern-play-controls {
   display: flex; flex-direction: column; gap: 8px; margin-top: 10px;
@@ -970,15 +987,19 @@ body.fusion-focus .burst {
 .pattern-play-choice svg { width: 36px; height: 36px; }
 .pattern-play-choice:active { box-shadow: var(--pc-pressed); }
 .pattern-play-choice:disabled { box-shadow: none; opacity: .45; cursor: default; }
-/* Demoted utility size (Matt, 2026-12-25): the Undo / Put back
- * toggle is a compact utility button, not a primary action —
+/* The Undo row lives between the pattern and the palette
+ * (Matt, 2026-12-25): the button centres in the row by default
+ * and the render anchors it under the last placed icon's slot
+ * (inline justify-content/margin from positionPatternUndo). */
+.pattern-play-undo-row {
+  display: flex; justify-content: center;
+}
+/* Demoted utility size (Matt, 2026-12-25): the Undo button is
+ * a compact utility button, not a primary action —
  * 44px tall (never under a 44px tap target) against the
  * palette's 52px, with the shallower --pc-raised-small ledge.
  * Still a white raised pressable while enabled; flat only when
- * disabled, as the button grammar requires. On the standalone
- * pattern screen it is centred in its row by default and the
- * render anchors it under the last placed icon's slot (inline
- * align-self/margin from positionPatternUndo). */
+ * disabled, as the button grammar requires. */
 .pattern-play-undo {
   align-self: center; min-width: 84px; height: 44px;
   border-radius: 14px; cursor: pointer; padding: 2px 10px;
@@ -997,11 +1018,6 @@ body.fusion-focus .burst {
   font-size: 14px; font-weight: 800; color: var(--mh-control-ink, #233);
 }
 .pattern-play-undo .pattern-play-mitten { width: 20px; height: 20px; flex: 0 0 20px; }
-.pattern-play-undo .pattern-play-held {
-  display: inline-flex; align-items: center; justify-content: center;
-  margin-left: -10px; margin-top: 7px;
-}
-.pattern-play-undo .pattern-play-held svg { width: 16px; height: 16px; }
 .pattern-play-undo:active { box-shadow: var(--pc-pressed); }
 .pattern-play-undo:disabled { box-shadow: none; opacity: .45; cursor: default; }
 .pattern-play-flight {

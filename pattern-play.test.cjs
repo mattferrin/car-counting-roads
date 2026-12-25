@@ -1,7 +1,7 @@
 'use strict';
 /* Pattern Play (decoupled icon patterns, 2026-12-25): Matt's
- * credit rule, backwards deviation detection, the single-level
- * Undo/Put-back toggle, and upgrade discard — targeted cases,
+ * credit rule, backwards deviation detection, the ghost-redo
+ * Undo (peel-back, one ghost held), and upgrade discard — targeted cases,
  * exhaustive oracle checks over the core mathematics, and a
  * bounded BFS of place/undo/redo transitions against an
  * independent reference implementation of the same spec. */
@@ -261,30 +261,40 @@ function oracleDetect(icons, existingCore) {
     'pattern state carries no victory accounting');
 }
 
-/* ---------- undo/redo: a single-level toggle (amendment 2) ---------- */
+/* ---------- undo/redo: the ghost (peel-back, one held) ---------- */
 {
   const state = stateWith([S, H]);
   placeAll(state, [S, H, S]);
-  /* State A: Undo removes only the most recent icon and holds
-   * it as the pending redo. */
+  /* Undo removes only the most recent icon and holds it as
+   * the pending redo — the ghost in the slot it left. */
   assert.equal(PP.undo(state), S);
   assert.deepEqual(state.icons, [S, H]);
   assert.equal(PP.analyze(state).redoIcon, S);
-  /* State B: you cannot undo twice — a second Undo while a
-   * redo is pending is refused and changes nothing; earlier
-   * icons are unreachable. */
-  assert.equal(PP.undo(state), null, 'no second undo in a row');
-  assert.deepEqual(state.icons, [S, H], 'the refused undo changed nothing');
-  assert.equal(PP.analyze(state).redoIcon, S, 'the held redo is unchanged');
-  /* The put-back restores the exact icon and flips back to
-   * State A, where Undo is armed again for the same icon. */
-  assert.equal(PP.redo(state), S);
-  assert.deepEqual(state.icons, [S, H, S]);
-  assert.equal(PP.analyze(state).redoIcon, null);
-  assert.equal(PP.redo(state), null, 'no redo is held in State A');
-  assert.equal(PP.undo(state), S, 'undo is re-armed after a put-back');
-  assert.equal(PP.redo(state), S);
+  /* Undo stays armed while a ghost is held: a second Undo
+   * DISCARDS the first ghost and ghosts the newly removed
+   * icon — peel-back works, one ghost at a time. */
+  assert.equal(PP.undo(state), H, 'a second undo peels the next icon');
+  assert.deepEqual(state.icons, [S]);
+  assert.equal(PP.analyze(state).redoIcon, H,
+    'the newly removed icon is the held ghost now');
+  /* Redo (the ghost tap) restores only the held icon; the
+   * discarded first ghost is gone for good. */
+  assert.equal(PP.redo(state), H);
+  assert.deepEqual(state.icons, [S, H]);
+  assert.equal(PP.analyze(state).redoIcon, null,
+    'the discarded ghost does not come back');
+  assert.equal(PP.redo(state), null, 'no redo is held after the put-back');
+  assert.equal(PP.undo(state), H, 'undo is re-armed after a put-back');
+  assert.equal(PP.redo(state), H);
+  /* Peel-back reaches the start of the pattern, no further. */
+  assert.equal(PP.undo(state), H);
+  assert.equal(PP.undo(state), S);
+  assert.deepEqual(state.icons, []);
+  assert.equal(PP.undo(state), null, 'nothing left to peel');
+  assert.equal(PP.redo(state), S, 'the last ghost still restores');
+  assert.deepEqual(state.icons, [S]);
   /* Placing a new icon clears the held redo. */
+  placeAll(state, [H, S]);
   PP.undo(state);
   assert.equal(PP.analyze(state).redoIcon, S);
   placeAll(state, [H]);
