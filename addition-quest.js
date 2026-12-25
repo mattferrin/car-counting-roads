@@ -839,92 +839,15 @@
    * directly. */
 
   /* ---------- voices: pre-recorded clips, two distinct voices ---------- */
-  /* Counts are spoken from short recorded clips — one male voice for the
-   * left side, one female voice for the right — so the two voices are
-   * unmistakably different on every device. A count is played as its
-   * place-value fragments in order ("five tens" + "three ones"). If a
-   * clip is missing or audio is unavailable, the same words fall back
-   * to the device's speech — the captions always show the same words
-   * either way. Clips live in audio/boy|girl/, shared with
-   * Cancellation Quest; nothing is copied or re-recorded. */
   var clipsReady = false;
 
-  /* First-load audio, hardened (Nov 8): the first tap in a fresh
-   * in-app browser used to race an unawaited resume() against a
-   * synchronous `state === 'running'` check, so the clip was skipped,
-   * device speech never started either, and the 8s watchdog held the
-   * game hostage until it flipped sound off. Now the tap unlocks
-   * audio and narration AWAITS that unlock (bounded) and AWAITS the
-   * exact clip's in-flight load (bounded) before falling back to
-   * speech; a fragment whose audio never starts finishes promptly
-   * instead of hanging the move. */
-
-
-  /* Gesture unlock: create the context if needed and AWAIT resume()
-   * (bounded, so a refused resume never hangs the game). Called
-   * synchronously from the tap so iOS counts it as a gesture; the
-   * returned promise is shared, so narration awaiting it later gets
-   * the same resume. Once the context is running the resolved promise
-   * is cached. A refused resume is kept settled for the rest of the
-   * move — the fragments share it and fall back to speech at once
-   * instead of each re-racing the resume — and the next tap retries
-   * it (resetUnlock, called from the tap and the sound retry). */
-
-
-  /* Warm the clips, but only once the context is actually running:
-   * sweeping sprite fetches on a suspended or refused context just
-   * re-fires them on every fragment when they fail. The unlock's
-   * own success calls this; a tap with a running context calls it
-   * too, so a transient failure retries on the next tap. */
-
-
-  
-
-  
-
-
-  /* Whole-number counting speech: one synthesized sprite per voice
-   * (audio/<voice>/numbers-<content-hash>.mp3, 0..200) sliced
-   * by the generated
-   * manifest in counting-numbers.js. A fragment is 'num-<value>';
-   * the denomination is the step size, shown in the caption and
-   * bracket, never spoken between numbers. There is no
-   * device-speech substitute: a sequence whose recordings are
-   * not ready counts visually in silence. */
-
-  /* Fetch + decode every clip in the background; playback uses whatever
-   * is ready; a sequence that starts before both voices are
-   * ready counts visually in silence. Runs at page
-   * load: creating the context then leaves it suspended on iOS, which
-   * is fine for decoding — only playing needs the resume a tap gives.
-   * Idempotent: loadClip dedups, so calling it again after a transient
-   * failure simply retries what is missing. Returns the per-clip
-   * promises so the boot gate can wait for them to settle. */
-  /* Lazy sprite preload: both voices' number sprites fetch/decode
-   * in the background (low priority, after the quest script) and
-   * never gate the choice row — a sprite is ~20x the old clip set,
-   * so gating on it would tax slow connections. The first move
-   * awaits the in-flight sprites for a small bounded grace,
-   * then counts that move visually in silence. Silent:
-   * decoding a suspended context makes no sound. */
-  /* Persistent retry with backoff until both sprites decode.
-   * A failed/slow load is a loading state, never a mute: it
-   * retries on its own, on gesture, and on visibility return,
-   * without the user touching the toggle. Muted users are not
-   * forced to load. */
-  /* The boot gate (Nov 8): the game opens only once the voices have
-   * actually loaded — the toggle used to say "getting ready" from
-   * first paint while nothing was loading at all (the old preload
-   * needed a context no gesture had created yet), and the places were
-   * tappable the whole time, so the first tap was the moment anything
-   * changed. Now the places stay off the page until the preload
-   * settles, then the display transitions (toggle, status and caption
-   * all change at once) so it is obvious nobody is waiting any more.
-   * A slow or failed load never bricks the game: after
-   * PRELOAD_WAIT_MS it opens anyway, degraded, with the words on
-   * screen and a retry on the toggle. No audio support, or no fetch,
-   * opens at once, silently — there is no substitute voice, and there is
-   * nothing to wait for. */
+  /* onClipsReady is the settled-preload notification: it flips
+   * the page to its ready display (toggle, status and caption
+   * together) and opens a Super keypad that was waiting on the
+   * voices. There is no boot gate — play is never held on the
+   * preload; the transport (quest-audio.js) owns loading, retry
+   * and the unlock, and a sequence whose recordings are not
+   * ready counts visually in silence. */
   var preloadGateArmed = false;
   function onClipsReady(ok) {
     if (clipsReady) return;
@@ -939,50 +862,9 @@
     // ready waits for them: open its keypad now that guessing works.
     if (superHidden && !keypadOpen && !solved) openKeypad(true);
   }
-  
-  /* Slice one whole number out of its voice sprite. The sprite
-   * buffer is cached under kind+':numbers'; each number's slice is
-   * copied once into its own buffer so the existing playback,
-   * watchdog and cancellation paths are unchanged. */
-  /* Synchronous slice from an already-decoded sprite, or null.
-   * Slicing happens in the shared transport; a sprite that lands
-   * mid-sequence voices the next sequence, never the rest of
-   * this one. */
-
-  /* One side's count, spoken in its voice. Clips when every fragment is
-   * buffered; otherwise the sequence is silent. Resolves when the phrase ends.
-   * p.frags is the exact fragment list to play (changing place, or the
-   * full count for the answer); p.text is the same words, for the
-   * captions and screen readers, never a substitute voice. */
-  
 
   /* attachWave is single-source in quest-counting.js (slice 9). */
-  
 
-  // Each short recorded fragment completes via onended. Synthesized
-  // fragments use actual start/boundary/end events, never guessed timing.
-  // The fragment AWAITS the gesture unlock and its clip's in-flight load
-  // (both bounded) before choosing clip vs speech — on a cold first load
-  // the context is still suspended at tap time and the clip still
-  // fetching, and checking either synchronously is the race that used
-  // to silence the first move. If nothing actually starts within ~2.5s,
-  // the fragment finishes anyway (marking audio degraded, never the
-  // stored preference) so the move completes and the captions carry the
-  // words; a degraded move's later fragments skip waiting and show the
-  // words. The 8s watchdog is a last resort only, for audio that started
-  // but never ended, and finishing is terminal: a late onended after a
-  // retry starts nothing.
-
-
-  /* Independent-answer feedback: exact recorded phrases in the
-   * canonical boy/girl pair (one voice per exercise), played
-   * through the shared transport with no substitute voice. The
-   * whole visible phrase highlights only while its clip actually
-   * plays (onStart -> promise resolution); muted, unavailable or
-   * failed audio leaves the visual feedback fully meaningful and
-   * never blocks editing or resubmission. Cancellation (Back,
-   * close, move, correct, mute, navigation, new exercise) rides
-   * stopSpeech(), which calls cancelAttemptFeedback below. */
   /* cancelAttemptFeedback / speakAttemptFeedback are single-source
    * in quest-prediction.js (slice 6; the full feedback note lives
    * in the header there). */
@@ -991,13 +873,6 @@
    * speakEnteredNumber and its nested stale guard) is single-source
    * in quest-keypad.js (slice 8; the full speaker note lives in the
    * header there). */
-
-  
-  
-  
-  
-  
-  
 
   /* ---------- rendering ---------- */
   var digitSpans = window.CountingPresentation.digitSpans;
