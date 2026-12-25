@@ -515,7 +515,6 @@
   function openActualSettings(button, keyboard) {
     var settings = document.querySelector('.parent-settings');
     if (!settings) { openOverlay('guidance', button, keyboard); return; }
-    if (window.__pauseGateSplash) window.__pauseGateSplash();
     var willOpen = !settings.open;
     settings.open = willOpen;
     button.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
@@ -551,7 +550,6 @@
     privacyLinks.forEach(function (link) {
       link.addEventListener('click', function (event) {
         event.preventDefault();
-        if (window.__pauseGateSplash) window.__pauseGateSplash();
         openOverlay('privacy', link, !event.detail);
       });
     });
@@ -560,7 +558,6 @@
         if (button.dataset.adultSettings === 'actual') {
           openActualSettings(button, !event.detail);
         } else {
-          if (window.__pauseGateSplash) window.__pauseGateSplash();
           openOverlay('guidance', button, !event.detail);
         }
       });
