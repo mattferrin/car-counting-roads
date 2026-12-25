@@ -24,7 +24,7 @@ const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setIm
 
 const SCRIPTS = ['quest-range.js', 'profiles.js', 'theme-switch.js',
   'quest-geometry.js', 'cancellation-board.js', 'counting-plan.js',
-  'counting-presentation.js', 'counting-numbers.js', 'quest-audio.js',
+  'counting-presentation.js', 'counting-numbers.js', 'quest-songs.js', 'quest-audio.js',
   'free-play-state.js', 'road-controls.js', 'road-motion.js',
   'road-transit.js', 'free-play-board.js', 'free-play-controller.js'];
 

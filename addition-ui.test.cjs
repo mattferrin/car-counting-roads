@@ -38,7 +38,7 @@ function boot(a,b,mode='speech',rangeName='easy') {
  w.__questProfile='default';
  seedQuest(w,{path:'/test/',quest:'addition',range:RANGES[rangeName],
   active:{operation:'addition',a,b,mode:null}});
- for(const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-audio.js','road-motion.js','road-transit.js','win-sequence.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
+ for(const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-songs.js','quest-audio.js','road-motion.js','road-transit.js','win-sequence.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
  // Counting sequence logic runs at full fidelity; its visual floors
  // are zeroed so settle() is not a real-time wait per beat.
  return {w,pending,watchdogs,vt,close:()=>dom.window.close()};

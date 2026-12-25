@@ -112,13 +112,16 @@ function ok(cond, label) { assert(cond, label); checks++; }
 /* ================= wiring (source) ================= */
 function wiring() {
   const qa = read('quest-audio.js');
-  ok(qa.includes("LOOK_AGAIN_URL = 'audio/look-again.mp3'"), 'shared asset path in quest-audio');
-  ok(qa.includes("LOOK_AGAIN_SESSION_KEY = 'mathachoo:look-again-played:'"),
-    'Look Again has its own session key, distinct from the move songs');
-  ok(qa.includes("TEN_IN_ONE_SESSION_KEY = 'mathachoo:ten-in-one-played:'") &&
-     qa.includes("STILL_TEN_SESSION_KEY = 'mathachoo:still-ten-played:'") &&
-     qa.includes("HERE_TO_STAY_SESSION_KEY = 'mathachoo:here-to-stay-played:'"),
-    'the three move-song session keys are unchanged');
+  ok(qa.includes("LOOK_AGAIN_URL = songEntry('look-again').url") &&
+     require('./quest-songs').find((s) => s.key === 'look-again').url === 'audio/look-again.mp3',
+    'shared asset path derives from the quest-songs table');
+  ok(qa.includes("LOOK_AGAIN_SESSION_KEY = songEntry('look-again').claim") &&
+     require('./quest-songs').find((s) => s.key === 'look-again').claim === 'mathachoo:look-again-played:',
+    'Look Again has its own session key, from the quest-songs table');
+  ok(qa.includes("TEN_IN_ONE_SESSION_KEY = songEntry('ten-in-one').claim") &&
+     qa.includes("STILL_TEN_SESSION_KEY = songEntry('still-ten').claim") &&
+     qa.includes("HERE_TO_STAY_SESSION_KEY = songEntry('here-to-stay').claim"),
+    'the three move-song session keys are unchanged, from the quest-songs table');
   ok(qa.includes("createJingle(LOOK_AGAIN_URL, LOOK_AGAIN_SESSION_KEY, 'look-again')"),
     'Look Again rides the shared createJingle transport');
   ok(qa.includes('lookAgainJingle.scopeExercise(id)'),
@@ -242,6 +245,7 @@ function freshAudio(opts) {
   global.location = { pathname: '/test/addition-quest.html' };
   global.document = { hidden: !!opts.hidden };
   global.CountingNumbers = require('./counting-numbers');
+  global.QuestSongs = require('./quest-songs');
   const log = { starts: [], stops: [], ramps: [], fetches: [] };
   class Ctx {
     constructor() {

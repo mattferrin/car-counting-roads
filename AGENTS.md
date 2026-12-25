@@ -299,7 +299,12 @@ adopts its context and the decoded buffers — sprites via `take`,
 songs via `takeSong`, with a force-cache fetch as the transport's
 fallback; only the content-hashed sprites carry immutable
 `_headers` caching, and a song replaced under the same name
-needs its name bumped):
+needs its name bumped; the song set itself is enumerated
+once in `quest-songs.js` — key, stem, and the url and claim
+derived from them — and the preload, the `quest-audio.js`
+transport and the suites all build from that table, with
+`song-list.test.cjs` failing if a consumer or suite restates
+the enumeration: adding a song is adding one entry there):
 a counting sequence voices only when both recorded
 voices are decoded and the context is running inside the bounded
 start budget, otherwise it counts visually in silence and the

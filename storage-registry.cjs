@@ -255,11 +255,10 @@ module.exports = [
       'quest-audio.js::unclaim::key',
     ],
     anchors: [
-      'mathachoo:ten-in-one-played:',
-      'mathachoo:still-ten-played:',
-      'mathachoo:here-to-stay-played:',
-      'mathachoo:find-out-why-played:',
-      'mathachoo:look-again-played:',
+      /* The five prefixes are constructed at one site, in
+       * quest-songs.js, from each song's key — the anchor is
+       * that derivation, not five restated literals. */
+      "'mathachoo:' + key + '-played:'",
     ],
     boundary: {
       mirror: 'No durable mirror — deliberately: claims live in sessionStorage, so a genuinely new tab session starts unclaimed. An in-realm memory mirror covers storage failure within the page only.',

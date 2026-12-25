@@ -54,8 +54,7 @@ const flush = async () => { for (let i = 0; i < 10; i++) await new Promise(setIm
 let checks = 0;
 function ok(cond, label) { assert(cond, label); checks++; }
 
-const SONGS = ['ten-in-one-smooth', 'still-ten', 'here-to-stay',
-  'lets-find-out-why', 'look-again'];
+const SONGS = require('./quest-songs').map((s) => s.stem);
 const SONG_URLS = SONGS.map((s) => 'audio/' + s + '.mp3');
 
 /* ================= preload script ================= */
@@ -91,6 +90,7 @@ function bootPreload(page, opts) {
     return Promise.resolve({ ok: true, arrayBuffer: async () => ({ url }) });
   };
   Object.defineProperty(w.document, 'readyState', { value: 'loading' });
+  w.eval(read('quest-songs.js'));
   w.eval(read('quest-clip-preload.js'));
   return { w, requests, inits, pending, close: () => w.close() };
 }
@@ -168,6 +168,7 @@ function freshAudio(opts) {
   global.location = { pathname: '/test/addition-quest.html' };
   global.document = { hidden: false };
   global.CountingNumbers = require('./counting-numbers');
+  global.QuestSongs = require('./quest-songs');
   const log = { starts: [], stops: [], fetches: [], takeSongCalls: [] };
   class Ctx {
     constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
