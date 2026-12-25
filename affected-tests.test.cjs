@@ -1,0 +1,219 @@
+'use strict';
+/* Affected-test map lock (Phase B pipeline restructure, 2026-12-25).
+ *
+ * The pre-merge subset selection (scripts/affected-tests.cjs +
+ * scripts/test-map.cjs) is only safe if the map can never silently
+ * miss a file or a suite. This suite is the lock:
+ *   - every tracked file resolves in the map (area, directory rule,
+ *     per-file exception, docs class, or full-suite class);
+ *   - the docs class can never claim a code file;
+ *   - every discovered suite is assigned to at least one scope, and
+ *     every suite the map names exists;
+ *   - every area/directory rule still matches real files (no dead
+ *     rules), and every exception/full-class entry names a real file
+ *     and carries its reason;
+ *   - the map, selector, runner and workflow themselves are
+ *     full-suite class;
+ *   - selector spot-checks: a one-file change selects its area only,
+ *     an unmapped file and a registry change select full, a deleted
+ *     page's suites are selected by the page rule (PR #115 seed).
+ */
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = __dirname;
+const map = require('./scripts/test-map.cjs');
+
+let checks = 0;
+function check(cond, label) {
+  checks++;
+  if (!cond) throw new Error(`map lock: ${label}`);
+}
+
+function trackedFiles() {
+  try {
+    return execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' })
+      .split('\n').map((s) => s.trim()).filter(Boolean);
+  } catch {
+    const out = [];
+    const skip = new Set(['.git', 'node_modules']);
+    (function walk(dir, rel) {
+      for (const name of fs.readdirSync(dir)) {
+        if (skip.has(name)) continue;
+        const p = path.join(dir, name);
+        const r = rel ? `${rel}/${name}` : name;
+        if (fs.statSync(p).isDirectory()) walk(p, r);
+        else out.push(r);
+      }
+    })(root, '');
+    return out;
+  }
+}
+
+function discoveredSuites() {
+  const entries = fs.readdirSync(root);
+  const files = ['test.cjs', 'test-themes.cjs'];
+  for (const name of entries.filter((f) => f.endsWith('.test.cjs')).sort()) files.push(name);
+  return files;
+}
+
+const tracked = trackedFiles();
+const trackedSet = new Set(tracked);
+const suites = discoveredSuites();
+
+// 1. Every tracked file resolves.
+for (const rel of tracked) {
+  const r = map.resolveFile(rel);
+  check(r.matched.length > 0, `unmapped tracked file: ${rel}`);
+}
+
+// 2. Docs class never claims code.
+const CODE_EXT = /\.(js|cjs|mjs|css|html|json|jsonc|py|sql|webmanifest)$/;
+for (const rel of tracked) {
+  if (CODE_EXT.test(rel)) check(!map.isDocsFile(rel), `docs class claimed code file: ${rel}`);
+}
+
+// 3. Every suite is assigned somewhere; every named suite exists.
+const assigned = new Set();
+for (const area of Object.values(map.AREAS)) for (const s of area.suites) assigned.add(s);
+for (const rule of map.DIRECTORY_RULES) if (rule.suites) for (const s of rule.suites) assigned.add(s);
+for (const s of map.PAGE_SUITES) assigned.add(s);
+for (const s of suites) check(assigned.has(s), `suite assigned to no scope: ${s}`);
+for (const s of assigned) check(suites.includes(s), `map names a suite that does not exist: ${s}`);
+
+// 4. No dead rules; exceptions and full-class entries are real + reasoned.
+for (const [name, area] of Object.entries(map.AREAS)) {
+  check(area.suites.length > 0, `area ${name} has no suites`);
+  for (const p of area.prefixes) {
+    check(tracked.some((f) => !f.includes('/') && f.startsWith(p)),
+      `area ${name} prefix matches nothing: ${p}`);
+  }
+  for (const f of area.files) check(trackedSet.has(f), `area ${name} names untracked file: ${f}`);
+}
+for (const rule of map.DIRECTORY_RULES) {
+  check(tracked.some((f) => f.startsWith(rule.prefix)), `directory rule matches nothing: ${rule.prefix}`);
+  check(typeof rule.reason === 'string' && rule.reason.length > 0, `directory rule lacks a reason: ${rule.prefix}`);
+}
+for (const f of map.FULL_SUITE_FILES) check(trackedSet.has(f), `full-suite-class file untracked: ${f}`);
+for (const ex of map.PER_FILE_EXCEPTIONS) {
+  check(trackedSet.has(ex.file), `exception names untracked file: ${ex.file}`);
+  check(typeof ex.reason === 'string' && ex.reason.length > 0, `exception lacks a reason: ${ex.file}`);
+}
+
+// 5. The selection machinery itself is full-suite class.
+for (const rel of ['scripts/test-map.cjs', 'scripts/affected-tests.cjs',
+  'scripts/run-tests.cjs', '.github/workflows/deploy-pages.yml',
+  'PRODUCTION_SHA', 'twin-parity-registry.cjs', 'quest-test-harness.cjs']) {
+  check(map.resolveFile(rel).full === true, `expected full-suite class: ${rel}`);
+}
+
+// 6. Selector spot-checks.
+const one = map.resolveChangeSet(['addition-engine.js']);
+check(one.mode === 'subset', 'one-file addition change is a subset');
+check(one.suites.includes('addition-quest.test.cjs'), 'addition change selects addition suites');
+check(!one.suites.includes('free-play.test.cjs'), 'addition change does not select explore suites');
+check(!one.suites.includes('cancellation-board.test.cjs'), 'addition change does not select pure cancellation unit suites');
+check(!one.suites.includes('power-final-box.test.cjs'), 'addition change does not select pure power unit suites');
+check(map.resolveChangeSet(['twin-parity-registry.cjs']).mode === 'full', 'registry change is full');
+check(map.resolveChangeSet(['some-brand-new-module.js']).mode === 'full', 'unmapped file is full (fail-safe)');
+const docs = map.resolveChangeSet(['README.md']);
+check(docs.mode === 'subset' && docs.suites.length === 0, 'docs-only change selects no suites');
+const page = map.resolveChangeSet(['addition-play.html']);
+check(page.mode === 'subset', 'page change is a subset');
+for (const s of ['play-capacity.test.cjs', 'environment.test.cjs', 'holiday-effects.test.cjs']) {
+  check(page.suites.includes(s), `page rule selects ${s} (PR #115 seed)`);
+}
+const self = map.resolveChangeSet(['power-range.test.cjs']);
+check(self.suites.includes('power-range.test.cjs'), 'a changed suite selects itself');
+const seasonal = map.resolveChangeSet(['holiday-effects.js']);
+check(seasonal.gates.includes('seasonal'), 'seasonal change selects the seasonal gate');
+const sharedModule = map.resolveChangeSet(['quest-dom.js']);
+check(sharedModule.mode === 'subset', 'shared quest module change is a (large) subset, not full');
+for (const s of ['addition-rendered.test.cjs', 'cancellation-ui.test.cjs', 'unified-quest.test.cjs']) {
+  check(sharedModule.suites.includes(s), `page-loads rule selects quest-page booter ${s} for quest-dom.js`);
+}
+const powerShared = map.resolveChangeSet(['power-of-ten.js']);
+check(powerShared.suites.includes('quest-completion.test.cjs'),
+  'power-of-ten.js is loaded by the quest pages and selects their boot suites');
+const model = map.resolveChangeSet(['game.js']);
+check(model.mode === 'subset' && model.suites.includes('test.cjs'),
+  'game.js is the counting model and selects test.cjs');
+
+// 7. Page-loads tables are pinned to the pages themselves: re-derive
+// each page's local .js/.css reference set and compare.
+for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
+  const html = fs.readFileSync(path.join(root, page), 'utf8');
+  const derived = new Set();
+  for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    const u = m[1].split('?')[0].replace(/^\.\//, '');
+    if (/\.(js|css)$/.test(u) && !u.includes('/')) derived.add(u);
+  }
+  const declared = new Set(entry.loads);
+  check(derived.size === declared.size && [...derived].every((f) => declared.has(f)),
+    `PAGE_LOADS loads drifted from ${page} — update scripts/test-map.cjs`);
+  check(map.AREAS[entry.bootArea], `PAGE_LOADS bootArea exists for ${page}`);
+  for (const s of entry.bootSuites) check(suites.includes(s), `PAGE_LOADS names a missing suite: ${s}`);
+}
+
+// 8. Delta-subset re-verify (2026-12-25): in a scratch git history,
+// the selector's changed set must union the PR's own files with the
+// files main brought in since the branch's previously synced base —
+// exact for merge-based branch updates, never under-selecting in
+// the other shapes. Fixture files are real map names so selection
+// resolves through the real map.
+{
+  const os = require('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-delta-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'scripts'));
+    for (const f of ['affected-tests.cjs', 'test-map.cjs']) {
+      fs.copyFileSync(path.join(root, 'scripts', f), path.join(tmp, 'scripts', f));
+    }
+    const g = (...args) => execFileSync('git', args, { cwd: tmp, encoding: 'utf8' }).trim();
+    g('init', '-q', '-b', 'main');
+    g('config', 'user.email', 'lock@test');
+    g('config', 'user.name', 'lock');
+    const put = (name, text) => fs.writeFileSync(path.join(tmp, name), text);
+    const select = (base, head) => execFileSync('node',
+      [path.join(tmp, 'scripts', 'affected-tests.cjs'), '--base', base, '--head', head],
+      { cwd: tmp, encoding: 'utf8' });
+    put('addition-engine.js', 'a'); put('counting-voice.js', 'c'); put('twin-parity-registry.cjs', 'r');
+    g('add', '-A'); g('commit', '-qm', 'base');
+    const b0 = g('rev-parse', 'HEAD');
+    g('checkout', '-qb', 'feat');
+    put('addition-engine.js', 'a2'); g('commit', '-qam', 'feat');
+    const h1 = g('rev-parse', 'HEAD');
+    let out = select(b0, h1);
+    check(out.includes('mode=subset'), 'delta fixture: fresh PR is a subset');
+    check(out.includes('# delta re-verify: 0 file(s)'), 'delta fixture: fresh PR has empty delta');
+    g('checkout', '-q', 'main');
+    put('counting-voice.js', 'c2'); g('commit', '-qam', 'main counting');
+    const b1 = g('rev-parse', 'HEAD');
+    // Branch not yet updated: the delta must still cover what main
+    // brought in since the branch point.
+    out = select(b1, h1);
+    check(out.includes('# delta re-verify: 1 file(s)'), 'delta fixture: un-updated branch delta covers main-side file');
+    check(out.split('\n')[1].includes('counting-voice.test.cjs'), 'delta fixture: delta selects the counting suites');
+    // Merge-based update (the ruleset's update path): re-verify must
+    // keep covering the main-side file via the delta.
+    g('checkout', '-q', 'feat'); g('merge', '-q', '--no-edit', b1);
+    const h2 = g('rev-parse', 'HEAD');
+    out = select(b1, h2);
+    check(out.includes('mode=subset'), 'delta fixture: updated branch stays a subset');
+    check(out.split('\n')[1].includes('counting-voice.test.cjs'), 'delta fixture: updated branch delta still selects counting suites');
+    // Second update bringing in a fallback-class file: full.
+    g('checkout', '-q', 'main');
+    put('twin-parity-registry.cjs', 'r2'); g('commit', '-qam', 'main registry');
+    const b2 = g('rev-parse', 'HEAD');
+    g('checkout', '-q', 'feat'); g('merge', '-q', '--no-edit', b2);
+    const h3 = g('rev-parse', 'HEAD');
+    out = select(b2, h3);
+    check(out.includes('mode=full'), 'delta fixture: fallback-class file in the delta selects full');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+console.log(`Affected-tests map lock passed: ${checks} checks over ${tracked.length} tracked files, ${suites.length} suites`);

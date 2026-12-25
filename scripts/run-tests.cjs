@@ -14,6 +14,10 @@
  *   --budget-total MS warn (not fail) when aggregate wall time exceeds MS
  *                     (default 60000)
  *   --list            print discovered entry points and exit
+ *   --only a,b,c      run exactly these entry points (comma-separated
+ *                     file names; an unknown name is an error). Used by
+ *                     CI's affected-subset selection — see
+ *                     scripts/affected-tests.cjs and TESTING.md.
  *   --root DIR        test root (default: repo root containing scripts/)
  *
  * Discovery is exhaustive and fail-closed: test.cjs, test-themes.cjs and
@@ -55,6 +59,7 @@ function parseArgs(argv) {
     budgetFile: 20000,
     budgetTotal: 60000,
     list: false,
+    only: null,
     root: null,
     filters: [],
   };
@@ -71,6 +76,7 @@ function parseArgs(argv) {
     else if (arg === '--budget-file') opts.budgetFile = parseInt(next(), 10) || 0;
     else if (arg === '--budget-total') opts.budgetTotal = parseInt(next(), 10) || 0;
     else if (arg === '--list') opts.list = true;
+    else if (arg === '--only') opts.only = next().split(',').map((s) => s.trim()).filter(Boolean);
     else if (arg === '--root') opts.root = next();
     else if (arg.startsWith('--')) throw new Error(`unknown option: ${arg}`);
     else opts.filters.push(arg);
@@ -124,6 +130,13 @@ async function main() {
     console.log(files.join('\n'));
     console.log(`${files.length} test entry points`);
     return;
+  }
+  if (opts.only) {
+    const wanted = new Set(opts.only);
+    const unknown = opts.only.filter((f) => !files.includes(f));
+    if (unknown.length) throw new Error(`--only names undiscovered entry points: ${unknown.join(', ')}`);
+    files = files.filter((f) => wanted.has(f));
+    if (!files.length) throw new Error('--only selected no entry points');
   }
   if (opts.filters.length) {
     files = files.filter((f) => opts.filters.some((needle) => f.includes(needle)));

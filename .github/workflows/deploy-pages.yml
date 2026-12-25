@@ -8,6 +8,14 @@ name: Deploy Mathachoo
 # - verify is the only job that executes HEAD-controlled code. It runs on
 #   pull requests and main, has contents:read, no secrets, no environment,
 #   no cache, and checkout credentials are not persisted.
+# - Gating model (2026-12-25, scripts/TESTING.md "Pipeline gating"): one
+#   inventory of suites and gates (scripts/test-map.cjs). A pull request
+#   runs only the subset its changed files select (directory/area
+#   scopes; shared infrastructure and unmapped files fail safe to the
+#   full inventory). Main runs the FULL inventory against the combined
+#   merged tree, and prepare/deploy below need that run: /test/ never
+#   receives a tree whose full inventory is red. Production promotion
+#   requires main's full run green on the exact promoted tree.
 # - prepare/deploy-cloudflare jobs never execute HEAD-controlled
 #   scripts, package manifests, lockfiles, configuration, templates, or local actions.
 #   Their executable tooling is checked out sparsely from the immutable
@@ -114,12 +122,46 @@ jobs:
           EXPECTED_PROD_SHA: ${{ steps.pointer.outputs.prod_sha }}
         run: node trusted-src/scripts/deployment/freshness.cjs
 
+      # Pull requests select the affected subset of the one inventory
+      # (scripts/test-map.cjs). The selector fails safe: unmapped files
+      # and shared infrastructure select the full inventory, and a
+      # selector error prints mode=full rather than failing green.
+      - name: Select the affected test subset (pull requests)
+        id: select
+        if: github.event_name == 'pull_request'
+        working-directory: test-src
+        run: |
+          node scripts/affected-tests.cjs --base "${{ github.event.pull_request.base.sha }}" --head "${{ github.sha }}" > selection.txt
+          cat selection.txt
+          {
+            echo "mode=$(grep '^mode=' selection.txt | cut -d= -f2)"
+            echo "suites=$(grep '^suites=' selection.txt | cut -d= -f2-)"
+            echo "gates=$(grep '^gates=' selection.txt | cut -d= -f2-)"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Install jsdom and fake-timers for the test suites
         if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
         run: npm install --ignore-scripts --no-save --prefix /tmp/jsdom-deps jsdom@31.0.0 @sinonjs/fake-timers@15.2.1
 
+      - name: Run the affected test subset (pull requests)
+        if: github.event_name == 'pull_request' && steps.select.outputs.mode == 'subset' && steps.select.outputs.suites != ''
+        env:
+          NODE_PATH: /tmp/jsdom-deps/node_modules
+        run: |
+          if [ -d test-src/test ]; then TEST_DIR=test-src/test; else TEST_DIR=test-src; fi
+          echo "Test slice source: $TEST_DIR"
+          if [ "$TEST_DIR" = test-src ]; then
+            (cd "$TEST_DIR" && node scripts/run-tests.cjs --only "${{ steps.select.outputs.suites }}")
+          else
+            (cd "$TEST_DIR" && node ../scripts/run-tests.cjs --root . --only "${{ steps.select.outputs.suites }}")
+          fi
+
+      - name: No suites selected (docs-only change)
+        if: github.event_name == 'pull_request' && steps.select.outputs.mode == 'subset' && steps.select.outputs.suites == ''
+        run: echo "Subset selection chose no suites (docs-only change). The full inventory still runs on main after merge, before any deploy."
+
       - name: Run the full test suite (HEAD source)
-        if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
+        if: (github.event_name == 'pull_request' && steps.select.outputs.mode == 'full') || steps.fresh.outputs.deploy == 'true'
         env:
           NODE_PATH: /tmp/jsdom-deps/node_modules
         run: |
@@ -135,7 +177,7 @@ jobs:
       # only. No cache: a cache written by HEAD-controlled code must never
       # be restored by a later privileged job.
       - name: Set up Node for telemetry tooling
-        if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
+        if: steps.fresh.outputs.deploy == 'true' || (github.event_name == 'pull_request' && (steps.select.outputs.mode == 'full' || contains(steps.select.outputs.gates, 'seasonal') || contains(steps.select.outputs.gates, 'telemetry')))
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
@@ -143,7 +185,7 @@ jobs:
       # Generate in the unprivileged release gate. Compare only, never
       # rewrite either immutable snapshot or run production snapshot code.
       - name: Verify Indian calendar generation and promotion coverage
-        if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
+        if: steps.fresh.outputs.deploy == 'true' || (github.event_name == 'pull_request' && (steps.select.outputs.mode == 'full' || contains(steps.select.outputs.gates, 'seasonal')))
         env:
           PROD_SHA: ${{ steps.pointer.outputs.prod_sha }}
           NODE_PATH: /tmp/jsdom-deps/node_modules
@@ -156,11 +198,11 @@ jobs:
           node scripts/seasonal/india/generate.cjs --release
 
       - name: Install pinned telemetry tooling
-        if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
+        if: steps.fresh.outputs.deploy == 'true' || (github.event_name == 'pull_request' && (steps.select.outputs.mode == 'full' || contains(steps.select.outputs.gates, 'telemetry')))
         run: npm ci --ignore-scripts --prefix test-src/scripts/telemetry
 
       - name: Run telemetry adversarial tests and call-site validator
-        if: github.event_name == 'pull_request' || steps.fresh.outputs.deploy == 'true'
+        if: steps.fresh.outputs.deploy == 'true' || (github.event_name == 'pull_request' && (steps.select.outputs.mode == 'full' || contains(steps.select.outputs.gates, 'telemetry')))
         run: |
           node --test test-src/scripts/telemetry/test.mjs
           NODE_PATH=test-src/scripts/telemetry/node_modules node test-src/scripts/telemetry/validate.cjs test-src

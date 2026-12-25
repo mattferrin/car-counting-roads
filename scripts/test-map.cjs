@@ -1,0 +1,502 @@
+'use strict';
+/* Test-selection map — the ONE inventory of checks, directory-scoped.
+ *
+ * Pipeline model (Matt, 2026-12-25; see scripts/TESTING.md "Pipeline
+ * gating"): there is a single inventory of suites and gates. Pre-merge
+ * CI runs the subset of that inventory whose scope a PR touches;
+ * post-merge CI on main runs the complete inventory, in the same
+ * commands, before anything deploys to /test/. Production promotion
+ * requires main's full-inventory run green on the exact tree.
+ *
+ * This file is the single declared place where scope lives. Selection
+ * is directory-first: real directories (scripts/*, audio/, art/,
+ * test-helpers/, .github/) carry directory rules, and the flat repo
+ * root — where game code and its suites are co-located in one
+ * directory — is partitioned into declared subject AREAS. A suite
+ * lives in the area of the page/flow it boots (integration suites are
+ * marked `integration: true` in their area's notes below and in
+ * TESTING.md); a suite whose subject is genuinely everywhere
+ * (registries, global locks) belongs to the full-suite fallback class.
+ *
+ * FAIL-SAFE, by construction (enforced by affected-tests.test.cjs):
+ *   - a changed file that resolves to nothing here selects the FULL
+ *     inventory;
+ *   - a change to the map, the selector, the runner, the workflows,
+ *     the registries, the test harness, the assembler or any other
+ *     shared infrastructure selects the FULL inventory;
+ *   - every tracked file must resolve here (area, directory rule,
+ *     per-file exception, docs class, or full-suite class) — a new
+ *     unmapped file fails the lock suite.
+ *
+ * Per-file exceptions are the ONLY per-file entries, each with a
+ * reason. Everything else is a directory rule or an area (prefix /
+ * exact-name groups declared once, here).
+ */
+
+// ---------------------------------------------------------------------
+// Areas: the root directory, partitioned by subject. `prefixes` match
+// root file names; `files` are exact root file names. `suites` are the
+// inventory items scoped to the area — the suites co-located with the
+// subject at the root (same directory) whose subject this is.
+// ---------------------------------------------------------------------
+const AREAS = {
+  addition: {
+    prefixes: ['addition-'],
+    files: ['strategic-moves.js'],
+    suites: [
+      'addition-layout.test.cjs', 'addition-moves.test.cjs',
+      'addition-quest.test.cjs', 'addition-rendered.test.cjs',
+      'addition-strategic-quest.test.cjs', 'addition-ui.test.cjs',
+      'strategic-moves.test.cjs', 'strategic-quest.test.cjs',
+      'bridging-moves.test.cjs', 'flexible-hierarchical-moves.test.cjs',
+      'regrouping.test.cjs', 'regrouping-speech.test.cjs',
+      'stylesheet-parity.test.cjs',
+    ],
+    // integration suites: addition-rendered, addition-strategic-quest,
+    // addition-ui (they boot the addition quest page/flow).
+  },
+  cancellation: {
+    prefixes: ['cancellation-'],
+    files: [],
+    suites: [
+      'cancellation-board.test.cjs', 'cancellation-flight.test.cjs',
+      'cancellation-garage.test.cjs',
+      'cancellation-highlight.test.cjs', 'cancellation-layout.test.cjs',
+      'cancellation-map.test.cjs', 'cancellation-quest.test.cjs',
+      'cancellation-ui.test.cjs', 'stylesheet-parity.test.cjs',
+      // Regrouping/bridging are taught across both operations; their
+      // suites exercise the cancellation engine as the mirror case.
+      'regrouping.test.cjs', 'bridging-moves.test.cjs',
+    ],
+  },
+  counting: {
+    prefixes: ['counting-'],
+    // game.js is the counting movement model: test.cjs/test-themes.cjs
+    // are its suites, wherever else it is also loaded.
+    files: ['game.js'],
+    suites: [
+      'test.cjs', 'test-themes.cjs',
+      'counting-layout.test.cjs', 'counting-plan.test.cjs',
+      'counting-presentation.test.cjs', 'counting-voice.test.cjs',
+      'counting-voice-recovery.test.cjs',
+      'counting-audio-stall.test.cjs',
+      'counting-lane-occlusion.test.cjs', 'number-trail.test.cjs',
+    ],
+  },
+  quest: {
+    // The twin Solve quests and everything they share. quest-* is a
+    // prefix family, minus the harness exception below.
+    prefixes: ['quest-'],
+    files: [
+      'solve-clarity.css', 'quantity-annotations.css',
+      'quantity-annotations.js', 'keypad-modal.css', 'win-sequence.js',
+      'prediction-engine.js', 'grouping.js', 'celebration-fallback.js',
+      'road-controls.js', 'road-motion.js', 'road-transit.js',
+      'road-scene.css', 'pattern-victories.js',
+      // The treasures engine is embedded in both quest pages (via
+      // little-treasures-quest.js); quest suites exercise it there.
+      'little-treasures.js',
+    ],
+    suites: [
+      'quest-geometry.test.cjs', 'quest-grouping.test.cjs',
+      'quest-prediction.test.cjs', 'quest-progression.test.cjs',
+      'quest-completion.test.cjs', 'quest-review.test.cjs',
+      'parent-config.test.cjs', 'level-picker.test.cjs',
+      'release-check.test.cjs',
+      'quest-celebration.test.cjs', 'quest-super-mystery.test.cjs',
+      'quest-audio-recovery.test.cjs', 'quest-clip-preload.test.cjs',
+      'quest-audio-policy.test.cjs', 'unified-quest.test.cjs',
+      'solve-clarity.test.cjs', 'stuck-next-recovery.test.cjs',
+      'ten-in-one.test.cjs', 'still-ten.test.cjs',
+      'here-to-stay.test.cjs', 'place-value-highlight.test.cjs',
+      'boundary-landings.test.cjs', 'liveness-invariant.test.cjs',
+      'phase-visibility.test.cjs', 'gate-clear.test.cjs',
+      'durable-restore.test.cjs', 'idle-restore.test.cjs',
+      'celebration-next-at-start.test.cjs',
+      'celebration-reliability.test.cjs',
+      'keypad-answer-speaker.test.cjs', 'keypad-modal.test.cjs',
+      'song-list.test.cjs', 'song-window.test.cjs',
+      'sound-spinner.test.cjs', 'opening-song-first-tap.test.cjs',
+      'find-out-why.test.cjs', 'look-again.test.cjs',
+      'grouping.test.cjs', 'grouping-transitions.test.cjs',
+      'adaptive-patterns.test.cjs', 'pattern-victories.test.cjs',
+      'pattern-single-celebration.test.cjs',
+      'profiles-quest.test.cjs', 'approach-pause-fuse.test.cjs',
+      'selector-geometry.test.cjs', 'number-trail.test.cjs',
+      'road-scene.test.cjs', 'prediction-engine.test.cjs',
+      'quantity-annotations.test.cjs', 'road-controls.test.cjs',
+      'road-motion.test.cjs', 'road-transit-bounded-finish.test.cjs',
+      'startup-resilience.test.cjs',
+      // The whole-tree registry locks whose registered surface is the
+      // quest machinery: shared-module bodies are hash-pinned in
+      // twin-parity-registry, quest sheets in stylesheet-parity, and
+      // storage keys in storage-registry. A quest change can break
+      // any of them, so they are quest-scoped as well as tooling.
+      'twin-parity.test.cjs', 'stylesheet-parity.test.cjs',
+      'storage-registry.test.cjs', 'environment.test.cjs',
+    ],
+    // integration suites (boot one or both quest pages): quest-prediction,
+    // quest-completion, quest-super-mystery, unified-quest, solve-clarity,
+    // stuck-next-recovery, keypad-answer-speaker, profiles-quest.
+  },
+  explore: {
+    prefixes: [],
+    files: [
+      'explore-engine.js', 'free-play-board.js',
+      'free-play-controller.js', 'free-play-state.js', 'free-play.css',
+      'free-play.html',
+    ],
+    suites: [
+      'explore-engine.test.cjs', 'explore-controller.test.cjs',
+      'explore-wave-freeze.test.cjs', 'explore-wave-spacing.test.cjs',
+      'free-play.test.cjs', 'free-play-state.test.cjs',
+      'selector-geometry.test.cjs', 'test-themes.cjs',
+      'theme-switch.test.cjs',
+    ],
+  },
+  inverse: {
+    prefixes: ['inverse-'],
+    files: [],
+    suites: ['inverse-quest.test.cjs', 'inverse-highlight.test.cjs',
+      'inverse-variety.test.cjs'],
+  },
+  power: {
+    prefixes: ['power-'],
+    // The Power lesson interleaves with pattern invitations and the
+    // quest range/progression machinery; the power suites exercise
+    // these files in the lesson's context.
+    files: ['pattern-victories.js', 'quest-range.js', 'quest-progression.js'],
+    suites: [
+      'power-final-box.test.cjs', 'power-flight-freeze.test.cjs',
+      'power-next-iteration.test.cjs',
+      'power-presentation-ledger.test.cjs', 'power-range.test.cjs',
+    ],
+  },
+  seasonal: {
+    prefixes: ['holiday-', 'little-treasures-'],
+    files: ['seasonal-calendar.js', 'seasonal-packs.json',
+      'little-treasures.js', 'little-treasures.css'],
+    suites: [
+      'holiday-effects.test.cjs', 'holiday-new-year.test.cjs',
+      'seasonal-calendar.test.cjs', 'seasonal-lifecycle.test.cjs',
+      'little-treasures.test.cjs',
+      // environment/startup-resilience verify seasonal state on the
+      // pages the seasonal engine decorates.
+      'environment.test.cjs', 'startup-resilience.test.cjs',
+      'pressable-contract.test.cjs', 'counting-lane-occlusion.test.cjs',
+    ],
+    gates: ['seasonal'],
+  },
+  site: {
+    prefixes: [],
+    files: [
+      'index.html', 'games.html', 'games.js', 'profiles.js',
+      'parent-settings.js', 'adult-nav.css', 'adult-nav.js',
+      'brand-footer.css', 'brand-footer.js', 'install.css',
+      'install.html', 'install.js', 'privacy.html', 'no-zoom.js',
+      'theme-switch.js', 'play-controls.js', 'counting-worlds.css',
+      'mathachoo-harmony.css', 'storybook.css', 'telemetry.js',
+      'telemetry-ui.js', 'telemetry-registry.js', 'release-check.js',
+      'app-icon-192.png', 'app-icon-512.png',
+      'app-icon-maskable-512.png', 'apple-touch-icon.png',
+      'favicon.ico', 'mathachoo-brand.svg', 'site.webmanifest',
+    ],
+    suites: [
+      'adult-nav.test.cjs', 'brand-footer.test.cjs',
+      'branding.test.cjs', 'install.test.cjs',
+      'level-picker.test.cjs', 'parent-config.test.cjs',
+      'profiles.test.cjs', 'profiles-quest.test.cjs',
+      'theme-switch.test.cjs', 'test-themes.cjs', 'no-zoom.test.cjs',
+      'play-capacity.test.cjs',
+      'navigation-terminology.test.cjs', 'visual-harmony.test.cjs',
+      'interaction-grammar.test.cjs', 'environment.test.cjs',
+      'release-check.test.cjs', 'telemetry.test.cjs',
+      'telemetry-allowlist.test.cjs', 'banner-next-whites.test.cjs',
+      'porcelain-controls.test.cjs', 'road-scene.test.cjs',
+      'startup-resilience.test.cjs', 'pressable-contract.test.cjs',
+      'selector-geometry.test.cjs', 'storage-registry.test.cjs',
+      'gate-clear.test.cjs', 'song-list.test.cjs',
+      'quest-clip-preload.test.cjs', 'audio-preload.test.cjs',
+      'durable-restore.test.cjs', 'stuck-next-recovery.test.cjs',
+      'little-treasures.test.cjs',
+    ],
+    gates: ['telemetry'],
+    // integration suites: navigation-terminology, visual-harmony,
+    // environment (they enumerate/boot the whole page set).
+  },
+  tooling: {
+    // Suites whose subjects are the deployment/build tooling. Their
+    // subject files are full-suite-class (below), so these suites run
+    // pre-merge exactly when the fallback fires, and always post-merge.
+    prefixes: [],
+    files: [],
+    suites: [
+      'deployment-tooling.test.cjs', 'deployment-verification.test.cjs',
+      'publication-safety.test.cjs', 'workflow.test.cjs',
+      'assemble-pages.test.cjs', 'affected-tests.test.cjs',
+      // Whole-tree registry locks: their subjects are the full-suite-
+      // class registries, so they run pre-merge exactly when the
+      // fallback fires, and always in the post-merge full inventory.
+      'twin-parity.test.cjs', 'stylesheet-parity.test.cjs',
+      'storage-registry.test.cjs', 'pressable-contract.test.cjs',
+    ],
+  },
+};
+
+// ---------------------------------------------------------------------
+// Directory rules for real directories (repo-relative prefixes).
+// `full: true` = any change under the prefix selects the full
+// inventory. Otherwise the rule contributes suites/gates.
+// ---------------------------------------------------------------------
+const DIRECTORY_RULES = [
+  { prefix: '.github/', full: true, reason: 'workflow definitions gate everything' },
+  { prefix: 'scripts/deployment/', full: true, reason: 'trusted deployment tooling' },
+  { prefix: 'scripts/cloudflare/', full: true, reason: 'trusted deployment tooling' },
+  { prefix: 'scripts/telemetry/', full: true, gates: ['telemetry'], reason: 'telemetry Worker + tooling (shared infrastructure)' },
+  { prefix: 'scripts/seasonal/', suites: AREAS.seasonal.suites, gates: ['seasonal'], reason: 'seasonal build tooling; the seasonal gate verifies its output' },
+  { prefix: 'scripts/', full: true, reason: 'build/runner/map/assembler tooling (loose files under scripts/)' },
+  { prefix: 'test-helpers/', full: true, reason: 'shared test infrastructure' },
+  {
+    prefix: 'audio/',
+    suites: [
+      'audio-preload.test.cjs', 'counting-voice.test.cjs',
+      'counting-voice-recovery.test.cjs',
+      'counting-audio-stall.test.cjs', 'quest-clip-preload.test.cjs',
+      'quest-audio-policy.test.cjs', 'quest-audio-recovery.test.cjs',
+      'song-list.test.cjs', 'song-window.test.cjs',
+      'sound-spinner.test.cjs', 'look-again.test.cjs',
+      'find-out-why.test.cjs', 'opening-song-first-tap.test.cjs',
+      'ten-in-one.test.cjs', 'still-ten.test.cjs',
+      'here-to-stay.test.cjs',
+    ],
+    reason: 'audio assets are consumed by the voice/song suites',
+  },
+  {
+    prefix: 'art/',
+    suites: [
+      'branding.test.cjs', 'visual-harmony.test.cjs',
+      'road-scene.test.cjs', 'little-treasures.test.cjs',
+      'explore-controller.test.cjs', 'explore-wave-freeze.test.cjs',
+      'explore-wave-spacing.test.cjs',
+    ],
+    reason: 'art assets are consumed by the visual/world suites',
+  },
+];
+
+// ---------------------------------------------------------------------
+// Full-suite class: shared infrastructure. Any change to one of these
+// files selects the FULL inventory pre-merge. This is the fallback
+// class the spec names (registries, build, assembler, Worker, map,
+// runner, workflows — the directory rules above cover the last four).
+// ---------------------------------------------------------------------
+const FULL_SUITE_FILES = [
+  'PRODUCTION_SHA', // promotion pointer: a promotion PR always runs full
+  'quest-test-harness.cjs', // shared suite harness (would match quest- prefix)
+  'twin-parity-registry.cjs', // duplication registry (whole-tree)
+  'stylesheet-parity-registry.cjs', // duplication registry (whole-tree)
+  'storage-registry.cjs', // storage registry (whole-tree)
+  'pressable-registry.cjs', // pressable registry (whole-tree)
+  'ui-contracts.cjs', // shared UI contracts
+  'holiday-pack-battery.cjs', // cross-pack test battery tooling
+];
+
+// Per-file exceptions: files a prefix/area rule would otherwise claim,
+// re-routed, each with its reason. (quest-test-harness.cjs is claimed
+// by the quest- prefix; it is excepted into the full-suite class.)
+const PER_FILE_EXCEPTIONS = [
+  {
+    file: 'quest-test-harness.cjs',
+    full: true,
+    reason: 'shared harness for the quest suites; a prefix rule would scope it to quest only',
+  },
+];
+
+// Docs class: prose and metadata only. The lock suite proves this
+// class can only ever match these shapes — never code.
+const DOCS_PATTERNS = [/\.md$/, /\.txt$/, /^\.gitignore$/];
+
+// Page rule (failure-log seed, PR #115): every root HTML page is
+// booted or enumerated by suites outside its own area — environment,
+// release, terminology, harmony, theme, zoom, capacity/controls and
+// the seasonal page effects. A change to (or deletion of) any root
+// page therefore also selects these suites, whatever area the page
+// belongs to. Learned from PR #115; see scripts/pipeline-failure-log.md.
+const PAGE_SUITES = [
+  'environment.test.cjs', 'release-check.test.cjs',
+  'navigation-terminology.test.cjs', 'visual-harmony.test.cjs',
+  'theme-switch.test.cjs', 'no-zoom.test.cjs',
+  'play-capacity.test.cjs',
+  'holiday-effects.test.cjs', 'holiday-new-year.test.cjs',
+  // Suites that enumerate the page set or verify the shared page
+  // chrome (nav, footer, brand, install, telemetry, treasures):
+  'adult-nav.test.cjs', 'brand-footer.test.cjs', 'branding.test.cjs',
+  'install.test.cjs', 'interaction-grammar.test.cjs',
+  'telemetry.test.cjs', 'little-treasures.test.cjs',
+];
+
+// Page-loads rule: a file loaded by a page is exercised by the suites
+// that boot that page, whatever area the file belongs to. `loads` is
+// the page's local .js/.css reference set, re-derived and pinned by
+// the lock suite (affected-tests.test.cjs) — editing a page's script
+// list without updating this table fails the lock. `bootArea` names
+// the area whose suites boot the page; `bootSuites` are the
+// additional page-booting suites from other areas.
+const QUEST_BOOT_EXTRAS = [
+  'addition-rendered.test.cjs', 'addition-ui.test.cjs',
+  'addition-strategic-quest.test.cjs', 'strategic-quest.test.cjs',
+  'regrouping-speech.test.cjs', 'cancellation-ui.test.cjs',
+  'cancellation-flight.test.cjs',
+  'counting-lane-occlusion.test.cjs', 'audio-preload.test.cjs',
+  'banner-next-whites.test.cjs', 'interaction-grammar.test.cjs',
+  'seasonal-lifecycle.test.cjs', 'little-treasures.test.cjs',
+  'power-flight-freeze.test.cjs', 'power-next-iteration.test.cjs',
+  'power-range.test.cjs', 'inverse-quest.test.cjs', 'inverse-variety.test.cjs',
+  'inverse-highlight.test.cjs', 'telemetry.test.cjs',
+  'parent-config.test.cjs', 'profiles.test.cjs',
+  'explore-wave-spacing.test.cjs', 'cancellation-highlight.test.cjs',
+  'cancellation-map.test.cjs', 'cancellation-quest.test.cjs',
+  'counting-presentation.test.cjs',
+];
+const PAGE_LOADS = {
+  'addition-quest.html': {
+    bootArea: 'quest',
+    bootSuites: QUEST_BOOT_EXTRAS,
+    loads: ['addition-engine.js', 'addition-layout.js', 'addition-moves.js', 'addition-quest.css', 'addition-quest.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'storybook.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
+  },
+  'cancellation-quest.html': {
+    bootArea: 'quest',
+    bootSuites: QUEST_BOOT_EXTRAS,
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-board.js', 'cancellation-engine.js', 'cancellation-layout.js', 'cancellation-quest.css', 'cancellation-quest.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'storybook.css', 'strategic-moves.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
+  },
+  'free-play.html': {
+    bootArea: 'explore',
+    bootSuites: [
+      'durable-restore.test.cjs', 'idle-restore.test.cjs',
+      'liveness-invariant.test.cjs', 'startup-resilience.test.cjs',
+      'road-scene.test.cjs', 'porcelain-controls.test.cjs',
+      'song-list.test.cjs', 'quest-clip-preload.test.cjs',
+      'counting-audio-stall.test.cjs', 'number-trail.test.cjs',
+      'road-controls.test.cjs', 'find-out-why.test.cjs',
+      'here-to-stay.test.cjs', 'look-again.test.cjs',
+      'still-ten.test.cjs', 'ten-in-one.test.cjs',
+      'little-treasures.test.cjs', 'telemetry.test.cjs',
+    ],
+    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-board.js', 'cancellation-quest.css', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'free-play-board.js', 'free-play-controller.js', 'free-play-state.js', 'free-play.css', 'holiday-effects.js', 'holiday-engine.js', 'little-treasures-controls.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'power-of-ten.css', 'profiles.js', 'quantity-annotations.css', 'quest-audio.js', 'quest-celebration.css', 'quest-clip-preload.js', 'quest-geometry.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'release-check.js', 'road-controls.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'storybook.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js'],
+  },
+};
+
+// Gates: verify-job steps beyond the suite inventory, directory-scoped
+// the same way. 'seasonal' = Indian-calendar assembly check + india
+// verify; 'telemetry' = telemetry adversarial tests + call-site
+// validator. Both always run post-merge (full inventory); pre-merge
+// they run when their scope is touched or the mode is full.
+const GATES = ['seasonal', 'telemetry'];
+
+function isSuiteFile(rel) {
+  return !rel.includes('/') &&
+    (rel.endsWith('.test.cjs') || rel === 'test.cjs' || rel === 'test-themes.cjs');
+}
+
+function isDocsFile(rel) {
+  const base = rel.split('/').pop();
+  return DOCS_PATTERNS.some((re) => re.test(base)) && !isSuiteFile(rel);
+}
+
+// Resolve one changed file to { suites, gates, full, docs, matched }.
+// `matched` is the list of scope names that claimed the file (for
+// reporting); empty matched + not docs means UNMAPPED (fail-safe full).
+function resolveFile(rel) {
+  const out = { suites: new Set(), gates: new Set(), full: false, docs: false, matched: [] };
+  if (isDocsFile(rel)) { out.docs = true; out.matched.push('docs'); return out; }
+
+  for (const ex of PER_FILE_EXCEPTIONS) {
+    if (ex.file === rel) {
+      out.matched.push(`exception:${ex.file}`);
+      if (ex.full) out.full = true;
+      if (ex.suites) for (const s of ex.suites) out.suites.add(s);
+      if (ex.gates) for (const g of ex.gates) out.gates.add(g);
+      return out;
+    }
+  }
+  if (FULL_SUITE_FILES.includes(rel)) {
+    out.full = true; out.matched.push('full-suite-class');
+    return out;
+  }
+
+  if (rel.includes('/')) {
+    for (const rule of DIRECTORY_RULES) {
+      if (rel.startsWith(rule.prefix)) {
+        out.matched.push(`dir:${rule.prefix}`);
+        if (rule.full) out.full = true;
+        if (rule.suites) for (const s of rule.suites) out.suites.add(s);
+        if (rule.gates) for (const g of rule.gates) out.gates.add(g);
+        return out;
+      }
+    }
+    return out; // unmapped non-root path -> caller fails safe
+  }
+
+  // Root files.
+  if (isSuiteFile(rel)) {
+    out.suites.add(rel); out.matched.push('self (changed suite)');
+    return out;
+  }
+  let claimed = false;
+  for (const [name, area] of Object.entries(AREAS)) {
+    const hit = area.files.includes(rel) ||
+      area.prefixes.some((p) => rel.startsWith(p));
+    if (hit) {
+      claimed = true;
+      out.matched.push(`area:${name}`);
+      for (const s of area.suites) out.suites.add(s);
+      if (area.gates) for (const g of area.gates) out.gates.add(g);
+    }
+  }
+  if (claimed && rel.endsWith('.html')) {
+    out.matched.push('page-rule');
+    for (const s of PAGE_SUITES) out.suites.add(s);
+  }
+  if (claimed) {
+    for (const [page, entry] of Object.entries(PAGE_LOADS)) {
+      if (rel === page) {
+        out.matched.push(`page-boots:${page}`);
+        for (const s of AREAS[entry.bootArea].suites) out.suites.add(s);
+        for (const s of entry.bootSuites) out.suites.add(s);
+      }
+      if (entry.loads.includes(rel)) {
+        out.matched.push(`page-loads:${page}`);
+        for (const s of AREAS[entry.bootArea].suites) out.suites.add(s);
+        for (const s of entry.bootSuites) out.suites.add(s);
+      }
+    }
+  }
+  return out;
+}
+
+// Resolve a whole change set. Returns { mode, suites, gates, reasons }
+// where mode is 'full' if any file forces it (shared infrastructure
+// or unmapped), else 'subset'.
+function resolveChangeSet(files) {
+  const suites = new Set();
+  const gates = new Set();
+  const reasons = [];
+  let full = false;
+  for (const rel of files) {
+    const r = resolveFile(rel);
+    if (r.full) { full = true; reasons.push(`${rel}: FULL (${r.matched.join(', ')})`); }
+    else if (!r.matched.length) { full = true; reasons.push(`${rel}: FULL (unmapped — fail-safe)`); }
+    else {
+      reasons.push(`${rel}: ${r.matched.join(', ')}`);
+      for (const s of r.suites) suites.add(s);
+      for (const g of r.gates) gates.add(g);
+    }
+  }
+  if (full) return { mode: 'full', suites: [], gates: [...GATES], reasons };
+  return { mode: 'subset', suites: [...suites].sort(), gates: [...gates].sort(), reasons };
+}
+
+module.exports = {
+  AREAS, DIRECTORY_RULES, FULL_SUITE_FILES, PER_FILE_EXCEPTIONS,
+  DOCS_PATTERNS, PAGE_SUITES, PAGE_LOADS, GATES, isSuiteFile, isDocsFile,
+  resolveFile, resolveChangeSet,
+};

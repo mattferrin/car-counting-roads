@@ -377,4 +377,49 @@ assert(jobs.prepare.includes('tree_sha256: ${{ steps.validate.outputs.tree_sha25
   'prepare outputs artifact tree hash');
 checks++;
 
+// (11) Affected-subset gating (2026-12-25): one inventory, two scopes.
+// A pull request runs the subset its changed files select through
+// scripts/test-map.cjs; main runs the full inventory and gates the
+// deploy on it. The selector step runs before every suite/gate step,
+// the subset step runs the parallel runner with --only, the full step
+// still runs for main (freshness-gated) and for full-mode PRs, and
+// the seasonal/telemetry gates run on a PR only when selected.
+const select = step('verify', 'Select the affected test subset (pull requests)');
+assert(select.body.includes('id: select'), 'selection step exposes outputs');
+assert(select.body.includes('github.event_name == \'pull_request\''),
+  'selection runs on pull requests only');
+assert(select.body.includes('scripts/affected-tests.cjs'), 'selection uses the affected-tests selector');
+assert(select.body.includes('github.event.pull_request.base.sha'), 'selection diffs against the PR base');
+const subset = step('verify', 'Run the affected test subset (pull requests)');
+assert(subset.body.includes("steps.select.outputs.mode == 'subset'"),
+  'subset step is gated on subset mode');
+assert(subset.body.includes('scripts/run-tests.cjs'), 'subset runs through the parallel runner');
+assert(subset.body.includes('--only'), 'subset runs exactly the selected suites');
+assert(subset.body.includes('steps.select.outputs.suites'), 'subset consumes the selection');
+assert(suite.body.includes("steps.select.outputs.mode == 'full'"),
+  'full suite step still runs for full-mode pull requests');
+assert(suite.body.includes("steps.fresh.outputs.deploy == 'true'"),
+  'full suite step still runs on main when the run is fresh');
+const docsOnly = step('verify', 'No suites selected (docs-only change)');
+assert(docsOnly.body.includes("steps.select.outputs.suites == ''"),
+  'docs-only PRs are reported, not silently green');
+for (const name of ['Install jsdom and fake-timers for the test suites',
+  'Run the affected test subset (pull requests)',
+  'Run the full test suite (HEAD source)',
+  'Verify Indian calendar generation and promotion coverage',
+  'Run telemetry adversarial tests and call-site validator']) {
+  assert(stepIndex('verify', 'Select the affected test subset (pull requests)') < stepIndex('verify', name),
+    `selection precedes: ${name}`);
+}
+assert(calendarGate.body.includes("contains(steps.select.outputs.gates, 'seasonal')"),
+  'seasonal gate on a PR runs only when selected');
+const telemetryGate = step('verify', 'Run telemetry adversarial tests and call-site validator');
+assert(telemetryGate.body.includes("contains(steps.select.outputs.gates, 'telemetry')"),
+  'telemetry gate on a PR runs only when selected');
+assert(telemetryGate.body.includes("steps.fresh.outputs.deploy == 'true'"),
+  'telemetry gate still always runs on main');
+assert(calendarGate.body.includes("steps.fresh.outputs.deploy == 'true'"),
+  'seasonal gate still always runs on main');
+checks++;
+
 console.log(`Deploy workflow passed: ${checks} cases — GitHub Pages retired (no job/permissions/environment/actions, no enablement gate), early check, cancellable verify+prepare, serialized Cloudflare-only publication needing verify+prepare with late freshness gate, shared artifact provenance, unconditional-on-main Cloudflare with visibly-failing configuration check and scoped credentials, pinned Wrangler and adapter templates, production pointer, two-slice assemble, full-SHA action pins, trusted-tooling isolation, main-only environments/manual dispatch, telemetry registration pending/manual with no CI token.`);
