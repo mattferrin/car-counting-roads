@@ -307,10 +307,14 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
   }
 }
 
-// 10. Top-level silo gate (2026-12-25): gradual, forced on touch.
-// Only files a change touches can violate; the allowed list is
-// short, real, and reasoned; every other root file is claimed by
-// exactly the silo the gate would name.
+// 10. Top-level silo gate (2026-12-25): gradual, DECOUPLED from
+// ordinary fixes, before/after comparison. The raw check flags
+// every unallowed top-level file in ONE tree; the gate's fail
+// decision is the selector's diff between the base tree and the
+// head tree, so only a genuinely new top-level file can fail a
+// change. The allowed list is short, real, and reasoned; every
+// other root file is claimed by exactly the silo the gate would
+// name for a new file.
 {
   const allowed = new Set(map.TOP_LEVEL_ALLOWED.map((e) => e.file));
   check(allowed.size === map.TOP_LEVEL_ALLOWED.length, 'top-level gate: allowed list has no duplicates');
@@ -330,76 +334,134 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
   }
   const exists = () => true;
   const gone = () => false;
-  // Untouched files never fail: an empty change set, and a set that
-  // does not contain a file, produce no violation for it.
-  check(map.topLevelViolations([], exists).length === 0, 'top-level gate: empty change set has no violations');
+  // Raw single-tree scan: an empty set, nested files, allowed
+  // files, and docs never appear.
+  check(map.topLevelViolations([], exists).length === 0, 'top-level gate: empty set has no violations');
   check(map.topLevelViolations(['scripts/test-map.cjs'], exists).length === 0, 'top-level gate: nested files never violate');
   check(map.topLevelViolations(['index.html'], exists).length === 0, 'top-level gate: allowed page never violates');
   check(map.topLevelViolations(['README.md'], exists).length === 0, 'top-level gate: docs never violate');
-  // A touched, unallowed root file violates and names its silo.
+  // The raw scan flags an unallowed root file and names its silo —
+  // whether it FAILS a change is the selector's before/after diff
+  // (§12), not this scan.
   const v = map.topLevelViolations(['addition-engine.js'], exists);
-  check(v.length === 1 && v[0].area === 'addition', 'top-level gate: touched addition subject violates, naming addition/');
+  check(v.length === 1 && v[0].area === 'addition', 'top-level gate: raw scan flags a top-level subject, naming addition/');
   const vs = map.topLevelViolations(['power-range.test.cjs'], exists);
-  check(vs.length === 1 && vs[0].area === 'power', 'top-level gate: touched suite violates, naming its silo');
-  // A file the change deleted or moved away is not at the top level
-  // in the resulting tree and never violates.
-  check(map.topLevelViolations(['addition-engine.js'], gone).length === 0, 'top-level gate: deleted/moved-away file never violates');
-  // Selector integration: --files mode prints the machine line.
+  check(vs.length === 1 && vs[0].area === 'power', 'top-level gate: raw scan flags a top-level suite, naming its silo');
+  // A file absent from the tree (deleted / moved away) is not at
+  // the top level in that tree and is not flagged.
+  check(map.topLevelViolations(['addition-engine.js'], gone).length === 0, 'top-level gate: absent file never violates');
+  // Selector integration (--files mode compares against HEAD):
+  // an existing top-level file is in both trees, so the diff is
+  // empty — decoupled, it passes edited or not.
   const sel = (filesArg) => execFileSync('node',
     [path.join(root, 'scripts', 'affected-tests.cjs'), '--files', filesArg],
     { cwd: root, encoding: 'utf8' });
-  check(sel('addition-engine.js').includes('top_level_violations=addition-engine.js@addition'),
-    'top-level gate: selector reports a touched top-level file with its silo');
+  check(sel('addition-engine.js').includes('top_level_violations=\n') || sel('addition-engine.js').includes('top_level_violations=\r'),
+    'top-level gate: selector diff passes an existing top-level file');
   check(sel('index.html').includes('top_level_violations=\n') || sel('index.html').includes('top_level_violations=\r'),
     'top-level gate: selector reports no violation for an allowed page');
   check(sel('tooling/affected-tests.test.cjs').includes('top_level_violations='),
     'top-level gate: selector runs on a silo-folder file');
 }
 
-// 11. Size caps (2026-12-25): gradual, forced on touch, same model.
-// Caps are the recorded constants; the baseline names real files
-// and real functions; the gate flags over-cap code only in the
-// touched set it is given.
+// 11. Size caps (2026-12-25): gradual, DECOUPLED from ordinary
+// fixes, same before/after model as §10. Caps are the recorded
+// constants; the raw scan flags every over-cap entry in ONE
+// tree; the gate's fail decision is the selector's before/after
+// diff (§12). There is no baseline file: the before tree is the
+// baseline.
 {
   const caps = require('../scripts/size-caps.cjs');
-  check(caps.FILE_LINES_CAP === 1200, 'size caps: file cap is the recorded 1200');
-  check(caps.FUNCTION_LINES_CAP === 100, 'size caps: function lines cap is the recorded 100');
-  check(caps.FUNCTION_COMPLEXITY_CAP === 25, 'size caps: function complexity cap is the recorded 25');
-  const baseline = caps.loadBaseline(root);
-  const baseFnKeys = new Set(baseline.functions.map((e) => `${e.file}:${e.name}`));
-  check(baseline.functions.length === baseFnKeys.size, 'size caps: baseline functions have no duplicates');
-  for (const [file, lines] of Object.entries(baseline.files)) {
-    check(trackedSet.has(file), `size caps: baseline file exists: ${file}`);
-    check(lines > caps.FILE_LINES_CAP, `size caps: baseline file is actually over cap: ${file}`);
-  }
-  for (const e of baseline.functions) {
-    check(trackedSet.has(e.file), `size caps: baseline function file exists: ${e.file}`);
-    check(e.lines > caps.FUNCTION_LINES_CAP || e.complexity > caps.FUNCTION_COMPLEXITY_CAP,
-      `size caps: baseline function is actually over a cap: ${e.file}:${e.name}`);
-  }
+  check(caps.FILE_LINES_CAP === 600, 'size caps: file cap is the recorded 600');
+  check(caps.FUNCTION_LINES_CAP === 60, 'size caps: function lines cap is the recorded 60');
+  check(caps.FUNCTION_COMPLEXITY_CAP === 15, 'size caps: function complexity cap is the recorded 15');
+  check(!fs.existsSync(path.join(root, 'scripts', 'size-baseline.json')),
+    'size caps: no hand-maintained baseline file (the before tree is the baseline)');
   const read = (rel) => { try { return fs.readFileSync(path.join(root, rel), 'utf8'); } catch { return null; } };
-  // Untouched never fails: evaluated over a set not containing the
-  // over-cap file, there is no violation for it.
-  check(caps.sizeViolations(['index.html'], read, baseline).length === 0,
+  check(caps.sizeViolations(['index.html'], read).length === 0,
     'size caps: a set without code files has no violations');
-  check(caps.sizeViolations(['scripts/test-map.cjs'], read, baseline)
+  check(caps.sizeViolations(['scripts/test-map.cjs'], read)
     .every((v) => v.file === 'scripts/test-map.cjs'),
-    'size caps: violations only ever name touched files');
-  // A touched legacy over-cap file violates and is marked legacy.
-  const legacy = caps.sizeViolations(['addition-quest.js'], read, baseline);
-  check(legacy.some((v) => v.name === '(file)' && v.legacy), 'size caps: touched legacy over-cap file violates as legacy');
-  // A synthetic new over-cap function violates as non-legacy.
+    'size caps: raw scan only ever names files in the set it is given');
+  // The raw scan flags the real over-cap entries of a legacy file —
+  // whether they fail a change is the before/after diff (§12).
+  const raw = caps.sizeViolations(['addition-quest.js'], read);
+  check(raw.some((v) => v.name === '(file)'), 'size caps: raw scan flags an over-cap legacy file');
+  check(raw.some((v) => v.name === 'initQuest'), 'size caps: raw scan flags an over-cap legacy function');
+  // A synthetic over-cap function is flagged by the raw scan; a
+  // small one is not.
   const big = 'function huge() {\n' + '  let x = 0;\n'.repeat(150) + '  return x;\n}\n';
-  const synth = caps.sizeViolations(['new-module.js'], () => big, baseline);
-  check(synth.some((v) => v.name === 'huge' && !v.legacy), 'size caps: new over-cap function violates');
-  const small = caps.sizeViolations(['new-module.js'], () => 'function tiny() { return 1; }\n', baseline);
-  check(small.length === 0, 'size caps: small new function passes');
-  // Selector integration.
+  const synth = caps.sizeViolations(['new-module.js'], () => big);
+  check(synth.some((v) => v.name === 'huge'), 'size caps: raw scan flags a synthetic over-cap function');
+  const small = caps.sizeViolations(['new-module.js'], () => 'function tiny() { return 1; }\n');
+  check(small.length === 0, 'size caps: small new function passes the raw scan');
+  // Selector integration (--files mode compares against HEAD):
+  // a legacy over-cap file is over cap in both trees, so the
+  // diff is empty — decoupled, it passes edited or not.
   const selOut = execFileSync('node',
     [path.join(root, 'scripts', 'affected-tests.cjs'), '--files', 'addition-quest.js'],
     { cwd: root, encoding: 'utf8' });
-  check(/size_violations=addition-quest\.js:\(file\):/.test(selOut),
-    'size caps: selector reports a touched over-cap file');
+  check(selOut.includes('size_violations=\n') || selOut.includes('size_violations=\r'),
+    'size caps: selector diff passes a legacy over-cap file (decoupled)');
+}
+
+// 12. Decoupled gates end-to-end (2026-12-25): in a scratch git
+// history, the selector's before/after diff must pass edits to
+// existing top-level and over-cap code, and fail only genuinely
+// new violations. Fixture scripts are the real selector + map +
+// scanner, copied in (same style as §8).
+{
+  const os = require('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-gates-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'scripts'));
+    for (const f of ['affected-tests.cjs', 'test-map.cjs', 'size-caps.cjs']) {
+      fs.copyFileSync(path.join(root, 'scripts', f), path.join(tmp, 'scripts', f));
+    }
+    const g = (...args) => execFileSync('git', args, { cwd: tmp, encoding: 'utf8' }).trim();
+    g('init', '-q', '-b', 'main');
+    g('config', 'user.email', 'lock@test');
+    g('config', 'user.name', 'lock');
+    const put = (name, text) => fs.writeFileSync(path.join(tmp, name), text);
+    const select = (base, head) => execFileSync('node',
+      [path.join(tmp, 'scripts', 'affected-tests.cjs'), '--base', base, '--head', head],
+      { cwd: tmp, encoding: 'utf8' });
+    const bigFn = (name, n) => `function ${name}() {\n` + '  let x = 0;\n'.repeat(n) + '  return x;\n}\n';
+    // Base tree: a small top-level file, and an over-cap function
+    // in a nested file (over the 60-line function cap).
+    put('addition-engine.js', 'a');
+    put('scripts/big.js', bigFn('bigFn', 70));
+    g('add', '-A'); g('commit', '-qm', 'base');
+    const b0 = g('rev-parse', 'HEAD');
+    g('checkout', '-qb', 'feat');
+    // (a) Edit BOTH legacy offenders: still top-level, still over
+    // cap — present in both trees, so the diff is empty.
+    put('addition-engine.js', 'a2');
+    put('scripts/big.js', bigFn('bigFn', 72));
+    g('commit', '-qam', 'edit legacy');
+    let out = select(b0, g('rev-parse', 'HEAD'));
+    check(out.includes('top_level_violations=\n') || out.includes('top_level_violations=\r'),
+      'gate diff: editing an existing top-level file passes');
+    check(out.includes('size_violations=\n') || out.includes('size_violations=\r'),
+      'gate diff: editing an existing over-cap function passes');
+    // (b) Add a genuinely NEW top-level file: fails, naming its silo.
+    put('addition-newfile.js', 'n');
+    g('add', '-A'); g('commit', '-qm', 'new top-level file');
+    out = select(b0, g('rev-parse', 'HEAD'));
+    check(out.includes('top_level_violations=addition-newfile.js@addition'),
+      'gate diff: a new top-level file fails, naming its silo');
+    check(out.includes('size_violations=\n') || out.includes('size_violations=\r'),
+      'gate diff: the new small file adds no size violation');
+    // (c) Add a genuinely NEW over-cap function to an existing
+    // file: fails on size only.
+    put('scripts/big.js', bigFn('bigFn', 72) + bigFn('hugeFn', 70));
+    g('commit', '-qam', 'new over-cap function');
+    out = select(b0, g('rev-parse', 'HEAD'));
+    check(out.includes('size_violations=scripts/big.js:hugeFn:'),
+      'gate diff: a new over-cap function in an existing file fails');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 console.log(`Affected-tests map lock passed: ${checks} checks over ${tracked.length} tracked files, ${suites.length} suites`);

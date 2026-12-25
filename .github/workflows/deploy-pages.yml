@@ -133,21 +133,27 @@ jobs:
         run: |
           node scripts/affected-tests.cjs --base "${{ github.event.pull_request.base.sha }}" --head "${{ github.sha }}" > selection.txt
           cat selection.txt
-          # Gradual gates, forced on touch (2026-12-25): a file THIS
-          # PR touches that sits at the top level outside the
+          # Gradual gates, DECOUPLED from ordinary fixes
+          # (2026-12-25), before/after comparison: the selector ran
+          # both checks on the merge-base tree and on this PR's
+          # head tree, in parallel, and the lines below carry only
+          # violations present in the head that were NOT present in
+          # the base — a genuinely new top-level file outside the
           # allowed list (scripts/test-map.cjs TOP_LEVEL_ALLOWED),
-          # or an over-cap file/function it touches (scripts/
-          # size-caps.cjs), fails here — see the TOP-LEVEL / SIZE
-          # lines above for the file, its silo, and the fix.
-          # Untouched files are never evaluated and never fail.
+          # or a file/function that crosses a size cap because of
+          # this change (scripts/size-caps.cjs). Legacy present in
+          # both trees never fails; silo moves and size shrinks
+          # happen only in dedicated restructure PRs. Backstop:
+          # main runs the full inventory after merge, and promotion
+          # requires it green. See the TOP-LEVEL / SIZE lines above.
           top_violations="$(grep '^top_level_violations=' selection.txt | cut -d= -f2-)"
           if [ -n "$top_violations" ]; then
-            echo "::error::Top-level silo gate: this PR touches top-level file(s) that belong in a silo folder: $top_violations — move each into its folder as part of this change, or add it to TOP_LEVEL_ALLOWED with a one-line reason."
+            echo "::error::Top-level silo gate: this PR adds NEW top-level file(s) that belong in a silo folder: $top_violations — file each into its folder as part of this change, or add it to TOP_LEVEL_ALLOWED with a one-line reason."
             exit 1
           fi
           size_violations="$(grep '^size_violations=' selection.txt | cut -d= -f2-)"
           if [ -n "$size_violations" ]; then
-            echo "::error::Size-cap gate: this PR touches over-cap file(s)/function(s): $size_violations — bring each under its cap (or split it) as part of this change."
+            echo "::error::Size-cap gate: this PR makes file(s)/function(s) cross a cap that they did not cross in the base tree: $size_violations — bring each under its cap (or split it) as part of this change. Code already over cap in the base tree never fails; it is shrunk only in dedicated shrink PRs."
             exit 1
           fi
           {

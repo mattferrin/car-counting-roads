@@ -122,48 +122,69 @@ Post-merge failures are recorded in
 `scripts/pipeline-failure-log.md`, whose main-run ledger must
 account for every red run on main before the next merge.
 
-### Top-level silo gate (gradual, forced on touch)
+### Top-level silo gate (gradual, decoupled from ordinary fixes)
 
 Files are being organized into folders that act as silos — a
 subject and its suites together in the folder named for its area;
-the folder is the subset unit. Enforcement is gradual and applies
-**only to files a change touches** (Matt, 2026-12-25): the
-selector computes the PR's own touched set anyway, and
-`topLevelViolations` in `scripts/test-map.cjs` flags any touched
-file that sits at the top level and is not on `TOP_LEVEL_ALLOWED`
-(24 entries, one reason each: the pin-blocked pages and root
-contract assets whose move needs a `TRUSTED_TOOLING_SHA` advance —
-a Matt-only decision — plus the truly shared registries/harness
-and `PRODUCTION_SHA`). The workflow's select step fails on a
-violation, naming the silo folder; the author moves the file (and
-updates its references) in the same change. Untouched files are
-never evaluated and never fail — no big-bang, no forced mass
-move; the delta files main brought in for re-verify are not the
-PR's touches and never trigger the gate. A deleted or moved-away
-file is not at the top level in the resulting tree and never
-fails. First silo: `tooling/` (this lock suite lives there).
+the folder is the subset unit. Enforcement is gradual, applies
+**only to files a change touches**, and is **decoupled from
+ordinary fixes** (Matt, 2026-12-25: "decouple the gates so the
+fixes land first"), implemented as a **before/after
+comparison**: the selector runs `topLevelViolations` in
+`scripts/test-map.cjs` over the PR's own touched set on **both**
+the merge-base tree (before) and the head tree (after), in
+parallel, and the workflow's select step fails only on a
+violation present after that was not present before — in
+practice a **genuinely new** file at the top level that is not
+on `TOP_LEVEL_ALLOWED` (24 entries, one reason each: the
+pin-blocked pages and root contract assets whose move needs
+a `TRUSTED_TOOLING_SHA` advance — a Matt-only decision — plus
+the truly shared registries/harness and `PRODUCTION_SHA`). The
+failure names the silo folder; the author files the new file
+there (or adds it to the allowed list with a reason) in the
+same change. A file at the top level in **both** trees never
+fails, edited or not — the before tree is the baseline,
+computed fresh on every PR, so it cannot go stale — and moving
+files into silo folders happens **only in dedicated restructure
+PRs**. The delta files main brought in for re-verify are not
+the PR's touches and are never evaluated. A deleted or
+moved-away file is not at the top level in the resulting tree
+and never fails. Backstop: main runs the full inventory after
+merge and production promotion requires it green, so anything
+the comparison misses is caught on main before production.
+First silo: `tooling/` (this lock suite lives there).
 The full audit, per-area move plan, and the category-(1)/(2)
 split are in `scripts/silo-restructure-plan.md`.
 
-### Size caps (gradual, forced on touch)
+### Size caps (gradual, decoupled from ordinary fixes)
 
-`scripts/size-caps.cjs`: a file is at most **1,200 lines**, a
-function at most **100 own lines** (nested bodies excluded) with
-**complexity at most 25** (own decision points + 1) — set from
-the 2026-12-25 measured distribution (file p95 1,009; function
-p95 52 lines / 17 complexity) at the "fits comfortably in one
-read, reasoned about as one unit" standard, so they catch
-outliers, not normal code. Legacy over-cap entries are baselined
-in `scripts/size-baseline.json` (10 files, 79 functions) and
-never fail while untouched; touching one forces bringing it
-under cap in that change, and nothing new may cross a cap. The
-selector reports violations over the same touched set and the
-select step fails on them. Stated preference: one clear purpose
+`scripts/size-caps.cjs`: a file is at most **600 lines**, a
+function at most **60 own lines** (nested bodies excluded) with
+**complexity at most 15** (own decision points + 1). The cap is
+the size that fits comfortably in one read and can be reasoned
+about as one unit. The first caps (1,200 / 100 / 25, set at the
+measured p95) were a loose outlier ceiling, not a good size —
+1,200 lines does not fit one read — and were tightened on
+2026-12-25 to the values above, checked against the re-measured
+distribution (file p95 1,030; function p95 52 lines / 17
+complexity: the lines caps sit just above p95, the complexity
+cap just below it, deliberately). The caps are decoupled from
+ordinary fixes (2026-12-25, same decision and same
+before/after mechanism as the silo gate): the check runs on
+both trees over the same touched set, and only a file or
+function that crosses a cap **because of this change** fails —
+code already over cap in the base tree **never fails, touched
+or not**, a fix may edit it freely, and bringing it under cap
+happens only in a dedicated shrink PR. There is no baseline
+file: the before tree is the baseline (last census, recorded
+in `scripts/silo-restructure-plan.md`: 40 files, 194 functions
+over a cap). The selector reports the diff and the select step
+fails on it. Stated preference: one clear purpose
 per file, related functions together, size capped —
 one-function-per-file was considered and rejected (it multiplies
 files and path/reference overhead and scatters functions that
 belong together). The map lock (`tooling/affected-tests.test.cjs`
-§§10–11) pins both gates.
+§§10–12) pins both gates.
 
 ### Future refinement (recorded, not built)
 
@@ -267,9 +288,12 @@ What that means, in plain terms:
 - The folder is the subset unit: a change in one folder runs
   that folder's checks before merge, and the full set after
   merge — the same one-inventory, two-scopes rule as now.
-- The map enforces the organization. A file in the wrong
-  folder, or a check not in its subject's folder, is caught by
-  the map lock and fails.
+- The map enforces the organization for NEW files: a genuinely
+  new file at the top level, or a new check not in its subject's
+  folder, is caught by the map lock and fails. Existing files
+  are grandfathered (decoupled 2026-12-25, see the silo gate
+  section above): they move only in dedicated restructure PRs,
+  never as a side effect of an ordinary fix.
 
 Where things stand today (honest state, not the end state):
 
