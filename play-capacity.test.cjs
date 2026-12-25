@@ -21,8 +21,8 @@ function boot(page,query,configOpts){
  w.CountingVoice={createNarrator:()=>({isOn:()=>false,preload(){},stop(){},speakMove(){spoken++;return Promise.resolve();}})};
  if(configOpts)seedParentConfig(w,{path:'/test/',...configOpts});
  const scripts=page==='addition-play.html'
-  ?['play-controls.js','profiles.js','theme-switch.js','game.js']
-  :['play-controls.js','profiles.js','theme-switch.js','cancellation-garage-engine.js','cancellation-garage.js'];
+  ?['play-controls.js','profiles.js','theme-switch.js','explore-engine.js','game.js']
+  :['play-controls.js','profiles.js','theme-switch.js','explore-engine.js','cancellation-garage-engine.js','cancellation-garage.js'];
  for(const f of scripts)w.eval(read(f));
  const drive=async(kind,n)=>{
   d.querySelector(`[data-kind="${kind}"][data-amount="${n}"]`)

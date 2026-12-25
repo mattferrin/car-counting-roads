@@ -16,7 +16,7 @@ function app(sub,theme,upper){
  w.SVGElement.prototype.getTotalLength=()=>300;w.SVGElement.prototype.getPointAtLength=n=>({x:n,y:n});
  w.CountingVoice={createNarrator:()=>({isOn:()=>false,unlock(){unlocks++;},preload(){},stop(){},speakMove:()=>new Promise(r=>{release=r;})})};
  seedParentConfig(w,{path:'/test/',theme,range:{lower:0,upper},...(upper===0?{modes:{guided:false,free:true}}:{})});
- for(const f of ['play-controls.js','profiles.js','theme-switch.js',...(sub?['cancellation-garage-engine.js','cancellation-garage.js']:['game.js'])])w.eval(read(f));
+ for(const f of ['play-controls.js','profiles.js','theme-switch.js',...(sub?['explore-engine.js','cancellation-garage-engine.js','cancellation-garage.js']:['explore-engine.js','game.js'])])w.eval(read(f));
  const controls=()=>[...d.querySelectorAll(sub?'.garage-route':'.route')];
  const shown=()=>controls().map(n=>n.getAttribute('aria-hidden'));
  const state=()=>({blue:Number(d.querySelector('#left').textContent),gold:Number(d.querySelector('#right').textContent)});

@@ -18,7 +18,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  w.matchMedia=()=>({matches:true});w.CountingVoice={createNarrator:()=>({isOn:()=>false,preload(){},stop(){},speakMove(){return Promise.resolve();}})};
  const cfg=seedParentConfig(w,{path:'/test/',range:{lower:0,upper:20}});cfg.theme='mermaids';
  w.localStorage.setItem('quest-config:/test/:default',JSON.stringify(cfg));
- w.eval(read('play-controls.js'));w.eval(read('profiles.js'));w.eval(read('theme-switch.js'));w.eval(read('game.js'));
+ w.eval(read('play-controls.js'));w.eval(read('profiles.js'));w.eval(read('theme-switch.js'));w.eval(read('explore-engine.js'));w.eval(read('game.js'));
  await tick();
  assert.equal(d.querySelector('.theme-switch'),null,'no toggle in game');
  assert.equal(d.body.dataset.theme,'mermaids','parent world choice wins over URL theme');

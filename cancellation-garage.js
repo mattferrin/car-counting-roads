@@ -11,7 +11,7 @@
   }
   let theme=(parentConfig&&parentConfig.theme)||(params.get('theme')==='mermaids'?'mermaids':'cars');
   const max=E.capacity(parentConfig?parentConfig.range.upper:20);
-  let state={blue:Math.min(10,max),gold:0,max},serial=0,busy=false;
+  let state=E.initial(max),serial=0,busy=false;
   let ids={blue:Array.from({length:state.blue},()=>++serial),gold:Array.from({length:state.gold},()=>++serial)};
   const nodes=new Map(),positions=new Map(),routes=[];
   let themeControl=null;

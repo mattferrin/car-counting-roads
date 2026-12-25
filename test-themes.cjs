@@ -3,6 +3,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const reference = require('./game.js');
 const source = readFileSync(__dirname + '/game.js', 'utf8');
+const engineSource = readFileSync(__dirname + '/explore-engine.js', 'utf8');
 /* Theme is an entry choice; the movement model is theme-independent
  * and is verified exhaustively once in test.cjs. Here both theme
  * contexts must expose that identical model, and max/a/b/level URL
@@ -15,6 +16,7 @@ for (const theme of ['cars', 'mermaids']) {
     location: { search: `?theme=${theme}&max=100&a=100&b=100&level=big` },
     module: { exports: {} }
   };
+  vm.runInNewContext(engineSource, context);
   vm.runInNewContext(source, context);
   const { initial, move, canMove, valid, normalizeUpper } = context.module.exports;
   const start = initial(37); assert.equal(start.blue, 10); assert.equal(start.gold, 0); assert.equal(start.max, 37);
