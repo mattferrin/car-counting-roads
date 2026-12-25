@@ -139,13 +139,22 @@
 .keypad-key:active { transform: scale(.95); box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
 .keypad-key.confirm { background: var(--good); border-color: var(--good); color: #fff; font-size: 30px; }
 .keypad-key:disabled { opacity: .4; cursor: default; box-shadow: var(--tap-edge-pressed); filter: saturate(.5); }
+/* Back follows the pattern of every other modal in the game
+ * (Matt, 2026-12-25): the control sits at the top-left of the
+ * card — it is the card's first child in both quest pages —
+ * and it says so, arrow + the word "Back" + the themed return
+ * artwork, instead of the old centred, artwork-only button
+ * below the keys. Its 10px bottom margin is the whole gap
+ * before the equation: enough to read as a separate row,
+ * small enough not to push the keys down the card. */
 .keypad-close {
-  margin: 18px auto 0; background: #f2f7fc; border: 2px solid #d7e3ef; cursor: pointer;
+  margin: 0 0 10px; background: #f2f7fc; border: 2px solid #d7e3ef; cursor: pointer;
   border-radius: 999px; box-shadow: var(--tap-shadow);
   display: flex; align-items: center; justify-content: center; gap: 10px;
-  min-width: 132px; min-height: 52px; padding: 6px 18px; color: var(--ink);
+  width: fit-content; min-width: 132px; min-height: 52px; padding: 6px 18px; color: var(--ink);
 }
 .keypad-back-arrow { font-size: 26px; font-weight: 800; line-height: 1; }
+.keypad-back-label { font-size: 20px; font-weight: 800; line-height: 1; }
 .keypad-return-art { width: 52px; height: 32px; }
 .keypad-close:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
 
@@ -158,7 +167,7 @@
   .keypad-equation { margin: 0 0 6px; }
   .keypad-grid { gap: 6px; }
   .keypad-key { min-height: 48px; font-size: 24px; }
-  .keypad-close { margin-top: 10px; min-height: 48px; }
+  .keypad-close { margin-bottom: 6px; min-height: 48px; }
 }
 @media (max-height: 430px) {
   .keypad-equation { font-size: 34px; }
@@ -206,12 +215,13 @@
  * no warning colours. The child leaves when ready. */
 .keypad-grid[hidden] { display: none; }
 .keypad-close.attempt-back-emphasis {
-  min-width: 188px; min-height: 64px; margin-top: 14px;
+  min-width: 188px; min-height: 64px; margin-bottom: 14px;
   border-color: #d99a16; background: #ffedb3;
   box-shadow: var(--tap-shadow), 0 2.5px 0 4px rgba(227, 179, 65, .45);
   animation: attempt-back-pulse .9s ease-in-out 3;
 }
 .keypad-close.attempt-back-emphasis .keypad-back-arrow { font-size: 32px; }
+.keypad-close.attempt-back-emphasis .keypad-back-label { font-size: 24px; }
 .keypad-close.attempt-back-emphasis .keypad-return-art { width: 64px; height: 40px; }
 /* Harmony cascade paints ordinary keypad controls white; the
  * exhausted emphasis must win over that ordinary paint. The

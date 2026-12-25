@@ -54,6 +54,14 @@ for (const { html, css, js } of pages) {
     ok(page.includes(`data-digit="${digit}"`), `${html}: key ${digit} present`);
   ok(page.includes('id="keypad-close"') && page.includes('aria-label="Back to the objects"'),
      `${html}: return-to-objects control present`);
+  /* Back pattern (Matt, 2026-12-25): like every other modal,
+   * the keypad's Back sits at the top-left of its card — the
+   * card's first child, before the equation — not centred
+   * below the keys. */
+  ok(page.indexOf('id="keypad-close"') !== -1 &&
+     page.indexOf('id="keypad-close"') < page.indexOf('id="keypad-equation"') &&
+     page.split('id="keypad-close"').length === 2,
+     `${html}: Back is the keypad card's first control, above the equation`);
   ok(page.includes('id="keypad-equation"') && page.includes('id="keypad-feedback"'),
      `${html}: equation clone and feedback line present`);
   ok(page.includes('id="attempt-treasures"') &&
@@ -142,6 +150,24 @@ ok(/\.keypad-key \{[^}]*min-height: 56px/.test(modalCss),
    'digit keys keep 56px touch targets');
 ok(/\.keypad-close \{[^}]*min-height: 52px/.test(modalCss),
    'return control keeps 52px touch target');
+/* Back pattern (Matt, 2026-12-25): top-left, not centred below
+ * the keys, and it carries the visible word "Back" (filled in by
+ * the shared updateSuperUI, in the other modals' order: arrow,
+ * word, themed artwork) instead of artwork alone. The 10px
+ * bottom margin is the whole gap before the equation. */
+ok(/\.keypad-close \{[^}]*margin: 0 0 10px;/.test(modalCss) &&
+   /\.keypad-close \{[^}]*width: fit-content;/.test(modalCss),
+   'Back sits at the card top-left with a 10px gap below it');
+ok(!modalCss.includes('margin: 18px auto 0'),
+   'old centred below-the-keys Back placement retired');
+ok(/\.keypad-back-label \{[^}]*font-weight: 800/.test(modalCss),
+   'Back word is styled as part of the control');
+const superScript = read('quest-super.js');
+ok(superScript.includes('keypad-back-label') && superScript.includes('>Back</span>'),
+   'shared keypad Back fill includes the visible word "Back"');
+ok(!/\.keypad-close\.attempt-back-emphasis \{[^}]*margin-top/.test(modalCss) &&
+   /\.keypad-close\.attempt-back-emphasis \{[^}]*margin-bottom: 14px;/.test(modalCss),
+   'exhausted-attempts Back emphasis grows downward from the top, not with a top margin');
 ok(modalCss.includes('.keypad-key.confirm') && modalCss.includes('var(--good)'),
    'confirm key keeps its colour');
 ok(!modalCss.includes('peek-nudge'),

@@ -1542,7 +1542,7 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-super.js",
-  "sharedHash": "ce3123af562a4ff7",
+  "sharedHash": "a42551802e13e210",
   "reason": "Single-source in quest-super.js since the 2026-12-24 twin-controller unification (slice 11, Super Mystery): updateSuperUI was byte-identical in both controllers; it now lives in the QuestSuper factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. THEMES is the hosting page's own theme table passed as a value; refreshProfile (quest-boot.js) and updateChoiceState are apply-wrapped and updatePredictionControl is the hosting controller's QuestPrediction function passed as a value. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {

@@ -84,6 +84,7 @@
       var keypadCloseBtn = deps.getKeypadCloseBtn();
       if (keypadCloseBtn) {
         keypadCloseBtn.innerHTML = '<span class="keypad-back-arrow" aria-hidden="true">\u2190</span>' +
+          '<span class="keypad-back-label">Back</span>' +
           '<svg class="keypad-return-art" viewBox="0 0 44 26" aria-hidden="true" focusable="false"><use href="#' +
           (deps.getTheme() === 'mermaids' ? 'mermaid-teal' : 'car-gold') + '"></use></svg>';
         keypadCloseBtn.setAttribute('aria-label', deps.getSuperHidden()
