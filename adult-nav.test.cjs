@@ -493,6 +493,36 @@ async function main() {
      /\.adult-links \{[^}]*flex-wrap: wrap/.test(read('adult-nav.css')),
      'css: enlarged text wraps the adult family, never off-screen');
 
+  /* Top-nav layout has ONE owner: adult-nav.css (the sheet every
+   * top-nav page loads last). The base layout rules moved here from
+   * storybook.css unchanged; storybook keeps only its landmark
+   * rules scoped by :has(> .top-nav). In adult-nav.css the moved
+   * base rules precede the wrap overrides above, so the overrides
+   * keep winning exactly as the later sheet won before. */
+  {
+    const adult = read('adult-nav.css');
+    const story = read('storybook.css');
+    ok(/\.top-nav \{[^}]*justify-content: flex-start/.test(adult) &&
+       /\.top-nav \{[^}]*env\(safe-area-inset-top\)/.test(adult),
+       'adult-nav.css: owns the .top-nav layout bar');
+    ok(/\.top-home \{[^}]*min-height: 40px/.test(adult) &&
+       /\.top-home-badge \{/.test(adult) &&
+       /\.top-privacy \{[^}]*text-decoration: underline/.test(adult) &&
+       /\.top-nav \.sound-nav \{/.test(adult) &&
+       /body\[data-theme="mermaids"\] \.top-home \{/.test(adult) &&
+       /@media \(max-width: 360px\) \{\s*\.top-home \{ font-size: 13px; \}/.test(adult),
+       'adult-nav.css: owns top-home / top-privacy / sound-nav / mermaids / 360px rules');
+    ok(adult.indexOf('.top-nav {') !== -1 &&
+       adult.indexOf('.top-nav {') < adult.indexOf('.top-nav { flex-wrap: wrap;'),
+       'adult-nav.css: base .top-nav precedes the wrap override in the same sheet');
+    ok(!/\.top-nav \{/.test(story) && !/\.top-home \{/.test(story) &&
+       !/\.top-home-badge \{/.test(story) && !/\.top-privacy \{/.test(story) &&
+       !/\.top-nav \.sound-nav/.test(story),
+       'storybook.css: no top-nav layout rules left (single owner)');
+    ok(story.includes('body:has(> .top-nav) .page .landmark'),
+       'storybook.css: landmark rules scoped by the top nav stay put');
+  }
+
   console.log('Adult navigation passed: quiet Privacy | Parental ' +
     'settings family, actual settings on the opening screen, exact ' +
     'guidance after, single-source privacy overlay with working ' +

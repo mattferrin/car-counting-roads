@@ -1,13 +1,16 @@
 /* Mathachoo! branding: one canonical mark, hero on the landing/splash
  * with the commit hash beneath it, an adaptive bottom-left signature
- * footer (hash centred beneath the whole mark) on the game list, the
- * four gameplay pages and privacy, and Mathachoo! in every public
- * title/metadata slot. Scaling behaviour itself is covered by
+ * footer (hash centred beneath the whole mark) on the game list and
+ * privacy (injected at runtime by brand-footer.js from its single
+ * FOOTER_HTML source) and statically on the four gameplay pages,
+ * and Mathachoo! in every public title/metadata slot. Scaling
+ * behaviour itself is covered by
  * brand-footer.test.cjs. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const A = require('./scripts/assemble-pages.cjs');
+const BrandFooter = require('./brand-footer.js');
 
 const root = __dirname;
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -61,10 +64,14 @@ const FOOTER = '<footer class="brand-footer"><div class="brand-footer-inner">'
 {
   const html = read('games.html');
   assert(html.includes('<h1>Pick a game</h1>'), 'games: heading preserved');
-  assert.equal((html.match(/mathachoo-brand\.svg/g) || []).length, 1, 'games: one mark');
-  assert(html.includes(FOOTER), 'games: footer mark with hash directly beneath it');
-  assert(html.indexOf(FOOTER) > html.indexOf('</section>'),
-    'games: footer is a direct body child (spacer + fixed anchor)');
+  // Dedup (2026-12-24): games carries no static footer copy; the
+  // canonical markup lives once in brand-footer.js, which injects
+  // it as a direct body child at runtime (rendered identity is
+  // proven in brand-footer.test.cjs).
+  assert.equal((html.match(/mathachoo-brand\.svg/g) || []).length, 0, 'games: no static mark copy');
+  assert(!html.includes(FOOTER), 'games: no static footer copy');
+  assert.equal(BrandFooter.FOOTER_HTML, FOOTER,
+    'games: canonical footer markup is the single copy in brand-footer.js');
   assert(html.includes('<script src="brand-footer.js"></script>'), 'games: brand script');
   assert(html.indexOf('<script src="release-check.js?v=1"></script>') !== -1
     && html.indexOf('<script src="release-check.js?v=1"></script>') < html.indexOf('</head>'),
@@ -91,8 +98,9 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html',
 {
   const html = read('privacy.html');
   assert(html.includes('<h1>Mathachoo! Privacy</h1>'), 'privacy: heading unchanged');
-  assert.equal((html.match(/mathachoo-brand\.svg/g) || []).length, 1, 'privacy: one mark');
-  assert(html.includes(FOOTER), 'privacy: footer mark with hash beneath it');
+  assert.equal((html.match(/mathachoo-brand\.svg/g) || []).length, 0, 'privacy: no static mark copy');
+  assert(!html.includes(FOOTER),
+    'privacy: no static footer copy — brand-footer.js injects the same canonical markup');
   assert(html.includes('<link rel="stylesheet" href="brand-footer.css">'),
     'privacy: shared brand stylesheet');
   assert(html.includes('<script src="brand-footer.js"></script>'), 'privacy: brand script');
@@ -183,7 +191,7 @@ checks++;
 // The assembler content-hashes the SVG like other local assets, so a
 // changed mark can never be served stale under the same URL.
 {
-  const out = A.transformHtml(read('games.html'), 'games.html', root, 'a'.repeat(40), 'unattributed', true);
+  const out = A.transformHtml(read('addition-quest.html'), 'addition-quest.html', root, 'a'.repeat(40), 'unattributed', true);
   assert(/mathachoo-brand\.svg\?h=[0-9a-f]{12}/.test(out.text),
     'assembler: brand svg URL is content-hashed');
   checks++;

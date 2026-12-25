@@ -66,7 +66,9 @@
  * a late reload. One check runs at a time.
  *
  * The version tag: each page carries an empty `.version-tag` span
- * beneath its brand mark. This script fills it with the short release
+ * beneath its brand mark (on games/privacy the span arrives with the
+ * footer brand-footer.js injects from its FOOTER_HTML source). This
+ * script fills it with the short release
  * SHA (first 7 chars of the page's embedded release-sha meta — the
  * actual loaded release, not the latest available commit) and unhides
  * it in every environment when the tag already exists; on navigation

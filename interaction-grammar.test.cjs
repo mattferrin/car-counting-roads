@@ -16,6 +16,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const base = read('counting-base.css');
 const worlds = read('counting-worlds.css');
 const story = read('storybook.css');
+const adult = read('adult-nav.css');
 const garage = read('cancellation-garage.css');
 const power = read('power-of-ten.css');
 const qc = read('quest-celebration.css');
@@ -74,14 +75,14 @@ has(worlds, '.gate-start:focus-visible', 'outline:3px solid #1668d6', 'counting-
 has(worlds, '.gate-start:disabled', 'opacity:.55', 'counting-worlds.css (unresolved draft flattens Start)');
 has(base, '.pill', 'box-shadow: var(--tap-shadow);', 'counting-base.css');
 has(base, '.pill:active', 'box-shadow: var(--tap-edge-pressed); filter: brightness(.97);', 'counting-base.css');
-has(story, '.top-home', '0 3px 0 rgba(21, 86, 161, .25)', 'storybook.css');
+has(adult, '.top-home', '0 3px 0 rgba(21, 86, 161, .25)', 'adult-nav.css');
 ok(!story.includes('0 8px 0 #18394c24'), 'storybook: dock container slab removed');
 
 /* ---- Upper navigation: left-aligned Back + Privacy unit ---- */
-has(story, '.top-nav', 'justify-content: flex-start;', 'storybook.css');
-has(story, '.top-nav', 'env(safe-area-inset-top)', 'storybook.css');
-has(story, '.top-home', 'min-height: 40px;', 'storybook.css');
-has(story, '.top-privacy', 'text-decoration: underline;', 'storybook.css');
+has(adult, '.top-nav', 'justify-content: flex-start;', 'adult-nav.css');
+has(adult, '.top-nav', 'env(safe-area-inset-top)', 'adult-nav.css');
+has(adult, '.top-home', 'min-height: 40px;', 'adult-nav.css');
+has(adult, '.top-privacy', 'text-decoration: underline;', 'adult-nav.css');
 ok(!story.includes('quest-footer') && !story.includes('footer-nav'),
    'storybook: bottom navigation removed');
 for (const f of ['addition-quest.html','cancellation-quest.html','free-play.html','addition-play.html','cancellation-garage.html']) {

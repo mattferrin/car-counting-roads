@@ -632,8 +632,12 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
   // the splash timer, parent settings, or any tap target exists — so
   // a cached installed landing/game-list/privacy page heals itself
   // instead of reopening stale forever. The commit hash is still
-  // filled by brand-footer.js once the tag is parsed.
-  for (const [page, tags] of [['index.html', 2], ['games.html', 1], ['privacy.html', 1], ['install.html', 1]]) {
+  // filled by brand-footer.js once the tag is parsed. Games/privacy
+  // carry zero static tags since the 2026-12-24 dedup: their tag
+  // arrives with the footer brand-footer.js injects from its single
+  // FOOTER_HTML source (runtime identity proven in
+  // brand-footer.test.cjs); index/install keep their static hero tags.
+  for (const [page, tags] of [['index.html', 2], ['games.html', 0], ['privacy.html', 0], ['install.html', 1]]) {
     const html = fs.readFileSync(path.join(root, page), 'utf8');
     const checkerAt = html.indexOf('<script src="release-check.js?v=1"></script>');
     assert(checkerAt !== -1, `${page}: loads release-check.js?v=1`);
