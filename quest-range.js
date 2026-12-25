@@ -31,6 +31,13 @@
  * the operation being planned; otherwise they suspend for that
  * opportunity without touching pattern state or arithmetic credit
  * (callers own that state). Chest never counts as a category.
+ *
+ * This module is also the single home of the draw primitives the
+ * other exercise types select with (drawUniform / drawByKey /
+ * avoidKey) and of the inverse pair's fit pool (inversePool /
+ * inversePair): enumerate the fit pool, draw, anti-repeat with a
+ * fallback, defer on an empty pool — one mechanism, with each
+ * exercise type's pool and weighting declared at its call site.
  */
 (function (root, factory) {
   var api = factory();
@@ -172,6 +179,87 @@
       ? ['star', 'regroup'] : [];
   }
 
+  /* ---- shared draw primitives ------------------------------------
+   * The one selection mechanism every exercise type draws with:
+   * enumerate the fit pool, draw with the path's declared weighting,
+   * anti-repeat as a preference with a safe fallback, and defer
+   * (null) when the pool is empty. Pool definitions stay with each
+   * exercise type — they are conceptually distinct — but the draw
+   * itself lives here exactly once. */
+  /* Uniform element of a list, or null when empty. */
+  function drawUniform(list, rand) {
+    if (!list || !list.length) return null;
+    var r = rand || Math.random;
+    return list[Math.min(list.length - 1, Math.floor(r() * list.length))];
+  }
+  /* Draw a KEY uniformly among the distinct keys present, then an
+   * element uniformly among those carrying it — the answer-first
+   * draw that keeps any one answer from dominating a lesson pool
+   * just because more problems make it. */
+  function drawByKey(list, keyOf, rand) {
+    if (!list || !list.length) return null;
+    var r = rand || Math.random;
+    var keys = [];
+    list.forEach(function (item) {
+      var key = keyOf(item);
+      if (keys.indexOf(key) === -1) keys.push(key);
+    });
+    var key = keys[Math.min(keys.length - 1, Math.floor(r() * keys.length))];
+    var matching = list.filter(function (item) { return keyOf(item) === key; });
+    return matching[Math.min(matching.length - 1,
+      Math.floor(r() * matching.length))];
+  }
+  /* Anti-repeat at the level the child experiences: drop the items
+   * whose key equals the previous key, but only when something
+   * else remains — a one-member pool still offers its member, so
+   * anti-repeat can never strand or defer an exercise. */
+  function avoidKey(list, keyOf, previousKey) {
+    if (!list || !list.length || previousKey === null ||
+        previousKey === undefined) return list;
+    var fresh = list.filter(function (item) {
+      return keyOf(item) !== previousKey;
+    });
+    return fresh.length ? fresh : list;
+  }
+
+  /* ---- the inverse-pair pool --------------------------------------
+   * The inverse demonstration shows ONE whole ten and the ones
+   * part that makes the total, moving the ones part onto the ten
+   * (10 + ones = total) and back off it (total − ones = 10). Its
+   * fit pool is therefore NOT every ordinary problem: a problem
+   * like 7 + 5 has no whole-ten group for the board to move
+   * between. A ones part fits when it is 2–9 (a one-car move is
+   * no demonstration) and every number that appears as a starting
+   * operand in either stage lies in the configured range —
+   * addition stage: the ten and the ones part; subtraction stage:
+   * the total and the ones part. An empty pool defers the pair,
+   * exactly as an infeasible Power lesson defers: nothing is
+   * consumed and the next slot rechecks. */
+  var INVERSE_TEN = 10;
+  function inversePool(range) {
+    var normalized = normalizeRange(range);
+    var inRange = function (value) {
+      return value >= normalized.lower && value <= normalized.upper;
+    };
+    var out = [];
+    if (!inRange(INVERSE_TEN)) return out;
+    for (var ones = 2; ones <= 9; ones++) {
+      if (inRange(ones) && inRange(INVERSE_TEN + ones)) out.push(ones);
+    }
+    return out;
+  }
+  /* One inverse pair {ten, ones, total} drawn uniformly from the
+   * fit pool, never repeating the previous pair's ones part when
+   * the pool offers an alternative; null when the pool is empty. */
+  function inversePair(range, previousOnes, rand) {
+    var pool = inversePool(range);
+    if (!pool.length) return null;
+    var candidates = avoidKey(pool, function (ones) { return ones; },
+      previousOnes);
+    var ones = drawUniform(candidates, rand);
+    return { ten: INVERSE_TEN, ones: ones, total: INVERSE_TEN + ones };
+  }
+
   function pick(list, rand, operation) {
     if (!list.length) return null;
     var r = rand || Math.random;
@@ -293,6 +381,11 @@
     patternCategories: patternCategories,
     ordinaryProblem: ordinaryProblem,
     planCategoryProblem: planCategoryProblem,
+    drawUniform: drawUniform,
+    drawByKey: drawByKey,
+    avoidKey: avoidKey,
+    inversePool: inversePool,
+    inversePair: inversePair,
     illustrativeProblems: illustrativeProblems
   };
 });

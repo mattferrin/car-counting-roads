@@ -147,9 +147,11 @@
       /* Inverse-pair incorporation: pairs committed this session
        * (capped like Power's lessons), the lead operation of the
        * most recent pair (the next pair leads with the other one),
-       * and ordinary wins since the last Power lesson or transfer
+       * the ones part of the most recent pair (the next pair never
+       * repeats it when the range offers an alternative), and
+       * ordinary wins since the last Power lesson or transfer
        * completed (a pair never schedules inside that spacing). */
-      inversePairs: 0, inverseLead: null, inverseSpacing: 99,
+      inversePairs: 0, inverseLead: null, inverseOnes: null, inverseSpacing: 99,
       collection: [], operationRun: { operation: null, count: 0 },
       nextOrdinaryOperation: null };
   }
@@ -539,21 +541,41 @@
         // scheduler's queued operation. Stage 2 always takes the
         // opposite operation (forced above on the stage-1 win).
         const follow = exercise.inverse === 1;
-        const schedule = !exercise.inverse && !journey.obligation && !journey.reservation &&
-          next.wins % 10 === 5 && (next.inversePairs || 0) < 2 &&
-          (next.inverseSpacing === undefined || next.inverseSpacing >= 2) &&
+        const inverseRange = !exercise.inverse && !journey.obligation && !journey.reservation &&
           options.inverseRange && options.inverseRange();
-        if (follow || schedule) {
+        const schedule = inverseRange &&
+          next.wins % 10 === 5 && (next.inversePairs || 0) < 2 &&
+          (next.inverseSpacing === undefined || next.inverseSpacing >= 2);
+        /* The pair's numbers are drawn at commit time by the
+         * caller's planner (the shared selection module's inverse
+         * pool): a stage-2 follow always mirrors its stage 1 (same
+         * ones part, opposite operation), while a fresh pair draws
+         * a ones part that fits the range and does not repeat the
+         * previous pair's. A planner that finds no fit returns
+         * null and the slot stays ordinary — the pair defers,
+         * consuming nothing, exactly like a Power lesson the range
+         * cannot form. */
+        let inverseOnes = null;
+        if (follow) {
+          inverseOnes = exercise.b;
+        } else if (schedule && typeof options.planInverse === 'function') {
+          const planned = options.planInverse(inverseRange, next.inverseOnes, rand);
+          if (planned && Number.isInteger(planned.ones) &&
+              planned.ones >= 2 && planned.ones <= 9) inverseOnes = planned.ones;
+        }
+        if (inverseOnes !== null) {
           const op = follow ? next.nextOrdinaryOperation
             : next.inverseLead ? otherOperation(next.inverseLead)
               : next.nextOrdinaryOperation;
           if (schedule) {
             next.inversePairs = (next.inversePairs || 0) + 1;
             next.inverseLead = op;
+            next.inverseOnes = inverseOnes;
           }
           journey.active = { id: journey.sessionId + ':' + journey.nextId++,
-            kind: 'ordinary', operation: op, a: op === 'addition' ? 10 : 13, b: 3,
-            range: follow ? exercise.range : schedule, inverse: follow ? 2 : 1,
+            kind: 'ordinary', operation: op,
+            a: op === 'addition' ? 10 : 10 + inverseOnes, b: inverseOnes,
+            range: follow ? exercise.range : inverseRange, inverse: follow ? 2 : 1,
             mode: 'normal', choice: null, assisted: false };
         }
         journey.presentation = { id: win.id, operation, type: 'arithmetic',

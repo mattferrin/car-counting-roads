@@ -8,6 +8,7 @@ function setup(path) {
     url: 'https://mathachoo.com' + path, runScripts: 'outside-only'
   });
   window.QuestGeometry = require('./quest-geometry.js');
+  window.QuestRange = require('./quest-range.js');
   window.CountingPlan = require('./counting-plan.js');
   window.CountingPresentation = require('./counting-presentation.js');
   window.QuestProfiles = require('./profiles.js');
@@ -15,7 +16,7 @@ function setup(path) {
   return window;
 }
 
-async function verify(add, second, moves) {
+async function verify(add, second, moves, ones = 3) {
   const op = add ? 'addition' : 'cancellation';
   const route = '/' + op + '-quest.html?inverse=' + (add ? 'add' : 'sub');
   const production = setup(route);
@@ -24,17 +25,19 @@ async function verify(add, second, moves) {
   const w = setup('/test' + route);
   const doc = w.document;
   assert.equal(w.InverseQuest.preview, true);
-  const a = add ? 10 : 13;
-  const view = w.InverseQuest.mount({a, b:3, operation:op, inverse:second ? 2 : 1},
+  const total = 10 + ones;
+  const step = Math.min(0.9, 2.7 / Math.max(3, ones));
+  const a = add ? 10 : total;
+  const view = w.InverseQuest.mount({a, b:ones, operation:op, inverse:second ? 2 : 1},
     {leftSym:'car-blue', rightSym:'car-gold'}, () => true, doc.querySelector('#choice-row'));
   const lane = doc.querySelector(second ? '[data-stage="2"]' : '[data-stage="1"]');
-  let left = a, right = 3;
+  let left = a, right = ones;
   function check() {
     for (const [side, value] of [['left', left], ['right', right]]) {
       assert.equal(doc.querySelectorAll('[data-slot^="' + side + '"]:not(.iv-empty)').length, value);
       assert.equal(view.term(side).textContent, String(value));
     }
-    assert.equal(lane.querySelectorAll('.iv-fixed').length, 4 - right);
+    assert.equal(lane.querySelectorAll('.iv-fixed').length, ones + 1 - right);
     for (const term of lane.querySelectorAll('.iv-fixed')) assert.equal(term.textContent, '?');
   }
   check();
@@ -72,7 +75,8 @@ async function verify(add, second, moves) {
   assert.equal(doc.querySelectorAll('.iv-medal').length, 1,
     'one strip medallion during play');
   view.complete();
-  assert.equal(doc.querySelectorAll('.iv-compare .iv-row').length, second ? 8 : 0);
+  assert.equal(doc.querySelectorAll('.iv-compare .iv-row').length,
+    second ? 2 * (ones + 1) : 0);
   if (second) {
     const rows = [...doc.querySelectorAll('.iv-compare .iv-row')];
     // At pair completion the medallion flies off to become the
@@ -125,8 +129,9 @@ async function verify(add, second, moves) {
     assert.ok(css.includes('.iv-op-sub') && css.includes('--mh-sub-ink'), 'sub operator uses the game sub ink');
     // Completion-shift sign centring: every operator/equals sign
     // carries --off equal to the average of its two neighbours'
-    // value offsets (gold anchors at 3, blue/fixed at 10, .9cqw per
-    // step), so in the shifted resting state each sign sits centred
+    // value offsets (gold anchors at the pair's ones part,
+    // blue/fixed at 10, the pair's step size per step), so in the
+    // shifted resting state each sign sits centred
     // between the shifted boxes around it; the shift animation
     // applies to signs only under .iv-compare.
     assert.ok(css.includes('.iv-compare .iv-row > :is(.iv-op-add,.iv-op-sub,.iv-op-eq)'),
@@ -179,7 +184,7 @@ async function verify(add, second, moves) {
     const offOf = el => {
       const role = (el.className.match(/iv-(left|right|fixed)/) || [])[1];
       const v = +el.textContent;
-      return role === 'right' ? (3 - v) * .9 : (v - 10) * .9;
+      return role === 'right' ? (ones - v) * step : (v - 10) * step;
     };
     for (const line of rows) {
       const els = [...line.children];
@@ -199,7 +204,7 @@ async function verify(add, second, moves) {
         assert.equal(term.style.getPropertyValue('--val'), String(value),
           role + ' term carries its value ' + value);
         const step = term.style.getPropertyValue('--step');
-        if (role === 'fixed') assert.equal(step, String(14 - value), 'fixed step groups by value');
+        if (role === 'fixed') assert.equal(step, String(total + 1 - value), 'fixed step groups by value');
         const key = role + ':' + value;
         if (byRoleValue.has(key)) assert.equal(step, byRoleValue.get(key),
           'same ' + key + ' shares one step across lanes');
@@ -209,16 +214,17 @@ async function verify(add, second, moves) {
   } else {
     const retained = [...doc.querySelectorAll('.iv-row, [data-slot]')];
     await view.restore();
-    assert.equal(doc.querySelectorAll('.iv-return').length, 3);
-    assert.equal(doc.querySelectorAll('.iv-row').length, 4);
-    view.advance({a:left, b:3, operation:add ? 'cancellation' : 'addition', inverse:2});
+    assert.equal(doc.querySelectorAll('.iv-return').length, ones);
+    assert.equal(doc.querySelectorAll('.iv-row').length, ones + 1);
+    view.advance({a:left, b:ones, operation:add ? 'cancellation' : 'addition', inverse:2});
     assert.ok(retained.every(node => node.isConnected));
-    assert.equal(doc.querySelectorAll('.iv-row').length, 5);
+    assert.equal(doc.querySelectorAll('.iv-row').length, ones + 2);
     // Stage 1 completion does not earn the strip medallion: the
     // single inverse medallion is still present and unearned.
     assert.equal(doc.querySelectorAll('.iv-medal').length, 1);
     assert.equal(doc.querySelectorAll('.iv-medal.earned').length, 0);
-    assert.equal(doc.querySelector('.iv-live').textContent, add ? '13−3=?' : '?=3+10');
+    assert.equal(doc.querySelector('.iv-live').textContent,
+      add ? total + '−' + ones + '=?' : '?=' + ones + '+10');
     for (const term of lane.querySelectorAll('.iv-fixed')) assert.equal(term.textContent, String(left));
   }
   view.remove();
@@ -352,6 +358,16 @@ async function danceHookedTest() {
   for (const add of [false,true]) for (const second of [false,true]) {
     for (const moves of [[3],[1,2],[2,1],[1,1,1]]) await verify(add,second,moves);
   }
+  /* Drawn pairs beyond the original ones part of 3: the board,
+   * rows, steps and completion shift follow the pair's own ones
+   * part (totals 12 and 15 here), in both lead operations. */
+  for (const add of [false,true]) for (const second of [false,true]) {
+    for (const moves of [[2],[1,1]]) await verify(add,second,moves,2);
+  }
+  for (const add of [false,true]) {
+    for (const moves of [[5],[2,3],[1,1,1,1,1]]) await verify(add,true,moves,5);
+  }
+  await verify(true,false,[5],5);
   await danceTest(false, false);
   await danceTest(true, false);
   await danceTest(false, true);
@@ -371,5 +387,5 @@ async function danceHookedTest() {
     'live wave is the canonical 8px strip sitting inside the pill at its base');
   assert.ok(/\.iv-live \.iv-left,\.iv-live \.iv-right \{padding-bottom:5px\}/.test(css),
     'live pills carry descender room so the wave sits under the glyphs, not over the row below');
-  console.log('Inverse Solve passed all 16 order, stage and move partition cases.');
+  console.log('Inverse Solve passed all order, stage, move-partition and drawn ones-part cases.');
 })().catch(error => {console.error(error); process.exitCode = 1;});

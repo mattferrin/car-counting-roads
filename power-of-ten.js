@@ -153,6 +153,7 @@
    * follow-up. */
   function powerPair(operation, previous, range, options) {
     options = options || {};
+    if (!root.QuestRange) return null;
     var r = options.rand || Math.random;
     var pool = crossingProblems(operation, range, options);
     if (pool.length < 2) return null;
@@ -175,15 +176,11 @@
         : !firstTen.length ? laterTen
         : r() < 0.6 ? firstTen : laterTen;
       if (!candidates.length) return null;
-      var answers = [];
-      candidates.forEach(function (c) {
-        if (answers.indexOf(c.answer) === -1) answers.push(c.answer);
-      });
-      var answer = answers[Math.min(answers.length - 1,
-        Math.floor(r() * answers.length))];
-      var matching = candidates.filter(function (c) { return c.answer === answer; });
-      var lesson = matching[Math.min(matching.length - 1,
-        Math.floor(r() * matching.length))];
+      /* The answer-first draw itself is the shared primitive in
+       * quest-range.js (drawByKey): one source for every exercise
+       * type's uniform-by-key draw. */
+      var lesson = root.QuestRange.drawByKey(candidates,
+        function (c) { return c.answer; }, r);
       var followUp = chooseFollowUp(operation, lesson, pool, r, prev);
       if (!followUp) return null;
       return { problem: presentProblem(operation, lesson, r),
@@ -480,6 +477,17 @@
       inverseRange: function () {
         return root.InverseQuest && !root.InverseQuest.preview && guidedEnabled() &&
           enabledOps().length === 2 && root.InverseQuest.inRange(currentRange()) && currentRange();
+      },
+      /* The pair itself is drawn by the shared selection module
+       * (quest-range.js inversePair, reached through InverseQuest):
+       * uniform over the ones parts whose ten, ones part and total
+       * all lie in the configured range, never repeating the
+       * previous pair's ones part when an alternative exists, and
+       * null — defer this slot, consume nothing — when the range
+       * fits no pair at all. */
+      planInverse: function (range, previousOnes, rand) {
+        return root.InverseQuest && root.InverseQuest.choosePair
+          ? root.InverseQuest.choosePair(range, previousOnes, rand) : null;
       },
       enabledOperations: function () { return enabledOps(); },
       rand: hooks.rand,
@@ -4373,7 +4381,15 @@
       var engine = engineFor(nextOp);
       if (!engine) { nextOp = operation; engine = hooks.engine; }
       if (!engine) return null;
-      var problem = ordinaryProblem(nextOp, currentRange(), { gentle: gentle });
+      /* Same anti-repeat the banner fork already applies: the
+       * just-won problem (same operation only) is a preference to
+       * avoid, never a feasibility filter — quest-range falls back
+       * to the full pool when it is the only genuine problem. */
+      var last = session.lastCompleted;
+      var avoid = last && last.operation === nextOp
+        ? { a: last.a, b: last.b } : null;
+      var problem = ordinaryProblem(nextOp, currentRange(),
+        { gentle: gentle, avoid: avoid });
       if (!problem) return null;
       return { operation: nextOp, a: problem.a, b: problem.b,
         range: currentRange(), mode: mode === 'super' && mentalAnswerEnabled() ? 'super' : 'normal' };
