@@ -600,7 +600,7 @@ async function firstTapRace(game, a, b, landmark) {
   // (g) CSS: the speaking scale is gone, the indicator rules exist,
   // and reduced motion keeps the indicator static.
   for (const game of ['cancellation', 'addition']) {
-    const css = fs.readFileSync(path.join(__dirname, 'counting-board.css'), 'utf8') + fs.readFileSync(path.join(__dirname, game + '-quest.css'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, 'counting-board.css'), 'utf8') + fs.readFileSync(path.join(__dirname, game + '-quest.css'), 'utf8') + fs.readFileSync(path.join(__dirname, 'quest-shared.css'), 'utf8');
     assert(!css.includes('scale(1.16)'), game + ': speaking scale removed');
     assert(!/\.bignum \.speaking, \.equation \.speaking \{[^}]*transform/.test(css), game + ': no transform on speaking numbers');
     assert(css.includes('.voice-wave'), game + ': waveform rule present');

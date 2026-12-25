@@ -69,7 +69,12 @@ const {seedQuest, installVirtualTime} = require('./quest-test-harness.cjs');
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
 
 /* ---------- CSS audit ---------- */
-const CSS = fs.readFileSync(path.join(__dirname,'addition-quest.css'),'utf8')
+/* The audit covers the quest's own cascade: addition-quest.css plus
+ * quest-shared.css (the single-source shared sheet both quest pages
+ * link immediately after their quest sheet, where the formerly
+ * duplicated quest rules now live). */
+const CSS = (fs.readFileSync(path.join(__dirname,'addition-quest.css'),'utf8') + '\n' +
+  fs.readFileSync(path.join(__dirname,'quest-shared.css'),'utf8'))
   // Strip comments first: a comment mentioning .obj must not count as
   // a rule selecting .obj (it sits directly above .arrival-burst).
   .replace(/\/\*[\s\S]*?\*\//g, '');

@@ -82,7 +82,7 @@ function boot(game, theme, a, b, range, opts) {
   w.matchMedia = () => ({ matches: true }); // reduced motion in tests
   w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
   const style = d.createElement('style');
-  style.textContent = read(game + '-quest.css') + '\n' + read('storybook.css');
+  style.textContent = read(game + '-quest.css') + '\n' + read('quest-shared.css') + '\n' + read('storybook.css');
   d.head.append(style);
   w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   w.speechSynthesis = {
@@ -221,9 +221,9 @@ async function startSuper(t, game) {
     assert(d.querySelector('#normal-mystery').hidden, 'no Normal switch beside the pattern choices either');
     assert(sm.textContent.includes('Super Mystery'), 'super button names itself');
     assert.notEqual(sm.className, nm.className, 'super button is a different control');
-    assert(read('addition-quest.css').includes('.super-mystery'), 'super button is styled');
-    assert(read('addition-quest.css').includes('#7b2fbe'), 'super button is purple, not the pink New Mystery');
-    assert(read('addition-quest.css').includes('super-pulse'), 'super button has its own pulse');
+    assert(read('quest-shared.css').includes('.super-mystery'), 'super button is styled');
+    assert(read('quest-shared.css').includes('#7b2fbe'), 'super button is purple, not the pink New Mystery');
+    assert(read('quest-shared.css').includes('super-pulse'), 'super button has its own pulse');
     // The star choice still starts an ordinary problem.
     nm.click();
     await drive(t);
@@ -776,9 +776,9 @@ async function startSuper(t, game) {
     assert(!read(f).includes('Super Mystery'), f + ' has no Super Mystery');
     checks++;
   }
-  // --- Both quest stylesheets carry the hiding rules ---
+  // --- The shared quest stylesheet carries the hiding rules ---
   for (const game of ['addition', 'cancellation']) {
-    const css = read(game + '-quest.css');
+    const css = read('quest-shared.css');
     assert(css.includes('body.super-hidden .grid .obj'), game + ': objects hide');
     assert(css.includes('body.super-hidden .bignum'), game + ': panel numbers hide');
     assert(css.includes('body.super-hidden .choice-row'), game + ': strips / row hide');
