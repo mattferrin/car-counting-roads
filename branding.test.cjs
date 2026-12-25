@@ -152,6 +152,78 @@ checks++;
   checks++;
 }
 
+// Share preview (Open Graph / Twitter card) on the landing only: the
+// landing is the one share target (it alone carries the production
+// canonical), so the og block lives in its source head and mirrors
+// its <title> and description exactly. og:url is the same production
+// URL the assembler stamps as the canonical on the production slice;
+// the URL-identity tags canonical/robots themselves stay
+// assembler-owned (asserted above). The referenced image is a real
+// file at the repo root, so the assembler copies it into every slice
+// at the same root path.
+{
+  const html = read('index.html');
+  const TITLE = 'Mathachoo! — Math Games for Kids';
+  const DESC = 'Free math games for kids. Learn addition and subtraction by moving cars or mermaids. No ads or accounts.';
+  const IMAGE = 'https://mathachoo.com/og-image.png';
+  for (const tag of [
+    '<meta name="theme-color" content="#00687F">',
+    '<meta property="og:type" content="website">',
+    '<meta property="og:site_name" content="Mathachoo!">',
+    `<meta property="og:title" content="${TITLE}">`,
+    `<meta property="og:description" content="${DESC}">`,
+    '<meta property="og:url" content="https://mathachoo.com/">',
+    `<meta property="og:image" content="${IMAGE}">`,
+    '<meta property="og:image:width" content="1200">',
+    '<meta property="og:image:height" content="630">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    `<meta name="twitter:title" content="${TITLE}">`,
+    `<meta name="twitter:description" content="${DESC}">`,
+    `<meta name="twitter:image" content="${IMAGE}">`,
+  ]) {
+    assert(html.includes(tag), `index: share tag present — ${tag}`);
+  }
+  const alt = html.match(/<meta property="og:image:alt" content="([^"]+)">/);
+  assert(alt && alt[1].length >= 40, 'index: og:image:alt describes the picture');
+  assert.equal((html.match(/property="og:/g) || []).length, 9, 'index: exactly the nine og tags');
+  assert.equal((html.match(/name="twitter:/g) || []).length, 4, 'index: exactly the four twitter tags');
+  // No other page is a share target: no og/twitter block leaks elsewhere.
+  for (const page of ['games.html', 'addition-quest.html', 'cancellation-quest.html',
+    'free-play.html', 'privacy.html', 'install.html']) {
+    assert(!read(page).includes('property="og:'), `${page}: no og block (landing is the share target)`);
+  }
+  // The image itself: a 1200x630 PNG at the referenced root path.
+  const png = fs.readFileSync(path.join(root, 'og-image.png'));
+  assert.equal(png.subarray(1, 4).toString('latin1'), 'PNG', 'og-image.png: PNG bytes');
+  assert.equal(png.readUInt32BE(16), 1200, 'og-image.png: width 1200');
+  assert.equal(png.readUInt32BE(20), 630, 'og-image.png: height 630');
+  // The tags survive assembly in both slices, beside the
+  // assembler-owned tags each slice adds (canonical / noindex).
+  const sha = 'a'.repeat(40);
+  const testSlice = A.transformHtml(html, 'index.html', root, sha, 'unattributed', false).text;
+  assert(testSlice.includes('<meta property="og:title"') && testSlice.includes('name="robots" content="noindex"'),
+    'test slice: og tags ride along, page stays noindexed');
+  const prodSlice = A.transformHtml(html, 'index.html', root, sha, 'unattributed', true).text;
+  assert(prodSlice.includes('<meta property="og:url" content="https://mathachoo.com/">')
+    && prodSlice.includes('<link rel="canonical" href="https://mathachoo.com/">'),
+    'production slice: og:url agrees with the assembler canonical');
+  checks++;
+}
+
+// Manifest colours: theme_color is the brand teal of the logo (the
+// same value as the landing theme-color meta); background_color is
+// the brand cream the installed app paints before first render.
+// Identity fields (name/start_url/scope/icons, no id) stay untouched
+// — install.test.cjs pins those.
+{
+  const manifest = JSON.parse(read('site.webmanifest'));
+  assert.equal(manifest.theme_color, '#00687F', 'manifest: theme_color is brand teal');
+  assert.equal(manifest.background_color, '#FDF8EC', 'manifest: background_color is brand cream');
+  assert(read('index.html').includes('<meta name="theme-color" content="#00687F">'),
+    'manifest theme_color matches the landing theme-color meta');
+  checks++;
+}
+
 // Shared styles (brand-footer.css): reserved aspect box, fixed
 // bottom-left footer inside the safe area, click-through, transform
 // about the stationary bottom-left anchor, hash centred beneath the
@@ -194,4 +266,4 @@ checks++;
   checks++;
 }
 
-console.log(`Branding passed: ${checks} cases — canonical mark, hero gate/splash, footer on games + 4 gameplay pages, titles/metadata, manifest icons preserved, shared styles, hashed asset.`);
+console.log(`Branding passed: ${checks} cases — canonical mark, hero gate/splash, footer on games + 4 gameplay pages, titles/metadata, manifest icons preserved, share preview tags + image, manifest colours, shared styles, hashed asset.`);
