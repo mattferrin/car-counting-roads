@@ -198,24 +198,52 @@ named first case to watch.
 A red full-inventory run on main means: no deploy happens, and
 fixing main is the top item in the pipeline bottleneck queue —
 ahead of new feature work. Every such failure gets a classified
-review in `scripts/pipeline-failure-log.md` (subset miss /
-combined-tree interaction / flake); a subset miss is not closed by
+review in `scripts/pipeline-failure-log.md`. The four classes, one
+line each, do not overlap:
+
+- **(a) SUBSET MISS** — a check that should have run before merge did not run, so the break was not caught on the branch.
+- **(b) COMBINED-TREE INTERACTION** — the parts pass on their own and only fail when everything is merged together.
+- **(c) FLAKE** — the same code, with no change, passes on a re-run; the failure does not repeat.
+- **(d) STALE GATE DEFINITION** — a check fails because its own definition is out of date with the current code (e.g. it still requires something that was intentionally deleted or renamed), not because the code under test is broken and not because subsetting missed it.
+
+A subset miss is not closed by
 the code fix alone — the map or structure improvement is part of
 the fix, and the subset-miss rate is reported with the bottleneck
 numbers.
 
-### Structure note (directory-first, honestly stated)
+### Structure note — physical folders: decided, TO DO
 
-Sources and suites are co-located today in the flat root (a suite
-sits beside the code it covers), and the map's areas are the
-declared partition of that directory. A physical split of the root
-into per-area directories is **not** done here: page/asset URLs are
-slice-relative and the trusted assembler (pinned at
-`TRUSTED_TOOLING_SHA`) assembles the flat tree, so moving sources
-is a trusted-tooling change that must be staged and reviewed
-separately, with its own before/after measurement. The areas are
-named so that such a split, if ever justified, follows the map
-exactly.
+Decision (2026-12-25, Matt): **organize files into physical
+folders that act as silos.** This is in scope. This section is
+the one place this decision is recorded.
+
+What that means, in plain terms:
+
+- Each folder is a silo. A subject and the checks that cover it
+  live together in its folder.
+- The folder is the subset unit: a change in one folder runs
+  that folder's checks before merge, and the full set after
+  merge — the same one-inventory, two-scopes rule as now.
+- The map enforces the organization. A file in the wrong
+  folder, or a check not in its subject's folder, is caught by
+  the map lock and fails.
+
+Where things stand today (honest state, not the end state):
+
+- Files still live in a flat root. Co-location is by declared
+  subject area in `scripts/test-map.cjs` — the 10 areas
+  (addition, cancellation, counting, quest, explore, inverse,
+  power, seasonal, site, tooling) — and the map lock (PR #125)
+  enforces that declaration. That is the interim model, not
+  the folder model above.
+
+What is NOT done in this change:
+
+- The restructure itself is **not built here**. Moving the
+  files, updating the map and lock to enforce folders as
+  silos, and any `TRUSTED_TOOLING_SHA` pin change that needs
+  are a separate, larger build in this track, which follows.
+  No pin change is merged in this change.
 
 ## Virtual time
 
