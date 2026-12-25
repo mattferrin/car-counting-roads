@@ -24,8 +24,11 @@ let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 
 const freePlayCss = fs.readFileSync(path.join(__dirname, 'free-play.css'), 'utf8');
-const cancellationCss = fs.readFileSync(path.join(__dirname, 'cancellation-quest.css'), 'utf8');
-const additionCss = fs.readFileSync(path.join(__dirname, 'addition-quest.css'), 'utf8');
+/* Solve's wave rules live single-source in quest-shared.css, linked
+ * by both quest pages immediately after their quest sheet. */
+const questSharedCss = fs.readFileSync(path.join(__dirname, 'quest-shared.css'), 'utf8');
+const cancellationCss = questSharedCss;
+const additionCss = questSharedCss;
 
 // The Explore-scoped inset rule exists, with Solve's exact inset.
 const rule = freePlayCss.match(/\.bignum > \.voice-wave\s*\{([^}]*)\}/);
@@ -40,7 +43,7 @@ for (const [name, css] of [['cancellation', cancellationCss], ['addition', addit
 }
 
 // The shared strip itself is untouched: still full-width anchored in
-// the quest sheets (Solve geometry unchanged), still seven
+// quest-shared.css (Solve geometry unchanged), still seven
 // centre-anchored bars — only Explore's host boxes gain the inset.
 for (const [name, css] of [['cancellation', cancellationCss], ['addition', additionCss]]) {
   const strip = css.match(/\.voice-wave\s*\{([^}]*)\}/);

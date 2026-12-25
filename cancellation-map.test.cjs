@@ -24,7 +24,10 @@ let activeVt=null; // virtual time
 const flush = async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)};
 
 /* ---------- choice-row layout, read from the stylesheets ---------- */
-const CSS = fs.readFileSync(path.join(__dirname,'cancellation-quest.css'),'utf8')
+const CSS = (fs.readFileSync(path.join(__dirname,'cancellation-quest.css'),'utf8') + '\n' +
+  // The choice-button rules live single-source in quest-shared.css,
+  // linked by both quest pages immediately after their quest sheet.
+  fs.readFileSync(path.join(__dirname,'quest-shared.css'),'utf8'))
   // Strip comments first: a comment mentioning a strip must not count.
   .replace(/\/\*[\s\S]*?\*\//g, '');
 const STORY = fs.readFileSync(path.join(__dirname,'storybook.css'),'utf8')

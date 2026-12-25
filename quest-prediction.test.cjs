@@ -485,7 +485,7 @@ function starCount(t) {
     assert.equal(sheet(t).hidden, true, 'keypad dismisses');
     assert(!read('addition-quest.css').includes('q-bounce'), '"?" has no bounce animation');
     assert(!read('addition-quest.css').includes('.guess-invite'), 'no invite styling');
-    assert(read('addition-quest.css').includes('guess-cheer-pop'), 'instant cheer pop is styled');
+    assert(read('quest-shared.css').includes('guess-cheer-pop'), 'instant cheer pop is styled');
     d.querySelector('.choice-btn').click();
     await drive(t);
     assert(!d.querySelector('#history'), 'no history after a move either');

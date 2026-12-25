@@ -1,0 +1,508 @@
+/* Quest Shared — the Solve quests' single-source stylesheet.
+ * Loaded by BOTH quest pages (addition-quest.html and
+ * cancellation-quest.html) immediately after the quest sheet, in the
+ * quest slot of the cascade: counting-base.css, counting-board.css,
+ * <quest>-quest.css, quest-shared.css, then keypad-modal.css and the
+ * rest. It must sit after the quest sheet, not before it: the
+ * @media (max-width: 340px) .choice-row rule below has to keep
+ * winning over the quest sheets' stayed .choice-row block at equal
+ * specificity, exactly as it did when both rules lived in one sheet.
+ *
+ * Everything here was byte-identical in addition-quest.css and
+ * cancellation-quest.css before the 2026-12-24 twin-stylesheet
+ * dedup (172 selector keys, 160 rules) and now lives only here.
+ * What differs per operation stays in the quest sheets:
+ * stylesheet-parity-registry.cjs declares those keys
+ * declared-difference (hash-pinned on both sides) or quest-only,
+ * and registers every key below as `shared`, hash-pinned to this
+ * file — a copy of one of these rules reappearing in either quest
+ * sheet, or a change here without re-declaring it there, fails
+ * stylesheet-parity.test.cjs. Quest-specific rules follow in the
+ * quest sheets, not here. */
+
+/* Departure place: same dashed language as the destination ring,
+   held on the vacated place until the traveller clears its arch. */
+.dest-ring.origin-ring { border-style: dashed; opacity: .92; }
+/* While the voices load, the choices are not on the page at all: nothing
+ * to tap until audio is ready (see startPreloadGate in the quest JS). */
+body[data-audio="loading"] .choice-row { display: none; }
+.choice-btn {
+  position: relative;
+  flex: 0 1 84px; height: 96px; min-width: 0;
+  background: #fff; border: 3px solid #f2b705; border-radius: 16px;
+  box-shadow: var(--tap-edge), 0 2.5px 12px 1px rgba(242, 183, 5, .55);
+  cursor: pointer; padding: 4px 2px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  animation: choice-glow 2.4s ease-in-out infinite, tap-cue 1.2s ease-in-out 6s 2;
+}
+.choice-btn:active { transform: scale(.94); filter: brightness(.97); }
+/* The whole bordered box is the button, gap included: the hit area
+ * extends 4px past the border on every side, exactly closing the
+ * 8px row gap so neighbouring buttons meet without overlapping. */
+.choice-btn::before {
+  content: ''; position: absolute; inset: -4px; border-radius: 20px;
+}
+.choice-btn:disabled { opacity: .55; cursor: default; animation: none; box-shadow: var(--tap-edge-pressed); filter: saturate(.5); }
+/* The collision thump: the tapped button booms at the burst. */
+.choice-btn.boom { animation: choice-boom .5s ease; }
+/* The step-0 nudge lives on the row, not the buttons: the row is what
+ * invites the first tap, and it never moves. */
+.choice-row.nudge { animation: nudge 1.2s ease-in-out infinite; }
+/* Glow-only pulse, no transform: the buttons never change size, so
+ * they stay tappable and stable (the old scale pulse broke
+ * Playwright actionability and made four buttons jitter at once). */
+/* Halo centring (expert pass, 2026-12-24): a glow layered on a
+ * raised button is centred on the perceived object — face + 5px
+ * ledge — not on the flat layout box, so every glow layer carries
+ * a +2.5px vertical offset (half the ledge). A box-centred glow
+ * crowns the top and leaves the ledge poking out of the glow at
+ * the bottom. The row's 14px top margin and the 17px gap to the
+ * garage below (mathachoo-harmony.css) give the centred glow's
+ * visible core clear space on both sides. */
+@keyframes choice-glow {
+  0%, 100% { box-shadow: var(--tap-edge), 0 2.5px 12px 1px rgba(242, 183, 5, .55); }
+  50% { box-shadow: var(--tap-edge), 0 2.5px 18px 3px rgba(242, 183, 5, .8); }
+}
+@keyframes choice-boom { 0% { transform: scale(1); } 30% { transform: scale(1.22) rotate(-3deg); } 60% { transform: scale(1.1) rotate(2deg); } 100% { transform: scale(1); } }
+@media (max-width: 340px) {
+  /* Below 340px the row wraps to a centered 2+2 and grows to hold it. */
+  .choice-row { flex-wrap: wrap; height: auto; }
+}
+.nextmove .chip {
+  display: inline-block; background: #fff; border-radius: 999px; box-shadow: none;
+  padding: 6px 14px; font-weight: 800; font-size: 15px;
+}
+.nextmove .chip .amt { color: var(--tens); }
+.caption-bar .line { font-size: 15px; font-weight: 700; line-height: 1.3; margin: 0; }
+.caption-bar .line.left-voice { color: var(--left); }
+.caption-bar .line.right-voice { color: var(--right); }
+.caption-bar .line.note { color: var(--soft-ink); font-size: 14px; font-weight: 600; }
+.celebrate-banner.show { display: block; animation: banner-in .5s ease; }
+.celebrate-banner .cheer { font-size: 20px; font-weight: 800; color: var(--good); margin: 0 0 4px; }
+.new-mystery {
+  --tap-cue-shadow: var(--tap-edge), 0 8px 22px rgba(255, 93, 143, .45);
+  display: none; font-size: 22px; font-weight: 800; color: #fff; cursor: pointer;
+  background: linear-gradient(135deg, #ff5d8f, #ff9a3d); border: none; border-radius: 999px;
+  padding: 14px 26px; box-shadow: var(--tap-edge), 0 8px 22px rgba(255, 93, 143, .45);
+  animation: answer-pop .6s ease;
+}
+.new-mystery.show { display: inline-block; }
+.new-mystery:active, .super-mystery:active, .normal-mystery:active { filter: brightness(.97); }
+.celebrate-banner .new-mystery {
+  width: 100%; font-size: 20px; padding: 8px 20px;
+  animation: banner-pulse 1.4s ease-in-out infinite, tap-cue 1.2s ease-in-out 5s 2;
+}
+@keyframes banner-pulse {
+  0%, 100% { box-shadow: var(--tap-edge), 0 8px 22px rgba(255, 93, 143, .45); }
+  50% { box-shadow: var(--tap-edge), 0 8px 34px rgba(255, 93, 143, .85); }
+}
+@keyframes banner-in { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.stars { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
+.stars span { position: absolute; font-size: 26px; animation: star-fall 1.6s ease-in forwards; }
+.answer-flyer {
+  position: absolute; z-index: 80; font-weight: 800; pointer-events: none;
+  font-size: clamp(38px, 11vw, 56px); font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 #fff, 0 6px 18px rgba(0,0,0,.25);
+}
+.parents summary { cursor: pointer; font-weight: 800; color: var(--ink); font-size: 14px;
+  display: flex; align-items: center; min-height: 44px; padding: 6px 12px; margin: -2px -4px 0;
+  background: #f2f7fc; border: 2px solid #d7e3ef; border-radius: 999px; box-shadow: var(--tap-shadow); }
+.parents summary:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
+.parents .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; align-items: center; }
+.parents .lbl { font-weight: 800; color: var(--ink); }
+.parents .mini {
+  border: 2px solid #d7e3ef; background: #fff; border-radius: 999px; padding: 6px 11px;
+  font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: var(--tap-shadow);
+}
+.parents .mini:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
+.parents .mini[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.parents p { margin: 8px 0; line-height: 1.45; }
+.parents code { background: #eef3f8; border-radius: 5px; padding: 0 4px; }
+
+/* ---- Footer ---- */
+.foot { margin-top: 20px; text-align: center; font-size: 14px; }
+.foot a { color: var(--left); font-weight: 700; }
+.foot .test-note { color: var(--soft-ink); font-size: 13px; margin-top: 6px; }
+
+/* ---- Particles ---- */
+.burst { position: absolute; z-index: 6; pointer-events: none; font-size: 20px; animation: burst-fly .9s ease-out forwards; }
+
+/* Shockwave ring at the collision point */
+.shockwave { position: absolute; z-index: 6; pointer-events: none; width: 70px; height: 70px; margin: -35px 0 0 -35px; border: 4px solid #ffbf47; border-radius: 50%; animation: shock .55s ease-out forwards; }
+@keyframes shock { from { transform: scale(.3); opacity: .9; } to { transform: scale(2.4); opacity: 0; } }
+/* Sparkle trail behind a flying row */
+.trail { position: absolute; z-index: 55; pointer-events: none; font-size: 18px; animation: trail-fade .7s ease-out forwards; }
+@keyframes trail-fade { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(-26px) scale(.5); } }
+/* Hundred-move shake */
+.page.shake { animation: page-shake .3s ease; }
+@keyframes page-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+/* The "?" is always a flat dashed picture — a plain placeholder,
+ * never a tap target. I know! carries the answer-entry invite. */
+@keyframes burst-fly { to { transform: translate(var(--dx), var(--dy)) scale(.4) rotate(160deg); opacity: 0; } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes drift { 0%, 100% { transform: translateY(0) translateX(0); } 50% { transform: translateY(-9px) translateX(6px); } }
+@keyframes nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes digit-flash { 0% { background: #fff1a8; border-radius: 8px; } 100% { background: transparent; } }
+@keyframes answer-pop { 0% { transform: scale(.4); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes star-fall { 0% { transform: translateY(-20px) scale(.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(46vh) scale(1.15) rotate(140deg); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+/* Shared, unboxed ten-column pools. No reconstruction between moves. */
+.grid { display: block; position: relative; min-height: 30px; }
+.grid > .obj { position: absolute; left: 0; top: 0; padding: 0 1px; z-index: 2; }
+/* Storybook scene (A★): a painted backdrop (.scene SVG) and one band
+ * per grid row sit BEHIND the objects (z-index 0/1 vs .obj z-index 2).
+ * They are pure decoration — never .obj elements, never transformed,
+ * never pointer targets — so they cannot disturb counts, FLIP or taps.
+ * A full row of ten gets a soft solid wash + thin solid outline set
+ * 4px outside the objects; the ones row gets a darker ground band;
+ * empty rows are unpainted, so the scene shows through. */
+.grid .scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.grid .rowband { position: absolute; left: -3px; right: -3px; z-index: 1; pointer-events: none; }
+/* A complete hundred's enclosing outline: prominent but quiet — the
+ * hundred purple (same as the hundreds digit and flight glow), no
+ * fill, so the ten-bands and objects inside stay countable. Same
+ * layer as the rowbands, behind the objects, set a little wider so
+ * its sides sit outside the ten-band borders. */
+.grid .hundred-band { position: absolute; left: -6px; right: -6px; z-index: 1; pointer-events: none; border: 3px solid rgba(124,77,255,.75); border-radius: 14px; }
+.side .rowband.ten { background: rgba(22,104,214,.13); border: 2px solid rgba(22,104,214,.45); border-radius: 12px; left: -4px; right: -4px; }
+.side.right .rowband.ten { background: rgba(201,138,4,.14); border-color: rgba(201,138,4,.5); }
+body[data-theme="mermaids"] .side.right .rowband.ten { background: rgba(214,51,132,.12); border-color: rgba(214,51,132,.5); }
+.side .rowband.one { background: rgba(109,185,90,.38); border-radius: 0 0 12px 12px; }
+body[data-theme="mermaids"] .side .rowband.one { background: rgba(217,189,122,.62); }
+/* Group boundaries (Unified Reversible Mathematical UX, §8): the
+ * enclosing outline around a completed group — a ten rowband, a
+ * hundred-band, or the ones rowband holding a five. One shared
+ * transition (opacity + transform + box-shadow, ~350 ms) serves
+ * both directions: --forming starts open and releases to closed,
+ * --opening runs the same transition in reverse, closed to open
+ * (the --forming class sets the open values with no transition —
+ * setup only, not a second animation). --focal (a gold glow in the
+ * regroup-ring's language) marks only the boundary transforming
+ * on this beat; --quiet is the resting look for every other
+ * completed boundary while the beat runs. A boundary never hides
+ * its constituents: they stay visible inside, slightly
+ * subordinate at most. */
+.grid .group-boundary { transition: opacity .35s ease, transform .35s ease, box-shadow .35s ease; }
+.grid .group-boundary--forming { opacity: 0; transform: scale(1.06); transition: none; }
+.grid .group-boundary--opening { opacity: 0; transform: scale(1.06); }
+.grid .group-boundary--quiet { opacity: .55; }
+.grid .group-boundary--focal { box-shadow: 0 0 0 2px rgba(255,255,255,.65), 0 0 16px rgba(255,191,71,.7); }
+.grid > .obj svg { width: 100%; height: 100%; object-fit: contain; }
+.speaking { filter: brightness(1.2); background: #fff0a6; border-radius: 6px; box-shadow: 0 0 12px #ffc845; }
+/* Speaking indicator: the number being spoken keeps its size — no
+ * scale, no bounce — and is marked by a soft outline in its side's
+ * own colour (blue/gold cars, teal/pink mermaids; the existing
+ * --left/--right already resolve per theme) that pulses gently only
+ * while the fragment really plays, plus a small waveform strip under
+ * the digit (seven bars, same side colour). Both are driven by
+ * emphasize()/clearEmphasis(), which fire on real audio start/end,
+ * never on timers; the other side stays completely still. The
+ * background highlight above is kept: it still reads well with the
+ * outline. */
+.bignum .speaking, .equation .speaking { display: inline-block; position: relative; }
+.bignum .speaking.speak-left, .equation .speaking.speak-left { --speak-color: var(--left); }
+.bignum .speaking.speak-right, .equation .speaking.speak-right { --speak-color: var(--right); }
+/* The waveform carries its own side colour too, so it reads in the
+ * right colour even when its host is the whole number rather than
+ * the speaking digit. */
+.voice-wave.speak-left { --speak-color: var(--left); }
+.voice-wave.speak-right { --speak-color: var(--right); }
+.bignum .speaking.speak-left, .bignum .speaking.speak-right,
+.equation .speaking.speak-left, .equation .speaking.speak-right {
+  box-shadow: 0 0 0 2px var(--speak-color), 0 0 10px 1px var(--speak-color);
+  animation: speak-pulse 1.1s ease-in-out infinite;
+}
+@keyframes speak-pulse {
+  0%, 100% { box-shadow: 0 0 0 2px var(--speak-color), 0 0 8px 1px var(--speak-color); }
+  50% { box-shadow: 0 0 0 3px var(--speak-color), 0 0 16px 3px var(--speak-color); }
+}
+/* The waveform sits in the digit's descender space, directly beneath
+ * the glyph — an underline, not a neighbour: digits have no
+ * descenders, so the strip never covers the number and never
+ * pushes the caption below. Under the whole number (the "zero tens"
+ * case, where the speaking place has no digit on screen) it spans
+ * the number itself: the number's box hugs its digits, so the strip
+ * is exactly as wide as the number, never wider.
+ * Under the answer it sits inside the answer pill, just under the
+ * glyphs, spanning exactly the digits — the pill's side padding is
+ * outside it — so it reads as an underline of the number itself,
+ * not a strip floating below the box. The seven bars are
+ * centre-anchored and vary in height (short at the edges, tall in
+ * the middle), the way a real audio waveform swells around its
+ * centre line, so it reads as sound at a glance rather than as
+ * decoration. */
+.side .bignum { position: relative; }
+.voice-wave {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 8px;
+  display: flex; align-items: center; justify-content: center; gap: 2px;
+  pointer-events: none;
+}
+.voice-wave i {
+  display: block; width: 3px; height: 100%; border-radius: 3px;
+  background: var(--speak-color);
+  transform: scaleY(.35); transform-origin: center;
+  animation: voice-wave .7s ease-in-out infinite;
+}
+.voice-wave i:nth-child(1) { height: 35%; animation-delay: 0s; }
+.voice-wave i:nth-child(2) { height: 60%; animation-delay: .08s; }
+.voice-wave i:nth-child(3) { height: 85%; animation-delay: .16s; }
+.voice-wave i:nth-child(4) { height: 100%; animation-delay: .24s; }
+.voice-wave i:nth-child(5) { height: 85%; animation-delay: .32s; }
+.voice-wave i:nth-child(6) { height: 60%; animation-delay: .4s; }
+.voice-wave i:nth-child(7) { height: 35%; animation-delay: .48s; }
+@keyframes voice-wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+.equation .speaking > .voice-wave { bottom: 0; }
+.equation .q.speaking > .voice-wave { left: .12em; right: .12em; }
+/* The progress line only ever carries text mid-move ("Watch them
+ * move over…", "Listen to the count…"); at load and at solved it is
+ * empty, so it reserves no height — the caption sits ~22px higher
+ * in exactly the states where the fold matters. When text appears
+ * mid-move only the parents section below shifts. */
+#progress-status { text-align: center; min-height: 0; margin: 2px 0; font-size: 14px; font-weight: 700; }
+button:disabled { cursor: default; }
+.mini:disabled, .new-mystery:disabled { opacity: .5; }
+.parents .mini { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) {
+  /* Speaking indicator, still: the outline stays steady with no
+   * pulse, and the waveform bars stay visible at a fixed mid height
+   * instead of animating. */
+  .bignum .speaking.speak-left, .bignum .speaking.speak-right,
+  .equation .speaking.speak-left, .equation .speaking.speak-right { animation: none; }
+  .voice-wave i { animation: none; transform: scaleY(.55); }
+}
+
+/* ---- Answer prediction: I know! + number keypad ----
+ * The "?" stays a plain dashed placeholder in every state; a
+ * correct guess turns it green (.predicted) while the rest of
+ * the problem plays out. The keypad itself is a centred native
+ * modal dialog; its layout lives in the shared keypad-modal.css
+ * (linked by both quest pages), not duplicated here. */
+.equation .q.predicted { background: #e3f2e8; border-color: var(--good); border-style: solid; color: var(--good); }
+/* The guessed number flies into the equation exactly like the
+ * answer does at the normal celebration — same size, same arc. */
+.guess-flyer {
+  position: absolute; z-index: 80; font-weight: 800; pointer-events: none;
+  font-size: clamp(38px, 11vw, 56px); font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 #fff, 0 6px 18px rgba(0,0,0,.25);
+}
+/* v2/v4 — the visible guess invite under the equation. v4 removed
+ * the bright yellow pill: it looked tappable although it never was.
+ * Now the invite IS part of the guess control — while shown
+ * (.invite-active) tapping it opens the keypad, same as tapping
+ * the "?" — but it stays plain text with only a gold underline, no
+ * pill, background, border or radius, so the "?" box and its
+ * invite read as one control, not two buttons. The active padding
+ * is exactly offset by negative margins, so the block height (and
+ * everything below it) never shifts between states.
+ * .invite-hidden keeps its space (visibility, not display), so the
+ * page never shifts when the invite goes away after the first
+ * move or guess. */
+/* v2 — the instant cheer: a fixed pop over the game, never in the
+ * flow, so showing it shifts nothing. Pointer-events none, so it
+ * can never block a tap. */
+.guess-cheer {
+  position: fixed; left: 50%; top: 18%; transform: translateX(-50%);
+  z-index: 85; pointer-events: none; text-align: center; margin: 0;
+  max-width: 92vw; background: #fff7d6; border: 3px solid #f2b705;
+  border-radius: 18px; box-shadow: 0 8px 30px rgba(0, 0, 0, .25);
+  padding: 10px 16px; font-weight: 800; color: #7a5200;
+}
+.guess-cheer[hidden] { display: none; }
+.guess-cheer.show { animation: guess-cheer-pop .45s ease; }
+.guess-cheer-big { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-size: 24px; white-space: nowrap; }
+.guess-cheer.super .guess-cheer-big { font-size: 52px; gap: 14px; }
+/* The Super word is a screen-reader-only announcement inside
+ * the aria-live cheer pop: celebrations show no visible text,
+ * so the two glowing stars carry the pop on screen, enlarged
+ * to fill the space the word once occupied. */
+.guess-cheer-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+@keyframes guess-cheer-pop { 0% { transform: translateX(-50%) scale(.4); opacity: 0; } 60% { transform: translateX(-50%) scale(1.12); opacity: 1; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
+
+/* ---- Super Mystery ----
+ * The entry button sits under New Mystery in the celebration banner:
+ * same size and shape, but purple-and-gold instead of pink-and-orange,
+ * with its own slower glow pulse, so a child can tell the two apart
+ * at a glance. While a Super Mystery runs, the body carries
+ * .super-hidden and NOTHING countable may show: objects, panel
+ * numbers, captions, badges, choice row and the empty garage/seam
+ * shells go visibility:hidden (shared phase rules in
+ * solve-clarity.css) — layout is kept, so revealing them shifts
+ * nothing. The peek banner is the visible
+ * help while they hide; the keypad's close button becomes Peek too.
+ * The keypad feedback line carries a wrong super guess in words
+ * (the caption bar is visually hidden), and the Peek button nudges
+ * after two wrong guesses in a row — a hint, never a lock. */
+.super-mystery {
+  --tap-cue-shadow: var(--tap-edge), 0 8px 22px rgba(123, 47, 190, .45);
+  display: none; font-size: 22px; font-weight: 800; color: #fff; cursor: pointer;
+  background: linear-gradient(135deg, #7b2fbe, #c98a04); border: none; border-radius: 999px;
+  padding: 14px 26px; box-shadow: var(--tap-edge), 0 8px 22px rgba(123, 47, 190, .45);
+  animation: answer-pop .6s ease;
+}
+.super-mystery.show { display: inline-block; }
+.celebrate-banner .super-mystery {
+  width: 100%; font-size: 20px; padding: 8px 20px; margin-top: 8px;
+  animation: super-pulse 1.2s ease-in-out infinite, tap-cue 1.2s ease-in-out 5s 2;
+}
+/* The way back: after a super solve, the banner offers the ordinary
+ * game again — same size and shape as New Mystery, but calm white
+ * and blue, so the two choices read apart at a glance. */
+.normal-mystery {
+  --tap-cue-shadow: var(--tap-edge), 0 8px 22px rgba(22, 104, 214, .3);
+  display: none; font-size: 22px; font-weight: 800; cursor: pointer;
+  background: #fff; color: #1668d6; border: 3px solid #1668d6; border-radius: 999px;
+  padding: 14px 26px; box-shadow: var(--tap-edge), 0 8px 22px rgba(22, 104, 214, .3);
+  animation: answer-pop .6s ease;
+}
+.normal-mystery.show { display: inline-block; }
+.celebrate-banner .normal-mystery {
+  width: 100%; font-size: 20px; padding: 8px 20px; margin-top: 8px;
+  animation: answer-pop .6s ease, tap-cue 1.2s ease-in-out 5s 2;
+}
+@keyframes super-pulse {
+  0%, 100% { box-shadow: var(--tap-edge), 0 8px 22px rgba(123, 47, 190, .45); }
+  50% { box-shadow: var(--tap-edge), 0 8px 34px rgba(123, 47, 190, .85); }
+}
+.super-peek {
+  text-align: center; background: linear-gradient(135deg, #f3e8ff, #fff7d6);
+  border: 3px dashed #7b2fbe; border-radius: 18px; padding: 10px 14px; margin: 8px 0;
+  box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
+}
+.super-peek[hidden] { display: none; }
+.super-peek-btn {
+  font-size: 19px; font-weight: 800; color: #fff; cursor: pointer;
+  background: linear-gradient(135deg, #7b2fbe, #c98a04); border: none; border-radius: 999px;
+  padding: 12px 22px; box-shadow: var(--tap-shadow);
+}
+.super-peek-btn:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
+body.super-hidden .grid .obj { visibility: hidden; }
+body.super-hidden .bignum { visibility: hidden; }
+body.super-hidden .choice-row { visibility: hidden; }
+/* ---- Super Mystery treasure chest ----
+ * The chest gives the "treasure" the game already talks about a body
+ * a child can see and remember. Small and locked in the peek banner
+ * while the child thinks (the promise); big and centre-stage on a
+ * correct guess WITHOUT peeking (the payoff): the lid swings open,
+ * gold light spills out, and treasure bursts out of the chest itself
+ * instead of raining from nowhere. The overlay is pointer-events
+ * none; the keypad modal closes the instant ✓ is tapped, so the
+ * chest is visible as the treasure spills.
+ * The lid is part of this new overlay, never a positioned .obj, so
+ * its transform is fine. No chest emoji exists, so the chest is a
+ * small inline SVG (one string in JS, used for both sizes). */
+.super-chest-mini svg { width: 80px; height: auto; display: block; margin: 0 auto 4px;
+  filter: drop-shadow(0 0 6px rgba(242, 183, 5, .8)); animation: chest-bob 2.2s ease-in-out infinite; }
+.super-peek .super-chest-mini svg { animation: none; }
+@keyframes chest-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.super-chest-overlay {
+  position: fixed; left: 50%; top: 36%; transform: translateX(-50%);
+  z-index: 95; pointer-events: none; width: min(320px, 80vw);
+  transition: opacity .35s ease;
+}
+.super-chest-overlay[hidden] { display: none; }
+.super-chest-overlay.show { animation: guess-cheer-pop .45s ease; }
+.super-chest-overlay.fade { opacity: 0; }
+.super-chest-overlay svg { width: 100%; height: auto; display: block;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .3)); }
+.super-chest-overlay .chest-glow { opacity: 0; transition: opacity .4s ease .25s; }
+.super-chest-overlay.open .chest-glow { opacity: .95; }
+.super-chest-overlay .chest-lid {
+  transform-box: fill-box; transform-origin: 50% 100%;
+  transition: transform .6s ease-in .3s;
+}
+/* The lid swings off to the side on its hinge, so the open chest is
+ * unmistakable at a glance. (rotateX was tried: tipped back, the lid
+ * reads as a closed flat lid from the front and hides the glow.) */
+.super-chest-overlay.open .chest-lid { transform: rotate(-108deg); }
+.super-chest-overlay.open svg { animation: chest-glow-pulse 1s ease-in-out infinite; }
+@keyframes chest-glow-pulse {
+  0%, 100% { filter: drop-shadow(0 0 10px rgba(242, 183, 5, .55)) drop-shadow(0 6px 18px rgba(0, 0, 0, .3)); }
+  50% { filter: drop-shadow(0 0 30px rgba(242, 183, 5, .95)) drop-shadow(0 6px 18px rgba(0, 0, 0, .3)); }
+}
+/* Treasure spilled at the chest's feet — the beat that STAYS after
+ * the flying pieces are gone, so the win is still visible at the
+ * end of the moment, not just at its start. */
+.super-chest-overlay .chest-pile { display: none; text-align: center; font-size: 30px; letter-spacing: 4px; margin-top: -8px; }
+.super-chest-overlay.spill .chest-pile { display: block; animation: guess-cheer-pop .4s ease; }
+/* Treasure bursting OUT of the chest: each piece starts at the
+ * chest's centre and flies off on its own --dx/--dy (burst-fly). */
+.chest-burst { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 96; overflow: visible; }
+.chest-burst span { position: absolute; font-size: 30px; animation: burst-fly .9s ease-out forwards; }
+/* The gold wash: the whole screen flashes gold the instant the chest
+ * opens, so the win reads as a big deal even before any piece flies.
+ * Skipped in reduced motion (JS gates it), and the global
+ * reduced-motion rule neuters the animation anyway. */
+.super-flash { position: fixed; inset: 0; pointer-events: none; z-index: 94; opacity: 0;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 222, 89, .6), rgba(255, 183, 0, .28) 45%, rgba(255, 183, 0, 0) 75%); }
+.super-flash[hidden] { display: none; }
+.super-flash.go { animation: super-flash-fade .9s ease-out forwards; }
+@keyframes super-flash-fade { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---- Strategic Arithmetic (Phase 4) ----
+ * Choice buttons carry a badge: a big numeral plus the same cars /
+ * mermaids grouped in the easiest-to-read form (groupRows in the
+ * quest JS: rows as equal as possible, bigger row(s) on top; ten
+ * blocks past 30). The numeral is 20px — it carries the exact count
+ * and was the smallest text on the page. Icon rows fit a 62px budget
+ * (badgeIconPx in the quest JS: gap 3px, 2px at >= 8 icons).
+ * The equation history lives INSIDE the equation card, directly below
+ * the equation: one place to look. Collapsed to the newest line,
+ * expandable into its own scroll box; the toggle row is always
+ * rendered (invisible at one line, never removed), so the card never
+ * grows and the toggle never moves. In Super Mystery the choice row
+ * and history numbers hide in place with everything else (tags stay
+ * visible, so the line count shows but no value leaks); the history
+ * star hides too, so a guessed-here star can never leak a guess. */
+.choice-badge { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.choice-num {
+  font-size: 22px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums;
+  color: #7a5200; background: transparent; border: 1.5px solid transparent; border-radius: 8px; padding: 0 8px;
+  box-shadow: none;
+}
+.badge-row { display: flex; gap: 3px; justify-content: center; align-items: center; }
+.badge-row svg { display: block; }
+.ten-block {
+  display: inline-grid; grid-template-columns: repeat(5, 1fr); gap: 0;
+  border: 1.5px solid #d7e3ef; border-radius: 4px; padding: 1px;
+  background: rgba(22, 104, 214, .08);
+}
+.ten-block.solid { background: rgba(22, 104, 214, .35); border-color: rgba(22, 104, 214, .5); }
+/* History inside the equation card: no nested card of its own — a
+ * divider, the lines, the toggle. */
+@media (prefers-reduced-motion: reduce) {
+  .choice-btn, .choice-row.nudge { animation: none; }
+  /* Group boundaries appear/disappear instantly, never in flight:
+   * a forming or opening boundary is simply there, at full
+   * strength, with no transition. */
+  .grid .group-boundary, .grid .group-boundary--forming, .grid .group-boundary--opening {
+    transition: none !important; opacity: 1 !important; transform: none !important;
+  }
+}
+
+/* Little Treasures icons in celebrations and controls: same
+ * motion, same places, local artwork instead of native emoji. */
+.stars span .lt-icon { width: 26px; height: 26px; }
+.arrival-burst .lt-icon, .burst .lt-icon { width: 22px; height: 22px; }
+.trail .lt-icon { width: 20px; height: 20px; }
+.chest-burst span .lt-icon { width: 30px; height: 30px; }
+.super-chest-overlay .chest-pile .lt-icon {
+  width: 34px; height: 34px; display: inline-block; margin: 0 2px;
+  filter: none; animation: none;
+}
+.guess-cheer-big .lt-icon { width: 1.05em; height: 1.05em; }
+
+/* Interaction grammar, reduced motion: idle cues become a still gold
+ * ring appearing after the same delay (tap-cue-static, forwards).
+ * Explicit here so the global reduced-motion collapse above is not
+ * what decides the cue; its !important duration/iteration only make
+ * the still ring appear instantly once the delay elapses. */
+@media (prefers-reduced-motion: reduce) {
+  .choice-btn { animation: tap-cue-static .01s linear 6s 1 forwards; }
+  .choice-btn:disabled { animation: none; }
+  .celebrate-banner .new-mystery,
+  .celebrate-banner .super-mystery,
+  .celebrate-banner .normal-mystery { animation: tap-cue-static .01s linear 5s 1 forwards; }
+}

@@ -158,8 +158,7 @@ console.log('road-scene.test.cjs: ' + checks + ' checks passed');
      'shared renderer reports the perceptible-left point');
   ok(read('addition-quest.js').includes('origin-ring') &&
      read('cancellation-quest.js').includes('origin-ring') &&
-     read('addition-quest.css').includes('.dest-ring.origin-ring') &&
-     read('cancellation-quest.css').includes('.dest-ring.origin-ring'),
+     read('quest-shared.css').includes('.dest-ring.origin-ring'),
      'Solve vacated places marked in destination-ring language');
   /* Slowed durations, every surface (before -> after, 1.5x). */
   ok(board.includes('1425') && board.includes('1200') && board.includes('975'),

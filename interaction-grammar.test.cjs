@@ -22,10 +22,14 @@ const power = read('power-of-ten.css');
 const qc = read('quest-celebration.css');
 const board = read('counting-board.css');
 /* Keypad layout is shared (keypad-modal.css, linked by both quest
- * pages after their own sheet), so the quest cascade includes it. */
+ * pages after their own sheet), so the quest cascade includes it.
+ * So is quest-shared.css, linked by both quest pages immediately
+ * after their quest sheet (before keypad-modal.css), where the
+ * formerly duplicated quest rules now live single-source. */
 const keypadModal = read('keypad-modal.css');
-const quests = [['addition-quest.css', board + read('addition-quest.css') + keypadModal],
-                ['cancellation-quest.css', board + read('cancellation-quest.css') + keypadModal]];
+const questShared = read('quest-shared.css');
+const quests = [['addition-quest.css', board + read('addition-quest.css') + questShared + keypadModal],
+                ['cancellation-quest.css', board + read('cancellation-quest.css') + questShared + keypadModal]];
 const allSheets = [['counting-base.css', base], ['counting-worlds.css', worlds],
   ['storybook.css', story],
   ['cancellation-garage.css', garage], ['power-of-ten.css', power],
