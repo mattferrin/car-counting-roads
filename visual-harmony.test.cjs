@@ -43,7 +43,7 @@ ok(css.includes('--mh-action: var(--mh-car-action)') &&
    'primary action follows the selected world');
 ok(!/(^|[;{])\s*--(left|right|ones|tens|huns)\s*:/m.test(css),
    'legacy identity/effect tokens are not globally recoloured');
-ok(css.includes('#gate .gate-start { background:#fff; color:var(--mh-action); border:3px solid var(--mh-action); }'),
+ok(css.includes('#gate .gate-start { color:var(--mh-action); border:3px solid var(--mh-action); }'),
    'gate Play is the inverted raised object (Button Whites A): white face, world colour in text/border');
 
 /* Board/lane: one opaque token paints both, and this layer changes
@@ -65,7 +65,7 @@ ok(/\.count-bracket \{\s*opacity:1;/.test(css) &&
 for (const token of ['--move-add:#1C7A38', '--move-remove:#B35400',
   '--move-transfer:var(--mh-car-action)', '--move-transfer:var(--mh-mer-action)'])
   ok(css.includes(token), `Explore token ${token}`);
-ok(/\.play-road button:not\(:disabled\) \{\s*background:#fff/.test(css),
+ok(/\.play-road button:not\(:disabled\) \{\s*color:var\(--mh-action\);/.test(css),
    'movement faces are white porcelain with semantic arrow colour');
 ok(css.includes('.play-road button.is-executing:disabled') &&
    !css.includes('.is-receiving'),
