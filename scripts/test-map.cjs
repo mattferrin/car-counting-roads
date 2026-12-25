@@ -200,6 +200,7 @@ const AREAS = {
       'app-icon-192.png', 'app-icon-512.png',
       'app-icon-maskable-512.png', 'apple-touch-icon.png',
       'favicon.ico', 'mathachoo-brand.svg', 'site.webmanifest',
+      'og-image.png',
     ],
     suites: [
       'adult-nav.test.cjs', 'brand-footer.test.cjs',
