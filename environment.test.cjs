@@ -1,4 +1,4 @@
-/* NODE_PATH=/tmp/cq-test-deps/node_modules node environment.test.cjs
+/* NODE_PATH=/tmp/jsdom-deps/node_modules node environment.test.cjs
  * Environments: two remain — production at / and staging at /test/ —
  * and the canonical pages render Classic E everywhere (Berry Star and
  * the /aliya/ runtime swap are gone; the old /ayan/ and /aliya/ paths

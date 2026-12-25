@@ -1,8 +1,8 @@
 /* Synchronized mathematical counting — one shared, pure plan.
  *
- * Both Quest controllers (and a future unified Free Play) consume
- * this plan; neither calculates counting changes independently in
- * its movement, digit, annotation or audio code.
+ * Both Quest controllers and Free Play consume this plan; no
+ * consumer calculates counting changes independently in its
+ * movement, digit, annotation or audio code.
  *
  * A move is decomposed into denomination units, largest first —
  * the existing place-value order: moving 5 ones is five beats,
