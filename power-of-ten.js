@@ -4611,7 +4611,6 @@
         return next;
       },
       enabledOperations: enabledOps,
-      showOperationCue: showOperationCue,
       commitExercise: commitExercise,
       finishPresentation: finishPresentation,
       recoverOnReturn: recoverOnReturn,
@@ -4624,14 +4623,6 @@
       startChoiceForButton: startChoiceForButton,
       plannedChoices: function () {
         return plannedChoices ? JSON.parse(JSON.stringify(plannedChoices)) : null;
-      },
-      patternState: function () {
-        return session.pattern ? JSON.parse(JSON.stringify(session.pattern)) : null;
-      },
-      eraseStamp: function (eventId) { return eraseStamp(eventId, null); },
-      presentation: function () {
-        return currentPresentation
-          ? JSON.parse(JSON.stringify(currentPresentation)) : null;
       },
       powerPending: function () { return !!obligation('power'); },
       lastCompleted: function () {
