@@ -497,7 +497,7 @@ function resolveFace(sheets, target, page, state, interaction) {
 }
 
 /* ---------- page sheet loading --------------------------------- */
-const PACK_SHEETS = ['holiday-effects.css', 'holiday-new-year.css'];
+const PACK_SHEETS = ['holiday-shared.css', 'holiday-effects.css', 'holiday-new-year.css'];
 function readFile(name) { return fs.readFileSync(path.join(ROOT, name), 'utf8'); }
 
 function pageSheets(page, overrides) {

@@ -10,7 +10,7 @@
  * needs, except the topper cases, which boot addition-quest.html
  * for its #eq-q. */
 const assert = require('node:assert/strict');
-const { runHolidayBattery, createPackHarness, tick, read } = require('./holiday-pack-battery.cjs');
+const { runHolidayBattery, createPackHarness, readPackCss, tick, read } = require('./holiday-pack-battery.cjs');
 
 const CHRISTMAS_ICONS = ['snowflake', 'tree', 'santa', 'snowman',
   'reindeer', 'present', 'sleigh', 'elf', 'bell', 'candy', 'cookie']
@@ -66,7 +66,7 @@ const h = createPackHarness(spec);
    * which was the Dec 3 teleport. (The battery pins the orbit's
    * existence, speed and parked spot; this pins its path.) */
   {
-    const css = read('holiday-effects.css');
+    const css = readPackCss(spec);
     const orbit = css.slice(css.indexOf('@keyframes holiday-topper-orbit'));
     const lastSteps = orbit.slice(orbit.indexOf('83%'));
     assert.ok(lastSteps.includes('90% { left: 50%; top: 0%;'), 'the loop closes along the top edge');
@@ -112,6 +112,9 @@ const h = createPackHarness(spec);
         'addition-quest.html', 'cancellation-quest.html', 'install.html', 'cancellation-garage.html']) {
       const html = read(page);
       assert(html.includes('<!--seasonal-assets-->') && html.includes('seasonal-calendar.js'));
+      assert(html.includes('src="holiday-engine.js"'), page + ': shared holiday engine loads');
+      assert(html.indexOf('src="holiday-engine.js"') < html.indexOf('src="holiday-effects.js"'),
+        page + ': engine loads before the seasonal loader');
       assert(html.includes('src="holiday-effects.js"'));
       assert(!/holiday-effects\.css|holiday-christmas\.js|little-treasures-holiday/.test(html));
     }

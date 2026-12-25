@@ -59,9 +59,10 @@ const h = createPackHarness(spec);
       'New Year CSS has no Christmas-scoped rules');
     for (const hex of ['#f2b33d', '#7fb2e5', '#b79ced', '#43b3a2', '#e08a9b'])
       assert.ok(css.includes('background: ' + hex), 'lighting colour ' + hex + ' is used');
-    const moving = css.slice(css.indexOf('[data-phase="moving"]'));
+    const moving = read('holiday-shared.css')
+      .slice(read('holiday-shared.css').indexOf('[data-phase="moving"]'));
     assert.ok(moving.includes('background: #f4d35e'),
-      'the tapped/selected control flashes gold');
+      'the tapped/selected control flashes the shared gold (identical in every pack, so it lives in holiday-shared.css)');
     assert.ok(css.includes('body[data-holiday="new-year"][data-phase="complete"] .eqbar'),
       'solved glow is scoped to new-year');
     assert.ok(css.includes('rgba(183, 156, 237,'), 'celebration glow includes lavender');
@@ -80,8 +81,8 @@ const h = createPackHarness(spec);
     const css = read('holiday-effects.css');
     assert.ok(css.includes('body[data-holiday="christmas"]'),
       'Christmas CSS rules remain');
-    assert.ok(css.includes('.holiday-topper-icon'),
-      'Christmas CSS carries the shared topper inner-span rule');
+    assert.ok(read('holiday-shared.css').includes('.holiday-topper-icon'),
+      'the shared sheet carries the shared topper inner-span rule for every pack');
     assert.ok(!css.includes('data-holiday="new-year"'),
       'Christmas CSS gained no New Year rules');
   }
