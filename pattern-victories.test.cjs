@@ -1348,62 +1348,41 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
         quest + ': third problem started');
 
       // Mid-exercise: the strip carries the pending stash in
-      // its circle and the one button, never the palette; an
-      // Undo there cancels the stash — touching neither the
-      // exercise nor the counter — and the button becomes the
-      // same Redo arrow under the strip's row, its circle
-      // standing blank (no ghost anywhere).
+      // its circle and NO controls at all (Matt, 2026-12-25
+      // 15:43, device report): no Undo button, no control
+      // row, never the palette. The stash is committed once
+      // Next is pressed — it cannot be cancelled here — and
+      // it lands when this exercise completes.
       await waitFor(() => game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-undo'), quest + ': strip Undo present');
+        '#quest-pattern-strip .pattern-play-pending'),
+        quest + ': the pending stash rides the strip');
+      assert.equal(game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-undo'), null,
+        quest + ': no Undo button on the exercise page');
+      assert.equal(game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-controls'), null,
+        quest + ': no control row on the exercise page');
       assert.equal(game.d.querySelector(
         '#quest-pattern-strip .pattern-play-choice'), null,
         quest + ': no palette mid-exercise');
       assert(game.d.querySelector(
         '#quest-pattern-strip .pattern-play-pending'),
         quest + ': the heart rides inside the strip\'s circle');
-      const before = operands(game);
-      game.d.querySelector('#quest-pattern-strip .pattern-play-undo').click();
-      assert.equal(sessionOf(game).patternPlay.stash, null,
-        quest + ': mid-exercise Undo cancels the stash');
-      assert.equal(sessionOf(game).patternPlay.stashHeld, 'celebrations/heart',
-        quest + ': the cancelled stash is held for Redo');
+      assert.equal(sessionOf(game).patternPlay.stash, 'celebrations/heart',
+        quest + ': the stash stands, committed, mid-exercise');
+      assert.equal(sessionOf(game).patternPlay.stashHeld, null,
+        quest + ': nothing is held — no mid-exercise cancel happened');
       assert.deepEqual(sessionOf(game).patternPlay.icons, ['worlds/rocket'],
-        quest + ': the landed pattern is untouched by the cancel');
-      assert.deepEqual(operands(game), before,
-        quest + ': the exercise is untouched by the Undo');
+        quest + ': the landed pattern is untouched mid-exercise');
       assert.equal(sessionOf(game).collection.length, 2,
-        quest + ': the counter is untouched by the Undo');
-      const stripBtn = game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-undo');
-      assert.equal(stripBtn.dataset.mode, 'redo',
-        quest + ': the strip button becomes Redo too');
-      assert.equal(stripBtn.querySelector(
-        '.pattern-play-undo-label').textContent, 'Redo',
-        quest + ': the strip label says Redo');
-      assert.equal(stripBtn.getAttribute('aria-label'),
-        'Put back the heart piece',
-        quest + ': the strip button names the held piece');
-      assert.equal(game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-redo'), null,
-        quest + ': no ghost rides the strip');
-      assert(game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-slot'),
-        quest + ': the cancelled stash leaves its circle blank');
-      assert.equal(game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-pending'), null,
-        quest + ': the pending icon is out of the circle');
-      stripBtn.click();
-      assert.equal(sessionOf(game).patternPlay.stash, 'celebrations/heart',
-        quest + ': tapping the strip Redo restores the stash');
-      /* No second undo in a row: with a redo pending, the
-       * button offers Redo only — clicking it restores rather
-       * than peeling anything else. */
-      game.d.querySelector('#quest-pattern-strip .pattern-play-undo').click();
-      assert.equal(sessionOf(game).patternPlay.stashHeld, 'celebrations/heart',
-        quest + ': the strip Undo holds the heart again');
-      game.d.querySelector('#quest-pattern-strip .pattern-play-undo').click();
-      assert.equal(sessionOf(game).patternPlay.stash, 'celebrations/heart',
-        quest + ': the next click is the put-back, not a peel');
+        quest + ': the counter is untouched mid-exercise');
+      await solveByGuess(game);
+      await toPatternScreen(game);
+      assert.deepEqual(sessionOf(game).patternPlay.icons,
+        ['worlds/rocket', 'celebrations/heart'],
+        quest + ': the committed stash landed when its exercise completed');
+      assert.equal(sessionOf(game).patternPlay.stash, null,
+        quest + ': the stash is consumed by the landing');
     } finally { game.close(); }
   }
 

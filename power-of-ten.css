@@ -1011,13 +1011,13 @@ body.fusion-focus .burst {
  * Redo state only escaped because the returning palette
  * kept the row wide. The tray centres its buttons to make
  * up for no longer shrink-wrapping, so the palette sits
- * exactly where it did. The mid-exercise strip (.exercise)
- * is untouched: its button never goes through the anchoring
- * and keeps its established position. */
-.pattern-play-controls:not(.exercise) {
+ * exactly where it did. The controls exist only on the
+ * pattern screen — the mid-exercise strip renders none
+ * (Matt, 2026-12-25 15:43) — so the plain class suffices. */
+.pattern-play-controls {
   align-self: stretch;
 }
-.pattern-play-controls:not(.exercise) .pattern-play-tray {
+.pattern-play-controls .pattern-play-tray {
   justify-content: center;
 }
 .pattern-play-tray {
@@ -1059,12 +1059,6 @@ body.fusion-focus .burst {
   display: inline-flex; align-items: center; gap: 5px;
   background: #ffffff; border: 2px solid var(--mh-control-line);
   box-shadow: var(--pc-raised-small);
-}
-/* The mid-exercise strip keeps the mitten at its left edge
- * (board reading flow); only the standalone pattern screen
- * centres it on the card axis with the pattern and palette. */
-.pattern-play-controls.exercise .pattern-play-undo {
-  align-self: flex-start;
 }
 .pattern-play-undo .pattern-play-undo-label {
   font-size: 14px; font-weight: 800; color: var(--mh-control-ink, #233);

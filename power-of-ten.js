@@ -1452,10 +1452,12 @@
        * full icon, the circle's outline around it: what
        * she's working for. A cancelled stash (or an undone
        * landed icon) leaves the circle standing BLANK on the
-       * strip too — the same display as the pattern screen —
-       * and its icon rides the Redo button below. Landed
-       * icons on the strip are never enlarged or ringed —
-       * their moment was the pattern step. */
+       * strip too — the same display as the pattern screen.
+       * The held icon itself is only ever offered back by
+       * the Redo button at a pattern step; the strip is
+       * display-only. Landed icons on the strip are never
+       * enlarged or ringed — their moment was the pattern
+       * step. */
       if (!visit && play.stash) {
         var pending = patternPlaySlot();
         pending.classList.add('pattern-play-pending');
@@ -1465,13 +1467,16 @@
       } else if (!visit && (play.stashHeld || play.redoIcon)) {
         seq.appendChild(patternPlaySlot());
       }
-      /* Amendment (2026-12-25): Undo/Redo are live wherever the
-       * pattern row shows — the pattern screen (visit) and the
-       * mid-exercise strip. The palette exists only on the
-       * pattern screen; mid-exercise there is no re-picking, the
-       * one button under the row is the recovery path. */
-      var stripContext = !visit && !!patternStrip &&
-        shelf.parentNode === patternStrip;
+      /* Controls live ONLY at the pattern step (Matt,
+       * 2026-12-25 15:43, device report on c61c064): the
+       * pattern box on the exercise page is display-only —
+       * the row and the stashed icon in its circle, no Undo,
+       * no Redo, no reserved control row, so the box shrinks
+       * to the row alone. Once she presses Next the stash is
+       * committed: it lands on completion or stays pending
+       * if the exercise is abandoned, and Undo/Redo wait for
+       * the next pattern step. (This supersedes the same-day
+       * amendment that put a strip Undo under the row.) */
       main.appendChild(seq);
       /* No discovery/completion banner row (Matt, 2026-12-25):
        * the mini-icon row under the pattern read as stray
@@ -1481,22 +1486,9 @@
        * completion are detected and credited exactly as
        * before); the row itself is the whole display. */
       if (visit) main.appendChild(patternPlayControls(play, view, pickUsed));
-      else if (stripContext) {
-        main.appendChild(patternPlayUndoOnly(play));
-      }
       (shelf._building || shelf).appendChild(area);
       if (visit) positionPatternUndo(area, play);
       return true;
-    }
-    /* The mid-exercise control row: the one pattern button
-     * alone. It is present whenever the pattern shows and sits
-     * flat/disabled when the pattern is empty — no layout
-     * shift. */
-    function patternPlayUndoOnly(play) {
-      var wrap = doc.createElement('div');
-      wrap.className = 'pattern-play-controls exercise';
-      wrap.appendChild(patternUndoButton(play));
-      return wrap;
     }
     /* ONE button under the pattern, two modes (Matt,
      * 2026-12-25, final wireframe): as Undo it is the pickup
@@ -1631,8 +1623,8 @@
        * is noise. The button is visibility-hidden, never
        * display-none, so its row keeps exactly its height
        * and nothing shifts when it appears. (The mid-exercise
-       * strip is separate and keeps its always-available
-       * button.) */
+       * strip renders no controls at all — Matt, 2026-12-25
+       * 15:43.) */
       var undoVisible = !!play.stash || !!play.stashHeld ||
         !!play.redoIcon;
       undoRow.dataset.undoVisible = undoVisible ? 'true' : 'false';
@@ -1693,12 +1685,13 @@
      * only, and undo/redo never evaluate detection, so no
      * pattern milestone can fire mid-exercise (credit is
      * assessed only when a stash lands, at its exercise's
-     * completion, on the sequence as it stands then). Live on
-     * the pattern screen and in the mid-exercise strip alike. */
+     * completion, on the sequence as it stands then). Live
+     * ONLY at the pattern step (Matt, 2026-12-25 15:43):
+     * the exercise page renders no pattern controls at all,
+     * and this gate refuses the edit handlers anywhere else,
+     * so a standing stash cannot be cancelled mid-exercise. */
     function patternEditLive() {
-      if (patternVisitActive()) return true;
-      return patternPlayEnabled() && !!patternStrip &&
-        shelf.parentNode === patternStrip;
+      return patternVisitActive();
     }
     function onPatternUndo() {
       if (!patternEditLive()) return;
@@ -1724,8 +1717,7 @@
     /* The Redo button is the put-back: the held icon goes back
      * into its circle, solid — enlarged, and ringed if it was
      * the correct continuation — and the button is Undo again.
-     * Available on the pattern screen and in the mid-exercise
-     * strip alike, like Undo. */
+     * Available at the pattern step only, like Undo. */
     function onPatternRedo() {
       if (!patternEditLive()) return;
       patternPlayMutate(function (play) { return PP.redo(play); });
@@ -1745,8 +1737,8 @@
      * when the pattern is left-aligned or wrapped in that
      * moment. With no slot to anchor to (empty pattern), the
      * row's own centring is the fallback. The mid-exercise
-     * strip never comes through here; its button keeps its
-     * left position. The clamp range is the row, so the row
+     * strip never comes through here; it has no button at
+     * all. The clamp range is the row, so the row
      * must span the card: the pattern-screen controls are
      * align-self: stretch in the CSS (power-of-ten.css),
      * keeping the row full-width even in the post-pick
@@ -1802,11 +1794,13 @@
      * the exercise that follows, and the wrong-pick settle
      * that used to run at this moment now runs at LANDING,
      * when that exercise completes (PP.landStash). The held
-     * redo is NOT cleared here (2026-12-25 amendment):
-     * Undo/Redo are always available, so a pending redo
-     * persists into the next exercise and clears only on a
-     * new selection, a completion/reset, being used, or the
-     * landing gate-clear that wipes the session. */
+     * redo is NOT cleared here: a pending redo persists
+     * into the next exercise — its blank circle shows on the
+     * strip, display-only, with no way to act on it there
+     * (Matt, 2026-12-25 15:43) — and clears only on a new
+     * selection, a completion/reset, being used at a pattern
+     * step, or the landing gate-clear that wipes the
+     * session. */
     function settlePatternVisit() {
       patternVisitKey = null;
     }
