@@ -83,7 +83,7 @@
 /* The card is the programmatic focus target when the modal opens
  * (tabindex -1); it is not a keyboard stop, so no focus ring. */
 .keypad-card:focus { outline: none; }
-.keypad-equation { justify-content: center; margin: 2px 0 10px; }
+.keypad-equation { justify-content: center; margin: 2px 0 18px; }
 
 /* Entered-number speaker, inside the keypad clone's answer box
  * only (the main equation's .q stays a plain placeholder and gets
@@ -144,11 +144,14 @@
  * card — it is the card's first child in both quest pages —
  * and it says so, arrow + the word "Back" + the themed return
  * artwork, instead of the old centred, artwork-only button
- * below the keys. Its 10px bottom margin is the whole gap
- * before the equation: enough to read as a separate row,
- * small enough not to push the keys down the card. */
+ * below the keys. The equation is the most prominent thing
+ * in this dialog, so it gets the card's clearest air
+ * (Matt, 2026-12-25): this button's 18px bottom margin
+ * above it and the equation's own 18px margin below it,
+ * before the treasures. The compact tiers below shrink
+ * both gaps together on short viewports. */
 .keypad-close {
-  margin: 0 0 10px; background: #f2f7fc; border: 2px solid #d7e3ef; cursor: pointer;
+  margin: 0 0 18px; background: #f2f7fc; border: 2px solid #d7e3ef; cursor: pointer;
   border-radius: 999px; box-shadow: var(--tap-shadow);
   display: flex; align-items: center; justify-content: center; gap: 10px;
   width: fit-content; min-width: 132px; min-height: 52px; padding: 6px 18px; color: var(--ink);
@@ -164,10 +167,10 @@
  * stay at or above 44px. */
 @media (max-height: 560px) {
   .keypad-card { padding: 10px 14px 12px; }
-  .keypad-equation { margin: 0 0 6px; }
+  .keypad-equation { margin: 0 0 10px; }
   .keypad-grid { gap: 6px; }
   .keypad-key { min-height: 48px; font-size: 24px; }
-  .keypad-close { margin-bottom: 6px; min-height: 48px; }
+  .keypad-close { margin-bottom: 10px; min-height: 48px; }
 }
 @media (max-height: 430px) {
   .keypad-equation { font-size: 34px; }

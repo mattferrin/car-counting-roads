@@ -153,11 +153,14 @@ ok(/\.keypad-close \{[^}]*min-height: 52px/.test(modalCss),
 /* Back pattern (Matt, 2026-12-25): top-left, not centred below
  * the keys, and it carries the visible word "Back" (filled in by
  * the shared updateSuperUI, in the other modals' order: arrow,
- * word, themed artwork) instead of artwork alone. The 10px
- * bottom margin is the whole gap before the equation. */
-ok(/\.keypad-close \{[^}]*margin: 0 0 10px;/.test(modalCss) &&
+ * word, themed artwork) instead of artwork alone. The equation
+ * is the most prominent thing in the dialog, so it gets clear
+ * air on both sides: 18px below Back and 18px below itself. */
+ok(/\.keypad-close \{[^}]*margin: 0 0 18px;/.test(modalCss) &&
    /\.keypad-close \{[^}]*width: fit-content;/.test(modalCss),
-   'Back sits at the card top-left with a 10px gap below it');
+   'Back sits at the card top-left with an 18px gap below it');
+ok(/\.keypad-equation \{[^}]*margin: 2px 0 18px;/.test(modalCss),
+   'equation keeps 18px of air below it, before the treasures');
 ok(!modalCss.includes('margin: 18px auto 0'),
    'old centred below-the-keys Back placement retired');
 ok(/\.keypad-back-label \{[^}]*font-weight: 800/.test(modalCss),
