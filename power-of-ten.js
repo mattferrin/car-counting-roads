@@ -631,13 +631,6 @@
     var pendingPrize = null;
     var patternVisitKey = null;
     var patternCelebration = null;
-    /* Viewport centre of the slot the held (undone) icon left,
-     * captured while the icon was still placed, with the
-     * controls width at capture: the Put back toggle stays
-     * anchored under that slot at that layout (see
-     * positionPatternUndo). */
-    var patternUndoSlotCenter = null;
-    var patternUndoSlotWidth = null;
     function patternPlayEnabled() {
       return !!PP && !!progression && guidedEnabled();
     }
@@ -1295,16 +1288,39 @@
      * ghost proposal dimmed ahead of them (two full example units
      * when nothing is placed yet). On the pattern screen only,
      * the palette tray and the last-only Undo mitten appear; the
-     * mitten toggles to Put back while a redo is pending. Nothing
-     * here ever touches the rewards counter: placements, Undo and
-     * Redo are pattern edits, and the counter moved at complete()
-     * (or catches up from pendingPrize when the visit ends). */
+     * mitten is always Undo — while a redo is pending, the
+     * undone icon stays in its slot as a faded ghost and tapping
+     * THAT is the put-back (Matt, 2026-12-25: no Put back
+     * button). The most recently placed icon renders a little
+     * larger on the pattern screen, and the Undo button sits in
+     * its own row between the pattern and the palette, centred
+     * under that icon's slot. Nothing here ever touches the
+     * rewards counter: placements, Undo and Redo are pattern
+     * edits, and the counter moved at complete() (or catches up
+     * from pendingPrize when the visit ends). */
     function patternPlayToken(icon, extraClass) {
       var token = doc.createElement('span');
       token.className = 'pattern-play-token' + (extraClass ? ' ' + extraClass : '');
       token.innerHTML = iconHtml(icon);
       token.dataset.icon = icon;
       return token;
+    }
+    /* The redo ghost: a real button wearing the pattern's ghost
+     * language (faded, dotted outline) so tapping it to put the
+     * icon back reads as touching the icon itself, not pressing
+     * a control. Registered in pressable-registry.cjs as a
+     * declared exception — its face IS the icon. */
+    function patternPlayRedoGhost(play, enlarged) {
+      var btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pattern-play-token pattern-play-ghost ' +
+        'pattern-play-redo' + (enlarged ? ' pattern-play-newest' : '');
+      btn.innerHTML = iconHtml(play.redoIcon);
+      btn.dataset.icon = play.redoIcon;
+      btn.setAttribute('aria-label', 'Put back the ' +
+        (PP.PALETTE_LABELS[play.redoIcon] || 'removed') + ' piece');
+      btn.addEventListener('click', onPatternGhostTap);
+      return btn;
     }
     function patternPlayLabel(view) {
       var label = 'Pattern';
@@ -1344,7 +1360,7 @@
       area.appendChild(main);
       var seq = doc.createElement('div');
       seq.className = 'pattern-play-sequence';
-      if (!play.icons.length && view.proposal) {
+      if (!play.icons.length && view.proposal && !play.redoIcon) {
         for (var u = 0; u < 2; u++) {
           seq.appendChild(unitEl(view.proposal.core,
             view.proposal.core.map(function (icon) {
@@ -1369,25 +1385,54 @@
             return patternPlayToken(icon);
           }), 'play-unit'));
         }
-        var ghosts = [];
-        var gi = view.runLength;
-        while (ghosts.length < view.proposal.core.length) {
-          ghosts.push(view.proposal.core[gi % view.proposal.core.length]);
-          gi++;
+        /* While a redo is pending, the undone icon's ghost (added
+         * below) occupies the next slot, so the proposal's ghost
+         * continuation waits — it returns on the next render
+         * after the ghost is restored, discarded or replaced. */
+        if (!play.redoIcon) {
+          var ghosts = [];
+          var gi = view.runLength;
+          while (ghosts.length < view.proposal.core.length) {
+            ghosts.push(view.proposal.core[gi % view.proposal.core.length]);
+            gi++;
+          }
+          seq.appendChild(unitEl(ghosts, ghosts.map(function (icon) {
+            return patternPlayToken(icon, 'pattern-play-ghost');
+          }), 'ghost-unit'));
         }
-        seq.appendChild(unitEl(ghosts, ghosts.map(function (icon) {
-          return patternPlayToken(icon, 'pattern-play-ghost');
-        }), 'ghost-unit'));
-      } else if (!view.proposal) {
-        play.icons.forEach(function (icon) {
-          seq.appendChild(patternPlayToken(icon));
-        });
+      }
+      /* With no current unit (exploring), the prefix above
+       * already carries every placed icon: runLength is 0, so
+       * the run starts at the first icon. (A flat re-render of
+       * the same icons here used to draw the whole sequence a
+       * second time — removed, regression-covered in
+       * pattern-rework.test.cjs.) */
+      /* The held redo: the undone icon stays in the slot it left
+       * as a faded, dotted ghost — at the enlarged newest size on
+       * the pattern screen — and tapping it puts it back. It is
+       * the only tappable pattern icon; solid icons never are. */
+      if (play.redoIcon) {
+        seq.appendChild(patternPlayRedoGhost(play, visit));
+      }
+      /* The most recently placed icon is a little larger on the
+       * pattern screen, so the icon Undo would remove is obvious
+       * (Matt, 2026-12-25). The enlargement lives on the token,
+       * so it follows the icon through regrouping; a newer pick
+       * re-renders and the enlargement moves with it. While a
+       * redo ghost is pending the ghost alone carries the
+       * enlargement — it, not the last solid icon, is the icon
+       * in play. */
+      if (visit && play.icons.length && !play.redoIcon) {
+        var solids = seq.querySelectorAll(
+          '.pattern-play-token:not(.pattern-play-ghost)');
+        var newest = solids[solids.length - 1];
+        if (newest) newest.classList.add('pattern-play-newest');
       }
       /* Amendment (2026-12-25): Undo/Redo are live wherever the
        * pattern row shows — the pattern screen (visit) and the
        * mid-exercise strip. The palette exists only on the
        * pattern screen; mid-exercise there is no re-picking, the
-       * toggle's put-back state is the recovery path. */
+       * ghost in the pattern row is the recovery path. */
       var stripContext = !visit && !!patternStrip &&
         shelf.parentNode === patternStrip;
       main.appendChild(seq);
@@ -1420,42 +1465,39 @@
       wrap.appendChild(patternUndoButton(play));
       return wrap;
     }
-    /* ONE button, one place, toggling (Matt, 2026-12-25,
-     * amendment 2 — replaces the floating redo stamp): State A
-     * shows the pickup mitten labelled "Undo" and removes the
-     * most recent icon; while a redo is pending the SAME button
-     * is State B — the mitten visibly holding the removed icon,
-     * labelled "Put back" — and tapping it restores that icon.
-     * You cannot undo twice: State B offers only the put-back.
-     * Same element and position in both states, so nothing
-     * shifts layout. There is no separate Redo control and no
-     * "Redo" text anywhere. */
+    /* ONE button, always the same (Matt, 2026-12-25, ghost
+     * redo — supersedes the amendment-2 Put back toggle): the
+     * pickup mitten labelled "Undo", in every state. It removes
+     * the most recent icon; the removed icon stays behind as
+     * the ghost in its slot, and tapping the ghost — never this
+     * button — puts it back. Undo stays armed while a ghost is
+     * held, so a second Undo peels the next icon and ghosts it
+     * instead. There is no Put back state, label or control
+     * anywhere. */
     function patternUndoButton(play) {
       var btn = doc.createElement('button');
       btn.type = 'button';
-      var holding = !!play.redoIcon;
-      btn.className = 'pattern-play-undo' + (holding ? ' holding' : '');
-      btn.dataset.mode = holding ? 'putback' : 'undo';
-      if (holding) btn.dataset.icon = play.redoIcon;
+      btn.className = 'pattern-play-undo';
+      btn.dataset.mode = 'undo';
       btn.innerHTML = iconHtml('controls/pattern-pickup-mitten',
           'pattern-play-mitten') +
-        (holding
-          ? '<span class="pattern-play-held">' +
-            iconHtml(play.redoIcon) + '</span>'
-          : '') +
-        '<span class="pattern-play-undo-label">' +
-        (holding ? 'Put back' : 'Undo') + '</span>';
-      btn.disabled = !holding && !play.icons.length;
-      btn.setAttribute('aria-label', holding
-        ? 'Put back the ' +
-          (PP.PALETTE_LABELS[play.redoIcon] || 'removed') + ' piece'
-        : 'Undo the last pattern piece');
-      btn.addEventListener('click', holding ? onPatternRedo : onPatternUndo);
+        '<span class="pattern-play-undo-label">Undo</span>';
+      btn.disabled = !play.icons.length;
+      btn.setAttribute('aria-label', 'Undo the last pattern piece');
+      btn.addEventListener('click', onPatternUndo);
       return btn;
     }
     function patternPlayControls(play, view, pickUsed) {
       var wrap = doc.createElement('div');
       wrap.className = 'pattern-play-controls';
+      /* The Undo row comes FIRST (Matt, 2026-12-25): between
+       * the pattern and the palette, a little vertical space
+       * above the palette buttons, centred under the last
+       * placed icon's slot (positionPatternUndo). */
+      var undoRow = doc.createElement('div');
+      undoRow.className = 'pattern-play-undo-row';
+      undoRow.appendChild(patternUndoButton(play));
+      wrap.appendChild(undoRow);
       var tray = doc.createElement('div');
       tray.className = 'pattern-play-tray';
       tray.setAttribute('role', 'group');
@@ -1474,7 +1516,6 @@
         wrap.appendChild(row);
       }
       wrap.appendChild(tray);
-      wrap.appendChild(patternUndoButton(play));
       return wrap;
     }
     function patternPaletteButton(icon, seasonal, pickUsed) {
@@ -1496,14 +1537,14 @@
      * increments on arrival, exactly as an earned stamp did. */
     function onPatternPick(icon, originRect) {
       if (!patternVisitActive()) return;
-      /* A pick while the toggle holds a removed icon discards
-       * that icon for good: it drops out of the mitten and
-       * fades (the fly-back-to-tray clear). Capture its rect
-       * before the render replaces the button. */
+      /* A pick while a redo ghost is held discards that icon
+       * for good: its ghost drops away and fades (the
+       * fly-back-to-tray clear). Capture its rect before the
+       * render replaces the ghost. */
       var heldRect = null, heldIcon = null;
       var beforePlay = patternPlayState();
       if (beforePlay && beforePlay.redoIcon && !reduced()) {
-        var heldEl = shelf.querySelector('.pattern-play-held');
+        var heldEl = shelf.querySelector('.pattern-play-redo');
         if (heldEl) {
           heldRect = heldEl.getBoundingClientRect();
           heldIcon = beforePlay.redoIcon;
@@ -1549,11 +1590,10 @@
       return patternPlayEnabled() && !!patternStrip &&
         shelf.parentNode === patternStrip;
     }
-    /* A loose pattern icon flying between the row and the
-     * toggle button, so the child sees where a removed icon
-     * went (into the mitten) — and, when a new pick discards a
-     * held icon, watches it drop away and fade. Purely visual;
-     * state is already committed when this runs. */
+    /* A loose pattern icon in flight — used when a new pick
+     * discards a held ghost icon, so the child watches it drop
+     * away and fade. Purely visual; state is already committed
+     * when this runs. */
     function flyPatternIcon(icon, fromRect, toRect, fadeOnly) {
       if (!fromRect || (!fromRect.width && !fromRect.height)) return;
       var flyer = doc.createElement('div');
@@ -1580,111 +1620,73 @@
     }
     function onPatternUndo() {
       if (!patternEditLive()) return;
-      /* Capture the last placed token and the button before the
-       * render replaces them: the removed icon flies INTO the
-       * mitten, so the child sees where it went. */
-      var fromRect = null, toRect = null;
-      var tokens = shelf.querySelectorAll(
-        '.pattern-play-token:not(.pattern-play-ghost)');
-      var btn = shelf.querySelector('.pattern-play-undo');
-      if (tokens.length && btn) {
-        fromRect = tokens[tokens.length - 1].getBoundingClientRect();
-        toRect = btn.getBoundingClientRect();
-        patternUndoSlotCenter = fromRect.left + fromRect.width / 2;
-        patternUndoSlotWidth = btn.parentElement
-          ? btn.parentElement.getBoundingClientRect().width : null;
-      }
+      /* The removed icon does not travel anywhere: the render
+       * leaves it in its slot as the ghost, which is both the
+       * record of what was undone and the way back. */
       var removed = patternPlayMutate(function (play) {
         return PP.undo(play);
       });
       if (removed) patternCelebration = null;
       renderPatternSurface();
-      if (removed && !reduced() && fromRect && toRect) {
-        flyPatternIcon(removed, fromRect, toRect, false);
-      }
     }
-    function onPatternRedo() {
+    /* Tapping the ghost is the redo: the icon comes back solid,
+     * exactly where it was. Available on the pattern screen and
+     * in the mid-exercise strip alike, like Undo. */
+    function onPatternGhostTap() {
       if (!patternEditLive()) return;
       patternPlayMutate(function (play) { return PP.redo(play); });
-      patternUndoSlotCenter = null;
-      patternUndoSlotWidth = null;
       renderPatternSurface();
     }
     /* Placement (Matt, 2026-12-25): on the standalone pattern
-     * screen the Undo / Put back toggle sits centred under the
-     * LAST PLACED icon's slot — co-located with the icon it acts
-     * on. The anchor is the slot, not the icon's presence: while
-     * a put-back is pending, the centre captured when the icon
-     * left its slot (re-measured from the rendered slot after a
-     * layout change) holds the button in exactly the same place,
-     * so the toggle never jumps between states. The button is
-     * wider than one icon,
-     * so the centred position is clamped to stay fully inside
-     * the controls row. With no placed icon, the stylesheet's
-     * row-centring is the fallback. The mid-exercise strip never
-     * comes through here; its mitten keeps its left position. */
+     * screen the Undo button sits in its own row BETWEEN the
+     * pattern and the palette, centred under the last placed
+     * icon's slot — co-located with the icon it acts on. The
+     * anchor is the slot, not the icon's solidity: while a redo
+     * is pending, the ghost rendered in that slot is measured
+     * directly, so the button holds exactly the same place
+     * across Undo and put-back. The button is wider than one
+     * icon, so the centred position is clamped to stay fully
+     * inside its row; the anchor follows the slot's real
+     * rendered position, including when the pattern is
+     * left-aligned or wrapped in that moment. With no slot to
+     * anchor to (empty pattern), the row's own centring is the
+     * fallback. The mid-exercise strip never comes through
+     * here; its mitten keeps its left position. */
     function positionPatternUndo(area, play) {
       var btn = area.querySelector('.pattern-play-undo');
       if (!btn) return;
-      var controls = btn.parentElement;
-      if (!controls ||
-          !controls.classList.contains('pattern-play-controls') ||
-          controls.classList.contains('exercise')) return;
+      var row = btn.parentElement;
+      if (!row || !row.classList.contains('pattern-play-undo-row')) return;
       var seq = area.querySelector('.pattern-play-sequence');
-      var cRect = controls.getBoundingClientRect();
-      var slotCenter = null;
-      if (play.redoIcon) {
-        /* Same layout as the capture: the captured centre IS
-         * the slot (unit regrouping can move the token now
-         * flowing through it, so it must not win here). A changed
-         * layout (resize, wrap) re-measures from the rendered
-         * slot instead: the token now at the held icon's flow
-         * position, with the capture as the last fallback. */
-        if (patternUndoSlotCenter != null &&
-            patternUndoSlotWidth != null &&
-            Math.abs(cRect.width - patternUndoSlotWidth) < 1) {
-          slotCenter = patternUndoSlotCenter;
-        } else {
-          var flow = seq
-            ? seq.querySelectorAll('.pattern-play-token') : [];
-          var slotEl = flow[play.icons.length];
-          if (slotEl) {
-            var sr = slotEl.getBoundingClientRect();
-            slotCenter = sr.left + sr.width / 2;
-          } else if (patternUndoSlotCenter != null) {
-            slotCenter = patternUndoSlotCenter;
-          }
-        }
-      } else if (play.icons.length && seq) {
+      var slotEl = null;
+      if (seq && play.redoIcon) {
+        slotEl = seq.querySelector('.pattern-play-redo');
+      } else if (seq && play.icons.length) {
         var placed = seq.querySelectorAll(
           '.pattern-play-token:not(.pattern-play-ghost)');
-        var last = placed[placed.length - 1];
-        if (last) {
-          var lr = last.getBoundingClientRect();
-          slotCenter = lr.left + lr.width / 2;
-          patternUndoSlotCenter = slotCenter;
-          patternUndoSlotWidth = cRect.width;
-        }
+        slotEl = placed[placed.length - 1] || null;
       }
-      if (slotCenter == null) {
-        btn.style.alignSelf = '';
+      if (!slotEl) {
+        row.style.justifyContent = '';
         btn.style.marginLeft = '';
         return;
       }
+      var rRect = row.getBoundingClientRect();
+      var sRect = slotEl.getBoundingClientRect();
+      var width = btn.offsetWidth;
+      if (!width || !rRect.width) return;
       var padL = 0, padR = 0;
       if (root.getComputedStyle) {
-        var style = root.getComputedStyle(controls);
+        var style = root.getComputedStyle(row);
         padL = parseFloat(style.paddingLeft) || 0;
         padR = parseFloat(style.paddingRight) || 0;
       }
-      var width = btn.offsetWidth;
-      if (!width || !cRect.width) return;
-      var minLeft = cRect.left + padL;
-      var maxLeft = cRect.right - padR - width;
-      var left = slotCenter - width / 2;
+      var minLeft = rRect.left + padL;
+      var maxLeft = rRect.right - padR - width;
+      var left = sRect.left + sRect.width / 2 - width / 2;
       if (left < minLeft) left = minLeft;
       if (left > maxLeft) left = maxLeft;
-      btn.style.alignSelf = 'flex-start';
+      row.style.justifyContent = 'flex-start';
       btn.style.marginLeft = (left - minLeft) + 'px';
     }
     root.addEventListener('resize', function () {
@@ -1696,8 +1698,8 @@
      * — the ledger counted the win at complete(), so this only
      * catches the display up; a count can never be stranded.
      * The held redo is NOT cleared here (2026-12-25 amendment):
-     * Undo/Redo are always available, so the toggle's pending
-     * put-back persists into the next exercise and clears only
+     * Undo/Redo are always available, so the pending ghost
+     * persists into the next exercise and clears only
      * on a new pattern pick, a completion/reset, being used,
      * or the landing gate-clear that wipes the session. */
     function settlePatternVisit() {

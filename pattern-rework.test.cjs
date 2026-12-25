@@ -4,9 +4,10 @@
  * seasonal palette row, every-time appearance across parent
  * configurations, regrouping through a deferred pick, the
  * discovery celebration on the pattern screen, and the Undo/Redo
- * amendment (Matt, 2026-12-25 08:31): redo clears on a new pick,
- * no celebration ever fires mid-exercise, and the Undo mitten is
- * present but flat on an empty pattern. */
+ * amendments (Matt, 2026-12-25): redo clears on a new pick,
+ * no celebration ever fires mid-exercise, the Undo mitten is
+ * present but flat on an empty pattern, and the put-back is a
+ * ghost in the pattern row — the button itself never changes. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
@@ -229,10 +230,11 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
     } finally { game.close(); }
   }
 
-  /* Amendments 1+2: a new pick clears the held redo; no
-   * celebration ever fires mid-exercise; the pending put-back
-   * lives in the one toggle button in the strip — never a
-   * floating stamp. */
+  /* Ghost redo: a new pick clears the held ghost; no
+   * celebration ever fires mid-exercise; the pending ghost
+   * rides the pattern row into the strip — the Undo button
+   * itself never flips, holds nothing, and never says
+   * Put back. */
   {
     const game = boot('addition');
     try {
@@ -247,23 +249,30 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
       await toPatternScreen(game);
       pickIcon(game, core[1]);
       /* Discovery fired on the pattern screen (previous block);
-       * undo the second icon here, then take Next: the redo is
+       * undo the second icon here, then take Next: the ghost is
        * held into the exercise... */
       game.d.querySelector('.pattern-play-undo').click();
       assert.equal(sessionOf(game).patternPlay.redoIcon, core[1],
         'the undone icon is held as the redo');
+      const screenGhost = game.d.querySelector('.pattern-play-redo');
+      assert(screenGhost && screenGhost.dataset.icon === core[1],
+        'the ghost sits in the pattern row on the pattern screen');
       clickNext(game);
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
         'third problem started');
       assert.equal(sessionOf(game).patternPlay.redoIcon, core[1],
         'the redo survives the pattern-screen exit');
-      const stripToggle = game.d.querySelector(
+      const stripBtn = game.d.querySelector(
         '#quest-pattern-strip .pattern-play-undo');
-      assert(stripToggle && stripToggle.dataset.mode === 'putback' &&
-        stripToggle.dataset.icon === core[1],
-        'the strip toggle holds the icon as Put back during the exercise');
-      assert.equal(game.d.querySelector('.pattern-play-redo'), null,
-        'no floating redo stamp exists anywhere');
+      assert(stripBtn && stripBtn.dataset.mode === 'undo' &&
+        stripBtn.dataset.icon === undefined &&
+        stripBtn.querySelector('.pattern-play-undo-label')
+          .textContent === 'Undo',
+        'the strip button is still plain Undo during the exercise');
+      const stripGhost = game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-redo');
+      assert(stripGhost && stripGhost.dataset.icon === core[1],
+        'the ghost rides the strip pattern row during the exercise');
       assert.equal(game.d.querySelector(
         '#quest-pattern-strip .pattern-play-celebration'), null,
         'no pattern celebration rides the strip');
@@ -273,15 +282,41 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
       pickIcon(game, core[1]);
       assert.equal(sessionOf(game).patternPlay.redoIcon, null,
         'a new pick clears the held redo');
-      assert.equal(game.d.querySelector('.pattern-play-undo').dataset.mode,
-        'undo', 'the toggle returns to Undo after the pick');
+      assert.equal(game.d.querySelector('.pattern-play-redo'), null,
+        'the ghost is gone after the pick');
       assert.deepEqual(sessionOf(game).patternPlay.icons, [core[0], core[1]],
         'the sequence stands as picked');
+    } finally { game.close(); }
+  }
+
+  /* Regression: an exploring sequence (no current unit) renders
+   * every placed icon exactly once — the run prefix carries
+   * them all, and no second flat pass may draw them again
+   * (the sequence used to appear twice, two identical rows). */
+  {
+    const play = PP.createState();
+    play.proposal = { core: ['celebrations/star', 'celebrations/heart'],
+      source: 'generated' };
+    PP.place(play, 'celebrations/gem', () => 0.42, 'explore:1');
+    PP.place(play, 'celebrations/gem', () => 0.42, 'explore:2');
+    PP.place(play, 'celebrations/star', () => 0.42, 'explore:3');
+    assert.equal(play.exploring, true, 'two deviations explore');
+    const session = startSession([], 0);
+    session.patternPlay = play;
+    const game = boot('addition', { session });
+    try {
+      await solveByGuess(game);
+      await toPatternScreen(game);
+      const solids = [...game.d.querySelectorAll(
+        '.pattern-play-token:not(.pattern-play-ghost)')];
+      assert.deepEqual(solids.map(t => t.dataset.icon),
+        ['celebrations/gem', 'celebrations/gem', 'celebrations/star'],
+        'each exploring icon renders exactly once');
     } finally { game.close(); }
   }
 
   console.log('Pattern Rework integration passed: seasonal row, ' +
     'every-time appearance (small range, independent off), ' +
     'regroup-through-pick, discovery celebration, flat Undo on ' +
-    'empty, toggle put-back persistence and pick-clears-redo.');
+    'empty, ghost redo persistence and pick-clears-redo.');
 })().catch(error => { console.error(error); process.exit(1); });

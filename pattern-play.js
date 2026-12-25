@@ -31,14 +31,17 @@
  *     of a new cycle is never unguided.
  *   - Adaptation alone earns nothing. Discovery/completion are
  *     celebrations, not victories: they never move the counter.
- *   - Undo/Redo is a single-level toggle (amendment 2): Undo
- *     removes ONLY the most recently placed icon and holds it
- *     as the pending redo; while a redo is pending, Undo is
- *     refused — the same control offers the put-back instead,
- *     so you cannot undo twice and earlier icons are
- *     unreachable. Placing a new icon, completing the pattern,
- *     or a gate-clear discards the held icon; it otherwise
- *     persists across pattern-screen exits (amendment 1).
+ *   - Undo/Redo is a ghost (Matt, 2026-12-25, superseding the
+ *     amendment-2 toggle): Undo removes ONLY the most recently
+ *     placed icon and holds it as the single pending redo —
+ *     the surfaces render it as a faded ghost in the slot it
+ *     left, and tapping that ghost is the redo; the Undo
+ *     control itself never changes. Undo stays armed while a
+ *     redo is pending: a second Undo discards the held ghost
+ *     and ghosts the newly removed icon instead, so peel-back
+ *     works one ghost at a time. Placing a new icon, completing
+ *     the pattern, or a gate-clear discards the held icon; it
+ *     otherwise persists across pattern-screen exits.
  *
  * Repetition counting is run-based and derived, never stored:
  * the current run is the longest suffix of the placed icons
@@ -528,18 +531,13 @@
    * the exact state before that placement (deviation evidence,
    * adoption and discovery keys included — removing a deviating
    * icon removes exactly its evidence). The removed icon becomes
-   * the single held redo. Never touches any counter: this model
-   * has none. */
-  /* Undo/Redo is a single-level TOGGLE (Matt, 2026-12-25,
-   * amendment 2): Undo removes only the most recent placement
-   * and holds it as the pending redo; while a redo is pending,
-   * Undo is not offered again — the same control offers the
-   * put-back instead. You cannot undo twice in a row, so
-   * earlier icons are unreachable: the last icon is the fresh
-   * decision. Redo restores the held placement exactly, which
-   * re-arms Undo. */
+   * the single held redo, rendered by the surfaces as a ghost
+   * in the slot it left. Undo stays armed while a redo is
+   * pending: a second Undo discards the held ghost (it is gone
+   * for good) and ghosts the newly removed icon, so the child
+   * can peel the pattern back one icon at a time. Never touches
+   * any counter: this model has none. */
   function undo(state) {
-    if (state.redoEntry) return null;
     var entry = state.history.pop();
     if (!entry) return null;
     restore(state, entry.before);
@@ -548,8 +546,10 @@
     return entry.icon;
   }
 
-  /* Redo (the toggle's put-back): restore the exact state the
-   * held placement produced, and re-arm Undo with it. */
+  /* Redo (tapping the ghost): restore the exact state the held
+   * placement produced, and re-arm Undo with it. The ghost a
+   * second Undo discarded is not restored by this — only the
+   * currently held icon can come back. */
   function redo(state) {
     if (!state.redoEntry) return null;
     var entry = state.redoEntry;

@@ -1223,33 +1223,58 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
       assert.deepEqual(sessionOf(game).patternPlay.icons, ['worlds/rocket'],
         quest + ': a second pick in the same visit is refused');
 
-      // Undo on the pattern screen: last-only, counter untouched;
-      // the SAME button toggles to Put back, holding the removed
-      // icon in the mitten (amendment 2) — no floating stamp, no
-      // second control anywhere.
-      game.d.querySelector('.pattern-play-undo').click();
+      // The just-placed icon renders enlarged, and the Undo
+      // button sits in its own row between the pattern and the
+      // palette, under that icon (Matt, 2026-12-25).
+      const placedToken = game.d.querySelector(
+        '.pattern-play-token[data-icon="worlds/rocket"]');
+      assert(placedToken.classList.contains('pattern-play-newest'),
+        quest + ': the newest placed icon is enlarged');
+      const undoBtn = game.d.querySelector('.pattern-play-undo');
+      const seqEl = game.d.querySelector('.pattern-play-sequence');
+      const trayEl = game.d.querySelector('.pattern-play-tray');
+      assert(seqEl.compareDocumentPosition(undoBtn) &
+        game.d.defaultView.Node.DOCUMENT_POSITION_FOLLOWING,
+        quest + ': the Undo row follows the pattern');
+      assert(undoBtn.compareDocumentPosition(trayEl) &
+        game.d.defaultView.Node.DOCUMENT_POSITION_FOLLOWING,
+        quest + ': the Undo row precedes the palette');
+
+      // Undo on the pattern screen: last-only, counter untouched.
+      // The button NEVER changes — the removed icon stays in its
+      // slot as a faded ghost at the enlarged size, and tapping
+      // the ghost is the put-back (ghost redo, Matt 2026-12-25).
+      undoBtn.click();
       assert.deepEqual(sessionOf(game).patternPlay.icons, [],
         quest + ': Undo removes the placed icon');
       assert.equal(sessionOf(game).collection.length, 1,
         quest + ': Undo never changes the counter');
-      assert.equal(game.d.querySelector('.pattern-play-redo'), null,
-        quest + ': no floating redo stamp exists');
-      const toggle = game.d.querySelector('.pattern-play-undo');
       assert.equal(game.d.querySelectorAll('.pattern-play-undo').length, 1,
-        quest + ': still exactly one toggle button — same place, no shift');
-      assert.equal(toggle.dataset.mode, 'putback',
-        quest + ': the same button is now the put-back');
-      assert.equal(toggle.dataset.icon, 'worlds/rocket',
-        quest + ': the button holds the removed icon');
-      assert(toggle.querySelector('.pattern-play-held'),
-        quest + ': the mitten visibly holds the icon');
-      assert.equal(toggle.querySelector('.pattern-play-undo-label').textContent,
-        'Put back', quest + ': the label switches to Put back');
-      toggle.click();
+        quest + ': still exactly one Undo button');
+      const undoAfter = game.d.querySelector('.pattern-play-undo');
+      assert.equal(undoAfter.dataset.mode, 'undo',
+        quest + ': the button does not flip after an Undo');
+      assert.equal(undoAfter.querySelector(
+        '.pattern-play-undo-label').textContent, 'Undo',
+        quest + ': the label never switches to Put back');
+      assert.equal(undoAfter.dataset.icon, undefined,
+        quest + ': the button holds nothing');
+      const ghost = game.d.querySelector('.pattern-play-redo');
+      assert(ghost, quest + ': the undone icon stays as a ghost in its slot');
+      assert.equal(ghost.dataset.icon, 'worlds/rocket',
+        quest + ': the ghost is the removed icon');
+      assert(ghost.classList.contains('pattern-play-ghost'),
+        quest + ': the ghost wears the faded dotted ghost language');
+      assert(ghost.classList.contains('pattern-play-newest'),
+        quest + ': the ghost keeps the enlarged newest size');
+      assert.equal(ghost.getAttribute('aria-label'),
+        'Put back the rocket piece',
+        quest + ': the ghost names its own put-back');
+      ghost.click();
       assert.deepEqual(sessionOf(game).patternPlay.icons, ['worlds/rocket'],
-        quest + ': the put-back restores the icon');
-      assert.equal(game.d.querySelector('.pattern-play-undo').dataset.mode, 'undo',
-        quest + ': the button flips back to Undo');
+        quest + ': tapping the ghost restores the icon');
+      assert.equal(game.d.querySelector('.pattern-play-redo'), null,
+        quest + ': the ghost is gone once restored');
       assert.equal(sessionOf(game).collection.length, 1,
         quest + ': the put-back never changes the counter');
 
@@ -1270,10 +1295,10 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
         quest + ': third problem started');
 
-      // Mid-exercise (amendments 1+2): the strip carries the one
-      // toggle button, never the palette; an Undo there touches
-      // neither the exercise nor the counter, and the pending
-      // put-back survives in the same button.
+      // Mid-exercise: the strip carries the one Undo button,
+      // never the palette; an Undo there touches neither the
+      // exercise nor the counter, and the ghost redo rides the
+      // strip's pattern row, tappable to restore.
       await waitFor(() => game.d.querySelector(
         '#quest-pattern-strip .pattern-play-undo'), quest + ': strip Undo present');
       assert.equal(game.d.querySelector(
@@ -1287,18 +1312,37 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
         quest + ': the exercise is untouched by the Undo');
       assert.equal(sessionOf(game).collection.length, 2,
         quest + ': the counter is untouched by the Undo');
-      const stripToggle = game.d.querySelector(
+      const stripBtn = game.d.querySelector(
         '#quest-pattern-strip .pattern-play-undo');
-      assert.equal(stripToggle.dataset.mode, 'putback',
-        quest + ': the strip button toggles to Put back');
-      assert.equal(stripToggle.dataset.icon, 'celebrations/heart',
-        quest + ': the strip button holds the removed icon');
-      /* In State B the button offers ONLY the put-back: clicking
-       * it restores rather than peeling another icon. */
-      stripToggle.click();
+      assert.equal(stripBtn.dataset.mode, 'undo',
+        quest + ': the strip button never flips either');
+      assert.equal(stripBtn.querySelector(
+        '.pattern-play-undo-label').textContent, 'Undo',
+        quest + ': the strip label stays Undo');
+      const stripGhost = game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-redo');
+      assert(stripGhost, quest + ': the ghost rides the strip pattern row');
+      assert.equal(stripGhost.dataset.icon, 'celebrations/heart',
+        quest + ': the strip ghost is the removed icon');
+      assert(!stripGhost.classList.contains('pattern-play-newest'),
+        quest + ': strip icons are not enlarged (height-constrained)');
+      stripGhost.click();
       assert.deepEqual(sessionOf(game).patternPlay.icons,
         ['worlds/rocket', 'celebrations/heart'],
-        quest + ': the strip put-back restores the icon (no second undo)');
+        quest + ': tapping the strip ghost restores the icon');
+      /* Peel-back in the strip: a second Undo discards the
+       * first ghost and ghosts the newly removed icon. */
+      game.d.querySelector('#quest-pattern-strip .pattern-play-undo').click();
+      game.d.querySelector('#quest-pattern-strip .pattern-play-undo').click();
+      assert.deepEqual(sessionOf(game).patternPlay.icons, [],
+        quest + ': the second strip Undo peels the next icon too');
+      const peeled = game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-redo');
+      assert.equal(peeled.dataset.icon, 'worlds/rocket',
+        quest + ': only the newly removed icon is held as the ghost');
+      peeled.click();
+      assert.deepEqual(sessionOf(game).patternPlay.icons, ['worlds/rocket'],
+        quest + ': the peeled ghost restores; the discarded heart stays gone');
     } finally { game.close(); }
   }
 
