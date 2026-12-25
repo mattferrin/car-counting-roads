@@ -1588,6 +1588,30 @@
       btn.addEventListener('click', onPatternUndo);
       return btn;
     }
+    /* The choosing palette, appended to the controls wrap:
+     * the seasonal row first while a season is live, then the
+     * core tray. Rendered only while she is choosing — see
+     * patternPlayControls for the rule. */
+    function patternPaletteTray(wrap) {
+      var tray = doc.createElement('div');
+      tray.className = 'pattern-play-tray';
+      tray.setAttribute('role', 'group');
+      tray.setAttribute('aria-label', 'Pattern pieces');
+      PP.PALETTE.forEach(function (icon) {
+        tray.appendChild(patternPaletteButton(icon, false, false));
+      });
+      var seasonal = PP.SEASONAL[doc.body.dataset.holiday || ''] || [];
+      if (seasonal.length) {
+        var row = doc.createElement('div');
+        row.className = 'pattern-play-tray seasonal';
+        row.dataset.season = doc.body.dataset.holiday;
+        seasonal.forEach(function (icon) {
+          row.appendChild(patternPaletteButton(icon, true, false));
+        });
+        wrap.appendChild(row);
+      }
+      wrap.appendChild(tray);
+    }
     function patternPlayControls(play, view, pickUsed) {
       var wrap = doc.createElement('div');
       wrap.className = 'pattern-play-controls';
@@ -1631,26 +1655,7 @@
        * the same one. Redoing the selection hides the palette
        * again. So whenever the tray renders, its buttons are
        * live: a rendered-but-spent palette never occurs. */
-      if (!play.stash) {
-        var tray = doc.createElement('div');
-        tray.className = 'pattern-play-tray';
-        tray.setAttribute('role', 'group');
-        tray.setAttribute('aria-label', 'Pattern pieces');
-        PP.PALETTE.forEach(function (icon) {
-          tray.appendChild(patternPaletteButton(icon, false, false));
-        });
-        var seasonal = PP.SEASONAL[doc.body.dataset.holiday || ''] || [];
-        if (seasonal.length) {
-          var row = doc.createElement('div');
-          row.className = 'pattern-play-tray seasonal';
-          row.dataset.season = doc.body.dataset.holiday;
-          seasonal.forEach(function (icon) {
-            row.appendChild(patternPaletteButton(icon, true, false));
-          });
-          wrap.appendChild(row);
-        }
-        wrap.appendChild(tray);
-      }
+      if (!play.stash) patternPaletteTray(wrap);
       return wrap;
     }
     function patternPaletteButton(icon, seasonal, pickUsed) {
