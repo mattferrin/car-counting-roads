@@ -59,6 +59,16 @@
  * semantics change; the duplicated call-site dedup is slice
  * 11's work and is NOT done here.
  *
+ * Dialog rule (Matt, 2026-12-24, superseding the call's
+ * semantics, not its extraction): the open-time call is now
+ * the transport's interruptSongWindows — a keypad visit is a
+ * temporary interruption that cancels only the sounding /
+ * pending jingle instance and claims nothing — and the
+ * closeSongWindows claim moved to the commitment in
+ * keypadPress ('ok'), gated to manually opened visits with a
+ * parseable guess, so a committed answer's flow is unchanged
+ * and a Super auto-open visit still never claims.
+ *
  * Behaviour is the verbatim pre-extraction behaviour: same
  * open/close sequence, same focus handling, same speaker
  * disable/re-enable discipline. A change here lands in both
@@ -87,6 +97,7 @@
     var enteredNumberFrags = deps.enteredNumberFrags;
     var setCaption = deps.setCaption;
     var updateChoiceState = deps.updateChoiceState;
+    var keypadVisitAutoOpen = false; // how the current keypad visit began: a Super auto-open is not a dialog visit and never interrupts or claims (see openKeypad / keypadPress)
     var speakerAudioToken = 0;  // stale entered-number clips never highlight
     var speakerSpeaking = false; // an entered-number utterance is in flight: the speaker button stays disabled until it ends, so rapid taps cannot stack overlapping playbacks
 
@@ -258,14 +269,20 @@
         }
         return;
       }
-      /* Solving independently closes every song window for this
-       * exercise (Matt, 2026-12-24): a sounding opening/move song
-       * fades, a still-pending one is aborted and its slot
-       * claimed, so no song can start over answer entry. A Super
-       * exercise's AUTO-open (autoOpen === true) is not a click
-       * to solve independently — the exercise is only just
-       * beginning, and its opening song keeps its window. */
-      if (autoOpen !== true && questAudio.closeSongWindows) questAudio.closeSongWindows();
+      /* Opening the keypad is a dialog visit, not a claim on
+       * the exercise's songs (Matt, 2026-12-24): it interrupts
+       * ONLY the jingle instance already sounding or pending
+       * from the move just made, and every unplayed jingle
+       * keeps its slot — closing the keypad without a committed
+       * answer consumes nothing, and the songs re-arm for the
+       * exercise's later moves. The window claim itself lands
+       * at the commitment (keypadPress 'ok'), so a committed
+       * answer's flow is unchanged. A Super exercise's
+       * AUTO-open (autoOpen === true) is not a click to solve
+       * independently — the exercise is only just beginning,
+       * and its opening song keeps its window. */
+      if (autoOpen !== true && questAudio.interruptSongWindows) questAudio.interruptSongWindows();
+      keypadVisitAutoOpen = autoOpen === true;
       ensureAttemptState();
       deps.setKeypadValue(deps.getAttemptState().value);
       renderKeypad();
@@ -345,6 +362,20 @@
       if (d === 'back') {
         deps.setKeypadValue(deps.getKeypadValue().slice(0, -1));
       } else if (d === 'ok') {
+        /* A committed answer is not a dialog visit (Matt,
+         * 2026-12-24): submitting a parseable guess from a
+         * manually opened keypad closes the song windows for
+         * the exercise, exactly as answer entry did before the
+         * dialog rule — the claim moved from the open to the
+         * commitment, so an uncommitted visit consumes nothing
+         * and a committed answer's flow is unchanged. A Super
+         * auto-open visit never claimed at its open (the
+         * exercise was only just beginning) and does not claim
+         * here either. An OK press with nothing parseable
+         * entered commits nothing (submitGuess ignores it) and
+         * claims nothing. */
+        if (!keypadVisitAutoOpen && P.parseGuess(deps.getKeypadValue()) != null &&
+            questAudio.closeSongWindows) questAudio.closeSongWindows();
         submitGuess();
         return;
       } else {

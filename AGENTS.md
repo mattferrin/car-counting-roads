@@ -340,7 +340,17 @@ factory instance state (only these functions read or wrote
 them). openKeypad's `closeSongWindows` call moves verbatim
 inside the shared body: no jingle trigger or cancellation
 semantics change, and the duplicated call-site dedup remains
-slice 11's work. Keypad blur and the iOS cold tap remain
+slice 11's work. Dialog rule (Matt, 2026-12-24, superseding
+that call's semantics): a dialog visit (keypad opened and
+closed without a committed answer, Parental settings,
+Privacy) is a temporary interruption, not a claim on the
+exercise's songs — openKeypad now calls the transport's
+`interruptSongWindows` (cancel only the sounding/pending
+jingle instance, claim nothing, so unplayed jingles re-arm
+on dialog exit), and the `closeSongWindows` claim lands at
+the commitment in `keypadPress` ('ok', parseable guess,
+manually opened visit only; a Super auto-open visit never
+interrupts and never claims). Keypad blur and the iOS cold tap remain
 device verdicts owed, as they were before the extraction.
 The counting sync (ensureCountingView, syncCounting,
 clearCounting, resetCounting, speakCountWord, rollUnit,
