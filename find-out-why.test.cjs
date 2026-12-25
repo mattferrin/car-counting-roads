@@ -62,9 +62,12 @@ const CLAIM = 'mathachoo:find-out-why-played:/test/#';
 /* ================= wiring (source) ================= */
 function wiring() {
   const qa = read('quest-audio.js');
-  ok(qa.includes("FIND_OUT_WHY_URL = 'audio/lets-find-out-why.mp3'"), 'shared asset path in quest-audio');
-  ok(qa.includes("FIND_OUT_WHY_SESSION_KEY = 'mathachoo:find-out-why-played:'"),
-    'the start song has its own session key');
+  ok(qa.includes("FIND_OUT_WHY_URL = songEntry('find-out-why').url") &&
+     require('./quest-songs').find((s) => s.key === 'find-out-why').url === 'audio/lets-find-out-why.mp3',
+    'shared asset path derives from the quest-songs table');
+  ok(qa.includes("FIND_OUT_WHY_SESSION_KEY = songEntry('find-out-why').claim") &&
+     require('./quest-songs').find((s) => s.key === 'find-out-why').claim === 'mathachoo:find-out-why-played:',
+    'the start song has its own session key, from the quest-songs table');
   ok(qa.includes('FIND_OUT_WHY_FADE_SEC = 0.4'), 'the tap-to-end fade is 0.4s');
   ok(qa.includes("createJingle(FIND_OUT_WHY_URL, FIND_OUT_WHY_SESSION_KEY,"),
     'the start song is a createJingle instance on the shared transport');
@@ -153,6 +156,7 @@ function freshAudio(opts) {
   global.location = { pathname: '/test/addition-quest.html' };
   global.document = { hidden: !!opts.hidden };
   global.CountingNumbers = require('./counting-numbers');
+  global.QuestSongs = require('./quest-songs');
   const log = { starts: [], stops: [], ramps: [], fetches: [] };
   class Ctx {
     constructor() {

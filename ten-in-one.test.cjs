@@ -95,7 +95,7 @@ function bootAddition(theme, reduced) {
   w.__questProfile = 'default';
   seedQuest(w, { path: '/test/', quest: 'addition', range: { lower: 10, upper: 50 },
     active: { operation: 'addition', a: 27, b: 3, mode: null } });
-  for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'quest-geometry.js', 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-audio.js', 'road-motion.js', 'road-transit.js', 'win-sequence.js','addition-quest.js']) {
+  for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'quest-geometry.js', 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'road-motion.js', 'road-transit.js', 'win-sequence.js','addition-quest.js']) {
     w.eval(read(name));
   }
   return { w, vt, close: () => dom.window.close() };
@@ -187,7 +187,9 @@ function wiring() {
     'the guided lesson celebrates through the powerQuiet path (its exclusion seam)');
   const qa = read('quest-audio.js');
   ok(qa.includes('setJingleExercise'), 'audio layer exposes exercise scoping');
-  ok(qa.includes("TEN_IN_ONE_URL = 'audio/ten-in-one-smooth.mp3'"), 'shared asset path in quest-audio');
+  ok(qa.includes("TEN_IN_ONE_URL = songEntry('ten-in-one').url") &&
+     require('./quest-songs').find((s) => s.key === 'ten-in-one').url === 'audio/ten-in-one-smooth.mp3',
+    'shared asset path derives from the quest-songs table');
   ok(fs.existsSync(path.join(__dirname, 'audio', 'ten-in-one-smooth.mp3')) &&
      fs.statSync(path.join(__dirname, 'audio', 'ten-in-one-smooth.mp3')).size > 100000,
     'asset present at audio/ten-in-one-smooth.mp3');
@@ -220,6 +222,7 @@ function freshAudio(opts) {
   global.location = { pathname: '/test/addition-quest.html' };
   global.document = { hidden: !!opts.hidden };
   global.CountingNumbers = require('./counting-numbers');
+  global.QuestSongs = require('./quest-songs');
   const log = { starts: [], stops: [], ramps: [], fetches: [] };
   class Ctx {
     constructor() {

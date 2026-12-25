@@ -5,8 +5,7 @@
  * The five songs are acquired the same way, after the sprites
  * (audio-preload.test.cjs pins their adoption by the transport;
  * here the request shape is pinned alongside the sprites'). */
-const SONG_URLS = ['ten-in-one-smooth', 'still-ten', 'here-to-stay',
-  'lets-find-out-why', 'look-again'].map((s) => 'audio/' + s + '.mp3');
+const SONG_URLS = require('./quest-songs').map((s) => s.url);
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -64,6 +63,7 @@ function boot(page, opts) {
   // The real script is classic at the end of <body>: readyState is
   // still 'loading' and release waits for the quest script/DCL.
   Object.defineProperty(w.document, 'readyState', { value: 'loading' });
+  w.eval(fs.readFileSync(path.join(__dirname, 'quest-songs.js'), 'utf8'));
   w.eval(source);
   return { w, requests, inits, pending, close: () => w.close() };
 }

@@ -159,7 +159,7 @@ function bootAddition(a, b, snap) {
   seedQuest(w, { path: '/test/', quest: 'addition', range: { lower: 10, upper: 50 },
     active: { operation: 'addition', a, b, mode: null } });
   applyStorage(w, snap);
-  for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'quest-geometry.js', 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-audio.js', 'road-motion.js', 'road-transit.js', 'win-sequence.js','addition-quest.js']) {
+  for (const name of ['profiles.js', 'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'addition-layout.js', 'theme-switch.js', 'prediction-engine.js', 'addition-moves.js', 'quest-geometry.js', 'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'road-motion.js', 'road-transit.js', 'win-sequence.js','addition-quest.js']) {
     w.eval(read(name));
   }
   return { w, pending, vt, close: () => dom.window.close() };
@@ -219,7 +219,7 @@ function laneRows(t, stage) {
 /* ---------- Explore (boot as idle-restore) ---------- */
 const EXPLORE_SCRIPTS = ['quest-range.js', 'profiles.js', 'theme-switch.js',
   'quest-geometry.js', 'cancellation-board.js', 'counting-plan.js',
-  'counting-presentation.js', 'counting-numbers.js', 'quest-audio.js',
+  'counting-presentation.js', 'counting-numbers.js', 'quest-songs.js', 'quest-audio.js',
   'free-play-state.js', 'road-controls.js', 'road-motion.js',
   'road-transit.js', 'free-play-board.js', 'free-play-controller.js'];
 function bootExplore(snap) {

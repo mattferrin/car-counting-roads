@@ -21,6 +21,7 @@
  * audio fidelity (device playtest is the verdict for that). */
 const assert = require('node:assert/strict');
 global.CountingNumbers = require('./counting-numbers');
+global.QuestSongs = require('./quest-songs');
 global.CountingPlan = require('./counting-plan');
 const QuestAudio = require('./quest-audio');
 const MANIFEST = global.CountingNumbers;

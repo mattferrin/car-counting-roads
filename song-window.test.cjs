@@ -58,6 +58,7 @@ function freshAudio(opts) {
   global.location = { pathname: '/test/addition-quest.html' };
   global.document = { hidden: false };
   global.CountingNumbers = require('./counting-numbers');
+  global.QuestSongs = require('./quest-songs');
   const log = { starts: [], stops: [], ramps: [], fetches: [] };
   class Ctx {
     constructor() {

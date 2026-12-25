@@ -484,21 +484,32 @@ function create(options){
    *    beginMove and playFragment all fade them), and a
    *    handle's cancel() silences its song outright (a pending
    *    attempt is aborted, a sounding song faded fast). */
-  var TEN_IN_ONE_URL = 'audio/ten-in-one-smooth.mp3';
-  var TEN_IN_ONE_SESSION_KEY = 'mathachoo:ten-in-one-played:';
-  var STILL_TEN_URL = 'audio/still-ten.mp3';
-  var STILL_TEN_SESSION_KEY = 'mathachoo:still-ten-played:';
-  var HERE_TO_STAY_URL = 'audio/here-to-stay.mp3';
-  var HERE_TO_STAY_SESSION_KEY = 'mathachoo:here-to-stay-played:';
-  var FIND_OUT_WHY_URL = 'audio/lets-find-out-why.mp3';
-  var FIND_OUT_WHY_SESSION_KEY = 'mathachoo:find-out-why-played:';
+  /* Song urls and claim keys derive from the single
+   * enumeration in quest-songs.js — never restated here. The
+   * exported *_URL names below keep their historical values
+   * because they are built from the table's entries. */
+  var QuestSongs = window.QuestSongs || [];
+  function songEntry(key) {
+    for (var i = 0; i < QuestSongs.length; i++) {
+      if (QuestSongs[i].key === key) return QuestSongs[i];
+    }
+    return { url: '', claim: '' };
+  }
+  var TEN_IN_ONE_URL = songEntry('ten-in-one').url;
+  var TEN_IN_ONE_SESSION_KEY = songEntry('ten-in-one').claim;
+  var STILL_TEN_URL = songEntry('still-ten').url;
+  var STILL_TEN_SESSION_KEY = songEntry('still-ten').claim;
+  var HERE_TO_STAY_URL = songEntry('here-to-stay').url;
+  var HERE_TO_STAY_SESSION_KEY = songEntry('here-to-stay').claim;
+  var FIND_OUT_WHY_URL = songEntry('find-out-why').url;
+  var FIND_OUT_WHY_SESSION_KEY = songEntry('find-out-why').claim;
   /* The start song's tap-to-end fade, in seconds: quick, in
    * a moment, but not a sudden cut. The move songs fade in
    * 0.15s (cancel 0.06s); this song's fade() and cancel()
    * both use this longer fade (see createJingle's opts). */
   var FIND_OUT_WHY_FADE_SEC = 0.4;
-  var LOOK_AGAIN_URL = 'audio/look-again.mp3';
-  var LOOK_AGAIN_SESSION_KEY = 'mathachoo:look-again-played:';
+  var LOOK_AGAIN_URL = songEntry('look-again').url;
+  var LOOK_AGAIN_SESSION_KEY = songEntry('look-again').claim;
   /* Bounded deferral for a trigger that lands while this move's
    * own counting tail is still sounding (see createJingle.play). */
   var JINGLE_DEFER_MS = 2500;

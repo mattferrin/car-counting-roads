@@ -47,12 +47,10 @@
   'use strict';
 
   var ORDER = [['boy', 'numbers-ef79dab0'], ['girl', 'numbers-e6bdbe46']];
-  /* The five createJingle songs, by file stem, in the order
-   * quest-audio.js declares them. Kept in sync by
-   * audio-preload.test.cjs, which pins this list against the
-   * transport's five URLs. */
-  var SONGS = ['ten-in-one-smooth', 'still-ten', 'here-to-stay',
-    'lets-find-out-why', 'look-again'];
+  /* The five createJingle songs, by file stem — derived from
+   * the single enumeration in quest-songs.js (loaded before
+   * this script on every page), never restated here. */
+  var SONGS = (root.QuestSongs || []).map(function (s) { return s.stem; });
 
   var jobs = Object.create(null);
   var started = false;

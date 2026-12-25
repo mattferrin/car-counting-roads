@@ -168,13 +168,16 @@ function wiring() {
     'progression commits inverse follow-ups as ordinary exercises (the ordinary controller path carries them)');
   const qa = read('quest-audio.js');
   ok(qa.includes('setJingleExercise'), 'audio layer exposes exercise scoping');
-  ok(qa.includes("HERE_TO_STAY_URL = 'audio/here-to-stay.mp3'"), 'shared asset path in quest-audio');
-  ok(qa.includes("HERE_TO_STAY_SESSION_KEY = 'mathachoo:here-to-stay-played:'"),
-    'Here to Stay has its own session key');
-  ok(qa.includes("STILL_TEN_SESSION_KEY = 'mathachoo:still-ten-played:'"),
-    'Still Ten session key unchanged');
-  ok(qa.includes("TEN_IN_ONE_SESSION_KEY = 'mathachoo:ten-in-one-played:'"),
-    'Ten in One session key unchanged');
+  ok(qa.includes("HERE_TO_STAY_URL = songEntry('here-to-stay').url") &&
+     require('./quest-songs').find((s) => s.key === 'here-to-stay').url === 'audio/here-to-stay.mp3',
+    'shared asset path derives from the quest-songs table');
+  ok(qa.includes("HERE_TO_STAY_SESSION_KEY = songEntry('here-to-stay').claim") &&
+     require('./quest-songs').find((s) => s.key === 'here-to-stay').claim === 'mathachoo:here-to-stay-played:',
+    'Here to Stay has its own session key, from the quest-songs table');
+  ok(qa.includes("STILL_TEN_SESSION_KEY = songEntry('still-ten').claim"),
+    'Still Ten session key unchanged, from the quest-songs table');
+  ok(qa.includes("TEN_IN_ONE_SESSION_KEY = songEntry('ten-in-one').claim"),
+    'Ten in One session key unchanged, from the quest-songs table');
   ok(qa.includes('playHereToStay:playHereToStay') && qa.includes('warmHereToStay:warmHereToStay') &&
      qa.includes('fadeHereToStay:fadeHereToStay') && qa.includes('hereToStayPlayed:hereToStayPlayed') &&
      qa.includes('hereToStayPlaying:hereToStayPlaying') && qa.includes('HERE_TO_STAY_URL:HERE_TO_STAY_URL'),
@@ -213,6 +216,7 @@ function freshAudio(opts) {
   global.location = { pathname: '/test/cancellation-quest.html' };
   global.document = { hidden: !!opts.hidden };
   global.CountingNumbers = require('./counting-numbers');
+  global.QuestSongs = require('./quest-songs');
   const log = { starts: [], stops: [], ramps: [], fetches: [] };
   class Ctx {
     constructor() {

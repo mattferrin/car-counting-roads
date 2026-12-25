@@ -187,11 +187,15 @@ function wiring() {
     'the guided lesson celebrates through the powerQuiet path (its exclusion seam)');
   const qa = read('quest-audio.js');
   ok(qa.includes('setJingleExercise'), 'audio layer exposes exercise scoping');
-  ok(qa.includes("STILL_TEN_URL = 'audio/still-ten.mp3'"), 'shared asset path in quest-audio');
-  ok(qa.includes("STILL_TEN_SESSION_KEY = 'mathachoo:still-ten-played:'"),
-    'Still Ten has its own session key');
-  ok(qa.includes("TEN_IN_ONE_SESSION_KEY = 'mathachoo:ten-in-one-played:'"),
-    'Ten in One session key unchanged');
+  ok(qa.includes("STILL_TEN_URL = songEntry('still-ten').url") &&
+     require('./quest-songs').find((s) => s.key === 'still-ten').url === 'audio/still-ten.mp3',
+    'shared asset path derives from the quest-songs table');
+  ok(qa.includes("STILL_TEN_SESSION_KEY = songEntry('still-ten').claim") &&
+     require('./quest-songs').find((s) => s.key === 'still-ten').claim === 'mathachoo:still-ten-played:',
+    'Still Ten has its own session key, from the quest-songs table');
+  ok(qa.includes("TEN_IN_ONE_SESSION_KEY = songEntry('ten-in-one').claim") &&
+     require('./quest-songs').find((s) => s.key === 'ten-in-one').claim === 'mathachoo:ten-in-one-played:',
+    'Ten in One session key unchanged, from the quest-songs table');
   ok(fs.existsSync(path.join(__dirname, 'audio', 'still-ten.mp3')) &&
      fs.statSync(path.join(__dirname, 'audio', 'still-ten.mp3')).size > 100000,
     'asset present at audio/still-ten.mp3');
@@ -224,6 +228,7 @@ function freshAudio(opts) {
   global.location = { pathname: '/test/cancellation-quest.html' };
   global.document = { hidden: !!opts.hidden };
   global.CountingNumbers = require('./counting-numbers');
+  global.QuestSongs = require('./quest-songs');
   const log = { starts: [], stops: [], ramps: [], fetches: [] };
   class Ctx {
     constructor() {
