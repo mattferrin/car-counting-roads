@@ -1,0 +1,109 @@
+{
+ "_comment": "Phase B hygiene ratchet. deadFileAllowlist: files proven live but not name-referenced (entry points, CI-invoked tooling, license/readme class) \u2014 each with its reason. dynamicPatterns: name-constructed assets. duplicationBaseline: every current duplication finding with its reason class. The gate fails on NEW findings and on STALE entries: this file may only shrink.",
+ "deadFileAllowlist": [
+  {
+   "path": "VALIDATION.txt",
+   "reason": "documentation pointer at repo root (validation results live in HANDOFF.md); not referenced by name from any file"
+  },
+  {
+   "path": "scripts/seasonal/india/LICENSE.panchang-ts",
+   "reason": "license for the vendored panchang-ts code under scripts/seasonal/india; kept with the vendored source"
+  }
+ ],
+ "dynamicPatterns": [
+  {
+   "pattern": "^audio/(boy|girl)/hundred-[1-9]\\.mp3$",
+   "reason": "constructed by enteredNumberFrags in quest-dom.js ('hundred-' + n) and fetched by quest-audio loadClip for the keypad speaker 201-999 path"
+  }
+ ],
+ "duplicationBaseline": [
+  {
+   "key": "duplicate-file:art/little-treasures/celebrations/star.svg|art/little-treasures/victories/star.svg",
+   "reason": "declared: same canonical artwork filed under two Little Treasures collections (generated from art/little-treasures sources)"
+  },
+  {
+   "key": "duplicate-file:art/little-treasures/victories/shell.svg|art/little-treasures/worlds/shell.svg",
+   "reason": "declared: same canonical artwork filed under two Little Treasures collections"
+  },
+  {
+   "key": "duplicate-file:scripts/telemetry/registry.js|telemetry-registry.js",
+   "reason": "declared: telemetry registry ships in both the site tree and the Worker tooling tree; the telemetry gate validates the call sites"
+  },
+  {
+   "key": "duplicate-block:addition-engine.js|cancellation-engine.js:48",
+   "reason": "declared-twin: the two operation engines are deliberate mirrors (addition/subtraction symmetry), like the twin controllers"
+  },
+  {
+   "key": "duplicate-block:addition-moves.js|strategic-moves.js:29",
+   "reason": "legacy-actionable: shared move-generation scaffolding; unify under the quest-range pattern when next touched"
+  },
+  {
+   "key": "duplicate-block:addition-quest.js|cancellation-quest.js:528",
+   "reason": "declared-twin: hand-mirrored twin controllers; every function is registered in twin-parity-registry.cjs (mirrored / declared-difference / shared-extracted) and hash-locked by twin-parity.test.cjs"
+  },
+  {
+   "key": "duplicate-block:addition-strategic-quest.test.cjs|strategic-quest.test.cjs:29",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:cancellation-highlight.test.cjs|place-value-highlight.test.cjs:21",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:celebration-fallback.js|quest-celebration.js:20",
+   "reason": "emergency-reserve: the reduced reserve builder in quest-celebration.js (runs only when celebration-fallback.js failed to load; delegates to it otherwise \u2014 Phase B dedupe, PR #126)"
+  },
+  {
+   "key": "duplicate-block:celebration-reliability.test.cjs|look-again.test.cjs:20",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:celebration-reliability.test.cjs|look-again.test.cjs|quest-celebration.test.cjs:20",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:find-out-why.test.cjs|ten-in-one.test.cjs:22",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:find-out-why.test.cjs|look-again.test.cjs|ten-in-one.test.cjs:24",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:find-out-why.test.cjs|song-window.test.cjs:32",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:find-out-why.test.cjs|here-to-stay.test.cjs|look-again.test.cjs|song-window.test.cjs|still-ten.test.cjs|ten-in-one.test.cjs:20",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:find-out-why.test.cjs|here-to-stay.test.cjs|look-again.test.cjs|still-ten.test.cjs|ten-in-one.test.cjs:38",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:here-to-stay.test.cjs|still-ten.test.cjs:71",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:here-to-stay.test.cjs|look-again.test.cjs|still-ten.test.cjs|ten-in-one.test.cjs:20",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:little-treasures.js|scripts/build-little-treasures.cjs:27",
+   "reason": "generated-data: little-treasures.js is generated by scripts/build-little-treasures.cjs, which carries the source table"
+  },
+  {
+   "key": "duplicate-block:place-value-highlight.test.cjs|regrouping-speech.test.cjs:25",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:quest-prediction.test.cjs|quest-super-mystery.test.cjs:20",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  },
+  {
+   "key": "duplicate-block:still-ten.test.cjs|ten-in-one.test.cjs:44",
+   "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
+  }
+ ]
+}

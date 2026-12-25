@@ -241,6 +241,7 @@ const AREAS = {
       // fallback fires, and always in the post-merge full inventory.
       'twin-parity.test.cjs', 'stylesheet-parity.test.cjs',
       'storage-registry.test.cjs', 'pressable-contract.test.cjs',
+      'hygiene.test.cjs',
     ],
   },
 };
@@ -390,9 +391,13 @@ const PAGE_LOADS = {
 // Gates: verify-job steps beyond the suite inventory, directory-scoped
 // the same way. 'seasonal' = Indian-calendar assembly check + india
 // verify; 'telemetry' = telemetry adversarial tests + call-site
-// validator. Both always run post-merge (full inventory); pre-merge
-// they run when their scope is touched or the mode is full.
-const GATES = ['seasonal', 'telemetry'];
+// validator; 'hygiene' = Phase B duplication + dead-file ratchet
+// (scripts/check-hygiene.cjs, stdlib only, ~6–9 s local measured
+// 2026-12-25 — fast enough to stay pre-merge). All always run
+// post-merge (full inventory); pre-merge, seasonal/telemetry run
+// when their scope is touched or the mode is full, and hygiene
+// runs on any non-docs change set (its scope is the whole tree).
+const GATES = ['seasonal', 'telemetry', 'hygiene'];
 
 // ---------------------------------------------------------------------
 // Workflow-step inventory (pipeline-principles enforcement, 2026-12-25).
@@ -436,6 +441,7 @@ const WORKFLOW_STEPS = {
     { step: 'Verify Indian calendar generation and promotion coverage', kind: 'inventory-gate', gate: 'seasonal', scope: 'subset-selected pre-merge; always post-merge' },
     { step: 'Install pinned telemetry tooling', kind: 'exception', scope: 'both', reason: 'infrastructure: pinned dependencies for the telemetry gate; runs no check' },
     { step: 'Run telemetry adversarial tests and call-site validator', kind: 'inventory-gate', gate: 'telemetry', scope: 'subset-selected pre-merge; always post-merge' },
+    { step: 'Run hygiene gate (duplication + dead files)', kind: 'inventory-gate', gate: 'hygiene', scope: 'any non-docs change pre-merge; always post-merge' },
   ],
   prepare: [
     { step: 'Check out trusted assembly tooling', kind: 'exception', scope: 'post-merge only', reason: 'infrastructure: sparse checkout of pinned tooling; runs no check' },
@@ -567,8 +573,10 @@ function resolveChangeSet(files) {
   const gates = new Set();
   const reasons = [];
   let full = false;
+  let anyNonDocs = false;
   for (const rel of files) {
     const r = resolveFile(rel);
+    if (!r.docs) anyNonDocs = true;
     if (r.full) { full = true; reasons.push(`${rel}: FULL (${r.matched.join(', ')})`); }
     else if (!r.matched.length) { full = true; reasons.push(`${rel}: FULL (unmapped — fail-safe)`); }
     else {
@@ -577,6 +585,10 @@ function resolveChangeSet(files) {
       for (const g of r.gates) gates.add(g);
     }
   }
+  // The hygiene gate's scope is the whole tree (a dead file or a
+  // duplicate block can be created by any code/asset change), so
+  // any non-docs change set selects it; docs-only sets skip it.
+  if (anyNonDocs) gates.add('hygiene');
   if (full) return { mode: 'full', suites: [], gates: [...GATES], reasons };
   return { mode: 'subset', suites: [...suites].sort(), gates: [...gates].sort(), reasons };
 }
