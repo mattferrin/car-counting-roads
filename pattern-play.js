@@ -14,17 +14,27 @@
  *   - Following the proposal: the ghost is never rewritten, and
  *     the child earns discovery credit on the FIRST complete
  *     repetition of the unit they place.
- *   - Deviating: one deviation keeps the proposal (repair by
- *     Undo removes exactly its evidence; repaired deviations
- *     never accumulate). Two consecutive unrepaired deviations
- *     are intentional: detection scans BACKWARDS over the icons
- *     the child actually placed, finds the shortest plausible
- *     repeating unit they are building (2..6 icons, rotations
+ *   - Deviating: within the visit, the proposal stays and the
+ *     proceeding runs SLOT-CONTINUOUS past the pick — the
+ *     given pattern's remaining slots, never a restarted unit —
+ *     so the child sees the violation and can repair it by
+ *     Undo (which removes exactly its evidence; repaired
+ *     deviations never accumulate). If the visit ENDS with the
+ *     deviation still standing (settleVisit), the pattern it
+ *     contradicted is dropped for good: the deviating icon
+ *     stays placed as element 1 of a possible pattern of the
+ *     child's own, and NOTHING is proposed until their own
+ *     placements meet the detection bar. Detection scans
+ *     BACKWARDS over the icons the child actually placed,
+ *     finds the shortest plausible repeating unit they are
+ *     building (2..6 icons, at least two distinct, rotations
  *     of the same cycle count as the same unit, no trivial or
  *     redundant units), and the ghost is rewritten to THEIRS —
- *     the detected pattern is shown as they build it. Discovery
- *     on this path lands only when the child has repeated their
- *     own unit TWICE.
+ *     the detected pattern is shown as they build it.
+ *     Discovery on this path lands only when the child has
+ *     repeated their own unit TWICE. A single repeated element
+ *     (AAAA…) is never a pattern: never proposed, never
+ *     proceeds.
  *   - Completion is three complete repetitions under whichever
  *     path's unit is current: the pattern collects, resets, and
  *     a fresh proposal is offered immediately — the first pick
@@ -419,76 +429,82 @@
   }
 
   /* The DISPLAY-ONLY proceeding: the ghost icons that proceed
-   * from the placed sequence under the best current reading —
-   * what the surfaces render after the placed icons (and after
-   * the held redo ghost, which counts as placed for this read)
-   * so the child can see whether the last pick fits or violates
-   * the pattern BEFORE deciding to undo (Matt, 2026-12-25).
-   * With a current unit, the proceeding is one full unit
-   * continuing the current run — after a deviation the run is
-   * empty and the ORIGINAL unit proceeds whole, so the mismatch
-   * stays visible against it. With no current unit (exploring),
-   * the proceeding follows the best current reading of the
-   * child's own placements (displayUnit below); a single placed
-   * icon proceeds as that icon repeating. This function never
-   * feeds detection or credit: adoption still requires
-   * detectUnit's stricter support, and nothing here mutates
-   * state. */
-  function proceeding(state) {
+   * from the placed sequence — what the pattern screen renders
+   * after the placed icons (and after the held redo ghost,
+   * which counts as placed for this read) so the child can see
+   * whether the last pick fits or violates the pattern BEFORE
+   * deciding to undo (Matt, 2026-12-25, corrected model):
+   *
+   *   - The GIVEN pattern is a unit shown twice (unit + one
+   *     repeat); picks solidify its slots one by one. The
+   *     proceeding is the given pattern's REMAINING slots,
+   *     continuing slot-by-slot from the pick's own slot —
+   *     never a fresh copy of the unit restarted after their
+   *     icon. (Proposal whale,dolphin ×2, a star picked in
+   *     slot 1: the proceeding is dolphin, whale, dolphin.)
+   *     Once both occurrences stand placed, one full unit
+   *     proceeds by position toward the third repetition.
+   *   - Their OWN adopted unit proceeds the same way — one
+   *     full unit from the slot after the last placed icon's
+   *     slot.
+   *   - With no current unit, NOTHING proceeds: the given
+   *     pattern was dropped when a deviation stood at a
+   *     visit's end (settleVisit), a lone element proposes
+   *     nothing, one repeated element (AAAA…) is never a
+   *     pattern, and a self-built pattern is proposed only
+   *     once detection (detectUnit's bar, unchanged) adopts
+   *     it. Exploring placements render as placed icons only.
+   *
+   * The phase anchors on the run the last icon's slot belongs
+   * to: the next slot is one past the run the sequence had
+   * before its last icon, whether that icon continued the run
+   * or contradicted it — a deviation OCCUPIES its slot; it
+   * does not restart the pattern at the unit's beginning.
+   * Returns { icons, phase }: phase is the proceeding's first
+   * slot index within the unit, so the render can group the
+   * ghosts into unit-aligned chunks. This function never
+   * feeds detection or credit and never mutates state. */
+  function proceedingDetail(state) {
     var seq = state.icons.slice();
     if (state.redoIcon) seq.push(state.redoIcon);
-    if (!seq.length) return [];
+    if (!seq.length) return { icons: [], phase: 0 };
     var core = state.proposal ? state.proposal.core : null;
-    if (core) {
-      var run = runLength(seq, core);
-      var ghosts = [];
-      for (var i = 0; i < core.length; i++) {
-        ghosts.push(core[(run + i) % core.length]);
-      }
-      return ghosts;
+    if (!core) return { icons: [], phase: 0 };
+    var len = core.length;
+    var phase = runLength(seq.slice(0, seq.length - 1), core) + 1;
+    var count;
+    if (state.path === 'own') {
+      count = len;
+    } else {
+      var slots = 2 * len;
+      count = seq.length < slots ? slots - seq.length : len;
     }
-    if (seq.length === 1) return [seq[0], seq[0]];
-    var unit = displayUnit(seq);
-    if (!unit) {
-      /* No plausible unit at all (the tail is one repeated
-       * icon): the minimal proceeding is that icon repeating. */
-      return [seq[seq.length - 1], seq[seq.length - 1]];
+    var ghosts = [];
+    for (var i = 0; i < count; i++) {
+      ghosts.push(core[(phase + i) % len]);
     }
-    var out = [];
-    var phase = seq.length - unit.startIndex;
-    for (var j = 0; j < unit.core.length; j++) {
-      out.push(unit.core[(phase + j) % unit.core.length]);
-    }
-    return out;
+    return { icons: ghosts, phase: phase };
+  }
+  function proceeding(state) {
+    return proceedingDetail(state).icons;
   }
 
-  /* The best current reading of an exploring sequence, for
-   * display only: the shortest plausible unit read backwards
-   * off the END of the placements, exactly like detectUnit but
-   * with the support bar relaxed — one complete unit of
-   * evidence at the tail suffices (detectUnit requires a unit
-   * plus the start of its repetition before anything is
-   * ADOPTED; a proceeding ghost may suggest on less). Returns
-   * { core, startIndex } or null. */
-  function displayUnit(icons) {
-    for (var p = MIN_CORE; p <= MAX_CORE; p++) {
-      if (icons.length < p) continue;
-      var start = icons.length - p;
-      while (start > 0 && icons[start - 1 + p] === icons[start - 1]) {
-        start--;
-      }
-      var length = icons.length - start;
-      if (length < p) continue;
-      var core = icons.slice(start, start + p);
-      if (!isValidCore(core)) continue;
-      var exact = true;
-      for (var i = p; i < length; i++) {
-        if (icons[start + i] !== core[i % p]) { exact = false; break; }
-      }
-      if (!exact) continue;
-      return { core: core, startIndex: start };
-    }
-    return null;
+  /* A pattern visit ends (the child pressed on): if a
+   * deviation is still standing — placed, seen against the
+   * slot-continuous proceeding, and NOT undone — the pattern
+   * it contradicted is dropped for good (Matt, 2026-12-25).
+   * The deviating icon stays placed as element 1 of a
+   * possible pattern of the child's own; nothing is proposed
+   * until their own placements meet the detection bar.
+   * Undoing the deviation restores the exact pre-pick
+   * snapshot, proposal included, so a repaired deviation
+   * never triggers this. Returns true when a drop happened. */
+  function settleVisit(state) {
+    if (!state.proposal || state.deviationRun < 1) return false;
+    state.proposal = null;
+    state.exploring = true;
+    state.deviationRun = 2;
+    return true;
   }
 
   function discoveryThreshold(state) {
@@ -661,6 +677,8 @@
     ensureProposal: ensureProposal,
     analyze: analyze,
     proceeding: proceeding,
+    proceedingDetail: proceedingDetail,
+    settleVisit: settleVisit,
     place: place,
     undo: undo,
     redo: redo,

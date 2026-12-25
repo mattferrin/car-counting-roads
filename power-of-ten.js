@@ -1294,10 +1294,14 @@
      * button). The most recently placed icon renders a little
      * larger on the pattern screen, and the Undo button sits in
      * its own row between the pattern and the palette, centred
-     * under that icon's slot. Whenever anything is placed, the
-     * proceeding ghost continuation is rendered past it (past
-     * the redo ghost too), so fit or violation is seeable
-     * before any Undo decision. Nothing here ever touches the
+     * under that icon's slot. On the pattern screen the
+     * proceeding ghost continuation is rendered past the
+     * placed icons (past the redo ghost too) under the current
+     * unit: the given pattern's remaining slots, continuing
+     * slot-by-slot — never a restarted unit — so fit or
+     * violation is seeable before any Undo decision; with no
+     * current unit (exploring) nothing proceeds at all.
+     * Nothing here ever touches the
      * rewards counter: placements, Undo and Redo are pattern
      * edits, and the counter moved at complete() (or catches up
      * from pendingPrize when the visit ends). */
@@ -1421,30 +1425,45 @@
       if (play.redoIcon) {
         seq.appendChild(patternPlayRedoGhost(play, visit));
       }
-      /* The proceeding (Matt, 2026-12-25): on the pattern
-       * screen, a ghost continuation ALWAYS proceeds past the
-       * placed icons — and past the held redo ghost — whenever
-       * anything is placed, so whether the last pick fits or
-       * violates the pattern is seeable BEFORE the child
-       * decides to undo; an uninformed Undo is useless.
-       * PP.proceeding is display-only: the current unit
-       * proceeding whole after a deviation (the mismatch shows
-       * against it), the child's own best current reading
-       * while exploring, and the unit continuing past the
-       * ghost while a redo is pending, so putting it back is
-       * an informed choice too. */
+      /* The proceeding (Matt, 2026-12-25, corrected model):
+       * on the pattern screen, the current unit's ghost
+       * continuation proceeds past the placed icons — and past
+       * the held redo ghost — slot-continuously: the given
+       * pattern's remaining slots after the pick's own slot,
+       * never a fresh copy of the unit restarted after their
+       * icon, so whether the pick fits or violates the
+       * pattern is seeable BEFORE the child decides to undo;
+       * an uninformed Undo is useless. PP.proceedingDetail is
+       * display-only, and it is empty whenever there is no
+       * current unit: a deviation that stood at a visit's end
+       * dropped the given pattern (settleVisit), a lone
+       * element proposes nothing, and a self-built pattern
+       * proceeds only once detection has adopted it. The
+       * ghosts group into unit-aligned chunks — the first
+       * completes the unit the last icon's slot belongs to. */
       if (visit) {
-        var proceeding = PP.proceeding(play);
-        if (proceeding.length) {
-          seq.appendChild(unitEl(proceeding, proceeding.map(
-            function (icon) {
-              return patternPlayToken(icon, 'pattern-play-ghost');
-            }), 'ghost-unit'));
+        var detail = PP.proceedingDetail(play);
+        if (detail.icons.length && view.proposal) {
+          var coreLen = view.proposal.core.length;
+          var firstChunk = coreLen - (detail.phase % coreLen);
+          var offset = 0;
+          while (offset < detail.icons.length) {
+            var take = Math.min(
+              offset === 0 ? firstChunk : coreLen,
+              detail.icons.length - offset);
+            var chunkIcons = detail.icons.slice(offset, offset + take);
+            seq.appendChild(unitEl(chunkIcons, chunkIcons.map(
+              function (icon) {
+                return patternPlayToken(icon, 'pattern-play-ghost');
+              }), 'ghost-unit'));
+            offset += take;
+          }
         }
       }
-      /* The most recently placed icon is a little larger on the
-       * pattern screen, so the icon Undo would remove is obvious
-       * (Matt, 2026-12-25). The enlargement lives on the token,
+      /* The most recently placed icon is clearly larger on the
+       * pattern screen (~1.4× — Matt, 2026-12-25: "quite a bit
+       * bigger", so the icon Undo would remove is unmistakable).
+       * The enlargement lives on the token,
        * so it follows the icon through regrouping; a newer pick
        * re-renders and the enlargement moves with it. While a
        * redo ghost is pending the ghost alone carries the
@@ -1751,6 +1770,18 @@
     function settlePatternVisit() {
       patternCelebration = null;
       patternVisitKey = null;
+      /* A deviation left standing when the visit ends drops
+       * the pattern it contradicted (Matt, 2026-12-25): the
+       * model retires the proposal, and the icon stands as
+       * element 1 of a possible pattern of the child's own —
+       * nothing is proposed until their own placements meet
+       * the detection bar. Idempotent: once dropped, later
+       * settles find no proposal to drop. */
+      if (PP && patternPlayState()) {
+        patternPlayMutate(function (play) {
+          return PP.settleVisit(play);
+        });
+      }
       if (pendingPrize) {
         var prize = pendingPrize;
         pendingPrize = null;

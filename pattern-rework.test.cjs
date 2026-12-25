@@ -474,13 +474,15 @@ function proceedingIcons(game) {
     } finally { game.close(); }
   }
 
-  /* The proceeding (Matt, 2026-12-25): whenever Undo is
-   * offered on the pattern screen, a ghost continuation
-   * proceeds past the placed icons, so the child can see
-   * whether the pick fits or violates the pattern BEFORE
-   * deciding to undo. First/deviating pick — the state in
-   * Matt's screenshot: a lone solid icon and Undo, with no
-   * continuation at all before this fix. */
+  /* The proceeding (Matt, 2026-12-25, corrected model):
+   * whenever Undo is offered on the pattern screen, the
+   * given pattern's REMAINING slots proceed past the placed
+   * icons — slot-continuous from the pick's own slot, never
+   * a unit restarted after their icon — so the child can
+   * see whether the pick fits or violates the pattern
+   * BEFORE deciding to undo. First/deviating pick: a lone
+   * solid icon in slot 1, and the proceeding is the slots
+   * after his (core[1], then the second occurrence). */
   {
     const game = bootEntry('addition');
     try {
@@ -493,8 +495,9 @@ function proceedingIcons(game) {
         .dataset.pickUsed === 'true', 'the entry pick landed');
       assert.equal(game.d.querySelector('.pattern-play-undo-row')
         .dataset.undoVisible, 'true', 'Undo is offered after the pick');
-      assert.deepEqual(proceedingIcons(game), core,
-        'the original unit proceeds whole past the deviating pick');
+      assert.deepEqual(proceedingIcons(game),
+        [core[1], core[0], core[1]],
+        'slot-1 deviation: the slots after his proceed, no restart');
     } finally { game.close(); }
   }
 
@@ -527,9 +530,14 @@ function proceedingIcons(game) {
     } finally { game.close(); }
   }
 
-  /* Exploring: no unit is adopted, but the best current
-   * reading of the child's own placements proceeds — and a
-   * single placed icon proceeds as itself repeating. */
+  /* Exploring: no unit is adopted and NOTHING proceeds —
+   * no early proposal from a relaxed reading of the child's
+   * placements, and a single placed icon proposes nothing
+   * (a lone element is element 1 of a possible pattern, not
+   * a pattern). The detection bar governs display too: a
+   * self-built pattern is proposed only once their own
+   * placements repeat a unit of at least two types to the
+   * bar (pinned at model level in pattern-play.test.cjs). */
   {
     const play = PP.createState();
     play.proposal = { core: ['celebrations/star', 'celebrations/heart'],
@@ -543,20 +551,18 @@ function proceedingIcons(game) {
     const game = bootEntry('addition', { session });
     try {
       await toEntryScreen(game);
-      assert.deepEqual(proceedingIcons(game),
-        ['celebrations/gem', 'celebrations/star'],
-        'exploring arrival: the tail reading proceeds');
+      assert.deepEqual(proceedingIcons(game), [],
+        'exploring arrival: nothing proceeds');
       pickIcon(game, 'celebrations/star');
       await waitFor(() => game.d.querySelector('.pattern-play')
         .dataset.pickUsed === 'true', 'the exploring pick landed');
       assert.equal(sessionOf(game).patternPlay.exploring, true,
         'the pick adopts nothing (detection bar unchanged)');
-      assert.deepEqual(proceedingIcons(game),
-        ['celebrations/gem', 'celebrations/star', 'celebrations/star'],
-        'exploring: the reading proceeds past the new pick');
+      assert.deepEqual(proceedingIcons(game), [],
+        'exploring: still nothing proceeds after the pick');
       assert.equal(game.d.querySelector('.pattern-play-undo-row')
         .dataset.undoVisible, 'true',
-        'Undo is offered with a proceeding to judge against');
+        'Undo is offered after the pick');
     } finally { game.close(); }
   }
   {
@@ -569,9 +575,8 @@ function proceedingIcons(game) {
     const game = bootEntry('addition', { session });
     try {
       await toEntryScreen(game);
-      assert.deepEqual(proceedingIcons(game),
-        ['worlds/rocket', 'worlds/rocket'],
-        'a single exploring icon proceeds as itself repeating');
+      assert.deepEqual(proceedingIcons(game), [],
+        'a single exploring icon proceeds as nothing');
     } finally { game.close(); }
   }
 
@@ -604,11 +609,53 @@ function proceedingIcons(game) {
     } finally { game.close(); }
   }
 
+  /* Moved on (Matt, 2026-12-25): a deviation that stands
+   * when the visit ends drops the given pattern for good.
+   * The deviating icon stays placed as element 1 of a
+   * possible pattern of the child's own, and at the next
+   * pattern step there is no proposal and nothing proceeds
+   * after it. */
+  {
+    const game = bootEntry('addition');
+    try {
+      await toEntryScreen(game);
+      const core = game.d.querySelector('.pattern-play')
+        .dataset.proposal.split(',');
+      const dev = PP.PALETTE.find(i => i !== core[0]);
+      pickIcon(game, dev);
+      await waitFor(() => game.d.querySelector('.pattern-play')
+        .dataset.pickUsed === 'true', 'the deviating pick landed');
+      clickNext(game);
+      await waitFor(() => game.d.body.dataset.phase !== 'complete',
+        'first problem started');
+      const settled = sessionOf(game).patternPlay;
+      assert.equal(settled.proposal, null,
+        'the given pattern is dropped when the visit ends');
+      assert.equal(settled.exploring, true,
+        'the child is exploring after the drop');
+      assert.deepEqual(settled.icons, [dev],
+        'the deviating icon stands as element 1');
+      await solveByGuess(game);
+      await toPatternScreen(game);
+      assert.equal(game.d.querySelector('.pattern-play')
+        .dataset.proposal, undefined,
+        'no proposal is showing at the next pattern step');
+      assert.deepEqual(proceedingIcons(game), [],
+        'nothing proceeds after the lone moved-on element');
+      const solids = [...game.d.querySelectorAll(
+        '.pattern-play-sequence .pattern-play-token' +
+        ':not(.pattern-play-ghost)')];
+      assert.deepEqual(solids.map(t => t.dataset.icon), [dev],
+        'the lone deviating icon stands alone on the screen');
+    } finally { game.close(); }
+  }
+
   console.log('Pattern Rework integration passed: seasonal row, ' +
     'every-time appearance (small range, independent off), ' +
     'regroup-through-pick, discovery celebration, flat Undo on ' +
     'empty, ghost redo persistence and pick-clears-redo, the ' +
     'entry-visit palette regression (fresh entry, legacy entry ' +
-    'visit key, ghost-pending arrival), and the proceeding ' +
-    'continuation (deviation, own unit, exploring, ghost-pending).');
+    'visit key, ghost-pending arrival), the slot-continuous ' +
+    'proceeding (deviation, own unit, ghost-pending), exploring ' +
+    'silence, and the deviation-then-Next pattern drop.');
 })().catch(error => { console.error(error); process.exit(1); });

@@ -956,13 +956,15 @@ body.fusion-focus .burst {
   border-radius: 10px;
 }
 /* The newest placed icon (and the redo ghost standing in its
- * slot) is a little larger — 40px against 34px, bottom-aligned
- * in its unit so the row grows from the baseline, never jumps —
- * marking the one icon Undo would remove (Matt, 2026-12-25). */
+ * slot) is clearly larger — 48px against 34px (≈1.4×; the
+ * earlier 40px read as too subtle on device), bottom-aligned
+ * in its unit so the row grows from the baseline, never
+ * jumps — marking the one icon Undo would remove
+ * (Matt, 2026-12-25). */
 .pattern-play-token.pattern-play-newest {
-  width: 40px; height: 40px;
+  width: 48px; height: 48px;
 }
-.pattern-play-token.pattern-play-newest svg { width: 36px; height: 36px; }
+.pattern-play-token.pattern-play-newest svg { width: 42px; height: 42px; }
 /* The redo ghost is a button wearing the ghost's clothes: no
  * face, no border, no ledge — tapping the faded icon itself
  * puts it back. */
