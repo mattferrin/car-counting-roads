@@ -1496,7 +1496,25 @@
        * placed icon's slot (positionPatternUndo). */
       var undoRow = doc.createElement('div');
       undoRow.className = 'pattern-play-undo-row';
-      undoRow.appendChild(patternUndoButton(play));
+      var undoBtn = patternUndoButton(play);
+      /* Pattern screen only (Matt, 2026-12-25): Undo stays
+       * hidden until the child has made a pick in THIS visit —
+       * or a ghost is already pending on arrival. Before that
+       * there is nothing this visit to undo, and a live Undo
+       * over an untouched pattern is noise. The button is
+       * visibility-hidden, never display-none, so its row
+       * keeps exactly its height and nothing shifts when it
+       * appears. (The mid-exercise strip is separate and keeps
+       * its always-available mitten.) */
+      var undoVisible = pickUsed || !!play.redoIcon;
+      undoRow.dataset.undoVisible = undoVisible ? 'true' : 'false';
+      if (!undoVisible) {
+        undoBtn.style.visibility = 'hidden';
+        undoBtn.disabled = true;
+        undoBtn.tabIndex = -1;
+        undoBtn.setAttribute('aria-hidden', 'true');
+      }
+      undoRow.appendChild(undoBtn);
       wrap.appendChild(undoRow);
       var tray = doc.createElement('div');
       tray.className = 'pattern-play-tray';
@@ -2740,12 +2758,18 @@
      * pattern view is a visit with no prize attached — the child
      * may place one icon as a head start, and Next starts the
      * first scheduler-chosen problem. Nothing is counted here:
-     * counting happens on wins only. */
+     * counting happens on wins only. The visit key is unique to
+     * THIS entry visit: a constant key would collide with the
+     * persisted lastPickVisit of an earlier entry visit in the
+     * same session, and the new visit would open with its one
+     * pick already spent and the palette dead. */
+    var entryVisitCount = 0;
     function planEntryVisit() {
       plannedChoices = {};
       choiceButtons = {};
       patternCelebration = null;
-      patternVisitKey = 'entry';
+      patternVisitKey = 'entry:' + (++entryVisitCount) + ':' +
+        Math.floor(Math.random() * 1e9).toString(36);
       pendingPrize = null;
       patternPlayMutate(function (play) {
         return PP.ensureProposal(play, Math.random);
@@ -5153,6 +5177,7 @@
       journey: progression.journey,
       presentWin: presentWin,
       settlePatternVisit: settlePatternVisit,
+      refreshPatternSurface: function () { renderPatternSurface(); },
       startChoice: startChoice,
       startChoiceForButton: startChoiceForButton,
       plannedChoices: function () {

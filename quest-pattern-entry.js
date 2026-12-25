@@ -63,6 +63,16 @@
       if (window.__questForward) return false;
       if (!deps.getPowerTen() || !deps.getPowerTen().entryOpportunity()) return false;
       enterPatternView();
+      /* entryOpportunity rendered the pattern area BEFORE the
+       * pattern-entry class landed, so the visit read as
+       * inactive and the area came up with no palette at all —
+       * proposal and Next only (device report, 2026-12-25).
+       * Re-render the surface now that the visit is active, so
+       * a pattern step with a pick due always shows its
+       * palette. */
+      if (deps.getPowerTen() && deps.getPowerTen().refreshPatternSurface) {
+        deps.getPowerTen().refreshPatternSurface();
+      }
       var celebrateBanner = deps.getCelebrateBanner();
       if (celebrateBanner) {
         celebrateBanner.hidden = false;

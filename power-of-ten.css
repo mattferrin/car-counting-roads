@@ -993,6 +993,12 @@ button.pattern-play-redo {
  * (inline justify-content/margin from positionPatternUndo). */
 .pattern-play-undo-row {
   display: flex; justify-content: center;
+  /* Symmetric breathing room (Matt, 2026-12-25): the row's
+   * margin-top side already measures 16px from the pattern;
+   * this margin plus the controls' 8px gap gives the same
+   * separation below, so the Undo reads as its own moment,
+   * conceptually apart from the palette beneath it. */
+  margin-bottom: 12px;
 }
 /* Demoted utility size (Matt, 2026-12-25): the Undo button is
  * a compact utility button, not a primary action —

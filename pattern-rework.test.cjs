@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const PV = require('./pattern-victories.js');
 const PP = require('./pattern-play.js');
-const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+const { seedQuest, seedSession, installVirtualTime } = require('./quest-test-harness.cjs');
 
 let activeVt = null;
 async function waitFor(predicate, label) {
@@ -62,6 +62,48 @@ function boot(quest, options) {
     if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
   }
   return { dom, w, d, vt, quest, close: () => dom.window.close() };
+}
+/* Fresh-entry boot: parent config only (or a prepared session
+ * with no committed exercise), so the game opens on the entry
+ * pattern visit — the screen Matt hit on the live site. */
+function bootEntry(quest, options) {
+  const opts = options || {};
+  const path = '/test/';
+  const dom = new JSDOM(fs.readFileSync(quest + '-quest.html', 'utf8'), {
+    url: 'https://example.org' + path + quest + '-quest.html?theme=cars',
+    runScripts: 'outside-only', pretendToBeVisual: true
+  });
+  const w = dom.window, d = w.document;
+  Object.defineProperty(d, 'readyState', { value: 'complete' });
+  w.matchMedia = () => ({ matches: true });
+  const vt = installVirtualTime(w); activeVt = vt;
+  w.SpeechSynthesisUtterance = function () {};
+  w.speechSynthesis = { getVoices: () => [], cancel() {},
+    speak: u => queueMicrotask(() => u.onend && u.onend()) };
+  w.HTMLElement.prototype.animate = function () {
+    return { finished: Promise.resolve() };
+  };
+  w.__questProfile = 'default';
+  if (opts.session) seedSession(w, { path, session: opts.session });
+  else seedQuest(w, { path, quest, range: opts.range || RANGES.medium,
+    independentAnswers: opts.independentAnswers !== false });
+  for (const script of d.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
+  }
+  return { dom, w, d, vt, quest, close: () => dom.window.close() };
+}
+/* A random source that cycles distinct values, so generated
+ * proposals get distinct symbols (a constant rand can only
+ * ever draw one). */
+function cycleRand() {
+  const vals = [0.13, 0.87, 0.42, 0.68, 0.25, 0.95];
+  let i = 0;
+  return () => vals[i++ % vals.length];
+}
+async function toEntryScreen(game) {
+  await waitFor(() => game.d.body.classList.contains('pattern-entry') &&
+    game.d.querySelector('.pattern-play'), 'entry pattern screen');
 }
 function sessionOf(game) {
   return JSON.parse(game.w.sessionStorage.getItem(
@@ -315,8 +357,107 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
     } finally { game.close(); }
   }
 
+  /* Regression (device report, 2026-12-25): entering a game
+   * fresh showed the proposed pattern with ONLY Next — no
+   * palette. entryOpportunity rendered the pattern area before
+   * enterPatternView added the pattern-entry class, so the
+   * visit read as inactive and no controls ever rendered, and
+   * nothing re-rendered afterwards. The invariant: a pattern
+   * step with a pick due ALWAYS shows the palette. The same
+   * screen pins the Undo visibility rule: hidden (space
+   * reserved) until a pick is made in this visit. */
+  {
+    const game = bootEntry('addition');
+    try {
+      await toEntryScreen(game);
+      const choices = [...game.d.querySelectorAll('.pattern-play-choice')];
+      assert.equal(choices.length, PP.PALETTE.length,
+        'the entry pattern step shows the whole palette');
+      assert(choices.every(b => !b.disabled),
+        'the entry palette is live, not spent');
+      assert(game.d.querySelector('.pattern-play').dataset.proposal,
+        'the proposed pattern is showing');
+      assert(!game.d.querySelector('#new-mystery').hidden,
+        'Next is showing alongside the palette');
+      const undoRow = game.d.querySelector('.pattern-play-undo-row');
+      const undoBtn = game.d.querySelector('.pattern-play-undo');
+      assert(undoRow && undoBtn, 'the Undo row is rendered on arrival');
+      assert.equal(undoRow.dataset.undoVisible, 'false',
+        'Undo is not yet visible before a pick in this visit');
+      assert.equal(undoBtn.style.visibility, 'hidden',
+        'Undo is visibility-hidden before the pick');
+      assert.notEqual(undoBtn.style.display, 'none',
+        'the hidden Undo still occupies its row (space reserved)');
+      pickIcon(game, choices[0].dataset.icon);
+      const rowAfter = game.d.querySelector('.pattern-play-undo-row');
+      const btnAfter = game.d.querySelector('.pattern-play-undo');
+      assert.equal(rowAfter.dataset.undoVisible, 'true',
+        'Undo appears once the pick is made');
+      assert.notEqual(btnAfter.style.visibility, 'hidden',
+        'the appeared Undo is visible');
+      assert(!btnAfter.disabled, 'the appeared Undo is live');
+      assert.equal(sessionOf(game).patternPlay.icons.length, 1,
+        'the entry pick placed exactly one icon');
+    } finally { game.close(); }
+  }
+
+  /* Regression, second half of the same report: the entry
+   * visit key used to be the constant 'entry', so a persisted
+   * lastPickVisit from an earlier entry visit in the same
+   * session collided with the next one and its palette opened
+   * already spent. A pre-fix state carrying that exact key
+   * must still get a live palette on the next entry. */
+  {
+    const play = PP.createState();
+    PP.ensureProposal(play, cycleRand());
+    PP.place(play, play.proposal.core[0], cycleRand(), 'entry');
+    assert.equal(play.lastPickVisit, 'entry',
+      'the seeded state carries the legacy constant visit key');
+    const session = startSession([], 0);
+    session.patternPlay = JSON.parse(JSON.stringify(play));
+    const game = bootEntry('addition', { session });
+    try {
+      await toEntryScreen(game);
+      const choices = [...game.d.querySelectorAll('.pattern-play-choice')];
+      assert.equal(choices.length, PP.PALETTE.length,
+        'the palette renders on the repeat entry visit');
+      assert(choices.every(b => !b.disabled),
+        'no visit-key collision: the new entry pick is unspent');
+      assert.equal(game.d.querySelector('.pattern-play').dataset.pickUsed,
+        'false', 'the visit is not treated as already picked');
+    } finally { game.close(); }
+  }
+
+  /* Undo visibility, ghost-arrival half: a ghost pending on
+   * arrival (undone in the previous exercise) makes the Undo
+   * visible from the start of the visit. */
+  {
+    const play = PP.createState();
+    PP.ensureProposal(play, cycleRand());
+    PP.place(play, play.proposal.core[0], cycleRand(), 'ghost:1');
+    PP.place(play, play.proposal.core[1], cycleRand(), 'ghost:2');
+    PP.undo(play);
+    assert(play.redoIcon, 'the seeded state holds a ghost');
+    const session = startSession([], 0);
+    session.patternPlay = JSON.parse(JSON.stringify(play));
+    const game = bootEntry('addition', { session });
+    try {
+      await toEntryScreen(game);
+      const undoRow = game.d.querySelector('.pattern-play-undo-row');
+      const undoBtn = game.d.querySelector('.pattern-play-undo');
+      assert.equal(undoRow.dataset.undoVisible, 'true',
+        'Undo is visible on arrival when a ghost is pending');
+      assert.notEqual(undoBtn.style.visibility, 'hidden',
+        'the arrival Undo is not hidden');
+      assert(game.d.querySelector('.pattern-play-redo'),
+        'the pending ghost renders in the pattern row');
+    } finally { game.close(); }
+  }
+
   console.log('Pattern Rework integration passed: seasonal row, ' +
     'every-time appearance (small range, independent off), ' +
     'regroup-through-pick, discovery celebration, flat Undo on ' +
-    'empty, ghost redo persistence and pick-clears-redo.');
+    'empty, ghost redo persistence and pick-clears-redo, and the ' +
+    'entry-visit palette regression (fresh entry, legacy entry ' +
+    'visit key, ghost-pending arrival).');
 })().catch(error => { console.error(error); process.exit(1); });
