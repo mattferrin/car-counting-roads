@@ -3,7 +3,8 @@
  *
  * Every seasonal pack is the same lifecycle, timing, placement and
  * particle budgets with different data (artwork pools, fallback,
- * topper, music) — holiday-new-year.js says so in its own header.
+ * topper, music) — since the holiday-engine dedup that lifecycle
+ * lives once in holiday-engine.js and each pack file is data only.
  * Until now each pack carried a hand-copied suite, and the copies
  * drifted: New Year generalised the topper into a data field
  * (topperIcon) and Christmas was never back-ported, so its
@@ -81,6 +82,10 @@ function createPackHarness(spec) {
   function mount(w) {
     const script = w.document.createElement('script');
     Object.defineProperty(w.document, 'currentScript', { value: script });
+    /* The pack file is data only; the shared engine it delegates
+     * to is loaded first, exactly as every page loads it before
+     * the loader. */
+    w.eval(read('holiday-engine.js'));
     w.eval(read(spec.file));
     w.HolidayFX = script.effects;
     w.HolidayFX.init(spec.id);
@@ -114,6 +119,10 @@ function createPackHarness(spec) {
 }
 
 const topperHref = spec => '#lt-' + spec.topper.split('/').join('-');
+
+/* A pack's effective stylesheet: the shared structural sheet its
+ * colours-only sheet imports, then the pack sheet itself. */
+const readPackCss = spec => read('holiday-shared.css') + '\n' + read(spec.cssFile);
 
 /* The battery itself. Resolves to the number of cases run; the
  * calling suite prints the completion line. */
@@ -336,7 +345,7 @@ async function runHolidayBattery(spec) {
    * context, the shared inner-span rule, and reduced motion
    * hiding the topper. */
   {
-    const css = read(spec.cssFile);
+    const css = readPackCss(spec);
     assert.ok(css.includes('@keyframes holiday-topper-orbit'), 'the orbit keyframes exist');
     assert.ok(css.includes('holiday-topper-orbit .8s linear forwards'),
       'the orbit runs at a constant speed');
@@ -383,4 +392,4 @@ async function runHolidayBattery(spec) {
   return cases;
 }
 
-module.exports = { runHolidayBattery, createPackHarness, validatePackSpec, validatePackData, tick, read };
+module.exports = { runHolidayBattery, createPackHarness, validatePackSpec, validatePackData, readPackCss, tick, read };
