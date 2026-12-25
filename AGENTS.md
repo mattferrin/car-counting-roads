@@ -182,6 +182,17 @@ change to a declared difference that is not re-declared, or a
 registry entry matching nothing: a change to a mirrored
 behaviour lands in both controllers, or the difference is
 declared, in the same change that makes it.
+The two quest stylesheets (`addition-quest.css` and
+`cancellation-quest.css`) are hand-mirrored twins in the same
+way: every selector key in either is registered once in
+`stylesheet-parity-registry.cjs` as identical, a
+declared-difference (reason written, both sides hash-pinned)
+or quest-only, and `stylesheet-parity.test.cjs` fails on an
+unregistered key, an undeclared divergence, a change to a
+declared difference that is not re-declared, or a registry
+entry matching nothing: a change to a shared quest-sheet
+selector is made in both sheets in the same change, or the
+difference is declared in that registry in the same change.
 The win-presentation core of the win sequence — victory
 narration, the celebrate() entry, the required-presentation
 path with its illustrated fallback, and the committed-win
