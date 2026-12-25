@@ -1013,17 +1013,42 @@
   }
   function buildFallbackStage(doc, opts) {
     opts = opts || {};
+    /* One source (Phase B dedupe, 2026-12-25): when the canonical
+     * builder loaded, this reserve DELEGATES to it — the stage is
+     * built by celebration-fallback.js alone, exactly as
+     * presentFallbackBeat already preferred. The reserve body
+     * below runs only when celebration-fallback.js itself failed
+     * to load, the one case delegation cannot cover; it is a
+     * reduced emergency variant (three artworks, the pattern
+     * spelled out in the label), not a second full copy. */
+    var FB = root.CelebrationFallback;
+    if (FB && FB.build) return FB.build(doc, opts);
     var achievement = opts.achievement || null;
     var pattern = achievement &&
       (achievement.completion || achievement.discovery);
     var subject = pattern &&
       (achievement.completion || achievement.discovery);
     var el = doc.createElement('div');
+    /* Sink resolution (Phase B, 2026-12-25; the canonical builder
+     * in celebration-fallback.js resolves through its STAMP_ART
+     * the same way): only stamps this reserve can actually draw
+     * (FALLBACK_ART keys) are named in dataset, data-stamp
+     * attributes or the label; an unknown stamp names nothing and
+     * unknown pattern core entries are dropped, so no
+     * caller-supplied string reaches the markup unresolved. */
+    var stamp = achievement && FALLBACK_ART[achievement.stamp]
+      ? achievement.stamp : null;
+    var core = [];
+    if (subject && Array.isArray(subject.core)) {
+      core = subject.core.filter(function (s) {
+        return !!FALLBACK_ART[s];
+      });
+    }
     var wide = false;
     if (pattern) {
-      var coreLen = ((subject && subject.core) || []).length;
+      var coreLen = core.length;
       wide = (achievement.completion ? 3 : 2) * coreLen +
-        (achievement.completion ? 1 : 0) + (achievement.stamp ? 1 : 0) > 6;
+        (achievement.completion ? 1 : 0) + (stamp ? 1 : 0) > 6;
     }
     el.className = 'qc-stage qc-static-fallback qc-fallback-celebration' +
       ' qc-theme-' + (opts.theme === 'mermaids' ? 'mermaids' : 'cars') +
@@ -1032,31 +1057,30 @@
     el.setAttribute('role', 'status');
     el.dataset.fallbackCelebration = 'true';
     el.dataset.fallbackReserve = 'true';
-    if (achievement && achievement.stamp) {
-      el.dataset.achievementStamp = achievement.stamp;
+    if (stamp) {
+      el.dataset.achievementStamp = stamp;
     }
     var label;
     var html = '<span class="qc-fallback-art">';
     if (pattern) {
       el.dataset.patternPhase = achievement.completion
         ? 'completion' : 'discovery';
-      var core = (subject && subject.core) || [];
       el.dataset.achievementCore = core.join(',');
       label = (achievement.completion
         ? 'Pattern complete! ' : 'Pattern discovered! ') +
         core.join(' \u00b7 ');
-      if (achievement.stamp) {
+      if (stamp) {
         html += '<span class="qc-fallback-stamp" data-stamp="' +
-          achievement.stamp + '">' +
-          fallbackSvg(achievement.stamp === 'chest' ? 'chest' : 'star',
+          stamp + '">' +
+          fallbackSvg(stamp === 'chest' ? 'chest' : 'star',
             'qc-fallback-icon') + '</span>';
       }
       var reps = achievement.completion ? 3 : 2;
       for (var u = 0; u < reps; u++) {
         html += '<span class="qc-fallback-unit">';
-        core.forEach(function (stamp, i) {
+        core.forEach(function (entry, i) {
           html += '<span class="qc-fallback-token" data-stamp="' +
-            stamp + '" style="animation-delay:' +
+            entry + '" style="animation-delay:' +
             (u * 0.45 + i * 0.12).toFixed(2) + 's">' +
             fallbackSvg('star', 'qc-fallback-icon') + '</span>';
         });
@@ -1068,12 +1092,12 @@
           'style="animation-delay:1.50s">' +
           fallbackSvg('pattern', 'qc-fallback-icon') + '</span>';
       }
-    } else if (achievement && achievement.stamp) {
-      label = 'You earned a ' + achievement.stamp + ' stamp!';
+    } else if (stamp) {
+      label = 'You earned a ' + stamp + ' stamp!';
       html += '<span class="qc-fallback-stamp" data-stamp="' +
-        achievement.stamp + '">' +
-        fallbackSvg(achievement.stamp === 'chest' ? 'chest'
-          : achievement.stamp === 'pattern' ? 'pattern' : 'star',
+        stamp + '">' +
+        fallbackSvg(stamp === 'chest' ? 'chest'
+          : stamp === 'pattern' ? 'pattern' : 'star',
           'qc-fallback-icon') + '</span>';
     } else {
       el.dataset.achievementStamp = '';

@@ -55,6 +55,22 @@
     return svgFor(STAMP_ART[stamp] || 'star', className);
   }
 
+  /* Sink resolution (Phase B, 2026-12-25): achievement.stamp and
+   * pattern core entries are concatenated into data-stamp
+   * attributes and the screen-reader label by the builders below,
+   * so they are resolved through STAMP_ART at the sink itself —
+   * a known stamp passes through unchanged, an unknown stamp
+   * resolves to 'star' where a stamp must be named and is dropped
+   * from pattern cores. No caller-supplied string reaches the
+   * markup unresolved. */
+  function resolveStamp(stamp) {
+    return STAMP_ART[stamp] ? stamp : 'star';
+  }
+  function resolveCore(core) {
+    if (!Array.isArray(core)) return [];
+    return core.filter(function (s) { return !!STAMP_ART[s]; });
+  }
+
   /* The label is a nonvisible screen-reader description only:
    * celebrations are entirely nonverbal on screen, so this text
    * is rendered in a visually-hidden span (see .qc-fallback-label
@@ -64,14 +80,15 @@
   function labelFor(achievement) {
     if (achievement && achievement.completion) return 'Pattern complete!';
     if (achievement && achievement.discovery) return 'Pattern discovered!';
-    if (achievement && achievement.stamp) {
+    if (achievement && achievement.stamp && STAMP_ART[achievement.stamp]) {
       return 'You earned a ' + achievement.stamp + ' stamp!';
     }
     return 'You did it!';
   }
 
   function tokenHtml(stamp, delay) {
-    return '<span class="qc-fallback-token" data-stamp="' + stamp +
+    return '<span class="qc-fallback-token" data-stamp="' +
+      resolveStamp(stamp) +
       '" style="animation-delay:' + delay + 's">' +
       stampSvg(stamp, 'qc-fallback-icon') + '</span>';
   }
@@ -85,11 +102,17 @@
     var subject = pattern &&
       (achievement.completion || achievement.discovery);
     var el = doc.createElement('div');
+    /* Sink resolution first: only STAMP_ART-known stamps and core
+     * entries are named anywhere in this element (dataset, data-stamp
+     * attributes, label). An unknown stamp names nothing. */
+    var stamp = achievement && STAMP_ART[achievement.stamp]
+      ? achievement.stamp : null;
+    var core = resolveCore(subject && subject.core);
     var wide = false;
     if (pattern) {
-      var coreLen = ((subject && subject.core) || []).length;
+      var coreLen = core.length;
       wide = (achievement.completion ? 3 : 2) * coreLen +
-        (achievement.completion ? 1 : 0) + (achievement.stamp ? 1 : 0) > 6;
+        (achievement.completion ? 1 : 0) + (stamp ? 1 : 0) > 6;
     }
     el.className = 'qc-stage qc-static-fallback qc-fallback-celebration' +
       ' qc-theme-' + (opts.theme === 'mermaids' ? 'mermaids' : 'cars') +
@@ -97,19 +120,18 @@
       (opts.still ? ' qc-fallback-still qc-still' : '');
     el.setAttribute('role', 'status');
     el.dataset.fallbackCelebration = 'true';
-    if (achievement && achievement.stamp) {
-      el.dataset.achievementStamp = achievement.stamp;
+    if (stamp) {
+      el.dataset.achievementStamp = stamp;
     }
     var html = '<span class="qc-fallback-art">';
     if (pattern) {
       el.dataset.patternPhase = achievement.completion
         ? 'completion' : 'discovery';
-      var core = (subject && subject.core) || [];
       el.dataset.achievementCore = core.join(',');
-      if (achievement.stamp) {
+      if (stamp) {
         html += '<span class="qc-fallback-stamp" data-stamp="' +
-          achievement.stamp + '">' +
-          stampSvg(achievement.stamp, 'qc-fallback-icon') + '</span>';
+          stamp + '">' +
+          stampSvg(stamp, 'qc-fallback-icon') + '</span>';
       }
       var reps = achievement.completion ? 3 : 2;
       for (var u = 0; u < reps; u++) {
@@ -123,13 +145,12 @@
         html += '<span class="qc-fallback-plus" aria-hidden="true">+</span>' +
           tokenHtml('pattern', '1.50');
       }
-    } else if (achievement && achievement.stamp &&
-        STAMP_ART[achievement.stamp]) {
+    } else if (stamp) {
       html += '<span class="qc-fallback-accent">' +
         svgFor('sparkles', 'qc-fallback-icon') + '</span>' +
         '<span class="qc-fallback-stamp" data-stamp="' +
-        achievement.stamp + '">' +
-        stampSvg(achievement.stamp, 'qc-fallback-icon') + '</span>' +
+        stamp + '">' +
+        stampSvg(stamp, 'qc-fallback-icon') + '</span>' +
         '<span class="qc-fallback-accent">' +
         svgFor('party', 'qc-fallback-icon') + '</span>';
     } else {
@@ -224,6 +245,8 @@
   root.CelebrationFallback = {
     ART: ART,
     STAMP_ART: STAMP_ART,
+    resolveStamp: resolveStamp,
+    resolveCore: resolveCore,
     svgFor: svgFor,
     stampSvg: stampSvg,
     labelFor: labelFor,
