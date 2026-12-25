@@ -492,9 +492,12 @@ choice; level/range/mode/operation/max/problem URL values never
 override parent configuration. Already-committed Quest exercises,
 presentations, reservations and Power/transfer obligations are
 honoured across settings changes; new settings apply to subsequent
-ordinary and Power opportunities. Pattern invitations suspend for an operation
-when fewer than two genuine categories (star/regroup) are attainable
-in the range, preserving pattern state and credit. The resolved
+ordinary and Power opportunities. The pattern step (Pattern Rework, 2026-12-25) follows every counted
+win in every range and configuration: the child places one icon
+from a fixed palette decoupled from exercise stamps, the pick is
+that win's counted prize, and Undo/Redo edit the pattern only,
+never the counter. Super Mystery is an ordinary scheduler citizen
+gated only by the independent-answers setting. The resolved
 profile name is exposed as `window.__questProfile`; Quest pages
 start behind a static, geometry-preserving initial-presentation
 gate (`.quest-initializing` + inert `.page`) that the controller
@@ -512,11 +515,11 @@ exception keeps the gate closed rather than revealing the
 speculative shell. It never reloads on its own, never touches
 storage, and never treats optional audio, artwork, seasonal or
 telemetry failures as fatal. Fresh ordinary entry is normal;
-Treasure Chest is reached only through the pattern fork's chest
-stamp choice or a committed/reserved Super exercise — the
-post-completion banner offers exactly one forward choice (Next),
-and a Super exercise's mode never sticks into the next ordinary
-draw.
+Treasure Chest is reached only through a Super exercise — entered
+via the scheduler's rotation or a committed/reserved one, never
+through the pattern step — the post-completion banner offers
+exactly one forward choice (Next), and a Super exercise's mode
+never sticks into the next ordinary draw.
 Profile/config storage keys are namespaced per environment path, so
 a `/test/` choice can never leak into production. The
 gate records its forward decision as `window.__gateForward`. The

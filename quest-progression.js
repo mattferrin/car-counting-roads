@@ -92,6 +92,10 @@
     if (!OPERATIONS.includes(state.nextOrdinaryOperation)) {
       state.nextOrdinaryOperation = null;
     }
+    if (!Number.isInteger(state.superSince) || state.superSince < 0) {
+      state.superSince = 0;
+    }
+    if (typeof state.superNext !== 'boolean') state.superNext = false;
     var journey = state.journey;
     if (journey && !OPERATIONS.includes(journey.reservationOperation)) {
       journey.reservationOperation = journey.obligation &&
@@ -152,6 +156,14 @@
        * ordinary wins since the last Power lesson or transfer
        * completed (a pair never schedules inside that spacing). */
       inversePairs: 0, inverseLead: null, inverseOnes: null, inverseSpacing: 99,
+      /* Super Mystery rotation (2026-12-25 pattern rework): Super
+       * is an ordinary scheduler citizen, no longer a pattern
+       * choice. superSince counts ordinary exercises since the
+       * last Super (a fresh session starts at zero, so the
+       * first Super is earned only after four ordinary wins);
+       * superNext is the persisted flag that the next ordinary
+       * exercise starts as a Super. */
+      superSince: 0, superNext: false,
       collection: [], operationRun: { operation: null, count: 0 },
       nextOrdinaryOperation: null };
   }
@@ -198,6 +210,33 @@
     const fresh = () => freshSession(options.gentle);
     let state = Object.assign(fresh(), copy(options.initial || {}));
     state.pattern = ledger.normalizeState(state.pattern, state.collection);
+    /* Pattern Play (2026-12-25 rework): the icon pattern is its
+     * own state beside the victory ledger. First load under the
+     * rework (no current-version pattern-play state stored) is
+     * the upgrade boundary: a saved pattern built from old
+     * exercise stamps cannot convert, so the ledger's ACTIVE
+     * (pattern) events are discarded once — collected victories
+     * (the top-right counter), parent config and every other
+     * state are preserved exactly. Later loads see the stored
+     * version and never repeat the discard. */
+    const patternPlay = options.patternPlay || null;
+    if (patternPlay) {
+      const rawPlay = state.patternPlay;
+      const upgraded = !rawPlay || rawPlay.version !== patternPlay.VERSION;
+      state.patternPlay = patternPlay.normalizeState(rawPlay);
+      if (upgraded && state.pattern && Array.isArray(state.pattern.events)) {
+        state.pattern.events = state.pattern.events
+          .filter(event => event.status === 'collected');
+        state.pattern.candidate = null;
+        state.pattern.invitation = null;
+        state.pattern.exploration = false;
+        state.pattern.explorationResponsive = false;
+        state.pattern.pendingChoice = null;
+        state.collection = state.pattern.events
+          .filter(event => event.status === 'collected')
+          .map(event => event.stamp);
+      }
+    }
     if (!state.journey) {
       const last = state.lastCompleted;
       let obligation = null;
@@ -360,9 +399,18 @@
         if (choice && (!sameProblem(choice, request) ||
             (request.kind !== 'reserved' && !validChoice(choice)))) return null;
         const id = journey.sessionId + ':' + journey.nextId++;
+        /* Super rotation consumption: a persisted superNext flag
+         * turns this fresh ordinary exercise into a Super (or is
+         * cleared unused when independent answers are now off —
+         * the flag never survives into a later, unrelated slot). */
+        let startMode = choice ? choice.mode : (request.mode || 'normal');
+        if (request.kind === 'ordinary' && !choice && next.superNext) {
+          startMode = mentalAnswerEnabled() ? 'super' : 'normal';
+          next.superNext = false;
+        }
         journey.active = { id, kind: request.kind, operation: request.operation,
           a: request.a, b: request.b, level: request.level, range: request.range || (choice && choice.range) || null, choice,
-          mode: choice ? choice.mode : (request.mode || 'normal'), assisted: false };
+          mode: startMode, assisted: false };
         if (request.inverse === 1) journey.active.inverse = 1;
         ledger.setPendingChoice(next.pattern, choice);
         return journey.active;
@@ -581,6 +629,31 @@
         journey.presentation = { id: win.id, operation, type: 'arithmetic',
           celebration: win.completion ? 'pattern'
             : win.discovery ? 'pattern-discovery' : 'character', win };
+        /* Super rotation scheduling (2026-12-25 rework): Super
+         * joins the ordinary rotation like Power and Inverse.
+         * The ONLY gate is independent answers (mentalAnswer);
+         * there is no range threshold. Cadence: superSince
+         * counts ordinary exercises since the last Super, and a
+         * Super is scheduled only once at least four ordinary
+         * exercises separate two Supers — never back-to-back,
+         * at most one in any five consecutive ordinary
+         * exercises, deterministic from committed history.
+         * Power and Inverse take precedence: an obligation, a
+         * reservation, or an inverse pair committed into the
+         * next slot (journey.active set above) all defer Super
+         * to a later eligible win, consuming nothing. */
+        if (kind === 'super') {
+          next.superSince = 0;
+          next.superNext = false;
+        } else if (kind === 'ordinary') {
+          next.superSince = Math.min(99,
+            (Number.isInteger(next.superSince) ? next.superSince : 0) + 1);
+        }
+        if (!journey.active && !journey.obligation && !journey.reservation &&
+            kind !== 'super' && mentalAnswerEnabled() &&
+            (Number.isInteger(next.superSince) ? next.superSince : 0) >= 4) {
+          next.superNext = true;
+        }
         return win;
       });
     }
@@ -783,6 +856,22 @@
       return result;
     }
 
+    /* Pattern Play mutation: the one transaction boundary for
+     * icon-pattern edits (place / undo / redo / clear-redo).
+     * Pattern editing is free by rule — it is allowed whenever
+     * the UI offers it and it never touches the ledger, the
+     * journey, or any counter. The mutator receives the live
+     * (copied) pattern-play state and its return value is the
+     * transaction result. */
+    function patternPlayUpdate(mutator) {
+      if (!patternPlay || typeof mutator !== 'function') return null;
+      return transact(next => {
+        if (!next.patternPlay) next.patternPlay = patternPlay.createState();
+        const result = mutator(next.patternPlay);
+        return result === undefined ? true : result;
+      });
+    }
+
     normalizeScheduler(state);
     if (patternOptions().alphabet) ledger.reconcile(state.pattern, patternOptions());
     if (!OPERATIONS.includes(state.powerDueOperation)) {
@@ -828,7 +917,7 @@
     return Object.freeze({ snapshot: () => copy(state), journey: () => copy(state.journey), required: () => copy(required() || null),
       start: startWithTelemetry, reserve, changeMode,
       assist: assistWithTelemetry, complete: completeWithTelemetry,
-      repair: repairWithTelemetry, settle, offerPattern,
+      repair: repairWithTelemetry, settle, offerPattern, patternPlayUpdate,
       retargetNextOperation, retargetReservationOperation, ensureNextOperation, nextOrdinaryOperation });
   }
 

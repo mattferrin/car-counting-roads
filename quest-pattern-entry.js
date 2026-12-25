@@ -23,12 +23,14 @@
  * updatePredictionControl (quest-prediction.js) is the same
  * function object the controllers held.
  *
- * Behaviour is the verbatim pre-extraction behaviour: the
- * pattern view still records and celebrates nothing, the
- * Super button still shows in pattern entry solely as the
- * fork's decorated chest stamp choice (never as a standalone
- * entry), and openContinuation still presents the Power
- * Mystery itself on a Power-pending return. A change here
+ * Behaviour is the verbatim pre-extraction behaviour, with the
+ * 2026-12-25 Pattern Rework amendments: the pattern view still
+ * records and celebrates nothing, Super Mystery never shows in
+ * pattern entry (it is scheduler-rotated, not a pattern choice),
+ * and openContinuation settles the pattern visit on the way out
+ * (held redo cleared, deferred prize landed) while still
+ * presenting the Power Mystery itself on a Power-pending
+ * return. A change here
  * lands in both quests at once; the twin-parity registry
  * declares these functions shared (hash-pinned in
  * quest-pattern-entry.js) and its suite fails if a controller
@@ -73,16 +75,10 @@
       newMysteryBtn.hidden = false;
       newMysteryBtn.disabled = false;
       newMysteryBtn.classList.add('show');
-      var superMysteryBtn = deps.getSuperMysteryBtn();
-      if (superMysteryBtn && deps.getProfile().mentalAnswer &&
-          superMysteryBtn.dataset.patternStamp) {
-        /* Pattern entry only: the button shows solely as the fork's
-         * decorated chest stamp choice — never as a standalone
-         * Super Mystery entry beside the pattern choices. */
-        superMysteryBtn.hidden = false;
-        superMysteryBtn.disabled = false;
-        superMysteryBtn.classList.add('show');
-      }
+      /* Pattern Rework (2026-12-25): Super Mystery is never a
+       * pattern-entry choice — it is an ordinary scheduler
+       * citizen now — so the Super button never shows on the
+       * pattern screen. The only forward choice here is Next. */
       var normalMysteryBtn = deps.getNormalMysteryBtn();
       if (normalMysteryBtn) {
         normalMysteryBtn.hidden = true;
@@ -97,6 +93,13 @@
      * lesson be deferred by navigation. The frozen pattern and
      * banked collection ride in the banner shelf as usual. */
     function openContinuation(message) {
+      /* Leaving the pattern screen settles the visit: a deferred
+       * prize count lands (Next-without-pick still counts the
+       * win once). The held redo persists into the next exercise
+       * (2026-12-25 amendment: Undo/Redo are always available). */
+      if (deps.getPowerTen() && deps.getPowerTen().settlePatternVisit) {
+        deps.getPowerTen().settlePatternVisit();
+      }
       deps.setSolved(true);
       deps.updatePredictionControl();
       var celebrateBanner = deps.getCelebrateBanner();

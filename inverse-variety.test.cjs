@@ -133,6 +133,10 @@ function fixture(range, options = {}) {
   function reload() {
     return create({ ledger, initial: saved || { dueIn: 1000 },
       operation: 'addition',
+      /* This suite isolates inverse variety; the Super rotation
+       * (independent answers on) is covered by the progression
+       * suite, so it is switched off here. */
+      mentalAnswer: () => false,
       stampFor: () => 'star', gentle: false,
       inverseRange: () => range,
       planInverse: options.planInverse === undefined

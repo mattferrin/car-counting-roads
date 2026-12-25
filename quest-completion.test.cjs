@@ -30,7 +30,7 @@ function boot(game,theme,a,b,range={lower:0,upper:100}){
  w.speechSynthesis={getVoices:()=>[],cancel(){pending.length=0;},speak:u=>{pending.push(u);u.onstart?.();}};
  w.__questProfile='default';
  seedQuest(w,{path:'/test/',quest:game,range,active:{operation:game,a,b,mode:null}});
- for(const f of ['little-treasures.js','quest-celebration.js','profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js',game+'-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js','theme-switch.js','prediction-engine.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-songs.js', 'quest-audio.js','quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js',game+'-quest.js'])w.eval(read(f));
+ for(const f of ['little-treasures.js','quest-celebration.js','profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js',game+'-layout.js', ...(game === 'cancellation' ? ['cancellation-board.js'] : []), 'quest-geometry.js','theme-switch.js','prediction-engine.js','pattern-victories.js','quest-progression.js','pattern-play.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-songs.js', 'quest-audio.js','quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js',game+'-quest.js'])w.eval(read(f));
  return {w,d,pending,vt,close:()=>w.close()};
 }
 let activeVt=null;const sleep=ms=>activeVt.advance(ms); // virtual time, production TIMING intact
@@ -105,7 +105,17 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
   }
   const next=d.querySelector('#new-mystery');assert.equal(next.hidden,false);assert.equal(next.disabled,false);assert.equal(d.querySelector('#celebrate-banner').hidden,false);
   strips(t,true);assert.equal(Number(d.querySelector('#eq-q').textContent),solution.answer,'final answer retained');
-  t.w.Math.random=()=>.4;next.click();await settle(t);assert.equal(d.body.dataset.phase,'ready');strips(t,false);assert.ok([...d.querySelectorAll('.landmark, .choice-btn')].every(b=>!b.disabled));assert.equal(next.hidden,true);assert.equal(d.querySelector('#eq-q').textContent,'?');
+  t.w.Math.random=()=>.4;next.click();await settle(t);assert.equal(d.body.dataset.phase,'ready');
+  // Pattern Rework: the exercise after a first win is the
+  // rotation's Super Mystery — hidden, keypad open, destinations
+  // disabled while hidden. Anything else is an ordinary ready.
+  if(d.body.classList.contains('super-hidden')){
+   assert.equal(d.querySelector('#keypad-sheet').hidden,false,'rotation Super opens its keypad');
+   assert.ok([...d.querySelectorAll('.landmark, .choice-btn')].every(b=>b.disabled),'destinations disabled while hidden');
+  }else{
+   strips(t,false);assert.ok([...d.querySelectorAll('.landmark, .choice-btn')].every(b=>!b.disabled));
+  }
+  assert.equal(next.hidden,true);assert.equal(d.querySelector('#eq-q').textContent,'?');
   t.close();cases++;
  }
  for (const theme of ['cars', 'mermaids']) {
@@ -118,6 +128,12 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
    const order = [];
    for (let i = 0; i < 7; i++) {
     await settle(t);
+    if (d.body.classList.contains('super-hidden')) {
+     // A rotation Super cannot be solved by moves; Peek reveals
+     // the objects and play continues as an ordinary quest.
+     d.querySelector('#super-peek-btn').click();
+     await settle(t);
+    }
     while (d.body.dataset.phase !== 'complete') {
      d.querySelector('.choice-btn').click();
      await settle(t);

@@ -234,9 +234,18 @@ async function guess38(game) {
   d.querySelector('.keypad-key[data-digit="ok"]').click();
   await waitFor(() => d.body.dataset.phase === 'complete');
 }
+async function toPatternScreen(game) {
+  await waitFor(() => {
+    const r = game.d.querySelector('#review-next');
+    return r && !r.hidden && !r.disabled;
+  });
+  game.d.querySelector('#review-next').click();
+  await waitFor(() => game.d.body.classList.contains('pattern-entry'));
+}
 
 (async () => {
-  // New session starts at zero.
+  // New session starts at zero. Pattern Rework: the win's prize
+  // is counted at the pattern step — pick or Next — never before.
   {
     const game = boot();
     try {
@@ -245,64 +254,62 @@ async function guess38(game) {
       await guess38(game);
       const shelf = game.d.querySelector('.victory-shelf');
       assert.equal(shelf.dataset.total, '1', 'one token for the win, exactly once');
-      // The collected row lags one presentation beat while the
-      // stamp flies into it (never shown in two places at once).
+      assert.equal(game.d.querySelectorAll('.reward-groups .victory-denom.denom-1').length, 0,
+        'the displayed count waits for the pattern step');
+      await toPatternScreen(game);
+      assert(game.d.querySelector('.pattern-play-choice'),
+        'the palette is offered on the pattern screen');
+      assert(!shelf.querySelector('.pattern-invitation'),
+        'no stamp-pattern invitation exists any more');
+      assert.equal(shelf.querySelectorAll('.pattern-example').length, 0,
+        'no stamp example units');
+      assert.equal(game.d.querySelector('#new-mystery').dataset.patternStamp, undefined,
+        'New Mystery carries no pattern stamp');
+      assert.equal(game.d.querySelector('#regroup-mystery').dataset.patternStamp, undefined,
+        'no regroup choice exists');
+      game.d.querySelector('#new-mystery').click();
       await waitFor(() =>
         game.d.querySelectorAll('.reward-groups .victory-denom.denom-1').length === 1);
       assert.equal(game.d.querySelectorAll('.reward-groups .victory-denom.denom-1').length, 1,
-        'the banked win shows as one collected one (invitation ghosts are not victories)');
+        'Next with no pick still banks the win as one collected one');
       assert.equal(shelf.dataset.collected, '1');
-      assert.equal(shelf.dataset.active, '0', 'an unplanned first win banks directly');
-      assert(shelf.querySelector('.pattern-invitation'),
-        'a generated pattern invitation is offered at the banner');
-      assert.equal(shelf.querySelectorAll('.pattern-example').length, 4,
-        'two example units, visually distinct from earned stamps');
-      assert(!game.d.querySelector('#regroup-mystery').hidden,
-        'the crossing-a-ten choice is offered beside New Mystery');
-      assert.equal(game.d.querySelector('#new-mystery').dataset.patternStamp, 'star');
-      assert.equal(game.d.querySelector('#regroup-mystery').dataset.patternStamp, 'regroup');
       const session = JSON.parse(game.w.sessionStorage
         .getItem('counting-worlds:quest-profile:/test/:default'));
       assert.equal(session.collection.length, 1);
       assert.equal(session.wins, 1);
     } finally { game.close(); }
   }
-  // Seed 9 -> win collects into a ten denomination (no ten-bay
-  // row is forced on the active pattern area).
+  // Seed 9 -> the pattern step settles the win into a ten
+  // denomination (regrouping preserved through the deferral).
   {
     const game = boot(9);
     try {
       assert.equal(game.d.querySelector('.victory-shelf').dataset.total, '9');
       await guess38(game);
       const shelf = game.d.querySelector('.victory-shelf');
+      assert.equal(shelf.dataset.total, '10', 'the ledger total is exact at once');
+      assert(!game.d.querySelector('.reward-groups .victory-ten-bar'),
+        'the ten bundle waits for the pattern step');
+      await toPatternScreen(game);
+      game.d.querySelector('#new-mystery').click();
       await waitFor(() => game.d.querySelector('.reward-groups .victory-ten-bar'));
-      assert.equal(shelf.dataset.total, '10');
       assert.equal(shelf.dataset.tens, '1');
       assert.equal(shelf.dataset.ones, '0');
       assert.equal(shelf.dataset.collected, '10');
       assert.equal(shelf.querySelectorAll('.victory-bay').length, 0,
         'no fixed ten-element row in the pattern design');
-      await waitFor(() => {
-        const r = game.d.querySelector('#review-next');
-        return r && !r.hidden && !r.disabled;
-      });
-      assert(game.d.querySelector('.reward-groups .victory-ten-bar'),
-        'ten bundle present during arithmetic review');
-      assert(game.d.querySelector('#new-mystery').disabled,
-        'stamp choices wait behind review Next');
-      game.d.querySelector('#review-next').click();
-      await waitFor(() => !game.d.querySelector('#new-mystery').disabled);
-      assert(game.d.querySelector('.reward-groups .victory-ten-bar'), 'bundle still present when button tappable');
     } finally { game.close(); }
   }
-  // Seed 99 -> win makes a hundred bundle (unit logic, live DOM).
+  // Seed 99 -> the pattern step settles the win into a hundred.
   {
     const game = boot(99);
     try {
       await guess38(game);
       const shelf = game.d.querySelector('.victory-shelf');
-      await waitFor(() => game.d.querySelector('.reward-groups .victory-hundred'));
       assert.equal(shelf.dataset.total, '100');
+      await toPatternScreen(game);
+      game.d.querySelector('#new-mystery').click();
+      await waitFor(() => game.d.querySelector('.reward-groups .victory-hundred'));
       assert.equal(shelf.dataset.hundreds, '1');
       assert.equal(shelf.dataset.tens, '0');
       assert.equal(shelf.dataset.ones, '0');

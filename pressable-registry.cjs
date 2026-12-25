@@ -769,6 +769,46 @@ const ENTRIES = [
     anchors: ['pattern-token'],
   },
   {
+    /* Pattern Rework (2026-12-25): one palette button per icon in
+     * the pattern tray. Flat pure white with the raised ledge,
+     * like every other child-facing control. */
+    id: 'pattern-play-choice', kind: 'pressable', pages: QUESTS,
+    element: { tag: 'button', classes: ['pattern-play-choice'] },
+    ancestors: [],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--mh-control-line)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    claims: [
+      '.pattern-play-choice', '.pattern-play-choice:active', '.pattern-play-choice:disabled',
+    ],
+    anchors: ['pattern-play-choice'],
+  },
+  {
+    /* Pattern Rework: the Undo toggle on the pattern screen and
+     * in the mid-exercise strip. One button in one place: State
+     * A is the pickup mitten labelled "Undo"; while a redo is
+     * pending the same button (extra .holding class, same face)
+     * shows the mitten holding the removed icon, labelled
+     * "Put back". No confirmation exists anywhere on this
+     * control — Undo itself is the safety net. */
+    id: 'pattern-play-undo', kind: 'pressable', pages: QUESTS,
+    element: { tag: 'button', classes: ['pattern-play-undo'] },
+    ancestors: [],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--mh-control-line)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    claims: [
+      '.pattern-play-undo', '.pattern-play-undo:active', '.pattern-play-undo:disabled',
+    ],
+    anchors: ['pattern-play-undo'],
+  },
+  {
     id: 'down-cue', kind: 'pressable', pages: QUESTS,
     element: { tag: 'button', classes: ['qc-down-cue'] },
     ancestors: [],

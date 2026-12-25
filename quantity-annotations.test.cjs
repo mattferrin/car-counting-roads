@@ -650,14 +650,14 @@ function assertHorizontalGrammar(stage) {
       await waitFor(() => nextBtn.dataset.powerNext === 'true');
       assert.equal(d.body.dataset.phase, 'complete');
       assert(!d.querySelector('dialog.power-ten-invitation'), 'no modal invitation');
-      assert(nextBtn.classList.contains('power-next') && nextBtn.dataset.patternStamp,
-        'banner offers a reservation before Power');
+      assert(nextBtn.classList.contains('power-next') && !nextBtn.dataset.patternStamp,
+        'banner offers the Power Next itself — no reservation before Power (Pattern Rework)');
       assert(!d.querySelector('.power-ordinary-instead'),
         'Power is non-optional: no ordinary alternative');
       assert(!d.querySelector('[data-power-exit]'),
         'Power is non-optional: no exit control');
-      assert(d.querySelector('#super-mystery').dataset.patternStamp === 'chest',
-        'the chest choice reserves a truthful mystery before Power');
+      assert(d.querySelector('#super-mystery').dataset.patternStamp !== 'chest',
+        'no chest choice reserves anything before Power (Pattern Rework)');
       assert(d.querySelector('#celebrate-banner').classList.contains('show'),
         'banner stays visible: Power arrives in-flow');
       assert.equal(shelf.dataset.total, '1', 'the qualifying win already earned its token');
@@ -888,16 +888,30 @@ function assertHorizontalGrammar(stage) {
       await guess(game, add ? followUp[0] + followUp[1] : followUp[0] - followUp[1]);
       assert.equal(nextBtn.dataset.powerNext, 'false', 'the transfer cannot offer another Power');
       assert.equal(shelf.dataset.total, '3', 'transfer earns its own token');
+      /* Pattern Rework: the transfer win's pattern step comes
+       * first — the displayed count lags at two until the visit
+       * settles, then lands as a numerical one exactly once. */
+      assert.equal(d.querySelectorAll(
+        '.reward-groups .victory-denom.denom-1').length, 2,
+        'transfer prize deferred to its pattern step');
+      await advanceReviewD(d);
+      assert(d.body.classList.contains('pattern-entry'),
+        'the pattern step follows the transfer win');
+      d.querySelector('#new-mystery').click();
       await waitFor(() => d.querySelectorAll(
         '.reward-groups .victory-denom.denom-1').length === 3);
       assert.equal(d.querySelectorAll(
         '.reward-groups .victory-denom.denom-1').length, 3,
-        'transfer win counted immediately as a numerical one');
-      await advanceReviewD(d);
-      d.querySelector('#new-mystery').click();
+        'transfer win counted as a numerical one when the visit settles');
       assert(panel.hidden);
       assert(!d.body.classList.contains('power-identity-transfer'), 'echo identity clears after transfer');
       assertOrdinaryProblem(add, operands(d));
+      if (d.body.classList.contains('super-hidden')) {
+        // The rotation's Super may follow the transfer; Peek
+        // reveals it for the keypad guess below.
+        d.querySelector('#super-peek-btn').click();
+        await waitFor(() => !d.querySelector('#i-know').disabled);
+      }
       await guess(game, add ? operands(d)[0] + operands(d)[1] : operands(d)[0] - operands(d)[1]);
       assert.equal(nextBtn.dataset.powerNext, 'false',
         'cadence interval has not elapsed after Power + transfer: no immediate re-offer');
@@ -976,10 +990,13 @@ function assertHorizontalGrammar(stage) {
       assert.equal(shelf.dataset.total, '2');
       assert.equal(shelf.querySelectorAll('.victory-token.stamp-shell').length, 0,
         'no shell tokens: stamps for every setup now');
-      assert(shelf.querySelectorAll('.victory-token').length >= 2 &&
-        [...shelf.querySelectorAll('.victory-token')]
-          .every((tok) => !tok.classList.contains('stamp-shell')),
+      /* Pattern Rework: rewards render as denomination tokens;
+       * the old stamp-token pattern row is gone. The invariant
+       * that matters survives: nothing anywhere in the shelf is
+       * a shell token, and both wins are counted. */
+      assert.equal(shelf.querySelectorAll('.stamp-shell').length, 0,
         'collected tokens are stamps, never shells');
+      assert.equal(shelf.dataset.ones, '2', 'both wins counted as ones');
       d.querySelector('#new-mystery').click();
       const start = operands(d);
       const spec = w.PowerOfTen.plan('cancellation', ...start);

@@ -935,6 +935,82 @@ body.fusion-focus .burst {
   30% { transform: rotate(-14deg) translateY(-3px); }
   65% { transform: rotate(10deg); }
 }
+/* Pattern Play (2026-12-25 rework): the icon pattern, its ghost
+ * proposal, the palette tray, the last-only Undo and the
+ * floating redo. Placed icons sit in pattern units; ghost icons
+ * are dimmed and dotted — visible as a suggestion, never
+ * mistaken for placed pieces. Every control is flat pure white
+ * with the raised ledge (Button Whites A). */
+.pattern-play-sequence {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+}
+.pattern-play-token {
+  width: 34px; height: 34px; display: inline-flex;
+  align-items: center; justify-content: center;
+}
+.pattern-play-token svg { width: 30px; height: 30px; }
+.pattern-play-token.pattern-play-ghost {
+  opacity: .38; filter: saturate(.55);
+  outline: 2px dotted rgba(90, 110, 120, .55); outline-offset: -2px;
+  border-radius: 10px;
+}
+.pattern-play-controls {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 10px;
+}
+.pattern-play-tray {
+  display: flex; flex-wrap: wrap; gap: 8px;
+}
+.pattern-play-choice {
+  width: 52px; height: 52px; border-radius: 16px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 4px; box-sizing: border-box; font-family: inherit;
+  background: #ffffff; border: 2px solid var(--mh-control-line);
+  box-shadow: var(--pc-raised);
+}
+.pattern-play-choice svg { width: 36px; height: 36px; }
+.pattern-play-choice:active { box-shadow: var(--pc-pressed); }
+.pattern-play-choice:disabled { box-shadow: none; opacity: .45; cursor: default; }
+.pattern-play-undo {
+  align-self: flex-start; min-width: 96px; height: 52px;
+  border-radius: 16px; cursor: pointer; padding: 4px 14px;
+  box-sizing: border-box; font-family: inherit;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: #ffffff; border: 2px solid var(--mh-control-line);
+  box-shadow: var(--pc-raised);
+}
+.pattern-play-undo .pattern-play-undo-label {
+  font-size: 17px; font-weight: 800; color: var(--mh-control-ink, #233);
+}
+.pattern-play-undo .pattern-play-mitten { width: 26px; height: 26px; flex: 0 0 26px; }
+.pattern-play-undo .pattern-play-held {
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-left: -14px; margin-top: 10px;
+}
+.pattern-play-undo .pattern-play-held svg { width: 20px; height: 20px; }
+.pattern-play-undo:active { box-shadow: var(--pc-pressed); }
+.pattern-play-undo:disabled { box-shadow: none; opacity: .45; cursor: default; }
+.pattern-play-flight {
+  position: fixed; z-index: 60; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.pattern-play-flight svg { width: 100%; height: 100%; }
+.pattern-play-celebration {
+  display: flex; align-items: center; gap: 4px; margin-top: 8px;
+  animation: pattern-play-celebration-pop .5s ease;
+}
+.pattern-play-celebration .pattern-play-token { width: 28px; height: 28px; }
+.pattern-play-celebration .pattern-play-token svg { width: 24px; height: 24px; }
+.pattern-play-celebration.completion .pattern-play-token {
+  width: 36px; height: 36px;
+}
+.pattern-play-celebration.completion .pattern-play-token svg {
+  width: 32px; height: 32px;
+}
+@keyframes pattern-play-celebration-pop {
+  0% { transform: scale(.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
 /* Fork: measured orthogonal branches with marker arrowheads.
  * The SVG overflows its strip so the trunk can start at the
  * continuation unit and heads can land just above the buttons;
