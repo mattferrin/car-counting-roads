@@ -1,17 +1,16 @@
 /* Each operand independently ranges 0..max, where max is the parent-configured upper bound (0..100). Every pair is reachable. */
 (function(root){
   'use strict';
-  function capacity(raw){return Number.isInteger(raw)&&raw>=0&&raw<=100?raw:20;}
-  function valid(s){return s&&Number.isInteger(s.max)&&s.max>=0&&s.max<=100&&Number.isInteger(s.blue)&&Number.isInteger(s.gold)&&s.blue>=0&&s.gold>=0&&s.blue<=s.max&&s.gold<=s.max;}
-  function canMove(s,kind,n){
-    if(!valid(s)||![1,10].includes(n))return false;
-    if(kind==='entry')return s.blue+n<=s.max;
-    if(kind==='exit')return s.gold>=n;
-    if(kind==='up')return s.gold>=n&&s.blue+n<=s.max;
-    if(kind==='down')return s.blue>=n&&s.gold+n<=s.max;
-    return false;
-  }
-  function move(s,kind,n){if(!canMove(s,kind,n))return s;return {...s,blue:s.blue+(kind==='entry'||kind==='up'?n:kind==='down'?-n:0),gold:s.gold+(kind==='down'?n:kind==='exit'||kind==='up'?-n:0)};}
+  /* Movement engine: single source in explore-engine.js (loaded
+   * before this file). This engine declares only its transfer
+   * vocabulary — blue→gold is 'down', gold→blue is 'up' — and
+   * re-exports the shared functions (capacity, valid, canMove,
+   * move, initial). What stays here is this controller's own
+   * geometry/position, which is intentionally unlike Addition
+   * Explore's layout. */
+  const ExploreEngine=root.ExploreEngine||(typeof require==='function'?require('./explore-engine.js'):null);
+  if(!ExploreEngine)throw new Error('explore-engine.js must load before cancellation-garage-engine.js');
+  const {capacity,valid,canMove,move,initial}=ExploreEngine.create({aToB:'down',bToA:'up'});
   function geometry(s){
     const matched=Math.min(s.blue,s.gold),rows=n=>Math.ceil(n/10),m=rows(matched);
     // Leave room for entry/exit bends and two clearly separated transfer loops.
@@ -25,7 +24,7 @@
     const y=paired?g.center+(side==='blue'?-1:1)*(17+row*22):side==='blue'?g.top+60+row*22:g.bottom-60-row*22;
     return {x,y,paired};
   }
-  const api={capacity,valid,canMove,move,geometry,position};
+  const api={capacity,valid,canMove,move,initial,geometry,position};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.CancellationGarage=api;
 })(typeof window==='undefined'?globalThis:window);

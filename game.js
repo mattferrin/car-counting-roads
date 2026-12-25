@@ -6,27 +6,14 @@
 (function(root){
   'use strict';
   const params=new URLSearchParams(root.location?.search);
-  function normalizeUpper(raw){
-    return Number.isInteger(raw)&&raw>=0&&raw<=100?raw:20;
-  }
-  const initial=upper=>({blue:Math.min(10,normalizeUpper(upper)),gold:0,max:normalizeUpper(upper)});
-  function valid(state){
-    return !!state&&Number.isInteger(state.max)&&state.max>=0&&state.max<=100&&
-      Number.isInteger(state.blue)&&Number.isInteger(state.gold)&&
-      state.blue>=0&&state.gold>=0&&state.blue<=state.max&&state.gold<=state.max;
-  }
-  function canMove(state,kind,n){
-    if(!valid(state)||![1,10].includes(n))return false;
-    if(kind==='entry')return state.blue+n<=state.max;
-    if(kind==='top')return state.blue>=n&&state.gold+n<=state.max;
-    if(kind==='bottom')return state.gold>=n&&state.blue+n<=state.max;
-    if(kind==='exit')return state.gold>=n;
-    return false;
-  }
-  function move(state,kind,n){
-    if(!canMove(state,kind,n))return state;
-    return {...state,blue:state.blue+(kind==='entry'||kind==='bottom'?n:kind==='top'?-n:0),gold:state.gold+(kind==='top'?n:kind==='bottom'||kind==='exit'?-n:0)};
-  }
+  /* Movement engine: single source in explore-engine.js (loaded
+   * before this file). This controller declares only its transfer
+   * vocabulary — blue→gold is 'top', gold→blue is 'bottom' — and
+   * re-exports the shared functions so the module test surface
+   * (initial, valid, canMove, move, normalizeUpper) is unchanged. */
+  const ExploreEngine=root.ExploreEngine||(typeof require==='function'?require('./explore-engine.js'):null);
+  if(!ExploreEngine)throw new Error('explore-engine.js must load before game.js');
+  const {initial,valid,canMove,move,normalizeUpper}=ExploreEngine.create({aToB:'top',bToA:'bottom'});
   function layout(state){
     const rows=Math.max(1,Math.ceil(Math.max(state.blue,state.gold)/10));
     return {rows,top:170,unitY:256,height:110+(rows-1)*24,bottom:280+(rows-1)*24};

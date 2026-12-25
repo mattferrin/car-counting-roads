@@ -12,7 +12,7 @@ function app(query='',upper=20,opts={}){
  w.speechSynthesis={speak(){throw Error('Speech must never initialize');}};
  const errors=[];w.addEventListener('error',e=>errors.push(e.error));
  seedParentConfig(w,{path:'/test/',range:{lower:0,upper},...opts});
- for(const f of ['play-controls.js','profiles.js','theme-switch.js','cancellation-garage-engine.js','cancellation-garage.js'])w.eval(at(f));
+ for(const f of ['play-controls.js','profiles.js','theme-switch.js','explore-engine.js','cancellation-garage-engine.js','cancellation-garage.js'])w.eval(at(f));
  return {w,d:w.document,errors,close:()=>w.close(),snapshot:()=>w.CancellationGarageView.snapshot()};
 }
 const tick=()=>new Promise(r=>setImmediate(r));
