@@ -170,9 +170,8 @@
         return test(p.a, p.b);
       });
       if (matching.length) {
-        var r = rand || Math.random;
-        var index = Math.min(matching.length - 1, Math.floor(r() * matching.length));
-        return { a: matching[index].a, b: matching[index].b };
+        var picked = QuestRange.drawUniform(matching, rand);
+        return { a: picked.a, b: picked.b };
       }
     }
     return QuestRange.ordinaryProblem('cancellation', range, { rand: rand });
