@@ -20,11 +20,11 @@ ok(porcelain.length > 1000, 'porcelain layer present in harmony (loaded last)');
 ok(porcelain.includes('--pc-ledge: #66777d'), 'shared neutral ledge colour');
 ok(porcelain.includes('--pc-raised: 0 5px 0 var(--pc-ledge)'), 'single 5px ledge');
 ok(!porcelain.includes('0 7px 0 var(--pc-ledge)'), 'no leftover 7px ledge anywhere');
-ok(porcelain.includes('#gate .gate-start { background:#fff; color:var(--mh-action); border:3px solid var(--mh-action); }'),
+ok(porcelain.includes('#gate .gate-start { color:var(--mh-action); border:3px solid var(--mh-action); }'),
    'landing Play is inverted (Button Whites A): white face, world colour in text and border');
-ok(porcelain.includes('#games .choose-world.cars {background:#fff;color:var(--mh-car-action);border:2px solid var(--mh-car-action);}'),
+ok(porcelain.includes('#games .choose-world.cars {color:var(--mh-car-action);border:2px solid var(--mh-car-action);}'),
    'chooser Cars card keeps its blue outline');
-ok(porcelain.includes('#games .choose-world.mermaids {background:#fff;color:var(--mh-mer-ink);border:2px solid var(--mh-mer-action);}'),
+ok(porcelain.includes('#games .choose-world.mermaids {color:var(--mh-mer-ink);border:2px solid var(--mh-mer-action);}'),
    'chooser Mermaids card keeps its berry outline');
 ok(porcelain.includes('.choice-row + .quantities.stacked-garages {margin-top:17px;}'),
    'choice row shifted so the ledge + centred glow clear the garage beneath');
@@ -65,7 +65,7 @@ ok(porcelain.includes('button[data-action^="enter"]') && porcelain.includes('var
    'enter arrows wear semantic green on white');
 ok(porcelain.includes('button[data-action^="leave"]') && porcelain.includes('var(--mh-sub-ink)'),
    'leave arrows wear semantic burnt orange on white');
-ok(/\.play-road button:not\(:disabled\) \{\s*background:#fff/.test(porcelain),
+ok(/\.play-road button:not\(:disabled\) \{\s*color:var\(--mh-action\);/.test(porcelain),
    'movement faces are white porcelain, transfer keeps world colour');
 
 /* Roller: equal-size neighbours, thirds tap, centre no-op, slide. */
@@ -78,7 +78,7 @@ ok(controller.includes('const step=y<rect.height/3?-1:y>2*rect.height/3?1:0;'),
    'tap neighbour selects one step, centre tap is a no-op');
 ok(controller.includes('strip.animate(') && controller.includes('prefers-reduced-motion'),
    'tap slide respects reduced motion');
-ok(porcelain.includes('.play-network .play-wheel {\n  height:120px;background:#fff'),
+ok(porcelain.includes('.play-network .play-wheel {\n  height:120px;border:2px solid var(--pc-rim);'),
    'roller face is 120px white porcelain (Harmony selector in the 140px road row)');
 ok(/\.play-wheel\.is-fixed \{\s*height:38px/.test(porcelain) &&
    porcelain.includes('box-shadow:none;\n  cursor:default;touch-action:pan-y'),
@@ -87,21 +87,21 @@ ok(porcelain.includes('.wheel-digit {\n  color:var(--mh-secondary)'),
    'neighbours are neutral, centre keeps place-value digits');
 
 /* Solve/keypad/reward faces. */
-ok(porcelain.includes('.choice-btn {background:#fff;border:3px solid #f2b705'),
+ok(porcelain.includes('.choice-btn {border:3px solid #f2b705'),
    'yellow Solve choices keep yellow rim on white with the gray ledge');
 ok(porcelain.includes('.choice-btn.need-choice') && porcelain.includes('border-style:dashed'),
    'need-choice dashed gold teaching cue survives porcelain');
-ok(porcelain.includes('.equation .i-know {background:#fff'), 'I know! is white porcelain');
-ok(porcelain.includes('.super-peek-btn {background:#fff'), 'Peek loses its gradient');
-ok(porcelain.includes('#celebrate-banner .super-mystery {background:#fff'),
+ok(porcelain.includes('.equation .i-know {border:2px solid var(--mh-action);color:var(--mh-action);}'), 'I know! is white porcelain');
+ok(porcelain.includes('.super-peek-btn {border:2px solid var(--mh-power-edge);color:var(--mh-power-ink);}'), 'Peek loses its gradient');
+ok(porcelain.includes('#celebrate-banner .super-mystery {border:2px solid var(--mh-power-ink);color:var(--mh-power-ink);}'),
    'Super Mystery loses its purple/gold gradient');
-ok(porcelain.includes('.keypad-key.confirm {background:#fff;border-color:#17643F;color:#17643F;'),
+ok(porcelain.includes('.keypad-key.confirm {border-color:#17643F;color:#17643F;'),
    'keypad confirm is inverted: semantic green on white');
-ok(porcelain.includes('.new-mystery.review-next') && porcelain.includes('background:#fff;border:3px solid var(--mh-action);color:var(--mh-action)'),
+ok(porcelain.includes('.new-mystery.review-next') && porcelain.includes('border:3px solid var(--mh-action);color:var(--mh-action)'),
    'review Next is inverted like Play (white face, world-colour text/border), not a pattern peer');
-ok(porcelain.includes('#install .install-primary {background:#fff;color:#00687F;border:2px solid #00687F;}'),
+ok(porcelain.includes('#install .install-primary {color:#00687F;border:2px solid #00687F;}'),
    'install primary is inverted: brand teal on white');
-ok(porcelain.includes('#gate .range-handle {background:#fff;border:3px solid var(--mh-action);}'),
+ok(porcelain.includes('#gate .range-handle {border:3px solid var(--mh-action);}'),
    'range handle is inverted: white thumb, world-colour border');
 ok(porcelain.includes('body.pattern-choices') && porcelain.includes('border:3px solid #b97e06'),
    'pattern choices are equal white peers with gold rim');

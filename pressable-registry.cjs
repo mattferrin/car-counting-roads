@@ -8,10 +8,17 @@
  * white face, colour in text/icon/border, a raised 5px ledge, flat
  * when disabled, squashed to the pressed ledge when active — is
  * the cue a four-year-old learns as "this is the thing to tap".
- * But it was never one rule: it is ~30 hand-written one-off rules
+ * But it was never one rule: it was ~30 hand-written one-off rules
  * in mathachoo-harmony.css plus two more hand-enumerated lists
  * (the disabled-flat list and the pressed list), kept in sync by
- * memory across 24 stylesheets. The December ledger counts 12
+ * memory across 24 stylesheets. The face half was unified on
+ * 2026-12-24, under this guard: one shared rule in
+ * mathachoo-harmony.css now carries the white face for the whole
+ * registered set (a plain selector list, so each selector keeps
+ * its own specificity), the ownership rule carries the ledge,
+ * and per-pressable rules declare only what genuinely differs;
+ * the disabled/pressed lists remain hand-enumerated and claimed
+ * below. The December ledger counts 12
  * cascade/layout bugs in this class, and the worst of them — the
  * banner Next that rendered solid world-colour whenever no
  * holiday was active (PR #85) — was a specificity accident in
