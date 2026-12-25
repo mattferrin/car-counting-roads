@@ -3,8 +3,10 @@
  * the victory ledger (which still owns totals, denominations
  * and fusion), plus real-UI integration for the 2026-12-25
  * Pattern Rework that replaced stamp patterns: the pattern
- * screen after every win, the decoupled icon palette, the pick
- * as the counted prize, last-only Undo and the floating redo —
+ * screen after every win, the decoupled icon palette, the
+ * pick as the stash for the next exercise (decision B:
+ * stashed at the pattern step, landed at that exercise's
+ * completion), last-only Undo and the Redo-arrow button —
  * in both quests. The pre-rework DOM scenarios (fork choices,
  * stamp-built patterns, bonus events) tested behaviour the
  * rework deleted by design; the ledger model sections above
@@ -1181,8 +1183,8 @@ async function pickIcon(game, icon) {
     '.pattern-play-choice[data-icon="' + icon + '"]');
   assert(button, 'palette offers ' + icon);
   button.click();
-  await waitFor(() => sessionOf(game).patternPlay.icons.includes(icon),
-    icon + ' placed');
+  await waitFor(() => sessionOf(game).patternPlay.stash === icon,
+    icon + ' stashed');
 }
 function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
 
@@ -1193,7 +1195,7 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
       await solveByGuess(game);
       // The pattern screen follows the win: no fork, no stamp
       // choices, the prompt showing, the palette in fixed order,
-      // and a ghost proposal ahead (two example units).
+      // and the given pattern preceding (its unit twice, dashed).
       await toPatternScreen(game);
       assert.equal(choiceButton(game, 'star'), null, quest + ': no star choice');
       assert.equal(choiceButton(game, 'regroup'), null, quest + ': no regroup choice');
@@ -1205,89 +1207,139 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
       assert.deepEqual(paletteIcons(game), PP.PALETTE,
         quest + ': palette is the fixed core ten, in order');
       const area = patternArea(game);
-      assert(area.dataset.proposal, quest + ': a ghost proposal is offered');
+      assert(area.dataset.proposal, quest + ': a pattern proposal is offered');
       const coreLength = area.dataset.proposal.split(',').length;
       assert.equal(game.d.querySelectorAll('.pattern-play-ghost').length,
-        coreLength * 2, quest + ': two dimmed example units precede the first pick');
+        coreLength * 2, quest + ': the given unit precedes twice, dashed');
       assert.equal(sessionOf(game).wins, 1, quest + ': win counted once');
 
-      // The pick lands instantly and IS the prize: one pick only.
+      // The pick is the STASH for the next exercise (decision
+      // B): it renders at once but counts nothing and lands
+      // nothing until that exercise completes. One pick only.
+      const expectedFirst = area.dataset.expectedNext;
       await pickIcon(game, 'worlds/rocket');
-      assert.deepEqual(sessionOf(game).patternPlay.icons, ['worlds/rocket']);
+      assert.equal(sessionOf(game).patternPlay.stash, 'worlds/rocket',
+        quest + ': the pick is stashed');
+      assert.deepEqual(sessionOf(game).patternPlay.icons, [],
+        quest + ': the pick landed nothing yet');
       assert.equal(sessionOf(game).collection.length, 1,
-        quest + ': the prize counted exactly once');
-      const second = game.d.querySelector(
-        '.pattern-play-choice[data-icon="celebrations/star"]');
-      assert(second.disabled, quest + ': palette locks after the one pick');
-      second.click();
-      assert.deepEqual(sessionOf(game).patternPlay.icons, ['worlds/rocket'],
-        quest + ': a second pick in the same visit is refused');
+        quest + ': the win counted exactly once; the pick counts nothing');
+      /* Once the pick stands, the palette stops rendering
+       * (Matt, 2026-12-25): the screen is the pattern row,
+       * the chosen icon, Undo and Next — there is no second
+       * pick to refuse because there is no palette. */
+      assert.equal(game.d.querySelector('.pattern-play-choice'), null,
+        quest + ': no palette renders once the pick stands');
+      assert.equal(sessionOf(game).patternPlay.stash, 'worlds/rocket',
+        quest + ': the one pick stands');
 
       // The just-placed icon renders enlarged, and the Undo
       // button sits in its own row between the pattern and the
       // palette, under that icon (Matt, 2026-12-25).
       const placedToken = game.d.querySelector(
-        '.pattern-play-token[data-icon="worlds/rocket"]');
+        '.pattern-play-token[data-icon="worlds/rocket"]' +
+        ':not(.pattern-play-ghost)');
       assert(placedToken.classList.contains('pattern-play-newest'),
         quest + ': the newest placed icon is enlarged');
+      assert.equal(
+        placedToken.classList.contains('pattern-play-correct'),
+        expectedFirst === 'worlds/rocket',
+        quest + ': the green ring shows iff the pick correctly ' +
+        'continues the given pattern');
       const undoBtn = game.d.querySelector('.pattern-play-undo');
       const seqEl = game.d.querySelector('.pattern-play-sequence');
-      const trayEl = game.d.querySelector('.pattern-play-tray');
       assert(seqEl.compareDocumentPosition(undoBtn) &
         game.d.defaultView.Node.DOCUMENT_POSITION_FOLLOWING,
         quest + ': the Undo row follows the pattern');
-      assert(undoBtn.compareDocumentPosition(trayEl) &
-        game.d.defaultView.Node.DOCUMENT_POSITION_FOLLOWING,
-        quest + ': the Undo row precedes the palette');
+      /* (The Undo-precedes-the-palette ordering is asserted
+       * after the Undo below, when the palette exists again:
+       * while a pick stands there is no palette to precede.) */
 
       // Undo on the pattern screen: last-only, counter untouched.
-      // The button NEVER changes — the removed icon stays in its
-      // slot as a faded ghost at the enlarged size, and tapping
-      // the ghost is the put-back (ghost redo, Matt 2026-12-25).
+      // The slot returns to a BLANK circle (no ghost in the row),
+      // and the one button becomes the Redo arrow — the removed
+      // icon composited live on the arrow — until it is tapped
+      // (final wireframe, Matt 2026-12-25).
       undoBtn.click();
-      assert.deepEqual(sessionOf(game).patternPlay.icons, [],
-        quest + ': Undo removes the placed icon');
+      assert.equal(sessionOf(game).patternPlay.stash, null,
+        quest + ': Undo sets the stashed icon aside');
+      assert.equal(sessionOf(game).patternPlay.stashHeld, 'worlds/rocket',
+        quest + ': the set-aside icon is held for Redo');
       assert.equal(sessionOf(game).collection.length, 1,
         quest + ': Undo never changes the counter');
       assert.equal(game.d.querySelectorAll('.pattern-play-undo').length, 1,
-        quest + ': still exactly one Undo button');
-      const undoAfter = game.d.querySelector('.pattern-play-undo');
-      assert.equal(undoAfter.dataset.mode, 'undo',
-        quest + ': the button does not flip after an Undo');
-      assert.equal(undoAfter.querySelector(
-        '.pattern-play-undo-label').textContent, 'Undo',
-        quest + ': the label never switches to Put back');
-      assert.equal(undoAfter.dataset.icon, undefined,
-        quest + ': the button holds nothing');
-      const ghost = game.d.querySelector('.pattern-play-redo');
-      assert(ghost, quest + ': the undone icon stays as a ghost in its slot');
-      assert.equal(ghost.dataset.icon, 'worlds/rocket',
-        quest + ': the ghost is the removed icon');
-      assert(ghost.classList.contains('pattern-play-ghost'),
-        quest + ': the ghost wears the faded dotted ghost language');
-      assert(ghost.classList.contains('pattern-play-newest'),
-        quest + ': the ghost keeps the enlarged newest size');
-      assert.equal(ghost.getAttribute('aria-label'),
+        quest + ': still exactly one pattern button');
+      const redoBtn = game.d.querySelector('.pattern-play-undo');
+      assert.equal(redoBtn.dataset.mode, 'redo',
+        quest + ': the button becomes Redo after an Undo');
+      assert.equal(redoBtn.querySelector(
+        '.pattern-play-undo-label').textContent, 'Redo',
+        quest + ': the label says Redo');
+      assert.equal(redoBtn.getAttribute('aria-label'),
         'Put back the rocket piece',
-        quest + ': the ghost names its own put-back');
-      ghost.click();
-      assert.deepEqual(sessionOf(game).patternPlay.icons, ['worlds/rocket'],
-        quest + ': tapping the ghost restores the icon');
+        quest + ': the button names the piece it puts back');
+      assert(redoBtn.querySelector('.pattern-play-arrow'),
+        quest + ': the button face carries the up-arrow');
+      assert(redoBtn.querySelector(
+        '.pattern-play-redo-icon .pattern-play-redo-glyph'),
+        quest + ': the removed icon is composited on the arrow');
       assert.equal(game.d.querySelector('.pattern-play-redo'), null,
-        quest + ': the ghost is gone once restored');
+        quest + ': no ghost sits in the pattern row');
+      const slot = game.d.querySelector(
+        '.pattern-play-sequence .pattern-play-slot');
+      assert(slot, quest + ': the blank circle stands in the slot');
+      const tokens = game.d.querySelectorAll(
+        '.pattern-play-sequence .pattern-play-token');
+      assert.equal(tokens[tokens.length - 1], slot,
+        quest + ': nothing is rendered after the blank circle');
+      /* Undo returns to the choosing state: the palette
+       * re-renders, live, alongside the Redo arrow — she can
+       * pick a different icon or restore this one. */
+      const choices = game.d.querySelectorAll('.pattern-play-choice');
+      assert.equal(choices.length, PP.PALETTE.length,
+        quest + ': the palette re-renders after the Undo');
+      assert([...choices].every(b => !b.disabled),
+        quest + ': the re-rendered palette is live');
+      const trayEl = game.d.querySelector('.pattern-play-tray');
+      assert(redoBtn.compareDocumentPosition(trayEl) &
+        game.d.defaultView.Node.DOCUMENT_POSITION_FOLLOWING,
+        quest + ': the Undo row precedes the palette');
+      redoBtn.click();
+      assert.equal(sessionOf(game).patternPlay.stash, 'worlds/rocket',
+        quest + ': tapping Redo restores the stash');
+      assert.deepEqual(sessionOf(game).patternPlay.icons, [],
+        quest + ': the restored stash still counts as unlanded');
+      assert.equal(game.d.querySelector(
+        '.pattern-play-sequence .pattern-play-slot'), null,
+        quest + ': the circle is filled again once restored');
+      const backBtn = game.d.querySelector('.pattern-play-undo');
+      assert.equal(backBtn.dataset.mode, 'undo',
+        quest + ': the button is Undo again after the put-back');
+      const restored = game.d.querySelector(
+        '.pattern-play-token[data-icon="worlds/rocket"]' +
+        ':not(.pattern-play-ghost)');
+      assert(restored.classList.contains('pattern-play-newest'),
+        quest + ': the restored icon is the enlarged newest again');
+      assert.equal(game.d.querySelector('.pattern-play-choice'), null,
+        quest + ': redoing the pick hides the palette again');
       assert.equal(sessionOf(game).collection.length, 1,
         quest + ': the put-back never changes the counter');
 
-      // Next starts the next exercise; solving it leads to a
-      // second visit where a second icon joins the pattern.
+      // Next starts the next exercise; solving it LANDS the
+      // rocket (that exercise was the one it was chosen for)
+      // and leads to a second visit, where the heart becomes
+      // the new stash on top of the landed rocket.
       clickNext(game);
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
         quest + ': next problem started');
       await solveByGuess(game);
       await toPatternScreen(game);
+      assert.deepEqual(sessionOf(game).patternPlay.icons, ['worlds/rocket'],
+        quest + ': the rocket landed when its exercise completed');
       await pickIcon(game, 'celebrations/heart');
-      assert.deepEqual(sessionOf(game).patternPlay.icons,
-        ['worlds/rocket', 'celebrations/heart'],
+      assert.equal(sessionOf(game).patternPlay.stash, 'celebrations/heart',
+        quest + ': the heart is the new stash');
+      assert.deepEqual(sessionOf(game).patternPlay.icons, ['worlds/rocket'],
         quest + ': the pattern row carries into the next visit');
       assert.equal(sessionOf(game).collection.length, 2,
         quest + ': second win counted exactly once');
@@ -1295,54 +1347,63 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
         quest + ': third problem started');
 
-      // Mid-exercise: the strip carries the one Undo button,
-      // never the palette; an Undo there touches neither the
-      // exercise nor the counter, and the ghost redo rides the
-      // strip's pattern row, tappable to restore.
+      // Mid-exercise: the strip carries the pending stash in
+      // its circle and the one button, never the palette; an
+      // Undo there cancels the stash — touching neither the
+      // exercise nor the counter — and the button becomes the
+      // same Redo arrow under the strip's row, its circle
+      // standing blank (no ghost anywhere).
       await waitFor(() => game.d.querySelector(
         '#quest-pattern-strip .pattern-play-undo'), quest + ': strip Undo present');
       assert.equal(game.d.querySelector(
         '#quest-pattern-strip .pattern-play-choice'), null,
         quest + ': no palette mid-exercise');
+      assert(game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'),
+        quest + ': the heart rides inside the strip\'s circle');
       const before = operands(game);
       game.d.querySelector('#quest-pattern-strip .pattern-play-undo').click();
+      assert.equal(sessionOf(game).patternPlay.stash, null,
+        quest + ': mid-exercise Undo cancels the stash');
+      assert.equal(sessionOf(game).patternPlay.stashHeld, 'celebrations/heart',
+        quest + ': the cancelled stash is held for Redo');
       assert.deepEqual(sessionOf(game).patternPlay.icons, ['worlds/rocket'],
-        quest + ': mid-exercise Undo removes only the last icon');
+        quest + ': the landed pattern is untouched by the cancel');
       assert.deepEqual(operands(game), before,
         quest + ': the exercise is untouched by the Undo');
       assert.equal(sessionOf(game).collection.length, 2,
         quest + ': the counter is untouched by the Undo');
       const stripBtn = game.d.querySelector(
         '#quest-pattern-strip .pattern-play-undo');
-      assert.equal(stripBtn.dataset.mode, 'undo',
-        quest + ': the strip button never flips either');
+      assert.equal(stripBtn.dataset.mode, 'redo',
+        quest + ': the strip button becomes Redo too');
       assert.equal(stripBtn.querySelector(
-        '.pattern-play-undo-label').textContent, 'Undo',
-        quest + ': the strip label stays Undo');
-      const stripGhost = game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-redo');
-      assert(stripGhost, quest + ': the ghost rides the strip pattern row');
-      assert.equal(stripGhost.dataset.icon, 'celebrations/heart',
-        quest + ': the strip ghost is the removed icon');
-      assert(!stripGhost.classList.contains('pattern-play-newest'),
-        quest + ': strip icons are not enlarged (height-constrained)');
-      stripGhost.click();
-      assert.deepEqual(sessionOf(game).patternPlay.icons,
-        ['worlds/rocket', 'celebrations/heart'],
-        quest + ': tapping the strip ghost restores the icon');
-      /* Peel-back in the strip: a second Undo discards the
-       * first ghost and ghosts the newly removed icon. */
+        '.pattern-play-undo-label').textContent, 'Redo',
+        quest + ': the strip label says Redo');
+      assert.equal(stripBtn.getAttribute('aria-label'),
+        'Put back the heart piece',
+        quest + ': the strip button names the held piece');
+      assert.equal(game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-redo'), null,
+        quest + ': no ghost rides the strip');
+      assert(game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-slot'),
+        quest + ': the cancelled stash leaves its circle blank');
+      assert.equal(game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'), null,
+        quest + ': the pending icon is out of the circle');
+      stripBtn.click();
+      assert.equal(sessionOf(game).patternPlay.stash, 'celebrations/heart',
+        quest + ': tapping the strip Redo restores the stash');
+      /* No second undo in a row: with a redo pending, the
+       * button offers Redo only — clicking it restores rather
+       * than peeling anything else. */
       game.d.querySelector('#quest-pattern-strip .pattern-play-undo').click();
+      assert.equal(sessionOf(game).patternPlay.stashHeld, 'celebrations/heart',
+        quest + ': the strip Undo holds the heart again');
       game.d.querySelector('#quest-pattern-strip .pattern-play-undo').click();
-      assert.deepEqual(sessionOf(game).patternPlay.icons, [],
-        quest + ': the second strip Undo peels the next icon too');
-      const peeled = game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-redo');
-      assert.equal(peeled.dataset.icon, 'worlds/rocket',
-        quest + ': only the newly removed icon is held as the ghost');
-      peeled.click();
-      assert.deepEqual(sessionOf(game).patternPlay.icons, ['worlds/rocket'],
-        quest + ': the peeled ghost restores; the discarded heart stays gone');
+      assert.equal(sessionOf(game).patternPlay.stash, 'celebrations/heart',
+        quest + ': the next click is the put-back, not a peel');
     } finally { game.close(); }
   }
 
@@ -1366,5 +1427,5 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
 
   console.log('Pattern Victories passed: ledger model suites plus ' +
     'Pattern Rework DOM integration (pattern screen, palette, ' +
-    'pick-as-prize, Undo/Redo on screen and mid-exercise).');
+    'stash pick and landing, Undo/Redo on screen and mid-exercise).');
 })().catch(error => { console.error(error); process.exit(1); });

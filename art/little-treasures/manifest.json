@@ -1,5 +1,5 @@
 {
-  "asset_count": 72,
+  "asset_count": 73,
   "assets": [
     {
       "path": "assets/celebrations/burst.svg",
@@ -44,6 +44,10 @@
     {
       "path": "assets/celebrations/treasure-chest-open.svg",
       "sha256": "f5d7189615d10d9cf333b5cbc89cd635888965a6ec1aa04a634bbcc06578c048"
+    },
+    {
+      "path": "assets/controls/arrow-up.svg",
+      "sha256": "1341a041321ae91ca54162cc054c856565d59faacf64abbff8dd8bc42079bb49"
     },
     {
       "path": "assets/controls/check.svg",

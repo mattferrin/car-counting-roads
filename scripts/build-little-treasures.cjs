@@ -9,11 +9,11 @@
  * The artwork is partitioned by consumer so navigation pages do not
  * parse and inject quest-only symbols:
  *   little-treasures-<holiday>.js — one lazy sprite per holiday
- *   little-treasures-controls.js — the 12 control icons
+ *   little-treasures-controls.js — the 13 control icons
  *   little-treasures-quest.js    — celebrations, victories, worlds
  * Each subset registers into the one shared LittleTreasures object
  * created by little-treasures-registry.js. The subsets are disjoint;
- * together they are exactly the canonical 70 assets.
+ * together they are exactly the canonical 73 assets.
  *
  * little-treasures.js remains as the standalone full sprite for at
  * least one deploy cycle. A page from the previous release can still

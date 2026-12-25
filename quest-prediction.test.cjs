@@ -87,7 +87,7 @@ function boot(game, theme, a, b) {
     'addition-engine.js', 'cancellation-engine.js', game + '-layout.js',
     ...(game === 'cancellation' ? ['cancellation-board.js'] : []),
     'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
-    'pattern-victories.js', 'quest-progression.js', 'pattern-play.js', 'power-of-ten.js',
+    'pattern-victories.js', 'quest-progression.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.js',
     'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js', game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, vt, close: () => w.close() };
 }

@@ -85,7 +85,7 @@ function boot() {
   w.HTMLElement.prototype.animate = function () { return { finished: Promise.resolve() }; };
   const vt = installVirtualTime(w);
   for (const f of ['quest-range.js', 'pattern-victories.js',
-    'quest-progression.js', 'pattern-play.js', 'power-of-ten.js']) w.eval(read(f));
+    'quest-progression.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.js']) w.eval(read(f));
   const powerTen = w.PowerOfTen.create(
     w.document.querySelector('#choice-row'), 'addition', {
       gentle: true,

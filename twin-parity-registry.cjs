@@ -1267,8 +1267,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-pattern-entry.js",
-  "sharedHash": "9c9339f39a0a1555",
-  "reason": "Single-source in quest-pattern-entry.js since the 2026-12-24 twin-controller unification (slice 11, pattern entry/continuation presentation): showPatternEntry was byte-identical in both controllers; it now lives in the QuestPatternEntry factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. refreshProfile (quest-boot.js) is apply-wrapped; the banner DOM slots arrive through getters. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "3053e0b927b12171",
+  "reason": "Single-source in quest-pattern-entry.js since the 2026-12-24 twin-controller unification (slice 11, pattern entry/continuation presentation): showPatternEntry was byte-identical in both controllers; it now lives in the QuestPatternEntry factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. refreshProfile (quest-boot.js) is apply-wrapped; the banner DOM slots arrive through getters. Hash re-pinned 2026-12-25 for one added call: after enterPatternView, showPatternEntry now asks PowerOfTen to refreshPatternSurface, because entryOpportunity rendered the pattern area before the pattern-entry class landed and the entry visit came up with no palette (device report, 2026-12-25). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "showSuperFlash",

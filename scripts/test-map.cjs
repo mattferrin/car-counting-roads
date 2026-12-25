@@ -92,7 +92,8 @@ const AREAS = {
       'quantity-annotations.js', 'keypad-modal.css', 'win-sequence.js',
       'prediction-engine.js', 'grouping.js', 'celebration-fallback.js',
       'road-controls.js', 'road-motion.js', 'road-transit.js',
-      'road-scene.css', 'pattern-victories.js', 'pattern-play.js',
+      'road-scene.css', 'pattern-victories.js', 'pattern-units.js',
+      'pattern-state.js', 'pattern-play.js',
       // The treasures engine is embedded in both quest pages (via
       // little-treasures-quest.js); quest suites exercise it there.
       'little-treasures.js',
@@ -120,7 +121,8 @@ const AREAS = {
       'find-out-why.test.cjs', 'look-again.test.cjs',
       'grouping.test.cjs', 'grouping-transitions.test.cjs',
       'adaptive-patterns.test.cjs', 'pattern-victories.test.cjs',
-      'pattern-play.test.cjs', 'pattern-rework.test.cjs',
+      'pattern-play.test.cjs', 'pattern-stash.test.cjs',
+      'pattern-rework.test.cjs', 'pattern-display.test.cjs',
       'pattern-single-celebration.test.cjs',
       'profiles-quest.test.cjs', 'approach-pause-fuse.test.cjs',
       'selector-geometry.test.cjs', 'number-trail.test.cjs',
@@ -387,6 +389,16 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'pressable-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
   { file: 'ui-contracts.cjs', reason: 'truly shared: shared UI contracts used across silos' },
   { file: 'holiday-pack-battery.cjs', reason: 'truly shared: cross-pack test battery tooling, not one pack\u2019s silo' },
+  // (c) Quest-silo subjects split out of pattern-play.js by the
+  // size-cap shrink inside PR #132 (2026-12-25): the quest silo
+  // folder does not exist yet (quest moves last, in its own
+  // dedicated restructure PR), and both quest pages load these
+  // by bare name alongside pattern-play.js, so they sit at the
+  // root with it until that move.
+  { file: 'pattern-units.js', reason: 'quest silo subject (pattern data + unit mathematics split from pattern-play.js, PR #132): root until the dedicated quest silo move; both quest pages load it by bare name' },
+  { file: 'pattern-state.js', reason: 'quest silo subject (pattern state + serialization split from pattern-play.js, PR #132): root until the dedicated quest silo move; both quest pages load it by bare name' },
+  { file: 'pattern-stash.test.cjs', reason: 'quest silo suite (display reads + stash model split from pattern-play.test.cjs by the PR #132 size-cap shrink): root until the dedicated quest silo move, with every other quest suite' },
+  { file: 'pattern-display.test.cjs', reason: 'quest silo suite (final-wireframe display scenarios split from pattern-rework.test.cjs by the PR #132 size-cap shrink): root until the dedicated quest silo move, with every other quest suite' },
   // Repo pointer: the workflow reads it at the root by contract.
   { file: 'PRODUCTION_SHA', reason: 'repo contract: the promotion pointer the workflow reads at the root' },
 ];
@@ -475,12 +487,12 @@ const PAGE_LOADS = {
   'addition-quest.html': {
     bootArea: 'quest',
     bootSuites: QUEST_BOOT_EXTRAS,
-    loads: ['addition-engine.js', 'addition-layout.js', 'addition-moves.js', 'addition-quest.css', 'addition-quest.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'pattern-play.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'storybook.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
+    loads: ['addition-engine.js', 'addition-layout.js', 'addition-moves.js', 'addition-quest.css', 'addition-quest.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'storybook.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
   },
   'cancellation-quest.html': {
     bootArea: 'quest',
     bootSuites: QUEST_BOOT_EXTRAS,
-    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-board.js', 'cancellation-engine.js', 'cancellation-layout.js', 'cancellation-quest.css', 'cancellation-quest.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'pattern-play.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'storybook.css', 'strategic-moves.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-board.js', 'cancellation-engine.js', 'cancellation-layout.js', 'cancellation-quest.css', 'cancellation-quest.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'storybook.css', 'strategic-moves.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
   },
   'free-play.html': {
     bootArea: 'explore',

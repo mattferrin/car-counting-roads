@@ -1,118 +1,22 @@
 'use strict';
-/* Pattern Rework (2026-12-25) — engine-level integration for the
- * parts the model suite (pattern-play.test.cjs) cannot see: the
- * seasonal palette row, every-time appearance across parent
- * configurations, regrouping through a deferred pick, the
- * discovery celebration on the pattern screen, and the Undo/Redo
- * amendments (Matt, 2026-12-25): redo clears on a new pick,
- * no celebration ever fires mid-exercise, the Undo mitten is
- * present but flat on an empty pattern, and the put-back is a
- * ghost in the pattern row — the button itself never changes. */
+/* Pattern Rework (2026-12-25) — engine-level integration
+ * for the parts the model suites cannot see: the seasonal
+ * palette row, every-time appearance across parent
+ * configurations, regrouping through the stash, pattern
+ * discovery credited on the pattern screen, the Redo
+ * button (screen and strip), choosing again after Undo,
+ * and the entry-visit regressions from the device report.
+ * The final-wireframe display scenarios live in
+ * pattern-display.test.cjs (split by cohesion in PR #132);
+ * the shared drivers live in
+ * test-helpers/pattern-rework-helpers.cjs. */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const { JSDOM } = require('jsdom');
-const PV = require('./pattern-victories.js');
 const PP = require('./pattern-play.js');
-const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
-
-let activeVt = null;
-async function waitFor(predicate, label) {
-  for (let i = 0; i < 12000; i++) {
-    if (predicate()) return;
-    await activeVt.advance(25);
-  }
-  assert.fail('did not reach expected state: ' + (label || ''));
-}
-const RANGES = { easy: { lower: 2, upper: 20 }, medium: { lower: 10, upper: 50 } };
-function startSession(collection, wins) {
-  const pattern = PV.createState();
-  for (const stamp of collection || []) {
-    PV.recordWin(pattern, { stamp, eligible: false }, {});
-  }
-  return { wins: wins || 0, powerCount: 0, dueIn: 99, interval: 6,
-    pending: false, sincePower: 99,
-    collection: PV.collectedEvents(pattern).map(e => e.stamp), pattern };
-}
-function boot(quest, options) {
-  const opts = options || {};
-  const path = '/test/';
-  const dom = new JSDOM(fs.readFileSync(quest + '-quest.html', 'utf8'), {
-    url: 'https://example.org' + path + quest + '-quest.html?theme=cars',
-    runScripts: 'outside-only', pretendToBeVisual: true
-  });
-  const w = dom.window, d = w.document;
-  Object.defineProperty(d, 'readyState', { value: 'complete' });
-  w.matchMedia = () => ({ matches: true });
-  const vt = installVirtualTime(w); activeVt = vt;
-  w.SpeechSynthesisUtterance = function () {};
-  w.speechSynthesis = { getVoices: () => [], cancel() {},
-    speak: u => queueMicrotask(() => u.onend && u.onend()) };
-  w.HTMLElement.prototype.animate = function () {
-    return { finished: Promise.resolve() };
-  };
-  w.__questProfile = 'default';
-  const problem = opts.problem ||
-    (quest === 'addition' ? { a: 47, b: 26 } : { a: 44, b: 27 });
-  seedQuest(w, { path, quest, range: opts.range || RANGES.medium,
-    independentAnswers: opts.independentAnswers !== false,
-    session: opts.session || startSession([], 0),
-    active: { operation: quest, a: problem.a, b: problem.b, mode: 'normal' } });
-  for (const script of d.querySelectorAll('script[src]')) {
-    const filename = new URL(script.src).pathname.split('/').pop();
-    if (filename !== 'release-check.js') w.eval(fs.readFileSync(filename, 'utf8'));
-  }
-  return { dom, w, d, vt, quest, close: () => dom.window.close() };
-}
-function sessionOf(game) {
-  return JSON.parse(game.w.sessionStorage.getItem(
-    'counting-worlds:quest-profile:/test/:default'));
-}
-function shelf(game) { return game.d.querySelector('.victory-shelf'); }
-function operands(game) {
-  return [Number(game.d.querySelector('#eq-a').textContent),
-    Number(game.d.querySelector('#eq-b').textContent)];
-}
-async function solveByGuess(game) {
-  const { d } = game;
-  const [a, b] = operands(game);
-  const answer = game.quest === 'addition' ? a + b : a - b;
-  if (d.querySelector('#keypad-sheet').hidden) {
-    await waitFor(() => !d.querySelector('#i-know').disabled, 'I know ready');
-    d.querySelector('#i-know').click();
-  }
-  for (const digit of String(answer)) {
-    d.querySelector('.keypad-key[data-digit="' + digit + '"]').click();
-  }
-  d.querySelector('.keypad-key[data-digit="ok"]').click();
-  await waitFor(() => d.body.dataset.phase === 'complete', 'problem complete');
-}
-async function solveByMoves(game) {
-  const { d } = game;
-  for (let i = 0; i < 60 && d.body.dataset.phase !== 'complete'; i++) {
-    await waitFor(() =>
-      d.querySelectorAll('.choice-btn:not(:disabled)').length ||
-      d.body.dataset.phase === 'complete', 'move available');
-    const available = [...d.querySelectorAll('.choice-btn:not(:disabled)')];
-    if (available.length) available.at(-1).click();
-  }
-  assert.equal(d.body.dataset.phase, 'complete', 'solved by moves');
-}
-async function toPatternScreen(game) {
-  await waitFor(() => {
-    const r = game.d.querySelector('#review-next');
-    return r && !r.hidden && !r.disabled;
-  }, 'review Next ready');
-  game.d.querySelector('#review-next').click();
-  await waitFor(() => game.d.body.classList.contains('pattern-entry') &&
-    game.d.querySelector('.pattern-play-choice'), 'pattern screen with palette');
-}
-function pickIcon(game, icon) {
-  const button = game.d.querySelector(
-    '.pattern-play-choice[data-icon="' + icon + '"]');
-  assert(button, 'palette offers ' + icon);
-  button.click();
-}
-function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
+const { RANGES, startSession, boot, bootEntry, cycleRand,
+  toEntryScreen, sessionOf, shelf, solveByGuess,
+  solveByMoves, toPatternScreen, pickIcon, clickNext,
+  dashedIcons, solidIcons, slotCount, waitFor } =
+  require('./test-helpers/pattern-rework-helpers.cjs');
 
 (async () => {
   /* Seasonal row: an added row under the fixed core ten; core
@@ -134,8 +38,10 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
         .map(b => b.dataset.icon), PP.SEASONAL.christmas,
         'the christmas pack forms the added row');
       pickIcon(game, 'holidays/christmas/tree');
-      assert.deepEqual(sessionOf(game).patternPlay.icons,
-        ['holidays/christmas/tree'], 'a seasonal icon can be the pick');
+      assert.equal(sessionOf(game).patternPlay.stash,
+        'holidays/christmas/tree', 'a seasonal icon can be the pick');
+      assert.deepEqual(sessionOf(game).patternPlay.icons, [],
+        'the pick is stashed, not landed, at the pattern step');
       game.d.body.dataset.holiday = '';
       clickNext(game);
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
@@ -145,7 +51,9 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
       assert.equal(game.d.querySelector('.pattern-play-tray.seasonal'), null,
         'the seasonal row leaves with the season');
       assert.deepEqual(sessionOf(game).patternPlay.icons,
-        ['holidays/christmas/tree'], 'the placed icon stays placed');
+        ['holidays/christmas/tree'],
+        'the stashed icon landed when its exercise completed, ' +
+        'and stays landed after the season ends');
       assert(game.d.querySelector(
         '.pattern-play-token[data-icon="holidays/christmas/tree"]'),
         'the placed seasonal icon still renders in the row');
@@ -176,27 +84,48 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
     } finally { game.close(); }
   }
 
-  /* Regrouping through the pick: four banked + this win's pick
-   * regroups to a five on arrival. */
+  /* Regrouping through the stash: the pick counts NOTHING
+   * at the pattern step; when the exercise it was chosen
+   * for completes, the stashed symbol flies as that win's
+   * +1 — and that arrival is what regroups four banked
+   * into a five. */
   {
     const game = boot('addition', {
-      session: startSession(['star', 'star', 'star', 'star'], 4) });
+      session: startSession(['star', 'star', 'star'], 3) });
     try {
       await solveByGuess(game);
       await toPatternScreen(game);
+      assert.equal(shelf(game).dataset.total, '4',
+        'the first win counted itself, once');
       pickIcon(game, 'worlds/whale');
+      assert.equal(sessionOf(game).patternPlay.stash, 'worlds/whale',
+        'the whale is stashed for the next exercise');
+      assert.equal(shelf(game).dataset.total, '4',
+        'the stash counts nothing at the pattern step');
+      assert.equal(sessionOf(game).collection.length, 4,
+        'the collection is unchanged by the pick');
+      clickNext(game);
+      await waitFor(() => game.d.body.dataset.phase !== 'complete',
+        'second problem started');
+      await solveByGuess(game);
       await waitFor(() => shelf(game).dataset.fives === '1',
-        'the pick regroups into a five');
+        'the landed stash\'s arrival regroups into a five');
       assert.equal(shelf(game).dataset.ones, '0');
       assert.equal(shelf(game).dataset.total, '5');
       assert.equal(sessionOf(game).collection.length, 5,
         'the collection holds five exactly once');
+      assert.deepEqual(sessionOf(game).patternPlay.icons,
+        ['worlds/whale'], 'the whale landed in the pattern');
     } finally { game.close(); }
   }
 
-  /* Discovery on the pattern screen: following the ghost for
-   * one full repetition of a two-icon proposal celebrates the
-   * discovery; the Undo mitten sits flat on an empty pattern. */
+  /* Discovery on the pattern screen: following the proposed
+   * pattern for one full repetition credits the discovery.
+   * There is no banner row in the final wireframe — the
+   * pattern itself is the display — so discovery is pinned
+   * at the model state, and the screen must NOT grow any
+   * celebration element. The Undo button is present but
+   * hidden (space reserved) while no pick stands this visit. */
   {
     const game = boot('addition');
     try {
@@ -204,37 +133,51 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
       await toPatternScreen(game);
       const undo = game.d.querySelector('.pattern-play-undo');
       assert(undo && undo.disabled,
-        'Undo present but flat while the pattern is empty');
+        'Undo present but inert while the pattern is empty');
       const area = game.d.querySelector('.pattern-play');
       const core = area.dataset.proposal.split(',');
-      /* Follow the ghost exactly: each visit, pick the icon the
-       * area says comes next. One full repetition of the unit
-       * earns the discovery on the proposal path. */
-      let celebration = null;
-      for (let visit = 0; visit < core.length && !celebration; visit++) {
+      /* Follow the pattern exactly: each visit, stash the
+       * icon the area says comes next. The stash lands when
+       * the following exercise completes, so the discovery
+       * for one full repetition of the unit is credited at
+       * the landing — one exercise after the last pick of
+       * the repetition was chosen. */
+      let discovered = false;
+      for (let visit = 0; visit <= core.length && !discovered; visit++) {
+        discovered =
+          sessionOf(game).patternPlay.discoveredKeys.length > 0;
+        if (discovered) break;
         const next = game.d.querySelector('.pattern-play').dataset.expectedNext;
         pickIcon(game, next);
-        celebration = game.d.querySelector('.pattern-play-celebration');
-        if (!celebration) {
-          clickNext(game);
-          await waitFor(() => game.d.body.dataset.phase !== 'complete',
-            'next problem started');
-          await solveByGuess(game);
-          await toPatternScreen(game);
-        }
+        assert.equal(
+          sessionOf(game).patternPlay.discoveredKeys.length, 0,
+          'the pick alone discovers nothing — it is only stashed');
+        clickNext(game);
+        await waitFor(() => game.d.body.dataset.phase !== 'complete',
+          'next problem started');
+        await solveByGuess(game);
+        await toPatternScreen(game);
       }
-      assert(celebration && celebration.dataset.kind === 'discovery',
-        'first full repetition of the proposal is discovered');
-      assert.equal(celebration.dataset.path, 'proposal');
-      assert.equal(celebration.dataset.reps, '1');
+      assert(discovered,
+        'first full repetition of the proposal is discovered ' +
+        'when its last icon lands');
+      assert.equal(sessionOf(game).patternPlay.completedCycles, 0,
+        'discovery alone completes nothing');
+      assert.equal(game.d.querySelector('.pattern-play-celebration'),
+        null, 'no celebration banner row exists in the display');
     } finally { game.close(); }
   }
 
-  /* Ghost redo: a new pick clears the held ghost; no
-   * celebration ever fires mid-exercise; the pending ghost
-   * rides the pattern row into the strip — the Undo button
-   * itself never flips, holds nothing, and never says
-   * Put back. */
+  /* The Redo button (final wireframe + stash): while a
+   * redo is pending, the ONE button under the pattern
+   * becomes the up-arrow with the undone icon composited
+   * on it, labelled Redo — on the pattern screen and in
+   * the strip alike. The slot the icon left stands as a
+   * blank circle; no ghost sits in the row. Under the
+   * stash, the button's first job is the stash itself:
+   * Undo at the pattern step sets the chosen symbol aside
+   * (Redo-arrow with THAT symbol), and mid-exercise the
+   * strip Undo cancels the pending stash the same way. */
   {
     const game = boot('addition');
     try {
@@ -242,50 +185,167 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
       await toPatternScreen(game);
       const core = game.d.querySelector('.pattern-play').dataset.proposal.split(',');
       pickIcon(game, core[0]);
+      assert.equal(sessionOf(game).patternPlay.stash, core[0],
+        'the pick is stashed for the next exercise');
+      /* Undo at the pattern step sets the stash aside: the
+       * circle stands blank and the button becomes the
+       * Redo arrow carrying the stashed symbol. */
+      game.d.querySelector('.pattern-play-undo').click();
+      assert.equal(sessionOf(game).patternPlay.stash, null,
+        'the stash is set aside');
+      assert.equal(sessionOf(game).patternPlay.stashHeld, core[0],
+        'the set-aside symbol is held for the Redo button');
+      assert.equal(game.d.querySelector('.pattern-play-redo'), null,
+        'no ghost sits in the pattern row after an undo');
+      assert.equal(slotCount(game), 1,
+        'the blank circle stands where the symbol was');
+      const screenBtn = game.d.querySelector('.pattern-play-undo');
+      assert.equal(screenBtn.dataset.mode, 'redo',
+        'the pattern-screen button is in Redo mode');
+      assert.equal(screenBtn.querySelector('.pattern-play-undo-label')
+        .textContent, 'Redo', 'the button says Redo');
+      assert(screenBtn.querySelector('.pattern-play-redo-icon'),
+        'the button carries the held icon on its arrow');
+      assert(/^Put back the .+ piece$/.test(
+        screenBtn.getAttribute('aria-label') || ''),
+        'the button names the piece it puts back');
+      /* Redo restores the stash; the palette hides again. */
+      screenBtn.click();
+      assert.equal(sessionOf(game).patternPlay.stash, core[0],
+        'Redo restores the stash');
+      assert.equal(game.d.querySelector('.pattern-play-choice'), null,
+        'the palette hides again behind the restored stash');
+      /* Into the exercise: the stash rides inside the circle
+       * at the end of the strip's row (the pending state),
+       * and the strip Undo cancels it — button flips to the
+       * same Redo arrow, circle stands blank. */
       clickNext(game);
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
         'second problem started');
-      await solveByGuess(game);
-      await toPatternScreen(game);
-      pickIcon(game, core[1]);
-      /* Discovery fired on the pattern screen (previous block);
-       * undo the second icon here, then take Next: the ghost is
-       * held into the exercise... */
-      game.d.querySelector('.pattern-play-undo').click();
-      assert.equal(sessionOf(game).patternPlay.redoIcon, core[1],
-        'the undone icon is held as the redo');
-      const screenGhost = game.d.querySelector('.pattern-play-redo');
-      assert(screenGhost && screenGhost.dataset.icon === core[1],
-        'the ghost sits in the pattern row on the pattern screen');
-      clickNext(game);
-      await waitFor(() => game.d.body.dataset.phase !== 'complete',
-        'third problem started');
-      assert.equal(sessionOf(game).patternPlay.redoIcon, core[1],
-        'the redo survives the pattern-screen exit');
+      await waitFor(() => game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'),
+        'the pending circle rides the strip');
+      const pending = game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending');
+      assert(pending, 'the pending circle rides the strip');
+      assert(pending.querySelector('.pattern-play-pending-icon'),
+        'the stashed symbol sits inside the circle');
+      assert.deepEqual(
+        dashedIcons(game, '#quest-pattern-strip .pattern-play-sequence'),
+        [core[0], core[1], core[0], core[1]],
+        'the strip shows the given pattern preceding, twice');
+      assert.deepEqual(
+        solidIcons(game, '#quest-pattern-strip .pattern-play-sequence'),
+        [], 'nothing has landed yet — the solids are empty');
       const stripBtn = game.d.querySelector(
         '#quest-pattern-strip .pattern-play-undo');
-      assert(stripBtn && stripBtn.dataset.mode === 'undo' &&
-        stripBtn.dataset.icon === undefined &&
-        stripBtn.querySelector('.pattern-play-undo-label')
-          .textContent === 'Undo',
-        'the strip button is still plain Undo during the exercise');
-      const stripGhost = game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-redo');
-      assert(stripGhost && stripGhost.dataset.icon === core[1],
-        'the ghost rides the strip pattern row during the exercise');
+      assert(stripBtn && stripBtn.dataset.mode === 'undo',
+        'the strip button offers Undo while the stash stands');
+      stripBtn.click();
+      assert.equal(sessionOf(game).patternPlay.stashHeld, core[0],
+        'the strip Undo cancels the stash');
+      const stripRedo = game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-undo');
+      assert.equal(stripRedo.dataset.mode, 'redo',
+        'the strip button flips to the Redo arrow');
+      assert.equal(slotCount(game,
+        '#quest-pattern-strip .pattern-play-sequence'), 1,
+        'the cancelled stash leaves its circle blank on the strip');
       assert.equal(game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-celebration'), null,
-        'no pattern celebration rides the strip');
-      /* ...and a fresh pick at the next pattern step clears it. */
+        '#quest-pattern-strip .pattern-play-pending'), null,
+        'the pending icon is gone from the circle');
+      /* Redo on the strip restores the pending stash... */
+      stripRedo.click();
+      assert.equal(sessionOf(game).patternPlay.stash, core[0],
+        'the strip Redo restores the stash');
+      assert(game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'),
+        'the symbol is back inside the circle');
+      /* ...and completing the exercise lands it. */
       await solveByGuess(game);
       await toPatternScreen(game);
-      pickIcon(game, core[1]);
-      assert.equal(sessionOf(game).patternPlay.redoIcon, null,
-        'a new pick clears the held redo');
-      assert.equal(game.d.querySelector('.pattern-play-redo'), null,
-        'the ghost is gone after the pick');
-      assert.deepEqual(sessionOf(game).patternPlay.icons, [core[0], core[1]],
-        'the sequence stands as picked');
+      assert.deepEqual(sessionOf(game).patternPlay.icons, [core[0]],
+        'the stash landed when its exercise completed');
+      assert.equal(sessionOf(game).patternPlay.stash, null,
+        'the stash is consumed by the landing');
+    } finally { game.close(); }
+  }
+
+  /* The landed redo on the strip (seeded): an icon undone
+   * from the landed pattern is held the same way during an
+   * exercise — blank circle at the end of the strip's row,
+   * Redo arrow beneath it, and the strip Redo puts the
+   * landed icon back. */
+  {
+    const play = PP.createState();
+    play.proposal = { core: ['celebrations/star', 'celebrations/heart'],
+      source: 'generated' };
+    PP.place(play, 'celebrations/star', () => 0.42, 'strip:1');
+    PP.place(play, 'celebrations/heart', () => 0.42, 'strip:2');
+    PP.undo(play);
+    assert.equal(play.redoIcon, 'celebrations/heart',
+      'the seeded state holds a landed redo');
+    const session = startSession([], 0);
+    session.patternPlay = JSON.parse(JSON.stringify(play));
+    const game = boot('addition', { session });
+    try {
+      const stripBtn = game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-undo');
+      assert(stripBtn && stripBtn.dataset.mode === 'redo',
+        'the strip button is the Redo arrow for a landed redo');
+      assert.equal(slotCount(game,
+        '#quest-pattern-strip .pattern-play-sequence'), 1,
+        'the blank circle stands on the strip too');
+      stripBtn.click();
+      assert.deepEqual(sessionOf(game).patternPlay.icons,
+        ['celebrations/star', 'celebrations/heart'],
+        'the strip Redo restores the landed icon');
+    } finally { game.close(); }
+  }
+
+  /* Choosing again after Undo (Matt, 2026-12-25): undoing
+   * the visit's pick returns to the choosing state — palette
+   * live AND the Redo arrow offered — and picking a
+   * DIFFERENT icon discards the held redo and stands in its
+   * place; the palette then hides again behind the new pick. */
+  {
+    const game = bootEntry('addition');
+    try {
+      await toEntryScreen(game);
+      const core = game.d.querySelector('.pattern-play')
+        .dataset.proposal.split(',');
+      pickIcon(game, core[0]);
+      await waitFor(() => game.d.querySelector('.pattern-play')
+        .dataset.pickUsed === 'true', 'the first pick stands');
+      assert.equal(game.d.querySelector('.pattern-play-choice'), null,
+        'no palette renders once the pick stands');
+      game.d.querySelector('.pattern-play-undo').click();
+      assert.equal(sessionOf(game).patternPlay.stashHeld, core[0],
+        'the set-aside pick is held for the Redo arrow');
+      assert.equal(sessionOf(game).patternPlay.stash, null,
+        'no stash stands while it is set aside');
+      const choices = [...game.d.querySelectorAll('.pattern-play-choice')];
+      assert.equal(choices.length, PP.PALETTE.length,
+        'the palette re-renders in the choosing state');
+      assert(choices.every(b => !b.disabled),
+        'the re-rendered palette is live');
+      assert.equal(game.d.querySelector('.pattern-play-undo')
+        .dataset.mode, 'redo',
+        'the Redo arrow is offered alongside the palette');
+      const other = PP.PALETTE.find(i => i !== core[0]);
+      pickIcon(game, other);
+      await waitFor(() => game.d.querySelector('.pattern-play')
+        .dataset.pickUsed === 'true', 'the replacement pick stands');
+      assert.equal(sessionOf(game).patternPlay.stash, other,
+        'the different icon is stashed in the undone pick\'s place');
+      assert.deepEqual(sessionOf(game).patternPlay.icons, [],
+        'nothing has landed — the replacement is a stash too');
+      assert.equal(sessionOf(game).patternPlay.stashHeld, null,
+        'the held redo is discarded by the new pick');
+      assert.equal(game.d.querySelector('.pattern-play-undo')
+        .dataset.mode, 'undo', 'the button is Undo again');
+      assert.equal(game.d.querySelector('.pattern-play-choice'), null,
+        'the palette hides again behind the replacement pick');
     } finally { game.close(); }
   }
 
@@ -308,15 +368,126 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
       await solveByGuess(game);
       await toPatternScreen(game);
       const solids = [...game.d.querySelectorAll(
-        '.pattern-play-token:not(.pattern-play-ghost)')];
+        '.pattern-play-token:not(.pattern-play-ghost)' +
+        ':not(.pattern-play-slot)')];
       assert.deepEqual(solids.map(t => t.dataset.icon),
         ['celebrations/gem', 'celebrations/gem', 'celebrations/star'],
         'each exploring icon renders exactly once');
     } finally { game.close(); }
   }
 
-  console.log('Pattern Rework integration passed: seasonal row, ' +
-    'every-time appearance (small range, independent off), ' +
-    'regroup-through-pick, discovery celebration, flat Undo on ' +
-    'empty, ghost redo persistence and pick-clears-redo.');
+  /* Regression (device report, 2026-12-25): entering a game
+   * fresh showed the proposed pattern with ONLY Next — no
+   * palette. entryOpportunity rendered the pattern area before
+   * enterPatternView added the pattern-entry class, so the
+   * visit read as inactive and no controls ever rendered, and
+   * nothing re-rendered afterwards. The invariant: a pattern
+   * step with a pick due ALWAYS shows the palette. The same
+   * screen pins the Undo visibility rule: hidden (space
+   * reserved) until a pick is made in this visit. */
+  {
+    const game = bootEntry('addition');
+    try {
+      await toEntryScreen(game);
+      const choices = [...game.d.querySelectorAll('.pattern-play-choice')];
+      assert.equal(choices.length, PP.PALETTE.length,
+        'the entry pattern step shows the whole palette');
+      assert(choices.every(b => !b.disabled),
+        'the entry palette is live, not spent');
+      assert(game.d.querySelector('.pattern-play').dataset.proposal,
+        'the proposed pattern is showing');
+      assert(!game.d.querySelector('#new-mystery').hidden,
+        'Next is showing alongside the palette');
+      const undoRow = game.d.querySelector('.pattern-play-undo-row');
+      const undoBtn = game.d.querySelector('.pattern-play-undo');
+      assert(undoRow && undoBtn, 'the Undo row is rendered on arrival');
+      assert.equal(undoRow.dataset.undoVisible, 'false',
+        'Undo is not yet visible before a pick in this visit');
+      assert.equal(undoBtn.style.visibility, 'hidden',
+        'Undo is visibility-hidden before the pick');
+      assert.notEqual(undoBtn.style.display, 'none',
+        'the hidden Undo still occupies its row (space reserved)');
+      pickIcon(game, choices[0].dataset.icon);
+      const rowAfter = game.d.querySelector('.pattern-play-undo-row');
+      const btnAfter = game.d.querySelector('.pattern-play-undo');
+      assert.equal(rowAfter.dataset.undoVisible, 'true',
+        'Undo appears once the pick is made');
+      assert.notEqual(btnAfter.style.visibility, 'hidden',
+        'the appeared Undo is visible');
+      assert(!btnAfter.disabled, 'the appeared Undo is live');
+      assert.equal(sessionOf(game).patternPlay.stash,
+        choices[0].dataset.icon,
+        'the entry pick is stashed for the first exercise');
+      assert.equal(sessionOf(game).patternPlay.icons.length, 0,
+        'the entry pick landed nothing yet');
+    } finally { game.close(); }
+  }
+
+  /* Regression, second half of the same report: the entry
+   * visit key used to be the constant 'entry', so a persisted
+   * lastPickVisit from an earlier entry visit in the same
+   * session collided with the next one and its palette opened
+   * already spent. A pre-fix state carrying that exact key
+   * must still get a live palette on the next entry. */
+  {
+    const play = PP.createState();
+    PP.ensureProposal(play, cycleRand());
+    PP.place(play, play.proposal.core[0], cycleRand(), 'entry');
+    assert.equal(play.lastPickVisit, 'entry',
+      'the seeded state carries the legacy constant visit key');
+    const session = startSession([], 0);
+    session.patternPlay = JSON.parse(JSON.stringify(play));
+    const game = bootEntry('addition', { session });
+    try {
+      await toEntryScreen(game);
+      const choices = [...game.d.querySelectorAll('.pattern-play-choice')];
+      assert.equal(choices.length, PP.PALETTE.length,
+        'the palette renders on the repeat entry visit');
+      assert(choices.every(b => !b.disabled),
+        'no visit-key collision: the new entry pick is unspent');
+      assert.equal(game.d.querySelector('.pattern-play').dataset.pickUsed,
+        'false', 'the visit is not treated as already picked');
+    } finally { game.close(); }
+  }
+
+  /* Undo visibility, redo-arrival half: a redo pending on
+   * arrival (undone in the previous exercise) makes the
+   * button visible from the start of the visit — in Redo
+   * mode, with the blank circle standing in the row. */
+  {
+    const play = PP.createState();
+    PP.ensureProposal(play, cycleRand());
+    PP.place(play, play.proposal.core[0], cycleRand(), 'redo:1');
+    PP.place(play, play.proposal.core[1], cycleRand(), 'redo:2');
+    PP.undo(play);
+    assert(play.redoIcon, 'the seeded state holds a redo');
+    const session = startSession([], 0);
+    session.patternPlay = JSON.parse(JSON.stringify(play));
+    const game = bootEntry('addition', { session });
+    try {
+      await toEntryScreen(game);
+      const undoRow = game.d.querySelector('.pattern-play-undo-row');
+      const undoBtn = game.d.querySelector('.pattern-play-undo');
+      assert.equal(undoRow.dataset.undoVisible, 'true',
+        'the button is visible on arrival when a redo is pending');
+      assert.notEqual(undoBtn.style.visibility, 'hidden',
+        'the arrival button is not hidden');
+      assert.equal(undoBtn.dataset.mode, 'redo',
+        'the arrival button is the Redo arrow');
+      assert.equal(slotCount(game), 1,
+        'the blank circle stands where the icon was');
+      assert.equal(game.d.querySelector('.pattern-play-redo'), null,
+        'no ghost renders in the pattern row');
+    } finally { game.close(); }
+  }
+
+
+  console.log('Pattern Rework integration passed: seasonal ' +
+    'row, every-time appearance (small range, independent ' +
+    'off), regroup-through-stash, discovery credited at ' +
+    'landing with no banner row, hidden-until-pick Undo, ' +
+    'the Redo button (screen and strip, stash cancel/restore, ' +
+    'landed redo), choosing again after Undo, and the ' +
+    'entry-visit palette regression (fresh entry, legacy ' +
+    'entry visit key, redo-pending arrival).');
 })().catch(error => { console.error(error); process.exit(1); });

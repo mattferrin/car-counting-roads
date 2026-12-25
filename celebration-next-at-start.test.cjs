@@ -185,35 +185,35 @@ async function chooseStamp(t, stamp, label) {
 
 (async () => {
   /* ===== 1. Pattern Play completion, both quests: the
-   * completing pick shows the completion celebration and the
-   * pattern screen's Next is live at that same moment; a tap
+   * completing pick credits the completion (model state —
+   * the final wireframe has no banner row) and the pattern
+   * screen's Next is live at that same moment; a tap
    * advances exactly once and every win counted exactly once. */
   for (const quest of ['addition', 'cancellation']) {
     const t = boot(quest, { session: startSession(patternSeed([]), 0) });
     try {
-      let celebration = null, wins = 0;
-      for (let visit = 0; visit < 12 && !celebration; visit++) {
+      let completed = false, wins = 0;
+      for (let visit = 0; visit < 12 && !completed; visit++) {
         await solveByGuess(t); wins++;
         await advanceReview(t, quest + ' completion drive');
         const next = t.d.querySelector('.pattern-play').dataset.expectedNext;
-        ok(next, quest + ': the ghost always names the next icon');
+        ok(next, quest + ': the pattern always names the next icon');
         t.d.querySelector(
           '.pattern-play-choice[data-icon="' + next + '"]').click();
-        const banner = t.d.querySelector('.pattern-play-celebration');
-        if (banner && banner.dataset.kind === 'completion') {
-          celebration = banner;
+        if (sessionOf(t).patternPlay.completedCycles > 0) {
+          completed = true;
         } else {
           t.d.querySelector('#new-mystery').click();
           await waitFor(t, () => t.d.body.dataset.phase !== 'complete',
             quest + ': next problem started');
         }
       }
-      ok(celebration, quest + ': following the ghost completes the pattern');
-      eq(celebration.dataset.reps, '3',
-        quest + ': completion at three repetitions');
+      ok(completed, quest + ': following the pattern completes it');
+      eq(t.d.querySelector('.pattern-play-celebration'), null,
+        quest + ': no celebration banner row exists in the display');
       const nm = t.d.querySelector('#new-mystery');
       ok(nm && !nm.hidden && !nm.disabled,
-        quest + ': Next is live while the completion celebration shows');
+        quest + ': Next is live on the completing pick\'s screen');
       nm.click();
       await waitFor(t, () => t.d.body.dataset.phase !== 'complete',
         quest + ': tap starts the next problem');
@@ -228,34 +228,34 @@ async function chooseStamp(t, stamp, label) {
   }
 
   /* ===== 2. Pattern Play discovery, both quests: same rule at
-   * the first repetition of the followed proposal. ===== */
+   * the first repetition of the followed proposal. Discovery
+   * is credited in the model (discoveredKeys); the wireframe
+   * display has no banner row. ===== */
   for (const quest of ['addition', 'cancellation']) {
     const t = boot(quest, { session: startSession(patternSeed([]), 0) });
     try {
-      let celebration = null, wins = 0;
-      for (let visit = 0; visit < 6 && !celebration; visit++) {
+      let discovered = false, wins = 0;
+      for (let visit = 0; visit < 6 && !discovered; visit++) {
         await solveByGuess(t); wins++;
         await advanceReview(t, quest + ' discovery drive');
         const next = t.d.querySelector('.pattern-play').dataset.expectedNext;
         t.d.querySelector(
           '.pattern-play-choice[data-icon="' + next + '"]').click();
-        const banner = t.d.querySelector('.pattern-play-celebration');
-        if (banner && banner.dataset.kind === 'discovery') {
-          celebration = banner;
+        if (sessionOf(t).patternPlay.discoveredKeys.length > 0) {
+          discovered = true;
         } else {
           t.d.querySelector('#new-mystery').click();
           await waitFor(t, () => t.d.body.dataset.phase !== 'complete',
             quest + ': next problem started');
         }
       }
-      ok(celebration, quest + ': following the ghost discovers the pattern');
-      eq(celebration.dataset.path, 'proposal',
+      ok(discovered, quest + ': following the pattern discovers it');
+      ok(/@proposal$/.test(
+          sessionOf(t).patternPlay.discoveredKeys[0] || ''),
         quest + ': discovery on the proposal path');
-      eq(celebration.dataset.reps, '1',
-        quest + ': discovery at the first repetition');
       const nm = t.d.querySelector('#new-mystery');
       ok(nm && !nm.hidden && !nm.disabled,
-        quest + ': Next is live while the discovery celebration shows');
+        quest + ': Next is live on the discovering pick\'s screen');
       nm.click();
       await waitFor(t, () => t.d.body.dataset.phase !== 'complete',
         quest + ': tap starts the next problem');

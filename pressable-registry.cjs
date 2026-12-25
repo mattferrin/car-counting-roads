@@ -787,13 +787,16 @@ const ENTRIES = [
     anchors: ['pattern-play-choice'],
   },
   {
-    /* Pattern Rework: the Undo button on the pattern screen and
-     * in the mid-exercise strip. One button in one place, always
-     * the pickup mitten labelled "Undo" in every state — the
-     * put-back lives on the ghost icon in the pattern row (see
-     * pattern-play-redo), never on this button. No confirmation
-     * exists anywhere on this control — Undo itself is the
-     * safety net. */
+    /* Pattern Rework: the one button under the pattern, on the
+     * pattern screen and in the mid-exercise strip. Two modes,
+     * one button (Matt, 2026-12-25, final wireframe): the
+     * pickup mitten labelled "Undo", or — while a redo is
+     * pending — an up-arrow with the removed icon overlapping
+     * it, labelled "Redo", which puts the icon back into its
+     * blank circle. The face is the same Button Whites face in
+     * both modes; only the artwork and label change. No
+     * confirmation exists anywhere on this control — Undo
+     * itself is the safety net. */
     id: 'pattern-play-undo', kind: 'pressable', pages: QUESTS,
     element: { tag: 'button', classes: ['pattern-play-undo'] },
     ancestors: [],
@@ -811,27 +814,6 @@ const ENTRIES = [
       '.pattern-play-undo', '.pattern-play-undo:active', '.pattern-play-undo:disabled',
     ],
     anchors: ['pattern-play-undo'],
-  },
-  {
-    /* Ghost redo (Matt, 2026-12-25): while a redo is pending,
-     * the undone pattern icon stays in its slot as a faded,
-     * dotted ghost, and the ghost itself is the button that
-     * puts it back. Its face IS the icon artwork in the
-     * pattern's ghost language — a white Button Whites face
-     * would destroy the "this piece is out, tap it to return
-     * it" read, so the button element is deliberately bare:
-     * no background, border or ledge. */
-    id: 'pattern-play-redo', kind: 'pressable', pages: QUESTS,
-    element: { tag: 'button', classes: ['pattern-play-token', 'pattern-play-ghost', 'pattern-play-redo'] },
-    ancestors: [],
-    exception: 'ghost-icon — the redo target is the removed pattern icon itself, rendered in the pattern ghost language (faded, dotted); a button face would break the ghost read',
-    expect: {
-      rest: { background: 'none', borderWidth: '0', borderStyle: 'none', shadow: 'none' },
-    },
-    claims: [
-      'button.pattern-play-redo',
-    ],
-    anchors: ['pattern-play-redo'],
   },
   {
     id: 'down-cue', kind: 'pressable', pages: QUESTS,

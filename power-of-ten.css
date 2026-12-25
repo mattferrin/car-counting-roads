@@ -935,14 +935,15 @@ body.fusion-focus .burst {
   30% { transform: rotate(-14deg) translateY(-3px); }
   65% { transform: rotate(10deg); }
 }
-/* Pattern Play (2026-12-25 rework): the icon pattern, its ghost
- * proposal, the palette tray and the last-only Undo button.
- * Placed icons sit in pattern units; ghost icons
- * are dimmed and dotted — visible as a suggestion, never
- * mistaken for placed pieces. Every control is flat pure white
- * with the raised ledge (Button Whites A). */
+/* Pattern Play (2026-12-25 rework): the icon pattern, its
+ * dashed preceding, the palette tray and the one Undo/Redo
+ * button. Dashed icons are the pattern the child is
+ * continuing — dimmed and dotted, visible as the pattern,
+ * never mistaken for placed pieces; placed icons are solid.
+ * Every control is flat pure white with the raised ledge
+ * (Button Whites A). */
 .pattern-play-sequence {
-  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
 }
 .pattern-play .pattern-unit { align-items: flex-end; }
 .pattern-play-token {
@@ -955,24 +956,69 @@ body.fusion-focus .burst {
   outline: 2px dotted rgba(90, 110, 120, .55); outline-offset: -2px;
   border-radius: 10px;
 }
-/* The newest placed icon (and the redo ghost standing in its
- * slot) is a little larger — 40px against 34px, bottom-aligned
- * in its unit so the row grows from the baseline, never jumps —
- * marking the one icon Undo would remove (Matt, 2026-12-25). */
+/* The newest placed icon is clearly larger — 48px against
+ * 34px (≈1.4×; the earlier 40px read as too subtle on
+ * device) — marking the one icon Undo would remove (Matt,
+ * 2026-12-25). The sequence centres its items cross-axis
+ * (align-items: center above), so the enlarged icon's
+ * centre sits exactly on the row's centre line, as do the
+ * empty circle and every 34px icon beside it (Matt,
+ * 2026-12-25 14:25/14:27: the circle and the newest pick
+ * alike were riding a few px off the row's centre under
+ * the old bottom alignment). Pattern screen only; the
+ * mid-exercise strip keeps its icons at the base size. */
 .pattern-play-token.pattern-play-newest {
-  width: 40px; height: 40px;
+  width: 48px; height: 48px;
 }
-.pattern-play-token.pattern-play-newest svg { width: 36px; height: 36px; }
-/* The redo ghost is a button wearing the ghost's clothes: no
- * face, no border, no ledge — tapping the faded icon itself
- * puts it back. */
-button.pattern-play-redo {
-  background: none; border: 0; box-shadow: none;
-  padding: 0; margin: 0; font-family: inherit; cursor: pointer;
-  flex: 0 0 auto;
+.pattern-play-token.pattern-play-newest svg { width: 42px; height: 42px; }
+/* The green ring: the newest pick correctly continues the
+ * given pattern. The colour is the game's equation green
+ * (#1c7a38 — the "plus" green, the colour the game already
+ * uses for right answers). A wrong pick stays plain: no
+ * ring, no scolding colour. Pure outline — no size or
+ * layout change — so the strip carries it too. */
+.pattern-play-token.pattern-play-correct {
+  outline: 3px solid #1c7a38; outline-offset: 2px;
+  border-radius: 50%;
+}
+/* The empty circle: the slot the next pick lands in, and
+ * the blank an undone pick leaves behind. A plain round
+ * outline at token size — a place waiting, not a piece. */
+.pattern-play-token.pattern-play-slot {
+  box-sizing: border-box;
+  border: 2px solid rgba(90, 110, 120, .5);
+  border-radius: 50%;
+}
+/* The pending stash on the strip: the stashed icon sits
+ * INSIDE the circle — the full icon, a little smaller than
+ * the circle that holds it, so the outline reads around
+ * it: what she's working for in this exercise. */
+.pattern-play-token.pattern-play-pending .pattern-play-pending-icon {
+  width: 22px; height: 22px;
 }
 .pattern-play-controls {
   display: flex; flex-direction: column; gap: 8px; margin-top: 10px;
+}
+/* On the pattern screen the controls span the card's full
+ * width in every state (Matt, 2026-12-25 14:25): the Undo
+ * row inside them is the strip positionPatternUndo anchors
+ * the button in, and its clamp range is the row itself.
+ * While the controls shrink-wrapped to their widest child,
+ * the post-pick states (palette gone by the choosing rule)
+ * collapsed the row to the button's own width, the clamp
+ * range vanished, and the button stayed pinned at the card
+ * centre instead of centring under the newest icon — the
+ * Redo state only escaped because the returning palette
+ * kept the row wide. The tray centres its buttons to make
+ * up for no longer shrink-wrapping, so the palette sits
+ * exactly where it did. The mid-exercise strip (.exercise)
+ * is untouched: its button never goes through the anchoring
+ * and keeps its established position. */
+.pattern-play-controls:not(.exercise) {
+  align-self: stretch;
+}
+.pattern-play-controls:not(.exercise) .pattern-play-tray {
+  justify-content: center;
 }
 .pattern-play-tray {
   display: flex; flex-wrap: wrap; gap: 8px;
@@ -993,6 +1039,12 @@ button.pattern-play-redo {
  * (inline justify-content/margin from positionPatternUndo). */
 .pattern-play-undo-row {
   display: flex; justify-content: center;
+  /* Symmetric breathing room (Matt, 2026-12-25): the row's
+   * margin-top side already measures 16px from the pattern;
+   * this margin plus the controls' 8px gap gives the same
+   * separation below, so the Undo reads as its own moment,
+   * conceptually apart from the palette beneath it. */
+  margin-bottom: 12px;
 }
 /* Demoted utility size (Matt, 2026-12-25): the Undo button is
  * a compact utility button, not a primary action —
@@ -1020,27 +1072,28 @@ button.pattern-play-redo {
 .pattern-play-undo .pattern-play-mitten { width: 20px; height: 20px; flex: 0 0 20px; }
 .pattern-play-undo:active { box-shadow: var(--pc-pressed); }
 .pattern-play-undo:disabled { box-shadow: none; opacity: .45; cursor: default; }
-.pattern-play-flight {
-  position: fixed; z-index: 60; pointer-events: none;
-  display: flex; align-items: center; justify-content: center;
+/* The Redo face: the up-arrow, with the removed icon
+ * composited over its lower shaft — the arrow points up
+ * into the blank circle, and the icon on it is the piece
+ * that goes back. The composition is LIVE: the two SVG
+ * assets layered by the renderer, the icon's size, centre,
+ * offset and rotation set inline per icon from the fixed
+ * placement table in power-of-ten.js (deterministic —
+ * identical state renders identically). Same white
+ * pressable face as Undo; only the face artwork and label
+ * change with the mode. */
+.pattern-play-redo-face {
+  position: relative; width: 24px; height: 24px; flex: 0 0 24px;
+  display: inline-block;
 }
-.pattern-play-flight svg { width: 100%; height: 100%; }
-.pattern-play-celebration {
-  display: flex; align-items: center; gap: 4px; margin-top: 8px;
-  animation: pattern-play-celebration-pop .5s ease;
+.pattern-play-redo-face .pattern-play-arrow {
+  width: 24px; height: 24px; display: block;
 }
-.pattern-play-celebration .pattern-play-token { width: 28px; height: 28px; }
-.pattern-play-celebration .pattern-play-token svg { width: 24px; height: 24px; }
-.pattern-play-celebration.completion .pattern-play-token {
-  width: 36px; height: 36px;
+.pattern-play-redo-face .pattern-play-redo-icon {
+  position: absolute; display: block; pointer-events: none;
 }
-.pattern-play-celebration.completion .pattern-play-token svg {
-  width: 32px; height: 32px;
-}
-@keyframes pattern-play-celebration-pop {
-  0% { transform: scale(.6); opacity: 0; }
-  60% { transform: scale(1.12); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
+.pattern-play-redo-face .pattern-play-redo-glyph {
+  width: 100%; height: 100%; display: block;
 }
 /* Fork: measured orthogonal branches with marker arrowheads.
  * The SVG overflows its strip so the trunk can start at the
