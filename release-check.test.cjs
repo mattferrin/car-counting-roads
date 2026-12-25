@@ -2,7 +2,7 @@
  * Release freshness check (release-check.js): the stale-HTML self-heal,
  * rebuilt around page identity.
  * Pure-logic tests run against fakes (no network, no browser); wiring
- * tests read the four canonical pages and boot the quest page in jsdom
+ * tests read the canonical quest pages and boot the quest page in jsdom
  * for the version tag. Covers: the reload decision matrix (page identity
  * vs fresh release.json, legacy fallback when the page has no meta tag),
  * environment-scoped storage keys, first-visit stale HTML, environment
@@ -28,8 +28,6 @@ const NEW_SHA = '2222222222222222222222222222222222222222';
 const PAGES = [
   { page: 'cancellation-quest.html', mainScript: 'cancellation-quest.js' },
   { page: 'addition-quest.html', mainScript: 'addition-quest.js' },
-  { page: 'cancellation-garage.html', mainScript: 'cancellation-garage.js' },
-  { page: 'addition-play.html', mainScript: 'game.js' },
 ];
 
 function fakeStorage(initial) {
@@ -133,7 +131,7 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     assert.equal(ReleaseCheck.isNavigationPath(p), true, `navigation path: ${p}`);
   }
   for (const p of ['/test/cancellation-quest.html', '/addition-quest.html',
-    '/free-play.html', '/addition-play.html']) {
+    '/free-play.html']) {
     assert.equal(ReleaseCheck.isNavigationPath(p), false, `gameplay path: ${p}`);
   }
   checks++;

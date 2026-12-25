@@ -18,8 +18,8 @@ list (`games.html`, "Pick a game") offers the enabled modes:
   0 up to the parent-configured upper number.
 
 The older separate Addition Explore (`addition-play.html`) and
-Subtraction Explore (`cancellation-garage.html`) pages remain in the
-tree but are no longer linked from the game list.
+Subtraction Explore (`cancellation-garage.html`) pages were retired
+and removed; the unified Explore above replaces them.
 
 Subtraction’s celebration starts with the difference revealed by cancellation.
 The complementary design principle for future Addition Quest work is to

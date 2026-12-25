@@ -10,7 +10,7 @@ const { execFileSync } = require('node:child_process');
 const { verifyArtifact } = require('../assemble-pages.cjs');
 const root = path.resolve(__dirname, '../..');
 const pages = ['index', 'games', 'addition-quest', 'cancellation-quest',
-  'free-play', 'addition-play', 'cancellation-garage', 'install'];
+  'free-play', 'install'];
 
 function checkWiring(read, staging) {
   // Parse as inert HTML. No snapshot script execution or resource loading.

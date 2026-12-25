@@ -81,8 +81,7 @@ const FOOTER = '<footer class="brand-footer"><div class="brand-footer-inner">'
 
 // Gameplay pages: one adaptive footer signature, hash empty/hidden in
 // the repo directly beneath the mark, brand script right after it.
-for (const page of ['addition-quest.html', 'cancellation-quest.html',
-  'addition-play.html', 'cancellation-garage.html']) {
+for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
   const html = read(page);
   assert.equal((html.match(/mathachoo-brand\.svg/g) || []).length, 1, `${page}: one mark`);
   assert(html.includes(FOOTER + '<script src="brand-footer.js"></script>'),
@@ -118,8 +117,6 @@ const titles = {
   'games.html': 'Pick a game — Mathachoo!',
   'addition-quest.html': 'Addition Solve — Mathachoo!',
   'cancellation-quest.html': 'Subtraction Solve — Mathachoo!',
-  'addition-play.html': 'Addition Explore — Mathachoo!',
-  'cancellation-garage.html': 'Subtraction Explore — Mathachoo!',
   'free-play.html': 'Explore — Mathachoo!',
   'privacy.html': 'Mathachoo! Privacy',
   'install.html': 'Install Mathachoo!',

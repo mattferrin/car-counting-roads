@@ -58,12 +58,10 @@
   var BUCKET_EDGES_S = [1, 3, 10, 30, 120, 600];
   var GAME_PAGES = new Set([
     '/addition-quest.html', '/cancellation-quest.html',
-    '/addition-play.html', '/cancellation-garage.html',
   ]);
   var PAGE_SUFFIXES = new Set([
     '/', '/index.html', '/games.html', '/privacy.html',
     '/addition-quest.html', '/cancellation-quest.html',
-    '/addition-play.html', '/cancellation-garage.html',
   ]);
 
   function pageSuffix(pathname) {

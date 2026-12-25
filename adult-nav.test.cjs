@@ -15,8 +15,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 const GUIDANCE_PAGES = ['games.html', 'addition-quest.html',
-  'cancellation-quest.html', 'free-play.html', 'addition-play.html',
-  'cancellation-garage.html'];
+  'cancellation-quest.html', 'free-play.html'];
 
 /* Static family: same grouped markup, same order, everywhere. */
 for (const page of ['index.html', ...GUIDANCE_PAGES]) {

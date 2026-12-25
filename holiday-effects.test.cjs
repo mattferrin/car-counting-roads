@@ -6,8 +6,8 @@
  * and the canonical pages' seasonal wiring.
  * Run:  NODE_PATH=/tmp/jsdom-deps/node_modules node holiday-effects.test.cjs
  * The game files are NOT loaded here: the layer only watches DOM
- * signals, so addition-play.html alone supplies every hook it
- * needs, except the topper cases, which boot addition-quest.html
+ * signals, so free-play.html alone supplies every hook it needs,
+ * except the topper cases, which boot addition-quest.html
  * for its #eq-q. */
 const assert = require('node:assert/strict');
 const { runHolidayBattery, createPackHarness, readPackCss, tick, read } = require('./holiday-pack-battery.cjs');
@@ -108,8 +108,8 @@ const h = createPackHarness(spec);
    * content-hash transform of these files.) The topper behaves
    * the same on the canonical quest page. */
   {
-    for (const page of ['index.html', 'games.html', 'addition-play.html', 'free-play.html',
-        'addition-quest.html', 'cancellation-quest.html', 'install.html', 'cancellation-garage.html']) {
+    for (const page of ['index.html', 'games.html', 'free-play.html',
+        'addition-quest.html', 'cancellation-quest.html', 'install.html']) {
       const html = read(page);
       assert(html.includes('<!--seasonal-assets-->') && html.includes('seasonal-calendar.js'));
       assert(html.includes('src="holiday-engine.js"'), page + ': shared holiday engine loads');
