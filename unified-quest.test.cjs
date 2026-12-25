@@ -259,11 +259,14 @@ function baseSession(overrides = {}) {
       assert(pick, 'palette offers the rocket');
       pick.click();
       let session = sessionOf(game);
-      assert.deepEqual(session.patternPlay.icons, ['worlds/rocket'],
-        'the tapped icon lands in the pattern instantly');
+      assert.equal(session.patternPlay.stash, 'worlds/rocket',
+        'the tapped icon is stashed for the next exercise');
+      assert.deepEqual(session.patternPlay.icons, [],
+        'the tapped icon lands nothing yet (decision B)');
       assert.equal(session.wins, 1, 'the win counted exactly once');
       assert.equal(session.collection.length, 1,
-        'the prize counted exactly once in the rewards row');
+        'the win counted exactly once in the rewards row; ' +
+        'the stash counts nothing');
       const next = game.d.querySelector('#new-mystery');
       next.click();
       assert.equal(game.w.__questForward, 'cancellation-quest.html?theme=cars',
@@ -302,6 +305,12 @@ function baseSession(overrides = {}) {
         'cue stays readable for 2.4s, dismissing on first tap');
       await solveByGuess(arrived);
       assert.equal(sessionOf(arrived).wins, 2, 'resumed win counted exactly once');
+      assert.deepEqual(sessionOf(arrived).patternPlay.icons,
+        ['worlds/rocket'],
+        'the stash chosen before the forward landed when the ' +
+        'forwarded exercise completed on the arrival page');
+      assert.equal(sessionOf(arrived).patternPlay.stash, null,
+        'the stash is consumed by its landing');
       storage = arrived.snapshot();
     } finally { arrived.close(); }
 
@@ -311,7 +320,7 @@ function baseSession(overrides = {}) {
       assert.equal(sessionOf(reloaded).pattern.events.length, 2,
         'exactly two victory events after reload');
       assert.deepEqual(sessionOf(reloaded).patternPlay.icons, ['worlds/rocket'],
-        'the placed pattern icon survives reload');
+        'the landed pattern icon survives reload');
     } finally { reloaded.close(); }
     checks++;
   }

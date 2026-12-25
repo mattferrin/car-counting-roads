@@ -621,16 +621,15 @@
      * The icon pattern is pattern-play state inside the session;
      * every mutation goes through progression.patternPlayUpdate
      * (the same transaction boundary as everything else) and the
-     * display refreshes from a fresh snapshot. The win's prize
-     * flight is deferred while a pattern visit follows the win:
-     * pendingPrize remembers the counted win so the child's pick
-     * can BE the prize that flies; Next-without-pick still counts
-     * the win exactly once (the ledger already counted it at
-     * complete() — only the display lags). */
+     * display refreshes from a fresh snapshot. Timing is the
+     * STASH model (Matt, 2026-12-25, decision B): the pattern
+     * step precedes the exercise it belongs to — the child's
+     * selection is stashed, pending, and lands (flying as the
+     * win's +1 face) only when that exercise completes. The
+     * ledger counts each win exactly once at complete(),
+     * stash or no stash. */
     var PP = root.PatternPlay || null;
-    var pendingPrize = null;
     var patternVisitKey = null;
-    var patternCelebration = null;
     function patternPlayEnabled() {
       return !!PP && !!progression && guidedEnabled();
     }
@@ -671,11 +670,8 @@
       return reviewPhase === 'waiting' || reviewPhase === 'ready';
     }
     function reviewHistoryOnly() {
-      /* Pattern Rework: with a deferred prize the collected
-       * display lags by design until the pattern visit lands it;
-       * that lag is history-only for review purposes. */
       return reviewPending() && !completionShown && !discoveryShown &&
-        !fusionShown && (!collectedOverride || !!pendingPrize);
+        !fusionShown && !collectedOverride;
     }
     function setReviewPhase(next) {
       reviewPhase = next;
@@ -1283,28 +1279,41 @@
      * cores stack as three left-aligned rows with matching
      * columns instead of shrinking to tiny icons. */
     /* ---- Pattern Play rendering (2026-12-25 rework) ----
-     * The pattern screen shows the child's placed icons in place,
-     * grouped into repetitions of the current unit, with the
-     * ghost proposal dimmed ahead of them (two full example units
-     * when nothing is placed yet). On the pattern screen only,
-     * the palette tray and the last-only Undo mitten appear; the
-     * mitten is always Undo — while a redo is pending, the
-     * undone icon stays in its slot as a faded ghost and tapping
-     * THAT is the put-back (Matt, 2026-12-25: no Put back
-     * button). The most recently placed icon renders a little
-     * larger on the pattern screen, and the Undo button sits in
-     * its own row between the pattern and the palette, centred
-     * under that icon's slot. On the pattern screen the
-     * proceeding ghost continuation is rendered past the
-     * placed icons (past the redo ghost too) under the current
-     * unit: the given pattern's remaining slots, continuing
-     * slot-by-slot — never a restarted unit — so fit or
-     * violation is seeable before any Undo decision; with no
-     * current unit (exploring) nothing proceeds at all.
-     * Nothing here ever touches the
-     * rewards counter: placements, Undo and Redo are pattern
-     * edits, and the counter moved at complete() (or catches up
-     * from pendingPrize when the visit ends). */
+     * The display model is Matt's approved final wireframe
+     * (2026-12-25): ONE row that reads left to right. Dashed
+     * icons only ever sit BEFORE the child's solid icons —
+     * the given pattern's unit twice, intact, or one copy of
+     * the child's own/emerging unit (PP.preceding) — and a
+     * pick never fills or overwrites a shown slot: it
+     * CONTINUES the pattern, standing solid after it. An
+     * empty circle waits where the next pick will land
+     * (pattern screen only, while a pick is due or a redo is
+     * pending). NOTHING renders after the newest pick or
+     * after that circle.
+     * Timing is the STASH model (decision B): at the pattern
+     * step the child selects the symbol for the exercise she
+     * is about to do. The selection renders exactly as a
+     * pick — solid at the end of the row, enlarged, wearing
+     * the green ring iff it is the phase-correct continuation
+     * of the given pattern (PP.stashCorrect) — but it is
+     * PENDING: during the exercise the strip shows it inside
+     * the circle at the end of the row, and it lands (solid,
+     * plain, at normal size — its moment has passed) only
+     * when that exercise completes. There is no discovery
+     * banner and no extra mini-icon row: the row itself is
+     * the whole story.
+     * ONE button lives under the pattern: the pickup mitten
+     * labelled Undo, or — while a redo is pending — a Redo
+     * button whose face is the up-arrow with the removed icon
+     * overlapping it, centred under the blank circle. It sits
+     * in its own row between the pattern and the palette,
+     * centred under the icon (or circle) it acts on. On the
+     * mid-exercise strip the same button appears under the
+     * strip's pattern row.
+     * Nothing here ever touches the rewards counter:
+     * selections, Undo and Redo are pattern edits, and the
+     * counter moves at complete() — the stashed symbol is
+     * the face that flies for that +1, never an extra count. */
     function patternPlayToken(icon, extraClass) {
       var token = doc.createElement('span');
       token.className = 'pattern-play-token' + (extraClass ? ' ' + extraClass : '');
@@ -1312,22 +1321,16 @@
       token.dataset.icon = icon;
       return token;
     }
-    /* The redo ghost: a real button wearing the pattern's ghost
-     * language (faded, dotted outline) so tapping it to put the
-     * icon back reads as touching the icon itself, not pressing
-     * a control. Registered in pressable-registry.cjs as a
-     * declared exception — its face IS the icon. */
-    function patternPlayRedoGhost(play, enlarged) {
-      var btn = doc.createElement('button');
-      btn.type = 'button';
-      btn.className = 'pattern-play-token pattern-play-ghost ' +
-        'pattern-play-redo' + (enlarged ? ' pattern-play-newest' : '');
-      btn.innerHTML = iconHtml(play.redoIcon);
-      btn.dataset.icon = play.redoIcon;
-      btn.setAttribute('aria-label', 'Put back the ' +
-        (PP.PALETTE_LABELS[play.redoIcon] || 'removed') + ' piece');
-      btn.addEventListener('click', onPatternGhostTap);
-      return btn;
+    /* The empty circle: the slot the next pick lands in,
+     * shown before the pick is made — and shown blank again
+     * after an Undo, while the redo is pending. It is a slot,
+     * not a ghost icon: a plain round outline, token-sized,
+     * never tappable. */
+    function patternPlaySlot() {
+      var slot = doc.createElement('span');
+      slot.className = 'pattern-play-token pattern-play-slot';
+      slot.setAttribute('aria-hidden', 'true');
+      return slot;
     }
     function patternPlayLabel(view) {
       var label = 'Pattern';
@@ -1361,20 +1364,46 @@
       if (view.proposal) area.dataset.proposal = view.proposal.core.join(',');
       if (view.expectedNext) area.dataset.expectedNext = view.expectedNext;
       if (play.redoIcon) area.dataset.redoIcon = play.redoIcon;
+      if (play.stash) area.dataset.stash = play.stash;
+      if (play.stashHeld) area.dataset.stashHeld = play.stashHeld;
       area.setAttribute('aria-label', patternPlayLabel(view));
       var main = doc.createElement('div');
       main.className = 'pattern-main';
       area.appendChild(main);
       var seq = doc.createElement('div');
       seq.className = 'pattern-play-sequence';
-      if (!play.icons.length && view.proposal && !play.redoIcon) {
-        for (var u = 0; u < 2; u++) {
-          seq.appendChild(unitEl(view.proposal.core,
-            view.proposal.core.map(function (icon) {
+      /* The preceding: dashed icons BEFORE the solids — the
+       * pattern the picks are continuing (PP.preceding is a
+       * pure display read). The given pattern shows its unit
+       * twice and stays intact however many picks stand after
+       * it; the child's own or emerging unit shows one copy.
+       * A lone element and a single repeated element are
+       * preceded by nothing. At the pattern step the stash
+       * stands AS the newest solid (it fills the circle), so
+       * the emerging-unit reading there reads the displayed
+       * sequence — landed icons plus the stash; on the strip
+       * the stash sits inside its circle, not among the
+       * solids, and the reading is the landed one. */
+      var prec = PP.preceding(visit && play.stash
+        ? Object.assign({}, play,
+          { icons: play.icons.concat([play.stash]) })
+        : play);
+      if (prec) {
+        for (var u = 0; u < prec.repeats; u++) {
+          seq.appendChild(unitEl(prec.core,
+            prec.core.map(function (icon) {
               return patternPlayToken(icon, 'pattern-play-ghost');
             }), 'ghost-unit'));
         }
       }
+      /* The solids: every placed icon, in order — the icons
+       * before the current run flat, the run grouped into its
+       * repetitions. With no current unit (exploring), the
+       * prefix carries every placed icon: runLength is 0, so
+       * the run starts at the first icon. (A flat re-render
+       * of the same icons here used to draw the whole
+       * sequence a second time — removed, regression-covered
+       * in pattern-rework.test.cjs.) */
       var runStart = play.icons.length - view.runLength;
       if (runStart > 0) {
         var prefix = doc.createElement('span');
@@ -1392,109 +1421,65 @@
             return patternPlayToken(icon);
           }), 'play-unit'));
         }
-        /* Off the pattern screen (the mid-exercise strip, the
-         * banner) the continuation keeps its established form:
-         * one ghost unit continuing the run, waiting while a
-         * redo is pending. On the pattern screen the unified
-         * proceeding below replaces it — the same ghosts
-         * whenever the run is live, plus the states this block
-         * cannot reach (a deviation's collapsed run, exploring,
-         * a pending redo). */
-        if (!visit && !play.redoIcon) {
-          var ghosts = [];
-          var gi = view.runLength;
-          while (ghosts.length < view.proposal.core.length) {
-            ghosts.push(view.proposal.core[gi % view.proposal.core.length]);
-            gi++;
-          }
-          seq.appendChild(unitEl(ghosts, ghosts.map(function (icon) {
-            return patternPlayToken(icon, 'pattern-play-ghost');
-          }), 'ghost-unit'));
+      }
+      /* The stash at the pattern step: the symbol chosen for
+       * the exercise she is about to do renders exactly as a
+       * fresh pick — solid in the circle's place at the end
+       * of the row, enlarged (~1.4×, so the icon Undo would
+       * set aside is unmistakable), ringed green iff it is
+       * the phase-correct continuation of the given pattern.
+       * It has NOT landed: nothing about it counts yet. */
+      if (visit && play.stash) {
+        var stashToken = patternPlayToken(play.stash);
+        stashToken.classList.add('pattern-play-newest');
+        if (PP.stashCorrect(play)) {
+          stashToken.classList.add('pattern-play-correct');
         }
+        seq.appendChild(stashToken);
       }
-      /* With no current unit (exploring), the prefix above
-       * already carries every placed icon: runLength is 0, so
-       * the run starts at the first icon. (A flat re-render of
-       * the same icons here used to draw the whole sequence a
-       * second time — removed, regression-covered in
-       * pattern-rework.test.cjs.) */
-      /* The held redo: the undone icon stays in the slot it left
-       * as a faded, dotted ghost — at the enlarged newest size on
-       * the pattern screen — and tapping it puts it back. It is
-       * the only tappable pattern icon; solid icons never are. */
-      if (play.redoIcon) {
-        seq.appendChild(patternPlayRedoGhost(play, visit));
+      /* The empty circle (pattern screen only): where the
+       * pick will land, shown while a pick is due — and shown
+       * blank again while a redo is pending (a landed redo,
+       * or the cancelled stash), in the slot the undone icon
+       * left. While a stash stands it fills the circle's
+       * place; after the newest solid, nothing follows. */
+      if (visit && !play.stash &&
+          (play.stashHeld || play.redoIcon || !pickUsed)) {
+        seq.appendChild(patternPlaySlot());
       }
-      /* The proceeding (Matt, 2026-12-25, corrected model):
-       * on the pattern screen, the current unit's ghost
-       * continuation proceeds past the placed icons — and past
-       * the held redo ghost — slot-continuously: the given
-       * pattern's remaining slots after the pick's own slot,
-       * never a fresh copy of the unit restarted after their
-       * icon, so whether the pick fits or violates the
-       * pattern is seeable BEFORE the child decides to undo;
-       * an uninformed Undo is useless. PP.proceedingDetail is
-       * display-only, and it is empty whenever there is no
-       * current unit: a deviation that stood at a visit's end
-       * dropped the given pattern (settleVisit), a lone
-       * element proposes nothing, and a self-built pattern
-       * proceeds only once detection has adopted it. The
-       * ghosts group into unit-aligned chunks — the first
-       * completes the unit the last icon's slot belongs to. */
-      if (visit) {
-        var detail = PP.proceedingDetail(play);
-        if (detail.icons.length && view.proposal) {
-          var coreLen = view.proposal.core.length;
-          var firstChunk = coreLen - (detail.phase % coreLen);
-          var offset = 0;
-          while (offset < detail.icons.length) {
-            var take = Math.min(
-              offset === 0 ? firstChunk : coreLen,
-              detail.icons.length - offset);
-            var chunkIcons = detail.icons.slice(offset, offset + take);
-            seq.appendChild(unitEl(chunkIcons, chunkIcons.map(
-              function (icon) {
-                return patternPlayToken(icon, 'pattern-play-ghost');
-              }), 'ghost-unit'));
-            offset += take;
-          }
-        }
-      }
-      /* The most recently placed icon is clearly larger on the
-       * pattern screen (~1.4× — Matt, 2026-12-25: "quite a bit
-       * bigger", so the icon Undo would remove is unmistakable).
-       * The enlargement lives on the token,
-       * so it follows the icon through regrouping; a newer pick
-       * re-renders and the enlargement moves with it. While a
-       * redo ghost is pending the ghost alone carries the
-       * enlargement — it, not the last solid icon, is the icon
-       * in play. */
-      if (visit && play.icons.length && !play.redoIcon) {
-        var solids = seq.querySelectorAll(
-          '.pattern-play-token:not(.pattern-play-ghost)');
-        var newest = solids[solids.length - 1];
-        if (newest) newest.classList.add('pattern-play-newest');
+      /* The pending stash on the strip: the stashed icon
+       * sits INSIDE the circle at the end of the row — the
+       * full icon, the circle's outline around it: what
+       * she's working for. A cancelled stash (or an undone
+       * landed icon) leaves the circle standing BLANK on the
+       * strip too — the same display as the pattern screen —
+       * and its icon rides the Redo button below. Landed
+       * icons on the strip are never enlarged or ringed —
+       * their moment was the pattern step. */
+      if (!visit && play.stash) {
+        var pending = patternPlaySlot();
+        pending.classList.add('pattern-play-pending');
+        pending.innerHTML = iconHtml(play.stash,
+          'pattern-play-pending-icon');
+        seq.appendChild(pending);
+      } else if (!visit && (play.stashHeld || play.redoIcon)) {
+        seq.appendChild(patternPlaySlot());
       }
       /* Amendment (2026-12-25): Undo/Redo are live wherever the
        * pattern row shows — the pattern screen (visit) and the
        * mid-exercise strip. The palette exists only on the
        * pattern screen; mid-exercise there is no re-picking, the
-       * ghost in the pattern row is the recovery path. */
+       * one button under the row is the recovery path. */
       var stripContext = !visit && !!patternStrip &&
         shelf.parentNode === patternStrip;
       main.appendChild(seq);
-      if (patternCelebration) {
-        var banner = doc.createElement('div');
-        banner.className = 'pattern-play-celebration ' + patternCelebration.kind;
-        banner.setAttribute('role', 'status');
-        banner.dataset.kind = patternCelebration.kind;
-        banner.dataset.reps = String(patternCelebration.reps);
-        banner.dataset.path = patternCelebration.path;
-        patternCelebration.core.forEach(function (icon) {
-          banner.appendChild(patternPlayToken(icon));
-        });
-        main.appendChild(banner);
-      }
+      /* No discovery/completion banner row (Matt, 2026-12-25):
+       * the mini-icon row under the pattern read as stray
+       * icons — a small shell and diamond floating under the
+       * row, with the Undo button landing beneath them. The
+       * milestones still happen in the model (discovery and
+       * completion are detected and credited exactly as
+       * before); the row itself is the whole display. */
       if (visit) main.appendChild(patternPlayControls(play, view, pickUsed));
       else if (stripContext) {
         main.appendChild(patternPlayUndoOnly(play));
@@ -1503,34 +1488,103 @@
       if (visit) positionPatternUndo(area, play);
       return true;
     }
-    /* The mid-exercise control row: the Undo mitten alone. It is
-     * present whenever the pattern shows and sits flat/disabled
-     * when the pattern is empty — no layout shift. */
+    /* The mid-exercise control row: the one pattern button
+     * alone. It is present whenever the pattern shows and sits
+     * flat/disabled when the pattern is empty — no layout
+     * shift. */
     function patternPlayUndoOnly(play) {
       var wrap = doc.createElement('div');
       wrap.className = 'pattern-play-controls exercise';
       wrap.appendChild(patternUndoButton(play));
       return wrap;
     }
-    /* ONE button, always the same (Matt, 2026-12-25, ghost
-     * redo — supersedes the amendment-2 Put back toggle): the
-     * pickup mitten labelled "Undo", in every state. It removes
-     * the most recent icon; the removed icon stays behind as
-     * the ghost in its slot, and tapping the ghost — never this
-     * button — puts it back. Undo stays armed while a ghost is
-     * held, so a second Undo peels the next icon and ghosts it
-     * instead. There is no Put back state, label or control
-     * anywhere. */
+    /* ONE button under the pattern, two modes (Matt,
+     * 2026-12-25, final wireframe): as Undo it is the pickup
+     * mitten — it removes the most recent icon, whose slot
+     * returns to a blank empty circle. While that redo is
+     * pending the button IS the redo: an up-arrow with the
+     * removed icon overlapping it, labelled Redo, centred
+     * under the blank circle; tapping it puts the icon back
+     * and the button is Undo again. In Redo mode there is no
+     * Undo on offer (the model refuses a second undo while a
+     * redo is held), and a fresh pick discards the held icon
+     * and returns the button to Undo. No confirmation exists
+     * anywhere on this control — Undo itself is the safety
+     * net. */
+    /* The Redo face's per-icon placement (Matt, 2026-12-25,
+     * art-directed): the held icon is composited LIVE over
+     * the up-arrow — the two existing SVG assets layered by
+     * the renderer, never a baked image — with each core
+     * icon's size, centre height, horizontal offset and
+     * slight rotation tuned individually for beauty. All
+     * values are fractions of the arrow's height (the face
+     * is square), so the composite renders identically at
+     * any size, for every icon. Invariant for every entry
+     * and the default: the icon's box stays below the
+     * arrowhead (centre − size/2 ≥ 0.47 of the height — the
+     * arrowhead occupies the top ~47%), so the arrowhead
+     * and upper shaft are never covered and "up" reads
+     * instantly. Icons without an entry (the seasonal
+     * packs) use the default placement. */
+    var PATTERN_REDO_PLACEMENTS = {
+      'celebrations/star': { size: 0.500, centre: 0.745, dx: 0, rot: -6 },
+      'celebrations/heart': { size: 0.493, centre: 0.750, dx: 0, rot: 0 },
+      'celebrations/gem': { size: 0.500, centre: 0.745, dx: 0, rot: 0 },
+      'worlds/shell': { size: 0.507, centre: 0.755, dx: 0, rot: 0 },
+      'worlds/car': { size: 0.527, centre: 0.760, dx: -0.0133, rot: 0 },
+      'worlds/rocket': { size: 0.487, centre: 0.735, dx: 0, rot: 0 },
+      'worlds/dolphin': { size: 0.527, centre: 0.745, dx: 0.020, rot: -4 },
+      'worlds/octopus': { size: 0.500, centre: 0.760, dx: 0, rot: 0 },
+      'worlds/whale': { size: 0.520, centre: 0.755, dx: 0.0133, rot: 0 },
+      'worlds/flame': { size: 0.487, centre: 0.765, dx: 0, rot: 0 }
+    };
+    var PATTERN_REDO_DEFAULT =
+      { size: 0.49, centre: 0.75, dx: 0, rot: 0 };
+    function patternRedoFace(redoIcon) {
+      var place = PATTERN_REDO_PLACEMENTS[redoIcon] ||
+        PATTERN_REDO_DEFAULT;
+      var pct = function (fraction) {
+        return String(Math.round(fraction * 10000) / 100) + '%';
+      };
+      return '<span class="pattern-play-redo-face">' +
+        iconHtml('controls/arrow-up', 'pattern-play-arrow') +
+        '<span class="pattern-play-redo-icon" style="' +
+        'width:' + pct(place.size) + ';height:' + pct(place.size) +
+        ';left:' + pct(0.5 + place.dx) +
+        ';top:' + pct(place.centre) +
+        ';transform:translate(-50%,-50%) rotate(' +
+        place.rot + 'deg)">' +
+        iconHtml(redoIcon, 'pattern-play-redo-glyph') + '</span>' +
+        '</span>';
+    }
     function patternUndoButton(play) {
       var btn = doc.createElement('button');
       btn.type = 'button';
       btn.className = 'pattern-play-undo';
+      /* Redo mode, two kinds of held icon: a cancelled stash
+       * (the Redo arrow puts it back inside the circle) or an
+       * undone landed placement (the arrow puts it back into
+       * the row). The face is the same live composition
+       * either way — the up-arrow plus the held icon itself. */
+      var heldIcon = play.stashHeld || play.redoIcon;
+      if (heldIcon) {
+        btn.dataset.mode = 'redo';
+        btn.innerHTML = patternRedoFace(heldIcon) +
+          '<span class="pattern-play-undo-label">Redo</span>';
+        btn.setAttribute('aria-label', 'Put back the ' +
+          (PP.PALETTE_LABELS[heldIcon] || 'removed') + ' piece');
+        btn.addEventListener('click', play.stashHeld
+          ? onPatternStashRedo : onPatternRedo);
+        return btn;
+      }
       btn.dataset.mode = 'undo';
       btn.innerHTML = iconHtml('controls/pattern-pickup-mitten',
           'pattern-play-mitten') +
         '<span class="pattern-play-undo-label">Undo</span>';
-      btn.disabled = !play.icons.length;
-      btn.setAttribute('aria-label', 'Undo the last pattern piece');
+      btn.disabled = !(play.stash || play.icons.length);
+      btn.setAttribute('aria-label', play.stash
+        ? 'Set aside the chosen pattern piece'
+        : 'Undo the last pattern piece');
       btn.addEventListener('click', onPatternUndo);
       return btn;
     }
@@ -1544,16 +1598,19 @@
       var undoRow = doc.createElement('div');
       undoRow.className = 'pattern-play-undo-row';
       var undoBtn = patternUndoButton(play);
-      /* Pattern screen only (Matt, 2026-12-25): Undo stays
-       * hidden until the child has made a pick in THIS visit —
-       * or a ghost is already pending on arrival. Before that
-       * there is nothing this visit to undo, and a live Undo
-       * over an untouched pattern is noise. The button is
-       * visibility-hidden, never display-none, so its row
-       * keeps exactly its height and nothing shifts when it
-       * appears. (The mid-exercise strip is separate and keeps
-       * its always-available mitten.) */
-      var undoVisible = pickUsed || !!play.redoIcon;
+      /* Pattern screen only (Matt, 2026-12-25): the button
+       * stays hidden until the child has made her selection
+       * in THIS visit — or a redo is already pending on
+       * arrival, in which case the button shows as Redo from
+       * the start. Before that there is nothing this visit
+       * to undo, and a live Undo over an untouched pattern
+       * is noise. The button is visibility-hidden, never
+       * display-none, so its row keeps exactly its height
+       * and nothing shifts when it appears. (The mid-exercise
+       * strip is separate and keeps its always-available
+       * button.) */
+      var undoVisible = !!play.stash || !!play.stashHeld ||
+        !!play.redoIcon;
       undoRow.dataset.undoVisible = undoVisible ? 'true' : 'false';
       if (!undoVisible) {
         undoBtn.style.visibility = 'hidden';
@@ -1563,24 +1620,37 @@
       }
       undoRow.appendChild(undoBtn);
       wrap.appendChild(undoRow);
-      var tray = doc.createElement('div');
-      tray.className = 'pattern-play-tray';
-      tray.setAttribute('role', 'group');
-      tray.setAttribute('aria-label', 'Pattern pieces');
-      PP.PALETTE.forEach(function (icon) {
-        tray.appendChild(patternPaletteButton(icon, false, pickUsed));
-      });
-      var seasonal = PP.SEASONAL[doc.body.dataset.holiday || ''] || [];
-      if (seasonal.length) {
-        var row = doc.createElement('div');
-        row.className = 'pattern-play-tray seasonal';
-        row.dataset.season = doc.body.dataset.holiday;
-        seasonal.forEach(function (icon) {
-          row.appendChild(patternPaletteButton(icon, true, pickUsed));
+      /* The palette exists only while she is choosing (Matt,
+       * 2026-12-25): once her selection stands (the stash),
+       * the palette stops rendering entirely — the screen is
+       * the pattern row, the chosen icon, Undo and Next.
+       * Undoing the selection returns to the choosing state:
+       * the palette re-renders, live, alongside the Redo
+       * arrow — she can choose a different symbol (which
+       * discards the cancelled stash) or tap Redo to restore
+       * the same one. Redoing the selection hides the palette
+       * again. So whenever the tray renders, its buttons are
+       * live: a rendered-but-spent palette never occurs. */
+      if (!play.stash) {
+        var tray = doc.createElement('div');
+        tray.className = 'pattern-play-tray';
+        tray.setAttribute('role', 'group');
+        tray.setAttribute('aria-label', 'Pattern pieces');
+        PP.PALETTE.forEach(function (icon) {
+          tray.appendChild(patternPaletteButton(icon, false, false));
         });
-        wrap.appendChild(row);
+        var seasonal = PP.SEASONAL[doc.body.dataset.holiday || ''] || [];
+        if (seasonal.length) {
+          var row = doc.createElement('div');
+          row.className = 'pattern-play-tray seasonal';
+          row.dataset.season = doc.body.dataset.holiday;
+          seasonal.forEach(function (icon) {
+            row.appendChild(patternPaletteButton(icon, true, false));
+          });
+          wrap.appendChild(row);
+        }
+        wrap.appendChild(tray);
       }
-      wrap.appendChild(tray);
       return wrap;
     }
     function patternPaletteButton(icon, seasonal, pickUsed) {
@@ -1592,131 +1662,86 @@
       button.disabled = !!pickUsed;
       button.setAttribute('aria-label', PP.PALETTE_LABELS[icon] || icon);
       button.addEventListener('click', function () {
-        onPatternPick(icon, button.getBoundingClientRect());
+        onPatternPick(icon);
       });
       return button;
     }
-    /* The pick: the tapped icon lands instantly, and — when this
-     * visit follows a win — it IS that win's prize: the flight to
-     * the rewards row carries the picked face and the counter
-     * increments on arrival, exactly as an earned stamp did. */
-    function onPatternPick(icon, originRect) {
+    /* The selection (stash timing, decision B): the tapped
+     * symbol is STASHED for the exercise she is about to do —
+     * it renders in the circle's place at once, but nothing
+     * counts and nothing lands until that exercise completes.
+     * A selection made while a redo is held discards the held
+     * icon for good (the model clears it as the new selection
+     * stands): the button simply returns to Undo on the
+     * re-render — the flip is the feedback. */
+    function onPatternPick(icon) {
       if (!patternVisitActive()) return;
-      /* A pick while a redo ghost is held discards that icon
-       * for good: its ghost drops away and fades (the
-       * fly-back-to-tray clear). Capture its rect before the
-       * render replaces the ghost. */
-      var heldRect = null, heldIcon = null;
-      var beforePlay = patternPlayState();
-      if (beforePlay && beforePlay.redoIcon && !reduced()) {
-        var heldEl = shelf.querySelector('.pattern-play-redo');
-        if (heldEl) {
-          heldRect = heldEl.getBoundingClientRect();
-          heldIcon = beforePlay.redoIcon;
-        }
-      }
-      var result = patternPlayMutate(function (play) {
-        return PP.place(play, icon, Math.random, patternVisitKey);
+      patternPlayMutate(function (play) {
+        return PP.stashPick(play, icon, patternVisitKey);
       });
-      if (heldIcon && heldRect && result && result.placed) {
-        flyPatternIcon(heldIcon, heldRect, null, true);
-      }
-      if (!result || !result.placed) { renderPatternSurface(); return; }
-      notePatternResult(result);
       renderPatternSurface();
-      if (pendingPrize) {
-        var prize = pendingPrize;
-        pendingPrize = null;
-        presentRewardOne(shelfAnimGen,
-          { stamp: prize.stamp, from: prize.from, to: prize.to },
-          originRect || null, { faceIcon: icon });
-      }
-    }
-    function notePatternResult(result) {
-      if (result.completion) {
-        patternCelebration = { kind: 'completion', core: result.completion.core,
-          reps: result.completion.reps, path: result.completion.path };
-      } else if (result.discovery) {
-        patternCelebration = { kind: 'discovery', core: result.discovery.core,
-          reps: result.discovery.reps, path: result.discovery.path };
-      }
     }
     /* Undo is last-only by construction: the model pops exactly
      * the most recent placement. No confirmation, ever — Undo is
      * the safety net. It never touches the counter, the exercise,
      * its moves or its songs: the mutation is pattern-play state
      * only, and undo/redo never evaluate detection, so no
-     * pattern celebration can fire mid-exercise (credit is
-     * assessed only at pattern-step picks, on the sequence as
-     * it stands then). Live on the pattern screen and in the
-     * mid-exercise strip alike. */
+     * pattern milestone can fire mid-exercise (credit is
+     * assessed only when a stash lands, at its exercise's
+     * completion, on the sequence as it stands then). Live on
+     * the pattern screen and in the mid-exercise strip alike. */
     function patternEditLive() {
       if (patternVisitActive()) return true;
       return patternPlayEnabled() && !!patternStrip &&
         shelf.parentNode === patternStrip;
     }
-    /* A loose pattern icon in flight — used when a new pick
-     * discards a held ghost icon, so the child watches it drop
-     * away and fade. Purely visual; state is already committed
-     * when this runs. */
-    function flyPatternIcon(icon, fromRect, toRect, fadeOnly) {
-      if (!fromRect || (!fromRect.width && !fromRect.height)) return;
-      var flyer = doc.createElement('div');
-      flyer.className = 'pattern-play-flight';
-      flyer.innerHTML = iconHtml(icon);
-      flyer.style.left = fromRect.left + 'px';
-      flyer.style.top = fromRect.top + 'px';
-      flyer.style.width = fromRect.width + 'px';
-      flyer.style.height = fromRect.height + 'px';
-      doc.body.appendChild(flyer);
-      var dx = fadeOnly ? 0 : (toRect.left + toRect.width / 2) -
-        (fromRect.left + fromRect.width / 2);
-      var dy = fadeOnly ? 26 : (toRect.top + toRect.height / 2) -
-        (fromRect.top + fromRect.height / 2);
-      var anim = flyer.animate([
-        { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
-        { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.45)',
-          opacity: fadeOnly ? 0 : .9 }
-      ], { duration: fadeOnly ? 260 : 380, easing: 'ease-in-out' });
-      var done = function () { flyer.remove(); };
-      if (anim && anim.finished && anim.finished.then) {
-        anim.finished.then(done, done);
-      } else setTimeout(done, 420);
-    }
     function onPatternUndo() {
       if (!patternEditLive()) return;
-      /* The removed icon does not travel anywhere: the render
-       * leaves it in its slot as the ghost, which is both the
-       * record of what was undone and the way back. */
-      var removed = patternPlayMutate(function (play) {
-        return PP.undo(play);
+      /* The newest thing is undone: a standing stash is set
+       * aside (held for the Redo arrow — its circle stands
+       * blank at the pattern step, and nothing will land for
+       * its exercise unless it is restored); with no stash,
+       * the last landed placement is removed and held the
+       * same way. Neither touches the counter. */
+      patternPlayMutate(function (play) {
+        return play.stash ? PP.stashUndo(play) : PP.undo(play);
       });
-      if (removed) patternCelebration = null;
       renderPatternSurface();
     }
-    /* Tapping the ghost is the redo: the icon comes back solid,
-     * exactly where it was. Available on the pattern screen and
-     * in the mid-exercise strip alike, like Undo. */
-    function onPatternGhostTap() {
+    /* The Redo arrow for a cancelled stash: the symbol
+     * stands again inside the circle, pending for its
+     * exercise. */
+    function onPatternStashRedo() {
+      if (!patternEditLive()) return;
+      patternPlayMutate(function (play) { return PP.stashRedo(play); });
+      renderPatternSurface();
+    }
+    /* The Redo button is the put-back: the held icon goes back
+     * into its circle, solid — enlarged, and ringed if it was
+     * the correct continuation — and the button is Undo again.
+     * Available on the pattern screen and in the mid-exercise
+     * strip alike, like Undo. */
+    function onPatternRedo() {
       if (!patternEditLive()) return;
       patternPlayMutate(function (play) { return PP.redo(play); });
       renderPatternSurface();
     }
     /* Placement (Matt, 2026-12-25): on the standalone pattern
-     * screen the Undo button sits in its own row BETWEEN the
-     * pattern and the palette, centred under the last placed
-     * icon's slot — co-located with the icon it acts on. The
-     * anchor is the slot, not the icon's solidity: while a redo
-     * is pending, the ghost rendered in that slot is measured
-     * directly, so the button holds exactly the same place
-     * across Undo and put-back. The button is wider than one
-     * icon, so the centred position is clamped to stay fully
-     * inside its row; the anchor follows the slot's real
-     * rendered position, including when the pattern is
-     * left-aligned or wrapped in that moment. With no slot to
-     * anchor to (empty pattern), the row's own centring is the
-     * fallback. The mid-exercise strip never comes through
-     * here; its mitten keeps its left position. */
+     * screen the button sits in its own row BETWEEN the
+     * pattern and the palette, centred under the thing it
+     * acts on — the last placed icon in Undo mode, the blank
+     * empty circle in Redo mode (the arrow points up into
+     * it). The anchor is the slot, not the mode: the circle
+     * stands exactly where the icon stood, so the button
+     * holds the same place across Undo and put-back. The
+     * button is wider than one icon, so the centred position
+     * is clamped to stay fully inside its row; the anchor
+     * follows the slot's real rendered position, including
+     * when the pattern is left-aligned or wrapped in that
+     * moment. With no slot to anchor to (empty pattern), the
+     * row's own centring is the fallback. The mid-exercise
+     * strip never comes through here; its button keeps its
+     * left position. */
     function positionPatternUndo(area, play) {
       var btn = area.querySelector('.pattern-play-undo');
       if (!btn) return;
@@ -1724,11 +1749,12 @@
       if (!row || !row.classList.contains('pattern-play-undo-row')) return;
       var seq = area.querySelector('.pattern-play-sequence');
       var slotEl = null;
-      if (seq && play.redoIcon) {
-        slotEl = seq.querySelector('.pattern-play-redo');
-      } else if (seq && play.icons.length) {
+      if (seq && (play.redoIcon || play.stashHeld)) {
+        slotEl = seq.querySelector('.pattern-play-slot');
+      } else if (seq) {
         var placed = seq.querySelectorAll(
-          '.pattern-play-token:not(.pattern-play-ghost)');
+          '.pattern-play-token:not(.pattern-play-ghost)' +
+          ':not(.pattern-play-slot)');
         slotEl = placed[placed.length - 1] || null;
       }
       if (!slotEl) {
@@ -1759,35 +1785,19 @@
       var play = patternPlayState();
       if (area && play) positionPatternUndo(area, play);
     });
-    /* Leaving the pattern screen: any deferred prize count lands
-     * — the ledger counted the win at complete(), so this only
-     * catches the display up; a count can never be stranded.
-     * The held redo is NOT cleared here (2026-12-25 amendment):
-     * Undo/Redo are always available, so the pending ghost
-     * persists into the next exercise and clears only
-     * on a new pattern pick, a completion/reset, being used,
-     * or the landing gate-clear that wipes the session. */
+    /* Leaving the pattern screen (Next): the visit simply
+     * ends. Under the stash timing there is nothing to settle
+     * here — the selection made in this visit is pending for
+     * the exercise that follows, and the wrong-pick settle
+     * that used to run at this moment now runs at LANDING,
+     * when that exercise completes (PP.landStash). The held
+     * redo is NOT cleared here (2026-12-25 amendment):
+     * Undo/Redo are always available, so a pending redo
+     * persists into the next exercise and clears only on a
+     * new selection, a completion/reset, being used, or the
+     * landing gate-clear that wipes the session. */
     function settlePatternVisit() {
-      patternCelebration = null;
       patternVisitKey = null;
-      /* A deviation left standing when the visit ends drops
-       * the pattern it contradicted (Matt, 2026-12-25): the
-       * model retires the proposal, and the icon stands as
-       * element 1 of a possible pattern of the child's own —
-       * nothing is proposed until their own placements meet
-       * the detection bar. Idempotent: once dropped, later
-       * settles find no proposal to drop. */
-      if (PP && patternPlayState()) {
-        patternPlayMutate(function (play) {
-          return PP.settleVisit(play);
-        });
-      }
-      if (pendingPrize) {
-        var prize = pendingPrize;
-        pendingPrize = null;
-        presentRewardOne(shelfAnimGen,
-          { stamp: prize.stamp, from: prize.from, to: prize.to }, null, {});
-      }
     }
     function renderActiveArea(presentation) {
       if (patternPlayEnabled() && renderPatternPlayArea(presentation)) return;
@@ -2195,7 +2205,15 @@
        * holes would claim this win continues the pattern. */
       var hasContext = PV.activeEvents(session.pattern).length > 0 ||
         !!session.pattern.pendingChoice ||
-        (patternPlayState() && patternPlayState().icons.length > 0);
+        (patternPlayState() && (patternPlayState().icons.length > 0 ||
+          /* A standing stash IS strip context (decision B):
+           * the pending symbol rides its circle during the
+           * exercise it was chosen for — including the very
+           * first cycle, before anything has landed. A held
+           * redo (landed or stash) likewise keeps the strip:
+           * its blank circle and Redo button live there. */
+          !!patternPlayState().stash || !!patternPlayState().stashHeld ||
+          !!patternPlayState().redoIcon));
       if (!hasContext) { shelfToBanner(); return; }
       patternStrip.hidden = false;
       if (shelf.parentNode !== patternStrip) patternStrip.appendChild(shelf);
@@ -2794,17 +2812,14 @@
      * empty sentinel object purely so the review machinery —
      * which keys "a continuation is owed" off its truthiness —
      * treats the visit as the continuation, and choiceButtons
-     * stays empty so no fork or banner offer can render. When
-     * the visit follows, the win's prize count is deferred into
-     * pendingPrize; otherwise nothing is owed. */
+     * stays empty so no fork or banner offer can render. The
+     * visit's selection is the stash for the NEXT exercise;
+     * this win's own prize was already presented at its
+     * completion (the stash chosen before it flew then). */
     function planPatternVisit(win, follows) {
       plannedChoices = follows ? {} : null;
       choiceButtons = {};
-      patternCelebration = null;
       patternVisitKey = follows ? 'win:' + win.id : null;
-      pendingPrize = follows
-        ? { stamp: win.stamp, from: win.before.total, to: win.before.total + 1 }
-        : null;
       if (follows) {
         /* A proposal is always waiting on the pattern screen —
          * never an unguided first pick into an empty pattern. */
@@ -2814,22 +2829,22 @@
       }
     }
     /* Fresh entry (no win yet, nothing outstanding): the entry
-     * pattern view is a visit with no prize attached — the child
-     * may place one icon as a head start, and Next starts the
-     * first scheduler-chosen problem. Nothing is counted here:
-     * counting happens on wins only. The visit key is unique to
-     * THIS entry visit: a constant key would collide with the
-     * persisted lastPickVisit of an earlier entry visit in the
-     * same session, and the new visit would open with its one
-     * pick already spent and the palette dead. */
+     * pattern view is a visit with no prize attached — the
+     * child selects the stash for the first exercise, and Next
+     * starts the first scheduler-chosen problem. Nothing is
+     * counted here: counting happens on wins only, and the
+     * stash lands when that first exercise completes. The
+     * visit key is unique to THIS entry visit: a constant key
+     * would collide with the persisted lastPickVisit of an
+     * earlier entry visit in the same session, and the new
+     * visit would open with its one pick already spent and the
+     * palette dead. */
     var entryVisitCount = 0;
     function planEntryVisit() {
       plannedChoices = {};
       choiceButtons = {};
-      patternCelebration = null;
       patternVisitKey = 'entry:' + (++entryVisitCount) + ':' +
         Math.floor(Math.random() * 1e9).toString(36);
-      pendingPrize = null;
       patternPlayMutate(function (play) {
         return PP.ensureProposal(play, Math.random);
       });
@@ -3324,7 +3339,8 @@
           ? lastDone.getBoundingClientRect() : null;
         var arithOk = await presentRewardOne(gen,
           shown.arithmeticReward, arithRect,
-          { settle: false, celebrateMs: REWARD_TIMING.celebrateBrief });
+          { settle: false, faceIcon: shown.faceIcon,
+            celebrateMs: REWARD_TIMING.celebrateBrief });
         if (!arithOk || gen !== shelfAnimGen ||
             completionShown !== shown) return;
       }
@@ -3436,7 +3452,8 @@
         var slotRect = slotEl ? slotEl.getBoundingClientRect() : null;
         var rewardOk = await presentRewardOne(gen, shown.reward,
           slotRect,
-          { settle: false, celebrateMs: REWARD_TIMING.celebrateBrief });
+          { settle: false, faceIcon: shown.faceIcon,
+            celebrateMs: REWARD_TIMING.celebrateBrief });
         if (!rewardOk || gen !== shelfAnimGen ||
             discoveryShown !== shown) return;
       }
@@ -5042,6 +5059,32 @@
         arithmeticReward = { stamp: win.stamp, from: before.total,
           to: before.total + 1, eventId: win.eventId || null };
       }
+      /* The stash lands NOW (Matt, 2026-12-25, decision B;
+       * uniformity ruling 13:36): this win is the completion
+       * of the exercise the standing stash was chosen for at
+       * the pattern step before it, and the landing path is
+       * THE SAME for every exercise type — ordinary, Power of
+       * Ten completion, discovery, follow-up practice: the
+       * stashed symbol lands in the pattern (credit assessed
+       * on the as-landed sequence; a completing landing is
+       * credited and recognised in the pattern state exactly
+       * as any other), and it is the face that flies for this
+       * win's arithmetic reward wherever that flight happens
+       * (plain, completion, or discovery presentation below).
+       * No per-type branching. Repair replays are the one
+       * exclusion: a repair re-earns an old stamp and is not
+       * the completion of the exercise the stash belongs to.
+       * A cancelled stash lands nothing and dies here. The
+       * landing runs before the presentation structures are
+       * built so every flight below can carry the face. */
+      var landedStashIcon = null;
+      if (patternPlayEnabled() && rewardPath && !win.repair) {
+        patternPlayMutate(function (play) {
+          var landed = PP.landStash(play, Math.random);
+          if (landed) landedStashIcon = landed.icon;
+          return landed;
+        });
+      }
       if (rewardPath) {
         /* Lag row and counter at the before total on every
          * pathway; each arrival increments exactly once. */
@@ -5064,6 +5107,11 @@
             afterCollected: after.collected,
             beforeTotal: before.total, afterTotal: after.total,
             arithmeticReward: arithmeticReward,
+            /* The landed stash's face, worn by the completion
+             * presentation's arithmetic flight (uniformity:
+             * the symbol out of the answer is her chosen one
+             * for Power completions too). */
+            faceIcon: landedStashIcon || undefined,
             bonusReward: { stamp: 'pattern',
               from: before.total + (arithmeticReward ? 1 : 0),
               to: after.total },
@@ -5071,7 +5119,8 @@
           };
         } else if (win.discovery) {
           discoveryShown = Object.assign({}, win.discovery,
-            { reward: arithmeticReward });
+            { reward: arithmeticReward,
+              faceIcon: landedStashIcon || undefined });
         }
       }
       if (PV && patternEnabled() && (!forcedContext() || obligation('power')) && !completionShown && !discoveryShown) {
@@ -5168,24 +5217,25 @@
       } else if (win.discovery && discoveryShown) {
         presentationDone = runDiscovery(gen, arrival,
           before.collected, after.collected);
-      } else if (arithmeticReward && patternVisitFollows) {
-        /* The count is deferred to the pattern visit: the pick
-         * flies as this win's prize, or Next-without-pick lands
-         * it when the visit settles. The ledger already counted
-         * the win exactly once at complete(); the shelf display
-         * stays lagged at the before total until then. */
-        presentationDone = arrival;
       } else if (arithmeticReward) {
         presentationDone = arrival.then(function () {
           if (gen !== shelfAnimGen) return false;
           /* Re-measure where the stamp actually landed (or the
            * final answer it was celebrated at): banner/stage
            * layout settles during the flight, and the 1 must
-           * start from the stamp's real place. */
+           * start from the stamp's real place. The 1 flies
+           * wearing the LANDED STASH's face when one landed
+           * for this win (Matt, 2026-12-25: the symbol that
+           * comes out of the answer is her chosen symbol, not
+           * the exercise's — for a Power of Ten completion
+           * too; the reward's own indications on the flown
+           * symbol stay exactly as they are). The ledger
+           * counted the win exactly once at complete(). */
           var rewardOrigin = slotTarget
             ? slotTarget.getBoundingClientRect() : origin;
           return presentRewardOne(gen, arithmeticReward, rewardOrigin,
             { settle: true,
+              faceIcon: landedStashIcon || undefined,
               celebrateMs: slotTarget
                 ? REWARD_TIMING.celebrateBrief
                 : REWARD_TIMING.celebrate });

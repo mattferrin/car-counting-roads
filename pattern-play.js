@@ -1,12 +1,21 @@
 /* Pattern Play — the decoupled icon-pattern model (Matt, 2026-12-25).
  *
- * Pure pattern logic for the post-win pattern step. No DOM, no
- * audio, no rewards. Pattern pieces are Little Treasures icons
- * the child picks for the pattern's sake alone: they carry no
- * exercise, operation or victory value, and editing the pattern
- * (place / undo / redo) never touches the victory counter —
- * counting happens only on arithmetic wins, in the victory
- * ledger (pattern-victories.js), exactly once per win.
+ * Pure pattern logic for the pattern step. No DOM, no audio,
+ * no rewards. Pattern pieces are Little Treasures icons the
+ * child picks for the pattern's sake alone: they carry no
+ * exercise, operation or victory value, and editing the
+ * pattern (place / undo / redo) never touches the victory
+ * counter — counting happens only on arithmetic wins, in the
+ * victory ledger (pattern-victories.js), exactly once per win.
+ *
+ * Timing (Matt, 2026-12-25, decision B — the STASH model):
+ * the pattern step comes BEFORE the exercise it belongs to.
+ * The child's selection is stashed — pending, not counted,
+ * not landed — and rides the exercise that follows (the
+ * scheduler serves that exercise independently; the symbol
+ * never chooses it). When that exercise completes, the
+ * stashed symbol lands in the pattern and flies as the
+ * win's +1 face. See stashPick / landStash below.
  *
  * The state machine, in one place:
  *   - A cycle starts empty, with a generated ghost proposal
@@ -14,13 +23,17 @@
  *   - Following the proposal: the ghost is never rewritten, and
  *     the child earns discovery credit on the FIRST complete
  *     repetition of the unit they place.
- *   - Deviating: within the visit, the proposal stays and the
- *     proceeding runs SLOT-CONTINUOUS past the pick — the
- *     given pattern's remaining slots, never a restarted unit —
- *     so the child sees the violation and can repair it by
- *     Undo (which removes exactly its evidence; repaired
- *     deviations never accumulate). If the visit ENDS with the
- *     deviation still standing (settleVisit), the pattern it
+ *   - Deviating: within the visit, the proposal stays AS
+ *     SHOWN — the given pattern is displayed intact (its unit
+ *     twice, dashed, ahead of the child's picks) and a pick
+ *     never fills or overwrites one of its slots: a pick
+ *     CONTINUES the pattern, landing after it. The child
+ *     judges a pick backwards, against the pattern behind
+ *     it, and can repair a deviation by Undo (which removes
+ *     exactly its evidence; repaired deviations never
+ *     accumulate). If a deviation is still standing when
+ *     its icon LANDS (settleVisit, run at landing under the
+ *     stash timing), the pattern it
  *     contradicted is dropped for good: the deviating icon
  *     stays placed as element 1 of a possible pattern of the
  *     child's own, and NOTHING is proposed until their own
@@ -29,29 +42,42 @@
  *     finds the shortest plausible repeating unit they are
  *     building (2..6 icons, at least two distinct, rotations
  *     of the same cycle count as the same unit, no trivial or
- *     redundant units), and the ghost is rewritten to THEIRS —
- *     the detected pattern is shown as they build it.
- *     Discovery on this path lands only when the child has
- *     repeated their own unit TWICE. A single repeated element
- *     (AAAA…) is never a pattern: never proposed, never
- *     proceeds.
+ *     redundant units), and the displayed pattern is rewritten
+ *     to THEIRS — the detected pattern is shown as they build
+ *     it. Discovery on this path lands only when the child
+ *     has repeated their own unit TWICE. A single repeated
+ *     element (AAAA…) is never a pattern: never proposed,
+ *     never displayed as one.
  *   - Completion is three complete repetitions under whichever
  *     path's unit is current: the pattern collects, resets, and
  *     a fresh proposal is offered immediately — the first pick
  *     of a new cycle is never unguided.
  *   - Adaptation alone earns nothing. Discovery/completion are
  *     celebrations, not victories: they never move the counter.
- *   - Undo/Redo is a ghost (Matt, 2026-12-25, superseding the
- *     amendment-2 toggle): Undo removes ONLY the most recently
- *     placed icon and holds it as the single pending redo —
- *     the surfaces render it as a faded ghost in the slot it
- *     left, and tapping that ghost is the redo; the Undo
- *     control itself never changes. Undo stays armed while a
- *     redo is pending: a second Undo discards the held ghost
- *     and ghosts the newly removed icon instead, so peel-back
- *     works one ghost at a time. Placing a new icon, completing
- *     the pattern, or a gate-clear discards the held icon; it
- *     otherwise persists across pattern-screen exits.
+ *   - Undo/Redo (Matt, 2026-12-25, final wireframe): ONE
+ *     button under the pattern. As Undo (the pickup mitten) it
+ *     removes ONLY the most recently placed icon and holds it
+ *     as the single pending redo; the pick's slot returns to a
+ *     BLANK empty circle — no ghost sits in it. The button
+ *     then offers Redo only: an up-arrow with the removed
+ *     icon overlapping it, centred under the blank circle;
+ *     tapping it puts the icon back and the button is Undo
+ *     again. While a redo is pending there is no second Undo
+ *     (the model refuses it) — one fresh decision at a time.
+ *     Placing a new icon, completing the pattern, or a
+ *     gate-clear discards the held icon; it otherwise
+ *     persists across pattern-screen exits.
+ *   - Display (Matt, 2026-12-25, final wireframe): dashed
+ *     icons only ever sit BEFORE (left of) the child's solid
+ *     picks — the given pattern's unit twice, or one copy of
+ *     the child's own/emerging unit — and NOTHING is ever
+ *     rendered after the newest pick or after the empty
+ *     circle that waits for it. The current selection (the
+ *     stash) is enlarged; on the given pattern it also wears
+ *     a green ring when it is the phase-correct continuation
+ *     (see stashCorrect). There is no discovery banner and
+ *     no extra mini-icon row: the row itself is the whole
+ *     story.
  *
  * Repetition counting is run-based and derived, never stored:
  * the current run is the longest suffix of the placed icons
@@ -260,7 +286,16 @@
       lastPickVisit: null,  // visit key that already used its one pick
       redoIcon: null,
       redoEntry: null,      // { before, after, icon } of the undone placement
-      history: []           // [{ before, after, icon }] undo snapshots
+      history: [],          // [{ before, after, icon }] undo snapshots
+      /* The stash (Matt, 2026-12-25, decision B): the symbol
+       * chosen at the pattern step for the exercise the child
+       * is ABOUT to do. Pending — not counted, not landed —
+       * until that exercise completes; then it lands and
+       * flies as the win's +1 face. stashHeld is a cancelled
+       * stash, restorable by the Redo arrow; it dies with
+       * its exercise if never restored. */
+      stash: null,
+      stashHeld: null
     };
   }
 
@@ -339,6 +374,9 @@
     restore(state, snap);
     state.lastPickVisit = typeof raw.lastPickVisit === 'string'
       ? raw.lastPickVisit : null;
+    state.stash = knownIcon(raw.stash) ? raw.stash : null;
+    state.stashHeld = knownIcon(raw.stashHeld) ? raw.stashHeld : null;
+    if (state.stash && state.stashHeld) state.stashHeld = null;
     state.redoIcon = knownIcon(raw.redoIcon) ? raw.redoIcon : null;
     function validEntry(entry) {
       if (!entry || !knownIcon(entry.icon)) return null;
@@ -424,74 +462,70 @@
       reps: reps,
       expectedNext: core ? core[run % core.length] : null,
       redoIcon: state.redoIcon,
+      stash: state.stash,
+      stashHeld: state.stashHeld,
       completedCycles: state.completedCycles
     };
   }
 
-  /* The DISPLAY-ONLY proceeding: the ghost icons that proceed
-   * from the placed sequence — what the pattern screen renders
-   * after the placed icons (and after the held redo ghost,
-   * which counts as placed for this read) so the child can see
-   * whether the last pick fits or violates the pattern BEFORE
-   * deciding to undo (Matt, 2026-12-25, corrected model):
-   *
-   *   - The GIVEN pattern is a unit shown twice (unit + one
-   *     repeat); picks solidify its slots one by one. The
-   *     proceeding is the given pattern's REMAINING slots,
-   *     continuing slot-by-slot from the pick's own slot —
-   *     never a fresh copy of the unit restarted after their
-   *     icon. (Proposal whale,dolphin ×2, a star picked in
-   *     slot 1: the proceeding is dolphin, whale, dolphin.)
-   *     Once both occurrences stand placed, one full unit
-   *     proceeds by position toward the third repetition.
-   *   - Their OWN adopted unit proceeds the same way — one
-   *     full unit from the slot after the last placed icon's
-   *     slot.
-   *   - With no current unit, NOTHING proceeds: the given
-   *     pattern was dropped when a deviation stood at a
-   *     visit's end (settleVisit), a lone element proposes
-   *     nothing, one repeated element (AAAA…) is never a
-   *     pattern, and a self-built pattern is proposed only
-   *     once detection (detectUnit's bar, unchanged) adopts
-   *     it. Exploring placements render as placed icons only.
-   *
-   * The phase anchors on the run the last icon's slot belongs
-   * to: the next slot is one past the run the sequence had
-   * before its last icon, whether that icon continued the run
-   * or contradicted it — a deviation OCCUPIES its slot; it
-   * does not restart the pattern at the unit's beginning.
-   * Returns { icons, phase }: phase is the proceeding's first
-   * slot index within the unit, so the render can group the
-   * ghosts into unit-aligned chunks. This function never
-   * feeds detection or credit and never mutates state. */
-  function proceedingDetail(state) {
-    var seq = state.icons.slice();
-    if (state.redoIcon) seq.push(state.redoIcon);
-    if (!seq.length) return { icons: [], phase: 0 };
-    var core = state.proposal ? state.proposal.core : null;
-    if (!core) return { icons: [], phase: 0 };
-    var len = core.length;
-    var phase = runLength(seq.slice(0, seq.length - 1), core) + 1;
-    var count;
-    if (state.path === 'own') {
-      count = len;
-    } else {
-      var slots = 2 * len;
-      count = seq.length < slots ? slots - seq.length : len;
+  /* The shortest-unit reading of a placed sequence: the
+   * shortest valid core (2..6 icons, at least two distinct —
+   * the same validity bar as everywhere else) whose
+   * repetitions the whole sequence is a prefix of, or null.
+   * This is the early-math reading of what a child is
+   * building: AB from star,heart; still AB from
+   * star,heart,star (never the longer star,heart,star unit);
+   * AAB from star,star,heart. A single repeated element has
+   * no reading — it is not a pattern. DISPLAY ONLY: this
+   * never feeds detection or credit (detectUnit's stricter
+   * bar — a unit plus the start of its repetition — still
+   * governs adoption). */
+  function shortestUnitReading(icons) {
+    if (!icons || icons.length < MIN_CORE) return null;
+    for (var p = MIN_CORE; p <= MAX_CORE && p <= icons.length; p++) {
+      var core = icons.slice(0, p);
+      if (!isValidCore(core)) continue;
+      var ok = true;
+      for (var i = p; i < icons.length; i++) {
+        if (icons[i] !== core[i % p]) { ok = false; break; }
+      }
+      if (ok) return core;
     }
-    var ghosts = [];
-    for (var i = 0; i < count; i++) {
-      ghosts.push(core[(phase + i) % len]);
-    }
-    return { icons: ghosts, phase: phase };
+    return null;
   }
-  function proceeding(state) {
-    return proceedingDetail(state).icons;
+
+  /* The DISPLAY-ONLY preceding (Matt, 2026-12-25, final
+   * wireframe): the dashed icons the surfaces render BEFORE
+   * the child's solid picks — the pattern the picks are
+   * continuing. Nothing is ever rendered after the newest
+   * pick; the child judges a pick backwards, against this.
+   *
+   *   - The GIVEN pattern: its unit twice (unit + one
+   *     repeat), intact, however many picks stand after it.
+   *   - The child's OWN adopted unit: one copy.
+   *   - Exploring (the given pattern dropped, nothing
+   *     adopted yet): one copy of the shortest-unit reading
+   *     of the placements, once they imply one — two or more
+   *     different icons laid out as a complete candidate
+   *     unit. A lone element, and a single repeated element,
+   *     imply nothing: no dashed icons precede them.
+   *
+   * Returns { core, repeats, kind } or null. Pure read:
+   * never mutates state, never feeds detection or credit. */
+  function preceding(state) {
+    if (state.proposal) {
+      return state.path === 'own'
+        ? { core: state.proposal.core.slice(), repeats: 1, kind: 'own' }
+        : { core: state.proposal.core.slice(), repeats: 2, kind: 'given' };
+    }
+    var reading = shortestUnitReading(state.icons);
+    if (reading) return { core: reading, repeats: 1, kind: 'emerging' };
+    return null;
   }
 
   /* A pattern visit ends (the child pressed on): if a
    * deviation is still standing — placed, seen against the
-   * slot-continuous proceeding, and NOT undone — the pattern
+   * intact given pattern behind it, and NOT undone — the pattern
    * it contradicted is dropped for good (Matt, 2026-12-25).
    * The deviating icon stays placed as element 1 of a
    * possible pattern of the child's own; nothing is proposed
@@ -551,15 +585,22 @@
    * nothing here counts a victory, ever. Placing clears any
    * held redo (visibly, at the caller's render). */
   /* Place one icon. visitKey enforces the one-pick-per-visit
-   * rule at the model level: a second placement under the same
-   * visit key is refused. lastPickVisit deliberately lives
-   * OUTSIDE the undo snapshots, so undoing the pick does not
-   * refund it — the visit's single pick stays spent. */
+   * rule at the model level: while the visit's pick STANDS, a
+   * second placement under the same visit key is refused.
+   * lastPickVisit deliberately lives OUTSIDE the undo
+   * snapshots. Undoing the visit's pick re-opens the choice
+   * (Matt, 2026-12-25): the palette returns and she may pick
+   * a DIFFERENT icon — placing discards the held redo — or
+   * restore the same one with Redo. What never happens is
+   * two icons standing from one visit. The marker that the
+   * pick was undone is exactly the held redo, so the refusal
+   * lifts precisely while one is held. */
   function place(state, icon, rand, visitKey) {
     var result = { placed: false, discovery: null, completion: null,
       adapted: false, deviated: false };
     if (!knownIcon(icon) || state.icons.length >= MAX_ICONS) return result;
-    if (visitKey && state.lastPickVisit === visitKey) return result;
+    if (visitKey && state.lastPickVisit === visitKey &&
+        !state.redoIcon) return result;
     ensureProposal(state, rand);
     var before = snapshot(state);
     state.redoIcon = null;
@@ -620,13 +661,16 @@
    * the exact state before that placement (deviation evidence,
    * adoption and discovery keys included — removing a deviating
    * icon removes exactly its evidence). The removed icon becomes
-   * the single held redo, rendered by the surfaces as a ghost
-   * in the slot it left. Undo stays armed while a redo is
-   * pending: a second Undo discards the held ghost (it is gone
-   * for good) and ghosts the newly removed icon, so the child
-   * can peel the pattern back one icon at a time. Never touches
-   * any counter: this model has none. */
+   * the single held redo; its slot returns to a blank empty
+   * circle and the one button under the pattern offers Redo
+   * (an up-arrow with the removed icon overlapping it). While
+   * a redo is held, Undo refuses: there is no second undo in
+   * a row — the child resolves the fresh decision first (put
+   * it back, or place a new pick, which discards the held
+   * icon for good). Never touches any counter: this model
+   * has none. */
   function undo(state) {
+    if (state.redoEntry) return null;
     var entry = state.history.pop();
     if (!entry) return null;
     restore(state, entry.before);
@@ -635,10 +679,10 @@
     return entry.icon;
   }
 
-  /* Redo (tapping the ghost): restore the exact state the held
-   * placement produced, and re-arm Undo with it. The ghost a
-   * second Undo discarded is not restored by this — only the
-   * currently held icon can come back. */
+  /* Redo (the arrow button under the blank circle): restore
+   * the exact state the held placement produced, and re-arm
+   * Undo with it. Only the currently held icon can come back —
+   * an icon whose redo was discarded by a new pick is gone. */
   function redo(state) {
     if (!state.redoEntry) return null;
     var entry = state.redoEntry;
@@ -660,6 +704,95 @@
     return had;
   }
 
+  /* ---- The stash (Matt, 2026-12-25, decision B) ----
+   * The pattern step now comes BEFORE the exercise it
+   * belongs to: the child selects a symbol for the exercise
+   * she is about to do. The selection is a stash — pending,
+   * not counted, not landed. It rides the next exercise
+   * (shown inside the circle at the end of the strip's
+   * pattern row), and lands only when that exercise
+   * completes: the stashed symbol flies as the win's +1 and
+   * takes its place in the pattern. Detection and credit
+   * are assessed on the as-landed sequence, at landing,
+   * exactly as place() has always assessed them at a pick —
+   * the timing shift moves WHEN place() runs, never what it
+   * decides. */
+
+  /* Choose the stash at a pattern step. One pick per visit:
+   * while the visit's stash stands, another pick under the
+   * same visit key is refused; undoing the stash re-opens
+   * the choice (a different icon may replace it, discarding
+   * the cancelled stash), mirroring place(). Choosing also
+   * clears a held landed redo, as a pick always has. */
+  function stashPick(state, icon, visitKey) {
+    if (!knownIcon(icon)) return false;
+    if (visitKey && state.lastPickVisit === visitKey &&
+        state.stash) return false;
+    state.stash = icon;
+    state.stashHeld = null;
+    state.redoIcon = null;
+    state.redoEntry = null;
+    if (visitKey) state.lastPickVisit = visitKey;
+    return true;
+  }
+
+  /* Cancel the standing stash (the one button, at the
+   * pattern step or mid-exercise): the stash is held for
+   * the Redo arrow, and nothing will land for its exercise
+   * unless it is restored. */
+  function stashUndo(state) {
+    if (!state.stash) return null;
+    var icon = state.stash;
+    state.stash = null;
+    state.stashHeld = icon;
+    return icon;
+  }
+
+  /* Restore a cancelled stash: it stands again, pending,
+   * inside the circle. */
+  function stashRedo(state) {
+    if (!state.stashHeld) return null;
+    var icon = state.stashHeld;
+    state.stashHeld = null;
+    state.stash = icon;
+    return icon;
+  }
+
+  /* The ring's fact for the stash: the stashed symbol is
+   * the phase-correct continuation of the given pattern.
+   * Against her own pattern there is no "correct", as with
+   * landed picks. Pure read. */
+  function stashCorrect(state) {
+    if (!state.stash || !state.proposal) return false;
+    if (state.path !== 'proposal') return false;
+    return analyze(state).expectedNext === state.stash;
+  }
+
+  /* Land the stash at its exercise's completion. A
+   * cancelled stash (held, never restored) dies with its
+   * exercise: nothing lands for it. A standing stash is
+   * placed exactly as a pattern-step pick used to be — and
+   * the wrong-pick settle that used to run when the visit
+   * ended at Next runs HERE, at landing: a landed deviation
+   * retires the pattern it contradicted in the same moment.
+   * The pick's freshness ends at landing (lastPickVisit
+   * clears): from the next pattern step the landed icon
+   * stands plain, at normal size. Returns the landing
+   * record, or null when nothing landed. */
+  function landStash(state, rand) {
+    state.stashHeld = null;
+    if (!state.stash) return null;
+    var icon = state.stash;
+    state.stash = null;
+    var result = place(state, icon, rand || Math.random);
+    state.lastPickVisit = null;
+    if (!result.placed) return null;
+    if (result.deviated) settleVisit(state);
+    return { icon: icon, discovery: result.discovery,
+      completion: result.completion, deviated: result.deviated,
+      adapted: result.adapted };
+  }
+
   return {
     VERSION: VERSION,
     PALETTE: PALETTE.slice(),
@@ -676,12 +809,17 @@
     normalizeState: normalizeState,
     ensureProposal: ensureProposal,
     analyze: analyze,
-    proceeding: proceeding,
-    proceedingDetail: proceedingDetail,
+    preceding: preceding,
+    shortestUnitReading: shortestUnitReading,
     settleVisit: settleVisit,
     place: place,
     undo: undo,
     redo: redo,
-    clearRedo: clearRedo
+    clearRedo: clearRedo,
+    stashPick: stashPick,
+    stashUndo: stashUndo,
+    stashRedo: stashRedo,
+    stashCorrect: stashCorrect,
+    landStash: landStash
   };
 });

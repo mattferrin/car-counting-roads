@@ -38,6 +38,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const PV = require('./pattern-victories.js');
+const PP = require('./pattern-play.js');
 const { freshSession } = require('./quest-progression.js');
 const { seedQuest, installVirtualTime, installCanonicalAudio } =
   require('./quest-test-harness.cjs');
@@ -46,7 +47,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
-function boot(problem) {
+function boot(problem, decorate) {
   const html = fs.readFileSync(path.join(__dirname, 'addition-quest.html'), 'utf8');
   const dom = new JSDOM(html, {
     url: 'https://example.org/test/addition-quest.html?theme=cars',
@@ -71,6 +72,7 @@ function boot(problem) {
     obligation: { kind: 'power', operation: 'addition',
       problem: problem || { operation: 'addition', a: 74, b: 9 } },
     reservation: null, presentation: null, reservationOperation: null };
+  if (decorate) decorate(session);
   seedQuest(w, { path: '/test/', quest: 'addition',
     range: { lower: 0, upper: 100 }, session });
   for (const script of d.querySelectorAll('script[src]')) {
@@ -197,5 +199,77 @@ async function playLesson(t, sc, stallFinal) {
     t.close();
   }
 
-  console.log(`Power flight freeze passed: ${checks} checks (words-table completion handoffs at anchors 70/80/100, boundedFinished unit bound, stalled-timeline lesson completion).`);
+  /* Uniform landing at a Power completion (Matt, 2026-12-25,
+   * 13:33 + 13:36): the stash chosen before a Power of Ten
+   * exercise lands when that exercise completes — and when
+   * the completion presentation flies the win's arithmetic
+   * reward, the face is her stashed symbol, not the Power
+   * symbol, with the win's own stamp identity untouched.
+   * The seeded pattern-play row is one heart from completing
+   * star,heart at three repetitions, and the stash IS that
+   * heart: the Power landing must assess and credit the
+   * pattern completion exactly as an ordinary landing does.
+   * Rects are stubbed after the final step so the reward
+   * flight renders an element in the headless DOM. */
+  {
+    const t = boot({ operation: 'addition', a: 27, b: 8 }, session => {
+      const play = PP.createState();
+      play.proposal = { core: ['celebrations/star', 'celebrations/heart'],
+        source: 'generated' };
+      play.icons = ['celebrations/star', 'celebrations/heart',
+        'celebrations/star', 'celebrations/heart', 'celebrations/star'];
+      play.stash = 'celebrations/heart';
+      play.lastPickVisit = 'win:seed';
+      session.patternPlay = JSON.parse(JSON.stringify(play));
+    });
+    await flush();
+    const d = t.d;
+    await drive(t, () => {
+      const b = d.querySelector('#new-mystery');
+      return b && !b.hidden && !b.disabled &&
+        b.dataset.powerNext === 'true';
+    }, 'Power continuation offered (stash)');
+    d.querySelector('#new-mystery').click(); await flush();
+    await drive(t, () =>
+      d.querySelector('#eq-a').textContent === '27' &&
+      !!d.querySelector('.power-ten'), 'Power lesson started (stash)');
+    const choice = k =>
+      d.querySelector('.power-ten-choices button[data-value="' + k + '"]');
+    await drive(t, () => choice('3'), 'distance choice (stash)');
+    choice('3').click(); await flush();
+    await drive(t, () =>
+      d.querySelectorAll('#left-grid .obj').length === 30 &&
+      d.body.dataset.phase === 'ready', 'anchor landed (stash)');
+    await drive(t, () => choice('5'), 'remainder choice (stash)');
+    choice('5').click(); await flush();
+    t.w.HTMLElement.prototype.getBoundingClientRect = function () {
+      return { left: 100, top: 100, width: 40, height: 40,
+        right: 140, bottom: 140, x: 100, y: 100 };
+    };
+    let flight = null;
+    await drive(t, () => {
+      const el = d.querySelector('.reward-one-flight');
+      if (el && !flight) {
+        const stampEl = el.querySelector('.reward-one-stamp');
+        flight = { stamp: el.dataset.stamp,
+          face: stampEl ? stampEl.innerHTML : '' };
+      }
+      return !!flight;
+    }, 'completion reward flight (stash)');
+    ok(flight.face.includes('lt-celebrations-heart'),
+      'the Power completion flies the stashed heart, not ' +
+      'the Power symbol');
+    ok(flight.stamp !== 'celebrations/heart',
+      'the flight keeps the win\'s own stamp identity');
+    const session = JSON.parse(t.w.sessionStorage.getItem(
+      'counting-worlds:quest-profile:/test/:default'));
+    eq(session.patternPlay.stash, null,
+      'the stash is consumed by the Power landing');
+    eq(session.patternPlay.completedCycles, 1,
+      'the landing at the Power completion completed the ' +
+      'pattern and was credited, as at any landing');
+    t.close();
+  }
+
+  console.log(`Power flight freeze passed: ${checks} checks (words-table completion handoffs at anchors 70/80/100, boundedFinished unit bound, stalled-timeline lesson completion, stash landing + flown face at a Power completion).`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -1,10 +1,14 @@
 'use strict';
 /* Pattern Play (decoupled icon patterns, 2026-12-25): Matt's
- * credit rule, backwards deviation detection, the ghost-redo
- * Undo (peel-back, one ghost held), and upgrade discard — targeted cases,
- * exhaustive oracle checks over the core mathematics, and a
- * bounded BFS of place/undo/redo transitions against an
- * independent reference implementation of the same spec. */
+ * credit rule, backwards deviation detection, the Undo/Redo
+ * button model (one held redo, no second undo in a row), the
+ * final-wireframe display reads (preceding, stashCorrect),
+ * and upgrade discard — targeted cases, exhaustive oracle
+ * checks over the core mathematics, and a bounded BFS of
+ * place/undo/redo transitions against an independent
+ * reference implementation of the same spec, with the
+ * display invariants asserted over every state the BFS
+ * reaches. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const PP = require('./pattern-play.js');
@@ -261,37 +265,44 @@ function oracleDetect(icons, existingCore) {
     'pattern state carries no victory accounting');
 }
 
-/* ---------- undo/redo: the ghost (peel-back, one held) ---------- */
+/* ---------- undo/redo: one button, one held redo ---------- */
 {
   const state = stateWith([S, H]);
   placeAll(state, [S, H, S]);
   /* Undo removes only the most recent icon and holds it as
-   * the pending redo — the ghost in the slot it left. */
+   * the pending redo; its slot returns to a blank circle. */
   assert.equal(PP.undo(state), S);
   assert.deepEqual(state.icons, [S, H]);
   assert.equal(PP.analyze(state).redoIcon, S);
-  /* Undo stays armed while a ghost is held: a second Undo
-   * DISCARDS the first ghost and ghosts the newly removed
-   * icon — peel-back works, one ghost at a time. */
-  assert.equal(PP.undo(state), H, 'a second undo peels the next icon');
-  assert.deepEqual(state.icons, [S]);
-  assert.equal(PP.analyze(state).redoIcon, H,
-    'the newly removed icon is the held ghost now');
-  /* Redo (the ghost tap) restores only the held icon; the
-   * discarded first ghost is gone for good. */
-  assert.equal(PP.redo(state), H);
-  assert.deepEqual(state.icons, [S, H]);
+  /* While a redo is held there is NO second undo in a row:
+   * the model refuses it and nothing changes — the child
+   * resolves the fresh decision first (final wireframe). */
+  assert.equal(PP.undo(state), null,
+    'a second undo while a redo is held is refused');
+  assert.deepEqual(state.icons, [S, H],
+    'the refused undo changes nothing');
+  assert.equal(PP.analyze(state).redoIcon, S,
+    'the held redo survives the refused undo');
+  /* Redo (the arrow button) restores the held icon exactly,
+   * and re-arms Undo with it. */
+  assert.equal(PP.redo(state), S);
+  assert.deepEqual(state.icons, [S, H, S]);
   assert.equal(PP.analyze(state).redoIcon, null,
-    'the discarded ghost does not come back');
-  assert.equal(PP.redo(state), null, 'no redo is held after the put-back');
-  assert.equal(PP.undo(state), H, 'undo is re-armed after a put-back');
-  assert.equal(PP.redo(state), H);
-  /* Peel-back reaches the start of the pattern, no further. */
-  assert.equal(PP.undo(state), H);
+    'no redo is held after the put-back');
+  assert.equal(PP.redo(state), null, 'redo with nothing held is a no-op');
+  assert.equal(PP.undo(state), S, 'undo is re-armed after a put-back');
+  assert.equal(PP.redo(state), S);
+  /* Peel-back reaches the start of the pattern one resolved
+   * decision at a time: undo, discard the held redo, undo
+   * the next. The discarded icon is gone for good. */
+  assert.equal(PP.undo(state), S);
+  assert.equal(PP.clearRedo(state), S, 'the held icon is discarded');
+  assert.equal(PP.redo(state), null, 'a discarded redo does not come back');
+  assert.equal(PP.undo(state), H, 'the next icon can now be undone');
+  assert.equal(PP.clearRedo(state), H);
   assert.equal(PP.undo(state), S);
   assert.deepEqual(state.icons, []);
-  assert.equal(PP.undo(state), null, 'nothing left to peel');
-  assert.equal(PP.redo(state), S, 'the last ghost still restores');
+  assert.equal(PP.redo(state), S, 'the last held redo still restores');
   assert.deepEqual(state.icons, [S]);
   /* Placing a new icon clears the held redo. */
   placeAll(state, [H, S]);
@@ -378,7 +389,63 @@ function oracleDetect(icons, existingCore) {
 /* The reference re-derives every transition from the spec text
  * with naive brute force; the BFS walks every place/undo/redo
  * sequence over a 3-icon alphabet up to depth 7 from two
- * different proposals and compares the full derived view. */
+ * different proposals and compares the full derived view —
+ * including the two display reads, checked against their own
+ * naive references below, so the wireframe's display
+ * invariants (dashed preceding == given ×2 or the
+ * shortest-unit reading of her placements; the ring fact ==
+ * "the newest pick is the phase-correct next icon") hold
+ * across EVERY reachable state, not just scripted scenarios
+ * (Matt, 2026-12-25: the prediction behaviour is to be
+ * adversarially stress-tested). */
+function refShortestReading(icons) {
+  for (let p = 2; p <= Math.min(6, icons.length); p++) {
+    const core = icons.slice(0, p);
+    if (new Set(core).size < 2) continue;
+    /* exact period: no smaller period reproduces the core */
+    let isExact = true;
+    for (let p2 = 1; p2 < p; p2++) {
+      let holds = true;
+      for (let i = 0; i < p; i++) {
+        if (core[i] !== core[i % p2]) { holds = false; break; }
+      }
+      if (holds) { isExact = false; break; }
+    }
+    if (!isExact) continue;
+    let ok = true;
+    for (let i = 0; i < icons.length; i++) {
+      if (icons[i] !== core[i % p]) { ok = false; break; }
+    }
+    if (ok) return core;
+  }
+  return null;
+}
+function refPreceding(state) {
+  if (state.proposal && state.proposal.core.length) {
+    return state.path === 'own'
+      ? { core: state.proposal.core.slice(), repeats: 1, kind: 'own' }
+      : { core: state.proposal.core.slice(), repeats: 2, kind: 'given' };
+  }
+  if (state.exploring) {
+    const reading = refShortestReading(state.icons);
+    return reading
+      ? { core: reading, repeats: 1, kind: 'emerging' } : null;
+  }
+  return null;
+}
+function refStashCorrect(state, icon) {
+  /* The stash's ring fact, from the naive references: the
+   * stashed icon is correct exactly when it is the icon the
+   * landed run expects next — and only on the given-pattern
+   * path. (refRun is the naive suffix search: a forward scan
+   * that resets to 0 on a mismatch would be WRONG — the
+   * mismatched icon can itself restart the run.) */
+  if (!state.proposal || !state.proposal.core.length) return false;
+  if (state.path !== 'proposal') return false;
+  const core = state.proposal.core;
+  const run = refRun(state.icons, core);
+  return icon === core[run % core.length];
+}
 function refRun(icons, core) {
   for (let k = icons.length; k > 0; k--) {
     let ok = true;
@@ -434,6 +501,37 @@ function implView(state) {
     while (queue.length) {
       const { state, depth } = queue.shift();
       assert.deepEqual(implView(state), refView(state));
+      assert.deepEqual(PP.preceding(state), refPreceding(state),
+        'display preceding matches the reference in every ' +
+        'reachable state');
+      /* The stash, from every reachable landed state: for
+       * every candidate icon, the ring fact matches the
+       * reference, and stashing never mutates the landed
+       * state (it is pending until its exercise completes). */
+      for (const icon of [S, H, G, R]) {
+        const stashed = clone(state);
+        assert.equal(PP.stashPick(stashed, icon), true,
+          'a stash can be chosen from every reachable state');
+        assert.equal(PP.stashCorrect(stashed),
+          refStashCorrect(state, icon),
+          'the stash ring fact matches the reference in ' +
+          'every reachable state');
+        /* Pending means the LANDED sequence is untouched:
+         * same icons, same pattern, same credit. The one
+         * landed-side effect is the established one a pick
+         * has always had: choosing discards a held redo. */
+        const landedBefore = implView(state);
+        const landedAfter = implView(stashed);
+        assert.equal(landedAfter.redoIcon, null,
+          'choosing a stash discards a held landed redo');
+        landedAfter.redoIcon = landedBefore.redoIcon;
+        assert.deepEqual(landedAfter, landedBefore,
+          'stashing is pending: the landed state is untouched');
+        assert.equal(PP.stashUndo(stashed), icon,
+          'the stash can be set aside from every state');
+        assert.equal(PP.stashRedo(stashed), icon,
+          'and restored, from every state');
+      }
       if (depth >= 7) continue;
       for (const [op, icon] of ops) {
         const next = clone(state);
@@ -456,148 +554,236 @@ function implView(state) {
   console.log('pattern-play: BFS transitions checked:', transitions);
 }
 
-/* ---- The proceeding (display-only, Matt 2026-12-25,
- * corrected model) ----
- * The given pattern is a unit shown twice; picks solidify
- * its slots one by one, and the proceeding is the pattern's
- * REMAINING slots, continuing slot-by-slot from the pick's
- * own slot — never a unit restarted after their icon. With
- * no current unit (the given pattern dropped at a visit's
- * end, or a self-built pattern not yet at the detection
- * bar) NOTHING proceeds. The proceeding never feeds
- * detection or credit: these cases pin the ghosts AND that
- * the state is untouched by asking. */
+/* ---- The display reads (Matt 2026-12-25, final
+ * wireframe): preceding + newestCorrect ----
+ * Dashed icons only ever sit BEFORE the child's solids:
+ * the given pattern's unit twice, intact, or one copy of
+ * the child's own/emerging unit. NOTHING is ever rendered
+ * after the newest pick — the child judges a pick
+ * backwards, against the pattern behind it. The reads
+ * never feed detection or credit: these cases pin the
+ * reads AND that the state is untouched by asking. */
 {
-  /* Empty: no proceeding (the arrival render shows its own
-   * example units instead). */
-  assert.deepEqual(PP.proceeding(stateWith([S, H])), [],
-    'nothing placed, no proceeding');
+  /* The shortest-unit reading of a child's own placements:
+   * the simplest pattern an early-math educator would read
+   * into them. */
+  assert.equal(PP.shortestUnitReading([]), null, 'no placements, no reading');
+  assert.equal(PP.shortestUnitReading([S]), null,
+    'a lone element has no reading');
+  assert.equal(PP.shortestUnitReading([S, S]), null,
+    'one repeated element is not a pattern');
+  assert.deepEqual(PP.shortestUnitReading([S, H]), [S, H],
+    'star, heart reads as AB');
+  assert.deepEqual(PP.shortestUnitReading([S, H, S]), [S, H],
+    'star, heart, star still reads as AB — the shortest unit, ' +
+    'never star, heart, star');
+  assert.deepEqual(PP.shortestUnitReading([S, H, S, H]), [S, H]);
+  assert.deepEqual(PP.shortestUnitReading([S, S, H]), [S, S, H],
+    'AAB is a canonical first pattern');
+  assert.deepEqual(PP.shortestUnitReading([S, H, G]), [S, H, G],
+    'ABC is a canonical first pattern');
+  assert.deepEqual(PP.shortestUnitReading([S, H, G, S]), [S, H, G],
+    'the reading is anchored at the start of her placements');
+  assert.deepEqual(PP.shortestUnitReading([G, G, S, S]), [G, G, S, S],
+    'AABB reads whole until a shorter unit genuinely fits');
+  assert.equal(PP.shortestUnitReading([R, R, R, R]), null,
+    'AAAA has no reading, however long it runs');
 
-  /* Following the given pattern: the remaining slots of the
-   * two-occurrence display proceed; once the display stands
-   * fully placed, one full unit proceeds by position toward
-   * the third repetition. */
-  const follow = stateWith([S, H]);
-  placeAll(follow, [S]);
-  assert.deepEqual(PP.proceeding(follow), [H, S, H],
-    'after slot 1, the given display\'s remaining slots proceed');
-  placeAll(follow, [H, S]);
-  assert.deepEqual(PP.proceeding(follow), [H],
-    'one slot of the given display remains');
-  placeAll(follow, [H]);
-  assert.deepEqual(PP.proceeding(follow), [S, H],
-    'past the given display, one full unit proceeds by position');
+  /* The given pattern: unit ×2, intact, however many picks
+   * stand after it — a pick CONTINUES it, never fills it. */
+  const given = stateWith([W, D]);
+  assert.deepEqual(PP.preceding(given),
+    { core: [W, D], repeats: 2, kind: 'given' },
+    'arrival: the given pattern precedes, twice');
+  placeAll(given, [S]);
+  assert.deepEqual(PP.preceding(given),
+    { core: [W, D], repeats: 2, kind: 'given' },
+    'a deviating pick leaves the given display intact');
+  assert.equal(given.deviationRun, 1, 'the deviation stands as evidence');
+  placeAll(given, [W, D, W]);
+  assert.deepEqual(PP.preceding(given),
+    { core: [W, D], repeats: 2, kind: 'given' },
+    'the given display never shrinks as picks accumulate');
 
-  /* Matt's exact case: proposal whale,dolphin ×2, a star
-   * picked in slot 1 — the proceeding is dolphin, whale,
-   * dolphin: the slots AFTER his, never the unit restarted
-   * (whale, dolphin) behind him. */
-  const deviated = stateWith([W, D]);
-  placeAll(deviated, [S]);
-  assert.equal(PP.analyze(deviated).runLength, 0,
-    'the deviating pick starts no run');
-  assert.deepEqual(PP.proceeding(deviated), [D, W, D],
-    'slot-1 deviation: the original pattern proceeds slot-continuously');
-  assert.equal(deviated.proposal.core.join(','), [W, D].join(','),
-    'within the visit the proposal is kept (not rewritten)');
-  assert.equal(deviated.deviationRun, 1, 'the deviation stands as evidence');
-
-  /* A wrong pick mid-pattern: the proceeding is the
-   * original pattern's slots after theirs. */
-  const midWrong = stateWith([S, H]);
-  placeAll(midWrong, [S, F]);
-  assert.deepEqual(PP.proceeding(midWrong), [S, H],
-    'wrong pick in slot 2: slots 3 and 4 proceed');
-
-  /* A deviation after an established run: the wrong icon
-   * sits solid against the original proceeding. */
-  const established = stateWith([S, H]);
-  placeAll(established, [S, H, S, F]);
-  assert.deepEqual(PP.proceeding(established), [S, H],
-    'established pattern, wrong pick: the original unit proceeds');
-
-  /* A deviation in slot 3 of a longer unit: the proceeding
-   * is still the given pattern's slots after the pick's
-   * slot — the H that belonged in slot 3 proceeds at the
-   * END of the second occurrence, not restarted beside
-   * the pick. */
-  const resynced = stateWith([S, S, H]);
-  placeAll(resynced, [S, S, S]);
-  assert.deepEqual(PP.proceeding(resynced), [S, S, H],
-    'the slots after theirs proceed, to the display\'s end');
-
-  /* Their own adopted unit proceeds one full unit from the
-   * slot after the last icon's — and a deviation against
-   * it proceeds with THEIR unit, not the retired proposal. */
+  /* Their own adopted unit: one copy precedes. */
   const own = stateWith([H, S], 'adapted');
   own.icons = [H, S, H];
-  assert.deepEqual(PP.proceeding(own), [S, H],
-    'own unit: the next unit proceeds from the run');
-  PP.place(own, F, NO_RAND);
-  assert.deepEqual(PP.proceeding(own), [H, S],
-    'own unit + deviation: their unit proceeds past the wrong pick');
+  assert.deepEqual(PP.preceding(own),
+    { core: [H, S], repeats: 1, kind: 'own' },
+    'the adopted unit precedes once');
 
-  /* Exploring (no current unit): NOTHING proceeds — no
-   * early proposal from a relaxed reading, however
-   * suggestive the placements look. The detection bar
-   * governs display too. */
-  const exploring = stateWith([S, H]);
-  placeAll(exploring, [G, G, S]);
-  assert.equal(exploring.exploring, true, 'exploring reached');
-  assert.deepEqual(PP.proceeding(exploring), [],
-    'exploring: nothing proceeds before the detection bar');
-  placeAll(exploring, [S]);
-  assert.equal(exploring.exploring, true, 'still exploring');
-  assert.deepEqual(PP.proceeding(exploring), [],
-    'exploring: still nothing proceeds');
-  assert.equal(exploring.proposal, null,
-    'no unit is adopted below the detection bar');
-
-  /* Exploring, a single placed icon: a lone element
-   * proposes nothing — no same-icon-repeating proceeding. */
+  /* Exploring: the emerging reading precedes once the
+   * placements imply a unit — display only, well below the
+   * detection bar that governs adoption and credit. */
+  const emerging = PP.createState();
+  emerging.exploring = true; emerging.deviationRun = 2;
+  emerging.icons = [S, H];
+  assert.equal(emerging.proposal, null, 'nothing adopted yet');
+  assert.deepEqual(PP.preceding(emerging),
+    { core: [S, H], repeats: 1, kind: 'emerging' },
+    'star, heart placed: their pair precedes them, dashed');
+  emerging.icons = [S, H, S];
+  assert.deepEqual(PP.preceding(emerging),
+    { core: [S, H], repeats: 1, kind: 'emerging' },
+    'the shortest reading still precedes as the repeat begins');
+  /* A lone element precedes nothing; a single repeated
+   * element precedes nothing, ever. */
   const single = PP.createState();
   single.icons = [R]; single.exploring = true; single.deviationRun = 2;
-  assert.deepEqual(PP.proceeding(single), [],
-    'a single exploring icon proceeds as nothing');
-
-  /* One repeated element is never a pattern: AAAA placed
-   * in exploring is never adopted and never proceeds. */
+  assert.equal(PP.preceding(single), null,
+    'a single exploring icon is preceded by nothing');
   const repeated = PP.createState();
   repeated.exploring = true; repeated.deviationRun = 2;
   placeAll(repeated, [R, R, R, R]);
   assert.equal(repeated.proposal, null, 'AAAA is never adopted');
   assert.equal(repeated.exploring, true, 'AAAA stays exploring');
-  assert.deepEqual(PP.proceeding(repeated), [],
-    'AAAA never proceeds');
-
-  /* Ghost pending: the proceeding continues PAST the
-   * ghost, so putting it back is an informed choice —
-   * under the same slot rules. */
-  const held = stateWith([S, H]);
-  placeAll(held, [S, H]);
-  PP.undo(held);
-  assert.equal(held.redoIcon, H, 'the ghost is held');
-  assert.deepEqual(PP.proceeding(held), [S, H],
-    'the unit proceeds past the held ghost');
-  const heldDeviation = stateWith([S, H]);
-  placeAll(heldDeviation, [S, R]);
-  PP.undo(heldDeviation);
-  assert.deepEqual(PP.proceeding(heldDeviation), [S, H],
-    'an undone deviation: the original unit proceeds past the ghost');
-  const heldExploring = stateWith([S, H]);
-  placeAll(heldExploring, [G, G, S]);
-  PP.undo(heldExploring);
-  assert.equal(heldExploring.exploring, true, 'exploring with a ghost held');
-  assert.deepEqual(PP.proceeding(heldExploring), [],
-    'exploring: nothing proceeds past the held ghost either');
+  assert.equal(PP.preceding(repeated), null,
+    'AAAA is preceded by nothing');
 
   /* Asking never mutates: the state is byte-identical after. */
   const untouched = stateWith([S, H]);
   placeAll(untouched, [S, H, S, F]);
   const before = clone(untouched);
-  PP.proceeding(untouched);
+  PP.preceding(untouched);
+  PP.stashCorrect(untouched);
+  PP.shortestUnitReading(untouched.icons);
   assert.deepEqual(clone(untouched), before,
-    'proceeding() is a pure read');
+    'the display reads are pure');
+}
+
+/* ---- The stash (Matt, 2026-12-25, decision B) ---- */
+{
+  /* The ring's fact for the stash: the stashed symbol is
+   * the phase-correct continuation of the given pattern. */
+  const state = stateWith([S, H]);
+  assert.equal(PP.stashCorrect(state), false, 'no stash, no ring');
+  assert.equal(PP.stashPick(state, S, 'v:1'), true);
+  assert.equal(PP.stashCorrect(state), true,
+    'the phase-correct stash is correct');
+  assert.deepEqual(state.icons, [], 'a stash lands nothing yet');
+  assert.equal(PP.stashPick(state, H, 'v:1'), false,
+    'while the stash stands, a second pick in the visit is refused');
+  /* Undoing the stash re-opens the choice; a different
+   * symbol may replace it, discarding the cancelled stash. */
+  assert.equal(PP.stashUndo(state), S);
+  assert.equal(PP.stashCorrect(state), false,
+    'the stash is set aside; nothing is newest');
+  assert.equal(PP.stashPick(state, H, 'v:1'), true,
+    'after an undo, a different pick in the same visit is allowed');
+  assert.equal(state.stashHeld, null,
+    'the replacement discards the cancelled stash');
+  assert.equal(PP.stashCorrect(state), false,
+    'heart, against star, heart with nothing placed: plain — ' +
+    'the phase-correct first symbol is the star');
+  /* Redo restores the cancelled stash exactly. */
+  assert.equal(PP.stashUndo(state), H);
+  assert.equal(PP.stashRedo(state), H);
+  assert.equal(state.stash, H, 'the put-back stash stands again');
+  /* Choosing a stash clears a held landed redo, as a pick
+   * always has. */
+  const withRedo = stateWith([S, H]);
+  placeAll(withRedo, [S]);
+  PP.undo(withRedo);
+  assert.equal(withRedo.redoIcon, S, 'a landed redo is held');
+  PP.stashPick(withRedo, H, 'v:9');
+  assert.equal(withRedo.redoIcon, null,
+    'the new selection discards the held landed redo');
+  /* Against her OWN pattern there is no "correct". */
+  const own = stateWith([S, H]);
+  placeAll(own, [G, H, G, H]);
+  assert.equal(PP.analyze(own).path, 'own', 'her unit was adopted');
+  PP.stashPick(own, G, 'v:2');
+  assert.equal(PP.stashCorrect(own), false,
+    'a stash against her own pattern never wears the ring');
+  /* Landing: the stash places exactly as a pick, and the
+   * wrong-pick settle runs at landing. */
+  const moved = stateWith([W, D]);
+  PP.stashPick(moved, W, 'v:1');
+  assert.equal(PP.stashCorrect(moved), true,
+    'the stashed continuation is correct while the pattern stands');
+  const landed = PP.landStash(moved, NO_RAND);
+  assert.equal(landed.icon, W, 'the standing stash is what lands');
+  assert.deepEqual(moved.icons, [W], 'the correct stash landed');
+  assert.equal(moved.lastPickVisit, null,
+    'the pick\'s freshness ends at landing');
+  PP.stashPick(moved, S, 'v:2');
+  assert.equal(PP.stashCorrect(moved), false,
+    'a deviating stash wears no ring');
+  PP.landStash(moved, NO_RAND);
+  assert.equal(moved.proposal, null,
+    'the landed deviation retired the pattern at landing');
+  assert.equal(moved.exploring, true, 'she is exploring after the drop');
+  assert.equal(PP.stashCorrect(moved), false,
+    'no ring fact once the pattern is gone');
+  /* A cancelled stash lands nothing and dies at landing
+   * time; an absent stash is a no-op. */
+  const cancelled = stateWith([S, H]);
+  PP.stashPick(cancelled, S, 'v:1');
+  PP.stashUndo(cancelled);
+  assert.equal(PP.landStash(cancelled, NO_RAND), null,
+    'an un-redone cancelled stash lands nothing');
+  assert.equal(cancelled.stashHeld, null,
+    'the cancelled stash dies with its exercise');
+  assert.deepEqual(cancelled.icons, [], 'nothing landed');
+  assert.equal(PP.landStash(cancelled, NO_RAND), null,
+    'landing with no stash is a no-op');
+  /* The stash survives persistence (the session-gap edge:
+   * an unfinished exercise keeps its own stash). */
+  const persisted = stateWith([S, H]);
+  PP.stashPick(persisted, G, 'v:1');
+  const round = PP.normalizeState(clone(persisted));
+  assert.equal(round.stash, G, 'the stash survives a restore');
+  PP.stashUndo(round);
+  const round2 = PP.normalizeState(clone(round));
+  assert.equal(round2.stashHeld, G,
+    'a cancelled stash survives a restore too');
+}
+
+/* ---- Landing equivalence: landStash ≡ place + settle ----
+ * For a matrix of reachable states and every palette icon,
+ * stashing the icon and landing it must produce exactly
+ * the landed state that placing it (and settling, when it
+ * deviated) produces — the timing shift moves WHEN the
+ * placement happens, never what it decides. */
+{
+  const landedView = state => ({
+    icons: state.icons.slice(),
+    core: state.proposal ? state.proposal.core.slice() : null,
+    path: state.path,
+    exploring: state.exploring,
+    deviationRun: state.deviationRun,
+    discoveredKeys: state.discoveredKeys.slice(),
+    completedCycles: state.completedCycles,
+    historyLength: state.history.length
+  });
+  const seeds = [];
+  const given = stateWith([S, H]); seeds.push(given);
+  const givenPlaced = stateWith([W, D]);
+  placeAll(givenPlaced, [W]); seeds.push(givenPlaced);
+  const ownSeed = stateWith([S, H]);
+  placeAll(ownSeed, [G, H, G, H]); seeds.push(ownSeed);
+  const exploringSeed = stateWith([W, D]);
+  placeAll(exploringSeed, [S]); PP.settleVisit(exploringSeed);
+  placeAll(exploringSeed, [D]); seeds.push(exploringSeed);
+  const nearBar = stateWith([W, D]);
+  placeAll(nearBar, [S]); PP.settleVisit(nearBar);
+  placeAll(nearBar, [D, S]); seeds.push(nearBar);
+  let combos = 0;
+  for (const seed of seeds) {
+    for (const icon of PP.PALETTE) {
+      const viaStash = clone(seed);
+      PP.stashPick(viaStash, icon, 'v:land');
+      PP.landStash(viaStash, NO_RAND);
+      const direct = clone(seed);
+      const placed = PP.place(direct, icon, NO_RAND);
+      if (placed.deviated) PP.settleVisit(direct);
+      assert.deepEqual(landedView(viaStash), landedView(direct),
+        'landing ' + icon + ' equals placing it, from ' +
+        JSON.stringify(landedView(seed)));
+      combos++;
+    }
+  }
+  assert.ok(combos >= 50, 'landing equivalence covered ' + combos);
 }
 
 /* ---- settleVisit: a deviation that stands at a visit's
@@ -613,25 +799,29 @@ function implView(state) {
   assert.equal(moved.exploring, true, 'the child is exploring now');
   assert.deepEqual(moved.icons, [S],
     'the deviating icon stays placed as element 1');
-  assert.deepEqual(PP.proceeding(moved), [],
-    'nothing proceeds after a lone moved-on element');
+  assert.equal(PP.preceding(moved), null,
+    'nothing precedes a lone moved-on element');
   assert.equal(PP.settleVisit(moved), false,
     'the drop is permanent: a second settle finds nothing to drop');
 
   /* Their own pattern is proposed only at the detection
    * bar: element 1 alone and one bare unit are not enough;
-   * the unit plus the start of its repetition is. */
+   * the unit plus the start of its repetition is. The
+   * DISPLAY reads it earlier (emerging) — dashed preceding
+   * is encouragement, never credit. */
   placeAll(moved, [D]);
   assert.equal(moved.proposal, null,
     'two elements, no repetition yet: still no proposal');
-  assert.deepEqual(PP.proceeding(moved), [],
-    'still nothing proceeds before the bar');
+  assert.deepEqual(PP.preceding(moved),
+    { core: [S, D], repeats: 1, kind: 'emerging' },
+    'but the display already shows their pair preceding them');
   placeAll(moved, [S]);
   assert.deepEqual(moved.proposal && moved.proposal.core, [S, D],
     'at the bar, their own unit is adopted');
   assert.equal(moved.path, 'own', 'the adopted unit is theirs');
-  assert.deepEqual(PP.proceeding(moved), [D, S],
-    'their pattern proceeds as they build it');
+  assert.deepEqual(PP.preceding(moved),
+    { core: [S, D], repeats: 1, kind: 'own' },
+    'the adopted unit precedes as they build it');
 
   /* A following pick settles cleanly: no drop. */
   const followed = stateWith([S, H]);
@@ -668,10 +858,27 @@ console.log('pattern-play.test.cjs: all assertions passed');
   const first = PP.place(state, S, () => 0.42, 'win:1');
   assert.equal(first.placed, true);
   const second = PP.place(state, H, () => 0.42, 'win:1');
-  assert.equal(second.placed, false, 'a second pick in the same visit is refused');
+  assert.equal(second.placed, false,
+    'while the pick stands, a second pick in the visit is refused');
   assert.equal(PP.undo(state), S, 'the pick can still be undone');
+  /* Undoing re-opens the visit's choice (Matt, 2026-12-25):
+   * a different icon may be picked — the held redo is
+   * discarded as it lands — or the same one restored by
+   * Redo. Never two standing from one visit. */
   const third = PP.place(state, G, () => 0.42, 'win:1');
-  assert.equal(third.placed, false, 'undoing the pick does not refund the visit');
+  assert.equal(third.placed, true,
+    'after an undo, a different pick in the same visit is allowed');
+  assert.equal(PP.analyze(state).redoIcon, null,
+    'the replacement pick discards the held redo');
+  assert.deepEqual(state.icons, [G], 'the new pick stands in its place');
+  const fourth = PP.place(state, H, () => 0.42, 'win:1');
+  assert.equal(fourth.placed, false,
+    'the replacement pick stands: the visit is spent again');
+  assert.equal(PP.undo(state), G, 'the replacement can be undone too');
+  assert.equal(PP.redo(state), G, 'and restored by Redo');
+  const fifth = PP.place(state, H, () => 0.42, 'win:1');
+  assert.equal(fifth.placed, false,
+    'a redone pick stands: no further pick this visit');
   const next = PP.place(state, G, () => 0.42, 'win:2');
   assert.equal(next.placed, true, 'the next visit may pick again');
   const round = PP.normalizeState(clone(state));
