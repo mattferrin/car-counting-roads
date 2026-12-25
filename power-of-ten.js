@@ -1741,7 +1741,13 @@
      * moment. With no slot to anchor to (empty pattern), the
      * row's own centring is the fallback. The mid-exercise
      * strip never comes through here; its button keeps its
-     * left position. */
+     * left position. The clamp range is the row, so the row
+     * must span the card: the pattern-screen controls are
+     * align-self: stretch in the CSS (power-of-ten.css),
+     * keeping the row full-width even in the post-pick
+     * states where the palette is gone — a shrink-wrapped
+     * row collapses the clamp to the button's own width and
+     * pins it at the card centre (Matt, 2026-12-25 14:25). */
     function positionPatternUndo(area, play) {
       var btn = area.querySelector('.pattern-play-undo');
       if (!btn) return;

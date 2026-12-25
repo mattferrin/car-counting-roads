@@ -679,8 +679,14 @@ function tokenKinds(game, scope) {
         'solid:' + dev],
         'the given pattern precedes intact; the pick stands ' +
         'after it; nothing follows the pick');
+      /* Scoped to the solid token: when the generated
+       * core's second element IS the deviating pick, an
+       * unscoped [data-icon] query returns the dashed
+       * token of that icon first (the preceding precedes),
+       * which is not the newest — the flake this fixes. */
       const pick = game.d.querySelector(
-        '.pattern-play-token[data-icon="' + dev + '"]');
+        '.pattern-play-sequence .pattern-play-token[data-icon="' +
+        dev + '"]:not(.pattern-play-ghost)');
       assert(pick.classList.contains('pattern-play-newest'),
         'the pick is the enlarged newest');
       assert(!pick.classList.contains('pattern-play-correct'),

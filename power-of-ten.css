@@ -943,7 +943,7 @@ body.fusion-focus .burst {
  * Every control is flat pure white with the raised ledge
  * (Button Whites A). */
 .pattern-play-sequence {
-  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
 }
 .pattern-play .pattern-unit { align-items: flex-end; }
 .pattern-play-token {
@@ -958,9 +958,14 @@ body.fusion-focus .burst {
 }
 /* The newest placed icon is clearly larger — 48px against
  * 34px (≈1.4×; the earlier 40px read as too subtle on
- * device), bottom-aligned in its unit so the row grows from
- * the baseline, never jumps — marking the one icon Undo
- * would remove (Matt, 2026-12-25). Pattern screen only; the
+ * device) — marking the one icon Undo would remove (Matt,
+ * 2026-12-25). The sequence centres its items cross-axis
+ * (align-items: center above), so the enlarged icon's
+ * centre sits exactly on the row's centre line, as do the
+ * empty circle and every 34px icon beside it (Matt,
+ * 2026-12-25 14:25/14:27: the circle and the newest pick
+ * alike were riding a few px off the row's centre under
+ * the old bottom alignment). Pattern screen only; the
  * mid-exercise strip keeps its icons at the base size. */
 .pattern-play-token.pattern-play-newest {
   width: 48px; height: 48px;
@@ -993,6 +998,27 @@ body.fusion-focus .burst {
 }
 .pattern-play-controls {
   display: flex; flex-direction: column; gap: 8px; margin-top: 10px;
+}
+/* On the pattern screen the controls span the card's full
+ * width in every state (Matt, 2026-12-25 14:25): the Undo
+ * row inside them is the strip positionPatternUndo anchors
+ * the button in, and its clamp range is the row itself.
+ * While the controls shrink-wrapped to their widest child,
+ * the post-pick states (palette gone by the choosing rule)
+ * collapsed the row to the button's own width, the clamp
+ * range vanished, and the button stayed pinned at the card
+ * centre instead of centring under the newest icon — the
+ * Redo state only escaped because the returning palette
+ * kept the row wide. The tray centres its buttons to make
+ * up for no longer shrink-wrapping, so the palette sits
+ * exactly where it did. The mid-exercise strip (.exercise)
+ * is untouched: its button never goes through the anchoring
+ * and keeps its established position. */
+.pattern-play-controls:not(.exercise) {
+  align-self: stretch;
+}
+.pattern-play-controls:not(.exercise) .pattern-play-tray {
+  justify-content: center;
 }
 .pattern-play-tray {
   display: flex; flex-wrap: wrap; gap: 8px;
