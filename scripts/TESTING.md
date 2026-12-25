@@ -147,14 +147,19 @@ split are in `scripts/silo-restructure-plan.md`.
 
 ### Size caps (gradual, forced on touch)
 
-`scripts/size-caps.cjs`: a file is at most **1,200 lines**, a
-function at most **100 own lines** (nested bodies excluded) with
-**complexity at most 25** (own decision points + 1) — set from
-the 2026-12-25 measured distribution (file p95 1,009; function
-p95 52 lines / 17 complexity) at the "fits comfortably in one
-read, reasoned about as one unit" standard, so they catch
-outliers, not normal code. Legacy over-cap entries are baselined
-in `scripts/size-baseline.json` (10 files, 79 functions) and
+`scripts/size-caps.cjs`: a file is at most **600 lines**, a
+function at most **60 own lines** (nested bodies excluded) with
+**complexity at most 15** (own decision points + 1). The cap is
+the size that fits comfortably in one read and can be reasoned
+about as one unit. The first caps (1,200 / 100 / 25, set at the
+measured p95) were a loose outlier ceiling, not a good size —
+1,200 lines does not fit one read — and were tightened on
+2026-12-25 to the values above, checked against the re-measured
+distribution (file p95 1,030; function p95 52 lines / 17
+complexity: the lines caps sit just above p95, the complexity
+cap just below it, deliberately). Legacy over-cap entries are
+baselined in `scripts/size-baseline.json` (40 files, 194
+functions; was 10 files, 79 functions under the old caps) and
 never fail while untouched; touching one forces bringing it
 under cap in that change, and nothing new may cross a cap. The
 selector reports violations over the same touched set and the
