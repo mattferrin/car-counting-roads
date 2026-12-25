@@ -174,9 +174,9 @@ function fixture(range, options = {}) {
    * the next pair does not repeat the ones part. */
   const f = fixture({ lower: 0, upper: 20 }, { seed: 23 });
   const model = f.reload();
-  f.playTo(model, 5);
+  f.playTo(model, 6);
   const first = model.journey().active;
-  assert.equal(first.inverse, 1, 'pair scheduled at win 5');
+  assert.equal(first.inverse, 1, 'pair scheduled at win 6');
   assert.ok(first.b >= 2 && first.b <= 9, 'ones part drawn from the pool');
   assert.equal(first.a, first.operation === 'addition' ? 10 : 10 + first.b,
     'stage 1 numbers match the drawn pair');
@@ -198,9 +198,9 @@ function fixture(range, options = {}) {
     'stage 2 starts from stage 1’s result');
   assert.notEqual(second.operation, stage1.operation, 'stage 2 flips operation');
   f.playNext(resumed);
-  f.playTo(resumed, 15);
+  f.playTo(resumed, 16);
   const nextPair = resumed.journey().active;
-  assert.equal(nextPair.inverse, 1, 'second pair at win 15');
+  assert.equal(nextPair.inverse, 1, 'second pair at win 16');
   assert.notEqual(nextPair.b, first.b,
     'second pair does not repeat the first pair’s ones part');
   assert.equal(resumed.snapshot().inversePairs, 2);
@@ -219,10 +219,10 @@ function fixture(range, options = {}) {
    * pair after pair (the anti-repeat fallback). */
   const f = fixture({ lower: 0, upper: 12 }, { seed: 8 });
   const model = f.reload();
-  f.playTo(model, 5);
+  f.playTo(model, 6);
   assert.equal(model.journey().active.b, 2, 'only fit ones part drawn');
   f.playNext(model); f.playNext(model);
-  f.playTo(model, 15);
+  f.playTo(model, 16);
   assert.equal(model.journey().active.inverse, 1);
   assert.equal(model.journey().active.b, 2, 'fallback repeats the sole member');
   assert.equal(model.snapshot().inversePairs, 2);
@@ -232,7 +232,7 @@ function fixture(range, options = {}) {
    * defers rather than falling back to fixed numbers. */
   const f = fixture({ lower: 0, upper: 20 }, { seed: 3, planInverse: null });
   const model = f.reload();
-  f.playTo(model, 5);
+  f.playTo(model, 6);
   assert.equal(model.snapshot().inversePairs, 0);
   assert.equal(model.journey().active, null);
 }
