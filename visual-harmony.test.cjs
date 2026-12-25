@@ -28,10 +28,6 @@ for (const page of active) {
   ok(head.lastIndexOf('rel="stylesheet"') === head.indexOf(last) + 6,
      `${page}: ${last === adult ? 'adult-nav' : 'harmony'} is the final stylesheet in the cascade`);
 }
-for (const page of ['addition-play.html', 'cancellation-garage.html'])
-  ok(!read(page).includes('mathachoo-harmony.css'),
-     `${page}: legacy route untouched`);
-
 /* World identity and semantic separation. */
 for (const token of ['--mh-car-action: #315F88', '--mh-mer-action: #A34F78',
   '--mh-digit-ten: #245CA8', '--mh-digit-one: #A64C0A',
@@ -121,4 +117,4 @@ for (const [fg, bg, name] of pairs)
   ok(contrast(fg, bg) >= 4.5,
      `${name} contrast >= 4.5:1 (${contrast(fg, bg).toFixed(2)})`);
 
-console.log(`Visual harmony passed: ${checks} checks (final cascade on active pages + privacy, legacy untouched, Direction B actions, semantic place/operation colours, opaque lane match, tactile Explore preservation, reward exclusions, contrast).`);
+console.log(`Visual harmony passed: ${checks} checks (final cascade on active pages + privacy, Direction B actions, semantic place/operation colours, opaque lane match, tactile Explore preservation, reward exclusions, contrast).`);

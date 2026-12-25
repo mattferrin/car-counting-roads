@@ -8,9 +8,10 @@
  * Subtraction {aToB:'down', bToA:'up'} (top≡down: blue→gold;
  * bottom≡up: gold→blue) — and re-exports the shared functions.
  * This suite fails if the shared file is missing, if either
- * controller re-introduces a private copy of a shared function, if a
- * controller stops declaring/passing its pair, or if either page
- * stops loading the shared engine before its controller. */
+ * controller re-introduces a private copy of a shared function, or
+ * if a controller stops declaring/passing its pair. (The pages
+ * that loaded the controllers retired with the legacy Play pages;
+ * the engine lock itself is file-level and stays.) */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const read = (f) => fs.readFileSync(__dirname + '/' + f, 'utf8');
@@ -47,14 +48,6 @@ for (const [file, src] of [['game.js', gameSrc], ['cancellation-garage-engine.js
  * shared engine, not an inline copy of the construction. */
 assert.ok(!read('cancellation-garage.js').includes('{blue:Math.min(10,max),gold:0,max}'),
   'cancellation-garage.js must not inline the shared initial-state construction');
-
-/* Pages load the shared engine before their controller. */
-for (const [page, controller] of [['addition-play.html', 'game.js'], ['cancellation-garage.html', 'cancellation-garage-engine.js']]) {
-  const html = read(page);
-  const sharedAt = html.indexOf('explore-engine.js');
-  assert.ok(sharedAt !== -1, `${page} loads explore-engine.js`);
-  assert.ok(sharedAt < html.indexOf(controller), `${page} loads explore-engine.js before ${controller}`);
-}
 
 /* Exhaustive cross-variant equivalence: both controllers' re-exported
  * surfaces are the shared engine under their declared pair, and the

@@ -74,8 +74,9 @@ function validatePackData(pack, spec) {
 }
 
 /* Boot helpers for one pack file, mirroring the per-pack suites:
- * addition-play.html supplies every hook the layer watches, except
- * the topper cases, which boot addition-quest.html for its #eq-q. */
+ * free-play.html (the unified Explore, which replaced the retired
+ * Play pages) supplies every hook the layer watches, except the
+ * topper cases, which boot addition-quest.html for its #eq-q. */
 function createPackHarness(spec) {
   validatePackSpec(spec);
   let activeVt = null;
@@ -91,8 +92,8 @@ function createPackHarness(spec) {
     w.HolidayFX.init(spec.id);
   }
   function boot(reducedMotion) {
-    const dom = new JSDOM(read('addition-play.html'), {
-      url: 'https://example.test/test/addition-play.html?theme=cars&max=20',
+    const dom = new JSDOM(read('free-play.html'), {
+      url: 'https://example.test/test/free-play.html?theme=cars',
       runScripts: 'outside-only', pretendToBeVisual: true
     });
     const w = dom.window, d = w.document;
@@ -245,26 +246,13 @@ async function runHolidayBattery(spec) {
     cases++;
   }
 
-  /* 7. Play hook: a plain +1 does not celebrate; a +10 landing on
-   * a round number does. */
-  {
-    const { d } = boot(false);
-    const total = d.querySelector('#total');
-    assert.equal(total.textContent, '10', 'play page starts at 10');
-    total.textContent = '11';
-    await tick();
-    assert.equal(d.querySelector('.holiday-stars'), null, 'no celebration for 11');
-  }
-  {
-    const { d } = boot(false);
-    const total = d.querySelector('#total');
-    total.textContent = '20';
-    await tick();
-    assert.ok(d.querySelector('.holiday-stars'), 'landing on 20 celebrates');
-    cases++;
-  }
+  /* The Play hook (a +1 does not celebrate; a +10 landing on a
+   * round number does) retired with the Play pages: it watched a
+   * #total element that no surviving page carries, so the
+   * engine's total watch installs nowhere now and there is no
+   * live page left to exercise it against. */
 
-  /* 8. Off stays inert while the game keeps playing. */
+  /* 7. Off stays inert while the game keeps playing. */
   {
     const { w, d } = boot(false);
     w.HolidayFX.init(null);
@@ -280,7 +268,7 @@ async function runHolidayBattery(spec) {
     cases++;
   }
 
-  /* 9. Explosion: one burst batch only sparkles; a second batch
+  /* 8. Explosion: one burst batch only sparkles; a second batch
    * at the same host within a blink explodes. */
   {
     const { d } = boot(false);
@@ -302,7 +290,7 @@ async function runHolidayBattery(spec) {
     cases++;
   }
 
-  /* 10. Topper: the pack's signature icon circles the answer
+  /* 9. Topper: the pack's signature icon circles the answer
    * once and parks beside it, anchored INSIDE #eq-q (never a
    * measured viewport position), exactly one at a time, restored
    * already parked when the game rewrites #eq-q, and gone on the
@@ -339,7 +327,7 @@ async function runHolidayBattery(spec) {
     cases++;
   }
 
-  /* 11. Topper CSS contract, in the pack's own stylesheet: the
+  /* 10. Topper CSS contract, in the pack's own stylesheet: the
    * shared orbit at a constant speed, the parked spot just right
    * of the answer whatever its width, the answer as positioning
    * context, the shared inner-span rule, and reduced motion
@@ -362,7 +350,7 @@ async function runHolidayBattery(spec) {
     cases++;
   }
 
-  /* 12. Burst riders rotate through all eleven across bursts:
+  /* 11. Burst riders rotate through all eleven across bursts:
    * six separate-host bursts draw twelve riders from the shuffled
    * bag, so the first eleven are all different — never the same
    * pair every time — and no icon doubles back-to-back across

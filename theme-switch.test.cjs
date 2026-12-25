@@ -1,27 +1,22 @@
 'use strict';
-/* Segmented toggle: the world choice lives in Parental settings only — games
- * carry no theme switch and take the parent-configured theme. The
- * reusable interaction (tap, keyboard, finger-drag with following
- * highlight, commit on release past midpoint, cancelled drags and
- * post-drag clicks cannot undo) is covered on synthetic hosts,
- * including a future operation switch. */
+/* Segmented toggle: the world choice lives in Parental settings only —
+ * the quest pages carry no theme switch. The reusable interaction
+ * (tap, keyboard, finger-drag with following highlight, commit on
+ * release past midpoint, cancelled drags and post-drag clicks cannot
+ * undo) is covered on synthetic hosts, including a future operation
+ * switch. (The retired Play pages' boot wiring — the parent theme
+ * applied over the URL theme by their own controllers — went with
+ * those pages; the surviving pages resolve the parent theme in
+ * their own controllers.) */
 const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require('jsdom');
 const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
-const {seedParentConfig}=require('./quest-test-harness.cjs');
-const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
- for(const page of ['addition-play.html','addition-quest.html','cancellation-garage.html','cancellation-quest.html']){
+ for(const page of ['addition-quest.html','cancellation-quest.html']){
    assert.ok(!read(page).includes('class="theme-switch"'),page+': no in-game theme switch');
  }
- const dom=new JSDOM(read('addition-play.html'),{url:'https://example.test/test/addition-play.html?theme=cars',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
- w.requestAnimationFrame=cb=>{queueMicrotask(()=>cb(0));return 1;};
- w.matchMedia=()=>({matches:true});w.CountingVoice={createNarrator:()=>({isOn:()=>false,preload(){},stop(){},speakMove(){return Promise.resolve();}})};
- const cfg=seedParentConfig(w,{path:'/test/',range:{lower:0,upper:20}});cfg.theme='mermaids';
- w.localStorage.setItem('quest-config:/test/:default',JSON.stringify(cfg));
- w.eval(read('play-controls.js'));w.eval(read('profiles.js'));w.eval(read('theme-switch.js'));w.eval(read('explore-engine.js'));w.eval(read('game.js'));
- await tick();
+ const dom=new JSDOM('<!DOCTYPE html><html><body></body></html>',{runScripts:'outside-only'}),w=dom.window,d=w.document;
+ w.eval(read('theme-switch.js'));
  assert.equal(d.querySelector('.theme-switch'),null,'no toggle in game');
- assert.equal(d.body.dataset.theme,'mermaids','parent world choice wins over URL theme');
  // Reusable interaction on a synthetic host.
  const host=d.createElement('div');
  host.innerHTML='<span class="segment-highlight"></span>'+
@@ -55,5 +50,5 @@ const tick=()=>new Promise(r=>setImmediate(r));
  ops.querySelector('[data-value="cancellation"]').click();
  assert.equal(operation,'cancellation','segmented toggle reuses for operations');
  dom.window.close();
- console.log('Segmented toggle passed: no in-game switch, parent theme wins, tap/keyboard/drag with following highlight, reusable for operations.');
+ console.log('Segmented toggle passed: no in-game switch on the quest pages, tap/keyboard/drag with following highlight, reusable for operations.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

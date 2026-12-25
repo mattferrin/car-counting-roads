@@ -89,7 +89,7 @@ has(adult, '.top-home', 'min-height: 40px;', 'adult-nav.css');
 has(adult, '.top-privacy', 'text-decoration: underline;', 'adult-nav.css');
 ok(!story.includes('quest-footer') && !story.includes('footer-nav'),
    'storybook: bottom navigation removed');
-for (const f of ['addition-quest.html','cancellation-quest.html','free-play.html','addition-play.html','cancellation-garage.html']) {
+for (const f of ['addition-quest.html','cancellation-quest.html','free-play.html']) {
   const html = read(f);
   ok(html.includes('class="top-nav"') && html.includes('href="privacy.html?return=games.html"') &&
      html.includes('href="games.html" aria-label="Back to games"') && html.includes('<span>Back</span>') &&
@@ -111,7 +111,7 @@ has(story, '.pill.theme-pill', 'box-shadow: none;', 'storybook.css (track carrie
 /* The capacity picker is retired: no sheet, no markup, no grammar.
  * The theme switch is the one remaining segmented slider and keeps
  * the shared slider tokens/geometry. */
-for (const f of ['index.html','games.html','addition-play.html','cancellation-garage.html',
+for (const f of ['index.html','games.html',
                  'addition-quest.html','cancellation-quest.html']) {
   const html = read(f);
   ok(!html.includes('play-capacity') && !html.includes('capacity-picker') &&

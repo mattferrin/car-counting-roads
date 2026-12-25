@@ -626,7 +626,7 @@ production; no Berry Star anywhere, no "(Test)" titles;
 the default profile resolves at first paint behind the initial gate;
 the gate is the Play button (no splash, no auto-forward) plus
 the Parental settings parent configuration, the game list is
-`games.html`, the board is `addition-play.html`).
+`games.html`, the board is the unified Explore on `free-play.html`).
 After a deploy, verify the live `release.json` files at `/` and
 `/test/` name the expected SHAs.
 
