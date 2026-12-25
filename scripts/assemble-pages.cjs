@@ -119,7 +119,9 @@
  *     pages already records the intent. If clips ever start changing
  *     regularly, version them explicitly instead of widening this
  *     transform silently.
- *   - The footer .version-tag spans are empty in the repo and are filled
+ *   - The footer .version-tag spans are empty in the repo (in the
+ *     pages' HTML, or in brand-footer.js's FOOTER_HTML for the
+ *     games/privacy footers it injects) and are filled
  *     at runtime by release-check.js from the injected release-sha meta
  *     (Worker C's contract): the meta this assembler stamps in is the
  *     tag's only source. The repo HTML must therefore contain no

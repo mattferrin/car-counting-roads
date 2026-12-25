@@ -277,6 +277,11 @@ parsed and couples the fixed bottom-left footer
 mark's scale to distance-from-bottom (full at/near the bottom and on
 fitting pages, compact while scrolling gameplay, click-through,
 safe-area aware, reduced-motion binary); it never reloads anything.
+The footer markup has one source (`FOOTER_HTML` in
+`brand-footer.js`): `games.html` and `privacy.html` carry no static
+copy — the script injects it on those two pages — while the hero
+version-tag wraps on the gate/install pages stay static (in-flow,
+layout-reserving) and the gameplay pages keep their static footers.
 
 `install.html` is the shareable parent-facing installation page
 (production `/install.html` is the public link; every slice carries

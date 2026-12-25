@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const BrandFooter = require('./brand-footer.js');
+const { JSDOM } = require('jsdom');
 
 let checks = 0;
 const { scaleForDistance, MIN_SCALE, FULL_WITHIN, COMPACT_AT } = BrandFooter;
@@ -146,8 +147,13 @@ checks++;
       `${page}: brand stylesheet`);
     assert(html.includes('<script src="brand-footer.js"></script>'),
       `${page}: brand script`);
-    assert((html.match(/<span class="version-tag" hidden><\/span>/g) || []).length >= 1,
-      `${page}: carries a commit hash tag`);
+    if (page === 'games.html' || page === 'privacy.html') {
+      assert(!(html.match(/<span class="version-tag" hidden><\/span>/g) || []).length,
+        `${page}: no static hash tag — brand-footer.js injects it with the footer`);
+    } else {
+      assert((html.match(/<span class="version-tag" hidden><\/span>/g) || []).length >= 1,
+        `${page}: carries a commit hash tag`);
+    }
     assert(!html.includes('release-sha'), `${page}: no committed release-sha meta`);
   }
   const index = read('index.html');
@@ -169,6 +175,98 @@ checks++;
     /\.brand-footer \{[^}]*pointer-events: none/.test(css),
     'footer stays fixed and click-through');
   checks += 3;
+}
+
+// Dedup (landing/grown-ups slice): the brand footer markup has ONE
+// source — FOOTER_HTML in brand-footer.js — and the game list and
+// privacy pages carry no static copy. brand-footer.js injects it on
+// exactly those two pages (pathname-gated, idempotent), fills its
+// hash tag, and the rendered footer is byte-identical to the static
+// markup it replaced. Hero pages (index/install) keep their static
+// in-flow version-tag wraps: the wrap reserves its line box in flow,
+// so a runtime injection would shift the hero on first paint; the
+// fixed footer is bottom-of-page and not first-paint critical, so
+// only the footer dedups. Gameplay pages keep their static footers
+// in this slice (separate slices own those pages).
+{
+  const root = __dirname;
+  const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+  const FOOTER = '<footer class="brand-footer"><div class="brand-footer-inner">'
+    + '<img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false">'
+    + '<p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer>';
+  assert.equal(BrandFooter.FOOTER_HTML, FOOTER,
+    'brand-footer.js: FOOTER_HTML is the canonical footer markup');
+  assert.equal(BrandFooter.FOOTER_HTML.length, 277, 'footer markup is 277 bytes');
+  assert.equal(typeof BrandFooter.ensureFooter, 'function',
+    'brand-footer.js exports ensureFooter');
+  assert.equal(typeof BrandFooter.isFooterPage, 'function',
+    'brand-footer.js exports isFooterPage');
+  for (const p of ['/games.html', '/test/games.html', '/privacy.html',
+    '/test/privacy.html', 'games', 'privacy']) {
+    assert.equal(BrandFooter.isFooterPage(p), true, `footer page: ${p}`);
+  }
+  for (const p of ['/', '/index.html', '/test/', '/install.html',
+    '/addition-quest.html', '/test/addition-play.html', '/free-play.html', '']) {
+    assert.equal(BrandFooter.isFooterPage(p), false, `not a footer-injection page: ${p}`);
+  }
+  checks++;
+  for (const page of ['games.html', 'privacy.html']) {
+    const html = read(page);
+    assert(!html.includes('<footer class="brand-footer">'),
+      `${page}: no static footer copy (single source is brand-footer.js)`);
+    assert(!html.includes('version-tag'),
+      `${page}: no static version-tag copy either — it arrives with the footer`);
+    assert(html.includes('<script src="brand-footer.js"></script>'),
+      `${page}: brand script still loaded (it injects the footer)`);
+  }
+  checks++;
+  // Runtime, in jsdom: a deployed games/privacy page (release-sha
+  // meta added, as the assembler stamps it) gains exactly one footer
+  // whose outerHTML is byte-identical to the old static markup, with
+  // the hash filled; install is idempotent; index gains no footer.
+  const SHA = 'c'.repeat(40);
+  for (const page of ['games.html', 'privacy.html']) {
+    const dom = new JSDOM(read(page), { url: `https://example.test/test/${page}` });
+    const doc = dom.window.document;
+    const meta = doc.createElement('meta');
+    meta.setAttribute('name', 'release-sha');
+    meta.setAttribute('content', SHA);
+    doc.head.appendChild(meta);
+    assert.equal(doc.querySelector('.brand-footer'), null,
+      `${page}: no footer before the brand script runs`);
+    assert.equal(BrandFooter.install(dom.window), true, `${page}: install runs`);
+    const footer = doc.querySelector('.brand-footer');
+    assert(footer, `${page}: footer injected`);
+    const ref = new JSDOM(`<body>${FOOTER}</body>`).window.document
+      .querySelector('.brand-footer');
+    ref.querySelector('.version-tag').textContent = 'ccccccc';
+    ref.querySelector('.version-tag').removeAttribute('hidden');
+    // install() also couples the scale onto the footer element
+    // (a static footer receives the same inline property).
+    ref.style.setProperty('--brand-scale',
+      footer.style.getPropertyValue('--brand-scale'));
+    assert.equal(footer.outerHTML, ref.outerHTML,
+      `${page}: rendered footer identical to the replaced static markup (same-DOM serialization)`);
+    assert.equal(doc.querySelectorAll('.brand-footer').length, 1,
+      `${page}: exactly one footer`);
+    assert.equal(footer.querySelector('.version-tag').textContent, 'ccccccc',
+      `${page}: injected hash tag filled from the embedded SHA`);
+    assert.equal(footer.querySelector('.version-tag').hasAttribute('hidden'), false,
+      `${page}: injected hash tag revealed`);
+    assert.equal(BrandFooter.ensureFooter(doc, `/test/${page}`), footer,
+      `${page}: ensureFooter is idempotent (same element, no duplicate)`);
+    dom.window.close();
+  }
+  checks++;
+  {
+    const dom = new JSDOM(read('index.html'), { url: 'https://example.test/test/' });
+    assert.equal(BrandFooter.ensureFooter(dom.window.document, '/test/'), null,
+      'index: hero page gets no injected footer');
+    assert.equal(dom.window.document.querySelector('.brand-footer'), null,
+      'index: still no footer element after ensureFooter');
+    dom.window.close();
+  }
+  checks++;
 }
 
 console.log(`Brand footer passed: ${checks} cases — distance-from-bottom curve (endpoints, monotonic, reversible, early shrink), reduced-motion binary, geometry, embedded-SHA hash in all environments, install/scroll wiring without reload, page wiring.`);
