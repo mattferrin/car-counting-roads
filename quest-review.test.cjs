@@ -17,7 +17,7 @@ function element() {
 function setup() {
   const body=element(), button=element(), calls=[];
   const plans={star:{a:14,b:7},bridge:{a:12,b:8}};
-  const ctx={doc:{body,createElement:element,querySelectorAll:()=>[]},banner:{appendChild(){}},root:{scrollTo(){},setTimeout:(fn,ms)=>{ctx.watchdog={fn,ms};return 1;},clearTimeout(){ctx.watchdog=null;}},hooks:{canStartChoice:()=>ctx.canStart,onReviewAdvance:()=>calls.push('advance')},canStart:true,waiting:true,completionShown:null,discoveryShown:null,fusionShown:null,collectedOverride:null,plannedChoices:plans,shelfAnimGen:0,awaitingPresentation:()=>ctx.waiting,gateButtons:()=>[button],renderBannerOffer:()=>calls.push('banner'),renderShelf:()=>calls.push('shelf'),renderFork:()=>calls.push('fork'),progression:{settle(id){if(id!=='win'||!ctx.waiting)return false;ctx.waiting=false;return true}},updateSession:()=>calls.push('receipt'),settlePresentation:()=>{calls.push('settle');ctx.collectedOverride=null;if(ctx.maybeReviewReady)ctx.maybeReviewReady();}};
+  const ctx={doc:{body,createElement:element,querySelectorAll:()=>[]},banner:{appendChild(){}},root:{scrollTo(){},setTimeout:(fn,ms)=>{ctx.watchdog={fn,ms};return 1;},clearTimeout(){ctx.watchdog=null;}},hooks:{canStartChoice:()=>ctx.canStart,onReviewAdvance:()=>calls.push('advance')},canStart:true,waiting:true,completionShown:null,discoveryShown:null,fusionShown:null,collectedOverride:null,pendingPrize:null,plannedChoices:plans,shelfAnimGen:0,awaitingPresentation:()=>ctx.waiting,gateButtons:()=>[button],renderBannerOffer:()=>calls.push('banner'),renderShelf:()=>calls.push('shelf'),renderFork:()=>calls.push('fork'),progression:{settle(id){if(id!=='win'||!ctx.waiting)return false;ctx.waiting=false;return true}},updateSession:()=>calls.push('receipt'),settlePresentation:()=>{calls.push('settle');ctx.collectedOverride=null;if(ctx.maybeReviewReady)ctx.maybeReviewReady();}};
   vm.createContext(ctx);
   vm.runInContext(extract("    var reviewPhase = '';",'    function gateButtons()')+extract('    function finishPresentation(id, status)', '    /* Present the win in the banner.'),ctx);
   return {ctx,body,button,plans,calls};
@@ -37,6 +37,11 @@ function setup() {
   // them: review stays waiting until the beats settle, then Next.
   const {ctx:c,calls}=setup();c.setReviewPhase('waiting');c.collectedOverride=3;assert.equal(c.reviewHistoryOnly(),false);c.finishPresentation('win','fallback');assert(!calls.includes('settle'),'receipt does not kill active beats');assert.equal(c.shelfAnimGen,0);assert(c.reviewNext.hidden,'Next waits for beats to settle');assert(c.reviewPending());assert(c.watchdog&&c.watchdog.ms===20000,'stall watchdog armed');
   c.collectedOverride=null;assert.equal(c.maybeReviewReady(),true);assert(!c.reviewNext.hidden,'Next ready once beats settled');assert.equal(c.watchdog,null,'watchdog cleared on ready');
+}
+{
+  // Pattern Rework: a deferred prize keeps the collected display
+  // lagged by design — that lag alone does not hold the review.
+  const {ctx:c}=setup();c.setReviewPhase('waiting');c.collectedOverride=3;c.pendingPrize={stamp:'star',from:2,to:3};assert.equal(c.reviewHistoryOnly(),true,'deferred-prize lag is history-only');c.pendingPrize=null;assert.equal(c.reviewHistoryOnly(),false,'a live reward lag still holds the review');
 }
 {
   // Stall recovery: watchdog settles to committed totals and

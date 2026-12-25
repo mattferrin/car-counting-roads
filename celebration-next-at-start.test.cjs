@@ -24,7 +24,16 @@
  * destination the settled flow would reach, with the win and
  * its rewards counted exactly once. The character/review and
  * plain-banner cases pin the already-correct kinds so the rule
- * is proven uniform, not just pattern-patched. */
+ * is proven uniform, not just pattern-patched.
+ *
+ * Pattern Rework (2026-12-25): the stamp-pattern completion and
+ * discovery performances this suite was built around no longer
+ * exist — wins never build stamp patterns. Their successors are
+ * the Pattern Play discovery/completion banners on the pattern
+ * screen, and the same rule applies there in its strongest
+ * form: the banner never gates anything, so the pattern
+ * screen's Next is live the moment the celebration shows.
+ * Sections 1-2 pin that; sections 3-5 are unchanged. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -175,54 +184,84 @@ async function chooseStamp(t, stamp, label) {
 }
 
 (async () => {
-  /* ===== 1. Pattern completion, both quests: Next live at
-   * performance start, tap advances once, bonus counted once. */
+  /* ===== 1. Pattern Play completion, both quests: the
+   * completing pick shows the completion celebration and the
+   * pattern screen's Next is live at that same moment; a tap
+   * advances exactly once and every win counted exactly once. */
   for (const quest of ['addition', 'cancellation']) {
-    const t = boot(quest, {
-      session: startSession(patternSeed([B, A, B, A, B]), 5) });
+    const t = boot(quest, { session: startSession(patternSeed([]), 0) });
     try {
-      await solveByGuess(t); // banks the seeded problem's stamp
-      await advanceReview(t, quest + ' completion setup');
-      await chooseStamp(t, A, quest + ' completion setup');
-      await solveByGuess(t); // completes BABABA
-      eq(sessionOf(t).wins, 7, quest + ': completion — wins before tap');
-      eq(sessionOf(t).pattern.events.filter(e => e.kind === 'bonus').length, 1,
-        quest + ': completion — exactly one bonus before tap');
-      const live = await assertNextLiveAtPerformanceStart(t,
-        quest + ' pattern completion');
-      ok(t.d.body.classList.contains('pattern-completion-gated') === false,
-        quest + ' pattern completion: gate lifted while the dance plays');
-      live.click();
-      await waitFor(t, () => t.d.body.classList.contains('pattern-entry'),
-        quest + ' pattern completion: tap reaches the pattern-only view');
-      eq(sessionOf(t).wins, 7,
-        quest + ': completion — tap does not re-record the win');
-      eq(sessionOf(t).pattern.events.filter(e => e.kind === 'bonus').length, 1,
-        quest + ': completion — tap does not duplicate the bonus');
-      await chooseStamp(t, A, quest + ' completion continuation');
-      eq(sessionOf(t).wins, 7,
-        quest + ': completion — starting the next problem records nothing');
+      let celebration = null, wins = 0;
+      for (let visit = 0; visit < 12 && !celebration; visit++) {
+        await solveByGuess(t); wins++;
+        await advanceReview(t, quest + ' completion drive');
+        const next = t.d.querySelector('.pattern-play').dataset.expectedNext;
+        ok(next, quest + ': the ghost always names the next icon');
+        t.d.querySelector(
+          '.pattern-play-choice[data-icon="' + next + '"]').click();
+        const banner = t.d.querySelector('.pattern-play-celebration');
+        if (banner && banner.dataset.kind === 'completion') {
+          celebration = banner;
+        } else {
+          t.d.querySelector('#new-mystery').click();
+          await waitFor(t, () => t.d.body.dataset.phase !== 'complete',
+            quest + ': next problem started');
+        }
+      }
+      ok(celebration, quest + ': following the ghost completes the pattern');
+      eq(celebration.dataset.reps, '3',
+        quest + ': completion at three repetitions');
+      const nm = t.d.querySelector('#new-mystery');
+      ok(nm && !nm.hidden && !nm.disabled,
+        quest + ': Next is live while the completion celebration shows');
+      nm.click();
+      await waitFor(t, () => t.d.body.dataset.phase !== 'complete',
+        quest + ': tap starts the next problem');
+      eq(sessionOf(t).wins, wins, quest + ': every win counted exactly once');
+      eq(sessionOf(t).collection.length, wins,
+        quest + ': every prize counted exactly once');
+      eq(sessionOf(t).patternPlay.icons.length, 0,
+        quest + ': completion collected and reset the pattern');
+      eq(sessionOf(t).patternPlay.completedCycles, 1,
+        quest + ': exactly one completed cycle');
     } finally { t.close(); }
   }
 
-  /* ===== 2. Pattern discovery, both quests: same rule. ===== */
+  /* ===== 2. Pattern Play discovery, both quests: same rule at
+   * the first repetition of the followed proposal. ===== */
   for (const quest of ['addition', 'cancellation']) {
-    const t = boot(quest, {
-      session: startSession(patternSeed([B, A, B]), 3) });
+    const t = boot(quest, { session: startSession(patternSeed([]), 0) });
     try {
-      await solveByGuess(t); // banks
-      await advanceReview(t, quest + ' discovery setup');
-      await chooseStamp(t, A, quest + ' discovery setup');
-      await solveByGuess(t); // BABA: two units — discovery
-      const live = await assertNextLiveAtPerformanceStart(t,
-        quest + ' pattern discovery');
-      live.click();
-      await waitFor(t, () => t.d.body.classList.contains('pattern-entry'),
-        quest + ' pattern discovery: tap reaches the pattern-only view');
-      eq(sessionOf(t).wins, 5,
-        quest + ': discovery — wins counted once');
-      eq(sessionOf(t).pattern.events.filter(e => e.kind === 'bonus').length, 0,
-        quest + ': discovery — no bonus invented by the tap');
+      let celebration = null, wins = 0;
+      for (let visit = 0; visit < 6 && !celebration; visit++) {
+        await solveByGuess(t); wins++;
+        await advanceReview(t, quest + ' discovery drive');
+        const next = t.d.querySelector('.pattern-play').dataset.expectedNext;
+        t.d.querySelector(
+          '.pattern-play-choice[data-icon="' + next + '"]').click();
+        const banner = t.d.querySelector('.pattern-play-celebration');
+        if (banner && banner.dataset.kind === 'discovery') {
+          celebration = banner;
+        } else {
+          t.d.querySelector('#new-mystery').click();
+          await waitFor(t, () => t.d.body.dataset.phase !== 'complete',
+            quest + ': next problem started');
+        }
+      }
+      ok(celebration, quest + ': following the ghost discovers the pattern');
+      eq(celebration.dataset.path, 'proposal',
+        quest + ': discovery on the proposal path');
+      eq(celebration.dataset.reps, '1',
+        quest + ': discovery at the first repetition');
+      const nm = t.d.querySelector('#new-mystery');
+      ok(nm && !nm.hidden && !nm.disabled,
+        quest + ': Next is live while the discovery celebration shows');
+      nm.click();
+      await waitFor(t, () => t.d.body.dataset.phase !== 'complete',
+        quest + ': tap starts the next problem');
+      eq(sessionOf(t).wins, wins, quest + ': discovery — wins counted once');
+      eq(sessionOf(t).patternPlay.completedCycles, 0,
+        quest + ': discovery alone completes nothing');
     } finally { t.close(); }
   }
 
@@ -245,9 +284,10 @@ async function chooseStamp(t, stamp, label) {
     } finally { t.close(); }
   }
 
-  /* ===== 4. Plain win, no pattern on offer (range too small
-   * for two stamp categories): the banner Next itself is live
-   * at performance start and starts the next problem. ===== */
+  /* ===== 4. Plain win in the tiniest range: the pattern step
+   * follows anyway (Pattern Rework — no range ever suspends
+   * it). The review Next is live at performance start; the
+   * pattern screen's Next then starts the next problem. ===== */
   for (const quest of ['addition', 'cancellation']) {
     const t = boot(quest, {
       range: { lower: 0, upper: 2 },
@@ -258,11 +298,16 @@ async function chooseStamp(t, stamp, label) {
       await solveByGuess(t);
       const live = await assertNextLiveAtPerformanceStart(t,
         quest + ' plain banner Next');
-      eq(live.id, 'new-mystery',
-        quest + ': plain win — the banner Next is the forward control');
+      eq(live.id, 'review-next',
+        quest + ': plain win — the review Next is the forward control');
       live.click();
+      await waitFor(t, () => t.d.body.classList.contains('pattern-entry'),
+        quest + ' plain win: tap reaches the pattern view even in range 0-2');
+      ok(t.d.querySelector('.pattern-play-choice'),
+        quest + ': the palette is offered even in the tiniest range');
+      t.d.querySelector('#new-mystery').click();
       await waitFor(t, () => t.d.body.dataset.phase !== 'complete',
-        quest + ' plain win: tap starts the next problem');
+        quest + ' plain win: pattern Next starts the next problem');
       eq(sessionOf(t).wins, 1, quest + ': plain win counted once');
     } finally { t.close(); }
   }
@@ -301,9 +346,10 @@ async function chooseStamp(t, stamp, label) {
     } finally { t.close(); }
   }
 
-  console.log('Celebration Next at performance start: pattern ' +
-    'completion and discovery, ordinary review, plain banner Next ' +
-    'and the inverse pair stage all release their forward control ' +
-    'at the shared performance-start beat in both quests, and a ' +
-    'tap there advances exactly once — ' + checks + ' checks passed.');
+  console.log('Celebration Next at performance start: Pattern ' +
+    'Play completion and discovery banners never gate Next, and ' +
+    'ordinary review, the tiny-range win and the inverse pair ' +
+    'stage all release their forward control at the shared ' +
+    'performance-start beat in both quests; a tap there ' +
+    'advances exactly once — ' + checks + ' checks passed.');
 })().catch(err => { console.error(err); process.exit(1); });

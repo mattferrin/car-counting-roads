@@ -26,6 +26,8 @@ function fixture(operation, options = {}) {
        * own, so scheduling assertions stay deterministic. */
       planInverse: options.planInverse || (() => ({ ones: 3 })),
       enabledOperations: () => options.enabled || [operation],
+      mentalAnswer: options.mentalAnswer,
+      patternPlay: options.patternPlay,
       rand: options.rand,
       planPower: () => ({ a: lesson.a, b: lesson.b }),
       planTransfer: () => ({ a: practice.a, b: practice.b }),
@@ -524,7 +526,10 @@ test('schedule only in a compatible free slot after the fifth win', () => {
     const model = f.reload();
     for (let i = 0; i < 5; i++) {
       const active = model.start({kind:'ordinary', operation:'addition', a:8, b:1});
-      const win = model.complete(active.id, f.outcome(active));
+      /* A scheduler-rotated Super (2026-12-25 rework) completes
+       * only with an independent (mental) outcome. */
+      const win = model.complete(active.id,
+        f.outcome(active, active.mode === 'super'));
       model.settle(win.id, 'presented');
       assert.equal(!!model.journey().active, allowed && i === 4);
     }
@@ -551,7 +556,8 @@ function driveToWins(f, model, target, leads) {
     } else {
       exercise = model.start({ kind: 'ordinary', operation: 'addition', a: 8, b: 1 });
     }
-    const win = model.complete(exercise.id, f.outcome(exercise));
+    const win = model.complete(exercise.id,
+      f.outcome(exercise, exercise.mode === 'super'));
     model.settle(win.id, 'presented');
   }
   assert.equal(model.snapshot().wins, target);
@@ -612,4 +618,146 @@ test('no pair within two ordinary wins after a Power lesson or transfer', () => 
   driveToWins(f, model, 16, leads);
   assert.equal(leads.length, 1, 'the recorded lead is the pair that was played');
   assert.equal(leads[0], model.snapshot().inverseLead);
+});
+
+/* ---- 2026-12-25 pattern rework: Super rotation, Pattern Play
+ * state, and the upgrade discard. */
+
+const PatternPlay = require('./pattern-play.js');
+
+function driveOrdinary(f, model, count, modes) {
+  for (let i = 0; i < count; i++) {
+    const journey = model.journey();
+    let exercise;
+    if (journey.active) {
+      exercise = model.start({ ...journey.active, resume: true });
+    } else if (journey.obligation) {
+      exercise = journey.obligation.kind === 'power'
+        ? model.start({ ...f.lesson, kind: 'power' })
+        : model.start({ ...f.practice, kind: 'transfer' });
+    } else {
+      exercise = model.start({ kind: 'ordinary', operation: 'addition', a: 8, b: 1 });
+    }
+    if (exercise.kind === 'ordinary') modes.push(exercise.mode);
+    const win = model.complete(exercise.id,
+      f.outcome(exercise, exercise.mode === 'super'));
+    assert.ok(win, 'every driven exercise completes');
+    model.settle(win.id, 'presented');
+  }
+}
+
+test('Super rotation: deterministic cadence, never back-to-back, at most one in five', () => {
+  const f = fixture('addition', { dueAt: 1000 });
+  const model = f.reload();
+  const modes = [];
+  driveOrdinary(f, model, 60, modes);
+  const supers = modes.map((mode, i) => mode === 'super' ? i : -1)
+    .filter(i => i >= 0);
+  assert.ok(supers.length >= 10, 'Supers recur across a long run');
+  for (let k = 1; k < supers.length; k++) {
+    assert.ok(supers[k] - supers[k - 1] >= 5,
+      'at least four ordinary exercises separate two Supers');
+  }
+  for (let i = 0; i + 5 <= modes.length; i++) {
+    assert.ok(modes.slice(i, i + 5).filter(m => m === 'super').length <= 1,
+      'at most one Super in any five consecutive ordinary exercises');
+  }
+  /* Deterministic: a fresh session replays the identical cadence. */
+  const f2 = fixture('addition', { dueAt: 1000 });
+  const modes2 = [];
+  driveOrdinary(f2, f2.reload(), 60, modes2);
+  assert.deepEqual(modes2, modes);
+});
+
+test('Super rotation: independent answers off yields zero Supers', () => {
+  const f = fixture('addition', { dueAt: 1000, mentalAnswer: () => false });
+  const model = f.reload();
+  const modes = [];
+  driveOrdinary(f, model, 30, modes);
+  assert.equal(modes.filter(m => m === 'super').length, 0);
+  assert.equal(model.snapshot().superNext, false);
+});
+
+test('Super rotation: a flag set while enabled is cleared unused when answers turn off', () => {
+  let independent = true;
+  const f = fixture('addition', { dueAt: 1000,
+    mentalAnswer: () => independent });
+  const model = f.reload();
+  const modes = [];
+  driveOrdinary(f, model, 4, modes);
+  assert.equal(model.snapshot().superNext, true,
+    'flag armed once four ordinary wins separate from the last Super');
+  independent = false;
+  driveOrdinary(f, model, 6, modes);
+  assert.equal(modes.filter(m => m === 'super').length, 0,
+    'no Super starts while independent answers are off');
+  assert.equal(model.snapshot().superNext, false, 'stale flag consumed, not banked');
+});
+
+test('Super rotation: Inverse takes precedence on a shared slot', () => {
+  const f = fixture('addition', { enabled: ['addition', 'cancellation'],
+    dueAt: 1000, inverseRange: () => ({ lower: 0, upper: 20 }) });
+  const model = f.reload();
+  const modes = [];
+  driveOrdinary(f, model, 5, modes);
+  const journey = model.journey();
+  assert.equal(journey.active && journey.active.inverse, 1,
+    'the win-5 slot belongs to the inverse pair');
+  assert.equal(model.snapshot().superNext, false,
+    'Super defers: no flag banked alongside a committed pair');
+});
+
+test('patternPlayUpdate mutates only the pattern-play state', () => {
+  const f = fixture('addition', { patternPlay: PatternPlay });
+  const model = f.reload();
+  const placed = model.patternPlayUpdate(play => PatternPlay.place(play,
+    'celebrations/star', () => 0.5));
+  assert.equal(placed.placed, true);
+  model.patternPlayUpdate(play => PatternPlay.place(play,
+    'celebrations/heart', () => 0.5));
+  const snap = model.snapshot();
+  assert.deepEqual(snap.patternPlay.icons,
+    ['celebrations/star', 'celebrations/heart']);
+  assert.deepEqual(snap.collection, [], 'pattern editing never touches the counter');
+  assert.equal(snap.wins, 0);
+  const removed = model.patternPlayUpdate(play => PatternPlay.undo(play));
+  assert.equal(removed, 'celebrations/heart');
+  assert.deepEqual(model.snapshot().patternPlay.icons, ['celebrations/star']);
+  assert.deepEqual(model.snapshot().collection, [],
+    'Undo never changes the counter');
+});
+
+test('upgrade discard: old stamp pattern cleared once, counter and config preserved', () => {
+  const initial = {
+    dueIn: 5,
+    pattern: { version: 2, nextSeq: 3, eligibleCount: 2,
+      events: [
+        { seq: 1, stamp: 'star', status: 'collected', collectedSeq: 1 },
+        { seq: 2, stamp: 'regroup', status: 'active' }
+      ],
+      candidate: null, invitation: null, exploration: false,
+      explorationResponsive: false, pendingChoice: null },
+    collection: ['star']
+  };
+  const f = fixture('addition', { patternPlay: PatternPlay, initial });
+  const model = f.reload();
+  const snap = model.snapshot();
+  assert.deepEqual(snap.pattern.events.map(e => e.stamp), ['star'],
+    'the active stamp-built pattern is discarded');
+  assert.deepEqual(snap.collection, ['star'], 'the rewards counter is preserved');
+  assert.equal(snap.patternPlay.version, 2, 'fresh pattern-play state stored');
+  assert.deepEqual(snap.patternPlay.icons, []);
+  /* Once only: with a current-version pattern-play state stored,
+   * a later load keeps whatever the ledger holds — here a real
+   * active event recorded through the ledger itself. */
+  const saved = structuredClone(snap);
+  const grown = ledger.normalizeState(saved.pattern, saved.collection);
+  ledger.recordWin(grown, { stamp: 'star', eligible: true },
+    { alphabet: ['star', 'regroup', 'chest'], rand: () => 0.25 });
+  saved.pattern = grown;
+  assert.equal(saved.pattern.events.filter(e => e.status === 'active').length, 1);
+  const f2 = fixture('addition', { patternPlay: PatternPlay, initial: saved });
+  const snap2 = f2.reload().snapshot();
+  assert.equal(snap2.pattern.events.filter(e => e.status === 'active').length, 1,
+    'the discard never repeats');
 });

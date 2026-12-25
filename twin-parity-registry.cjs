@@ -844,7 +844,7 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-pattern-entry.js",
-  "sharedHash": "52e14173024e949f",
+  "sharedHash": "0d65393d59f3edf8",
   "reason": "Single-source in quest-pattern-entry.js since the 2026-12-24 twin-controller unification (slice 11, pattern entry/continuation presentation): openContinuation was byte-identical in both controllers; it now lives in the QuestPatternEntry factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. WinSequence reaches it through its existing apply-wrapped dep, unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
@@ -1267,7 +1267,7 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-pattern-entry.js",
-  "sharedHash": "4f068eae21c2cb3d",
+  "sharedHash": "9c9339f39a0a1555",
   "reason": "Single-source in quest-pattern-entry.js since the 2026-12-24 twin-controller unification (slice 11, pattern entry/continuation presentation): showPatternEntry was byte-identical in both controllers; it now lives in the QuestPatternEntry factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. refreshProfile (quest-boot.js) is apply-wrapped; the banner DOM slots arrive through getters. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {

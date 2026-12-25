@@ -87,7 +87,7 @@ function boot(game, theme, a, b) {
     'addition-engine.js', 'cancellation-engine.js', game + '-layout.js',
     ...(game === 'cancellation' ? ['cancellation-board.js'] : []),
     'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
-    'pattern-victories.js', 'quest-progression.js', 'power-of-ten.js',
+    'pattern-victories.js', 'quest-progression.js', 'pattern-play.js', 'power-of-ten.js',
     'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js', 'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js', game + '-quest.js']) w.eval(read(f));
   return { w, d, pending, vt, close: () => w.close() };
 }
@@ -206,6 +206,12 @@ function starCount(t) {
       await drive(t);
       assert.equal(t.d.body.dataset.phase, 'ready', 'a new problem starts after a predicted one');
       assert.equal(eq(t).textContent, '?', 'the new problem asks again');
+      if (t.d.body.classList.contains('super-hidden')) {
+        // The rotation's Super cannot move landmarks while
+        // hidden; Peek reveals it and play continues ordinarily.
+        t.d.querySelector('#super-peek-btn').click();
+        await drive(t);
+      }
       d.querySelector('.choice-btn').click();
       assert.equal(t.d.body.dataset.phase, 'moving', 'landmarks still move after a prediction');
       await drive(t);
@@ -585,6 +591,11 @@ function starCount(t) {
     // A fresh problem, played by hand, still counts out loud.
     advanceReview(t); d.querySelector('#new-mystery').click();
     await drive(t);
+    if (t.d.body.classList.contains('super-hidden')) {
+      // The rotation's Super: Peek reveals it for hand play.
+      t.d.querySelector('#super-peek-btn').click();
+      await drive(t);
+    }
     speaks = 0;
     d.querySelector('.choice-btn').click();
     await drive(t);

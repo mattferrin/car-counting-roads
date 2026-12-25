@@ -446,11 +446,15 @@
       return op === 'addition' ? 'adding' : 'taking away';
     }
     function patternOptions() {
-      return { alphabet: patternEnabled() ? PATTERN_ALPHABET : null, rand: Math.random };
+      /* Pattern Rework (2026-12-25): the victory ledger no longer
+       * builds patterns from exercise stamps, so it is never
+       * offered an alphabet — every win records as a direct
+       * collection (exactly once), and the icon pattern lives in
+       * pattern-play state instead. */
+      return { alphabet: null, rand: Math.random };
     }
     function invitationOptions() {
-      return { alphabet: patternOfferable(nextPatternOperation()) ? PATTERN_ALPHABET : null,
-        rand: Math.random };
+      return { alphabet: null, rand: Math.random };
     }
     var storageAvailable = true;
     function persist(next) {
@@ -494,6 +498,7 @@
       load: function () { return storageAvailable ? loadSession() : progression.snapshot(); },
       get storageAvailable() { return storageAvailable; },
       save: persist, patternOptions: patternOptions, invitationOptions: invitationOptions,
+      patternPlay: root.PatternPlay || null,
       stampFor: function (problem, kind) {
         if (problem.inverse) return problem.inverse === 1 ? 'outward' : 'inverse';
         return gentle ? 'shell' : stampFor(problem.operation, problem.a, problem.b, kind);
@@ -612,6 +617,41 @@
     var shelfAnimGen = 0;
     var completionShown = null;
     var discoveryShown = null;
+    /* ---- Pattern Play (2026-12-25 rework) state ----
+     * The icon pattern is pattern-play state inside the session;
+     * every mutation goes through progression.patternPlayUpdate
+     * (the same transaction boundary as everything else) and the
+     * display refreshes from a fresh snapshot. The win's prize
+     * flight is deferred while a pattern visit follows the win:
+     * pendingPrize remembers the counted win so the child's pick
+     * can BE the prize that flies; Next-without-pick still counts
+     * the win exactly once (the ledger already counted it at
+     * complete() — only the display lags). */
+    var PP = root.PatternPlay || null;
+    var pendingPrize = null;
+    var patternVisitKey = null;
+    var patternCelebration = null;
+    function patternPlayEnabled() {
+      return !!PP && !!progression && guidedEnabled();
+    }
+    function patternPlayState() {
+      return session && session.patternPlay ? session.patternPlay : null;
+    }
+    function patternVisitActive() {
+      return patternPlayEnabled() &&
+        doc.body.classList.contains('pattern-entry') &&
+        !session.journey.presentation && !reviewPending();
+    }
+    function patternPlayMutate(mutator) {
+      var result = progression.patternPlayUpdate(mutator);
+      updateSession();
+      return result;
+    }
+    function renderPatternSurface() {
+      renderShelf(null);
+      renderFork();
+      renderPatternPrompt();
+    }
     /* The arithmetic review is a presentation-only boundary. Keep the
      * exact planned choices, progression receipts and reward ledger. */
     var reviewPhase = '';
@@ -631,8 +671,11 @@
       return reviewPhase === 'waiting' || reviewPhase === 'ready';
     }
     function reviewHistoryOnly() {
+      /* Pattern Rework: with a deferred prize the collected
+       * display lags by design until the pattern visit lands it;
+       * that lag is history-only for review purposes. */
       return reviewPending() && !completionShown && !discoveryShown &&
-        !fusionShown && !collectedOverride;
+        !fusionShown && (!collectedOverride || !!pendingPrize);
     }
     function setReviewPhase(next) {
       reviewPhase = next;
@@ -775,9 +818,12 @@
         presentation.celebration === 'pattern-discovery');
     }
     function renderPatternPrompt() {
-      patternPrompt.hidden = !(!reviewPending() && plannedChoices &&
+      /* Pattern Rework: "What comes next?" shows on the pattern
+       * screen itself (the visit), not only over fork choices. */
+      patternPrompt.hidden = !((patternPlayEnabled() && patternVisitActive()) ||
+        (!reviewPending() && plannedChoices &&
         doc.body.classList.contains('pattern-choices') &&
-        !isPatternCelebration(session.journey.presentation));
+        !isPatternCelebration(session.journey.presentation)));
     }
     function applyCompletionGate() {
       var presentation = session.journey.presentation;
@@ -1236,7 +1282,343 @@
      * choices. A unit is atomic — never split across rows; long
      * cores stack as three left-aligned rows with matching
      * columns instead of shrinking to tiny icons. */
+    /* ---- Pattern Play rendering (2026-12-25 rework) ----
+     * The pattern screen shows the child's placed icons in place,
+     * grouped into repetitions of the current unit, with the
+     * ghost proposal dimmed ahead of them (two full example units
+     * when nothing is placed yet). On the pattern screen only,
+     * the palette tray and the last-only Undo mitten appear; the
+     * undone icon floats at the pattern end as the redo. Nothing
+     * here ever touches the rewards counter: placements, Undo and
+     * Redo are pattern edits, and the counter moved at complete()
+     * (or catches up from pendingPrize when the visit ends). */
+    function patternPlayToken(icon, extraClass) {
+      var token = doc.createElement('span');
+      token.className = 'pattern-play-token' + (extraClass ? ' ' + extraClass : '');
+      token.innerHTML = iconHtml(icon);
+      token.dataset.icon = icon;
+      return token;
+    }
+    function patternPlayLabel(view) {
+      var label = 'Pattern';
+      if (view.proposal) {
+        label += ': ' + (view.path === 'own' ? 'your pattern, ' : '') +
+          'repeating ' + view.proposal.core.map(function (icon) {
+            return PP.PALETTE_LABELS[icon] || icon;
+          }).join(', ');
+        if (view.reps >= 1) label += ', repeated ' + view.reps + ' times';
+      } else if (view.exploring) {
+        label += ': keep going, make a pattern';
+      }
+      return label;
+    }
+    function renderPatternPlayArea(presentation) {
+      var play = patternPlayState();
+      if (!play) return false;
+      var view = PP.analyze(play);
+      var visit = patternVisitActive();
+      var area = doc.createElement('div');
+      area.className = 'pattern-active pattern-play';
+      area.dataset.context = 'pattern-play';
+      area.setAttribute('role', 'group');
+      area.dataset.path = view.path;
+      area.dataset.exploring = view.exploring ? 'true' : 'false';
+      area.dataset.reps = String(view.reps);
+      area.dataset.cycles = String(view.completedCycles);
+      var pickUsed = !!(patternVisitKey &&
+        play.lastPickVisit === patternVisitKey);
+      area.dataset.pickUsed = pickUsed ? 'true' : 'false';
+      if (view.proposal) area.dataset.proposal = view.proposal.core.join(',');
+      if (view.expectedNext) area.dataset.expectedNext = view.expectedNext;
+      if (play.redoIcon) area.dataset.redoIcon = play.redoIcon;
+      area.setAttribute('aria-label', patternPlayLabel(view));
+      var main = doc.createElement('div');
+      main.className = 'pattern-main';
+      area.appendChild(main);
+      var seq = doc.createElement('div');
+      seq.className = 'pattern-play-sequence';
+      if (!play.icons.length && view.proposal) {
+        for (var u = 0; u < 2; u++) {
+          seq.appendChild(unitEl(view.proposal.core,
+            view.proposal.core.map(function (icon) {
+              return patternPlayToken(icon, 'pattern-play-ghost');
+            }), 'ghost-unit'));
+        }
+      }
+      var runStart = play.icons.length - view.runLength;
+      if (runStart > 0) {
+        var prefix = doc.createElement('span');
+        prefix.className = 'pattern-raw pattern-prefix';
+        play.icons.slice(0, runStart).forEach(function (icon) {
+          prefix.appendChild(patternPlayToken(icon));
+        });
+        seq.appendChild(prefix);
+      }
+      if (view.proposal && view.runLength > 0) {
+        var runIcons = play.icons.slice(runStart);
+        for (var c = 0; c < runIcons.length; c += view.proposal.core.length) {
+          var chunk = runIcons.slice(c, c + view.proposal.core.length);
+          seq.appendChild(unitEl(chunk, chunk.map(function (icon) {
+            return patternPlayToken(icon);
+          }), 'play-unit'));
+        }
+        var ghosts = [];
+        var gi = view.runLength;
+        while (ghosts.length < view.proposal.core.length) {
+          ghosts.push(view.proposal.core[gi % view.proposal.core.length]);
+          gi++;
+        }
+        seq.appendChild(unitEl(ghosts, ghosts.map(function (icon) {
+          return patternPlayToken(icon, 'pattern-play-ghost');
+        }), 'ghost-unit'));
+      } else if (!view.proposal) {
+        play.icons.forEach(function (icon) {
+          seq.appendChild(patternPlayToken(icon));
+        });
+      }
+      /* Amendment (2026-12-25): Undo/Redo are live wherever the
+       * pattern row shows — the pattern screen (visit) and the
+       * mid-exercise strip. The palette exists only on the
+       * pattern screen; mid-exercise there is no re-picking, the
+       * toggle's put-back state is the recovery path. */
+      var stripContext = !visit && !!patternStrip &&
+        shelf.parentNode === patternStrip;
+      main.appendChild(seq);
+      if (patternCelebration) {
+        var banner = doc.createElement('div');
+        banner.className = 'pattern-play-celebration ' + patternCelebration.kind;
+        banner.setAttribute('role', 'status');
+        banner.dataset.kind = patternCelebration.kind;
+        banner.dataset.reps = String(patternCelebration.reps);
+        banner.dataset.path = patternCelebration.path;
+        patternCelebration.core.forEach(function (icon) {
+          banner.appendChild(patternPlayToken(icon));
+        });
+        main.appendChild(banner);
+      }
+      if (visit) main.appendChild(patternPlayControls(play, view, pickUsed));
+      else if (stripContext) {
+        main.appendChild(patternPlayUndoOnly(play));
+      }
+      (shelf._building || shelf).appendChild(area);
+      return true;
+    }
+    /* The mid-exercise control row: the Undo mitten alone. It is
+     * present whenever the pattern shows and sits flat/disabled
+     * when the pattern is empty — no layout shift. */
+    function patternPlayUndoOnly(play) {
+      var wrap = doc.createElement('div');
+      wrap.className = 'pattern-play-controls exercise';
+      wrap.appendChild(patternUndoButton(play));
+      return wrap;
+    }
+    /* ONE button, one place, toggling (Matt, 2026-12-25,
+     * amendment 2 — replaces the floating redo stamp): State A
+     * shows the pickup mitten labelled "Undo" and removes the
+     * most recent icon; while a redo is pending the SAME button
+     * is State B — the mitten visibly holding the removed icon,
+     * labelled "Put back" — and tapping it restores that icon.
+     * You cannot undo twice: State B offers only the put-back.
+     * Same element and position in both states, so nothing
+     * shifts layout. There is no separate Redo control and no
+     * "Redo" text anywhere. */
+    function patternUndoButton(play) {
+      var btn = doc.createElement('button');
+      btn.type = 'button';
+      var holding = !!play.redoIcon;
+      btn.className = 'pattern-play-undo' + (holding ? ' holding' : '');
+      btn.dataset.mode = holding ? 'putback' : 'undo';
+      if (holding) btn.dataset.icon = play.redoIcon;
+      btn.innerHTML = iconHtml('controls/pattern-pickup-mitten',
+          'pattern-play-mitten') +
+        (holding
+          ? '<span class="pattern-play-held">' +
+            iconHtml(play.redoIcon) + '</span>'
+          : '') +
+        '<span class="pattern-play-undo-label">' +
+        (holding ? 'Put back' : 'Undo') + '</span>';
+      btn.disabled = !holding && !play.icons.length;
+      btn.setAttribute('aria-label', holding
+        ? 'Put back the ' +
+          (PP.PALETTE_LABELS[play.redoIcon] || 'removed') + ' piece'
+        : 'Undo the last pattern piece');
+      btn.addEventListener('click', holding ? onPatternRedo : onPatternUndo);
+      return btn;
+    }
+    function patternPlayControls(play, view, pickUsed) {
+      var wrap = doc.createElement('div');
+      wrap.className = 'pattern-play-controls';
+      var tray = doc.createElement('div');
+      tray.className = 'pattern-play-tray';
+      tray.setAttribute('role', 'group');
+      tray.setAttribute('aria-label', 'Pattern pieces');
+      PP.PALETTE.forEach(function (icon) {
+        tray.appendChild(patternPaletteButton(icon, false, pickUsed));
+      });
+      var seasonal = PP.SEASONAL[doc.body.dataset.holiday || ''] || [];
+      if (seasonal.length) {
+        var row = doc.createElement('div');
+        row.className = 'pattern-play-tray seasonal';
+        row.dataset.season = doc.body.dataset.holiday;
+        seasonal.forEach(function (icon) {
+          row.appendChild(patternPaletteButton(icon, true, pickUsed));
+        });
+        wrap.appendChild(row);
+      }
+      wrap.appendChild(tray);
+      wrap.appendChild(patternUndoButton(play));
+      return wrap;
+    }
+    function patternPaletteButton(icon, seasonal, pickUsed) {
+      var button = doc.createElement('button');
+      button.type = 'button';
+      button.className = 'pattern-play-choice' + (seasonal ? ' seasonal' : '');
+      button.innerHTML = iconHtml(icon);
+      button.dataset.icon = icon;
+      button.disabled = !!pickUsed;
+      button.setAttribute('aria-label', PP.PALETTE_LABELS[icon] || icon);
+      button.addEventListener('click', function () {
+        onPatternPick(icon, button.getBoundingClientRect());
+      });
+      return button;
+    }
+    /* The pick: the tapped icon lands instantly, and — when this
+     * visit follows a win — it IS that win's prize: the flight to
+     * the rewards row carries the picked face and the counter
+     * increments on arrival, exactly as an earned stamp did. */
+    function onPatternPick(icon, originRect) {
+      if (!patternVisitActive()) return;
+      /* A pick while the toggle holds a removed icon discards
+       * that icon for good: it drops out of the mitten and
+       * fades (the fly-back-to-tray clear). Capture its rect
+       * before the render replaces the button. */
+      var heldRect = null, heldIcon = null;
+      var beforePlay = patternPlayState();
+      if (beforePlay && beforePlay.redoIcon && !reduced()) {
+        var heldEl = shelf.querySelector('.pattern-play-held');
+        if (heldEl) {
+          heldRect = heldEl.getBoundingClientRect();
+          heldIcon = beforePlay.redoIcon;
+        }
+      }
+      var result = patternPlayMutate(function (play) {
+        return PP.place(play, icon, Math.random, patternVisitKey);
+      });
+      if (heldIcon && heldRect && result && result.placed) {
+        flyPatternIcon(heldIcon, heldRect, null, true);
+      }
+      if (!result || !result.placed) { renderPatternSurface(); return; }
+      notePatternResult(result);
+      renderPatternSurface();
+      if (pendingPrize) {
+        var prize = pendingPrize;
+        pendingPrize = null;
+        presentRewardOne(shelfAnimGen,
+          { stamp: prize.stamp, from: prize.from, to: prize.to },
+          originRect || null, { faceIcon: icon });
+      }
+    }
+    function notePatternResult(result) {
+      if (result.completion) {
+        patternCelebration = { kind: 'completion', core: result.completion.core,
+          reps: result.completion.reps, path: result.completion.path };
+      } else if (result.discovery) {
+        patternCelebration = { kind: 'discovery', core: result.discovery.core,
+          reps: result.discovery.reps, path: result.discovery.path };
+      }
+    }
+    /* Undo is last-only by construction: the model pops exactly
+     * the most recent placement. No confirmation, ever — Undo is
+     * the safety net. It never touches the counter, the exercise,
+     * its moves or its songs: the mutation is pattern-play state
+     * only, and undo/redo never evaluate detection, so no
+     * pattern celebration can fire mid-exercise (credit is
+     * assessed only at pattern-step picks, on the sequence as
+     * it stands then). Live on the pattern screen and in the
+     * mid-exercise strip alike. */
+    function patternEditLive() {
+      if (patternVisitActive()) return true;
+      return patternPlayEnabled() && !!patternStrip &&
+        shelf.parentNode === patternStrip;
+    }
+    /* A loose pattern icon flying between the row and the
+     * toggle button, so the child sees where a removed icon
+     * went (into the mitten) — and, when a new pick discards a
+     * held icon, watches it drop away and fade. Purely visual;
+     * state is already committed when this runs. */
+    function flyPatternIcon(icon, fromRect, toRect, fadeOnly) {
+      if (!fromRect || (!fromRect.width && !fromRect.height)) return;
+      var flyer = doc.createElement('div');
+      flyer.className = 'pattern-play-flight';
+      flyer.innerHTML = iconHtml(icon);
+      flyer.style.left = fromRect.left + 'px';
+      flyer.style.top = fromRect.top + 'px';
+      flyer.style.width = fromRect.width + 'px';
+      flyer.style.height = fromRect.height + 'px';
+      doc.body.appendChild(flyer);
+      var dx = fadeOnly ? 0 : (toRect.left + toRect.width / 2) -
+        (fromRect.left + fromRect.width / 2);
+      var dy = fadeOnly ? 26 : (toRect.top + toRect.height / 2) -
+        (fromRect.top + fromRect.height / 2);
+      var anim = flyer.animate([
+        { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+        { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.45)',
+          opacity: fadeOnly ? 0 : .9 }
+      ], { duration: fadeOnly ? 260 : 380, easing: 'ease-in-out' });
+      var done = function () { flyer.remove(); };
+      if (anim && anim.finished && anim.finished.then) {
+        anim.finished.then(done, done);
+      } else setTimeout(done, 420);
+    }
+    function onPatternUndo() {
+      if (!patternEditLive()) return;
+      /* Capture the last placed token and the button before the
+       * render replaces them: the removed icon flies INTO the
+       * mitten, so the child sees where it went. */
+      var fromRect = null, toRect = null;
+      if (!reduced()) {
+        var tokens = shelf.querySelectorAll(
+          '.pattern-play-token:not(.pattern-play-ghost)');
+        var btn = shelf.querySelector('.pattern-play-undo');
+        if (tokens.length && btn) {
+          fromRect = tokens[tokens.length - 1].getBoundingClientRect();
+          toRect = btn.getBoundingClientRect();
+        }
+      }
+      var removed = patternPlayMutate(function (play) {
+        return PP.undo(play);
+      });
+      if (removed) patternCelebration = null;
+      renderPatternSurface();
+      if (removed && fromRect && toRect) {
+        flyPatternIcon(removed, fromRect, toRect, false);
+      }
+    }
+    function onPatternRedo() {
+      if (!patternEditLive()) return;
+      patternPlayMutate(function (play) { return PP.redo(play); });
+      renderPatternSurface();
+    }
+    /* Leaving the pattern screen: any deferred prize count lands
+     * — the ledger counted the win at complete(), so this only
+     * catches the display up; a count can never be stranded.
+     * The held redo is NOT cleared here (2026-12-25 amendment):
+     * Undo/Redo are always available, so the toggle's pending
+     * put-back persists into the next exercise and clears only
+     * on a new pattern pick, a completion/reset, being used,
+     * or the landing gate-clear that wipes the session. */
+    function settlePatternVisit() {
+      patternCelebration = null;
+      patternVisitKey = null;
+      if (pendingPrize) {
+        var prize = pendingPrize;
+        pendingPrize = null;
+        presentRewardOne(shelfAnimGen,
+          { stamp: prize.stamp, from: prize.from, to: prize.to }, null, {});
+      }
+    }
     function renderActiveArea(presentation) {
+      if (patternPlayEnabled() && renderPatternPlayArea(presentation)) return;
       if (gentle || !PV) return;
       var active = PV.activeEvents(session.pattern);
       var candidate = presentation.candidate;
@@ -1640,7 +2022,8 @@
        * during an unplanned/forced problem: its examples and
        * holes would claim this win continues the pattern. */
       var hasContext = PV.activeEvents(session.pattern).length > 0 ||
-        !!session.pattern.pendingChoice;
+        !!session.pattern.pendingChoice ||
+        (patternPlayState() && patternPlayState().icons.length > 0);
       if (!hasContext) { shelfToBanner(); return; }
       patternStrip.hidden = false;
       if (shelf.parentNode !== patternStrip) patternStrip.appendChild(shelf);
@@ -2234,6 +2617,45 @@
      * Planning is separate from rendering so the presentation
      * state can be derived from the actual choices, and so
      * redraws (erase, resize, animation) never re-randomize. */
+    /* Plan the post-win pattern visit (Pattern Rework). The
+     * visit is not a set of choices: plannedChoices holds an
+     * empty sentinel object purely so the review machinery —
+     * which keys "a continuation is owed" off its truthiness —
+     * treats the visit as the continuation, and choiceButtons
+     * stays empty so no fork or banner offer can render. When
+     * the visit follows, the win's prize count is deferred into
+     * pendingPrize; otherwise nothing is owed. */
+    function planPatternVisit(win, follows) {
+      plannedChoices = follows ? {} : null;
+      choiceButtons = {};
+      patternCelebration = null;
+      patternVisitKey = follows ? 'win:' + win.id : null;
+      pendingPrize = follows
+        ? { stamp: win.stamp, from: win.before.total, to: win.before.total + 1 }
+        : null;
+      if (follows) {
+        /* A proposal is always waiting on the pattern screen —
+         * never an unguided first pick into an empty pattern. */
+        patternPlayMutate(function (play) {
+          return PP.ensureProposal(play, Math.random);
+        });
+      }
+    }
+    /* Fresh entry (no win yet, nothing outstanding): the entry
+     * pattern view is a visit with no prize attached — the child
+     * may place one icon as a head start, and Next starts the
+     * first scheduler-chosen problem. Nothing is counted here:
+     * counting happens on wins only. */
+    function planEntryVisit() {
+      plannedChoices = {};
+      choiceButtons = {};
+      patternCelebration = null;
+      patternVisitKey = 'entry';
+      pendingPrize = null;
+      patternPlayMutate(function (play) {
+        return PP.ensureProposal(play, Math.random);
+      });
+    }
     function planChoices(avoid, entry) {
       if ((session.journey.active && session.journey.active.inverse) ||
           (root.InverseQuest && root.InverseQuest.preview)) {
@@ -2340,6 +2762,19 @@
      * planned stamp choices, without recording or celebrating
      * anything. Shared by fresh entry/resume. */
     function presentEntryOpportunity() {
+      /* Pattern Rework (2026-12-25): the post-win opportunity IS
+       * the pattern visit — presentWin already planned it
+       * (plannedChoices holds the visit sentinel). No fork, no
+       * stamp choices, no attainability gate: the pattern screen
+       * appears after every counted win and offers the palette
+       * plus the single Next. */
+      if (patternPlayEnabled()) {
+        if (!plannedChoices) planEntryVisit();
+        shelfToBanner();
+        renderShelf(null);
+        renderFork();
+        return true;
+      }
       if (!patternOfferable(nextPatternOperation()) || forcedContext()) return false;
       shelfToBanner();
       offerPattern();
@@ -2357,64 +2792,18 @@
       renderFork();
       return true;
     }
-    /* Carry the exact pre-drawn choice into the session transaction. */
-    function plannedChoiceStillValid(choice) {
-      if (!choice || !guidedEnabled() || !patternOfferable(choice.operation)) return false;
-      if (enabledOps().indexOf(choice.operation) === -1) return false;
-      if (choice.mode === 'super' && !mentalAnswerEnabled()) return false;
-      if (!root.QuestRange || !root.QuestRange.isLegalOrdinary(
-          choice.operation, choice.a, choice.b, currentRange())) return false;
-      return choice.stamp === 'chest' ||
-        stampFor(choice.operation, choice.a, choice.b, 'ordinary') === choice.stamp;
-    }
     function startChoice(stamp) {
-      if (reviewPending() || awaitingPresentation() || !plannedChoices || !plannedChoices[stamp] || !hooks.startChoice) return false;
-      var choice = plannedChoices[stamp];
-      if (!plannedChoiceStillValid(choice)) {
-        /* Planned-but-untapped choices are not committed. If the
-         * parent configuration changed since planning, replan
-         * under the live configuration and start the same stamp
-         * only if it is still genuinely offered. */
-        var replanned = planChoices(null);
-        renderShelf(null);
-        renderFork();
-        if (!replanned || !replanned[stamp]) return false;
-        choice = replanned[stamp];
-      }
-      /* Capture the opportunity context at selection: only a
-       * genuinely presented invitation continuation counts for
-       * departure/recovery accounting later. */
-      var pres = derivePresentation();
-      if (pres.canChoose && pres.expectedNext &&
-          plannedChoices[pres.expectedNext] &&
-          pres.choices.indexOf(pres.expectedNext) !== -1 &&
-          (pres.invitation || pres.candidate)) {
-        /* The expected stamp itself is genuinely offered, even
-         * if a later symbol in the unit is unavailable and the
-         * context is therefore unavailable/no bonus target. */
-        choice = Object.assign({}, choice, {
-          expectedNext: pres.expectedNext,
-          invitationKey: pres.invitation ? pres.invitation.key : null,
-          guidanceKind: pres.invitation ? 'invitation' : 'candidate',
-          guidanceKey: pres.invitation ? pres.invitation.key
-            : pres.candidate.guidanceKey,
-          expectedAvailable: true,
-          mismatch: pres.context === 'mismatch' });
-      }
-      if (obligation('power')) {
-        if (!progression.reserve(choice)) return false;
-        updateSession();
-        return hooks.startRequired();
-      }
-      return hooks.startChoice(choice);
+      /* Pattern Rework (2026-12-25): stamp choices no longer
+       * exist — the next exercise is scheduler-chosen only, and
+       * Super Mystery is an ordinary scheduler citizen, never a
+       * pattern choice. Kept on the engine surface so shared
+       * callers (banner buttons, the Super button) fall through
+       * to their ordinary continuation exactly as they did when
+       * no choice was planned. */
+      return false;
     }
     function startChoiceForButton(which) {
-      if (!plannedChoices) return false;
-      var button = which === 'new' ? bannerButton
-        : which === 'super' ? superButton
-        : which === 'normal' ? normalButton : regroupButton;
-      var stamp = button && button.dataset.patternStamp;
-      return stamp ? startChoice(stamp) : false;
+      return false;
     }
     regroupButton.addEventListener('click', function () {
       if (hooks.canStartChoice && !hooks.canStartChoice()) return;
@@ -3065,7 +3454,7 @@
       reducedTravel: 300,
       reducedArrivedHold: 700
     };
-    function flyRewardOne(stamp, originRect, gen, celebrateMs) {
+    function flyRewardOne(stamp, originRect, gen, celebrateMs, faceIcon) {
       rewardRow.hidden = false;
       /* The pending slot is the exact landing place; if it (or
        * the origin) measures zero — a hidden ancestor, a layout
@@ -3110,6 +3499,7 @@
          * place, then appear at the pending slot for the travel
          * hold. Nothing moves, nothing is invisible. */
         var still = tokenEl(stamp, 'reward-one-flight');
+        if (faceIcon) still.innerHTML = iconHtml(faceIcon);
         still.dataset.stamp = stamp;
         var stillStamp = doc.createElement('span');
         stillStamp.className = 'reward-one-stamp';
@@ -3149,6 +3539,10 @@
           .then(function () { still.remove(); });
       }
       var flyer = tokenEl(stamp, 'reward-one-flight');
+      /* Pattern Play: the flying prize wears the child's picked
+       * icon as its face; the stamp identity (dataset + landing
+       * regroup) is the win's own. */
+      if (faceIcon) flyer.innerHTML = iconHtml(faceIcon);
       flyer.dataset.stamp = stamp;
       /* Stamp face and numerical-1 face share the flyer so the
        * transform is a continuous morph of one object. */
@@ -3253,7 +3647,7 @@
       renderShelf(null);
       renderFork();
       await flyRewardOne(reward.stamp, originRect, gen,
-        options && options.celebrateMs);
+        options && options.celebrateMs, options && options.faceIcon);
       if (gen !== shelfAnimGen) return false;
       /* Arrival: counter increments and the individual one is
        * visibly added, ungrouped, in the pending slot. */
@@ -4373,6 +4767,9 @@
      * operation, exactly as drawn. The quest either draws it here
      * or commits it and forwards. */
     function planOrdinary(mode) {
+      /* Starting a new ordinary problem leaves the pattern
+       * screen: settle any open pattern visit first. */
+      settlePatternVisit();
       if (!guidedEnabled()) return null;
       progression.retargetNextOperation(enabledOps());
       updateSession();
@@ -4391,8 +4788,17 @@
       var problem = ordinaryProblem(nextOp, currentRange(),
         { gentle: gentle, avoid: avoid });
       if (!problem) return null;
+      /* Super rotation (2026-12-25 rework): a persisted superNext
+       * flag makes this planned ordinary exercise the Super; the
+       * flag itself is consumed by progression.start when the
+       * exercise actually begins, so a plan that never starts
+       * consumes nothing. */
+      var plannedMode = mode === 'super' && mentalAnswerEnabled() ? 'super' : 'normal';
+      if (plannedMode !== 'super' && session.superNext && mentalAnswerEnabled()) {
+        plannedMode = 'super';
+      }
       return { operation: nextOp, a: problem.a, b: problem.b,
-        range: currentRange(), mode: mode === 'super' && mentalAnswerEnabled() ? 'super' : 'normal' };
+        range: currentRange(), mode: plannedMode };
     }
 
     function finishPresentation(id, status) {
@@ -4493,7 +4899,17 @@
       if (PV && patternEnabled() && (!forcedContext() || obligation('power')) && !completionShown && !discoveryShown) {
         offerPattern();
       }
-      planChoices({ a: win.a, b: win.b, operation: win.operation });
+      /* Pattern Rework: after every counted win the pattern
+       * visit follows (see planPatternVisit); when a committed
+       * follow-up owns the next slot (Power obligation, transfer,
+       * inverse stage 2, reservation) the win counts at the
+       * celebration as before and no visit is planned. */
+      var patternVisitFollows = patternPlayEnabled() && !gentle &&
+        !win.repair && !!arithmeticReward &&
+        !session.journey.obligation && !session.journey.reservation &&
+        !(session.journey.active && session.journey.active.inverse);
+      if (patternPlayEnabled()) planPatternVisit(win, patternVisitFollows);
+      else planChoices({ a: win.a, b: win.b, operation: win.operation });
       if (!challenge && plannedChoices && session.journey.presentation &&
           session.journey.presentation.type === 'arithmetic') setReviewPhase('waiting');
       renderBannerOffer();
@@ -4574,6 +4990,13 @@
       } else if (win.discovery && discoveryShown) {
         presentationDone = runDiscovery(gen, arrival,
           before.collected, after.collected);
+      } else if (arithmeticReward && patternVisitFollows) {
+        /* The count is deferred to the pattern visit: the pick
+         * flies as this win's prize, or Next-without-pick lands
+         * it when the visit settles. The ledger already counted
+         * the win exactly once at complete(); the shelf display
+         * stays lagged at the before total until then. */
+        presentationDone = arrival;
       } else if (arithmeticReward) {
         presentationDone = arrival.then(function () {
           if (gen !== shelfAnimGen) return false;
@@ -4634,6 +5057,7 @@
       changeMode: function (id, mode) { progression.changeMode(id, mode); updateSession(); },
       journey: progression.journey,
       presentWin: presentWin,
+      settlePatternVisit: settlePatternVisit,
       startChoice: startChoice,
       startChoiceForButton: startChoiceForButton,
       plannedChoices: function () {
@@ -4662,7 +5086,10 @@
         if (!obligation('power')) return false;
         shelfToBanner();
         offerPattern();
-        planChoices(null, true);
+        /* Pattern Rework: a Power entry owes no pattern choices;
+         * plannedChoices stays null so showJourney never routes
+         * a Power resume into the pattern view. */
+        if (!patternPlayEnabled()) planChoices(null, true);
         renderShelf(null);
         renderFork();
         renderBannerOffer();

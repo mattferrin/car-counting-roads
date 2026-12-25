@@ -38,7 +38,7 @@ function boot(a,b,mode='speech',rangeName='easy') {
  w.__questProfile='default';
  seedQuest(w,{path:'/test/',quest:'addition',range:RANGES[rangeName],
   active:{operation:'addition',a,b,mode:null}});
- for(const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-songs.js', 'quest-audio.js','road-motion.js','road-transit.js','quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
+ for(const name of ['profiles.js','quest-range.js','addition-engine.js','cancellation-engine.js','addition-layout.js','theme-switch.js','prediction-engine.js','addition-moves.js','quest-geometry.js','pattern-victories.js','quest-progression.js','pattern-play.js','power-of-ten.js','counting-plan.js','counting-numbers.js','counting-presentation.js','quest-songs.js', 'quest-audio.js','road-motion.js','road-transit.js','quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js','addition-quest.js'])w.eval(fs.readFileSync(path.join(__dirname,name),'utf8'));
  // Counting sequence logic runs at full fidelity; its visual floors
  // are zeroed so settle() is not a real-time wait per beat.
  return {w,pending,watchdogs,vt,close:()=>dom.window.close()};
@@ -168,19 +168,20 @@ const E=require('./addition-engine');
   assert(!d.querySelector('#review-next').hidden && !d.querySelector('#review-next').disabled,
    'review Next is the one continuation control');
   assert.equal(d.querySelector('#review-next').textContent,'Next');
-  assert(d.querySelector('#new-mystery').disabled,'stamp choices wait behind Next');
+  assert(d.querySelector('#new-mystery').disabled,'the pattern step waits behind Next');
   assert.equal(d.querySelector('#eq-q').textContent,'73','completed equation retained in review');
   assert(!d.body.classList.contains('pattern-entry'),'board not concealed in review');
   await advanceReview(t);
   assert(d.body.classList.contains('pattern-entry'),'Next enters pattern-only view');
   assert(!d.querySelector('#new-mystery').hidden && !d.querySelector('#new-mystery').disabled);
   assert(d.querySelector('#new-mystery').classList.contains('show'));
-  // Range 2–20 attains both genuine categories, so the banner is
-  // the star/regroup/chest fork (independent answers seeded on).
+  // Pattern Rework: the pattern view offers the icon palette and
+  // the single Next — no stamp fork exists at any range.
   assert.deepEqual(['new-mystery','regroup-mystery','super-mystery'].map(id=>d.querySelector('#'+id).dataset.patternStamp),
-   ['star','regroup','chest'], 'banner fork offers star, regroup and chest');
-  assert(['regroup-mystery','super-mystery'].every(id=>!d.querySelector('#'+id).hidden && !d.querySelector('#'+id).disabled),
-   'fork buttons enable with New Mystery after the presentation');
+   [undefined,undefined,undefined], 'no banner button carries a pattern stamp');
+  assert(['regroup-mystery','super-mystery'].every(id=>d.querySelector('#'+id).hidden || d.querySelector('#'+id).disabled),
+   'the old fork buttons stay out of the pattern view');
+  assert(d.querySelector('.pattern-play-choice'), 'the palette is offered in the pattern view');
   assert.equal(d.body.dataset.phase,'complete');
   assert(!d.querySelector('#moved-tally') && !d.querySelector('.seam-tally'), 'no moved tally');
   t.close();

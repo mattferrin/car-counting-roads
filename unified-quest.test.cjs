@@ -234,8 +234,10 @@ function baseSession(overrides = {}) {
     checks++;
   }
 
-  // Cross-operation banner choice: exact resume on the other page,
-  // sign badge + aria, double-tap and reload never duplicate.
+  // Pattern Rework: after the win the pattern screen is the only
+  // continuation — no stamp choices anywhere, one pick from the
+  // decoupled palette, then Next starts the scheduler-chosen
+  // exercise (here: the other operation, forwarded exactly).
   {
     const game = boot('addition', {
       active: { operation: 'addition', a: 47, b: 26, mode: null } });
@@ -243,31 +245,36 @@ function baseSession(overrides = {}) {
     try {
       await solveByGuess(game);
       await advanceReview(game);
-      const star = choiceButton(game, 'star');
-      assert(star, 'star choice offered after the win');
-      assert.equal(star.dataset.operation, 'cancellation',
-        'scheduler switched the next ordinary operation');
-      assert(star.querySelector('.operation-badge-cancellation'),
-        'stamp choice carries the minus badge');
-      assert.match(star.getAttribute('aria-label'), /taking away/,
-        'stamp choice aria names taking away');
-      for (const stamp of ['regroup', 'chest']) {
-        const btn = choiceButton(game, stamp);
-        assert.equal(btn.dataset.operation, 'cancellation', stamp + ' also subtraction');
-        assert(btn.querySelector('.operation-badge'), stamp + ' carries a sign badge');
+      await waitFor(() => game.d.body.classList.contains('pattern-entry') &&
+        game.d.querySelector('.pattern-play-choice'),
+        'pattern screen with palette after the win');
+      for (const stamp of ['star', 'regroup', 'chest']) {
+        assert.equal(choiceButton(game, stamp), null,
+          'no ' + stamp + ' stamp choice exists after the rework');
       }
-      planned = sessionOf(game).nextOrdinaryOperation;
-      assert.equal(planned, 'cancellation', 'next operation persisted before the tap');
-      star.click();
+      assert.equal(sessionOf(game).nextOrdinaryOperation, 'cancellation',
+        'scheduler switched the next ordinary operation');
+      const pick = game.d.querySelector(
+        '.pattern-play-choice[data-icon="worlds/rocket"]');
+      assert(pick, 'palette offers the rocket');
+      pick.click();
+      let session = sessionOf(game);
+      assert.deepEqual(session.patternPlay.icons, ['worlds/rocket'],
+        'the tapped icon lands in the pattern instantly');
+      assert.equal(session.wins, 1, 'the win counted exactly once');
+      assert.equal(session.collection.length, 1,
+        'the prize counted exactly once in the rewards row');
+      const next = game.d.querySelector('#new-mystery');
+      next.click();
       assert.equal(game.w.__questForward, 'cancellation-quest.html?theme=cars',
-        'foreign choice forwards with theme only, no a/b in URL');
-      assert(star.disabled, 'banner buttons disabled synchronously');
-      const session = sessionOf(game);
+        'Next forwards with theme only, no a/b in URL');
+      session = sessionOf(game);
       assert.equal(session.journey.active.operation, 'cancellation');
-      assert.equal(session.journey.active.choice.stamp, 'star');
+      assert.equal(session.journey.active.choice, null,
+        'the next exercise is scheduler-chosen, never a pattern choice');
       activeId = session.journey.active.id;
       planned = { a: session.journey.active.a, b: session.journey.active.b };
-      star.click(); // double tap
+      next.click(); // double tap
       assert.equal(sessionOf(game).journey.active.id, activeId,
         'double tap never duplicates the committed exercise');
       assert.equal(sessionOf(game).wins, 1, 'no extra win from the double tap');
@@ -303,12 +310,16 @@ function baseSession(overrides = {}) {
       assert.equal(sessionOf(reloaded).wins, 2, 'reload never replays the win');
       assert.equal(sessionOf(reloaded).pattern.events.length, 2,
         'exactly two victory events after reload');
+      assert.deepEqual(sessionOf(reloaded).patternPlay.icons, ['worlds/rocket'],
+        'the placed pattern icon survives reload');
     } finally { reloaded.close(); }
     checks++;
   }
 
-  // Reservation contrast: Power banner choices plan the other
-  // operation; after transfer the Saved Mystery forwards to it.
+  // Pattern Rework: a Power obligation owns its slot outright —
+  // no stamp choices at the Power banner, no reservation is ever
+  // created, and after the transfer the next exercise is simply
+  // the scheduler's ordinary (here, the contrast operation).
   {
     const session = baseSession({ wins: 1, dueIn: 5, pending: true,
       operationRun: { operation: 'addition', count: 1 },
@@ -322,22 +333,22 @@ function baseSession(overrides = {}) {
     let storage;
     try {
       assert.equal(game.w.__questForward, undefined, 'Power page stays');
-      const star = choiceButton(game, 'star');
-      assert(star, 'reservation choices offered at the Power banner');
-      assert.equal(star.dataset.operation, 'cancellation',
-        'reservation planned in the contrast operation');
-      assert(star.querySelector('.operation-badge-cancellation'),
-        'reservation choice carries the minus badge');
-      star.click();
+      for (const stamp of ['star', 'regroup', 'chest']) {
+        assert.equal(choiceButton(game, stamp), null,
+          'no ' + stamp + ' choice at the Power banner');
+      }
+      const banner = game.d.querySelector('#new-mystery');
+      await waitFor(() => !banner.hidden && !banner.disabled, 'Power continuation offered');
+      banner.click();
       const after = sessionOf(game);
-      assert.equal(after.journey.reservation.operation, 'cancellation',
-        'contrast reservation committed');
+      assert.equal(after.journey.reservation, null,
+        'no reservation is created at a Power banner');
       assert.equal(after.journey.active.kind, 'power', 'Power lesson starts next');
       assert.equal(after.journey.active.operation, 'addition',
         'Power stays in the triggering operation');
       storage = game.snapshot();
       // Craft the post-Power state (lesson solving is covered by the
-      // Power suites): transfer owed, contrast reservation saved.
+      // Power suites): transfer owed.
       const crafted = JSON.parse(storage.session[SESSION_KEY]);
       crafted.journey.active = null;
       crafted.journey.obligation = { kind: 'transfer', operation: 'addition',
@@ -354,20 +365,19 @@ function baseSession(overrides = {}) {
       banner.click();
       assert.deepEqual(operands(transfer), [37, 6], 'transfer problem starts');
       await solveByGuess(transfer);
-      const saved = transfer.d.querySelector('#new-mystery');
-      await waitFor(() => /Next/.test(saved.textContent), 'Next (saved) offered');
-      assert(saved.querySelector('.operation-badge-cancellation'),
-        'Saved Mystery carries the minus badge');
-      assert.match(saved.getAttribute('aria-label'), /taking away/,
-        'Saved Mystery aria names taking away');
-      const reserved = sessionOf(transfer).journey.reservation;
-      saved.click();
+      await advanceReview(transfer);
+      await waitFor(() => transfer.d.body.classList.contains('pattern-entry'),
+        'pattern screen follows the transfer win');
+      assert.equal(sessionOf(transfer).journey.reservation, null,
+        'still no reservation after the transfer');
+      const next = transfer.d.querySelector('#new-mystery');
+      next.click();
       assert.equal(transfer.w.__questForward, 'cancellation-quest.html?theme=cars',
-        'Saved Mystery forwards to the contrast page');
+        'the scheduler ordinary forwards to the contrast page');
       const active = sessionOf(transfer).journey.active;
-      assert.equal(active.kind, 'reserved');
-      assert.deepEqual([active.a, active.b], [reserved.a, reserved.b],
-        'exact reserved problem committed before forwarding');
+      assert.equal(active.kind, 'ordinary');
+      assert.equal(active.operation, 'cancellation');
+      assert.equal(active.choice, null, 'scheduler-chosen, not a pattern choice');
       storage = transfer.snapshot();
     } finally { transfer.close(); }
 
@@ -375,10 +385,10 @@ function baseSession(overrides = {}) {
     try {
       const active = sessionOf(arrived).journey.active;
       assert.deepEqual(operands(arrived), [active.a, active.b],
-        'reserved problem resumed exactly on arrival');
+        'scheduler problem resumed exactly on arrival');
       await solveByGuess(arrived);
       assert.equal(sessionOf(arrived).journey.reservation, null,
-        'reservation consumed exactly once');
+        'no reservation exists to consume');
     } finally { arrived.close(); }
     checks++;
   }
@@ -420,21 +430,30 @@ function baseSession(overrides = {}) {
     checks++;
   }
 
-  // Super Mystery hidden across the forward: chest choice in the
-  // other operation arrives hidden and earns the chest.
+  // Super Mystery in normal rotation (Pattern Rework): the
+  // scheduler's rotation makes the next ordinary exercise — here
+  // in the other operation — a Super; it arrives hidden across
+  // the forward and its win earns the chest, counted once.
   {
     const game = boot('addition', {
+      session: baseSession({ superSince: 3 }),
       active: { operation: 'addition', a: 47, b: 26, mode: null } });
     let storage;
     try {
       await solveByGuess(game);
       await advanceReview(game);
-      const chest = choiceButton(game, 'chest');
-      assert.equal(chest.dataset.operation, 'cancellation', 'chest planned as subtraction');
-      chest.click();
+      await waitFor(() => game.d.body.classList.contains('pattern-entry'),
+        'pattern screen after the win');
+      assert.equal(choiceButton(game, 'chest'), null,
+        'Super is never a pattern choice');
+      assert.equal(sessionOf(game).superNext, true,
+        'the rotation armed Super for the next ordinary exercise');
+      const next = game.d.querySelector('#new-mystery');
+      next.click();
       assert.equal(game.w.__questForward, 'cancellation-quest.html?theme=cars');
       const active = sessionOf(game).journey.active;
       assert.equal(active.mode, 'super', 'super mode committed across the forward');
+      assert.equal(sessionOf(game).superNext, false, 'the rotation flag is consumed');
       storage = game.snapshot();
     } finally { game.close(); }
     const arrived = boot('cancellation', { storage });
@@ -444,6 +463,7 @@ function baseSession(overrides = {}) {
       await solveByGuess(arrived);
       const events = sessionOf(arrived).pattern.events;
       assert.equal(events.at(-1).stamp, 'chest', 'hidden cross-operation win earns chest');
+      assert.equal(sessionOf(arrived).wins, 2, 'the Super win counted exactly once');
     } finally { arrived.close(); }
     checks++;
   }
@@ -469,10 +489,11 @@ function baseSession(overrides = {}) {
       assert.deepEqual(operands(game), [44, 27], 'outstanding problem resumed');
       await solveByGuess(game);
       await advanceReview(game);
-      const star = choiceButton(game, 'star');
-      assert.equal(star.dataset.operation, 'addition',
+      await waitFor(() => game.d.body.classList.contains('pattern-entry'),
+        'pattern screen after the win');
+      assert.equal(sessionOf(game).nextOrdinaryOperation, 'addition',
         'next ordinary is the only enabled operation');
-      star.click();
+      game.d.querySelector('#new-mystery').click();
       assert.equal(game.w.__questForward, 'addition-quest.html?theme=cars');
       storage = game.snapshot();
     } finally { game.close(); }
@@ -480,14 +501,13 @@ function baseSession(overrides = {}) {
     try {
       await solveByGuess(arrived);
       await advanceReview(arrived);
-      const star = choiceButton(arrived, 'star');
-      assert.equal(star.dataset.operation, 'addition',
+      await waitFor(() => arrived.d.body.classList.contains('pattern-entry'),
+        'pattern screen after the win');
+      assert.equal(sessionOf(arrived).nextOrdinaryOperation, 'addition',
         'single-operation Quest stays on addition');
-      assert(star.querySelector('.operation-badge-addition'),
-        'plus badge on the single-operation choice');
-      star.click();
+      arrived.d.querySelector('#new-mystery').click();
       assert.equal(arrived.w.__questForward, undefined,
-        'single-operation choice starts in place');
+        'single-operation Next starts in place');
       await waitFor(() => arrived.d.body.dataset.phase !== 'complete',
         'next addition problem started');
     } finally { arrived.close(); }
@@ -529,7 +549,7 @@ function baseSession(overrides = {}) {
   }
 
   console.log('Unified quest passed: ' + checks + ' groups — source contract, ' +
-    'cross-operation planning truthfulness, banner-choice exact resume, ' +
-    'reservation contrast, plain alternation, super-hidden forward, ' +
+    'cross-operation planning truthfulness, pattern-visit exact resume, ' +
+    'Power slot with no reservation, plain alternation, super-rotation forward, ' +
     'config-disable honouring outstanding work, boot forwards.');
 })().catch((e) => { console.error(e); process.exitCode = 1; });
