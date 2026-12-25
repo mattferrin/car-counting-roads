@@ -390,9 +390,9 @@ async function settle(promise, limit) {
     w.close();
   }
   /* Holiday layer registers the FULL jingle, not an accent. */
-  assert(read('holiday-christmas.js').includes('notes: (activePack.jingle || []).slice()'),
+  assert(read('holiday-engine.js').includes('notes: (activePack.jingle || []).slice()'),
     'holiday registers full seasonal music');
-  assert(read('holiday-christmas.js').includes("name: activeHoliday"),
+  assert(read('holiday-engine.js').includes("name: activeHoliday"),
     'seasonal slot is holiday-generic for future packs');
 
   /* Seasonal accent: eight different icons ride one stage,
@@ -761,7 +761,7 @@ async function settle(promise, limit) {
   assert(power.includes('return presentationDone'),
     'presentWin returns presentation promise for sequencing');
   /* Holiday layer defers to the lifecycle on quest pages. */
-  const holiday = read('holiday-christmas.js');
+  const holiday = read('holiday-engine.js');
   assert(holiday.includes('setSeasonalAccent'), 'season registers as accent');
   assert(holiday.includes('isQuestPage()'), 'holiday knows quest pages');
   /* Preview fixture enumerates every composition. */

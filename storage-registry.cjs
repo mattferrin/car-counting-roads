@@ -455,8 +455,7 @@ module.exports = [
     scope: 'Per-surface prefix: aq/cq for the two Solve quests, cp for Explore and the legacy game',
     shapes: [/^aq-sound$/, /^cq-sound$/, /^cp-sound$/, /cq-sound§aq-sound/],
     sites: [
-      'holiday-christmas.js::soundOn::keys[i]',
-      'holiday-new-year.js::soundOn::keys[i]',
+      'holiday-engine.js::soundOn::keys[i]',
       'quest-clip-preload.js::soundOn::k',
     ],
     anchors: ['aq-sound', 'cq-sound', 'cp-sound'],

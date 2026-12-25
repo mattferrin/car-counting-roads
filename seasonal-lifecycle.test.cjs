@@ -36,7 +36,7 @@ function boot(file, now) {
   };
   for (const file of ['little-treasures-registry.js', 'little-treasures-controls.js',
     'quest-celebration.js', 'scripts/seasonal/seasonal-clock.js', 'seasonal-calendar.js',
-    'holiday-effects.js']) w.eval(read(file));
+    'holiday-engine.js', 'holiday-effects.js']) w.eval(read(file));
   return { w, d, vt, requests };
 }
 
