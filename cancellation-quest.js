@@ -4576,7 +4576,8 @@
         /* Collection-induced pattern milestone (discovery or
          * completion): same separate celebration display
          * (pattern dances centre-stage) after the shelf beat;
-         * done promise gates continuation. */
+         * continuation releases at performance start via the
+         * shared receipt beat, not at the done promise. */
         onPatternMilestone: function (info) {
           return presentRequired({ id: info.id, kind: 'ordinary', theme: theme,
             ready: info.ready, priority: true, math: info.math,

@@ -2844,7 +2844,8 @@
      * no notes, no hold — the pattern's single dance is the
      * separate celebration stage that follows via the quest's
      * ready promise, exactly like completion; the gate holds
-     * continuation until stage + seasonal slot finish.
+     * continuation only until that stage starts (the shared
+     * receipt beat releases it at performance start).
      * Previously counted stamps (including any swept into the
      * collection by the bound) never travel or count again. */
     async function runDiscovery(gen, arrival, beforeCollected, afterCollected) {
@@ -2973,9 +2974,9 @@
               before.collected, after.collected);
         /* Collection-induced completion/discovery gets the same
          * separate celebration display: the quest presents the
-         * pattern stage after the shelf beat and hands back its
-         * done promise so the gate holds until stage + seasonal
-         * slot finish, exactly like an arithmetic milestone. */
+         * pattern stage after the shelf beat; the gate holds
+         * only until that stage starts, exactly like an
+         * arithmetic milestone (shared receipt beat). */
         if (hooks.onPatternMilestone) {
           var lc = session.lastCompleted || {};
           hooks.onPatternMilestone({

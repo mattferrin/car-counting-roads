@@ -21,15 +21,19 @@
  * non-optional, the only continuation on this banner. */
 body.power-pending #celebrate-banner :is(#super-mystery, #normal-mystery, #regroup-mystery),
 body.transfer-next #celebrate-banner :is(#super-mystery, #normal-mystery, #regroup-mystery) { display: none !important; }
-/* Pattern-completion gate: while the completed pattern dances,
- * collapses and fuses (and the seasonal slot plays), no
- * continuation is presented — the Power offer appears only
- * after the celebration has finished 100%. The gated controls
- * take no layout room while gated (display, not visibility —
- * Matt, 2026-12-24: an invisible button must not reserve its
- * height under the pattern animation; the room appears with
- * the choices when the gate lifts). The down-cue is fixed
- * positioned and reserves nothing, so it keeps visibility. */
+/* Pattern-completion gate: while the completed pattern's
+ * shelf beats run (before the celebration stage starts), no
+ * continuation is presented. The gate lifts at performance
+ * start — the shared receipt beat releases it, exactly like an
+ * ordinary celebration (Matt, 2026-12-24: Next must be tappable
+ * once the celebration starts, in every place; the earlier
+ * hold-until-100%-finished rule is superseded). The gated
+ * controls take no layout room while gated (display, not
+ * visibility — Matt, 2026-12-24: an invisible button must not
+ * reserve its height under the pattern animation; the room
+ * appears with the choices when the gate lifts). The down-cue
+ * is fixed positioned and reserves nothing, so it keeps
+ * visibility. */
 body.pattern-completion-gated #celebrate-banner :is(#new-mystery, #regroup-mystery, #super-mystery, #normal-mystery, .pattern-fork) {
   display: none !important;
 }

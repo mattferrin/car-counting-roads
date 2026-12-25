@@ -2158,7 +2158,15 @@
     }
 
     /* Model receipts are acknowledged only after a visible beat. A completed
-     * animation, even one that was interrupted offscreen, carries no receipt. */
+     * animation, even one that was interrupted offscreen, carries no receipt.
+     * The beat is the same for every celebration kind — character,
+     * pattern completion, pattern discovery: the receipt lands once
+     * the performance has visibly started, never at its end, so the
+     * continuation gate (Next / review Next) releases at performance
+     * start in every place. (Device report, 2026-12-24: a pattern
+     * celebration's Next stayed locked for the whole dance while an
+     * ordinary win's went live at the start — the pattern branch
+     * used to wait for done === 'finished' here.) */
     async function presentRequired(opts, acknowledge) {
       var done = false;
       var presentGen = null;
@@ -2212,7 +2220,7 @@
             visibleFor = 0;
           }
           last = now;
-          if (visibleFor >= 450 && (!pattern || done === 'finished')) {
+          if (visibleFor >= 450) {
             resolve('presented');
           } else if (explicitFallback || done ||
               (stage && stage.classList.contains('qc-playing') && !stage.getBoundingClientRect().height) ||
@@ -2293,8 +2301,11 @@
       playCelebrationSong: playCelebrationSong,
       /* Resolves when this presentation is 100% finished:
        * performance plus the guaranteed seasonal slot (a final
-       * celebration has no slot: performance only). The
-       * Power offer after a pattern completion gates on it. */
+       * celebration has no slot: performance only). Continuation
+       * does NOT wait for it: the receipt (presentRequired)
+       * releases Next at performance start for every kind, and
+       * this promise remains only for callers that need the
+       * performance's own end. */
       done: function () { return donePromise; },
       cancel: cancel,
       cancelAudio: cancelAudio,
