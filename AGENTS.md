@@ -182,6 +182,24 @@ change to a declared difference that is not re-declared, or a
 registry entry matching nothing: a change to a mirrored
 behaviour lands in both controllers, or the difference is
 declared, in the same change that makes it.
+The win-presentation core of the win sequence — victory
+narration, the celebrate() entry, the required-presentation
+path with its illustrated fallback, and the committed-win
+replay presentation — is no longer mirrored at all: it lives
+single-source in `win-sequence.js` (`WinSequence.create(deps)`,
+loaded by both Quest pages immediately before the controller),
+with each controller passing accessor closures over its own
+live state in the `QuestAudio.create` pattern and binding the
+shared functions to the same local names, so no call site
+changed. Those functions are registered in
+`twin-parity-registry.cjs` as `shared` (counts 0/0, body
+hash-pinned in the shared file): a change to a shared win
+function is made once in `win-sequence.js` and re-declared
+there in the same change, and a private copy reappearing in
+either controller fails the suite. `showVictory` and
+`commitSolvedExercise` deliberately stay in the controllers
+as declared differences, and the move-song families stay
+operation-only.
 Privacy opens a nondestructive modal overlay fetched from the same
 slice's `privacy.html` (one source; the standalone URL and its
 allowlisted returns keep working, with the same inviting themed

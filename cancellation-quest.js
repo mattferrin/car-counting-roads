@@ -105,6 +105,32 @@
   var loadNumberClip = questAudio.loadNumberClip;
   var loadClip = questAudio.loadClip;
   var playFragment = questAudio.playFragment;
+  var winSeq = window.WinSequence.create({
+    isSoundOn: function () { return soundOn; },
+    profileName: function () { return profileName; },
+    exercise: function () { return exercise; },
+    solution: function () { return solution; },
+    committedWin: function () { return committedWin; },
+    questAudio: function () { return questAudio; },
+    playFragment: playFragment,
+    read: read,
+    store: store,
+    eqQ: function () { return eqQ; },
+    celebrateBanner: function () { return celebrateBanner; },
+    theme: function () { return theme; },
+    celebration: function () { return celebration; },
+    powerTen: function () { return powerTen; },
+    reducedMotion: reducedMotion,
+    showVictory: function () { return showVictory.apply(null, arguments); },
+    newProblem: function () { return newProblem.apply(null, arguments); },
+    openContinuation: function () { return openContinuation.apply(null, arguments); },
+    completedMath: function (win) { return window.QuestProgression.completedMath(win, PAGE_OPERATION); }
+  });
+  var narrateVictory = winSeq.narrateVictory;
+  var celebrate = winSeq.celebrate;
+  var presentRequired = winSeq.presentRequired;
+  var presentCommitted = winSeq.presentCommitted;
+  var cancelFallbackCelebration = winSeq.cancelFallbackCelebration;
   var solution = null;      // engine result for the current problem
   var stepIndex = 0;        // next move to play
   /* Strategic Arithmetic prototype (Phase 2, test-only): offer 1–4 best
@@ -947,60 +973,6 @@
     });
   }
 
-
-  /* Spoken arithmetic victory (Matt, 2026-12-17): exact Q1 voices,
-   * never device TTS. "You got it!" (warm delight) -> "The answer
-   * is..." (rising anticipation, other voice) -> "<answer>!"
-   * (joyful resolution, first voice, pitch/energy lift on the
-   * sprite number). Gender assignments reverse on alternating
-   * victories, persisted per quest+profile. Asymmetrical pauses
-   * make the answer the climax; celebration music is presented
-   * only after this resolves, so nothing competes. Exactly once
-   * per solved problem; clips unavailable = silence, not TTS.
-   * Mute/skip/cancellation honoured via soundOn + questAudio.state.speechToken. */
-  var victoryNarratedKey = null;
-  async function narrateVictory(answer) {
-    if (!soundOn || document.hidden) return;
-    var key = (exercise && exercise.id) || (solution.a + ':' + solution.b);
-    if (victoryNarratedKey === key) return;
-    victoryNarratedKey = key;
-    var flipKey = 'victory-voice-flip:' + profileName;
-    var flip = read(flipKey, '0') === '1';
-    store(flipKey, flip ? '0' : '1');
-    var first = flip ? 'boy' : 'girl';
-    var second = flip ? 'girl' : 'boy';
-    var token = questAudio.state.speechToken;
-    function clip(kind, frag, opts) {
-      opts = opts || {};
-      return playFragment({
-        kind: kind, countSide: kind === 'boy' ? 'left' : 'right',
-        denomination: 1, value: answer,
-        attribution: opts.attribution || null,
-        detuneCents: opts.detuneCents || 0,
-        pan: kind === 'boy' ? -0.4 : 0.4, gain: opts.gain || 1,
-        noSpeechFallback: true
-      }, frag, token);
-    }
-    /* All three clips in hand within a small grace, or silence:
-     * victory UI never waits on audio and no partial sentence
-     * plays. Loads keep retrying in the background. */
-    var prepared = await questAudio.prepareFragments(
-      [[first, 'victory-got-it'], [second, 'victory-answer-is'],
-       [first, 'num-' + answer]]);
-    if (!prepared || !soundOn || token !== questAudio.state.speechToken) return;
-    var gotIt = await clip(first, 'victory-got-it');
-    if (gotIt.failed || !soundOn || token !== questAudio.state.speechToken) return;
-    await new Promise(function (r) { setTimeout(r, 350); });
-    if (!soundOn || token !== questAudio.state.speechToken) return;
-    var answerIs = await clip(second, 'victory-answer-is');
-    if (answerIs.failed || !soundOn || token !== questAudio.state.speechToken) return;
-    await new Promise(function (r) { setTimeout(r, 550); });
-    if (!soundOn || token !== questAudio.state.speechToken) return;
-    /* Only the answer number itself is quantity speech, and the
-     * quantity it names is the equation answer — not either panel. */
-    await clip(first, 'num-' + answer,
-      { detuneCents: 140, gain: 1.25, attribution: { target: eqQ } });
-  }
 
   /* ---------- strategic choice badges ----------
    * groupRows(k): split a quantity into rows as equal as possible,
@@ -2732,80 +2704,6 @@
     });
   }
 
-  /* Missing-controller celebration: the shared, self-contained
-   * illustrated fallback (celebration-fallback.js; the reserve in
-   * quest-celebration.js covers its own absence). It celebrates
-   * every win — including wins without a receipt id, which get
-   * the illustrated beat and simply have no receipt to settle —
-   * and its handle is bound to this quest: starting a new
-   * problem or advancing the review cancels it, so it can never
-   * leave a stale overlay or settle a receipt late. */
-  var fallbackCelebration = null;
-  function cancelFallbackCelebration() {
-    if (!fallbackCelebration) return;
-    var handle = fallbackCelebration;
-    fallbackCelebration = null;
-    handle.cancel();
-  }
-  function presentRequired(info) {
-    if (!celebration) {
-      cancelFallbackCelebration();
-      var FB = window.CelebrationFallback;
-      var QC = window.QuestCelebration;
-      var presentFb = FB && FB.present
-        ? function (opts) { return FB.present(document, opts); }
-        : QC && QC.presentFallback
-          ? function (opts) { return QC.presentFallback(document, opts); }
-          : null;
-      if (!presentFb || !celebrateBanner) {
-        /* No illustrated fallback code survived at all: never
-         * trap continuation behind an unsettled receipt. Settle
-         * after the same bounded beat the old path used; the
-         * timer is bound to this quest and cancelled with it. */
-        if (!info.id || !powerTen) return Promise.resolve();
-        var failsafe = { promise: Promise.resolve(), cancel: null };
-        var timer = setTimeout(function () {
-          if (fallbackCelebration === failsafe) fallbackCelebration = null;
-          powerTen.finishPresentation(info.id, 'fallback');
-        }, 500);
-        failsafe.cancel = function () { clearTimeout(timer); };
-        fallbackCelebration = failsafe;
-        return failsafe.promise;
-      }
-      var handle = presentFb({ banner: celebrateBanner,
-        before: celebrateBanner.querySelector('.victory-shelf'),
-        achievement: info.achievement || null, theme: theme,
-        still: reducedMotion() });
-      fallbackCelebration = handle;
-      return handle.promise.then(function (status) {
-        if (fallbackCelebration === handle) fallbackCelebration = null;
-        if (status === 'fallback' && info.id && powerTen) {
-          powerTen.finishPresentation(info.id, 'fallback');
-        }
-      });
-    }
-    if (!info.id) {
-      celebration.present(info);
-      return celebration.done();
-    }
-    return celebration.presentRequired(info, function (status) {
-      powerTen.finishPresentation(info.id, status);
-    });
-  }
-
-  async function celebrate(opts) {
-    /* Warm the celebration song during the win sequence, so
-     * the controller's attempt at the performance can start
-     * without a wait. Warming never claims its exercise slot. */
-    if (questAudio.warmLookAgain) questAudio.warmLookAgain();
-    try {
-      await showVictory(opts);
-    } catch (error) {
-      if (!committedWin) throw error;
-      presentCommitted(committedWin, true);
-    }
-  }
-
   async function showVictory(opts) {
     refreshProfile();
     var powerQuiet = !!(opts && opts.power);
@@ -4196,15 +4094,6 @@
       return forwardToOperation(nextOp);
     }
     return false;
-  }
-
-  function presentCommitted(win, fallback) {
-    if (!fallback) newProblem(win.a, win.b, { display: true });
-    openContinuation('');
-    var ready = fallback ? Promise.resolve() : powerTen.presentWin(win, eqQ);
-    presentRequired({ id: win.id, kind: win.kind, theme: theme, ready: ready,
-      fallback: fallback, priority: !!(win.completion || win.discovery), achievement: win.achievement,
-      math: window.QuestProgression.completedMath(win, PAGE_OPERATION) });
   }
 
   function revealSuperObjects() {
