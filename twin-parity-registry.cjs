@@ -1301,9 +1301,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged.",
-  "addHash": "f8bb6114cd40db9a",
-  "canHash": "94a1e8372a211365"
+  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged.",
+  "addHash": "04e2cd963ad76e7f",
+  "canHash": "3a727638f188b055"
  },
  {
   "name": "layoutPools",

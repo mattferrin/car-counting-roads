@@ -4783,22 +4783,32 @@
      * (Move taps also reach it via stopSpeech/beginMove;
      * this listener covers every other button — keypad,
      * Peek, Back, banner choices — the same way.)
-     * The ONE exemption is the sound toggle, in both of the
-     * song's states (Matt, 2026-12-24): while the song is
-     * still pending, a toggle tap is a hurry/retry — it must
-     * never fade the attempt or claim its slot, or the song
-     * it was meant to revive can never load (device: a mute
-     * toggle on a still-loading song killed it outright);
-     * while the song is sounding, the toggle's own semantics
-     * decide — a hurry/retry tap leaves the song and its
-     * dance alone (the same exemption the completion dance's
-     * stopper gives the toggle in inverse-quest.js), and a
-     * genuine mute ends the song through the toggle handler's
-     * stopSpeech, which settles the dance there. */
+     * The ONE exemption is the sound toggle, and only while
+     * the song is still PENDING (Matt, 2026-12-24): a toggle
+     * tap then is a hurry/retry — it must never fade the
+     * attempt or claim its slot, or the song it was meant to
+     * revive can never load (device: a mute toggle on a
+     * still-loading song killed it outright). While the song
+     * is SOUNDING, a toggle tap fades it like any other
+     * button tap: the toggle's own semantics cannot be
+     * trusted to end it, because soundTap decides hurry vs
+     * mute from the counting sprites and the context — on a
+     * fresh page the song (preloaded separately, and smaller)
+     * can already be sounding while the sprites are still
+     * loading, so the tap reads as a hurry, the handler
+     * returns early, and the song played on (device,
+     * 2026-12-24: the first exercise only; later exercises,
+     * sprites decoded, read as a genuine mute and stopSpeech
+     * ended it). The toggle handler still decides the sound
+     * PREFERENCE on its own terms — a hurry-state tap fades
+     * the song here without muting the game, and a genuine
+     * mute still ends the song through the handler's
+     * stopSpeech as well, which settles the dance there. */
     document.addEventListener('click', function (e) {
       var t = e && e.target;
       if (t && t.closest && t.closest('button') && questAudio.fadeFindOutWhy) {
-        if (t.closest('#sound-toggle')) return;
+        if (t.closest('#sound-toggle') &&
+            !(questAudio.findOutWhySounding && questAudio.findOutWhySounding())) return;
         questAudio.fadeFindOutWhy();
         stopSongDance(); // the tap ends the dance with the song, settling inside its fade
       }
