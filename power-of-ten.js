@@ -1294,7 +1294,10 @@
      * button). The most recently placed icon renders a little
      * larger on the pattern screen, and the Undo button sits in
      * its own row between the pattern and the palette, centred
-     * under that icon's slot. Nothing here ever touches the
+     * under that icon's slot. Whenever anything is placed, the
+     * proceeding ghost continuation is rendered past it (past
+     * the redo ghost too), so fit or violation is seeable
+     * before any Undo decision. Nothing here ever touches the
      * rewards counter: placements, Undo and Redo are pattern
      * edits, and the counter moved at complete() (or catches up
      * from pendingPrize when the visit ends). */
@@ -1385,11 +1388,15 @@
             return patternPlayToken(icon);
           }), 'play-unit'));
         }
-        /* While a redo is pending, the undone icon's ghost (added
-         * below) occupies the next slot, so the proposal's ghost
-         * continuation waits — it returns on the next render
-         * after the ghost is restored, discarded or replaced. */
-        if (!play.redoIcon) {
+        /* Off the pattern screen (the mid-exercise strip, the
+         * banner) the continuation keeps its established form:
+         * one ghost unit continuing the run, waiting while a
+         * redo is pending. On the pattern screen the unified
+         * proceeding below replaces it — the same ghosts
+         * whenever the run is live, plus the states this block
+         * cannot reach (a deviation's collapsed run, exploring,
+         * a pending redo). */
+        if (!visit && !play.redoIcon) {
           var ghosts = [];
           var gi = view.runLength;
           while (ghosts.length < view.proposal.core.length) {
@@ -1413,6 +1420,27 @@
        * the only tappable pattern icon; solid icons never are. */
       if (play.redoIcon) {
         seq.appendChild(patternPlayRedoGhost(play, visit));
+      }
+      /* The proceeding (Matt, 2026-12-25): on the pattern
+       * screen, a ghost continuation ALWAYS proceeds past the
+       * placed icons — and past the held redo ghost — whenever
+       * anything is placed, so whether the last pick fits or
+       * violates the pattern is seeable BEFORE the child
+       * decides to undo; an uninformed Undo is useless.
+       * PP.proceeding is display-only: the current unit
+       * proceeding whole after a deviation (the mismatch shows
+       * against it), the child's own best current reading
+       * while exploring, and the unit continuing past the
+       * ghost while a redo is pending, so putting it back is
+       * an informed choice too. */
+      if (visit) {
+        var proceeding = PP.proceeding(play);
+        if (proceeding.length) {
+          seq.appendChild(unitEl(proceeding, proceeding.map(
+            function (icon) {
+              return patternPlayToken(icon, 'pattern-play-ghost');
+            }), 'ghost-unit'));
+        }
       }
       /* The most recently placed icon is a little larger on the
        * pattern screen, so the icon Undo would remove is obvious

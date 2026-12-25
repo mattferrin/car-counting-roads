@@ -155,6 +155,14 @@ function pickIcon(game, icon) {
   button.click();
 }
 function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
+/* The proceeding ghosts on the pattern screen: ghost tokens in
+ * the sequence that are not the held redo ghost. (On an empty
+ * pattern these are the arrival example units instead.) */
+function proceedingIcons(game) {
+  return [...game.d.querySelectorAll(
+    '.pattern-play-sequence .pattern-play-token.pattern-play-ghost' +
+    ':not(.pattern-play-redo)')].map(t => t.dataset.icon);
+}
 
 (async () => {
   /* Seasonal row: an added row under the fixed core ten; core
@@ -315,6 +323,18 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
         '#quest-pattern-strip .pattern-play-redo');
       assert(stripGhost && stripGhost.dataset.icon === core[1],
         'the ghost rides the strip pattern row during the exercise');
+      /* Deliberate scope (Matt's brief, 2026-12-25): the
+       * proceeding rule binds the PATTERN SCREEN. The strip
+       * keeps its established rendering — a run's continuation,
+       * nothing in the deviation/exploring/ghost-pending
+       * states — because the strip is in-flow above the
+       * equation bar and an extra wrapped ghost unit there
+       * would shift the exercise layout mid-problem. The full
+       * proceeding waits one Next away on the pattern screen. */
+      assert.equal(game.d.querySelectorAll(
+        '#quest-pattern-strip .pattern-play-token.pattern-play-ghost' +
+        ':not(.pattern-play-redo)').length, 0,
+        'the strip shows no proceeding past the held ghost (pinned scope)');
       assert.equal(game.d.querySelector(
         '#quest-pattern-strip .pattern-play-celebration'), null,
         'no pattern celebration rides the strip');
@@ -454,10 +474,141 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
     } finally { game.close(); }
   }
 
+  /* The proceeding (Matt, 2026-12-25): whenever Undo is
+   * offered on the pattern screen, a ghost continuation
+   * proceeds past the placed icons, so the child can see
+   * whether the pick fits or violates the pattern BEFORE
+   * deciding to undo. First/deviating pick — the state in
+   * Matt's screenshot: a lone solid icon and Undo, with no
+   * continuation at all before this fix. */
+  {
+    const game = bootEntry('addition');
+    try {
+      await toEntryScreen(game);
+      const core = game.d.querySelector('.pattern-play')
+        .dataset.proposal.split(',');
+      const dev = PP.PALETTE.find(i => i !== core[0]);
+      pickIcon(game, dev);
+      await waitFor(() => game.d.querySelector('.pattern-play')
+        .dataset.pickUsed === 'true', 'the entry pick landed');
+      assert.equal(game.d.querySelector('.pattern-play-undo-row')
+        .dataset.undoVisible, 'true', 'Undo is offered after the pick');
+      assert.deepEqual(proceedingIcons(game), core,
+        'the original unit proceeds whole past the deviating pick');
+    } finally { game.close(); }
+  }
+
+  /* Established pattern + a wrong pick: the wrong icon sits
+   * solid against the original proceeding ghosts. The same
+   * holds against the child's OWN adopted unit. */
+  for (const [core, placed, label] of [
+    [['celebrations/star', 'celebrations/heart'],
+      ['celebrations/star', 'celebrations/heart', 'celebrations/star'],
+      'the generated unit'],
+    [['celebrations/heart', 'celebrations/star'],
+      ['celebrations/heart', 'celebrations/star', 'celebrations/heart'],
+      'their own unit']
+  ]) {
+    const play = PP.createState();
+    play.proposal = { core, source: label === 'their own unit'
+      ? 'adapted' : 'generated' };
+    if (label === 'their own unit') play.path = 'own';
+    play.icons = placed.slice();
+    const session = startSession([], 0);
+    session.patternPlay = play;
+    const game = bootEntry('addition', { session });
+    try {
+      await toEntryScreen(game);
+      pickIcon(game, 'worlds/flame');
+      await waitFor(() => game.d.querySelector('.pattern-play')
+        .dataset.pickUsed === 'true', 'the wrong pick landed');
+      assert.deepEqual(proceedingIcons(game), core,
+        'after a wrong pick, ' + label + ' still proceeds');
+    } finally { game.close(); }
+  }
+
+  /* Exploring: no unit is adopted, but the best current
+   * reading of the child's own placements proceeds — and a
+   * single placed icon proceeds as itself repeating. */
+  {
+    const play = PP.createState();
+    play.proposal = { core: ['celebrations/star', 'celebrations/heart'],
+      source: 'generated' };
+    PP.place(play, 'celebrations/gem', () => 0.42, 'proc:1');
+    PP.place(play, 'celebrations/gem', () => 0.42, 'proc:2');
+    PP.place(play, 'celebrations/star', () => 0.42, 'proc:3');
+    assert.equal(play.exploring, true, 'exploring seeded');
+    const session = startSession([], 0);
+    session.patternPlay = play;
+    const game = bootEntry('addition', { session });
+    try {
+      await toEntryScreen(game);
+      assert.deepEqual(proceedingIcons(game),
+        ['celebrations/gem', 'celebrations/star'],
+        'exploring arrival: the tail reading proceeds');
+      pickIcon(game, 'celebrations/star');
+      await waitFor(() => game.d.querySelector('.pattern-play')
+        .dataset.pickUsed === 'true', 'the exploring pick landed');
+      assert.equal(sessionOf(game).patternPlay.exploring, true,
+        'the pick adopts nothing (detection bar unchanged)');
+      assert.deepEqual(proceedingIcons(game),
+        ['celebrations/gem', 'celebrations/star', 'celebrations/star'],
+        'exploring: the reading proceeds past the new pick');
+      assert.equal(game.d.querySelector('.pattern-play-undo-row')
+        .dataset.undoVisible, 'true',
+        'Undo is offered with a proceeding to judge against');
+    } finally { game.close(); }
+  }
+  {
+    const play = PP.createState();
+    play.icons = ['worlds/rocket'];
+    play.exploring = true;
+    play.deviationRun = 2;
+    const session = startSession([], 0);
+    session.patternPlay = play;
+    const game = bootEntry('addition', { session });
+    try {
+      await toEntryScreen(game);
+      assert.deepEqual(proceedingIcons(game),
+        ['worlds/rocket', 'worlds/rocket'],
+        'a single exploring icon proceeds as itself repeating');
+    } finally { game.close(); }
+  }
+
+  /* Ghost pending: the proceeding stays visible PAST the
+   * ghost, so putting it back is an informed choice too. */
+  {
+    const play = PP.createState();
+    play.proposal = { core: ['celebrations/star', 'celebrations/heart'],
+      source: 'generated' };
+    PP.place(play, 'celebrations/star', cycleRand(), 'proc:1');
+    PP.place(play, 'celebrations/heart', cycleRand(), 'proc:2');
+    PP.undo(play);
+    assert(play.redoIcon, 'the seeded state holds a ghost');
+    const session = startSession([], 0);
+    session.patternPlay = JSON.parse(JSON.stringify(play));
+    const game = bootEntry('addition', { session });
+    try {
+      await toEntryScreen(game);
+      const ghost = game.d.querySelector('.pattern-play-redo');
+      assert(ghost, 'the pending ghost renders in its slot');
+      assert.deepEqual(proceedingIcons(game),
+        ['celebrations/star', 'celebrations/heart'],
+        'the unit proceeds past the pending ghost');
+      const firstGhost = game.d.querySelector(
+        '.pattern-play-sequence .pattern-play-token.pattern-play-ghost' +
+        ':not(.pattern-play-redo)');
+      assert(ghost.compareDocumentPosition(firstGhost) &
+        game.d.defaultView.Node.DOCUMENT_POSITION_FOLLOWING,
+        'the proceeding ghosts come after the held ghost');
+    } finally { game.close(); }
+  }
+
   console.log('Pattern Rework integration passed: seasonal row, ' +
     'every-time appearance (small range, independent off), ' +
     'regroup-through-pick, discovery celebration, flat Undo on ' +
-    'empty, ghost redo persistence and pick-clears-redo, and the ' +
+    'empty, ghost redo persistence and pick-clears-redo, the ' +
     'entry-visit palette regression (fresh entry, legacy entry ' +
-    'visit key, ghost-pending arrival).');
+    'visit key, ghost-pending arrival), and the proceeding ' +
+    'continuation (deviation, own unit, exploring, ghost-pending).');
 })().catch(error => { console.error(error); process.exit(1); });

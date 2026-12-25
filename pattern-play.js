@@ -418,6 +418,79 @@
     };
   }
 
+  /* The DISPLAY-ONLY proceeding: the ghost icons that proceed
+   * from the placed sequence under the best current reading —
+   * what the surfaces render after the placed icons (and after
+   * the held redo ghost, which counts as placed for this read)
+   * so the child can see whether the last pick fits or violates
+   * the pattern BEFORE deciding to undo (Matt, 2026-12-25).
+   * With a current unit, the proceeding is one full unit
+   * continuing the current run — after a deviation the run is
+   * empty and the ORIGINAL unit proceeds whole, so the mismatch
+   * stays visible against it. With no current unit (exploring),
+   * the proceeding follows the best current reading of the
+   * child's own placements (displayUnit below); a single placed
+   * icon proceeds as that icon repeating. This function never
+   * feeds detection or credit: adoption still requires
+   * detectUnit's stricter support, and nothing here mutates
+   * state. */
+  function proceeding(state) {
+    var seq = state.icons.slice();
+    if (state.redoIcon) seq.push(state.redoIcon);
+    if (!seq.length) return [];
+    var core = state.proposal ? state.proposal.core : null;
+    if (core) {
+      var run = runLength(seq, core);
+      var ghosts = [];
+      for (var i = 0; i < core.length; i++) {
+        ghosts.push(core[(run + i) % core.length]);
+      }
+      return ghosts;
+    }
+    if (seq.length === 1) return [seq[0], seq[0]];
+    var unit = displayUnit(seq);
+    if (!unit) {
+      /* No plausible unit at all (the tail is one repeated
+       * icon): the minimal proceeding is that icon repeating. */
+      return [seq[seq.length - 1], seq[seq.length - 1]];
+    }
+    var out = [];
+    var phase = seq.length - unit.startIndex;
+    for (var j = 0; j < unit.core.length; j++) {
+      out.push(unit.core[(phase + j) % unit.core.length]);
+    }
+    return out;
+  }
+
+  /* The best current reading of an exploring sequence, for
+   * display only: the shortest plausible unit read backwards
+   * off the END of the placements, exactly like detectUnit but
+   * with the support bar relaxed — one complete unit of
+   * evidence at the tail suffices (detectUnit requires a unit
+   * plus the start of its repetition before anything is
+   * ADOPTED; a proceeding ghost may suggest on less). Returns
+   * { core, startIndex } or null. */
+  function displayUnit(icons) {
+    for (var p = MIN_CORE; p <= MAX_CORE; p++) {
+      if (icons.length < p) continue;
+      var start = icons.length - p;
+      while (start > 0 && icons[start - 1 + p] === icons[start - 1]) {
+        start--;
+      }
+      var length = icons.length - start;
+      if (length < p) continue;
+      var core = icons.slice(start, start + p);
+      if (!isValidCore(core)) continue;
+      var exact = true;
+      for (var i = p; i < length; i++) {
+        if (icons[start + i] !== core[i % p]) { exact = false; break; }
+      }
+      if (!exact) continue;
+      return { core: core, startIndex: start };
+    }
+    return null;
+  }
+
   function discoveryThreshold(state) {
     return state.path === 'own' ? 2 : 1;
   }
@@ -587,6 +660,7 @@
     normalizeState: normalizeState,
     ensureProposal: ensureProposal,
     analyze: analyze,
+    proceeding: proceeding,
     place: place,
     undo: undo,
     redo: redo,

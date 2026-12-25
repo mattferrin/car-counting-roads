@@ -456,6 +456,118 @@ function implView(state) {
   console.log('pattern-play: BFS transitions checked:', transitions);
 }
 
+/* ---- The proceeding (display-only, Matt 2026-12-25) ----
+ * Whenever anything is placed, a ghost continuation proceeds
+ * past it, so fit/violation is seeable before an Undo decision.
+ * The proceeding never feeds detection or credit: these cases
+ * pin the ghosts AND that the state is untouched by asking. */
+{
+  /* Empty: no proceeding (the arrival render shows its own
+   * example units instead). */
+  assert.deepEqual(PP.proceeding(stateWith([S, H])), [],
+    'nothing placed, no proceeding');
+
+  /* Following the unit: one full unit continuing the run. */
+  const follow = stateWith([S, H]);
+  placeAll(follow, [S]);
+  assert.deepEqual(PP.proceeding(follow), [H, S],
+    'the unit proceeds from the run');
+  placeAll(follow, [H, S]);
+  assert.deepEqual(PP.proceeding(follow), [H, S],
+    'the proceeding is one full unit at any run length');
+
+  /* A first, deviating pick (the screenshot-12 state): the
+   * run is empty, so the ORIGINAL unit proceeds whole — the
+   * mismatch shows against it. */
+  const deviated = stateWith([D, W]);
+  placeAll(deviated, [S]);
+  assert.equal(PP.analyze(deviated).runLength, 0,
+    'the deviating pick starts no run');
+  assert.deepEqual(PP.proceeding(deviated), [D, W],
+    'after a deviation the original unit proceeds whole');
+  assert.equal(deviated.proposal.core.join(','), [D, W].join(','),
+    'one deviation keeps the proposal (the proceeding is not rewritten)');
+  assert.equal(deviated.deviationRun, 1, 'the deviation stands as evidence');
+
+  /* A deviation after an established run: the wrong icon sits
+   * solid against the original proceeding. */
+  const established = stateWith([S, H]);
+  placeAll(established, [S, H, S, F]);
+  assert.deepEqual(PP.proceeding(established), [S, H],
+    'established pattern, wrong pick: the original unit proceeds');
+
+  /* A deviation that leaves a live suffix run proceeds from
+   * that run, as the established rendering always has. */
+  const resynced = stateWith([S, S, H]);
+  placeAll(resynced, [S, S, S]);
+  assert.deepEqual(PP.proceeding(resynced), [H, S, S],
+    'a surviving suffix run carries the proceeding');
+
+  /* Their own adopted unit: a deviation against it proceeds
+   * with THEIR unit, not the retired proposal. */
+  const own = stateWith([H, S], 'adapted');
+  own.icons = [H, S, H];
+  PP.place(own, F, NO_RAND);
+  assert.deepEqual(PP.proceeding(own), [H, S],
+    'own unit + deviation: their unit proceeds');
+
+  /* Exploring: the best current reading of their placements. */
+  const exploring = stateWith([S, H]);
+  placeAll(exploring, [G, G, S]);
+  assert.equal(exploring.exploring, true, 'exploring reached');
+  assert.deepEqual(PP.proceeding(exploring), [G, S],
+    'exploring: the tail reading proceeds');
+  placeAll(exploring, [S]);
+  assert.equal(exploring.exploring, true, 'still exploring');
+  assert.deepEqual(PP.proceeding(exploring), [G, S, S],
+    'exploring: the reading lengthens with the placements');
+  assert.equal(exploring.proposal, null,
+    'the display reading never adopts a unit (detection bar unchanged)');
+
+  /* Exploring, a single placed icon: that icon repeating is
+   * the minimal proceeding. */
+  const single = PP.createState();
+  single.icons = [R]; single.exploring = true; single.deviationRun = 2;
+  assert.deepEqual(PP.proceeding(single), [R, R],
+    'a single exploring icon proceeds as itself repeating');
+
+  /* Exploring, one repeated icon only: no valid unit exists,
+   * and the minimal proceeding is still that icon repeating. */
+  const repeated = PP.createState();
+  repeated.icons = [R, R]; repeated.exploring = true;
+  repeated.deviationRun = 2;
+  assert.deepEqual(PP.proceeding(repeated), [R, R],
+    'a repeated single icon proceeds as itself');
+
+  /* Ghost pending: the proceeding continues PAST the ghost,
+   * so putting it back is an informed choice. */
+  const held = stateWith([S, H]);
+  placeAll(held, [S, H]);
+  PP.undo(held);
+  assert.equal(held.redoIcon, H, 'the ghost is held');
+  assert.deepEqual(PP.proceeding(held), [S, H],
+    'the unit proceeds past the held ghost');
+  const heldDeviation = stateWith([S, H]);
+  placeAll(heldDeviation, [S, R]);
+  PP.undo(heldDeviation);
+  assert.deepEqual(PP.proceeding(heldDeviation), [S, H],
+    'an undone deviation: the original unit proceeds past the ghost');
+  const heldExploring = stateWith([S, H]);
+  placeAll(heldExploring, [G, G, S]);
+  PP.undo(heldExploring);
+  assert.equal(heldExploring.exploring, true, 'exploring with a ghost held');
+  assert.deepEqual(PP.proceeding(heldExploring), [G, S],
+    'exploring: the reading proceeds past the held ghost');
+
+  /* Asking never mutates: the state is byte-identical after. */
+  const untouched = stateWith([S, H]);
+  placeAll(untouched, [S, H, S, F]);
+  const before = clone(untouched);
+  PP.proceeding(untouched);
+  assert.deepEqual(clone(untouched), before,
+    'proceeding() is a pure read');
+}
+
 console.log('pattern-play.test.cjs: all assertions passed');
 
 /* ---- One pick per visit (model-level) ---- */
