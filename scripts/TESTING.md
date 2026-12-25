@@ -33,8 +33,8 @@ verdict.
 ## Pipeline gating — one inventory, two scopes
 
 There is a **single inventory** of checks: every suite the runner
-discovers (`test.cjs`, `test-themes.cjs`, `*.test.cjs`) plus the two
-verify-job gates (seasonal, telemetry). Nothing has a separate
+discovers (`test.cjs`, `test-themes.cjs`, `*.test.cjs`) plus the
+three verify-job gates (seasonal, telemetry, hygiene). Nothing has a separate
 pre-merge list and post-merge list. The only difference between the
 stages is scope:
 
@@ -185,6 +185,7 @@ measured reason are reported with the bottleneck numbers.
 | Duplication locks (`twin-parity`, `stylesheet-parity`) | whole-tree registries | full-class trigger (registry change) | full inventory | twin-parity 20,379 ms local (Phase B eval) vs the 20 s per-file warn budget — **first named budget case** | if registry locks grow past ~60 s they move to a parallel post-merge-only job |
 | Seasonal gate | `seasonal` area + `scripts/seasonal/` | when its scope is touched, or full mode | always | step time in verify job | if it exceeds the suite subset it gates, it becomes its own parallel job |
 | Telemetry gate | `scripts/telemetry/` + root telemetry files | when its scope is touched, or full mode | always | step time in verify job | same as seasonal |
+| Hygiene gate (Phase B) | whole tree (`scripts/check-hygiene.cjs` + `scripts/hygiene-baseline.json`) | any non-docs change, or full mode | always | ~6–9 s local (contended VM, 2026-12-25) | if it crosses ~30 s it moves to the post-merge gate like other bottlenecks |
 | Artifact validation (`validate-artifact`, trusted tooling) | global | n/a (no artifact pre-merge) | every main run, in `prepare` | seconds | n/a |
 | Complexity ratchet, shipped-bytes budget | — | not yet built; when built they enter this table as inventory items under the same placement rule | — | — | decided by their first measurements |
 

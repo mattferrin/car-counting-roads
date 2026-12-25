@@ -207,6 +207,14 @@ jobs:
           node --test test-src/scripts/telemetry/test.mjs
           NODE_PATH=test-src/scripts/telemetry/node_modules node test-src/scripts/telemetry/validate.cjs test-src
 
+      # Phase B hygiene gate: duplication + dead-file ratchet
+      # (scripts/check-hygiene.cjs, Node stdlib only). Selected on
+      # any non-docs change pre-merge; always runs post-merge.
+      - name: Run hygiene gate (duplication + dead files)
+        if: steps.fresh.outputs.deploy == 'true' || (github.event_name == 'pull_request' && (steps.select.outputs.mode == 'full' || contains(steps.select.outputs.gates, 'hygiene')))
+        working-directory: test-src
+        run: node scripts/check-hygiene.cjs
+
   prepare:
     needs: verify
     if: github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true'
