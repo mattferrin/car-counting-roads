@@ -15,43 +15,13 @@
  * object in the viewport for (nearly) every sampled frame.
  * Screenshots land in $TRANSFER_SHOTS or /tmp/transfer-framing.
  */
-const http = require('node:http');
-const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(process.env.PLAYWRIGHT_CORE ||
-  '/home/hatch/workspace/counting-worlds/pw/node_modules/playwright-core');
-const { seedQuest } = require('../quest-test-harness.cjs');
+const { runScenarios, seedStore } = require('./playtest-rig.cjs');
 
-const REPO = path.join(__dirname, '..');
 const SHOTS = process.env.TRANSFER_SHOTS || '/tmp/transfer-framing';
-const MIME = { '.html': 'text/html', '.js': 'text/javascript',
-  '.css': 'text/css', '.mp3': 'audio/mpeg', '.png': 'image/png',
-  '.svg': 'image/svg+xml', '.json': 'application/json' };
-
-function serve() {
-  return new Promise(resolve => {
-    const server = http.createServer((req, res) => {
-      const p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-        .replace(/^\/test\//, '/');
-      const file = path.join(REPO, p);
-      if (!file.startsWith(REPO) || !fs.existsSync(file) ||
-          fs.statSync(file).isDirectory()) {
-        res.writeHead(404); res.end(); return;
-      }
-      res.writeHead(200, { 'Content-Type':
-        MIME[path.extname(file)] || 'application/octet-stream' });
-      fs.createReadStream(file).pipe(res);
-    });
-    server.listen(0, '127.0.0.1', () => resolve(server));
-  });
-}
 
 function seed(kind, theme) {
-  const store = { local: {}, session: {} };
-  const fake = { location: { search: '' },
-    localStorage: { setItem: (k, v) => { store.local[k] = v; } },
-    sessionStorage: { setItem: (k, v) => { store.session[k] = v; } } };
-  seedQuest(fake, { path: '/test/', quest: 'addition', theme,
+  const store = seedStore({ path: '/test/', quest: 'addition', theme,
     range: { lower: 0, upper: 100 }, independentAnswers: true,
     active: { kind, operation: 'addition', a: 17, b: 7, mode: null } });
   store.local['aq-sound'] = 'off';
@@ -162,29 +132,5 @@ const SCENARIOS = {
     run(br, base, 'power-390', 'power', { width: 390, height: 844 }),
 };
 
-(async () => {
-  fs.mkdirSync(SHOTS, { recursive: true });
-  const names = process.argv.slice(2).length
-    ? process.argv.slice(2) : Object.keys(SCENARIOS);
-  const server = await serve();
-  const base = `http://127.0.0.1:${server.address().port}`;
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM || process.env.HOME +
-      '/.cache/ms-playwright/chromium_headless_shell-1248/' +
-      'chrome-headless-shell-linux64/chrome-headless-shell',
-    args: ['--autoplay-policy=no-user-gesture-required'] });
-  let failed = 0;
-  try {
-    for (const name of names) {
-      if (!SCENARIOS[name]) { console.error('unknown scenario', name); failed++; continue; }
-      try { await SCENARIOS[name](browser, base); }
-      catch (e) { failed++; console.error('FAIL', e.message); }
-    }
-  } finally {
-    await browser.close();
-    server.close();
-  }
-  console.log(failed ? `${failed} scenario(s) FAILED`
-    : `All ${names.length} transfer-framing scenarios passed; shots in ${SHOTS}`);
-  process.exitCode = failed ? 1 : 0;
-})().catch(e => { console.error(e); process.exitCode = 1; });
+runScenarios(SCENARIOS, SHOTS, 'transfer-framing')
+  .catch(e => { console.error(e); process.exitCode = 1; });
