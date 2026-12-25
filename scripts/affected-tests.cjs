@@ -41,7 +41,8 @@
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { resolveChangeSet, GATES } = require('./test-map.cjs');
+const { resolveChangeSet, GATES, topLevelViolations } = require('./test-map.cjs');
+const { sizeViolations, loadBaseline } = require('./size-caps.cjs');
 
 function changedFilesBetween(base, head, root) {
   const out = execFileSync(
@@ -135,10 +136,12 @@ function main() {
   const root = path.resolve(__dirname, '..');
   let files;
   let delta = null;
-  if (opts.files) files = opts.files.split(',').map((s) => s.trim()).filter(Boolean);
-  else if (opts.filesFrom) files = fs.readFileSync(opts.filesFrom, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean);
+  let ownFiles = null;
+  if (opts.files) { files = opts.files.split(',').map((s) => s.trim()).filter(Boolean); ownFiles = files.slice(); }
+  else if (opts.filesFrom) { files = fs.readFileSync(opts.filesFrom, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean); ownFiles = files.slice(); }
   else if (opts.base) {
     files = changedFilesBetween(opts.base, opts.head || 'HEAD', root);
+    ownFiles = files.slice();
     // Delta-subset re-verify: union in the files main brought in
     // since the branch's previously synced base, so re-verifying an
     // updated branch re-tests exactly what the combination changed.
@@ -147,10 +150,31 @@ function main() {
     for (const f of delta.files) if (!seen.has(f)) { seen.add(f); files.push(f); }
   } else throw new Error('one of --base, --files, --files-from is required');
 
+  // Gradual gates, forced on touch (2026-12-25): evaluated ONLY
+  // over the PR's own changed files (ownFiles — captured above,
+  // before the delta union added main's files for selection; files
+  // main brought in are not this PR's touches and never trigger
+  // either gate), and printed as machine lines the workflow's
+  // select step fails on. Untouched files are never evaluated, so
+  // they never fail.
+  const topViolations = topLevelViolations(ownFiles,
+    (rel) => fs.existsSync(path.join(root, rel)));
+  const sizeViol = sizeViolations(ownFiles,
+    (rel) => { try { return fs.readFileSync(path.join(root, rel), 'utf8'); } catch { return null; } },
+    loadBaseline(root));
+
   const result = resolveChangeSet(files);
   console.log(`mode=${result.mode}`);
   console.log(`suites=${result.mode === 'subset' ? result.suites.join(',') : ''}`);
   console.log(`gates=${result.gates.join(',')}`);
+  console.log(`top_level_violations=${topViolations.map((v) => `${v.file}@${v.area || 'undeclared'}`).join(',')}`);
+  console.log(`size_violations=${sizeViol.map((v) => `${v.file}:${v.name}:${v.lines}:${v.complexity}${v.legacy ? ':legacy' : ''}`).join(',')}`);
+  for (const v of topViolations) {
+    console.log(`# TOP-LEVEL: ${v.file} sits at the top level — move it into its silo folder (${v.area ? `${v.area}/` : 'declare its silo in scripts/test-map.cjs'}) as part of this change, or add it to TOP_LEVEL_ALLOWED in scripts/test-map.cjs with a one-line reason`);
+  }
+  for (const v of sizeViol) {
+    console.log(`# SIZE: ${v.file} ${v.name} — ${v.cap}${v.legacy ? ' (legacy, baselined in scripts/size-baseline.json; touching it means bringing it under cap)' : ''}`);
+  }
   console.log(`# ${files.length} changed file(s)`);
   if (delta) {
     console.log(`# delta re-verify: ${delta.files.length} file(s) brought in by main since previously synced base ${delta.oldBase.slice(0, 12)}`);

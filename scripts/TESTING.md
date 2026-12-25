@@ -122,6 +122,49 @@ Post-merge failures are recorded in
 `scripts/pipeline-failure-log.md`, whose main-run ledger must
 account for every red run on main before the next merge.
 
+### Top-level silo gate (gradual, forced on touch)
+
+Files are being organized into folders that act as silos — a
+subject and its suites together in the folder named for its area;
+the folder is the subset unit. Enforcement is gradual and applies
+**only to files a change touches** (Matt, 2026-12-25): the
+selector computes the PR's own touched set anyway, and
+`topLevelViolations` in `scripts/test-map.cjs` flags any touched
+file that sits at the top level and is not on `TOP_LEVEL_ALLOWED`
+(24 entries, one reason each: the pin-blocked pages and root
+contract assets whose move needs a `TRUSTED_TOOLING_SHA` advance —
+a Matt-only decision — plus the truly shared registries/harness
+and `PRODUCTION_SHA`). The workflow's select step fails on a
+violation, naming the silo folder; the author moves the file (and
+updates its references) in the same change. Untouched files are
+never evaluated and never fail — no big-bang, no forced mass
+move; the delta files main brought in for re-verify are not the
+PR's touches and never trigger the gate. A deleted or moved-away
+file is not at the top level in the resulting tree and never
+fails. First silo: `tooling/` (this lock suite lives there).
+The full audit, per-area move plan, and the category-(1)/(2)
+split are in `scripts/silo-restructure-plan.md`.
+
+### Size caps (gradual, forced on touch)
+
+`scripts/size-caps.cjs`: a file is at most **1,200 lines**, a
+function at most **100 own lines** (nested bodies excluded) with
+**complexity at most 25** (own decision points + 1) — set from
+the 2026-12-25 measured distribution (file p95 1,009; function
+p95 52 lines / 17 complexity) at the "fits comfortably in one
+read, reasoned about as one unit" standard, so they catch
+outliers, not normal code. Legacy over-cap entries are baselined
+in `scripts/size-baseline.json` (10 files, 79 functions) and
+never fail while untouched; touching one forces bringing it
+under cap in that change, and nothing new may cross a cap. The
+selector reports violations over the same touched set and the
+select step fails on them. Stated preference: one clear purpose
+per file, related functions together, size capped —
+one-function-per-file was considered and rejected (it multiplies
+files and path/reference overhead and scatters functions that
+belong together). The map lock (`tooling/affected-tests.test.cjs`
+§§10–11) pins both gates.
+
 ### Future refinement (recorded, not built)
 
 A **subset-disjointness exemption**: if the files main brought in
