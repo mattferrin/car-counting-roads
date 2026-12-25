@@ -152,7 +152,7 @@ counting → explore → power → seasonal → quest → site suites.
 Quest is last deliberately: 44 subjects, both pages' load sets,
 and the most cross-references.
 
-## Ride-along: PR #133 rides with the quest silo move
+## Ride-alongs: PR #133 rides with the quest move, PR #132 with power + quest
 
 Recorded so this fix cannot get stranded (Matt's decision,
 2026-12-25). PR #133 is the scheduler Inverse-starvation fix —
@@ -170,6 +170,29 @@ come with them — rebase #133 onto the moved tree or cherry-pick
 its diff, and keep its updated tests. Until that move lands,
 #133 stays open and the starvation stays on /test/ only;
 production is unaffected (inverse is /test/-only).
+
+Second ride-along, same reason (Matt's decision, 2026-12-25):
+PR #132 is the pattern-entry bug fix Matt hit on his own
+device — entering the pattern step could show the proposed
+pattern with no palette to pick from. The fix re-renders the
+pattern surface after entering the view (the area was rendered
+before the pattern-entry body class existed), gives entry
+visits unique keys (the constant `entry` key made repeat
+visits open with their pick already spent), keeps Undo hidden
+until a pick is made or a ghost is pending, and gives the Undo
+row even breathing room (16px above / 20px below). It is
+built, the full suite is 131/131, CI is green on its head, and
+it is open and up to date. It cannot merge alone either: it
+touches `power-of-ten.js` and `power-of-ten.css` (power silo)
+and `quest-pattern-entry.js` and `pattern-rework.test.cjs`
+(quest silo), so the same forced-on-touch gates hold it.
+
+So the power and quest silo moves carry it together: when
+those files move into their silos, PR #132's changes come with
+them — rebase #132 onto the moved tree or cherry-pick its
+diff, and keep its regression tests. Until those moves land,
+#132 stays open and the palette-less entry state remains on
+/test/ only; production is unaffected.
 
 ## Per-area adversarial check (strongest reason NOT to move it)
 
