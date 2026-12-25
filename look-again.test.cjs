@@ -18,7 +18,13 @@
  * the same beat cycle anchored to the song's actual start,
  * and done() holds until the song has ended as well as the
  * performance, so the stage never settles to Next-only
- * mid-song. Non-final presentations (replays, pattern
+ * mid-song. The ordinary stage shares the same gate: its
+ * done() holds for the song too, and on both stages a first
+ * attempt that never starts is retried at the performance
+ * end, before done() — never at it — so no song can start
+ * over a presentation that has already settled (the
+ * pattern-final retry hole, device report 2026-12-24
+ * evening). Non-final presentations (replays, pattern
  * milestones and re-presentations) keep the motif + seasonal
  * sequencing untouched — the song is never attempted there.
  *
@@ -63,10 +69,15 @@
  *    until the song ends; a non-final pattern presentation
  *    keeps its motif and never attempts the song at the
  *    performance start;
- *    one attempt per presentation plus ONE retry at the
- *    remaining trigger when the first attempt never started
- *    (the claim is taken only on an actual start, so a retry
- *    can never double-play), the beat dance starts at
+ *    one attempt per presentation plus ONE retry when the
+ *    first attempt never started — at a final celebration
+ *    the retry fires at the performance end under the one
+ *    shared done() gate (finishFinalDone, both stages) and
+ *    done() holds for the retried song too; the done()
+ *    trigger remains for non-final presentations and the
+ *    fallback beat (the claim is taken only on an actual
+ *    start, so a retry can never double-play), the beat
+ *    dance starts at
  *    playback start with the shared 1170ms cycle on actor and
  *    prop and is removed when playback stops, reduced motion
  *    never beat-dances, and a controller built without the
@@ -140,8 +151,9 @@ function wiring() {
   ok(qc.includes('donePromise.then(function () {') &&
      qc.includes('fireSongAttempt(seq);') && qc.includes('songStarted'),
     'the done() trigger remains as the retry trigger, the fallback beat trigger and the non-final trigger, and re-anchors the dance after a re-stage');
-  ok(qc.includes('finishPatternFinalDone(gen, pComp.durationMs);'),
-    'a pattern final celebration gates done() on the song ending, not on a motif');
+  ok(qc.includes('finishFinalDone(gen, pComp.durationMs);') &&
+     qc.includes('finishFinalDone(gen, composition.durationMs);'),
+    'every final celebration — pattern stage and ordinary stage alike — gates done() on the song ending through the one shared gate, not on a motif');
   ok(qc.includes('songAttempted = true;') && qc.includes('songAttempted = false;'),
     'one attempt per presentation, reset by the next presentation');
   ok(qc.includes('LOOK_AGAIN_BEAT_MS = 585') && qc.includes('LOOK_AGAIN_CYCLE_MS = 1170'),
@@ -531,12 +543,21 @@ async function hookTests() {
     const actor = stage.querySelector('.qc-actor-inner');
     const prop = stage.querySelector('.qc-prop-inner');
     ok(!!actor && !!prop, 'actor and prop both ride the one stage class (one duration, one start, unison)');
-    /* done() resolves on the performance's own schedule —
-     * the composition's dance duration — undelayed by the
-     * song (which is still sounding past it). */
-    await t.vt.runUntil(() => doneResolved, { label: 'done resolves' });
-    ok(t.song.playing, 'song still sounding past done(): done never waited on it');
-    ok(t.ctx.made.length === 0, 'still no synthesized notes after done()');
+    /* Past the whole performance duration, done() still
+     * holds while the song is sounding: done() is the
+     * presentation's finish line, so it cannot resolve
+     * mid-song on the ordinary stage either (the pattern
+     * stage's gate, unified — no stage settles to Next-only
+     * while its song is still playing). */
+    await t.vt.advance(4000);
+    ok(!doneResolved, 'done() holds while the song is still sounding, past the performance duration');
+    ok(t.song.playing, 'song still sounding past the performance duration');
+    ok(t.ctx.made.length === 0, 'still no synthesized notes');
+    /* The song ends: done() resolves — the song and the
+     * presentation end together. */
+    t.song.playing = false;
+    await t.vt.runUntil(() => doneResolved, { label: 'done resolves when the song ends' });
+    ok(doneResolved, 'done() resolves once the song has ended');
     /* A second call in the same presentation is refused. */
     ok(await t.controller.playCelebrationSong() === false,
       'second trigger in the same presentation resolves false');
@@ -593,13 +614,18 @@ async function hookTests() {
     ok(doneResolved, 'done() resolved on the performance schedule, undelayed by the failed attempt');
     t.close();
   }
-  /* FIRST attempt never starts, the retry at done() does:
-   * the performance-start attempt is not the only chance a
+  /* FIRST attempt never starts, the retry fires at the
+   * performance end — BEFORE done(), never at it: the
+   * performance-start attempt is not the only chance a
    * presentation gets. A failed attempt (no handle from the
-   * transport) unlatches, done() makes exactly ONE second
-   * attempt, and when that one starts the beat dance anchors
-   * to it. The per-exercise claim lives in the transport and
-   * is taken only on an actual start, so the retry can never
+   * transport) unlatches, the done() gate itself makes
+   * exactly ONE second attempt once the performance has
+   * elapsed, and done() then holds until that retried song
+   * has ended too — the song can never start over a
+   * presentation that has already settled to Next-only.
+   * When the retry starts the beat dance anchors to it.
+   * The per-exercise claim lives in the transport and is
+   * taken only on an actual start, so the retry can never
    * double-play. */
   {
     const t = bootCelebration({ playNullFirst: true });
@@ -614,11 +640,17 @@ async function hookTests() {
     const stage = t.d.querySelector('.qc-stage');
     ok(!stage.classList.contains('qc-look-again'), 'no beat dance after the failed first attempt');
     await t.vt.runUntil(() => t.song.plays === 2,
-      { label: 'the retry fires at done()' });
+      { label: 'the retry fires at the performance end, before done()' });
     ok(t.song.plays === 2, 'exactly one retry — two attempts total for the presentation');
+    ok(!doneResolved, 'done() has NOT resolved before the retried song: the retry is not a done() trigger at a final celebration');
     await t.vt.runUntil(() => stage.classList.contains('qc-look-again'),
       { label: 'beat dance anchors to the retried start' });
-    ok(doneResolved, 'done() resolved on the performance schedule, undelayed by either attempt');
+    ok(stage.isConnected, 'the stage is still up while the retried song sounds');
+    await t.vt.advance(4000);
+    ok(!doneResolved, 'done() holds while the retried song is still sounding');
+    t.song.playing = false;
+    await t.vt.runUntil(() => doneResolved, { label: 'done resolves when the retried song ends' });
+    ok(doneResolved, 'done() resolves once the retried song has ended');
     ok(t.ctx.made.length === 0, 'still no motif fallback around the retry');
     t.close();
   }
@@ -675,8 +707,8 @@ async function hookTests() {
    * ordinary stage — NO synthesized motif, no seasonal slot.
    * The attempt fires at the pattern performance start (not
    * after a motif), the pattern stage beat-dances anchored
-   * to the song's actual start, and done() — the gate the
-   * Next-only settle waits on — holds until the song has
+   * to the song's actual start, and done() — the
+   * presentation's finish line — holds until the song has
    * ended as well as the performance, so the celebration
    * never clears to Next-only mid-song. */
   {
@@ -729,10 +761,15 @@ async function hookTests() {
     t.close();
   }
   /* Pattern final celebration whose FIRST song attempt
-   * never starts: done() resolves on the performance
-   * schedule and the one permitted retry fires there, as on
-   * the ordinary stage — and still no motif is scheduled
-   * around either attempt. */
+   * never starts (device report, 2026-12-24 evening: the
+   * pattern celebration settled to Next-only and the song
+   * then played over the settled banner): the one permitted
+   * retry fires at the performance end, BEFORE done() —
+   * never at it — and done() holds until the retried song
+   * has ended, exactly as when the first attempt starts.
+   * The stage therefore cannot settle to Next-only with a
+   * song still to come, on this stage either — and still
+   * no motif is scheduled around either attempt. */
   {
     const t = bootCelebration({ playNullFirst: true });
     const comp = t.controller.present({ kind: 'ordinary', theme: 'cars',
@@ -748,11 +785,17 @@ async function hookTests() {
     ok(await attempt === false, 'first attempt resolves false: no handle from the transport');
     ok(t.ctx.made.length === 0, 'no motif scheduled around the failed pattern attempt');
     await t.vt.runUntil(() => t.song.plays === 2,
-      { label: 'the retry fires at done()' });
-    ok(doneResolved, 'done() resolved on the performance schedule, undelayed by the failed attempt');
+      { label: 'the retry fires at the performance end, before done()' });
+    ok(!doneResolved, 'done() has NOT resolved before the retried song: a pending retry holds the settle gate');
     const stage = t.d.querySelector('.qc-stage');
     await t.vt.runUntil(() => stage.classList.contains('qc-look-again'),
       { label: 'beat dance anchors to the retried start' });
+    ok(stage.isConnected, 'the pattern stage is still up while the retried song sounds');
+    await t.vt.advance(4000);
+    ok(!doneResolved, 'done() holds while the retried song is still sounding');
+    t.song.playing = false;
+    await t.vt.runUntil(() => doneResolved, { label: 'done resolves when the retried song ends' });
+    ok(doneResolved, 'done() resolves once the retried song has ended');
     ok(t.ctx.made.length === 0, 'still no motif fallback around the pattern retry');
     t.close();
   }
@@ -1040,7 +1083,9 @@ async function drives() {
     'final celebration the song as the only music (no motif, no seasonal ' +
     'slot; attempt at the performance start — the pattern stage included: ' +
     'no motif there either, its dance beat-anchored to the song, done() ' +
-    'held until the song ends; non-final pattern presentations keep ' +
+    'held until the song ends on both stages, a failed first attempt ' +
+    'retried at the performance end before done(), never at it; ' +
+    'non-final pattern presentations keep ' +
     'their motif), beat-aligned dance ' +
     '(shared 1170ms cycle, unison actor + prop, removed when the song ' +
     'stops, reduced-motion still), and full-page drives (ordinary addition ' +

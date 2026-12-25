@@ -499,7 +499,13 @@
    * pattern units and tokens beat-dance to the song, and
    * done() holds until the song has ended as well as the
    * performance, so the stage never settles to Next-only
-   * mid-song. Non-final pattern presentations (milestones,
+   * mid-song. The ordinary stage is under the same gate —
+   * one shared finishFinalDone for both stages — and on
+   * both, a first attempt that never starts is retried at
+   * the performance end, before done() (never at it), with
+   * done() holding for the retried song too, so no song can
+   * start over a presentation that has already settled.
+   * Non-final pattern presentations (milestones,
    * replays) keep their motif and seasonal sequencing, and
    * there — as at the art-failure fallback beat and any
    * non-final presentation — a song attempt, if one is made
@@ -1200,22 +1206,36 @@
         doneTimer = null; finishDone(gen, status);
       }, Math.max(0, ms));
     }
-    /* Pattern-final done gate: at a final celebration on the
-     * pattern stage, done() — the beat the Next-only settle
-     * waits on — resolves only when BOTH the pattern
+    /* Final-celebration done gate — ONE shared gate for both
+     * stages (ordinary and pattern), replacing the pattern-only
+     * gate and the ordinary stage's bare performance timer.
+     * At a final celebration, done() — the presentation's
+     * own finish line, the beat its settle waits on —
+     * resolves only when BOTH the
      * performance's own duration has elapsed AND the
-     * celebration song has ended (or never started), so the
-     * pattern stage never clears away mid-song. Polls the
-     * same transport state the beat dance polls, on the same
-     * cap, so a stuck song can never trap the presentation:
-     * past the cap done() resolves regardless. A song attempt
-     * still in flight counts as live — its outcome decides. */
-    var patternDoneTimer = null;
-    function finishPatternFinalDone(gen, performanceMs) {
+     * celebration song is fully settled: ended after starting,
+     * or definitively never started with no retry left, so no
+     * stage ever clears away mid-song. A song attempt still in
+     * flight counts as live — its outcome decides. A first
+     * attempt that never started leaves its one permitted
+     * retry still to come: the gate fires that retry itself,
+     * at the performance end, and holds done() for the retried
+     * song too — the retry never fires AT done(), so a song
+     * can never start over a presentation that has already
+     * settled to Next-only (the pattern-final retry hole:
+     * device report, 2026-12-24 evening — the pattern
+     * celebration settled, only Next was left, and Look Again
+     * then played over the settled banner). Polls the same
+     * transport state the beat dance polls, on the same cap,
+     * so a stuck song can never trap the presentation: past
+     * the cap done() resolves regardless. */
+    var finalDoneTimer = null;
+    function finishFinalDone(gen, performanceMs) {
+      var seq = presentSeq;
       var startedAt = Date.now();
       var deadline = startedAt + 7550 + 2500 + 1000;
       (function poll() {
-        patternDoneTimer = null;
+        finalDoneTimer = null;
         if (gen !== generation) return;
         var playing = false;
         try {
@@ -1223,12 +1243,27 @@
             hooks.celebrationSong.isPlaying());
         } catch (e) {}
         var songLive = songInFlight || (songStarted && playing);
-        if ((Date.now() - startedAt >= performanceMs && !songLive) ||
-            Date.now() > deadline) {
-          finishDone(gen);
-          return;
+        if (Date.now() - startedAt >= performanceMs && !songLive) {
+          if (songAttempted && !songStarted && songAttempts < 2) {
+            /* The retry is still to come: fire it now, from
+             * the gate, and keep holding — its outcome (a start
+             * the gate then waits out, or a second failure that
+             * spends it) decides a later poll. */
+            fireSongAttempt(seq);
+            if (songInFlight || songStarted || songAttempts < 2) {
+              /* In flight, started, or somehow still unspent:
+               * hold for the next poll (the cap still bounds). */
+            } else {
+              finishDone(gen);
+              return;
+            }
+          } else {
+            finishDone(gen);
+            return;
+          }
         }
-        patternDoneTimer = root.setTimeout(poll, 150);
+        if (Date.now() > deadline) { finishDone(gen); return; }
+        finalDoneTimer = root.setTimeout(poll, 150);
       })();
     }
     var lastAchievement = null;
@@ -1242,10 +1277,13 @@
      * stage is cleared. */
     var finalCelebration = false;
     /* Look Again celebration song: one attempt per presentation,
-     * plus one retry at the remaining trigger if the first
-     * attempt never started (the transport's per-exercise claim,
-     * taken only on an actual start, is the hard guarantee),
-     * plus the beat-dance poll while it sounds. The attempt is
+     * plus one retry if the first attempt never started — at a
+     * final celebration the shared done() gate fires that retry
+     * at the performance end, before done(); elsewhere the
+     * remaining trigger does (the transport's per-exercise
+     * claim, taken only on an actual start, is the hard
+     * guarantee), plus the beat-dance poll while it sounds.
+     * The attempt is
      * keyed to the presentation sequence, NOT the audio
      * generation: presentRequired's art-failure fallback cancels
      * and re-stages within the same presentation, and the song
@@ -1308,16 +1346,22 @@
      * pattern stage, startPattern() — calls fireSongAttempt
      * when the dance begins, or registration finds that start
      * already live), and this presentation's done() (the
-     * fallback beat, non-final presentations, and the one
-     * permitted retry when the first attempt never started). One
+     * fallback beat and non-final presentations). One
      * bounded exception to once-per-presentation: if the first
      * attempt NEVER STARTED (the transport returned no handle,
      * or its handle resolved not-started — a suspended context
      * that did not recover in its window, a cold asset that
-     * failed), the remaining trigger makes ONE second attempt.
-     * The transport's per-exercise claim is taken only on an
-     * actual start, so a retry can never double-play; a song
-     * that started is never re-attempted. */
+     * failed), there is ONE second attempt. At a final
+     * celebration that retry does NOT wait for done(): the
+     * shared done() gate (finishFinalDone) fires it at the
+     * performance end and holds done() until the retried song
+     * has ended, so a song can never start over a presentation
+     * that has already settled; elsewhere the remaining
+     * trigger (done(), or the failed attempt's own tail when
+     * done() already passed) makes it. The transport's
+     * per-exercise claim is taken only on an actual start, so
+     * a retry can never double-play; a song that started is
+     * never re-attempted. */
     function playCelebrationSong() {
       if (!hooks.celebrationSong || songAttempted) {
         return Promise.resolve(false);
@@ -1958,7 +2002,7 @@
                  * Next-only mid-song. The seasonal stage glow
                  * still marks the season. */
                 if (pAccent) stage.classList.add('qc-seasonal');
-                finishPatternFinalDone(gen, pComp.durationMs);
+                finishFinalDone(gen, pComp.durationMs);
                 return;
               }
               if (ctx && epoch === audioEpoch) {
@@ -2041,16 +2085,19 @@
                * song is the only music. No synthesized motif
                * is scheduled and the seasonal slot is refused
                * (scheduleSeasonal), so nothing beeps before —
-               * or instead of — the song. done() resolves on
-               * the performance's own schedule, the
-               * composition's dance duration, so the visual
+               * or instead of — the song. done() is held by
+               * the one shared final gate (finishFinalDone)
+               * until the song has ended as well as the
+               * performance, so this stage never settles to
+               * Next-only mid-song either; the gate waits, it
+               * does not stretch the dance — the visual
                * performance keeps exactly its length and
                * choreography; the seasonal stage glow still
                * marks the season (a visual accent, not music).
                * The song attempt itself fires just below, at
                * this same performance start. */
               if (accent) stage.classList.add('qc-seasonal');
-              finishDoneAfter(gen, composition.durationMs);
+              finishFinalDone(gen, composition.durationMs);
               return;
             }
             if (ctx && epoch === audioEpoch) {
@@ -2301,11 +2348,12 @@
       playCelebrationSong: playCelebrationSong,
       /* Resolves when this presentation is 100% finished:
        * performance plus the guaranteed seasonal slot (a final
-       * celebration has no slot: performance only). Continuation
-       * does NOT wait for it: the receipt (presentRequired)
-       * releases Next at performance start for every kind, and
-       * this promise remains only for callers that need the
-       * performance's own end. */
+       * celebration has no slot: performance plus the
+       * celebration song, held by the one shared final gate).
+       * Continuation does NOT wait for it: the receipt
+       * (presentRequired) releases Next at performance start
+       * for every kind, and this promise remains only for
+       * callers that need the presentation's own end. */
       done: function () { return donePromise; },
       cancel: cancel,
       cancelAudio: cancelAudio,
