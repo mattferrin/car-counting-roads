@@ -156,6 +156,34 @@ function bootQC(extraScripts) {
     assert.equal(neutral.querySelector('.qc-fallback-label').textContent,
       'You did it!', 'neutral label is screen-reader-only text');
 
+    /* Sink resolution (Phase B): a hostile stamp/core string is
+     * resolved through STAMP_ART at the sink — it cannot break out
+     * of a data-stamp attribute, inject markup, or be named in the
+     * label; legitimate values render exactly as before (above). */
+    const hostile = 'x"><svg onload="alert(1)">';
+    const hostileEl = FB.build(d, { achievement: { stamp: hostile } });
+    assert(!hostileEl.innerHTML.includes(hostile),
+      'hostile stamp never reaches the fallback markup');
+    assert(!hostileEl.querySelector('svg[onload]'),
+      'hostile stamp injects no element');
+    assert.equal(hostileEl.dataset.achievementStamp, '',
+      'unknown stamp names nothing in the dataset');
+    assert.equal(hostileEl.querySelector('.qc-fallback-label').textContent,
+      'You did it!', 'unknown stamp falls back to the neutral label');
+    const hostileCore = FB.build(d, { achievement: { stamp: 'chest',
+      discovery: { core: ['star', hostile, 'chest'] } } });
+    assert(!hostileCore.innerHTML.includes(hostile),
+      'hostile core entry never reaches the fallback markup');
+    assert.deepEqual([...hostileCore.querySelectorAll('.qc-fallback-token')]
+      .map(t => t.dataset.stamp), ['star', 'chest', 'star', 'chest'],
+      'unknown core entries are dropped, known ones preserved in order');
+    assert.equal(hostileCore.dataset.achievementCore, 'star,chest',
+      'dataset core carries only resolved entries');
+    assert.equal(FB.resolveStamp(hostile), 'star',
+      'resolveStamp maps an unknown stamp to star');
+    assert.deepEqual(FB.resolveCore(['star', hostile, 'power']),
+      ['star', 'power'], 'resolveCore drops unknown entries only');
+
     /* present(): foreground beat, then the receipt. */
     const handle = FB.present(d, { banner,
       before: banner.querySelector('.victory-shelf'),
@@ -410,6 +438,53 @@ function bootQC(extraScripts) {
       'fallback shows the exact earned stamp artwork');
     controller.cancel();
     assert.deepEqual(acks, ['fallback'], 'cancel after the receipt adds none');
+    w.close();
+  }
+
+  /* ---- B8. reserve fallback: one source, resolved sink ----
+   * With the canonical module loaded, the controller's reserve
+   * builder delegates to it (no reserve marker, canonical label).
+   * Without it, the reserve body runs — and resolves stamps/core
+   * through its own FALLBACK_ART lookup the same way. */
+  {
+    const withFB = bootQC(['celebration-fallback.js']);
+    const delegated = withFB.QC.buildFallback(withFB.d,
+      { achievement: { stamp: 'chest' } });
+    assert(!delegated.dataset.fallbackReserve,
+      'reserve delegates to the canonical builder when it loaded');
+    assert.equal(delegated.dataset.achievementStamp, 'chest',
+      'delegated stage carries the exact stamp');
+    withFB.w.close();
+
+    const { w, d, QC } = bootQC([]);
+    assert(!w.CelebrationFallback, 'reserve window has no canonical module');
+    const legit = QC.buildFallback(d, { achievement: { stamp: 'chest' } });
+    assert.equal(legit.dataset.fallbackReserve, 'true',
+      'reserve body marks its own stages');
+    assert(legit.querySelector('.qc-fallback-stamp[data-stamp="chest"] svg path'),
+      'reserve renders the exact legit stamp');
+    assert.equal(legit.querySelector('.qc-fallback-label').textContent,
+      'You earned a chest stamp!', 'reserve label names the legit stamp');
+    const hostile = 'x"><svg onload="alert(1)">';
+    const hostileEl = QC.buildFallback(d, { achievement: { stamp: hostile } });
+    assert(!hostileEl.innerHTML.includes(hostile),
+      'hostile stamp never reaches the reserve markup');
+    assert(!hostileEl.querySelector('svg[onload]'),
+      'hostile stamp injects no element into the reserve stage');
+    assert.equal(hostileEl.dataset.achievementStamp, '',
+      'reserve names no unknown stamp in the dataset');
+    assert.equal(hostileEl.querySelector('.qc-fallback-label').textContent,
+      'You did it!', 'reserve falls back to the neutral label');
+    const hostileCore = QC.buildFallback(d, { achievement: {
+      stamp: 'chest', discovery: { core: ['star', hostile, 'chest'] } } });
+    assert(!hostileCore.innerHTML.includes(hostile),
+      'hostile core entry never reaches the reserve markup');
+    assert.deepEqual([...hostileCore.querySelectorAll('.qc-fallback-token')]
+      .map(t => t.dataset.stamp), ['star', 'chest', 'star', 'chest'],
+      'reserve drops unknown core entries, keeps known ones in order');
+    assert.equal(hostileCore.querySelector('.qc-fallback-label').textContent,
+      'Pattern discovered! star · chest',
+      'reserve label spells out only the resolved core');
     w.close();
   }
 
