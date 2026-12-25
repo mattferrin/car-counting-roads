@@ -44,17 +44,12 @@ body[data-theme="mermaids"] :is(.quantity-annotations, .quantity-equation-row) {
   transform: translateY(-8px);
 }
 
-.quantity-annotation-bracket,
-.quantity-annotation-member-bracket {
+.quantity-annotation-bracket {
   position: absolute;
   box-sizing: border-box;
   border: 1px solid var(--quantity-mark);
   border-top: 0;
   border-radius: 0 0 5px 5px;
-}
-
-.quantity-annotation-member-bracket {
-  border-style: dashed;
 }
 
 .quantity-annotation-label {
@@ -70,19 +65,16 @@ body[data-theme="mermaids"] :is(.quantity-annotations, .quantity-equation-row) {
 .quantities[data-annotation-side="right"] + .quantity-equation-row { margin-right: var(--quantity-outer-reservation); }
 /* The existing 50%-centered badge is centered in the actual flex board;
  * equal-width panels mean it already tracks the corridor when mirrored. */
-.quantity-annotation-bracket[data-edge="left"],
-.quantity-annotation-member-bracket[data-edge="left"] {
+.quantity-annotation-bracket[data-edge="left"] {
   border: 1px solid var(--quantity-mark);
   border-right: 0;
   border-radius: 5px 0 0 5px;
 }
-.quantity-annotation-bracket[data-edge="right"],
-.quantity-annotation-member-bracket[data-edge="right"] {
+.quantity-annotation-bracket[data-edge="right"] {
   border: 1px solid var(--quantity-mark);
   border-left: 0;
   border-radius: 0 5px 5px 0;
 }
-.quantity-annotation-member-bracket[data-edge] { border-style: dashed; }
 
 /* Reserve the same space for the spatial callout and equation before a move. */
 .quantities .side { padding-bottom: 25px; }
