@@ -62,6 +62,60 @@ stages is scope:
   run is green. A `PRODUCTION_SHA` change is itself full-suite
   class, so a promotion PR also runs the full inventory.
 
+### Up-to-date branches and delta-subset re-verify
+
+Branches must be up to date with main before merging (the
+`protect-main` ruleset requires it). The reason is combination
+risk: two branches can each pass their own subset and still
+combine badly, and a break that only appears after merge would
+falsely indict subsetting itself — the requirement protects trust
+in the model, and the post-merge full run remains the guarantee
+behind it, not a substitute for it.
+
+Updating would be expensive if it re-ran the branch's whole
+subset from scratch against every main commit, so re-verification
+after an update is a **delta-subset**: the selector
+(`scripts/affected-tests.cjs`, `--base` mode) unions
+
+- (a) the PR's own changed files against the new base, and
+- (b) the **delta** — files main brought in since the branch's
+  previously synced base, recovered from git bookkeeping: the
+  previously verified head is the first parent of the most recent
+  main-sync merge in the branch's own first-parent history
+  (GitHub's "update branch" and the ruleset's update path both
+  produce such merges), and its merge-base with the new base is
+  the old base; with no sync merge, the branch point is the old
+  base.
+
+Both sets resolve through the same map, so a fallback-class file
+in either selects the full inventory; if the old base cannot be
+established, the selector errors and fails safe to full. The
+derivation is exact for merge-based updates and a superset of
+the true delta in the other shapes reachable in this flow — it
+never under-selects; a force-pushed rebase makes the prior head
+unrecoverable from the checkout, in which case the union still
+contains (a) recomputed against the new base on the combined
+merge tree, and main's full inventory runs before any deploy.
+The lock suite (`affected-tests.test.cjs`, §8) exercises the
+delta against a scratch git history: fresh PR, un-updated branch,
+merge-updated branch, and a fallback-class file arriving in the
+delta.
+
+### Future refinement (recorded, not built)
+
+A **subset-disjointness exemption**: if the files main brought in
+and the branch's touched set are disjoint across the selector's
+whole dependency closure (directory scopes, page-load tables,
+registries — not just the raw file lists), and neither side
+touches a fallback-class file, then the combined tree's subset
+result is provably the same as each side's own, so an
+update-merge buys nothing and could be exempted. It stays future
+for one concrete reason: GitHub's up-to-date rule is binary and
+cannot conditionally exempt, so this would mean replacing the
+platform rule with a custom CI-enforced gate — a trust trade
+considered and declined for the current model, and delta-subset
+re-verify already makes updating cheap.
+
 ### Fail-safe classes (subset selection can never skip these)
 
 Selection fails toward the full inventory, never toward silence:
@@ -105,7 +159,7 @@ measured reason are reported with the bottleneck numbers.
 
 | Check | Scope | Pre-merge | Post-merge | Measured cost | Moves when |
 |---|---|---|---|---|---|
-| Suite inventory (129 suites) | directory/area-scoped | subset for touched scopes | full, parallel runner | full ≈ 3m22s CI (PR #111). Measured locally (contended VM, duration sums): a non-page file (`counting-voice.js`) selects 10 suites ≈ 1% of full duration; a page-loaded file (`addition-engine.js`, `quest-dom.js`) selects 83–90 suites ≈ 87–90% — the page-booting suites dominate duration, so subsetting pays most for non-page changes until page-boot coupling itself is reduced | a single suite crossing the per-file budget repeatedly is a suite-cost problem, not a placement problem |
+| Suite inventory (127 suites) | directory/area-scoped | subset for touched scopes | full, parallel runner | full ≈ 3m22s CI (PR #111). Measured locally (contended VM, duration sums): a non-page file (`counting-voice.js`) selects 10 suites ≈ 1% of full duration; a page-loaded file (`addition-engine.js`, `quest-dom.js`) selects 83–90 suites ≈ 87–90% — the page-booting suites dominate duration, so subsetting pays most for non-page changes until page-boot coupling itself is reduced | a single suite crossing the per-file budget repeatedly is a suite-cost problem, not a placement problem |
 | Map lock (`affected-tests.test.cjs`) | global (whole tree) | runs when map/runner/selector files change (full-class) and as part of any full selection | full inventory | seconds (in-runner) | n/a — it is the subset system's own guard |
 | Duplication locks (`twin-parity`, `stylesheet-parity`) | whole-tree registries | full-class trigger (registry change) | full inventory | twin-parity 20,379 ms local (Phase B eval) vs the 20 s per-file warn budget — **first named budget case** | if registry locks grow past ~60 s they move to a parallel post-merge-only job |
 | Seasonal gate | `seasonal` area + `scripts/seasonal/` | when its scope is touched, or full mode | always | step time in verify job | if it exceeds the suite subset it gates, it becomes its own parallel job |

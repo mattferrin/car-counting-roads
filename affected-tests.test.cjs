@@ -157,4 +157,63 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
   for (const s of entry.bootSuites) check(suites.includes(s), `PAGE_LOADS names a missing suite: ${s}`);
 }
 
+// 8. Delta-subset re-verify (2026-12-25): in a scratch git history,
+// the selector's changed set must union the PR's own files with the
+// files main brought in since the branch's previously synced base —
+// exact for merge-based branch updates, never under-selecting in
+// the other shapes. Fixture files are real map names so selection
+// resolves through the real map.
+{
+  const os = require('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-delta-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'scripts'));
+    for (const f of ['affected-tests.cjs', 'test-map.cjs']) {
+      fs.copyFileSync(path.join(root, 'scripts', f), path.join(tmp, 'scripts', f));
+    }
+    const g = (...args) => execFileSync('git', args, { cwd: tmp, encoding: 'utf8' }).trim();
+    g('init', '-q', '-b', 'main');
+    g('config', 'user.email', 'lock@test');
+    g('config', 'user.name', 'lock');
+    const put = (name, text) => fs.writeFileSync(path.join(tmp, name), text);
+    const select = (base, head) => execFileSync('node',
+      [path.join(tmp, 'scripts', 'affected-tests.cjs'), '--base', base, '--head', head],
+      { cwd: tmp, encoding: 'utf8' });
+    put('addition-engine.js', 'a'); put('counting-voice.js', 'c'); put('twin-parity-registry.cjs', 'r');
+    g('add', '-A'); g('commit', '-qm', 'base');
+    const b0 = g('rev-parse', 'HEAD');
+    g('checkout', '-qb', 'feat');
+    put('addition-engine.js', 'a2'); g('commit', '-qam', 'feat');
+    const h1 = g('rev-parse', 'HEAD');
+    let out = select(b0, h1);
+    check(out.includes('mode=subset'), 'delta fixture: fresh PR is a subset');
+    check(out.includes('# delta re-verify: 0 file(s)'), 'delta fixture: fresh PR has empty delta');
+    g('checkout', '-q', 'main');
+    put('counting-voice.js', 'c2'); g('commit', '-qam', 'main counting');
+    const b1 = g('rev-parse', 'HEAD');
+    // Branch not yet updated: the delta must still cover what main
+    // brought in since the branch point.
+    out = select(b1, h1);
+    check(out.includes('# delta re-verify: 1 file(s)'), 'delta fixture: un-updated branch delta covers main-side file');
+    check(out.split('\n')[1].includes('counting-voice.test.cjs'), 'delta fixture: delta selects the counting suites');
+    // Merge-based update (the ruleset's update path): re-verify must
+    // keep covering the main-side file via the delta.
+    g('checkout', '-q', 'feat'); g('merge', '-q', '--no-edit', b1);
+    const h2 = g('rev-parse', 'HEAD');
+    out = select(b1, h2);
+    check(out.includes('mode=subset'), 'delta fixture: updated branch stays a subset');
+    check(out.split('\n')[1].includes('counting-voice.test.cjs'), 'delta fixture: updated branch delta still selects counting suites');
+    // Second update bringing in a fallback-class file: full.
+    g('checkout', '-q', 'main');
+    put('twin-parity-registry.cjs', 'r2'); g('commit', '-qam', 'main registry');
+    const b2 = g('rev-parse', 'HEAD');
+    g('checkout', '-q', 'feat'); g('merge', '-q', '--no-edit', b2);
+    const h3 = g('rev-parse', 'HEAD');
+    out = select(b2, h3);
+    check(out.includes('mode=full'), 'delta fixture: fallback-class file in the delta selects full');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 console.log(`Affected-tests map lock passed: ${checks} checks over ${tracked.length} tracked files, ${suites.length} suites`);
