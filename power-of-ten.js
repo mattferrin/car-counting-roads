@@ -24,15 +24,6 @@
 
   /* URLs never override parent configuration or rewards. */
 
-  function hasRegrouping(operation, a, b) {
-    while (a || b) {
-      if (operation === 'addition' ? a % 10 + b % 10 >= 10 : a % 10 < b % 10) return true;
-      a = Math.floor(a / 10);
-      b = Math.floor(b / 10);
-    }
-    return false;
-  }
-
   /* Ordinary play delegates to quest-range.js: exact enumeration
    * of the configured inclusive range, positive operands,
    * subtraction first >= second, preferred regrouping mix
@@ -1713,7 +1704,6 @@
         var phase = fusionShown.phase;
         var counts = phase === 'recognize'
           ? wave.countsAfter : wave.countsBefore;
-        var onesTotal = counts[1] || 0;
         var nextWave = fusionShown.waves[fusionShown.waveIndex + 1];
         var nextNeeded = phase === 'recognize' && nextWave
           ? nextWave.per * nextWave.groups : 0;
@@ -2337,12 +2327,6 @@
       shelf.dataset.choices = available.join(',');
       shelf.dataset.plannedChoices = JSON.stringify(plannedChoices);
       return plannedChoices;
-    }
-    function planAndRenderChoices(avoid) {
-      var planned = planChoices(avoid);
-      renderShelf(null);
-      renderFork();
-      return planned;
     }
     /* Restore the actionable pattern interface with genuine
      * planned stamp choices, without recording or celebrating
@@ -4626,7 +4610,6 @@
         return next;
       },
       enabledOperations: enabledOps,
-      showOperationCue: showOperationCue,
       commitExercise: commitExercise,
       finishPresentation: finishPresentation,
       recoverOnReturn: recoverOnReturn,
@@ -4639,14 +4622,6 @@
       startChoiceForButton: startChoiceForButton,
       plannedChoices: function () {
         return plannedChoices ? JSON.parse(JSON.stringify(plannedChoices)) : null;
-      },
-      patternState: function () {
-        return session.pattern ? JSON.parse(JSON.stringify(session.pattern)) : null;
-      },
-      eraseStamp: function (eventId) { return eraseStamp(eventId, null); },
-      presentation: function () {
-        return currentPresentation
-          ? JSON.parse(JSON.stringify(currentPresentation)) : null;
       },
       powerPending: function () { return !!obligation('power'); },
       lastCompleted: function () {
