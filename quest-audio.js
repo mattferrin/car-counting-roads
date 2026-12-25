@@ -715,6 +715,20 @@ function create(options){
       markPlayed(current ? current.claimKey : claimKey());
       if (current) current.fade();
     }
+    /* Dialog interruption (Matt, 2026-12-24): cancel ONLY the
+     * instance of the moment — a sounding attempt fades, a
+     * pending one aborts — and never claim the exercise slot
+     * for a song that has not started. A song that already
+     * started claimed its slot at its start, by playing; a
+     * song that never started stays eligible, so when the
+     * dialog closes without a committed answer a later trigger
+     * in the same exercise can still sing it. Distinct from
+     * fadeCurrent: for the closeOnFade opening song even a
+     * surface fade claims a pending attempt — that is the
+     * tap/supersession semantics, not a dialog visit's. */
+    function interrupt() {
+      if (current) current.fade();
+    }
     function playing() { return !!current; }
     /* Actually sounding: a source has started. Distinct from
      * playing(), which is already true while an attempt is
@@ -920,6 +934,7 @@ function create(options){
       return handle;
     }
     return { play: play, warm: warm, fade: fadeCurrent, close: close,
+      interrupt: interrupt,
       played: played, playing: playing, sounding: sounding,
       scopeExercise: scopeExercise, unclaim: unclaim };
   }
@@ -978,16 +993,35 @@ function create(options){
   function closeStillTen() { stillTenJingle.close(); }
   function closeHereToStay() { hereToStayJingle.close(); }
   function closeFindOutWhy() { findOutWhyJingle.close(); }
-  /* Answer entry (the keypad opening — "I know!", a Super
-   * exercise's auto-open) closes every song window for the
+  /* A committed answer closes every song window for the
    * exercise: the opening song and all three move jingles.
    * A sounding song fades, a pending one is aborted, and each
    * song's once-per-exercise slot is claimed, so none of them
    * can start over answer entry, counting or narration later
    * in the exercise. Look Again is not a move/opening song —
-   * its celebration lifecycle is untouched. */
+   * its celebration lifecycle is untouched. The claim lands
+   * at the commitment itself (quest-keypad's keypadPress
+   * 'ok'), NOT at the keypad opening: since the dialog rule
+   * below, opening the keypad is only an interruption, so a
+   * visit that ends without a committed answer consumes no
+   * song, while a committed answer's flow is exactly what
+   * answer entry always was. */
   function closeSongWindows() {
     closeFindOutWhy(); closeTenInOne(); closeStillTen(); closeHereToStay();
+  }
+  /* Dialog interruption (Matt, 2026-12-24): a dialog visit —
+   * the keypad opened and closed without a committed answer,
+   * Parental settings, Privacy — is a temporary interruption,
+   * not a claim on the exercise's songs. Opening such a dialog
+   * cancels ONLY the specific jingle instance already sounding
+   * or pending from the move just made; every unplayed jingle
+   * keeps its once-per-exercise slot, so it re-arms on dialog
+   * exit and a later eligible trigger in the same exercise can
+   * still sing it. A dialog visit must never silently consume
+   * or permanently cancel an unplayed jingle. */
+  function interruptSongWindows() {
+    findOutWhyJingle.interrupt(); tenInOneJingle.interrupt();
+    stillTenJingle.interrupt(); hereToStayJingle.interrupt();
   }
   function findOutWhyPlayed() { return findOutWhyJingle.played(); }
   function findOutWhyPlaying() { return findOutWhyJingle.playing(); }
@@ -1285,7 +1319,7 @@ function create(options){
     if(!spritesDecoded()||!ctx||ctx.state!=='running'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
     return 'mute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,setJingleExercise:setJingleExercise,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });
