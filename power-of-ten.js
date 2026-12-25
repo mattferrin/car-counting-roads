@@ -24,15 +24,6 @@
 
   /* URLs never override parent configuration or rewards. */
 
-  function hasRegrouping(operation, a, b) {
-    while (a || b) {
-      if (operation === 'addition' ? a % 10 + b % 10 >= 10 : a % 10 < b % 10) return true;
-      a = Math.floor(a / 10);
-      b = Math.floor(b / 10);
-    }
-    return false;
-  }
-
   /* Ordinary play delegates to quest-range.js: exact enumeration
    * of the configured inclusive range, positive operands,
    * subtraction first >= second, preferred regrouping mix
@@ -2337,12 +2328,6 @@
       shelf.dataset.choices = available.join(',');
       shelf.dataset.plannedChoices = JSON.stringify(plannedChoices);
       return plannedChoices;
-    }
-    function planAndRenderChoices(avoid) {
-      var planned = planChoices(avoid);
-      renderShelf(null);
-      renderFork();
-      return planned;
     }
     /* Restore the actionable pattern interface with genuine
      * planned stamp choices, without recording or celebrating
