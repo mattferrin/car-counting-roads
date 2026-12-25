@@ -1,5 +1,5 @@
-/* npm install --prefix /tmp/cq-test-deps jsdom
- * NODE_PATH=/tmp/cq-test-deps/node_modules node test/cancellation-ui.test.cjs
+/* npm install --prefix /tmp/jsdom-deps jsdom
+ * NODE_PATH=/tmp/jsdom-deps/node_modules node cancellation-ui.test.cjs
  * DOM integration tests with controlled speech/animation completion events.
  */
 const assert = require('node:assert/strict');

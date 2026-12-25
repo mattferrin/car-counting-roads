@@ -1,4 +1,4 @@
-/* NODE_PATH=/tmp/cq-test-deps/node_modules node test/cancellation-highlight.test.cjs
+/* NODE_PATH=/tmp/jsdom-deps/node_modules node cancellation-highlight.test.cjs
  * Per-word counting highlights: each count word glows its side's
  * denomination digit and the beat's actual objects. No answer
  * narration follows the final zero. Mermaid objects are the shared mermaid SVG symbols
