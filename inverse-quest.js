@@ -1,5 +1,6 @@
 // A fixed-slot rendering of the two Solve controllers' CountingPlan beats.
-// Every legal partition of three visits the same slots in the same order.
+// Every legal partition of the pair's ones part visits the same slots
+// in the same order, whatever ones part the pair drew.
 (function () {
   'use strict';
   const op = location.pathname.match(/^\/test\/(addition|cancellation)-quest(?:\.html)?$/);
@@ -20,7 +21,29 @@
         saved.journey.active.operation === op[1];
     } catch (_) { return false; }
   }
-  const inRange = range => range.lower <= 3 && range.upper >= 13;
+  /* The pair's numbers come from the shared selection module
+   * (quest-range.js): the fit pool is the ones parts 2–9 whose
+   * ten, ones part and total (10 + ones) all lie in the configured
+   * range. inRange is pool feasibility — an empty pool defers the
+   * pair at schedule time, exactly like a Power lesson the range
+   * cannot form; there is no fixed pair to fall back to. */
+  const pool = range => window.QuestRange
+    ? window.QuestRange.inversePool(range) : [];
+  const inRange = range => pool(range).length > 0;
+  const choosePair = (range, previousOnes, rand) => window.QuestRange
+    ? window.QuestRange.inversePair(range, previousOnes, rand) : null;
+  /* The board shape for one pair, derived from its ones part:
+   * total = 10 + ones, and a completion-shift step scaled so the
+   * widest pair's total shift stays inside the clearance the
+   * original three-step shift was sized for (ones = 3 keeps the
+   * original 0.9cqw step exactly). A committed exercise whose ones
+   * part is outside 2–9 (legacy or corrupt state) renders with
+   * the original 3 shape, as it did before pairs were drawn. */
+  function pairShape(ones) {
+    const n = Number.isInteger(ones) && ones >= 2 && ones <= 9 ? ones : 3;
+    return { ones: n, total: 10 + n,
+      step: Math.min(0.9, 2.7 / Math.max(3, n)) };
+  }
 
   function element(parent, cls, text) {
     const node = document.createElement('span');
@@ -55,7 +78,7 @@
       engine.solve(problem.a, problem.b));
   }
 
-  function row(parent, add, state, result) {
+  function row(parent, add, state, result, pair) {
     const line = element(parent, 'iv-row');
     const terms = add ? [result, '=', state.right, '+', state.left]
       : [state.left, '−', state.right, '=', result];
@@ -72,22 +95,25 @@
       // every term sits on its fixed place (see inverse-quest.css).
       if (roles[i] && typeof value === 'number') term.style.setProperty('--val', value);
     });
-    const index = 3 - state.right;
+    const index = pair.ones - state.right;
     line.querySelector('.iv-left').style.setProperty('--step',
-      parent.dataset.stage === '1' ? index + 1 : 4 - index);
+      parent.dataset.stage === '1' ? index + 1 : pair.ones + 1 - index);
     line.querySelector('.iv-right').style.setProperty('--step', 5 + index);
     if (typeof result === 'number')
-      line.querySelector('.iv-fixed').style.setProperty('--step', 14 - result);
+      line.querySelector('.iv-fixed').style.setProperty('--step',
+        pair.total + 1 - result);
     if (!index) line.classList.add('iv-origin');
-    centreSigns(line);
+    centreSigns(line, pair);
     return line;
   }
 
   // Completion-shift offset (cqw) of a numeric term, by role and
   // value — must mirror the .iv-compare rules in inverse-quest.css:
-  // blue/fixed anchor at 10, gold anchors at 3 and steps the other way.
-  function valueOffset(role, value) {
-    return role === 'right' ? (3 - value) * .9 : (value - 10) * .9;
+  // blue/fixed anchor at 10, gold anchors at the pair's ones part
+  // and steps the other way, both at the pair's step size.
+  function valueOffset(role, value, pair) {
+    return role === 'right' ? (pair.ones - value) * pair.step
+      : (value - 10) * pair.step;
   }
 
   // Give each operator/equals sign the average of its two neighbours'
@@ -97,7 +123,7 @@
   // unsolved '?' term is skipped here; complete() re-runs this once
   // the fixed term is filled. During counting nothing here applies:
   // the offset is only consumed by the .iv-compare shift animation.
-  function centreSigns(line) {
+  function centreSigns(line, pair) {
     const els = [...line.children];
     for (const i of [1, 3]) {
       const a = els[i - 1], b = els[i + 1];
@@ -107,7 +133,7 @@
       const va = +a.textContent, vb = +b.textContent;
       if (!ra || !rb || Number.isNaN(va) || Number.isNaN(vb)) continue;
       els[i].style.setProperty('--off',
-        (valueOffset(ra, va) + valueOffset(rb, vb)) / 2 + 'cqw');
+        (valueOffset(ra, va, pair) + valueOffset(rb, vb, pair)) / 2 + 'cqw');
       const sa = parseFloat(a.style.getPropertyValue('--step'));
       const sb = parseFloat(b.style.getPropertyValue('--step'));
       if (!Number.isNaN(sa) && !Number.isNaN(sb))
@@ -115,15 +141,17 @@
     }
   }
 
-  function history(add) {
+  function history(add, pair) {
     const plan = CountingPlan.plan({operation: add ? 'addition' : 'subtraction',
-      left: add ? 10 : 13, right: 3, amount: 3, destSide: 'left'});
+      left: add ? 10 : pair.total, right: pair.ones, amount: pair.ones,
+      destSide: 'left'});
     return [plan.beats[0].before, ...plan.beats.map(b => b.after)];
   }
 
   function mount(exercise, art, reduced, choices) {
     let add = exercise.operation === 'addition';
     let second = exercise.inverse === 2;
+    const pair = pairShape(exercise.b);
     const board = document.querySelector('.quantities');
     board.classList.add('iv-board');
     const sign = () => add ? '+' : '−';
@@ -154,12 +182,13 @@
       node.dataset.paint = side;
       CountingPresentation.paintObject(node, art[side + 'Sym'], art.emoji);
     }
-    // Keep the controller's actual garage objects. Reserve the three
-    // ones places even when empty so the second half retraces them.
+    // Keep the controller's actual garage objects. Reserve the
+    // pair's ones places even when empty so the second half
+    // retraces them.
     grids.forEach((grid, sideIndex) => {
       const side = sideIndex ? 'right' : 'left';
       const objects = Array.from(grid.querySelectorAll('.obj'));
-      for (let i = 0; i < (sideIndex ? 3 : 13); i++) {
+      for (let i = 0; i < (sideIndex ? pair.ones : pair.total); i++) {
         const node = objects[i] || element(grid, 'obj');
         node.classList.add('iv-car');
         node.dataset.slot = side + i;
@@ -182,7 +211,8 @@
         grid.style.height = grid.parentElement.style.height = height;
         CountingPresentation.paintGarageDecorations(grid, document.body.dataset.theme,
           bands.map((kind, i) => ({kind, box:geometry.rows(i, 1)})), []);
-        slots.slice(index ? 13 : 0, index ? 16 : 13).forEach((node, i) => {
+        slots.slice(index ? pair.total : 0,
+          index ? pair.total + pair.ones : pair.total).forEach((node, i) => {
           const r = geometry.slot(i % 10, Math.floor(i / 10));
           node.style.width = r.width + 'px';
           node.style.height = r.height + 'px';
@@ -200,7 +230,7 @@
       }
       if (window.RoadTransit) RoadTransit.sceneFor(board).sync();
     }
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < pair.ones; i++) {
       const path = element(board, 'iv-path');
       const upper = element(path, 'iv-upper');
       const lower = element(path, 'iv-lower');
@@ -208,7 +238,7 @@
       paint(element(cross, 'iv-shadow'), 'left');
       paint(element(cross, 'iv-shadow'), 'right');
       element(cross, 'iv-mark', '×');
-      const blue = slots[10 + i], gold = slots[13 + i];
+      const blue = slots[10 + i], gold = slots[pair.total + i];
       routes.push({path, blue, gold, upper, lower, cross});
       if (add) blue.classList.add('iv-empty');
       if (second) {
@@ -218,14 +248,15 @@
     }
     // Reconstruction is only for a persisted second stage after a reload.
     if (second) {
-      const previous = history(!add);
-      previous.forEach(state => row(lanes[0], !add, state, previous[3].left));
+      const previous = history(!add, pair);
+      previous.forEach(state => row(lanes[0], !add, state,
+        previous[pair.ones].left, pair));
     }
     function append(state) {
       if (current) current.classList.remove('iv-live');
-      current = row(lanes[Number(second)], add, state, '?');
+      current = row(lanes[Number(second)], add, state, '?', pair);
       current.classList.add('iv-live');
-      const next = add ? 3 - state.right : state.right - 1;
+      const next = add ? pair.ones - state.right : state.right - 1;
       routes.forEach(({upper, lower}, i) => {
         for (const part of [upper, lower]) {
           part.classList.toggle('iv-next', i === next);
@@ -238,6 +269,12 @@
       document.body.classList.toggle('iv-locked', !second || preview);
       board.dataset.inverseStage = second ? '2' : '1';
       board.dataset.inverseOp = exercise.operation;
+      /* The pair's shape for the stylesheet: one lane row per
+       * state (ones + 1), the gold completion-shift anchor at the
+       * ones part, and the pair's shift step (see pairShape). */
+      board.style.setProperty('--iv-rows', String(pair.ones + 1));
+      board.style.setProperty('--iv-gold-anchor', String(pair.ones));
+      board.style.setProperty('--iv-step', String(pair.step));
       header.setAttribute('aria-label', add ? 'Addition problem' : 'Subtraction problem');
       symbol.textContent = sign();
       grids[0].setAttribute('aria-label', add ? 'First addend' : 'Minuend');
@@ -353,7 +390,9 @@
       if (restoring) return;
       restoring = true;
       board.classList.add('iv-setup');
-      for (const i of add ? [2, 1, 0] : [0, 1, 2]) {
+      const order = Array.from({ length: pair.ones },
+        (_, i) => add ? pair.ones - 1 - i : i);
+      for (const i of order) {
         const {gold, lower, cross} = routes[i];
         cross.classList.replace('iv-pair', 'iv-half');
         const returning = car(board, 'right', i, 100);
@@ -381,11 +420,11 @@
       lane.querySelectorAll('.iv-fixed').forEach(term => {
         term.textContent = answer;
         term.style.setProperty('--val', answer);
-        term.style.setProperty('--step', 14 - +answer);
+        term.style.setProperty('--step', pair.total + 1 - +answer);
       });
       // The fixed terms are known now, so the equals signs beside
       // them can take their centred completion-shift offsets too.
-      lane.querySelectorAll('.iv-row').forEach(line => centreSigns(line));
+      lane.querySelectorAll('.iv-row').forEach(line => centreSigns(line, pair));
       if (!second) return;
       mark.classList.add('earned');
       current.classList.remove('iv-live');
@@ -404,8 +443,8 @@
     // it composes with the completion shift and can never disturb
     // the fixed places. Matching groups move together; inverse
     // counterparts move in opposite phase: the blue groups cross
-    // (13->10 against 10->13) and the gold groups mirror (3->0 at
-    // both ends), so lane 2 takes the opposite phase for both,
+    // (total->10 against 10->total) and the gold groups mirror
+    // (ones->0 at both ends), so lane 2 takes the opposite phase for both,
     // while the two result groups — each is the other operation's
     // starting number — move together.
     //
@@ -610,6 +649,9 @@
         board.classList.remove('iv-board','iv-compare','iv-setup','iv-dancing');
         delete board.dataset.inverseStage;
         delete board.dataset.inverseOp;
+        board.style.removeProperty('--iv-rows');
+        board.style.removeProperty('--iv-gold-anchor');
+        board.style.removeProperty('--iv-step');
         routes.forEach(r => r.path.remove());
         lanes.forEach(lane => lane.remove());
         grids.forEach((grid, i) => {
@@ -627,7 +669,8 @@
       }
     };
   }
-  window.InverseQuest = {mount, solve, badge, first, preview, inRange, query: preview ? '&inverse=' + key : '',
+  window.InverseQuest = {mount, solve, badge, first, preview, inRange, pool, choosePair,
+    query: preview ? '&inverse=' + key : '',
     allowed: config => !!config && !config.needsResolution && config.modes.guided &&
       QuestProfiles.enabledOperations(config).length === 2 && inRange(config.range)};
 })();

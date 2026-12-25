@@ -26,7 +26,7 @@
  * the count lane). The padding plus the paint order guarantee no
  * part of a pill, bracket or label is ever covered by the
  * neighbouring lane. */
-.iv-lane {position:relative; z-index:70; display:flex; flex-direction:column; height:calc(var(--line) * 4);
+.iv-lane {position:relative; z-index:70; display:flex; flex-direction:column; height:calc(var(--line) * var(--iv-rows,4));
   padding-block:5px; box-sizing:border-box;
   justify-content:flex-start; margin-left:34%; font-weight:800; color:#486073; font-variant-numeric:tabular-nums}
 .iv-lane[data-stage="2"] {flex-direction:column-reverse}
@@ -97,16 +97,20 @@
 .iv-row .iv-op-sub {color:var(--mh-sub-ink,#c25e00); font-weight:900}
 /* Completion shift (only after both solves): each term leaves its
  * fixed place by an amount that is a function of its VALUE only —
- * blue and fixed terms anchor at 10, gold anchors at 3 and steps
- * the other way — so identical values shift by identical amounts
- * in both lanes and successive values land exactly one step apart,
- * emphasising the symmetry (gold mirrors, blue crosses). The
- * resting completed state is this shifted state. Place widths and
- * gaps above are sized so even the largest shift (three steps)
- * keeps every pill clear of the operator and equals glyphs. */
-.iv-compare .iv-row .iv-right {--anchor:3; --dir:-1}
+ * blue and fixed terms anchor at 10, gold anchors at the pair's
+ * ones part (--iv-gold-anchor, set by inverse-quest.js from the
+ * drawn pair) and steps the other way — so identical values shift
+ * by identical amounts in both lanes and successive values land
+ * exactly one step apart, emphasising the symmetry (gold mirrors,
+ * blue crosses). The resting completed state is this shifted
+ * state. The step size (--iv-step, also set per pair) scales
+ * down as the ones part grows, so the widest pair's largest
+ * total shift matches the original three-step shift the place
+ * widths and gaps above were sized for, and every pill keeps
+ * clear of the operator and equals glyphs at any ones part. */
+.iv-compare .iv-row .iv-right {--anchor:var(--iv-gold-anchor,3); --dir:-1}
 .iv-compare .iv-row :is(.iv-left,.iv-right,.iv-fixed) {
-  --off:calc(var(--dir,1) * (var(--val,10) - var(--anchor,10)) * .9cqw)}
+  --off:calc(var(--dir,1) * (var(--val,10) - var(--anchor,10)) * var(--iv-step,.9) * 1cqw)}
 .iv-compare .iv-left,.iv-compare .iv-right {
   animation:iv-match .32s ease-out calc(var(--step,9) * .34s) forwards,
     iv-shift .5s ease-out calc(var(--step,9) * .34s) both}

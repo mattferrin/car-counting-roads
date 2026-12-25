@@ -11,8 +11,12 @@ const { freshSession } = require('./quest-progression.js');
 const PV = require('./pattern-victories.js');
 
 // ---- pure module, loaded against a stub window ----
+// QuestRange is part of the stub: on the real quest pages it
+// loads before power-of-ten.js, and the shared draw primitives
+// (drawByKey) live there now.
 const sandbox = { window: { location: { pathname: '/test/', search: '' },
-  addEventListener() {}, sessionStorage: { getItem: () => null, setItem() {} } },
+  addEventListener() {}, sessionStorage: { getItem: () => null, setItem() {} },
+  QuestRange: require('./quest-range.js') },
   console, URLSearchParams, setTimeout, Promise };
 sandbox.window.window = sandbox.window;
 vm.createContext(sandbox);

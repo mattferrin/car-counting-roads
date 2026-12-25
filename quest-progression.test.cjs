@@ -21,6 +21,10 @@ function fixture(operation, options = {}) {
       /* Existing fixtures pin the single operation they exercise;
        * mixed-operation tests pass both explicitly. */
       inverseRange: options.inverseRange,
+      /* The pair planner is the caller's; fixtures pin the
+       * original pair (ones part 3) unless a test supplies its
+       * own, so scheduling assertions stay deterministic. */
+      planInverse: options.planInverse || (() => ({ ones: 3 })),
       enabledOperations: () => options.enabled || [operation],
       rand: options.rand,
       planPower: () => ({ a: lesson.a, b: lesson.b }),

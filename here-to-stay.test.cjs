@@ -163,7 +163,8 @@ function wiring() {
   ok(!/inverse|transfer|powerFollowUp/.test(gateText),
     'the Here to Stay gate contains no inverse/transfer condition');
   const qp = read('quest-progression.js');
-  ok(qp.includes("kind: 'ordinary', operation: op, a: op === 'addition' ? 10 : 13, b: 3") &&
+  ok(qp.includes("kind: 'ordinary', operation: op,") &&
+     qp.includes("a: op === 'addition' ? 10 : 10 + inverseOnes, b: inverseOnes") &&
      qp.includes('inverse: follow ? 2 : 1'),
     'progression commits inverse follow-ups as ordinary exercises (the ordinary controller path carries them)');
   const qa = read('quest-audio.js');
@@ -654,16 +655,16 @@ async function drives() {
    * attempt: seeding an inverse: 2 exercise at 37-24 and
    * clicking the entering move throws inside the harness in
    * inverse-quest.js's trail beat() (its routes are built for
-   * the canonical fixed 13-3 pair only — routes are indexed
+   * the pair's drawn ones part — totals 12–19 — and indexed
    * from beat.after.left, so a 37-24 beat destructures an
-   * undefined route). The canonical scheduled inverse pair is
-   * that fixed 13-3, whose right side can never hold a whole
-   * ten, so no inverse exercise the game itself schedules can
-   * meet the trigger anyway. What can be pinned is inclusion:
-   * the gate carries no inverse condition (asserted in
-   * wiring()), and the progression commits inverse follow-ups
-   * as ordinary exercises through the same controller path
-   * (asserted in wiring() against quest-progression.js). */
+   * undefined route). A scheduled inverse pair's right side is
+   * its ones part (2–9), which can never hold a whole ten, so
+   * no inverse exercise the game itself schedules can meet the
+   * trigger anyway. What can be pinned is inclusion: the gate
+   * carries no inverse condition (asserted in wiring()), and
+   * the progression commits inverse follow-ups as ordinary
+   * exercises through the same controller path (asserted in
+   * wiring() against quest-progression.js). */
   /* (e) The guided Power of Ten lesson itself (31-3): the
    * lesson drives its bridging move with Power moves and
    * celebrates powerQuiet. No song is fetched, started or
