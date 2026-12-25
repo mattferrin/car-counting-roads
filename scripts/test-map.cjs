@@ -321,18 +321,28 @@ const PER_FILE_EXCEPTIONS = [
 // Files are being organized into folders that act as silos: a subject
 // and the suites that cover it live together in the folder named for
 // its area, and the folder is the subset unit. Enforcement is
-// GRADUAL, forced on touch, and applies ONLY to files a change
-// touches (the selector's own changed set — the delta files main
-// brought in are NOT the PR author's touches and never trigger it):
+// GRADUAL and DECOUPLED from ordinary fixes (Matt, 2026-12-25:
+// "decouple the gates so the fixes land first"), and applies ONLY
+// to files a change touches (the selector's own changed set — the
+// delta files main brought in are NOT the PR author's touches and
+// never trigger it):
 //
-//   - a touched file that sits at the top level and is NOT on the
-//     allowed list below fails the PR, with a message naming the
-//     silo folder it must move into as part of that change;
-//   - an untouched file never fails — the existing flat files are
-//     grandfathered, there is no big-bang failure and no forced
-//     mass move;
+//   - the check runs on BOTH the merge-base tree (before) and the
+//     PR head tree (after), in parallel, and the PR fails only on
+//     a violation present after that was not present before — so
+//     in practice only a GENUINELY NEW top-level file (not on the
+//     allowed list below) fails, with a message naming the silo
+//     folder it belongs in;
+//   - a file at the top level in BOTH trees passes, edited or not
+//     — the flat files are grandfathered by the comparison itself
+//     (the before tree is the baseline, computed fresh each PR),
+//     an ordinary fix may touch one freely, and moving files into
+//     silo folders happens ONLY in dedicated restructure PRs;
 //   - a file deleted by the change, or moved out of the root by it,
 //     is not at the top level in the resulting tree and never fails.
+//   Backstop: main runs the full inventory after merge and
+//   production promotion requires that full verify green, so
+//   anything the comparison misses is caught on main first.
 //
 // The allowed list is short and explicit, one reason per entry, in
 // the same exception style as WORKFLOW_STEPS. Two classes:
@@ -396,10 +406,12 @@ function siloAreaFor(rel) {
   return null;
 }
 
-// Violations among a CHANGED set only. `exists(rel)` tells whether
-// the file sits at the top level in the resulting tree (a deleted
-// or moved-away file does not). Untouched files are never in the
-// set, so they can never appear here — that is the grandfathering.
+// All unallowed top-level files among a file set, for ONE tree.
+// `exists(rel)` tells whether the file sits at the top level in
+// that tree (a deleted or moved-away file does not). This is the
+// raw check; the gate's fail decision is the before/after diff
+// the selector makes between two runs of it (see
+// scripts/affected-tests.cjs).
 function topLevelViolations(files, exists) {
   const allowed = new Set(TOP_LEVEL_ALLOWED.map((e) => e.file));
   const out = [];

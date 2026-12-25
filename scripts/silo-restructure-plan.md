@@ -5,8 +5,10 @@ act as silos**. Structure, not more code: same files, same behaviour,
 filed properly. Each folder is a silo — a subject and the checks that
 cover it live together in its folder; the folder is the subset unit
 (change in a folder → that folder's checks pre-merge, full set
-post-merge); the map lock enforces it — a file in the wrong folder,
-or a check not in its subject's folder, fails CI.
+post-merge); the map lock enforces it for NEW files — a genuinely
+new file in the wrong place fails CI. Existing files are
+grandfathered and move only in dedicated restructure PRs
+(decoupled model, 2026-12-25 — see "Enforcement" below).
 
 ## Where things stand (measured on main 55de0d9)
 
@@ -114,85 +116,83 @@ assets. Its suites can move to `site/`; its subjects stay at the
 top, allowed and flagged. Every other area's subjects are
 category (1).
 
-## Enforcement: gradual, forced on touch (built with this plan)
+## Enforcement: gradual, DECOUPLED from ordinary fixes
 
-Matt's rule (2026-12-25 11:08–11:09): the top-level error applies
-**only to files a change touches**.
+As first built (2026-12-25 11:08–11:09), the top-level error
+applied to any file a change touched, so touching a flat file
+forced its silo move in the same change. **Superseded the same
+day (Matt, 2026-12-25 11:58): "Decouple the gates so the fixes
+land first."** The rule now:
 
 - A file **not** touched by a change never fails — the existing
   flat files are grandfathered; no big-bang failure, no forced
   mass move up front.
-- A change that touches a top-level file not on the allowed list
-  **fails CI**, with a message naming its silo folder; the mover
-  moves it (and updates the references that point at it) as part
-  of that change. First touch of a file pulls in its content
-  referrers in the same change — each of those moves to *its own*
-  silo — so migration happens silo by silo, driven by real work.
+- A change that touches an **existing** top-level file never
+  fails for that reason either — existing files are touchable
+  for ordinary fixes, and silo moves happen **only in dedicated
+  restructure PRs**.
+- Only a **genuinely new** top-level file not on the allowed
+  list **fails CI**, with a message naming its silo folder; the
+  author files it there (or adds it to the allowed list with a
+  one-line reason) in the change that introduces it.
+- The size caps follow the same decoupled rule, by the same
+  mechanism: both checks run on the merge-base tree (before)
+  and the head tree (after), in parallel, and only the diff
+  fails a change. A file/function over cap in both trees never
+  fails, edited or not; one that crosses a cap because of this
+  change fails; shrinks happen only in dedicated shrink PRs.
+  The before tree IS the baseline — computed fresh on every
+  PR, it cannot go stale, and no hand-maintained baseline list
+  is kept (the earlier `scripts/size-baseline.json` mechanism,
+  which inferred "new" from being touched, was retired the
+  same day: a check that claims to catch only new violations
+  must prove newness by comparison, not by touch).
+- Backstop: the same full inventory runs on main after merge,
+  and production promotion requires main's full verify green —
+  anything the pre-merge comparison misses is caught on main
+  before production, which is why the pre-merge gates are safe
+  to make non-forcing.
 - The allowed list (`TOP_LEVEL_ALLOWED` in `scripts/test-map.cjs`,
   24 entries, one reason each) is exactly the category-(2) files
   plus the truly shared registries/harness plus `PRODUCTION_SHA`.
-- Interaction with delta-subset: the selector already computes the
-  PR's own touched set for subset selection (merge-base diff), and
-  the gate evaluates **that** set — not the delta files main
-  brought in for re-verify, which are not the PR author's touches.
-  Post-merge full runs never run the selector, so untouched files
-  cannot fail there either. The parent's preliminary assessment —
-  "it should not be difficult; the touched set and the PR #125
-  lock already exist" — is **confirmed** by the build: the gate is
-  the map function `topLevelViolations` + two selector output
-  lines + a fail check in the existing select step + lock tests.
-  No new workflow step, no new dependency.
-- **First silo**: `tooling/` — this change moves the map lock
+- Interaction with delta-subset: the selector already computes
+  the PR's own touched set for subset selection (merge-base
+  diff), and the gates evaluate **that** set — not the delta
+  files main brought in for re-verify, which are not the PR
+  author's touches. Post-merge
+  full runs never run the selector, so untouched files cannot
+  fail there either. The gates are the map function
+  `topLevelViolations` + `sizeViolations` in
+  `scripts/size-caps.cjs` + two selector output lines + a fail
+  check in the existing select step + lock tests. No new
+  workflow step, no new dependency.
+- **First silo**: `tooling/` — PR #131 moved the map lock
   suite itself (`affected-tests.test.cjs` → `tooling/`) to prove
   discovery, selection, and the lock all work from a silo folder.
 
-Expected migration order (by first touch, not by decree; smallest
-first when a choice exists): inverse → cancellation → addition →
-counting → explore → power → seasonal → quest → site suites.
-Quest is last deliberately: 44 subjects, both pages' load sets,
-and the most cross-references.
+Expected migration order for the dedicated restructure PRs
+(smallest first when a choice exists): inverse → cancellation →
+addition → counting → explore → power → seasonal → quest → site
+suites. Quest is last deliberately: 44 subjects, both pages'
+load sets, and the most cross-references.
 
-## Ride-alongs: PR #133 rides with the quest move, PR #132 with power + quest
+## No ride-alongs: the gates are decoupled (2026-12-25)
 
-Recorded so this fix cannot get stranded (Matt's decision,
-2026-12-25). PR #133 is the scheduler Inverse-starvation fix —
-the inverse pair's slot moves from win 5 to win 6, and a Super
-never starts immediately after an inverse pair; it is tested,
-green, and left open. It cannot merge alone: the forced-on-touch
-gates from PR #131 require `quest-progression.js` to be
-restructured in the same change that touches it.
+Earlier versions of this plan linked two fixes to silo moves:
+PR #133 (scheduler Inverse-starvation fix) to the quest move,
+and PR #132 (pattern-entry bug fix) to the power + quest moves.
+That linkage is **removed and must not be revived** (Matt,
+2026-12-25 11:58: he had agreed to the ride-alongs without
+understanding why they were required, and instructed instead:
+"Decouple the gates so the fixes land first").
 
-So the quest silo move carries it: when `quest-progression.js`,
-`quest-progression.test.cjs`, and `inverse-variety.test.cjs`
-move into their silos (with `create` / `start` / `complete`
-brought under the size caps), PR #133's two behavioural changes
-come with them — rebase #133 onto the moved tree or cherry-pick
-its diff, and keep its updated tests. Until that move lands,
-#133 stays open and the starvation stays on /test/ only;
-production is unaffected (inverse is /test/-only).
-
-Second ride-along, same reason (Matt's decision, 2026-12-25):
-PR #132 is the pattern-entry bug fix Matt hit on his own
-device — entering the pattern step could show the proposed
-pattern with no palette to pick from. The fix re-renders the
-pattern surface after entering the view (the area was rendered
-before the pattern-entry body class existed), gives entry
-visits unique keys (the constant `entry` key made repeat
-visits open with their pick already spent), keeps Undo hidden
-until a pick is made or a ghost is pending, and gives the Undo
-row even breathing room (16px above / 20px below). It is
-built, the full suite is 131/131, CI is green on its head, and
-it is open and up to date. It cannot merge alone either: it
-touches `power-of-ten.js` and `power-of-ten.css` (power silo)
-and `quest-pattern-entry.js` and `pattern-rework.test.cjs`
-(quest silo), so the same forced-on-touch gates hold it.
-
-So the power and quest silo moves carry it together: when
-those files move into their silos, PR #132's changes come with
-them — rebase #132 onto the moved tree or cherry-pick its
-diff, and keep its regression tests. Until those moves land,
-#132 stays open and the palette-less entry state remains on
-/test/ only; production is unaffected.
+The rule now: the silo and size gates never block an ordinary
+fix. Touching an existing top-level file, or a file/function
+already over cap in the base tree, is allowed in any change;
+silo moves and size shrinks happen only in dedicated
+restructure PRs.
+PR #133 and PR #132 therefore merge **standalone**, on their
+own merits, with no restructure in the same change.
 
 ## Per-area adversarial check (strongest reason NOT to move it)
 
@@ -208,8 +208,8 @@ diff, and keep its regression tests. Until those moves land,
 - **counting** — `game.js` is claimed as the counting model but is
   loaded far beyond counting. *Do later*: it moves with counting
   and its cross-loads are recorded in the map, as today.
-- **quest** — 44 subjects and 59 listed suites; a forced quest
-  move is the largest single change this restructure will ever
+- **quest** — 44 subjects and 59 listed suites; the quest move
+  is the largest single change this restructure will ever
   produce, and both pages' entire load sets change at once.
   *Fix-first for sequencing, not for the move*: quest goes last,
   after the mechanism has been proven on five smaller silos.
@@ -221,10 +221,10 @@ diff, and keep its regression tests. Until those moves land,
   sets, so even the smallest move edits both quest pages' tables.
   *Dismiss-on-facts*: those edits are two lock-pinned table rows.
 - **power** — `power-of-ten.js` is the largest file in the repo
-  (5,331 lines) and baselined over the file cap; touching it
-  already forces a size conversation. *Do later*: the move itself
-  is path-only; size work is a separate change the cap gate will
-  force on its own schedule.
+  (5,331 lines) and over the file cap at the last census. *Do later*: the
+  move itself is path-only; size work is a separate dedicated
+  shrink PR — under the decoupled model no gate forces it as a
+  side effect of a touch.
 - **seasonal** — build tooling for it already lives in
   `scripts/seasonal/` while its subjects sit at root, so the silo
   has two homes during migration. *Dismiss*: the map already
@@ -252,7 +252,7 @@ fit one read. Re-measured at the tightening (245 code files,
 17 complexity):
 
 - **File ≤ 600 lines** — fits in one comfortable read; 40 files
-  over, baselined.
+  over at the last census.
 - **Function ≤ 60 own lines** (nested bodies excluded) — one
   unit of logic; just above p95 (52).
 - **Function complexity ≤ 15** (own decision points + 1) — the
@@ -260,11 +260,13 @@ fit one read. Re-measured at the tightening (245 code files,
   (17), deliberately, because branching is the first thing
   that stops a function being one unit of reasoning.
 
-Legacy over-cap entries are baselined in
-`scripts/size-baseline.json` (40 files, 194 functions; was
-10 files, 79 functions under the first caps) and never
-fail while untouched; touching one forces bringing it under cap
-in that change; nothing new may cross a cap. Stated preference:
+Legacy over-cap entries at the last census: 40 files, 194
+functions (was 10 files, 79 functions under the first caps).
+They never fail, touched or not (decoupled before/after model,
+above — the census lives here as a measurement only; there is
+no baseline file, the before tree is the baseline); only a
+crossing caused by a change fails, and shrinks happen in
+dedicated shrink PRs. Stated preference:
 **one clear purpose per file, related functions together, size
 capped** — one-function-per-file was rejected (Matt-delegated
 call): it multiplies file count and path/reference overhead and
@@ -276,9 +278,9 @@ harder, not easier, for an AI to process.
 1. **New duplication / new dead files** — already follows this
    model (Phase B hygiene gate: new only, legacy baselined).
 2. **Over-budget files (Phase B size/runtime/complexity budgets,
-   not yet built)** — fits this model and should use it when
-   built: touch an over-budget file, that change brings it under
-   or the ratchet tightens. NOT built in this track (the size
-   caps above are the static form, built here).
+   not yet built)** — when built, it follows the decoupled form
+   of this model: new crossings fail, baselined legacy is
+   shrunk only in dedicated PRs. NOT built in this track (the
+   size caps above are the static form, built here).
 3. **Prettier / formatter-on-changed-files** — considered and
    declined by Matt (sole developer). Not built.
