@@ -252,6 +252,7 @@ const AREAS = {
 // inventory. Otherwise the rule contributes suites/gates.
 // ---------------------------------------------------------------------
 const DIRECTORY_RULES = [
+  { prefix: 'tooling/', suites: AREAS.tooling.suites, reason: 'tooling silo folder (first silo, 2026-12-25): suites whose subjects are the deployment/build tooling' },
   { prefix: '.github/', full: true, reason: 'workflow definitions gate everything' },
   { prefix: 'scripts/deployment/', full: true, reason: 'trusted deployment tooling' },
   { prefix: 'scripts/cloudflare/', full: true, reason: 'trusted deployment tooling' },
@@ -313,6 +314,104 @@ const PER_FILE_EXCEPTIONS = [
     reason: 'shared harness for the quest suites; a prefix rule would scope it to quest only',
   },
 ];
+
+// ---------------------------------------------------------------------
+// Top-level (flat root) gate — folders as silos (Matt, 2026-12-25).
+//
+// Files are being organized into folders that act as silos: a subject
+// and the suites that cover it live together in the folder named for
+// its area, and the folder is the subset unit. Enforcement is
+// GRADUAL, forced on touch, and applies ONLY to files a change
+// touches (the selector's own changed set — the delta files main
+// brought in are NOT the PR author's touches and never trigger it):
+//
+//   - a touched file that sits at the top level and is NOT on the
+//     allowed list below fails the PR, with a message naming the
+//     silo folder it must move into as part of that change;
+//   - an untouched file never fails — the existing flat files are
+//     grandfathered, there is no big-bang failure and no forced
+//     mass move;
+//   - a file deleted by the change, or moved out of the root by it,
+//     is not at the top level in the resulting tree and never fails.
+//
+// The allowed list is short and explicit, one reason per entry, in
+// the same exception style as WORKFLOW_STEPS. Two classes:
+//   (a) PIN-BLOCKED (category 2): the file's deployed URL is public,
+//       or the TRUSTED_TOOLING_SHA-pinned deployment tooling names
+//       it at the root (the pinned verifier enumerates the slice
+//       root's pages and checks named root assets; the pinned
+//       assembler's sitemap names root pages). Moving one needs a
+//       pin advance — a Matt-only decision — so it is allowed at
+//       the top until that decision is taken, and a routine change
+//       to it is never trapped by this gate.
+//   (b) TRULY SHARED: whole-tree registries / the shared harness —
+//       they belong to every silo, so they belong to none.
+// Docs-class files (.md/.txt/.gitignore) are repo prose, handled by
+// the docs class, and are not listed here.
+// ---------------------------------------------------------------------
+const TOP_LEVEL_ALLOWED = [
+  // (a) Pin-blocked pages: public URLs, pinned verifier + assembler
+  // name them at the slice root.
+  { file: 'index.html', reason: 'pin-blocked: the home page — public URL; pinned verifier enumerates root pages and pinned assembler sitemap names it at root' },
+  { file: 'games.html', reason: 'pin-blocked: public page URL; pinned verifier requires it at the slice root' },
+  { file: 'addition-quest.html', reason: 'pin-blocked: public page URL; pinned verifier requires it at the slice root' },
+  { file: 'cancellation-quest.html', reason: 'pin-blocked: public page URL; pinned verifier requires it at the slice root' },
+  { file: 'free-play.html', reason: 'pin-blocked: public page URL; pinned verifier enumerates root pages' },
+  { file: 'install.html', reason: 'pin-blocked: the shareable public install URL; pinned assembler sitemap names it at root' },
+  { file: 'privacy.html', reason: 'pin-blocked: public page URL; pinned assembler sitemap names it at root' },
+  { file: 'quest-celebration-preview.html', reason: 'pin-blocked: preview page enumerated with the root pages by the pinned verifier' },
+  // (a) Pin-blocked root contract assets.
+  { file: 'site.webmanifest', reason: 'pin-blocked: manifest at the root URL; pinned verifier checks it at the slice root' },
+  { file: 'app-icon-192.png', reason: 'pin-blocked: manifest icon at a root URL; pinned verifier checks it at the slice root' },
+  { file: 'app-icon-512.png', reason: 'pin-blocked: manifest icon at a root URL, part of the pinned root contract' },
+  { file: 'app-icon-maskable-512.png', reason: 'pin-blocked: manifest icon at a root URL, part of the pinned root contract' },
+  { file: 'apple-touch-icon.png', reason: 'pin-blocked: icon served from the root URL by platform convention; the pinned verifier enumerates root assets' },
+  { file: 'favicon.ico', reason: 'pin-blocked: icon served from the root URL by platform convention; the pinned verifier enumerates root assets' },
+  { file: 'og-image.png', reason: 'pin-blocked: referenced by absolute public URL (og:image); moving it is part of the pinned root contract' },
+  { file: 'release-check.js', reason: 'pin-blocked: pinned verifier checks it at the slice root; every page loads it at that path' },
+  // (b) Truly shared: whole-tree registries and the shared harness.
+  { file: 'quest-test-harness.cjs', reason: 'truly shared: the quest suites\u2019 shared harness — every quest silo uses it, no single silo owns it' },
+  { file: 'twin-parity-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
+  { file: 'stylesheet-parity-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
+  { file: 'storage-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
+  { file: 'pressable-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
+  { file: 'ui-contracts.cjs', reason: 'truly shared: shared UI contracts used across silos' },
+  { file: 'holiday-pack-battery.cjs', reason: 'truly shared: cross-pack test battery tooling, not one pack\u2019s silo' },
+  // Repo pointer: the workflow reads it at the root by contract.
+  { file: 'PRODUCTION_SHA', reason: 'repo contract: the promotion pointer the workflow reads at the root' },
+];
+
+// The silo folder a top-level file belongs in: the area that claims
+// it (subject files/prefixes first, then suite membership). null
+// when no area claims it — a new top-level file must be filed into
+// a silo (and declared here) or added to the allowed list with a
+// reason, in the change that introduces it.
+function siloAreaFor(rel) {
+  for (const [name, area] of Object.entries(AREAS)) {
+    if (area.files.includes(rel) || area.prefixes.some((p) => rel.startsWith(p))) return name;
+  }
+  for (const [name, area] of Object.entries(AREAS)) {
+    if (area.suites.includes(rel)) return name;
+  }
+  return null;
+}
+
+// Violations among a CHANGED set only. `exists(rel)` tells whether
+// the file sits at the top level in the resulting tree (a deleted
+// or moved-away file does not). Untouched files are never in the
+// set, so they can never appear here — that is the grandfathering.
+function topLevelViolations(files, exists) {
+  const allowed = new Set(TOP_LEVEL_ALLOWED.map((e) => e.file));
+  const out = [];
+  for (const rel of files) {
+    if (rel.includes('/')) continue;
+    if (isDocsFile(rel)) continue;
+    if (allowed.has(rel)) continue;
+    if (exists && !exists(rel)) continue;
+    out.push({ file: rel, area: siloAreaFor(rel) });
+  }
+  return out;
+}
 
 // Docs class: prose and metadata only. The lock suite proves this
 // class can only ever match these shapes — never code.
@@ -432,7 +531,7 @@ const WORKFLOW_STEPS = {
     { step: 'Check out this ref (test source)', kind: 'exception', scope: 'both', reason: 'infrastructure: source checkout; runs no check' },
     { step: 'Read promotion pointers', kind: 'exception', scope: 'both (always, unsubsetted)', reason: 'promotion-pointer validation must run on every PR including docs-only ones; a subset path could let a pointer change skip it. Cost is seconds of shell; placement re-measured like every check' },
     { step: 'Skip if a newer run supersedes this one', kind: 'exception', scope: 'post-merge + dispatch', reason: 'freshness/supersession control flow (trusted freshness.cjs), not a check; pull requests are never superseded-skipped' },
-    { step: 'Select the affected test subset (pull requests)', kind: 'inventory-machinery', scope: 'pre-merge', reason: 'the selector itself (scripts/affected-tests.cjs over this map)' },
+    { step: 'Select the affected test subset (pull requests)', kind: 'inventory-machinery', scope: 'pre-merge', reason: 'the selector itself (scripts/affected-tests.cjs over this map); the step also fails on the selector\u2019s gradual gates (top-level silo, size caps) for files the PR touches' },
     { step: 'Install jsdom and fake-timers for the test suites', kind: 'exception', scope: 'both', reason: 'infrastructure: pinned test dependencies for the inventory; runs no check' },
     { step: 'Run the affected test subset (pull requests)', kind: 'inventory-suites', scope: 'subset (pre-merge)' },
     { step: 'No suites selected (docs-only change)', kind: 'inventory-machinery', scope: 'pre-merge', reason: 'reporting step: a docs-only selection is announced, never silently green' },
@@ -533,6 +632,14 @@ function resolveFile(rel) {
     out.suites.add(rel); out.matched.push('self (changed suite)');
     return out;
   }
+  const claimed = claimAreas(rel, out);
+  if (claimed) applyPageRules(rel, out);
+  return out;
+}
+
+// Area claims for a root file: every area whose exact-file list or
+// prefixes name it contributes its suites and gates.
+function claimAreas(rel, out) {
   let claimed = false;
   for (const [name, area] of Object.entries(AREAS)) {
     const hit = area.files.includes(rel) ||
@@ -544,25 +651,29 @@ function resolveFile(rel) {
       if (area.gates) for (const g of area.gates) out.gates.add(g);
     }
   }
-  if (claimed && rel.endsWith('.html')) {
+  return claimed;
+}
+
+// Page rule + page-loads rule for a claimed root file (extracted
+// from resolveFile 2026-12-25 when the size-cap gate — which this
+// change adds — flagged resolveFile's own complexity on touch).
+function applyPageRules(rel, out) {
+  if (rel.endsWith('.html')) {
     out.matched.push('page-rule');
     for (const s of PAGE_SUITES) out.suites.add(s);
   }
-  if (claimed) {
-    for (const [page, entry] of Object.entries(PAGE_LOADS)) {
-      if (rel === page) {
-        out.matched.push(`page-boots:${page}`);
-        for (const s of AREAS[entry.bootArea].suites) out.suites.add(s);
-        for (const s of entry.bootSuites) out.suites.add(s);
-      }
-      if (entry.loads.includes(rel)) {
-        out.matched.push(`page-loads:${page}`);
-        for (const s of AREAS[entry.bootArea].suites) out.suites.add(s);
-        for (const s of entry.bootSuites) out.suites.add(s);
-      }
+  for (const [page, entry] of Object.entries(PAGE_LOADS)) {
+    if (rel === page) {
+      out.matched.push(`page-boots:${page}`);
+      for (const s of AREAS[entry.bootArea].suites) out.suites.add(s);
+      for (const s of entry.bootSuites) out.suites.add(s);
+    }
+    if (entry.loads.includes(rel)) {
+      out.matched.push(`page-loads:${page}`);
+      for (const s of AREAS[entry.bootArea].suites) out.suites.add(s);
+      for (const s of entry.bootSuites) out.suites.add(s);
     }
   }
-  return out;
 }
 
 // Resolve a whole change set. Returns { mode, suites, gates, reasons }
@@ -596,6 +707,7 @@ function resolveChangeSet(files) {
 module.exports = {
   AREAS, DIRECTORY_RULES, FULL_SUITE_FILES, PER_FILE_EXCEPTIONS,
   DOCS_PATTERNS, PAGE_SUITES, PAGE_LOADS, GATES, WORKFLOW_STEPS,
-  NON_WORKFLOW_CHECKS, isSuiteFile, isDocsFile,
+  NON_WORKFLOW_CHECKS, TOP_LEVEL_ALLOWED, siloAreaFor, topLevelViolations,
+  isSuiteFile, isDocsFile,
   resolveFile, resolveChangeSet,
 };

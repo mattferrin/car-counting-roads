@@ -23,8 +23,8 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const root = __dirname;
-const map = require('./scripts/test-map.cjs');
+const root = path.join(__dirname, '..');
+const map = require('../scripts/test-map.cjs');
 
 let checks = 0;
 function check(cond, label) {
@@ -53,9 +53,19 @@ function trackedFiles() {
 }
 
 function discoveredSuites() {
+  // Bare suite names, wherever the suite lives: the root, or one
+  // level down in a silo folder (mirrors scripts/run-tests.cjs
+  // discovery, which returns silo suites by relative path).
   const entries = fs.readdirSync(root);
   const files = ['test.cjs', 'test-themes.cjs'];
   for (const name of entries.filter((f) => f.endsWith('.test.cjs')).sort()) files.push(name);
+  const SKIP_DIRS = new Set(['.git', 'node_modules', 'scripts', 'audio', 'art', '.github']);
+  for (const name of entries.sort()) {
+    if (SKIP_DIRS.has(name)) continue;
+    const dir = path.join(root, name);
+    if (!fs.statSync(dir).isDirectory()) continue;
+    for (const inner of fs.readdirSync(dir).filter((f) => f.endsWith('.test.cjs')).sort()) files.push(inner);
+  }
   return files;
 }
 
@@ -168,7 +178,7 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-delta-'));
   try {
     fs.mkdirSync(path.join(tmp, 'scripts'));
-    for (const f of ['affected-tests.cjs', 'test-map.cjs']) {
+    for (const f of ['affected-tests.cjs', 'test-map.cjs', 'size-caps.cjs']) {
       fs.copyFileSync(path.join(root, 'scripts', f), path.join(tmp, 'scripts', f));
     }
     const g = (...args) => execFileSync('git', args, { cwd: tmp, encoding: 'utf8' }).trim();
@@ -295,6 +305,101 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
     check(typeof c.reason === 'string' && c.reason.length > 0,
       `workflow inventory: non-workflow check reason recorded: ${c.name}`);
   }
+}
+
+// 10. Top-level silo gate (2026-12-25): gradual, forced on touch.
+// Only files a change touches can violate; the allowed list is
+// short, real, and reasoned; every other root file is claimed by
+// exactly the silo the gate would name.
+{
+  const allowed = new Set(map.TOP_LEVEL_ALLOWED.map((e) => e.file));
+  check(allowed.size === map.TOP_LEVEL_ALLOWED.length, 'top-level gate: allowed list has no duplicates');
+  for (const e of map.TOP_LEVEL_ALLOWED) {
+    check(trackedSet.has(e.file), `top-level gate: allowed file exists: ${e.file}`);
+    check(typeof e.reason === 'string' && e.reason.length > 0, `top-level gate: allowed file carries a reason: ${e.file}`);
+    if (e.reason.startsWith('pin-blocked')) {
+      check(/TRUSTED_TOOLING_SHA|pinned/i.test(e.reason), `top-level gate: pin-blocked reason names the pin: ${e.file}`);
+    }
+  }
+  // Every tracked root file is exactly one of: allowed, docs class,
+  // or silo-claimed (so the gate can always name a folder).
+  for (const rel of tracked) {
+    if (rel.includes('/')) continue;
+    if (allowed.has(rel) || map.isDocsFile(rel)) continue;
+    check(map.siloAreaFor(rel) !== null, `top-level gate: root file claimed by no silo and not allowed: ${rel}`);
+  }
+  const exists = () => true;
+  const gone = () => false;
+  // Untouched files never fail: an empty change set, and a set that
+  // does not contain a file, produce no violation for it.
+  check(map.topLevelViolations([], exists).length === 0, 'top-level gate: empty change set has no violations');
+  check(map.topLevelViolations(['scripts/test-map.cjs'], exists).length === 0, 'top-level gate: nested files never violate');
+  check(map.topLevelViolations(['index.html'], exists).length === 0, 'top-level gate: allowed page never violates');
+  check(map.topLevelViolations(['README.md'], exists).length === 0, 'top-level gate: docs never violate');
+  // A touched, unallowed root file violates and names its silo.
+  const v = map.topLevelViolations(['addition-engine.js'], exists);
+  check(v.length === 1 && v[0].area === 'addition', 'top-level gate: touched addition subject violates, naming addition/');
+  const vs = map.topLevelViolations(['power-range.test.cjs'], exists);
+  check(vs.length === 1 && vs[0].area === 'power', 'top-level gate: touched suite violates, naming its silo');
+  // A file the change deleted or moved away is not at the top level
+  // in the resulting tree and never violates.
+  check(map.topLevelViolations(['addition-engine.js'], gone).length === 0, 'top-level gate: deleted/moved-away file never violates');
+  // Selector integration: --files mode prints the machine line.
+  const sel = (filesArg) => execFileSync('node',
+    [path.join(root, 'scripts', 'affected-tests.cjs'), '--files', filesArg],
+    { cwd: root, encoding: 'utf8' });
+  check(sel('addition-engine.js').includes('top_level_violations=addition-engine.js@addition'),
+    'top-level gate: selector reports a touched top-level file with its silo');
+  check(sel('index.html').includes('top_level_violations=\n') || sel('index.html').includes('top_level_violations=\r'),
+    'top-level gate: selector reports no violation for an allowed page');
+  check(sel('tooling/affected-tests.test.cjs').includes('top_level_violations='),
+    'top-level gate: selector runs on a silo-folder file');
+}
+
+// 11. Size caps (2026-12-25): gradual, forced on touch, same model.
+// Caps are the recorded constants; the baseline names real files
+// and real functions; the gate flags over-cap code only in the
+// touched set it is given.
+{
+  const caps = require('../scripts/size-caps.cjs');
+  check(caps.FILE_LINES_CAP === 1200, 'size caps: file cap is the recorded 1200');
+  check(caps.FUNCTION_LINES_CAP === 100, 'size caps: function lines cap is the recorded 100');
+  check(caps.FUNCTION_COMPLEXITY_CAP === 25, 'size caps: function complexity cap is the recorded 25');
+  const baseline = caps.loadBaseline(root);
+  const baseFnKeys = new Set(baseline.functions.map((e) => `${e.file}:${e.name}`));
+  check(baseline.functions.length === baseFnKeys.size, 'size caps: baseline functions have no duplicates');
+  for (const [file, lines] of Object.entries(baseline.files)) {
+    check(trackedSet.has(file), `size caps: baseline file exists: ${file}`);
+    check(lines > caps.FILE_LINES_CAP, `size caps: baseline file is actually over cap: ${file}`);
+  }
+  for (const e of baseline.functions) {
+    check(trackedSet.has(e.file), `size caps: baseline function file exists: ${e.file}`);
+    check(e.lines > caps.FUNCTION_LINES_CAP || e.complexity > caps.FUNCTION_COMPLEXITY_CAP,
+      `size caps: baseline function is actually over a cap: ${e.file}:${e.name}`);
+  }
+  const read = (rel) => { try { return fs.readFileSync(path.join(root, rel), 'utf8'); } catch { return null; } };
+  // Untouched never fails: evaluated over a set not containing the
+  // over-cap file, there is no violation for it.
+  check(caps.sizeViolations(['index.html'], read, baseline).length === 0,
+    'size caps: a set without code files has no violations');
+  check(caps.sizeViolations(['scripts/test-map.cjs'], read, baseline)
+    .every((v) => v.file === 'scripts/test-map.cjs'),
+    'size caps: violations only ever name touched files');
+  // A touched legacy over-cap file violates and is marked legacy.
+  const legacy = caps.sizeViolations(['addition-quest.js'], read, baseline);
+  check(legacy.some((v) => v.name === '(file)' && v.legacy), 'size caps: touched legacy over-cap file violates as legacy');
+  // A synthetic new over-cap function violates as non-legacy.
+  const big = 'function huge() {\n' + '  let x = 0;\n'.repeat(150) + '  return x;\n}\n';
+  const synth = caps.sizeViolations(['new-module.js'], () => big, baseline);
+  check(synth.some((v) => v.name === 'huge' && !v.legacy), 'size caps: new over-cap function violates');
+  const small = caps.sizeViolations(['new-module.js'], () => 'function tiny() { return 1; }\n', baseline);
+  check(small.length === 0, 'size caps: small new function passes');
+  // Selector integration.
+  const selOut = execFileSync('node',
+    [path.join(root, 'scripts', 'affected-tests.cjs'), '--files', 'addition-quest.js'],
+    { cwd: root, encoding: 'utf8' });
+  check(/size_violations=addition-quest\.js:\(file\):/.test(selOut),
+    'size caps: selector reports a touched over-cap file');
 }
 
 console.log(`Affected-tests map lock passed: ${checks} checks over ${tracked.length} tracked files, ${suites.length} suites`);
