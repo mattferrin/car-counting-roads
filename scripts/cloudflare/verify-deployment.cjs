@@ -171,13 +171,14 @@ async function verifySlice([env, p]) {
       'production index must not be noindex');
   }
 
-  // Every root HTML page in the slice, byte-for-byte. (Subtraction
-  // play is addition-play.html with an operation parameter; there is
-  // no subtraction-play.html.) The six app pages must be present.
+  // Every root HTML page in the slice, byte-for-byte. The four app
+  // pages must be present. (The legacy separate Explore pages,
+  // addition-play.html and cancellation-garage.html, were retired;
+  // the unified Explore is free-play.html.)
   const pages = fs.readdirSync(path.join(dir, p || '.'))
     .filter((f) => f.endsWith('.html')).sort();
-  for (const required of ['index.html', 'games.html', 'addition-play.html',
-    'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html']) {
+  for (const required of ['index.html', 'games.html',
+    'addition-quest.html', 'cancellation-quest.html']) {
     assert(pages.includes(required), `${p}: required page ${required} missing from artifact`);
   }
   for (const page of pages) {

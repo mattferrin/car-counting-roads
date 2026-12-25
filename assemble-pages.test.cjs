@@ -487,14 +487,14 @@ function assembleTwo(srcDir, outDir, shas) {
     // (6) Real repo end to end: assemble the canonical root as both
     // slices with distinct SHAs, verify, and prove the source is untouched.
     const before = {};
-    for (const f of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'quest-celebration-preview.html', 'site.webmanifest', 'strategic-moves.js', 'profiles.js', 'games.js', 'parent-settings.js', 'quest-range.js']) {
+    for (const f of ['index.html', 'games.html', 'addition-quest.html', 'cancellation-quest.html', 'quest-celebration-preview.html', 'site.webmanifest', 'strategic-moves.js', 'profiles.js', 'games.js', 'parent-settings.js', 'quest-range.js']) {
       before[f] = sha12(fs.readFileSync(path.join(root, f)));
     }
     const outReal = path.join(tmp, 'outReal');
     const realShas = { prod: SHA_A, test: SHA_B };
     const rReal = assembleTwo(root, outReal, realShas);
     assert(rReal.production.checked > 100, 'real repo assembles over 100 files per slice');
-    assert.equal(rReal.production.transformed, 12, '12 transformed files per slice (11 HTML + manifest)');
+    assert.equal(rReal.production.transformed, 9, '9 transformed files per slice (8 HTML + manifest)');
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
     // Both slices verify, each naming its own SHA, and the artifact
     // contains no other environment directory. Slice file counts now
@@ -512,9 +512,9 @@ function assembleTwo(srcDir, outDir, shas) {
       'real production slice carries the exact generated robots.txt');
     assert(!fs.existsSync(path.join(outReal, 'test', 'sitemap.xml')), 'real test slice has no sitemap');
     assert(!fs.existsSync(path.join(outReal, 'test', 'robots.txt')), 'real test slice has no robots.txt');
-    const SITEMAP_EXCLUDED = ['games.html', 'addition-play.html', 'addition-quest.html',
-      'cancellation-quest.html', 'cancellation-garage.html', 'free-play.html',
-      'visual-review.html', 'quest-celebration-preview.html'];
+    const SITEMAP_EXCLUDED = ['games.html', 'addition-quest.html',
+      'cancellation-quest.html', 'free-play.html',
+      'quest-celebration-preview.html'];
     const sourceHtmlPages = fs.readdirSync(root, { withFileTypes: true })
       .filter((e) => e.isFile() && e.name.endsWith('.html')).map((e) => e.name);
     assert.deepEqual([...sourceHtmlPages].sort(), [...A.SITEMAP_PAGES, ...SITEMAP_EXCLUDED].sort(),
@@ -561,7 +561,7 @@ function assembleTwo(srcDir, outDir, shas) {
     }
     for (const [sub, sha] of [['', SHA_A], ['test', SHA_B]]) {
       const dir = path.join(outReal, sub);
-      for (const page of ['index.html', 'games.html', 'addition-play.html', 'addition-quest.html', 'cancellation-quest.html', 'cancellation-garage.html', 'visual-review.html', 'quest-celebration-preview.html', 'privacy.html', 'install.html']) {
+      for (const page of ['index.html', 'games.html', 'addition-quest.html', 'cancellation-quest.html', 'quest-celebration-preview.html', 'privacy.html', 'install.html']) {
         const pageHtml = fs.readFileSync(path.join(dir, page), 'utf8');
         const metas = [...pageHtml.matchAll(/<meta name="release-sha" content="([0-9a-f]{40})">/g)];
         assert.equal(metas.length, 1, `${sub || 'prod'}/${page}: exactly one release-sha meta`);
