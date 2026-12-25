@@ -157,7 +157,8 @@ const AREAS = {
   inverse: {
     prefixes: ['inverse-'],
     files: [],
-    suites: ['inverse-quest.test.cjs', 'inverse-highlight.test.cjs'],
+    suites: ['inverse-quest.test.cjs', 'inverse-highlight.test.cjs',
+      'inverse-variety.test.cjs'],
   },
   power: {
     prefixes: ['power-'],
@@ -349,7 +350,7 @@ const QUEST_BOOT_EXTRAS = [
   'banner-next-whites.test.cjs', 'interaction-grammar.test.cjs',
   'seasonal-lifecycle.test.cjs', 'little-treasures.test.cjs',
   'power-flight-freeze.test.cjs', 'power-next-iteration.test.cjs',
-  'power-range.test.cjs', 'inverse-quest.test.cjs',
+  'power-range.test.cjs', 'inverse-quest.test.cjs', 'inverse-variety.test.cjs',
   'inverse-highlight.test.cjs', 'telemetry.test.cjs',
   'parent-config.test.cjs', 'profiles.test.cjs',
   'explore-wave-spacing.test.cjs', 'cancellation-highlight.test.cjs',
