@@ -393,6 +393,16 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'pressable-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
   { file: 'ui-contracts.cjs', reason: 'truly shared: shared UI contracts used across silos' },
   { file: 'holiday-pack-battery.cjs', reason: 'truly shared: cross-pack test battery tooling, not one pack\u2019s silo' },
+  // (b2) Seasonal pack assets: the pack contract (HOLIDAYS.md) and
+  // the pinned assembler place every pack's three assets at the
+  // slice root — the loader fetches holiday-<id>.js/.css and
+  // little-treasures-holiday-<id>.js by those root paths. The
+  // Christmas/New Year files predate this gate and stand as
+  // base-tree violations; a NEW pack's files are declared here.
+  { file: 'holiday-lunar-new-year.js', reason: 'pin-blocked: seasonal pack data at the slice root; the pinned assembler emits its pack metadata at root and the loader fetches it by that path' },
+  { file: 'holiday-lunar-new-year.css', reason: 'pin-blocked: seasonal pack colours at the slice root; the pinned assembler emits its pack metadata at root and the loader fetches it by that path' },
+  { file: 'little-treasures-holiday-lunar-new-year.js', reason: 'pin-blocked: generated seasonal sprite at the slice root; the build script emits it there and the pinned assembler/loader name it at root' },
+  { file: 'holiday-lunar-new-year.test.cjs', reason: 'seasonal silo suite: root with every other pack suite; the shared pack battery harness loads pack files by bare name from the root' },
   // (c) Quest-silo subjects split out of pattern-play.js by the
   // size-cap shrink inside PR #132 (2026-12-25): the quest silo
   // folder does not exist yet (quest moves last, in its own
