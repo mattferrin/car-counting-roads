@@ -73,11 +73,11 @@
  *     the child's own/emerging unit — and NOTHING is ever
  *     rendered after the newest pick or after the empty
  *     circle that waits for it. The current selection (the
- *     stash) is enlarged; on the given pattern it also wears
- *     a green ring when it is the phase-correct continuation
- *     (see stashCorrect). There is no discovery banner and
- *     no extra mini-icon row: the row itself is the whole
- *     story.
+ *     stash) is enlarged; it also wears a green ring when
+ *     it is the phase-correct continuation of the pattern
+ *     behind it — given or her own (see stashCorrect).
+ *     There is no discovery banner and no extra mini-icon
+ *     row: the row itself is the whole story.
  *
  * Repetition counting is run-based and derived, never stored:
  * the current run is the longest suffix of the placed icons
@@ -468,12 +468,19 @@
   }
 
   /* The ring's fact for the stash: the stashed symbol is
-   * the phase-correct continuation of the given pattern.
-   * Against her own pattern there is no "correct", as with
-   * landed picks. Pure read. */
+   * the phase-correct continuation of the pattern behind
+   * it — the given pattern OR her own adopted unit alike
+   * (Matt, 2026-12-25 16:05, device report on c61c064:
+   * continuing her own heart·gem pattern, the correct
+   * first pick wore no ring, because the fact was gated
+   * to the given-pattern path; a later cycle's given
+   * pattern ringed, so the ring read as broken). The
+   * continuation is analyze().expectedNext, which is
+   * already path-agnostic; with no unit standing
+   * (exploring) there is nothing to continue and no ring.
+   * Pure read. */
   function stashCorrect(state) {
     if (!state.stash || !state.proposal) return false;
-    if (state.path !== 'proposal') return false;
     return analyze(state).expectedNext === state.stash;
   }
 

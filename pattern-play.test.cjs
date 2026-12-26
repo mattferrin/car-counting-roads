@@ -415,12 +415,14 @@ function refPreceding(state) {
 function refStashCorrect(state, icon) {
   /* The stash's ring fact, from the naive references: the
    * stashed icon is correct exactly when it is the icon the
-   * landed run expects next — and only on the given-pattern
-   * path. (refRun is the naive suffix search: a forward scan
-   * that resets to 0 on a mismatch would be WRONG — the
-   * mismatched icon can itself restart the run.) */
+   * landed run expects next — on the given-pattern path and
+   * against her own adopted unit alike (Matt, 2026-12-25
+   * 16:05: the ring appears iff the pick is the
+   * phase-correct continuation, on every pick). (refRun is
+   * the naive suffix search: a forward scan that resets to
+   * 0 on a mismatch would be WRONG — the mismatched icon
+   * can itself restart the run.) */
   if (!state.proposal || !state.proposal.core.length) return false;
-  if (state.path !== 'proposal') return false;
   const core = state.proposal.core;
   const run = refRun(state.icons, core);
   return icon === core[run % core.length];

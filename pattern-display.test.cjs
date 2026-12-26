@@ -100,6 +100,38 @@ const { startSession, boot, bootEntry, cycleRand,
     } finally { game.close(); }
   }
 
+  /* The device report (Matt, 2026-12-25 16:05, c61c064):
+   * at the entry surface, continuing her OWN adopted
+   * heart·gem pattern, the first pick — the phase-correct
+   * heart — stood enlarged with NO green ring, while a
+   * later cycle's given-pattern pick ringed. The ring
+   * fact was gated to the given-pattern path; her own
+   * unit never ringed. The ring now answers one question
+   * on every surface: is the newest pick the phase-correct
+   * continuation of the pattern behind it? */
+  {
+    const H = 'celebrations/heart', G = 'celebrations/gem';
+    const session = startSession([], 0);
+    const play = PP.createState();
+    play.proposal = { core: [H, G], source: 'adapted' };
+    play.path = 'own';
+    play.icons = [H, G];
+    session.patternPlay = JSON.parse(JSON.stringify(play));
+    const game = bootEntry('addition', { session });
+    try {
+      await toEntryScreen(game);
+      pickIcon(game, H);
+      await waitFor(() => game.d.querySelector('.pattern-play')
+        .dataset.pickUsed === 'true', 'the entry pick landed');
+      const pick = game.d.querySelector(
+        '.pattern-play-sequence .pattern-play-token.pattern-play-newest');
+      assert(pick && pick.dataset.icon === H &&
+        pick.classList.contains('pattern-play-correct'),
+        'first pick on the entry surface, continuing her own ' +
+        'pattern: the green ring is present');
+    } finally { game.close(); }
+  }
+
   /* Established pattern + a wrong pick: the wrong icon sits
    * solid and plain after the intact preceding — the given
    * unit twice, or the child's OWN adopted unit once. */

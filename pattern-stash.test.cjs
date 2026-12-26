@@ -147,13 +147,21 @@ const { S, H, G, C, R, D, O, W, F, SH, clone, NO_RAND,
   PP.stashPick(withRedo, H, 'v:9');
   assert.equal(withRedo.redoIcon, null,
     'the new selection discards the held landed redo');
-  /* Against her OWN pattern there is no "correct". */
+  /* Her OWN pattern rings too (Matt, 2026-12-25 16:05,
+   * superseding the given-path-only gate: the device
+   * report was exactly this state — her adopted unit
+   * behind her, the phase-correct pick enlarged and
+   * ringless). */
   const own = stateWith([S, H]);
   placeAll(own, [G, H, G, H]);
   assert.equal(PP.analyze(own).path, 'own', 'her unit was adopted');
   PP.stashPick(own, G, 'v:2');
+  assert.equal(PP.stashCorrect(own), true,
+    'a stash continuing her own pattern wears the ring');
+  PP.stashUndo(own);
+  PP.stashPick(own, H, 'v:2');
   assert.equal(PP.stashCorrect(own), false,
-    'a stash against her own pattern never wears the ring');
+    'a stash breaking her own pattern wears no ring');
   /* Landing: the stash places exactly as a pick, and the
    * wrong-pick settle runs at landing. */
   const moved = stateWith([W, D]);
