@@ -163,7 +163,8 @@ const AREAS = {
     prefixes: ['inverse-'],
     files: [],
     suites: ['inverse-quest.test.cjs', 'inverse-highlight.test.cjs',
-      'inverse-variety.test.cjs'],
+      'inverse-variety.test.cjs', 'inverse-cues.test.cjs',
+      'inverse-cue-drives.test.cjs'],
   },
   power: {
     prefixes: ['power-'],
@@ -404,6 +405,8 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'pattern-celebration.test.cjs', reason: 'quest silo suite (pattern celebration on landing — the practice/transfer completion pin, PR #138): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'pattern-power.test.cjs', reason: 'quest silo suite (Power of Ten in the pattern process — selection before the lesson + celebration on a Power landing): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'pattern-inverse-visit.test.cjs', reason: 'quest silo suite (pattern process uniformity — the visit follows the inverse-scheduling win, the pair interior stays visit-free): root until the dedicated quest silo move, with every other quest suite' },
+  { file: 'inverse-cues.test.cjs', reason: 'quest silo suite (inverse stage cues — wiring + shared-transport discipline for the pair\'s label/phrase songs): root until the dedicated quest silo move, with every other quest suite' },
+  { file: 'inverse-cue-drives.test.cjs', reason: 'quest silo suite (inverse stage cues — full-page pair drives for both orders, resume and supersession): root until the dedicated quest silo move, with every other quest suite' },
   // Repo pointer: the workflow reads it at the root by contract.
   { file: 'PRODUCTION_SHA', reason: 'repo contract: the promotion pointer the workflow reads at the root' },
 ];

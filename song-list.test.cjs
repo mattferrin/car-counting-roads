@@ -1,7 +1,7 @@
 'use strict';
 /* Song-list single source of truth.
  *
- * The five createJingle songs used to be enumerated four times:
+ * The createJingle songs used to be enumerated four times:
  * the SONGS array in quest-clip-preload.js, the five _URL /
  * _SESSION_KEY constant pairs + createJingle instances in
  * quest-audio.js, and one restated copy each in
@@ -9,7 +9,10 @@
  * a song in one place and missing another passed or failed by
  * luck of which suite ran, and a song added to the transport but
  * not the preload silently lost its early fetch+decode (the
- * PR #91 cold-load class).
+ * PR #91 cold-load class). The set grew from five to nine on
+ * 2026-12-26 with the inverse pair's four stage cues, added the
+ * same way as every song before them: one entry each in the
+ * quest-songs.js table, nothing restated anywhere else.
  *
  * Now quest-songs.js is the ONLY enumeration: preload and
  * transport both build from it, and the test suites derive their
@@ -30,7 +33,8 @@ function ok(cond, label) { assert(cond, label); checks++; }
 
 const SONGS = require('./quest-songs');
 const KEYS = ['ten-in-one', 'still-ten', 'here-to-stay',
-  'find-out-why', 'look-again'];
+  'find-out-why', 'look-again', 'now-we-go-up', 'now-we-go-down',
+  'addition-goes-up', 'subtraction-goes-down'];
 
 /* A quoted song enumeration in a source: a quoted song URL or
  * claim prefix (the per-song data only the table may spell
@@ -57,10 +61,10 @@ function quotedSongLiterals(src) {
 
 (async () => {
   /* ---- the table itself ---- */
-  ok(Array.isArray(SONGS) && SONGS.length === 5,
-    'quest-songs: exactly five songs');
+  ok(Array.isArray(SONGS) && SONGS.length === 9,
+    'quest-songs: exactly nine songs');
   assert.deepEqual(SONGS.map((s) => s.key), KEYS,
-    'quest-songs: the five songs, in preload/transport order');
+    'quest-songs: the nine songs, in preload/transport order');
   checks++;
   for (const s of SONGS) {
     ok(s.url === 'audio/' + s.stem + '.mp3',
@@ -68,7 +72,12 @@ function quotedSongLiterals(src) {
     ok(s.claim === 'mathachoo:' + s.key + '-played:',
       'quest-songs: ' + s.key + ' claim derives from its key');
     const asset = path.join(__dirname, s.url);
-    ok(fs.existsSync(asset) && fs.statSync(asset).size > 100000,
+    /* The size floor proves a real asset, not a stub: the five
+     * full songs are all over 100KB, while the four inverse
+     * stage cues are 1.4–2.1s clips of 35KB and up — the floor
+     * is 10KB so both classes pass and a truncated or
+     * placeholder file still fails. */
+    ok(fs.existsSync(asset) && fs.statSync(asset).size > 10000,
       'quest-songs: asset present at ' + s.url);
   }
   /* The two stems that are not their song's key — the historical

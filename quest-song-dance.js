@@ -40,6 +40,25 @@
  * alias below — the deferred jingle-dialog behaviour work is
  * untouched by this slice.
  *
+ * Inverse stage cues (2026-12-26): the same factory also owns
+ * the two cue moments of the inverse pair's stages, because
+ * both are start-of-exercise song sequencing and belong with
+ * the trigger above rather than in either controller. When
+ * the hosting controller reports an inverse stage (the
+ * inverseOperation dep: the live exercise's operation while
+ * a pair is mounted, null otherwise), startExerciseSong first
+ * attempts the stage's label — its name-tag — and the opening
+ * song's attempt follows the label's moment; an ordinary
+ * exercise takes the original path unchanged. And
+ * inversePhraseMoment, called by the controllers' pair-move
+ * path at a stage's first counted move only, attempts the
+ * stage's direction phrase and holds the move until the
+ * phrase's moment ends, so the phrase cues the counting that
+ * follows it and never trails it. Both moments share the one
+ * bounded wait below (cueMoment). The clips, claims and
+ * playback discipline are the transport's (quest-audio.js);
+ * this factory owns only the sequencing.
+ *
  * Behaviour is the verbatim pre-extraction behaviour: same
  * 540ms beat grid, same 8-beat phrase, same deadline, same
  * 150ms playing poll. A change here lands in both quests at
@@ -81,6 +100,55 @@
     function startExerciseSong(untouchedRestore) {
       if (!questAudio.playFindOutWhy) return;
       if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
+      /* An inverse stage is introduced by its label: the
+       * stage's name-tag sings first, and the opening song's
+       * attempt follows the label's moment (see cueMoment).
+       * The label is attempted under this stage's own claim,
+       * scoped above; an untouched restore resets that claim
+       * first, exactly as the opening song's resets below —
+       * a stage restored as it began is introduced again.
+       * The stage's direction phrase is warmed here too, so
+       * the first counted move's cue (inversePhraseMoment)
+       * never waits on a cold fetch or decode. If the label
+       * cannot start at all, the opening song is attempted at
+       * once — it is never held hostage by the label. */
+      var stage = deps.inverseOperation ? deps.inverseOperation() : null;
+      if (stage && questAudio.playInverseCue) {
+        if (untouchedRestore && questAudio.resetInverseCue) {
+          questAudio.resetInverseCue('label', stage);
+        }
+        if (questAudio.warmInverseCue) questAudio.warmInverseCue('phrase', stage);
+        var tokenAtCall = questAudio.state ? questAudio.state.speechToken : null;
+        var exerciseAtCall = currentExerciseId();
+        var label = questAudio.playInverseCue('label', stage);
+        if (label) {
+          cueMoment(label, function () {
+            return questAudio.inverseCuePlaying('label', stage);
+          }).then(function () {
+            /* The label's moment was superseded — a tap, a
+             * move, new narration: anything that bumped the
+             * speech token — or this exercise is no longer
+             * the live one: the introduction sequence is
+             * over, and what happens next belongs to the new
+             * state's own triggers, not to this chain. */
+            if (tokenAtCall !== null && questAudio.state &&
+                questAudio.state.speechToken !== tokenAtCall) return;
+            if (currentExerciseId() !== exerciseAtCall) return;
+            singFindOutWhy(untouchedRestore);
+          });
+          return;
+        }
+      }
+      singFindOutWhy(untouchedRestore);
+    }
+
+    /* The opening song's attempt itself: the original
+     * start-of-exercise discipline — the untouched-restore
+     * claim reset, the transport attempt, and the beat dance
+     * beginning from the handle's start resolution. Reached
+     * directly for every ordinary exercise, and after the
+     * label's moment for an inverse stage. */
+    function singFindOutWhy(untouchedRestore) {
       if (untouchedRestore && questAudio.resetFindOutWhyClaim) {
         questAudio.resetFindOutWhyClaim();
       }
@@ -90,6 +158,92 @@
           if (started) beginSongDance(handle.durationMs);
         });
       }
+    }
+
+    /* One cue's moment: the bounded wait for an attempted
+     * cue to finish sounding, shared by the stage label's
+     * introduction sequence above and the direction phrase's
+     * first-move cue below. The discipline is the
+     * controllers' tenInOneMoment discipline: a cue that
+     * cannot start releases at once; an interruption that
+     * stops the cue (its fade registers as not playing)
+     * releases as soon as playback stops; and an absolute
+     * bound — the transport's deferral window, plus the
+     * longest cue clip (the down phrase, 2.08s), plus a
+     * grace — caps even a stuck cue, so nothing that waits
+     * on a moment can be held hostage by one. The wait is
+     * factory state so a return to the page can release it:
+     * every release is a timer or an audio promise, and a
+     * page left idle can lose all of them (the
+     * reviveTenInOneMoment liveness pattern). */
+    var CUE_MOMENT_BOUND_MS = 2500 + 2100 + 1000;
+    var cueWait = null;
+    function cueMoment(handle, playing) {
+      return new Promise(function (resolve) {
+        var finished = false;
+        var wait = { finish: finish,
+          until: Date.now() + CUE_MOMENT_BOUND_MS, playing: playing };
+        function finish() {
+          if (finished) return;
+          finished = true;
+          if (cueWait === wait) cueWait = null;
+          resolve();
+        }
+        cueWait = wait;
+        setTimeout(finish, CUE_MOMENT_BOUND_MS);
+        handle.promise.then(function (started) {
+          if (!started) { finish(); return; }
+          (function poll() {
+            if (finished) return;
+            if (!playing()) { finish(); return; }
+            setTimeout(poll, 100);
+          })();
+        }, finish);
+      });
+    }
+    /* Return liveness for the cue moment: on becoming
+     * visible, release the outstanding wait if its cue has
+     * stopped or its bound has lapsed; a cue still sounding
+     * inside its bound keeps its moment, with one re-check
+     * armed by the return itself at the bound. */
+    function reviveInverseCueMoment() {
+      var wait = cueWait;
+      if (!wait) return;
+      if (Date.now() >= wait.until || !wait.playing()) {
+        wait.finish();
+        return;
+      }
+      setTimeout(function () {
+        if (cueWait === wait) wait.finish();
+      }, wait.until - Date.now() + 250);
+    }
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) reviveInverseCueMoment();
+      });
+    }
+
+    /* The direction phrase's moment at an inverse stage's
+     * first counted move: attempt the phrase for the stage's
+     * operation, then hold the move until the phrase's
+     * moment ends — "Now we go up" (or down), THEN the
+     * counting proceeds exactly as it always does: the move
+     * that follows is the controller's ordinary pair move,
+     * unmodified, and every later move of the stage calls
+     * nothing here. The audio layer is pointed at the
+     * exercise's identity first, as at every other warm/play
+     * site. A phrase that cannot start — muted, disallowed,
+     * already claimed for this stage, no suitable
+     * opportunity — releases the move at once: the cue never
+     * strands or delays the counting past its own moment. */
+    function inversePhraseMoment(operation) {
+      if (!questAudio.playInverseCue) return Promise.resolve();
+      if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
+      var handle = questAudio.playInverseCue('phrase', operation);
+      if (!handle) return Promise.resolve();
+      return cueMoment(handle, function () {
+        return questAudio.inverseCuePlaying('phrase', operation);
+      });
     }
 
     /* The start song's beat dance: while — and only while —
@@ -175,6 +329,8 @@
 
     return {
       startExerciseSong: startExerciseSong,
+      inversePhraseMoment: inversePhraseMoment,
+      reviveInverseCueMoment: reviveInverseCueMoment,
       beginSongDance: beginSongDance,
       stopSongDance: stopSongDance,
       applySongDanceBeat: applySongDanceBeat
