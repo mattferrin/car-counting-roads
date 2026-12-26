@@ -630,6 +630,14 @@
      * stash or no stash. */
     var PP = root.PatternPlay || null;
     var patternVisitKey = null;
+    /* A pattern completion waiting to be celebrated: set by
+     * presentWin when a landing completes the icon pattern
+     * (the milestone PP.landStash reports), rendered as the
+     * dancing completed pattern at the pattern step that
+     * follows, and cleared when she picks or the visit
+     * settles. Presentation only — the credit itself is
+     * already in the pattern state. */
+    var patternCelebration = null;
     function patternPlayEnabled() {
       return !!PP && !!progression && guidedEnabled();
     }
@@ -1332,6 +1340,27 @@
       slot.setAttribute('aria-hidden', 'true');
       return slot;
     }
+    /* The pattern celebration row: the completed pattern,
+     * whole — its unit repeated the number of times she
+     * completed it — dancing under the fresh pattern row
+     * at the pattern step after the completing win. Built
+     * only from the held milestone (patternCelebration);
+     * the tokens are the ordinary pattern tokens, the
+     * dance is the stylesheet's. */
+    function patternCelebrationRow() {
+      var row = doc.createElement('div');
+      row.className = 'pattern-play-celebration completion';
+      row.setAttribute('role', 'status');
+      row.dataset.kind = 'completion';
+      row.dataset.reps = String(patternCelebration.reps);
+      row.dataset.path = patternCelebration.path;
+      for (var r = 0; r < patternCelebration.reps; r++) {
+        patternCelebration.core.forEach(function (icon) {
+          row.appendChild(patternPlayToken(icon));
+        });
+      }
+      return row;
+    }
     function patternPlayLabel(view) {
       var label = 'Pattern';
       if (view.proposal) {
@@ -1452,10 +1481,12 @@
        * full icon, the circle's outline around it: what
        * she's working for. A cancelled stash (or an undone
        * landed icon) leaves the circle standing BLANK on the
-       * strip too — the same display as the pattern screen —
-       * and its icon rides the Redo button below. Landed
-       * icons on the strip are never enlarged or ringed —
-       * their moment was the pattern step. */
+       * strip too — the same display as the pattern screen.
+       * The held icon itself is only ever offered back by
+       * the Redo button at a pattern step; the strip is
+       * display-only. Landed icons on the strip are never
+       * enlarged or ringed — their moment was the pattern
+       * step. */
       if (!visit && play.stash) {
         var pending = patternPlaySlot();
         pending.classList.add('pattern-play-pending');
@@ -1465,38 +1496,37 @@
       } else if (!visit && (play.stashHeld || play.redoIcon)) {
         seq.appendChild(patternPlaySlot());
       }
-      /* Amendment (2026-12-25): Undo/Redo are live wherever the
-       * pattern row shows — the pattern screen (visit) and the
-       * mid-exercise strip. The palette exists only on the
-       * pattern screen; mid-exercise there is no re-picking, the
-       * one button under the row is the recovery path. */
-      var stripContext = !visit && !!patternStrip &&
-        shelf.parentNode === patternStrip;
+      /* Controls live ONLY at the pattern step (Matt,
+       * 2026-12-25 15:43, device report on c61c064): the
+       * pattern box on the exercise page is display-only —
+       * the row and the stashed icon in its circle, no Undo,
+       * no Redo, no reserved control row, so the box shrinks
+       * to the row alone. Once she presses Next the stash is
+       * committed: it lands on completion or stays pending
+       * if the exercise is abandoned, and Undo/Redo wait for
+       * the next pattern step. (This supersedes the same-day
+       * amendment that put a strip Undo under the row.) */
       main.appendChild(seq);
-      /* No discovery/completion banner row (Matt, 2026-12-25):
-       * the mini-icon row under the pattern read as stray
-       * icons — a small shell and diamond floating under the
-       * row, with the Undo button landing beneath them. The
-       * milestones still happen in the model (discovery and
-       * completion are detected and credited exactly as
-       * before); the row itself is the whole display. */
-      if (visit) main.appendChild(patternPlayControls(play, view, pickUsed));
-      else if (stripContext) {
-        main.appendChild(patternPlayUndoOnly(play));
+      /* No discovery banner row (Matt, 2026-12-25): the
+       * mini-icon row under the pattern read as stray
+       * icons — a small shell and diamond floating under
+       * the row, with the Undo button landing beneath
+       * them. Discovery stays a model milestone only; the
+       * row itself is the whole display. A COMPLETED
+       * pattern is different (Matt, 2026-12-25 15:48):
+       * when a landing completes the pattern, the
+       * completed pattern dances at the pattern step that
+       * follows the win — the celebration row below, the
+       * full completed sequence, shown until she picks or
+       * the visit settles. Pattern step only: the
+       * exercise-page box stays display-only, row alone. */
+      if (visit && patternCelebration) {
+        main.appendChild(patternCelebrationRow());
       }
+      if (visit) main.appendChild(patternPlayControls(play, view, pickUsed));
       (shelf._building || shelf).appendChild(area);
       if (visit) positionPatternUndo(area, play);
       return true;
-    }
-    /* The mid-exercise control row: the one pattern button
-     * alone. It is present whenever the pattern shows and sits
-     * flat/disabled when the pattern is empty — no layout
-     * shift. */
-    function patternPlayUndoOnly(play) {
-      var wrap = doc.createElement('div');
-      wrap.className = 'pattern-play-controls exercise';
-      wrap.appendChild(patternUndoButton(play));
-      return wrap;
     }
     /* ONE button under the pattern, two modes (Matt,
      * 2026-12-25, final wireframe): as Undo it is the pickup
@@ -1631,8 +1661,8 @@
        * is noise. The button is visibility-hidden, never
        * display-none, so its row keeps exactly its height
        * and nothing shifts when it appears. (The mid-exercise
-       * strip is separate and keeps its always-available
-       * button.) */
+       * strip renders no controls at all — Matt, 2026-12-25
+       * 15:43.) */
       var undoVisible = !!play.stash || !!play.stashHeld ||
         !!play.redoIcon;
       undoRow.dataset.undoVisible = undoVisible ? 'true' : 'false';
@@ -1681,6 +1711,9 @@
      * re-render — the flip is the feedback. */
     function onPatternPick(icon) {
       if (!patternVisitActive()) return;
+      /* Her next pick starts a new pattern story: the
+       * completed pattern's celebration is over. */
+      patternCelebration = null;
       patternPlayMutate(function (play) {
         return PP.stashPick(play, icon, patternVisitKey);
       });
@@ -1693,12 +1726,13 @@
      * only, and undo/redo never evaluate detection, so no
      * pattern milestone can fire mid-exercise (credit is
      * assessed only when a stash lands, at its exercise's
-     * completion, on the sequence as it stands then). Live on
-     * the pattern screen and in the mid-exercise strip alike. */
+     * completion, on the sequence as it stands then). Live
+     * ONLY at the pattern step (Matt, 2026-12-25 15:43):
+     * the exercise page renders no pattern controls at all,
+     * and this gate refuses the edit handlers anywhere else,
+     * so a standing stash cannot be cancelled mid-exercise. */
     function patternEditLive() {
-      if (patternVisitActive()) return true;
-      return patternPlayEnabled() && !!patternStrip &&
-        shelf.parentNode === patternStrip;
+      return patternVisitActive();
     }
     function onPatternUndo() {
       if (!patternEditLive()) return;
@@ -1724,8 +1758,7 @@
     /* The Redo button is the put-back: the held icon goes back
      * into its circle, solid — enlarged, and ringed if it was
      * the correct continuation — and the button is Undo again.
-     * Available on the pattern screen and in the mid-exercise
-     * strip alike, like Undo. */
+     * Available at the pattern step only, like Undo. */
     function onPatternRedo() {
       if (!patternEditLive()) return;
       patternPlayMutate(function (play) { return PP.redo(play); });
@@ -1745,8 +1778,8 @@
      * when the pattern is left-aligned or wrapped in that
      * moment. With no slot to anchor to (empty pattern), the
      * row's own centring is the fallback. The mid-exercise
-     * strip never comes through here; its button keeps its
-     * left position. The clamp range is the row, so the row
+     * strip never comes through here; it has no button at
+     * all. The clamp range is the row, so the row
      * must span the card: the pattern-screen controls are
      * align-self: stretch in the CSS (power-of-ten.css),
      * keeping the row full-width even in the post-pick
@@ -1802,13 +1835,16 @@
      * the exercise that follows, and the wrong-pick settle
      * that used to run at this moment now runs at LANDING,
      * when that exercise completes (PP.landStash). The held
-     * redo is NOT cleared here (2026-12-25 amendment):
-     * Undo/Redo are always available, so a pending redo
-     * persists into the next exercise and clears only on a
-     * new selection, a completion/reset, being used, or the
-     * landing gate-clear that wipes the session. */
+     * redo is NOT cleared here: a pending redo persists
+     * into the next exercise — its blank circle shows on the
+     * strip, display-only, with no way to act on it there
+     * (Matt, 2026-12-25 15:43) — and clears only on a new
+     * selection, a completion/reset, being used at a pattern
+     * step, or the landing gate-clear that wipes the
+     * session. */
     function settlePatternVisit() {
       patternVisitKey = null;
+      patternCelebration = null;
     }
     function renderActiveArea(presentation) {
       if (patternPlayEnabled() && renderPatternPlayArea(presentation)) return;
@@ -5082,19 +5118,44 @@
        * as any other), and it is the face that flies for this
        * win's arithmetic reward wherever that flight happens
        * (plain, completion, or discovery presentation below).
-       * No per-type branching. Repair replays are the one
-       * exclusion: a repair re-earns an old stamp and is not
-       * the completion of the exercise the stash belongs to.
-       * A cancelled stash lands nothing and dies here. The
-       * landing runs before the presentation structures are
-       * built so every flight below can carry the face. */
+       * No per-type branching in the landing itself. Repair
+       * replays are the one exclusion: a repair re-earns an
+       * old stamp and is not the completion of the exercise
+       * the stash belongs to. A cancelled stash lands
+       * nothing and dies here. The landing runs before the
+       * presentation structures are built so every flight
+       * below can carry the face. */
       var landedStashIcon = null;
+      var landedPlay = null;
       if (patternPlayEnabled() && rewardPath && !win.repair) {
         patternPlayMutate(function (play) {
-          var landed = PP.landStash(play, Math.random);
-          if (landed) landedStashIcon = landed.icon;
-          return landed;
+          landedPlay = PP.landStash(play, Math.random);
+          return landedPlay;
         });
+        if (landedPlay) {
+          landedStashIcon = landedPlay.icon;
+          /* Pattern celebration (Matt, 2026-12-25 15:48,
+           * device report on c61c064): a landing that
+           * completes the icon pattern is celebrated at the
+           * pattern step that follows — but the milestone
+           * landStash reports was dropped here (only the
+           * icon was kept, for the reward face), so a
+           * completed pattern silently reset with no
+           * celebration on any landing path, the practice
+           * (transfer) landing included: after 84 − 6 the
+           * pattern step showed her completed heart·gem
+           * pattern and no celebration fired. Hold the
+           * milestone for the visit's celebration row. The
+           * one exception is the Power of Ten lesson itself
+           * (kind 'power'): Matt accepted its skipping the
+           * celebration, so its behaviour is unchanged. */
+          if (landedPlay.completion && win.kind !== 'power') {
+            patternCelebration = {
+              core: landedPlay.completion.core,
+              reps: landedPlay.completion.reps,
+              path: landedPlay.completion.path };
+          }
+        }
       }
       if (rewardPath) {
         /* Lag row and counter at the before total on every

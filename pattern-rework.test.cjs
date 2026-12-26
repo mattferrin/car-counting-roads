@@ -4,8 +4,10 @@
  * palette row, every-time appearance across parent
  * configurations, regrouping through the stash, pattern
  * discovery credited on the pattern screen, the Redo
- * button (screen and strip), choosing again after Undo,
- * and the entry-visit regressions from the device report.
+ * button (pattern screen only — the exercise strip is
+ * display-only, Matt 2026-12-25 15:43), choosing again
+ * after Undo, and the entry-visit regressions from the
+ * device report.
  * The final-wireframe display scenarios live in
  * pattern-display.test.cjs (split by cohesion in PR #132);
  * the shared drivers live in
@@ -171,13 +173,15 @@ const { RANGES, startSession, boot, bootEntry, cycleRand,
   /* The Redo button (final wireframe + stash): while a
    * redo is pending, the ONE button under the pattern
    * becomes the up-arrow with the undone icon composited
-   * on it, labelled Redo — on the pattern screen and in
-   * the strip alike. The slot the icon left stands as a
-   * blank circle; no ghost sits in the row. Under the
-   * stash, the button's first job is the stash itself:
-   * Undo at the pattern step sets the chosen symbol aside
-   * (Redo-arrow with THAT symbol), and mid-exercise the
-   * strip Undo cancels the pending stash the same way. */
+   * on it, labelled Redo — at the pattern step only. The
+   * slot the icon left stands as a blank circle; no ghost
+   * sits in the row. Under the stash, the button's first
+   * job is the stash itself: Undo at the pattern step sets
+   * the chosen symbol aside (Redo-arrow with THAT symbol).
+   * Mid-exercise there is NO button at all (Matt,
+   * 2026-12-25 15:43): the strip is display-only, the
+   * stash cannot be cancelled there, and it lands when
+   * its exercise completes. */
   {
     const game = boot('addition');
     try {
@@ -216,9 +220,11 @@ const { RANGES, startSession, boot, bootEntry, cycleRand,
       assert.equal(game.d.querySelector('.pattern-play-choice'), null,
         'the palette hides again behind the restored stash');
       /* Into the exercise: the stash rides inside the circle
-       * at the end of the strip's row (the pending state),
-       * and the strip Undo cancels it — button flips to the
-       * same Redo arrow, circle stands blank. */
+       * at the end of the strip's row (the pending state) —
+       * and the strip carries NO controls at all (Matt,
+       * 2026-12-25 15:43, device report): no Undo button,
+       * no control row; the box is the row alone and the
+       * stash cannot be cancelled mid-exercise. */
       clickNext(game);
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
         'second problem started');
@@ -237,30 +243,16 @@ const { RANGES, startSession, boot, bootEntry, cycleRand,
       assert.deepEqual(
         solidIcons(game, '#quest-pattern-strip .pattern-play-sequence'),
         [], 'nothing has landed yet — the solids are empty');
-      const stripBtn = game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-undo');
-      assert(stripBtn && stripBtn.dataset.mode === 'undo',
-        'the strip button offers Undo while the stash stands');
-      stripBtn.click();
-      assert.equal(sessionOf(game).patternPlay.stashHeld, core[0],
-        'the strip Undo cancels the stash');
-      const stripRedo = game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-undo');
-      assert.equal(stripRedo.dataset.mode, 'redo',
-        'the strip button flips to the Redo arrow');
-      assert.equal(slotCount(game,
-        '#quest-pattern-strip .pattern-play-sequence'), 1,
-        'the cancelled stash leaves its circle blank on the strip');
       assert.equal(game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-pending'), null,
-        'the pending icon is gone from the circle');
-      /* Redo on the strip restores the pending stash... */
-      stripRedo.click();
+        '#quest-pattern-strip .pattern-play-undo'), null,
+        'no Undo button on the exercise page');
+      assert.equal(game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-controls'), null,
+        'no control row on the exercise page — the box is the row alone');
       assert.equal(sessionOf(game).patternPlay.stash, core[0],
-        'the strip Redo restores the stash');
-      assert(game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-pending'),
-        'the symbol is back inside the circle');
+        'the stash stands, committed, mid-exercise');
+      assert.equal(sessionOf(game).patternPlay.stashHeld, null,
+        'nothing is held — the stash was not cancelled');
       /* ...and completing the exercise lands it. */
       await solveByGuess(game);
       await toPatternScreen(game);
@@ -272,10 +264,12 @@ const { RANGES, startSession, boot, bootEntry, cycleRand,
   }
 
   /* The landed redo on the strip (seeded): an icon undone
-   * from the landed pattern is held the same way during an
-   * exercise — blank circle at the end of the strip's row,
-   * Redo arrow beneath it, and the strip Redo puts the
-   * landed icon back. */
+   * from the landed pattern is still held during an
+   * exercise — its blank circle stands at the end of the
+   * strip's row, display-only — but there is NO Redo arrow
+   * beneath it any more (Matt, 2026-12-25 15:43): the
+   * put-back waits for the next pattern step, and the
+   * landed row is untouched mid-exercise. */
   {
     const play = PP.createState();
     play.proposal = { core: ['celebrations/star', 'celebrations/heart'],
@@ -289,17 +283,21 @@ const { RANGES, startSession, boot, bootEntry, cycleRand,
     session.patternPlay = JSON.parse(JSON.stringify(play));
     const game = boot('addition', { session });
     try {
-      const stripBtn = game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-undo');
-      assert(stripBtn && stripBtn.dataset.mode === 'redo',
-        'the strip button is the Redo arrow for a landed redo');
+      assert.equal(game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-undo'), null,
+        'no Redo button on the exercise page');
+      assert.equal(game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-controls'), null,
+        'no control row on the exercise page');
       assert.equal(slotCount(game,
         '#quest-pattern-strip .pattern-play-sequence'), 1,
         'the blank circle stands on the strip too');
-      stripBtn.click();
       assert.deepEqual(sessionOf(game).patternPlay.icons,
-        ['celebrations/star', 'celebrations/heart'],
-        'the strip Redo restores the landed icon');
+        ['celebrations/star'],
+        'the landed icon is NOT restored mid-exercise');
+      assert.equal(sessionOf(game).patternPlay.redoIcon,
+        'celebrations/heart',
+        'the redo stays held for the next pattern step');
     } finally { game.close(); }
   }
 

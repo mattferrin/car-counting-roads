@@ -123,6 +123,7 @@ const AREAS = {
       'adaptive-patterns.test.cjs', 'pattern-victories.test.cjs',
       'pattern-play.test.cjs', 'pattern-stash.test.cjs',
       'pattern-rework.test.cjs', 'pattern-display.test.cjs',
+      'pattern-celebration.test.cjs',
       'pattern-single-celebration.test.cjs',
       'profiles-quest.test.cjs', 'approach-pause-fuse.test.cjs',
       'selector-geometry.test.cjs', 'number-trail.test.cjs',
@@ -399,6 +400,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'pattern-state.js', reason: 'quest silo subject (pattern state + serialization split from pattern-play.js, PR #132): root until the dedicated quest silo move; both quest pages load it by bare name' },
   { file: 'pattern-stash.test.cjs', reason: 'quest silo suite (display reads + stash model split from pattern-play.test.cjs by the PR #132 size-cap shrink): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'pattern-display.test.cjs', reason: 'quest silo suite (final-wireframe display scenarios split from pattern-rework.test.cjs by the PR #132 size-cap shrink): root until the dedicated quest silo move, with every other quest suite' },
+  { file: 'pattern-celebration.test.cjs', reason: 'quest silo suite (pattern celebration on landing — the practice/transfer completion pin, PR #138): root until the dedicated quest silo move, with every other quest suite' },
   // Repo pointer: the workflow reads it at the root by contract.
   { file: 'PRODUCTION_SHA', reason: 'repo contract: the promotion pointer the workflow reads at the root' },
 ];

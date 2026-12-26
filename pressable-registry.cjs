@@ -788,7 +788,8 @@ const ENTRIES = [
   },
   {
     /* Pattern Rework: the one button under the pattern, on the
-     * pattern screen and in the mid-exercise strip. Two modes,
+     * pattern screen only (the exercise-page strip renders no
+     * controls — Matt, 2026-12-25 15:43). Two modes,
      * one button (Matt, 2026-12-25, final wireframe): the
      * pickup mitten labelled "Undo", or — while a redo is
      * pending — an up-arrow with the removed icon overlapping
