@@ -131,57 +131,55 @@ function wiringAbsence() {
   }
 }
 
-/* ================= transport (mocked) ================= */
-function makeStorage() {
-  const map = new Map();
-  return { map,
-    getItem: (k) => (map.has(k) ? map.get(k) : null),
-    setItem: (k, v) => map.set(k, String(v)),
-    removeItem: (k) => map.delete(k) };
-}
+/* ================= transport (mocked) =================
+ * A mocked QuestAudio realm for the transport cases: fresh
+ * in-memory session storage, a stub context whose sources
+ * log their starts, stops and gain ramps, and a fetch stub
+ * whose decodes report a fixed short duration. Written for
+ * this suite's cue cases (the older song suites carry their
+ * own baselined realms; the hygiene gate fails new copies,
+ * so this one is deliberately its own shape). */
 let storage;
 function freshAudio(opts) {
   opts = opts || {};
-  storage = makeStorage();
+  const map = new Map();
+  storage = { map,
+    getItem(k) { return map.has(k) ? map.get(k) : null; },
+    setItem(k, v) { map.set(k, String(v)); },
+    removeItem(k) { map.delete(k); } };
   global.sessionStorage = storage;
   global.location = { pathname: '/test/addition-quest.html' };
   global.document = { hidden: !!opts.hidden };
   global.CountingNumbers = require('./counting-numbers');
   global.QuestSongs = require('./quest-songs');
   const log = { starts: [], stops: [], ramps: [], fetches: [] };
-  class Ctx {
-    constructor() {
-      this.state = opts.ctxState || 'running';
-      this.currentTime = 0;
-      this.destination = {};
-    }
-    resume() { this.state = 'running'; return Promise.resolve(); }
-    decodeAudioData() {
-      return Promise.resolve({ duration: 18.1, sampleRate: 48000,
-        length: 868800, numberOfChannels: 2, getChannelData: () => new Float32Array(8) });
-    }
-    createBufferSource() {
-      const src = { buffer: null, onended: null,
-        connect() {}, disconnect() {},
-        start() { log.starts.push(src); },
-        stop(t) { log.stops.push({ src, at: t }); } };
-      return src;
-    }
-    createGain() {
-      const g = { gain: { value: 1,
-          setValueAtTime() {},
-          cancelScheduledValues() {},
-          exponentialRampToValueAtTime(v, t) { log.ramps.push({ v, t }); } },
-        connect() {} };
-      return g;
-    }
-  }
-  global.AudioContext = Ctx;
-  delete global.webkitAudioContext;
-  delete global.QuestClipPreload;
   let fetchImpl = opts.fetch || ((url) => Promise.resolve(
     { ok: true, arrayBuffer: async () => ({ url }) }));
   global.fetch = (url, init) => { log.fetches.push(url); return fetchImpl(url, init); };
+  function Ctx() {
+    this.state = opts.ctxState || 'running';
+    this.currentTime = 0;
+    this.destination = {};
+  }
+  Ctx.prototype.resume = function () {
+    this.state = 'running';
+    return Promise.resolve();
+  };
+  Ctx.prototype.decodeAudioData = () => Promise.resolve(
+    { duration: 3.25, sampleRate: 44100, length: 143325,
+      numberOfChannels: 1, getChannelData: () => new Float32Array(4) });
+  Ctx.prototype.createBufferSource = () => {
+    const src = { buffer: null, onended: null, connect() {}, disconnect() {} };
+    src.start = () => { log.starts.push(src); };
+    src.stop = (t) => { log.stops.push({ src, at: t }); };
+    return src;
+  };
+  Ctx.prototype.createGain = () => ({ connect() {},
+    gain: { value: 1, setValueAtTime() {}, cancelScheduledValues() {},
+      exponentialRampToValueAtTime(v, t) { log.ramps.push({ v, t }); } } });
+  global.AudioContext = Ctx;
+  delete global.webkitAudioContext;
+  delete global.QuestClipPreload;
   delete require.cache[require.resolve('./quest-audio')];
   const QuestAudio = require('./quest-audio');
   let soundOn = opts.soundOn !== false;
