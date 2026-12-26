@@ -25,7 +25,6 @@
   color: #ffffff; z-index: 5; pointer-events: none;
 }
 .minus-badge svg { width: 18px; height: 18px; display: block; }
-.equation .op-sign { color: #c25e00; font-weight: 900; }
 /* Animation redesign (DECISION.md 2026-12-06): the anticipation signal
  * and the destination ring. Both are body-level divs, disjoint from
  * FLIP DOM and from .obj, so they can never disturb counts or settles.

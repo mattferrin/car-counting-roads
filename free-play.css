@@ -20,8 +20,11 @@ body[data-theme="mermaids"] {
 }
 .play-eq { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; align-items:center; }
 .play-eq .equation { margin:0; flex:1 1 auto; }
-body[data-operation="addition"] .equation .op-sign { color:#1c7a38; }
-body[data-operation="subtraction"] .equation .op-sign { color:#c25e00; }
+/* The operator sign's colour is the one shared derivation in
+ * quest-shared.css (glyph + data-operation stamped from the live
+ * operation by CountingPresentation.paintOperationSign; the
+ * harmony sheet re-points the inks on this page, whose body
+ * carries the live operation). No sign rule lives here any more. */
 #operation-switch { position:relative; display:flex; width:86px; height:42px; flex:none; border:1px solid var(--slider-track-border); background:var(--slider-track-bg); border-radius:var(--selector-track-radius); box-shadow:var(--tap-shadow); touch-action:none; padding:var(--selector-inset); }
 #operation-switch[hidden] { display:none; }
 /* box-sizing must be explicit: the universal selector does not reach

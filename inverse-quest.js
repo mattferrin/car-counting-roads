@@ -84,10 +84,15 @@
       : [state.left, '−', state.right, '=', result];
     const roles = add ? ['fixed', '', 'right', '', 'left'] : ['left', '', 'right', '', 'fixed'];
     terms.forEach((value, i) => {
-      // The arithmetic operator is colour-coded with the game's own
-      // add/remove inks (see inverse-quest.css); '=' stays neutral.
-      const opCls = value === '=' ? 'iv-op-eq' : add ? 'iv-op-add' : 'iv-op-sub';
+      // The arithmetic operator is painted by the ONE shared
+      // derivation (CountingPresentation.paintOperationSign): the
+      // glyph and the operation its colour is keyed to both come
+      // from this row's own operation, exactly as on the header
+      // equation; '=' stays neutral.
+      const opCls = value === '=' ? 'iv-op-eq' : 'op-sign';
       const term = element(line, roles[i] ? 'iv-' + roles[i] : opCls, value);
+      if (!roles[i] && value !== '=')
+        CountingPresentation.paintOperationSign(term, add ? 'addition' : 'subtraction');
       // The completion shift is a function of the term's own value:
       // every numeric term carries its value so that, only after both
       // solves, the compare reveal can shift identical values by
@@ -154,10 +159,11 @@
     const pair = pairShape(exercise.b);
     const board = document.querySelector('.quantities');
     board.classList.add('iv-board');
-    const sign = () => add ? '+' : '−';
+    const sign = () => CountingPresentation.operationGlyph(add ? 'addition' : 'subtraction');
     const header = document.querySelector('.eqbar .equation');
     const symbol = header.querySelector('.op-sign');
     const original = [symbol.textContent, header.getAttribute('aria-label'), choices.getAttribute('aria-label')];
+    const originalOp = symbol.dataset.operation;
     const seam = board.querySelector('.quest-seam');
     const progress = element(board, 'iv-progress');
     // One strip medallion only: the inverse (+/−) stamp the pair is
@@ -283,7 +289,11 @@
       board.style.setProperty('--iv-gold-anchor', String(pair.ones));
       board.style.setProperty('--iv-step', String(pair.step));
       header.setAttribute('aria-label', add ? 'Addition problem' : 'Subtraction problem');
-      symbol.textContent = sign();
+      /* The header sign is painted by the ONE shared derivation,
+       * from THIS stage's operation — on an in-place second stage
+       * the hosting page is the first stage's, so a page-derived
+       * colour would be the wrong operation's (Matt, 2026-12-26). */
+      CountingPresentation.paintOperationSign(symbol, add ? 'addition' : 'subtraction');
       grids[0].setAttribute('aria-label', add ? 'First addend' : 'Minuend');
       grids[1].setAttribute('aria-label', add ? 'Second addend' : 'Subtrahend');
       choices.setAttribute('aria-label', add ? 'Choose how much to move' : 'Choose how much to cancel');
@@ -882,6 +892,8 @@
         document.querySelectorAll('.iv-medal-fly').forEach(n => n.remove());
         if (replay) replay.remove();
         symbol.textContent = original[0];
+        if (originalOp === undefined) delete symbol.dataset.operation;
+        else symbol.dataset.operation = originalOp;
         header.setAttribute('aria-label', original[1]);
         choices.setAttribute('aria-label', original[2]);
         document.body.classList.remove('iv-playing', 'iv-locked');
