@@ -463,20 +463,39 @@
       flyOff();
     }
 
-    // Completion group dance: when the pair completes and the
-    // groups form, the matched number groups bob gently together
-    // on the celebration song's beat grid (Look Again: ~103 BPM,
-    // one beat every 0.585s; the dance period is two beats). Each
-    // (lane, role) column is one group and moves as a rigid unit —
-    // every span in the group carries the same phase class, and
-    // the motion is the independent `translate` property only, so
-    // it composes with the completion shift and can never disturb
-    // the fixed places. Matching groups move together; inverse
-    // counterparts move in opposite phase: the blue groups cross
-    // (total->10 against 10->total) and the gold groups mirror
-    // (ones->0 at both ends), so lane 2 takes the opposite phase for both,
-    // while the two result groups — each is the other operation's
-    // starting number — move together.
+    // Completion colour-group dance: when the pair completes
+    // and the groups form, the numbers dance on the celebration
+    // song's beat grid. The grouping key is COLOUR — the
+    // relationship encoding the completed display already wears
+    // (Matt, 2026-12-25 19:49): the blue terms (.iv-left), the
+    // gold terms (.iv-right) and the purple terms (.iv-fixed)
+    // each form ONE group spanning both lanes, and every term
+    // of a colour carries that colour's single dance class, so
+    // the same colour performs the same dance from both boxes
+    // at the same moment — the symmetry the colours show
+    // graphically, shown again in motion. Each colour's dance
+    // is one keyframe definition in inverse-quest.css (purple
+    // rises and grows on the cycle's second beat, blue bobs in
+    // the opposite phase, gold sways and switches direction on
+    // every beat); the lane a term sits in is never consulted,
+    // so the two boxes cannot drift into different dances. The
+    // amplitudes are deliberately a little stronger than the
+    // gentle bob this replaces, so the numbers hold the child's
+    // eye against the celebration running alongside.
+    //
+    // Beat lock — one beat source, no second clock: all three
+    // colour dances share one period and one phase reference
+    // (zero delay; the phase differences live in the keyframe
+    // shapes), and the period is restated nowhere — not here,
+    // not as a stylesheet literal. When the song hook is
+    // showing, the celebration controller has published the
+    // song's cycle on the hook itself (dataset.lookAgainBeat,
+    // from its LOOK_AGAIN_CYCLE_MS), and beginDance reads the
+    // period from that hook — the same source the dance start
+    // below already watches — and hands it to the stylesheet
+    // as the board's --iv-cycle. Only the stageless fallback
+    // (no song sounding at all) uses the stylesheet's nominal
+    // default.
     //
     // Anchoring: the celebration controller marks its stage with
     // .qc-look-again while — and only while — the song is
@@ -505,8 +524,9 @@
     // (remove()) never scrolls — the next screen frames itself.
     // The mirror emphasis itself is the existing presentation —
     // the completion shift (identical values shift identically,
-    // gold mirrors, blue crosses) plus this dance's opposite
-    // phases — framed centre-view, not a second presentation.
+    // gold mirrors, blue crosses) plus this dance's colour-group
+    // choreography — framed centre-view, not a second
+    // presentation.
     let danceTimer = 0, danceStopper = null, danceWatch = 0, dancePoll = 0;
     let danceHome = null, danceBeganAt = 0, danceObserver = null;
     function scrollWindowTo(dest) {
@@ -598,16 +618,25 @@
       danceHome = window.scrollY || 0;
       danceBeganAt = Date.now();
       scrollToNumbers();
-      const phases = laneEl => ({
-        left: laneEl.dataset.stage === '1' ? 'a' : 'b',
-        right: laneEl.dataset.stage === '1' ? 'b' : 'a',
-        fixed: 'a'
-      });
+      /* Beat lock: take the dance period from the song hook
+       * itself — the celebration controller publishes the
+       * song's cycle on it (dataset.lookAgainBeat) at the
+       * moment playback begins, and this dance exists because
+       * that hook appeared. No hook (the stageless fallback,
+       * no song sounding) leaves the stylesheet's nominal
+       * --iv-cycle default in place. */
+      const hook = document.querySelector('.qc-look-again');
+      const cycle = hook ? Number(hook.dataset.lookAgainBeat) : NaN;
+      if (cycle > 0) board.style.setProperty('--iv-cycle', cycle + 'ms');
+      /* Colour groups: one dance class per colour role,
+       * identical in both lanes — the lane is never consulted,
+       * so a colour can only ever perform its one dance. */
+      const colourDance = {left: 'iv-dance-blue', right: 'iv-dance-gold',
+        fixed: 'iv-dance-purple'};
       board.querySelectorAll('.iv-lane').forEach(laneEl => {
-        const phase = phases(laneEl);
         ['left', 'right', 'fixed'].forEach(role =>
           laneEl.querySelectorAll('.iv-' + role).forEach(term =>
-            term.classList.add('iv-dance-' + phase[role])));
+            term.classList.add(colourDance[role])));
       });
       board.classList.add('iv-dancing');
       danceStopper = event => {
@@ -639,8 +668,10 @@
         danceStopper = null;
       }
       board.classList.remove('iv-dancing');
-      board.querySelectorAll('.iv-dance-a,.iv-dance-b').forEach(term =>
-        term.classList.remove('iv-dance-a', 'iv-dance-b'));
+      board.querySelectorAll('.iv-dance-blue,.iv-dance-gold,.iv-dance-purple')
+        .forEach(term => term.classList.remove(
+          'iv-dance-blue', 'iv-dance-gold', 'iv-dance-purple'));
+      board.style.removeProperty('--iv-cycle');
       /* Travel back to the celebration's own framed position —
        * unless this stop is the board's teardown, or the child
        * scrolled deliberately while the numbers danced (the

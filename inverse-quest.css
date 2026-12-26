@@ -131,24 +131,50 @@
 .iv-compare .iv-origin {background:#fff; border-radius:8px; color:#12324a; font-weight:950}
 @keyframes iv-shift {from {transform:translateX(0)} to {transform:translateX(var(--off))}}
 @keyframes iv-match {65% {scale:1.08} to {background:var(--match)}}
-/* Completion group dance (inverse-quest.js adds .iv-dancing and
- * one phase class per group at pair completion): a gentle 3px bob
- * on the two-beat period (1.17s = 2 x 0.585s, the Look Again beat
- * grid), six iterations ~ the clip's 7.55s. The motion uses the
- * independent `translate` property, which composes with the
- * completion shift's transform and the match pulse's scale, so a
- * dancing group moves as one rigid piece and settles back to its
- * exact shifted resting position — the fixed places are never
- * disturbed. Phase B starts half a period in (negative delay), so
- * inverse counterparts are always at the opposite point of the
- * bob. No keyframes under reduced motion: the board never gets
- * .iv-dancing there (JS gate), and this block keeps it still even
- * if the class were present. */
-.iv-dancing .iv-dance-a {animation:iv-dance 1.17s ease-in-out 6 both}
-.iv-dancing .iv-dance-b {animation:iv-dance 1.17s ease-in-out -0.585s 6 both}
-@keyframes iv-dance {0%,100% {translate:0 0} 50% {translate:0 -3px}}
+/* Completion colour-group dance (inverse-quest.js adds
+ * .iv-dancing and one dance class per COLOUR group at pair
+ * completion — Matt, 2026-12-25 19:49): the grouping key is
+ * the colour the completed display already wears, so blue
+ * (.iv-left) dances as one group across both boxes, gold
+ * (.iv-right) as another, purple (.iv-fixed) as the third —
+ * the same colour performs the same dance from both boxes at
+ * the same moment, and the symmetry the colours show
+ * graphically is shown again in motion. One keyframe
+ * definition per colour, written once here: purple, the
+ * anchor every equation hangs on, rises and grows on the
+ * cycle's second beat; blue bobs in the opposite phase (up on
+ * the beats purple rests on), the crossing group crossing in
+ * time as it does in value; gold sways side to side,
+ * switching direction on every beat, shuttling between the
+ * lanes it mirrors. All three share ONE period and ONE phase
+ * reference — the same duration, zero delay everywhere, the
+ * phase differences living in the keyframe shapes — and the
+ * period itself is never restated as a number: --iv-cycle is
+ * read by inverse-quest.js off the celebration song's hook
+ * (dataset.lookAgainBeat, published by quest-celebration.js
+ * from its LOOK_AGAIN_CYCLE_MS — the one beat source), and
+ * the literal in the var() is only the nominal default for
+ * the stageless fallback, when no song is sounding at all.
+ * Six iterations ~ the clip's length. The amplitudes (5px,
+ * ±4px, a 6% breath) are deliberately a little stronger than
+ * the old 3px bob, so the numbers hold the child's eye
+ * against the celebration running alongside. The motion uses
+ * the independent `translate` (and `scale`) properties, which
+ * compose with the completion shift's transform and the match
+ * pulse, so a dancing group moves as one rigid piece and
+ * settles back to its exact shifted resting position — the
+ * fixed places are never disturbed. No motion under reduced
+ * motion: the board never gets .iv-dancing there (JS gate),
+ * and this block keeps it still even if the class were
+ * present. */
+.iv-dancing .iv-dance-purple {animation:iv-dance-purple var(--iv-cycle,1170ms) ease-in-out 6 both}
+.iv-dancing .iv-dance-blue {animation:iv-dance-blue var(--iv-cycle,1170ms) ease-in-out 6 both}
+.iv-dancing .iv-dance-gold {animation:iv-dance-gold var(--iv-cycle,1170ms) ease-in-out 6 both}
+@keyframes iv-dance-purple {0%,100% {translate:0 0; scale:1} 50% {translate:0 -5px; scale:1.06}}
+@keyframes iv-dance-blue {0%,100% {translate:0 -5px} 50% {translate:0 0}}
+@keyframes iv-dance-gold {0%,100% {translate:-4px 0} 50% {translate:4px 0}}
 @media(prefers-reduced-motion:reduce) {
-  .iv-dancing .iv-dance-a,.iv-dancing .iv-dance-b {animation:none}
+  .iv-dancing .iv-dance-purple,.iv-dancing .iv-dance-blue,.iv-dancing .iv-dance-gold {animation:none}
 }
 /* Replay wears the standard raised button language (Porcelain /
  * Button Whites A), like every other tap target: pure-white face,
