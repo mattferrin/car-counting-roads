@@ -428,6 +428,111 @@ async function danceHookedTest() {
   w.close();
 }
 
+async function completionTimingTest() {
+  // Matt (2026-12-25): the mirror equations' colouring/shifting
+  // sequence must begin at the earliest opportunity after the
+  // exercise is completed — it must not wait for the win
+  // sequence or the jingle. Drive a pair completion through
+  // the pair's own move() (the live path the controllers use)
+  // and check the reveal has ALREADY happened when the move
+  // settles: complete() (the phase entry the win sequence
+  // reaches only after celebrate() resolves) is never called
+  // before these assertions, and no celebration stage or song
+  // exists in the page.
+  const quietView = { beginMove() {}, setDirections() {}, revealInitial() {},
+    revealBeat() {}, finish() {}, clearDirections() {} };
+  const quietAudio = { beginMove() {}, stopSpeech() {},
+    markSequenceSpeechFailed() {}, state: {} };
+  const hooks = { audio: quietAudio, view: quietView, auto: true,
+    voiced: false, previous: null, cancelled: () => false,
+    speak: () => Promise.resolve(), render: () => {} };
+  const w = setup('/test/cancellation-quest.html?inverse=sub');
+  const doc = w.document;
+  const view = w.InverseQuest.mount({a:13, b:3, operation:'cancellation', inverse:2},
+    {leftSym:'car-blue', rightSym:'car-gold'}, () => false, doc.querySelector('#choice-row'));
+  const board = doc.querySelector('.iv-board');
+  const lane2 = doc.querySelector('[data-stage="2"]');
+  const result = await view.move({left:13, right:3}, 3, hooks);
+  assert.equal(result.state.right, 0, 'the move solves the pair');
+  assert.ok(board.classList.contains('iv-compare'),
+    'colour/shift sequence starts when the completing move lands, not after the win sequence');
+  assert.ok([...lane2.querySelectorAll('.iv-fixed')].every(t => t.textContent === '10'),
+    'fixed terms filled at the completing move');
+  assert.equal(doc.querySelectorAll('.iv-medal.earned').length, 1,
+    'medallion earned at the reveal');
+  // The fly-off is the one piece that still waits for the
+  // celebration (its target is the celebration's own stamp):
+  // the medallion is still in the strip until complete().
+  assert.equal(doc.querySelectorAll('.iv-medal').length, 1,
+    'medallion still in the strip before complete()');
+  assert.equal(doc.querySelector('.iv-replay'), null, 'no replay before the fly-off');
+  // The dance watch armed at the reveal too: with no
+  // celebration stage in the page, the fallback path starts
+  // the dance on its own — complete() is never called here.
+  for (let i = 0; i < 40 && !board.classList.contains('iv-dancing'); i++)
+    await new Promise(r => setTimeout(r, 150));
+  assert.equal(board.classList.contains('iv-dancing'), true,
+    'dance watch armed at the reveal: the dance begins without complete()');
+  view.remove();
+  w.close();
+}
+
+async function completeAfterRevealTest() {
+  // complete() after an early (move-driven) reveal only adds
+  // the fly-off, exactly once; a second complete() is inert.
+  const quietView = { beginMove() {}, setDirections() {}, revealInitial() {},
+    revealBeat() {}, finish() {}, clearDirections() {} };
+  const quietAudio = { beginMove() {}, stopSpeech() {},
+    markSequenceSpeechFailed() {}, state: {} };
+  const w = setup('/test/addition-quest.html?inverse=add');
+  const doc = w.document;
+  const view = w.InverseQuest.mount({a:10, b:3, operation:'addition', inverse:2},
+    {leftSym:'car-blue', rightSym:'car-gold'}, () => true, doc.querySelector('#choice-row'));
+  await view.move({left:10, right:3}, 3, { audio: quietAudio, view: quietView,
+    auto: true, voiced: false, previous: null, cancelled: () => false,
+    speak: () => Promise.resolve(), render: () => {} });
+  assert.ok(doc.querySelector('.iv-board').classList.contains('iv-compare'),
+    'addition pair reveals at the completing move too');
+  view.complete();
+  assert.equal(doc.querySelectorAll('.iv-medal').length, 0,
+    'complete() after the reveal flies the medallion off');
+  assert.ok(doc.querySelector('.iv-replay'), 'replay appears at the fly-off');
+  view.complete();
+  assert.equal(doc.querySelectorAll('.iv-medal').length, 0,
+    'a second complete() is inert');
+  view.remove();
+  w.close();
+}
+
+async function danceBeatTest() {
+  // Beat alignment: the dance begins on the jingle's own beat
+  // grid — when the song mark appears, the dance starts in the
+  // same frame, not up to a 150ms poll later (a quarter of the
+  // 0.585s beat). The watch's MutationObserver removes the
+  // polling latency; the poll remains the fallback driver.
+  const w = setup('/test/cancellation-quest.html?inverse=sub');
+  const doc = w.document;
+  const stage = doc.createElement('div');
+  stage.className = 'qc-stage';
+  doc.body.append(stage);
+  const view = w.InverseQuest.mount({a:13, b:3, operation:'cancellation', inverse:2},
+    {leftSym:'car-blue', rightSym:'car-gold'}, () => false, doc.querySelector('#choice-row'));
+  const plan = w.CountingPlan.plan({operation:'subtraction',
+    left:13, right:3, destSide:'left', amount:3});
+  for (const beat of plan.beats) { view.beat(beat); view.highlight('left'); await Promise.resolve(); }
+  view.complete();
+  const board = doc.querySelector('.iv-board');
+  await new Promise(r => setTimeout(r, 700));
+  assert.equal(board.classList.contains('iv-dancing'), false,
+    'song not sounding: no dance yet');
+  stage.classList.add('qc-look-again');
+  await new Promise(r => setTimeout(r, 50));
+  assert.equal(board.classList.contains('iv-dancing'), true,
+    'dance begins within a frame of the song mark, not a poll later');
+  view.remove();
+  w.close();
+}
+
 (async () => {
   for (const add of [false,true]) for (const second of [false,true]) {
     for (const moves of [[3],[1,2],[2,1],[1,1,1]]) await verify(add,second,moves);
@@ -448,6 +553,9 @@ async function danceHookedTest() {
   await danceSoundToggleTest();
   await danceHookedTest();
   await danceScrollTest();
+  await completionTimingTest();
+  await completeAfterRevealTest();
+  await danceBeatTest();
   const css = readFileSync('inverse-quest.css', 'utf8');
   assert.ok(css.includes('@keyframes iv-dance {0%,100% {translate:0 0} 50% {translate:0 -3px}}'),
     'dance bobs gently on the independent translate property');
