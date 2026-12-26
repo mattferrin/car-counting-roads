@@ -167,8 +167,15 @@
     async function celebrate(opts) {
       /* Warm the celebration song during the win sequence, so
        * the controller's attempt at the performance can start
-       * without a wait. Warming never claims its exercise slot. */
+       * without a wait. Warming never claims its exercise slot.
+       * The next exercise's opening song warms alongside: its
+       * trigger is that exercise's first instant, and the
+       * pattern step between the two exercises is the last
+       * chance to land its load before then (the boot gate
+       * warms it first; this is the retry when that load
+       * failed — a failed load never latches). */
       if (deps.questAudio().warmLookAgain) deps.questAudio().warmLookAgain();
+      if (deps.questAudio().warmFindOutWhy) deps.questAudio().warmFindOutWhy();
       try {
         await deps.showVictory(opts);
       } catch (error) {

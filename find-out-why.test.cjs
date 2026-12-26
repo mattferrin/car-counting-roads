@@ -15,7 +15,11 @@
  *  - playback (quest-audio.js, mocked transport): once per
  *    exercise under the song's OWN claim, keyed to the
  *    exercise identity the controllers supply
- *    (setJingleExercise); independence from the move songs'
+ *    (setJingleExercise); the warm call sites that land its
+ *    load ahead of the first exercise (boot preload gate,
+ *    win sequence) and the warm contract (one load kicked,
+ *    nothing started, nothing claimed, no latch on failure);
+ *    independence from the move songs'
  *    claims; the transport no-overlap discipline; suitable-
  *    opportunity checks (mute, parental allow, hidden page,
  *    suspended context), silent skip + unclaimed slot when
@@ -125,6 +129,28 @@ function wiring() {
        sd.split('startExerciseSong(').length - 1 === 1,
       f + ': exactly one definition (in quest-song-dance.js, slice 10) and one trigger call site (the newProblem tail)');
   }
+  /* Warming (2026-12-25, entry-song device fix): the opening
+   * song is the one song whose trigger is an exercise's first
+   * instant, so it is warmed ahead of that instant at the two
+   * shared points that precede a first exercise — the boot
+   * preload gate (page load; precedes the entry pattern step)
+   * and the win sequence (precedes every later pattern step).
+   * The move songs warm during counting and Look Again at the
+   * exercise's start and at the win; the opening song's warm
+   * was exported by the transport but had no caller at all, so
+   * on a cold page its fetch+decode began only at the first
+   * exercise's presentation and landed mid-exercise. */
+  const qb = read('quest-boot.js');
+  const gateBody = qb.slice(qb.indexOf('function startPreloadGate()'),
+    qb.indexOf('startPreloadGate: startPreloadGate'));
+  ok(gateBody.includes('if (deps.questAudio.warmFindOutWhy) deps.questAudio.warmFindOutWhy();'),
+    'the boot preload gate warms the opening song as the page opens (both quests, one shared factory)');
+  const ws = read('win-sequence.js');
+  const celebrateBody = ws.slice(ws.indexOf('async function celebrate(opts)'),
+    ws.indexOf('function presentCommitted'));
+  ok(celebrateBody.includes('if (deps.questAudio().warmLookAgain) deps.questAudio().warmLookAgain();') &&
+     celebrateBody.includes('if (deps.questAudio().warmFindOutWhy) deps.questAudio().warmFindOutWhy();'),
+    'the win sequence warms the next exercise\'s opening song beside the celebration song');
   const qc = read('quest-celebration.js');
   ok(!qc.includes('findOutWhy') && !qc.includes('find-out-why'),
     'the celebration has no start-song handling — the song belongs to exercise beginnings only');
@@ -417,6 +443,49 @@ async function playback() {
     ok(w.log.stops.some((s) => s.src === src),
       'new narration fades the song synchronously at fragment entry');
     await p.catch(() => {});
+  }
+  // Warming (2026-12-25): the boot gate and the win sequence
+  // warm the opening song ahead of its exercise. A warm kicks
+  // the load exactly once, starts nothing, claims nothing; the
+  // exercise's own trigger then starts from the landed buffer
+  // with no second fetch — the first exercise sings at its
+  // first instant like every later one.
+  {
+    const w = freshAudio();
+    w.audio.setJingleExercise('ex-warm');
+    w.audio.warmFindOutWhy();
+    w.audio.warmFindOutWhy();
+    await flush();
+    ok(w.log.fetches.filter((u) => u === SONG_URL).length === 1,
+      'warm: the song load is kicked exactly once (a second warm is a no-op)');
+    ok(w.log.starts.length === 0, 'warm: nothing starts');
+    ok(w.audio.findOutWhyPlayed() === false &&
+       ![...storage.map.keys()].some((k) => k.startsWith(CLAIM)),
+      'warm: the exercise slot stays unclaimed');
+    const h = w.audio.playFindOutWhy();
+    ok(h && await h.promise === true, 'warm: the exercise trigger starts the song');
+    ok(w.log.fetches.filter((u) => u === SONG_URL).length === 1,
+      'warm: the start reuses the warmed buffer — no second fetch');
+    ok(w.audio.findOutWhyPlayed() === true,
+      'warm: the claim lands at the start, as for an unwarmed start');
+  }
+  // A failed warm load never latches: the win-path re-warm
+  // retries, and the retry's buffer serves the next exercise.
+  {
+    const w = freshAudio();
+    w.audio.setJingleExercise('ex-warm-retry');
+    w.setFetch(() => Promise.reject(new Error('offline')));
+    w.audio.warmFindOutWhy();
+    await flush();
+    ok(w.log.starts.length === 0 && w.audio.findOutWhyPlayed() === false,
+      'warm failure: nothing started, nothing claimed');
+    w.setFetch((url) => Promise.resolve(
+      { ok: true, arrayBuffer: async () => ({ url }) }));
+    w.audio.warmFindOutWhy();
+    await flush();
+    const h = w.audio.playFindOutWhy();
+    ok(h && await h.promise === true,
+      'warm failure: the re-warm retry lands and the song starts');
   }
 }
 

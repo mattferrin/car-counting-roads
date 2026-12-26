@@ -108,6 +108,16 @@
        * loading gate on the sprites, and never a substitute voice. */
       var preloads = deps.preloadClips();
       deps.onClipsReady(true);
+      /* The opening song warms at the same moment: its only
+       * trigger is the first exercise's first instant, so a
+       * fetch+decode that begins there lands mid-exercise on a
+       * cold page (device report, 2026-12-25: the entry song
+       * still singing over the solved first exercise, while on
+       * later exercises — their loads long landed — the first
+       * tap stops it). Warming never plays and never claims the
+       * exercise slot; the win path re-warms it too, so a failed
+       * first load retries there (a failed load never latches). */
+      if (deps.questAudio.warmFindOutWhy) deps.questAudio.warmFindOutWhy();
       /* Honesty: counting has no substitute voice, so if both
        * sprites are genuinely missing (or there is no audio
        * capability at all) nothing can sound — mark degraded
