@@ -1,0 +1,37 @@
+/* Lunar New Year colours for Mathachoo!.
+ * Every structural rule lives once in holiday-shared.css (imported
+ * below); this sheet carries only Lunar New Year's colours — the
+ * five garland/landmark light colours and the solved-state glow —
+ * each scoped under body[data-holiday="lunar-new-year"], so with
+ * the switch off (no data-holiday attribute) this whole file is
+ * inert. Palette, harmonized with the approved artwork: lantern
+ * red, gold, mandarin orange, jade and plum pink; the
+ * selected-control flash is gold (shared, in holiday-shared.css),
+ * and the celebration glow is a restrained red-and-gold.
+ * Glows are shadows only. See HOLIDAYS.md. */
+@import url("holiday-shared.css");
+
+/* ---- garland light colours ---- */
+body[data-holiday="lunar-new-year"] .holiday-light:nth-child(5n+1) { background: #e23b2e; box-shadow: 0 0 8px #e23b2e; }
+body[data-holiday="lunar-new-year"] .holiday-light:nth-child(5n+2) { background: #f5b921; box-shadow: 0 0 8px #f5b921; animation-delay: .3s; }
+body[data-holiday="lunar-new-year"] .holiday-light:nth-child(5n+3) { background: #ff7a29; box-shadow: 0 0 8px #ff7a29; animation-delay: .6s; }
+body[data-holiday="lunar-new-year"] .holiday-light:nth-child(5n+4) { background: #3fae6a; box-shadow: 0 0 8px #3fae6a; animation-delay: .9s; }
+body[data-holiday="lunar-new-year"] .holiday-light:nth-child(5n+5) { background: #ef7fb0; box-shadow: 0 0 8px #ef7fb0; animation-delay: 1.2s; }
+
+/* ---- landmark light colours (same five, at "ready") ---- */
+body[data-holiday="lunar-new-year"][data-phase="ready"] .landmark:nth-child(5n+1)::after { background: #e23b2e; box-shadow: 0 0 8px #e23b2e; }
+body[data-holiday="lunar-new-year"][data-phase="ready"] .landmark:nth-child(5n+2)::after { background: #f5b921; box-shadow: 0 0 8px #f5b921; animation-delay: .3s; }
+body[data-holiday="lunar-new-year"][data-phase="ready"] .landmark:nth-child(5n+3)::after { background: #ff7a29; box-shadow: 0 0 8px #ff7a29; animation-delay: .6s; }
+body[data-holiday="lunar-new-year"][data-phase="ready"] .landmark:nth-child(5n+4)::after { background: #3fae6a; box-shadow: 0 0 8px #3fae6a; animation-delay: .9s; }
+body[data-holiday="lunar-new-year"][data-phase="ready"] .landmark:nth-child(5n+5)::after { background: #ef7fb0; box-shadow: 0 0 8px #ef7fb0; animation-delay: 1.2s; }
+
+/* ---- solved state: festive glow on the answer bar + banner ----
+ * The banner already has its own border and pulsing button; this only
+ * adds an outline + glow, so nothing moves. */
+body[data-holiday="lunar-new-year"][data-phase="complete"] .eqbar {
+  box-shadow: 0 0 0 3px rgba(226, 59, 46, .45), 0 0 28px 8px rgba(245, 185, 33, .45), 0 4px 18px rgba(41, 75, 88, .1);
+}
+body[data-holiday="lunar-new-year"] #celebrate-banner.show {
+  outline: 3px solid #e23b2e; outline-offset: 2px;
+  box-shadow: 0 10px 26px rgba(20, 40, 70, .2), 0 0 26px rgba(245, 185, 33, .55);
+}

@@ -184,6 +184,7 @@ const AREAS = {
       'little-treasures.js', 'little-treasures.css'],
     suites: [
       'holiday-effects.test.cjs', 'holiday-new-year.test.cjs',
+      'holiday-lunar-new-year.test.cjs',
       'seasonal-calendar.test.cjs', 'seasonal-lifecycle.test.cjs',
       'little-treasures.test.cjs',
       // environment/startup-resilience verify seasonal state on the
@@ -461,6 +462,7 @@ const PAGE_SUITES = [
   'theme-switch.test.cjs', 'no-zoom.test.cjs',
   'play-capacity.test.cjs',
   'holiday-effects.test.cjs', 'holiday-new-year.test.cjs',
+  'holiday-lunar-new-year.test.cjs',
   // Suites that enumerate the page set or verify the shared page
   // chrome (nav, footer, brand, install, telemetry, treasures):
   'adult-nav.test.cjs', 'brand-footer.test.cjs', 'branding.test.cjs',

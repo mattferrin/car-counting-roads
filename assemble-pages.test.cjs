@@ -535,7 +535,7 @@ function assembleTwo(srcDir, outDir, shas) {
         assert.equal(html.includes(name), !!sub);
       }
       const assets = [...html.matchAll(/data-src="([^"?]+)\?h=([a-f0-9]{12})" data-integrity="sha256-([^"]+)"/g)];
-      assert.equal(assets.length, 6, 'two packs x three assets each');
+      assert.equal(assets.length, 9, 'three packs x three assets each');
       for (const [, file, hash, integrity] of assets) {
         const bytes = fs.readFileSync(path.join(dir, file));
         assert.equal(sha12(bytes), hash);

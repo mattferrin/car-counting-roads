@@ -1,5 +1,5 @@
 {
-  "asset_count": 73,
+  "asset_count": 84,
   "assets": [
     {
       "path": "assets/celebrations/burst.svg",
@@ -140,6 +140,50 @@
     {
       "path": "assets/holidays/christmas/tree.svg",
       "sha256": "041b9e29ab30b9fde7df9e25bd4692f40f2a2dfffd912d51b95b8042d39f4d44"
+    },
+    {
+      "path": "assets/holidays/lunar-new-year/dragon.svg",
+      "sha256": "7000cc61225b4e1a14409adc30211d697f41f55fbac7cc7955569f340b3651ff"
+    },
+    {
+      "path": "assets/holidays/lunar-new-year/dumpling.svg",
+      "sha256": "6beb529922eeadc778c32b2772fff04a7052f9662455bd6497205f96975d0c6f"
+    },
+    {
+      "path": "assets/holidays/lunar-new-year/firecrackers.svg",
+      "sha256": "7190403c05d10080fcce2b157383b2c6d1bbeb27e997856d91dbbcde10a2caa2"
+    },
+    {
+      "path": "assets/holidays/lunar-new-year/gold-coins.svg",
+      "sha256": "87dd49adc6d617fedc75e18dcdbf8817a9a22054b2a7997399d534f48e9595e8"
+    },
+    {
+      "path": "assets/holidays/lunar-new-year/gold-ingot.svg",
+      "sha256": "ade14e083d8d3c7e652f4554462db63d6c291aa03f8512cfc6a07ba9679d64cc"
+    },
+    {
+      "path": "assets/holidays/lunar-new-year/koi.svg",
+      "sha256": "6a732bad0bffae9a9ed85bc66e19e6494701a87df3feeb864e2ddddb32bd5622"
+    },
+    {
+      "path": "assets/holidays/lunar-new-year/lantern.svg",
+      "sha256": "7c6830565053563c4972c1aed793a3ccd5f7082f55304baab40f00fa4b2456a5"
+    },
+    {
+      "path": "assets/holidays/lunar-new-year/lion-dance.svg",
+      "sha256": "05202a2e5b10bb863db0fe23cea9032980b77bc05563101d2a1142d11d7db289"
+    },
+    {
+      "path": "assets/holidays/lunar-new-year/mandarin.svg",
+      "sha256": "ba5858af0dd2e3cc8dd9b2ff9e0783c587a674be21b5f3764d67477368b1710f"
+    },
+    {
+      "path": "assets/holidays/lunar-new-year/plum-blossom.svg",
+      "sha256": "1c243911330019154e9a517ccdd40891625014ffd35ff9127be72fffc786dde6"
+    },
+    {
+      "path": "assets/holidays/lunar-new-year/red-envelope.svg",
+      "sha256": "65cc9e79e6642f5cabf7556bafec42b8a39b4804b7bd480b312a38ff748e4e0e"
     },
     {
       "path": "assets/holidays/new-year/balloons.svg",
