@@ -43,6 +43,18 @@
  *     the unfixed celebration path too when the state is
  *     seeded past the old bar; this pin is the one that
  *     failed in real play.)
+ *  6. the counter arithmetic, end to end (Matt,
+ *     2026-12-25 19:19): a completing win pays TWO points
+ *     into the victories counter — the exercise's +1 and
+ *     the pattern's bonus point, each flown as its own
+ *     coin→1 flight — exactly as the pre-rework stamp
+ *     bonus did (the same ledger bonus event, created
+ *     collected, counted by the same totals). A
+ *     non-completing win pays exactly one point, one
+ *     flight. Pinned on the visible counter and the
+ *     flight count for the FIRST and a SECOND completion
+ *     back-to-back in one session, so the award cannot
+ *     silently degrade to an emblem-only ledger entry.
  * (The Power landing's celebration lives in
  * pattern-power.test.cjs; the inverse precedence — pattern
  * celebration takes the slot, the number dance stands down
@@ -168,6 +180,30 @@ async function winStage(game) {
     return !!stage;
   }, 'win celebration stage presented');
   return stage;
+}
+
+/* The visible victories counter (the chip's spoken total). */
+function chipValue(game) {
+  const el = [...game.d.querySelectorAll('span')].find(e =>
+    /victories this session/.test(e.getAttribute('aria-label') || ''));
+  if (!el) return null;
+  const m = /(\d+) victories/.exec(el.getAttribute('aria-label'));
+  return m ? Number(m[1]) : null;
+}
+/* Advance through a win's presentation, counting how many
+ * reward flights run (each enters the 'celebrate' phase
+ * exactly once), until the reward row has been idle. */
+async function samplePresentation(game) {
+  let flights = 0, last = null, idle = 0;
+  for (let i = 0; i < 800 && idle < 40; i++) {
+    await game.vt.advance(50);
+    const row = game.d.querySelector('.reward-row');
+    const phase = row ? row.dataset.rewardPhase : null;
+    if (phase === 'celebrate' && last !== 'celebrate') flights++;
+    if (phase) idle = 0; else idle++;
+    last = phase;
+  }
+  return flights;
 }
 
 /* The completion award as committed in the victory ledger:
@@ -354,6 +390,76 @@ function assertPatternStage(stage, label) {
         'device scenario: the full completed pattern dances');
       ok(!stage.querySelector('.qc-actor'),
         'device scenario: no vehicle scene for the completing win');
+    } finally { game.close(); }
+  }
+
+  /* 6 — the counter arithmetic, end to end: one fresh
+   * session followed through TWO pattern completions,
+   * proposal by proposal, asserting on every win the
+   * visible counter's delta and the number of reward
+   * flights. A completing win pays two points (the
+   * exercise's +1 and the pattern's bonus point, flown as
+   * its own coin→1 flight); any other win pays one. */
+  {
+    const game = bootEntry('cancellation',
+      { range: { lower: 10, upper: 50 } });
+    try {
+      const zeroRect = game.w.HTMLElement.prototype
+        .getBoundingClientRect;
+      game.w.HTMLElement.prototype.getBoundingClientRect =
+        function () {
+          return this.classList &&
+            this.classList.contains('qc-stage')
+            ? { x: 0, y: 0, top: 0, left: 0, right: 320,
+                bottom: 200, width: 320, height: 200 }
+            : zeroRect.call(this);
+        };
+      await toEntryScreen(game);
+      const wins = [];
+      while (sessionOf(game).patternPlay.completedCycles < 2 &&
+          wins.length < 8) {
+        const play = sessionOf(game).patternPlay;
+        const core = game.d.querySelector('.pattern-play')
+          .dataset.proposal.split(',');
+        const chipBefore = chipValue(game);
+        const cyclesBefore = play.completedCycles;
+        pickIcon(game, core[play.icons.length % core.length]);
+        clickNext(game);
+        await waitFor(game, () =>
+          game.d.body.dataset.phase !== 'complete',
+          'counter arithmetic: exercise started');
+        await solveByGuess(game);
+        const flights = await samplePresentation(game);
+        const after = sessionOf(game);
+        wins.push({ chipBefore, chipAfter: chipValue(game),
+          flights,
+          completed: after.patternPlay.completedCycles >
+            cyclesBefore });
+        if (after.patternPlay.completedCycles >= 2) break;
+        await toPatternScreen(game);
+      }
+      const completing = wins.filter(w => w.completed);
+      eq(completing.length, 2,
+        'counter arithmetic: two completions in one session');
+      wins.forEach((w, i) => {
+        eq(w.chipAfter - w.chipBefore, w.completed ? 2 : 1,
+          'counter arithmetic: win ' + (i + 1) + (w.completed
+            ? ' completes the pattern and pays two points'
+            : ' pays exactly one point'));
+        eq(w.flights, w.completed ? 2 : 1,
+          'counter arithmetic: win ' + (i + 1) + (w.completed
+            ? ' flies the +1 and the pattern bonus point'
+            : ' flies only its +1'));
+      });
+      eq(completing[0].chipAfter - completing[0].chipBefore, 2,
+        'counter arithmetic: the FIRST completion pays two');
+      eq(chipValue(game), wins.length + 2,
+        'counter arithmetic: the counter ends at wins + 2 bonuses');
+      const events = sessionOf(game).pattern.events;
+      eq(events.length, wins.length + 2,
+        'counter arithmetic: the ledger holds wins + 2 bonuses');
+      eq(events.filter(e => e.kind === 'bonus').length, 2,
+        'counter arithmetic: exactly one bonus per completion');
     } finally { game.close(); }
   }
 
