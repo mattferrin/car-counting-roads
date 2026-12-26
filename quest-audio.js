@@ -950,10 +950,8 @@ function create(options){
      * still never queued, and interaction never waits on any
      * of this. */
     function play() {
-      /* A song whose exercise slot is claimed is refused; a
-       * cue is refused only once its window for the exercise
-       * in scope has been closed — sounding again within the
-       * exercise is its whole purpose. */
+      /* A claimed song is refused; a cue is refused only
+       * once its window has been closed (see the opts note). */
       if (current) return null;
       if (cueMode ? closedScopes[claimKey()] : played()) return null;
       if (!options.isSoundOn()) return null;
@@ -1039,6 +1037,22 @@ function create(options){
           tryStart();
         }, JINGLE_POLL_MS);
       }
+      /* The bounded wait: stay live — deadline extended to
+       * the holder's own end plus the deferral window, capped
+       * from this attempt — and start once the way clears.
+       * True means the attempt keeps waiting. */
+      function waitingForSongs() {
+        var holdEnd = priority ? otherSongsEndEstimate(jingle) : songFloorEnd();
+        if (!speechBusy() && holdEnd <= Date.now()) return false;
+        if (holdEnd > Date.now()) {
+          var extended = Math.min(holdEnd + JINGLE_DEFER_MS,
+            attemptBegan + SONG_WAIT_CAP_MS);
+          if (extended > deadline) deadline = extended;
+        }
+        if (Date.now() >= deadline) { abort(); return true; }
+        schedulePoll();
+        return true;
+      }
       /* One bounded resume attempt per play() attempt, through
        * the shared unlock machinery (the same reset + resume the
        * sound toggle's hurry/retry tap performs manually). */
@@ -1065,31 +1079,17 @@ function create(options){
           schedulePoll();
           return;
         }
-        /* The song floor: a non-priority attempt also waits
-         * while a priority song holds the floor (sounding,
-         * pending, or under a sequence hold) — its deadline
-         * extends to the floor's own end plus the deferral
-         * window, capped from its own attempt, so it starts
-         * the moment the floor lifts and is never queued
-         * past the holder. A priority attempt extends the
-         * same way while another SONG sounds (see
-         * otherSongsEndEstimate): songs never overlap, in
-         * either direction. */
-        var floorEnd = priority ? otherSongsEndEstimate(jingle) : songFloorEnd();
-        if (speechBusy() || floorEnd > Date.now()) {
-          /* The tail of this move's own counting (or another
-           * tracked sound) is still draining: stay live within
-           * the bounded window, then start the moment it ends. */
-          if (floorEnd > Date.now()) {
-            var extended = Math.min(floorEnd + JINGLE_DEFER_MS,
-              attemptBegan + SONG_WAIT_CAP_MS);
-            if (extended > deadline) deadline = extended;
-          }
-          if (Date.now() >= deadline) { abort(); return; }
-          schedulePoll();
-          return;
-        }
+        /* Songs never overlap, in either direction: the
+         * wait above holds this attempt on the holder's own
+         * bound, and the start lands only once it lifts. */
+        if (waitingForSongs()) return;
         if (Date.now() > deadline) { abort(); return; }
+        startNow();
+      }
+      /* The start itself: source and gain on the shared
+       * context, the claim (a song's — a cue takes none at
+       * its start), the start signal to the waiter. */
+      function startNow() {
         try {
           src = ctx.createBufferSource();
           src.buffer = bufferReady;
@@ -1104,8 +1104,6 @@ function create(options){
           handle.started = true;
           handle.startedAt = Date.now();
           handle.durationMs = Math.round((bufferReady.duration || 0) * 1000);
-          /* A cue takes no claim at its start: its slot is
-           * spent only by close(), never by sounding. */
           if (!cueMode) markPlayed(attemptKey);
           markProven();
           src.onended = function () { settled = true; clearDefer(); release(); };
@@ -1215,32 +1213,34 @@ function create(options){
       return r.arrayBuffer();
     }).then(function (buf) { return ctx.decodeAudioData(buf); });
   }
+  /* Where the recording comes from: the early preload's
+   * adopted decode first, the force-cache fetch as the
+   * fallback (a preload miss or failure falls through to
+   * it). Null when neither route exists in this realm. */
+  function acquireInverseMaster(ctx) {
+    var takeSong = INVERSE_SONG_STEM && window.QuestClipPreload &&
+      window.QuestClipPreload.takeSong;
+    var early = null;
+    try { early = takeSong ? window.QuestClipPreload.takeSong(INVERSE_SONG_STEM) : null; }
+    catch (e) { early = null; }
+    if (early) {
+      return early.then(function (result) {
+        if (result && result.decoded) return result.decoded;
+        if (result && result.buffer) return ctx.decodeAudioData(result.buffer);
+        return fetchInverseMaster(ctx);
+      }, function () { return fetchInverseMaster(ctx); });
+    }
+    if (typeof fetch !== 'function') return null;
+    return fetchInverseMaster(ctx);
+  }
   function loadInverseMaster(ctx) {
     if (inverseMaster) return Promise.resolve(inverseMaster);
     if (inverseMasterLoad) return inverseMasterLoad;
     if (!ctx || typeof ctx.decodeAudioData !== 'function') {
       return Promise.resolve(null);
     }
-    var takeSong = INVERSE_SONG_STEM && window.QuestClipPreload &&
-      window.QuestClipPreload.takeSong;
-    if (typeof fetch !== 'function' && !takeSong) {
-      return Promise.resolve(null);
-    }
-    var acquired;
-    var early = null;
-    try { early = takeSong ? window.QuestClipPreload.takeSong(INVERSE_SONG_STEM) : null; }
-    catch (e) { early = null; }
-    if (early) {
-      acquired = early.then(function (result) {
-        if (result && result.decoded) return result.decoded;
-        if (result && result.buffer) return ctx.decodeAudioData(result.buffer);
-        return fetchInverseMaster(ctx);
-      }, function () { return fetchInverseMaster(ctx); });
-    } else if (typeof fetch === 'function') {
-      acquired = fetchInverseMaster(ctx);
-    } else {
-      return Promise.resolve(null);
-    }
+    var acquired = acquireInverseMaster(ctx);
+    if (!acquired) return Promise.resolve(null);
     var thisLoad = acquired.then(function (decoded) {
       if (inverseMasterLoad === thisLoad) {
         inverseMaster = decoded; inverseMasterLoad = null;
