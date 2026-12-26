@@ -380,8 +380,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "win-sequence.js",
-  "sharedHash": "29717c0e4064fd25",
-  "reason": "Single-source in win-sequence.js since the 2026-12-24 win-sequence extraction: the celebrate() entry (warm the celebration song, await the quest’s own showVictory, fall back to the committed-win presentation on error) was byte-identical in both controllers; showVictory itself stays in each controller as a declared difference and is passed in through deps. Hash-pinned here; a private copy in a controller fails the suite."
+  "sharedHash": "dffd9235e679701e",
+  "reason": "Single-source in win-sequence.js since the 2026-12-24 win-sequence extraction: the celebrate() entry (warm the celebration song, await the quest’s own showVictory, fall back to the committed-win presentation on error) was byte-identical in both controllers; showVictory itself stays in each controller as a declared difference and is passed in through deps. Hash-pinned here; a private copy in a controller fails the suite. Re-declared 2026-12-25 (entry-song warm): celebrate() also warms the next exercise's opening song beside the celebration song, so its load lands during the win/pattern step instead of beginning at that exercise's first instant."
  },
  {
   "name": "celebratePrediction",
@@ -1377,8 +1377,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-boot.js",
-  "sharedHash": "f474816e53717d15",
-  "reason": "Single-source in quest-boot.js since the 2026-12-24 twin-controller unification (slice 11, boot/config/presentation-gate): startPreloadGate was byte-identical in both controllers; it now lives in the QuestBoot factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. preloadClips/markDegraded are the hosting controller's QuestAudio aliases passed as values and onClipsReady is apply-wrapped; preloadGateArmed stays a controller slot reached through a get/set pair. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "fb4a63bd3611beb1",
+  "reason": "Single-source in quest-boot.js since the 2026-12-24 twin-controller unification (slice 11, boot/config/presentation-gate): startPreloadGate was byte-identical in both controllers; it now lives in the QuestBoot factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. preloadClips/markDegraded are the hosting controller's QuestAudio aliases passed as values and onClipsReady is apply-wrapped; preloadGateArmed stays a controller slot reached through a get/set pair. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-declared 2026-12-25 (entry-song warm): the gate also warms the opening song as the page opens, ahead of the entry pattern step and the first exercise."
  },
  {
   "name": "startRequired",
