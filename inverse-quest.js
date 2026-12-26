@@ -459,7 +459,45 @@
     // completion reveal on the same grid, still gated on the
     // sound setting. Reduced motion never dances; any button tap
     // stops the dance at once.
+    //
+    // The one deviation from the ordinary celebration (Matt,
+    // 2026-12-25): while the numbers dance, the view travels to
+    // them. The celebration itself is untouched — it stages,
+    // frames and finishes exactly as for any other win — but at
+    // the dance's start the page scrolls the two equation lanes
+    // (the mirror-image fact family the completion shift has
+    // just formed) into the centre of the viewport, so the
+    // dancing numbers are the visual star of the song; when the
+    // dance ends the page scrolls back to the position the
+    // celebration's own framing chose, captured live at the
+    // dance's start. A deliberate scroll during the dance is
+    // never fought: it cancels the trip back. Teardown
+    // (remove()) never scrolls — the next screen frames itself.
+    // The mirror emphasis itself is the existing presentation —
+    // the completion shift (identical values shift identically,
+    // gold mirrors, blue crosses) plus this dance's opposite
+    // phases — framed centre-view, not a second presentation.
     let danceTimer = 0, danceStopper = null, danceWatch = 0, dancePoll = 0;
+    let danceHome = null, danceBeganAt = 0;
+    function scrollWindowTo(dest) {
+      try {
+        window.scrollTo({ top: dest,
+          behavior: reduced() ? 'auto' : 'smooth' });
+      } catch (_) { window.scrollTo(0, dest); }
+    }
+    function scrollToNumbers() {
+      const rects = lanes.map(lane => lane.getBoundingClientRect())
+        .filter(r => r.height);
+      const vh = window.innerHeight || 0;
+      if (!rects.length || !vh) return;
+      const top = Math.min(...rects.map(r => r.top));
+      const bottom = Math.max(...rects.map(r => r.bottom));
+      const height = bottom - top;
+      const dest = height >= vh
+        ? top + (window.scrollY || 0) - 8
+        : top + (window.scrollY || 0) - (vh - height) / 2;
+      scrollWindowTo(Math.max(0, Math.round(dest)));
+    }
     function startDance() {
       if (reduced()) return;
       let waited = 0, stageSeen = false;
@@ -490,6 +528,12 @@
       danceWatch = setTimeout(tick, 150);
     }
     function beginDance(hooked) {
+      /* Capture where the celebration's framing left the view
+       * before travelling to the numbers, so the dance's end can
+       * return to exactly that place. */
+      danceHome = window.scrollY || 0;
+      danceBeganAt = Date.now();
+      scrollToNumbers();
       const phases = laneEl => ({
         left: laneEl.dataset.stage === '1' ? 'a' : 'b',
         right: laneEl.dataset.stage === '1' ? 'b' : 'a',
@@ -508,20 +552,20 @@
          * must never kill the dance it is trying to save. Every
          * other button tap still stops the dance at once. */
         if (event.target.closest && event.target.closest('#sound-toggle')) return;
-        if (event.target.closest && event.target.closest('button')) stopDance();
+        if (event.target.closest && event.target.closest('button')) stopDance(true);
       };
       document.addEventListener('click', danceStopper, true);
-      danceTimer = setTimeout(stopDance, 7550 + 1000);
+      danceTimer = setTimeout(() => stopDance(true), 7550 + 1000);
       if (hooked) {
         const poll = () => {
           dancePoll = 0;
-          if (!document.querySelector('.qc-look-again')) { stopDance(); return; }
+          if (!document.querySelector('.qc-look-again')) { stopDance(true); return; }
           dancePoll = setTimeout(poll, 150);
         };
         dancePoll = setTimeout(poll, 150);
       }
     }
-    function stopDance() {
+    function stopDance(restoreView) {
       if (danceTimer) { clearTimeout(danceTimer); danceTimer = 0; }
       if (danceWatch) { clearTimeout(danceWatch); danceWatch = 0; }
       if (dancePoll) { clearTimeout(dancePoll); dancePoll = 0; }
@@ -532,6 +576,17 @@
       board.classList.remove('iv-dancing');
       board.querySelectorAll('.iv-dance-a,.iv-dance-b').forEach(term =>
         term.classList.remove('iv-dance-a', 'iv-dance-b'));
+      /* Travel back to the celebration's own framed position —
+       * unless this stop is the board's teardown, or the child
+       * scrolled deliberately while the numbers danced (the
+       * controllers stamp every wheel/touch scroll on
+       * window.__lastUserScrollAt). */
+      if (danceHome !== null) {
+        const home = danceHome;
+        danceHome = null;
+        const userScrolled = (window.__lastUserScrollAt || 0) > danceBeganAt;
+        if (restoreView && !userScrolled) scrollWindowTo(home);
+      }
     }
 
     function showReplay() {
@@ -542,7 +597,7 @@
       replay.textContent = '↻';
       replay.setAttribute('aria-label', 'Replay the pattern');
       replay.onclick = () => {
-        stopDance();
+        stopDance(false);
         board.classList.remove('iv-compare');
         void board.offsetWidth;
         board.classList.add('iv-compare');
@@ -643,7 +698,7 @@
         }
       },
       remove() {
-        stopDance();
+        stopDance(false);
         if (observer) observer.disconnect();
         board.removeEventListener('click', tap);
         board.classList.remove('iv-board','iv-compare','iv-setup','iv-dancing');

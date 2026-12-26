@@ -3,9 +3,15 @@
  * not hard-coded to 10 + 3 / 13 − 3.
  *
  * The demonstration shows one whole ten and the ones part that
- * makes the total, so the pool is the ones parts 2–9 whose ten,
+ * makes the total, so the pool is the ones parts 2–3 whose ten,
  * ones part and total all lie in the parent's configured range
  * (the same range-fit + defer-if-no-fit rule as Power of Ten).
+ * The ones part stops at 3 — the legibility cap in
+ * quest-range.js: the inverse board's counting line has four
+ * designed columns and one row, so a full move of the ones part
+ * renders exactly up to ones = 3 (four endpoints, total 13) and
+ * compresses illegibly beyond it; pairs above the cap are never
+ * served.
  * This suite pins the pool oracle over ranges, the seeded draw
  * distribution, answer-level anti-repeat with its single-member
  * fallback, and the progression's scheduling: a fit pair commits
@@ -32,34 +38,56 @@ function lcg(seed) {
     [{ lower: 0, upper: 10 }, []],
     [{ lower: 0, upper: 11 }, []],
     [{ lower: 0, upper: 12 }, [2]],
-    [{ lower: 0, upper: 20 }, [2, 3, 4, 5, 6, 7, 8, 9]],
-    [{ lower: 2, upper: 20 }, [2, 3, 4, 5, 6, 7, 8, 9]],
-    [{ lower: 3, upper: 20 }, [3, 4, 5, 6, 7, 8, 9]],
-    [{ lower: 9, upper: 19 }, [9]],
+    [{ lower: 0, upper: 13 }, [2, 3]],
+    [{ lower: 0, upper: 20 }, [2, 3]],
+    [{ lower: 2, upper: 20 }, [2, 3]],
+    [{ lower: 3, upper: 20 }, [3]],
+    [{ lower: 3, upper: 13 }, [3]],
+    [{ lower: 9, upper: 19 }, []],
+    [{ lower: 4, upper: 20 }, []],
     [{ lower: 2, upper: 12 }, [2]],
     [{ lower: 10, upper: 50 }, []],
     [{ lower: 20, upper: 50 }, []],
     [{ lower: 13, upper: 13 }, []],
     [{ lower: 12, upper: 12 }, []],
-    [{ lower: 0, upper: 100 }, [2, 3, 4, 5, 6, 7, 8, 9]]
+    [{ lower: 0, upper: 100 }, [2, 3]]
   ];
   for (const [range, expected] of table) {
     assert.deepEqual(QR.inversePool(range), expected,
       `pool ${range.lower}-${range.upper}`);
   }
   /* Exhaustive: every range with bounds in 0..25, the pool is
-   * exactly the ones parts 2–9 with 10, ones and 10 + ones all
-   * inside the range — no thresholds, no surprises. */
+   * exactly the ones parts 2–3 (the legibility cap) with 10,
+   * ones and 10 + ones all inside the range — no thresholds, no
+   * surprises. */
   for (let lower = 0; lower <= 25; lower++) {
     for (let upper = lower; upper <= 25; upper++) {
       const expected = [];
-      for (let ones = 2; ones <= 9; ones++) {
+      for (let ones = 2; ones <= 3; ones++) {
         if (10 >= lower && 10 <= upper && ones >= lower && ones <= upper &&
             10 + ones >= lower && 10 + ones <= upper) expected.push(ones);
       }
       assert.deepEqual(QR.inversePool({ lower, upper }), expected,
         `exhaustive pool ${lower}-${upper}`);
     }
+  }
+  /* The cap itself, swept over every range in the configured
+   * domain: no pool ever offers a ones part above 3, and no
+   * drawn pair ever carries a number above 13 — while ranges
+   * that fit under the cap still serve (0–20 and 2–20 above). */
+  for (let lower = 0; lower <= 100; lower++) {
+    for (let upper = lower; upper <= 100; upper++) {
+      for (const ones of QR.inversePool({ lower, upper })) {
+        assert.ok(ones <= 3 && 10 + ones <= 13,
+          `cap holds for pool ${lower}-${upper}: ones ${ones}`);
+      }
+    }
+  }
+  const capRand = lcg(7);
+  for (let i = 0; i < 2000; i++) {
+    const pair = QR.inversePair({ lower: 0, upper: 100 }, null, capRand);
+    assert.ok(pair && pair.ones <= 3 && pair.total <= 13,
+      'drawn pair never exceeds the cap');
   }
 }
 
@@ -75,11 +103,11 @@ function lcg(seed) {
     assert.equal(pair.total, 10 + pair.ones);
     counts.set(pair.ones, (counts.get(pair.ones) || 0) + 1);
   }
-  assert.equal(counts.size, 8, 'every fit ones part is drawn');
+  assert.equal(counts.size, 2, 'every fit ones part is drawn');
   for (const [ones, count] of counts) {
     const share = count / draws;
-    assert.ok(share > 0.095 && share < 0.155,
-      `ones ${ones} share ${(share * 100).toFixed(1)}% ≈ 12.5%`);
+    assert.ok(share > 0.44 && share < 0.56,
+      `ones ${ones} share ${(share * 100).toFixed(1)}% ≈ 50%`);
   }
   /* Anti-repeat: with a previous ones part and a pool offering
    * alternatives, the next pair never repeats it. */
@@ -249,7 +277,7 @@ function fixture(range, options = {}) {
   window.QuestProfiles = require('./profiles.js');
   window.eval(readFileSync('inverse-quest.js', 'utf8'));
   const IQ = window.InverseQuest;
-  assert.deepEqual(IQ.pool({ lower: 0, upper: 20 }), [2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.deepEqual(IQ.pool({ lower: 0, upper: 20 }), [2, 3]);
   assert.equal(IQ.inRange({ lower: 0, upper: 11 }), false);
   assert.equal(IQ.inRange({ lower: 0, upper: 12 }), true);
   assert.equal(IQ.inRange({ lower: 10, upper: 50 }), false);
