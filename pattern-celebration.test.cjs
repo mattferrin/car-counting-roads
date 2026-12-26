@@ -11,10 +11,11 @@
  * with no celebration on any landing path. The fix holds
  * the milestone and renders the completed pattern dancing
  * at the pattern step that follows the win, for every
- * landing kind — the practice (transfer) landing included.
- * The one exception is the Power of Ten lesson itself
- * (kind 'power'): Matt accepted its skipping the
- * celebration, and its behaviour is unchanged.
+ * landing kind — the practice (transfer) landing included,
+ * and the Power of Ten lesson too (Matt, 2026-12-25
+ * 16:19, superseding the same-day scope limit that left
+ * Power out; the Power pins live in
+ * pattern-power.test.cjs).
  *
  * Pins:
  *  1. a pattern completed by a PRACTICE (transfer) landing
