@@ -124,6 +124,7 @@ const AREAS = {
       'pattern-play.test.cjs', 'pattern-stash.test.cjs',
       'pattern-rework.test.cjs', 'pattern-display.test.cjs',
       'pattern-celebration.test.cjs', 'pattern-power.test.cjs',
+      'pattern-inverse-visit.test.cjs',
       'pattern-single-celebration.test.cjs',
       'profiles-quest.test.cjs', 'approach-pause-fuse.test.cjs',
       'selector-geometry.test.cjs', 'number-trail.test.cjs',
@@ -402,6 +403,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'pattern-display.test.cjs', reason: 'quest silo suite (final-wireframe display scenarios split from pattern-rework.test.cjs by the PR #132 size-cap shrink): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'pattern-celebration.test.cjs', reason: 'quest silo suite (pattern celebration on landing — the practice/transfer completion pin, PR #138): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'pattern-power.test.cjs', reason: 'quest silo suite (Power of Ten in the pattern process — selection before the lesson + celebration on a Power landing): root until the dedicated quest silo move, with every other quest suite' },
+  { file: 'pattern-inverse-visit.test.cjs', reason: 'quest silo suite (pattern process uniformity — the visit follows the inverse-scheduling win, the pair interior stays visit-free): root until the dedicated quest silo move, with every other quest suite' },
   // Repo pointer: the workflow reads it at the root by contract.
   { file: 'PRODUCTION_SHA', reason: 'repo contract: the promotion pointer the workflow reads at the root' },
 ];
