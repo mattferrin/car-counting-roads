@@ -106,18 +106,19 @@ function wiringStartTrigger() {
     'inversePhraseMoment attempts the phrase through the generic cue surface');
 }
 
+function controllerCueSites(f) {
+  const src = read(f);
+  ok(src.includes('inverseOperation: function () { return pair && exercise ? exercise.operation : null; },'),
+    f + ': the song-dance dep reports the hosted pair stage\'s operation');
+  ok(src.includes('var inversePhraseMoment = questSongDance.inversePhraseMoment;'),
+    f + ': the shared inversePhraseMoment is bound to the same local name');
+  ok(src.includes('if (stepIndex === 0) await inversePhraseMoment(exercise.operation);'),
+    f + ': the pair branch cues the stage\'s first counted move, identically in both twins');
+  ok(src.includes('var result = await pair.move(state, k,'),
+    f + ': the pair move itself is called unmodified, after the cue');
+}
 function wiringControllerSites() {
-  for (const f of ['addition-quest.js', 'cancellation-quest.js']) {
-    const src = read(f);
-    ok(src.includes('inverseOperation: function () { return pair && exercise ? exercise.operation : null; },'),
-      f + ': the song-dance dep reports the hosted pair stage\'s operation');
-    ok(src.includes('var inversePhraseMoment = questSongDance.inversePhraseMoment;'),
-      f + ': the shared inversePhraseMoment is bound to the same local name');
-    ok(src.includes('if (stepIndex === 0) await inversePhraseMoment(exercise.operation);'),
-      f + ': the pair branch cues the stage\'s first counted move, identically in both twins');
-    ok(src.includes('var result = await pair.move(state, k, {'),
-      f + ': the pair move itself is called unmodified, after the cue');
-  }
+  for (const f of ['addition-quest.js', 'cancellation-quest.js']) controllerCueSites(f);
 }
 
 function wiringAbsence() {
