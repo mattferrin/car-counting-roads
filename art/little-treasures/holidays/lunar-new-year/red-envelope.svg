@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="gold" x1="0.16" y1="0" x2="0.85" y2="1"><stop stop-color="#fff6be"/><stop offset=".48" stop-color="#ffc85c"/><stop offset="1" stop-color="#d98426"/></linearGradient><linearGradient id="red" x1="0.16" y1="0" x2="0.85" y2="1"><stop stop-color="#ffd5bd"/><stop offset=".48" stop-color="#f47c68"/><stop offset="1" stop-color="#c44451"/></linearGradient></defs>
+<path d="M15 20L32 10L49 20L38 24H26Z" fill="url(#red)" stroke="#842f47" stroke-width="2.2" stroke-linejoin="round"/>
+<ellipse cx="32" cy="13" rx="10.5" ry="10.5" fill="url(#gold)" stroke="#97511c" stroke-width="2.4"/>
+<rect x="27.8" y="8.8" width="8.4" height="8.4" rx="1.2" fill="#fff8e6" stroke="#97511c" stroke-width="1.8"/>
+<g transform="rotate(-5 32 38)">
+<rect x="15" y="20" width="34" height="40" rx="5" fill="url(#red)" stroke="#842f47" stroke-width="2.8"/>
+<rect x="15" y="20" width="34" height="8" rx="4" fill="url(#gold)" stroke="#97511c" stroke-width="1.8"/>
+<ellipse cx="32" cy="43" rx="9" ry="9" fill="url(#gold)" stroke="#97511c" stroke-width="2"/>
+<rect x="28.6" y="39.6" width="6.8" height="6.8" rx="1" fill="#fff8e6" stroke="#97511c" stroke-width="1.5"/>
+<path d="M20 34Q19 43 20 51" fill="none" stroke="#fff9e1" stroke-width="2.6" stroke-linecap="round" opacity=".85"/>
+</g>
+</svg>

@@ -170,8 +170,30 @@ function boot(file, now) {
   assert.equal(fx.status, 'loading',
     'the same instant is Dec 26 in Los Angeles, so New Year loads');
   jump('2027-01-02T12:00', 'pageshow');
+  /* Jan 2 switches the schedule to Lunar New Year, which now has
+   * a pack: it loads in place of New Year (before the pack
+   * landed, this date fell back to the default appearance). */
+  assert.equal(fx.status, 'loading',
+    'the Lunar New Year pack loads once the schedule switches to it');
+  const lunarLoad = requests.splice(0).filter(r =>
+    (r.node.src || r.node.href).includes('lunar'));
+  assert.deepEqual(lunarLoad.map(r =>
+    new URL(r.node.src || r.node.href).pathname.split('/').pop()).sort(),
+    ['holiday-lunar-new-year.css', 'holiday-lunar-new-year.js',
+     'little-treasures-holiday-lunar-new-year.js'],
+    'Jan 2 starts loading only the Lunar New Year pack');
+  lunarLoad.forEach(r => r.finish());
+  await vt.advance(0);
+  assert.equal(fx.status, 'active');
+  assert(w.LittleTreasures.has('holidays/lunar-new-year/lantern'),
+    'Lunar New Year artwork is live on Jan 2');
+  assert(!w.LittleTreasures.has('holidays/new-year/midnight-clock'),
+    'the New Year sprite is unregistered after the switch');
+  jump('2027-02-07T12:00', 'pageshow');
   assert.equal(fx.status, 'default',
-    'New Year decorations are gone once the next holiday is a packless one');
+    'Lunar New Year decorations are gone once the next holiday is a packless one');
+  assert(!w.LittleTreasures.has('holidays/lunar-new-year/lantern'),
+    'the Lunar New Year sprite is unregistered after its window');
   w.close();
   const config = boot('scripts/seasonal/dev-config.html', local('2026-07-01T12:00'));
   const form = config.d.querySelector('form');
