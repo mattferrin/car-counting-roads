@@ -534,6 +534,18 @@
       const tick = () => {
         danceWatch = 0;
         if (!board.isConnected) return;
+        /* Pattern-completion precedence (Matt, 2026-12-25
+         * 17:49): if this win's landing completed the icon
+         * pattern, the pattern celebration owns the
+         * celebration slot — the completed pattern dances in
+         * the display instead of the vehicle scene — and this
+         * deviation stands down entirely: no number dance, no
+         * scroll trip. The pattern stage carries .qc-stage
+         * and gains .qc-look-again when its song plays, so
+         * this check precedes both probes below. The
+         * deviation applies to inverse's normal celebration
+         * only, when no pattern completes. */
+        if (document.querySelector('.qc-stage[data-pattern-play]')) return;
         if (document.querySelector('.qc-look-again')) { beginDance(true); return; }
         if (document.querySelector('.qc-stage')) stageSeen = true;
         waited += 150;

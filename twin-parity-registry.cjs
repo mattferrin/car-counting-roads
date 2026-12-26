@@ -1861,8 +1861,8 @@ const ENTRIES = [
    "cancellation": 1
   },
   "reason": "Victory presentation anchors to the answer’s side: addition flies the answer from the destination side; cancellation from the left side, which also gains the difference-found class. The celebration op sign follows the operation (+ vs −).",
-  "addHash": "56d1ff36a2f38faa",
-  "canHash": "d220f35971f627e9"
+  "addHash": "8b83c1bb8a8ab07d",
+  "canHash": "8f90e2f9ce953daf"
  },
  {
   "name": "starBurst",

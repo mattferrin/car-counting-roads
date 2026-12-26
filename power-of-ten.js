@@ -630,14 +630,23 @@
      * stash or no stash. */
     var PP = root.PatternPlay || null;
     var patternVisitKey = null;
-    /* A pattern completion waiting to be celebrated: set by
-     * presentWin when a landing completes the icon pattern
-     * (the milestone PP.landStash reports), rendered as the
-     * dancing completed pattern at the pattern step that
-     * follows, and cleared when she picks or the visit
-     * settles. Presentation only — the credit itself is
-     * already in the pattern state. */
-    var patternCelebration = null;
+    /* A pattern completion landed by the win being presented:
+     * set by presentWin from the milestone PP.landStash
+     * reports, reset at every presentWin entry, and read by
+     * the quest controller (patternCompletion) in the same
+     * synchronous beat, before presentWin's first await — so
+     * the win's own celebration IS the pattern celebration:
+     * the completed pattern, whole, dancing in the win
+     * banner's celebration display instead of the vehicle
+     * scene (Matt, 2026-12-25 17:49/17:51, superseding the
+     * same-day held-at-the-next-pattern-step rendering: one
+     * celebration, at the win). patternBonusReward is the
+     * completion's emblem award on the same landing: the
+     * pattern bonus committed to the ledger at the landing,
+     * flown to the rewards right after the win's +1
+     * (Matt, 2026-12-25 17:52). */
+    var winPatternCelebration = null;
+    var patternBonusReward = null;
     function patternPlayEnabled() {
       return !!PP && !!progression && guidedEnabled();
     }
@@ -1340,27 +1349,6 @@
       slot.setAttribute('aria-hidden', 'true');
       return slot;
     }
-    /* The pattern celebration row: the completed pattern,
-     * whole — its unit repeated the number of times she
-     * completed it — dancing under the fresh pattern row
-     * at the pattern step after the completing win. Built
-     * only from the held milestone (patternCelebration);
-     * the tokens are the ordinary pattern tokens, the
-     * dance is the stylesheet's. */
-    function patternCelebrationRow() {
-      var row = doc.createElement('div');
-      row.className = 'pattern-play-celebration completion';
-      row.setAttribute('role', 'status');
-      row.dataset.kind = 'completion';
-      row.dataset.reps = String(patternCelebration.reps);
-      row.dataset.path = patternCelebration.path;
-      for (var r = 0; r < patternCelebration.reps; r++) {
-        patternCelebration.core.forEach(function (icon) {
-          row.appendChild(patternPlayToken(icon));
-        });
-      }
-      return row;
-    }
     function patternPlayLabel(view) {
       var label = 'Pattern';
       if (view.proposal) {
@@ -1513,16 +1501,11 @@
        * the row, with the Undo button landing beneath
        * them. Discovery stays a model milestone only; the
        * row itself is the whole display. A COMPLETED
-       * pattern is different (Matt, 2026-12-25 15:48):
-       * when a landing completes the pattern, the
-       * completed pattern dances at the pattern step that
-       * follows the win — the celebration row below, the
-       * full completed sequence, shown until she picks or
-       * the visit settles. Pattern step only: the
+       * pattern is celebrated at its win, in the win
+       * banner's celebration display (Matt, 2026-12-25
+       * 17:49) — never as a row here: the pattern step
+       * shows the fresh pattern alone, and the
        * exercise-page box stays display-only, row alone. */
-      if (visit && patternCelebration) {
-        main.appendChild(patternCelebrationRow());
-      }
       if (visit) main.appendChild(patternPlayControls(play, view, pickUsed));
       (shelf._building || shelf).appendChild(area);
       if (visit) positionPatternUndo(area, play);
@@ -1711,9 +1694,6 @@
      * re-render — the flip is the feedback. */
     function onPatternPick(icon) {
       if (!patternVisitActive()) return;
-      /* Her next pick starts a new pattern story: the
-       * completed pattern's celebration is over. */
-      patternCelebration = null;
       patternPlayMutate(function (play) {
         return PP.stashPick(play, icon, patternVisitKey);
       });
@@ -1844,7 +1824,6 @@
      * session. */
     function settlePatternVisit() {
       patternVisitKey = null;
-      patternCelebration = null;
     }
     function renderActiveArea(presentation) {
       if (patternPlayEnabled() && renderPatternPlayArea(presentation)) return;
@@ -3113,6 +3092,7 @@
     function resetPresentationBeats() {
       completionShown = null;
       discoveryShown = null;
+      patternBonusReward = null;
       collectedOverride = null;
       chipOverride = null;
       fusionShown = null;
@@ -3470,6 +3450,34 @@
      * receipt beat releases it at performance start).
      * Previously counted stamps (including any swept into the
      * collection by the bound) never travel or count again. */
+    /* The discovery presentation's reward flights, in order:
+     * the win's own reward (wearing the landed stash's face),
+     * then the Pattern Play completion's emblem award when one
+     * rides this win — before the settle, the same order
+     * runCompletion uses for a stamp-pattern bonus. Resolves
+     * false when the presentation was superseded. */
+    async function presentDiscoveryRewards(gen, shown) {
+      if (shown.reward) {
+        var slotEl = shown.reward.eventId
+          ? shelf.querySelector('[data-event-id="' +
+              shown.reward.eventId + '"]') : null;
+        var slotRect = slotEl ? slotEl.getBoundingClientRect() : null;
+        var rewardOk = await presentRewardOne(gen, shown.reward,
+          slotRect,
+          { settle: false, faceIcon: shown.faceIcon,
+            celebrateMs: REWARD_TIMING.celebrateBrief });
+        if (!rewardOk || gen !== shelfAnimGen ||
+            discoveryShown !== shown) return false;
+      }
+      if (patternBonusReward) {
+        var bonusOk = await presentRewardOne(gen, patternBonusReward,
+          null, { settle: false,
+            celebrateMs: REWARD_TIMING.celebrateBrief });
+        if (!bonusOk || gen !== shelfAnimGen ||
+            discoveryShown !== shown) return false;
+      }
+      return true;
+    }
     async function runDiscovery(gen, arrival, beforeCollected, afterCollected) {
       try {
         await runDiscoveryInner(gen, arrival, beforeCollected, afterCollected);
@@ -3492,18 +3500,7 @@
         }).join(', ') + '.';
       renderShelf(null);
       renderFork();
-      if (shown.reward) {
-        var slotEl = shown.reward.eventId
-          ? shelf.querySelector('[data-event-id="' +
-              shown.reward.eventId + '"]') : null;
-        var slotRect = slotEl ? slotEl.getBoundingClientRect() : null;
-        var rewardOk = await presentRewardOne(gen, shown.reward,
-          slotRect,
-          { settle: false, faceIcon: shown.faceIcon,
-            celebrateMs: REWARD_TIMING.celebrateBrief });
-        if (!rewardOk || gen !== shelfAnimGen ||
-            discoveryShown !== shown) return;
-      }
+      if (!await presentDiscoveryRewards(gen, shown)) return;
       discoveryShown = null;
       doc.body.classList.remove('fusion-focus');
       flipRender(settlePresentation);
@@ -5105,6 +5102,8 @@
       var gen = ++shelfAnimGen;
       var before = win.before;
       var after = win.after;
+      winPatternCelebration = null;
+      patternBonusReward = null;
       completionShown = null;
       discoveryShown = null;
       fusionShown = null;
@@ -5145,28 +5144,42 @@
         });
         if (landedPlay) {
           landedStashIcon = landedPlay.icon;
-          /* Pattern celebration (Matt, 2026-12-25 15:48,
-           * device report on c61c064): a landing that
-           * completes the icon pattern is celebrated at the
-           * pattern step that follows — but the milestone
-           * landStash reports was dropped here (only the
-           * icon was kept, for the reward face), so a
-           * completed pattern silently reset with no
-           * celebration on any landing path, the practice
-           * (transfer) landing included: after 84 − 6 the
-           * pattern step showed her completed heart·gem
-           * pattern and no celebration fired. Hold the
-           * milestone for the visit's celebration row —
-           * every landing kind, the Power of Ten lesson
-           * included (Matt, 2026-12-25 16:19, superseding
-           * the same-day scope limit that left Power out:
-           * Power participates fully, 100% like every
-           * other exercise). */
+          /* Pattern celebration + emblem (Matt, 2026-12-25
+           * 17:49–17:53, device reports on 1989ff4): a
+           * landing that completes the icon pattern makes
+           * THIS win's celebration the pattern celebration —
+           * the completed pattern, whole, dancing in the win
+           * banner's celebration display instead of the
+           * vehicle scene — and awards the pattern emblem on
+           * top of the win's +1. Both ride the milestone
+           * landStash reports, on every landing kind, the
+           * Power of Ten lesson included (the one shared
+           * landing path above; the pre-rework game behaved
+           * exactly this way for every pattern completion).
+           * The milestone is held only for this presentation
+           * (winPatternCelebration, read by the controller
+           * through patternCompletion in the same synchronous
+           * beat); the emblem is committed to the ledger
+           * NOW, so the settled counter and the collection
+           * keep it, and the flights below present it right
+           * after the arithmetic +1. A win that already
+           * carries a stamp-pattern completion has its bonus
+           * committed at complete() and flown by
+           * runCompletion — the emblem is awarded exactly
+           * once per win, never twice; the icon pattern
+           * still takes the celebration slot. */
           if (landedPlay.completion) {
-            patternCelebration = {
-              core: landedPlay.completion.core,
+            winPatternCelebration = {
+              core: landedPlay.completion.core.slice(),
               reps: landedPlay.completion.reps,
               path: landedPlay.completion.path };
+            if (!win.completion) {
+              progression.awardPatternBonus();
+              updateSession();
+              patternBonusReward = { stamp: 'pattern',
+                from: before.total + (arithmeticReward ? 1 : 0),
+                to: before.total + (arithmeticReward ? 1 : 0) + 1 };
+            }
           }
         }
       }
@@ -5338,11 +5351,24 @@
           var rewardOrigin = slotTarget
             ? slotTarget.getBoundingClientRect() : origin;
           return presentRewardOne(gen, arithmeticReward, rewardOrigin,
-            { settle: true,
+            { settle: !patternBonusReward,
               faceIcon: landedStashIcon || undefined,
               celebrateMs: slotTarget
                 ? REWARD_TIMING.celebrateBrief
-                : REWARD_TIMING.celebrate });
+                : REWARD_TIMING.celebrate })
+          .then(function (rewardOk) {
+            /* The pattern emblem follows the +1 it rides on
+             * (same order as a stamp-pattern bonus in
+             * runCompletion): it transforms and travels from
+             * the same place, increments on arrival, and its
+             * settle closes the presentation. */
+            if (!rewardOk || gen !== shelfAnimGen ||
+                !patternBonusReward) return rewardOk;
+            return presentRewardOne(gen, patternBonusReward,
+              rewardOrigin,
+              { settle: true,
+                celebrateMs: REWARD_TIMING.celebrateBrief });
+          });
         });
       } else if (rewardPath) {
         /* No new reward (repair replay without a milestone):
@@ -5389,6 +5415,21 @@
       changeMode: function (id, mode) { progression.changeMode(id, mode); updateSession(); },
       journey: progression.journey,
       presentWin: presentWin,
+      /* The pattern completion the win just presented landed,
+       * if any: { core, reps, path } of the completed icon
+       * pattern. Read by the quest controller in the same
+       * synchronous beat as its presentWin call (the landing
+       * runs before presentWin's first await) so the win's
+       * celebration can be the pattern celebration. Reset at
+       * every presentWin entry; only a landing in THIS
+       * presentation sets it. */
+      patternCompletion: function () {
+        return winPatternCelebration
+          ? { core: winPatternCelebration.core.slice(),
+              reps: winPatternCelebration.reps,
+              path: winPatternCelebration.path }
+          : null;
+      },
       settlePatternVisit: settlePatternVisit,
       refreshPatternSurface: function () { renderPatternSurface(); },
       startChoice: startChoice,

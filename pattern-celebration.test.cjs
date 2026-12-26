@@ -1,32 +1,42 @@
 'use strict';
-/* Pattern celebration on landing (Matt, 2026-12-25 15:48,
- * device report on c61c064): after 84 − 6 = 78 — the
- * practice exercise following a Power of Ten — the pattern
- * step showed her landed heart·gem completing the third
- * unit of the pattern, and NO pattern celebration fired.
- * Root cause: presentWin consumed only the landed icon
- * from PP.landStash (the reward flight's face) and dropped
- * the completion milestone landStash reports, so a
- * completed icon pattern was credited and silently reset
- * with no celebration on any landing path. The fix holds
- * the milestone and renders the completed pattern dancing
- * at the pattern step that follows the win, for every
- * landing kind — the practice (transfer) landing included,
- * and the Power of Ten lesson too (Matt, 2026-12-25
- * 16:19, superseding the same-day scope limit that left
- * Power out; the Power pins live in
- * pattern-power.test.cjs).
+/* Pattern celebration AT THE WIN + the pattern emblem
+ * (Matt, 2026-12-25 17:49–17:53, device reports on 1989ff4):
+ * he completed 9 − 9 = 0, the landing completed his
+ * gem·heart pattern for the third time — and the celebration
+ * that played was the NORMAL win celebration (car/star), not
+ * the pattern celebration; and no pattern emblem was awarded
+ * on top of the +1 in either of his two completions. His
+ * ruling: when a landing completes a pattern, THAT win's
+ * celebration is the pattern celebration — the completed
+ * pattern, whole, dancing in the win banner's celebration
+ * display INSTEAD of the vehicle scene — and finishing a
+ * pattern awards the pattern emblem (victories/pattern) in
+ * addition to the win's +1, flown to the rewards and
+ * kept/counted like the other victory emblems. This is a
+ * regression restore: before the rework, every pattern
+ * completion behaved this way (the stamp-pattern completion
+ * danced in the display and paid its bonus emblem). The
+ * restore is uniform through the one shared landing path —
+ * ordinary, practice (transfer), Power, Super, inverse —
+ * and it supersedes the same-day held-at-the-next-pattern-
+ * step rendering (PR #138): one celebration, at the win.
  *
  * Pins:
- *  1. a pattern completed by a PRACTICE (transfer) landing
- *     celebrates at the following pattern step — the full
- *     completed sequence, kind 'completion' — and a pick
- *     clears it;
- *  2. the same celebration fires on an ordinary landing
- *     (the unified presentation; the ordinary win's own
- *     celebration is untouched);
+ *  1. a pattern completed by a PRACTICE (transfer) landing:
+ *     the pattern celebration is the win's celebration
+ *     (pattern stage in the banner, no vehicle actor), the
+ *     pattern emblem is awarded exactly once alongside the
+ *     +1, and NO celebration row appears at the following
+ *     pattern step;
+ *  2. the same on an ordinary landing;
  *  3. a practice landing that does NOT complete the
- *     pattern shows no celebration row.
+ *     pattern: the normal vehicle celebration, no pattern
+ *     stage, no emblem;
+ *  4. the same completion award on a Super landing.
+ * (The Power landing's celebration lives in
+ * pattern-power.test.cjs; the inverse precedence — pattern
+ * celebration takes the slot, the number dance stands down
+ * — is pinned in inverse-quest.test.cjs.)
  * Boots the real quest stack per TESTING.md. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -34,7 +44,7 @@ const { JSDOM } = require('jsdom');
 const PP = require('./pattern-play.js');
 const { seedQuest, installVirtualTime } =
   require('./quest-test-harness.cjs');
-const { startSession, sessionOf, pickIcon } =
+const { startSession, sessionOf } =
   require('./test-helpers/pattern-rework-helpers.cjs');
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -69,6 +79,16 @@ function bootActive(quest, active, play) {
   const w = dom.window, d = w.document;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   w.matchMedia = () => ({ matches: true });
+  /* jsdom rects are zero; the receipt's visible beat needs
+   * the celebration stage to read as on-screen, as on a
+   * device (the celebration-next-at-start boot's mock). */
+  const zeroRect = w.HTMLElement.prototype.getBoundingClientRect;
+  w.HTMLElement.prototype.getBoundingClientRect = function () {
+    return this.classList && this.classList.contains('qc-stage')
+      ? { x: 0, y: 0, top: 0, left: 0, right: 320, bottom: 200,
+          width: 320, height: 200 }
+      : zeroRect.call(this);
+  };
   const vt = installVirtualTime(w);
   w.SpeechSynthesisUtterance = function () {};
   w.speechSynthesis = { getVoices: () => [], cancel() {},
@@ -88,10 +108,6 @@ function bootActive(quest, active, play) {
   return { dom, w, d, vt, quest, close: () => dom.window.close() };
 }
 
-function celebrationRow(game) {
-  return game.d.querySelector('.pattern-play-celebration');
-}
-
 /* Local drivers on this boot's own virtual clock (the
  * shared helpers' drivers run on their boot's clock). */
 async function waitFor(game, predicate, label) {
@@ -105,7 +121,7 @@ async function solveByGuess(game) {
   const { d } = game;
   const a = Number(d.querySelector('#eq-a').textContent);
   const b = Number(d.querySelector('#eq-b').textContent);
-  const answer = a + b;
+  const answer = game.quest === 'addition' ? a + b : a - b;
   if (d.querySelector('#keypad-sheet').hidden) {
     await waitFor(game, () => !d.querySelector('#i-know').disabled,
       'I know ready');
@@ -130,10 +146,46 @@ async function toPatternScreen(game) {
     'pattern screen with palette');
 }
 
+/* The win banner's celebration stage, once the win's
+ * celebration has been presented. */
+async function winStage(game) {
+  let stage = null;
+  await waitFor(game, () => {
+    stage = game.d.querySelector('#celebrate-banner .qc-stage');
+    return !!stage;
+  }, 'win celebration stage presented');
+  return stage;
+}
+
+/* The completion award as committed in the victory ledger:
+ * the win counted once, plus exactly one pattern bonus. */
+function assertEmblemAwarded(game, label) {
+  const events = sessionOf(game).pattern.events;
+  const bonuses = events.filter(e =>
+    e.kind === 'bonus' && e.stamp === 'pattern');
+  eq(bonuses.length, 1, label + ': pattern emblem awarded exactly once');
+  eq(events.length, 2, label + ': the win counted once, plus the emblem');
+  eq(bonuses[0].status, 'collected',
+    label + ': the emblem is kept (collected)');
+}
+function assertPatternStage(stage, label) {
+  eq(stage.dataset.patternPlay, 'true',
+    label + ': the win celebration is the pattern celebration');
+  eq(stage.dataset.patternPlayCore, [H, G].join(','),
+    label + ': the celebration subject is her heart,gem unit');
+  eq(stage.dataset.patternPlayReps, '3',
+    label + ': the celebration shows three repetitions');
+  eq([...stage.querySelectorAll('.qc-pattern-token')]
+    .map(t => t.dataset.icon).join(','), [H, G, H, G, H, G].join(','),
+    label + ': the full completed pattern dances in the display');
+  ok(!stage.querySelector('.qc-actor'),
+    label + ': no vehicle scene plays for a completing win');
+}
+
 (async () => {
-  /* 1 — the device scenario: the practice (transfer)
-   * exercise after a Power lesson delivers the completing
-   * landing, and the celebration fires. */
+  /* 1 — the device scenario's shape: the practice
+   * (transfer) exercise after a Power lesson delivers the
+   * completing landing; the celebration is at the win. */
   {
     const game = bootActive('addition',
       { kind: 'transfer', operation: 'addition', a: 6, b: 67,
@@ -145,45 +197,34 @@ async function toPatternScreen(game) {
       await solveByGuess(game);
       eq(sessionOf(game).patternPlay.completedCycles, 1,
         'practice landing credits the pattern completion');
+      assertEmblemAwarded(game, 'practice completion');
+      assertPatternStage(await winStage(game), 'practice completion');
       await toPatternScreen(game);
-      const row = celebrationRow(game);
-      ok(row, 'pattern celebration fires after a practice landing');
-      eq(row.dataset.kind, 'completion', 'celebration kind is completion');
-      eq(row.dataset.reps, '3', 'celebration shows three repetitions');
-      eq(row.querySelectorAll('.pattern-play-token').length, 6,
-        'celebration row is the full completed pattern (unit x3)');
-      eq([...row.querySelectorAll('.pattern-play-token')]
-        .map(t => t.dataset.icon).join(','), [H, G, H, G, H, G].join(','),
-        'celebration row is her completed heart,gem pattern');
-      pickIcon(game, 'worlds/rocket');
-      ok(!celebrationRow(game), 'a pick clears the celebration');
+      ok(!game.d.querySelector('.pattern-play-celebration'),
+        'no held celebration row at the following pattern step');
     } finally { game.close(); }
   }
 
-  /* 2 — ordinary landing: the same celebration (the
-   * presentation is unified; nothing about the ordinary
-   * win's own celebration changes). */
+  /* 2 — ordinary landing: the same celebration and award
+   * (the presentation is unified through the one landing
+   * path; Matt's own report was an ordinary subtraction). */
   {
-    const game = bootActive('addition',
-      { kind: 'ordinary', operation: 'addition', a: 47, b: 26,
+    const game = bootActive('cancellation',
+      { kind: 'ordinary', operation: 'cancellation', a: 44, b: 27,
         mode: 'normal' },
       seededPlay(G));
     try {
       await solveByGuess(game);
       eq(sessionOf(game).patternPlay.completedCycles, 1,
         'ordinary landing credits the pattern completion');
-      await toPatternScreen(game);
-      const row = celebrationRow(game);
-      ok(row, 'pattern celebration fires after an ordinary landing');
-      eq(row.dataset.kind, 'completion',
-        'ordinary celebration kind is completion');
-      eq(row.querySelectorAll('.pattern-play-token').length, 6,
-        'ordinary celebration row is the full completed pattern');
+      assertEmblemAwarded(game, 'ordinary completion');
+      assertPatternStage(await winStage(game), 'ordinary completion');
     } finally { game.close(); }
   }
 
   /* 3 — a practice landing that does not complete the
-   * pattern: no celebration row. */
+   * pattern: the normal celebration, untouched, and no
+   * emblem. */
   {
     const play = PP.createState();
     play.proposal = { core: [H, G], source: 'generated' };
@@ -200,9 +241,33 @@ async function toPatternScreen(game) {
       await solveByGuess(game);
       eq(sessionOf(game).patternPlay.completedCycles, 0,
         'non-completing practice landing credits no completion');
-      await toPatternScreen(game);
-      ok(!celebrationRow(game),
-        'no celebration row after a non-completing practice landing');
+      const events = sessionOf(game).pattern.events;
+      eq(events.filter(e => e.kind === 'bonus').length, 0,
+        'no pattern emblem on a non-completing landing');
+      eq(events.length, 1, 'the win alone is counted');
+      const stage = await winStage(game);
+      ok(stage.dataset.patternPlay !== 'true',
+        'no pattern celebration on a non-completing landing');
+      ok(stage.querySelector('.qc-actor'),
+        'the normal vehicle celebration plays, untouched');
+    } finally { game.close(); }
+  }
+
+  /* 4 — a Super landing completes the pattern: the same
+   * celebration and award (Super is an ordinary rotation
+   * member; its win lands through the same path). A Super
+   * exercise is an active record with mode 'super', as the
+   * Super suite seeds it. */
+  {
+    const game = bootActive('addition',
+      { operation: 'addition', a: 47, b: 26, mode: 'super' },
+      seededPlay(G));
+    try {
+      await solveByGuess(game);
+      eq(sessionOf(game).patternPlay.completedCycles, 1,
+        'Super landing credits the pattern completion');
+      assertEmblemAwarded(game, 'Super completion');
+      assertPatternStage(await winStage(game), 'Super completion');
     } finally { game.close(); }
   }
 

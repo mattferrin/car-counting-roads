@@ -985,6 +985,59 @@
     return stage;
   }
 
+  /* The Pattern Play completion stage: the completed icon
+   * pattern, whole — its unit repeated the number of times
+   * she completed it — as the dancing subject of the win
+   * celebration display (Matt, 2026-12-25 17:49: "instead of
+   * the truck it's supposed to be the pattern dancing in the
+   * display"). The tokens are her chosen icons at their
+   * Little Treasures paths; the units, dance and beat
+   * machinery are the pattern stage's own (shared classes),
+   * so the performance reads exactly like a stamp-pattern
+   * completion's — only the subject differs. No medallion
+   * and no rosette ride the stage: the win's stamp is
+   * accounted in the shelf beat, and the pattern emblem is
+   * flown to the rewards as the completion's bonus, not
+   * staged twice. */
+  function buildPatternPlayStage(doc, patternPlay, opts) {
+    opts = opts || {};
+    var core = (patternPlay && patternPlay.core) || [];
+    var reps = (patternPlay && patternPlay.reps) || 1;
+    var cells = core.length * reps;
+    var stage = doc.createElement('div');
+    stage.className = 'qc-stage qc-pattern-stage qc-pattern-play-stage' +
+      (cells >= 13 ? ' qc-pattern-cells-13'
+        : cells >= 9 ? ' qc-pattern-cells-9' : '') +
+      ' qc-theme-' + (opts.theme === 'mermaids' ? 'mermaids' : 'cars') +
+      (opts.still ? ' qc-still' : '');
+    stage.dataset.patternPlay = 'true';
+    stage.dataset.patternPlayCore = core.join(',');
+    stage.dataset.patternPlayReps = String(reps);
+    stage.dataset.patternPlayPath = (patternPlay && patternPlay.path) || '';
+    stage.dataset.motif = opts.motif || '';
+    stage.setAttribute('aria-hidden', 'true');
+    stage.style.setProperty('--qc-dur',
+      (opts.durationMs || 2600) + 'ms');
+    var units = doc.createElement('span');
+    units.className = 'qc-pattern-units';
+    for (var u = 0; u < reps; u++) {
+      var unit = doc.createElement('span');
+      unit.className = 'qc-pattern-unit';
+      unit.style.animationDelay = (u * 0.45) + 's';
+      core.forEach(function (icon, idx) {
+        var tok = doc.createElement('span');
+        tok.className = 'qc-pattern-token';
+        tok.dataset.icon = icon;
+        tok.style.animationDelay = (u * 0.45 + idx * 0.14) + 's';
+        tok.innerHTML = propHtml(icon);
+        unit.appendChild(tok);
+      });
+      units.appendChild(unit);
+    }
+    stage.appendChild(units);
+    return stage;
+  }
+
 
   /* ---------------- emergency fallback stage ----------------
    * The reserve copy of the shared celebration fallback, used
@@ -1925,6 +1978,52 @@
       return true;
     }
 
+    /* One start for both pattern performances (the
+     * stamp-pattern achievement and the Pattern Play
+     * completion): reveal, dance and music share the start.
+     * At a final celebration the celebration song is the
+     * pattern performance's ONLY music — no synthesized
+     * motif is scheduled and the seasonal slot is refused
+     * (scheduleSeasonal), so nothing beeps before — or
+     * instead of — the song. The song attempt fires at this
+     * same performance start, the pattern beat-dances to it
+     * through .qc-look-again, and done() holds until the
+     * song has ended as well as the performance, so the
+     * stage never settles to Next-only mid-song. The
+     * seasonal stage glow still marks the season. A song
+     * that cannot start leaves a silent visual performance
+     * — the motif is removed, never a fallback. */
+    function beginPatternPerformance(gen, comp, accent, math) {
+      var epoch = audioEpoch;
+      runningContext().then(function (ctx) {
+        if (gen !== generation || !stage) return;
+        var motifObj = motifById(comp.motif);
+        lifecycle.mark('performance', lifeGen);
+        applyEmphasis(math);
+        stage.classList.remove('qc-waiting');
+        stage.classList.add('qc-playing');
+        if (finalCelebration) {
+          if (accent) stage.classList.add('qc-seasonal');
+          finishFinalDone(gen, comp.durationMs);
+          /* The song starts with the dance it accompanies:
+           * the attempt fires at the performance start, and
+           * the beat dance anchors to the transport's actual
+           * start resolution (beginBeatDance), exactly as on
+           * the ordinary stage. */
+          songLiveSeq = presentSeq;
+          fireSongAttempt(presentSeq);
+          return;
+        }
+        if (ctx && epoch === audioEpoch) {
+          audioHandles.push(scheduleMotif(ctx, motifObj,
+            { volume: 0.09, delayMs: 0 }));
+        }
+        if (!scheduleSeasonal(gen, motifEndMs(motifObj) + 280)) {
+          finishDoneAfter(gen, motifEndMs(motifObj));
+        }
+      });
+    }
+
     /* Stage a completed win after its collection or pattern beat.
      * The returned composition describes the staged subject.
      * presentRequired() observes the meaningful beat. */
@@ -1950,6 +2049,68 @@
       lifeGen = opts.lifeGen != null ? opts.lifeGen : null;
       var ready = opts.ready && typeof opts.ready.then === 'function'
         ? opts.ready : Promise.resolve();
+      /* Pattern Play completion (Matt, 2026-12-25 17:49): a
+       * landing that completed the icon pattern makes THIS
+       * win's celebration the pattern celebration — the
+       * completed pattern, whole, dancing in this display
+       * instead of the vehicle scene. Same shape as the
+       * stamp-pattern branch below: first the shelf
+       * accounting beat (opts.ready — the win's +1 flight and
+       * the pattern emblem's bonus flight), THEN the one
+       * celebration display where the pattern itself dances
+       * centre-stage with the performance's music. It takes
+       * the celebration slot over a stamp achievement riding
+       * the same win: the icon pattern is the pattern the
+       * child just finished (its emblem is still awarded
+       * exactly once — the stamp completion's bonus when one
+       * committed, the Pattern Play bonus otherwise). */
+      if (opts.patternPlay && opts.patternPlay.core &&
+          opts.patternPlay.core.length) {
+        var ppTheme = opts.theme === 'mermaids' ? 'mermaids' : 'cars';
+        lastAchievement = opts.achievement || null;
+        var ppMotif = selector.nextMotif(opts.personality
+          ? [opts.personality] : ['triumphant', 'magical']);
+        var ppComp = { motif: ppMotif.id,
+          personality: ppMotif.personality,
+          durationMs: motifDurationMs(ppMotif) };
+        current = { patternPlay: true,
+          phase: 'completion',
+          theme: ppTheme,
+          motif: ppComp.motif, personality: ppComp.personality,
+          durationMs: ppComp.durationMs,
+          core: opts.patternPlay.core.slice(),
+          reps: opts.patternPlay.reps || 1,
+          kind: 'pattern-play' };
+        var ppAccent = getSeasonalAccent();
+        var ppStill = !!(hooks.reducedMotion && hooks.reducedMotion());
+        stage = buildPatternPlayStage(doc, opts.patternPlay, {
+          theme: ppTheme, still: ppStill,
+          motif: ppComp.motif, durationMs: ppComp.durationMs
+        });
+        stage.classList.add('qc-waiting');
+        echo = buildMathEcho(doc, opts.math);
+        placeStage(stage, echo);
+        if (doc && doc.body) doc.body.classList.add('qc-pattern-dance');
+        var ppStarted = false;
+        var startPatternPlay = function () {
+          if (ppStarted || gen !== generation || !stage) return;
+          ppStarted = true;
+          beginPatternPerformance(gen, ppComp, ppAccent, opts.math);
+        };
+        Promise.race([ready.catch(function () {}),
+          new Promise(function (res) { root.setTimeout(res, 30000); })])
+          .then(function () {
+            if (gen !== generation || !stage) return null;
+            stage.classList.remove('qc-waiting');
+            return frameComposition(gen, opts.kind);
+          })
+          .then(function () {
+            if (gen !== generation) return;
+            startTimer = root.setTimeout(startPatternPlay,
+              ppStill ? 60 : 160);
+          });
+        return current;
+      }
       /* Pattern completion/discovery: first the shelf accounting
        * beat (stamp arrival, reward transforms and travels,
        * rosette bonus, collapse, fusion — opts.ready), THEN the
@@ -2006,57 +2167,7 @@
         var startPattern = function () {
           if (pStarted || gen !== generation || !stage) return;
           pStarted = true;
-          var epoch = audioEpoch;
-          runningContext().then(function (ctx) {
-            if (gen !== generation || !stage) return;
-            var pMotifObj = motifById(pComp.motif);
-            function playPatternMusic() {
-              if (finalCelebration) {
-                /* A final exercise celebration on the pattern
-                 * stage: the celebration song is the pattern
-                 * performance's ONLY music — no synthesized
-                 * motif is scheduled and the seasonal slot is
-                 * refused (scheduleSeasonal), so nothing beeps
-                 * before — or instead of — the song. The song
-                 * attempt fires at this same performance start
-                 * (just below), the pattern beat-dances to it
-                 * through .qc-look-again, and done() holds
-                 * until the song has ended as well as the
-                 * performance, so the stage never settles to
-                 * Next-only mid-song. The seasonal stage glow
-                 * still marks the season. */
-                if (pAccent) stage.classList.add('qc-seasonal');
-                finishFinalDone(gen, pComp.durationMs);
-                return;
-              }
-              if (ctx && epoch === audioEpoch) {
-                audioHandles.push(scheduleMotif(ctx, pMotifObj,
-                  { volume: 0.09, delayMs: 0 }));
-              }
-              if (!scheduleSeasonal(gen, motifEndMs(pMotifObj) + 280)) {
-                finishDoneAfter(gen, motifEndMs(pMotifObj));
-              }
-            }
-            /* The pattern performance itself — reveal, dance
-             * and music sharing one start. */
-            lifecycle.mark('performance', lifeGen);
-            applyEmphasis(opts.math);
-            stage.classList.remove('qc-waiting');
-            stage.classList.add('qc-playing');
-            playPatternMusic();
-            if (finalCelebration) {
-              /* The song starts with the dance it accompanies:
-               * the attempt fires at the pattern performance
-               * start, and the beat dance anchors to the
-               * transport's actual start resolution
-               * (beginBeatDance), exactly as on the ordinary
-               * stage. A song that cannot start leaves a
-               * silent visual performance — the motif is
-               * removed, never a fallback. */
-              songLiveSeq = presentSeq;
-              fireSongAttempt(presentSeq);
-            }
-          });
+          beginPatternPerformance(gen, pComp, pAccent, opts.math);
         };
         Promise.race([ready.catch(function () {}),
           new Promise(function (res) { root.setTimeout(res, 30000); })])
@@ -2244,6 +2355,8 @@
       var explicitFallback = opts.fallback;
       var pattern = !!(opts.achievement &&
         (opts.achievement.completion || opts.achievement.discovery));
+      var patternPlay = !!(opts.patternPlay && opts.patternPlay.core &&
+        opts.patternPlay.core.length);
       var finished;
       if (!explicitFallback) {
         try {
@@ -2258,7 +2371,7 @@
            * invalidating an otherwise successful celebration. */
           if (!stage) {
             explicitFallback = true;
-          } else if (pattern) {
+          } else if (pattern || patternPlay) {
             var tokens = stage.querySelectorAll(
               '.qc-pattern-token, .qc-pattern-rosette');
             var medallion = stage.querySelector('.qc-achievement-stamp');
@@ -2266,8 +2379,12 @@
               Array.from(tokens).some(function (item) {
                 return !elementArtResolves(item);
               }) ||
-              (opts.achievement.stamp && (!medallion ||
-                !elementArtResolves(medallion)));
+              /* The earned-stamp medallion is part of the
+               * stamp-pattern stage's truth only; the Pattern
+               * Play stage carries no medallion by design (its
+               * tokens are the whole truth). */
+              (pattern && opts.achievement && opts.achievement.stamp &&
+                (!medallion || !elementArtResolves(medallion)));
           } else {
             var actorEl = stage.querySelector('.qc-actor');
             var stampEl = stage.querySelector('.qc-achievement-stamp');
@@ -2295,7 +2412,7 @@
             resolve('presented');
           } else if (explicitFallback || done ||
               (stage && stage.classList.contains('qc-playing') && !stage.getBoundingClientRect().height) ||
-              (now - startedAt > (pattern ? 25000 : 3800))) {
+              (now - startedAt > ((pattern || patternPlay) ? 25000 : 3800))) {
             resolve('fallback');
           } else {
             root.setTimeout(check, 50);
@@ -2320,7 +2437,7 @@
         fallbackHandle = null;
       }
       acknowledge(status);
-      if (pattern && finished) await finished;
+      if ((pattern || patternPlay) && finished) await finished;
       refreshDownCue();
       return status;
     }
@@ -2330,7 +2447,7 @@
      * reward. The guaranteed seasonal slot survives the switch. */
     function themeChanged(theme) {
       if (!stage || !current) return;
-      if (current.pattern) {
+      if (current.pattern || current.patternPlay) {
         /* The pattern stage is theme-neutral truth: keep the
          * actual units, silence music, preserve seasonal slot. */
         generation++;
@@ -2405,6 +2522,7 @@
     seasonalDurationMs: seasonalDurationMs,
     buildStage: buildStage,
     buildPatternStage: buildPatternStage,
+    buildPatternPlayStage: buildPatternPlayStage,
     buildFallback: buildFallbackStage,
     presentFallback: presentFallbackStage,
     planFraming: planFraming,

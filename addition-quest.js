@@ -2866,6 +2866,14 @@
       ready: ready, priority: !!(win && (win.completion || win.discovery)), lifeGen: lifeGen,
       math: { a: solution.a, b: solution.b, op: pair ? pair.sign() : "+", answer: answer },
       achievement: win ? win.achievement : null,
+      /* A pattern completion landed by this win (read from
+       * the shelf in the same synchronous beat as the
+       * presentWin call above — its landing runs before
+       * presentWin's first await): the win's celebration is
+       * the pattern celebration, the completed pattern
+       * dancing in the display instead of the vehicle. */
+      patternPlay: (win && powerTen && powerTen.patternCompletion)
+        ? powerTen.patternCompletion() : null,
       personality: powerQuiet ? 'triumphant' : undefined });
     /* Look Again, the celebration song: attempted once for
      * this exercise, through the celebration controller's

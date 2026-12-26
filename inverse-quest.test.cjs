@@ -533,6 +533,42 @@ async function danceBeatTest() {
   w.close();
 }
 
+async function dancePatternPrecedenceTest(hook) {
+  // Pattern-completion precedence (Matt, 2026-12-25 17:49):
+  // when the pair-completing win's landing completes the
+  // icon pattern, the pattern celebration owns the
+  // celebration slot (the pattern dances in the display
+  // instead of the vehicle scene) and the inverse number
+  // dance + scroll deviation stands down entirely. The
+  // pattern stage carries .qc-stage and gains .qc-look-again
+  // when its song plays, so the guard must precede both of
+  // the watch's probes — pinned here with the hook absent
+  // and with the hook already showing.
+  const w = setup('/test/cancellation-quest.html?inverse=sub');
+  const doc = w.document;
+  const stage = doc.createElement('div');
+  stage.className = 'qc-stage' + (hook ? ' qc-look-again' : '');
+  stage.dataset.patternPlay = 'true';
+  doc.body.append(stage);
+  const view = w.InverseQuest.mount({a:13, b:3, operation:'cancellation', inverse:2},
+    {leftSym:'car-blue', rightSym:'car-gold'}, () => false, doc.querySelector('#choice-row'));
+  const plan = w.CountingPlan.plan({operation:'subtraction',
+    left:13, right:3, destSide:'left', amount:3});
+  for (const beat of plan.beats) { view.beat(beat); view.highlight('left'); await Promise.resolve(); }
+  view.complete();
+  const board = doc.querySelector('.iv-board');
+  // Past every watch window (the fallback window included):
+  // the dance must never have begun.
+  await new Promise(r => setTimeout(r, 3600));
+  assert.equal(board.classList.contains('iv-dancing'), false,
+    'no number dance when the pattern celebration owns the slot' +
+    (hook ? ' (song hook showing)' : ''));
+  assert.equal(doc.querySelectorAll('.iv-dance-a,.iv-dance-b').length, 0,
+    'no dance classes when the pattern celebration owns the slot');
+  view.remove();
+  w.close();
+}
+
 (async () => {
   for (const add of [false,true]) for (const second of [false,true]) {
     for (const moves of [[3],[1,2],[2,1],[1,1,1]]) await verify(add,second,moves);
@@ -552,6 +588,8 @@ async function danceBeatTest() {
   await danceTest(false, true);
   await danceSoundToggleTest();
   await danceHookedTest();
+  await dancePatternPrecedenceTest(false);
+  await dancePatternPrecedenceTest(true);
   await danceScrollTest();
   await completionTimingTest();
   await completeAfterRevealTest();
