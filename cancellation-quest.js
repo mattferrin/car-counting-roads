@@ -535,6 +535,7 @@
   });
   var startExerciseSong = questSongDance.startExerciseSong;
   var inversePhraseMoment = questSongDance.inversePhraseMoment;
+  var inverseStageEndMoment = questSongDance.inverseStageEndMoment;
   var beginSongDance = questSongDance.beginSongDance;
   var stopSongDance = questSongDance.stopSongDance;
   var applySongDanceBeat = questSongDance.applySongDanceBeat;
@@ -2084,16 +2085,18 @@
       warmClips();
       setPhase('moving');
       var generation = ++countingToken;
-      /* The stage's first counted move is cued by its
-       * direction phrase: "Now we go up" (or down) sounds,
-       * its moment ends, and only then does the move below
-       * count — exactly as it always counts, unmodified.
-       * Later moves of the stage are not cued. */
-      if (stepIndex === 0) await inversePhraseMoment(exercise.operation);
       try {
+        /* Every counted beat of the stage is cued by its
+         * direction phrase: "Now we go up" (or down) sounds,
+         * its moment ends, and only then does that beat's
+         * move and counting word proceed — exactly as they
+         * always do, unmodified. The stage's starting number
+         * is the move's initial pair, not a beat, so it
+         * counts first with no phrase. */
         var result = await pair.move(state, k, {
           auto: auto, voiced: soundOn && !silentAuto, audio: questAudio,
           previous: lastCounting, speak: speakCountWord, view: countingView,
+          beforeBeat: function () { return inversePhraseMoment(exercise.operation); },
           cancelled: function () { return generation !== countingToken; },
           render: function (after) {
             renderSide('left', after.left, true);
@@ -2108,6 +2111,11 @@
          * or after the tab was discarded — resumes the stage
          * where the child left it instead of restarting it. */
         if (!movesRemain()) {
+          /* The stage sings its ending before the exercise
+           * completes: its label, then its whole segment —
+           * so the exercise's own celebration and closing
+           * song follow the stage's songs, never over them. */
+          await inverseStageEndMoment(exercise.operation);
           commitSolvedExercise(result.state);
           clearBoardProgress();
           solved = true;
@@ -3195,7 +3203,17 @@
     if (inverse && authorized && authorized.inverse) {
       strategicMode = true;
       if (opts.inPlace) pair.advance(authorized);
-      else pair = inverse.mount(authorized, THEMES[theme], reducedMotion, choiceRowEl);
+      else pair = inverse.mount(authorized, THEMES[theme], reducedMotion, choiceRowEl, {
+        /* The completed pair's speak button sings the full
+         * inverse song through the transport (see
+         * inverse-quest.js's replay): the lead operation
+         * picks the arrangement, the transport's surfaces
+         * are all it needs. */
+        song: {
+          play: function (lead) { return questAudio.playInverseSong ? questAudio.playInverseSong(lead) : null; },
+          playing: function (lead) { return questAudio.inverseSongPlaying ? questAudio.inverseSongPlaying(lead) : false; }
+        }
+      });
       if (!opts.inPlace && restoredBoard && pair && pair.restoreProgress) {
         pair.restoreProgress(solution.moves.slice(0, stepIndex));
       }

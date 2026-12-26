@@ -571,7 +571,9 @@ async function dancePatternPrecedenceTest(hook) {
   const css = readFileSync('inverse-quest.css', 'utf8');
   assert.ok(css.includes('@keyframes iv-dance {0%,100% {translate:0 0} 50% {translate:0 -3px}}'),
     'dance bobs gently on the independent translate property');
-  assert.ok(css.includes('.iv-dancing .iv-dance-b {animation:iv-dance 1.17s ease-in-out -0.585s 6 both}'),
+  assert.ok(css.includes('.iv-dancing .iv-dance-a {animation:iv-dance var(--iv-dance-period, 1.17s) ease-in-out var(--iv-dance-cycles, 6) both}'),
+    'the dance period and cycles ride the board variables the playing song sets');
+  assert.ok(css.includes('.iv-dancing .iv-dance-b {animation:iv-dance var(--iv-dance-period, 1.17s) ease-in-out calc(var(--iv-dance-period, 1.17s) / -2) var(--iv-dance-cycles, 6) both}'),
     'phase B sits half a two-beat period out of phase');
   // Voice-wave geometry in live rows: the canonical strip, not
   // the squished override that hung a 6px wave below the pill

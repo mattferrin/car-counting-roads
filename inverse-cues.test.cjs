@@ -1,63 +1,97 @@
 'use strict';
-/* Inverse stage cues — "Now We Go Up, Now We Go Down"
- * (Matt, 2026-12-26): wiring and shared-transport discipline.
+/* Inverse song family — "Now We Go Up, Now We Go Down"
+ * (Matt, 2026-12-26 redesign): one recording, declared
+ * variants on the shared transport.
  *
- * The inverse pair is the one exercise type with stage songs:
- * each stage is introduced by its label ("Addition goes up" /
- * "Subtraction goes down"), the stage's name-tag, sequenced
- * ahead of the opening song; and the stage's first counted
- * move is cued by its direction phrase ("Now we go up" / "Now
- * we go down") — the phrase sounds, its moment ends, and only
- * then does the move count, exactly as it always counts. The
- * cues are ordinary createJingle songs on the shared
- * transport: four entries in the quest-songs.js table, four
- * instances built from it, and ONE declared stage mapping
- * (INVERSE_CUE_KEYS in quest-audio.js) as the only
- * inverse-specific data.
+ * The inverse pair is the one exercise type with stage songs,
+ * and the redesign sings ALL of them from ONE file: the whole
+ * recording (audio/now-we-go-up-down-single.mp3) is the only
+ * inverse entry in the quest-songs.js table; the transport
+ * decodes it once and derives every clip in memory — the
+ * direction phrase that cues each counted beat ("Now we go
+ * up" / "Now we go down"), the label that ends a stage
+ * ("Addition goes up" / "Subtraction goes down"), the stage's
+ * whole segment (label heard again as its last line), and the
+ * full song in both orders (the recording itself, and the
+ * reversed arrangement rendered from its intervals). The
+ * instances are ordinary createJingle jingles carrying three
+ * declared opts — a bufferLoader (derived buffer), a mode
+ * (cue phrases and full songs replay; song labels/segments
+ * claim once per exercise) and priority (the family holds the
+ * shared song floor, so no other song starts over or between
+ * an inverse sequence; other songs WAIT). The only
+ * inverse-specific data is declared tables in quest-audio.js:
+ * INVERSE_CUE_KEYS (stage -> clip names, keyed by the
+ * journey's operation vocabulary, where the subtraction
+ * stage's operation is 'cancellation'), INVERSE_SLICES (the
+ * intervals) and the flipped playlist.
  *
- * This suite pins the wiring (the table entries and assets,
- * the declared mapping — keyed by the journey's operation
- * vocabulary, where the subtraction stage's operation is
- * 'cancellation' — the generic cue surface, the cues' place
- * in the shared lifecycle surfaces, the trigger sites, and
- * the absence of cue wiring everywhere else) and the mocked-
- * transport discipline (once per exercise per cue under its
- * own claim, phrase/label independence, per-stage scoping,
- * unknown pairs no-op, warm claims nothing, the label's
- * untouched-restore reset, muted skip, and the shared
- * interruption discipline: stopSpeech/beginMove fade at the
- * move songs' 0.15s, interrupt cancels without claiming,
- * close claims). The full-page pair drives live in
- * inverse-cue-drives.test.cjs.
+ * This suite pins the wiring (the one table entry and asset,
+ * the four clip files gone, the declared tables, the generic
+ * surfaces, the trigger sites in the shared song-dance
+ * factory and both controllers, the speak button in the
+ * inverse board) and the mocked-transport discipline (the
+ * master fetched/decoded once for the whole family, slice
+ * identity by sample offset, phrase replay within an
+ * exercise, phrase close semantics, label/segment
+ * once-per-exercise claims, full-song surfaces in both
+ * orders, priority deferral — a song attempted during a
+ * segment or a floor hold waits and starts when the floor
+ * lifts — unknown pairs no-op, warm claims nothing, muted
+ * skip, and the shared interruption discipline). The
+ * full-page pair drives live in inverse-cue-drives.test.cjs.
  * Mocked transport establishes control flow, not device
- * audio fidelity; how the cues sound on the iPad is a
+ * audio fidelity; how the songs sound on the iPad is a
  * device verdict. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 
 let checks = 0;
 function ok(cond, label) { assert(cond, label); checks++; }
 
-const UP = 'audio/now-we-go-up.mp3';
-const DOWN = 'audio/now-we-go-down.mp3';
-const SUB_LABEL = 'audio/subtraction-goes-down.mp3';
+const SINGLE = 'audio/now-we-go-up-down-single.mp3';
+/* Slice identity in the mocked realm (sample rate 1000, so
+ * one second is 1000 samples): [startSample, length]. */
+const SLICES = {
+  'phrase/addition': [2800, 1390],
+  'label/addition': [6810, 1870],
+  'segment/addition': [585, 8075],
+  'phrase/cancellation': [11500, 2080],
+  'label/cancellation': [15980, 2000],
+  'segment/cancellation': [9375, 8595]
+};
+function sliceName(buffer) {
+  if (!buffer) return 'none';
+  if (buffer.length === 18770 && buffer._startSample === undefined) return 'master';
+  for (const name of Object.keys(SLICES)) {
+    const [start, length] = SLICES[name];
+    if (buffer._startSample === start && buffer.length === length) return name;
+  }
+  if (buffer.duration > 19.5 && buffer.duration < 20) return 'flipped';
+  return 'unknown(' + buffer._startSample + ',' + buffer.length + ')';
+}
 
 /* ================= wiring (source) ================= */
 function wiringSongs() {
   const songs = require('./quest-songs');
-  for (const key of ['now-we-go-up', 'now-we-go-down',
-                     'addition-goes-up', 'subtraction-goes-down']) {
-    const entry = songs.find((s) => s.key === key);
-    ok(!!entry, 'quest-songs: ' + key + ' is enumerated in the one table');
-    ok(entry && entry.stem === key && entry.url === 'audio/' + key + '.mp3' &&
-       entry.claim === 'mathachoo:' + key + '-played:',
-      'quest-songs: ' + key + ' url and claim derive from its key');
-    const asset = path.join(__dirname, 'audio', key + '.mp3');
-    ok(fs.existsSync(asset) && fs.statSync(asset).size > 10000,
-      'quest-songs: asset present at audio/' + key + '.mp3');
+  const entry = songs.find((s) => s.key === 'now-we-go-up-down');
+  ok(!!entry, 'quest-songs: now-we-go-up-down is enumerated in the one table');
+  ok(entry && entry.stem === 'now-we-go-up-down-single' &&
+     entry.url === SINGLE && entry.claim === 'mathachoo:now-we-go-up-down-played:',
+    'quest-songs: the one inverse entry is the whole recording');
+  const asset = path.join(__dirname, SINGLE);
+  ok(fs.existsSync(asset) && fs.statSync(asset).size > 100000,
+    'quest-songs: the single recording is present at ' + SINGLE);
+  for (const clip of ['now-we-go-up', 'now-we-go-down',
+                      'addition-goes-up', 'subtraction-goes-down']) {
+    ok(!songs.some((s) => s.key === clip),
+      'quest-songs: no separate ' + clip + ' entry — it is a slice now');
+    ok(!fs.existsSync(path.join(__dirname, 'audio', clip + '.mp3')),
+      'audio: the separate clip file ' + clip + '.mp3 is gone');
   }
 }
 
@@ -67,43 +101,51 @@ function wiringTransportSurface() {
     'the declared stage mapping: addition stage -> up phrase + addition label');
   ok(qa.includes("cancellation: { phrase: 'now-we-go-down', label: 'subtraction-goes-down' }"),
     'the declared stage mapping: cancellation stage -> down phrase + subtraction label');
-  ok(qa.includes('createJingle(entry.url, entry.claim, key)'),
-    'the cue instances are ordinary createJingle songs built from the table — no second player');
-  ok(qa.includes('playInverseCue:playInverseCue'), 'quest-audio exports playInverseCue');
-  ok(qa.includes('warmInverseCue:warmInverseCue'), 'quest-audio exports warmInverseCue');
-  ok(qa.includes('inverseCuePlayed:inverseCuePlayed'), 'quest-audio exports inverseCuePlayed');
-  ok(qa.includes('inverseCuePlaying:inverseCuePlaying'), 'quest-audio exports inverseCuePlaying');
-  ok(qa.includes('resetInverseCue:resetInverseCue'), 'quest-audio exports resetInverseCue');
+  ok(qa.includes('addition: { phrase: [2.80, 4.19], label: [6.81, 8.68], segment: [0.585, 8.66] }'),
+    'the declared slice table: addition intervals into the one recording');
+  ok(qa.includes('cancellation: { phrase: [11.50, 13.58], label: [15.98, 17.98], segment: [9.375, 17.97] }'),
+    'the declared slice table: cancellation intervals into the one recording');
+  ok(qa.includes('bufferLoader: inverseSliceLoader(operation, kind)'),
+    'the cue instances derive their buffers from the one recording — no second player');
+  ok(qa.includes("mode: kind === 'phrase' ? 'cue' : 'song'"),
+    'phrases are declared cues (replayable); labels and segments are declared songs (claimed)');
+  ok(qa.includes('priority: true'),
+    'the family is declared priority on the shared transport');
+  ok(qa.includes('playInverseSong:playInverseSong'), 'quest-audio exports playInverseSong');
+  ok(qa.includes('inverseSongPlaying:inverseSongPlaying'), 'quest-audio exports inverseSongPlaying');
+  ok(qa.includes('holdSongFloor:holdSongFloor'), 'quest-audio exports the shared song-floor hold');
+  ok(!qa.includes('resetInverseCue'),
+    'no per-cue reset surface remains (the label no longer plays at introductions)');
   ok(qa.includes('eachInverseCue(function (jingle) { jingle.scopeExercise(id); })'),
-    'setJingleExercise scopes the cues with the other eight songs');
+    'setJingleExercise scopes the stage cues with the other songs');
+  ok(qa.includes('eachInverseSong(function (jingle) { jingle.scopeExercise(id); })'),
+    'setJingleExercise scopes the full songs too');
   ok(qa.includes('closeInverseCues();'),
     'closeSongWindows closes the cue windows, like every song');
   ok(qa.includes('interruptInverseCues();'),
-    'interruptSongWindows interrupts the cues, like every song');
+    'interruptSongWindows interrupts the family, like every song');
 }
 
-function wiringStartTrigger() {
+function wiringSequencing() {
   const sd = read('quest-song-dance.js');
-  ok(sd.includes('var stage = deps.inverseOperation ? deps.inverseOperation() : null;'),
-    'the start trigger reads the stage from the hosting controller\'s inverseOperation dep');
-  ok(sd.includes("questAudio.playInverseCue('label', stage)"),
-    'the label is attempted through the generic cue surface');
-  ok(sd.includes("questAudio.resetInverseCue('label', stage)"),
-    'an untouched restore resets the label claim, the opening song\'s discipline');
   ok(sd.includes("questAudio.warmInverseCue('phrase', stage)"),
     'the phrase is warmed at the stage introduction through the shared warm surface');
-  ok(sd.includes('function singFindOutWhy(untouchedRestore)'),
-    'the opening song attempt is a named step of the introduction sequence');
-  ok(sd.includes('var handle = questAudio.playFindOutWhy();'),
-    'the opening song attempt itself is unchanged inside that step');
-  ok(sd.includes('questAudio.state.speechToken !== tokenAtCall'),
-    'the label -> opening-song chain is supersession-guarded by the speech token');
-  ok(sd.includes('currentExerciseId() !== exerciseAtCall'),
-    'the label -> opening-song chain is supersession-guarded by the exercise identity');
+  ok(!sd.includes("playInverseCue('label'"),
+    'no label is attempted at a stage introduction any more');
+  ok(sd.includes('function inversePhraseMoment(operation)'),
+    'the shared factory owns the per-beat phrase moment');
+  ok(sd.includes('function inverseStageEndMoment(operation)'),
+    'the shared factory owns the stage-end moment');
+  const endBody = sd.slice(sd.indexOf('function inverseStageEndMoment'));
+  ok(endBody.indexOf("moment('label'") !== -1 &&
+     endBody.indexOf("moment('label'") < endBody.indexOf("moment('segment'"),
+    'the stage end sings the label first, then the segment');
+  ok(endBody.includes('holdSongFloor'),
+    'the stage end holds the song floor across label and segment');
   ok(sd.includes('var CUE_MOMENT_BOUND_MS = 2500 + 2100 + 1000;'),
     'the cue moment bound is a fixed constant (deferral window + longest cue + grace)');
-  ok(sd.includes("questAudio.playInverseCue('phrase', operation)"),
-    'inversePhraseMoment attempts the phrase through the generic cue surface');
+  ok(sd.includes('inverseStageEndMoment: inverseStageEndMoment'),
+    'the factory exports inverseStageEndMoment');
 }
 
 function controllerCueSites(f) {
@@ -112,34 +154,60 @@ function controllerCueSites(f) {
     f + ': the song-dance dep reports the hosted pair stage\'s operation');
   ok(src.includes('var inversePhraseMoment = questSongDance.inversePhraseMoment;'),
     f + ': the shared inversePhraseMoment is bound to the same local name');
-  ok(src.includes('if (stepIndex === 0) await inversePhraseMoment(exercise.operation);'),
-    f + ': the pair branch cues the stage\'s first counted move, identically in both twins');
+  ok(src.includes('var inverseStageEndMoment = questSongDance.inverseStageEndMoment;'),
+    f + ': the shared inverseStageEndMoment is bound to the same local name');
+  ok(src.includes('beforeBeat: function () { return inversePhraseMoment(exercise.operation); },'),
+    f + ': every counted beat of a pair move is cued through the shared beforeBeat hook');
+  ok(!src.includes('if (stepIndex === 0) await inversePhraseMoment'),
+    f + ': the first-move-only cue is gone');
+  ok(src.includes('await inverseStageEndMoment(exercise.operation);'),
+    f + ': the stage end is awaited at the stage\'s last move, before the exercise completes');
+  ok(src.includes('questAudio.playInverseSong ? questAudio.playInverseSong(lead) : null'),
+    f + ': the pair mount receives the transport\'s full-song surfaces');
   ok(src.includes('var result = await pair.move(state, k,'),
-    f + ': the pair move itself is called unmodified, after the cue');
+    f + ': the pair move itself is called unmodified, hooks aside');
 }
 function wiringControllerSites() {
   for (const f of ['addition-quest.js', 'cancellation-quest.js']) controllerCueSites(f);
 }
 
+function wiringSpeakButton() {
+  const iq = read('inverse-quest.js');
+  ok(iq.includes("LT.html('controls/speak', 'iv-replay-icon')"),
+    'the replay button wears the speak-the-number icon (controls/speak)');
+  ok(iq.includes("replay.setAttribute('aria-label', 'Play the inverse song')"),
+    'the button is named for what it now does');
+  ok(iq.includes('const INVERSE_DANCE_PERIOD_MS = 1114;'),
+    'the inverse song dance period is its measured two-beat grid (2 x 0.557s)');
+  ok(iq.includes('const LOOK_AGAIN_DANCE_PERIOD_MS = 1170'),
+    'the Look Again dance period stays its measured two-beat grid (2 x 0.585s)');
+  ok(iq.includes("board.style.setProperty('--iv-dance-period'"),
+    'the dance beat is parameterized per song through the board variables');
+  const cp = read('counting-presentation.js');
+  ok(cp.includes('options.onBeforeBeat'),
+    'the shared counting flow carries the declared onBeforeBeat hook');
+}
+
 function wiringAbsence() {
-  for (const f of ['inverse-quest.js', 'free-play-controller.js',
-                   'quest-celebration.js', 'power-of-ten.js']) {
+  for (const f of ['free-play-controller.js', 'quest-celebration.js', 'power-of-ten.js']) {
     const src = read(f);
     ok(!src.includes('InverseCue') && !src.includes('inversePhraseMoment') &&
        !src.includes('now-we-go') && !src.includes('addition-goes-up') &&
        !src.includes('subtraction-goes-down'),
-      f + ' has no cue wiring (inverse board / Explore / celebration / Power module excluded)');
+      f + ' has no cue wiring (Explore / celebration / Power module excluded)');
   }
 }
 
 /* ================= transport (mocked) =================
- * A mocked QuestAudio realm for the transport cases: fresh
- * in-memory session storage, a stub context whose sources
- * log their starts, stops and gain ramps, and a fetch stub
- * whose decodes report a fixed short duration. Written for
- * this suite's cue cases (the older song suites carry their
- * own baselined realms; the hygiene gate fails new copies,
- * so this one is deliberately its own shape). */
+ * A mocked QuestAudio realm: fresh in-memory session
+ * storage, a stub context whose sources log their starts,
+ * stops and gain ramps, and a fetch stub whose decode
+ * reports the ONE recording's shape — 18.77s at a mocked
+ * 1000Hz sample rate, its channel data the sample index
+ * itself, so a slice cut from it identifies itself by its
+ * first sample (see SLICES). createBuffer mirrors the
+ * harness shape: copyToChannel records where the copied
+ * samples began. */
 let storage;
 function freshAudio(opts) {
   opts = opts || {};
@@ -157,6 +225,10 @@ function freshAudio(opts) {
   let fetchImpl = opts.fetch || ((url) => Promise.resolve(
     { ok: true, arrayBuffer: async () => ({ url }) }));
   global.fetch = (url, init) => { log.fetches.push(url); return fetchImpl(url, init); };
+  const masterData = new Float32Array(18770);
+  for (let i = 0; i < masterData.length; i++) masterData[i] = i;
+  const master = { duration: 18.77, sampleRate: 1000, length: 18770,
+    numberOfChannels: 1, getChannelData: () => masterData };
   function Ctx() {
     this.state = opts.ctxState || 'running';
     this.currentTime = 0;
@@ -166,9 +238,18 @@ function freshAudio(opts) {
     this.state = 'running';
     return Promise.resolve();
   };
-  Ctx.prototype.decodeAudioData = () => Promise.resolve(
-    { duration: 3.25, sampleRate: 44100, length: 143325,
-      numberOfChannels: 1, getChannelData: () => new Float32Array(4) });
+  Ctx.prototype.decodeAudioData = () => Promise.resolve(master);
+  Ctx.prototype.createBuffer = (channels, length, rate) => {
+    const data = [];
+    for (let c = 0; c < channels; c++) data.push(new Float32Array(length));
+    return { duration: length / rate, sampleRate: rate, length,
+      numberOfChannels: channels, _startSample: undefined,
+      copyToChannel(samples, ch) {
+        this._startSample = Math.round(samples[0]);
+        data[ch].set(samples);
+      },
+      getChannelData(ch) { return data[ch]; } };
+  };
   Ctx.prototype.createBufferSource = () => {
     const src = { buffer: null, onended: null, connect() {}, disconnect() {} };
     src.start = () => { log.starts.push(src); };
@@ -194,53 +275,175 @@ function freshAudio(opts) {
     setSound(v) { soundOn = v; },
     setAllowed(v) { allowed = v; } };
 }
-
-/* Once per exercise per cue under its OWN claim; the other
- * stage and the label are untouched; the next exercise
- * starts unclaimed. */
-async function transportClaims() {
-  const w = freshAudio();
-  w.audio.setJingleExercise('ex1');
-  const h = w.audio.playInverseCue('phrase', 'addition');
-  ok(h && await h.promise === true, 'phrase: the addition stage phrase starts');
-  ok(w.log.fetches.filter((u) => u === UP).length === 1,
-    'phrase: fetched the shared asset path for "Now we go up"');
-  ok(w.audio.inverseCuePlayed('phrase', 'addition') === true,
-    'phrase: claimed at the start');
-  ok([...storage.map.keys()].some((k) => k.includes('/test/') &&
-      k.includes('now-we-go-up-played') && k.includes('ex1')),
-    'phrase: claim stored, scoped to the serving directory and the exercise');
-  ok(w.audio.inverseCuePlayed('phrase', 'cancellation') === false,
-    'phrase: the other stage\'s phrase stays unclaimed');
-  ok(w.audio.inverseCuePlayed('label', 'addition') === false,
-    'phrase: this stage\'s label stays unclaimed');
-  ok(w.audio.playInverseCue('phrase', 'addition') === null,
-    'phrase: a second attempt in the same exercise is refused');
-  w.log.starts[0].onended();
-  w.audio.setJingleExercise('ex2');
-  ok(w.audio.inverseCuePlayed('phrase', 'addition') === false,
-    'phrase: the next exercise starts unclaimed');
-  const h2 = w.audio.playInverseCue('phrase', 'addition');
-  ok(h2 && await h2.promise === true, 'phrase: the next exercise gets its cue');
+function startedNames(w) {
+  return w.log.starts.map((s) => sliceName(s.buffer));
 }
 
-/* The subtraction stage's phrase is the down clip, claimed
- * separately — the mapping is keyed by the journey's
- * operation name for the subtraction stage, 'cancellation'. */
-async function transportDownStage() {
+/* The phrase is a cue: it sounds for EVERY counted beat of
+ * the stage — twice in one exercise here — takes no claim,
+ * and the whole family shares the one fetch/decode of the
+ * recording. Closing its window (a commitment) is what
+ * spends it. */
+async function transportPhraseCue() {
   const w = freshAudio();
   w.audio.setJingleExercise('ex1');
-  const h = w.audio.playInverseCue('phrase', 'cancellation');
-  ok(h && await h.promise === true, 'down phrase: starts for the cancellation-operation stage');
-  ok(w.log.fetches.filter((u) => u === DOWN).length === 1,
-    'down phrase: fetched "Now we go down"');
-  ok([...storage.map.keys()].some((k) => k.includes('now-we-go-down-played')),
-    'down phrase: claimed under the down song\'s own key');
+  const h1 = w.audio.playInverseCue('phrase', 'addition');
+  ok(h1 && await h1.promise === true, 'phrase: the addition stage phrase starts');
+  ok(sliceName(w.log.starts[0].buffer) === 'phrase/addition',
+    'phrase: the started buffer is the up-phrase slice of the one recording');
+  ok(w.audio.inverseCuePlayed('phrase', 'addition') === false,
+    'phrase: sounding takes no claim — a cue is spent only by its window closing');
   w.log.starts[0].onended();
-  const hl = w.audio.playInverseCue('label', 'cancellation');
-  ok(hl && await hl.promise === true, 'down label: starts independently of the phrase');
-  ok(w.log.fetches.filter((u) => u === SUB_LABEL).length === 1,
-    'down label: fetched "Subtraction goes down"');
+  const h2 = w.audio.playInverseCue('phrase', 'addition');
+  ok(h2 && await h2.promise === true, 'phrase: the next counted beat cues again in the same exercise');
+  w.log.starts[1].onended();
+  ok(w.log.fetches.filter((u) => u === SINGLE).length === 1,
+    'phrase: the whole family fetched the one recording exactly once');
+  w.audio.closeSongWindows();
+  ok(w.audio.inverseCuePlayed('phrase', 'addition') === true,
+    'phrase: a commitment closes its window');
+  ok(w.audio.playInverseCue('phrase', 'addition') === null,
+    'phrase: no cue after the close');
+}
+
+/* Labels and segments are songs: once per exercise under
+ * their own claims, independent of each other and of the
+ * phrase; the next exercise starts unclaimed. The segment
+ * is ONE slice — the stage's whole half of the song. */
+async function transportLabelSegmentClaims() {
+  const w = freshAudio();
+  w.audio.setJingleExercise('ex1');
+  const hl = w.audio.playInverseCue('label', 'addition');
+  ok(hl && await hl.promise === true, 'label: starts');
+  ok(sliceName(w.log.starts[0].buffer) === 'label/addition',
+    'label: the started buffer is the addition label slice');
+  ok(w.audio.inverseCuePlayed('label', 'addition') === true,
+    'label: claimed at the start, like every song');
+  ok([...storage.map.keys()].some((k) => k.includes('/test/') &&
+      k.includes('addition-goes-up-played') && k.includes('ex1')),
+    'label: claim stored, scoped to the serving directory and the exercise');
+  ok(w.audio.playInverseCue('label', 'addition') === null,
+    'label: a second attempt in the same exercise is refused');
+  w.log.starts[0].onended();
+  const hs = w.audio.playInverseCue('segment', 'addition');
+  ok(hs && await hs.promise === true, 'segment: starts independently of the label');
+  ok(sliceName(w.log.starts[1].buffer) === 'segment/addition',
+    'segment: ONE slice — the addition half of the song, label included at its end');
+  ok([...storage.map.keys()].some((k) => k.includes('inverse-segment-addition-played')),
+    'segment: claimed under its own key');
+  ok(w.audio.playInverseCue('segment', 'addition') === null,
+    'segment: once per exercise');
+  w.log.starts[1].onended();
+  w.audio.setJingleExercise('ex2');
+  ok(w.audio.inverseCuePlayed('label', 'addition') === false &&
+     w.audio.inverseCuePlayed('segment', 'addition') === false,
+    'the next exercise starts unclaimed');
+  const hl2 = w.audio.playInverseCue('label', 'cancellation');
+  ok(hl2 && await hl2.promise === true, 'down label: starts for the cancellation stage');
+  ok(sliceName(w.log.starts[2].buffer) === 'label/cancellation',
+    'down label: the subtraction label slice');
+  w.log.starts[2].onended();
+  const hp = w.audio.playInverseCue('phrase', 'cancellation');
+  ok(hp && await hp.promise === true, 'down phrase: starts for the cancellation stage');
+  ok(sliceName(w.log.starts[3].buffer) === 'phrase/cancellation',
+    'down phrase: the down-phrase slice');
+  w.log.starts[3].onended();
+  const hseg = w.audio.playInverseCue('segment', 'cancellation');
+  ok(hseg && await hseg.promise === true, 'down segment: starts');
+  ok(sliceName(w.log.starts[4].buffer) === 'segment/cancellation',
+    'down segment: the subtraction half of the song as one slice');
+  ok(w.log.fetches.filter((u) => u === SINGLE).length === 1,
+    'the whole family still shares the one fetch of the recording');
+}
+
+/* The full songs: the addition-led song IS the recording;
+ * the subtraction-led song is the reversed arrangement
+ * rendered from it (~19.77s); both are cues — a press can
+ * sing again — and neither is closed by a commitment (the
+ * button exists only after it). */
+async function transportFullSongs() {
+  const w = freshAudio();
+  w.audio.setJingleExercise('ex1');
+  const ha = w.audio.playInverseSong('addition');
+  ok(ha && await ha.promise === true, 'full song: the addition-led song starts');
+  ok(sliceName(w.log.starts[0].buffer) === 'master',
+    'full song: the addition-led buffer is the recording itself');
+  ok(Math.abs(ha.durationMs - 18770) < 1, 'full song: its duration is the recording\'s');
+  w.log.starts[0].onended();
+  const hc = w.audio.playInverseSong('cancellation');
+  ok(hc && await hc.promise === true, 'full song: the subtraction-led song starts');
+  ok(sliceName(w.log.starts[1].buffer) === 'flipped',
+    'full song: the subtraction-led buffer is the rendered reversal');
+  ok(Math.abs(hc.durationMs - 19765) < 1,
+    'full song: the reversal renders at the approved arrangement\'s length (19.765s), saw ' + hc.durationMs);
+  w.log.starts[1].onended();
+  const ha2 = w.audio.playInverseSong('addition');
+  ok(ha2 && await ha2.promise === true, 'full song: a second press sings again (cue, not claim)');
+  w.log.starts[2].onended();
+  w.audio.closeSongWindows();
+  const ha3 = w.audio.playInverseSong('addition');
+  ok(ha3 && await ha3.promise === true,
+    'full song: a commitment does not close the replay (Look Again precedent)');
+  w.log.starts[3].onended();
+  ok(w.audio.playInverseSong('multiplication') === null,
+    'full song: an unknown lead no-ops');
+  ok(w.log.fetches.filter((u) => u === SINGLE).length === 1,
+    'full songs: still the one fetch for the whole family');
+}
+
+/* Priority: another song attempted while a priority segment
+ * sounds — or while a sequence hold is up — WAITS, and
+ * starts when the floor lifts; it is never queued past the
+ * holder and never starts over it. */
+async function transportPriority() {
+  const w = freshAudio();
+  w.audio.setJingleExercise('ex1');
+  const hs = w.audio.playInverseCue('segment', 'addition');
+  ok(hs && await hs.promise === true, 'priority: the segment sounds');
+  let fowStarted = null;
+  const hf = w.audio.playFindOutWhy();
+  ok(!!hf, 'priority: the opening song attempt is taken, not refused');
+  hf.promise.then((v) => { fowStarted = v; });
+  await sleep(450);
+  ok(fowStarted === null && !startedNames(w).includes('master') &&
+     w.log.starts.length === 1,
+    'priority: the opening song waits while the segment sounds');
+  w.log.starts[0].onended();
+  await sleep(400);
+  ok(fowStarted === true, 'priority: the waiting song starts once the segment ends');
+  w.log.starts.forEach((s) => { if (s.onended) s.onended(); });
+
+  const h = freshAudio();
+  h.audio.setJingleExercise('ex1');
+  const release = h.audio.holdSongFloor();
+  let heldStarted = null;
+  const hh = h.audio.playFindOutWhy();
+  hh.promise.then((v) => { heldStarted = v; });
+  await sleep(450);
+  ok(heldStarted === null && h.log.starts.length === 0,
+    'priority: a sequence hold alone keeps other songs waiting');
+  release();
+  await sleep(400);
+  ok(heldStarted === true, 'priority: releasing the hold starts the waiting song');
+
+  /* The mirror direction: a priority song pressed while
+   * another song sounds (the speak button during the
+   * closing song) waits for it instead of dying at the
+   * ordinary deferral window — the press is never dropped. */
+  const s = freshAudio();
+  s.audio.setJingleExercise('ex1');
+  const hla = s.audio.playLookAgain();
+  ok(hla && await hla.promise === true, 'priority: the closing song sounds');
+  let songStarted = null;
+  const hsg = s.audio.playInverseSong('addition');
+  ok(!!hsg, 'priority: the full-song attempt is taken while the closing song sounds');
+  hsg.promise.then((v) => { songStarted = v; });
+  await sleep(450);
+  ok(songStarted === null && s.log.starts.length === 1,
+    'priority: the full song waits for the closing song');
+  s.log.starts[0].onended();
+  await sleep(400);
+  ok(songStarted === true, 'priority: the full song starts when the closing song ends');
 }
 
 /* Unknown (kind, operation) pairs no-op: no fetch, no
@@ -262,47 +465,28 @@ async function transportUnknown() {
 }
 
 /* Warm: one load kicked, nothing started, nothing claimed;
- * the play that follows reuses the warmed buffer. The
- * label's untouched-restore reset: claim clears, the label
- * can sing again; the phrase's claim is untouched. Muted:
+ * the play that follows reuses the warmed master. Muted:
  * silent skip, slot unclaimed; unmuting can still use it. */
-async function transportWarmReset() {
+async function transportWarmMuted() {
   const w = freshAudio();
   w.audio.setJingleExercise('ex1');
   w.audio.warmInverseCue('phrase', 'addition');
   w.audio.warmInverseCue('phrase', 'addition');
   await flush();
-  ok(w.log.fetches.filter((u) => u === UP).length === 1,
-    'warm: the cue load is kicked exactly once');
+  ok(w.log.fetches.filter((u) => u === SINGLE).length === 1,
+    'warm: the one recording load is kicked exactly once');
   ok(w.log.starts.length === 0, 'warm: nothing starts');
   ok(w.audio.inverseCuePlayed('phrase', 'addition') === false,
-    'warm: the exercise slot stays unclaimed');
+    'warm: no window is closed by warming');
   const h = w.audio.playInverseCue('phrase', 'addition');
-  ok(h && await h.promise === true, 'warm: the cued play starts from the warmed buffer');
-  ok(w.log.fetches.filter((u) => u === UP).length === 1,
+  ok(h && await h.promise === true, 'warm: the cued play starts from the warmed master');
+  ok(w.log.fetches.filter((u) => u === SINGLE).length === 1,
     'warm: no second fetch at the start');
-
-  const r = freshAudio();
-  r.audio.setJingleExercise('ex1');
-  const hl = r.audio.playInverseCue('label', 'addition');
-  ok(hl && await hl.promise === true, 'reset: label plays');
-  r.log.starts[0].onended();
-  const hp = r.audio.playInverseCue('phrase', 'addition');
-  ok(hp && await hp.promise === true, 'reset: phrase plays');
-  r.log.starts[1].onended();
-  r.audio.resetInverseCue('label', 'addition');
-  ok(r.audio.inverseCuePlayed('label', 'addition') === false,
-    'reset: the label claim clears');
-  ok(r.audio.inverseCuePlayed('phrase', 'addition') === true,
-    'reset: the phrase claim is untouched');
-  const hl2 = r.audio.playInverseCue('label', 'addition');
-  ok(hl2 && await hl2.promise === true, 'reset: the label sings again after the reset');
 
   const m = freshAudio({ soundOn: false });
   m.audio.setJingleExercise('ex1');
   ok(m.audio.playInverseCue('phrase', 'addition') === null, 'muted: no handle');
   ok(m.log.fetches.length === 0, 'muted: no fetch');
-  ok(m.audio.inverseCuePlayed('phrase', 'addition') === false, 'muted: slot unclaimed');
   m.setSound(true);
   const hm = m.audio.playInverseCue('phrase', 'addition');
   ok(hm && await hm.promise === true, 'unmuted later attempt plays');
@@ -312,7 +496,7 @@ async function transportWarmReset() {
  * and beginMove fade a sounding cue at the move songs'
  * 0.15s fade (stop at 0.2 with the tail); a dialog visit
  * interrupts without claiming; a committed answer closes
- * every cue window. */
+ * every cue window (but not the full songs' replay). */
 async function transportInterruption() {
   for (const interrupt of ['stopSpeech', 'beginMove']) {
     const w = freshAudio();
@@ -326,28 +510,28 @@ async function transportInterruption() {
       interrupt + ': the cue fades at the shared 0.15s fade (stop at 0.2), saw ' + (stop && stop.at));
     ok(w.audio.inverseCuePlaying('phrase', 'addition') === false,
       interrupt + ': no longer playing');
-    ok(w.audio.inverseCuePlayed('phrase', 'addition') === true,
-      interrupt + ': a faded cue never restarts for that exercise (slot claimed)');
   }
   const w = freshAudio();
   w.audio.setJingleExercise('ex1');
-  w.audio.interruptSongWindows();
-  ok(w.audio.inverseCuePlayed('phrase', 'addition') === false,
-    'interrupt: an unplayed cue is not claimed by a dialog visit');
   const h = w.audio.playInverseCue('phrase', 'addition');
-  ok(h && await h.promise === true, 'interrupt: the cue still plays after the visit');
+  ok(h && await h.promise === true, 'interrupt: cue plays');
   const src = w.log.starts[0];
   w.audio.interruptSongWindows();
   const stop = w.log.stops.find((s) => s.src === src);
   ok(!!stop, 'interrupt: a sounding cue is stopped by the visit');
   ok(w.audio.inverseCuePlaying('phrase', 'addition') === false,
     'interrupt: no longer playing');
+  src.onended();
+  const h2 = w.audio.playInverseCue('phrase', 'addition');
+  ok(h2 && await h2.promise === true,
+    'interrupt: the cue sings again after the visit (it took no claim)');
 
   const c = freshAudio();
   c.audio.setJingleExercise('ex1');
   c.audio.closeSongWindows();
   for (const [kind, op] of [['phrase', 'addition'], ['label', 'addition'],
-                            ['phrase', 'cancellation'], ['label', 'cancellation']]) {
+                            ['segment', 'addition'], ['phrase', 'cancellation'],
+                            ['label', 'cancellation'], ['segment', 'cancellation']]) {
     ok(c.audio.inverseCuePlayed(kind, op) === true,
       'close: ' + kind + '/' + op + ' window closed');
     ok(c.audio.playInverseCue(kind, op) === null,
@@ -358,16 +542,19 @@ async function transportInterruption() {
 (async () => {
   wiringSongs();
   wiringTransportSurface();
-  wiringStartTrigger();
+  wiringSequencing();
   wiringControllerSites();
+  wiringSpeakButton();
   wiringAbsence();
-  await transportClaims();
-  await transportDownStage();
+  await transportPhraseCue();
+  await transportLabelSegmentClaims();
+  await transportFullSongs();
+  await transportPriority();
   await transportUnknown();
-  await transportWarmReset();
+  await transportWarmMuted();
   await transportInterruption();
-  console.log('inverse-cues: ' + checks + ' checks passed — the inverse pair\'s stage cues ' +
-    'wired through the one song table and the shared jingle transport (declared stage mapping, ' +
-    'generic cue surface, per-exercise claims, unified interruption); full-page drives in ' +
-    'inverse-cue-drives.test.cjs');
+  console.log('inverse-cues: ' + checks + ' checks passed — the inverse pair\'s songs ' +
+    'sung from the one recording through the shared jingle transport (declared slices, ' +
+    'cue/song modes, priority floor), sequenced by the shared song-dance factory; ' +
+    'full-page drives in inverse-cue-drives.test.cjs');
 })().catch((err) => { console.error(err); process.exit(1); });

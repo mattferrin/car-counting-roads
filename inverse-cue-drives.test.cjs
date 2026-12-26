@@ -1,26 +1,33 @@
 'use strict';
-/* Inverse stage cues — full-page pair drives
- * (companion to inverse-cues.test.cjs, which pins the wiring
- * and the mocked-transport discipline).
+/* Inverse songs — full-page pair drives for the one-recording
+ * redesign (Matt, 2026-12-26; companion to
+ * inverse-cues.test.cjs, which pins the wiring and the
+ * mocked-transport discipline).
  *
- * Both pair orders on both controllers: each stage is
- * introduced by its label ahead of the opening song (the
- * opening song never starts while the label sounds), the
- * stage's first counted move is cued by its direction phrase
- * (counting provably waits for the phrase's end, then
- * proceeds in the ordinary counting voice), later moves are
- * uncued, and each cue is heard exactly once per stage under
- * its own claim. Plus: an ordinary exercise hears no cue at
- * all; a tab discarded mid-stage returns from the durable
- * mirror with nothing replayed and no re-cue; re-entering
- * through the pair entry URL restarts the pair by design and
- * the new stage is introduced and cued afresh; and a move
- * tap during the label supersedes the introduction chain
- * (no late opening song) while the tap's own move still
- * gets its phrase — a cancelled cue never strands counting.
- * jsdom establishes control flow, not device audio fidelity;
- * how the cues sound and feel on the iPad is a device
- * verdict. */
+ * Both pair orders on both controllers, against the spec:
+ * a stage is introduced by its ordinary opening song only
+ * (no label at any introduction); the stage's starting number
+ * counts first with NO phrase; every counted beat after that
+ * is cued by the stage's direction phrase — the phrase
+ * sounds, its moment ends, and only then does that beat move
+ * and count, in the ordinary counting voice; a stage ends by
+ * singing its label and then its whole segment, in that
+ * order, with the exercise's closing song waiting until the
+ * segment ends; and the completed pair's speak button sings
+ * the full inverse song in the exercise's order while the
+ * grid numbers dance on the inverse song's own beat. Plus:
+ * an ordinary exercise hears no inverse song at all; a tab
+ * discarded mid-stage returns from the durable mirror with
+ * nothing replayed, and its later moves are phrased like any
+ * counted beat (the new spec makes no resume exception);
+ * re-entering through the pair entry URL restarts the pair
+ * by design and the new stage is introduced and cued afresh.
+ * Started units are named by their buffer's identity: a
+ * fetched song by its path, a slice of the one recording by
+ * its sample offset and length in the mocked 1000Hz realm,
+ * the rendered reversal by its length. jsdom establishes
+ * control flow, not device audio fidelity; how the songs
+ * sound and feel on the iPad is a device verdict. */
 const assert = require('node:assert/strict');
 const { seedParentConfig, seedQuest } = require('./quest-test-harness.cjs');
 const { flush, dumpStorage, wiped, bootQuest,
@@ -29,13 +36,32 @@ const { flush, dumpStorage, wiped, bootQuest,
 let checks = 0;
 function ok(cond, label) { assert(cond, label); checks++; }
 
-const UP = 'audio/now-we-go-up.mp3';
-const DOWN = 'audio/now-we-go-down.mp3';
-const ADD_LABEL = 'audio/addition-goes-up.mp3';
-const SUB_LABEL = 'audio/subtraction-goes-down.mp3';
 const FOWY = 'audio/lets-find-out-why.mp3';
-const CUES = [UP, DOWN, ADD_LABEL, SUB_LABEL];
-const ALL_SONGS = [FOWY].concat(CUES);
+const LOOK_AGAIN = 'audio/look-again.mp3';
+const SINGLE_PATH = 'audio/now-we-go-up-down-single.mp3';
+const SLICE_NAMES = {
+  '2800,1390': 'phrase-up', '6810,1870': 'label-add', '585,8075': 'segment-add',
+  '11500,2080': 'phrase-down', '15980,2000': 'label-sub', '9375,8595': 'segment-sub'
+};
+const UP = { phrase: 'phrase-up', label: 'label-add', segment: 'segment-add' };
+const DOWN = { phrase: 'phrase-down', label: 'label-sub', segment: 'segment-sub' };
+const INVERSE_NAMES = ['phrase-up', 'label-add', 'segment-add',
+  'phrase-down', 'label-sub', 'segment-sub', 'song-master', 'song-flipped'];
+const SONG_NAMES = new Set([FOWY, LOOK_AGAIN].concat(INVERSE_NAMES));
+
+function nameFor(u) {
+  const b = u.source && u.source.buffer;
+  if (b) {
+    if (b.bytes && b.bytes.path) {
+      return b.bytes.path === SINGLE_PATH ? 'song-master' : b.bytes.path;
+    }
+    if (b._startSample !== undefined) {
+      const n = SLICE_NAMES[b._startSample + ',' + b.length];
+      if (n) return n;
+    } else if (b.length === 19765) return 'song-flipped';
+  }
+  return u.text;
+}
 
 function bootPair(page, param, snap) {
   return bootQuest({
@@ -65,8 +91,9 @@ async function pump(t, ms) {
     await flush();
     let u;
     while ((u = t.pending.shift())) {
-      t.log.push(u.text);
-      if (t.hold.includes(u.text)) t.held.push(u);
+      const name = nameFor(u);
+      t.log.push(name);
+      if (t.hold.includes(name)) t.held.push(u);
       else if (u.onend) u.onend();
     }
     await flush();
@@ -82,7 +109,7 @@ async function until(t, pred, label, cap) {
 function count(t, text) { return t.log.filter((x) => x === text).length; }
 function idx(t, text) { return t.log.indexOf(text); }
 function endHeld(t, text) {
-  const i = t.held.findIndex((u) => u.text === text);
+  const i = t.held.findIndex((u) => nameFor(u) === text);
   ok(i >= 0, 'held clip is sounding: ' + text);
   const u = t.held.splice(i, 1)[0];
   if (u.onend) u.onend();
@@ -95,25 +122,10 @@ function claimKeysWith(t, prefix) {
   }
   return keys;
 }
-function cueClaimKeys(t, cue) {
-  return claimKeysWith(t,
-    'mathachoo:' + cue.split('/').pop().replace('.mp3', '') + '-played:');
-}
 function clickChoice(t, k, label) {
   const btn = t.d.querySelector('.choice-btn[data-choice-k="' + k + '"]');
   ok(!!btn, label + ': move ' + k + ' is offered');
   btn.click();
-}
-async function completeStage(t, label) {
-  for (let i = 0; i < 40 && t.d.body.dataset.phase !== 'complete'; i++) {
-    const btns = [...t.d.querySelectorAll('.choice-btn')].filter((b) => !b.disabled);
-    if (!btns.length) { await pump(t, 100); continue; }
-    btns.sort((a, b) => (+b.dataset.choiceK || 0) - (+a.dataset.choiceK || 0));
-    btns[0].click();
-    await until(t, () => ['ready', 'complete'].includes(t.d.body.dataset.phase),
-      label + ': a solving move settles');
-  }
-  ok(t.d.body.dataset.phase === 'complete', label + ': the stage completes');
 }
 async function advanceToStage2(t, label) {
   await until(t, () => {
@@ -126,84 +138,210 @@ async function advanceToStage2(t, label) {
     label + ': Next enabled after stage 1');
   t.d.querySelector('#new-mystery').click();
 }
-/* A stage's introduction: its label sounds first; while it
- * sounds the opening song does not start; when it ends the
- * opening song follows. */
+/* A stage's introduction: the ordinary opening song, and no
+ * inverse song of any kind before the first counted move. */
 async function stageIntro(t, stage, fowyBefore, label) {
-  await until(t, () => count(t, stage.label) >= 1,
-    label + ': the stage is introduced by its label', 60000);
-  ok(count(t, stage.label) === 1, label + ': the label is heard exactly once');
-  await pump(t, 2000);
-  ok(count(t, FOWY) === fowyBefore,
-    label + ': the opening song waits for the label — never over or under it');
-  ok(count(t, stage.phrase) === 0,
-    label + ': no direction phrase before the first counted move');
-  endHeld(t, stage.label);
   await until(t, () => count(t, FOWY) >= fowyBefore + 1,
-    label + ': the opening song follows the label');
-  ok(idx(t, stage.label) < t.log.lastIndexOf(FOWY),
-    label + ': the label precedes the opening song');
+    label + ': the stage is introduced by its opening song');
+  await pump(t, 1000);
+  for (const name of [stage.phrase, stage.label, stage.segment]) {
+    ok(count(t, name) === 0,
+      label + ': no ' + name + ' at the introduction — the label belongs to the stage end now');
+  }
 }
-/* A stage's first counted move: the direction phrase cues
- * it — counting does not begin until the phrase ends, then
- * proceeds in the ordinary counting voice. */
+/* A stage's first counted move (one beat): the starting
+ * number counts first with no phrase; then the direction
+ * phrase sounds and counting provably waits for its end;
+ * then the beat counts in the ordinary counting voice. */
 async function firstMoveCue(t, stage, label) {
+  const logAtClick = t.log.length;
   clickChoice(t, '1', label);
   await until(t, () => count(t, stage.phrase) >= 1,
-    label + ': the first counted move is cued by its direction phrase');
+    label + ': the first counted beat is cued by its direction phrase');
   const phraseAt = idx(t, stage.phrase);
+  ok(t.log.slice(logAtClick, phraseAt).some((x) => x && !SONG_NAMES.has(x)),
+    label + ': the starting number counts first, before any phrase');
+  const logAtPhrase = t.log.length;
   await pump(t, 1500);
-  ok(t.log.length === phraseAt + 1,
+  ok(t.log.length === logAtPhrase,
     label + ': counting does not begin until the phrase ends — nothing sounds after it while it is held');
   endHeld(t, stage.phrase);
   await until(t, () => t.d.body.dataset.phase === 'ready',
     label + ': the cued move settles');
-  ok(t.log.slice(phraseAt + 1).some((x) => x.indexOf('audio/') !== 0),
-    label + ': counting fragments follow the phrase, in the ordinary counting voice');
-  ok(count(t, stage.phrase) === 1, label + ': the phrase is heard once for the stage');
+  ok(t.log.slice(phraseAt + 1).some((x) => x && !SONG_NAMES.has(x)),
+    label + ': the beat counts after the phrase, in the ordinary counting voice');
+  ok(count(t, stage.phrase) === 1, label + ': one phrase for the one-beat move');
 }
-/* One full pair, either order: stage 1 (label, opening song,
- * phrase-cued first move, uncued later moves), then stage 2
- * mirrors it with the other stage's clips on the same board. */
+/* A two-beat move: one phrase per beat, each phrase ahead
+ * of its own beat's counting word. */
+async function secondMoveCues(t, stage, phrasesBefore, label) {
+  const btn = t.d.querySelector('.choice-btn[data-choice-k="2"]');
+  if (!btn) return;
+  btn.click();
+  await until(t, () => count(t, stage.phrase) >= phrasesBefore + 2,
+    label + ': both beats of the move are cued');
+  /* Settles back to ready — or, when this move completes the
+   * stage (a ones part of 3 after the first move), onwards
+   * into the stage-end sequence, whose label is held. */
+  await until(t, () => t.d.body.dataset.phase === 'ready' || count(t, stage.label) >= 1,
+    label + ': the two-beat move settles');
+  const phrases = [];
+  t.log.forEach((x, i) => { if (x === stage.phrase) phrases.push(i); });
+  const second = phrases[phrasesBefore], third = phrases[phrasesBefore + 1];
+  ok(t.log.slice(second + 1, third).some((x) => x && !SONG_NAMES.has(x)),
+    label + ': a counting word lands between the two phrases — phrase, count, phrase, count');
+}
+/* Finish a stage: click solving moves until its end sings —
+ * the label, then the whole segment — with the exercise's
+ * closing song held off until the segment ends, and only
+ * then the stage completes and the closing song follows. */
+async function finishStage(t, stage, lookAgainBefore, label) {
+  for (let elapsed = 0; elapsed < 90000 && count(t, stage.label) === 0; elapsed += 100) {
+    const btns = [...t.d.querySelectorAll('.choice-btn')].filter((b) => !b.disabled);
+    if (btns.length && t.d.body.dataset.phase === 'ready') {
+      btns.sort((a, b) => (+b.dataset.choiceK || 0) - (+a.dataset.choiceK || 0));
+      btns[0].click();
+    }
+    await pump(t, 100);
+  }
+  ok(count(t, stage.label) === 1, label + ': the stage end sings its label');
+  const lastWord = t.log.reduce((acc, x, i) => (x && !SONG_NAMES.has(x) ? i : acc), -1);
+  ok(lastWord < idx(t, stage.label),
+    label + ': the label follows the stage\'s last counting word');
+  await pump(t, 1200);
+  ok(count(t, stage.segment) === 0,
+    label + ': the segment waits for the label to finish');
+  ok(count(t, LOOK_AGAIN) === lookAgainBefore,
+    label + ': the closing song waits for the stage end');
+  endHeld(t, stage.label);
+  await until(t, () => count(t, stage.segment) >= 1,
+    label + ': the segment follows the label at once');
+  ok(idx(t, stage.label) < idx(t, stage.segment),
+    label + ': label before segment in the sung order');
+  await pump(t, 1200);
+  ok(count(t, LOOK_AGAIN) === lookAgainBefore,
+    label + ': the closing song still waits while the segment sounds (priority)');
+  ok(t.d.body.dataset.phase !== 'complete',
+    label + ': the exercise does not complete over its stage\'s songs');
+  endHeld(t, stage.segment);
+  await until(t, () => t.d.body.dataset.phase === 'complete',
+    label + ': the stage completes after its songs');
+  await until(t, () => count(t, LOOK_AGAIN) >= lookAgainBefore + 1,
+    label + ': the closing song follows the stage end');
+}
+/* One full pair, either order: stage 1 (opening-song intro,
+ * phrase-cued beats, label+segment ending), then stage 2
+ * mirrors it with the other stage's songs on the same board. */
 async function pairDrive(page, param, first, second, label) {
   const t = bootPair(page, param, undefined);
-  t.log = []; t.held = []; t.hold = ALL_SONGS.slice();
+  t.log = []; t.held = [];
+  t.hold = [FOWY, LOOK_AGAIN, first.label, first.segment, second.label, second.segment];
   await until(t, () => t.d.body.dataset.phase === 'ready',
     label + ': stage 1 rests ready');
   ok(t.d.querySelector('.quantities').dataset.inverseStage === '1',
     label + ': stage 1 on the board');
   await stageIntro(t, first, 0, label + ' stage 1');
+  t.hold = t.hold.concat([first.phrase]);
   await firstMoveCue(t, first, label + ' stage 1');
-  await completeStage(t, label + ' stage 1');
-  ok(count(t, first.phrase) === 1, label + ': later moves of the stage are not cued');
+  t.hold = t.hold.filter((n) => n !== first.phrase);
+  await secondMoveCues(t, first, 1, label + ' stage 1');
+  await finishStage(t, first, 0, label + ' stage 1');
+  ok(claimKeysWith(t, 'mathachoo:' +
+      (first === UP ? 'addition-goes-up' : 'subtraction-goes-down') + '-played:').length === 1,
+    label + ': one label claim written for stage 1');
+  ok(claimKeysWith(t, 'mathachoo:inverse-segment-' +
+      (first === UP ? 'addition' : 'cancellation') + '-played:').length === 1,
+    label + ': one segment claim written for stage 1');
+  ok(claimKeysWith(t, 'mathachoo:now-we-go-').length === 0,
+    label + ': the phrases took no claim (they are cues, spent only by a close)');
   await advanceToStage2(t, label);
   await until(t, () => t.d.querySelector('.quantities').dataset.inverseStage === '2',
     label + ': stage 2 on the same board', 60000);
   await stageIntro(t, second, 1, label + ' stage 2');
+  t.hold = t.hold.concat([second.phrase]);
   await firstMoveCue(t, second, label + ' stage 2');
-  for (const cue of CUES) {
-    ok(count(t, cue) === 1, label + ': ' + cue + ' heard exactly once across the pair');
-    ok(cueClaimKeys(t, cue).length === 1, label + ': one claim written for ' + cue);
-  }
+  t.hold = t.hold.filter((n) => n !== second.phrase);
+  await finishStage(t, second, 1, label + ' stage 2');
   t.close();
+  return t;
 }
 
 async function drivesPairs() {
   /* Add-first pair on the Addition page: up stage, then
    * down stage. */
-  await pairDrive('addition', 'add',
-    { label: ADD_LABEL, phrase: UP }, { label: SUB_LABEL, phrase: DOWN },
-    'add-first');
+  await pairDrive('addition', 'add', UP, DOWN, 'add-first');
   /* Subtract-first pair on the Subtraction page: down
    * stage, then up stage — the symmetric order on the twin
    * controller. */
-  await pairDrive('cancellation', 'sub',
-    { label: SUB_LABEL, phrase: DOWN }, { label: ADD_LABEL, phrase: UP },
-    'subtract-first');
+  await pairDrive('cancellation', 'sub', DOWN, UP, 'subtract-first');
 }
 
-/* An ordinary exercise: no stage, no cues — the four clips
- * never sound and no cue claim is ever written. */
+/* The completed pair's speak button: it wears the speaking
+ * icon, and a press sings the FULL inverse song in the
+ * exercise's order — the recording itself for an
+ * addition-led pair, the rendered reversal for a
+ * subtraction-led pair — while the grid numbers dance on
+ * the inverse song's own beat (1114ms), stopping when the
+ * song stops. */
+async function drivesSpeak() {
+  for (const [page, param, first, second, songName, label] of [
+    ['addition', 'add', UP, DOWN, 'song-master', 'speak-add-led'],
+    ['cancellation', 'sub', DOWN, UP, 'song-flipped', 'speak-sub-led']
+  ]) {
+    const t = bootPair(page, param, undefined);
+    t.log = []; t.held = [];
+    t.hold = [FOWY, LOOK_AGAIN, first.label, first.segment,
+      second.label, second.segment, 'song-master', 'song-flipped'];
+    await until(t, () => t.d.body.dataset.phase === 'ready',
+      label + ': stage 1 rests ready');
+    await stageIntro(t, first, 0, label + ' stage 1');
+    await finishStage(t, first, 0, label + ' stage 1');
+    await advanceToStage2(t, label);
+    await until(t, () => t.d.querySelector('.quantities').dataset.inverseStage === '2',
+      label + ': stage 2 on the same board', 60000);
+    await stageIntro(t, second, 1, label + ' stage 2');
+    await finishStage(t, second, 1, label + ' stage 2');
+    await until(t, () => !!t.d.querySelector('.iv-replay'),
+      label + ': the speak button appears at pair completion', 60000);
+    const replay = t.d.querySelector('.iv-replay');
+    ok(replay.getAttribute('aria-label') === 'Play the inverse song',
+      label + ': the button is the speak button now');
+    /* End every held closing song (the harness holds them
+     * past their real length): the press below is the clean
+     * case — the transport-level wait for a sounding song is
+     * pinned in inverse-cues.test.cjs. */
+    for (let i = t.held.length - 1; i >= 0; i--) {
+      if (nameFor(t.held[i]) === LOOK_AGAIN) {
+        const u = t.held.splice(i, 1)[0];
+        if (u.onend) u.onend();
+      }
+    }
+    await pump(t, 300);
+    /* The speaking icon itself is pinned at source level in
+     * inverse-cues.test.cjs: this harness excludes the
+     * Little Treasures scripts, so the button correctly
+     * carries its glyph fallback here. */
+    replay.click();
+    await until(t, () => count(t, songName) >= 1,
+      label + ': the full inverse song sings in the exercise\'s order');
+    await until(t, () => t.d.querySelector('.quantities').classList.contains('iv-dancing'),
+      label + ': the numbers dance to the song');
+    const board = t.d.querySelector('.quantities');
+    ok(board.style.getPropertyValue('--iv-dance-period') === '1114ms',
+      label + ': the dance runs on the inverse song\'s measured beat (2 x 0.557s), saw ' +
+        board.style.getPropertyValue('--iv-dance-period'));
+    endHeld(t, songName);
+    await until(t, () => !board.classList.contains('iv-dancing'),
+      label + ': the dance stops when the song stops');
+    ok(board.style.getPropertyValue('--iv-dance-period') === '',
+      label + ': the dance variables are cleared with the dance');
+    t.close();
+  }
+}
+
+/* An ordinary exercise: no stage, no inverse songs — the
+ * recording is never fetched into a start and no inverse
+ * claim is ever written. */
 async function drivesOrdinary() {
   const t = bootQuest({
     page: 'addition-quest.html',
@@ -225,10 +363,14 @@ async function drivesOrdinary() {
   ok(!!btn, 'ordinary: a move choice is offered');
   btn.click();
   await until(t, () => t.d.body.dataset.phase === 'ready', 'ordinary: the move settles');
-  for (const cue of CUES) {
-    ok(count(t, cue) === 0, 'ordinary: ' + cue + ' never sounds');
-    ok(cueClaimKeys(t, cue).length === 0, 'ordinary: no claim written for ' + cue);
+  for (const name of INVERSE_NAMES) {
+    ok(count(t, name) === 0, 'ordinary: ' + name + ' never sounds');
   }
+  ok(claimKeysWith(t, 'mathachoo:now-we-go-').length === 0 &&
+     claimKeysWith(t, 'mathachoo:inverse-segment-').length === 0 &&
+     claimKeysWith(t, 'mathachoo:addition-goes-up-played:').length === 0 &&
+     claimKeysWith(t, 'mathachoo:subtraction-goes-down-played:').length === 0,
+    'ordinary: no inverse claim is ever written');
   t.close();
 }
 
@@ -236,17 +378,18 @@ async function drivesOrdinary() {
  * the durable mirrors exist for): the session — claims
  * included — is gone, and the pair returns from its durable
  * mirror alone, mid-stage, board where the child left it.
- * The restore discipline, not the claims, is what prevents
- * replay: the stage is already underway, so its introduction
- * is not re-run and its next move is not re-cued. */
+ * Nothing replays: no opening song, no stage songs. And the
+ * restored stage's later moves are cued like any counted
+ * beat — the redesign phrases every beat, so a restore is
+ * not an exception. */
 async function drivesResume() {
   let t = bootPair('addition', 'add', undefined);
   t.log = []; t.held = []; t.hold = [];
   await until(t, () => t.d.body.dataset.phase === 'ready' && count(t, FOWY) >= 1,
     'resume: stage 1 rests ready');
-  ok(count(t, ADD_LABEL) === 1, 'resume: the label played in the first window');
+  ok(count(t, UP.label) === 0, 'resume: no label at the introduction (new spec)');
   clickChoice(t, '1', 'resume');
-  await until(t, () => count(t, UP) >= 1, 'resume: the first move is cued in the first window');
+  await until(t, () => count(t, UP.phrase) >= 1, 'resume: the first move is cued in the first window');
   await until(t, () => t.d.body.dataset.phase === 'ready', 'resume: the cued move settles');
   const rowsBefore = t.d.querySelectorAll('.iv-row').length;
   const snap = dumpStorage(t.w);
@@ -260,81 +403,55 @@ async function drivesResume() {
   ok(t.d.querySelectorAll('.iv-row').length === rowsBefore,
     'resume: the board is restored where the child left it');
   await pump(t, 1500);
-  for (const song of ALL_SONGS) {
-    ok(count(t, song) === 0, 'resume: ' + song + ' does not replay on a mid-stage restore');
+  for (const name of [FOWY].concat(INVERSE_NAMES)) {
+    ok(count(t, name) === 0, 'resume: ' + name + ' does not replay on a mid-stage restore');
   }
   const btn = [...t.d.querySelectorAll('.choice-btn')].find((b) => !b.disabled);
   ok(!!btn, 'resume: a further move is offered');
   btn.click();
+  await until(t, () => count(t, UP.phrase) >= 1,
+    'resume: the post-restore move is cued like any counted beat');
   await until(t, () => ['ready', 'complete'].includes(t.d.body.dataset.phase),
     'resume: the post-restore move settles');
-  ok(count(t, UP) === 0, 'resume: a stage already underway is never re-cued');
   t.close();
 }
 
 /* Re-entering through the pair entry URL in the same session
  * restarts the pair by design (the controllers' fresh-entry
  * rule for inverse.first): the abandoned stage is dropped
- * and a genuinely new stage begins, so its introduction
- * plays again — the label, then the opening song — and the
- * new stage's first counted move is cued by its phrase.
- * Nothing double-plays within the new stage. */
+ * and a genuinely new stage begins — introduced by its
+ * opening song (no label), its first counted move cued by
+ * its phrase. Nothing double-plays within the new stage. */
 async function drivesReentry() {
   let t = bootPair('addition', 'add', undefined);
   t.log = []; t.held = []; t.hold = [];
   await until(t, () => t.d.body.dataset.phase === 'ready' && count(t, FOWY) >= 1,
     'reentry: stage 1 rests ready');
-  ok(count(t, ADD_LABEL) === 1, 'reentry: the label played in the first window');
   const snap = dumpStorage(t.w);
   t.close();
   t = bootPair('addition', 'add', snap);
   t.log = []; t.held = []; t.hold = [];
-  await until(t, () => count(t, ADD_LABEL) >= 1,
-    'reentry: the new stage is introduced again by its label');
   await until(t, () => count(t, FOWY) >= 1,
-    'reentry: the opening song follows the replayed label');
-  ok(idx(t, ADD_LABEL) < idx(t, FOWY), 'reentry: the label precedes the opening song');
+    'reentry: the new stage is introduced by its opening song');
+  ok(count(t, UP.label) === 0, 'reentry: no label at the new introduction');
   clickChoice(t, '1', 'reentry');
-  await until(t, () => count(t, UP) >= 1,
+  await until(t, () => count(t, UP.phrase) >= 1,
     'reentry: the new stage\'s first counted move is cued by its phrase');
   await until(t, () => t.d.body.dataset.phase === 'ready', 'reentry: the cued move settles');
-  ok(count(t, UP) === 1, 'reentry: the phrase is heard once');
-  t.close();
-}
-
-/* A move tap while the label is still sounding: the tap
- * supersedes the introduction (the speech token moves on),
- * so the opening song never chains in late — and the tap's
- * own move still gets its direction phrase, after which
- * counting proceeds. */
-async function drivesTapDuringLabel() {
-  const t = bootPair('addition', 'add', undefined);
-  t.log = []; t.held = []; t.hold = ALL_SONGS.slice();
-  await until(t, () => t.d.body.dataset.phase === 'ready' && count(t, ADD_LABEL) >= 1,
-    'tap-during-label: stage rests ready with the label sounding');
-  clickChoice(t, '1', 'tap-during-label');
-  await until(t, () => count(t, UP) >= 1,
-    'tap-during-label: the move is cued by its direction phrase');
-  await pump(t, 3000);
-  ok(count(t, FOWY) === 0,
-    'tap-during-label: the superseded introduction never chains the opening song in late');
-  endHeld(t, UP);
-  await until(t, () => t.d.body.dataset.phase === 'ready',
-    'tap-during-label: the cued move settles and counting proceeds');
-  ok(count(t, ADD_LABEL) === 1 && count(t, UP) === 1,
-    'tap-during-label: label and phrase each heard exactly once');
+  ok(count(t, UP.phrase) === 1, 'reentry: the phrase is heard once for the one-beat move');
   t.close();
 }
 
 (async () => {
   await drivesPairs();
+  await drivesSpeak();
   await drivesOrdinary();
   await drivesResume();
   await drivesReentry();
-  await drivesTapDuringLabel();
   console.log('inverse-cue-drives: ' + checks + ' checks passed — full-page pair drives: ' +
-    'both pair orders on both controllers (label ahead of the opening song at each stage ' +
-    'introduction, direction phrase cueing each stage\'s first counted move, counting itself ' +
-    'untouched), no cues on ordinary exercises, no replay on resume, superseded introductions ' +
-    'never chain late');
+    'both pair orders on both controllers (opening-song-only introductions, starting number ' +
+    'first with no phrase, a phrase before every counted beat, label then segment at each ' +
+    'stage end with the closing song waiting, the speak button singing the full song in ' +
+    'exercise order on the inverse beat), no inverse songs on ordinary exercises, no replay ' +
+    'on resume, fresh pairs on re-entry');
 })().catch((err) => { console.error(err); process.exit(1); });

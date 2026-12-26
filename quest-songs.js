@@ -1,4 +1,4 @@
-/* The nine createJingle songs — the single enumeration.
+/* The six createJingle songs — the single enumeration.
  *
  * Every place that needs the song set builds from this table:
  * quest-clip-preload.js (early fetch + decode, by stem) and
@@ -35,20 +35,19 @@
     ['here-to-stay', 'here-to-stay'],
     ['find-out-why', 'lets-find-out-why'],
     ['look-again', 'look-again'],
-    /* The inverse pair's four stage cues (2026-12-26): each
-     * inverse stage sings its direction phrase before its first
-     * counted move ("Now we go up" / "Now we go down") and its
-     * label once at its introduction ("Addition goes up" /
-     * "Subtraction goes down"). They are ordinary createJingle
-     * songs on the shared transport — same claims, warming and
-     * interruption discipline as the five above; the stage-to-
-     * clip mapping is declared in quest-audio.js, and no other
-     * exercise type ever triggers them. Key and stem agree for
-     * all four. */
-    ['now-we-go-up', 'now-we-go-up'],
-    ['now-we-go-down', 'now-we-go-down'],
-    ['addition-goes-up', 'addition-goes-up'],
-    ['subtraction-goes-down', 'subtraction-goes-down']
+    /* "Now We Go Up, Now We Go Down" (2026-12-26): the inverse
+     * pair's song, carried as ONE file — the whole original
+     * recording, addition half first. Everything the inverse
+     * exercises sing is a slice or an arrangement of this one
+     * recording, derived from its decoded buffer in the
+     * transport (quest-audio.js): the two direction phrases,
+     * the two stage labels, the two whole stage segments, and
+     * the full song in either order (the reversed order is a
+     * render of the same samples, never a second file). The
+     * four per-clip files this entry replaces were extracts of
+     * this same recording; the one file is the single source,
+     * so a cue can never drift from the song it was cut from. */
+    ['now-we-go-up-down', 'now-we-go-up-down-single']
   ];
   return ENTRIES.map(function (pair) {
     var key = pair[0];

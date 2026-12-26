@@ -148,7 +148,7 @@
     return [plan.beats[0].before, ...plan.beats.map(b => b.after)];
   }
 
-  function mount(exercise, art, reduced, choices) {
+  function mount(exercise, art, reduced, choices, hooks) {
     let add = exercise.operation === 'addition';
     let second = exercise.inverse === 2;
     const pair = pairShape(exercise.b);
@@ -176,6 +176,12 @@
       return lane;
     });
     const slots = [], routes = [], arrivals = new Map();
+    /* The hosting controller's full-song surfaces for the
+     * completed pair's speak button (play / playing, keyed by
+     * the lead operation): the button sings the inverse song
+     * through the shared transport; without them it replays
+     * the compare animation only, as it always did. */
+    const songHooks = hooks && hooks.song ? hooks.song : null;
     let done = false, restoring = false, current, replay;
     let revealed = false, flown = false;
     let flights = [];
@@ -509,6 +515,21 @@
     // phases — framed centre-view, not a second presentation.
     let danceTimer = 0, danceStopper = null, danceWatch = 0, dancePoll = 0;
     let danceHome = null, danceBeganAt = 0, danceObserver = null;
+    /* The dance is parameterized by the PLAYING song's own
+     * measured beat (Matt, 2026-12-26: the grid numbers dance
+     * on the beat of the song that is playing — two songs,
+     * two rates). Look Again: beat measured from its
+     * recording at 0.585s (the shipped grid; the measured
+     * cluster spans 0.55–0.59s), danced at two beats per bob
+     * for six cycles, ~ the clip's 7.55s. The inverse song:
+     * beat measured from the one recording at 0.557s
+     * (spectral-flux autocorrelation; its lines land every
+     * four beats), danced at two beats per bob for the
+     * song's whole ~19.8s. The period and cycle count ride
+     * the board as CSS variables, so the one dance animation
+     * serves both songs. */
+    const LOOK_AGAIN_DANCE_PERIOD_MS = 1170, LOOK_AGAIN_DANCE_CYCLES = 6;
+    const INVERSE_DANCE_PERIOD_MS = 1114;
     function scrollWindowTo(dest) {
       try {
         window.scrollTo({ top: dest,
@@ -590,14 +611,12 @@
             attributeFilter: ['class']});
       }
     }
-    function beginDance(hooked) {
-      if (danceObserver) { danceObserver.disconnect(); danceObserver = null; }
-      /* Capture where the celebration's framing left the view
-       * before travelling to the numbers, so the dance's end can
-       * return to exactly that place. */
-      danceHome = window.scrollY || 0;
-      danceBeganAt = Date.now();
-      scrollToNumbers();
+    /* The dance's shared body: the phase assignment (matching
+     * groups together, inverse counterparts opposite) and the
+     * tap-to-stop discipline are the same for every song; only
+     * the beat (the board's CSS variables) and the lifetime
+     * differ per song, and each begin* below sets its own. */
+    function applyDancePhases() {
       const phases = laneEl => ({
         left: laneEl.dataset.stage === '1' ? 'a' : 'b',
         right: laneEl.dataset.stage === '1' ? 'b' : 'a',
@@ -609,7 +628,8 @@
           laneEl.querySelectorAll('.iv-' + role).forEach(term =>
             term.classList.add('iv-dance-' + phase[role])));
       });
-      board.classList.add('iv-dancing');
+    }
+    function armDanceStopper() {
       danceStopper = event => {
         /* The sound toggle is exempt: its hurry/retry tap is how
          * a parent REVIVES the audio this dance rides on, so it
@@ -619,6 +639,20 @@
         if (event.target.closest && event.target.closest('button')) stopDance(true);
       };
       document.addEventListener('click', danceStopper, true);
+    }
+    function beginDance(hooked) {
+      if (danceObserver) { danceObserver.disconnect(); danceObserver = null; }
+      /* Capture where the celebration's framing left the view
+       * before travelling to the numbers, so the dance's end can
+       * return to exactly that place. */
+      danceHome = window.scrollY || 0;
+      danceBeganAt = Date.now();
+      scrollToNumbers();
+      board.style.setProperty('--iv-dance-period', LOOK_AGAIN_DANCE_PERIOD_MS + 'ms');
+      board.style.setProperty('--iv-dance-cycles', String(LOOK_AGAIN_DANCE_CYCLES));
+      applyDancePhases();
+      board.classList.add('iv-dancing');
+      armDanceStopper();
       danceTimer = setTimeout(() => stopDance(true), 7550 + 1000);
       if (hooked) {
         const poll = () => {
@@ -628,6 +662,33 @@
         };
         dancePoll = setTimeout(poll, 150);
       }
+    }
+    /* The speak button's dance: the same dance, on the
+     * inverse song's own beat, for the song's whole length —
+     * it begins when the song actually starts sounding (the
+     * transport handle's start resolution in showReplay) and
+     * stops when the song stops, checked on the same 150ms
+     * poll, with the song's length plus a grace as the hard
+     * cap. */
+    function beginSongDance(lead, durationMs) {
+      if (reduced()) return;
+      danceHome = window.scrollY || 0;
+      danceBeganAt = Date.now();
+      scrollToNumbers();
+      const length = durationMs || 19765;
+      board.style.setProperty('--iv-dance-period', INVERSE_DANCE_PERIOD_MS + 'ms');
+      board.style.setProperty('--iv-dance-cycles',
+        String(Math.ceil(length / INVERSE_DANCE_PERIOD_MS) + 1));
+      applyDancePhases();
+      board.classList.add('iv-dancing');
+      armDanceStopper();
+      danceTimer = setTimeout(() => stopDance(true), length + 1500);
+      const poll = () => {
+        dancePoll = 0;
+        if (!songHooks || !songHooks.playing(lead)) { stopDance(true); return; }
+        dancePoll = setTimeout(poll, 150);
+      };
+      dancePoll = setTimeout(poll, 150);
     }
     function stopDance(restoreView) {
       if (danceTimer) { clearTimeout(danceTimer); danceTimer = 0; }
@@ -639,6 +700,8 @@
         danceStopper = null;
       }
       board.classList.remove('iv-dancing');
+      board.style.removeProperty('--iv-dance-period');
+      board.style.removeProperty('--iv-dance-cycles');
       board.querySelectorAll('.iv-dance-a,.iv-dance-b').forEach(term =>
         term.classList.remove('iv-dance-a', 'iv-dance-b'));
       /* Travel back to the celebration's own framed position —
@@ -659,13 +722,40 @@
       replay = document.createElement('button');
       replay.className = 'iv-replay';
       replay.type = 'button';
-      replay.textContent = '↻';
-      replay.setAttribute('aria-label', 'Replay the pattern');
+      /* The speak button (Matt, 2026-12-26): the button wears
+       * the boy-speaking icon — the same controls/speak
+       * artwork the speak-the-number button uses — because it
+       * now SINGS: a press replays the compare animation and
+       * the dance to the FULL inverse song, both segments in
+       * the exercise's order. The reload glyph remains only
+       * as the fallback when the sprite is unavailable. */
+      const LT = window.LittleTreasures;
+      const speakIcon = LT && LT.has && LT.has('controls/speak')
+        ? LT.html('controls/speak', 'iv-replay-icon') : '';
+      if (speakIcon) replay.innerHTML = speakIcon;
+      else replay.textContent = '↻';
+      replay.setAttribute('aria-label', 'Play the inverse song');
       replay.onclick = () => {
         stopDance(false);
         board.classList.remove('iv-compare');
         void board.offsetWidth;
         board.classList.add('iv-compare');
+        if (!songHooks) return;
+        /* The exercise's order: the stage that led the pair
+         * leads the song — an addition-led pair hears the
+         * recording as recorded, a subtraction-led pair hears
+         * the reversed arrangement. The dance begins only
+         * when the song actually starts sounding, on the
+         * inverse song's own beat. */
+        const lead = second
+          ? (add ? 'cancellation' : 'addition')
+          : (add ? 'addition' : 'cancellation');
+        const handle = songHooks.play(lead);
+        if (handle && handle.promise) {
+          handle.promise.then(started => {
+            if (started) beginSongDance(lead, handle.durationMs);
+          });
+        }
       };
       progress.append(replay);
       layout();
@@ -727,6 +817,7 @@
       flights = [];
       const ok = await CountingPresentation.runMove({
         plan, mode, isCancelled:hooks.cancelled,
+        onBeforeBeat:hooks.beforeBeat,
         speechEvents:CountingPlan.speech(plan, auto ? null : hooks.previous),
         cancelSpeech:() => audio.stopSpeech(),
         onSpeechFailure:() => audio.markSequenceSpeechFailed(),
