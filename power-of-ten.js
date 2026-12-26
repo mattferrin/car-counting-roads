@@ -3949,7 +3949,16 @@
      * Power is non-optional: no ordinary alternative, no mode
      * switch, no exit — the lesson and required transfer are the
      * way forward. While a pattern completion is celebrating,
-     * the offer does not appear at all (completion gate). */
+     * the offer does not appear at all (completion gate).
+     * Uniformity audit (2026-12-25): the forced-continuation
+     * branch below hides the fork buttons, but when a pattern
+     * visit is planned for this win it must not call
+     * hideChoiceFork — that call clears the planned choices and
+     * the review phase, which silently cancelled the visit the
+     * win had just planned (the inverse-scheduling win never
+     * reached its visit while the Power-due win, with no active
+     * pair, reached its own). With no visit planned, the fork
+     * hide clears the legacy plan exactly as before. */
     function renderBannerOffer() {
       renderReservation();
       const paired = session.journey.active && session.journey.active.inverse;
@@ -3961,7 +3970,9 @@
       var transferNext = !!obligation('transfer') && !session.journey.active;
       if (paired || (pending && !plannedChoices) || transferNext ||
           (session.journey.reservation && !session.journey.active && !pending)) {
-        hideChoiceFork();
+        /* A planned pattern visit owns the continuation (see
+         * the renderBannerOffer header note): never clear it. */
+        if (!patternVisitKey) hideChoiceFork();
         [superButton, normalButton, regroupButton].forEach(function (b) {
           if (b) { b.hidden = true; b.disabled = true; }
         });
@@ -5201,23 +5212,33 @@
         offerPattern();
       }
       /* Pattern Rework: after every counted win the pattern
-       * visit follows (see planPatternVisit); when a committed
-       * follow-up owns the next slot (transfer, inverse
-       * stage 2, reservation) the win counts at the
-       * celebration as before and no visit is planned. The
+       * visit follows (see planPatternVisit) — one rule for
+       * every exercise type. The only wins with no visit are
+       * those whose next slot is already the interior of a
+       * committed pair: a transfer obligation (the practice
+       * half of a Power pair), inverse stage 2 (the mirror
+       * half of an inverse pair) or a legacy reservation. The
+       * win that SCHEDULES a pair is not an interior: it gets
+       * its visit like any other win, and the pair's first
+       * stage is what the visit's Next then presents. The
        * Power obligation is NOT an exclusion (Matt,
        * 2026-12-25 16:19): Power of Ten participates fully
        * in the pattern process, so the visit follows the win
        * that makes the lesson due and she selects the stash
        * for the lesson exactly as for any other exercise —
        * the lesson itself is what the visit's Next then
-       * presents (the Power-pending continuation). */
+       * presents (the Power-pending continuation). The
+       * inverse-scheduling win follows the same rule
+       * (uniformity audit, 2026-12-25): stage 1 is a fresh
+       * exercise arrived at through the visit's Next, and
+       * the stash picked at the visit lands on its win. */
       var patternVisitFollows = patternPlayEnabled() && !gentle &&
         !win.repair && !!arithmeticReward &&
         (!session.journey.obligation ||
           session.journey.obligation.kind === 'power') &&
         !session.journey.reservation &&
-        !(session.journey.active && session.journey.active.inverse);
+        !(session.journey.active &&
+          session.journey.active.inverse === 2);
       if (patternPlayEnabled()) planPatternVisit(win, patternVisitFollows);
       else planChoices({ a: win.a, b: win.b, operation: win.operation });
       if (!challenge && plannedChoices && session.journey.presentation &&
@@ -5398,9 +5419,17 @@
         if (!obligation('power')) return false;
         shelfToBanner();
         offerPattern();
-        /* Pattern Rework: a Power entry owes no pattern choices;
-         * plannedChoices stays null so showJourney never routes
-         * a Power resume into the pattern view. */
+        /* Pattern Rework — declared variant (uniformity audit,
+         * 2026-12-25): entry/resume paths never plan a pattern
+         * visit. The visit belongs to the win flow (presentWin);
+         * a return presents the committed obligation itself, so
+         * an interruption can never be used to defer the lesson
+         * behind a fresh selection. A stash picked before the
+         * interruption persists and lands on this exercise's
+         * win, exactly as if the visit had just happened.
+         * plannedChoices therefore stays null here, so
+         * showJourney never routes a Power resume into the
+         * pattern view. */
         if (!patternPlayEnabled()) planChoices(null, true);
         renderShelf(null);
         renderFork();
@@ -5419,6 +5448,10 @@
       },
       transferEntry: function () {
         if (!obligation('transfer')) return false;
+        /* Declared variant, same rule as powerEntry above: a
+         * transfer resume presents the committed practice
+         * itself — no visit is planned on any entry path, and
+         * the pair's interior never takes a selection. */
         hideChoiceFork();
         [superButton, normalButton, regroupButton].forEach(function (b) {
           if (b) { b.hidden = true; b.disabled = true; }
