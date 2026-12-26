@@ -21,8 +21,8 @@
  *   - A cycle starts empty, with a generated ghost proposal
  *     (a repeating unit of 2..4 icons, shown dimmed ahead).
  *   - Following the proposal: the ghost is never rewritten, and
- *     the child earns discovery credit on the FIRST complete
- *     repetition of the unit they place.
+ *     the pattern completes on the FIRST complete repetition
+ *     of the unit they place (see Completion, below).
  *   - Deviating: within the visit, the proposal stays AS
  *     SHOWN — the given pattern is displayed intact (its unit
  *     twice, dashed, ahead of the child's picks) and a pick
@@ -44,16 +44,30 @@
  *     of the same cycle count as the same unit, no trivial or
  *     redundant units), and the displayed pattern is rewritten
  *     to THEIRS — the detected pattern is shown as they build
- *     it. Discovery on this path lands only when the child
- *     has repeated their own unit TWICE. A single repeated
+ *     it. Completion on this path lands only when the child
+ *     has repeated their own unit TWICE (see Completion,
+ *     below). A single repeated
  *     element (AAAA…) is never a pattern: never proposed,
  *     never displayed as one.
- *   - Completion is three complete repetitions under whichever
- *     path's unit is current: the pattern collects, resets, and
- *     a fresh proposal is offered immediately — the first pick
- *     of a new cycle is never unguided.
- *   - Adaptation alone earns nothing. Discovery/completion are
- *     celebrations, not victories: they never move the counter.
+ *   - Completion (Matt's credit rule, 2026-12-25): the pattern
+ *     completes when the pattern AS DISPLAYED reaches three
+ *     repetitions — the repetitions shown ahead of the child's
+ *     picks are part of the pattern being completed. The given
+ *     pattern precedes twice, so the child's FIRST complete
+ *     repetition of it completes the pattern; their own
+ *     adopted unit precedes once, so their SECOND repetition
+ *     completes it. On completion the pattern collects,
+ *     resets, and a fresh proposal is offered immediately —
+ *     the first pick of a new cycle is never unguided. (An
+ *     earlier build demanded three repetitions of the child's
+ *     own picks and kept a separate silent "discovery" credit
+ *     at these thresholds; on device the celebration then
+ *     never arrived in real play — the displayed pattern was
+ *     whole, three repetitions on screen, and nothing danced.
+ *     The two milestones are one: the threshold IS the
+ *     completion.)
+ *   - Adaptation alone earns nothing. Completion is a
+ *     celebration, not a victory: it never moves the counter.
  *   - Undo/Redo (Matt, 2026-12-25, final wireframe): ONE
  *     button under the pattern. As Undo (the pickup mitten) it
  *     removes ONLY the most recently placed icon and holds it
@@ -82,8 +96,11 @@
  * Repetition counting is run-based and derived, never stored:
  * the current run is the longest suffix of the placed icons
  * that is a prefix of repetitions of the current unit, read
- * from the unit's start. Only icons the child placed count —
- * the ghost examples never count as a repetition.
+ * from the unit's start. The run counts only icons the child
+ * placed — but completion is judged on the displayed pattern
+ * (see above): the ghost repetitions ahead of her picks are
+ * the pattern she is continuing, and her placed repetitions
+ * are counted on top of them.
  *
  * The model is split by cohesion: pattern-units.js
  * (icon data + pure unit mathematics) and
@@ -250,34 +267,38 @@
     return true;
   }
 
-  function discoveryThreshold(state) {
+  /* How many complete repetitions of the current unit the
+   * child must place for the pattern to complete: the
+   * displayed pattern completes at three repetitions, and
+   * the repetitions shown ahead of her picks count toward
+   * that whole — the given pattern precedes twice, so ONE
+   * placed repetition completes it; her own adopted unit
+   * precedes once, so TWO placed repetitions complete it
+   * (Matt's credit rule, 2026-12-25). */
+  function completionThreshold(state) {
     return state.path === 'own' ? 2 : 1;
   }
 
-  /* Evaluate discovery / completion after the placed sequence
-   * changed. Mutates state on completion (collect + reset +
-   * fresh proposal) and returns the milestone, if any. */
+  /* Evaluate completion after the placed sequence changed.
+   * Mutates state on completion (collect + reset + fresh
+   * proposal) and returns the milestone, if any. The
+   * milestone's reps are the completed pattern's repetitions
+   * AS DISPLAYED — hers plus the ones shown ahead of them,
+   * three whenever the threshold is met exactly — because
+   * the celebration dances the whole displayed pattern. */
   function evaluate(state, rand, result) {
     var view = analyze(state);
     if (!view.proposal) return;
-    var key = view.proposal.core.join(',') + '@' + view.path;
-    if (view.reps >= discoveryThreshold(state) &&
-        state.discoveredKeys.indexOf(key) === -1) {
-      state.discoveredKeys.push(key);
-      result.discovery = { core: view.proposal.core.slice(),
-        p: view.proposal.core.length, reps: view.reps,
-        path: view.path, sequence: state.icons.slice() };
-    }
-    if (view.reps >= 3) {
+    if (view.reps >= completionThreshold(state)) {
       result.completion = { core: view.proposal.core.slice(),
-        p: view.proposal.core.length, reps: view.reps, path: view.path,
-        sequence: state.icons.slice() };
+        p: view.proposal.core.length,
+        reps: view.reps + (state.path === 'own' ? 1 : 2),
+        path: view.path, sequence: state.icons.slice() };
       state.icons = [];
       state.proposal = null;
       state.path = 'proposal';
       state.exploring = false;
       state.deviationRun = 0;
-      state.discoveredKeys = [];
       state.redoIcon = null;
       state.history = [];
       state.level = Math.min(3, state.level + 1);
@@ -289,7 +310,7 @@
     }
   }
 
-  /* Place one icon. Returns { placed, discovery, completion,
+  /* Place one icon. Returns { placed, completion,
    * adapted, deviated } — milestones are presentation facts;
    * nothing here counts a victory, ever. Placing clears any
    * held redo (visibly, at the caller's render). */
@@ -305,7 +326,7 @@
    * pick was undone is exactly the held redo, so the refusal
    * lifts precisely while one is held. */
   function place(state, icon, rand, visitKey) {
-    var result = { placed: false, discovery: null, completion: null,
+    var result = { placed: false, completion: null,
       adapted: false, deviated: false };
     if (!knownIcon(icon) || state.icons.length >= MAX_ICONS) return result;
     if (visitKey && state.lastPickVisit === visitKey &&
@@ -368,7 +389,7 @@
 
   /* Undo: remove ONLY the most recently placed icon, restoring
    * the exact state before that placement (deviation evidence,
-   * adoption and discovery keys included — removing a deviating
+   * adoption included — removing a deviating
    * icon removes exactly its evidence). The removed icon becomes
    * the single held redo; its slot returns to a blank empty
    * circle and the one button under the pattern offers Redo
@@ -504,7 +525,7 @@
     state.lastPickVisit = null;
     if (!result.placed) return null;
     if (result.deviated) settleVisit(state);
-    return { icon: icon, discovery: result.discovery,
+    return { icon: icon,
       completion: result.completion, deviated: result.deviated,
       adapted: result.adapted };
   }

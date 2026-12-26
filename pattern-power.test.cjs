@@ -219,7 +219,7 @@ async function toPatternScreen(t, label) {
         problem: { operation: 'addition', a: 27, b: 8 } };
       const play = PP.createState();
       play.proposal = { core: [H, G], source: 'generated' };
-      play.icons = [H, G, H, G, H];
+      play.icons = [H];
       play.stash = G;
       play.lastPickVisit = 'win:seed';
       session.patternPlay = JSON.parse(JSON.stringify(play));

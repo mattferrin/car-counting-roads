@@ -32,7 +32,17 @@
  *  3. a practice landing that does NOT complete the
  *     pattern: the normal vehicle celebration, no pattern
  *     stage, no emblem;
- *  4. the same completion award on a Super landing.
+ *  4. the same completion award on a Super landing;
+ *  5. Matt's exact device scenario played end-to-end with
+ *     no seeded pattern state (2026-12-25 18:37, build
+ *     a6bf636): a fresh session, the served proposal
+ *     followed pick by pick through real visits and real
+ *     solves — the win landing the last icon of her FIRST
+ *     full repetition takes the pattern celebration and
+ *     awards the emblem. (The seeded pins above pass on
+ *     the unfixed celebration path too when the state is
+ *     seeded past the old bar; this pin is the one that
+ *     failed in real play.)
  * (The Power landing's celebration lives in
  * pattern-power.test.cjs; the inverse precedence — pattern
  * celebration takes the slot, the number dance stands down
@@ -44,7 +54,8 @@ const { JSDOM } = require('jsdom');
 const PP = require('./pattern-play.js');
 const { seedQuest, installVirtualTime } =
   require('./quest-test-harness.cjs');
-const { startSession, sessionOf } =
+const { startSession, sessionOf, bootEntry, toEntryScreen,
+  pickIcon, clickNext } =
   require('./test-helpers/pattern-rework-helpers.cjs');
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -52,12 +63,14 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
 
 const H = 'celebrations/heart', G = 'celebrations/gem';
 
-/* One heart·gem unit short of three repetitions, with the
- * completing gem stashed for the exercise being served. */
+/* One icon into her first repetition of the heart·gem
+ * unit, with the completing gem stashed for the exercise
+ * being served: the landing makes the displayed pattern
+ * whole (the given unit twice, plus her repetition). */
 function seededPlay(stash) {
   const play = PP.createState();
   play.proposal = { core: [H, G], source: 'generated' };
-  play.icons = [H, G, H, G, H];
+  play.icons = [H];
   if (stash) {
     play.stash = stash;
     play.lastPickVisit = 'win:seed';
@@ -228,7 +241,7 @@ function assertPatternStage(stage, label) {
   {
     const play = PP.createState();
     play.proposal = { core: [H, G], source: 'generated' };
-    play.icons = [H];
+    play.icons = [];
     play.stash = G;
     play.lastPickVisit = 'win:seed';
     const game = bootActive('addition',
@@ -268,6 +281,79 @@ function assertPatternStage(stage, label) {
         'Super landing credits the pattern completion');
       assertEmblemAwarded(game, 'Super completion');
       assertPatternStage(await winStage(game), 'Super completion');
+    } finally { game.close(); }
+  }
+
+  /* 5 — the device scenario, end-to-end: fresh entry in
+   * the subtraction quest (Matt's 33 − 11 shape, range
+   * 10–50), the served proposal followed through real
+   * pattern visits and real keypad solves. The win that
+   * lands the last icon of her FIRST full repetition —
+   * the win his screenshot shows wearing the vehicle
+   * scene — takes the pattern celebration and the emblem. */
+  {
+    const game = bootEntry('cancellation',
+      { range: { lower: 10, upper: 50 } });
+    try {
+      /* Same on-screen stage mock as bootActive: the
+       * receipt's visible beat needs the stage to read as
+       * on-screen, as on a device. */
+      const zeroRect = game.w.HTMLElement.prototype
+        .getBoundingClientRect;
+      game.w.HTMLElement.prototype.getBoundingClientRect =
+        function () {
+          return this.classList &&
+            this.classList.contains('qc-stage')
+            ? { x: 0, y: 0, top: 0, left: 0, right: 320,
+                bottom: 200, width: 320, height: 200 }
+            : zeroRect.call(this);
+        };
+      await toEntryScreen(game);
+      const core = game.d.querySelector('.pattern-play')
+        .dataset.proposal.split(',');
+      eq(core.length, 2, 'device scenario: a two-icon unit is served');
+      pickIcon(game, core[0]);
+      clickNext(game);
+      await waitFor(game, () =>
+        game.d.body.dataset.phase !== 'complete',
+        'first exercise started');
+      await solveByGuess(game);
+      eq(sessionOf(game).patternPlay.completedCycles, 0,
+        'device scenario: half the unit landed, no completion yet');
+      eq(sessionOf(game).patternPlay.icons.join(','), core[0],
+        'device scenario: the first pick stands in the pattern');
+      await toPatternScreen(game);
+      pickIcon(game, core[1]);
+      clickNext(game);
+      await waitFor(game, () =>
+        game.d.body.dataset.phase !== 'complete',
+        'second exercise started');
+      await solveByGuess(game);
+      eq(sessionOf(game).patternPlay.completedCycles, 1,
+        'device scenario: the first full repetition completes ' +
+        'the pattern at its landing');
+      const events = sessionOf(game).pattern.events;
+      const bonuses = events.filter(e =>
+        e.kind === 'bonus' && e.stamp === 'pattern');
+      eq(bonuses.length, 1,
+        'device scenario: the pattern emblem is awarded exactly once');
+      eq(bonuses[0].status, 'collected',
+        'device scenario: the emblem is kept (collected)');
+      eq(events.length, 3,
+        'device scenario: two wins counted, plus the one emblem');
+      const stage = await winStage(game);
+      eq(stage.dataset.patternPlay, 'true',
+        'device scenario: the win celebration is the pattern celebration');
+      eq(stage.dataset.patternPlayCore, core.join(','),
+        'device scenario: the celebration subject is the served unit');
+      eq(stage.dataset.patternPlayReps, '3',
+        'device scenario: the celebration shows three repetitions');
+      eq([...stage.querySelectorAll('.qc-pattern-token')]
+        .map(t => t.dataset.icon).join(','),
+        core.concat(core, core).join(','),
+        'device scenario: the full completed pattern dances');
+      ok(!stage.querySelector('.qc-actor'),
+        'device scenario: no vehicle scene for the completing win');
     } finally { game.close(); }
   }
 

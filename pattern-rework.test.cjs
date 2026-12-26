@@ -3,7 +3,7 @@
  * for the parts the model suites cannot see: the seasonal
  * palette row, every-time appearance across parent
  * configurations, regrouping through the stash, pattern
- * discovery credited on the pattern screen, the Redo
+ * completion credited on the pattern screen, the Redo
  * button (pattern screen only — the exercise strip is
  * display-only, Matt 2026-12-25 15:43), choosing again
  * after Undo, and the entry-visit regressions from the
@@ -121,13 +121,20 @@ const { RANGES, startSession, boot, bootEntry, cycleRand,
     } finally { game.close(); }
   }
 
-  /* Discovery on the pattern screen: following the proposed
-   * pattern for one full repetition credits the discovery.
-   * There is no banner row in the final wireframe — the
-   * pattern itself is the display — so discovery is pinned
-   * at the model state, and the screen must NOT grow any
-   * celebration element. The Undo button is present but
-   * hidden (space reserved) while no pick stands this visit. */
+  /* Completion on the pattern screen: following the proposed
+   * pattern for one full repetition completes it — the
+   * displayed pattern (the given unit twice ahead of her
+   * picks, plus the repetition she placed) is whole at three
+   * repetitions (Matt's credit rule; device reports
+   * 2026-12-25: this exact play produced no completion, and
+   * so no celebration, under the earlier three-own-
+   * repetitions bar). There is no banner row in the final
+   * wireframe — the celebration lives at the completing win
+   * itself (pattern-celebration.test.cjs) — so completion is
+   * pinned here at the model state, and the pattern screen
+   * must NOT grow any celebration element. The Undo button
+   * is present but hidden (space reserved) while no pick
+   * stands this visit. */
   {
     const game = boot('addition');
     try {
@@ -140,31 +147,29 @@ const { RANGES, startSession, boot, bootEntry, cycleRand,
       const core = area.dataset.proposal.split(',');
       /* Follow the pattern exactly: each visit, stash the
        * icon the area says comes next. The stash lands when
-       * the following exercise completes, so the discovery
+       * the following exercise completes, so the completion
        * for one full repetition of the unit is credited at
        * the landing — one exercise after the last pick of
        * the repetition was chosen. */
-      let discovered = false;
-      for (let visit = 0; visit <= core.length && !discovered; visit++) {
-        discovered =
-          sessionOf(game).patternPlay.discoveredKeys.length > 0;
-        if (discovered) break;
+      let completed = false;
+      for (let visit = 0; visit <= core.length && !completed; visit++) {
+        completed =
+          sessionOf(game).patternPlay.completedCycles > 0;
+        if (completed) break;
         const next = game.d.querySelector('.pattern-play').dataset.expectedNext;
         pickIcon(game, next);
         assert.equal(
-          sessionOf(game).patternPlay.discoveredKeys.length, 0,
-          'the pick alone discovers nothing — it is only stashed');
+          sessionOf(game).patternPlay.completedCycles, 0,
+          'the pick alone completes nothing — it is only stashed');
         clickNext(game);
         await waitFor(() => game.d.body.dataset.phase !== 'complete',
           'next problem started');
         await solveByGuess(game);
         await toPatternScreen(game);
       }
-      assert(discovered,
-        'first full repetition of the proposal is discovered ' +
+      assert(completed,
+        'first full repetition of the proposal completes it ' +
         'when its last icon lands');
-      assert.equal(sessionOf(game).patternPlay.completedCycles, 0,
-        'discovery alone completes nothing');
       assert.equal(game.d.querySelector('.pattern-play-celebration'),
         null, 'no celebration banner row exists in the display');
     } finally { game.close(); }
@@ -272,7 +277,8 @@ const { RANGES, startSession, boot, bootEntry, cycleRand,
    * landed row is untouched mid-exercise. */
   {
     const play = PP.createState();
-    play.proposal = { core: ['celebrations/star', 'celebrations/heart'],
+    play.proposal = { core: ['celebrations/star', 'celebrations/heart',
+        'celebrations/gem'],
       source: 'generated' };
     PP.place(play, 'celebrations/star', () => 0.42, 'strip:1');
     PP.place(play, 'celebrations/heart', () => 0.42, 'strip:2');
@@ -454,6 +460,7 @@ const { RANGES, startSession, boot, bootEntry, cycleRand,
    * mode, with the blank circle standing in the row. */
   {
     const play = PP.createState();
+    play.level = 1;
     PP.ensureProposal(play, cycleRand());
     PP.place(play, play.proposal.core[0], cycleRand(), 'redo:1');
     PP.place(play, play.proposal.core[1], cycleRand(), 'redo:2');
@@ -482,7 +489,7 @@ const { RANGES, startSession, boot, bootEntry, cycleRand,
 
   console.log('Pattern Rework integration passed: seasonal ' +
     'row, every-time appearance (small range, independent ' +
-    'off), regroup-through-stash, discovery credited at ' +
+    'off), regroup-through-stash, completion credited at ' +
     'landing with no banner row, hidden-until-pick Undo, ' +
     'the Redo button (screen and strip, stash cancel/restore, ' +
     'landed redo), choosing again after Undo, and the ' +
