@@ -452,10 +452,109 @@ const { startSession, boot, bootEntry, cycleRand,
     } finally { game.close(); }
   }
 
+  /* One preceding for the same state, on BOTH surfaces
+   * (Matt, 2026-12-25 19:36, device report on 4220294):
+   * her own emerging rocket·flame·car — rocket and flame
+   * landed, the car stashed at the pattern step — read as
+   * the whole unit on the step but only the pair
+   * rocket·flame on the exercise strip, because the
+   * strip's reading dropped the stashed element from the
+   * sequence. PP.preceding is the one computation and it
+   * reads the displayed sequence (placements plus the
+   * standing stash); the strip differs from the step only
+   * by its ruled extra, the pending circle. */
+  {
+    const R = 'worlds/rocket', F = 'worlds/flame', C = 'worlds/car';
+    const play = PP.createState();
+    play.exploring = true; play.deviationRun = 2;
+    play.icons = [R, F];
+    const session = startSession([], 0);
+    session.patternPlay = JSON.parse(JSON.stringify(play));
+    const game = boot('addition', { session });
+    try {
+      await solveByGuess(game);
+      await toPatternScreen(game);
+      pickIcon(game, C);
+      await waitFor(() => game.d.querySelector('.pattern-play')
+        .dataset.pickUsed === 'true', 'the car is stashed');
+      assert.deepEqual(dashedIcons(game), [R, F, C],
+        'pattern step: the whole unit she formed precedes, dashed');
+      assert.deepEqual(tokenKinds(game), [
+        'dashed:' + R, 'dashed:' + F, 'dashed:' + C,
+        'solid:' + R, 'solid:' + F, 'solid:' + C],
+        'pattern step: her placements and the stashed car ' +
+        'stand solid after the preceding');
+      clickNext(game);
+      await waitFor(() => game.d.body.dataset.phase !== 'complete',
+        'the exercise started');
+      await waitFor(() => game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'),
+        'the pending circle rides the strip');
+      assert.deepEqual(
+        dashedIcons(game, '#quest-pattern-strip .pattern-play-sequence'),
+        [R, F, C],
+        'strip: the SAME preceding as the pattern step — all ' +
+        'three, not the pair the stash was dropped from');
+      assert.deepEqual(
+        solidIcons(game, '#quest-pattern-strip .pattern-play-sequence'),
+        [R, F], 'strip: only the landed icons stand solid');
+      assert.equal(game.d.querySelector('#quest-pattern-strip .pattern-play')
+        .dataset.stash, C,
+        'strip: the car rides in the pending circle');
+    } finally { game.close(); }
+  }
+
+  /* The same consistency mid-repetition (AB): one star
+   * landed, the heart stashed. The displayed pair precedes
+   * on the step AND on the strip — before the unification
+   * the strip showed no preceding at all, because its
+   * reading saw only the lone landed star. */
+  {
+    const S = 'celebrations/star', H = 'celebrations/heart';
+    const play = PP.createState();
+    play.exploring = true; play.deviationRun = 2;
+    play.icons = [S];
+    const session = startSession([], 0);
+    session.patternPlay = JSON.parse(JSON.stringify(play));
+    const game = boot('addition', { session });
+    try {
+      await solveByGuess(game);
+      await toPatternScreen(game);
+      pickIcon(game, H);
+      await waitFor(() => game.d.querySelector('.pattern-play')
+        .dataset.pickUsed === 'true', 'the heart is stashed');
+      assert.deepEqual(dashedIcons(game), [S, H],
+        'pattern step: the displayed pair precedes, dashed');
+      assert.deepEqual(tokenKinds(game), [
+        'dashed:' + S, 'dashed:' + H, 'solid:' + S, 'solid:' + H],
+        'pattern step: the landed star and the stashed ' +
+        'heart stand solid after the preceding');
+      clickNext(game);
+      await waitFor(() => game.d.body.dataset.phase !== 'complete',
+        'the exercise started');
+      await waitFor(() => game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'),
+        'the pending circle rides the strip');
+      assert.deepEqual(
+        dashedIcons(game, '#quest-pattern-strip .pattern-play-sequence'),
+        [S, H],
+        'strip: the SAME preceding as the pattern step — ' +
+        'the pair, not nothing');
+      assert.deepEqual(
+        solidIcons(game, '#quest-pattern-strip .pattern-play-sequence'),
+        [S], 'strip: only the landed star stands solid');
+      assert.equal(game.d.querySelector('#quest-pattern-strip .pattern-play')
+        .dataset.stash, H,
+        'strip: the heart rides in the pending circle');
+    } finally { game.close(); }
+  }
+
   console.log('Pattern Display integration passed: the ' +
     'dashed preceding (deviation, correct-pick ring and ' +
     'its lapse, own unit, exploring readings), the ' +
     'deviation drop at landing, the Redo face geometry, ' +
-    'the stashed symbol flying as the win\'s +1 face, and ' +
-    'a pattern completion credited at an ordinary landing.');
+    'the stashed symbol flying as the win\'s +1 face, ' +
+    'a pattern completion credited at an ordinary landing, ' +
+    'and one preceding for the same state on the pattern ' +
+    'step and the exercise strip alike.');
 })().catch(error => { console.error(error); process.exit(1); });

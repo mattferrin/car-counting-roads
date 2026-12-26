@@ -231,10 +231,25 @@
    *   - The child's OWN adopted unit: one copy.
    *   - Exploring (the given pattern dropped, nothing
    *     adopted yet): one copy of the shortest-unit reading
-   *     of the placements, once they imply one — two or more
-   *     different icons laid out as a complete candidate
-   *     unit. A lone element, and a single repeated element,
-   *     imply nothing: no dashed icons precede them.
+   *     of the displayed sequence, once it implies one —
+   *     two or more different icons laid out as a complete
+   *     candidate unit. A lone element, and a single
+   *     repeated element, imply nothing: no dashed icons
+   *     precede them.
+   *
+   * The preceding is a function of the pattern STATE
+   * alone — never of the surface asking — so the pattern
+   * step and the exercise strip can never show different
+   * precedings for the same state. The displayed sequence
+   * the emerging reading reads is the placements PLUS the
+   * standing stash: the stash is the sequence's newest
+   * element on every surface (at the step it stands as
+   * the newest solid; on the strip it sits inside its
+   * circle), and dropping it from the reading made the
+   * strip show a shorter preceding than the step for the
+   * same state (Matt, 2026-12-25 19:36: rocket·flame
+   * landed + car stashed read as the pair on the strip,
+   * the whole rocket·flame·car on the step).
    *
    * Returns { core, repeats, kind } or null. Pure read:
    * never mutates state, never feeds detection or credit. */
@@ -244,7 +259,9 @@
         ? { core: state.proposal.core.slice(), repeats: 1, kind: 'own' }
         : { core: state.proposal.core.slice(), repeats: 2, kind: 'given' };
     }
-    var reading = shortestUnitReading(state.icons);
+    var displayed = state.stash
+      ? state.icons.concat([state.stash]) : state.icons;
+    var reading = shortestUnitReading(displayed);
     if (reading) return { core: reading, repeats: 1, kind: 'emerging' };
     return null;
   }
