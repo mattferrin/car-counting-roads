@@ -1390,21 +1390,18 @@
       var seq = doc.createElement('div');
       seq.className = 'pattern-play-sequence';
       /* The preceding: dashed icons BEFORE the solids — the
-       * pattern the picks are continuing (PP.preceding is a
-       * pure display read). The given pattern shows its unit
-       * twice and stays intact however many picks stand after
-       * it; the child's own or emerging unit shows one copy.
-       * A lone element and a single repeated element are
-       * preceded by nothing. At the pattern step the stash
-       * stands AS the newest solid (it fills the circle), so
-       * the emerging-unit reading there reads the displayed
-       * sequence — landed icons plus the stash; on the strip
-       * the stash sits inside its circle, not among the
-       * solids, and the reading is the landed one. */
-      var prec = PP.preceding(visit && play.stash
-        ? Object.assign({}, play,
-          { icons: play.icons.concat([play.stash]) })
-        : play);
+       * pattern the picks are continuing. ONE computation
+       * serves both surfaces: PP.preceding reads the
+       * pattern state alone (its emerging reading covers
+       * the displayed sequence — landed icons plus the
+       * standing stash), so the pattern step and the
+       * exercise strip always show the same preceding for
+       * the same state. The surfaces differ only in their
+       * presentation extras: at the step the stash stands
+       * AS the newest solid (it fills the circle) with the
+       * controls beneath; on the strip it sits inside its
+       * pending circle, display-only. */
+      var prec = PP.preceding(play);
       if (prec) {
         for (var u = 0; u < prec.repeats; u++) {
           seq.appendChild(unitEl(prec.core,

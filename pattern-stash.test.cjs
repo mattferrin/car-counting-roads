@@ -100,6 +100,47 @@ const { S, H, G, C, R, D, O, W, F, SH, clone, NO_RAND, randOf,
   assert.equal(PP.preceding(repeated), null,
     'AAAA is preceded by nothing');
 
+  /* The preceding is a function of the STATE alone, never
+   * of the surface asking (Matt, 2026-12-25 19:36): the
+   * emerging reading reads the displayed sequence — the
+   * placements plus the standing stash, the sequence's
+   * newest element on every surface (newest solid at the
+   * pattern step, circled pending on the exercise strip).
+   * A reading that dropped the stashed element showed
+   * rocket·flame dashed on the strip where the step showed
+   * the whole rocket·flame·car she had formed. */
+  const built = PP.createState();
+  built.exploring = true; built.deviationRun = 2;
+  built.icons = [R, F];
+  assert.deepEqual(PP.preceding(built),
+    { core: [R, F], repeats: 1, kind: 'emerging' },
+    'rocket, flame placed: their pair precedes them');
+  built.stash = C;
+  assert.deepEqual(PP.preceding(built),
+    { core: [R, F, C], repeats: 1, kind: 'emerging' },
+    'with the car stashed, the displayed sequence is the ' +
+    'whole unit — and the preceding reads all three');
+  /* Mid-repetition AB: one placement alone implies no
+   * reading; the stashed second element completes the
+   * displayed pair, so the pair precedes on both surfaces. */
+  const midRep = PP.createState();
+  midRep.exploring = true; midRep.deviationRun = 2;
+  midRep.icons = [S];
+  assert.equal(PP.preceding(midRep), null,
+    'a lone placement is preceded by nothing');
+  midRep.stash = H;
+  assert.deepEqual(PP.preceding(midRep),
+    { core: [S, H], repeats: 1, kind: 'emerging' },
+    'the stashed heart completes the displayed pair');
+  /* A stash that only repeats the single placed element
+   * still implies nothing. */
+  const stillLone = PP.createState();
+  stillLone.exploring = true; stillLone.deviationRun = 2;
+  stillLone.icons = [S]; stillLone.stash = S;
+  assert.equal(PP.preceding(stillLone), null,
+    'star plus a stashed star is one repeated element: ' +
+    'no reading');
+
   /* Asking never mutates: the state is byte-identical after. */
   const untouched = stateWith([S, H]);
   placeAll(untouched, [S, H, S, F]);

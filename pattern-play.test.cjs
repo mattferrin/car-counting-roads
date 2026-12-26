@@ -427,7 +427,12 @@ function refPreceding(state) {
       : { core: state.proposal.core.slice(), repeats: 2, kind: 'given' };
   }
   if (state.exploring) {
-    const reading = refShortestReading(state.icons);
+    /* The reading covers the displayed sequence: the
+     * placements plus the standing stash, the sequence's
+     * newest element on every surface. */
+    const displayed = state.stash
+      ? state.icons.concat([state.stash]) : state.icons;
+    const reading = refShortestReading(displayed);
     return reading
       ? { core: reading, repeats: 1, kind: 'emerging' } : null;
   }
