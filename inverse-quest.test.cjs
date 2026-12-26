@@ -318,6 +318,80 @@ async function danceSoundToggleTest() {
   w.close();
 }
 
+async function danceScrollTest() {
+  // The celebration deviation (Matt, 2026-12-25): while the
+  // numbers dance, the view travels to them — at the dance's
+  // start the page scrolls the two equation lanes to the centre
+  // of the viewport; at its end it scrolls back to the position
+  // the celebration's framing chose (captured live at the
+  // dance's start). A deliberate scroll during the dance cancels
+  // the trip back, and teardown never scrolls.
+  async function scenario() {
+    const w = setup('/test/cancellation-quest.html?inverse=sub');
+    const doc = w.document;
+    const stage = doc.createElement('div');
+    stage.className = 'qc-stage qc-look-again';
+    doc.body.append(stage);
+    const view = w.InverseQuest.mount({a:13, b:3, operation:'cancellation', inverse:2},
+      {leftSym:'car-blue', rightSym:'car-gold'}, () => false, doc.querySelector('#choice-row'));
+    /* Synthetic geometry: the celebration left the view at
+     * scrollY 120; the two lanes sit at viewport 900..1028 in a
+     * 844px-tall viewport, so centring them means scrolling to
+     * (900 + 120) − (844 − 128) / 2 = 662. */
+    let y = 120;
+    const calls = [];
+    Object.defineProperty(w, 'scrollY', { configurable: true, get: () => y });
+    Object.defineProperty(w, 'innerHeight', { configurable: true, value: 844 });
+    w.scrollTo = (a, b) => { const top = typeof a === 'object' ? a.top : b; calls.push(top); y = top; };
+    const lanes = doc.querySelectorAll('.iv-lane');
+    lanes[0].getBoundingClientRect = () => ({ top: 900, bottom: 956, height: 56, left: 0, right: 300, width: 300 });
+    lanes[1].getBoundingClientRect = () => ({ top: 972, bottom: 1028, height: 56, left: 0, right: 300, width: 300 });
+    const plan = w.CountingPlan.plan({operation:'subtraction',
+      left:13, right:3, destSide:'left', amount:3});
+    for (const beat of plan.beats) { view.beat(beat); view.highlight('left'); await Promise.resolve(); }
+    view.complete();
+    const board = doc.querySelector('.iv-board');
+    for (let i = 0; i < 20 && !board.classList.contains('iv-dancing'); i++)
+      await new Promise(r => setTimeout(r, 150));
+    assert.equal(board.classList.contains('iv-dancing'), true, 'dance running');
+    return { w, doc, view, board, stage, calls };
+  }
+  {
+    const s = await scenario();
+    assert.deepEqual(s.calls, [662],
+      'dance start scrolls the equation lanes to the viewport centre');
+    s.stage.classList.remove('qc-look-again');
+    for (let i = 0; i < 20 && s.calls.length < 2; i++)
+      await new Promise(r => setTimeout(r, 150));
+    assert.deepEqual(s.calls, [662, 120],
+      'dance end scrolls back to the celebration framing position');
+    s.view.remove();
+    s.w.close();
+  }
+  {
+    const s = await scenario();
+    assert.deepEqual(s.calls, [662], 'scrolled to the numbers');
+    /* A scroll stamped during the dance (offset past any
+     * same-millisecond race with the dance's start stamp). */
+    s.w.__lastUserScrollAt = Date.now() + 5000;
+    s.stage.classList.remove('qc-look-again');
+    for (let i = 0; i < 20 && s.board.classList.contains('iv-dancing'); i++)
+      await new Promise(r => setTimeout(r, 150));
+    assert.equal(s.board.classList.contains('iv-dancing'), false, 'dance stopped');
+    assert.deepEqual(s.calls, [662],
+      'a deliberate scroll during the dance cancels the trip back');
+    s.view.remove();
+    s.w.close();
+  }
+  {
+    const s = await scenario();
+    assert.deepEqual(s.calls, [662], 'scrolled to the numbers');
+    s.view.remove();
+    assert.deepEqual(s.calls, [662], 'teardown never scrolls');
+    s.w.close();
+  }
+}
+
 async function danceHookedTest() {
   // Hooked path: with a celebration stage present, the dance
   // starts when the .qc-look-again mark appears (the song
@@ -373,6 +447,7 @@ async function danceHookedTest() {
   await danceTest(false, true);
   await danceSoundToggleTest();
   await danceHookedTest();
+  await danceScrollTest();
   const css = readFileSync('inverse-quest.css', 'utf8');
   assert.ok(css.includes('@keyframes iv-dance {0%,100% {translate:0 0} 50% {translate:0 -3px}}'),
     'dance bobs gently on the independent translate property');

@@ -228,14 +228,34 @@
    * (10 + ones = total) and back off it (total − ones = 10). Its
    * fit pool is therefore NOT every ordinary problem: a problem
    * like 7 + 5 has no whole-ten group for the board to move
-   * between. A ones part fits when it is 2–9 (a one-car move is
-   * no demonstration) and every number that appears as a starting
-   * operand in either stage lies in the configured range —
-   * addition stage: the ten and the ones part; subtraction stage:
-   * the total and the ones part. An empty pool defers the pair,
-   * exactly as an infeasible Power lesson defers: nothing is
-   * consumed and the next slot rechecks. */
+   * between. A ones part fits when it is 2 up to the legibility
+   * cap below (a one-car move is no demonstration) and every
+   * number that appears as a starting operand in either stage
+   * lies in the configured range — addition stage: the ten and
+   * the ones part; subtraction stage: the total and the ones
+   * part. An empty pool defers the pair, exactly as an
+   * infeasible Power lesson defers: nothing is consumed and the
+   * next slot rechecks. */
   var INVERSE_TEN = 10;
+  /* Legibility cap (Matt, 2026-12-25): the inverse board's
+   * counting line is a fixed four-column trail (inverse-quest.css
+   * narrows the shared trail grid to the four columns the lane
+   * leaves room for, brackets on the doubled eight), and the lane
+   * is one row tall, so the line cannot wrap the way the full
+   * board's trail does. A single move of the whole ones part puts
+   * ones + 1 endpoints on that line: up to four endpoints every
+   * number sits in a designed column at full width (measured
+   * 41px cells at a 390px viewport), and the fifth endpoint
+   * already spills into an implicit column and starts the
+   * compression — by ones = 9 the designed columns are crushed
+   * to ~14px and the numbers are illegible. Eligibility
+   * therefore stops where the line is still exact: ones ≤ 3, so
+   * no number in a served pair exceeds 13. A range that cannot
+   * form a pair under the cap defers, like any infeasible range;
+   * pairs already committed above the cap are honoured as
+   * committed — the cap governs what is served, never what is
+   * rendered. */
+  var INVERSE_MAX_ONES = 3;
   function inversePool(range) {
     var normalized = normalizeRange(range);
     var inRange = function (value) {
@@ -243,7 +263,7 @@
     };
     var out = [];
     if (!inRange(INVERSE_TEN)) return out;
-    for (var ones = 2; ones <= 9; ones++) {
+    for (var ones = 2; ones <= INVERSE_MAX_ONES; ones++) {
       if (inRange(ones) && inRange(INVERSE_TEN + ones)) out.push(ones);
     }
     return out;
