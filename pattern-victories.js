@@ -680,6 +680,29 @@
     return collected;
   }
 
+  /* The bonus event itself: one collected pattern emblem,
+   * counted in the total and kept in the collection exactly
+   * like an arithmetic win. */
+  function bonusEvent(state) {
+    var ident = nextId(state);
+    var bonus = { id: ident.id, seq: ident.seq, stamp: BONUS_STAMP,
+      kind: 'bonus', status: 'collected', eligible: false,
+      collectedSeq: ident.seq };
+    state.events.push(bonus);
+    return bonus;
+  }
+
+  /* The Pattern Play completion award: the same bonus event a
+   * stamp-pattern completion pays, for a completion Pattern
+   * Play detected over the icon pattern. Detection, cycle
+   * accounting and the once-per-completion guarantee live in
+   * Pattern Play; this only mints the ledger event. It
+   * deliberately leaves candidate / invitation / generation
+   * state alone — those belong to the stamp-pattern game. */
+  function awardPatternBonus(state) {
+    return bonusEvent(state);
+  }
+
   /* One bonus per completed attempt, collected in the same
    * transaction as the attempt. Overlapping/repeated payment for
    * the same earned ids is impossible: the ids leave the active
@@ -691,11 +714,7 @@
     if (state.paidPatterns.length > 24) state.paidPatterns = state.paidPatterns.slice(-24);
     var banked = collectIds(state, bankPrefixIds || []);
     var collectedAttempt = collectIds(state, completion.ids);
-    var ident = nextId(state);
-    var bonus = { id: ident.id, seq: ident.seq, stamp: BONUS_STAMP,
-      kind: 'bonus', status: 'collected', eligible: false,
-      collectedSeq: ident.seq };
-    state.events.push(bonus);
+    var bonus = bonusEvent(state);
     state.candidate = null;
     state.invitation = null;
     state.exploration = false;
@@ -1408,6 +1427,7 @@
     ensureInvitation: ensureInvitation,
     reconcile: reconcile,
     recordWin: recordWin,
+    awardPatternBonus: awardPatternBonus,
     erase: erase,
     setPendingChoice: setPendingChoice,
     pendingMatches: pendingMatches

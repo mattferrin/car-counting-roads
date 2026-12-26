@@ -154,7 +154,7 @@ function wiring() {
   ok(qc.includes('donePromise.then(function () {') &&
      qc.includes('fireSongAttempt(seq);') && qc.includes('songStarted'),
     'the done() trigger remains as the retry trigger, the fallback beat trigger and the non-final trigger, and re-anchors the dance after a re-stage');
-  ok(qc.includes('finishFinalDone(gen, pComp.durationMs);') &&
+  ok(qc.includes('finishFinalDone(gen, comp.durationMs);') &&
      qc.includes('finishFinalDone(gen, composition.durationMs);'),
     'every final celebration — pattern stage and ordinary stage alike — gates done() on the song ending through the one shared gate, not on a motif');
   ok(qc.includes('songAttempted = true;') && qc.includes('songAttempted = false;'),
