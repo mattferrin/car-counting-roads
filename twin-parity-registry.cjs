@@ -1344,8 +1344,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-song-dance.js",
-  "sharedHash": "57ba4043cbe4e07b",
-  "reason": "Single-source in quest-song-dance.js since the 2026-12-24 twin-controller unification (slice 10, song dance): startExerciseSong was byte-identical in both controllers; it now lives in the QuestSongDance factory, with the QuestAudio transport and currentExerciseId (the hosting controller's QuestAttempt function, slice 5) passed as stable values, and it calls the factory's own beginSongDance directly from the transport handle's start resolution — the claim/reset/attempt discipline and every jingle trigger or cancellation semantic are the verbatim body, unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "cad4040b35d3d189",
+  "reason": "Single-source in quest-song-dance.js since the 2026-12-24 twin-controller unification (slice 10, song dance): startExerciseSong was byte-identical in both controllers; it now lives in the QuestSongDance factory, with the QuestAudio transport and currentExerciseId (the hosting controller's QuestAttempt function, slice 5) passed as stable values, and it calls the factory's own beginSongDance directly from the transport handle's start resolution — the claim/reset/attempt discipline and every jingle trigger or cancellation semantic are the verbatim body, unchanged. Hash re-pinned 2026-12-26 (inverse stage cues): the body now first sequences an inverse stage's label ahead of the opening song's attempt — the attempt itself moved verbatim into the factory's singFindOutWhy helper, reached directly for ordinary exercises and after the label's bounded moment for inverse stages, guarded by the speech token and the exercise identity so a superseded introduction never chains; the new inverseOperation dep (the hosting controller's pair/exercise slots) reports the stage, and the claim/reset/attempt discipline for the opening song is otherwise unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "startPlannedChoice",
@@ -1739,9 +1739,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Move execution semantics differ by operation: addition transfers source->dest and detects compositions; cancellation cancels left/right and detects boundary moves. The surrounding contract (validate the amount, write the state, stop speech, unlock audio, phase + flight token) is shared. This function contains the guided buildChoices() branch whose one-sided loss was the Dec 5 divergence, so its bodies are hash-pinned: any change on either side must be re-declared here in the same change. Re-declared 2026-12-24 (D7 dead-code removal): the addition body lost only its two dead nested locals rectOfIds/destRectOfIds, proven to have zero call sites repo-wide; the declared difference itself is unchanged.",
-  "addHash": "e9db9a6789c2547f",
-  "canHash": "526af0230b4b9382"
+  "reason": "Move execution semantics differ by operation: addition transfers source->dest and detects compositions; cancellation cancels left/right and detects boundary moves. The surrounding contract (validate the amount, write the state, stop speech, unlock audio, phase + flight token) is shared. This function contains the guided buildChoices() branch whose one-sided loss was the Dec 5 divergence, so its bodies are hash-pinned: any change on either side must be re-declared here in the same change. Re-declared 2026-12-24 (D7 dead-code removal): the addition body lost only its two dead nested locals rectOfIds/destRectOfIds, proven to have zero call sites repo-wide; the declared difference itself is unchanged. Re-declared 2026-12-26 (inverse stage cues): both bodies gained the identical one-line cue in the shared pair branch — at a stage's first counted move (stepIndex 0) the pair move awaits the shared inversePhraseMoment (quest-song-dance.js) for the stage's operation, so the direction phrase sounds and ends before the move counts; the pair move itself and every other behaviour are unchanged, and the declared difference itself is unchanged.",
+  "addHash": "3e45f8cd7d2a0eb9",
+  "canHash": "9bfaf6f395dfeaec"
  },
  {
   "name": "onClipsReady",

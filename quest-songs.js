@@ -1,4 +1,4 @@
-/* The five createJingle songs — the single enumeration.
+/* The nine createJingle songs — the single enumeration.
  *
  * Every place that needs the song set builds from this table:
  * quest-clip-preload.js (early fetch + decode, by stem) and
@@ -34,7 +34,21 @@
     ['still-ten', 'still-ten'],
     ['here-to-stay', 'here-to-stay'],
     ['find-out-why', 'lets-find-out-why'],
-    ['look-again', 'look-again']
+    ['look-again', 'look-again'],
+    /* The inverse pair's four stage cues (2026-12-26): each
+     * inverse stage sings its direction phrase before its first
+     * counted move ("Now we go up" / "Now we go down") and its
+     * label once at its introduction ("Addition goes up" /
+     * "Subtraction goes down"). They are ordinary createJingle
+     * songs on the shared transport — same claims, warming and
+     * interruption discipline as the five above; the stage-to-
+     * clip mapping is declared in quest-audio.js, and no other
+     * exercise type ever triggers them. Key and stem agree for
+     * all four. */
+    ['now-we-go-up', 'now-we-go-up'],
+    ['now-we-go-down', 'now-we-go-down'],
+    ['addition-goes-up', 'addition-goes-up'],
+    ['subtraction-goes-down', 'subtraction-goes-down']
   ];
   return ENTRIES.map(function (pair) {
     var key = pair[0];

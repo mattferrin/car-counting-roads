@@ -528,11 +528,13 @@
     questAudio: questAudio,
     currentExerciseId: currentExerciseId,
     reducedMotion: reducedMotion,
+    inverseOperation: function () { return pair && exercise ? exercise.operation : null; },
     getEqA: function () { return eqA; },
     getEqB: function () { return eqB; },
     getEqQ: function () { return eqQ; }
   });
   var startExerciseSong = questSongDance.startExerciseSong;
+  var inversePhraseMoment = questSongDance.inversePhraseMoment;
   var beginSongDance = questSongDance.beginSongDance;
   var stopSongDance = questSongDance.stopSongDance;
   var applySongDanceBeat = questSongDance.applySongDanceBeat;
@@ -2082,6 +2084,12 @@
       warmClips();
       setPhase('moving');
       var generation = ++countingToken;
+      /* The stage's first counted move is cued by its
+       * direction phrase: "Now we go up" (or down) sounds,
+       * its moment ends, and only then does the move below
+       * count — exactly as it always counts, unmodified.
+       * Later moves of the stage are not cued. */
+      if (stepIndex === 0) await inversePhraseMoment(exercise.operation);
       try {
         var result = await pair.move(state, k, {
           auto: auto, voiced: soundOn && !silentAuto, audio: questAudio,

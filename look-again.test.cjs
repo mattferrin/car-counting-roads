@@ -130,7 +130,7 @@ function wiring() {
      qa.includes('fadeLookAgain:fadeLookAgain') && qa.includes('lookAgainPlayed:lookAgainPlayed') &&
      qa.includes('lookAgainPlaying:lookAgainPlaying') && qa.includes('LOOK_AGAIN_URL:LOOK_AGAIN_URL'),
     'quest-audio exports the full Look Again surface');
-  ok(qa.includes('function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); fadeLookAgain(); fadeFindOutWhy(); }'),
+  ok(qa.includes('function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); fadeLookAgain(); fadeFindOutWhy(); fadeInverseCues(); }'),
     'fadeJingles fades all five songs (continuation / narration / mute interrupt Look Again)');
   const asset = path.join(__dirname, 'audio', 'look-again.mp3');
   ok(fs.existsSync(asset) && fs.statSync(asset).size > 100000,

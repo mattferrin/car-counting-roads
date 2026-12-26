@@ -2,7 +2,7 @@
 /* Early voice acquisition: eager fetch + decode, force-cache for
  * the content-hashed sprites, muted/no-audio silence, per-page
  * sound preference, and one-shot handoff to the game transport.
- * The five songs are acquired the same way, after the sprites
+ * The songs are acquired the same way, after the sprites
  * (audio-preload.test.cjs pins their adoption by the transport;
  * here the request shape is pinned alongside the sprites'). */
 const SONG_URLS = require('./quest-songs').map((s) => s.url);
@@ -78,7 +78,7 @@ function boot(page, opts) {
     assert.deepEqual(t.requests,
       ['audio/boy/' + MANIFEST.files.boy + '.mp3',
        'audio/girl/' + MANIFEST.files.girl + '.mp3'].concat(SONG_URLS),
-      'both sprites fetch eagerly at page load, then all five songs');
+      'both sprites fetch eagerly at page load, then all the songs');
     const first = preload.take('boy', MANIFEST.files.boy);
     assert(first, 'quest can take an in-flight fetch');
     assert.equal(preload.take('boy', MANIFEST.files.boy), null,
@@ -106,8 +106,8 @@ function boot(page, opts) {
     assert.equal((await preload.take('boy', MANIFEST.files.boy)).missing, true,
       'HTTP 404 miss is distinguished from transient failure');
     await flush();
-    assert.equal(t.requests.length, 7,
-      'queue fetches exactly the two sprites and the five songs');
+    assert.equal(t.requests.length, 2 + SONG_URLS.length,
+      'queue fetches exactly the two sprites and every song in the table');
     t.close();
   }
 

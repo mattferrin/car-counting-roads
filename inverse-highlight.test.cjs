@@ -77,7 +77,12 @@ async function settle(t) {
 
   /* Play the first move (move 1) and stop at the first spoken
    * fragment of the counting: emphasis is applied on real clip
-   * start, so a pending fragment means the highlight is live. */
+   * start, so a pending fragment means the highlight is live.
+   * The stage's direction-phrase cue sounds first (inverse
+   * stage cues, 2026-12-26): a song clip in the queue — its
+   * text is its audio/ path — is not a counting fragment, so
+   * end it, as a listener hears it finish, and keep waiting
+   * for the count it cues. */
   const one = d.querySelector('[data-choice-k="1"]') ||
     [...d.querySelectorAll('.choice-btn')][0];
   ok(one, 'a move choice is offered');
@@ -85,7 +90,11 @@ async function settle(t) {
   let fragment = null;
   for (let i = 0; i < 600 && !fragment; i++) {
     await flush();
-    if (t.pending[0]) fragment = t.pending[0];
+    const head = t.pending[0];
+    if (head && typeof head.text === 'string' && head.text.indexOf('audio/') === 0) {
+      t.pending.shift();
+      if (head.onend) head.onend();
+    } else if (head) fragment = head;
     else { resolveAnims(t); await t.vt.advance(25); }
   }
   ok(fragment, 'a counting fragment is sounding');
