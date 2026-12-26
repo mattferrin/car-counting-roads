@@ -177,6 +177,7 @@
     });
     const slots = [], routes = [], arrivals = new Map();
     let done = false, restoring = false, current, replay;
+    let revealed = false, flown = false;
     let flights = [];
     function paint(node, side) {
       node.dataset.paint = side;
@@ -410,10 +411,34 @@
       add = next.operation === 'addition';
       second = true;
       done = false;
+      revealed = false;
+      flown = false;
       start();
     }
-    function complete() {
-      if (done) return;
+    /* The completion reveal: the fixed terms fill in, the signs
+     * take their centred offsets and, at pair completion, the
+     * board enters .iv-compare — the mirror equations' colouring
+     * and shifting sequence — and the dance watch arms. It runs
+     * at the EARLIEST opportunity: move() calls it the moment
+     * the pair's last beat lands, not after the win sequence.
+     * It used to run only from complete() below, which the
+     * controllers reach through setPhase('complete') AFTER
+     * celebrate() resolves — so the equations sat plain through
+     * the answer flight and the whole victory narration, and
+     * the dance watch armed later still (Matt, 2026-12-25:
+     * kids are in a hurry to move on — colour and shift as
+     * quickly as possible, and dance on the jingle's first
+     * beat). The celebration itself is untouched and runs
+     * concurrently; the numbers simply never wait for it.
+     * complete() remains the phase entry for the paths that
+     * never pass through a live final move (display replays,
+     * resumes): it re-runs this reveal — a no-op when the move
+     * already revealed — and adds the one piece that must wait
+     * for the celebration, the medallion fly-off, whose target
+     * is the celebration's own stamp/banner. */
+    function reveal() {
+      if (revealed) return;
+      revealed = true;
       done = true;
       const lane = lanes[Number(second)];
       const answer = current.querySelector('.iv-left').textContent;
@@ -429,8 +454,13 @@
       mark.classList.add('earned');
       current.classList.remove('iv-live');
       board.classList.add('iv-compare');
-      flyOff();
       startDance();
+    }
+    function complete() {
+      reveal();
+      if (!second || flown) return;
+      flown = true;
+      flyOff();
     }
 
     // Completion group dance: when the pair completes and the
@@ -478,7 +508,7 @@
     // gold mirrors, blue crosses) plus this dance's opposite
     // phases — framed centre-view, not a second presentation.
     let danceTimer = 0, danceStopper = null, danceWatch = 0, dancePoll = 0;
-    let danceHome = null, danceBeganAt = 0;
+    let danceHome = null, danceBeganAt = 0, danceObserver = null;
     function scrollWindowTo(dest) {
       try {
         window.scrollTo({ top: dest,
@@ -538,8 +568,30 @@
         danceWatch = setTimeout(tick, 150);
       };
       danceWatch = setTimeout(tick, 150);
+      /* Beat alignment: the poll alone can notice the song mark
+       * up to 150ms after playback begins — a quarter of the
+       * 0.585s beat — so the dance's first bob would land off
+       * the jingle's grid. A MutationObserver notices the mark
+       * in the frame it appears and runs the watch tick at
+       * once, so the numbers dance on beat from the song's
+       * first moment. The tick still makes every decision
+       * (song hook, fallbacks, stand-downs); the observer only
+       * removes the polling latency, and it disconnects when
+       * the dance begins or the watch is torn down. */
+      if (window.MutationObserver && !danceObserver) {
+        danceObserver = new MutationObserver(() => {
+          if (!danceWatch) return;
+          if (!document.querySelector('.qc-look-again')) return;
+          clearTimeout(danceWatch);
+          tick();
+        });
+        danceObserver.observe(document.documentElement,
+          {childList: true, subtree: true, attributes: true,
+            attributeFilter: ['class']});
+      }
     }
     function beginDance(hooked) {
+      if (danceObserver) { danceObserver.disconnect(); danceObserver = null; }
       /* Capture where the celebration's framing left the view
        * before travelling to the numbers, so the dance's end can
        * return to exactly that place. */
@@ -581,6 +633,7 @@
       if (danceTimer) { clearTimeout(danceTimer); danceTimer = 0; }
       if (danceWatch) { clearTimeout(danceWatch); danceWatch = 0; }
       if (dancePoll) { clearTimeout(dancePoll); dancePoll = 0; }
+      if (danceObserver) { danceObserver.disconnect(); danceObserver = null; }
       if (danceStopper) {
         document.removeEventListener('click', danceStopper, true);
         danceStopper = null;
@@ -688,7 +741,15 @@
       await Promise.all(flights);
       view.finish();
       view.clearDirections(...nums);
-      return {state:plan.beats[plan.beats.length - 1].after,
+      const settled = plan.beats[plan.beats.length - 1].after;
+      /* The pair is complete the moment its last beat lands:
+       * reveal NOW, at the earliest opportunity, instead of
+       * when the win sequence (celebrate() -> setPhase) gets
+       * around to complete() — see reveal(). Stage 1 keeps its
+       * old timing: its reveal is the fixed-term fill only,
+       * and complete() still delivers it. */
+      if (second && !settled.right) reveal();
+      return {state:settled,
         continuation:auto || !ok || document.hidden ||
           (voiced && (audio.state.audioDegraded || audio.state.sequenceSpeechFailed))
           ? null : plan.continuation};
