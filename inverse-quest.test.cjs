@@ -113,8 +113,11 @@ async function verify(add, second, moves, ones = 3) {
       'value offset is used only by the completion shift keyframes');
     assert.ok(!/\.iv-row[^{]*\{[^}]*transform/.test(css),
       'no transform on rows or terms outside the completion shift');
-    // Operator colour-coding: '+' rows carry the add ink class, '−'
-    // rows the sub ink class, '=' stays neutral, in both lanes.
+    // Operator colour-coding: the arithmetic sign is painted by
+    // the ONE shared derivation — class op-sign plus the
+    // data-operation of the row's own operation, coloured by the
+    // single rule in quest-shared.css from the operation inks
+    // defined there; '=' stays neutral, in both lanes.
     for (const line of rows) {
       const ops = [...line.children].filter(t => !/iv-(left|right|fixed)/.test(t.className));
       assert.equal(ops.length, 2);
@@ -122,11 +125,23 @@ async function verify(add, second, moves, ones = 3) {
       const arith = first === '=' ? ops[1] : ops[0];
       const eq = first === '=' ? ops[0] : ops[1];
       assert.equal(eq.className, 'iv-op-eq', "'=' stays neutral");
-      assert.equal(arith.className, arith.textContent === '+' ? 'iv-op-add' : 'iv-op-sub',
-        'operator ' + arith.textContent + ' colour-coded');
+      assert.equal(eq.dataset.operation, undefined, "'=' carries no operation");
+      assert.equal(arith.className, 'op-sign',
+        'operator painted by the shared derivation');
+      assert.equal(arith.dataset.operation,
+        arith.textContent === '+' ? 'addition' : 'subtraction',
+        'operator ' + arith.textContent + ' stamped with its own operation');
     }
-    assert.ok(css.includes('.iv-op-add') && css.includes('--mh-add-ink'), 'add operator uses the game add ink');
-    assert.ok(css.includes('.iv-op-sub') && css.includes('--mh-sub-ink'), 'sub operator uses the game sub ink');
+    const sharedCss = readFileSync('quest-shared.css', 'utf8');
+    assert.ok(sharedCss.includes('--op-add-ink: #1c7a38') &&
+      sharedCss.includes('--op-sub-ink: #c25e00'),
+      'the operation inks are defined once, in the shared sheet');
+    assert.ok(sharedCss.includes('.op-sign[data-operation="addition"] { color: var(--op-add-ink); font-weight: 900; }'),
+      'the addition sign colour comes from the one shared rule');
+    assert.ok(sharedCss.includes('.op-sign[data-operation="subtraction"] { color: var(--op-sub-ink); font-weight: 900; }'),
+      'the subtraction sign colour comes from the one shared rule');
+    assert.ok(!css.includes('.iv-op-add') && !css.includes('.iv-op-sub'),
+      'the inverse sheet carries no operator colour rules of its own');
     // Completion-shift sign centring: every operator/equals sign
     // carries --off equal to the average of its two neighbours'
     // value offsets (gold anchors at the pair's ones part,
@@ -134,7 +149,7 @@ async function verify(add, second, moves, ones = 3) {
     // shifted resting state each sign sits centred
     // between the shifted boxes around it; the shift animation
     // applies to signs only under .iv-compare.
-    assert.ok(css.includes('.iv-compare .iv-row > :is(.iv-op-add,.iv-op-sub,.iv-op-eq)'),
+    assert.ok(css.includes('.iv-compare .iv-row > :is(.op-sign,.iv-op-eq)'),
       'signs take the completion shift under .iv-compare only');
     // Lane-edge clipping (device-found): a live pill's painted ring
     // and speaking outline extend past its layout box; the lane

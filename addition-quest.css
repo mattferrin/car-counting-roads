@@ -27,7 +27,6 @@
   color: #ffffff; z-index: 5; pointer-events: none;
 }
 .plus-badge svg { width: 18px; height: 18px; display: block; }
-.equation .op-sign { color: #1c7a38; font-weight: 900; }
 /* Anticipation overlays (animation redesign): a single glow pulse
  * travelling button -> source objects, and a transient outline ring
  * over the destination slots. Both are body-level fixed divs, never

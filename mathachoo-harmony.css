@@ -171,8 +171,18 @@ body:has(> .page .stacked-garages) .page .landmark-strip .landmark:nth-child(eve
  * Movement buttons retain the latest controller's semantic states. */
 body:has(> .page .stacked-garages) .play-wheel {color:var(--mh-digit-ten);}
 body:has(> .page .stacked-garages) .play-wheel[data-step="1"] {color:var(--mh-digit-one);}
-body[data-operation="addition"]:has(> .page .stacked-garages) .equation .op-sign {color:var(--mh-add-ink);}
-body[data-operation="subtraction"]:has(> .page .stacked-garages) .equation .op-sign {color:var(--mh-sub-ink);}
+/* The one shared operator-sign derivation (quest-shared.css)
+ * reads --op-add-ink / --op-sub-ink. On the one page whose body
+ * carries the live operation — Explore, the only page that sets
+ * body[data-operation], whose sign the per-operation rules this
+ * replaces used to paint — the inks are this sheet's palette.
+ * The derivation itself (glyph + colour keyed by the stamped
+ * data-operation) is unchanged; the Solve pages never set
+ * body[data-operation], so their signs keep the shared inks. */
+body[data-operation]:has(> .page .stacked-garages) {
+  --op-add-ink: var(--mh-add-ink);
+  --op-sub-ink: var(--mh-sub-ink);
+}
 body:has(> .page .stacked-garages) #operation-switch::before {background:var(--mh-add-tint);border-color:var(--mh-add-ink);}
 body:has(> .page .stacked-garages) #operation-switch[data-preview="subtraction"]::before {background:var(--mh-sub-tint);border-color:var(--mh-sub-ink);}
 body:has(> .page .stacked-garages) #operation-switch button {color:var(--mh-add-ink);}

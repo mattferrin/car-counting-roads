@@ -138,6 +138,21 @@ async function advanceToStage2(t, label) {
     label + ': Next enabled after stage 1');
   t.d.querySelector('#new-mystery').click();
 }
+/* The header equation's operator sign at a stage's rest: the
+ * glyph AND the operation its colour is keyed to (the stamped
+ * data-operation the one shared rule in quest-shared.css reads)
+ * both belong to the CURRENT stage. Stage 2 is hosted on stage
+ * 1's page, so a page-derived colour would show the first
+ * operation's colour on the second stage's sign (Matt,
+ * 2026-12-26: a red plus where a green plus belonged). */
+function headerSign(t, stage, label) {
+  const sign = t.d.querySelector('.equation .op-sign');
+  ok(!!sign, label + ': the header carries an operator sign');
+  const up = stage === UP;
+  ok(sign.textContent === (up ? '+' : '−') &&
+     sign.dataset.operation === (up ? 'addition' : 'subtraction'),
+    label + ': the header sign is the current stage\u2019s own operation sign, glyph and colour key together');
+}
 /* A stage's introduction: the ordinary opening song, and no
  * inverse song of any kind before the first counted move. */
 async function stageIntro(t, stage, fowyBefore, label) {
@@ -240,6 +255,7 @@ async function pairDrive(page, param, first, second, label) {
     label + ': stage 1 rests ready');
   ok(t.d.querySelector('.quantities').dataset.inverseStage === '1',
     label + ': stage 1 on the board');
+  headerSign(t, first, label + ' stage 1');
   await stageIntro(t, first, 0, label + ' stage 1');
   t.hold = t.hold.concat([first.phrase]);
   await firstMoveCue(t, first, label + ' stage 1');
@@ -257,6 +273,7 @@ async function pairDrive(page, param, first, second, label) {
   await advanceToStage2(t, label);
   await until(t, () => t.d.querySelector('.quantities').dataset.inverseStage === '2',
     label + ': stage 2 on the same board', 60000);
+  headerSign(t, second, label + ' stage 2');
   await stageIntro(t, second, 1, label + ' stage 2');
   t.hold = t.hold.concat([second.phrase]);
   await firstMoveCue(t, second, label + ' stage 2');

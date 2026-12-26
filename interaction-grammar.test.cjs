@@ -436,9 +436,11 @@ for (const [file, css] of allSheets)
   ok(read('addition-quest.html').includes('class="plus-badge"') &&
      read('cancellation-quest.html').includes('class="minus-badge"'),
      'both boards carry operator medallion markup');
-  ok(add.includes('.equation .op-sign { color: #1c7a38') &&
-     sub.includes('.equation .op-sign { color: #c25e00'),
-     'equation operator colour matches its medallion');
+  ok(!add.includes('.equation .op-sign') && !sub.includes('.equation .op-sign') &&
+     questShared.includes('--op-add-ink: #1c7a38') && questShared.includes('--op-sub-ink: #c25e00') &&
+     questShared.includes('.op-sign[data-operation="addition"] { color: var(--op-add-ink)') &&
+     questShared.includes('.op-sign[data-operation="subtraction"] { color: var(--op-sub-ink)'),
+     'equation operator colour is the one shared derivation, its inks matching the medallions');
   ok(power.includes('animation: operator-pulse 2.4s ease') &&
      /prefers-reduced-motion[\s\S]*operator-pulse \{ animation: none/.test(power),
      'switch pulse syncs with 2.4s cue; reduced motion static');

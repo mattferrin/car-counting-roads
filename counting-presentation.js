@@ -721,6 +721,25 @@
     if (hundreds > 0 || tens > 0) html += '<span class="d-tens">' + tens + '</span>';
     return html + '<span class="d-ones">' + (v % 10) + '</span>';
   }
+  /* The current operation's sign, derived in ONE place. Every
+   * surface that shows the operation's sign — the Solve and
+   * Explore header equations, the inverse board's rows — paints
+   * through paintOperationSign, so the glyph and the operation
+   * the colour is keyed to always come from the same live
+   * operation and can never disagree (a stage hosted on the
+   * other operation's page included). The colour itself is the
+   * one shared rule in quest-shared.css, keyed by the
+   * data-operation stamped here; 'cancellation', the Solve
+   * pages' name for the operation, stamps as 'subtraction',
+   * the shared vocabulary the colour rule is written in. */
+  function operationGlyph(operation) {
+    return operation === 'addition' ? '+' : '−';
+  }
+  function paintOperationSign(el, operation) {
+    if (!el) return;
+    el.textContent = operationGlyph(operation);
+    el.dataset.operation = operation === 'addition' ? 'addition' : 'subtraction';
+  }
   function paintObject(obj, sym, emoji) {
     obj.classList.toggle('emoji', !!emoji);
     if (emoji) obj.textContent = emoji;
@@ -757,6 +776,7 @@
   return {
     paintGarageDecorations: paintGarageDecorations,
     digitSpans: digitSpans, paintObject: paintObject, buildGrid: buildGrid,
+    operationGlyph: operationGlyph, paintOperationSign: paintOperationSign,
     createView: createView, run: run, runMove: runMove, TIMING: TIMING,
     SPEECH_START_GRACE_MS: SPEECH_START_GRACE_MS,
     PAIRING_READY_CAP_MS: PAIRING_READY_CAP_MS,

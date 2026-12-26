@@ -90,11 +90,12 @@
 /* The value offset exists ONLY in the completion shift below
  * (.iv-compare): during counting no term carries a transform, so
  * the fixed places above are the whole story while solving. */
-/* Operator colour: the game's existing add/remove inks, the same
- * ones the prompt equation's operator uses (harmony palette, with
- * the per-page operator colours as fallback). '=' stays neutral. */
-.iv-row .iv-op-add {color:var(--mh-add-ink,#1c7a38); font-weight:900}
-.iv-row .iv-op-sub {color:var(--mh-sub-ink,#c25e00); font-weight:900}
+/* Operator colour: the ONE shared derivation in quest-shared.css
+ * (.op-sign[data-operation=...] from the --op-add-ink /
+ * --op-sub-ink inks), stamped per row by
+ * CountingPresentation.paintOperationSign from the row's own
+ * operation — the same source the header equation's sign uses.
+ * '=' (iv-op-eq) stays neutral. */
 /* Completion shift (only after both solves): each term leaves its
  * fixed place by an amount that is a function of its VALUE only —
  * blue and fixed terms anchor at 10, gold anchors at the pair's
@@ -122,7 +123,7 @@
  * gap between the two shifted number boxes around it (before this,
  * signs never moved and sat visibly closer to one neighbour).
  * During counting no sign carries an applied transform. */
-.iv-compare .iv-row > :is(.iv-op-add,.iv-op-sub,.iv-op-eq) {
+.iv-compare .iv-row > :is(.op-sign,.iv-op-eq) {
   animation:iv-shift .5s ease-out calc(var(--step,9) * .34s) both}
 .iv-compare .iv-left {--match:#b3e1ff}
 .iv-compare .iv-right {--match:#ffdf8d}
