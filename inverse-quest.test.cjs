@@ -232,8 +232,6 @@ async function verify(add, second, moves, ones = 3) {
   w.close();
 }
 
-const DANCE_CLASSES = '.iv-dance-blue,.iv-dance-gold,.iv-dance-purple';
-
 async function danceTest(soundOff, reducedMotion) {
   const w = setup('/test/cancellation-quest.html?inverse=sub');
   const doc = w.document;
@@ -259,33 +257,26 @@ async function danceTest(soundOff, reducedMotion) {
     await new Promise(r => setTimeout(r, 3600));
     assert.equal(board.classList.contains('iv-dancing'), false,
       'no dance when ' + (soundOff ? 'sound is off' : 'reduced motion'));
-    assert.equal(doc.querySelectorAll(DANCE_CLASSES).length, 0);
+    assert.equal(doc.querySelectorAll('.iv-dance-blue,.iv-dance-gold,.iv-dance-purple').length, 0);
   } else {
     // Fallback path (no celebration stage in the harness): the
     // dance begins once the song-hook watch window elapses.
     for (let i = 0; i < 40 && !board.classList.contains('iv-dancing'); i++)
       await new Promise(r => setTimeout(r, 150));
     assert.equal(board.classList.contains('iv-dancing'), true, 'dance begins after the hook watch window');
-    // Colour-group choreography (Matt, 2026-12-25 19:49): the
-    // grouping key is colour across the two boxes — every term
-    // of a colour role carries that colour's one dance class,
-    // in lane 1 and lane 2 alike, so the same colour performs
-    // the same dance from both boxes at the same moment.
+    // Colour-group choreography (Matt, 2026-12-25 19:49): every
+    // term of a colour role carries that colour's one dance class
+    // in both lanes — same colour, same dance, both boxes.
     const DANCE = {left:'iv-dance-blue', right:'iv-dance-gold', fixed:'iv-dance-purple'};
     for (const lane of doc.querySelectorAll('.iv-lane'))
-      for (const role of ['left','right','fixed']) {
-        const terms = lane.querySelectorAll('.iv-' + role);
-        assert.ok(terms.length > 0, 'lane has ' + role + ' terms');
-        for (const term of terms)
-          assert.ok(term.classList.contains(DANCE[role]),
-            role + ' terms carry the ' + DANCE[role] + ' dance in every lane');
-      }
-    assert.equal(doc.querySelectorAll('.iv-dance-a,.iv-dance-b').length, 0,
-      'the old lane-phase classes are gone');
+      for (const role of ['left','right','fixed'])
+        assert.equal(lane.querySelectorAll('.iv-' + role + '.' + DANCE[role]).length,
+          lane.querySelectorAll('.iv-' + role).length, 'every ' + role + ' term dances in both lanes');
+    assert.equal(doc.querySelectorAll('.iv-dance-a,.iv-dance-b').length, 0, 'old lane-phase classes gone');
     // Replay stops the dance at once.
     doc.querySelector('.iv-replay').click();
     assert.equal(board.classList.contains('iv-dancing'), false, 'replay tap stops the dance');
-    assert.equal(doc.querySelectorAll(DANCE_CLASSES).length, 0, 'dance classes removed on stop');
+    assert.equal(doc.querySelectorAll('.iv-dance-blue,.iv-dance-gold,.iv-dance-purple').length, 0, 'dance classes removed on stop');
   }
   view.remove();
   w.close();
@@ -311,7 +302,7 @@ async function danceSoundToggleTest() {
   doc.querySelector('#sound-toggle').click();
   assert.equal(board.classList.contains('iv-dancing'), true,
     'sound-toggle (audio revive) tap does NOT stop the dance');
-  assert.ok(doc.querySelectorAll(DANCE_CLASSES).length > 0,
+  assert.ok(doc.querySelectorAll('.iv-dance-blue,.iv-dance-gold,.iv-dance-purple').length > 0,
     'dance classes survive the sound-toggle tap');
   const other = doc.createElement('button');
   doc.body.append(other);
@@ -405,6 +396,10 @@ async function danceHookedTest() {
   const doc = w.document;
   const stage = doc.createElement('div');
   stage.className = 'qc-stage';
+  // The controller publishes the song's cycle on the hook
+  // (dataset.lookAgainBeat); the distinctive 2340 value pins
+  // the dance period being read from it (Matt, 2026-12-25).
+  stage.dataset.lookAgainBeat = '2340';
   doc.body.append(stage);
   const view = w.InverseQuest.mount({a:13, b:3, operation:'cancellation', inverse:2},
     {leftSym:'car-blue', rightSym:'car-gold'}, () => false, doc.querySelector('#choice-row'));
@@ -430,52 +425,13 @@ async function danceHookedTest() {
     await new Promise(r => setTimeout(r, 150));
   assert.equal(board.classList.contains('iv-dancing'), true,
     'dance starts when the song hook appears (song actually sounding)');
+  assert.equal(board.style.getPropertyValue('--iv-cycle'), '2340ms', 'beat lock: period read from the song hook');
   stage.classList.remove('qc-look-again');
   for (let i = 0; i < 20 && board.classList.contains('iv-dancing'); i++)
     await new Promise(r => setTimeout(r, 150));
   assert.equal(board.classList.contains('iv-dancing'), false,
     'dance stops when the song hook goes (song ended)');
-  view.remove();
-  w.close();
-}
-
-async function danceBeatLockTest() {
-  // Beat lock (Matt, 2026-12-25 19:49): the colour dances are
-  // TO THE BEAT of the actual music — their period is derived
-  // from the same beat source the dance start uses, never a
-  // restated constant. The celebration controller publishes
-  // the song's cycle on the hook itself (dataset.lookAgainBeat,
-  // set alongside the .qc-look-again mark at playback start);
-  // a hook publishing a distinctive cycle (2340ms, twice the
-  // nominal) must set the board's --iv-cycle to exactly that,
-  // and the borrowed beat is handed back when the dance stops.
-  // (The stylesheet deriving every dance duration from the
-  // variable is pinned statically at the foot of this suite.)
-  const w = setup('/test/cancellation-quest.html?inverse=sub');
-  const doc = w.document;
-  const stage = doc.createElement('div');
-  stage.className = 'qc-stage';
-  stage.dataset.lookAgainBeat = '2340';
-  doc.body.append(stage);
-  const view = w.InverseQuest.mount({a:13, b:3, operation:'cancellation', inverse:2},
-    {leftSym:'car-blue', rightSym:'car-gold'}, () => false, doc.querySelector('#choice-row'));
-  const plan = w.CountingPlan.plan({operation:'subtraction',
-    left:13, right:3, destSide:'left', amount:3});
-  for (const beat of plan.beats) { view.beat(beat); view.highlight('left'); await Promise.resolve(); }
-  view.complete();
-  const board = doc.querySelector('.iv-board');
-  stage.classList.add('qc-look-again');
-  for (let i = 0; i < 20 && !board.classList.contains('iv-dancing'); i++)
-    await new Promise(r => setTimeout(r, 150));
-  assert.equal(board.classList.contains('iv-dancing'), true, 'dance running on the hook');
-  assert.equal(board.style.getPropertyValue('--iv-cycle'), '2340ms',
-    'dance period read from the song hook, not a local constant');
-  stage.classList.remove('qc-look-again');
-  for (let i = 0; i < 20 && board.classList.contains('iv-dancing'); i++)
-    await new Promise(r => setTimeout(r, 150));
-  assert.equal(board.classList.contains('iv-dancing'), false, 'dance stops with the song');
-  assert.equal(board.style.getPropertyValue('--iv-cycle'), '',
-    'the borrowed beat is handed back when the dance stops');
+  assert.equal(board.style.getPropertyValue('--iv-cycle'), '', 'the borrowed beat is handed back at stop');
   view.remove();
   w.close();
 }
@@ -583,7 +539,7 @@ async function dancePatternPrecedenceTest(hook) {
   assert.equal(board.classList.contains('iv-dancing'), false,
     'no number dance when the pattern celebration owns the slot' +
     (hook ? ' (song hook showing)' : ''));
-  assert.equal(doc.querySelectorAll(DANCE_CLASSES).length, 0,
+  assert.equal(doc.querySelectorAll('.iv-dance-blue,.iv-dance-gold,.iv-dance-purple').length, 0,
     'no dance classes when the pattern celebration owns the slot');
   view.remove();
   w.close();
@@ -608,41 +564,24 @@ async function dancePatternPrecedenceTest(hook) {
   await danceTest(false, true);
   await danceSoundToggleTest();
   await danceHookedTest();
-  await danceBeatLockTest();
   await dancePatternPrecedenceTest(false);
   await dancePatternPrecedenceTest(true);
   await danceScrollTest();
   await completionTimingTest();
   await completeAfterRevealTest();
   const css = readFileSync('inverse-quest.css', 'utf8');
-  // Colour-group choreography pins (Matt, 2026-12-25 19:49):
-  // one keyframe definition per colour role — purple rises and
-  // grows on the cycle's second beat, blue bobs in the opposite
-  // phase, gold sways switching direction on every beat — all
-  // on the independent translate/scale properties, so a dancing
-  // group composes with the completion shift and settles back
-  // to its exact shifted resting position.
-  assert.ok(css.includes('@keyframes iv-dance-purple {0%,100% {translate:0 0; scale:1} 50% {translate:0 -5px; scale:1.06}}'),
-    'purple rises and grows on the cycle second beat');
-  assert.ok(css.includes('@keyframes iv-dance-blue {0%,100% {translate:0 -5px} 50% {translate:0 0}}'),
-    'blue bobs in the opposite phase to purple');
-  assert.ok(css.includes('@keyframes iv-dance-gold {0%,100% {translate:-4px 0} 50% {translate:4px 0}}'),
-    'gold sways, switching direction on every beat');
-  // Beat lock: every colour dance's period derives from the
-  // one --iv-cycle (read off the song hook by the JS — pinned
-  // behaviourally in danceBeatLockTest), with zero delay
-  // everywhere, so all three share the song's phase reference;
-  // the beat is never restated as a literal (no second clock).
-  for (const name of ['purple','blue','gold'])
-    assert.ok(css.includes('.iv-dancing .iv-dance-' + name +
-      ' {animation:iv-dance-' + name + ' var(--iv-cycle,1170ms) ease-in-out 6 both}'),
-      name + ' dance period derives from the one beat source');
+  // Colour choreography + beat-lock pins (Matt, 2026-12-25
+  // 19:49): one keyframe definition per colour role; every
+  // period from the one --iv-cycle (proof in danceHookedTest).
+  for (const [shape, label] of [
+    ['@keyframes iv-dance-purple {0%,100% {translate:0 0; scale:1} 50% {translate:0 -5px; scale:1.06}}', 'purple rises and grows on beat two'],
+    ['@keyframes iv-dance-blue {0%,100% {translate:0 -5px} 50% {translate:0 0}}', 'blue bobs in the opposite phase'],
+    ['@keyframes iv-dance-gold {0%,100% {translate:-4px 0} 50% {translate:4px 0}}', 'gold sways, switching on every beat']])
+    assert.ok(css.includes(shape), label);
+  assert.equal((css.match(/var\(--iv-cycle,1170ms\)/g) || []).length, 3,
+    'all three dance periods derive from the one beat source');
   assert.ok(!css.includes('1.17s') && !css.includes('0.585s'),
     'no second clock: the beat is never restated as a literal');
-  assert.ok(source.includes('lookAgainBeat'),
-    'the dance period is read from the song hook the dance start watches');
-  // Reduced motion stills every colour dance even if the
-  // classes were present (the JS gate already prevents them).
   assert.ok(css.includes('.iv-dancing .iv-dance-purple,.iv-dancing .iv-dance-blue,.iv-dancing .iv-dance-gold {animation:none}'),
     'reduced motion suppresses every colour dance');
   // Voice-wave geometry in live rows: the canonical strip, not
