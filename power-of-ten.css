@@ -945,34 +945,6 @@ body.fusion-focus .burst {
 .pattern-play-sequence {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
 }
-/* The pattern celebration (Matt, 2026-12-25 15:48): when a
- * landing completes the icon pattern, the completed pattern
- * dances at the pattern step that follows the win — the
- * whole completed sequence, its tokens bobbing in turn.
- * Pattern step only; the exercise-page box never carries
- * it. Reduced motion stills the dance; the row itself —
- * the completed pattern, shown whole — is the celebration
- * either way. */
-.pattern-play-celebration {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-  margin-top: 8px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .pattern-play-celebration .pattern-play-token {
-    animation: pattern-play-celebration-dance .55s ease-in-out
-      infinite alternate;
-  }
-  .pattern-play-celebration .pattern-play-token:nth-child(2n) {
-    animation-delay: .14s;
-  }
-  .pattern-play-celebration .pattern-play-token:nth-child(3n) {
-    animation-delay: .28s;
-  }
-}
-@keyframes pattern-play-celebration-dance {
-  from { transform: translateY(0); }
-  to { transform: translateY(-6px); }
-}
 .pattern-play .pattern-unit { align-items: flex-end; }
 .pattern-play-token {
   width: 34px; height: 34px; display: inline-flex;

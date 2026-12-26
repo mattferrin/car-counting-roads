@@ -218,8 +218,15 @@ async function chooseStamp(t, stamp, label) {
       await waitFor(t, () => t.d.body.dataset.phase !== 'complete',
         quest + ': tap starts the next problem');
       eq(sessionOf(t).wins, wins, quest + ': every win counted exactly once');
-      eq(sessionOf(t).collection.length, wins,
-        quest + ': every prize counted exactly once');
+      /* The completion awards its emblem on top of the wins
+       * (Matt, 2026-12-25 17:52): the collection holds every
+       * win's prize exactly once, plus the one pattern bonus
+       * for the one completed cycle. */
+      eq(sessionOf(t).collection.length, wins + 1,
+        quest + ': every prize counted exactly once, plus the pattern emblem');
+      eq(sessionOf(t).pattern.events
+        .filter(e => e.kind === 'bonus' && e.stamp === 'pattern').length, 1,
+        quest + ': exactly one pattern emblem awarded');
       eq(sessionOf(t).patternPlay.icons.length, 0,
         quest + ': completion collected and reset the pattern');
       eq(sessionOf(t).patternPlay.completedCycles, 1,

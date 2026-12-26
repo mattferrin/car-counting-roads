@@ -16,11 +16,14 @@
  *  2. The pattern celebration held back Power landings
  *     (kind 'power' was gated out in presentWin); a Power
  *     landing that completes the pattern now celebrates
- *     exactly as an ordinary or practice landing does —
- *     the completed pattern dances at the next pattern
- *     step (the first one after the lesson: no pattern
- *     step sits between the lesson and its practice, and
- *     the held celebration is never dropped on the way).
+ *     exactly as an ordinary or practice landing does.
+ *     Where the celebration lives was settled by Matt's
+ *     device ruling (2026-12-25 17:49): at the win itself —
+ *     the completed pattern dances in the win banner's
+ *     celebration display instead of the vehicle scene,
+ *     and the pattern emblem is awarded on top of the +1.
+ *     (The same-day held-at-the-next-pattern-step rendering
+ *     is superseded: one celebration, at the win.)
  *
  * Pins:
  *  A. selection offered before a Power exercise: an
@@ -28,12 +31,15 @@
  *     by the pattern step; the pick stands as the stash;
  *     Next presents the lesson with the stash pending in
  *     its circle on the strip.
- *  B. a pattern completed by a Power landing celebrates:
- *     the seeded stash completes heart·gem at the lesson's
- *     completion (credit lands, as already pinned in
- *     power-flight-freeze), the practice exercise follows,
- *     and at the pattern step after it the completed
- *     pattern dances.
+ *  B. a pattern completed by a Power landing celebrates
+ *     AT THE WIN: the seeded stash completes heart·gem at
+ *     the lesson's completion (credit lands, as already
+ *     pinned in power-flight-freeze), the lesson win's
+ *     celebration display is the completed pattern dancing
+ *     (no vehicle scene), the pattern emblem is awarded
+ *     exactly once alongside the +1, the practice exercise
+ *     follows, and NO celebration row appears at the
+ *     pattern step after it.
  * Boots the real addition-quest stack (virtual time at
  * production durations, canonical recorded audio), per
  * TESTING.md — the harness mirrors power-flight-freeze. */
@@ -62,6 +68,16 @@ function boot(decorate) {
   const w = dom.window, d = w.document, pending = [];
   Object.defineProperty(d, 'readyState', { value: 'complete', configurable: true });
   Object.defineProperty(d, 'hidden', { value: false, configurable: true });
+  /* jsdom rects are zero; the receipt's visible beat needs
+   * the celebration stage to read as on-screen, as on a
+   * device (the celebration-next-at-start boot's mock). */
+  const zeroRect = w.HTMLElement.prototype.getBoundingClientRect;
+  w.HTMLElement.prototype.getBoundingClientRect = function () {
+    return this.classList && this.classList.contains('qc-stage')
+      ? { x: 0, y: 0, top: 0, left: 0, right: 320, bottom: 200,
+          width: 320, height: 200 }
+      : zeroRect.call(this);
+  };
   w.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
   w.HTMLElement.prototype.animate = function () {
     return { finished: Promise.resolve(), cancel() {}, finish() {} };
@@ -194,8 +210,8 @@ async function toPatternScreen(t, label) {
   }
 
   /* B — a Power landing completes the pattern; the
-   * celebration fires at the next pattern step (after the
-   * practice exercise that follows the lesson). */
+   * celebration is the lesson win's own celebration, in
+   * its banner display, with the emblem awarded. */
   {
     const t = boot(session => {
       session.journey.obligation = { kind: 'power',
@@ -234,9 +250,30 @@ async function toPatternScreen(t, label) {
         'Power landing lands the completing stash', 60000);
       eq(sessionOf(t).patternPlay.completedCycles, 1,
         'the Power landing credits the pattern completion');
+      /* The emblem: the lesson win counted once, plus
+       * exactly one pattern bonus, kept collected. */
+      const events = sessionOf(t).pattern.events;
+      eq(events.filter(e => e.kind === 'bonus' && e.stamp === 'pattern')
+        .length, 1, 'the Power completion awards the pattern emblem once');
+      eq(events.length, 2, 'the lesson win counted once, plus the emblem');
+      /* The celebration is at THIS win: the completed
+       * pattern dances in the banner's celebration display
+       * and no vehicle scene plays. */
+      await drive(t, () =>
+        !!d.querySelector('#celebrate-banner .qc-stage'),
+        'lesson win celebration presented');
+      const stage = d.querySelector('#celebrate-banner .qc-stage');
+      eq(stage.dataset.patternPlay, 'true',
+        'the Power win celebration is the pattern celebration');
+      eq([...stage.querySelectorAll('.qc-pattern-token')]
+        .map(x => x.dataset.icon).join(','), [H, G, H, G, H, G].join(','),
+        'the celebration is her completed heart,gem pattern');
+      ok(!stage.querySelector('.qc-actor'),
+        'no vehicle scene plays for the Power completion');
       /* The practice exercise follows the lesson: release
        * the lesson's handoff, solve it, and take the
-       * pattern step after it. */
+       * pattern step after it — no celebration row waits
+       * there (the celebration already happened at the win). */
       await drive(t, () => {
         const b = d.querySelector('#new-mystery');
         const r = d.querySelector('#review-next');
@@ -252,12 +289,8 @@ async function toPatternScreen(t, label) {
       await flush();
       await solveBoard(t, 'practice after the lesson');
       await toPatternScreen(t, 'after the practice');
-      const row = d.querySelector('.pattern-play-celebration');
-      ok(row, 'the Power-completed pattern celebrates');
-      eq(row.dataset.kind, 'completion', 'celebration kind is completion');
-      eq([...row.querySelectorAll('.pattern-play-token')]
-        .map(x => x.dataset.icon).join(','), [H, G, H, G, H, G].join(','),
-        'the celebration is her completed heart,gem pattern');
+      ok(!d.querySelector('.pattern-play-celebration'),
+        'no held celebration row at the pattern step after the practice');
     } finally { t.close(); }
   }
 

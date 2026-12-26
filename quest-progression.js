@@ -885,6 +885,22 @@
       });
     }
 
+    /* Pattern Play completion award: when a landing completes
+     * the icon pattern (detected by Pattern Play at win
+     * presentation, after this exercise's win was counted at
+     * complete()), the victory ledger gains the pattern bonus —
+     * the pattern emblem, counted and kept exactly like a
+     * stamp-pattern completion's bonus. One ledger event in
+     * its own transaction; Pattern Play's state and the
+     * journey are untouched. */
+    function awardPatternBonus() {
+      return transact(next => {
+        const bonus = ledger.awardPatternBonus(next.pattern);
+        return { bonusId: bonus.id,
+          total: ledger.totals(next.pattern).total };
+      });
+    }
+
     normalizeScheduler(state);
     if (patternOptions().alphabet) ledger.reconcile(state.pattern, patternOptions());
     if (!OPERATIONS.includes(state.powerDueOperation)) {
@@ -931,6 +947,7 @@
       start: startWithTelemetry, reserve, changeMode,
       assist: assistWithTelemetry, complete: completeWithTelemetry,
       repair: repairWithTelemetry, settle, offerPattern, patternPlayUpdate,
+      awardPatternBonus,
       retargetNextOperation, retargetReservationOperation, ensureNextOperation, nextOrdinaryOperation });
   }
 
