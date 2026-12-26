@@ -630,6 +630,14 @@
      * stash or no stash. */
     var PP = root.PatternPlay || null;
     var patternVisitKey = null;
+    /* A pattern completion waiting to be celebrated: set by
+     * presentWin when a landing completes the icon pattern
+     * (the milestone PP.landStash reports), rendered as the
+     * dancing completed pattern at the pattern step that
+     * follows, and cleared when she picks or the visit
+     * settles. Presentation only — the credit itself is
+     * already in the pattern state. */
+    var patternCelebration = null;
     function patternPlayEnabled() {
       return !!PP && !!progression && guidedEnabled();
     }
@@ -1332,6 +1340,27 @@
       slot.setAttribute('aria-hidden', 'true');
       return slot;
     }
+    /* The pattern celebration row: the completed pattern,
+     * whole — its unit repeated the number of times she
+     * completed it — dancing under the fresh pattern row
+     * at the pattern step after the completing win. Built
+     * only from the held milestone (patternCelebration);
+     * the tokens are the ordinary pattern tokens, the
+     * dance is the stylesheet's. */
+    function patternCelebrationRow() {
+      var row = doc.createElement('div');
+      row.className = 'pattern-play-celebration completion';
+      row.setAttribute('role', 'status');
+      row.dataset.kind = 'completion';
+      row.dataset.reps = String(patternCelebration.reps);
+      row.dataset.path = patternCelebration.path;
+      for (var r = 0; r < patternCelebration.reps; r++) {
+        patternCelebration.core.forEach(function (icon) {
+          row.appendChild(patternPlayToken(icon));
+        });
+      }
+      return row;
+    }
     function patternPlayLabel(view) {
       var label = 'Pattern';
       if (view.proposal) {
@@ -1478,13 +1507,22 @@
        * the next pattern step. (This supersedes the same-day
        * amendment that put a strip Undo under the row.) */
       main.appendChild(seq);
-      /* No discovery/completion banner row (Matt, 2026-12-25):
-       * the mini-icon row under the pattern read as stray
-       * icons — a small shell and diamond floating under the
-       * row, with the Undo button landing beneath them. The
-       * milestones still happen in the model (discovery and
-       * completion are detected and credited exactly as
-       * before); the row itself is the whole display. */
+      /* No discovery banner row (Matt, 2026-12-25): the
+       * mini-icon row under the pattern read as stray
+       * icons — a small shell and diamond floating under
+       * the row, with the Undo button landing beneath
+       * them. Discovery stays a model milestone only; the
+       * row itself is the whole display. A COMPLETED
+       * pattern is different (Matt, 2026-12-25 15:48):
+       * when a landing completes the pattern, the
+       * completed pattern dances at the pattern step that
+       * follows the win — the celebration row below, the
+       * full completed sequence, shown until she picks or
+       * the visit settles. Pattern step only: the
+       * exercise-page box stays display-only, row alone. */
+      if (visit && patternCelebration) {
+        main.appendChild(patternCelebrationRow());
+      }
       if (visit) main.appendChild(patternPlayControls(play, view, pickUsed));
       (shelf._building || shelf).appendChild(area);
       if (visit) positionPatternUndo(area, play);
@@ -1673,6 +1711,9 @@
      * re-render — the flip is the feedback. */
     function onPatternPick(icon) {
       if (!patternVisitActive()) return;
+      /* Her next pick starts a new pattern story: the
+       * completed pattern's celebration is over. */
+      patternCelebration = null;
       patternPlayMutate(function (play) {
         return PP.stashPick(play, icon, patternVisitKey);
       });
@@ -1803,6 +1844,7 @@
      * session. */
     function settlePatternVisit() {
       patternVisitKey = null;
+      patternCelebration = null;
     }
     function renderActiveArea(presentation) {
       if (patternPlayEnabled() && renderPatternPlayArea(presentation)) return;
@@ -5076,19 +5118,44 @@
        * as any other), and it is the face that flies for this
        * win's arithmetic reward wherever that flight happens
        * (plain, completion, or discovery presentation below).
-       * No per-type branching. Repair replays are the one
-       * exclusion: a repair re-earns an old stamp and is not
-       * the completion of the exercise the stash belongs to.
-       * A cancelled stash lands nothing and dies here. The
-       * landing runs before the presentation structures are
-       * built so every flight below can carry the face. */
+       * No per-type branching in the landing itself. Repair
+       * replays are the one exclusion: a repair re-earns an
+       * old stamp and is not the completion of the exercise
+       * the stash belongs to. A cancelled stash lands
+       * nothing and dies here. The landing runs before the
+       * presentation structures are built so every flight
+       * below can carry the face. */
       var landedStashIcon = null;
+      var landedPlay = null;
       if (patternPlayEnabled() && rewardPath && !win.repair) {
         patternPlayMutate(function (play) {
-          var landed = PP.landStash(play, Math.random);
-          if (landed) landedStashIcon = landed.icon;
-          return landed;
+          landedPlay = PP.landStash(play, Math.random);
+          return landedPlay;
         });
+        if (landedPlay) {
+          landedStashIcon = landedPlay.icon;
+          /* Pattern celebration (Matt, 2026-12-25 15:48,
+           * device report on c61c064): a landing that
+           * completes the icon pattern is celebrated at the
+           * pattern step that follows — but the milestone
+           * landStash reports was dropped here (only the
+           * icon was kept, for the reward face), so a
+           * completed pattern silently reset with no
+           * celebration on any landing path, the practice
+           * (transfer) landing included: after 84 − 6 the
+           * pattern step showed her completed heart·gem
+           * pattern and no celebration fired. Hold the
+           * milestone for the visit's celebration row. The
+           * one exception is the Power of Ten lesson itself
+           * (kind 'power'): Matt accepted its skipping the
+           * celebration, so its behaviour is unchanged. */
+          if (landedPlay.completion && win.kind !== 'power') {
+            patternCelebration = {
+              core: landedPlay.completion.core,
+              reps: landedPlay.completion.reps,
+              path: landedPlay.completion.path };
+          }
+        }
       }
       if (rewardPath) {
         /* Lag row and counter at the before total on every
