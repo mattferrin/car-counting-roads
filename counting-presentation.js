@@ -440,7 +440,16 @@
    *                                readiness promise, awaited
    *                                with a safety cap. No hook or
    *                                no promise means no wait.
-   *   onBeat(beat)               — both quantities change together
+   *   onBeforeBeat(beat)         — awaited immediately before
+   *                                onBeat applies the beat: a
+   *                                cue that must precede the
+   *                                move itself (the inverse
+   *                                direction phrase) resolves
+   *                                first, then the beat lands
+   *                                and its word speaks as
+   *                                usual. Returning false
+   *                                cancels the run exactly as
+   *                                a stale lifecycle does.
    *   onSettle(plan)             — completed interval rests
    *   speak(side, value, denomination) -> Promise resolving when
    *                                the clip ends or is cancelled;
@@ -645,6 +654,10 @@
       for (var b = 0; b < segment.beats.length; b++) {
         var beat = segment.beats[b];
         if (cancelled()) return false;
+        if (options.onBeforeBeat) {
+          var before = await options.onBeforeBeat(beat);
+          if (before === false || cancelled()) return false;
+        }
         if (options.onBeat) options.onBeat(beat);
         if (!await speakPair('beat', s, beat.index, timing.beatFloorMs)) {
           return false;

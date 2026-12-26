@@ -446,33 +446,45 @@ function create(options){
    *    owns that trigger (see playCelebrationSong in
    *    quest-celebration.js); this transport owns only the
    *    playback discipline, exactly as for the move songs.
-   *  - The inverse pair's four stage cues (audio/now-we-go-
-   *    up.mp3, audio/now-we-go-down.mp3, audio/addition-
-   *    goes-up.mp3, audio/subtraction-goes-down.mp3) belong
-   *    to the inverse relationship exercises only — the one
-   *    exercise type that has them. Each stage has two: its
-   *    label ("Addition goes up" / "Subtraction goes down"),
-   *    the stage's name-tag, attempted once when the stage
-   *    is introduced (the start trigger in quest-song-
-   *    dance.js sequences it ahead of the opening song), and
-   *    its direction phrase ("Now we go up" / "Now we go
-   *    down"), the cue for the stage's counting, attempted
-   *    once at the stage's first counted move, ahead of that
-   *    move — the counting itself is the ordinary counting,
-   *    untouched. The stage-to-clip mapping is the declared
-   *    table below (INVERSE_CUE_KEYS); the controllers name
-   *    only (kind, operation) and never a clip. Eligibility
-   *    is decided by the quest controllers and the song-
-   *    dance trigger, exactly as for the other songs; the
-   *    cues share every discipline below — own claim per
-   *    song per exercise, live-opportunity starts, bounded
-   *    deferral, and the shared fade/close/interrupt
-   *    surfaces (fadeJingles, closeSongWindows,
-   *    interruptSongWindows), so a committed answer closes
-   *    their windows and a dialog visit merely interrupts
-   *    them, like every other song.
+   *  - "Now We Go Up, Now We Go Down" (audio/now-we-go-
+   *    up-down-single.mp3) is the inverse pair's song, and
+   *    it belongs to the inverse relationship exercises
+   *    only — the one exercise type that has it. It is ONE
+   *    recording (the whole song, addition half first), and
+   *    everything the pair sings is derived from its decoded
+   *    buffer in memory, never a second file: each stage's
+   *    direction phrase ("Now we go up" / "Now we go down"),
+   *    sung ahead of every counted step of the stage; each
+   *    stage's label ("Addition goes up" / "Subtraction
+   *    goes down"), sung when the stage's counting reaches
+   *    its end; the stage's whole segment (its three phrases
+   *    and its label), sung immediately after the label; and
+   *    the full song in the pair's own order — the recording
+   *    itself when addition leads, a sample render of the
+   *    same recording's intervals in the other order when
+   *    subtraction leads — sung from the completed pair's
+   *    speak button. The stage-to-clip mapping and every
+   *    interval are the declared tables below
+   *    (INVERSE_CUE_KEYS, INVERSE_SLICES); the controllers
+   *    name only (kind, operation) and never a clip or a
+   *    time. Eligibility is decided by the quest controllers
+   *    and the song-dance sequencing, exactly as for the
+   *    other songs; the family shares the disciplines below
+   *    — live-opportunity starts, bounded deferral, and the
+   *    shared fade/close/interrupt surfaces (fadeJingles,
+   *    closeSongWindows, interruptSongWindows) — with two
+   *    declared variants, both carried as createJingle
+   *    options rather than a second player: the phrase and
+   *    the full song are CUES (mode: 'cue' — replayable
+   *    within an exercise, no once-per-exercise claim; a
+   *    committed answer still closes their window for the
+   *    exercise), while the label and the segment keep the
+   *    ordinary once-per-exercise song claim; and the whole
+   *    family is PRIORITY (priority: true — while an inverse
+   *    sequence sounds or is held, every other song's
+   *    attempt waits for it: see the song floor below).
    * Eligibility is decided by the quest controllers; this
-   * transport owns only playback discipline, shared by all nine:
+   * transport owns only playback discipline, shared by all six:
    *  - each song plays at most once per exercise, under its
    *    OWN claim (sessionStorage, scoped to the serving
    *    directory so /test/ and production never share a claim,
@@ -540,6 +552,67 @@ function create(options){
   var JINGLE_DEFER_MS = 2500;
   var JINGLE_POLL_MS = 100;
 
+  /* The song floor (Matt, 2026-12-26): a priority song's
+   * sequence is never disrupted by another song — any other
+   * song that is attempted while a priority song sounds (or
+   * while a sequence hold is up) WAITS for it, extending its
+   * bounded deferral to the floor's own end rather than
+   * aborting at the usual window. The wait is still bounded:
+   * a waiter never queues past the holder's own length plus
+   * the deferral window, and never past SONG_WAIT_CAP_MS from
+   * its own attempt, so a stuck holder can strand no one. A
+   * sequence hold (holdSongFloor) keeps the floor across the
+   * gaps of a chained sequence (a label followed by its
+   * segment), capped at SONG_FLOOR_HOLD_CAP_MS per hold so a
+   * forgotten hold lifts itself. The child's taps are not
+   * songs: stopSpeech and the fade surfaces still interrupt
+   * everything at once, exactly as before, and a faded holder
+   * lifts the floor with it. */
+  var SONG_WAIT_CAP_MS = 30000;
+  var SONG_FLOOR_HOLD_CAP_MS = 30000;
+  var priorityJingles = [];
+  var allJingles = [];
+  var songFloorHolds = 0;
+  var songFloorHoldUntil = 0;
+  /* When the songs OTHER than `self` that are sounding now
+   * end, as far as a waiting priority attempt can estimate
+   * it: the mirror of the floor for the priority family's
+   * own attempts — a priority song pressed into a moment
+   * where another song sounds (the speak button tapped
+   * while the closing song still sings) WAITS for that song
+   * rather than dying at the ordinary deferral window, so
+   * the press is never silently dropped. Counting speech is
+   * not a song and never extends the wait: it keeps the
+   * ordinary bounded discipline. */
+  function otherSongsEndEstimate(self) {
+    var end = 0;
+    for (var i = 0; i < allJingles.length; i++) {
+      if (allJingles[i] === self || !allJingles[i].playing()) continue;
+      var e = allJingles[i].floorEndEstimate();
+      if (e > end) end = e;
+    }
+    return end;
+  }
+  function songFloorEnd() {
+    var end = songFloorHolds > 0 ? songFloorHoldUntil : 0;
+    for (var i = 0; i < priorityJingles.length; i++) {
+      var e = priorityJingles[i].floorEndEstimate();
+      if (e > end) end = e;
+    }
+    return end;
+  }
+  function holdSongFloor() {
+    songFloorHolds++;
+    songFloorHoldUntil = Date.now() + SONG_FLOOR_HOLD_CAP_MS;
+    var released = false;
+    return function releaseSongFloor() {
+      if (released) return;
+      released = true;
+      songFloorHolds = Math.max(0, songFloorHolds - 1);
+      if (!songFloorHolds) songFloorHoldUntil = 0;
+    };
+  }
+
   function jingleScope() {
     try {
       var p = (window.location && window.location.pathname) || '';
@@ -556,12 +629,38 @@ function create(options){
    * defaults (0.15s / 0.06s); the start-of-exercise song
    * passes its longer tap-to-end fade for both. A pending
    * (not yet sounding) attempt is always aborted outright,
-   * whatever the durations. */
+   * whatever the durations.
+   *
+   * Three further declared variants, all carried as opts so
+   * no song family needs a second player:
+   *  - bufferLoader(ctx): this jingle's buffer is DERIVED,
+   *    not fetched — a function returning a promise of the
+   *    buffer to play (or null). The inverse family derives
+   *    every clip, segment and arrangement from the one
+   *    decoded recording this way; load discipline (adopt,
+   *    cache, never latch a failure) is otherwise identical.
+   *  - mode: 'cue': a replayable cue, not a once-per-exercise
+   *    song. play() takes no claim and may start again as
+   *    often as its triggers ask within the exercise;
+   *    close() still closes its window for the exercise in
+   *    scope (an in-memory closed set — a reload forgets it,
+   *    which is safe: a closed window's only path back is a
+   *    committed answer, and that exercise is then solved),
+   *    and played() reports that closed state. fade() and
+   *    interrupt() behave exactly as for a song.
+   *  - priority: true: this jingle holds the song floor
+   *    while it is pending or sounding — every non-priority
+   *    song's attempt waits for it (see the floor above). */
   function createJingle(url, sessionKey, fetchName, transportOpts) {
     var fadeSec = transportOpts && transportOpts.fadeSec
       ? transportOpts.fadeSec : 0.15;
     var cancelSec = transportOpts && transportOpts.cancelSec
       ? transportOpts.cancelSec : 0.06;
+    var bufferLoader = transportOpts && transportOpts.bufferLoader
+      ? transportOpts.bufferLoader : null;
+    var cueMode = !!(transportOpts && transportOpts.mode === 'cue');
+    var priority = !!(transportOpts && transportOpts.priority);
+    var closedScopes = {};  // cue mode: claimKey -> true (window closed)
     /* The start-of-exercise song passes closeOnFade: for it,
      * ANY supersession (a tap, a move beginning, narration,
      * mute, page hide — every path that reaches this jingle's
@@ -599,6 +698,10 @@ function create(options){
         ? null : String(id);
     }
     function played() {
+      /* A cue takes no claim, so its played() reports the
+       * other thing a caller can mean: whether its window
+       * for the exercise in scope has been closed. */
+      if (cueMode) return !!closedScopes[claimKey()];
       var key = claimKey();
       if (memoryClaims[key]) return true;
       try {
@@ -620,17 +723,18 @@ function create(options){
       } catch (e) {}
     }
     /* Forget this song's claim for the exercise in scope —
-     * both the storage record and the in-realm mirror. The
-     * opening song exposes this (resetFindOutWhyClaim) and
-     * the inverse stage label exposes it too
-     * (resetInverseCue): an exercise restored untouched is
-     * initial-state again, so its claim — including a
-     * tap-closed window — resets and the song may play on
-     * the return presentation. The move songs and Look Again
-     * keep their claims across restores, as before. */
+     * both the storage record and the in-realm mirror (and,
+     * for a cue, its closed-window mark). The opening song
+     * exposes this (resetFindOutWhyClaim): an exercise
+     * restored untouched is initial-state again, so its
+     * claim — including a tap-closed window — resets and the
+     * song may play on the return presentation. The move
+     * songs and Look Again keep their claims across restores,
+     * as before. */
     function unclaim() {
       var key = claimKey();
       delete memoryClaims[key];
+      delete closedScopes[key];
       try {
         if (window.sessionStorage) {
           window.sessionStorage.removeItem(key);
@@ -659,6 +763,25 @@ function create(options){
       if (load) return load;
       if (!ctx || typeof ctx.decodeAudioData !== 'function') {
         return Promise.resolve(null);
+      }
+      if (bufferLoader) {
+        /* A derived buffer (see the opts note): the loader
+         * resolves the buffer this jingle plays, or null.
+         * The caching and never-latch discipline is the
+         * fetch path's own, shared verbatim below it. */
+        var derivedLoad = Promise.resolve().then(function () {
+          return bufferLoader(ctx);
+        }).then(function (decoded) {
+          if (load === derivedLoad) {
+            buffer = decoded || null; load = null;
+          }
+          return decoded || null;
+        }, function () {
+          if (load === derivedLoad) { buffer = null; load = null; }
+          return null;
+        });
+        load = derivedLoad;
+        return derivedLoad;
       }
       var takeSong = songStem && window.QuestClipPreload &&
         window.QuestClipPreload.takeSong;
@@ -738,8 +861,30 @@ function create(options){
      * attempted. A new exercise (a new scope id) starts with
      * its window open again. */
     function close() {
+      if (cueMode) {
+        /* A cue has no claim to take: closing its window is
+         * the closed-scope mark, and a sounding instance
+         * fades, exactly as a song's close fades it. */
+        closedScopes[current ? current.claimKey : claimKey()] = true;
+        if (current) current.fade();
+        return;
+      }
       markPlayed(current ? current.claimKey : claimKey());
       if (current) current.fade();
+    }
+    /* When this jingle's hold on the song floor ends, as far
+     * as a waiting song can estimate it: a sounding song ends
+     * at its start plus its duration (plus a small grace for
+     * the fade tail); a pending attempt is bounded by the
+     * deferral window, re-estimated at every poll, so the
+     * estimate rolls while the attempt is still live and
+     * lapses with it. No current attempt: no hold. */
+    function floorEndEstimate() {
+      if (!current) return 0;
+      if (current.started) {
+        return current.startedAt + current.durationMs + 500;
+      }
+      return Date.now() + JINGLE_DEFER_MS;
     }
     /* Dialog interruption (Matt, 2026-12-24): cancel ONLY the
      * instance of the moment — a sounding attempt fades, a
@@ -805,7 +950,12 @@ function create(options){
      * still never queued, and interaction never waits on any
      * of this. */
     function play() {
-      if (played() || current) return null;
+      /* A song whose exercise slot is claimed is refused; a
+       * cue is refused only once its window for the exercise
+       * in scope has been closed — sounding again within the
+       * exercise is its whole purpose. */
+      if (current) return null;
+      if (cueMode ? closedScopes[claimKey()] : played()) return null;
       if (!options.isSoundOn()) return null;
       if (options.isSoundAllowed && !options.isSoundAllowed()) return null;
       if (window.document && window.document.hidden) return null;
@@ -816,6 +966,7 @@ function create(options){
        * deferred) always claims for this exercise even if the
        * scope is re-pointed before the song lands. */
       var attemptKey = claimKey();
+      var attemptBegan = Date.now();
       var speechTokenAtCall = state.speechToken;
       var src = null, gainNode = null, settled = false;
       var bufferReady = null;
@@ -827,7 +978,7 @@ function create(options){
       var resumeKicked = false;
       var resolveAttempt = null;
       var handle = {
-        started: false, durationMs: 0, promise: null, claimKey: attemptKey,
+        started: false, startedAt: 0, durationMs: 0, promise: null, claimKey: attemptKey,
         cancel: function () { fade(cancelSec); },
         fade: function () { fade(fadeSec); }
       };
@@ -914,10 +1065,26 @@ function create(options){
           schedulePoll();
           return;
         }
-        if (speechBusy()) {
+        /* The song floor: a non-priority attempt also waits
+         * while a priority song holds the floor (sounding,
+         * pending, or under a sequence hold) — its deadline
+         * extends to the floor's own end plus the deferral
+         * window, capped from its own attempt, so it starts
+         * the moment the floor lifts and is never queued
+         * past the holder. A priority attempt extends the
+         * same way while another SONG sounds (see
+         * otherSongsEndEstimate): songs never overlap, in
+         * either direction. */
+        var floorEnd = priority ? otherSongsEndEstimate(jingle) : songFloorEnd();
+        if (speechBusy() || floorEnd > Date.now()) {
           /* The tail of this move's own counting (or another
            * tracked sound) is still draining: stay live within
            * the bounded window, then start the moment it ends. */
+          if (floorEnd > Date.now()) {
+            var extended = Math.min(floorEnd + JINGLE_DEFER_MS,
+              attemptBegan + SONG_WAIT_CAP_MS);
+            if (extended > deadline) deadline = extended;
+          }
           if (Date.now() >= deadline) { abort(); return; }
           schedulePoll();
           return;
@@ -935,8 +1102,11 @@ function create(options){
             src.connect(ctx.destination);
           }
           handle.started = true;
+          handle.startedAt = Date.now();
           handle.durationMs = Math.round((bufferReady.duration || 0) * 1000);
-          markPlayed(attemptKey);
+          /* A cue takes no claim at its start: its slot is
+           * spent only by close(), never by sounding. */
+          if (!cueMode) markPlayed(attemptKey);
           markProven();
           src.onended = function () { settled = true; clearDefer(); release(); };
           state.clipSources.push(src);
@@ -959,10 +1129,14 @@ function create(options){
       });
       return handle;
     }
-    return { play: play, warm: warm, fade: fadeCurrent, close: close,
+    var jingle = { play: play, warm: warm, fade: fadeCurrent, close: close,
       interrupt: interrupt,
       played: played, playing: playing, sounding: sounding,
+      floorEndEstimate: floorEndEstimate,
       scopeExercise: scopeExercise, unclaim: unclaim };
+    allJingles.push(jingle);
+    if (priority) priorityJingles.push(jingle);
+    return jingle;
   }
 
   var tenInOneJingle = createJingle(TEN_IN_ONE_URL, TEN_IN_ONE_SESSION_KEY, 'ten-in-one');
@@ -973,33 +1147,224 @@ function create(options){
       closeOnFade: true });
   var lookAgainJingle = createJingle(LOOK_AGAIN_URL, LOOK_AGAIN_SESSION_KEY, 'look-again');
 
-  /* The inverse pair's stage cues: the one declared mapping
-   * from an inverse stage (its operation) to its two songs —
+  /* The inverse pair's song family: the one declared mapping
+   * from an inverse stage (its operation) to its clip names —
    * the direction phrase that cues the stage's counting and
-   * the label that names the stage at its introduction. The
-   * instances are ordinary createJingle songs built from the
-   * quest-songs.js table like the five above; only this
-   * mapping is inverse-specific, and it is data, not a second
-   * playback path. An unknown (kind, operation) pair resolves
-   * to no jingle, and every surface below then no-ops. The
-   * operation keys are the journey's own vocabulary — the
-   * subtraction stage's exercise operation is 'cancellation',
-   * the operation name the controllers and the progression
-   * use everywhere (the CountingPlan 'subtraction' literal is
-   * a different, plan-level vocabulary and never reaches
-   * here). */
+   * the label that names the stage at its end. The instances
+   * are ordinary createJingle jingles like the five songs
+   * above; only this mapping, the interval table below and
+   * the reversed arrangement's playlist are inverse-specific,
+   * and they are data, not a second playback path. An unknown
+   * (kind, operation) pair resolves to no jingle, and every
+   * surface below then no-ops. The operation keys are the
+   * journey's own vocabulary — the subtraction stage's
+   * exercise operation is 'cancellation', the operation name
+   * the controllers and the progression use everywhere (the
+   * CountingPlan 'subtraction' literal is a different,
+   * plan-level vocabulary and never reaches here). */
   var INVERSE_CUE_KEYS = {
     addition: { phrase: 'now-we-go-up', label: 'addition-goes-up' },
     cancellation: { phrase: 'now-we-go-down', label: 'subtraction-goes-down' }
   };
+  /* Every interval the family sings, in seconds into the one
+   * recording (audio/now-we-go-up-down-single.mp3, 18.77s):
+   * the phrases and labels are the middle repetitions (clean
+   * air on both sides), and each segment is the stage's whole
+   * half of the song — its three phrases and its label — as
+   * ONE slice, so the label is heard again as the segment's
+   * last line exactly as recorded. Measured off the isolated
+   * vocal of the shipped file; the map and its proof live
+   * with the recording's cue sheet (SINGLE-FILE-MAP.md). */
+  var INVERSE_SLICES = {
+    addition: { phrase: [2.80, 4.19], label: [6.81, 8.68], segment: [0.585, 8.66] },
+    cancellation: { phrase: [11.50, 13.58], label: [15.98, 17.98], segment: [9.375, 17.97] }
+  };
+  /* The full song in the reversed order (subtraction leads):
+   * the recording's own intervals in the flipped sequence,
+   * with the join after each (a crossfade's seconds, or a
+   * hair for the hard joins) — the arrangement approved as
+   * flipped v7, whose beat gaps match the original's within
+   * 5ms (line end -> clap 0.145s, clap -> clap 0.285s,
+   * clap -> next line 0.295s). The render is sample math on
+   * the decoded recording (equal-power joins), produced once
+   * and cached; the addition-led full song needs no render —
+   * it is the recording itself. */
+  var INVERSE_FLIPPED_SEGMENTS = [
+    [0, 0.585], [8.90, 18.01], [8.66, 9.375],
+    [0.585, 8.66], [8.66, 9.34], [17.97, 18.77]
+  ];
+  var INVERSE_FLIPPED_JOINS = [0.08, 0.05, 0.005, 0.005, 0.06];
+  var INVERSE_SONG_URL = songEntry('now-we-go-up-down').url;
+  var INVERSE_SONG_CLAIM = songEntry('now-we-go-up-down').claim;
+  var INVERSE_SONG_STEM = INVERSE_SONG_URL.indexOf('audio/') === 0 &&
+      INVERSE_SONG_URL.slice(-4) === '.mp3'
+    ? INVERSE_SONG_URL.slice('audio/'.length, INVERSE_SONG_URL.length - '.mp3'.length)
+    : null;
+
+  /* The one recording, fetched and decoded once for the
+   * whole family: adoption from the early preload first
+   * (exactly as createJingle.loadBuffer adopts a song), the
+   * force-cache fetch as the fallback, and a failed load
+   * never latches — the next attempt retries. */
+  var inverseMaster = undefined; // undefined: not loaded; null: failed
+  var inverseMasterLoad = null;
+  var inverseFlipped = undefined; // undefined: not rendered; null: failed
+  function fetchInverseMaster(ctx) {
+    return fetch(INVERSE_SONG_URL, { cache: 'force-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('now-we-go-up-down fetch ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (buf) { return ctx.decodeAudioData(buf); });
+  }
+  function loadInverseMaster(ctx) {
+    if (inverseMaster) return Promise.resolve(inverseMaster);
+    if (inverseMasterLoad) return inverseMasterLoad;
+    if (!ctx || typeof ctx.decodeAudioData !== 'function') {
+      return Promise.resolve(null);
+    }
+    var takeSong = INVERSE_SONG_STEM && window.QuestClipPreload &&
+      window.QuestClipPreload.takeSong;
+    if (typeof fetch !== 'function' && !takeSong) {
+      return Promise.resolve(null);
+    }
+    var acquired;
+    var early = null;
+    try { early = takeSong ? window.QuestClipPreload.takeSong(INVERSE_SONG_STEM) : null; }
+    catch (e) { early = null; }
+    if (early) {
+      acquired = early.then(function (result) {
+        if (result && result.decoded) return result.decoded;
+        if (result && result.buffer) return ctx.decodeAudioData(result.buffer);
+        return fetchInverseMaster(ctx);
+      }, function () { return fetchInverseMaster(ctx); });
+    } else if (typeof fetch === 'function') {
+      acquired = fetchInverseMaster(ctx);
+    } else {
+      return Promise.resolve(null);
+    }
+    var thisLoad = acquired.then(function (decoded) {
+      if (inverseMasterLoad === thisLoad) {
+        inverseMaster = decoded; inverseMasterLoad = null;
+      }
+      return decoded;
+    }, function () {
+      if (inverseMasterLoad === thisLoad) {
+        inverseMaster = null; inverseMasterLoad = null;
+      }
+      return null;
+    });
+    inverseMasterLoad = thisLoad;
+    return thisLoad;
+  }
+  /* One interval of the recording as its own buffer, cut the
+   * way sliceNumberClip cuts a number out of its sprite:
+   * identical samples, no re-encode, no second file. */
+  function sliceInverseBuffer(ctx, master, startSec, endSec) {
+    try {
+      var rate = master.sampleRate;
+      var start = Math.max(0, Math.floor(startSec * rate));
+      var end = Math.min(master.length, Math.ceil(endSec * rate));
+      if (end <= start) return null;
+      var slice = ctx.createBuffer(master.numberOfChannels, end - start, rate);
+      for (var ch = 0; ch < master.numberOfChannels; ch++) {
+        slice.copyToChannel(
+          master.getChannelData(ch).subarray(start, end), ch);
+      }
+      return slice;
+    } catch (e) { return null; }
+  }
+  /* The reversed full song, rendered once from the decoded
+   * recording per the playlist above: each interval placed
+   * at its accumulated offset, the joins overlapped with
+   * equal-power gains (quarter-sine in, quarter-cosine out —
+   * the joins the approved render was built with). */
+  function renderInverseFlipped(ctx, master) {
+    if (inverseFlipped !== undefined) return inverseFlipped;
+    try {
+      var rate = master.sampleRate;
+      var segs = INVERSE_FLIPPED_SEGMENTS.map(function (seg) {
+        var start = Math.max(0, Math.floor(seg[0] * rate));
+        var end = Math.min(master.length, Math.ceil(seg[1] * rate));
+        return { start: start, length: Math.max(0, end - start) };
+      });
+      var joins = INVERSE_FLIPPED_JOINS.map(function (sec) {
+        return Math.round(sec * rate);
+      });
+      var total = 0;
+      segs.forEach(function (seg, i) {
+        total += seg.length - (i < joins.length ? joins[i] : 0);
+      });
+      if (total <= 0) { inverseFlipped = null; return null; }
+      var out = ctx.createBuffer(master.numberOfChannels, total, rate);
+      for (var ch = 0; ch < master.numberOfChannels; ch++) {
+        var srcData = master.getChannelData(ch);
+        var dstData = out.getChannelData(ch);
+        var at = 0;
+        segs.forEach(function (seg, i) {
+          var fadeIn = i > 0 ? joins[i - 1] : 0;
+          var fadeOut = i < joins.length ? joins[i] : 0;
+          for (var j = 0; j < seg.length; j++) {
+            var g = 1;
+            if (fadeIn && j < fadeIn) {
+              g = Math.sin((j / fadeIn) * Math.PI / 2);
+            }
+            if (fadeOut && j >= seg.length - fadeOut) {
+              var outGain = Math.cos(
+                ((j - (seg.length - fadeOut)) / fadeOut) * Math.PI / 2);
+              if (outGain < g) g = outGain;
+            }
+            dstData[at + j] += srcData[seg.start + j] * g;
+          }
+          at += seg.length - fadeOut;
+        });
+      }
+      inverseFlipped = out;
+      return out;
+    } catch (e) { inverseFlipped = null; return null; }
+  }
+  function inverseSliceLoader(operation, kind) {
+    return function (ctx) {
+      return loadInverseMaster(ctx).then(function (master) {
+        if (!master) return null;
+        var range = INVERSE_SLICES[operation][kind];
+        return sliceInverseBuffer(ctx, master, range[0], range[1]);
+      });
+    };
+  }
+  function inverseFullLoader(lead) {
+    return function (ctx) {
+      return loadInverseMaster(ctx).then(function (master) {
+        if (!master) return null;
+        return lead === 'addition' ? master
+          : renderInverseFlipped(ctx, master);
+      });
+    };
+  }
+  /* The family's jingles: phrases are cues (one per counted
+   * step, replayable), labels and segments are songs (the
+   * ordinary once-per-exercise claim), the full songs are
+   * cues (one per speak-button press, replayable) — and all
+   * of them are priority, holding the song floor while they
+   * sound. Claim keys are built from the clip names, never
+   * spelled out a second time. */
   var inverseCueJingles = {};
   Object.keys(INVERSE_CUE_KEYS).forEach(function (operation) {
-    Object.keys(INVERSE_CUE_KEYS[operation]).forEach(function (kind) {
-      var key = INVERSE_CUE_KEYS[operation][kind];
-      var entry = songEntry(key);
-      inverseCueJingles[kind + ':' + operation] =
-        createJingle(entry.url, entry.claim, key);
+    ['phrase', 'label', 'segment'].forEach(function (kind) {
+      var key = kind === 'segment' ? 'inverse-segment-' + operation
+        : INVERSE_CUE_KEYS[operation][kind];
+      inverseCueJingles[kind + ':' + operation] = createJingle(
+        INVERSE_SONG_URL, 'mathachoo:' + key + '-played:', key, {
+          priority: true,
+          mode: kind === 'phrase' ? 'cue' : 'song',
+          bufferLoader: inverseSliceLoader(operation, kind)
+        });
     });
+  });
+  var inverseSongJingles = {};
+  ['addition', 'cancellation'].forEach(function (lead) {
+    inverseSongJingles[lead] = createJingle(
+      INVERSE_SONG_URL, INVERSE_SONG_CLAIM + lead + ':', 'now-we-go-up-down', {
+        priority: true, mode: 'cue', bufferLoader: inverseFullLoader(lead)
+      });
   });
   function inverseCue(kind, operation) {
     return inverseCueJingles[kind + ':' + operation] || null;
@@ -1007,6 +1372,11 @@ function create(options){
   function eachInverseCue(fn) {
     Object.keys(inverseCueJingles).forEach(function (slot) {
       fn(inverseCueJingles[slot]);
+    });
+  }
+  function eachInverseSong(fn) {
+    Object.keys(inverseSongJingles).forEach(function (lead) {
+      fn(inverseSongJingles[lead]);
     });
   }
   function playInverseCue(kind, operation) {
@@ -1025,37 +1395,42 @@ function create(options){
     var jingle = inverseCue(kind, operation);
     return jingle ? jingle.playing() : false;
   }
-  /* Untouched-restore reset for the stage label only, the
-   * opening song's reset discipline applied to the stage's
-   * introduction: a stage restored exactly as it began is
-   * introduced again, so its label's claim — including a
-   * window a tap closed — resets. The direction phrase needs
-   * no reset: an untouched stage has made no counted move, so
-   * its claim was never made. */
-  function resetInverseCue(kind, operation) {
-    var jingle = inverseCue(kind, operation);
-    if (jingle) jingle.unclaim();
+  function playInverseSong(lead) {
+    var jingle = inverseSongJingles[lead];
+    return jingle ? jingle.play() : null;
+  }
+  function inverseSongPlaying(lead) {
+    var jingle = inverseSongJingles[lead];
+    return jingle ? jingle.playing() : false;
   }
   function fadeInverseCues() {
     eachInverseCue(function (jingle) { jingle.fade(); });
+    eachInverseSong(function (jingle) { jingle.fade(); });
   }
+  /* A committed answer closes the stage cues' windows, like
+   * every move/opening song's. The full songs are NOT closed:
+   * they are the completed pair's replay, not a move song —
+   * Look Again's celebration lifecycle is the precedent —
+   * and their button only exists after the commitment. */
   function closeInverseCues() {
     eachInverseCue(function (jingle) { jingle.close(); });
   }
   function interruptInverseCues() {
     eachInverseCue(function (jingle) { jingle.interrupt(); });
+    eachInverseSong(function (jingle) { jingle.interrupt(); });
   }
 
-  /* Point all nine jingles at the exercise now being played. The
+  /* Point every jingle at the exercise now being played. The
    * controllers call this on every committed-move computation
    * with the journey's active exercise id (see the claim-key
    * note in createJingle): the first eligible move of each
    * exercise may play each move song once, each exercise's
    * beginning may play the start song once, the celebration of
    * each exercise may play Look Again once, an inverse stage's
-   * introduction and first counted move may play its label and
-   * phrase once each, and a restored exercise keeps the claims
-   * it already made. */
+   * end may play its label and segment once each (the phrase
+   * and the full songs are cues — the scope keys their closed
+   * windows, not a claim), and a restored exercise keeps the
+   * claims it already made. */
   function setJingleExercise(id) {
     tenInOneJingle.scopeExercise(id);
     stillTenJingle.scopeExercise(id);
@@ -1063,6 +1438,7 @@ function create(options){
     findOutWhyJingle.scopeExercise(id);
     lookAgainJingle.scopeExercise(id);
     eachInverseCue(function (jingle) { jingle.scopeExercise(id); });
+    eachInverseSong(function (jingle) { jingle.scopeExercise(id); });
   }
 
   function playTenInOne() { return tenInOneJingle.play(); }
@@ -1102,11 +1478,13 @@ function create(options){
    * claimed, so none of them can start over answer entry,
    * counting or narration later in the exercise. (For an
    * inverse stage this means a stage solved from the keypad
-   * before any counted move never sings its phrase: the cue
-   * belongs to counted movement, and the commitment closed
-   * its window like every other song's.) Look Again is not
-   * a move/opening song — its celebration lifecycle is
-   * untouched. The claim lands
+   * before any counted move never sings its phrase or its
+   * stage-end songs: the cues belong to counted movement, and
+   * the commitment closed their windows like every other
+   * song's. The full inverse songs are not closed — they are
+   * the completed pair's replay, not a move/opening song.)
+   * Look Again is not a move/opening song — its celebration
+   * lifecycle is untouched. The claim lands
    * at the commitment itself (quest-keypad's keypadPress
    * 'ok'), NOT at the keypad opening: since the dialog rule
    * below, opening the keypad is only an interruption, so a
@@ -1428,7 +1806,7 @@ function create(options){
     if(!spritesDecoded()||!ctx||ctx.state!=='running'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
     return 'mute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,resetInverseCue:resetInverseCue,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,holdSongFloor:holdSongFloor,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });

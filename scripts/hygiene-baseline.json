@@ -38,7 +38,7 @@
    "reason": "legacy-actionable: shared move-generation scaffolding; unify under the quest-range pattern when next touched"
   },
   {
-   "key": "duplicate-block:addition-quest.js|cancellation-quest.js:531",
+   "key": "duplicate-block:addition-quest.js|cancellation-quest.js:533",
    "reason": "declared-twin: hand-mirrored twin controllers; every function is registered in twin-parity-registry.cjs (mirrored / declared-difference / shared-extracted) and hash-locked by twin-parity.test.cjs"
   },
   {
