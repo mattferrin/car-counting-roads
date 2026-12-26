@@ -5145,11 +5145,13 @@
            * (transfer) landing included: after 84 − 6 the
            * pattern step showed her completed heart·gem
            * pattern and no celebration fired. Hold the
-           * milestone for the visit's celebration row. The
-           * one exception is the Power of Ten lesson itself
-           * (kind 'power'): Matt accepted its skipping the
-           * celebration, so its behaviour is unchanged. */
-          if (landedPlay.completion && win.kind !== 'power') {
+           * milestone for the visit's celebration row —
+           * every landing kind, the Power of Ten lesson
+           * included (Matt, 2026-12-25 16:19, superseding
+           * the same-day scope limit that left Power out:
+           * Power participates fully, 100% like every
+           * other exercise). */
+          if (landedPlay.completion) {
             patternCelebration = {
               core: landedPlay.completion.core,
               reps: landedPlay.completion.reps,
@@ -5200,12 +5202,21 @@
       }
       /* Pattern Rework: after every counted win the pattern
        * visit follows (see planPatternVisit); when a committed
-       * follow-up owns the next slot (Power obligation, transfer,
-       * inverse stage 2, reservation) the win counts at the
-       * celebration as before and no visit is planned. */
+       * follow-up owns the next slot (transfer, inverse
+       * stage 2, reservation) the win counts at the
+       * celebration as before and no visit is planned. The
+       * Power obligation is NOT an exclusion (Matt,
+       * 2026-12-25 16:19): Power of Ten participates fully
+       * in the pattern process, so the visit follows the win
+       * that makes the lesson due and she selects the stash
+       * for the lesson exactly as for any other exercise —
+       * the lesson itself is what the visit's Next then
+       * presents (the Power-pending continuation). */
       var patternVisitFollows = patternPlayEnabled() && !gentle &&
         !win.repair && !!arithmeticReward &&
-        !session.journey.obligation && !session.journey.reservation &&
+        (!session.journey.obligation ||
+          session.journey.obligation.kind === 'power') &&
+        !session.journey.reservation &&
         !(session.journey.active && session.journey.active.inverse);
       if (patternPlayEnabled()) planPatternVisit(win, patternVisitFollows);
       else planChoices({ a: win.a, b: win.b, operation: win.operation });
