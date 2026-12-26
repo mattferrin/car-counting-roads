@@ -28,12 +28,12 @@
  *
  * Pattern Rework (2026-12-25): the stamp-pattern completion and
  * discovery performances this suite was built around no longer
- * exist — wins never build stamp patterns. Their successors are
- * the Pattern Play discovery/completion banners on the pattern
- * screen, and the same rule applies there in its strongest
+ * exist — wins never build stamp patterns. Their successor is
+ * the Pattern Play completion on the pattern screen, and the
+ * same rule applies there in its strongest
  * form: the banner never gates anything, so the pattern
  * screen's Next is live the moment the celebration shows.
- * Sections 1-2 pin that; sections 3-5 are unchanged. */
+ * Section 1 pins that; sections 3-5 are unchanged. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -234,43 +234,13 @@ async function chooseStamp(t, stamp, label) {
     } finally { t.close(); }
   }
 
-  /* ===== 2. Pattern Play discovery, both quests: same rule at
-   * the first repetition of the followed proposal. Discovery
-   * is credited in the model (discoveredKeys); the wireframe
-   * display has no banner row. ===== */
-  for (const quest of ['addition', 'cancellation']) {
-    const t = boot(quest, { session: startSession(patternSeed([]), 0) });
-    try {
-      let discovered = false, wins = 0;
-      for (let visit = 0; visit < 6 && !discovered; visit++) {
-        await solveByGuess(t); wins++;
-        await advanceReview(t, quest + ' discovery drive');
-        const next = t.d.querySelector('.pattern-play').dataset.expectedNext;
-        t.d.querySelector(
-          '.pattern-play-choice[data-icon="' + next + '"]').click();
-        if (sessionOf(t).patternPlay.discoveredKeys.length > 0) {
-          discovered = true;
-        } else {
-          t.d.querySelector('#new-mystery').click();
-          await waitFor(t, () => t.d.body.dataset.phase !== 'complete',
-            quest + ': next problem started');
-        }
-      }
-      ok(discovered, quest + ': following the pattern discovers it');
-      ok(/@proposal$/.test(
-          sessionOf(t).patternPlay.discoveredKeys[0] || ''),
-        quest + ': discovery on the proposal path');
-      const nm = t.d.querySelector('#new-mystery');
-      ok(nm && !nm.hidden && !nm.disabled,
-        quest + ': Next is live on the discovering pick\'s screen');
-      nm.click();
-      await waitFor(t, () => t.d.body.dataset.phase !== 'complete',
-        quest + ': tap starts the next problem');
-      eq(sessionOf(t).wins, wins, quest + ': discovery — wins counted once');
-      eq(sessionOf(t).patternPlay.completedCycles, 0,
-        quest + ': discovery alone completes nothing');
-    } finally { t.close(); }
-  }
+  /* (The former section 2 drove to the old silent "discovery"
+   * credit at the first repetition of the followed proposal.
+   * That milestone IS the completion now — the displayed
+   * pattern is whole at that moment — so section 1's drive,
+   * which follows the same picks to the same landing, pins
+   * the Next-live and counted-once rules there; a second
+   * drive would only repeat it.) */
 
   /* ===== 3. Ordinary character win through the review, both
    * quests: the review Next is the forward control and it is
@@ -354,7 +324,7 @@ async function chooseStamp(t, stamp, label) {
   }
 
   console.log('Celebration Next at performance start: Pattern ' +
-    'Play completion and discovery banners never gate Next, and ' +
+    'Play completion banners never gate Next, and ' +
     'ordinary review, the tiny-range win and the inverse pair ' +
     'stage all release their forward control at the shared ' +
     'performance-start beat in both quests; a tap there ' +

@@ -234,7 +234,8 @@ const { startSession, boot, bootEntry, cycleRand,
    * pattern behind the circle. */
   {
     const play = PP.createState();
-    play.proposal = { core: ['celebrations/star', 'celebrations/heart'],
+    play.proposal = { core: ['celebrations/star', 'celebrations/heart',
+        'celebrations/gem'],
       source: 'generated' };
     PP.place(play, 'celebrations/star', cycleRand(), 'proc:1');
     PP.place(play, 'celebrations/heart', cycleRand(), 'proc:2');
@@ -247,7 +248,9 @@ const { startSession, boot, bootEntry, cycleRand,
       await toEntryScreen(game);
       assert.deepEqual(tokenKinds(game), [
         'dashed:celebrations/star', 'dashed:celebrations/heart',
+        'dashed:celebrations/gem',
         'dashed:celebrations/star', 'dashed:celebrations/heart',
+        'dashed:celebrations/gem',
         'solid:celebrations/star', 'slot'],
         'given ×2 precede; the remaining solid stands; the ' +
         'circle is blank; nothing after it');
@@ -424,17 +427,17 @@ const { startSession, boot, bootEntry, cycleRand,
 
   /* A pattern completed by an ORDINARY landing (the Power
    * counterpart lives in power-flight-freeze.test.cjs): the
-   * seeded row is one heart from three repetitions of
-   * star,heart, and the stash is that heart — completing
-   * the ordinary exercise lands it, and the completion is
-   * assessed and credited at the landing. */
+   * seeded row holds the star of her first repetition of
+   * star,heart, and the stash is the heart that completes
+   * the repetition — completing the ordinary exercise lands
+   * it, and the completion is assessed and credited at the
+   * landing. */
   {
     const session = startSession([], 0);
     const play = PP.createState();
     play.proposal = { core: ['celebrations/star', 'celebrations/heart'],
       source: 'generated' };
-    play.icons = ['celebrations/star', 'celebrations/heart',
-      'celebrations/star', 'celebrations/heart', 'celebrations/star'];
+    play.icons = ['celebrations/star'];
     play.stash = 'celebrations/heart';
     play.lastPickVisit = 'win:seed';
     session.patternPlay = JSON.parse(JSON.stringify(play));

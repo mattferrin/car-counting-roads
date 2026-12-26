@@ -120,28 +120,33 @@ function oracleDetect(icons, existingCore) {
 {
   const state = stateWith([S, H]);
   let res = placeAll(state, [S]);
-  assert.equal(res[0].discovery, null, 'half a unit is not a repetition');
-  res = placeAll(state, [H]);
-  assert.ok(res[0].discovery, 'discovery on the FIRST placed repetition');
-  assert.equal(res[0].discovery.reps, 1);
-  assert.equal(res[0].discovery.path, 'proposal');
+  assert.equal(res[0].completion, null, 'half a unit is not a repetition');
   assert.deepEqual(state.proposal.core, [S, H], 'proposal is not rewritten');
   assert.equal(state.path, 'proposal');
-  res = placeAll(state, [S, H, S]);
-  assert.ok(!res[2].completion, 'no completion before three repetitions');
   res = placeAll(state, [H]);
-  assert.ok(res[0].completion, 'completion at three repetitions');
-  assert.deepEqual(res[0].completion.sequence, [S, H, S, H, S, H]);
+  /* The displayed pattern is now whole — the given unit
+   * twice ahead of her picks, plus the repetition she just
+   * placed: three repetitions on screen — so THIS placement
+   * completes it (Matt's credit rule; device reports
+   * 2026-12-25: at exactly this state the celebration did
+   * not arrive, because completion demanded two more
+   * repetitions of her own picks). */
+  assert.ok(res[0].completion,
+    'completion on the FIRST placed repetition of the proposal');
+  assert.equal(res[0].completion.reps, 3,
+    'the completed pattern as displayed: three repetitions');
+  assert.equal(res[0].completion.path, 'proposal');
+  assert.deepEqual(res[0].completion.sequence, [S, H]);
   assert.deepEqual(state.icons, [], 'completion collects and resets');
   assert.ok(state.proposal, 'a fresh proposal is offered immediately');
   assert.equal(state.completedCycles, 1);
 }
 {
-  /* AAB proposal: discovery needs the whole first unit. */
+  /* AAB proposal: completion needs the whole first unit. */
   const state = stateWith([S, S, H]);
   const res = placeAll(state, [S, S, H]);
-  assert.ok(res[2].discovery);
-  assert.equal(res[2].discovery.reps, 1);
+  assert.ok(res[2].completion);
+  assert.equal(res[2].completion.reps, 3);
 }
 
 /* ---------- deviation: one is a mistake, two are intentional ---------- */
@@ -172,13 +177,17 @@ function oracleDetect(icons, existingCore) {
   assert.equal(state.deviationRun, 1);
 }
 {
-  /* Two consecutive deviations rewrite the ghost to THEIRS. */
+  /* Two consecutive deviations rewrite the ghost to THEIRS.
+   * (The sequence deviates from the first pick: following
+   * the proposal for a full repetition would complete it —
+   * the completion boundary above — before any deviation
+   * could stand.) */
   const state = stateWith([S, H]);
-  const res = placeAll(state, [S, H, G, H, G]);
-  assert.equal(res[2].adapted, false,
+  const res = placeAll(state, [H, G, H]);
+  assert.equal(res[0].adapted, false,
     'a lone deviation is not yet two in a row');
-  assert.equal(res[3].adapted, true,
-    'the second consecutive deviation adopts');
+  assert.equal(res[2].adapted, true,
+    'the supported unit is adopted when it emerges');
   /* Detection reads backwards over the child's own placements:
    * the suffix H G H supports the unit [H, G] — the child's
    * cycle, phase-aligned to where their pattern starts (a
@@ -190,33 +199,41 @@ function oracleDetect(icons, existingCore) {
   assert.equal(view.proposal.source, 'adapted');
 }
 {
-  /* Deviation discovery: credit only at the SECOND own
-   * repetition — never at the first, however it was placed. */
+  /* Deviation completion: credit only at the SECOND own
+   * repetition — never at the first, however it was placed.
+   * Her own unit precedes once, so two placed repetitions
+   * make the displayed pattern whole. */
   const state = stateWith([S, H]);
   /* Build G H G H by deviating twice from the S H proposal. */
   let res = placeAll(state, [G, H]);
-  assert.equal(res[1].discovery, null);
+  assert.equal(res[1].completion, null,
+    'the adopting placement completes nothing');
   res = placeAll(state, [G]);
   const mid = PP.analyze(state);
   assert.equal(mid.path, 'own', 'two deviations adopted the child unit');
   assert.deepEqual(mid.proposal.core, [G, H]);
   assert.equal(mid.reps, 1, 'one own repetition so far');
   res = placeAll(state, [H]);
-  assert.ok(res[0].discovery,
-    'placing the icon that completes the second own repetition discovers it');
-  assert.equal(res[0].discovery.reps, 2);
-  assert.equal(res[0].discovery.path, 'own');
-  res = placeAll(state, [G, H]);
-  assert.ok(res[1].completion, 'completion at three own repetitions');
+  assert.ok(res[0].completion,
+    'placing the icon that completes the second own repetition completes it');
+  assert.equal(res[0].completion.reps, 3,
+    'the completed pattern as displayed: her two repetitions ' +
+    'plus the one shown ahead of them');
+  assert.equal(res[0].completion.path, 'own');
+  assert.equal(state.completedCycles, 1);
 }
 {
   /* The ghost is shown as they build: after adoption the
-   * expected next icon is the child's own unit continuing. */
+   * expected next icon is the child's own unit continuing.
+   * (A three-icon unit, so the continuations stay inside
+   * the second repetition — completing it would complete
+   * the pattern.) */
   const state = stateWith([S, H]);
-  placeAll(state, [G, H, G]);
+  placeAll(state, [G, H, S, G]);
+  assert.deepEqual(PP.analyze(state).proposal.core, [G, H, S]);
   assert.equal(PP.analyze(state).expectedNext, H);
-  placeAll(state, [H, G]);
-  assert.equal(PP.analyze(state).expectedNext, H);
+  placeAll(state, [H]);
+  assert.equal(PP.analyze(state).expectedNext, S);
 }
 {
   /* Two deviations with no supported unit: exploration, no
@@ -227,72 +244,76 @@ function oracleDetect(icons, existingCore) {
   assert.equal(state.exploring, true);
   placeAll(state, [G]);
   assert.equal(state.exploring, true, 'GGG is trivial, never a unit');
-  placeAll(state, [H, G, H]);
+  placeAll(state, [H, G]);
   const view = PP.analyze(state);
   assert.equal(view.exploring, false);
   assert.equal(view.path, 'own');
   assert.deepEqual(view.proposal.core, [G, H]);
 }
 {
-  /* Adaptation alone earns nothing: milestones only ever ride
-   * on placed repetitions, and the model holds no counter at
-   * all — discovery/completion results are the only outputs. */
+  /* Adaptation alone earns nothing: the milestone only ever
+   * rides on placed repetitions, and the model holds no
+   * counter at all — the completion result is the only
+   * milestone output. */
   const state = stateWith([S, H]);
   const res = placeAll(state, [G, H, G]);
-  assert.equal(res[2].discovery, null);
+  assert.equal(res[2].completion, null);
   assert.ok(!('total' in state) && !('collected' in state),
     'pattern state carries no victory accounting');
 }
 
 /* ---------- undo/redo: one button, one held redo ---------- */
 {
-  const state = stateWith([S, H]);
-  placeAll(state, [S, H, S]);
+  /* Three icons of an AABB proposal stand placed — a full
+   * repetition would complete the pattern, so the partial
+   * unit is the standing pattern this block peels back. */
+  const state = stateWith([S, S, H, H]);
+  placeAll(state, [S, S, H]);
   /* Undo removes only the most recent icon and holds it as
    * the pending redo; its slot returns to a blank circle. */
-  assert.equal(PP.undo(state), S);
-  assert.deepEqual(state.icons, [S, H]);
-  assert.equal(PP.analyze(state).redoIcon, S);
+  assert.equal(PP.undo(state), H);
+  assert.deepEqual(state.icons, [S, S]);
+  assert.equal(PP.analyze(state).redoIcon, H);
   /* While a redo is held there is NO second undo in a row:
    * the model refuses it and nothing changes — the child
    * resolves the fresh decision first (final wireframe). */
   assert.equal(PP.undo(state), null,
     'a second undo while a redo is held is refused');
-  assert.deepEqual(state.icons, [S, H],
+  assert.deepEqual(state.icons, [S, S],
     'the refused undo changes nothing');
-  assert.equal(PP.analyze(state).redoIcon, S,
+  assert.equal(PP.analyze(state).redoIcon, H,
     'the held redo survives the refused undo');
   /* Redo (the arrow button) restores the held icon exactly,
    * and re-arms Undo with it. */
-  assert.equal(PP.redo(state), S);
-  assert.deepEqual(state.icons, [S, H, S]);
+  assert.equal(PP.redo(state), H);
+  assert.deepEqual(state.icons, [S, S, H]);
   assert.equal(PP.analyze(state).redoIcon, null,
     'no redo is held after the put-back');
   assert.equal(PP.redo(state), null, 'redo with nothing held is a no-op');
-  assert.equal(PP.undo(state), S, 'undo is re-armed after a put-back');
-  assert.equal(PP.redo(state), S);
+  assert.equal(PP.undo(state), H, 'undo is re-armed after a put-back');
+  assert.equal(PP.redo(state), H);
   /* Peel-back reaches the start of the pattern one resolved
    * decision at a time: undo, discard the held redo, undo
    * the next. The discarded icon is gone for good. */
-  assert.equal(PP.undo(state), S);
-  assert.equal(PP.clearRedo(state), S, 'the held icon is discarded');
+  assert.equal(PP.undo(state), H);
+  assert.equal(PP.clearRedo(state), H, 'the held icon is discarded');
   assert.equal(PP.redo(state), null, 'a discarded redo does not come back');
-  assert.equal(PP.undo(state), H, 'the next icon can now be undone');
-  assert.equal(PP.clearRedo(state), H);
+  assert.equal(PP.undo(state), S, 'the next icon can now be undone');
+  assert.equal(PP.clearRedo(state), S);
   assert.equal(PP.undo(state), S);
   assert.deepEqual(state.icons, []);
   assert.equal(PP.redo(state), S, 'the last held redo still restores');
   assert.deepEqual(state.icons, [S]);
   /* Placing a new icon clears the held redo. */
-  placeAll(state, [H, S]);
+  placeAll(state, [S, H]);
   PP.undo(state);
-  assert.equal(PP.analyze(state).redoIcon, S);
-  placeAll(state, [H]);
+  assert.equal(PP.analyze(state).redoIcon, H);
+  placeAll(state, [S]);
   assert.equal(PP.analyze(state).redoIcon, null,
     'a new pick clears the pending redo');
   /* clearRedo drops the held icon without restoring it. */
   PP.undo(state);
-  assert.equal(PP.clearRedo(state), H);
+  assert.equal(PP.clearRedo(state), S);
   assert.equal(PP.analyze(state).redoIcon, null);
   assert.equal(PP.redo(state), null);
   /* With nothing placed and nothing held, Undo is a no-op. */
@@ -303,7 +324,7 @@ function oracleDetect(icons, existingCore) {
   /* Undo after completion: the completion reset is a boundary —
    * history is empty, nothing peels into the finished cycle. */
   const state = stateWith([S, H]);
-  placeAll(state, [S, H, S, H, S, H]);
+  placeAll(state, [S, H]);
   assert.equal(state.completedCycles, 1);
   assert.equal(PP.undo(state), null);
 }
@@ -523,7 +544,7 @@ function implView(state) {
         else PP.redo(next);
         transitions++;
         const key = JSON.stringify(refView(next)) + '|' +
-          JSON.stringify(next.discoveredKeys) + '|' + next.history.length;
+          next.history.length;
         if (!seen.has(key)) {
           seen.add(key);
           queue.push({ state: next, depth: depth + 1 });

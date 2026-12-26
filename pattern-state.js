@@ -36,7 +36,6 @@
       path: 'proposal',     // 'proposal' | 'own'
       exploring: false,     // deviated twice, no unit supported yet
       deviationRun: 0,      // consecutive unrepaired deviations
-      discoveredKeys: [],   // unit keys already celebrated this cycle
       level: 0,
       proposalCount: 0,
       lastProposalKey: null,
@@ -66,7 +65,6 @@
       path: state.path,
       exploring: state.exploring,
       deviationRun: state.deviationRun,
-      discoveredKeys: state.discoveredKeys.slice(),
       level: state.level,
       proposalCount: state.proposalCount,
       lastProposalKey: state.lastProposalKey,
@@ -82,7 +80,6 @@
     state.path = snap.path;
     state.exploring = snap.exploring;
     state.deviationRun = snap.deviationRun;
-    state.discoveredKeys = snap.discoveredKeys.slice();
     state.level = snap.level;
     state.proposalCount = snap.proposalCount;
     state.lastProposalKey = snap.lastProposalKey;
@@ -101,10 +98,6 @@
       exploring: !!raw.exploring,
       deviationRun: isWhole(raw.deviationRun)
         ? Math.max(0, Math.min(2, raw.deviationRun)) : 0,
-      discoveredKeys: Array.isArray(raw.discoveredKeys)
-        ? raw.discoveredKeys.filter(function (k) {
-            return typeof k === 'string';
-          }).slice(-8) : [],
       level: isWhole(raw.level) ? Math.max(0, Math.min(3, raw.level)) : 0,
       proposalCount: isWhole(raw.proposalCount) ? raw.proposalCount : 0,
       lastProposalKey: typeof raw.lastProposalKey === 'string'

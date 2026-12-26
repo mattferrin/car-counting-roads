@@ -10,7 +10,7 @@
  * shared builders live in test-helpers/pattern-helpers.cjs. */
 const assert = require('node:assert/strict');
 const PP = require('./pattern-play.js');
-const { S, H, G, C, R, D, O, W, F, SH, clone, NO_RAND,
+const { S, H, G, C, R, D, O, W, F, SH, clone, NO_RAND, randOf,
   stateWith, placeAll } = require('./test-helpers/pattern-helpers.cjs');
 
 /* ---- The display reads (Matt 2026-12-25, final
@@ -59,10 +59,11 @@ const { S, H, G, C, R, D, O, W, F, SH, clone, NO_RAND,
     { core: [W, D], repeats: 2, kind: 'given' },
     'a deviating pick leaves the given display intact');
   assert.equal(given.deviationRun, 1, 'the deviation stands as evidence');
-  placeAll(given, [W, D, W]);
+  placeAll(given, [W]);
   assert.deepEqual(PP.preceding(given),
     { core: [W, D], repeats: 2, kind: 'given' },
-    'the given display never shrinks as picks accumulate');
+    'the given display never shrinks as picks accumulate ' +
+    '(a full repetition would complete the pattern instead)');
 
   /* Their own adopted unit: one copy precedes. */
   const own = stateWith([H, S], 'adapted');
@@ -153,13 +154,13 @@ const { S, H, G, C, R, D, O, W, F, SH, clone, NO_RAND,
    * behind her, the phase-correct pick enlarged and
    * ringless). */
   const own = stateWith([S, H]);
-  placeAll(own, [G, H, G, H]);
+  placeAll(own, [G, H, G]);
   assert.equal(PP.analyze(own).path, 'own', 'her unit was adopted');
-  PP.stashPick(own, G, 'v:2');
+  PP.stashPick(own, H, 'v:2');
   assert.equal(PP.stashCorrect(own), true,
     'a stash continuing her own pattern wears the ring');
   PP.stashUndo(own);
-  PP.stashPick(own, H, 'v:2');
+  PP.stashPick(own, G, 'v:2');
   assert.equal(PP.stashCorrect(own), false,
     'a stash breaking her own pattern wears no ring');
   /* Landing: the stash places exactly as a pick, and the
@@ -219,7 +220,6 @@ const { S, H, G, C, R, D, O, W, F, SH, clone, NO_RAND,
     path: state.path,
     exploring: state.exploring,
     deviationRun: state.deviationRun,
-    discoveredKeys: state.discoveredKeys.slice(),
     completedCycles: state.completedCycles,
     historyLength: state.history.length
   });
@@ -228,7 +228,7 @@ const { S, H, G, C, R, D, O, W, F, SH, clone, NO_RAND,
   const givenPlaced = stateWith([W, D]);
   placeAll(givenPlaced, [W]); seeds.push(givenPlaced);
   const ownSeed = stateWith([S, H]);
-  placeAll(ownSeed, [G, H, G, H]); seeds.push(ownSeed);
+  placeAll(ownSeed, [G, H, G]); seeds.push(ownSeed);
   const exploringSeed = stateWith([W, D]);
   placeAll(exploringSeed, [S]); PP.settleVisit(exploringSeed);
   placeAll(exploringSeed, [D]); seeds.push(exploringSeed);
@@ -240,9 +240,13 @@ const { S, H, G, C, R, D, O, W, F, SH, clone, NO_RAND,
     for (const icon of PP.PALETTE) {
       const viaStash = clone(seed);
       PP.stashPick(viaStash, icon, 'v:land');
-      PP.landStash(viaStash, NO_RAND);
+      /* A fresh rand per side: a completing landing generates
+       * the next cycle's proposal, and the two sides must draw
+       * it from the same point in the same sequence. */
+      PP.landStash(viaStash, randOf([0.13, 0.57, 0.91, 0.33]));
       const direct = clone(seed);
-      const placed = PP.place(direct, icon, NO_RAND);
+      const placed = PP.place(direct, icon,
+        randOf([0.13, 0.57, 0.91, 0.33]));
       if (placed.deviated) PP.settleVisit(direct);
       assert.deepEqual(landedView(viaStash), landedView(direct),
         'landing ' + icon + ' equals placing it, from ' +
