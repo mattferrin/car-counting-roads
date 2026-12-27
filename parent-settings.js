@@ -21,13 +21,23 @@
   var settings = doc.querySelector('.parent-settings');
   if (!QP || !settings) return;
 
+  /* First visit means this environment has never had a setup:
+   * loadConfig reports the load's provenance — no stored
+   * configuration, no legacy level choice, and no configuration
+   * adopted from a retired kid environment. A stored
+   * configuration from before this behaviour existed therefore
+   * never counts as a first visit. */
   var loaded = QP.loadConfig(root.location.pathname);
   var profileName = loaded.profileName;
   var profile = loaded.profile;
   var config = loaded.config;
   var resolving = !!config.needsResolution;
+  var firstVisit = !loaded.hadStoredConfig && !loaded.hadLegacyLevel &&
+    !loaded.adoptedLegacyConfig && !resolving;
 
   var note = settings.querySelector('.parent-settings-note');
+  var firstVisitNote = settings.querySelector('.parent-first-visit-note');
+  var firstVisitConfirmation = doc.querySelector('.parent-first-visit-confirmation');
   var resolution = settings.querySelector('.parent-resolution');
   var resolutionCopy = settings.querySelector('.parent-resolution-copy');
   var resolutionConfirm = settings.querySelector('.parent-resolution-confirm');
@@ -312,6 +322,33 @@
         ? 'lower' : 'upper';
       setRange(which, value);
       if (handles[which]) handles[which].focus();
+    });
+  }
+
+  /* First visit only: direct the parent here once. The panel opens
+   * on its own and says why; when the parent closes it, the
+   * configuration as shown is saved — the stored configuration
+   * under the existing key is the first-visit marker, so no new
+   * storage key exists — and a confirmation outside the panel
+   * (the panel's own note is hidden once it closes) says where
+   * the settings live from now on. A parent who changed nothing
+   * still counts as directed here once. Later visits never
+   * auto-open and never show either first-visit line. */
+  if (firstVisit) {
+    settings.open = true;
+    settings.dataset.firstVisit = 'true';
+    if (firstVisitNote) firstVisitNote.hidden = false;
+    var firstVisitClosed = false;
+    settings.addEventListener('toggle', function () {
+      if (settings.open || firstVisitClosed) return;
+      firstVisitClosed = true;
+      save();
+      if (firstVisitNote) firstVisitNote.hidden = true;
+      if (firstVisitConfirmation) {
+        firstVisitConfirmation.textContent =
+          "Saved. This won't open on its own again. Next time, find this under Parental settings in the top menu.";
+        firstVisitConfirmation.hidden = false;
+      }
     });
   }
 

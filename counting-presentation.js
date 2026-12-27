@@ -287,7 +287,9 @@
                 arrow.className = 'count-arrow ' + (directions[side] > 0
                   ? 'count-arrow-up' : 'count-arrow-down');
                 arrow.setAttribute('aria-hidden', 'true');
-                arrow.textContent = directions[side] > 0 ? '↑' : '↓';
+                arrow.innerHTML = '<svg class="lt-icon count-arrow-icon" ' +
+                  'aria-hidden="true" focusable="false"><use href="#lt-controls-direction-' +
+                  (directions[side] > 0 ? 'up' : 'down') + '"></use></svg>';
                 cell.appendChild(arrow);
               }
             } else {

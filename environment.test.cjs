@@ -340,7 +340,8 @@ function mermaidRefs(d) {
 
 
   // Parental settings disclosure on the gate (index.html, every
-  // environment): collapsed by default below Start, one shared
+  // environment): below Start — a first-ever visit (no stored
+  // setup) opens it once on its own — one shared
   // configuration (operations, modes, independent answers,
   // dual-handle range). It is deliberately NOT on games.html — the
   // parent config lives on the first page, not where the kids are;
@@ -403,8 +404,8 @@ function mermaidRefs(d) {
     {
       const dom = loadGate('/test');
       const d = dom.window.document;
-      assert.equal(d.querySelector('.parent-settings').open, false,
-        'gate: Parental settings collapsed on load');
+      assert.equal(d.querySelector('.parent-settings').open, true,
+        'gate: a first visit (no stored setup) opens Parental settings on its own');
       assert.ok(opBox(d, 'addition').checked && opBox(d, 'cancellation').checked,
         'gate: both operations on by default');
       assert.ok(modeBox(d, 'guided').checked && modeBox(d, 'free').checked,
@@ -510,9 +511,11 @@ function mermaidRefs(d) {
         'gate /: done-hint hidden on the general route');
       assert.equal(d.querySelector('[data-range-output="lower"]').textContent, '0');
       assert.equal(d.querySelector('[data-range-output="upper"]').textContent, '20');
+      assert.equal(d.querySelector('.parent-settings').open, true,
+        'gate /: a first visit opens Parental settings on its own');
       d.querySelector('.parent-settings summary').click();
       assert.equal(dom.window.__gateForward, undefined,
-        'gate /: opening Parental settings does not forward');
+        'gate /: closing Parental settings does not forward');
       opBox(d, 'cancellation').click();
       assert.deepEqual(storedCfg(dom.window, 'quest-config:/:default').operations,
         { addition: true, cancellation: false }, 'gate /: writes the production config key');

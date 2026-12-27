@@ -156,7 +156,7 @@
   display: flex; align-items: center; justify-content: center; gap: 10px;
   width: fit-content; min-width: 132px; min-height: 52px; padding: 6px 18px; color: var(--ink);
 }
-.keypad-back-arrow { font-size: 26px; font-weight: 800; line-height: 1; }
+.keypad-back-arrow { width: 26px; height: 26px; vertical-align: middle; }
 .keypad-back-label { font-size: 20px; font-weight: 800; line-height: 1; }
 .keypad-return-art { width: 52px; height: 32px; }
 .keypad-close:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
@@ -223,7 +223,7 @@
   box-shadow: var(--tap-shadow), 0 2.5px 0 4px rgba(227, 179, 65, .45);
   animation: attempt-back-pulse .9s ease-in-out 3;
 }
-.keypad-close.attempt-back-emphasis .keypad-back-arrow { font-size: 32px; }
+.keypad-close.attempt-back-emphasis .keypad-back-arrow { width: 32px; height: 32px; }
 .keypad-close.attempt-back-emphasis .keypad-back-label { font-size: 24px; }
 .keypad-close.attempt-back-emphasis .keypad-return-art { width: 64px; height: 40px; }
 /* Harmony cascade paints ordinary keypad controls white; the

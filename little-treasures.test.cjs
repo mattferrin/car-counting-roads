@@ -14,7 +14,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 /* 1. Exact bytes: every manifest hash matches the copied asset. */
 const manifest = JSON.parse(read('art/little-treasures/manifest.json'));
-assert.equal(manifest.assets.length, 84, '84 assets in the package');
+assert.equal(manifest.assets.length, 90, '90 assets in the package');
 for (const asset of manifest.assets) {
   const rel = asset.path.replace(/^assets\//, '');
   const bytes = fs.readFileSync(
@@ -89,8 +89,8 @@ function assertSpriteFidelity(file, parsed) {
   }
 }
 const legacy = parseSprite('little-treasures.js');
-assert.equal(legacy.names.length, 84,
-  'legacy standalone sprite carries all 84 assets');
+assert.equal(legacy.names.length, 90,
+  'legacy standalone sprite carries all 90 assets');
 assertSpriteFidelity('little-treasures.js', legacy);
 const subsets = {
   'holiday-christmas': parseSprite('little-treasures-holiday-christmas.js'),
@@ -122,12 +122,22 @@ assert(subsets.controls.names.includes('controls/speak'),
   'controls subset carries the new speak icon');
 assert(subsets.controls.sprite.includes('<symbol id="lt-controls-speak"'),
   'controls sprite has a resolvable #lt-controls-speak symbol');
+/* The Android icon set (owner-approved finals, 2026-12-27): the six
+ * OS-font glyphs that broke on Android are now control artwork. */
+for (const name of ['delete', 'back', 'direction-up', 'direction-down',
+    'lane-dots', 'retry']) {
+  assert(subsets.controls.names.includes('controls/' + name),
+    'controls subset carries the ' + name + ' icon');
+  assert(subsets.controls.sprite.includes(
+    '<symbol id="lt-controls-' + name + '"'),
+    'controls sprite has a resolvable #lt-controls-' + name + ' symbol');
+}
 assert(subsets.quest.names.every(n =>
   !n.startsWith('holidays/') && !n.startsWith('controls/')),
   'quest subset contains neither holiday nor control artwork');
 const partitioned = Object.values(subsets).flatMap(x => x.names);
-assert.equal(partitioned.length, 84, 'subsets cover all assets');
-assert.equal(new Set(partitioned).size, 84, 'subsets are disjoint');
+assert.equal(partitioned.length, 90, 'subsets cover all assets');
+assert.equal(new Set(partitioned).size, 90, 'subsets are disjoint');
 assert.deepEqual([...partitioned].sort(), [...legacy.names].sort(),
   'subsets and legacy sprite name the same canonical assets');
 
@@ -264,7 +274,7 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
     page + ': quest sprite injected');
   assert.equal(d.querySelectorAll('[id^="lt-sprite-"]').length, 2,
     page + ': exactly one holder per loaded subset');
-  assert.equal(w.LittleTreasures.names.length, 51,
+  assert.equal(w.LittleTreasures.names.length, 57,
     page + ': only core subsets registered');
   const sound = d.querySelector('#sound-toggle');
   assert(sound.querySelector('use[href^="#lt-controls-"]'),

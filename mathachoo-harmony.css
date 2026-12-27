@@ -161,7 +161,7 @@ body:has(> .page .stacked-garages) .pill.sound {background:var(--mh-paper);borde
  * unavailable. Static mark under reduced motion. */
 body:has(> .page .stacked-garages) .pill.sound {position:relative;}
 body:has(> .page .stacked-garages) .pill.sound[data-sound-state="loading"]::after {content:"";position:absolute;inset:3px;border-radius:50%;border:2px solid transparent;border-top-color:var(--mh-control-ink);pointer-events:none;animation:mh-sound-spin 1s linear infinite;}
-body:has(> .page .stacked-garages) .pill.sound[data-sound-state="unavailable"]::after {content:"\21BB";position:absolute;right:1px;bottom:-1px;font-size:12px;line-height:1;font-weight:800;color:var(--mh-control-ink);pointer-events:none;}
+body:has(> .page .stacked-garages) .pill.sound[data-sound-state="unavailable"]::after {content:"";position:absolute;right:1px;bottom:-1px;width:14px;height:14px;background-image:url("art/little-treasures/controls/retry.svg");background-size:contain;background-position:center;background-repeat:no-repeat;pointer-events:none;}
 @keyframes mh-sound-spin {to {transform:rotate(360deg);}}
 @media (prefers-reduced-motion: reduce) {
   body:has(> .page .stacked-garages) .pill.sound[data-sound-state="loading"]::after {animation:none;border-color:var(--mh-control-ink);opacity:.55;}

@@ -1,5 +1,5 @@
 {
-  "asset_count": 84,
+  "asset_count": 90,
   "assets": [
     {
       "path": "assets/celebrations/burst.svg",
@@ -50,8 +50,24 @@
       "sha256": "1341a041321ae91ca54162cc054c856565d59faacf64abbff8dd8bc42079bb49"
     },
     {
+      "path": "assets/controls/back.svg",
+      "sha256": "499c0e1cbcb9122221ad4f5ca8ef29fbf02222f3b16b158e555bd9a20ddce76a"
+    },
+    {
       "path": "assets/controls/check.svg",
       "sha256": "5e96c57a791d7741bca9cdf9bd0031f5e8b86f08dbc2e67bee2d1a2e68efacc6"
+    },
+    {
+      "path": "assets/controls/delete.svg",
+      "sha256": "aa44a3cbd3061b263bc931f27e5d7f77d168c88e40b5fa1edd2a3771142008f0"
+    },
+    {
+      "path": "assets/controls/direction-down.svg",
+      "sha256": "e8350f732bd1e02a30ef67a1bba5282e2be48e83015b9700d7f361fa18513365"
+    },
+    {
+      "path": "assets/controls/direction-up.svg",
+      "sha256": "17544537fc8be0e372850cc14e8671bf065dbf6a32e15cb5aad03032f5308cc3"
     },
     {
       "path": "assets/controls/eyes.svg",
@@ -66,6 +82,10 @@
       "sha256": "f388977ccfef9e530749d8b4e40f6a76e465228229cb0f230735791bb23f36ae"
     },
     {
+      "path": "assets/controls/lane-dots.svg",
+      "sha256": "56358ad818a7bc0a9573e3bd5cc557eedc43048991b9e8189b9fff5d86bc0081"
+    },
+    {
       "path": "assets/controls/pattern-pickup-mitten.svg",
       "sha256": "c8d6a4f41028faaf9672b81af91477ed3219df0f76503fe5ef919a76b68336db"
     },
@@ -76,6 +96,10 @@
     {
       "path": "assets/controls/power-bolt.svg",
       "sha256": "6cd3113ca8a5edf45e3ff15c001cb9eb07bc6af90f613af9be0f7ee247a9bfed"
+    },
+    {
+      "path": "assets/controls/retry.svg",
+      "sha256": "bffacea2c73ecaa9ded3fe7b0eb17402b0ce0961925d2d5cc5c14b2d6f4e5620"
     },
     {
       "path": "assets/controls/sound-off.svg",

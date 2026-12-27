@@ -215,6 +215,7 @@ const AREAS = {
       'adult-nav.test.cjs', 'brand-footer.test.cjs',
       'branding.test.cjs', 'install.test.cjs',
       'level-picker.test.cjs', 'parent-config.test.cjs',
+      'parent-settings-first-visit.test.cjs',
       'profiles.test.cjs', 'profiles-quest.test.cjs',
       'theme-switch.test.cjs', 'test-themes.cjs', 'no-zoom.test.cjs',
       'play-capacity.test.cjs',
@@ -249,7 +250,7 @@ const AREAS = {
       // fallback fires, and always in the post-merge full inventory.
       'twin-parity.test.cjs', 'stylesheet-parity.test.cjs',
       'storage-registry.test.cjs', 'pressable-contract.test.cjs',
-      'hygiene.test.cjs',
+      'hygiene.test.cjs', 'android-glyph-guard.test.cjs',
     ],
   },
 };
@@ -395,6 +396,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'pressable-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
   { file: 'ui-contracts.cjs', reason: 'truly shared: shared UI contracts used across silos' },
   { file: 'holiday-pack-battery.cjs', reason: 'truly shared: cross-pack test battery tooling, not one pack\u2019s silo' },
+  { file: 'android-glyph-guard.test.cjs', reason: 'truly shared: whole-tree glyph guard — scans every silo\u2019s UI source, no single silo owns it' },
   // (b2) Seasonal pack assets: the pack contract (HOLIDAYS.md) and
   // the pinned assembler place every pack's three assets at the
   // slice root — the loader fetches holiday-<id>.js/.css and
@@ -422,6 +424,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'pattern-seasonal-reliability.test.cjs', reason: 'quest silo suite (seasonal pattern icons never render blank — cold-load fallback, late-pack re-render, season turn, the Lunar row, and the no-pick Next pin): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'inverse-cues.test.cjs', reason: 'quest silo suite (inverse stage cues — wiring + shared-transport discipline for the pair\'s label/phrase songs): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'inverse-cue-drives.test.cjs', reason: 'quest silo suite (inverse stage cues — full-page pair drives for both orders, resume and supersession): root until the dedicated quest silo move, with every other quest suite' },
+  { file: 'parent-settings-first-visit.test.cjs', reason: 'site silo suite (Parental settings restructure + first-visit direction, 2026-12-27): root until the dedicated site silo move, with every other gate suite' },
   // Repo pointer: the workflow reads it at the root by contract.
   { file: 'PRODUCTION_SHA', reason: 'repo contract: the promotion pointer the workflow reads at the root' },
 ];
