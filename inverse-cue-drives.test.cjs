@@ -334,8 +334,8 @@ async function drivesSpeak() {
       label + ': the button is the speak button now');
     /* End every held closing song (the harness holds them
      * past their real length): the press below is the clean
-     * case — the transport-level wait for a sounding song is
-     * pinned in inverse-cues.test.cjs. */
+     * case — the transport-level preempt of a sounding song
+     * is pinned in inverse-cues.test.cjs. */
     for (let i = t.held.length - 1; i >= 0; i--) {
       if (nameFor(t.held[i]) === LOOK_AGAIN) {
         const u = t.held.splice(i, 1)[0];
