@@ -86,7 +86,7 @@ list's default world, both worlds stay tappable there and in game),
 operations (Addition / Subtraction), learning modes (guided
 challenges / free exploration), independent answers (visible only
 with guided challenges), and a 0–100
-dual-handle starting-number range.
+dual-handle number range.
 At least one operation and one mode are required, guided challenges
 require upper bound ≥ 1, and changes save automatically. The disclosure leads with
 "There's no wrong way to play. Every tap is meant to be fun.",
@@ -101,7 +101,14 @@ the disclosure opens once on its own with a first-time line;
 closing it saves the configuration exactly as shown (that
 stored configuration is the marker; no extra key exists) and
 shows a confirmation outside the panel saying it will not open
-on its own again and where it lives from then on. Legacy
+on its own again and where it lives from then on. Guided
+ranges also carry a selector floor in `profiles.js`
+`normalizeConfig` (the settings page re-renders from its result,
+so the floor is selector behaviour, never an after-the-fact
+widening): with addition enabled, upper must reach
+2 × max(1, lower) — the smallest sum that operation can form —
+or, past 100, the range becomes 50–100; subtraction-only guided
+ranges need no floor, since a subtraction answer only shrinks. 
 Easy/Medium/Big levels migrate to 2–20 / 10–50 / 20–100; legacy
 per-mode operation restrictions migrate only when representable in
 the shared operations × modes shape, otherwise the landing page
@@ -491,11 +498,15 @@ Escape, backdrop and browser Back restore the exact originating
 screen. `install.html` deliberately keeps only its standalone
 Privacy link (no telemetry there, so no overlay choice could work).
 The game list (`games.html`) shows only enabled modes/operations,
-with no difficulty or capacity controls and no parent settings. Quest ordinary problems start with both
-positive operands inside the configured inclusive range (subtraction
-first ≥ second); results are not range-bound. A newly offered Power
-of Ten lesson and its follow-up practice likewise start with both
-operands inside the configured range, committed as a pair only when
+with no difficulty or capacity controls and no parent settings. Quest ordinary problems are drawn from the
+single legal set defined once in `quest-range.js`: both positive
+operands inside the configured inclusive range (subtraction
+first ≥ second) and the answer never above the range maximum —
+the minimum bounds the starting numbers only, so a subtraction
+answer may be smaller than the lower bound. A newly offered Power
+of Ten lesson and its follow-up practice are the ten-crossing
+subset of that same legal set, enumerated from it rather than
+re-bounded, committed as a pair only when
 enumeration finds at least two distinct ten-crossing problems for
 the operation; otherwise the due lesson defers without consuming
 credit and ordinary play continues, rechecked at each win and on

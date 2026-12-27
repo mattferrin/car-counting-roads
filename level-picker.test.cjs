@@ -142,7 +142,11 @@ function examplesInRange(d, lower, upper) {
     assert.equal(indBox(d).checked, false, 'independent value restored with guided');
     t.close(); checks++;
   }
-  // Range keyboard: steps, pages, Home/End, crossing, guided floor.
+  // Range keyboard: steps, pages, Home/End, crossing, and the
+  // selector floor (normalizeConfig): with addition enabled the
+  // maximum can never sit below twice the minimum — the smallest
+  // sum addition can form — so dragging the minimum up pushes
+  // the maximum up with it, live during the drag.
   {
     const t = boot('/test');
     const { d, w } = t;
@@ -150,34 +154,39 @@ function examplesInRange(d, lower, upper) {
     assert.equal(output(d, 'lower'), '1');
     key(w, handle(d, 'lower'), 'PageUp');
     assert.equal(output(d, 'lower'), '11');
+    assert.equal(output(d, 'upper'), '22',
+      'minimum 11 pushes the maximum to the floor, 2 x 11');
     key(w, handle(d, 'upper'), 'ArrowRight');
-    assert.equal(output(d, 'upper'), '21');
+    assert.equal(output(d, 'upper'), '23');
     key(w, handle(d, 'upper'), 'PageDown');
-    assert.equal(output(d, 'upper'), '11', 'upper may equal lower');
+    assert.equal(output(d, 'upper'), '22', 'upper stops at the floor, not at lower');
     key(w, handle(d, 'upper'), 'ArrowLeft');
-    assert.equal(output(d, 'upper'), '11', 'upper cannot cross below lower');
+    assert.equal(output(d, 'upper'), '22', 'upper cannot cross below the floor');
     key(w, handle(d, 'lower'), 'ArrowLeft');
     assert.equal(output(d, 'lower'), '10');
     key(w, handle(d, 'upper'), 'End');
     assert.equal(output(d, 'upper'), '100');
     assert.equal(handle(d, 'upper').style.left, '100%');
     key(w, handle(d, 'lower'), 'End');
-    assert.equal(output(d, 'lower'), '100', 'lower may equal upper at 100');
-    examplesInRange(d, 100, 100);
+    assert.equal(output(d, 'lower'), '50',
+      'lower caps at 50, the largest minimum whose floor fits');
+    assert.equal(output(d, 'upper'), '100');
+    examplesInRange(d, 50, 100);
     key(w, handle(d, 'lower'), 'Home');
     assert.equal(output(d, 'lower'), '0');
     key(w, handle(d, 'upper'), 'Home');
-    assert.equal(output(d, 'upper'), '1', 'guided challenges keep upper >= 1');
+    assert.equal(output(d, 'upper'), '2',
+      'guided + addition floors upper at 2 (the smallest sum, 1+1)');
     assert.equal(handle(d, 'upper').getAttribute('aria-valuemin'), '1');
     let cfg = stored(w, 'quest-config:/test/:default');
-    assert.deepEqual(cfg.range, { lower: 0, upper: 1 }, 'range auto-saved');
+    assert.deepEqual(cfg.range, { lower: 0, upper: 2 }, 'range auto-saved');
     modeBox(d, 'guided').click();
     key(w, handle(d, 'upper'), 'Home');
     assert.equal(output(d, 'upper'), '0', 'free-only range may be 0-0');
     modeBox(d, 'guided').click();
-    assert.equal(output(d, 'upper'), '1', 'enabling guided raises upper to 1');
+    assert.equal(output(d, 'upper'), '2', 'enabling guided raises upper to the floor');
     cfg = stored(w, 'quest-config:/test/:default');
-    assert.deepEqual(cfg.range, { lower: 0, upper: 1 });
+    assert.deepEqual(cfg.range, { lower: 0, upper: 2 });
     t.close(); checks++;
   }
   // Range pointer: drag a handle, tap the track, clamp at crossing.
@@ -197,11 +206,12 @@ function examplesInRange(d, lower, upper) {
     assert.equal(d.activeElement, handle(d, 'lower'), 'track tap focuses the moved handle');
     pointer(w, handle(d, 'upper'), 'pointerdown', 150);
     pointer(w, handle(d, 'upper'), 'pointermove', 0);
-    assert.equal(output(d, 'upper'), '5', 'upper drag clamps at lower');
+    assert.equal(output(d, 'upper'), '10',
+      'upper drag clamps at the selector floor (2 x lower), not at lower');
     pointer(w, handle(d, 'upper'), 'pointercancel', 0);
     const cfg = stored(w, 'quest-config:/test/:default');
-    assert.deepEqual(cfg.range, { lower: 5, upper: 5 }, 'pointer range auto-saved');
-    examplesInRange(d, 5, 5);
+    assert.deepEqual(cfg.range, { lower: 5, upper: 10 }, 'pointer range auto-saved');
+    examplesInRange(d, 5, 10);
     t.close(); checks++;
   }
   // The retired kid paths get the general defaults: no splash,

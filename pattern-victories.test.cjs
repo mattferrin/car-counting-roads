@@ -998,7 +998,10 @@ for (const target of [5, 10, 50, 100]) {
     }
     // Only one genuine category attainable: invitations suspend,
     // the missing category plans nothing, chest cannot rescue it.
-    const starOnly = { lower: 2, upper: 3 };
+    // (2-5: under the answer bound, addition's smallest regrouping
+    // sum already exceeds 5, and single-digit subtraction cannot
+    // regroup — star alone remains for both operations.)
+    const starOnly = { lower: 2, upper: 5 };
     assert.deepEqual([...P.patternCategories(op, starOnly, false)], [],
       op + ' star-only range suspends pattern categories');
     assert.deepEqual([...QR.attainableCategories(op, starOnly)], [A],
@@ -1009,12 +1012,14 @@ for (const target of [5, 10, 50, 100]) {
       op + ' chest still plans an ordinary problem, without ' +
       'counting as the missing category');
   }
-  // Regroup-only range (9+9): likewise suspended, no star planned.
+  // Equal-bounds range (9+9): 9+9 answers 18, past the maximum,
+  // so no complete problem exists there at all — likewise
+  // suspended, and nothing of any category is planned.
   assert.deepEqual(
     [...P.patternCategories('addition', { lower: 9, upper: 9 }, false)], [],
-    'regroup-only range suspends pattern categories');
+    'equal-bounds range suspends pattern categories');
   assert.equal(P.planCategoryProblem('addition', { lower: 9, upper: 9 }, A,
-    { rand: lcg(1) }), null, 'regroup-only range never plans a star');
+    { rand: lcg(1) }), null, 'equal-bounds range never plans a star');
 }
 
 // ---- DOM integration: real choices in both quests ----

@@ -158,10 +158,13 @@
 
   /* Range-aware ordinary generation, delegated to the shared
    * exact-feasibility logic in quest-range.js. Both operands are
-   * positive and inside the inclusive configured range; subtraction
-   * keeps a >= b. A targeted objective is selected only when it is
-   * attainable in the range; otherwise another legal category is
-   * used. No fixed difficulty bands and no rejection sampling. */
+   * positive and inside the inclusive configured range, subtraction
+   * keeps a >= b, and the answer never exceeds the range maximum
+   * (the minimum bounds the starting numbers only, so a small
+   * answer from large operands is legal). A targeted objective is
+   * selected only when it is attainable in the range; otherwise
+   * another legal category is used. No fixed difficulty bands and
+   * no rejection sampling. */
   function randomProblem(range, rand, objective) {
     if (!QuestRange) throw new Error('QuestRange is required for ordinary problem generation.');
     var test = objective && OBJECTIVES[objective];

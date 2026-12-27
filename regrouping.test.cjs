@@ -81,7 +81,10 @@ for (const range of [{lower:2,upper:20},{lower:10,upper:50},{lower:20,upper:100}
 // --- bounded fallback: a rand that can never match still returns -----
 {
   const never = () => 0;
-  const p = A.randomProblem({lower:2,upper:2}, never, 'make-ten');
+  // 2-4 (not 2-2): 2+2 is the only complete problem the range can
+  // form under the answer bound, and it is no make-ten — the
+  // unattainable objective must fall back to exactly it.
+  const p = A.randomProblem({lower:2,upper:4}, never, 'make-ten');
   check(p.a === 2 && p.b === 2, 'unattainable addition objective falls back legally: ' + p.a + '+' + p.b);
   const q = C.randomProblem({lower:2,upper:2}, never, 'cross-ten');
   check(q.a === 2 && q.b === 2, 'unattainable subtraction objective falls back legally: ' + q.a + '-' + q.b);

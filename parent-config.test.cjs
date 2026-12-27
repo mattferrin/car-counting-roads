@@ -143,10 +143,12 @@ test('normalization heals invariants without inventing access', () => {
   assert.deepEqual(QP.normalizeConfig('{corrupt', 'default').range, { lower: 0, upper: 20 });
 });
 
-test('every range has exact legal ordinary problems iff upper >= 1', () => {
-  // Independent oracle over the full 1..100 operand grid, with
-  // prefix sums so every one of the 5,151 ranges is checked exactly
-  // without allocating tens of millions of pair objects.
+test('every range has exact legal ordinary problems iff the operation can form one', () => {
+  // Independent oracle: the range contract stated plainly —
+  // operands in [max(1, lower), upper], subtraction first >=
+  // second, and the answer never above upper (the minimum never
+  // bounds the answer) — enumerated pair by pair for every one
+  // of the 5,151 ranges, with an independent category oracle.
   const regroups = (operation, a, b) => {
     let x = a, y = b;
     while (x || y) {
@@ -164,30 +166,16 @@ test('every range has exact legal ordinary problems iff upper >= 1', () => {
     if (!crosses && ones) return 'regroup';
     return 'other';
   };
-  const prefixes = {};
+  // categoryOf is range-independent: agreement over the full grid.
   for (const operation of ['addition', 'cancellation']) {
-    const prefix = { star: [], regroup: [] };
-    for (const stamp of ['star', 'regroup']) {
-      prefix[stamp] = Array.from({ length: 102 }, () => new Array(102).fill(0));
-    }
     for (let a = 1; a <= 100; a++) {
       for (let b = 1; b <= 100; b++) {
-        const legal = operation === 'addition' || a >= b;
-        const category = legal ? oracleCategory(operation, a, b) : null;
-        if (legal) assert.equal(QR.categoryOf(operation, a, b), category);
-        for (const stamp of ['star', 'regroup']) {
-          prefix[stamp][a][b] = (category === stamp ? 1 : 0) +
-            prefix[stamp][a - 1][b] + prefix[stamp][a][b - 1] - prefix[stamp][a - 1][b - 1];
+        if (operation === 'addition' || a >= b) {
+          assert.equal(QR.categoryOf(operation, a, b), oracleCategory(operation, a, b));
         }
       }
     }
-    prefixes[operation] = prefix;
   }
-  const countInRange = (operation, stamp, first, upper) => {
-    if (upper < first) return 0;
-    const p = prefixes[operation][stamp];
-    return p[upper][upper] - p[first - 1][upper] - p[upper][first - 1] + p[first - 1][first - 1];
-  };
 
   let checked = 0;
   const boundaryValues = new Set([0, 1, 2, 5, 9, 10, 19, 20, 37, 50, 90, 99, 100]);
@@ -195,28 +183,39 @@ test('every range has exact legal ordinary problems iff upper >= 1', () => {
     for (let upper = lower; upper <= 100; upper++) {
       const range = { lower, upper };
       const first = Math.max(1, lower);
-      const width = Math.max(0, upper - first + 1);
       for (const operation of ['addition', 'cancellation']) {
-        const expectedLegal = operation === 'addition'
-          ? width * width : width * (width + 1) / 2;
-        assert.equal(expectedLegal > 0, upper >= 1, `${operation} ${lower}-${upper}`);
-        const expectedCategories = ['star', 'regroup'].filter(stamp =>
-          countInRange(operation, stamp, first, upper) > 0);
-        // Direct implementation checks for every narrow/equal range
-        // and every boundary-value range; prefix oracle above covers
-        // category attainability for all remaining ranges exactly.
-        if (upper - lower <= 12 || (boundaryValues.has(lower) && boundaryValues.has(upper))) {
-          const legal = QR.legalProblems(operation, range);
-          assert.equal(legal.length, expectedLegal, `${operation} ${lower}-${upper}`);
-          let violations = 0;
-          for (const p of legal) {
-            if (!(p.a >= first && p.a <= upper && p.b >= first && p.b <= upper &&
-                (operation === 'addition' || p.a >= p.b))) violations++;
+        // Brute-force oracle over the operand square.
+        let oracleCount = 0;
+        const oracleCategories = new Set();
+        for (let a = first; a <= upper; a++) {
+          for (let b = first; b <= upper; b++) {
+            if (operation === 'cancellation' && a < b) continue;
+            const answer = operation === 'addition' ? a + b : a - b;
+            if (answer > upper) continue;
+            oracleCount++;
+            oracleCategories.add(oracleCategory(operation, a, b));
           }
-          assert.equal(violations, 0, `${operation} ${lower}-${upper}`);
+        }
+        // Feasibility is asymmetric: addition needs its smallest
+        // sum (twice the effective lower) to fit under the maximum;
+        // subtraction can form a problem whenever one operand fits.
+        const feasible = operation === 'addition' ? 2 * first <= upper : upper >= first;
+        assert.equal(oracleCount > 0, feasible, `${operation} ${lower}-${upper} feasibility`);
+        assert.equal(QR.canFormProblem(operation, range), feasible,
+          `${operation} ${lower}-${upper} canFormProblem`);
+        assert.equal(QR.legalProblems(operation, range).length, oracleCount,
+          `${operation} ${lower}-${upper} legal count`);
+        const expectedCategories = ['star', 'regroup'].filter(stamp =>
+          oracleCategories.has(stamp));
+        // Direct draw checks for every narrow/equal range and
+        // every boundary-value range; the exact counts above cover
+        // all remaining ranges.
+        if (upper - lower <= 12 || (boundaryValues.has(lower) && boundaryValues.has(upper))) {
           const ordinary = QR.ordinaryProblem(operation, range, { rand: () => 0.5 });
-          if (upper >= 1) assert.ok(QR.isLegalOrdinary(operation, ordinary.a, ordinary.b, range));
-          else assert.equal(ordinary, null);
+          if (feasible) {
+            assert.ok(ordinary, `${operation} ${lower}-${upper} ordinary`);
+            assert.ok(QR.isLegalOrdinary(operation, ordinary.a, ordinary.b, range));
+          } else assert.equal(ordinary, null, `${operation} ${lower}-${upper} defers`);
           assert.deepEqual(QR.attainableCategories(operation, range), expectedCategories,
             `${operation} ${lower}-${upper}`);
           for (const stamp of ['star', 'regroup']) {
@@ -240,30 +239,51 @@ test('every range has exact legal ordinary problems iff upper >= 1', () => {
 });
 
 test('narrow, equal, hundred-only, and per-operation pattern cases are truthful', () => {
-  assert.deepEqual(QR.ordinaryProblem('addition', { lower: 0, upper: 1 }, { rand: () => 0 }), { a: 1, b: 1 });
+  // Addition at 0-1 cannot form a complete problem: 1+1 already
+  // exceeds the maximum. The pool is empty and the draw defers
+  // (null); the profiles.js selector floor keeps such a range
+  // from ever being configured with addition enabled.
+  assert.equal(QR.ordinaryProblem('addition', { lower: 0, upper: 1 }, { rand: () => 0 }), null);
+  assert.equal(QR.canFormProblem('addition', { lower: 0, upper: 1 }), false);
+  // The corrected contract in two pins: an answer above the
+  // maximum is illegal however well the operands fit, and a small
+  // result from large operands is legal — the minimum never
+  // filters a result.
+  assert.equal(QR.isLegalOrdinary('addition', 8, 5, { lower: 0, upper: 10 }), false);
+  assert.equal(QR.isLegalOrdinary('cancellation', 15, 12, { lower: 10, upper: 20 }), true);
+  assert.equal(QR.resultOf('cancellation', 15, 12), 3);
   assert.deepEqual(QR.ordinaryProblem('cancellation', { lower: 5, upper: 5 }, { rand: () => 0 }), { a: 5, b: 5 });
-  assert.deepEqual(QR.patternCategories('addition', { lower: 0, upper: 5 }), ['star', 'regroup']);
+  // At 0-5 addition still forms star problems, but no regroup:
+  // every regrouping sum exceeds 5 under the answer bound.
+  assert.deepEqual(QR.attainableCategories('addition', { lower: 0, upper: 5 }), ['star']);
+  assert.deepEqual(QR.patternCategories('addition', { lower: 0, upper: 5 }), []);
   assert.deepEqual(QR.patternCategories('cancellation', { lower: 0, upper: 5 }), []);
-  assert.deepEqual(QR.attainableCategories('addition', { lower: 99, upper: 100 }), ['star']);
+  // Near the hundred, addition sums overflow the maximum: nothing
+  // attainable at 99-100, and at 90-100 not even a star pair.
+  assert.deepEqual(QR.attainableCategories('addition', { lower: 99, upper: 100 }), []);
   assert.deepEqual(QR.attainableCategories('addition', { lower: 100, upper: 100 }), []);
   assert.equal(QR.planCategoryProblem('addition', { lower: 90, upper: 100 }, 'regroup'), null);
-  assert.ok(QR.planCategoryProblem('addition', { lower: 90, upper: 100 }, 'star'));
+  assert.equal(QR.planCategoryProblem('addition', { lower: 90, upper: 100 }, 'star'), null);
+  assert.ok(QR.planCategoryProblem('addition', { lower: 40, upper: 100 }, 'regroup'));
+  assert.ok(QR.planCategoryProblem('addition', { lower: 40, upper: 100 }, 'star'));
   // Avoid is a preference tier, never a feasibility filter.
-  assert.deepEqual(QR.planCategoryProblem('addition', { lower: 5, upper: 5 }, 'regroup',
+  assert.deepEqual(QR.planCategoryProblem('cancellation', { lower: 5, upper: 5 }, 'star',
     { avoid: { a: 5, b: 5 } }), { a: 5, b: 5 });
-  // Addition mix renormalizes hierarchically: 0-5 regrouping is
-  // only make-ten (5+5), yet regroup still gets its 40% branch.
+  // Addition mix renormalizes hierarchically: at 0-10 regrouping
+  // is only make-ten (sums of exactly 10), yet regroup still gets
+  // its 40% branch.
   let regroupCount = 0;
   for (let i = 0; i < 1000; i++) {
     let first = true;
-    const problem = QR.ordinaryProblem('addition', { lower: 0, upper: 5 }, {
+    const problem = QR.ordinaryProblem('addition', { lower: 0, upper: 10 }, {
       rand: () => { if (first) { first = false; return i / 1000; } return 0; }
     });
     if (QR.categoryOf('addition', problem.a, problem.b) === 'regroup') regroupCount++;
   }
   assert.equal(regroupCount, 400);
-  // Gentle prefers plain but range legality wins when plain is impossible.
-  assert.deepEqual(QR.ordinaryProblem('addition', { lower: 5, upper: 5 },
+  // Gentle prefers plain but range legality wins when plain is
+  // impossible: at 5-10 the only legal addition problem is 5+5.
+  assert.deepEqual(QR.ordinaryProblem('addition', { lower: 5, upper: 10 },
     { gentle: true, rand: () => 0 }), { a: 5, b: 5 });
 });
 
@@ -274,9 +294,46 @@ test('illustrative problems are valid for enabled operations and ranges', () => 
     assert.equal(examples.length, 2);
     for (const example of examples) {
       if (range.upper === 0) assert.deepEqual([example.a, example.b], [0, 0]);
-      else assert.ok(QR.isLegalOrdinary(example.operation, example.a, example.b, range));
+      else if (!QR.canFormProblem(example.operation, range)) {
+        // No legal problem exists to illustrate: the 0 shape,
+        // never an arithmetically constructed out-of-range pair.
+        assert.deepEqual([example.a, example.b], [0, 0],
+          `${example.operation} ${range.lower}-${range.upper}`);
+      } else assert.ok(QR.isLegalOrdinary(example.operation, example.a, example.b, range));
     }
   }
+});
+
+test('selector floor: a guided range always admits a complete problem for an enabled operation', () => {
+  const norm = (range, operations) => QP.normalizeConfig({
+    version: 2, operations, modes: { guided: true, free: true },
+    independentAnswers: true, range
+  }, 'default').range;
+  const both = { addition: true, cancellation: true };
+  // Addition's smallest sum is twice the lower bound: the maximum
+  // is floored at exactly that, during selection — a parent can
+  // never pick or save the infeasible combination.
+  assert.deepEqual(norm({ lower: 5, upper: 5 }, both), { lower: 5, upper: 10 });
+  assert.deepEqual(norm({ lower: 10, upper: 19 }, both), { lower: 10, upper: 20 });
+  assert.deepEqual(norm({ lower: 0, upper: 1 }, { addition: true, cancellation: false }),
+    { lower: 0, upper: 2 });
+  // Subtraction-only guided ranges get no floor: a subtraction
+  // answer only shrinks, so any guided-valid range forms one.
+  assert.deepEqual(norm({ lower: 0, upper: 1 }, { addition: false, cancellation: true }),
+    { lower: 0, upper: 1 });
+  assert.deepEqual(norm({ lower: 5, upper: 5 }, { addition: false, cancellation: true }),
+    { lower: 5, upper: 5 });
+  // A floor past 100 caps at the largest feasible lower bound.
+  assert.deepEqual(norm({ lower: 60, upper: 60 }, both), { lower: 50, upper: 100 });
+  // Feasible ranges pass through untouched.
+  assert.deepEqual(norm({ lower: 10, upper: 50 }, both), { lower: 10, upper: 50 });
+  assert.deepEqual(norm({ lower: 2, upper: 20 }, both), { lower: 2, upper: 20 });
+  // Explore-only configurations are not adjusted at all.
+  const freeOnly = QP.normalizeConfig({
+    version: 2, operations: both, modes: { guided: false, free: true },
+    independentAnswers: true, range: { lower: 5, upper: 5 }
+  }, 'default');
+  assert.deepEqual(freeOnly.range, { lower: 5, upper: 5 });
 });
 
 test('Free Play operands are independently bounded by the parent upper bound', () => {
