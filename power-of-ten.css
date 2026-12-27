@@ -972,11 +972,12 @@ body.fusion-focus .burst {
 }
 .pattern-play-token.pattern-play-newest svg { width: 42px; height: 42px; }
 /* The green ring: the newest pick correctly continues the
- * given pattern. The colour is the game's equation green
- * (#1c7a38 — the "plus" green, the colour the game already
- * uses for right answers). A wrong pick stays plain: no
- * ring, no scolding colour. Pure outline — no size or
- * layout change — so the strip carries it too. */
+ * given pattern. The colour is the game's feedback green
+ * (#1c7a38 — correct/go only since the 2026-12-27 colour
+ * pass took green off the plus sign; operators wear slate
+ * and hue is reserved for place value). A wrong pick stays
+ * plain: no ring, no scolding colour. Pure outline — no
+ * size or layout change — so the strip carries it too. */
 .pattern-play-token.pattern-play-correct {
   outline: 3px solid #1c7a38; outline-offset: 2px;
   border-radius: 50%;

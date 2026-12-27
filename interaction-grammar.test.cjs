@@ -225,9 +225,10 @@ isFlat(power, '.victory-shelf', 'power-of-ten.css');
 ok(bodies(power, '.shelf-banked').some(b => b.includes('box-shadow: none;')),
    'power-of-ten.css: banked tray has no shadow');
 /* Operator medallions are prominent pictures, not buttons:
- * saturated colour + ambient shadow, never a tap edge. */
-has(quests[0][1], '.plus-badge', 'box-shadow: 0 3px 10px rgba(20, 83, 45, .45);', 'addition-quest.css');
-has(quests[1][1], '.minus-badge', 'box-shadow: 0 3px 10px rgba(122, 60, 0, .45);', 'cancellation-quest.css');
+ * white face + slate sign + neutral ambient shadow (2026-12-27:
+ * hue is reserved for place value), never a tap edge. */
+has(quests[0][1], '.plus-badge', 'box-shadow: 0 3px 10px rgba(35, 63, 84, .35);', 'addition-quest.css');
+has(quests[1][1], '.minus-badge', 'box-shadow: 0 3px 10px rgba(35, 63, 84, .35);', 'cancellation-quest.css');
 for (const [file, css] of quests) {
   const num = bodies(css, '.choice-num')[0] || '';
   ok(num.includes('border: 1.5px solid transparent;') && num.includes('box-shadow: none;') &&
@@ -424,23 +425,23 @@ for (const [file, css] of allSheets)
 {
   const add = quests[0][1], sub = quests[1][1];
   ok(/\.plus-badge \{[^}]*width: 38px; height: 38px/.test(add) &&
-     add.includes('#1c7a38') && /\.plus-badge \{[^}]*color: #ffffff/.test(add) &&
+     /\.plus-badge \{[^}]*background: #ffffff/.test(add) && /\.plus-badge \{[^}]*color: #2F3E50/.test(add) &&
      /\.plus-badge \{[^}]*pointer-events: none/.test(add),
-     'plus medallion: 38px saturated green, white sign, not pressable');
+     'plus medallion: 38px white face, slate sign, not pressable');
   ok(/\.minus-badge \{[^}]*width: 38px; height: 38px/.test(sub) &&
-     sub.includes('#c25e00') && /\.minus-badge \{[^}]*color: #ffffff/.test(sub) &&
+     /\.minus-badge \{[^}]*background: #ffffff/.test(sub) && /\.minus-badge \{[^}]*color: #2F3E50/.test(sub) &&
      /\.minus-badge \{[^}]*pointer-events: none/.test(sub),
-     'minus medallion: 38px saturated orange, white sign, not pressable');
+     'minus medallion: 38px white face, slate sign, not pressable');
   ok(!/\.(plus|minus)-badge \{[^}]*--tap-edge/.test(add + sub),
      'medallions carry no tap edge (sign grammar preserved)');
   ok(read('addition-quest.html').includes('class="plus-badge"') &&
      read('cancellation-quest.html').includes('class="minus-badge"'),
      'both boards carry operator medallion markup');
   ok(!add.includes('.equation .op-sign') && !sub.includes('.equation .op-sign') &&
-     questShared.includes('--op-add-ink: #1c7a38') && questShared.includes('--op-sub-ink: #c25e00') &&
-     questShared.includes('.op-sign[data-operation="addition"] { color: var(--op-add-ink)') &&
-     questShared.includes('.op-sign[data-operation="subtraction"] { color: var(--op-sub-ink)'),
-     'equation operator colour is the one shared derivation, its inks matching the medallions');
+     questShared.includes('--op-ink: #2F3E50') && !questShared.includes('--op-add-ink') && !questShared.includes('--op-sub-ink') &&
+     questShared.includes('.op-sign[data-operation="addition"] { color: var(--op-ink)') &&
+     questShared.includes('.op-sign[data-operation="subtraction"] { color: var(--op-ink)'),
+     'equation operator colour is the one shared derivation in the one slate ink, matching the medallions');
   ok(power.includes('animation: operator-pulse 2.4s ease') &&
      /prefers-reduced-motion[\s\S]*operator-pulse \{ animation: none/.test(power),
      'switch pulse syncs with 2.4s cue; reduced motion static');

@@ -14,17 +14,19 @@
  * and the final counter tick is still reserved for fusion. */
 .quantities:has(.quantity-annotations[data-staging]) .side :is(.bignum) { opacity: 0; }
 /* Operator medallion: the most prominent sign on the board, so an
- * operation switch inside mixed Quest is unmistakable. Saturated
- * operation colour + size carry the emphasis; it is a sign, not a
- * button — no tap edge, no squash, pointer-events none. */
+ * operation switch inside mixed Quest is unmistakable. Size carries
+ * the emphasis now (Matt, 2026-12-27): the face is the standard
+ * white and the sign the one slate operator ink — hue is reserved
+ * for place value, so no operation wears a colour. It is a sign,
+ * not a button — no tap edge, no squash, pointer-events none. */
 .plus-badge {
   position: absolute; left: 50%; top: 28px; transform: translateX(-50%);
   width: 38px; height: 38px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #2fa84f, #1c7a38 70%);
-  border: 3px solid #14532d; box-sizing: border-box;
-  box-shadow: 0 3px 10px rgba(20, 83, 45, .45);
+  background: #ffffff;
+  border: 3px solid #2F3E50; box-sizing: border-box;
+  box-shadow: 0 3px 10px rgba(35, 63, 84, .35);
   display: grid; place-items: center; font-size: 32px; font-weight: 900;
-  color: #ffffff; z-index: 5; pointer-events: none;
+  color: #2F3E50; z-index: 5; pointer-events: none;
 }
 .plus-badge svg { width: 18px; height: 18px; display: block; }
 /* Anticipation overlays (animation redesign): a single glow pulse

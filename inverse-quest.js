@@ -91,6 +91,12 @@
       // equation; '=' stays neutral.
       const opCls = value === '=' ? 'iv-op-eq' : 'op-sign';
       const term = element(line, roles[i] ? 'iv-' + roles[i] : opCls, value);
+      // Numeric terms wear their digits place-coloured, split by
+      // the ONE shared helper the header equation uses
+      // (CountingPresentation.digitSpans) — never a whole-number
+      // role colour: hue means place value only (Matt, 2026-12-27).
+      if (typeof value === 'number')
+        term.innerHTML = CountingPresentation.digitSpans(value);
       if (!roles[i] && value !== '=')
         CountingPresentation.paintOperationSign(term, add ? 'addition' : 'subtraction');
       // The completion shift is a function of the term's own value:
@@ -472,7 +478,7 @@
       const lane = lanes[Number(second)];
       const answer = current.querySelector('.iv-left').textContent;
       lane.querySelectorAll('.iv-fixed').forEach(term => {
-        term.textContent = answer;
+        term.innerHTML = CountingPresentation.digitSpans(+answer);
         term.style.setProperty('--val', answer);
         term.style.setProperty('--step', pair.total + 1 - +answer);
       });

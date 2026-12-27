@@ -3,7 +3,10 @@
  * gate, chooser, Parental settings, Solve, Explore and privacy, without
  * flattening semantic colour or touching geometry/interaction.
  * Direction B world actions are Cars blue / Mermaids berry; place
- * value stays blue/orange/purple and operations green/orange. The
+ * value is the ONLY hue system (tens blue / ones rust / hundreds
+ * plum-magenta, thousands deep forest reserved) and operations
+ * wear one slate ink — no green/orange operation colours since
+ * Matt's 2026-12-27 colour-semantics pass. The
  * opaque garage/count-lane match and tactile Explore states are
  * load-bearing, so this suite pins the final cascade layer. */
 const assert = require('node:assert/strict');
@@ -31,12 +34,39 @@ for (const page of active) {
 /* World identity and semantic separation. */
 for (const token of ['--mh-car-action: #315F88', '--mh-mer-action: #A34F78',
   '--mh-digit-ten: #245CA8', '--mh-digit-one: #A64C0A',
-  '--mh-digit-hundred: #7040D4', '--mh-add-ink: #14703C',
-  '--mh-sub-ink: #A64C0A'])
+  '--mh-digit-hundred: #9C2B7A', '--mh-digit-thousand: #14532D',
+  '--mh-op-ink: #2F3E50', '--mh-op-tint: #EAE6DA'])
   ok(css.includes(token), `harmony token ${token}`);
 ok(css.includes('--mh-action: var(--mh-car-action)') &&
    css.includes('--mh-action: var(--mh-mer-action)'),
    'primary action follows the selected world');
+
+/* One effective place palette on every sheet that defines one:
+ * counting-base.css's legacy digit tokens carry the SAME values
+ * as the harmony tokens (no brighter legacy variant may render
+ * a digit anywhere), hundreds is the plum-magenta that separates
+ * from tens blue for colourblind eyes, and the thousands place
+ * is reserved in both palettes. Operator ink is a single slate
+ * variable; no per-operation ink variable may reappear in any
+ * sheet, so add and sub can never diverge again. */
+{
+  const base = read('counting-base.css');
+  for (const [baseTok, harmTok, val] of [
+    ['--tens:', '--mh-digit-ten:', '#245CA8'], ['--ones:', '--mh-digit-one:', '#A64C0A'],
+    ['--huns:', '--mh-digit-hundred:', '#9C2B7A'], ['--thou:', '--mh-digit-thousand:', '#14532D']])
+    ok(base.includes(baseTok + ' ' + val) && css.includes(harmTok + ' ' + val),
+       `place token ${baseTok}/${harmTok} unified at ${val}`);
+  for (const legacy of ['--tens: #1668d6', '--ones: #e8710a', '--huns: #7c4dff'])
+    ok(!base.includes(legacy), `legacy bright digit value ${legacy} is gone`);
+  const sheets = ['quest-shared.css', 'mathachoo-harmony.css', 'free-play.css',
+    'counting-worlds.css', 'addition-quest.css', 'cancellation-quest.css', 'inverse-quest.css'];
+  for (const f of sheets) {
+    const s = read(f);
+    ok(!s.includes('--op-add-ink') && !s.includes('--op-sub-ink') &&
+       !s.includes('--mh-add-ink') && !s.includes('--mh-sub-ink'),
+       `${f}: no per-operation ink variable survives`);
+  }
+}
 ok(!/(^|[;{])\s*--(left|right|ones|tens|huns)\s*:/m.test(css),
    'legacy identity/effect tokens are not globally recoloured');
 ok(css.includes('#gate .gate-start { color:var(--mh-action); border:3px solid var(--mh-action); }'),
@@ -58,7 +88,7 @@ ok(/\.count-bracket \{\s*opacity:1;/.test(css) &&
 /* Explore (Porcelain I): harmony owns the white porcelain movement
  * faces and semantic arrow inks; free-play.css still owns geometry,
  * receiving rim and the underlying state mechanics. */
-for (const token of ['--move-add:#1C7A38', '--move-remove:#B35400',
+for (const token of ['--move-add:#2F3E50', '--move-remove:#2F3E50',
   '--move-transfer:var(--mh-car-action)', '--move-transfer:var(--mh-mer-action)'])
   ok(css.includes(token), `Explore token ${token}`);
 ok(/\.play-road button:not\(:disabled\) \{\s*color:var\(--mh-action\);/.test(css),
@@ -104,14 +134,13 @@ const pairs = [
   ['#FFFFFF', '#A34F78', 'Mermaids action'], ['#FFFFFF', '#823B60', 'Mermaids action deep'],
   ['#315F88', '#E3EDF5', 'Cars chooser'], ['#8B3E64', '#F4E5EC', 'Mermaids chooser'],
   ['#245CA8', '#FDF8EC', 'tens on Cars board'], ['#A64C0A', '#FDF8EC', 'ones on Cars board'],
-  ['#7040D4', '#F0F8F6', 'hundreds on Mermaids board'],
+  ['#9C2B7A', '#F0F8F6', 'hundreds on Mermaids board'],
   ['#0A7081', '#F0F8F6', 'Mermaids top trail'], ['#8B3E64', '#F0F8F6', 'Mermaids bottom trail'],
   ['#926400', '#FDF8EC', 'Cars bottom trail'],
-  ['#14703C', '#E7F4EC', 'addition switch'], ['#A64C0A', '#FDF0E2', 'subtraction switch'],
+  ['#2F3E50', '#EAE6DA', 'operation switch (both operations, one ink)'],
   ['#17643F', '#FFF5DC', 'reward cheer'], ['#79500B', '#FFF5DC', 'idle unknown'],
   ['#FFFFFF', '#A64C0A', 'ones echo tile'], ['#FFFFFF', '#245CA8', 'tens echo tile'],
-  ['#FFFFFF', '#7040D4', 'hundreds echo tile'], ['#FFFFFF', '#23813E', 'add highlight'],
-  ['#FFFFFF', '#BB5808', 'remove highlight'],
+  ['#FFFFFF', '#9C2B7A', 'hundreds echo tile'], ['#FFFFFF', '#2F3E50', 'operator slate highlight'],
 ];
 for (const [fg, bg, name] of pairs)
   ok(contrast(fg, bg) >= 4.5,

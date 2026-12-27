@@ -142,8 +142,8 @@ body[data-theme="mermaids"] .count-cell .bignum.count-current-num {
   font-size: 18px; font-weight: 800; line-height: 1;
   vertical-align: 2px;
 }
-.count-arrow-up { color: #237e48; }
-.count-arrow-down { color: #bd4540; }
+.count-arrow-up { color: #2F3E50; }
+.count-arrow-down { color: #2F3E50; }
 
 /* Interval brackets on a doubled grid so their ends land on trail
  * endpoint centres. Top lane: line above the trail, ticks reaching

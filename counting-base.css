@@ -11,9 +11,10 @@
   --ink: #22303c;
   --soft-ink: #3a5560;
   --card: #ffffff;
-  --tens: #1668d6;   /* tens digit colour, used everywhere a ten is shown */
-  --ones: #e8710a;   /* ones digit colour */
-  --huns: #7c4dff;   /* hundreds digit colour */
+  --tens: #245CA8;   /* tens digit colour, used everywhere a ten is shown */
+  --ones: #A64C0A;   /* ones digit colour */
+  --huns: #9C2B7A;   /* hundreds digit colour */
+  --thou: #14532D;   /* thousands digit colour — RESERVED: nothing renders a thousands place yet; defined now so the place palette is complete in one place and a future thousands surface cannot borrow another place's colour (or an operator's) */
   --left: #1668d6;   /* left quantity identity: Ayan / blue */
   --right: #c98a04;  /* right quantity identity: Aliya / gold (cars) */
   --accent: #ff5d8f;
