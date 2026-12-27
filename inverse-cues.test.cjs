@@ -133,18 +133,25 @@ function wiringSequencing() {
   const sd = read('quest-song-dance.js');
   ok(sd.includes("questAudio.warmInverseCue('phrase', stage)"),
     'the phrase is warmed at the stage introduction through the shared warm surface');
-  ok(!sd.includes("playInverseCue('label'"),
-    'no label is attempted at a stage introduction any more');
+  const introBody = sd.slice(sd.indexOf('function startExerciseSong'),
+    sd.indexOf('function singFindOutWhy'));
+  ok(!introBody.includes('playInverseCue'),
+    'no cue is attempted at a stage introduction — the phrase is only warmed there; the label belongs to the stage end');
   ok(sd.includes('function inversePhraseMoment(operation)'),
     'the shared factory owns the per-beat phrase moment');
-  ok(sd.includes('function inverseStageEndMoment()'),
+  ok(sd.includes('function inverseStageEndMoment(operation)'),
     'the shared factory owns the stage-end moment');
   const endBody = sd.slice(sd.indexOf('function inverseStageEndMoment'),
     sd.indexOf('inverseStageEndMoment: inverseStageEndMoment'));
-  ok(!endBody.includes('playInverseCue') && endBody.includes('Promise.resolve()'),
-    'the stage end sings nothing (Matt, 2026-12-27): no label, no segment — it resolves at once');
-  ok(!sd.includes('INVERSE_LABEL_BOUND_MS') && !sd.includes('INVERSE_SEGMENT_BOUND_MS'),
-    'the stage-end bounds are gone with the replay');
+  ok(endBody.includes("playInverseCue('label', operation)"),
+    'the stage end sings the label, once (Matt, 2026-12-27)');
+  ok(!endBody.includes("'segment'") && !sd.includes("playInverseCue('segment'"),
+    'no segment follows the label — the half-song replay stays removed');
+  ok(!endBody.includes('holdSongFloor'),
+    'the stage end holds no song floor across a single song — the label holds it itself while it sounds');
+  ok(sd.includes('var INVERSE_LABEL_BOUND_MS = 2500 + 2100 + 1000;') &&
+     !sd.includes('INVERSE_SEGMENT_BOUND_MS'),
+    'the label keeps its own bound; the segment bound stays deleted with the replay');
   ok(sd.includes('var CUE_MOMENT_BOUND_MS = 2500 + 2100 + 1000;'),
     'the cue moment bound is a fixed constant (deferral window + longest cue + grace)');
   ok(sd.includes('inverseStageEndMoment: inverseStageEndMoment'),

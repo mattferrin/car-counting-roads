@@ -55,10 +55,11 @@
  * its counting word proceed exactly as they always do — the
  * stage's starting number is the move's initial pair, not a
  * beat, so it counts first with no phrase, exactly as today.
- * And inverseStageEndMoment is the stage's ending, which
- * sings nothing: the stage-end segment replay was removed
- * on 2026-12-27 (see the function). The phrase moment waits
- * through the one bounded wait below (cueMoment). The
+ * And inverseStageEndMoment owns the stage's ending: the
+ * stage's label alone, sung once — the segment replay that
+ * once followed it was removed on 2026-12-27 (see the
+ * function). Both moments wait through the one bounded
+ * wait below (cueMoment). The
  * clips, claims and playback discipline are the transport's
  * (quest-audio.js); this factory owns only the sequencing.
  *
@@ -134,8 +135,8 @@
 
     /* One cue's moment: the bounded wait for an attempted
      * cue to finish sounding, shared by the direction
-     * phrase's per-beat cue below and the stage end's two
-     * moments. The discipline is the controllers'
+     * phrase's per-beat cue below and the stage end's label
+     * moment. The discipline is the controllers'
      * tenInOneMoment discipline: a cue that cannot start
      * releases at once; an interruption that stops the cue
      * (its fade registers as not playing) releases as soon
@@ -145,7 +146,7 @@
      * so nothing that waits on a moment can be held hostage
      * by one. Each caller passes its bound: the default fits
      * a phrase (the down phrase, 2.08s); the stage end's
-     * label and segment pass their own. The wait is factory
+     * label passes its own. The wait is factory
      * state so a return to the page can release it: every
      * release is a timer or an audio promise, and a page
      * left idle can lose all of them (the
@@ -224,17 +225,35 @@
       });
     }
 
-    /* An inverse stage's ending: no song. Until 2026-12-27
-     * the stage's end replayed its label and then the
-     * operation's ENTIRE segment; Matt removed that replay —
-     * it made kids impatient. The phrase snippets before each
-     * counted beat stay, and the full song now happens only
-     * from the completed board's Speak button. The moment
-     * remains as the controllers' awaited stage-end seam
-     * (the pair-move path awaits it ahead of the exercise's
-     * own completion) and resolves at once. */
-    function inverseStageEndMoment() {
-      return Promise.resolve();
+    /* An inverse stage's ending (Matt, 2026-12-26; narrowed
+     * 2026-12-27): when the stage's last counted move
+     * completes, the stage's label sings — "Addition goes
+     * up" — once, and that is all. Until 2026-12-27 the
+     * operation's ENTIRE segment followed the label (its
+     * three phrases and its label again, the label heard
+     * twice); Matt removed that replay — it made kids
+     * impatient — and a first cut at the removal took the
+     * label with it, which his device caught the same day:
+     * the label alone is the stage's ending. No song-floor
+     * hold is resurrected for a single song: the label is a
+     * priority song, holding the floor itself while it
+     * sounds, and the controllers await this moment ahead
+     * of the exercise's own completion, so the closing song
+     * begins only once the label has finished. The label is
+     * attempted under its ordinary once-per-exercise claim,
+     * and a label that cannot start releases its moment at
+     * once. The phrase snippets before each counted beat
+     * stay, and the full song happens only from the
+     * completed board's Speak button. */
+    var INVERSE_LABEL_BOUND_MS = 2500 + 2100 + 1000;
+    function inverseStageEndMoment(operation) {
+      if (!questAudio.playInverseCue) return Promise.resolve();
+      if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
+      var handle = questAudio.playInverseCue('label', operation);
+      if (!handle) return Promise.resolve();
+      return cueMoment(handle, function () {
+        return questAudio.inverseCuePlaying('label', operation);
+      }, INVERSE_LABEL_BOUND_MS);
     }
 
     /* The start song's beat dance: while — and only while —
