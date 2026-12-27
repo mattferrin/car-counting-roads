@@ -125,11 +125,27 @@
 .iv-compare .iv-row .iv-right {--anchor:var(--iv-gold-anchor,3); --dir:-1}
 .iv-compare .iv-row :is(.iv-left,.iv-right,.iv-fixed) {
   --off:calc(var(--dir,1) * (var(--val,10) - var(--anchor,10)) * var(--iv-step,.9) * 1cqw)}
+/* The completion RESTING state is plain declarations, never an
+ * animation's forwards fill (Matt's hard rule, 2026-12-27:
+ * colour applied before anything dances, never taken away
+ * while the board shows): the shifted position is the terms'
+ * own transform and the pill fill is their own background, so
+ * no animation shorthand any dance sets can ever strip either
+ * — a dance replacing the animation list changes nothing that
+ * is resting. The iv-match / iv-shift animations below are
+ * ENTRANCE ONLY: iv-shift runs from the unshifted place to
+ * exactly this declared transform, iv-match is a scale pulse
+ * that returns to rest, and both use backwards fill alone
+ * (the from-state covers the stagger delay; there is no
+ * forwards fill to lose). */
+.iv-compare .iv-row :is(.iv-left,.iv-right,.iv-fixed) {
+  transform:translateX(var(--off))}
 .iv-compare .iv-left,.iv-compare .iv-right {
-  animation:iv-match .32s ease-out calc(var(--step,9) * .34s) forwards,
-    iv-shift .5s ease-out calc(var(--step,9) * .34s) both}
+  background:var(--match);
+  animation:iv-match .32s ease-out calc(var(--step,9) * .34s) backwards,
+    iv-shift .5s ease-out calc(var(--step,9) * .34s) backwards}
 .iv-compare .iv-fixed {
-  animation:iv-shift .5s ease-out calc(var(--step,9) * .34s) both}
+  animation:iv-shift .5s ease-out calc(var(--step,9) * .34s) backwards}
 /* Signs shift too: each operator/equals carries --off set in
  * inverse-quest.js to the average of its two neighbours' offsets,
  * so in the shifted resting state every sign sits centred in the
@@ -137,14 +153,15 @@
  * signs never moved and sat visibly closer to one neighbour).
  * During counting no sign carries an applied transform. */
 .iv-compare .iv-row > :is(.op-sign,.iv-op-eq) {
-  animation:iv-shift .5s ease-out calc(var(--step,9) * .34s) both}
+  transform:translateX(var(--off));
+  animation:iv-shift .5s ease-out calc(var(--step,9) * .34s) backwards}
 .iv-compare .iv-left {--match:#fff}
 .iv-compare .iv-right {--match:#fff}
 [data-theme=mermaids] .iv-compare .iv-left {--match:#fff}
 [data-theme=mermaids] .iv-compare .iv-right {--match:#fff}
 .iv-compare .iv-origin {background:#fff; border-radius:8px; color:#12324a; font-weight:950}
 @keyframes iv-shift {from {transform:translateX(0)} to {transform:translateX(var(--off))}}
-@keyframes iv-match {65% {scale:1.08} to {background:var(--match)}}
+@keyframes iv-match {65% {scale:1.08}}
 /* Completion group dance (inverse-quest.js adds .iv-dancing and
  * one phase class per group at pair completion): a gentle 3px bob
  * on the PLAYING song's two-beat period, parameterized by the
