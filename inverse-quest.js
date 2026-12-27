@@ -177,6 +177,19 @@
     const lanes = grids.map((grid, i) => {
       const lane = element(grid.closest('.side'), 'iv-lane');
       lane.dataset.stage = String(i + 1);
+      /* Each lane carries the operation it lists, so the sheet
+       * can key the lane's listing direction to that operation
+       * (Matt, 2026-12-27: direction follows the operation, not
+       * the stage — addition lists bottom-to-top as it sings
+       * "now we go up", subtraction lists top-to-bottom as it
+       * sings "now we go down", and in both lanes the larger
+       * values sit higher). Lane 1 lists the first stage's
+       * operation (on a second-stage mount, the stage that
+       * already played); lane 2 lists the other one — on an
+       * in-place advance() the second stage's operation is
+       * exactly that other one, so the stamps never change. */
+      const laneAdd = i ? (second ? add : !add) : (second ? !add : add);
+      lane.dataset.op = laneAdd ? 'addition' : 'cancellation';
       lane.setAttribute('aria-live','polite');
       if (i) grid.closest('.side').prepend(lane);
       return lane;

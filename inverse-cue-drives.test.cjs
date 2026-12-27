@@ -255,6 +255,15 @@ async function pairDrive(page, param, first, second, label) {
     label + ': stage 1 rests ready');
   ok(t.d.querySelector('.quantities').dataset.inverseStage === '1',
     label + ': stage 1 on the board');
+  // Lane listing direction follows each lane's own operation,
+  // never its stage (Matt, 2026-12-27): lane 1 lists the first
+  // operation and lane 2 the other, in both pair orders — so
+  // the addition lane grows upward with its song and the
+  // subtraction lane downward with its, whichever leads.
+  const laneOps = [...t.d.querySelectorAll('.iv-lane')].map(l => l.dataset.op);
+  ok(laneOps[0] === (first === UP ? 'addition' : 'cancellation') &&
+     laneOps[1] === (first === UP ? 'cancellation' : 'addition'),
+    label + ': lanes carry their own operations');
   headerSign(t, first, label + ' stage 1');
   await stageIntro(t, first, 0, label + ' stage 1');
   t.hold = t.hold.concat([first.phrase]);
@@ -323,8 +332,6 @@ async function drivesSpeak() {
     const replay = t.d.querySelector('.iv-replay');
     ok(replay.getAttribute('aria-label') === 'Play the inverse song',
       label + ': the button is the speak button now');
-    ok(replay.textContent.trim() === 'Speak',
-      label + ': the button reads Speak');
     /* End every held closing song (the harness holds them
      * past their real length): the press below is the clean
      * case — the transport-level wait for a sounding song is
@@ -339,7 +346,7 @@ async function drivesSpeak() {
     /* The speaking icon itself is pinned at source level in
      * inverse-cues.test.cjs: this harness excludes the
      * Little Treasures scripts, so the button correctly
-     * carries its Speak label alone here. */
+     * carries its glyph fallback here. */
     replay.click();
     await until(t, () => count(t, songName) >= 1,
       label + ': the full inverse song sings in the exercise\'s order');

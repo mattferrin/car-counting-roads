@@ -29,7 +29,20 @@
 .iv-lane {position:relative; z-index:70; display:flex; flex-direction:column; height:calc(var(--line) * var(--iv-rows,4));
   padding-block:5px; box-sizing:border-box;
   justify-content:flex-start; margin-left:34%; font-weight:800; color:#486073; font-variant-numeric:tabular-nums}
-.iv-lane[data-stage="2"] {flex-direction:column-reverse}
+/* Listing direction follows the lane's OPERATION, never its
+ * stage (Matt, 2026-12-27): an addition lane lists bottom-to-top
+ * — rows are appended in counting order, so the lane grows
+ * upward while the song sings "now we go up" — and a subtraction
+ * lane lists top-to-bottom, growing downward while the song
+ * sings "now we go down". Either way the completed family reads
+ * the same: the pair's larger values sit higher in both lanes
+ * and its smaller values lower, so no up/down signal (song,
+ * counting direction, growth direction, vertical position of a
+ * value) ever contradicts another. Before this, reversal was
+ * keyed to the second stage, which aligned only
+ * subtraction-first pairs; addition-first pairs grew against
+ * their songs in both lanes. */
+.iv-lane[data-op="addition"] {flex-direction:column-reverse}
 /* Fixed places while counting: every row is the same five-place
  * grid — number, operator, number, equals, number — and each place
  * has one fixed centre, identical in every row and both lanes,
