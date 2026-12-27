@@ -159,11 +159,43 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
     const game = drive.bootWindow('addition-quest.html',
       'https://example.org/addition-quest.html#v=1&kind=power&op=add');
     try {
+      game.w.eval(fs.readFileSync(path.join(__dirname, 'quest-preview-early.js'), 'utf8'));
       game.w.eval(fs.readFileSync(path.join(__dirname, 'quest-preview.js'), 'utf8'));
       eq(game.w.QuestPreview.active, false, 'production pathname: preview inactive');
       eq(game.w.sessionStorage.getItem(drive.SESSION_KEY), null,
         'production pathname: no preview session seeded');
     } finally { game.close(); }
+  }
+
+  /* ---- early parser: single source, ahead of the entry bounce ----
+   * The device failure this guards: adult-nav.js bounces a fresh
+   * arrival to the gate before quest-preview.js loads, so the
+   * fragment must be validated by a module loaded ahead of it —
+   * and the parser must exist exactly once, in that early module. */
+  {
+    const Early = require('./quest-preview-early.js');
+    eq(QP.parseFragment, Early.parseFragment,
+      'early: main module consumes the early parser, not a copy');
+    const mainSrc = fs.readFileSync(path.join(__dirname, 'quest-preview.js'), 'utf8');
+    ok(!/function parseFragment|function applyParam/.test(mainSrc),
+      'early: no second parser copy in quest-preview.js');
+    const earlySrc = fs.readFileSync(path.join(__dirname, 'quest-preview-early.js'), 'utf8');
+    ok(/function parseFragment/.test(earlySrc),
+      'early: the parser lives in quest-preview-early.js');
+    for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
+      const html = fs.readFileSync(path.join(__dirname, page), 'utf8');
+      const iEarly = html.indexOf('quest-preview-early.js');
+      const iNav = html.indexOf('adult-nav.js');
+      const iMain = html.indexOf('quest-preview.js');
+      ok(iEarly !== -1 && iEarly < iNav,
+        page + ': early parser loads before adult-nav (bounce) ');
+      ok(iNav < iMain,
+        page + ': overlay install (quest-preview.js) still after adult-nav');
+    }
+    const navSrc = fs.readFileSync(path.join(__dirname, 'adult-nav.js'), 'utf8');
+    ok(navSrc.includes('window.QuestPreviewEarly') &&
+       navSrc.includes('QuestPreviewEarly.spec'),
+      'early: adult-nav bounce exempts a valid preview spec');
   }
 
   /* ---- index page is generated from the catalog ---- */

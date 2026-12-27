@@ -409,6 +409,43 @@ async function main() {
     dom.window.close();
   }
 
+  /* Quest Preview state links are direct entry, like the inverse
+   * preview: quest-preview-early.js runs ahead of adult-nav on the
+   * Solve pages and exposes a fully validated spec, and a fresh
+   * arrival carrying one never bounces. An invalid fragment
+   * validates to no spec and bounces exactly as before. */
+  {
+    const dom = boot('addition-quest.html',
+      '/test/addition-quest.html#v=1&kind=power&op=add');
+    const { window } = dom;
+    stubTelemetry(window);
+    window.eval(read('quest-preview-early.js'));
+    ok(window.QuestPreviewEarly.spec &&
+       window.QuestPreviewEarly.spec.kind === 'power',
+       'preview bounce: early parser exposes the valid spec');
+    loadAdultNav(dom);
+    const nav = window.MathachooAdultNav;
+    window.performance.getEntriesByType = () => [{ type: 'navigate' }];
+    ok(nav.bounceIfNotEntered() === false,
+       'preview bounce: fresh arrival with a valid preview link stays');
+    dom.window.close();
+  }
+  {
+    const dom = boot('addition-quest.html',
+      '/test/addition-quest.html#v=1&kind=power&op=add&bogus=1');
+    const { window } = dom;
+    stubTelemetry(window);
+    window.eval(read('quest-preview-early.js'));
+    ok(window.QuestPreviewEarly.spec === null,
+       'preview bounce: invalid fragment yields no spec');
+    loadAdultNav(dom);
+    const nav = window.MathachooAdultNav;
+    window.performance.getEntriesByType = () => [{ type: 'navigate' }];
+    ok(nav.bounceIfNotEntered() === true,
+       'preview bounce: invalid fragment still bounces to the gate');
+    dom.window.close();
+  }
+
   /* The retired /aliya/ path renders the general gate: no splash,
    * no auto-forward race. A parent has unlimited time; adult
    * navigation never forwards; Play forwards and marks the session

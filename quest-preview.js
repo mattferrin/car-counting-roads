@@ -17,6 +17,15 @@
  * Production pathnames ignore the fragment entirely: the module
  * returns before touching storage, config or the RNG.
  *
+ * The fragment is parsed earlier still, by quest-preview-early.js
+ * (loaded ahead of adult-nav.js): a fresh arrival on a quest page
+ * is bounced to the landing gate by adult-nav unless it carries a
+ * Play marker, a journey in progress, an inverse preview — or a
+ * valid preview spec, which the early module exposes in time for
+ * that bounce to exempt it. This module consumes the early spec
+ * and installs the overlay at its own load point, ahead of the
+ * controllers.
+ *
  * Phase 1 kinds: `reset` (the defined defaults; its canonical
  * link is the empty fragment) and `power` (a committed Power of
  * Ten lesson, drawn through PowerOfTen.powerPair — the same
@@ -30,10 +39,21 @@
 (function (root) {
   'use strict';
 
-  var VERSION = 1;
-  var DEFAULT_SEED = 1;
-  var OPERATIONS = { add: 'addition', sub: 'cancellation' };
-  var OPERATION_KEYS = { addition: 'add', cancellation: 'sub' };
+  /* The fragment parser lives in quest-preview-early.js, single
+   * source: it must run before adult-nav.js's entry bounce, several
+   * script blocks ahead of this module, so it ships as its own
+   * dependency-free file and this module consumes its result —
+   * in the browser from root.QuestPreviewEarly, in Node via
+   * require. Without it there is no preview: this module exports
+   * nothing and installs nothing rather than parsing twice. */
+  var Early = root.QuestPreviewEarly ||
+    (typeof require === 'function' ? require('./quest-preview-early.js') : null);
+  if (!Early) return;
+
+  var VERSION = Early.VERSION;
+  var DEFAULT_SEED = Early.DEFAULT_SEED;
+  var OPERATION_KEYS = Early.OPERATION_KEYS;
+  var parseFragment = Early.parseFragment;
 
   /* Deterministic RNG (mulberry32, the harness's seeded draw):
    * a preview draw must be reproducible from the link alone. */
@@ -48,60 +68,8 @@
     };
   }
 
-  function parseRange(text) {
-    var m = /^(\d{1,3})-(\d{1,3})$/.exec(text || '');
-    if (!m) return null;
-    var lower = Number(m[1]), upper = Number(m[2]);
-    if (!(lower <= upper) || upper > 100) return null;
-    return { lower: lower, upper: upper };
-  }
   function rangeText(range) { return range.lower + '-' + range.upper; }
   function sameRange(a, b) { return a && b && a.lower === b.lower && a.upper === b.upper; }
-
-  /* One fragment key -> spec field; false rejects the link. */
-  function applyParam(spec, key, value) {
-    if (key === 'v') return value === String(VERSION);
-    if (key === 'kind') {
-      if (value !== 'power' && value !== 'reset') return false;
-      spec.kind = value; return true;
-    }
-    if (key === 'op') {
-      if (!OPERATIONS[value]) return false;
-      spec.operation = OPERATIONS[value]; return true;
-    }
-    if (key === 'range') {
-      spec.range = parseRange(value);
-      return !!spec.range;
-    }
-    if (key === 'seed') {
-      if (!/^\d{1,9}$/.test(value)) return false;
-      spec.seed = Number(value); return true;
-    }
-    if (key === 'theme') {
-      if (value !== 'cars' && value !== 'mermaids') return false;
-      spec.theme = value; return true;
-    }
-    return false;
-  }
-
-  /* Fragment -> spec, or null when the fragment is not a valid
-   * preview link. Unknown keys and malformed values invalidate
-   * the whole link: a preview must never half-apply. */
-  function parseFragment(hash) {
-    if (!hash || hash === '#') return null;
-    var params = new URLSearchParams(hash.charAt(0) === '#' ? hash.slice(1) : hash);
-    var spec = { kind: null, operation: null, range: null, seed: DEFAULT_SEED, theme: null };
-    var seen = {};
-    for (var entry of params.entries()) {
-      if (seen[entry[0]]) return null;
-      seen[entry[0]] = true;
-      if (!applyParam(spec, entry[0], entry[1])) return null;
-    }
-    if (!seen.v || !spec.kind) return null;
-    if (spec.kind === 'power' && !spec.operation) return null;
-    if (spec.kind === 'reset' && spec.operation) return null;
-    return spec;
-  }
 
   function defaultRange(Profiles) {
     var config = Profiles && Profiles.defaultConfig ? Profiles.defaultConfig() : null;
@@ -252,7 +220,11 @@
   if (!location || !root.document) return;
   var page = /^\/test\/(addition|cancellation)-quest(?:\.html)?$/.exec(location.pathname || '');
   if (!page) return;
-  var spec = parseFragment(location.hash || '');
+  /* The early module already validated this page's fragment; its
+   * spec is the one the entry bounce exempted, so it is the spec
+   * installed here. The fallback parse covers only a page where
+   * the early script itself failed to load. */
+  var spec = Early.spec || parseFragment(location.hash || '');
   if (!spec) return;
   var Profiles = root.QuestProfiles;
   var Progression = root.QuestProgression;
