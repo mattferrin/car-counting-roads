@@ -811,8 +811,21 @@ const ENTRIES = [
       disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },
+    /* Declared strip variant (Matt, 2026-12-27, contender
+     * 3): on the exercise strip the same button is a
+     * back-seat utility — 64×36 white pill, neutral
+     * --pc-rim rim and slate word, never the themed berry
+     * rim that read purple on device — while the pattern
+     * step's face above stays as-is. Only the rim colour
+     * is a face difference; the white face and the
+     * --pc-raised-small ledge are the base's own. */
+    variants: [
+      { name: 'strip-small-white', ancestors: [{ classes: ['pattern-strip'] }],
+        expect: { rest: { borderColor: 'var(--pc-rim)' } } },
+    ],
     claims: [
       '.pattern-play-undo', '.pattern-play-undo:active', '.pattern-play-undo:disabled',
+      '.pattern-strip .pattern-play-undo',
     ],
     anchors: ['pattern-play-undo'],
   },
