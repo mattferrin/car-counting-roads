@@ -48,6 +48,11 @@
   box-shadow: 0 1px 0 rgba(35, 63, 84, .08), 0 18px 36px rgba(41, 75, 88, .12);
 }
 .install-card > * { position: relative; z-index: 1; }
+.install-tagline {
+  margin: 0 auto 8px; max-width: 40ch;
+  font-size: 16.5px; line-height: 1.4; font-weight: 700;
+  color: var(--mh-ink, #294B58);
+}
 .install-card h2 {
   margin: 0; font-size: clamp(23px, 6vw, 28px); line-height: 1.15;
   font-weight: 800; letter-spacing: -.5px; color: var(--mh-ink, #294B58);
