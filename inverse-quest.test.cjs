@@ -165,7 +165,7 @@ async function verify(add, second, moves, ones = 3) {
     // instead of it), and the standard 2px pressed ledge on press.
     const replayBase = (css.match(/\.iv-replay \{[^}]*\}/) || [])[0] || '';
     assert.ok(/border:2px solid var\(--pc-rim/.test(replayBase),
-      'replay carries the small-white-circle rim (speaker precedent)');
+      'replay carries the small white button rim (speaker precedent)');
     assert.ok(replayBase.includes('box-shadow:var(--pc-raised'),
       'replay rests on the shared 5px ledge');
     const pulseBlock = (css.match(/@keyframes iv-replay-pulse \{([\s\S]*?)\n\}/) || [])[1] || '';

@@ -732,18 +732,26 @@
       replay = document.createElement('button');
       replay.className = 'iv-replay';
       replay.type = 'button';
-      /* The speak button (Matt, 2026-12-26): the button wears
-       * the boy-speaking icon — the same controls/speak
-       * artwork the speak-the-number button uses — because it
-       * now SINGS: a press replays the compare animation and
-       * the dance to the FULL inverse song, both segments in
-       * the exercise's order. The reload glyph remains only
-       * as the fallback when the sprite is unavailable. */
+      /* The speak button (Matt, 2026-12-26; widened 2026-12-27):
+       * the button wears the boy-speaking icon — the same
+       * controls/speak artwork the speak-the-number button
+       * uses — because it now SINGS: a press replays the
+       * compare animation and the dance to the FULL inverse
+       * song, both segments in the exercise's order. It is a
+       * wide pill carrying the word "Speak" beside the icon
+       * (Matt, 2026-12-27): the round icon alone sat in the
+       * same strip, in the same round shape, as the medallion
+       * icon that lives there during play, and a child tried
+       * to tap that icon as if it were this button — a
+       * labelled button reads unmistakably as a button, and
+       * "Speak" is the early-reader word for it even though
+       * it sings. The word is also the fallback: with no
+       * sprite the button is the word alone, never a glyph. */
       const LT = window.LittleTreasures;
       const speakIcon = LT && LT.has && LT.has('controls/speak')
         ? LT.html('controls/speak', 'iv-replay-icon') : '';
-      if (speakIcon) replay.innerHTML = speakIcon;
-      else replay.textContent = '↻';
+      replay.innerHTML = speakIcon +
+        '<span class="iv-replay-label">Speak</span>';
       replay.setAttribute('aria-label', 'Play the inverse song');
       replay.onclick = () => {
         stopDance(false);
