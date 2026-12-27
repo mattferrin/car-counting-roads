@@ -1,6 +1,7 @@
 'use strict';
 /* Shared rig for the local real-browser playtest scripts
- * (transfer-framing.cjs, counting-lane-occlusion.cjs).
+ * (transfer-framing.cjs, counting-lane-occlusion.cjs,
+ * preview-playtest.cjs).
  *
  * NOT part of the CI suite: these scripts run locally only, where
  * playwright-core and a Chromium build are available. This module
