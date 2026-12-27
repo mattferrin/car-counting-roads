@@ -38,6 +38,25 @@ const { S, H, G, C, R, D, O, W, F, SH, clone, randOf, NO_RAND,
   for (const name of PP.SEASONAL['new-year']) {
     assert.ok(newYear.includes('"' + name + '"'), 'new-year icon registered: ' + name);
   }
+  /* Every implemented seasonal pack is wired into the pattern
+   * palette, and the palette row IS the pack sprite's name set,
+   * in the sprite's own order — the two can never drift apart.
+   * (The Lunar New Year pack shipped in PR #152 with its sprite
+   * and effects but no SEASONAL row, so its icons could never
+   * be pattern pieces at all: knownIcon rejected them and the
+   * palette never offered them. Pinned for every pack, so the
+   * next pack cannot ship half-wired the same way.) */
+  for (const pack of ['christmas', 'new-year', 'lunar-new-year']) {
+    const src = fs.readFileSync(
+      './little-treasures-holiday-' + pack + '.js', 'utf8');
+    const names = JSON.parse(src.match(/var NAMES = (\[[^\]]*\]);/)[1]);
+    assert.deepEqual(PP.SEASONAL[pack], names,
+      pack + ': the pattern seasonal row is the sprite name set, in order');
+    for (const name of names) {
+      assert.ok(PP.knownIcon(name),
+        pack + ' icon is a known pattern icon: ' + name);
+    }
+  }
   assert.ok(!PP.knownIcon('victories/star'), 'exercise stamps are not pattern icons');
   assert.ok(!PP.knownIcon('celebrations/party'), 'unlisted artwork is not a pattern icon');
 }
