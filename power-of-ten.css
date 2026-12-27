@@ -1311,6 +1311,46 @@ body:not(.pattern-choices) .celebrate-banner .new-mystery .choice-token {
  * every token in the strip stays display-only. The cascade
  * is pinned in pattern-undo-return.test.cjs. */
 .pattern-strip .pattern-play-undo { pointer-events: auto; }
+/* Strip variant (Matt, 2026-12-27, contender 3 — "the
+ * smallest you would recommend"): on the exercise strip the
+ * Undo is a back-seat utility, not a primary action, and at
+ * the pattern step's 84×44 berry-rimmed face it pulled the
+ * eye off the lane buttons below (device verdict on
+ * 0aab667: loved, tappable, too prominent). The strip face
+ * is a declared variant of the SAME button — one builder,
+ * one face source — shrunk to a 64×36 white pill: flat pure
+ * white, the same --pc-raised-small ledge, a neutral
+ * --pc-rim rim and slate --op-ink word, in every theme (the
+ * themed --mh-control-line/--mh-control-ink berry of the
+ * mermaids world is what read purple on device). The
+ * pattern step's own Undo/Redo keeps its original size and
+ * face — there Undo is a primary action. The tap target
+ * stays preschooler-sized even though the pill shrinks:
+ * the ::before hit area extends the button's border box
+ * to 76×44 (6px each side, 4px top/bottom — the declared
+ * insets are 8px/6px because an absolutely positioned
+ * pseudo is placed against the padding box, inside the
+ * 2px border), centred on the pill, and a pseudo-element
+ * is hit-tested as part of its button, so taps anywhere
+ * in that area land on the button while the rest of the
+ * strip stays display-only (real-Chromium elementFromPoint
+ * verified at the hit area's edges, 2026-12-27). */
+.pattern-strip .pattern-play-undo {
+  position: relative;
+  width: 64px; min-width: 64px; height: 36px;
+  padding: 2px 3px; border-radius: 11px; gap: 2px;
+  border-color: var(--pc-rim);
+  color: var(--op-ink);
+}
+.pattern-strip .pattern-play-undo::before {
+  content: ''; position: absolute; inset: -6px -8px;
+}
+.pattern-strip .pattern-play-undo .pattern-play-undo-label {
+  font-size: 14px; color: var(--op-ink);
+}
+.pattern-strip .pattern-play-undo .pattern-play-mitten {
+  width: 15px; height: 15px; flex: 0 0 15px;
+}
 .pattern-strip .victory-shelf { margin: 0 auto; }
 .pattern-strip .victory-collected,
 .pattern-strip .pattern-fork { display: none !important; }
