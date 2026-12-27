@@ -169,11 +169,11 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
   /* ---- index page is generated from the catalog ---- */
   {
     const page = fs.readFileSync(
-      path.join(__dirname, 'scripts', 'seasonal', 'dev-links.html'), 'utf8');
+      path.join(__dirname, 'scripts', 'seasonal', 'dev-config.html'), 'utf8');
     const block = /<!--preview-links:start-->\n([\s\S]*)\n<!--preview-links:end-->/.exec(page);
-    ok(block, 'dev-links.html carries the generated block');
+    ok(block, 'dev-config.html carries the generated links block');
     eq(block[1], drive.renderLinksHtml(catalog),
-      'dev-links.html list equals the catalog rendering (no drift)');
+      'dev-config.html list equals the catalog rendering (no drift)');
     deep(catalog.preexisting.map((p) => p.link), [
       'https://mathachoo.com/test/addition-quest.html?inverse=add',
       'https://mathachoo.com/test/cancellation-quest.html?inverse=sub'],

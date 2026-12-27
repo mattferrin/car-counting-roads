@@ -11,7 +11,7 @@
  * real app (verify path), recaptures the golden link, then loads
  * that link (fast path) and records the resulting state/screen
  * as the scenario's expectation. It rewrites preview-catalog.json
- * and the generated scenario list in scripts/seasonal/dev-links.html
+ * and the generated scenario list in scripts/seasonal/dev-config.html
  * (between the preview-links markers) from the same catalog, so
  * the index page can never drift from the fixtures. */
 const fs = require('node:fs');
@@ -20,7 +20,7 @@ const drive = require('../preview-scenario-drive.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const CATALOG = path.join(ROOT, 'preview-catalog.json');
-const PAGE = path.join(ROOT, 'scripts', 'seasonal', 'dev-links.html');
+const PAGE = path.join(ROOT, 'scripts', 'seasonal', 'dev-config.html');
 
 (async () => {
   const scenarios = [];
@@ -59,8 +59,8 @@ const PAGE = path.join(ROOT, 'scripts', 'seasonal', 'dev-links.html');
     /<!--preview-links:start-->[\s\S]*<!--preview-links:end-->/,
     '<!--preview-links:start-->\n' + block + '\n<!--preview-links:end-->');
   if (replaced === html && !html.includes(block)) {
-    throw new Error('dev-links.html: preview-links markers not found');
+    throw new Error('dev-config.html: preview-links markers not found');
   }
   fs.writeFileSync(PAGE, replaced);
-  console.log('wrote preview-catalog.json and dev-links.html scenario list');
+  console.log('wrote preview-catalog.json and dev-config.html scenario list');
 })().catch((e) => { console.error(e); process.exit(1); });

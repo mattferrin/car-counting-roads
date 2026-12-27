@@ -16,7 +16,20 @@ dt{margin-top:1rem;color:#476372}dd{margin:0;font-weight:600}a{color:#086464}
 </head><body><main>
 <a href="index.html">Back to Mathachoo! Test</a>
 <h1>Seasonal clock</h1>
-<p><a href="dev-links.html">Test links</a></p>
+<h2>Test links</h2>
+<p>State links enter the game at a recorded state, once, in an
+isolated preview space. The scenario list below is generated from
+preview-catalog.json by scripts/preview-regenerate.cjs — never edit
+it by hand.</p>
+<!--preview-links:start-->
+<ul id="preview-links">
+  <li data-scenario="reset"><a href="https://mathachoo.com/test/addition-quest.html">reset</a> — https://mathachoo.com/test/addition-quest.html</li>
+  <li data-scenario="power-add"><a href="https://mathachoo.com/test/addition-quest.html#v=1&kind=power&op=add">power-add</a> — https://mathachoo.com/test/addition-quest.html#v=1&kind=power&op=add</li>
+  <li data-scenario="power-sub"><a href="https://mathachoo.com/test/cancellation-quest.html#v=1&kind=power&op=sub">power-sub</a> — https://mathachoo.com/test/cancellation-quest.html#v=1&kind=power&op=sub</li>
+  <li data-scenario="inverse-add"><a href="https://mathachoo.com/test/addition-quest.html?inverse=add">inverse-add</a> — https://mathachoo.com/test/addition-quest.html?inverse=add (pre-existing preview entry)</li>
+  <li data-scenario="inverse-sub"><a href="https://mathachoo.com/test/cancellation-quest.html?inverse=sub">inverse-sub</a> — https://mathachoo.com/test/cancellation-quest.html?inverse=sub (pre-existing preview entry)</li>
+</ul>
+<!--preview-links:end-->
 <form id="seasonal-form">
 <label>Device-local date and time<input type="datetime-local" min="1583-01-01T00:00" max="9998-12-31T23:59:59" step="1" required></label>
 <button>Apply</button> <button type="button">Reset</button>

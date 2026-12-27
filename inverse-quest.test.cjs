@@ -362,7 +362,8 @@ async function danceScrollTest() {
     for (const beat of plan.beats) { view.beat(beat); view.highlight('left'); await Promise.resolve(); }
     view.complete();
     const board = doc.querySelector('.iv-board');
-    for (let i = 0; i < 20 && !board.classList.contains('iv-dancing'); i++)
+    // The colour gate (2026-12-27) holds the dance until the colouring settles (~3.22s).
+    for (let i = 0; i < 40 && !board.classList.contains('iv-dancing'); i++)
       await new Promise(r => setTimeout(r, 150));
     assert.equal(board.classList.contains('iv-dancing'), true, 'dance running');
     return { w, doc, view, board, stage, calls };
@@ -426,17 +427,15 @@ async function danceHookedTest() {
   assert.equal(board.classList.contains('iv-dancing'), false,
     'stage present, song not sounding: dance waits for the song hook');
   stage.classList.add('qc-look-again');
-  // Beat alignment (2026-12-25): the dance begins on the
-  // jingle's own beat grid — within a frame of the song mark,
-  // not up to a 150ms poll later (a quarter of the 0.585s
-  // beat); the watch's MutationObserver removes that latency.
-  await new Promise(r => setTimeout(r, 50));
-  assert.equal(board.classList.contains('iv-dancing'), true,
-    'dance begins within a frame of the song mark, not a poll later');
-  for (let i = 0; i < 20 && !board.classList.contains('iv-dancing'); i++)
+  // Colour first (Matt, 2026-12-27): the colouring settles
+  // 3.22s after this pair's reveal, so the dance waits for it.
+  await new Promise(r => setTimeout(r, 400));
+  assert.equal(board.classList.contains('iv-dancing'), false,
+    'song sounding but colouring still landing: dance waits for the colour');
+  for (let i = 0; i < 40 && !board.classList.contains('iv-dancing'); i++)
     await new Promise(r => setTimeout(r, 150));
   assert.equal(board.classList.contains('iv-dancing'), true,
-    'dance starts when the song hook appears (song actually sounding)');
+    'dance starts once the colouring has settled, song still sounding');
   stage.classList.remove('qc-look-again');
   for (let i = 0; i < 20 && board.classList.contains('iv-dancing'); i++)
     await new Promise(r => setTimeout(r, 150));
