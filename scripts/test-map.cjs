@@ -167,7 +167,7 @@ const AREAS = {
     files: [],
     suites: ['inverse-quest.test.cjs', 'inverse-highlight.test.cjs',
       'inverse-variety.test.cjs', 'inverse-cues.test.cjs',
-      'inverse-cue-drives.test.cjs'],
+      'inverse-cue-drives.test.cjs', 'inverse-dance-choreography.test.cjs'],
   },
   power: {
     prefixes: ['power-'],
@@ -443,6 +443,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'pattern-seasonal-reliability.test.cjs', reason: 'quest silo suite (seasonal pattern icons never render blank — cold-load fallback, late-pack re-render, season turn, the Lunar row, and the no-pick Next pin): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'inverse-cues.test.cjs', reason: 'quest silo suite (inverse stage cues — wiring + shared-transport discipline for the pair\'s label/phrase songs): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'inverse-cue-drives.test.cjs', reason: 'quest silo suite (inverse stage cues — full-page pair drives for both orders, resume and supersession): root until the dedicated quest silo move, with every other quest suite' },
+  { file: 'inverse-dance-choreography.test.cjs', reason: 'quest silo suite (inverse end replay dance — colour gate and persistence, lyric-timed phrase landings, both-copies answer landings, label slides, settle, and the line-time table pin against the transport slice tables): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'quest-range.test.cjs', reason: 'quest silo suite (the range contract, exhaustively — every range x both operations: the legal enumeration, draws, Power specs and the inverse pool): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'parent-settings-first-visit.test.cjs', reason: 'site silo suite (Parental settings restructure + first-visit direction, 2026-12-27): root until the dedicated site silo move, with every other gate suite' },
   // Repo pointer: the workflow reads it at the root by contract.
