@@ -10,10 +10,11 @@
  * counts first with NO phrase; every counted beat after that
  * is cued by the stage's direction phrase — the phrase
  * sounds, its moment ends, and only then does that beat move
- * and count, in the ordinary counting voice; a stage ends by
- * singing its label and then its whole segment, in that
- * order, with the exercise's closing song waiting until the
- * segment ends; and the completed pair's speak button sings
+ * and count, in the ordinary counting voice; a stage ends
+ * singing NOTHING (the stage-end label+segment replay was
+ * removed 2026-12-27 — it made kids impatient), so the
+ * exercise's closing song follows the stage end at once;
+ * and the completed pair's speak button sings
  * the full inverse song in the exercise's order while the
  * grid numbers dance on the inverse song's own beat. Plus:
  * an ordinary exercise hears no inverse song at all; a tab
@@ -161,7 +162,7 @@ async function stageIntro(t, stage, fowyBefore, label) {
   await pump(t, 1000);
   for (const name of [stage.phrase, stage.label, stage.segment]) {
     ok(count(t, name) === 0,
-      label + ': no ' + name + ' at the introduction — the label belongs to the stage end now');
+      label + ': no ' + name + ' at the introduction');
   }
 }
 /* A stage's first counted move (one beat): the starting
@@ -195,10 +196,10 @@ async function secondMoveCues(t, stage, phrasesBefore, label) {
   btn.click();
   await until(t, () => count(t, stage.phrase) >= phrasesBefore + 2,
     label + ': both beats of the move are cued');
-  /* Settles back to ready — or, when this move completes the
-   * stage (a ones part of 3 after the first move), onwards
-   * into the stage-end sequence, whose label is held. */
-  await until(t, () => t.d.body.dataset.phase === 'ready' || count(t, stage.label) >= 1,
+  /* Settles back to ready — or, when this move completes
+   * the stage (a ones part of 3 after the first move),
+   * onwards to complete: the stage end sings nothing now. */
+  await until(t, () => t.d.body.dataset.phase === 'ready' || t.d.body.dataset.phase === 'complete',
     label + ': the two-beat move settles');
   const phrases = [];
   t.log.forEach((x, i) => { if (x === stage.phrase) phrases.push(i); });
@@ -206,12 +207,12 @@ async function secondMoveCues(t, stage, phrasesBefore, label) {
   ok(t.log.slice(second + 1, third).some((x) => x && !SONG_NAMES.has(x)),
     label + ': a counting word lands between the two phrases — phrase, count, phrase, count');
 }
-/* Finish a stage: click solving moves until its end sings —
- * the label, then the whole segment — with the exercise's
- * closing song held off until the segment ends, and only
- * then the stage completes and the closing song follows. */
+/* Finish a stage: click solving moves until the stage
+ * completes. Its end sings nothing — no label, no segment
+ * (removed 2026-12-27) — and the exercise's closing song
+ * follows the stage end at once. */
 async function finishStage(t, stage, lookAgainBefore, label) {
-  for (let elapsed = 0; elapsed < 90000 && count(t, stage.label) === 0; elapsed += 100) {
+  for (let elapsed = 0; elapsed < 90000 && t.d.body.dataset.phase !== 'complete'; elapsed += 100) {
     const btns = [...t.d.querySelectorAll('.choice-btn')].filter((b) => !b.disabled);
     if (btns.length && t.d.body.dataset.phase === 'ready') {
       btns.sort((a, b) => (+b.dataset.choiceK || 0) - (+a.dataset.choiceK || 0));
@@ -219,34 +220,16 @@ async function finishStage(t, stage, lookAgainBefore, label) {
     }
     await pump(t, 100);
   }
-  ok(count(t, stage.label) === 1, label + ': the stage end sings its label');
-  const lastWord = t.log.reduce((acc, x, i) => (x && !SONG_NAMES.has(x) ? i : acc), -1);
-  ok(lastWord < idx(t, stage.label),
-    label + ': the label follows the stage\'s last counting word');
+  ok(t.d.body.dataset.phase === 'complete', label + ': the stage completes');
   await pump(t, 1200);
-  ok(count(t, stage.segment) === 0,
-    label + ': the segment waits for the label to finish');
-  ok(count(t, LOOK_AGAIN) === lookAgainBefore,
-    label + ': the closing song waits for the stage end');
-  endHeld(t, stage.label);
-  await until(t, () => count(t, stage.segment) >= 1,
-    label + ': the segment follows the label at once');
-  ok(idx(t, stage.label) < idx(t, stage.segment),
-    label + ': label before segment in the sung order');
-  await pump(t, 1200);
-  ok(count(t, LOOK_AGAIN) === lookAgainBefore,
-    label + ': the closing song still waits while the segment sounds (priority)');
-  ok(t.d.body.dataset.phase !== 'complete',
-    label + ': the exercise does not complete over its stage\'s songs');
-  endHeld(t, stage.segment);
-  await until(t, () => t.d.body.dataset.phase === 'complete',
-    label + ': the stage completes after its songs');
+  ok(count(t, stage.label) === 0 && count(t, stage.segment) === 0,
+    label + ': the stage end sings nothing — no label, no segment');
   await until(t, () => count(t, LOOK_AGAIN) >= lookAgainBefore + 1,
     label + ': the closing song follows the stage end');
 }
 /* One full pair, either order: stage 1 (opening-song intro,
- * phrase-cued beats, label+segment ending), then stage 2
- * mirrors it with the other stage's songs on the same board. */
+ * phrase-cued beats, a silent ending), then stage 2 mirrors
+ * it with the other stage's songs on the same board. */
 async function pairDrive(page, param, first, second, label) {
   const t = bootPair(page, param, undefined);
   t.log = []; t.held = [];
@@ -272,11 +255,11 @@ async function pairDrive(page, param, first, second, label) {
   await secondMoveCues(t, first, 1, label + ' stage 1');
   await finishStage(t, first, 0, label + ' stage 1');
   ok(claimKeysWith(t, 'mathachoo:' +
-      (first === UP ? 'addition-goes-up' : 'subtraction-goes-down') + '-played:').length === 1,
-    label + ': one label claim written for stage 1');
+      (first === UP ? 'addition-goes-up' : 'subtraction-goes-down') + '-played:').length === 0,
+    label + ': no label claim written for stage 1 — the stage end sings nothing');
   ok(claimKeysWith(t, 'mathachoo:inverse-segment-' +
-      (first === UP ? 'addition' : 'cancellation') + '-played:').length === 1,
-    label + ': one segment claim written for stage 1');
+      (first === UP ? 'addition' : 'cancellation') + '-played:').length === 0,
+    label + ': no segment claim written for stage 1');
   ok(claimKeysWith(t, 'mathachoo:now-we-go-').length === 0,
     label + ': the phrases took no claim (they are cues, spent only by a close)');
   await advanceToStage2(t, label);
@@ -478,8 +461,8 @@ async function drivesReentry() {
   await drivesReentry();
   console.log('inverse-cue-drives: ' + checks + ' checks passed — full-page pair drives: ' +
     'both pair orders on both controllers (opening-song-only introductions, starting number ' +
-    'first with no phrase, a phrase before every counted beat, label then segment at each ' +
-    'stage end with the closing song waiting, the speak button singing the full song in ' +
+    'first with no phrase, a phrase before every counted beat, silence at each stage end ' +
+    'with the closing song following at once, the speak button singing the full song in ' +
     'exercise order on the inverse beat), no inverse songs on ordinary exercises, no replay ' +
     'on resume, fresh pairs on re-entry');
 })().catch((err) => { console.error(err); process.exit(1); });

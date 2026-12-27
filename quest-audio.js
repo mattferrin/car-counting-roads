@@ -554,17 +554,14 @@ function create(options){
 
   /* The song floor (Matt, 2026-12-26): a priority song's
    * sequence is never disrupted by another song — any other
-   * song that is attempted while a priority song sounds (or
-   * while a sequence hold is up) WAITS for it, extending its
+   * song that is attempted while a priority song sounds
+   * WAITS for it, extending its
    * bounded deferral to the floor's own end rather than
    * aborting at the usual window. The wait is still bounded:
    * a waiter never queues past the holder's own length plus
    * the deferral window, and never past SONG_WAIT_CAP_MS from
-   * its own attempt, so a stuck holder can strand no one. A
-   * sequence hold (holdSongFloor) keeps the floor across the
-   * gaps of a chained sequence (a label followed by its
-   * segment), capped at SONG_FLOOR_HOLD_CAP_MS per hold so a
-   * forgotten hold lifts itself. The child's taps are not
+   * its own attempt, so a stuck holder can strand no one.
+   * The child's taps are not
    * songs: stopSpeech and the fade surfaces still interrupt
    * everything at once, exactly as before, and a faded holder
    * lifts the floor with it.
@@ -577,15 +574,12 @@ function create(options){
    * song at the song's own fade duration and starts at once:
    * the tap answers immediately, never after a wait for a
    * song the child has just asked to leave. It still waits
-   * for another priority song or a sequence hold (the floor
-   * above, untouched), and it never preempts speech:
+   * for another priority song (the floor above, untouched),
+   * and it never preempts speech:
    * counting and narration keep the ordinary wait. */
   var SONG_WAIT_CAP_MS = 30000;
-  var SONG_FLOOR_HOLD_CAP_MS = 30000;
   var priorityJingles = [];
   var allJingles = [];
-  var songFloorHolds = 0;
-  var songFloorHoldUntil = 0;
   /* When the songs OTHER than `self` that are sounding now
    * end, as far as a waiting priority attempt can estimate
    * it: the mirror of the floor for the priority family's
@@ -607,10 +601,10 @@ function create(options){
     return end;
   }
   /* When the floor a PREEMPTING attempt must still respect
-   * ends: another priority song sounding, or a sequence hold
-   * up — never a non-priority song, which it fades instead. */
+   * ends: another priority song sounding — never a
+   * non-priority song, which it fades instead. */
   function priorityHolderEnd(self) {
-    var end = songFloorHolds > 0 ? songFloorHoldUntil : 0;
+    var end = 0;
     for (var i = 0; i < priorityJingles.length; i++) {
       if (priorityJingles[i] === self || !priorityJingles[i].playing()) continue;
       var e = priorityJingles[i].floorEndEstimate();
@@ -641,25 +635,13 @@ function create(options){
     }
   }
   function songFloorEnd() {
-    var end = songFloorHolds > 0 ? songFloorHoldUntil : 0;
+    var end = 0;
     for (var i = 0; i < priorityJingles.length; i++) {
       var e = priorityJingles[i].floorEndEstimate();
       if (e > end) end = e;
     }
     return end;
   }
-  function holdSongFloor() {
-    songFloorHolds++;
-    songFloorHoldUntil = Date.now() + SONG_FLOOR_HOLD_CAP_MS;
-    var released = false;
-    return function releaseSongFloor() {
-      if (released) return;
-      released = true;
-      songFloorHolds = Math.max(0, songFloorHolds - 1);
-      if (!songFloorHolds) songFloorHoldUntil = 0;
-    };
-  }
-
   function jingleScope() {
     try {
       var p = (window.location && window.location.pathname) || '';
@@ -1547,10 +1529,10 @@ function create(options){
    * claimed, so none of them can start over answer entry,
    * counting or narration later in the exercise. (For an
    * inverse stage this means a stage solved from the keypad
-   * before any counted move never sings its phrase or its
-   * stage-end songs: the cues belong to counted movement, and
-   * the commitment closed their windows like every other
-   * song's. The full inverse songs are not closed — they are
+   * before any counted move never sings its phrase: the cues
+   * belong to counted movement, and the commitment closed
+   * their windows like every other song's. The full inverse
+   * songs are not closed — they are
    * the completed pair's replay, not a move/opening song.)
    * Look Again is not a move/opening song — its celebration
    * lifecycle is untouched. The claim lands
@@ -1875,7 +1857,7 @@ function create(options){
     if(!spritesDecoded()||!ctx||ctx.state!=='running'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
     return 'mute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,holdSongFloor:holdSongFloor,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });

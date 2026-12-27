@@ -55,12 +55,11 @@
  * its counting word proceed exactly as they always do — the
  * stage's starting number is the move's initial pair, not a
  * beat, so it counts first with no phrase, exactly as today.
- * And inverseStageEndMoment owns the stage's ending: the
- * stage's label, then that operation's whole segment, sung
- * back to back under the transport's song-floor hold, so no
- * other song can slip between them. All three moments share
- * the one bounded wait below (cueMoment). The clips, claims
- * and playback discipline are the transport's
+ * And inverseStageEndMoment is the stage's ending, which
+ * sings nothing: the stage-end segment replay was removed
+ * on 2026-12-27 (see the function). The phrase moment waits
+ * through the one bounded wait below (cueMoment). The
+ * clips, claims and playback discipline are the transport's
  * (quest-audio.js); this factory owns only the sequencing.
  *
  * Behaviour is the verbatim pre-extraction behaviour: same
@@ -225,41 +224,17 @@
       });
     }
 
-    /* An inverse stage's ending (Matt, 2026-12-26): when the
-     * stage's last counted move completes, the stage's label
-     * sings — "Addition goes up" — and then that operation's
-     * ENTIRE segment follows at once (its three phrases and
-     * its label), so the label is heard twice: standalone,
-     * then as the segment's last line. The transport's song
-     * floor is held across both moments, so no other song —
-     * the next stage's opening song included — can slip into
-     * the join or over either song; each is attempted under
-     * its ordinary once-per-exercise claim, and a song that
-     * cannot start releases its moment at once. Awaited by
-     * the controllers' pair-move path ahead of the exercise's
-     * own completion, so the exercise end that follows (its
-     * closing song and celebration) begins only once the
-     * stage has finished singing. */
-    var INVERSE_LABEL_BOUND_MS = 2500 + 2100 + 1000;
-    var INVERSE_SEGMENT_BOUND_MS = 2500 + 8700 + 1000;
-    function inverseStageEndMoment(operation) {
-      if (!questAudio.playInverseCue) return Promise.resolve();
-      if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
-      var releaseFloor = questAudio.holdSongFloor ? questAudio.holdSongFloor() : null;
-      function moment(kind, boundMs) {
-        var handle = questAudio.playInverseCue(kind, operation);
-        if (!handle) return Promise.resolve();
-        return cueMoment(handle, function () {
-          return questAudio.inverseCuePlaying(kind, operation);
-        }, boundMs);
-      }
-      return moment('label', INVERSE_LABEL_BOUND_MS).then(function () {
-        return moment('segment', INVERSE_SEGMENT_BOUND_MS);
-      }).then(function () {
-        if (releaseFloor) releaseFloor();
-      }, function () {
-        if (releaseFloor) releaseFloor();
-      });
+    /* An inverse stage's ending: no song. Until 2026-12-27
+     * the stage's end replayed its label and then the
+     * operation's ENTIRE segment; Matt removed that replay —
+     * it made kids impatient. The phrase snippets before each
+     * counted beat stay, and the full song now happens only
+     * from the completed board's Speak button. The moment
+     * remains as the controllers' awaited stage-end seam
+     * (the pair-move path awaits it ahead of the exercise's
+     * own completion) and resolves at once. */
+    function inverseStageEndMoment() {
+      return Promise.resolve();
     }
 
     /* The start song's beat dance: while — and only while —

@@ -116,7 +116,7 @@ function wiringTransportSurface() {
     'the full songs alone are declared preempting — the speak tap fades a sounding song');
   ok(qa.includes('playInverseSong:playInverseSong'), 'quest-audio exports playInverseSong');
   ok(qa.includes('inverseSongPlaying:inverseSongPlaying'), 'quest-audio exports inverseSongPlaying');
-  ok(qa.includes('holdSongFloor:holdSongFloor'), 'quest-audio exports the shared song-floor hold');
+  ok(!qa.includes('holdSongFloor'), 'no song-floor hold remains — its only sequence (the stage-end replay) is gone');
   ok(!qa.includes('resetInverseCue'),
     'no per-cue reset surface remains (the label no longer plays at introductions)');
   ok(qa.includes('eachInverseCue(function (jingle) { jingle.scopeExercise(id); })'),
@@ -137,14 +137,14 @@ function wiringSequencing() {
     'no label is attempted at a stage introduction any more');
   ok(sd.includes('function inversePhraseMoment(operation)'),
     'the shared factory owns the per-beat phrase moment');
-  ok(sd.includes('function inverseStageEndMoment(operation)'),
+  ok(sd.includes('function inverseStageEndMoment()'),
     'the shared factory owns the stage-end moment');
-  const endBody = sd.slice(sd.indexOf('function inverseStageEndMoment'));
-  ok(endBody.indexOf("moment('label'") !== -1 &&
-     endBody.indexOf("moment('label'") < endBody.indexOf("moment('segment'"),
-    'the stage end sings the label first, then the segment');
-  ok(endBody.includes('holdSongFloor'),
-    'the stage end holds the song floor across label and segment');
+  const endBody = sd.slice(sd.indexOf('function inverseStageEndMoment'),
+    sd.indexOf('inverseStageEndMoment: inverseStageEndMoment'));
+  ok(!endBody.includes('playInverseCue') && endBody.includes('Promise.resolve()'),
+    'the stage end sings nothing (Matt, 2026-12-27): no label, no segment — it resolves at once');
+  ok(!sd.includes('INVERSE_LABEL_BOUND_MS') && !sd.includes('INVERSE_SEGMENT_BOUND_MS'),
+    'the stage-end bounds are gone with the replay');
   ok(sd.includes('var CUE_MOMENT_BOUND_MS = 2500 + 2100 + 1000;'),
     'the cue moment bound is a fixed constant (deferral window + longest cue + grace)');
   ok(sd.includes('inverseStageEndMoment: inverseStageEndMoment'),
@@ -432,19 +432,6 @@ async function transportPriority() {
   await sleep(400);
   ok(fowStarted === true, 'priority: the waiting song starts once the segment ends');
   w.log.starts.forEach((s) => { if (s.onended) s.onended(); });
-
-  const h = freshAudio();
-  h.audio.setJingleExercise('ex1');
-  const release = h.audio.holdSongFloor();
-  let heldStarted = null;
-  const hh = h.audio.playFindOutWhy();
-  hh.promise.then((v) => { heldStarted = v; });
-  await sleep(450);
-  ok(heldStarted === null && h.log.starts.length === 0,
-    'priority: a sequence hold alone keeps other songs waiting');
-  release();
-  await sleep(400);
-  ok(heldStarted === true, 'priority: releasing the hold starts the waiting song');
 }
 
 /* The mirror direction (Matt, 2026-12-27): the speak
