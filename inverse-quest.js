@@ -251,6 +251,7 @@
           node.style.transform = 'translate(' + r.left + 'px,' + r.top + 'px)';
         });
       });
+      refreshArrowOverlays();
       const base = board.getBoundingClientRect();
       progress.style.top = seam.getBoundingClientRect().top - base.top + seam.offsetHeight / 2 + 'px';
       for (const {path, blue, gold} of routes) {
@@ -760,13 +761,15 @@
      * dot stands on to the next landing (10+3: 10->11, 11->12,
      * 12->13); each "Now we go down" mirrors it in the
      * subtraction lane (13->12, 12->11, 11->10). The hops chain
-     * into one greater stepped arrow, and the number glows as
-     * the dot lands on it. Phrases beyond the landings (ones
-     * part 1 or 2) hold on the answer and draw nothing new —
-     * the last phrase always lands the answer. On the answer
-     * landing BOTH copies of the answer glow together (it is
-     * one lane's result and the other's start) and the light
-     * holds through the label.
+     * into one greater stepped arrow. The glow unit is the
+     * landed value's REGION (Matt, 2026-12-27): the whole
+     * colour group the landed term belongs to — for a landing,
+     * the sequence column — lights together across BOTH
+     * boxes, never just the single number. Phrases beyond the
+     * landings (ones part 1 or 2) hold on the answer and draw
+     * nothing new — the last phrase always lands the answer.
+     * On the answer landing the region's light holds through
+     * the label.
      *
      * LABELS. At "Addition goes up" / "Subtraction goes down"
      * a second arrow draws corner to corner in ONE sweep over
@@ -779,6 +782,21 @@
      * it stands: the arrows drawn so far STAY, the glows
      * release. Under reduced motion the arrows appear fully
      * drawn and the dot never travels.
+     *
+     * PLACEMENT AND HEADS (v2, Matt's approved challenger,
+     * 2026-12-27): the arrows sit OUTSIDE the sequence numbers
+     * on both lanes — right of the addition lane's column,
+     * left of the subtraction lane's (PR #171 put the top
+     * lane's inside, between the signs and the numbers) — and
+     * the direct arrow swoops wider, in its own band outside
+     * the hops, so it never covers them. Every head is
+     * hand-drawn: one continuous stroked path runs to the tip,
+     * curves back a little for one side of the point, dips
+     * across, and curves forward to the tip again — no filled
+     * marker anywhere. The overlay's coordinates are the
+     * lane's own LAYOUT box (offset geometry, refreshed on
+     * resize), so scrolling can never misalign an arrow from
+     * its numbers.
      *
      * ONE MECHANISM. A single sequencer walks the one line
      * table; a single draw path draws every arrow. The two
@@ -824,21 +842,6 @@
         ['addition', 'phrase', 14705], ['addition', 'label', 16500]
       ]
     };
-    /* The dance's groups, from the colouring's own data: a
-     * Map from each value on the completed board to every
-     * term carrying it, in either lane. */
-    function colourGroups() {
-      const groups = new Map();
-      board.querySelectorAll(
-        '.iv-lane .iv-left, .iv-lane .iv-right, .iv-lane .iv-fixed')
-        .forEach(term => {
-          const value = +term.style.getPropertyValue('--val');
-          if (Number.isNaN(value)) return;
-          if (!groups.has(value)) groups.set(value, []);
-          groups.get(value).push(term);
-        });
-      return groups;
-    }
     /* The values one segment's steps land on, in singing
      * order: up from the pair's start (always 10) to its
      * total, down from just under the total back home. */
@@ -870,6 +873,13 @@
      * value per segment starts at the start corner. */
     function arrowStartOf(op) { return op === 'addition' ? 10 : pair.total; }
     function arrowEndOf(op) { return op === 'addition' ? pair.total : 10; }
+    /* The segments' declared bow directions: every arrow
+     * bows OUTWARD, away from the digits — the addition
+     * lane's sequence column is its rows' last place, so its
+     * outside is +x; the subtraction lane's is its first
+     * place, so its outside is -x. Declared per operation
+     * like the corners; the draw path only reads it. */
+    const ARROW_DIR = { addition: 1, cancellation: -1 };
     /* One replay's arrow state: the sequencer's timers and
      * in-flight draws, the phrase count per segment, the dot's
      * standing value per segment, and the held answer glow.
@@ -877,72 +887,153 @@
     let arrowDance = null;
     const ARROW_HOP_MS = 950;
     /* The lane's overlay: one SVG per lane, built on first
-     * use, sized to the lane's own box (lanes are positioned;
-     * the board is not, and making it so would re-anchor the
-     * progress strip). Coordinates below are lane-local. */
+     * use, its viewBox the lane's own LAYOUT box
+     * (offsetWidth/offsetHeight) — the same space the points
+     * below are computed in, so the overlay's coordinate
+     * system IS the lane's layout and scrolling, which never
+     * changes an offset, can never misalign an arrow from its
+     * numbers. layout() refreshes the viewBox on resize. */
     function arrowOverlay(laneEl) {
       let svg = laneEl.querySelector(':scope > svg.iv-arrows');
       if (svg) return svg;
-      const rect = laneEl.getBoundingClientRect();
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.classList.add('iv-arrows');
-      svg.setAttribute('viewBox', '0 0 ' + Math.max(1, rect.width) +
-        ' ' + Math.max(1, rect.height));
+      svg.setAttribute('viewBox', '0 0 ' + Math.max(1, laneEl.offsetWidth) +
+        ' ' + Math.max(1, laneEl.offsetHeight));
       svg.setAttribute('aria-hidden', 'true');
       laneEl.appendChild(svg);
       return svg;
     }
-    /* The point an arrow touches for one value: the LEFT
+    /* Resize: an existing overlay's viewBox follows its
+     * lane's new layout box (called from layout(), the
+     * board's one resize path). Points are computed per draw
+     * from live offsets, so the next arrow is exact; a draw
+     * in flight across a resize is a frame's cosmetic skew,
+     * never a stuck state. */
+    function refreshArrowOverlays() {
+      board.querySelectorAll('svg.iv-arrows').forEach(svg => {
+        const lane = svg.parentElement;
+        svg.setAttribute('viewBox', '0 0 ' + Math.max(1, lane.offsetWidth) +
+          ' ' + Math.max(1, lane.offsetHeight));
+      });
+    }
+    /* The point an arrow touches for one value: the OUTER
      * EDGE centre of its sequence-column term (the lane's
      * .iv-left column, whose values run the segment's journey:
-     * 10..total up, total..10 down), in the lane's overlay
-     * coordinates. Arrows live in the gutter left of the pills,
-     * touching their edges — never over the digits. */
+     * 10..total up, total..10 down) — the RIGHT edge in the
+     * addition lane (its sequence column is the rows' last
+     * place), the LEFT edge in the subtraction lane (its
+     * first place) — in lane-local LAYOUT coordinates:
+     * offsetLeft/offsetTop are measured against the lane (the
+     * terms' offsetParent) and never change with scroll. The
+     * completion shift is added from the term's computed
+     * transform, so the point touches the pill where it is
+     * seen. A 3px breathing gap off the pill's edge: the
+     * arrow stops just short of the pill, so it can never
+     * touch a digit, and the chain's hops share the same
+     * offset track at every pill, so they still read as one
+     * stepped arrow. */
     function arrowPoint(laneEl, value) {
       const term = [...laneEl.querySelectorAll('.iv-left')]
         .find(el => +el.style.getPropertyValue('--val') === value);
       if (!term) return null;
-      const laneRect = laneEl.getBoundingClientRect();
-      const r = term.getBoundingClientRect();
-      return { x: r.left - laneRect.left,
-        y: r.top + r.height / 2 - laneRect.top,
-        laneW: laneRect.width, laneH: laneRect.height };
+      let tx = 0, ty = 0;
+      const tr = typeof getComputedStyle === 'function'
+        ? getComputedStyle(term).transform : null;
+      if (tr && tr !== 'none' && typeof DOMMatrixReadOnly === 'function') {
+        const m = new DOMMatrixReadOnly(tr);
+        tx = m.e; ty = m.f;
+      }
+      const right = laneEl.dataset.op === 'addition';
+      const GAP = 3;
+      return {
+        x: term.offsetLeft + tx + (right ? term.offsetWidth + GAP : -GAP),
+        y: term.offsetTop + ty + term.offsetHeight / 2,
+        laneW: laneEl.offsetWidth, laneH: laneEl.offsetHeight
+      };
+    }
+    /* The bow's outer bound for one lane, in lane-local
+     * coordinates: the BOARD's edges, not the lane's — the
+     * overlay paints visibly (overflow visible), and the
+     * swoop may use the side card's open area, but never
+     * crosses the board's edge. Rect differences are
+     * scroll-independent, so the bounds are exact in the
+     * overlay's layout space. */
+    function arrowPeakLimits(laneEl) {
+      const lr = laneEl.getBoundingClientRect();
+      const br = board.getBoundingClientRect();
+      return { peakMax: br.right - lr.left - 4,
+        peakMin: br.left - lr.left + 4 };
     }
     /* THE one arrow-drawing path. Draws a quadratic arc from
-     * `from` to `to` in the lane's overlay, bowed further left
-     * into the gutter by `bow` px — clamped so the arc stays
-     * inside the lane at any width (the gutter is what the
-     * layout reserves there: the row grid is narrower than the
-     * lane and centred, and the pills sit inset from the
-     * grid's edge). The glowing dot rides the growing line and
-     * the chunky tip scales in at the landing, pointing into
-     * the pill's edge. Duration 0 draws the arrow whole,
+     * `from` to `to` in the lane's overlay, bowed OUTWARD by
+     * `bow` px in the segment's declared direction
+     * (ARROW_DIR) — the bow is clamped by the arc's true peak
+     * deviation (bow/2 from its chord) inside the lane's peak
+     * limits (arrowPeakLimits), so the swoop stays on the
+     * board at any width. The head is HAND-DRAWN, part of the
+     * shaft's own stroke: the line runs TO the tip point,
+     * curves back a little for one side of the point, dips
+     * across, then curves forward to the tip again — the
+     * barbs are quadratic curves pulled gently inward, so
+     * the head reads as a hand-drawn dart, and the dash
+     * draw-on traces shaft, side, across, tip in that order.
+     * No filled marker anywhere. The glowing dot rides the
+     * growing line. Duration 0 draws the arrow whole,
      * dotless — the reduced-motion form. */
+    /* The hand-drawn head of every arrow, as a path fragment
+     * appended to the shaft's own path: tip, curve back one
+     * side, dip across, curve forward to the tip. Barb
+     * controls sit just off each barb's chord midpoint,
+     * pulled INWARD toward the shaft axis, so the head's
+     * sides are gently concave — a hand-drawn dart — and the
+     * stroke across the back dips toward the tip, like the
+     * top of a heart. (Bowing the barbs outward instead made
+     * the whole head a convex leaf outline — a loop, not an
+     * arrowhead; the sim's first v2 passes proved it.) len
+     * is the head's share of the dash length, so the draw-on
+     * traces the head after the shaft at the same hand
+     * speed. Part of the one draw path (drawArrow), split
+     * out only to keep each function readable. */
+    function arrowHeadD(to, ctrl, hero) {
+      const angH = Math.atan2(to.y - ctrl.y, to.x - ctrl.x);
+      const HL = hero ? 15 : 11, HW = hero ? 8.5 : 6.5;
+      const uxH = Math.cos(angH), uyH = Math.sin(angH);
+      const pxH = -uyH, pyH = uxH;
+      const bxH = to.x - uxH * HL, byH = to.y - uyH * HL;
+      const b1x = bxH + pxH * HW, b1y = byH + pyH * HW;
+      const b2x = bxH - pxH * HW, b2y = byH - pyH * HW;
+      const c1x = (to.x + b1x) / 2 - pxH * HW * 0.45,
+        c1y = (to.y + b1y) / 2 - pyH * HW * 0.45;
+      const c2x = bxH + uxH * HL * 0.3, c2y = byH + uyH * HL * 0.3;
+      const c3x = (to.x + b2x) / 2 + pxH * HW * 0.45,
+        c3y = (to.y + b2y) / 2 + pyH * HW * 0.45;
+      return { d: ' Q ' + c1x + ' ' + c1y + ' ' + b1x + ' ' + b1y +
+          ' Q ' + c2x + ' ' + c2y + ' ' + b2x + ' ' + b2y +
+          ' Q ' + c3x + ' ' + c3y + ' ' + to.x + ' ' + to.y,
+        len: 2 * Math.hypot(HL, HW) * 1.12 + 2 * HW * 1.08 };
+    }
     function drawArrow(state, laneEl, from, to, opts) {
       const svg = arrowOverlay(laneEl);
       const NS = svg.namespaceURI;
-      const bow = Math.max(0, Math.min(opts.bow,
-        Math.min(from.x, to.x) - 6));
-      const ctrl = { x: (from.x + to.x) / 2 - bow, y: (from.y + to.y) / 2 };
+      const dir = opts.dir || -1;
+      const midX = (from.x + to.x) / 2;
+      const hi = opts.peakMax != null ? opts.peakMax : (from.laneW || 0) - 4;
+      const lo = opts.peakMin != null ? opts.peakMin : 6;
+      const bowRoom = dir < 0 ? 2 * (midX - lo) : 2 * (hi - midX);
+      const bow = Math.max(0, Math.min(opts.bow, bowRoom));
+      const ctrl = { x: midX + dir * bow, y: (from.y + to.y) / 2 };
       const path = document.createElementNS(NS, 'path');
       path.setAttribute('d', 'M ' + from.x + ' ' + from.y +
         ' Q ' + ctrl.x + ' ' + ctrl.y + ' ' + to.x + ' ' + to.y);
       path.classList.add(opts.hero ? 'iv-arrow-direct' : 'iv-arrow-hop');
       svg.appendChild(path);
-      const tip = document.createElementNS(NS, 'path');
-      const ang = Math.atan2(to.y - ctrl.y, to.x - ctrl.x);
-      const L = opts.hero ? 13 : 10, W = opts.hero ? 6.5 : 5;
-      const ux = Math.cos(ang), uy = Math.sin(ang), px = -uy, py = ux;
-      const bx = to.x - ux * L, by = to.y - uy * L;
-      tip.setAttribute('d', 'M ' + to.x + ' ' + to.y +
-        ' L ' + (bx + px * W) + ' ' + (by + py * W) +
-        ' L ' + (bx - px * W) + ' ' + (by - py * W) + ' Z');
-      tip.classList.add('iv-arrow-tip', 'iv-arrow-tip-wait');
-      svg.appendChild(tip);
+      const head = arrowHeadD(to, ctrl, opts.hero);
+      path.setAttribute('d', path.getAttribute('d') + head.d);
+      const headLen = head.len;
       const handle = { dot: null, raf: 0 };
       state.handles.push(handle);
       const land = () => {
-        tip.classList.remove('iv-arrow-tip-wait');
         if (opts.onDone) opts.onDone();
       };
       if (!opts.duration) { land(); return; }
@@ -971,16 +1062,16 @@
         }
         return to;
       };
-      path.style.strokeDasharray = String(len);
-      path.style.strokeDashoffset = String(len);
+      path.style.strokeDasharray = String(len + headLen);
+      path.style.strokeDashoffset = String(len + headLen);
       const raf = typeof requestAnimationFrame === 'function'
         ? requestAnimationFrame : cb => setTimeout(() => cb(performance.now()), 16);
       const t0 = performance.now();
       const frame = now => {
         if (state !== arrowDance) return;
         const t = Math.min(1, (now - t0) / opts.duration);
-        path.style.strokeDashoffset = String(len * (1 - t));
-        const p = pointAt(len * t);
+        path.style.strokeDashoffset = String((len + headLen) * (1 - t));
+        const p = pointAt((len + headLen) * t);
         dot.setAttribute('cx', String(p.x));
         dot.setAttribute('cy', String(p.y));
         if (t < 1) { handle.raf = raf(frame); return; }
@@ -990,16 +1081,27 @@
       };
       handle.raf = raf(frame);
     }
-    /* A landing's glow: a halo on every term of the value's
-     * colour group in the singing lane. The answer's glow is
-     * the whole group — both copies, both lanes, one pass —
-     * and holds through the label; pass-through glows release
-     * themselves. Reduced motion never glows. */
+    /* A landing's glow: the glow unit is the landed value's
+     * REGION (Matt, 2026-12-27) — every term sharing the
+     * landed term's colour group (its role class: the
+     * sequence .iv-left, the ones .iv-right, the totals
+     * .iv-fixed) lights together across BOTH boxes, the
+     * regions dancing together as the colouring groups them;
+     * never just the single number the dot touched. A
+     * landing always touches the sequence column, so its
+     * region is the sequence group in both lanes. The
+     * answer's glow holds through the label; pass-through
+     * glows release themselves. Reduced motion never glows. */
     function glowLanding(state, op, value, answer) {
       if (state.reduced) return;
       const laneEl = board.querySelector('.iv-lane[data-op="' + op + '"]');
-      const terms = (colourGroups().get(value) || []).filter(term =>
-        answer || term.closest('.iv-lane') === laneEl);
+      const landed = laneEl && [...laneEl.querySelectorAll('.iv-left')]
+        .find(el => +el.style.getPropertyValue('--val') === value);
+      if (!landed) return;
+      const role = ['iv-left', 'iv-right', 'iv-fixed']
+        .find(c => landed.classList.contains(c));
+      if (!role) return;
+      const terms = [...board.querySelectorAll('.iv-lane .' + role)];
       terms.forEach(term => term.classList.add('iv-glow'));
       if (answer) { state.heldGlow = terms; return; }
       state.timers.push(setTimeout(() =>
@@ -1016,6 +1118,7 @@
       if (state !== arrowDance) return;
       const laneEl = board.querySelector('.iv-lane[data-op="' + op + '"]');
       if (!laneEl) return;
+      const limits = arrowPeakLimits(laneEl);
       if (kind === 'label') {
         const next = lines[lineIdx + 1];
         const span = (next ? next[2] : (durationMs || 19765)) - lines[lineIdx][2];
@@ -1024,7 +1127,8 @@
         const from = arrowPoint(laneEl, arrowStartOf(op));
         const to = arrowPoint(laneEl, arrowEndOf(op));
         if (from && to) drawArrow(state, laneEl, from, to, {
-          hero: true, bow: 17,
+          hero: true, bow: 34, dir: ARROW_DIR[op],
+          peakMax: limits.peakMax, peakMin: limits.peakMin,
           duration: state.reduced ? 0 : Math.max(1100, Math.min(2500, span)),
           onDone: () => glowLanding(state, op, arrowEndOf(op), true)
         });
@@ -1049,7 +1153,8 @@
       state.pos[op] = value;
       if (!from || !to) return;
       drawArrow(state, laneEl, from, to, {
-        hero: false, bow: 9,
+        hero: false, bow: 7, dir: ARROW_DIR[op],
+        peakMax: limits.peakMax, peakMin: limits.peakMin,
         duration: state.reduced ? 0 : ARROW_HOP_MS,
         onDone: () => glowLanding(state, op, value, answer)
       });
@@ -1217,6 +1322,40 @@
       }
     }
 
+    /* The Speak press: settle the invitation, then sing the
+     * full inverse song and dance to it (see showReplay). */
+    function pressReplay() {
+      /* Pressed once, the invitation settles: the pulse
+       * stops and the button keeps its static gold ring
+       * (the .iv-replay-seen face in inverse-quest.css). */
+      replay.classList.add('iv-replay-seen');
+      stopDance(false);
+      /* Colour forever (Matt, 2026-12-27): the replay dances
+       * on the board exactly as the completion coloured it.
+       * This handler used to remove and re-add .iv-compare
+       * to re-run the colouring — the colouring is never
+       * removed or re-applied now, so it can neither flash
+       * nor clear, and the dance that follows starts on
+       * fully coloured numbers (beginSongDance's gate). */
+      if (!songHooks) return;
+      /* The exercise's order: the stage that led the pair
+       * leads the song — an addition-led pair hears the
+       * recording as recorded, a subtraction-led pair hears
+       * the reversed arrangement. The dance begins only
+       * when the song actually starts sounding, on the
+       * inverse song's own beat. */
+      const lead = second
+        ? (add ? 'cancellation' : 'addition')
+        : (add ? 'addition' : 'cancellation');
+      const handle = songHooks.play(lead);
+      if (handle && handle.promise) {
+        handle.promise.then(started => {
+          /* The song's own start anchors the choreography:
+           * this resolution is the moment it began to sound. */
+          if (started) beginSongDance(lead, handle.durationMs, Date.now());
+        });
+      }
+    }
     function showReplay() {
       if (replay) return;
       replay = document.createElement('button');
@@ -1243,34 +1382,7 @@
       replay.innerHTML = speakIcon +
         '<span class="iv-replay-label">Speak</span>';
       replay.setAttribute('aria-label', 'Play the inverse song');
-      replay.onclick = () => {
-        stopDance(false);
-        /* Colour forever (Matt, 2026-12-27): the replay dances
-         * on the board exactly as the completion coloured it.
-         * This handler used to remove and re-add .iv-compare
-         * to re-run the colouring — the colouring is never
-         * removed or re-applied now, so it can neither flash
-         * nor clear, and the dance that follows starts on
-         * fully coloured numbers (beginSongDance's gate). */
-        if (!songHooks) return;
-        /* The exercise's order: the stage that led the pair
-         * leads the song — an addition-led pair hears the
-         * recording as recorded, a subtraction-led pair hears
-         * the reversed arrangement. The dance begins only
-         * when the song actually starts sounding, on the
-         * inverse song's own beat. */
-        const lead = second
-          ? (add ? 'cancellation' : 'addition')
-          : (add ? 'addition' : 'cancellation');
-        const handle = songHooks.play(lead);
-        if (handle && handle.promise) {
-          handle.promise.then(started => {
-            /* The song's own start anchors the choreography:
-             * this resolution is the moment it began to sound. */
-            if (started) beginSongDance(lead, handle.durationMs, Date.now());
-          });
-        }
-      };
+      replay.onclick = pressReplay;
       progress.append(replay);
       layout();
     }
@@ -1279,7 +1391,7 @@
     // the reward: a clone travels from the strip to the earned
     // stamp's celebration home (falling back to the equation bar),
     // the strip medallion is gone, and Replay appears in its place
-    // with a brief attention pulse (see inverse-quest.css). Under
+    // wearing its continuous invitation pulse (see inverse-quest.css). Under
     // reduced motion — or with no animation support — the swap is
     // immediate: no flight, medallion gone, Replay present.
     function flyOff() {

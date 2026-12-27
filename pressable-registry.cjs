@@ -854,7 +854,7 @@ const ENTRIES = [
       rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim,#a1adb1)', shadow: 'var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466' },
       active: { shadow: 'var(--pc-pressed,0 2px 0 #66777d)' },
     },
-    claims: ['.iv-replay', '.iv-replay:active'],
+    claims: ['.iv-replay', '.iv-replay:active', '.iv-replay.iv-replay-seen'],
     anchors: ['iv-replay'],
   },
 

@@ -157,7 +157,7 @@ async function verify(add, second, moves, ones = 3) {
     assert.ok(/\.iv-lane \{[^}]*padding-block:5px/.test(css), 'lane keeps a clear strip inside its edges');
     assert.ok(/\.iv-lane \{[^}]*z-index:70/.test(css), 'lane paints above the count lane background');
     // Strip fly-off + replay attention cue.
-    assert.ok(css.includes('@keyframes iv-replay-pulse'), 'replay draws attention with a bounded pulse');
+    assert.ok(css.includes('@keyframes iv-replay-pulse'), 'replay draws attention with its continuous invitation pulse');
     // Raised Replay (device-found, Matt 2026-12-24): white + ledge
     // = tap applies to Replay too — a rim and the shared 5px ledge
     // at rest, the ledge kept in every pulse frame and under
