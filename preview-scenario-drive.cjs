@@ -1,0 +1,171 @@
+'use strict';
+/* Scenario driver for the Quest Preview state-link catalog
+ * (preview-catalog.json). Shared by quest-preview.test.cjs (fast
+ * and verify modes) and scripts/preview-regenerate.cjs (golden
+ * regeneration), so the three can never drift apart.
+ *
+ * A scenario reaches its state by driving the REAL app surfaces:
+ * verify mode seeds the game's own storage records through the
+ * shared quest-test-harness (the same surfaces every Quest suite
+ * seeds), boots the real page, lets the game's own planning run,
+ * and captures a link from the resulting live records with
+ * QuestPreview.captureFragment. Fast mode does the opposite: it
+ * opens the golden link itself in a clean page whose real storage
+ * holds sentinel records, and reports the resulting state — the
+ * sentinels must survive untouched (preview isolation).
+ *
+ * Golden links are GENERATED here from real execution, never
+ * hand-written: regeneration replays the actions, recaptures,
+ * and also records the fast-mode outcome as the scenario's
+ * expectation. */
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM, VirtualConsole } = require('jsdom');
+const PV = require('./pattern-victories.js');
+const QuestPreview = require('./quest-preview.js');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+
+const ROOT = __dirname;
+const SESSION_KEY = 'counting-worlds:quest-profile:/test/:default';
+const CONFIG_KEY = 'quest-config:/test/:default';
+const DURABLE_KEY = 'mathachoo:durable:' + SESSION_KEY;
+
+const SCENARIOS = [
+  { id: 'reset', page: 'addition-quest.html', kind: 'reset' },
+  { id: 'power-add', page: 'addition-quest.html', kind: 'power', operation: 'addition' },
+  { id: 'power-sub', page: 'cancellation-quest.html', kind: 'power', operation: 'cancellation' },
+];
+
+const PREEXISTING = [
+  { id: 'inverse-add', label: 'Inverse pair — addition first',
+    link: 'https://mathachoo.com/test/addition-quest.html?inverse=add' },
+  { id: 'inverse-sub', label: 'Inverse pair — subtraction first',
+    link: 'https://mathachoo.com/test/cancellation-quest.html?inverse=sub' },
+];
+
+function bootWindow(page, url) {
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', () => {});
+  const dom = new JSDOM(fs.readFileSync(path.join(ROOT, page), 'utf8'), {
+    url, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc });
+  const w = dom.window, d = w.document;
+  Object.defineProperty(d, 'readyState', { value: 'complete' });
+  w.matchMedia = () => ({ matches: true, addEventListener() {} });
+  const vt = installVirtualTime(w);
+  w.SpeechSynthesisUtterance = function () {};
+  w.speechSynthesis = { getVoices: () => [], cancel() {},
+    speak: (u) => queueMicrotask(() => u.onend && u.onend()) };
+  w.HTMLElement.prototype.animate = function () {
+    return { finished: Promise.resolve(), cancel() {}, finish() {} }; };
+  w.Math.random = () => 0.42;
+  w.__questProfile = 'default';
+  return { dom, w, d, vt, close: () => dom.window.close() };
+}
+
+function evalScripts(game) {
+  for (const script of game.d.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (filename !== 'release-check.js') {
+      game.w.eval(fs.readFileSync(path.join(ROOT, filename), 'utf8'));
+    }
+  }
+}
+
+async function settle(game, ms) {
+  const total = ms || 1000;
+  for (let i = 0; i < total / 25; i++) await game.vt.advance(25);
+}
+
+function recordsOf(game) {
+  const raw = (store, key) => { try { return JSON.parse(store.getItem(key)); } catch (e) { return null; } };
+  return { config: raw(game.w.localStorage, CONFIG_KEY),
+    session: raw(game.w.sessionStorage, SESSION_KEY) };
+}
+
+/* Verify path: seed the real surfaces, boot the real page, let
+ * its own planning run, capture from the live records. For the
+ * reset scenario the actions are the seeding itself and capture
+ * reads the seeded records before any play begins. */
+async function runActions(scenario) {
+  const game = bootWindow(scenario.page,
+    'https://example.org/test/' + scenario.page + '?theme=cars');
+  try {
+    if (scenario.kind === 'reset') {
+      // The defined defaults: the profile's defaultConfig range
+      // (0-20), not the harness's wider seeding convenience.
+      seedQuest(game.w, { path: '/test/', range: { lower: 0, upper: 20 } });
+      const session = require('./quest-progression.js').freshSession(false);
+      session.pattern = PV.createState();
+      game.w.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      const records = recordsOf(game);
+      return { fragment: QuestPreview.captureFragment(records, game.w.QuestProfiles),
+        records };
+    }
+    seedQuest(game.w, { path: '/test/',
+      operations: { addition: true, cancellation: true },
+      range: { lower: 0, upper: 20 }, independentAnswers: true,
+      session: { wins: 2, powerCount: 0, dueIn: 0, interval: 6, pending: true,
+        powerDueOperation: scenario.operation, sincePower: 99, collection: [],
+        pattern: PV.createState(),
+        operationRun: { operation: null, count: 0 }, nextOrdinaryOperation: null } });
+    evalScripts(game);
+    await settle(game);
+    const records = recordsOf(game);
+    return { fragment: QuestPreview.captureFragment(records, game.w.QuestProfiles),
+      records };
+  } finally { game.close(); }
+}
+
+/* Fast path: open the golden link in a clean page. Real storage
+ * holds sentinel records under the journey/config/durable keys;
+ * the preview overlay must leave every one of them untouched. */
+async function loadGolden(scenario, fragment) {
+  const game = bootWindow(scenario.page,
+    'https://example.org/test/' + scenario.page + (fragment || ''));
+  const realSession = game.w.sessionStorage, realLocal = game.w.localStorage;
+  const sentinels = {};
+  try {
+    realSession.setItem(SESSION_KEY, 'REAL-SESSION-SENTINEL');
+    realLocal.setItem(CONFIG_KEY, 'REAL-CONFIG-SENTINEL');
+    realLocal.setItem(DURABLE_KEY, 'REAL-DURABLE-SENTINEL');
+    evalScripts(game);
+    await settle(game, 2000);
+    sentinels.session = realSession.getItem(SESSION_KEY);
+    sentinels.config = realLocal.getItem(CONFIG_KEY);
+    sentinels.durable = realLocal.getItem(DURABLE_KEY);
+    sentinels.localKeys = []; sentinels.sessionKeys = [];
+    for (let i = 0; i < realLocal.length; i++) sentinels.localKeys.push(realLocal.key(i));
+    for (let i = 0; i < realSession.length; i++) sentinels.sessionKeys.push(realSession.key(i));
+    const records = game.w.QuestPreview && game.w.QuestPreview.active
+      ? { config: JSON.parse(game.w.localStorage.getItem(CONFIG_KEY)),
+          session: JSON.parse(game.w.sessionStorage.getItem(SESSION_KEY)) }
+      : recordsOf(game);
+    const panel = game.d.querySelector('.power-ten');
+    return { game, records,
+      previewActive: !!(game.w.QuestPreview && game.w.QuestPreview.active),
+      previewFallback: !!(game.w.QuestPreview && game.w.QuestPreview.fallback),
+      capture: game.w.QuestPreview && game.w.QuestPreview.capture
+        ? game.w.QuestPreview.capture() : null,
+      powerPanel: panel ? { hidden: panel.hidden, beat: panel.dataset.beat } : null,
+      sentinels };
+  } catch (e) { game.close(); throw e; }
+}
+
+/* The index page's scenario list, rendered from the catalog —
+ * the one rendering both the regenerate script and the suite
+ * use, so the shipped page cannot drift from the catalog. */
+function renderLinksHtml(catalog) {
+  const lines = ['<ul id="preview-links">'];
+  for (const s of catalog.scenarios) {
+    const href = 'https://mathachoo.com/test/' + s.page + (s.golden || '');
+    lines.push(`  <li data-scenario="${s.id}"><a href="${href}">${s.id}</a> — ${href}</li>`);
+  }
+  for (const p of catalog.preexisting) {
+    lines.push(`  <li data-scenario="${p.id}"><a href="${p.link}">${p.id}</a> — ${p.link} (pre-existing preview entry)</li>`);
+  }
+  lines.push('</ul>');
+  return lines.join('\n');
+}
+
+module.exports = { SCENARIOS, PREEXISTING, SESSION_KEY, CONFIG_KEY, DURABLE_KEY,
+  runActions, loadGolden, renderLinksHtml, bootWindow, evalScripts, settle, recordsOf };
