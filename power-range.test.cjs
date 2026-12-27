@@ -1,9 +1,11 @@
 'use strict';
-/* Power of Ten respects the parent's configured range: exact
- * enumeration of in-range crossing problems, lesson + distinct
- * follow-up committed as a pair, deferral without consuming
- * credit when the range cannot form both, committed work
- * honoured across settings changes and reloads.
+/* Power of Ten respects the parent's configured range: the
+ * crossing subset of quest-range.js's one legal enumeration
+ * (operands in range, answer never above the maximum — the
+ * minimum never bounds an answer), lesson + distinct follow-up
+ * committed as a pair, deferral without consuming credit when
+ * the range cannot form both, committed work honoured across
+ * settings changes and reloads.
  * Run: NODE_PATH=<jsdom> node power-range.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -37,6 +39,9 @@ function assertPair(op, pair, range, label) {
     assert(p.a >= range.lower && p.a <= range.upper &&
       p.b >= range.lower && p.b <= range.upper,
       `${label}: ${name} ${p.a},${p.b} inside ${range.lower}-${range.upper}`);
+    const answer = op === 'addition' ? p.a + p.b : p.a - p.b;
+    assert(answer <= range.upper,
+      `${label}: ${name} answer ${answer} <= maximum ${range.upper}`);
     if (op === 'cancellation') assert(p.a >= p.b, label + ': subtraction bounds');
     assert(P.plan(op, p.a, p.b), `${label}: ${name} crosses a ten`);
   }
@@ -46,11 +51,18 @@ function assertPair(op, pair, range, label) {
 
 // ---- feasibility boundaries, both operations ----
 {
+  // Recomputed by enumeration under the corrected contract
+  // (answer <= maximum): crossing answers start at 11, so
+  // addition now defers at 0-6 and 0-10 where it once offered
+  // out-of-range answers; 9-19 is the asymmetric pair — addition
+  // defers (its only crossing pool member stands alone) while
+  // subtraction offers, because small results from large
+  // operands are legal.
   const matrix = [
     // [lower, upper, addition offered, subtraction offered]
     [0, 5, false, false],
-    [0, 6, true, false],
-    [0, 10, true, false],
+    [0, 6, false, false],
+    [0, 10, false, false],
     [0, 11, true, true],
     [0, 20, true, true],
     [11, 20, false, false],
@@ -62,10 +74,13 @@ function assertPair(op, pair, range, label) {
     [2, 20, true, true],
     [0, 100, true, true],
     [9, 9, false, false],
-    [5, 6, true, false],
+    [5, 6, false, false],
     [10, 50, false, false],
     [11, 11, false, false],
     [20, 20, false, false],
+    [9, 19, false, true],
+    [8, 17, true, true],
+    [5, 11, false, true],
   ];
   for (const [lower, upper, addOffer, subOffer] of matrix) {
     const range = { lower, upper };
@@ -80,36 +95,43 @@ function assertPair(op, pair, range, label) {
         !offered, `${op} ${lower}-${upper} freshProblem agrees`);
     }
   }
-  // The narrowest feasible addition range has exactly one pair shape.
+  // The narrowest feasible addition pool has exactly two shapes:
+  // at 8-17 only 8+8 and 9+8 cross a ten with the answer in range.
   const narrow = P.powerPair('addition', { a: 3, b: 2 },
-    { lower: 0, upper: 6 }, { rand: lcg(1) });
+    { lower: 8, upper: 17 }, { rand: lcg(1) });
   assert.deepEqual([keyOf('addition', narrow.problem),
-    keyOf('addition', narrow.transfer)].sort(), ['6,5', '6,6'],
-    '0-6 addition pair is 6+5 with 6+6');
+    keyOf('addition', narrow.transfer)].sort(), ['8,8', '9,8'],
+    '8-17 addition pair is 8+8 with 9+8');
   // Pool of two with the previous problem inside it: the other
   // problem is the lesson, the previous is the only follow-up.
-  const forced = P.powerPair('addition', { a: 6, b: 5 },
-    { lower: 0, upper: 6 }, { rand: lcg(3) });
-  assert.equal(keyOf('addition', forced.problem), '6,6');
-  assert.equal(keyOf('addition', forced.transfer), '6,5');
-  // No arbitrary later-ten threshold: 0-20 mixes tiers ~60/40,
-  // and 0-100 enumeration reaches the hundred anchor.
+  const forced = P.powerPair('addition', { a: 8, b: 8 },
+    { lower: 8, upper: 17 }, { rand: lcg(3) });
+  assert.equal(keyOf('addition', forced.problem), '9,8');
+  assert.equal(keyOf('addition', forced.transfer), '8,8');
+  // No arbitrary later-ten threshold: 0-30 mixes tiers ~60/40.
+  // The hundred anchor itself is unreachable under the answer
+  // bound (crossing it needs an answer above 100), so 0-100
+  // enumeration tops out at anchor 90 / answer 98 — and no spec
+  // anywhere in it exceeds the maximum.
   assert(P.crossingProblems('addition', { lower: 0, upper: 100 })
-    .some((spec) => spec.anchor === 100), 'anchor 100 enumerated');
+    .some((spec) => spec.anchor === 90), 'anchor 90 enumerated');
+  assert(P.crossingProblems('addition', { lower: 0, upper: 100 })
+    .every((spec) => spec.answer <= 100), 'no 0-100 spec answer exceeds 100');
   {
     const rand = lcg(99);
     let first = 0;
     const draws = 2000;
     for (let i = 0; i < draws; i++) {
       const pair = P.powerPair('addition', { a: 0, b: 0 },
-        { lower: 0, upper: 20 }, { rand });
+        { lower: 0, upper: 30 }, { rand });
       if (P.plan('addition', pair.problem.a, pair.problem.b).anchor === 10) first++;
     }
     const share = first / draws;
-    assert(share > 0.54 && share < 0.66, '0-20 first-ten share ~60%: ' + share);
+    assert(share > 0.54 && share < 0.66, '0-30 first-ten share ~60%: ' + share);
   }
-  // Equal bounds: a lone crossing problem has no distinct follow-up.
-  assert.equal(P.crossingProblems('addition', { lower: 7, upper: 7 }).length, 1);
+  // Equal bounds: no complete crossing problem exists at 7-7
+  // (7+7 already answers past the maximum), so nothing is offered.
+  assert.equal(P.crossingProblems('addition', { lower: 7, upper: 7 }).length, 0);
   assert.equal(P.powerPair('addition', { a: 0, b: 0 }, { lower: 7, upper: 7 }), null);
 }
 
@@ -139,8 +161,8 @@ function assertPair(op, pair, range, label) {
   }
   for (let i = 0; i < 100; i++) {
     assertPair('addition',
-      P.powerPair('addition', { a: 0, b: 0 }, { lower: 0, upper: 6 }, { rand: lcg(i + 40) }),
-      { lower: 0, upper: 6 }, 'narrow addition');
+      P.powerPair('addition', { a: 0, b: 0 }, { lower: 8, upper: 17 }, { rand: lcg(i + 40) }),
+      { lower: 8, upper: 17 }, 'narrow addition');
   }
   // Gentle stays on the first ten, inside the range.
   const rand = lcg(11);
@@ -214,11 +236,14 @@ function assertPair(op, pair, range, label) {
       }
     }
   }
-  // Answer distribution at the default 0-20 range: within a tier
-  // every distinct answer is ~equally likely (first-ten answers
-  // 11-18 at 0.6/8 = 7.5% each, later-ten 21-28 at 0.4/8 = 5%).
-  // The old operand weighting put ~14.7% on 12 alone and ~32% on
-  // 11+12 combined.
+  // Answer distribution: within a tier every distinct answer is
+  // ~equally likely. At the default 0-20 range the answer bound
+  // leaves a single (first-ten) tier — a later-ten lesson would
+  // answer past 20 — so answers 11-18 split the whole draw at
+  // 12.5% each and nothing above 18 can appear. At 0-30 both
+  // tiers exist: first-ten 11-18 at 0.6/8 = 7.5% each, later-ten
+  // 21-28 at 0.4/8 = 5%. (The old operand weighting put ~14.7%
+  // on 12 alone and ~32% on 11+12 combined.)
   {
     const rand = lcg(2024);
     const counts = new Map();
@@ -230,13 +255,29 @@ function assertPair(op, pair, range, label) {
       counts.set(answer, (counts.get(answer) || 0) + 1);
     }
     const share = (a) => (counts.get(a) || 0) / draws;
-    assert(share(12) > 0.04 && share(12) < 0.11, 'answer 12 now ~7.5%: ' + share(12));
-    assert(share(11) + share(12) < 0.20, '11+12 combined now ~15%: ' + (share(11) + share(12)));
+    assert(share(12) > 0.085 && share(12) < 0.165, 'answer 12 now ~12.5%: ' + share(12));
+    assert(share(11) + share(12) > 0.19 && share(11) + share(12) < 0.31,
+      '11+12 combined now ~25%: ' + (share(11) + share(12)));
     for (let a = 11; a <= 18; a++) {
-      assert(share(a) > 0.045 && share(a) < 0.105, `first-ten answer ${a} ~7.5%: ` + share(a));
+      assert(share(a) > 0.085 && share(a) < 0.165, `0-20 answer ${a} ~12.5%: ` + share(a));
+    }
+    for (const answer of counts.keys()) {
+      assert(answer <= 18, 'no 0-20 lesson answers past 18: ' + answer);
+    }
+    const rand30 = lcg(2025);
+    const counts30 = new Map();
+    for (let i = 0; i < draws; i++) {
+      const pair = P.powerPair('addition', { a: 0, b: 0 },
+        { lower: 0, upper: 30 }, { rand: rand30 });
+      const answer = pair.problem.a + pair.problem.b;
+      counts30.set(answer, (counts30.get(answer) || 0) + 1);
+    }
+    const share30 = (a) => (counts30.get(a) || 0) / draws;
+    for (let a = 11; a <= 18; a++) {
+      assert(share30(a) > 0.045 && share30(a) < 0.105, `0-30 first-ten answer ${a} ~7.5%: ` + share30(a));
     }
     for (let a = 21; a <= 28; a++) {
-      assert(share(a) > 0.025 && share(a) < 0.08, `later-ten answer ${a} ~5%: ` + share(a));
+      assert(share30(a) > 0.025 && share30(a) < 0.08, `0-30 later-ten answer ${a} ~5%: ` + share30(a));
     }
     // Subtraction at 0-20 is a single (first-ten) tier: answers
     // 2-9 uniform at 12.5% each.
@@ -362,23 +403,26 @@ function modelFixture(options = {}) {
 }
 
 {
-  // Feasibility follows the triggering operation: 0-10 defers
-  // after subtraction, offers after addition.
-  const f = modelFixture({ range: { lower: 0, upper: 10 } });
+  // Feasibility follows the triggering operation, asymmetrically:
+  // at 9-19 addition defers (every crossing answer exceeds 19;
+  // its lone in-range crossing problem has no distinct follow-up),
+  // while subtraction offers — small results from large operands
+  // are legal, so its crossing pool is full.
+  const f = modelFixture({ range: { lower: 9, upper: 19 } });
   const model = f.reload();
-  f.play(model, { kind: 'ordinary', operation: 'cancellation', a: 9, b: 4 });
+  f.play(model, { kind: 'ordinary', operation: 'addition', a: 9, b: 10 });
   let snap = model.snapshot();
-  assert.equal(snap.journey.obligation, null, 'subtraction lesson deferred in 0-10');
-  assert.equal(snap.powerDueOperation, 'cancellation');
-  f.play(model, { kind: 'ordinary', operation: 'addition', a: 3, b: 4 });
+  assert.equal(snap.journey.obligation, null, 'addition lesson deferred in 9-19');
+  assert.equal(snap.powerDueOperation, 'addition');
+  f.play(model, { kind: 'ordinary', operation: 'cancellation', a: 19, b: 9 });
   snap = model.snapshot();
   assert.equal(snap.journey.obligation.kind, 'power');
-  assert.equal(snap.journey.obligation.operation, 'addition',
-    'addition lesson offered at the next win');
-  assertPair('addition',
+  assert.equal(snap.journey.obligation.operation, 'cancellation',
+    'subtraction lesson offered at the next win');
+  assertPair('cancellation',
     { problem: snap.journey.obligation.problem,
       transfer: snap.journey.obligation.transfer },
-    { lower: 0, upper: 10 }, '0-10 addition pair');
+    { lower: 9, upper: 19 }, '9-19 subtraction pair');
 }
 
 {
@@ -685,18 +729,23 @@ async function clickContinuation(game) {
         `DOM: next ordinary inside 0-5 (${a}+${b})`);
     } finally { game.close(); }
   }
-  // 0-6: the only feasible pair is offered, lesson starts in-flow,
-  // and narrowing afterwards preserves the committed pair.
+  // 0-11: the narrowest feasible addition range under the answer
+  // bound offers its pair (every crossing lesson there answers
+  // exactly 11), the lesson starts in-flow, and narrowing
+  // afterwards preserves the committed pair.
   {
-    const game = boot({ range: { lower: 0, upper: 6 } });
+    const game = boot({ range: { lower: 0, upper: 11 } });
     try {
       await solveByGuess(game);
       const session = sessionOf(game);
-      assert.equal(session.journey.obligation.kind, 'power', 'DOM: 0-6 offers Power');
-      assert.deepEqual(
-        [keyOf('addition', session.journey.obligation.problem),
-          keyOf('addition', session.journey.obligation.transfer)].sort(),
-        ['6,5', '6,6'], 'DOM: committed pair is 6+5 with 6+6');
+      assert.equal(session.journey.obligation.kind, 'power', 'DOM: 0-11 offers Power');
+      const pair = session.journey.obligation;
+      assert.notEqual(keyOf('addition', pair.problem), keyOf('addition', pair.transfer),
+        'DOM: committed pair is distinct');
+      assert.equal(pair.problem.a + pair.problem.b, 11,
+        'DOM: lesson answers exactly 11, inside the maximum');
+      assert.equal(pair.transfer.a + pair.transfer.b, 11,
+        'DOM: follow-up answers exactly 11, inside the maximum');
       assert.equal(game.d.querySelector('#new-mystery').dataset.powerNext, 'true');
       const storage = game.snapshot();
       const config = JSON.parse(storage.local[CONFIG_KEY]);

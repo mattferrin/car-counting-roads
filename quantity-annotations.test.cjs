@@ -1045,9 +1045,10 @@ function assertHorizontalGrammar(stage) {
             'chest is never an attainable category');
         }
         // A range where only one genuine category exists suspends
-        // the invitation for that operation.
+        // the invitation for that operation. (2-5 is star-only
+        // for both operations under the answer bound.)
         assert.deepEqual(
-          [...game.w.QuestRange.patternCategories(op, { lower: 2, upper: 3 })],
+          [...game.w.QuestRange.patternCategories(op, { lower: 2, upper: 5 })],
           [], `star-only range suspends ${op} pattern categories`);
         for (let i = 0; i < 200; i++) {
           const p = game.w.PowerOfTen.ordinaryProblem(op, ranges.easy, { gentle: true });
@@ -1077,7 +1078,16 @@ function assertHorizontalGrammar(stage) {
           const share = regrouping / draws;
           assert(share > 0.28 && share < 0.52, `${name} ${op} regrouping share ${share}`);
           if (name !== 'easy') {
-            assert(beyondFirstTen > 20, `${name} ${op} regrouping beyond the first ten`);
+            // At medium (10-50) the answer bound makes past-ten
+            // regrouping beyond the first ten arithmetically
+            // impossible for addition (an operand in the 30s
+            // leaves the ones digits summing to at most 10), so
+            // only make-ten pairs summing to exactly 50 qualify —
+            // ~20 of 600 draws, not the old unbounded rule's
+            // plentiful supply. Big (and subtraction, whose
+            // answers only shrink) keeps the stronger bar.
+            const minBeyond = name === 'big' || !add ? 20 : 5;
+            assert(beyondFirstTen > minBeyond, `${name} ${op} regrouping beyond the first ten`);
           }
           if (add) assert(exactTen > 5, `${name} addition exact-ten draws occur`);
         }

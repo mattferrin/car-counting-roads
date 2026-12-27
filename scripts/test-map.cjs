@@ -178,6 +178,10 @@ const AREAS = {
       'power-final-box.test.cjs', 'power-flight-freeze.test.cjs',
       'power-next-iteration.test.cjs',
       'power-presentation-ledger.test.cjs', 'power-range.test.cjs',
+      // The exhaustive range-contract property suite: quest-range.js
+      // is declared in this area, and the suite pins its enumeration
+      // together with the Power crossing pool drawn from it.
+      'quest-range.test.cjs',
     ],
   },
   seasonal: {

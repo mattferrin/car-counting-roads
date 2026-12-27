@@ -26,18 +26,23 @@
 
   /* Ordinary play delegates to quest-range.js: exact enumeration
    * of the configured inclusive range, positive operands,
-   * subtraction first >= second, preferred regrouping mix
-   * renormalized over attainable categories, and a legal fallback
-   * when no preferred category exists. No fixed bands, no
-   * rejection sampling, no fabricated problems. */
+   * subtraction first >= second, answer never above the maximum,
+   * preferred regrouping mix renormalized over attainable
+   * categories, and a legal fallback when no preferred category
+   * exists. No fixed bands, no rejection sampling, no fabricated
+   * problems. */
   function ordinaryProblem(operation, range, options) {
     if (!root.QuestRange) return null;
     return root.QuestRange.ordinaryProblem(operation, range, options || {});
   }
 
-  /* Power numbers respect the parent's configured range exactly:
-   * both starting operands of the lesson AND of its follow-up
-   * practice lie in the inclusive range, and both demonstrate the
+  /* Power numbers respect the parent's configured range exactly,
+   * by construction: crossingProblems enumerates FROM the one
+   * legal-problem set in quest-range.js (operands in the
+   * inclusive range, answer never above the maximum — the
+   * minimum bounds the starting numbers only, never the answer),
+   * so the lesson AND its follow-up practice inherit the range
+   * contract instead of re-stating it, and both demonstrate the
    * crossing concept plan() defines. Feasibility is enumerated,
    * never inferred from range thresholds: a lesson is offered only
    * when at least two distinct crossing problems exist for the
@@ -71,21 +76,26 @@
   }
   function crossingProblems(operation, range, options) {
     var gentle = !!(options && options.gentle);
-    var normalized = normalizePowerRange(range);
     var seen = {};
     var out = [];
-    for (var a = normalized.lower; a <= normalized.upper; a++) {
-      var bMax = operation === 'addition' ? normalized.upper : a;
-      for (var b = normalized.lower; b <= bMax; b++) {
-        var spec = plan(operation, a, b);
-        if (!spec) continue;
-        if (gentle && spec.anchor !== 10) continue;
-        var key = spec.base + ',' + spec.operand;
-        if (seen[key]) continue;
-        seen[key] = true;
-        out.push(spec);
-      }
-    }
+    if (!root.QuestRange) return out;
+    /* The lesson pool is exactly the crossing subset of the ONE
+     * legal-problem enumeration in quest-range.js: Power never
+     * re-implements range bounds (its own bounds loop is how the
+     * answer rule was once missed here), so a spec's answer —
+     * plan()'s base ± operand, the same resultOf — is <= upper
+     * by construction. The split parts (distance, remainder,
+     * anchor) carry no bounds of their own: they are parts of an
+     * in-range operand and its in-range answer. */
+    root.QuestRange.legalProblems(operation, range).forEach(function (p) {
+      var spec = plan(operation, p.a, p.b);
+      if (!spec) return;
+      if (gentle && spec.anchor !== 10) return;
+      var key = spec.base + ',' + spec.operand;
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push(spec);
+    });
     return out;
   }
   function sameSpec(x, y) {
@@ -212,7 +222,11 @@
   /* Follow-up for an already-committed lesson. In-range first;
    * options.legacy enumerates without the range, only so a lesson
    * committed under earlier settings (or an older session) always
-   * has its required practice and never deadlocks. */
+   * has its required practice and never deadlocks. DECLARED
+   * EXCEPTION to the range contract: the legacy pool spans the
+   * full 0-100 range and serves ONLY lessons already committed
+   * under earlier settings; a newly offered lesson never draws
+   * from it. */
   function transferProblem(operation, spec, range, options) {
     options = options || {};
     if (!spec) return null;
@@ -5100,6 +5114,14 @@
     }
 
     function newOrdinaryAllowed(op, a, b, mode, choice) {
+      /* DECLARED EXCEPTION (standing rule): an exercise already
+       * active or reserved — committed under the settings in
+       * force when it was planned — is honoured even if the
+       * parent's range has since changed. The range contract
+       * governs NEW exercises, authorized just below through the
+       * ONE legality predicate in quest-range.js — the same
+       * definition every draw enumerates from, never a second
+       * implementation of the bounds. */
       var active = session.journey.active;
       var reservation = session.journey.reservation;
       if (active && active.operation === op && active.a === a && active.b === b) return true;
@@ -5190,12 +5212,31 @@
       /* Same anti-repeat the banner fork already applies: the
        * just-won problem (same operation only) is a preference to
        * avoid, never a feasibility filter — quest-range falls back
-       * to the full pool when it is the only genuine problem. */
+       * to the full pool when it is the only genuine problem.
+       * Feasibility fallback: when the scheduler's next operation
+       * cannot form a complete in-range problem in the configured
+       * range (addition whose smallest sum already exceeds the
+       * maximum), plan the other enabled operation instead; null
+       * only when no enabled operation can form one. */
       var last = session.lastCompleted;
-      var avoid = last && last.operation === nextOp
-        ? { a: last.a, b: last.b } : null;
-      var problem = ordinaryProblem(nextOp, currentRange(),
-        { gentle: gentle, avoid: avoid });
+      var problem = null;
+      var candidates = [nextOp];
+      enabledOps().forEach(function (op) {
+        if (op !== nextOp) candidates.push(op);
+      });
+      for (var ci = 0; ci < candidates.length && !problem; ci++) {
+        var candidateEngine = engineFor(candidates[ci]);
+        if (!candidateEngine) continue;
+        var avoid = last && last.operation === candidates[ci]
+          ? { a: last.a, b: last.b } : null;
+        var drawn = ordinaryProblem(candidates[ci], currentRange(),
+          { gentle: gentle, avoid: avoid });
+        if (drawn) {
+          nextOp = candidates[ci];
+          engine = candidateEngine;
+          problem = drawn;
+        }
+      }
       if (!problem) return null;
       /* Super rotation (2026-12-25 rework): a persisted superNext
        * flag makes this planned ordinary exercise the Super; the

@@ -120,8 +120,10 @@ centres. Logical grouping and annotation membership still come from layout IDs.
 The landing page (`index.html`) holds one grown-up configuration:
 what to practice (Addition / Subtraction), how to learn (Solve /
 Explore), whether to offer independent answers for extra rewards,
-and a 0–100 starting-number range. Solve starts with both numbers
-in this range; in Explore, each side can hold 0 up to the upper
+and a 0–100 number range. Solve draws only problems whose two
+numbers are in this range and whose answer does not exceed its
+maximum (the minimum bounds the starting numbers only); in
+Explore, each side can hold 0 up to the upper
 number. The game list (`games.html`) shows only the enabled modes
 and operations. There are no child-facing difficulty or capacity
 selectors, and URLs cannot override the parent setup (theme is the
