@@ -180,12 +180,12 @@ function wiringSpeakButton() {
     'the replay button wears the speak-the-number icon (controls/speak)');
   ok(iq.includes("replay.setAttribute('aria-label', 'Play the inverse song')"),
     'the button is named for what it now does');
-  ok(iq.includes('const INVERSE_DANCE_PERIOD_MS = 1114;'),
-    'the inverse song dance period is its measured two-beat grid (2 x 0.557s)');
-  ok(iq.includes('const LOOK_AGAIN_DANCE_PERIOD_MS = 1170'),
-    'the Look Again dance period stays its measured two-beat grid (2 x 0.585s)');
+  ok(iq.includes('const INVERSE_SONG_LINES ='), 'the replay dance is timed by the inverse song\'s own line table (the arrow sequencer)');
+  ok(iq.includes('const LOOK_AGAIN_DANCE_PERIOD_MS = 1170'), 'the Look Again dance period stays its measured two-beat grid (2 x 0.585s)');
   ok(iq.includes("board.style.setProperty('--iv-dance-period'"),
-    'the dance beat is parameterized per song through the board variables');
+    'the celebration bob\'s beat is parameterized per song through the board variables');
+  const beginSong = iq.slice(iq.indexOf('function beginSongDance'), iq.indexOf('function stopDance'));
+  ok(!beginSong.includes("setProperty('--iv-dance-period'"), 'the replay dance takes no bob period: its arrows are drawn, not bobbed');
   const cp = read('counting-presentation.js');
   ok(cp.includes('options.onBeforeBeat'),
     'the shared counting flow carries the declared onBeforeBeat hook');

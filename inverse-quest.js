@@ -553,14 +553,13 @@
     // phases — framed centre-view, not a second presentation.
     let danceTimer = 0, danceStopper = null, danceWatch = 0, dancePoll = 0;
     let danceHome = null, danceBeganAt = 0, danceObserver = null;
-    /* Colour-gate and choreography state (Matt, 2026-12-27):
+    /* Colour-gate and arrow-dance state (Matt, 2026-12-27):
      * colourSettledAt is stamped by reveal() from the board's
      * own step data; danceStartTimer holds a replay dance whose
      * song has started but whose colour has not settled yet;
-     * the choreo timer lists drive the speak replay's
-     * lyric-timed steps and their pass-through cleanups. */
+     * arrowDance (declared with the arrow engine below) holds
+     * the replay's sequencer state. */
     let colourSettledAt = 0, danceStartTimer = 0;
-    let choreoTimers = [], choreoCleanups = [];
     /* The compare colouring's duration, derived from the
      * board's own step data — inverse-quest.css staggers every
      * term's colouring animations (iv-match / iv-shift) by
@@ -582,21 +581,17 @@
       return board.classList.contains('iv-compare') &&
         Date.now() >= colourSettledAt;
     }
-    /* The dance is parameterized by the PLAYING song's own
-     * measured beat (Matt, 2026-12-26: the grid numbers dance
-     * on the beat of the song that is playing — two songs,
-     * two rates). Look Again: beat measured from its
-     * recording at 0.585s (the shipped grid; the measured
-     * cluster spans 0.55–0.59s), danced at two beats per bob
-     * for six cycles, ~ the clip's 7.55s. The inverse song:
-     * beat measured from the one recording at 0.557s
-     * (spectral-flux autocorrelation; its lines land every
-     * four beats), danced at two beats per bob for the
-     * song's whole ~19.8s. The period and cycle count ride
-     * the board as CSS variables, so the one dance animation
-     * serves both songs. */
+    /* The celebration dance is parameterized by its song's
+     * own measured beat (Matt, 2026-12-26: the grid numbers
+     * dance on the beat of the song that is playing). Look
+     * Again: beat measured from its recording at 0.585s (the
+     * shipped grid; the measured cluster spans 0.55–0.59s),
+     * danced at two beats per bob for six cycles, ~ the clip's
+     * 7.55s. The period and cycle count ride the board as CSS
+     * variables. (The speak replay's dance is the arrow
+     * sequencer further down, timed by the inverse song's own
+     * line table, not by this beat.) */
     const LOOK_AGAIN_DANCE_PERIOD_MS = 1170, LOOK_AGAIN_DANCE_CYCLES = 6;
-    const INVERSE_DANCE_PERIOD_MS = 1114;
     function scrollWindowTo(dest) {
       try {
         window.scrollTo({ top: dest,
@@ -749,59 +744,56 @@
         dancePoll = setTimeout(poll, 150);
       }
     }
-    /* ===== The end replay dance: lyric-timed choreography
-     * (Matt, 2026-12-27) =====
-     * The speak replay's dance is no longer the symmetric
-     * colour-column bob (that bob remains the celebration
-     * song's dance in beginDance above). It is a choreography
-     * locked to the inverse song's own lines, built on three
-     * rules Matt set:
+    /* ===== The end replay dance: the travelling dot and its
+     * arrows (Matt, 2026-12-27 rethink) =====
+     * PR #167's movement choreography failed Matt's device
+     * verdict: the numbers' tiny jumps were imperceptible and
+     * felt unstable, and its animation shorthand stripped the
+     * colouring (root cause proven; the colouring's resting
+     * state is plain declarations now, so no dance can strip
+     * it). The rethink changes the medium: THE BOARD NEVER
+     * MOVES and nothing dims. A glowing dot travels in a
+     * per-lane overlay and DRAWS arrows as the song sings:
      *
-     * COLOUR FIRST, COLOUR FOREVER. The groups below are the
-     * compare colouring's own groups: colourGroups() reads
-     * each term's --val — the very value the colouring's shift
-     * is a function of (see valueOffset and the .iv-compare
-     * rules) — so a value's colour, shift and dance group are
-     * one derivation and can never drift apart: same value =
-     * same group = same dance, across both lanes. The dance
-     * starts only once the colouring has fully landed
-     * (colourReady, stamped by reveal), and nothing here or
-     * in stopDance ever removes .iv-compare: a tap stops
-     * motion only, never colour, and the replay dances on the
-     * board exactly as coloured — no re-colouring, no flash.
+     * PHRASE HOPS. Each "Now we go up" singing draws one little
+     * hop-arrow beside the sequence column, from the value the
+     * dot stands on to the next landing (10+3: 10->11, 11->12,
+     * 12->13); each "Now we go down" mirrors it in the
+     * subtraction lane (13->12, 12->11, 11->10). The hops chain
+     * into one greater stepped arrow, and the number glows as
+     * the dot lands on it. Phrases beyond the landings (ones
+     * part 1 or 2) hold on the answer and draw nothing new —
+     * the last phrase always lands the answer. On the answer
+     * landing BOTH copies of the answer glow together (it is
+     * one lane's result and the other's start) and the light
+     * holds through the label.
      *
-     * PHRASE LANDINGS. Each "Now we go up" singing lands on
-     * the next step's landing number (10+3: 11 jumps, then
-     * 12, then 13); each "Now we go down" lands on 12, then
-     * 11, then 10. A landing fires on every term carrying
-     * that value: full height in the singing segment's lane,
-     * a smaller echo (same instant, 0.55 of the graded share)
-     * in the other lane. Pass-through landings recover; the
-     * answer landing does not — its terms keep the rise (up)
-     * or the settle (down) through the label that follows,
-     * and the answer fires at FULL height in BOTH lanes in
-     * one synchronous pass, because the answer of one
-     * equation is the starting number of the other and the
-     * simultaneity is what says "same number". In each row
-     * the jump's height is graded by that row's mover share
-     * (--iv-amp = the row's ones-remaining / the pair's ones
-     * part): most where the mover is biggest, none where the
-     * mover is 0 — those terms are that row's anchors and
-     * hold. No row is ever dimmed: all eight rows stay at
-     * full brightness for the whole dance.
+     * LABELS. At "Addition goes up" / "Subtraction goes down"
+     * a second arrow draws corner to corner in ONE sweep over
+     * the label's whole span — two arrows from the same
+     * corner, stepped by ones and direct by the whole jump —
+     * while the stepped arrows soften behind it. At the song's
+     * end both lanes' arrow pairs stand together briefly, then
+     * the overlays fade together; the board rests fully
+     * coloured, aligned and unmoved. A tap stops the dot where
+     * it stands: the arrows drawn so far STAY, the glows
+     * release. Under reduced motion the arrows appear fully
+     * drawn and the dot never travels.
      *
-     * LABELS. "Addition goes up": the addition lane's terms
-     * slide together (joining) — fixed terms rise, the other
-     * terms move toward the answer and up — and stay up.
-     * "Subtraction goes down": the mirror — the subtraction
-     * lane's movers sink down-and-away (separating), its
-     * results settle down and stay down, its starting numbers
-     * hold as anchors. Slides are label-only: during phrase
-     * jumps the rigid grid never slides, because the fixed
-     * columns are how a child compares the same value across
-     * rows. At the song's end everything returns to level in
-     * ONE slow settle (stopDance's .iv-settling), never as
-     * per-term falls.
+     * ONE MECHANISM. A single sequencer walks the one line
+     * table; a single draw path draws every arrow. The two
+     * segments differ only in declared data — their lane, the
+     * line table's operation column, and their start/end
+     * corners (arrowStartOf / arrowEndOf) — never in copied
+     * code. The overlay never touches a term: glow is a
+     * box-shadow halo, arrows and dot are SVG in the lane, so
+     * colour first / colour forever holds here by construction
+     * too, and the dance still starts only once the colouring
+     * has fully landed (colourReady, stamped by reveal). The
+     * choreography is anchored to the song's actual start (the
+     * enteredAt stamp from showReplay): lines already past
+     * when a colour-gated start begins are counted, never
+     * drawn late — skipped, not shifted.
      *
      * The line times (ms from the song's start) are measured
      * from the one recording, like the dance periods above.
@@ -847,15 +839,6 @@
         });
       return groups;
     }
-    /* A term's row's mover: the ones part still standing in
-     * that row (its .iv-right), the share that grades the
-     * term's jump. */
-    function rowMover(term) {
-      const row = term.closest('.iv-row');
-      const right = row && row.querySelector('.iv-right');
-      const mover = right ? +right.textContent : 0;
-      return Number.isNaN(mover) ? 0 : mover;
-    }
     /* The values one segment's steps land on, in singing
      * order: up from the pair's start (always 10) to its
      * total, down from just under the total back home. */
@@ -871,9 +854,9 @@
     /* Which landing a phrase carries: the phrases walk the
      * landings in order, stretched or held so the LAST phrase
      * always lands on the answer — with more phrases than
-     * landings the extra phrases hold the answer landing at
-     * full emphasis; with more landings than phrases the walk
-     * still ends on the answer. */
+     * landings the extra phrases hold the answer landing (the
+     * sequencer draws nothing for a hold); with more landings
+     * than phrases the walk still ends on the answer. */
     function phraseLanding(landings, idx, count) {
       if (landings.length >= count) {
         return landings[Math.floor((idx + 1) * landings.length / count) - 1];
@@ -881,139 +864,322 @@
       return idx < landings.length
         ? landings[idx] : landings[landings.length - 1];
     }
-    function fireLanding(op, value, answer) {
-      const up = op === 'addition';
-      const jump = up ? 'iv-jump-up' : 'iv-jump-down';
-      (colourGroups().get(value) || []).forEach(term => {
-        if (answer) {
-          /* Both copies, one pass, full height — and the
-           * rise/settle stays through the label. */
-          term.style.setProperty('--iv-amp', '1');
-          term.classList.add(jump, 'iv-answer',
-            up ? 'iv-stay-up' : 'iv-stay-down');
+    /* The segments' declared corners: addition climbs from
+     * the pair's start (always 10) to its total, subtraction
+     * descends from the total back home. The dot's standing
+     * value per segment starts at the start corner. */
+    function arrowStartOf(op) { return op === 'addition' ? 10 : pair.total; }
+    function arrowEndOf(op) { return op === 'addition' ? pair.total : 10; }
+    /* One replay's arrow state: the sequencer's timers and
+     * in-flight draws, the phrase count per segment, the dot's
+     * standing value per segment, and the held answer glow.
+     * Null whenever no arrow dance is live or frozen. */
+    let arrowDance = null;
+    const ARROW_HOP_MS = 950;
+    /* The lane's overlay: one SVG per lane, built on first
+     * use, sized to the lane's own box (lanes are positioned;
+     * the board is not, and making it so would re-anchor the
+     * progress strip). Coordinates below are lane-local. */
+    function arrowOverlay(laneEl) {
+      let svg = laneEl.querySelector(':scope > svg.iv-arrows');
+      if (svg) return svg;
+      const rect = laneEl.getBoundingClientRect();
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.classList.add('iv-arrows');
+      svg.setAttribute('viewBox', '0 0 ' + Math.max(1, rect.width) +
+        ' ' + Math.max(1, rect.height));
+      svg.setAttribute('aria-hidden', 'true');
+      laneEl.appendChild(svg);
+      return svg;
+    }
+    /* The point an arrow touches for one value: the LEFT
+     * EDGE centre of its sequence-column term (the lane's
+     * .iv-left column, whose values run the segment's journey:
+     * 10..total up, total..10 down), in the lane's overlay
+     * coordinates. Arrows live in the gutter left of the pills,
+     * touching their edges — never over the digits. */
+    function arrowPoint(laneEl, value) {
+      const term = [...laneEl.querySelectorAll('.iv-left')]
+        .find(el => +el.style.getPropertyValue('--val') === value);
+      if (!term) return null;
+      const laneRect = laneEl.getBoundingClientRect();
+      const r = term.getBoundingClientRect();
+      return { x: r.left - laneRect.left,
+        y: r.top + r.height / 2 - laneRect.top,
+        laneW: laneRect.width, laneH: laneRect.height };
+    }
+    /* THE one arrow-drawing path. Draws a quadratic arc from
+     * `from` to `to` in the lane's overlay, bowed further left
+     * into the gutter by `bow` px — clamped so the arc stays
+     * inside the lane at any width (the gutter is what the
+     * layout reserves there: the row grid is narrower than the
+     * lane and centred, and the pills sit inset from the
+     * grid's edge). The glowing dot rides the growing line and
+     * the chunky tip scales in at the landing, pointing into
+     * the pill's edge. Duration 0 draws the arrow whole,
+     * dotless — the reduced-motion form. */
+    function drawArrow(state, laneEl, from, to, opts) {
+      const svg = arrowOverlay(laneEl);
+      const NS = svg.namespaceURI;
+      const bow = Math.max(0, Math.min(opts.bow,
+        Math.min(from.x, to.x) - 6));
+      const ctrl = { x: (from.x + to.x) / 2 - bow, y: (from.y + to.y) / 2 };
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', 'M ' + from.x + ' ' + from.y +
+        ' Q ' + ctrl.x + ' ' + ctrl.y + ' ' + to.x + ' ' + to.y);
+      path.classList.add(opts.hero ? 'iv-arrow-direct' : 'iv-arrow-hop');
+      svg.appendChild(path);
+      const tip = document.createElementNS(NS, 'path');
+      const ang = Math.atan2(to.y - ctrl.y, to.x - ctrl.x);
+      const L = opts.hero ? 13 : 10, W = opts.hero ? 6.5 : 5;
+      const ux = Math.cos(ang), uy = Math.sin(ang), px = -uy, py = ux;
+      const bx = to.x - ux * L, by = to.y - uy * L;
+      tip.setAttribute('d', 'M ' + to.x + ' ' + to.y +
+        ' L ' + (bx + px * W) + ' ' + (by + py * W) +
+        ' L ' + (bx - px * W) + ' ' + (by - py * W) + ' Z');
+      tip.classList.add('iv-arrow-tip', 'iv-arrow-tip-wait');
+      svg.appendChild(tip);
+      const handle = { dot: null, raf: 0 };
+      state.handles.push(handle);
+      const land = () => {
+        tip.classList.remove('iv-arrow-tip-wait');
+        if (opts.onDone) opts.onDone();
+      };
+      if (!opts.duration) { land(); return; }
+      const dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('r', '5');
+      dot.classList.add('iv-dot');
+      svg.appendChild(dot);
+      handle.dot = dot;
+      /* The dot rides the line's growing end: sample the arc
+       * once into an arc-length table and walk it — no SVG
+       * geometry APIs, so the draw path behaves identically in
+       * every environment that can run the page. */
+      const samples = [];
+      let len = 0, prev = from;
+      for (let i = 1; i <= 24; i++) {
+        const t = i / 24, u = 1 - t;
+        const p = { x: u * u * from.x + 2 * u * t * ctrl.x + t * t * to.x,
+          y: u * u * from.y + 2 * u * t * ctrl.y + t * t * to.y };
+        len += Math.hypot(p.x - prev.x, p.y - prev.y);
+        samples.push({ p, at: len });
+        prev = p;
+      }
+      const pointAt = dist => {
+        for (const s of samples) {
+          if (s.at >= dist) return s.p;
+        }
+        return to;
+      };
+      path.style.strokeDasharray = String(len);
+      path.style.strokeDashoffset = String(len);
+      const raf = typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame : cb => setTimeout(() => cb(performance.now()), 16);
+      const t0 = performance.now();
+      const frame = now => {
+        if (state !== arrowDance) return;
+        const t = Math.min(1, (now - t0) / opts.duration);
+        path.style.strokeDashoffset = String(len * (1 - t));
+        const p = pointAt(len * t);
+        dot.setAttribute('cx', String(p.x));
+        dot.setAttribute('cy', String(p.y));
+        if (t < 1) { handle.raf = raf(frame); return; }
+        dot.remove();
+        handle.dot = null;
+        land();
+      };
+      handle.raf = raf(frame);
+    }
+    /* A landing's glow: a halo on every term of the value's
+     * colour group in the singing lane. The answer's glow is
+     * the whole group — both copies, both lanes, one pass —
+     * and holds through the label; pass-through glows release
+     * themselves. Reduced motion never glows. */
+    function glowLanding(state, op, value, answer) {
+      if (state.reduced) return;
+      const laneEl = board.querySelector('.iv-lane[data-op="' + op + '"]');
+      const terms = (colourGroups().get(value) || []).filter(term =>
+        answer || term.closest('.iv-lane') === laneEl);
+      terms.forEach(term => term.classList.add('iv-glow'));
+      if (answer) { state.heldGlow = terms; return; }
+      state.timers.push(setTimeout(() =>
+        terms.forEach(term => term.classList.remove('iv-glow')), 1150));
+    }
+    function releaseGlow() {
+      board.querySelectorAll('.iv-glow').forEach(
+        term => term.classList.remove('iv-glow'));
+    }
+    /* THE one sequencer: walk the line table from the song's
+     * actual start; each line either draws its hop, holds on
+     * the answer, or draws its segment's direct arrow. */
+    function fireArrowLine(state, op, kind, lines, lineIdx, durationMs) {
+      if (state !== arrowDance) return;
+      const laneEl = board.querySelector('.iv-lane[data-op="' + op + '"]');
+      if (!laneEl) return;
+      if (kind === 'label') {
+        const next = lines[lineIdx + 1];
+        const span = (next ? next[2] : (durationMs || 19765)) - lines[lineIdx][2];
+        laneEl.querySelectorAll('.iv-arrow-hop').forEach(
+          p => p.classList.add('iv-arrow-soft'));
+        const from = arrowPoint(laneEl, arrowStartOf(op));
+        const to = arrowPoint(laneEl, arrowEndOf(op));
+        if (from && to) drawArrow(state, laneEl, from, to, {
+          hero: true, bow: 17,
+          duration: state.reduced ? 0 : Math.max(1100, Math.min(2500, span)),
+          onDone: () => glowLanding(state, op, arrowEndOf(op), true)
+        });
+        return;
+      }
+      const idx = state.counts[op] || 0;
+      state.counts[op] = idx + 1;
+      if (idx === 0 && state.heldGlow) {
+        releaseGlow();
+        state.heldGlow = null;
+      }
+      const value = phraseLanding(songLandings(op), idx, 3);
+      const answer = value === arrowEndOf(op);
+      if (value === state.pos[op]) {
+        /* Phrases beyond the landings hold on the answer: the
+         * dot is already home — re-light it, draw nothing. */
+        if (answer) glowLanding(state, op, value, true);
+        return;
+      }
+      const from = arrowPoint(laneEl, state.pos[op]);
+      const to = arrowPoint(laneEl, value);
+      state.pos[op] = value;
+      if (!from || !to) return;
+      drawArrow(state, laneEl, from, to, {
+        hero: false, bow: 9,
+        duration: state.reduced ? 0 : ARROW_HOP_MS,
+        onDone: () => glowLanding(state, op, value, answer)
+      });
+    }
+    function startArrowDance(lead, startedAt, durationMs, reducedMotion) {
+      const lines = INVERSE_SONG_LINES[lead] || INVERSE_SONG_LINES.addition;
+      const state = arrowDance = {
+        timers: [], handles: [], counts: {},
+        pos: { addition: arrowStartOf('addition'),
+          cancellation: arrowStartOf('cancellation') },
+        heldGlow: null, done: false, reduced: reducedMotion
+      };
+      if (reducedMotion) {
+        /* Fully drawn, dotless, at once; the arrows then rest
+         * on the board until it is dismissed or replayed. */
+        lines.forEach(([op, kind], i) =>
+          fireArrowLine(state, op, kind, lines, i, durationMs));
+        state.done = true;
+        return;
+      }
+      const elapsed = Date.now() - startedAt;
+      lines.forEach(([op, kind, at], i) => {
+        const delay = at - elapsed;
+        if (delay < -100) {
+          /* A line already past when the dance could start
+           * (the colour gate held it): count it so the walk
+           * stays in step, but never draw it late. */
+          if (kind === 'phrase') state.counts[op] = (state.counts[op] || 0) + 1;
           return;
         }
-        const amp = pair.ones ? rowMover(term) / pair.ones : 0;
-        if (amp <= 0) return; // this row's anchor: holds
-        const lane = term.closest('.iv-lane');
-        const main = lane && lane.dataset.op === op;
-        term.style.setProperty('--iv-amp',
-          String(main ? amp : amp * 0.55));
-        term.classList.add(jump);
-        choreoCleanups.push(setTimeout(() => {
-          term.classList.remove(jump);
-          term.style.removeProperty('--iv-amp');
-        }, 750));
+        state.timers.push(setTimeout(() =>
+          fireArrowLine(state, op, kind, lines, i, durationMs),
+          Math.max(0, delay)));
       });
+      /* The end picture and fade are timed from the song's own
+       * end, so a gated start never shifts them. */
+      state.timers.push(setTimeout(() => finishArrowDance(state),
+        Math.max(0, (durationMs || 19765) + 350 - elapsed)));
     }
-    function fireLabel(op) {
-      const lane = board.querySelector('.iv-lane[data-op="' + op + '"]');
-      if (!lane) return;
-      if (op === 'addition') {
-        lane.querySelectorAll('.iv-fixed').forEach(term =>
-          term.classList.add('iv-label-rise'));
-        lane.querySelectorAll('.iv-left').forEach(term =>
-          term.classList.add('iv-label-join'));
-        lane.querySelectorAll('.iv-right').forEach(term =>
-          term.classList.add('iv-label-join-soft'));
-      } else {
-        lane.querySelectorAll('.iv-right').forEach(term =>
-          term.classList.add('iv-label-away'));
-        lane.querySelectorAll('.iv-fixed').forEach(term =>
-          term.classList.add('iv-label-settle-down'));
-      }
+    /* The song's end: both lanes' arrow pairs stand together
+     * for a beat, then the overlays fade together and go. The
+     * board beneath never moved and stays fully coloured. */
+    function finishArrowDance(state) {
+      if (state !== arrowDance) return;
+      state.done = true;
+      releaseGlow();
+      state.heldGlow = null;
+      board.querySelectorAll('.iv-arrows').forEach(svg =>
+        svg.classList.add('iv-arrows-done'));
+      state.timers.push(setTimeout(() => {
+        if (state !== arrowDance) return;
+        board.querySelectorAll('.iv-arrows').forEach(svg => svg.remove());
+        arrowDance = null;
+      }, 900));
     }
-    /* A new segment turns the dance: the previous segment's
-     * held answer (and its marker) releases — as motion, in
-     * the settle transition stopDance also uses — while its
-     * colour, like all the colouring, stays. */
-    function releaseStays(op) {
-      const stale = op === 'addition' ? 'iv-stay-down' : 'iv-stay-up';
-      board.querySelectorAll('.' + stale + ', .iv-answer').forEach(term => {
-        term.classList.remove(stale, 'iv-answer',
-          'iv-jump-up', 'iv-jump-down');
-        term.style.removeProperty('--iv-amp');
-      });
+    function fadeArrowOverlays() {
+      board.querySelectorAll('.iv-arrows').forEach(svg =>
+        svg.classList.add('iv-arrows-done'));
+      setTimeout(() =>
+        board.querySelectorAll('.iv-arrows').forEach(svg => svg.remove()), 900);
     }
-    function startChoreography(lead) {
-      const lines = INVERSE_SONG_LINES[lead] || INVERSE_SONG_LINES.addition;
-      const counts = {};
-      lines.forEach(([op, kind, at]) => {
-        choreoTimers.push(setTimeout(() => {
-          if (kind === 'label') { fireLabel(op); return; }
-          const idx = counts[op] || 0;
-          counts[op] = idx + 1;
-          if (idx === 0) releaseStays(op);
-          const landings = songLandings(op);
-          const value = phraseLanding(landings, idx, 3);
-          fireLanding(op, value,
-            value === (op === 'addition' ? pair.total : 10));
-        }, at));
-      });
-    }
-    /* Stop the choreography (and any colour-gated pending
-     * start): every timed step and cleanup is cancelled, and
-     * the terms that were held off their resting places return
-     * in ONE slow settle — the board gains .iv-settling (the
-     * glide transition) before the classes come off, so
-     * nothing falls term by term. Motion only: the colouring
-     * (.iv-compare and every term's --val/--step) is never
-     * touched here. */
-    function clearChoreography() {
-      choreoTimers.forEach(clearTimeout);
-      choreoTimers = [];
-      choreoCleanups.forEach(clearTimeout);
-      choreoCleanups = [];
+    /* Stop the arrow dance. 'freeze' (a tap, or the song's own
+     * end arriving first): the dot stops and the glows
+     * release, and the arrows drawn so far STAY — unless the
+     * dance had already finished drawing, whose end picture
+     * fades as composed. 'clear' (teardown, a fresh replay):
+     * the overlays go at once. Overlay and glow only: the
+     * colouring (.iv-compare and every term's --val/--step) is
+     * never touched here. */
+    function clearArrowDance(mode) {
       if (danceStartTimer) { clearTimeout(danceStartTimer); danceStartTimer = 0; }
-      const moved = board.querySelectorAll(
-        '.iv-jump-up, .iv-jump-down, .iv-answer, .iv-stay-up, .iv-stay-down,' +
-        ' .iv-label-rise, .iv-label-join, .iv-label-join-soft,' +
-        ' .iv-label-away, .iv-label-settle-down');
-      if (moved.length) {
-        board.classList.add('iv-settling');
-        void board.offsetWidth;
-        setTimeout(() => board.classList.remove('iv-settling'), 800);
+      const state = arrowDance;
+      if (!state) {
+        if (mode === 'clear')
+          board.querySelectorAll('.iv-arrows').forEach(svg => svg.remove());
+        return;
       }
-      moved.forEach(term => {
-        term.classList.remove('iv-jump-up', 'iv-jump-down', 'iv-answer',
-          'iv-stay-up', 'iv-stay-down', 'iv-label-rise', 'iv-label-join',
-          'iv-label-join-soft', 'iv-label-away', 'iv-label-settle-down');
-        term.style.removeProperty('--iv-amp');
+      arrowDance = null;
+      state.timers.forEach(clearTimeout);
+      state.handles.forEach(handle => {
+        if (handle.raf) (typeof cancelAnimationFrame === 'function'
+          ? cancelAnimationFrame : clearTimeout)(handle.raf);
+        if (handle.dot) handle.dot.remove();
       });
+      releaseGlow();
+      if (mode === 'clear') {
+        board.querySelectorAll('.iv-arrows').forEach(svg => svg.remove());
+      } else if (state.done) {
+        fadeArrowOverlays();
+      }
     }
 
-    /* The speak button's dance: the choreography above, on
-     * the inverse song's own beat, for the song's whole length —
-     * it begins when the song actually starts sounding (the
-     * transport handle's start resolution in showReplay) and
+    /* The speak button's dance: the arrow sequencer above, on
+     * the inverse song — it begins when the song actually
+     * starts sounding (the transport handle's start resolution
+     * in showReplay, whose timestamp anchors the lines) and
      * stops when the song stops, checked on the same 150ms
      * poll, with the song's length plus a grace as the hard
      * cap. Colour gate: a replay tapped the moment the button
      * appears can precede the colouring's settle — the song
      * is already sounding and is not held, but the dance
      * waits for the colour, then begins on the coloured
-     * board (its poll re-checks the song at once). */
-    function beginSongDance(lead, durationMs) {
-      if (reduced()) return;
+     * board, its late lines skipped rather than shifted (its
+     * poll re-checks the song at once). Under reduced motion
+     * the arrows simply appear, fully drawn. */
+    function beginSongDance(lead, durationMs, enteredAt) {
       if (!colourReady()) {
         if (danceStartTimer) clearTimeout(danceStartTimer);
         danceStartTimer = setTimeout(() => {
           danceStartTimer = 0;
-          beginSongDance(lead, durationMs);
+          beginSongDance(lead, durationMs, enteredAt);
         }, Math.max(20, colourSettledAt - Date.now() + 20));
+        return;
+      }
+      clearArrowDance('clear');
+      /* enteredAt is a timestamp, not a flag: 0 is a real
+       * value on a young clock, so test for absence, not
+       * truthiness — the anchor must stay the song's start. */
+      const startedAt = enteredAt == null ? Date.now() : enteredAt;
+      if (reduced()) {
+        startArrowDance(lead, startedAt, durationMs, true);
         return;
       }
       danceHome = window.scrollY || 0;
       danceBeganAt = Date.now();
       scrollToNumbers();
-      const length = durationMs || 19765;
-      board.style.setProperty('--iv-dance-period', INVERSE_DANCE_PERIOD_MS + 'ms');
-      board.style.setProperty('--iv-dance-cycles',
-        String(Math.ceil(length / INVERSE_DANCE_PERIOD_MS) + 1));
-      startChoreography(lead);
+      startArrowDance(lead, startedAt, durationMs, false);
       board.classList.add('iv-dancing');
       armDanceStopper();
-      danceTimer = setTimeout(() => stopDance(true), length + 1500);
+      danceTimer = setTimeout(() => stopDance(true), (durationMs || 19765) + 1500);
       const poll = () => {
         dancePoll = 0;
         if (!songHooks || !songHooks.playing(lead)) { stopDance(true); return; }
@@ -1022,7 +1188,9 @@
       dancePoll = setTimeout(poll, 150);
     }
     function stopDance(restoreView) {
-      clearChoreography();
+      /* A tap (restoreView) freezes the arrow dance where it
+       * stands; teardown and a fresh replay clear it. */
+      clearArrowDance(restoreView ? 'freeze' : 'clear');
       if (danceTimer) { clearTimeout(danceTimer); danceTimer = 0; }
       if (danceWatch) { clearTimeout(danceWatch); danceWatch = 0; }
       if (dancePoll) { clearTimeout(dancePoll); dancePoll = 0; }
@@ -1097,7 +1265,9 @@
         const handle = songHooks.play(lead);
         if (handle && handle.promise) {
           handle.promise.then(started => {
-            if (started) beginSongDance(lead, handle.durationMs);
+            /* The song's own start anchors the choreography:
+             * this resolution is the moment it began to sound. */
+            if (started) beginSongDance(lead, handle.durationMs, Date.now());
           });
         }
       };

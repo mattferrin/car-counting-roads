@@ -353,14 +353,16 @@ async function drivesSpeak() {
     await until(t, () => t.d.querySelector('.quantities').classList.contains('iv-dancing'),
       label + ': the numbers dance to the song');
     const board = t.d.querySelector('.quantities');
-    ok(board.style.getPropertyValue('--iv-dance-period') === '1114ms',
-      label + ': the dance runs on the inverse song\'s measured beat (2 x 0.557s), saw ' +
+    await until(t, () => t.d.querySelectorAll('svg.iv-arrows path.iv-arrow-hop').length > 0,
+      label + ': the dot draws the first hop-arrow as the song sings');
+    ok(board.style.getPropertyValue('--iv-dance-period') === '',
+      label + ': the replay dance sets no bob period (the board variables are the celebration\'s), saw ' +
         board.style.getPropertyValue('--iv-dance-period'));
     endHeld(t, songName);
     await until(t, () => !board.classList.contains('iv-dancing'),
       label + ': the dance stops when the song stops');
-    ok(board.style.getPropertyValue('--iv-dance-period') === '',
-      label + ': the dance variables are cleared with the dance');
+    ok(t.d.querySelectorAll('svg.iv-arrows path').length > 0,
+      label + ': the arrows drawn so far stay on the board after the stop');
     t.close();
   }
 }
