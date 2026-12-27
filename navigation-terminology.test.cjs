@@ -76,8 +76,8 @@ for (const [page, targets] of Object.entries(links)) {
 const backAt = privacy.indexOf('class="privacy-return"');
 ok(backAt !== -1 && backAt < privacy.indexOf('<h1>'),
    'privacy: Back link above heading');
-ok(privacy.includes('<span aria-hidden="true">←</span> Back'),
-   'privacy: Back label with decorative arrow');
+ok(privacy.includes('<use href="#lt-controls-back"></use></svg> Back'),
+   'privacy: Back label with the shared back-arrow artwork');
 ok((privacy.match(/data-privacy-return href="index\.html"/g) || []).length === 2,
    'privacy: top and bottom returns default to index.html (no-JS safe)');
 ok((privacy.match(/> Back<\/a>/g) || []).length === 2,

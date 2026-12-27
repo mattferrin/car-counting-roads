@@ -93,6 +93,24 @@
       $('tracks').appendChild(r);routeNodes.push(r);
     }
   }
+  /* The label's direction arrow is Little Treasures artwork, never
+   * a font glyph: a nested svg set beside the measured number so
+   * the pair stays centred on the plate. 'right' is the direction
+   * arrow rotated a quarter turn; 'back' is the back control. */
+  function routeArrow(textEl,dir){
+    let w=textEl.textContent.length*10.6;
+    try{const m=textEl.getComputedTextLength();if(m>0)w=m;}catch(e){}
+    const slot=18,cx=Number(textEl.getAttribute('x'));
+    textEl.setAttribute('x',cx-slot/2);
+    const s=doc.createElementNS(NS,'svg');
+    s.setAttribute('x',cx-slot/2+w/2+3);
+    s.setAttribute('y',Number(textEl.getAttribute('y'))-14);
+    s.setAttribute('width',15);s.setAttribute('height',15);
+    s.setAttribute('viewBox','0 0 64 64');s.setAttribute('aria-hidden','true');
+    s.innerHTML=dir==='back'?'<use href="#lt-controls-back"/>':
+      '<g transform="rotate(90 32 32)"><use href="#lt-controls-direction-up"/></g>';
+    textEl.parentNode.appendChild(s);
+  }
   function drawRoutes(g){
     const [left,right,thing]=names();
     for(const r of routeNodes){
@@ -100,13 +118,14 @@
       for(const path of r.querySelectorAll('path'))path.setAttribute('d',geo.d);
       const action=kind==='entry'?'Add to '+left:kind==='exit'?'Take from '+right:kind==='top'?left+' to '+right:right+' to '+left;
       r.setAttribute('aria-label',action+': '+n+' '+(n===1?thing.slice(0,-1):thing)+' (1 '+(n===10?'ten':'one')+')');
-      const label=kind==='entry'?'+'+n+' →':kind==='exit'?'−'+n+' →':n+(kind==='top'?' →':' ←');
+      const labelText=kind==='entry'?'+'+n:kind==='exit'?'−'+n:String(n);
       const side=kind==='bottom'||kind==='exit'?'gold':'blue';
       let preview='';
       if(n===1)preview=svgUse(side,p.x+p.w/2-9,p.y+29,18,14);
       else if(p.w>100)for(let i=0;i<10;i++)preview+=svgUse(side,p.x+8+i*13.5,p.y+32,12.5,10);
       else for(let i=0;i<10;i++)preview+=svgUse(side,p.x+5+(i%5)*10.4,p.y+28+Math.floor(i/5)*10.5,10,9);
-      r.querySelector('.route-sign').innerHTML='<rect class="route-plate-edge" x="'+p.x+'" y="'+(p.y+6)+'" width="'+p.w+'" height="'+p.h+'" rx="13"/><g class="route-face"><rect class="route-plate" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="13"/><text class="route-label '+(n===10?'place-ten':'place-one')+'" x="'+(p.x+p.w/2)+'" y="'+(p.y+22)+'">'+label+'</text>'+preview+'</g>';
+      r.querySelector('.route-sign').innerHTML='<rect class="route-plate-edge" x="'+p.x+'" y="'+(p.y+6)+'" width="'+p.w+'" height="'+p.h+'" rx="13"/><g class="route-face"><rect class="route-plate" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="13"/><text class="route-label '+(n===10?'place-ten':'place-one')+'" x="'+(p.x+p.w/2)+'" y="'+(p.y+22)+'">'+labelText+'</text>'+preview+'</g>';
+      routeArrow(r.querySelector('.route-label'),kind==='bottom'?'back':'right');
       updateRoute(r);
     }
   }
