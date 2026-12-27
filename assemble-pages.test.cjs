@@ -532,8 +532,11 @@ function assembleTwo(srcDir, outDir, shas) {
       const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
       for (const name of ['dev-config.html', 'seasonal-clock.js']) {
         assert.equal(fs.existsSync(path.join(dir, name)), !!sub);
-        assert.equal(html.includes(name), !!sub);
       }
+      assert.equal(html.includes('seasonal-clock.js'), !!sub,
+        'the seasonal clock script rides the test slice landing page only');
+      assert.equal(html.includes('dev-config.html'), false,
+        'the landing page never links the dev-config preview (no Seasonal clock in Parental settings)');
       const assets = [...html.matchAll(/data-src="([^"?]+)\?h=([a-f0-9]{12})" data-integrity="sha256-([^"]+)"/g)];
       assert.equal(assets.length, 9, 'three packs x three assets each');
       for (const [, file, hash, integrity] of assets) {

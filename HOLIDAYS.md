@@ -157,8 +157,9 @@ holds the checked results. Only tests read it.
 
 ## Previewing a date
 
-Serve an assembled site. Open Parental settings → Seasonal clock on the
-test landing page, or visit `/test/dev-config.html`. Apply a device-local
+Serve an assembled site. Visit `/test/dev-config.html` (the Seasonal
+clock is a dev surface only — it is not linked from Parental
+settings). Apply a device-local
 date and time. The test clock keeps advancing across reloads. Reset removes
 the offset. For a DST gap choose a valid wall time, and for a repeated
 time the device's standard Date parser chooses the earlier instant.
