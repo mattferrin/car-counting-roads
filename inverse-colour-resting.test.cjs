@@ -1,0 +1,190 @@
+'use strict';
+/* The inverse compare colouring's RESTING state (Matt's hard
+ * rule, 2026-12-27: colour applied before anything dances,
+ * never taken away while the board shows).
+ *
+ * PR #167's device failure root cause: the colouring's resting
+ * state — pill fill and value shift — lived only inside the
+ * iv-match / iv-shift animations' forwards fill, so any dance
+ * class that set the `animation` shorthand replaced the
+ * animation list and stripped fill and shift off its terms for
+ * seconds at a time. The jsdom choreography suite could not
+ * see it: it never loads a stylesheet, and its colour
+ * assertions checked class presence only.
+ *
+ * This suite closes that hole the way pattern-undo-return's
+ * hit-testing pin does: the page's REAL linked cascade is
+ * applied to the booted DOM and the assertions read
+ * getComputedStyle — the resolved background and transform of
+ * the real coloured terms — before, during and after a full
+ * Speak replay, plus after a tap-stop. On the pre-fix CSS the
+ * number terms compute to a transparent background and a
+ * `none` transform (their state exists only in keyframes);
+ * with the resting state as plain declarations they compute
+ * to the white fill and the shifted transform at every phase,
+ * whatever dance classes come and go. */
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { JSDOM } = require('jsdom');
+const FakeTimers = require('@sinonjs/fake-timers');
+const source = readFileSync('inverse-quest.js', 'utf8');
+const css = readFileSync('inverse-quest.css', 'utf8');
+
+const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
+
+function setup(path) {
+  const {window} = new JSDOM(readFileSync(path.includes('addition') ? 'addition-quest.html' : 'cancellation-quest.html', 'utf8'), {
+    url: 'https://mathachoo.com' + path, runScripts: 'outside-only'
+  });
+  window.QuestGeometry = require('./quest-geometry.js');
+  window.QuestRange = require('./quest-range.js');
+  window.CountingPlan = require('./counting-plan.js');
+  window.CountingPresentation = require('./counting-presentation.js');
+  window.QuestProfiles = require('./profiles.js');
+  window.eval(source);
+  /* The real cascade: every sheet the page links, in link
+   * order, applied as style elements (jsdom does not fetch
+   * linked sheets under outside-only). */
+  const doc = window.document;
+  for (const link of doc.querySelectorAll('link[rel="stylesheet"]')) {
+    const href = link.getAttribute('href').split('?')[0];
+    const style = doc.createElement('style');
+    style.textContent = readFileSync(href, 'utf8');
+    doc.head.appendChild(style);
+  }
+  return window;
+}
+
+/* Mount a completed pair (the choreography suite's drive) with
+ * a stubbed full-song surface, under a fake clock. */
+function completedPair({ones = 3} = {}) {
+  const w = setup('/test/cancellation-quest.html?inverse=sub');
+  const doc = w.document;
+  const clock = FakeTimers.withGlobal(w).install({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date']
+  });
+  const song = { lead: null, live: true,
+    play(lead) { song.lead = lead; return { promise: Promise.resolve(true), durationMs: 19765 }; },
+    playing() { return song.live; } };
+  const total = 10 + ones;
+  const view = w.InverseQuest.mount({a: total, b: ones, operation: 'cancellation', inverse: 2},
+    {leftSym: 'car-blue', rightSym: 'car-gold'}, () => false,
+    doc.querySelector('#choice-row'), { song });
+  const plan = w.CountingPlan.plan({operation: 'subtraction',
+    left: total, right: ones, destSide: 'left', amount: ones});
+  return { w, doc, clock, song, view, plan,
+    board: doc.querySelector('.iv-board') };
+}
+
+async function driveToCompletion(t) {
+  for (const beat of t.plan.beats) {
+    t.view.beat(beat);
+    await flush();
+  }
+  t.view.complete();
+  await flush();
+  assert.ok(t.board.classList.contains('iv-compare'), 'pair completed: board coloured');
+  assert.ok(t.doc.querySelector('.iv-replay'), 'speak button present at completion');
+}
+
+function colouredTerms(doc) {
+  return [...doc.querySelectorAll(
+    '.iv-lane .iv-left, .iv-lane .iv-right, .iv-lane .iv-fixed')];
+}
+function colouredSigns(doc) {
+  return [...doc.querySelectorAll('.iv-lane .op-sign, .iv-lane .iv-op-eq')]
+    .filter(el => el.style.getPropertyValue('--off'));
+}
+
+/* The resting-state probe: every coloured term computes to
+ * the white pill fill and to a real (non-none) transform, and
+ * every centred sign to a real transform — identical to the
+ * baseline captured at completion, at every phase. */
+function probeResting(t, baseline, label) {
+  const terms = colouredTerms(t.doc);
+  assert.ok(terms.length >= 16, label + ': the completed board carries its terms');
+  terms.forEach((term, i) => {
+    const cs = t.w.getComputedStyle(term);
+    assert.equal(cs.backgroundColor, 'rgb(255, 255, 255)',
+      label + ': term ' + i + ' keeps its pill fill');
+    assert.notEqual(cs.transform, 'none',
+      label + ': term ' + i + ' keeps its value shift');
+    assert.equal(cs.transform, baseline.terms[i],
+      label + ': term ' + i + ' transform is its resting transform');
+  });
+  colouredSigns(t.doc).forEach((sign, i) => {
+    const cs = t.w.getComputedStyle(sign);
+    assert.equal(cs.transform, baseline.signs[i],
+      label + ': sign ' + i + ' keeps its centred offset');
+  });
+  assert.ok(t.board.classList.contains('iv-compare'),
+    label + ': the colouring itself is still applied');
+}
+function captureBaseline(t) {
+  return {
+    terms: colouredTerms(t.doc).map(term => t.w.getComputedStyle(term).transform),
+    signs: colouredSigns(t.doc).map(sign => t.w.getComputedStyle(sign).transform)
+  };
+}
+
+async function restingStateTest() {
+  const t = completedPair();
+  await driveToCompletion(t);
+  const baseline = captureBaseline(t);
+  probeResting(t, baseline, 'at completion');
+  // Colour fully landed (3220ms for this pair's step data).
+  t.clock.tick(3300);
+  probeResting(t, baseline, 'after the colouring settles');
+  // A full Speak replay, probed mid-dance (answer landing and
+  // label, when the old dance held its classes on the terms)
+  // and after the dance ends.
+  t.doc.querySelector('.iv-replay').click();
+  await flush();
+  assert.ok(t.board.classList.contains('iv-dancing'), 'replay dance running');
+  t.clock.tick(5015);
+  probeResting(t, baseline, 'during the replay (answer landing)');
+  t.clock.tick(6810 - 5015);
+  probeResting(t, baseline, 'during the replay (label)');
+  t.clock.tick(19765 + 1500);
+  probeResting(t, baseline, 'after the replay ends');
+  // A second replay, tap-stopped mid-dance: colour still on.
+  t.doc.querySelector('.iv-replay').click();
+  await flush();
+  assert.ok(t.board.classList.contains('iv-dancing'), 'second replay running');
+  t.clock.tick(3000);
+  const other = t.doc.createElement('button');
+  t.doc.body.appendChild(other);
+  other.click();
+  await flush();
+  assert.ok(!t.board.classList.contains('iv-dancing'), 'tap stopped the dance');
+  probeResting(t, baseline, 'after a tap-stop');
+  t.view.remove();
+  t.clock.uninstall();
+  t.w.close();
+}
+
+/* Structural pins: the resting state is declared, and no
+ * forwards fill remains for a dance to lose. */
+function structuralTest() {
+  assert.ok(/\.iv-compare \.iv-left,\.iv-compare \.iv-right \{\s*background:var\(--match\)/.test(css),
+    'the pill fill is a plain background declaration on the coloured terms');
+  assert.ok(/\.iv-compare \.iv-row :is\(\.iv-left,\.iv-right,\.iv-fixed\) \{\s*transform:translateX\(var\(--off\)\)/.test(css),
+    'the value shift is a plain transform declaration on the coloured terms');
+  assert.ok(/\.iv-compare \.iv-row > :is\(\.op-sign,\.iv-op-eq\) \{\s*transform:translateX\(var\(--off\)\)/.test(css),
+    'the signs\' centred offset is a plain transform declaration');
+  const compareAnimations = css.match(/\.iv-compare[^{]*\{[^}]*animation:[^}]*\}/g) || [];
+  assert.ok(compareAnimations.length >= 3, 'the compare entrance animations are present');
+  for (const rule of compareAnimations) {
+    assert.ok(!/forwards|both/.test(rule),
+      'no compare animation carries a forwards fill: ' + rule.slice(0, 60));
+  }
+  const matchFrames = css.match(/@keyframes iv-match \{[^}]*\}/);
+  assert.ok(matchFrames && !/background/.test(matchFrames[0]),
+    'iv-match no longer paints the fill in its keyframes');
+}
+
+(async () => {
+  structuralTest();
+  await restingStateTest();
+  console.log('inverse-colour-resting.test.cjs: resting state holds before, during and after a full replay');
+})().catch(error => { console.error(error); process.exit(1); });

@@ -99,9 +99,9 @@ async function verify(add, second, moves, ones = 3) {
     // by exactly one step. During counting every term sits on its
     // fixed place: the row grid is one fixed five-place template
     // (same columns in every row and lane), and the value offset
-    // (translateX(var(--off))) exists only inside the .iv-compare
-    // shift keyframes — no transform applies while solving, and no
-    // whole-row indent remains.
+    // (translateX(var(--off))) applies only under .iv-compare, as
+    // plain resting declarations plus the shift keyframes' end
+    // state — never an animation fill (inverse-colour-resting).
     const css = readFileSync('inverse-quest.css', 'utf8');
     assert.ok(css.includes('@keyframes iv-shift'), 'completion shift keyframes exist');
     assert.ok(!css.includes('@keyframes iv-group'), 'old completion excursion is gone');
@@ -109,9 +109,9 @@ async function verify(add, second, moves, ones = 3) {
     assert.ok(css.includes('grid-template-columns:13cqw 7cqw 9cqw 7cqw 13cqw'),
       'rows use one fixed five-place grid');
     assert.ok(css.includes('column-gap:2cqw'), 'places keep a fixed gap so pills clear operators');
-    assert.equal((css.match(/translateX\(var\(--off\)\)/g) || []).length, 1,
-      'value offset is used only by the completion shift keyframes');
-    assert.ok(!/\.iv-row[^{]*\{[^}]*transform/.test(css),
+    assert.equal((css.match(/translateX\(var\(--off\)\)/g) || []).length, 3,
+      'value offset is used only by the completion resting declarations and the shift keyframes');
+    assert.ok(!/\.iv-row[^{]*\{[^}]*transform/.test(css.replace(/\.iv-compare[^{]*\{[^}]*\}/g, '')),
       'no transform on rows or terms outside the completion shift');
     // Operator colour-coding: the arithmetic sign is painted by
     // the ONE shared derivation — class op-sign plus the data-operation
