@@ -101,26 +101,31 @@ async function driveToCompletion(t) {
   assert.ok(t.doc.querySelector('.iv-replay'), 'speak button present at completion');
 }
 
-/* The full addition-led choreography on a 10+3 pair, line by
- * line, with the colour persistence checked at every step. */
-async function choreographyTest() {
-  const t = completedPair();
+/* Start a replay dance on a completed pair and hand back the
+ * shared probes. Colour fully lands before anything dances
+ * (3220ms for this pair's step data). */
+async function startReplay(t) {
   await driveToCompletion(t);
-  // Colour fully lands before anything dances (3220ms for
-  // this pair's step data).
   t.clock.tick(3300);
   t.doc.querySelector('.iv-replay').click();
   await flush();
-  assert.equal(t.song.lead, 'addition', 'the pair\'s lead operation leads the song');
   assert.ok(t.board.classList.contains('iv-dancing'), 'replay dance running');
+  return {
+    coloured: label => assert.ok(t.board.classList.contains('iv-compare'),
+      'colouring still applied: ' + label),
+    jumping: (value, cls) => termsWithValue(t.doc, value)
+      .filter(term => term.classList.contains(cls))
+  };
+}
+
+/* The up half of the addition-led choreography on a 10+3
+ * pair, line by line. */
+async function choreographyUpTest() {
+  const t = completedPair();
+  const { coloured, jumping } = await startReplay(t);
+  assert.equal(t.song.lead, 'addition', 'the pair\'s lead operation leads the song');
   assert.equal(t.doc.querySelectorAll('.iv-dance-a,.iv-dance-b').length, 0,
     'the replay dance is the choreography, not the old phase bob');
-
-  const coloured = label => assert.ok(t.board.classList.contains('iv-compare'),
-    'colouring still applied: ' + label);
-  const jumping = (value, cls) => termsWithValue(t.doc, value)
-    .filter(term => term.classList.contains(cls));
-
   // Before the first line: nothing has jumped.
   t.clock.tick(584);
   assert.equal(t.doc.querySelectorAll('.iv-jump-up,.iv-jump-down').length, 0,
@@ -168,9 +173,19 @@ async function choreographyTest() {
     'addition label: terms slide together toward the answer');
   assert.ok([...addLane.querySelectorAll('.iv-right')].every(x => x.classList.contains('iv-label-join-soft')),
     'addition label: movers join too');
+  t.view.remove();
+  t.clock.uninstall();
+  t.w.close();
+}
+
+/* The down half: the turn, the down landings and answer, the
+ * separating label, and the end — one settle, colour still on. */
+async function choreographyDownTest() {
+  const t = completedPair();
+  const { coloured, jumping } = await startReplay(t);
   // Down segment, phrase 1 (9375ms): 12 bobs down, and the
   // turn releases the up segment's held answer.
-  t.clock.tick(9375 - 6810);
+  t.clock.tick(9375);
   assert.ok(jumping(12, 'iv-jump-down').length > 0, '12 bobs down on the first down phrase');
   assert.equal(t.doc.querySelectorAll('.iv-stay-up').length, 0,
     'the turn releases the held up-answer (motion only)');
@@ -367,7 +382,8 @@ function colourRulePins() {
 }
 
 (async () => {
-  await choreographyTest();
+  await choreographyUpTest();
+  await choreographyDownTest();
   await tapStopAndReplayTest();
   await colourGateTest();
   await onesTwoTest();

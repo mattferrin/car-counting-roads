@@ -619,6 +619,16 @@
     function startDance() {
       if (reduced()) return;
       let waited = 0, stageSeen = false;
+      /* Colour first (Matt, 2026-12-27): while the compare
+       * colouring is still landing, the watch keeps waiting —
+       * on the same overall bound — instead of starting a
+       * dance on uncoloured numbers. True when the caller must
+       * not start the dance on this tick. */
+      const colourWait = () => {
+        if (colourReady()) return false;
+        if (waited <= 20000) danceWatch = setTimeout(tick, 150);
+        return true;
+      };
       const tick = () => {
         danceWatch = 0;
         if (!board.isConnected) return;
@@ -635,16 +645,7 @@
          * only, when no pattern completes. */
         if (document.querySelector('.qc-stage[data-pattern-play]')) return;
         if (document.querySelector('.qc-look-again')) {
-          /* Colour first (Matt, 2026-12-27): the song may
-           * already be sounding, but no number dances until
-           * the compare colouring has fully landed — the watch
-           * simply keeps waiting, on the same overall bound. */
-          if (!colourReady()) {
-            waited += 150;
-            if (waited > 20000) return;
-            danceWatch = setTimeout(tick, 150);
-            return;
-          }
+          if (colourWait()) { waited += 150; return; }
           beginDance(true); return;
         }
         if (document.querySelector('.qc-stage')) stageSeen = true;
@@ -662,11 +663,7 @@
               op[1] === 'addition' ? 'cq-sound' : 'aq-sound') === 'off';
           } catch (_) {}
           if (!soundOff) {
-            if (!colourReady()) {
-              if (waited > 20000) return;
-              danceWatch = setTimeout(tick, 150);
-              return;
-            }
+            if (colourWait()) return;
             beginDance(false);
           }
           return;

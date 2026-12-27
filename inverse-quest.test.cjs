@@ -362,9 +362,7 @@ async function danceScrollTest() {
     for (const beat of plan.beats) { view.beat(beat); view.highlight('left'); await Promise.resolve(); }
     view.complete();
     const board = doc.querySelector('.iv-board');
-    // The colour gate (2026-12-27) holds the dance until the
-    // compare colouring settles (~3.22s for this pair) even
-    // though the song mark is already showing.
+    // The colour gate (2026-12-27) holds the dance until the colouring settles (~3.22s).
     for (let i = 0; i < 40 && !board.classList.contains('iv-dancing'); i++)
       await new Promise(r => setTimeout(r, 150));
     assert.equal(board.classList.contains('iv-dancing'), true, 'dance running');
@@ -429,14 +427,8 @@ async function danceHookedTest() {
   assert.equal(board.classList.contains('iv-dancing'), false,
     'stage present, song not sounding: dance waits for the song hook');
   stage.classList.add('qc-look-again');
-  // Colour first (Matt, 2026-12-27): the song hook is already
-  // showing, but the compare colouring is still landing (its
-  // staggered animations settle at max(--step) * 340 + 500 ms
-  // after the reveal — 3.22s for this pair), and no number may
-  // dance uncoloured: the dance waits for the colour even
-  // though the song has started. (This supersedes the
-  // 2026-12-25 within-a-frame start: beat alignment never
-  // outranks the colour gate.)
+  // Colour first (Matt, 2026-12-27): the colouring settles
+  // 3.22s after this pair's reveal, so the dance waits for it.
   await new Promise(r => setTimeout(r, 400));
   assert.equal(board.classList.contains('iv-dancing'), false,
     'song sounding but colouring still landing: dance waits for the colour');
