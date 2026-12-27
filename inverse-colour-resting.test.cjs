@@ -21,8 +21,10 @@
  * number terms compute to a transparent background and a
  * `none` transform (their state exists only in keyframes);
  * with the resting state as plain declarations they compute
- * to the white fill and the shifted transform at every phase,
- * whatever dance classes come and go. */
+ * to their REGION fill (Matt, 2026-12-27: a background tint
+ * per colour group — sequence pale blue, ones amber, totals
+ * plum, the same in both boxes) and the shifted transform at
+ * every phase, whatever dance classes come and go. */
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { JSDOM } = require('jsdom');
@@ -96,17 +98,26 @@ function colouredSigns(doc) {
     .filter(el => el.style.getPropertyValue('--off'));
 }
 
+/* The region fills, by role class: the colouring's three
+ * groups (see inverse-quest.css). */
+const REGION_FILL = {
+  'iv-left': 'rgb(220, 233, 247)',
+  'iv-right': 'rgb(246, 223, 174)',
+  'iv-fixed': 'rgb(239, 217, 232)'
+};
 /* The resting-state probe: every coloured term computes to
- * the white pill fill and to a real (non-none) transform, and
- * every centred sign to a real transform — identical to the
- * baseline captured at completion, at every phase. */
+ * its REGION's pill fill and to a real (non-none) transform,
+ * and every centred sign to a real transform — identical to
+ * the baseline captured at completion, at every phase. */
 function probeResting(t, baseline, label) {
   const terms = colouredTerms(t.doc);
   assert.ok(terms.length >= 16, label + ': the completed board carries its terms');
   terms.forEach((term, i) => {
     const cs = t.w.getComputedStyle(term);
-    assert.equal(cs.backgroundColor, 'rgb(255, 255, 255)',
-      label + ': term ' + i + ' keeps its pill fill');
+    const role = ['iv-left', 'iv-right', 'iv-fixed']
+      .find(c => term.classList.contains(c));
+    assert.equal(cs.backgroundColor, REGION_FILL[role],
+      label + ': term ' + i + ' keeps its region fill (' + role + ')');
     assert.notEqual(cs.transform, 'none',
       label + ': term ' + i + ' keeps its value shift');
     assert.equal(cs.transform, baseline.terms[i],
@@ -168,6 +179,10 @@ async function restingStateTest() {
 function structuralTest() {
   assert.ok(/\.iv-compare \.iv-left,\.iv-compare \.iv-right \{\s*background:var\(--match\)/.test(css),
     'the pill fill is a plain background declaration on the coloured terms');
+  assert.ok(css.includes('.iv-compare .iv-left {--match:#DCE9F7}') &&
+    css.includes('.iv-compare .iv-right {--match:#F6DFAE}') &&
+    css.includes('.iv-compare .iv-fixed {background:#EFD9E8}'),
+    'the region tints are the declared resting fills: sequence blue, ones amber, totals plum');
   assert.ok(/\.iv-compare \.iv-row :is\(\.iv-left,\.iv-right,\.iv-fixed\) \{\s*transform:translateX\(var\(--off\)\)/.test(css),
     'the value shift is a plain transform declaration on the coloured terms');
   assert.ok(/\.iv-compare \.iv-row > :is\(\.op-sign,\.iv-op-eq\) \{\s*transform:translateX\(var\(--off\)\)/.test(css),

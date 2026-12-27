@@ -99,7 +99,7 @@
 .iv-mark {position:absolute; inset:50% 0 auto; color:#8f352a; text-shadow:0 0 3px white}
 .iv-half .iv-mark {display:none}
 .iv-return {opacity:.65; outline:2px dashed #bf800f}
-.iv-compare .iv-fixed {background:#fff}
+.iv-compare .iv-fixed {background:#EFD9E8}
 /* The value offset exists ONLY in the completion shift below
  * (.iv-compare): during counting no term carries a transform, so
  * the fixed places above are the whole story while solving. */
@@ -155,10 +155,27 @@
 .iv-compare .iv-row > :is(.op-sign,.iv-op-eq) {
   transform:translateX(var(--off));
   animation:iv-shift .5s ease-out calc(var(--step,9) * .34s) backwards}
-.iv-compare .iv-left {--match:#fff}
-.iv-compare .iv-right {--match:#fff}
-[data-theme=mermaids] .iv-compare .iv-left {--match:#fff}
-[data-theme=mermaids] .iv-compare .iv-right {--match:#fff}
+/* The REGION background colours (Matt, 2026-12-27, restored
+ * from the older code at his direction): a soft background
+ * tint per colour GROUP — not digit colouring; the digits
+ * keep their place-value colours. The sequence .iv-left
+ * {13,12,11,10} wears the pale tens-blue wash, the ones
+ * .iv-right {0,1,2,3} the amber wash of the ones/gold
+ * family, and the totals .iv-fixed (the 13s and the 10s)
+ * the plum wash of the hundreds colour — the PR #159
+ * colourblind-safe family's blue / orange / magenta
+ * directions, on a lightness ladder (sequence lightest,
+ * totals mid, ones deepest) so the groups also separate by
+ * lightness alone. Same group, same tint in both boxes and
+ * both themes: a group is a group wherever it sits. These
+ * are the resting fills the declarations above paint (the
+ * totals' own background, the sequence/ones terms' --match),
+ * so the regions, like every resting colour, are plain
+ * declarations no dance can strip. */
+.iv-compare .iv-left {--match:#DCE9F7}
+.iv-compare .iv-right {--match:#F6DFAE}
+[data-theme=mermaids] .iv-compare .iv-left {--match:#DCE9F7}
+[data-theme=mermaids] .iv-compare .iv-right {--match:#F6DFAE}
 .iv-compare .iv-origin {background:#fff; border-radius:8px; color:#12324a; font-weight:950}
 @keyframes iv-shift {from {transform:translateX(0)} to {transform:translateX(var(--off))}}
 @keyframes iv-match {65% {scale:1.08}}
@@ -204,17 +221,23 @@
  * drawn (the direct arrow is the hero of the end picture);
  * the whole overlay fades together at the song's end. A tap
  * stop freezes the drawing where it stands: the arrows drawn
- * so far stay, the dot and glows go. */
+ * so far stay, the dot and glows go.
+ * V2 (Matt's approved challenger, 2026-12-27): the arrows sit
+ * OUTSIDE the sequence numbers on both lanes and the direct
+ * arrow swoops in its own wider band outside the hops; every
+ * head is hand-drawn in the shaft's own stroke (round joins,
+ * as a pen makes them — no filled tip element exists any
+ * more), a touch heavier so the drawn heads read at phone
+ * size; and the softened hops recede only to .6, so their
+ * heads stay in the shaft's slate ink instead of washing
+ * out to pale outlines. */
 .iv-arrows {position:absolute; inset:0; width:100%; height:100%;
   pointer-events:none; z-index:5; overflow:visible}
-.iv-arrows path {fill:none; stroke:#325f76; stroke-linecap:round}
-.iv-arrows .iv-arrow-hop {stroke-width:3; opacity:.8}
-.iv-arrows .iv-arrow-direct {stroke-width:4}
-.iv-arrows .iv-arrow-soft {opacity:.38}
-.iv-arrows .iv-arrow-tip {fill:#325f76; stroke:none;
-  transform-box:fill-box; transform-origin:center;
-  transition:transform .18s ease-out}
-.iv-arrows .iv-arrow-tip-wait {transform:scale(0)}
+.iv-arrows path {fill:none; stroke:#325f76; stroke-linecap:round;
+  stroke-linejoin:round}
+.iv-arrows .iv-arrow-hop {stroke-width:3.5; opacity:.8}
+.iv-arrows .iv-arrow-direct {stroke-width:5}
+.iv-arrows .iv-arrow-soft {opacity:.6}
 .iv-arrows .iv-dot {fill:#f2b234; stroke:#fff; stroke-width:1.5;
   filter:drop-shadow(0 0 5px #f2b234)}
 .iv-arrows-done {transition:opacity .85s ease; opacity:0}
@@ -241,19 +264,37 @@
  * the perceived object (face + ledge), not the flat box; the
  * strip's 7px padding gives that centred ring room above and
  * below inside the seam (the blur tail beyond it, and the
- * pill's ends, paint only over non-interactive seam art). */
+ * pill's ends, paint only over non-interactive seam art).
+ * The pulse itself is the completed board's invitation
+ * (Matt, 2026-12-27): with the stage-end half-song gone, the
+ * full song lives only behind this button, so on the
+ * completed board the button must stand out — "look at me,
+ * click me" — for as long as it waits: a continuous gentle
+ * breathing, the gold halo swelling and the pill swelling a
+ * touch with it, on a slow 1.7s cycle. It is an invitation,
+ * not an alarm: the halo never covers the board (it paints
+ * only over the seam strip, as before) and the swell is
+ * transform-only, so nothing on the board shifts. Once
+ * pressed, the invitation settles (.iv-replay-seen, stamped
+ * by the press handler): the breathing stops and the button
+ * keeps the static gold ring — the reduced-motion face —
+ * as its quiet "the song lives here" marker. Under reduced
+ * motion there is no breathing at all: the static ring is
+ * the emphasis from the start. */
 .iv-replay {height:44px; box-sizing:border-box; padding:0 15px 0 11px;
   display:inline-flex; align-items:center; justify-content:center; gap:7px;
   font-family:inherit;
   border:2px solid var(--pc-rim,#a1adb1);border-radius:999px;background:white;color:#205974;
   box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12));z-index:6;cursor:pointer;
-  animation:iv-replay-pulse 1s ease-in-out 3}
+  animation:iv-replay-pulse 1.7s ease-in-out infinite}
+.iv-replay.iv-replay-seen {animation:none;
+  box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466}
 .iv-replay svg {width:24px;height:24px;display:block;flex:none;margin:0}
 .iv-replay-label {font-size:18px;font-weight:800;line-height:1}
 .iv-replay:active {box-shadow:var(--pc-pressed,0 2px 0 #66777d)}
 @keyframes iv-replay-pulse {
-  0%,100% {box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 0 #f2b23400}
-  50% {box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 5px #f2b23455, 0 2.5px 14px 3px #f2b23488}
+  0%,100% {box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 0 #f2b23400; transform:scale(1)}
+  50% {box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 5px #f2b23455, 0 2.5px 14px 3px #f2b23488; transform:scale(1.045)}
 }
 /* The strip medallion's fly-off clone: fixed at the medallion's
  * rect, animated to the earned stamp's celebration home. */
