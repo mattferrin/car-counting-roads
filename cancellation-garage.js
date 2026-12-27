@@ -71,8 +71,8 @@
       const source=kind==='up'||kind==='exit'?'gold':'blue';
       const path=el('path',{d:geo.d,'pointer-events':'none',class:'garage-road',id:'road-'+i}),edge=el('path',{d:geo.d,'pointer-events':'none',class:'garage-edge'});$('roads').append(path,edge);
       const button=el('g',{class:'garage-route',role:'button',tabindex:'0','data-kind':kind,'data-amount':n,'data-route':i});
-      const action=kind==='entry'?'+'+n+' ↓':kind==='exit'?'−'+n+' ↓':(kind==='up'?'↑ ':'↓ ')+n;
-      button.innerHTML=`<rect class="route-target" x="-34" y="-34" width="68" height="74" rx="17"/><rect class="route-plate-edge" x="-31" y="-25" width="62" height="62" rx="16"/><g class="route-face"><rect class="route-plate" x="-31" y="-31" width="62" height="62" rx="16"/><g aria-hidden="true">${buttonUnits(source,n,0,0)}</g><text class="route-action" x="0" y="24">${action}</text></g>`;
+      const actionText=kind==='entry'?'+'+n:kind==='exit'?'−'+n:String(n);
+      button.innerHTML=`<rect class="route-target" x="-34" y="-34" width="68" height="74" rx="17"/><rect class="route-plate-edge" x="-31" y="-25" width="62" height="62" rx="16"/><g class="route-face"><rect class="route-plate" x="-31" y="-31" width="62" height="62" rx="16"/><g aria-hidden="true">${buttonUnits(source,n,0,0)}</g><text class="route-action" x="0" y="24">${actionText}</text></g>`;
       button.setAttribute('transform',`translate(${geo.x} ${geo.y})`);
       const label=kind==='entry'?'Add to '+blue:kind==='exit'?'Take away from '+gold:kind==='up'?gold+' to '+blue:blue+' to '+gold;
       button.setAttribute('aria-label',label+', '+n+' '+(n===1?things.slice(0,-1):things));
@@ -80,7 +80,24 @@
       const hit=el('path',{d:geo.d,class:'garage-road-hit','aria-hidden':'true'});hit.addEventListener('click',()=>drive(route));route.hit=hit;$('roads').append(hit);
       button.addEventListener('click',()=>drive(route));button.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();drive(route);}});
       $('controls').append(button);
+      /* After the append, so the label text can be measured live. */
+      routeArrow(button.querySelector('.route-action'),kind==='up'?'up':'down',kind==='entry'||kind==='exit');
     });
+  }
+  /* The action's direction arrow is Little Treasures artwork,
+   * never a font glyph: a nested svg set beside the measured
+   * number so the pair stays centred on the plate — after the
+   * number for entry/exit (into the garage), before it for the
+   * up/down transfers. */
+  function routeArrow(textEl,name,after){
+    let w=textEl.textContent.length*11.2;
+    try{const m=textEl.getComputedTextLength();if(m>0)w=m;}catch(e){}
+    const slot=19;
+    textEl.setAttribute('x',after?-slot/2:slot/2);
+    const s=el('svg',{x:after?-slot/2+w/2+3:-w/2-slot/2,y:9,width:16,height:16,
+      viewBox:'0 0 64 64','aria-hidden':'true'});
+    s.appendChild(el('use',{href:'#lt-controls-direction-'+name}));
+    textEl.parentNode.appendChild(s);
   }
   function paintGeometry(g){
     $('garage-map').setAttribute('viewBox',`0 0 480 ${g.height}`);

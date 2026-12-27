@@ -101,130 +101,123 @@ function boot(envPath, seed) {
 }
 const tick = () => new Promise((r) => setTimeout(r, 10));
 
+async function firstVisitScenario() {
+  const dom = boot('/test');
+  const w = dom.window;
+  const d = w.document;
+  const settings = d.querySelector('.parent-settings');
+  eq(settings.open, true, 'first visit: panel opens on its own');
+  eq(settings.dataset.firstVisit, 'true', 'first visit: flagged on the panel');
+  eq(d.querySelector('.parent-first-visit-note').hidden, false,
+    'first visit: the first-time line shows');
+  eq(d.querySelector('.parent-first-visit-confirmation').hidden, true,
+    'first visit: no confirmation before closing');
+  eq(w.localStorage.getItem('quest-config:/test/:default'), null,
+    'first visit: nothing stored before the parent closes');
+  d.querySelector('.parent-settings summary').click();
+  await tick();
+  eq(settings.open, false, 'first visit: summary click closes the panel');
+  const savedRaw = w.localStorage.getItem('quest-config:/test/:default');
+  ok(savedRaw, 'first visit: closing stored the configuration as shown');
+  const saved = JSON.parse(savedRaw);
+  eq(saved.version, 2, 'first visit: stored config is the normal v2 shape');
+  assert.deepEqual(saved.range, { lower: 0, upper: 20 }); checks++;
+  eq(saved.independentAnswers, true, 'first visit: defaults unchanged by the marker save');
+  const confirmation = d.querySelector('.parent-first-visit-confirmation');
+  eq(confirmation.hidden, false, 'first visit: confirmation shows after closing');
+  eq(confirmation.textContent,
+    "Saved. This won't open on its own again. Next time, find this under Parental settings in the top menu.",
+    'first visit: confirmation wording');
+  eq(d.querySelector('.parent-first-visit-note').hidden, true,
+    'first visit: the first-time line hides again on close');
+  dom.window.close();
+  return savedRaw;
+}
+
+async function secondVisitScenario(savedRaw) {
+  const dom = boot('/test', (w) => {
+    w.localStorage.setItem('quest-config:/test/:default', savedRaw);
+  });
+  const d = dom.window.document;
+  const settings = d.querySelector('.parent-settings');
+  eq(settings.open, false, 'second visit: panel stays closed');
+  eq(settings.dataset.firstVisit, undefined, 'second visit: no first-visit flag');
+  eq(d.querySelector('.parent-first-visit-note').hidden, true,
+    'second visit: first-time line stays hidden');
+  settings.open = true;
+  d.querySelector('.parent-settings summary').click();
+  await tick();
+  eq(settings.open, false, 'second visit: manual close works');
+  eq(d.querySelector('.parent-first-visit-confirmation').hidden, true,
+    'second visit: manual close shows no confirmation');
+  dom.window.close();
+}
+
+async function existingConfigScenario() {
+  const existing = JSON.stringify({
+    version: 2,
+    operations: { addition: true, cancellation: false },
+    modes: { guided: true, free: true },
+    independentAnswers: false, soundAllowed: false, theme: 'mermaids',
+    range: { lower: 5, upper: 30 }
+  });
+  const dom = boot('', (w) => {
+    w.localStorage.setItem('quest-config:/:default', existing);
+  });
+  const d = dom.window.document;
+  eq(d.querySelector('.parent-settings').open, false,
+    'existing config: no auto-open');
+  eq(d.querySelector('[data-range-output="upper"]').textContent, '30',
+    'existing config: stored range renders');
+  eq(d.querySelector('[data-independent-answers]').checked, false,
+    'existing config: stored independent-answers choice renders');
+  eq(d.querySelector('[data-operation="cancellation"]').checked, false,
+    'existing config: stored operations render');
+  dom.window.close();
+}
+
+async function adoptedConfigScenario() {
+  const legacy = JSON.stringify({
+    version: 2,
+    operations: { addition: true, cancellation: true },
+    modes: { guided: true, free: true },
+    independentAnswers: true, soundAllowed: true, theme: 'cars',
+    range: { lower: 2, upper: 20 }
+  });
+  const dom = boot('', (w) => {
+    w.localStorage.setItem('quest-config:/aliya/:aliya', legacy);
+  });
+  const d = dom.window.document;
+  eq(d.querySelector('.parent-settings').open, false,
+    'adopted config: no auto-open');
+  eq(d.querySelector('.parent-settings').dataset.firstVisit, undefined,
+    'adopted config: no first-visit flag');
+  dom.window.close();
+}
+
+async function resolutionScenario() {
+  const differing = JSON.stringify({
+    quest: { addition: true, cancellation: false },
+    play: { addition: false, cancellation: true }
+  });
+  const dom = boot('/test', (w) => {
+    w.localStorage.setItem('quest-config:/test/:default', differing);
+  });
+  const d = dom.window.document;
+  const settings = d.querySelector('.parent-settings');
+  eq(settings.open, true, 'resolution: panel opens as before');
+  eq(settings.dataset.firstVisit, undefined, 'resolution: no first-visit flag');
+  eq(d.querySelector('.parent-first-visit-note').hidden, true,
+    'resolution: first-time line stays hidden');
+  dom.window.close();
+}
+
 async function main() {
-  /* First visit (test env, empty storage): auto-open, first-visit
-   * line shown, and closing saves the shown configuration and
-   * shows the confirmation outside the panel. */
-  let savedRaw;
-  {
-    const dom = boot('/test');
-    const w = dom.window;
-    const d = w.document;
-    const settings = d.querySelector('.parent-settings');
-    eq(settings.open, true, 'first visit: panel opens on its own');
-    eq(settings.dataset.firstVisit, 'true', 'first visit: flagged on the panel');
-    eq(d.querySelector('.parent-first-visit-note').hidden, false,
-      'first visit: the first-time line shows');
-    eq(d.querySelector('.parent-first-visit-confirmation').hidden, true,
-      'first visit: no confirmation before closing');
-    eq(w.localStorage.getItem('quest-config:/test/:default'), null,
-      'first visit: nothing stored before the parent closes');
-    d.querySelector('.parent-settings summary').click();
-    await tick();
-    eq(settings.open, false, 'first visit: summary click closes the panel');
-    savedRaw = w.localStorage.getItem('quest-config:/test/:default');
-    ok(savedRaw, 'first visit: closing stored the configuration as shown');
-    const saved = JSON.parse(savedRaw);
-    eq(saved.version, 2, 'first visit: stored config is the normal v2 shape');
-    assert.deepEqual(saved.range, { lower: 0, upper: 20 }); checks++;
-    eq(saved.independentAnswers, true, 'first visit: defaults unchanged by the marker save');
-    const confirmation = d.querySelector('.parent-first-visit-confirmation');
-    eq(confirmation.hidden, false, 'first visit: confirmation shows after closing');
-    eq(confirmation.textContent,
-      "Saved. This won't open on its own again. Next time, find this under Parental settings in the top menu.",
-      'first visit: confirmation wording');
-    eq(d.querySelector('.parent-first-visit-note').hidden, true,
-      'first visit: the first-time line hides again on close');
-    dom.window.close();
-  }
-
-  /* Second visit (the stored configuration from the first):
-   * no auto-open, no first-visit lines, and a manual open/close
-   * shows no confirmation. */
-  {
-    const dom = boot('/test', (w) => {
-      w.localStorage.setItem('quest-config:/test/:default', savedRaw);
-    });
-    const w = dom.window;
-    const d = w.document;
-    const settings = d.querySelector('.parent-settings');
-    eq(settings.open, false, 'second visit: panel stays closed');
-    eq(settings.dataset.firstVisit, undefined, 'second visit: no first-visit flag');
-    eq(d.querySelector('.parent-first-visit-note').hidden, true,
-      'second visit: first-time line stays hidden');
-    settings.open = true;
-    d.querySelector('.parent-settings summary').click();
-    await tick();
-    eq(settings.open, false, 'second visit: manual close works');
-    eq(d.querySelector('.parent-first-visit-confirmation').hidden, true,
-      'second visit: manual close shows no confirmation');
-    dom.window.close();
-  }
-
-  /* An existing stored configuration (production env) loads
-   * exactly as before and is never treated as a first visit. */
-  {
-    const existing = JSON.stringify({
-      version: 2,
-      operations: { addition: true, cancellation: false },
-      modes: { guided: true, free: true },
-      independentAnswers: false, soundAllowed: false, theme: 'mermaids',
-      range: { lower: 5, upper: 30 }
-    });
-    const dom = boot('', (w) => {
-      w.localStorage.setItem('quest-config:/:default', existing);
-    });
-    const d = dom.window.document;
-    eq(d.querySelector('.parent-settings').open, false,
-      'existing config: no auto-open');
-    eq(d.querySelector('[data-range-output="upper"]').textContent, '30',
-      'existing config: stored range renders');
-    eq(d.querySelector('[data-independent-answers]').checked, false,
-      'existing config: stored independent-answers choice renders');
-    eq(d.querySelector('[data-operation="cancellation"]').checked, false,
-      'existing config: stored operations render');
-    dom.window.close();
-  }
-
-  /* A retired kid-environment configuration is adopted, not a
-   * first visit: no auto-open, no first-visit flag. */
-  {
-    const legacy = JSON.stringify({
-      version: 2,
-      operations: { addition: true, cancellation: true },
-      modes: { guided: true, free: true },
-      independentAnswers: true, soundAllowed: true, theme: 'cars',
-      range: { lower: 2, upper: 20 }
-    });
-    const dom = boot('', (w) => {
-      w.localStorage.setItem('quest-config:/aliya/:aliya', legacy);
-    });
-    const d = dom.window.document;
-    eq(d.querySelector('.parent-settings').open, false,
-      'adopted config: no auto-open');
-    eq(d.querySelector('.parent-settings').dataset.firstVisit, undefined,
-      'adopted config: no first-visit flag');
-    dom.window.close();
-  }
-
-  /* The legacy resolution draft still opens the panel through its
-   * own flow, without the first-visit treatment. */
-  {
-    const differing = JSON.stringify({
-      quest: { addition: true, cancellation: false },
-      play: { addition: false, cancellation: true }
-    });
-    const dom = boot('/test', (w) => {
-      w.localStorage.setItem('quest-config:/test/:default', differing);
-    });
-    const d = dom.window.document;
-    const settings = d.querySelector('.parent-settings');
-    eq(settings.open, true, 'resolution: panel opens as before');
-    eq(settings.dataset.firstVisit, undefined, 'resolution: no first-visit flag');
-    eq(d.querySelector('.parent-first-visit-note').hidden, true,
-      'resolution: first-time line stays hidden');
-    dom.window.close();
-  }
+  const savedRaw = await firstVisitScenario();
+  await secondVisitScenario(savedRaw);
+  await existingConfigScenario();
+  await adoptedConfigScenario();
+  await resolutionScenario();
 
   console.log(`parent-settings-first-visit.test.cjs: ${checks} checks passed`);
 }
