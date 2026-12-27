@@ -1029,7 +1029,14 @@
         tok.className = 'qc-pattern-token';
         tok.dataset.icon = icon;
         tok.style.animationDelay = (u * 0.45 + idx * 0.14) + 's';
-        tok.innerHTML = propHtml(icon);
+        /* Never a blank dancer: a seasonal icon whose lazy
+         * sprite subset is not in the document (pack still
+         * loading, failed, or the season turned since the icon
+         * was placed) would leave an empty space in the dancing
+         * pattern — the element keeps the true icon in
+         * dataset.icon and wears the reserve fallback artwork
+         * (the smiling star) until the real art can render. */
+        tok.innerHTML = propHtml(icon) || fallbackSvg('star', 'qc-prop-icon');
         unit.appendChild(tok);
       });
       units.appendChild(unit);

@@ -1036,6 +1036,32 @@
       token.innerHTML = FB && FB.stampSvg
         ? FB.stampSvg(exact, 'stamp-icon') : FALLBACK_STAMP_SVG;
     }
+    /* Pattern Play icon artwork, with the never-blank rule: a
+     * pattern element is a position in the child's pattern, so
+     * it must ALWAYS show something. Core icons live in the
+     * statically loaded quest subset, but seasonal icons live
+     * in a lazy subset the seasonal loader registers only when
+     * the pack activates (holiday-effects.js) — a pattern that
+     * renders before activation, after a failed load, or after
+     * the season turns (the loader unregisters the old subset)
+     * would otherwise draw an EMPTY token: a hole in the
+     * pattern where her icon belongs (device report,
+     * 2026-12-27). So a pattern icon whose artwork is not in
+     * the document right now renders the shared fallback
+     * artwork — the same smiling-star chain fillToken uses for
+     * an unavailable stamp — while the element keeps the true
+     * icon in dataset.icon, and the data-holiday observer
+     * below re-renders the surface the moment the pack lands,
+     * so the real artwork replaces the fallback. A pattern
+     * element is never blank and never an emoji or text glyph. */
+    function patternIconHtml(icon, className) {
+      var html = iconHtml(icon, className);
+      if (html) return html;
+      var FB = root.CelebrationFallback;
+      return FB && FB.stampSvg
+        ? FB.stampSvg('star', className || 'stamp-icon')
+        : FALLBACK_STAMP_SVG;
+    }
     function tokenEl(stamp, extraClass, eventId) {
       var token = doc.createElement('span');
       token.className = 'victory-token stamp-' + stamp + (extraClass ? ' ' + extraClass : '');
@@ -1334,7 +1360,7 @@
     function patternPlayToken(icon, extraClass) {
       var token = doc.createElement('span');
       token.className = 'pattern-play-token' + (extraClass ? ' ' + extraClass : '');
-      token.innerHTML = iconHtml(icon);
+      token.innerHTML = patternIconHtml(icon);
       token.dataset.icon = icon;
       return token;
     }
@@ -1475,7 +1501,7 @@
       if (!visit && play.stash) {
         var pending = patternPlaySlot();
         pending.classList.add('pattern-play-pending');
-        pending.innerHTML = iconHtml(play.stash,
+        pending.innerHTML = patternIconHtml(play.stash,
           'pattern-play-pending-icon');
         seq.appendChild(pending);
       } else if (!visit && (play.stashHeld || play.redoIcon)) {
@@ -1564,7 +1590,7 @@
         ';top:' + pct(place.centre) +
         ';transform:translate(-50%,-50%) rotate(' +
         place.rot + 'deg)">' +
-        iconHtml(redoIcon, 'pattern-play-redo-glyph') + '</span>' +
+        patternIconHtml(redoIcon, 'pattern-play-redo-glyph') + '</span>' +
         '</span>';
     }
     function patternUndoButton(play) {
@@ -1672,7 +1698,7 @@
       var button = doc.createElement('button');
       button.type = 'button';
       button.className = 'pattern-play-choice' + (seasonal ? ' seasonal' : '');
-      button.innerHTML = iconHtml(icon);
+      button.innerHTML = patternIconHtml(icon);
       button.dataset.icon = icon;
       button.disabled = !!pickUsed;
       button.setAttribute('aria-label', PP.PALETTE_LABELS[icon] || icon);
@@ -1806,6 +1832,28 @@
       var play = patternPlayState();
       if (area && play) positionPatternUndo(area, play);
     });
+    /* The seasonal pack is loaded lazily and asynchronously
+     * (holiday-effects.js): it registers its sprite subset and
+     * only THEN does the pack's init set body[data-holiday] —
+     * the flag the palette reads for its seasonal row. A
+     * pattern surface rendered before that moment (the entry
+     * pattern step is the game's first screen) has no seasonal
+     * row, and any seasonal icon already in the pattern (a
+     * restored session) shows the fallback artwork; a surface
+     * rendered before the season turns keeps the old pack's
+     * artwork until something unrelated re-renders it. The
+     * flag is the pack lifecycle's own signal — registration
+     * always precedes it, and clearing the pack always clears
+     * it — so re-render the pattern surface whenever it
+     * changes: the row appears as soon as the season lands,
+     * real artwork replaces fallbacks, and a turned season's
+     * row leaves with its flag. Rendering never writes the
+     * flag, so this cannot loop. */
+    if (typeof MutationObserver !== 'undefined' && doc.body) {
+      new MutationObserver(function () { renderPatternSurface(); })
+        .observe(doc.body, { attributes: true,
+          attributeFilter: ['data-holiday'] });
+    }
     /* Leaving the pattern screen (Next): the visit simply
      * ends. Under the stash timing there is nothing to settle
      * here — the selection made in this visit is pending for
@@ -3735,7 +3783,7 @@
          * place, then appear at the pending slot for the travel
          * hold. Nothing moves, nothing is invisible. */
         var still = tokenEl(stamp, 'reward-one-flight');
-        if (faceIcon) still.innerHTML = iconHtml(faceIcon);
+        if (faceIcon) still.innerHTML = patternIconHtml(faceIcon);
         still.dataset.stamp = stamp;
         var stillStamp = doc.createElement('span');
         stillStamp.className = 'reward-one-stamp';
@@ -3778,7 +3826,7 @@
       /* Pattern Play: the flying prize wears the child's picked
        * icon as its face; the stamp identity (dataset + landing
        * regroup) is the win's own. */
-      if (faceIcon) flyer.innerHTML = iconHtml(faceIcon);
+      if (faceIcon) flyer.innerHTML = patternIconHtml(faceIcon);
       flyer.dataset.stamp = stamp;
       /* Stamp face and numerical-1 face share the flyer so the
        * transform is a continuous morph of one object. */

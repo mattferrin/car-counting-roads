@@ -59,6 +59,17 @@
       'holidays/new-year/midnight-clock', 'holidays/new-year/party-blower',
       'holidays/new-year/party-face', 'holidays/new-year/party-hat',
       'holidays/new-year/streamers'
+    ],
+    'lunar-new-year': [
+      'holidays/lunar-new-year/dragon', 'holidays/lunar-new-year/dumpling',
+      'holidays/lunar-new-year/firecrackers',
+      'holidays/lunar-new-year/gold-coins',
+      'holidays/lunar-new-year/gold-ingot', 'holidays/lunar-new-year/koi',
+      'holidays/lunar-new-year/lantern',
+      'holidays/lunar-new-year/lion-dance',
+      'holidays/lunar-new-year/mandarin',
+      'holidays/lunar-new-year/plum-blossom',
+      'holidays/lunar-new-year/red-envelope'
     ]
   };
   var KNOWN = {};
