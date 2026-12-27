@@ -157,26 +157,33 @@
 @media(prefers-reduced-motion:reduce) {
   .iv-dancing .iv-dance-a,.iv-dancing .iv-dance-b {animation:none}
 }
-/* Replay wears the standard raised button language (Porcelain /
- * Button Whites A), like every other tap target: pure-white face,
- * a 2px rim (the keypad speaker's precedent for a small white
- * circle) and the deep 5px lower ledge in the shared ledge grey,
- * so white + ledge = tap reads here too. The attention pulse
- * keeps the ledge in every frame — the gold glow is added around
- * it, never instead of it — and a press compresses the ledge to
- * the standard 2px pressed form. border-box keeps the rim from
- * growing the 40px circle, so nothing shifts when it appears.
- * The pulse ring/glow layers are offset +2.5px so the halo is
- * centred on the perceived object (face + ledge), not the flat
- * box; the strip's 7px padding gives that centred ring room
- * inside the 56px seam on every side (5.5px above, 0.5px below
- * the ring's outer edge; the blur tail beyond it paints only
- * over non-interactive seam art). */
-.iv-replay {width:40px;height:40px; font-size:26px; box-sizing:border-box; padding:0;
-  border:2px solid var(--pc-rim,#a1adb1);border-radius:50%;background:white;color:#205974;
+/* Speak (the completed pair's replay) wears the standard raised
+ * button language (Porcelain / Button Whites A), like every
+ * other tap target: pure-white face, a 2px rim (the keypad
+ * speaker's precedent for a small white button) and the deep
+ * 5px lower ledge in the shared ledge grey, so white + ledge =
+ * tap reads here too. The attention pulse keeps the ledge in
+ * every frame — the gold glow is added around it, never instead
+ * of it — and a press compresses the ledge to the standard 2px
+ * pressed form. Since 2026-12-27 it is a wide pill, not the
+ * original 40px circle: the boy-speaking icon plus the word
+ * "Speak" (see showReplay in inverse-quest.js), 44px tall like
+ * the keypad speaker's tap target, its width grown from its
+ * contents so nothing else in the strip moves when it appears.
+ * border-box keeps the rim from growing the pill. The pulse
+ * ring/glow layers are offset +2.5px so the halo is centred on
+ * the perceived object (face + ledge), not the flat box; the
+ * strip's 7px padding gives that centred ring room above and
+ * below inside the seam (the blur tail beyond it, and the
+ * pill's ends, paint only over non-interactive seam art). */
+.iv-replay {height:44px; box-sizing:border-box; padding:0 15px 0 11px;
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  font-family:inherit;
+  border:2px solid var(--pc-rim,#a1adb1);border-radius:999px;background:white;color:#205974;
   box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12));z-index:6;cursor:pointer;
   animation:iv-replay-pulse 1s ease-in-out 3}
-.iv-replay svg {width:22px;height:22px;display:block;margin:0 auto}
+.iv-replay svg {width:24px;height:24px;display:block;flex:none;margin:0}
+.iv-replay-label {font-size:18px;font-weight:800;line-height:1}
 .iv-replay:active {box-shadow:var(--pc-pressed,0 2px 0 #66777d)}
 @keyframes iv-replay-pulse {
   0%,100% {box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 0 #f2b23400}

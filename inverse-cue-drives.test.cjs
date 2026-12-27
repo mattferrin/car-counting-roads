@@ -323,6 +323,8 @@ async function drivesSpeak() {
     const replay = t.d.querySelector('.iv-replay');
     ok(replay.getAttribute('aria-label') === 'Play the inverse song',
       label + ': the button is the speak button now');
+    ok(replay.textContent.trim() === 'Speak',
+      label + ': the button reads Speak');
     /* End every held closing song (the harness holds them
      * past their real length): the press below is the clean
      * case — the transport-level wait for a sounding song is
@@ -337,7 +339,7 @@ async function drivesSpeak() {
     /* The speaking icon itself is pinned at source level in
      * inverse-cues.test.cjs: this harness excludes the
      * Little Treasures scripts, so the button correctly
-     * carries its glyph fallback here. */
+     * carries its Speak label alone here. */
     replay.click();
     await until(t, () => count(t, songName) >= 1,
       label + ': the full inverse song sings in the exercise\'s order');

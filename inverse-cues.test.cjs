@@ -175,6 +175,16 @@ function wiringSpeakButton() {
   const iq = read('inverse-quest.js');
   ok(iq.includes("LT.html('controls/speak', 'iv-replay-icon')"),
     'the replay button wears the speak-the-number icon (controls/speak)');
+  ok(iq.includes("'<span class=\"iv-replay-label\">Speak</span>'"),
+    'the button carries the word Speak beside the icon (Matt, 2026-12-27)');
+  ok(!iq.includes("replay.textContent = '↻'"),
+    'the reload-glyph fallback is gone — the word is the fallback');
+  const ivCss = read('inverse-quest.css');
+  const replayBase = (ivCss.match(/\.iv-replay \{[^}]*\}/) || [])[0] || '';
+  ok(replayBase.includes('border-radius:999px') && replayBase.includes('height:44px'),
+    'the button is a wide 44px pill, not the old 40px circle');
+  ok(/\.iv-replay-label \{[^}]*font-size:18px/.test(ivCss),
+    'the Speak label is set at early-reader size');
   ok(iq.includes("replay.setAttribute('aria-label', 'Play the inverse song')"),
     'the button is named for what it now does');
   ok(iq.includes('const INVERSE_DANCE_PERIOD_MS = 1114;'),
