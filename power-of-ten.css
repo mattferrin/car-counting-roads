@@ -1302,6 +1302,15 @@ body:not(.pattern-choices) .celebrate-banner .new-mystery .choice-token {
   max-width: 600px; margin: 6px auto 0; padding: 0 8px;
   box-sizing: border-box;
 }
+/* The one live control in the strip (2026-12-27): the
+ * fat-finger Undo that re-opens the pattern visit rides the
+ * strip while a stash stands, and it must take the taps the
+ * container rule above refuses — pointer-events inherits,
+ * so without this scoped re-enable the button rendered live
+ * but dead on device (af4d4a5). Only the button re-enables;
+ * every token in the strip stays display-only. The cascade
+ * is pinned in pattern-undo-return.test.cjs. */
+.pattern-strip .pattern-play-undo { pointer-events: auto; }
 .pattern-strip .victory-shelf { margin: 0 auto; }
 .pattern-strip .victory-collected,
 .pattern-strip .pattern-fork { display: none !important; }
