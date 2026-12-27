@@ -187,46 +187,42 @@
 @media(prefers-reduced-motion:reduce) {
   .iv-dancing .iv-dance-a,.iv-dancing .iv-dance-b {animation:none}
 }
-/* End replay choreography (Matt, 2026-12-27; startChoreography
- * in inverse-quest.js): lyric-timed jumps on the compare
- * colouring's own value groups. A phrase's landing value jumps
- * wherever it sits on the board, its height graded per term by
- * --iv-amp (the row's mover share; the other lane's echo
- * carries a smaller share of it). Pass-through landings return
- * to rest on the keyframes; the answer landing's stay classes
- * hold the rise (up) or the settle (down) after the jump
- * animation ends, through the label. Label classes slide the
- * segment lane's terms together (addition: toward the answer,
- * up) or apart (subtraction: the mover away, the result down)
- * and hold. The .iv-settling transition is the ONE slow settle
- * that returns every held term to level when the dance ends —
- * never per-term falls. All motion is the independent
- * `translate` property, composing with the completion shift's
- * transform exactly as the bob above does, and the transition
- * below glides the class-driven moves (labels, stays, settle)
- * while the keyframed jumps run over it. The colouring itself
- * (.iv-compare, --val/--step, the iv-match/iv-shift animations
- * above) is untouched by every rule here: the dance moves
- * coloured numbers, and stopping the dance removes only these
- * motion classes. No animation under reduced motion: the
- * board never gets the classes there (JS gate), and this
- * block keeps it still even if one were present. */
-.iv-dancing .iv-row > span {transition:translate .55s ease}
-@keyframes iv-jump-up {0% {translate:0 0} 35% {translate:0 calc(-7px * var(--iv-amp,1))} 100% {translate:0 0}}
-@keyframes iv-jump-down {0% {translate:0 0} 35% {translate:0 calc(7px * var(--iv-amp,1))} 100% {translate:0 0}}
-.iv-dancing .iv-jump-up {animation:iv-jump-up .55s ease-out}
-.iv-dancing .iv-jump-down {animation:iv-jump-down .55s ease-out}
-.iv-stay-up {translate:0 -6px}
-.iv-stay-down {translate:0 6px}
-.iv-label-rise {translate:0 -6px}
-.iv-label-join {translate:-5px -6px}
-.iv-label-join-soft {translate:-2px -6px}
-.iv-label-away {translate:-4px 6px}
-.iv-label-settle-down {translate:0 6px}
-.iv-settling .iv-row > span {transition:translate .7s ease}
-@media(prefers-reduced-motion:reduce) {
-  .iv-dancing .iv-jump-up,.iv-dancing .iv-jump-down {animation:none}
-}
+/* End replay arrows (Matt, 2026-12-27 rethink, supersedes the
+ * PR #167 movement choreography): the board NEVER moves and
+ * nothing dims — a glowing dot travels in an overlay inside
+ * each lane and DRAWS arrows as the song sings. Each phrase
+ * draws one little hop-arrow beside the sequence column, the hops
+ * chain into one greater stepped arrow, and at the label a
+ * direct corner-to-corner arrow draws in one sweep beside it:
+ * two arrows from the same corner, stepped by ones and direct
+ * by the whole jump. The overlay is its own layer (an SVG the
+ * sequencer in inverse-quest.js builds per lane): it never
+ * touches a term's background, transform or animation, so the
+ * compare colouring beneath it cannot be disturbed — colour
+ * first, colour forever holds by construction here too.
+ * Stepped arrows soften once their segment's direct arrow has
+ * drawn (the direct arrow is the hero of the end picture);
+ * the whole overlay fades together at the song's end. A tap
+ * stop freezes the drawing where it stands: the arrows drawn
+ * so far stay, the dot and glows go. */
+.iv-arrows {position:absolute; inset:0; width:100%; height:100%;
+  pointer-events:none; z-index:5; overflow:visible}
+.iv-arrows path {fill:none; stroke:#325f76; stroke-linecap:round}
+.iv-arrows .iv-arrow-hop {stroke-width:3; opacity:.8}
+.iv-arrows .iv-arrow-direct {stroke-width:4}
+.iv-arrows .iv-arrow-soft {opacity:.38}
+.iv-arrows .iv-arrow-tip {fill:#325f76; stroke:none;
+  transform-box:fill-box; transform-origin:center;
+  transition:transform .18s ease-out}
+.iv-arrows .iv-arrow-tip-wait {transform:scale(0)}
+.iv-arrows .iv-dot {fill:#f2b234; stroke:#fff; stroke-width:1.5;
+  filter:drop-shadow(0 0 5px #f2b234)}
+.iv-arrows-done {transition:opacity .85s ease; opacity:0}
+/* The glow a landing lights on its number: a halo AROUND the
+ * pill, painted by box-shadow alone — the term's background
+ * (its colouring) and transform (its shift) are untouched, so
+ * a glowing number is a coloured number, exactly as resting. */
+.iv-glow {box-shadow:0 0 0 2px #f2b234, 0 0 14px 3px #f2b23488}
 /* Speak (the completed pair's replay) wears the standard raised
  * button language (Porcelain / Button Whites A), like every
  * other tap target: pure-white face, a 2px rim (the keypad

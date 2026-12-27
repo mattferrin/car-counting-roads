@@ -1,40 +1,43 @@
 'use strict';
-/* The inverse END REPLAY DANCE choreography (Matt, 2026-12-27):
- * the speak button's replay dance, rebuilt from the symmetric
- * colour-column bob into a lyric-timed choreography on the
- * compare colouring's own value groups.
+/* The inverse END REPLAY DANCE, arrow rethink (Matt, 2026-12-27):
+ * the speak button's replay dance. PR #167's movement
+ * choreography failed Matt's device verdict — the numbers'
+ * tiny jumps were imperceptible and felt unstable, and its
+ * animation shorthand stripped the colouring. The rethink:
  *
- * Matt's rules, pinned here:
- *  - COLOUR FIRST: no dance — celebration or replay — starts
- *    until the compare colouring has fully landed (its
- *    staggered iv-match/iv-shift animations settle at
- *    max(--step) * 340 + 500 ms after the reveal, derived in
- *    inverse-quest.js from the board's own step data). A
- *    number never dances uncoloured.
- *  - COLOUR FOREVER: the colouring (.iv-compare and the terms'
- *    --val/--step) is never removed while the completed board
- *    is on screen — not at dance end, not on a tap-stop, not
- *    at replay end — and the replay no longer removes and
- *    re-adds it (no re-colouring, no flash). Tap stops motion
- *    only.
- *  - PHRASE LANDINGS: each "Now we go up" singing lands on
- *    the next landing number (10+3: 11, 12, 13), each "Now we
- *    go down" on 12, 11, 10 — on the song's own line times,
- *    re-derived below from quest-audio.js's declared slice
- *    tables. A landing fires on the colouring's value group
- *    (every term carrying that --val): full height in the
- *    singing lane, a smaller echo in the other lane, graded
- *    by each row's mover share; pass-throughs recover, the
- *    answer stays, and the answer fires at full height in
- *    BOTH lanes in one pass.
- *  - LABELS slide the segment lane's terms together (up) or
- *    apart (down) and hold; the song's end settles everything
- *    in one slow settle.
+ *  - THE BOARD NEVER MOVES, nothing dims. A glowing dot
+ *    travels in a per-lane overlay and DRAWS arrows: one
+ *    little hop-arrow per phrase beside the sequence column
+ *    (10->11->12->13 up, 13->12->11->10 down), chaining into
+ *    one greater stepped arrow; the number glows as the dot
+ *    lands on it; both copies of the answer glow together and
+ *    hold through the label.
+ *  - At each label a DIRECT corner-to-corner arrow draws in
+ *    one sweep over the label's whole span — two arrows from
+ *    the same corner, stepped by ones vs direct by the whole
+ *    jump — while the stepped arrows soften behind it. At the
+ *    song's end both lanes' pairs stand together, then fade
+ *    together; the board rests coloured, aligned, unmoved.
+ *  - COLOUR FIRST, COLOUR FOREVER: no dance starts until the
+ *    compare colouring has fully landed, and nothing in the
+ *    dance ever touches a term's colouring — arrows and dot
+ *    are overlay SVG, glow is a box-shadow halo.
+ *  - Settled rules: phrases beyond the landings hold on the
+ *    answer and draw nothing new (ones=1/2); a tap stops the
+ *    dot and the arrows drawn so far STAY; reduced motion
+ *    draws every arrow whole, dotless; the choreography is
+ *    anchored to the song's actual start — lines a
+ *    colour-gated start has already passed are counted, never
+ *    drawn late (skipped, not shifted).
  *
- * The board drives run under fake timers at production
- * durations (the conventions in scripts/TESTING.md): the
- * choreography's line times are the real song's, ticked
- * through, never waited out. */
+ * jsdom has no layout, so the drives stub each lane's and
+ * result term's rect with a fixed geometry (result column
+ * centre x=185 in a 211-wide lane, rows 28px apart, larger
+ * values higher) and assert the drawn paths' exact endpoints
+ * against it. The line times are the real song's, ticked
+ * through under fake timers at production durations (the
+ * conventions in scripts/TESTING.md), with rAF and performance
+ * on the same fake clock so the dot's draws complete in step. */
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { JSDOM } = require('jsdom');
@@ -47,7 +50,7 @@ const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(setImm
 
 function setup(path) {
   const {window} = new JSDOM(readFileSync(path.includes('addition') ? 'addition-quest.html' : 'cancellation-quest.html', 'utf8'), {
-    url: 'https://mathachoo.com' + path, runScripts: 'outside-only'
+    url: 'https://mathachoo.com' + path, runScripts: 'outside-only', pretendToBeVisual: true
   });
   window.QuestGeometry = require('./quest-geometry.js');
   window.QuestRange = require('./quest-range.js');
@@ -62,27 +65,61 @@ function termsWithValue(doc, value) {
   return [...doc.querySelectorAll('.iv-lane .iv-left, .iv-lane .iv-right, .iv-lane .iv-fixed')]
     .filter(t => +t.style.getPropertyValue('--val') === value);
 }
-function laneOp(term) {
-  const lane = term.closest('.iv-lane');
-  return lane && lane.dataset.op;
+function laneOf(doc, op) {
+  return doc.querySelector('.iv-lane[data-op="' + op + '"]');
+}
+function arrows(lane, cls) {
+  return [...lane.querySelectorAll('svg.iv-arrows path' + (cls ? '.' + cls : ''))];
+}
+function pointOf(lane, value) {
+  const term = [...lane.querySelectorAll('.iv-left')]
+    .find(el => +el.style.getPropertyValue('--val') === value);
+  const lr = lane.getBoundingClientRect(), r = term.getBoundingClientRect();
+  return { x: r.left - lr.left, y: r.top + r.height / 2 - lr.top };
+}
+function pathEnds(d) {
+  const n = d.match(/-?\d+(?:\.\d+)?/g).map(Number);
+  return { from: { x: n[0], y: n[1] }, ctrl: { x: n[2], y: n[3] }, to: { x: n[4], y: n[5] } };
+}
+function tickTo(t, at) {
+  const now = t.clock.now;
+  assert.ok(at >= now, 'tick target in the future: ' + at + ' >= ' + now);
+  t.clock.tick(at - now);
 }
 
-/* Mount a completed pair (stage 2, like inverse-quest.test's
- * danceTest) with a stubbed full-song surface, under a fake
- * clock installed on the page. Returns the drive handles. */
-function completedPair({ones = 3, soundOff = false} = {}) {
+/* Stub the layout jsdom cannot compute: each lane is 211x120
+ * at the origin; each sequence term is 30x28 with its left
+ * edge at x=20, its row 28px per value step, larger values
+ * higher. Arrows touch the pills' left edges. */
+function stubRects(t) {
+  const rect = (left, top, width, height) => ({
+    left, top, width, height, right: left + width, bottom: top + height,
+    x: left, y: top, toJSON() {} });
+  t.doc.querySelectorAll('.iv-lane').forEach(lane => {
+    lane.getBoundingClientRect = () => rect(0, 0, 211, 120);
+    lane.querySelectorAll('.iv-left').forEach(term => {
+      const v = +term.style.getPropertyValue('--val');
+      term.getBoundingClientRect = () => rect(20, (13 - v) * 28, 30, 28);
+    });
+  });
+}
+
+/* Mount a completed pair with a stubbed full-song surface,
+ * under a fake clock. Returns the drive handles. */
+function completedPair({ones = 3, soundOff = false, reducedFn = null} = {}) {
   const w = setup('/test/cancellation-quest.html?inverse=sub');
   const doc = w.document;
   if (soundOff) w.localStorage.setItem('aq-sound', 'off');
   const clock = FakeTimers.withGlobal(w).install({
-    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date']
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date',
+      'performance', 'requestAnimationFrame', 'cancelAnimationFrame']
   });
   const song = { lead: null, live: true,
     play(lead) { song.lead = lead; return { promise: Promise.resolve(true), durationMs: 19765 }; },
     playing() { return song.live; } };
   const total = 10 + ones;
   const view = w.InverseQuest.mount({a: total, b: ones, operation: 'cancellation', inverse: 2},
-    {leftSym: 'car-blue', rightSym: 'car-gold'}, () => false,
+    {leftSym: 'car-blue', rightSym: 'car-gold'}, reducedFn || (() => false),
     doc.querySelector('#choice-row'), { song });
   const plan = w.CountingPlan.plan({operation: 'subtraction',
     left: total, right: ones, destSide: 'left', amount: ones});
@@ -99,11 +136,13 @@ async function driveToCompletion(t) {
   await flush();
   assert.ok(t.board.classList.contains('iv-compare'), 'pair completed: board coloured');
   assert.ok(t.doc.querySelector('.iv-replay'), 'speak button present at completion');
+  stubRects(t);
 }
 
-/* Start a replay dance on a completed pair and hand back the
- * shared probes. Colour fully lands before anything dances
- * (3220ms for this pair's step data). */
+/* Start a replay dance on a completed pair (colour fully
+ * landed first: 3220ms for this pair's step data). The fake
+ * clock stands at 3300 when the dance starts; line times below
+ * are song-relative, so drives tick to 3300 + line. */
 async function startReplay(t) {
   await driveToCompletion(t);
   t.clock.tick(3300);
@@ -111,204 +150,236 @@ async function startReplay(t) {
   await flush();
   assert.ok(t.board.classList.contains('iv-dancing'), 'replay dance running');
   return {
+    at: line => 3300 + line,
     coloured: label => assert.ok(t.board.classList.contains('iv-compare'),
-      'colouring still applied: ' + label),
-    jumping: (value, cls) => termsWithValue(t.doc, value)
-      .filter(term => term.classList.contains(cls))
+      'colouring still applied: ' + label)
   };
 }
 
-/* The up half of the addition-led choreography on a 10+3
- * pair, line by line. */
-async function choreographyUpTest() {
+/* The up half: the hop chain 10->11->12->13 in the addition
+ * lane, a glow per landing, the answer's both-copies held
+ * glow, and the direct arrow at the label. */
+async function arrowUpTest() {
   const t = completedPair();
-  const { coloured, jumping } = await startReplay(t);
+  const { at, coloured } = await startReplay(t);
   assert.equal(t.song.lead, 'addition', 'the pair\'s lead operation leads the song');
-  assert.equal(t.doc.querySelectorAll('.iv-dance-a,.iv-dance-b').length, 0,
-    'the replay dance is the choreography, not the old phase bob');
-  // Before the first line: nothing has jumped.
-  t.clock.tick(584);
-  assert.equal(t.doc.querySelectorAll('.iv-jump-up,.iv-jump-down').length, 0,
-    'no jump before the first phrase');
-  // Phrase 1 (585ms): 11 jumps — full in the addition lane,
-  // a smaller echo in the cancellation lane, same tick.
-  t.clock.tick(1);
-  const elevens = termsWithValue(t.doc, 11);
-  assert.ok(elevens.length >= 2, '11 sits in both lanes');
-  for (const term of elevens) assert.ok(term.classList.contains('iv-jump-up'),
-    'every 11 jumps on the first up phrase, in both lanes at once');
-  const amp = term => parseFloat(term.style.getPropertyValue('--iv-amp'));
-  const main11 = elevens.find(term => laneOp(term) === 'addition');
-  const echo11 = elevens.find(term => laneOp(term) === 'cancellation');
-  assert.ok(Math.abs(amp(main11) - 2 / 3) < 1e-9, 'main-lane 11 graded by its row\'s mover share (2/3)');
-  assert.ok(amp(echo11) > 0 && amp(echo11) < amp(main11),
-    'echo 11 is the same jump, smaller');
-  coloured('after phrase 1');
-  // Pass-throughs recover.
-  t.clock.tick(750);
-  assert.equal(jumping(11, 'iv-jump-up').length, 0, 'the 11 jump recovers (pass-through)');
-  // Phrase 2 (2800ms): 12 jumps. Phrase 3 (5015ms): the
-  // answer — BOTH lanes' 13s, full height, in one pass, and
-  // the rise STAYS.
-  t.clock.tick(2800 - 1335);
-  assert.ok(jumping(12, 'iv-jump-up').length > 0, '12 jumps on the second up phrase');
-  t.clock.tick(5015 - 2800);
+  const add = laneOf(t.doc, 'addition');
+  // Before the first line: nothing drawn; and no term anywhere
+  // carries a movement class — the board never moves.
+  tickTo(t, at(584));
+  assert.equal(arrows(add, 'iv-arrow-hop').length, 0, 'no arrow before the first phrase');
+  assert.equal(t.doc.querySelectorAll('.iv-jump-up,.iv-jump-down,.iv-stay-up,.iv-stay-down').length, 0,
+    'the movement choreography is gone: no term ever jumps or stays');
+  // Phrase 1 (585ms): the first hop draws, dot riding it.
+  tickTo(t, at(585));
+  assert.equal(arrows(add, 'iv-arrow-hop').length, 1, 'first hop is drawing');
+  assert.ok(add.querySelector('.iv-dot'), 'the glowing dot rides the growing line');
+  let ends = pathEnds(arrows(add, 'iv-arrow-hop')[0].getAttribute('d'));
+  assert.deepEqual(ends.from, pointOf(add, 10), 'hop 1 starts at the 10 corner');
+  assert.deepEqual(ends.to, pointOf(add, 11), 'hop 1 lands on 11');
+  assert.ok(ends.ctrl.x < ends.from.x, 'the hop bows into the gutter beside the column');
+  tickTo(t, at(585 + 1000));
+  assert.ok(!add.querySelector('.iv-dot'), 'the dot lands and leaves the arrow');
+  assert.ok(!arrows(add, 'iv-arrow-tip')[0].classList.contains('iv-arrow-tip-wait'), 'the chunky tip lands with the hop');
+  const eleven = [...add.querySelectorAll('.iv-left')].find(el => +el.style.getPropertyValue('--val') === 11);
+  assert.ok(eleven.classList.contains('iv-glow'), '11 glows as the dot lands on it');
+  tickTo(t, at(585 + 2200));
+  assert.ok(!eleven.classList.contains('iv-glow'), 'a pass-through glow releases');
+  // Phrase 2 (2800ms): the chain continues 11->12.
+  tickTo(t, at(2800 + 950));
+  const hops = arrows(add, 'iv-arrow-hop');
+  assert.equal(hops.length, 2, 'two hops drawn by the second phrase');
+  assert.deepEqual(pathEnds(hops[1].getAttribute('d')).from, pointOf(add, 11),
+    'hop 2 starts where hop 1 landed (11)');
+  assert.deepEqual(pathEnds(hops[1].getAttribute('d')).to, pointOf(add, 12),
+    'hop 2 lands on 12');
+  // Phrase 3 (5015ms): the answer landing — BOTH copies of 13
+  // glow together, held through the label.
+  tickTo(t, at(5015 + 1000));
+  assert.deepEqual(pathEnds(arrows(add, 'iv-arrow-hop')[2].getAttribute('d')).to,
+    pointOf(add, 13), 'hop 3 lands on the answer 13');
   const thirteens = termsWithValue(t.doc, 13);
-  assert.ok(thirteens.length >= 2, '13 sits in both lanes');
-  for (const term of thirteens) {
-    assert.ok(term.classList.contains('iv-answer'), 'answer landing marks every 13 at once');
-    assert.ok(term.classList.contains('iv-stay-up'), 'answer 13 stays up');
-    assert.equal(term.style.getPropertyValue('--iv-amp'), '1', 'answer jumps at full height in both lanes');
-  }
-  t.clock.tick(1000);
-  for (const term of thirteens) assert.ok(term.classList.contains('iv-stay-up'),
-    'the answer rise is still held a second later (no fall)');
+  assert.ok(thirteens.length >= 2 && thirteens.every(x => x.classList.contains('iv-glow')),
+    'both copies of the answer glow together on the answer landing');
+  tickTo(t, at(6800));
+  assert.ok(thirteens.every(x => x.classList.contains('iv-glow')), 'the answer glow holds through to the label');
   coloured('after the answer landing');
-  // Label (6810ms): the addition lane slides together and holds.
-  t.clock.tick(6810 - 6015);
-  const addLane = t.doc.querySelector('.iv-lane[data-op="addition"]');
-  assert.ok([...addLane.querySelectorAll('.iv-fixed')].every(x => x.classList.contains('iv-label-rise')),
-    'addition label: fixed terms rise');
-  assert.ok([...addLane.querySelectorAll('.iv-left')].every(x => x.classList.contains('iv-label-join')),
-    'addition label: terms slide together toward the answer');
-  assert.ok([...addLane.querySelectorAll('.iv-right')].every(x => x.classList.contains('iv-label-join-soft')),
-    'addition label: movers join too');
-  t.view.remove();
-  t.clock.uninstall();
-  t.w.close();
+  // Label (6810ms): the direct arrow draws corner to corner in
+  // one sweep; the stepped arrows soften behind it.
+  tickTo(t, at(6810 + 100));
+  const direct = arrows(add, 'iv-arrow-direct');
+  assert.equal(direct.length, 1, 'the label draws the direct arrow');
+  const dEnds = pathEnds(direct[0].getAttribute('d'));
+  assert.deepEqual(dEnds.from, pointOf(add, 10), 'direct arrow starts at the same 10 corner');
+  assert.deepEqual(dEnds.to, pointOf(add, 13), 'direct arrow ends at the same 13 corner');
+  assert.ok(dEnds.ctrl.x < pathEnds(hops[0].getAttribute('d')).ctrl.x,
+    'the direct arrow sweeps wider than the hops (its own band of the gutter)');
+  assert.ok(arrows(add, 'iv-arrow-hop').every(p => p.classList.contains('iv-arrow-soft')),
+    'the stepped arrows soften once the direct arrow draws');
+  t.view.remove(); t.clock.uninstall(); t.w.close();
 }
 
-/* The down half: the turn, the down landings and answer, the
- * separating label, and the end — one settle, colour still on. */
-async function choreographyDownTest() {
+/* The down half: the turn, the mirrored hop chain, the down
+ * answer, its direct arrow, the end picture and its fade. */
+async function arrowDownTest() {
   const t = completedPair();
-  const { coloured, jumping } = await startReplay(t);
-  // Down segment, phrase 1 (9375ms): 12 bobs down, and the
-  // turn releases the up segment's held answer.
-  t.clock.tick(9375);
-  assert.ok(jumping(12, 'iv-jump-down').length > 0, '12 bobs down on the first down phrase');
-  assert.equal(t.doc.querySelectorAll('.iv-stay-up').length, 0,
-    'the turn releases the held up-answer (motion only)');
-  coloured('after the turn');
-  // Down phrases 2 and 3 (11500 / 13625ms): 11, then the
-  // answer 10 — both lanes, full height, stays down.
-  t.clock.tick(11500 - 9375);
-  assert.ok(jumping(11, 'iv-jump-down').length > 0, '11 bobs down on the second down phrase');
-  t.clock.tick(13625 - 11500);
+  const { at, coloured } = await startReplay(t);
+  const sub = laneOf(t.doc, 'cancellation');
+  const thirteens = termsWithValue(t.doc, 13);
+  // Down segment: the turn releases the up answer's held glow;
+  // the hops mirror in the subtraction lane, 13->12->11->10.
+  tickTo(t, at(9375));
+  assert.ok(!thirteens.some(x => x.classList.contains('iv-glow')),
+    'the turn releases the held up-answer glow');
+  tickTo(t, at(9375 + 950));
+  tickTo(t, at(11500 + 950));
+  tickTo(t, at(13625 + 1000));
+  const downHops = arrows(sub, 'iv-arrow-hop');
+  assert.equal(downHops.length, 3, 'three down hops in the subtraction lane');
+  assert.deepEqual(pathEnds(downHops[0].getAttribute('d')).from, pointOf(sub, 13),
+    'down hop 1 starts at the 13 corner');
+  assert.deepEqual(pathEnds(downHops[2].getAttribute('d')).to, pointOf(sub, 10),
+    'down hop 3 lands home on 10');
   const tens = termsWithValue(t.doc, 10);
-  assert.ok(tens.length >= 2, '10 sits in both lanes');
-  for (const term of tens) {
-    assert.ok(term.classList.contains('iv-answer'), 'down answer marks every 10 at once');
-    assert.ok(term.classList.contains('iv-stay-down'), 'answer 10 stays down (settled home)');
-  }
-  // Down label (15980ms): the cancellation lane separates.
-  t.clock.tick(15980 - 13625);
-  const subLane = t.doc.querySelector('.iv-lane[data-op="cancellation"]');
-  assert.ok([...subLane.querySelectorAll('.iv-right')].every(x => x.classList.contains('iv-label-away')),
-    'subtraction label: movers sink down-and-away (separating)');
-  assert.ok([...subLane.querySelectorAll('.iv-fixed')].every(x => x.classList.contains('iv-label-settle-down')),
-    'subtraction label: results settle down and stay');
-  coloured('after the down label');
-  // Song ends: the dance stops, everything settles in one
-  // settle, and the colouring is STILL on.
+  assert.ok(tens.length >= 2 && tens.every(x => x.classList.contains('iv-glow')),
+    'both copies of 10 glow together on the down answer landing');
+  coloured('after the down answer');
+  // Down label (15980ms): the subtraction lane's direct arrow.
+  tickTo(t, at(15980 + 100));
+  const subDirect = arrows(sub, 'iv-arrow-direct');
+  assert.equal(subDirect.length, 1, 'the down label draws its direct arrow');
+  assert.deepEqual(pathEnds(subDirect[0].getAttribute('d')).from, pointOf(sub, 13),
+    'down direct starts at 13');
+  assert.deepEqual(pathEnds(subDirect[0].getAttribute('d')).to, pointOf(sub, 10),
+    'down direct ends at 10');
+  // The song's end: the end picture stands, then both lanes'
+  // overlays fade together and go; the board rests coloured.
+  tickTo(t, at(19765 + 350));
+  const overlays = t.doc.querySelectorAll('.iv-arrows');
+  assert.ok(overlays.length === 2 &&
+    [...overlays].every(s => s.classList.contains('iv-arrows-done')),
+    'both arrow pairs fade together at the end');
+  tickTo(t, at(19765 + 350 + 900));
+  assert.equal(t.doc.querySelectorAll('.iv-arrows').length, 0,
+    'the overlays are gone after the fade');
+  coloured('after the fade — the board rests coloured');
   t.song.live = false;
-  t.clock.tick(200);
-  assert.equal(t.board.classList.contains('iv-dancing'), false, 'dance stops when the song stops');
-  assert.equal(t.doc.querySelectorAll('.iv-jump-up,.iv-jump-down,.iv-stay-up,.iv-stay-down,.iv-label-rise,.iv-label-away').length, 0,
-    'all choreography motion classes are off at the end');
-  assert.ok(t.board.classList.contains('iv-settling'), 'the end is one settle, not per-term falls');
-  coloured('after the dance ended');
-  t.clock.tick(900);
-  assert.equal(t.board.classList.contains('iv-settling'), false, 'the settle itself finishes');
-  coloured('after the settle');
-  t.view.remove();
-  t.clock.uninstall();
-  t.w.close();
+  tickTo(t, at(19765 + 1600));
+  assert.ok(!t.board.classList.contains('iv-dancing'), 'the dance stops with the song');
+  t.view.remove(); t.clock.uninstall(); t.w.close();
 }
 
-/* A tap stops the dance mid-flight — motion only, colour
- * untouched — and a second replay re-runs the choreography
- * on the same coloured board (no re-colouring). */
-async function tapStopAndReplayTest() {
+/* A tap stops the dot mid-draw: the arrows drawn so far STAY
+ * on the board, the dot and glows go — and a fresh replay
+ * clears the frozen arrows and draws again from the top. */
+async function tapStopTest() {
   const t = completedPair();
-  await driveToCompletion(t);
-  t.clock.tick(3300);
-  t.doc.querySelector('.iv-replay').click();
-  await flush();
-  t.clock.tick(600);
-  assert.ok(t.doc.querySelectorAll('.iv-jump-up').length > 0, 'dance mid-flight');
+  const { at } = await startReplay(t);
+  const add = laneOf(t.doc, 'addition');
+  tickTo(t, at(585 + 400));
+  assert.ok(add.querySelector('.iv-dot'), 'dot mid-draw');
   const other = t.doc.createElement('button');
   t.doc.body.append(other);
   other.click();
-  assert.equal(t.board.classList.contains('iv-dancing'), false, 'a tap stops the dance at once');
-  assert.equal(t.doc.querySelectorAll('.iv-jump-up,.iv-jump-down').length, 0,
-    'tap-stop clears the motion classes');
-  assert.ok(t.board.classList.contains('iv-compare'),
-    'tap-stop never touches the colouring');
-  // Replay again on the already-coloured board.
+  assert.ok(!t.board.classList.contains('iv-dancing'), 'a tap stops the dance at once');
+  assert.ok(!add.querySelector('.iv-dot'), 'the dot is gone');
+  assert.equal(t.doc.querySelectorAll('.iv-glow').length, 0, 'the glows release');
+  assert.equal(arrows(add, 'iv-arrow-hop').length, 1,
+    'the arrow drawn so far STAYS on the board');
+  tickTo(t, at(9000));
+  assert.equal(arrows(add, 'iv-arrow-hop').length, 1,
+    'the frozen arrow is still there long after the stop');
+  assert.ok(t.board.classList.contains('iv-compare'), 'the colouring is untouched');
+  // A fresh replay clears the frozen arrows and redraws.
   t.doc.querySelector('.iv-replay').click();
   await flush();
   assert.ok(t.board.classList.contains('iv-dancing'), 'second replay dances again');
-  assert.ok(t.board.classList.contains('iv-compare'), 'still the same colouring — never re-applied');
-  t.clock.tick(600);
-  assert.ok(t.doc.querySelectorAll('.iv-jump-up').length > 0,
-    'second replay runs the choreography from the top');
-  t.view.remove();
-  t.clock.uninstall();
-  t.w.close();
+  tickTo(t, at(9000) + 585 + 950);
+  assert.equal(arrows(add, 'iv-arrow-hop').length, 1,
+    'the second replay draws its own first hop (the frozen one was cleared)');
+  t.view.remove(); t.clock.uninstall(); t.w.close();
 }
 
-/* The colour gate on the replay itself: a press the moment
- * the button appears (colouring still landing) starts the
- * song but NOT the dance; the dance begins when the colour
- * settles, on the coloured board. Sound is off for the
- * celebration fallback in this page (the aq-sound key the
- * cancellation page reads), so only the replay's gate can
- * start a dance here. */
+/* The colour gate, with the song-start anchor: a press the
+ * moment the button appears starts the song but NOT the
+ * dance; when the colour settles at 3.22s the first two
+ * phrases are already past — they are counted, never drawn
+ * late — and the walk stays in step: the third phrase lands
+ * the answer with one hop straight from the corner. */
 async function colourGateTest() {
   const t = completedPair({soundOff: true});
   await driveToCompletion(t);
   t.doc.querySelector('.iv-replay').click();
   await flush();
   assert.equal(t.song.lead, 'addition', 'the song started at once');
-  assert.equal(t.board.classList.contains('iv-dancing'), false,
+  assert.ok(!t.board.classList.contains('iv-dancing'),
     'no dance while the colouring is still landing');
   t.clock.tick(3000);
   await flush();
-  assert.equal(t.board.classList.contains('iv-dancing'), false,
+  assert.ok(!t.board.classList.contains('iv-dancing'),
     'still no dance at 3s: the colouring settles at 3.22s for this pair');
   t.clock.tick(300);
   await flush();
-  assert.equal(t.board.classList.contains('iv-dancing'), true,
+  assert.ok(t.board.classList.contains('iv-dancing'),
     'the dance begins once the colour has settled, song still sounding');
-  assert.ok(t.board.classList.contains('iv-compare'), 'the dance runs on the coloured board');
-  t.view.remove();
-  t.clock.uninstall();
-  t.w.close();
+  const add = laneOf(t.doc, 'addition');
+  // The dance began at ~3.3s of song time; the third phrase
+  // (5.015s) is 1715ms later, its hop landed 950ms after that.
+  t.clock.tick(1715 + 950);
+  const hops = arrows(add, 'iv-arrow-hop');
+  assert.equal(hops.length, 1,
+    'the two past phrases were skipped, not shifted: only the answer hop draws');
+  assert.deepEqual(pathEnds(hops[0].getAttribute('d')).from, pointOf(add, 10),
+    'the answer hop starts at the corner the dot never left');
+  assert.deepEqual(pathEnds(hops[0].getAttribute('d')).to, pointOf(add, 13),
+    'the third phrase still lands the answer');
+  t.view.remove(); t.clock.uninstall(); t.w.close();
 }
 
-/* A ones=2 pair: fewer landings than phrases — the walk
- * still ends on the answer, and the extra phrase holds the
- * answer landing at full emphasis. */
+/* A ones=2 pair: phrases beyond the landings hold on the
+ * answer — the second phrase already lands it, the third
+ * draws nothing new — and the label still draws the direct
+ * arrow (by two, the pair's whole jump). */
 async function onesTwoTest() {
   const t = completedPair({ones: 2});
+  const { at } = await startReplay(t);
+  const add = laneOf(t.doc, 'addition');
+  tickTo(t, at(585 + 950));
+  tickTo(t, at(2800 + 1000));
+  assert.equal(arrows(add, 'iv-arrow-hop').length, 2, 'ones=2: two hops for two landings');
+  const twelves = termsWithValue(t.doc, 12);
+  assert.ok(twelves.every(x => x.classList.contains('iv-glow')),
+    'ones=2: the second phrase lands the answer, both copies glowing');
+  tickTo(t, at(5015 + 950));
+  assert.equal(arrows(add, 'iv-arrow-hop').length, 2,
+    'ones=2: the third phrase holds on the answer and draws nothing new');
+  assert.ok(twelves.every(x => x.classList.contains('iv-glow')),
+    'ones=2: the answer glow is still held after the hold phrase');
+  tickTo(t, at(6810 + 100));
+  assert.equal(arrows(add, 'iv-arrow-direct').length, 1,
+    'ones=2: the label still draws the direct arrow');
+  t.view.remove(); t.clock.uninstall(); t.w.close();
+}
+
+/* Reduced motion: every arrow appears fully drawn, the dot
+ * never travels, and the arrows rest on the board. */
+async function reducedMotionTest() {
+  const t = completedPair({reducedFn: () => true});
   await driveToCompletion(t);
   t.clock.tick(3300);
   t.doc.querySelector('.iv-replay').click();
   await flush();
-  t.clock.tick(585);
-  assert.ok(termsWithValue(t.doc, 11).some(x => x.classList.contains('iv-jump-up')),
-    'ones=2: first up phrase lands on 11');
-  t.clock.tick(2800 - 585);
-  const twelves = termsWithValue(t.doc, 12);
-  assert.ok(twelves.every(x => x.classList.contains('iv-answer') && x.classList.contains('iv-stay-up')),
-    'ones=2: second up phrase already lands on the answer (12), both lanes, and it stays');
-  t.clock.tick(5015 - 2800);
-  assert.ok(twelves.every(x => x.classList.contains('iv-stay-up')),
-    'ones=2: the third phrase holds the answer landing (still up, never fell)');
-  t.view.remove();
-  t.clock.uninstall();
-  t.w.close();
+  const add = laneOf(t.doc, 'addition');
+  const sub = laneOf(t.doc, 'cancellation');
+  assert.equal(arrows(add, 'iv-arrow-hop').length, 3, 'reduced: the up hops are all drawn');
+  assert.equal(arrows(add, 'iv-arrow-direct').length, 1, 'reduced: the up direct arrow is drawn');
+  assert.equal(arrows(sub, 'iv-arrow-hop').length, 3, 'reduced: the down hops are all drawn');
+  assert.equal(arrows(sub, 'iv-arrow-direct').length, 1, 'reduced: the down direct arrow is drawn');
+  assert.equal(t.doc.querySelectorAll('.iv-dot').length, 0, 'reduced: the dot never travels');
+  assert.ok(!arrows(add, 'iv-arrow-tip')[0].classList.contains('iv-arrow-tip-wait'),
+    'reduced: the tips are landed, not waiting');
+  assert.ok(t.board.classList.contains('iv-compare'), 'reduced: the colouring is on');
+  t.view.remove(); t.clock.uninstall(); t.w.close();
 }
 
 /* The line-time table in inverse-quest.js, re-derived from
@@ -334,8 +405,6 @@ function timelinePinTest() {
     assert.deepEqual(linesFor('addition', op), expected,
       'addition-led ' + op + ' lines are the recording\'s own slice starts');
   }
-  // Flipped render: each slice starts at the cumulative
-  // duration minus the joins before it.
   const starts = [];
   let pos = 0;
   FLIPPED.forEach((slice, i) => {
@@ -354,40 +423,40 @@ function timelinePinTest() {
     'subtraction-led up lines ride the flipped render\'s fourth slice');
 }
 
-/* Source and stylesheet pins for the colour rules. */
-function colourRulePins() {
+/* Source and stylesheet pins: one sequencer, one draw path,
+ * the movement choreography gone, the colour rules intact. */
+function arrowPins() {
+  assert.equal((source.match(/function drawArrow/g) || []).length, 1,
+    'one arrow-drawing path draws every arrow');
+  assert.equal((source.match(/function startArrowDance/g) || []).length, 1,
+    'one sequencer walks the line table');
+  assert.ok(!source.includes('iv-jump') && !css.includes('iv-jump'),
+    'the PR #167 jump choreography is fully removed');
+  assert.ok(!source.includes('iv-stay-up') && !css.includes('.iv-stay-up'),
+    'no term ever stays risen or settled: the board never moves');
+  assert.ok(css.includes('.iv-arrows {position:absolute'),
+    'the arrows live in a per-lane overlay');
+  assert.ok(css.includes('.iv-glow {box-shadow:'),
+    'a landing\'s glow is a halo, never a repaint');
   assert.ok(source.includes('colourSettledAt = Date.now() + colouringMs();'),
     'reveal stamps the colour settle from the board\'s step data');
-  assert.ok(source.includes('function colourReady()'),
-    'one colour gate, read by both dance starts');
   const begin = source.slice(source.indexOf('function beginSongDance'));
   assert.ok(begin.slice(0, 900).includes('if (!colourReady())'),
-    'the replay dance gates on the colour before anything moves');
+    'the replay dance gates on the colour before anything draws');
   const onclick = source.slice(source.indexOf('replay.onclick'),
     source.indexOf('progress.append(replay)'));
   assert.ok(!onclick.includes("classList.remove('iv-compare')"),
     'the replay never removes the colouring (no re-colour, no flash)');
-  assert.ok(!source.includes("board.classList.remove('iv-compare');\n        void board.offsetWidth"),
-    'the old remove-and-re-add colouring replay is gone');
-  assert.ok(css.includes('@keyframes iv-jump-up {0% {translate:0 0} 35% {translate:0 calc(-7px * var(--iv-amp,1))} 100% {translate:0 0}}'),
-    'up jumps are graded by the per-term mover share');
-  assert.ok(css.includes('@keyframes iv-jump-down {0% {translate:0 0} 35% {translate:0 calc(7px * var(--iv-amp,1))} 100% {translate:0 0}}'),
-    'down jumps mirror the up jumps');
-  assert.ok(css.includes('.iv-stay-up {translate:0 -6px}') && css.includes('.iv-stay-down {translate:0 6px}'),
-    'answer landings hold their rise / settle');
-  assert.ok(css.includes('.iv-settling .iv-row > span {transition:translate .7s ease}'),
-    'the end settle is one slow glide');
-  assert.ok(!/\.iv-compare[^{]*\{[^}]*animation:[^}]*iv-jump/.test(css),
-    'no dance animation is keyed off the colouring state itself');
 }
 
 (async () => {
-  await choreographyUpTest();
-  await choreographyDownTest();
-  await tapStopAndReplayTest();
+  await arrowUpTest();
+  await arrowDownTest();
+  await tapStopTest();
   await colourGateTest();
   await onesTwoTest();
+  await reducedMotionTest();
   timelinePinTest();
-  colourRulePins();
-  console.log('Inverse end replay dance choreography passed: colour gate, colour persistence, phrase landings, both-copies answers, labels, settle, ones=2 hold, timeline pins.');
+  arrowPins();
+  console.log('Inverse end replay arrow dance passed: colour gate, song-start anchor with past lines skipped, hop chains, both-copies answer glows, direct label arrows, end fade, tap-stop freeze, ones=2 hold, reduced motion, timeline pins.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
