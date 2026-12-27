@@ -249,7 +249,7 @@ const AREAS = {
       // fallback fires, and always in the post-merge full inventory.
       'twin-parity.test.cjs', 'stylesheet-parity.test.cjs',
       'storage-registry.test.cjs', 'pressable-contract.test.cjs',
-      'hygiene.test.cjs',
+      'hygiene.test.cjs', 'android-glyph-guard.test.cjs',
     ],
   },
 };

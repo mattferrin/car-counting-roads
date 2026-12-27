@@ -93,8 +93,11 @@ body[data-theme="mermaids"] .count-lane { background: #e8f8fa; }
   display: flex; flex-direction: column-reverse;
 }
 .count-lane.count-truncated::before {
-  content: "⋯"; position: absolute; left: -14px; top: 2px;
-  color: var(--soft-ink); font-weight: 800; font-size: 13px;
+  content: ""; position: absolute; left: -22px; top: 0;
+  width: 32px; height: 16px;
+  background-image: url("art/little-treasures/controls/lane-dots.svg");
+  background-size: 32px 32px; background-position: center;
+  background-repeat: no-repeat;
 }
 .count-row { display: flex; flex-direction: column; }
 .count-lane[data-position="bottom"] .count-row {
@@ -139,9 +142,10 @@ body[data-theme="mermaids"] .count-cell .bignum.count-current-num {
 }
 .count-arrow {
   display: inline-block; margin-left: 2px;
-  font-size: 18px; font-weight: 800; line-height: 1;
+  line-height: 1;
   vertical-align: 2px;
 }
+.count-arrow .count-arrow-icon { width: 16px; height: 16px; }
 .count-arrow-up { color: #2F3E50; }
 .count-arrow-down { color: #2F3E50; }
 
