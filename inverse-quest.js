@@ -489,6 +489,15 @@
       mark.classList.add('earned');
       current.classList.remove('iv-live');
       board.classList.add('iv-compare');
+      /* Colour first (Matt, 2026-12-27): the colouring above
+       * lands staggered over the next few seconds (see
+       * colouringMs), and no dance may start until it has
+       * fully landed — the dance starts below and the speak
+       * replay's dance both gate on this stamp. The colouring
+       * itself is never removed while this board is on screen:
+       * stopDance clears motion only, and the replay dances on
+       * the board exactly as coloured here. */
+      colourSettledAt = Date.now() + colouringMs();
       startDance();
     }
     function complete() {
@@ -544,6 +553,35 @@
     // phases — framed centre-view, not a second presentation.
     let danceTimer = 0, danceStopper = null, danceWatch = 0, dancePoll = 0;
     let danceHome = null, danceBeganAt = 0, danceObserver = null;
+    /* Colour-gate and choreography state (Matt, 2026-12-27):
+     * colourSettledAt is stamped by reveal() from the board's
+     * own step data; danceStartTimer holds a replay dance whose
+     * song has started but whose colour has not settled yet;
+     * the choreo timer lists drive the speak replay's
+     * lyric-timed steps and their pass-through cleanups. */
+    let colourSettledAt = 0, danceStartTimer = 0;
+    let choreoTimers = [], choreoCleanups = [];
+    /* The compare colouring's duration, derived from the
+     * board's own step data — inverse-quest.css staggers every
+     * term's colouring animations (iv-match / iv-shift) by
+     * --step * .34s and the longest of them runs .5s, so the
+     * last term is fully coloured at max(--step) * 340 + 500
+     * ms after .iv-compare lands. Both dance starts gate on
+     * this one derivation: no dance is ever trusted to have
+     * outlasted the colouring by timing luck. */
+    const COLOUR_STEP_MS = 340, COLOUR_RUN_MS = 500;
+    function colouringMs() {
+      let max = 0;
+      board.querySelectorAll('.iv-row > span').forEach(term => {
+        const step = parseFloat(term.style.getPropertyValue('--step'));
+        if (!Number.isNaN(step) && step > max) max = step;
+      });
+      return max * COLOUR_STEP_MS + COLOUR_RUN_MS;
+    }
+    function colourReady() {
+      return board.classList.contains('iv-compare') &&
+        Date.now() >= colourSettledAt;
+    }
     /* The dance is parameterized by the PLAYING song's own
      * measured beat (Matt, 2026-12-26: the grid numbers dance
      * on the beat of the song that is playing — two songs,
@@ -596,7 +634,19 @@
          * deviation applies to inverse's normal celebration
          * only, when no pattern completes. */
         if (document.querySelector('.qc-stage[data-pattern-play]')) return;
-        if (document.querySelector('.qc-look-again')) { beginDance(true); return; }
+        if (document.querySelector('.qc-look-again')) {
+          /* Colour first (Matt, 2026-12-27): the song may
+           * already be sounding, but no number dances until
+           * the compare colouring has fully landed — the watch
+           * simply keeps waiting, on the same overall bound. */
+          if (!colourReady()) {
+            waited += 150;
+            if (waited > 20000) return;
+            danceWatch = setTimeout(tick, 150);
+            return;
+          }
+          beginDance(true); return;
+        }
         if (document.querySelector('.qc-stage')) stageSeen = true;
         waited += 150;
         if (stageSeen) {
@@ -611,7 +661,14 @@
             soundOff = localStorage.getItem(
               op[1] === 'addition' ? 'cq-sound' : 'aq-sound') === 'off';
           } catch (_) {}
-          if (!soundOff) beginDance(false);
+          if (!soundOff) {
+            if (!colourReady()) {
+              if (waited > 20000) return;
+              danceWatch = setTimeout(tick, 150);
+              return;
+            }
+            beginDance(false);
+          }
           return;
         }
         if (waited > 20000) return;
@@ -640,11 +697,14 @@
             attributeFilter: ['class']});
       }
     }
-    /* The dance's shared body: the phase assignment (matching
-     * groups together, inverse counterparts opposite) and the
-     * tap-to-stop discipline are the same for every song; only
-     * the beat (the board's CSS variables) and the lifetime
-     * differ per song, and each begin* below sets its own. */
+    /* The celebration dance's body: the phase assignment
+     * (matching groups together, inverse counterparts
+     * opposite) and the tap-to-stop discipline. Only the beat
+     * (the board's CSS variables) and the lifetime are set per
+     * begin* below. The speak replay's dance is the separate
+     * lyric-timed choreography further down — it shares this
+     * stopper, the scroll trip and the stop path, not the
+     * phases. */
     function applyDancePhases() {
       const phases = laneEl => ({
         left: laneEl.dataset.stage === '1' ? 'a' : 'b',
@@ -692,15 +752,260 @@
         dancePoll = setTimeout(poll, 150);
       }
     }
-    /* The speak button's dance: the same dance, on the
-     * inverse song's own beat, for the song's whole length —
+    /* ===== The end replay dance: lyric-timed choreography
+     * (Matt, 2026-12-27) =====
+     * The speak replay's dance is no longer the symmetric
+     * colour-column bob (that bob remains the celebration
+     * song's dance in beginDance above). It is a choreography
+     * locked to the inverse song's own lines, built on three
+     * rules Matt set:
+     *
+     * COLOUR FIRST, COLOUR FOREVER. The groups below are the
+     * compare colouring's own groups: colourGroups() reads
+     * each term's --val — the very value the colouring's shift
+     * is a function of (see valueOffset and the .iv-compare
+     * rules) — so a value's colour, shift and dance group are
+     * one derivation and can never drift apart: same value =
+     * same group = same dance, across both lanes. The dance
+     * starts only once the colouring has fully landed
+     * (colourReady, stamped by reveal), and nothing here or
+     * in stopDance ever removes .iv-compare: a tap stops
+     * motion only, never colour, and the replay dances on the
+     * board exactly as coloured — no re-colouring, no flash.
+     *
+     * PHRASE LANDINGS. Each "Now we go up" singing lands on
+     * the next step's landing number (10+3: 11 jumps, then
+     * 12, then 13); each "Now we go down" lands on 12, then
+     * 11, then 10. A landing fires on every term carrying
+     * that value: full height in the singing segment's lane,
+     * a smaller echo (same instant, 0.55 of the graded share)
+     * in the other lane. Pass-through landings recover; the
+     * answer landing does not — its terms keep the rise (up)
+     * or the settle (down) through the label that follows,
+     * and the answer fires at FULL height in BOTH lanes in
+     * one synchronous pass, because the answer of one
+     * equation is the starting number of the other and the
+     * simultaneity is what says "same number". In each row
+     * the jump's height is graded by that row's mover share
+     * (--iv-amp = the row's ones-remaining / the pair's ones
+     * part): most where the mover is biggest, none where the
+     * mover is 0 — those terms are that row's anchors and
+     * hold. No row is ever dimmed: all eight rows stay at
+     * full brightness for the whole dance.
+     *
+     * LABELS. "Addition goes up": the addition lane's terms
+     * slide together (joining) — fixed terms rise, the other
+     * terms move toward the answer and up — and stay up.
+     * "Subtraction goes down": the mirror — the subtraction
+     * lane's movers sink down-and-away (separating), its
+     * results settle down and stay down, its starting numbers
+     * hold as anchors. Slides are label-only: during phrase
+     * jumps the rigid grid never slides, because the fixed
+     * columns are how a child compares the same value across
+     * rows. At the song's end everything returns to level in
+     * ONE slow settle (stopDance's .iv-settling), never as
+     * per-term falls.
+     *
+     * The line times (ms from the song's start) are measured
+     * from the one recording, like the dance periods above.
+     * Addition-led is the recording itself: its lines are the
+     * INVERSE_SLICES starts in quest-audio.js — segment starts
+     * 585 / 9375, second phrases 2800 / 11500 (so the phrase
+     * spacing is 2215 / 2125 and the third phrases land at
+     * 5015 / 13625), labels at 6810 / 15980. Subtraction-led
+     * is the flipped render: each INVERSE_FLIPPED_SEGMENTS
+     * slice lands at the cumulative duration minus the
+     * INVERSE_FLIPPED_JOINS before it — the subtraction
+     * segment's slice starts at 505 with its lines 475 / 2600
+     * / 4725 / 7080 into it, and the addition segment's slice
+     * starts at 10275 with its lines at its own offsets. A
+     * suite re-derives both tables from quest-audio.js's
+     * declared tables and pins them against drift. */
+    const INVERSE_SONG_LINES = {
+      addition: [
+        ['addition', 'phrase', 585], ['addition', 'phrase', 2800],
+        ['addition', 'phrase', 5015], ['addition', 'label', 6810],
+        ['cancellation', 'phrase', 9375], ['cancellation', 'phrase', 11500],
+        ['cancellation', 'phrase', 13625], ['cancellation', 'label', 15980]
+      ],
+      cancellation: [
+        ['cancellation', 'phrase', 980], ['cancellation', 'phrase', 3105],
+        ['cancellation', 'phrase', 5230], ['cancellation', 'label', 7585],
+        ['addition', 'phrase', 10275], ['addition', 'phrase', 12490],
+        ['addition', 'phrase', 14705], ['addition', 'label', 16500]
+      ]
+    };
+    /* The dance's groups, from the colouring's own data: a
+     * Map from each value on the completed board to every
+     * term carrying it, in either lane. */
+    function colourGroups() {
+      const groups = new Map();
+      board.querySelectorAll(
+        '.iv-lane .iv-left, .iv-lane .iv-right, .iv-lane .iv-fixed')
+        .forEach(term => {
+          const value = +term.style.getPropertyValue('--val');
+          if (Number.isNaN(value)) return;
+          if (!groups.has(value)) groups.set(value, []);
+          groups.get(value).push(term);
+        });
+      return groups;
+    }
+    /* A term's row's mover: the ones part still standing in
+     * that row (its .iv-right), the share that grades the
+     * term's jump. */
+    function rowMover(term) {
+      const row = term.closest('.iv-row');
+      const right = row && row.querySelector('.iv-right');
+      const mover = right ? +right.textContent : 0;
+      return Number.isNaN(mover) ? 0 : mover;
+    }
+    /* The values one segment's steps land on, in singing
+     * order: up from the pair's start (always 10) to its
+     * total, down from just under the total back home. */
+    function songLandings(op) {
+      const values = [];
+      if (op === 'addition') {
+        for (let v = 11; v <= pair.total; v++) values.push(v);
+      } else {
+        for (let v = pair.total - 1; v >= 10; v--) values.push(v);
+      }
+      return values;
+    }
+    /* Which landing a phrase carries: the phrases walk the
+     * landings in order, stretched or held so the LAST phrase
+     * always lands on the answer — with more phrases than
+     * landings the extra phrases hold the answer landing at
+     * full emphasis; with more landings than phrases the walk
+     * still ends on the answer. */
+    function phraseLanding(landings, idx, count) {
+      if (landings.length >= count) {
+        return landings[Math.floor((idx + 1) * landings.length / count) - 1];
+      }
+      return idx < landings.length
+        ? landings[idx] : landings[landings.length - 1];
+    }
+    function fireLanding(op, value, answer) {
+      const up = op === 'addition';
+      const jump = up ? 'iv-jump-up' : 'iv-jump-down';
+      (colourGroups().get(value) || []).forEach(term => {
+        if (answer) {
+          /* Both copies, one pass, full height — and the
+           * rise/settle stays through the label. */
+          term.style.setProperty('--iv-amp', '1');
+          term.classList.add(jump, 'iv-answer',
+            up ? 'iv-stay-up' : 'iv-stay-down');
+          return;
+        }
+        const amp = pair.ones ? rowMover(term) / pair.ones : 0;
+        if (amp <= 0) return; // this row's anchor: holds
+        const lane = term.closest('.iv-lane');
+        const main = lane && lane.dataset.op === op;
+        term.style.setProperty('--iv-amp',
+          String(main ? amp : amp * 0.55));
+        term.classList.add(jump);
+        choreoCleanups.push(setTimeout(() => {
+          term.classList.remove(jump);
+          term.style.removeProperty('--iv-amp');
+        }, 750));
+      });
+    }
+    function fireLabel(op) {
+      const lane = board.querySelector('.iv-lane[data-op="' + op + '"]');
+      if (!lane) return;
+      if (op === 'addition') {
+        lane.querySelectorAll('.iv-fixed').forEach(term =>
+          term.classList.add('iv-label-rise'));
+        lane.querySelectorAll('.iv-left').forEach(term =>
+          term.classList.add('iv-label-join'));
+        lane.querySelectorAll('.iv-right').forEach(term =>
+          term.classList.add('iv-label-join-soft'));
+      } else {
+        lane.querySelectorAll('.iv-right').forEach(term =>
+          term.classList.add('iv-label-away'));
+        lane.querySelectorAll('.iv-fixed').forEach(term =>
+          term.classList.add('iv-label-settle-down'));
+      }
+    }
+    /* A new segment turns the dance: the previous segment's
+     * held answer (and its marker) releases — as motion, in
+     * the settle transition stopDance also uses — while its
+     * colour, like all the colouring, stays. */
+    function releaseStays(op) {
+      const stale = op === 'addition' ? 'iv-stay-down' : 'iv-stay-up';
+      board.querySelectorAll('.' + stale + ', .iv-answer').forEach(term => {
+        term.classList.remove(stale, 'iv-answer',
+          'iv-jump-up', 'iv-jump-down');
+        term.style.removeProperty('--iv-amp');
+      });
+    }
+    function startChoreography(lead) {
+      const lines = INVERSE_SONG_LINES[lead] || INVERSE_SONG_LINES.addition;
+      const counts = {};
+      lines.forEach(([op, kind, at]) => {
+        choreoTimers.push(setTimeout(() => {
+          if (kind === 'label') { fireLabel(op); return; }
+          const idx = counts[op] || 0;
+          counts[op] = idx + 1;
+          if (idx === 0) releaseStays(op);
+          const landings = songLandings(op);
+          const value = phraseLanding(landings, idx, 3);
+          fireLanding(op, value,
+            value === (op === 'addition' ? pair.total : 10));
+        }, at));
+      });
+    }
+    /* Stop the choreography (and any colour-gated pending
+     * start): every timed step and cleanup is cancelled, and
+     * the terms that were held off their resting places return
+     * in ONE slow settle — the board gains .iv-settling (the
+     * glide transition) before the classes come off, so
+     * nothing falls term by term. Motion only: the colouring
+     * (.iv-compare and every term's --val/--step) is never
+     * touched here. */
+    function clearChoreography() {
+      choreoTimers.forEach(clearTimeout);
+      choreoTimers = [];
+      choreoCleanups.forEach(clearTimeout);
+      choreoCleanups = [];
+      if (danceStartTimer) { clearTimeout(danceStartTimer); danceStartTimer = 0; }
+      const moved = board.querySelectorAll(
+        '.iv-jump-up, .iv-jump-down, .iv-answer, .iv-stay-up, .iv-stay-down,' +
+        ' .iv-label-rise, .iv-label-join, .iv-label-join-soft,' +
+        ' .iv-label-away, .iv-label-settle-down');
+      if (moved.length) {
+        board.classList.add('iv-settling');
+        void board.offsetWidth;
+        setTimeout(() => board.classList.remove('iv-settling'), 800);
+      }
+      moved.forEach(term => {
+        term.classList.remove('iv-jump-up', 'iv-jump-down', 'iv-answer',
+          'iv-stay-up', 'iv-stay-down', 'iv-label-rise', 'iv-label-join',
+          'iv-label-join-soft', 'iv-label-away', 'iv-label-settle-down');
+        term.style.removeProperty('--iv-amp');
+      });
+    }
+
+    /* The speak button's dance: the choreography above, on
+     * the inverse song's own beat, for the song's whole length —
      * it begins when the song actually starts sounding (the
      * transport handle's start resolution in showReplay) and
      * stops when the song stops, checked on the same 150ms
      * poll, with the song's length plus a grace as the hard
-     * cap. */
+     * cap. Colour gate: a replay tapped the moment the button
+     * appears can precede the colouring's settle — the song
+     * is already sounding and is not held, but the dance
+     * waits for the colour, then begins on the coloured
+     * board (its poll re-checks the song at once). */
     function beginSongDance(lead, durationMs) {
       if (reduced()) return;
+      if (!colourReady()) {
+        if (danceStartTimer) clearTimeout(danceStartTimer);
+        danceStartTimer = setTimeout(() => {
+          danceStartTimer = 0;
+          beginSongDance(lead, durationMs);
+        }, Math.max(20, colourSettledAt - Date.now() + 20));
+        return;
+      }
       danceHome = window.scrollY || 0;
       danceBeganAt = Date.now();
       scrollToNumbers();
@@ -708,7 +1013,7 @@
       board.style.setProperty('--iv-dance-period', INVERSE_DANCE_PERIOD_MS + 'ms');
       board.style.setProperty('--iv-dance-cycles',
         String(Math.ceil(length / INVERSE_DANCE_PERIOD_MS) + 1));
-      applyDancePhases();
+      startChoreography(lead);
       board.classList.add('iv-dancing');
       armDanceStopper();
       danceTimer = setTimeout(() => stopDance(true), length + 1500);
@@ -720,6 +1025,7 @@
       dancePoll = setTimeout(poll, 150);
     }
     function stopDance(restoreView) {
+      clearChoreography();
       if (danceTimer) { clearTimeout(danceTimer); danceTimer = 0; }
       if (danceWatch) { clearTimeout(danceWatch); danceWatch = 0; }
       if (dancePoll) { clearTimeout(dancePoll); dancePoll = 0; }
@@ -774,9 +1080,13 @@
       replay.setAttribute('aria-label', 'Play the inverse song');
       replay.onclick = () => {
         stopDance(false);
-        board.classList.remove('iv-compare');
-        void board.offsetWidth;
-        board.classList.add('iv-compare');
+        /* Colour forever (Matt, 2026-12-27): the replay dances
+         * on the board exactly as the completion coloured it.
+         * This handler used to remove and re-add .iv-compare
+         * to re-run the colouring — the colouring is never
+         * removed or re-applied now, so it can neither flash
+         * nor clear, and the dance that follows starts on
+         * fully coloured numbers (beginSongDance's gate). */
         if (!songHooks) return;
         /* The exercise's order: the stage that led the pair
          * leads the song — an addition-led pair hears the
