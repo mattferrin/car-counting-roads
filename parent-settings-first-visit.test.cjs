@@ -30,6 +30,23 @@ const installHtml = read('install.html');
   const at = (s) => indexHtml.indexOf(s);
   ok(at('parent-settings-intro') < at('id="parent-start-heading"'),
     'panel: header line leads, before Start here');
+  /* The header is a band, not a nested card: one full-bleed tinted
+   * region at the top of the panel carrying both header lines. */
+  ok(indexHtml.includes('<div class="parent-settings-header-band">' +
+    `<p class="parent-settings-intro">${intro}</p>`),
+    'panel: header band wraps the header line');
+  ok(at('parent-settings-header-band') < at('parent-first-visit-note') &&
+     at('parent-first-visit-note') < at('id="parent-start-heading"'),
+    'panel: first-visit line lives inside the header band');
+  const worldsCss = read('counting-worlds.css');
+  const bandAt = worldsCss.indexOf('.parent-settings-header-band{');
+  const bandRule = worldsCss.slice(bandAt, worldsCss.indexOf('}', bandAt));
+  ok(bandRule.includes('background:') && !bandRule.includes('border') &&
+     !bandRule.includes('border-radius') && !bandRule.includes('box-shadow'),
+    'panel: header band is a tinted region — no border, radius or shadow');
+  ok(!indexHtml.includes('parent-settings-header-card') &&
+     !worldsCss.includes('parent-settings-header-card'),
+    'panel: no header card remains');
   eq(indexHtml.match(/id="parent-start-heading">Start here</g).length, 1,
     'panel: one Start here heading');
   eq(indexHtml.match(/id="parent-additional-heading">Additional settings</g).length, 1,
@@ -43,7 +60,7 @@ const installHtml = read('install.html');
     '<legend>World</legend>',
     '<legend>Sound</legend>',
     '<legend>Help improve Mathachoo!</legend>',
-    '<!--seasonal-nav-->',
+    'id="parent-install-heading"',
     'parent-install-link'
   ];
   for (let i = 1; i < order.length; i++) {
@@ -74,6 +91,48 @@ const installHtml = read('install.html');
   for (const f of ['games.html', 'games.js', 'parent-settings.js', 'profiles.js']) {
     ok(!read(f).includes('extra rewards'), `copy fix: ${f} has no extra-rewards claim`);
   }
+}
+
+/* ---- sections are the only cards; install is a plain footer ---- */
+{
+  const worldsCss = read('counting-worlds.css');
+  const rule = (sel) => {
+    const i = worldsCss.indexOf(sel + '{');
+    return i === -1 ? '' : worldsCss.slice(i, worldsCss.indexOf('}', i));
+  };
+  ok(rule('.parent-section-start').includes('background:#fff'),
+    'sections: Start here is a white card on the panel surface');
+  ok(rule('.parent-section-additional').includes('background:#fff'),
+    'sections: Additional settings is a white card on the panel surface');
+  /* Install: last element in the panel, below the done line, a
+   * plain footer block — no card treatment of its own. */
+  const at = (s) => indexHtml.indexOf(s);
+  ok(at('parent-section-additional') < at('parent-settings-done') &&
+     at('parent-settings-done') < at('parent-install-footer'),
+    'install footer: sits below every setting and the done line');
+  const footer = indexHtml.slice(at('parent-install-footer'), indexHtml.indexOf('</details>'));
+  ok(!footer.includes('<section'), 'install footer: not a card/section block');
+  ok(footer.includes('id="parent-install-heading">Install Mathachoo!</h2>'),
+    'install footer: heading verbatim');
+  ok(footer.includes('On your Home Screen it opens like an app.'),
+    'install footer: the one line, verbatim');
+  ok(footer.includes('<p class="parent-install-link"><a href="install.html">Install Mathachoo!</a></p>'),
+    'install footer: the install link, unchanged');
+  ok(!rule('.parent-install-footer').includes('background') &&
+     !rule('.parent-install-footer').includes('border'),
+    'install footer: no background or border of its own');
+  ok(worldsCss.includes('.parent-install-link,.parent-install-footer{display:none}'),
+    'install footer: hidden in standalone display modes');
+  /* Seasonal clock: a dev preview tool, never a parent control.
+   * The panel must not carry it — the assembler no longer injects
+   * it into the landing page at all — while the dev-config page
+   * itself keeps working. */
+  ok(!indexHtml.includes('Seasonal clock') && !indexHtml.includes('dev-config.html'),
+    'seasonal: no Seasonal clock anywhere in the landing page');
+  ok(!read('scripts/assemble-pages.cjs').includes('Seasonal clock'),
+    'seasonal: the assembler no longer injects it into the panel');
+  ok(fs.existsSync(path.join(root, 'scripts', 'seasonal', 'dev-config.html')),
+    'seasonal: the dev-config preview page itself remains');
 }
 
 /* ---- install page: the one line, and nothing about settings ---- */
@@ -212,7 +271,24 @@ async function resolutionScenario() {
   dom.window.close();
 }
 
+async function installVisibilityScenarios() {
+  const browser = boot('/test');
+  const footerInBrowser = browser.window.document.querySelector('.parent-install-footer');
+  ok(footerInBrowser, 'install visibility: footer exists in a browser');
+  eq(footerInBrowser.hidden, false,
+    'install visibility: footer renders in a browser');
+  browser.window.close();
+  const standalone = boot('/test', (w) => {
+    Object.defineProperty(w.navigator, 'standalone',
+      { value: true, configurable: true });
+  });
+  eq(standalone.window.document.querySelector('.parent-install-footer').hidden, true,
+    'install visibility: footer never renders when running standalone');
+  standalone.window.close();
+}
+
 async function main() {
+  await installVisibilityScenarios();
   const savedRaw = await firstVisitScenario();
   await secondVisitScenario(savedRaw);
   await existingConfigScenario();

@@ -465,8 +465,6 @@ function sourcePath(root, rel, isProd) {
 function seasonalMarkup(source, rel, root, isProd) {
   if (isProd && /dev-config\.html|seasonal-clock\.js/.test(source))
     throw new Error('Test reference in production HTML: ' + rel);
-  if (rel === 'index.html') source = source.replace('<!--seasonal-nav-->', isProd ? '' :
-    '<p class="parent-install-link"><a href="dev-config.html">Seasonal clock</a></p>');
   return source.replace('<!--seasonal-assets-->', () => {
     const resolve = makeResolver(root, '.', { isProd });
     const tags = [];

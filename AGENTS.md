@@ -89,11 +89,19 @@ with guided challenges), and a 0–100
 dual-handle number range.
 At least one operation and one mode are required, guided challenges
 require upper bound ≥ 1, and changes save automatically. The disclosure leads with
-"There's no wrong way to play. Every tap is meant to be fun.",
-then a "Start here" section (learning modes with independent
-answers nested under Solve, the starting-number range, the
-operations), then "Additional settings" (everything else, in
-its previous order); that layout is the same on every visit.
+a full-bleed tinted header band carrying "There's no wrong
+way to play. Every tap is meant to be fun." (plus, on a first
+visit, why the panel opened), then, on the panel's muted
+surface, two white grouped cards: a "Start here" section
+(learning modes with independent answers nested under Solve,
+the starting-number range, the operations), then "Additional
+settings" (everything else, in its previous order); a plain
+install footer (heading, one line, install link) sits last in
+the panel, below every setting, and is hidden entirely when
+the app already runs standalone. That layout is the same on
+every visit. The Seasonal clock is a dev preview only: it
+lives on the test slice's `dev-config.html` and is never
+linked from Parental settings.
 On an environment's first-ever visit — no stored configuration,
 no legacy level choice, and nothing adopted from a retired kid
 environment, all reported by `loadConfig`'s provenance fields —
@@ -571,8 +579,9 @@ layout-reserving) and the gameplay pages keep their static footers.
 its own relative copy and all links stay in-slice): native
 `beforeinstallprompt` button only when the browser offers one and
 only on an explicit tap, manual device steps otherwise, standalone
-arrival state with Play first, and a quiet link inside the landing
-Parental settings disclosure (hidden when already standalone). It wears the
+arrival state with Play first, and a plain install footer at the
+foot of the landing Parental settings disclosure (hidden when
+already standalone). It wears the
 brand hero with van and mermaid side by side in neutral whole-app
 colours (brand teal, blue/berry accents), registers no
 service worker, adds no tracking or settings writes, and leaves the

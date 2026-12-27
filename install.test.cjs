@@ -279,7 +279,7 @@ async function main() {
     ok(index.includes("start.addEventListener('click', forward)"),
       'index: Play is the gate forward');
     const worlds = read('counting-worlds.css');
-    ok(worlds.includes('@media (display-mode:standalone),(display-mode:fullscreen){.parent-install-link{display:none}}'),
+    ok(worlds.includes('@media (display-mode:standalone),(display-mode:fullscreen){.parent-install-link,.parent-install-footer{display:none}}'),
       'index: install link hidden in standalone display modes');
     ok(read('parent-settings.js').includes("root.navigator.standalone === true"),
       'index: install link hidden under Apple standalone');
