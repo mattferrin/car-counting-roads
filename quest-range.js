@@ -7,8 +7,19 @@
  *     lower bound of 0 still starts at 1. Quest therefore requires
  *     upper >= 1 (parent configuration enforces that invariant).
  *   - Subtraction keeps first operand >= second operand.
- *   - Results and intermediate quantities are not bounded by the
- *     starting range.
+ *   - The answer never exceeds the upper bound: the maximum
+ *     bounds the starting numbers AND the answer. The minimum
+ *     bounds the starting numbers only — a result may be as
+ *     small as the operands allow (15 − 12 = 3 is legal in a
+ *     10–20 range), so no result lower bound is ever applied.
+ *
+ * This predicate is the ONE definition of a legal problem, and
+ * legalProblems is its enumeration: every problem the app serves
+ * is DRAWN FROM that enumeration — never constructed
+ * arithmetically and then checked or filtered — so the range
+ * contract holds by construction, not by tests watching for
+ * violations (the exhaustive suite is a safety net, not the
+ * mechanism).
  *
  * Feasibility is decided by exact enumeration of the at most
  * 100x100 starting pairs. There is no rejection sampling: a
@@ -67,13 +78,28 @@
   function effectiveLower(range) {
     return Math.max(1, normalizeRange(range).lower);
   }
+  /* The answer a problem asks for — the largest number in it,
+   * and the one the range's upper bound also binds. */
+  function resultOf(operation, a, b) {
+    if (!isOperation(operation) || !Number.isInteger(a) || !Number.isInteger(b)) return null;
+    return operation === 'addition' ? a + b : a - b;
+  }
+  /* THE definition of a legal problem (see the header contract):
+   * both starting operands in [max(1, lower), upper], subtraction
+   * first >= second, and the answer <= upper. There is no answer
+   * lower bound. Every enumeration and authorization in the app
+   * goes through this predicate or its enumerated set below. */
   function isLegalOrdinary(operation, a, b, range) {
     if (!isOperation(operation) || !Number.isInteger(a) || !Number.isInteger(b)) return false;
     var normalized = normalizeRange(range);
     if (a < Math.max(1, normalized.lower) || a > normalized.upper) return false;
     if (b < Math.max(1, normalized.lower) || b > normalized.upper) return false;
-    return operation === 'addition' || a >= b;
+    if (operation === 'cancellation' && a < b) return false;
+    return resultOf(operation, a, b) <= normalized.upper;
   }
+  /* The legal set itself: the operand grid filtered by the one
+   * predicate above. Draws select from this list; nothing builds
+   * a problem any other way. */
   function legalProblems(operation, range) {
     var normalized = normalizeRange(range);
     var first = Math.max(1, normalized.lower);
@@ -81,9 +107,21 @@
     if (!isOperation(operation) || normalized.upper < first) return out;
     for (var a = first; a <= normalized.upper; a++) {
       var bMax = operation === 'addition' ? normalized.upper : a;
-      for (var b = first; b <= bMax; b++) out.push({ a: a, b: b });
+      for (var b = first; b <= bMax; b++) {
+        if (isLegalOrdinary(operation, a, b, normalized)) out.push({ a: a, b: b });
+      }
     }
     return out;
+  }
+  /* Whether the operation can form at least one complete
+   * in-range problem in this range — derived from the same
+   * enumeration that defines legality, never from a restated
+   * formula. (Addition can fail: its smallest sum, twice the
+   * effective lower, may already exceed the upper bound.
+   * Subtraction always can when one operand fits, because its
+   * answer only shrinks.) */
+  function canFormProblem(operation, range) {
+    return legalProblems(operation, range).length > 0;
   }
 
   function hasRegrouping(operation, a, b) {
@@ -320,8 +358,9 @@
    * renormalized over attainable categories. If neither preferred
    * category exists (for example 100+100, or gentle 9+9), any legal
    * enumerated problem is the truthful fallback. Null only when the
-   * range itself has no positive legal problem (Quest upper < 1),
-   * which parent configuration prevents. */
+   * range admits no complete in-range problem for the operation,
+   * which parent configuration's selector floor prevents for every
+   * enabled operation. */
   function ordinaryProblem(operation, range, options) {
     options = options || {};
     var found = pools(operation, range, options.avoid);
@@ -366,9 +405,12 @@
     return pick(found[stamp], options.rand, operation);
   }
 
-  /* Deterministic, valid examples for the parent range control.
-   * Examples use positive Quest operands when upper >= 1; a
-   * Free-Play-only 0-0 range illustrates 0. */
+  /* Deterministic, valid examples for the parent range control:
+   * the middle problem of the enumerated legal pool itself, never
+   * constructed arithmetically, so an example can never show a
+   * problem the range would not serve. An operation with no legal
+   * problem in the range — and a Free-Play-only 0-0 range —
+   * illustrates 0. */
   function illustrativeProblems(range, operations) {
     var normalized = normalizeRange(range);
     var ops = OPERATIONS.filter(function (op) {
@@ -376,12 +418,10 @@
     });
     return ops.map(function (operation) {
       if (normalized.upper < 1) return { operation: operation, a: 0, b: 0 };
-      var first = Math.max(1, normalized.lower);
-      var span = normalized.upper - first;
-      var a = first + Math.round(span * 0.65);
-      var b = first + Math.round(span * 0.35);
-      if (operation === 'cancellation' && b > a) b = a;
-      return { operation: operation, a: a, b: b };
+      var pool = legalProblems(operation, normalized);
+      if (!pool.length) return { operation: operation, a: 0, b: 0 };
+      var picked = pool[Math.floor(pool.length / 2)];
+      return { operation: operation, a: picked.a, b: picked.b };
     });
   }
 
@@ -390,8 +430,10 @@
     REGROUPING_SHARE: REGROUPING_SHARE,
     normalizeRange: normalizeRange,
     effectiveLower: effectiveLower,
+    resultOf: resultOf,
     isLegalOrdinary: isLegalOrdinary,
     legalProblems: legalProblems,
+    canFormProblem: canFormProblem,
     hasRegrouping: hasRegrouping,
     hasOnesRegrouping: hasOnesRegrouping,
     crossesHundred: crossesHundred,

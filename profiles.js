@@ -14,10 +14,13 @@
  *   }
  *
  * "Guided" is Quest; "free" is Free Play. The same operations apply
- * in both enabled modes. Quest ordinary problems start with both
- * operands in the inclusive range (positive; subtraction first >=
- * second). Free Play permits each operand independently from zero
- * through range.upper. URLs never override this configuration.
+ * in both enabled modes. Quest ordinary problems are drawn from
+ * the single legal set in quest-range.js: both operands in the
+ * inclusive range (positive; subtraction first >= second) and the
+ * answer never above the range maximum — the minimum bounds the
+ * starting numbers only, never the answer. Free Play permits each
+ * operand independently from zero through range.upper. URLs never
+ * override this configuration.
  *
  * There is one profile, `default`: strategic moves on, cars,
  * new default 0-20, independent answers on. The retired per-kid
@@ -131,6 +134,29 @@
     return { lower: lower, upper: upper };
   }
 
+  /* Selector floor (Matt, 2026-12-27): because the range maximum
+   * also binds the answer, a guided configuration must always be
+   * able to form at least one complete in-range problem for an
+   * enabled operation. Every settings change runs through
+   * normalizeConfig and the settings page re-renders its handles
+   * from the normalized result, so enforcing the floor here IS
+   * selector behaviour: an infeasible combination can never be
+   * picked or saved in the first place, and no stored choice is
+   * ever widened after the fact. Only addition needs a floor —
+   * its smallest complete problem is effLower + effLower, so
+   * upper must reach 2 * effLower. Subtraction's answer only
+   * shrinks, so any guided-valid range can always form one and
+   * gets no floor. When the floor itself exceeds 100, lower
+   * comes down to 50, the largest lower bound whose floor (100)
+   * still fits. */
+  function rangeWithFeasibilityFloor(range, operations, guided) {
+    if (!guided || !operations || !operations.addition) return range;
+    var floor = 2 * Math.max(1, range.lower);
+    if (floor > 100) return { lower: 50, upper: 100 };
+    if (range.upper < floor) return { lower: range.lower, upper: floor };
+    return range;
+  }
+
   function defaultConfig(name) {
     var prof = getProfile(name);
     return {
@@ -192,6 +218,7 @@
         theme: THEMES.indexOf(parsed.theme) !== -1 ? parsed.theme : defaults.theme,
         range: normalizeRange(parsed.range, defaults.range, modes.guided)
       };
+      out.range = rangeWithFeasibilityFloor(out.range, out.operations, modes.guided);
       if (isObject(parsed.needsResolution) &&
           isObject(parsed.needsResolution.quest) &&
           isObject(parsed.needsResolution.play)) {
@@ -217,6 +244,7 @@
       };
       migrated.modes = { guided: true, free: true };
       migrated.range = normalizeRange(migrated.range, defaults.range, true);
+      migrated.range = rangeWithFeasibilityFloor(migrated.range, migrated.operations, true);
       if (!sameRow(quest, play)) {
         migrated.needsResolution = { quest: quest, play: play };
       }
