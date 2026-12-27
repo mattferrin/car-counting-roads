@@ -96,7 +96,7 @@ withArtifact((root) => {
   checks++;
 });
 
-for (const file of ['dev-config.html', 'seasonal-clock.js']) {
+for (const file of ['dev-config.html', 'seasonal-clock.js', 'dev-links.html']) {
   withArtifact(root => {
     fs.writeFileSync(path.join(root, 'test', file), 'test');
     validateArtifact(root, expected);

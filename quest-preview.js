@@ -1,0 +1,284 @@
+/* Quest Preview — state links for testing, /test/ Solve pages only.
+ *
+ * A preview link carries the game's initial state in its fragment
+ * (human-readable key=value pairs, format version v=1). The link is
+ * the source of truth exactly once, at load: it is decoded into an
+ * isolated, in-memory storage overlay seeded with a parent config
+ * and a session record in the game's own snapshot format (the
+ * quest-progression state record the controllers already persist),
+ * so the real journey / session / durable storage of the browser
+ * is never read or written by a preview page. Any state dimension
+ * the link does not name takes the defined default (the profile's
+ * defaultConfig and a fresh session), never leftover browser
+ * storage. After entry the state evolves freely in the overlay
+ * and NEVER writes back to the link; a new link is made from a
+ * state only by the explicit QuestPreview.capture() call.
+ *
+ * Production pathnames ignore the fragment entirely: the module
+ * returns before touching storage, config or the RNG.
+ *
+ * Phase 1 kinds: `reset` (the defined defaults; its canonical
+ * link is the empty fragment) and `power` (a committed Power of
+ * Ten lesson, drawn through PowerOfTen.powerPair — the same
+ * planner the lesson scheduler uses — from the range the link
+ * carries; an infeasible range falls back to ordinary play and
+ * consumes nothing, exactly like a due lesson the range cannot
+ * form). The scenario catalog built on this module lives in
+ * preview-catalog.json; scripts/preview-regenerate.cjs rebuilds
+ * its golden links from real app execution.
+ */
+(function (root) {
+  'use strict';
+
+  var VERSION = 1;
+  var DEFAULT_SEED = 1;
+  var OPERATIONS = { add: 'addition', sub: 'cancellation' };
+  var OPERATION_KEYS = { addition: 'add', cancellation: 'sub' };
+
+  /* Deterministic RNG (mulberry32, the harness's seeded draw):
+   * a preview draw must be reproducible from the link alone. */
+  function mulberry32(seed) {
+    var state = (seed === undefined ? DEFAULT_SEED : seed) >>> 0;
+    return function () {
+      state = (state + 0x6D2B79F5) >>> 0;
+      var t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function parseRange(text) {
+    var m = /^(\d{1,3})-(\d{1,3})$/.exec(text || '');
+    if (!m) return null;
+    var lower = Number(m[1]), upper = Number(m[2]);
+    if (!(lower <= upper) || upper > 100) return null;
+    return { lower: lower, upper: upper };
+  }
+  function rangeText(range) { return range.lower + '-' + range.upper; }
+  function sameRange(a, b) { return a && b && a.lower === b.lower && a.upper === b.upper; }
+
+  /* Fragment -> spec, or null when the fragment is not a valid
+   * preview link. Unknown keys and malformed values invalidate
+   * the whole link: a preview must never half-apply. */
+  function parseFragment(hash) {
+    if (!hash || hash === '#') return null;
+    var params = new URLSearchParams(hash.charAt(0) === '#' ? hash.slice(1) : hash);
+    var spec = { kind: null, operation: null, range: null, seed: DEFAULT_SEED, theme: null };
+    var seen = {};
+    for (var entry of params.entries()) {
+      var key = entry[0], value = entry[1];
+      if (seen[key]) return null;
+      seen[key] = true;
+      if (key === 'v') { if (value !== String(VERSION)) return null; }
+      else if (key === 'kind') {
+        if (value !== 'power' && value !== 'reset') return null;
+        spec.kind = value;
+      } else if (key === 'op') {
+        if (!OPERATIONS[value]) return null;
+        spec.operation = OPERATIONS[value];
+      } else if (key === 'range') {
+        spec.range = parseRange(value);
+        if (!spec.range) return null;
+      } else if (key === 'seed') {
+        if (!/^\d{1,9}$/.test(value)) return null;
+        spec.seed = Number(value);
+      } else if (key === 'theme') {
+        if (value !== 'cars' && value !== 'mermaids') return null;
+        spec.theme = value;
+      } else return null;
+    }
+    if (!seen.v || !spec.kind) return null;
+    if (spec.kind === 'power' && !spec.operation) return null;
+    if (spec.kind === 'reset' && spec.operation) return null;
+    return spec;
+  }
+
+  function defaultRange(Profiles) {
+    var config = Profiles && Profiles.defaultConfig ? Profiles.defaultConfig() : null;
+    return config && config.range
+      ? { lower: config.range.lower, upper: config.range.upper }
+      : { lower: 0, upper: 20 };
+  }
+  function defaultTheme(Profiles) {
+    var config = Profiles && Profiles.defaultConfig ? Profiles.defaultConfig() : null;
+    return (config && config.theme) || 'cars';
+  }
+
+  /* The canonical fragment for a spec: keys in one fixed order,
+   * defaults omitted. The reset spec at defaults is the empty
+   * fragment — capturing an untouched reset state yields no
+   * fragment at all. */
+  function buildFragment(spec, Profiles) {
+    if (!spec || !spec.kind) return '';
+    var range = spec.range || defaultRange(Profiles);
+    var isDefaultRange = sameRange(range, defaultRange(Profiles));
+    var theme = spec.theme || defaultTheme(Profiles);
+    if (spec.kind === 'reset' && isDefaultRange && !spec.theme) return '';
+    var parts = ['v=' + VERSION, 'kind=' + spec.kind];
+    if (spec.kind === 'power') parts.push('op=' + OPERATION_KEYS[spec.operation]);
+    if (!isDefaultRange) parts.push('range=' + rangeText(range));
+    if (spec.seed && spec.seed !== DEFAULT_SEED) parts.push('seed=' + spec.seed);
+    if (spec.theme && theme !== defaultTheme(Profiles)) parts.push('theme=' + theme);
+    return '#' + parts.join('&');
+  }
+
+  /* Parent config for a spec: the profile default, with only the
+   * dimensions the link names overridden. Guided challenges are
+   * on (a Power lesson requires them) and both operations are
+   * enabled, so a link's operation is never vetoed by a leftover
+   * stored config; in the preview space the link IS the config. */
+  function configFor(spec, Profiles) {
+    var config = Profiles && Profiles.defaultConfig
+      ? JSON.parse(JSON.stringify(Profiles.defaultConfig())) : {
+          version: 2, operations: { addition: true, cancellation: true },
+          modes: { guided: true, free: true }, independentAnswers: true,
+          soundAllowed: true, theme: 'cars', range: { lower: 0, upper: 20 } };
+    if (spec.range) config.range = { lower: spec.range.lower, upper: spec.range.upper };
+    if (spec.theme) config.theme = spec.theme;
+    config.operations = { addition: true, cancellation: true };
+    config.modes = { guided: true, free: true };
+    return config;
+  }
+
+  /* Session record (the game's own snapshot format) for a spec.
+   * For kind=power the lesson pair is drawn by the injected
+   * powerPair planner; when it cannot form a pair in the range,
+   * pair is null and the session is an ordinary fresh one — the
+   * documented fallback. deps: { freshSession, createPatternState,
+   * powerPair, rand }. */
+  function sessionFor(spec, deps) {
+    var session = deps.freshSession(false);
+    session.pattern = deps.createPatternState();
+    var pair = null;
+    if (spec.kind === 'power') {
+      pair = deps.powerPair(spec.operation, { a: 0, b: 0 },
+        spec.range || { lower: 0, upper: 20 }, { rand: deps.rand });
+      if (pair) {
+        var op = spec.operation, range = spec.range || { lower: 0, upper: 20 };
+        session.wins = 2;
+        session.dueIn = 0;
+        session.journey = {
+          sessionId: 'preview', nextId: 2,
+          active: { id: 'preview:1', kind: 'power', operation: op,
+            a: pair.problem.a, b: pair.problem.b, mode: null,
+            range: { lower: range.lower, upper: range.upper },
+            choice: null, assisted: false },
+          obligation: { kind: 'power', operation: op,
+            problem: { operation: op, a: pair.problem.a, b: pair.problem.b },
+            transfer: { operation: op, a: pair.transfer.a, b: pair.transfer.b },
+            range: { lower: range.lower, upper: range.upper } },
+          reservation: null, presentation: null,
+          reservationOperation: op === 'addition' ? 'cancellation' : 'addition' };
+        session.nextOrdinaryOperation = op;
+        session.operationRun = { operation: op, count: 1 };
+      }
+    }
+    return { session: session, pair: pair };
+  }
+
+  /* Capture: derive the canonical fragment from a live config +
+   * session record pair (the same records the game persists).
+   * A fresh untouched record pair captures to the empty link; a
+   * committed Power lesson (active or obligation) captures to
+   * its power link. Anything else is a mid-play state Phase 1
+   * does not name: capture returns null rather than a link that
+   * would only almost reproduce it. */
+  function captureFragment(input, Profiles) {
+    var config = input.config, session = input.session;
+    if (!config || !session) return null;
+    var journey = session.journey || {};
+    var power = null;
+    if (journey.active && journey.active.kind === 'power') power = journey.active;
+    else if (journey.obligation && journey.obligation.kind === 'power') {
+      power = journey.obligation;
+    }
+    var range = config.range || defaultRange(Profiles);
+    var theme = config.theme && config.theme !== defaultTheme(Profiles)
+      ? config.theme : null;
+    if (!power) {
+      var fresh = !session.wins && !session.collection?.length &&
+        !journey.active && !journey.obligation && !journey.reservation &&
+        !journey.presentation;
+      if (!fresh) return null;
+      if (sameRange(range, defaultRange(Profiles)) && !theme) return '';
+      return buildFragment({ kind: 'reset', range: range, theme: theme }, Profiles);
+    }
+    return buildFragment({ kind: 'power', operation: power.operation,
+      range: range, seed: input.seed, theme: theme }, Profiles);
+  }
+
+  /* In-memory Storage stand-in: the preview overlay. Seeded with
+   * exactly the records the link names; every other key reads as
+   * absent, so no dimension can leak in from real storage. */
+  function createOverlayStorage(seed) {
+    var map = new Map();
+    for (var key of Object.keys(seed || {})) map.set(key, String(seed[key]));
+    return {
+      get length() { return map.size; },
+      key: function (i) { var keys = [...map.keys()]; return i < keys.length ? keys[i] : null; },
+      getItem: function (k) { k = String(k); return map.has(k) ? map.get(k) : null; },
+      setItem: function (k, v) { map.set(String(k), String(v)); },
+      removeItem: function (k) { map.delete(String(k)); },
+      clear: function () { map.clear(); },
+      _map: map };
+  }
+
+  var api = { VERSION: VERSION, DEFAULT_SEED: DEFAULT_SEED,
+    mulberry32: mulberry32, parseFragment: parseFragment,
+    buildFragment: buildFragment, configFor: configFor,
+    sessionFor: sessionFor, captureFragment: captureFragment,
+    createOverlayStorage: createOverlayStorage, active: false, spec: null };
+  root.QuestPreview = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+
+  /* ---- Browser entry: /test/ Solve pages only ---- */
+  var location = root.location;
+  if (!location || !root.document) return;
+  var page = /^\/test\/(addition|cancellation)-quest(?:\.html)?$/.exec(location.pathname || '');
+  if (!page) return;
+  var spec = parseFragment(location.hash || '');
+  if (!spec) return;
+  var Profiles = root.QuestProfiles;
+  var Progression = root.QuestProgression;
+  var Power = root.PowerOfTen;
+  var PV = root.PatternVictories;
+  if (!Profiles || !Progression || !Power || !PV) return;
+
+  var rand = mulberry32(spec.seed);
+  var built = sessionFor(spec, {
+    freshSession: function (gentle) { return Progression.freshSession(gentle); },
+    createPatternState: function () { return PV.createState(); },
+    powerPair: function (op, prev, range, opts) {
+      return Power.powerPair(op, prev, range, opts); },
+    rand: rand });
+  var config = configFor(spec, Profiles);
+  var sessionScope = 'counting-worlds:' + Profiles.storageKeyFor(location.pathname) + ':default';
+  var configKey = Profiles.configStorageKeyFor(location.pathname);
+  var seedRecords = {};
+  seedRecords[sessionScope] = JSON.stringify(built.session);
+  var sessionOverlay = createOverlayStorage(seedRecords);
+  var localOverlay = createOverlayStorage({});
+  localOverlay.setItem(configKey, JSON.stringify(config));
+  sessionOverlay.setItem('mathachoo:entered:' + Profiles.environmentFor(location.pathname), '1');
+  try {
+    Object.defineProperty(root, 'sessionStorage', { value: sessionOverlay, configurable: true });
+    Object.defineProperty(root, 'localStorage', { value: localOverlay, configurable: true });
+  } catch (e) { return; }
+
+  api.active = true;
+  api.spec = spec;
+  api.fallback = spec.kind === 'power' && !built.pair;
+  api.pair = built.pair;
+  /* Explicit capture: serialize the CURRENT overlay state into a
+   * new link. Never called by the game; never automatic. */
+  api.capture = function () {
+    var liveConfig = null, liveSession = null;
+    try { liveConfig = JSON.parse(localOverlay.getItem(configKey)); } catch (e) {}
+    try { liveSession = JSON.parse(sessionOverlay.getItem(sessionScope)); } catch (e) {}
+    var fragment = captureFragment({ config: liveConfig, session: liveSession,
+      seed: spec.seed }, Profiles);
+    if (fragment === null) return null;
+    return location.pathname + fragment;
+  };
+})(typeof self !== 'undefined' ? self : this);

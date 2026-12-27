@@ -452,7 +452,7 @@ function assertNoSourceSeoTags(sourceText, htmlRel) {
 
 // Test assets live under scripts so even an older, pinned assembler
 // excludes them. Only these two fixed paths can cross that boundary.
-const DEV_FILES = ['dev-config.html', 'seasonal-clock.js'];
+const DEV_FILES = ['dev-config.html', 'seasonal-clock.js', 'dev-links.html'];
 function sourcePath(root, rel, isProd) {
   if (!DEV_FILES.includes(rel)) return path.join(root, rel);
   if (isProd || lstatOrNull(path.join(root, rel))) throw new Error('Reserved test asset: ' + rel);

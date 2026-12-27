@@ -497,10 +497,13 @@ function assembleTwo(srcDir, outDir, shas) {
     assert.equal(rReal.production.transformed, 9, '9 transformed files per slice (8 HTML + manifest)');
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
     // Both slices verify, each naming its own SHA, and the artifact
-    // contains no other environment directory. Slice file counts now
-    // balance: the production slice's two assembler-generated files
-    // (sitemap.xml, robots.txt) offset the test slice's two dev files.
-    assert.equal(rReal.test.checked, rReal.production.checked);
+    // contains no other environment directory. Slice file counts:
+    // the production slice's two assembler-generated files
+    // (sitemap.xml, robots.txt) offset two of the test slice's
+    // three dev files (dev-config.html, seasonal-clock.js,
+    // dev-links.html — the third is the Quest Preview index, added
+    // 2026-12-27), so the test slice checks exactly one more file.
+    assert.equal(rReal.test.checked, rReal.production.checked + 1);
     // The real production slice carries the exact generated sitemap
     // and robots.txt, and every source HTML page is accounted for:
     // either sitemap-listed or explicitly excluded here (app screens

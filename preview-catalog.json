@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "reset",
+      "page": "addition-quest.html",
+      "golden": "",
+      "expect": {
+        "kind": "reset"
+      }
+    },
+    {
+      "id": "power-add",
+      "page": "addition-quest.html",
+      "golden": "#v=1&kind=power&op=add",
+      "expect": {
+        "kind": "power",
+        "operation": "addition",
+        "problem": {
+          "a": 9,
+          "b": 7
+        },
+        "transfer": {
+          "a": 9,
+          "b": 5
+        },
+        "powerPanel": {
+          "hidden": false,
+          "beat": "question1"
+        }
+      }
+    },
+    {
+      "id": "power-sub",
+      "page": "cancellation-quest.html",
+      "golden": "#v=1&kind=power&op=sub",
+      "expect": {
+        "kind": "power",
+        "operation": "cancellation",
+        "problem": {
+          "a": 11,
+          "b": 7
+        },
+        "transfer": {
+          "a": 11,
+          "b": 5
+        },
+        "powerPanel": {
+          "hidden": false,
+          "beat": "question1"
+        }
+      }
+    }
+  ],
+  "preexisting": [
+    {
+      "id": "inverse-add",
+      "label": "Inverse pair — addition first",
+      "link": "https://mathachoo.com/test/addition-quest.html?inverse=add"
+    },
+    {
+      "id": "inverse-sub",
+      "label": "Inverse pair — subtraction first",
+      "link": "https://mathachoo.com/test/cancellation-quest.html?inverse=sub"
+    }
+  ]
+}
