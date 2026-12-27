@@ -37,7 +37,8 @@
  * once-per-exercise claims, full-song surfaces in both
  * orders, priority deferral — a song attempted during a
  * segment or a floor hold waits and starts when the floor
- * lifts — unknown pairs no-op, warm claims nothing, muted
+ * lifts; the speak tap instead preempts a sounding
+ * non-priority song by fading it — unknown pairs no-op, warm claims nothing, muted
  * skip, and the shared interruption discipline). The
  * full-page pair drives live in inverse-cue-drives.test.cjs.
  * Mocked transport establishes control flow, not device
@@ -111,6 +112,8 @@ function wiringTransportSurface() {
     'phrases are declared cues (replayable); labels and segments are declared songs (claimed)');
   ok(qa.includes('priority: true'),
     'the family is declared priority on the shared transport');
+  ok(qa.includes('priority: true, preempt: true'),
+    'the full songs alone are declared preempting — the speak tap fades a sounding song');
   ok(qa.includes('playInverseSong:playInverseSong'), 'quest-audio exports playInverseSong');
   ok(qa.includes('inverseSongPlaying:inverseSongPlaying'), 'quest-audio exports inverseSongPlaying');
   ok(qa.includes('holdSongFloor:holdSongFloor'), 'quest-audio exports the shared song-floor hold');
@@ -442,25 +445,42 @@ async function transportPriority() {
   release();
   await sleep(400);
   ok(heldStarted === true, 'priority: releasing the hold starts the waiting song');
+}
 
-  /* The mirror direction: a priority song pressed while
-   * another song sounds (the speak button during the
-   * closing song) waits for it instead of dying at the
-   * ordinary deferral window — the press is never dropped. */
+/* The mirror direction (Matt, 2026-12-27): the speak
+ * button's full song PREEMPTS a sounding non-priority
+ * song — the closing song fades at the shared 0.15s fade
+ * and the full song starts at once, never queued behind
+ * it. An automatic priority cue does not preempt. */
+async function transportPreempt() {
   const s = freshAudio();
   s.audio.setJingleExercise('ex1');
   const hla = s.audio.playLookAgain();
-  ok(hla && await hla.promise === true, 'priority: the closing song sounds');
+  ok(hla && await hla.promise === true, 'preempt: the closing song sounds');
+  const closingSrc = s.log.starts[0];
   let songStarted = null;
   const hsg = s.audio.playInverseSong('addition');
-  ok(!!hsg, 'priority: the full-song attempt is taken while the closing song sounds');
+  ok(!!hsg, 'preempt: the full-song attempt is taken while the closing song sounds');
   hsg.promise.then((v) => { songStarted = v; });
   await sleep(450);
-  ok(songStarted === null && s.log.starts.length === 1,
-    'priority: the full song waits for the closing song');
-  s.log.starts[0].onended();
+  const fadeStop = s.log.stops.find((x) => x.src === closingSrc);
+  ok(songStarted === true && s.log.starts.length === 2 && !!fadeStop &&
+     Math.abs(fadeStop.at - 0.2) < 1e-9 && s.audio.lookAgainPlaying() === false,
+    'preempt: the full song starts at once; the closing song fades (stop at 0.2)');
+  s.log.starts.forEach((x) => { if (x.onended) x.onended(); });
+  const q = freshAudio();
+  q.audio.setJingleExercise('ex1');
+  ok(await (q.audio.playLookAgain() || {}).promise === true,
+    'preempt: the closing song sounds (cue case)');
+  let cueStarted = null;
+  const hc = q.audio.playInverseCue('phrase', 'addition');
+  hc.promise.then((v) => { cueStarted = v; });
+  await sleep(450);
+  ok(cueStarted === null && q.log.starts.length === 1,
+    'preempt: an automatic cue still waits for the closing song');
+  q.log.starts[0].onended();
   await sleep(400);
-  ok(songStarted === true, 'priority: the full song starts when the closing song ends');
+  ok(cueStarted === true, 'preempt: the waiting cue starts when the closing song ends');
 }
 
 /* Unknown (kind, operation) pairs no-op: no fetch, no
@@ -568,6 +588,7 @@ async function transportInterruption() {
   await transportLabelSegmentClaims();
   await transportFullSongs();
   await transportPriority();
+  await transportPreempt();
   await transportUnknown();
   await transportWarmMuted();
   await transportInterruption();
