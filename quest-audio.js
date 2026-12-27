@@ -567,7 +567,19 @@ function create(options){
    * forgotten hold lifts itself. The child's taps are not
    * songs: stopSpeech and the fade surfaces still interrupt
    * everything at once, exactly as before, and a faded holder
-   * lifts the floor with it. */
+   * lifts the floor with it.
+   *
+   * One declared exception, the mirror direction (Matt,
+   * 2026-12-27): a PREEMPTING priority song — the speak
+   * button's full inverse song, a child's deliberate tap —
+   * does not queue behind a sounding non-priority song (the
+   * celebration's closing song above all). It fades that
+   * song at the song's own fade duration and starts at once:
+   * the tap answers immediately, never after a wait for a
+   * song the child has just asked to leave. It still waits
+   * for another priority song or a sequence hold (the floor
+   * above, untouched), and it never preempts speech:
+   * counting and narration keep the ordinary wait. */
   var SONG_WAIT_CAP_MS = 30000;
   var SONG_FLOOR_HOLD_CAP_MS = 30000;
   var priorityJingles = [];
@@ -578,12 +590,13 @@ function create(options){
    * end, as far as a waiting priority attempt can estimate
    * it: the mirror of the floor for the priority family's
    * own attempts — a priority song pressed into a moment
-   * where another song sounds (the speak button tapped
-   * while the closing song still sings) WAITS for that song
-   * rather than dying at the ordinary deferral window, so
-   * the press is never silently dropped. Counting speech is
-   * not a song and never extends the wait: it keeps the
-   * ordinary bounded discipline. */
+   * where another song sounds waits for that song rather
+   * than dying at the ordinary deferral window, so the press
+   * is never silently dropped. A preempting attempt (see the
+   * floor note) is the one exception: it fades the
+   * non-priority songs below instead of waiting for them.
+   * Counting speech is not a song and never extends the
+   * wait: it keeps the ordinary bounded discipline. */
   function otherSongsEndEstimate(self) {
     var end = 0;
     for (var i = 0; i < allJingles.length; i++) {
@@ -592,6 +605,40 @@ function create(options){
       if (e > end) end = e;
     }
     return end;
+  }
+  /* When the floor a PREEMPTING attempt must still respect
+   * ends: another priority song sounding, or a sequence hold
+   * up — never a non-priority song, which it fades instead. */
+  function priorityHolderEnd(self) {
+    var end = songFloorHolds > 0 ? songFloorHoldUntil : 0;
+    for (var i = 0; i < priorityJingles.length; i++) {
+      if (priorityJingles[i] === self || !priorityJingles[i].playing()) continue;
+      var e = priorityJingles[i].floorEndEstimate();
+      if (e > end) end = e;
+    }
+    return end;
+  }
+  /* Close every other sounding or pending NON-priority
+   * song: it fades at its own fade duration (a pending
+   * attempt aborts — the shared fade discipline) AND its
+   * window for the exercise closes, the way a committed
+   * answer closes song windows. The claim matters: a
+   * celebration song faded before it ever started would
+   * otherwise leave its presentation's one retry armed, and
+   * the retry could sing it later, over the preempting song
+   * or a settled screen. Closed, the preempting attempt
+   * starts into the clear and the celebration song reads as
+   * no longer playing to the celebration's own settle
+   * polls, so nothing waits for its natural end, nothing
+   * resumes it and nothing retries it. Only live attempts
+   * are touched — an unattempted song keeps its window. */
+  function closeOtherSongs(self) {
+    for (var i = 0; i < allJingles.length; i++) {
+      var j = allJingles[i];
+      if (j === self || !j.playing()) continue;
+      if (priorityJingles.indexOf(j) !== -1) continue;
+      j.close();
+    }
   }
   function songFloorEnd() {
     var end = songFloorHolds > 0 ? songFloorHoldUntil : 0;
@@ -650,7 +697,13 @@ function create(options){
    *    interrupt() behave exactly as for a song.
    *  - priority: true: this jingle holds the song floor
    *    while it is pending or sounding — every non-priority
-   *    song's attempt waits for it (see the floor above). */
+   *    song's attempt waits for it (see the floor above).
+   *  - preempt: true (only together with priority): a
+   *    deliberate user tap behind this jingle — it fades any
+   *    sounding non-priority song and starts at once instead
+   *    of queueing behind it (see the floor note). Automatic
+   *    priority songs do NOT pass it: their attempts keep
+   *    the wait, so a stage cue can never cut a song off. */
   function createJingle(url, sessionKey, fetchName, transportOpts) {
     var fadeSec = transportOpts && transportOpts.fadeSec
       ? transportOpts.fadeSec : 0.15;
@@ -660,6 +713,7 @@ function create(options){
       ? transportOpts.bufferLoader : null;
     var cueMode = !!(transportOpts && transportOpts.mode === 'cue');
     var priority = !!(transportOpts && transportOpts.priority);
+    var preempt = !!(transportOpts && transportOpts.preempt);
     var closedScopes = {};  // cue mode: claimKey -> true (window closed)
     /* The start-of-exercise song passes closeOnFade: for it,
      * ANY supersession (a tap, a move beginning, narration,
@@ -1043,6 +1097,16 @@ function create(options){
        * True means the attempt keeps waiting. */
       function waitingForSongs() {
         var holdEnd = priority ? otherSongsEndEstimate(jingle) : songFloorEnd();
+        if (preempt && priorityHolderEnd(jingle) <= Date.now()) {
+          /* No priority holder: the non-priority songs were
+           * the only wait — close them (fade + claim) and
+           * start at once (the floor note's mirror rule).
+           * Speech is untouched by the close, so a sounding
+           * counting/narration tail still holds this attempt
+           * in the wait below. */
+          closeOtherSongs(jingle);
+          holdEnd = 0;
+        }
         if (!speechBusy() && holdEnd <= Date.now()) return false;
         if (holdEnd > Date.now()) {
           var extended = Math.min(holdEnd + JINGLE_DEFER_MS,
@@ -1344,8 +1408,12 @@ function create(options){
    * ordinary once-per-exercise claim), the full songs are
    * cues (one per speak-button press, replayable) — and all
    * of them are priority, holding the song floor while they
-   * sound. Claim keys are built from the clip names, never
-   * spelled out a second time. */
+   * sound. The full songs alone are also preempting (Matt,
+   * 2026-12-27): they are the family's one deliberate user
+   * tap, so a press fades a sounding celebration song and
+   * starts at once instead of queueing behind it; the
+   * automatic cues keep the wait. Claim keys are built from
+   * the clip names, never spelled out a second time. */
   var inverseCueJingles = {};
   Object.keys(INVERSE_CUE_KEYS).forEach(function (operation) {
     ['phrase', 'label', 'segment'].forEach(function (kind) {
@@ -1363,7 +1431,8 @@ function create(options){
   ['addition', 'cancellation'].forEach(function (lead) {
     inverseSongJingles[lead] = createJingle(
       INVERSE_SONG_URL, INVERSE_SONG_CLAIM + lead + ':', 'now-we-go-up-down', {
-        priority: true, mode: 'cue', bufferLoader: inverseFullLoader(lead)
+        priority: true, preempt: true, mode: 'cue',
+        bufferLoader: inverseFullLoader(lead)
       });
   });
   function inverseCue(kind, operation) {
