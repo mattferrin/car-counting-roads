@@ -1504,6 +1504,21 @@
         pending.innerHTML = patternIconHtml(play.stash,
           'pattern-play-pending-icon');
         seq.appendChild(pending);
+        /* The fat-finger escape (Matt, 2026-12-27, approved
+         * wireframe): while a stash stands, the strip row
+         * carries ONE control — the SAME Undo button as the
+         * pattern step (patternStripUndoButton reuses
+         * patternUndoButton's face), sitting immediately to
+         * the right of the stash circle on the row's own
+         * centreline. It never edits in place: tapping it
+         * re-opens the pattern visit for this exercise (see
+         * onPatternStripUndo), where the palette and the
+         * Redo arrow work exactly as they did on the first
+         * visit. No Redo, no palette and no control row ever
+         * render on the strip. */
+        if (patternReturnVisitAvailable()) {
+          seq.appendChild(patternStripUndoButton(play));
+        }
       } else if (!visit && (play.stashHeld || play.redoIcon)) {
         seq.appendChild(patternPlaySlot());
       }
@@ -1516,7 +1531,12 @@
        * committed: it lands on completion or stays pending
        * if the exercise is abandoned, and Undo/Redo wait for
        * the next pattern step. (This supersedes the same-day
-       * amendment that put a strip Undo under the row.) */
+       * amendment that put a strip Undo under the row.)
+       * The 2026-12-27 amendment above narrows this by
+       * exactly one control: the strip Undo that navigates
+       * back to the pattern step. In-place editing on the
+       * exercise page remains impossible — the button's
+       * whole action is leaving for the step. */
       main.appendChild(seq);
       /* No discovery banner row (Matt, 2026-12-25): the
        * mini-icon row under the pattern read as stray
@@ -1766,6 +1786,100 @@
       if (!patternEditLive()) return;
       patternPlayMutate(function (play) { return PP.redo(play); });
       renderPatternSurface();
+    }
+    /* ---- The return visit (Matt, 2026-12-27, approved
+     * wireframe): the fat-finger escape from the exercise
+     * page. The strip Undo above never edits in place — it
+     * sets the standing stash aside (the model's stashUndo,
+     * exactly as the pattern step's own Undo does) and
+     * re-opens THIS exercise's pattern visit, so the child
+     * lands on the pattern page precisely as she left it on
+     * her first visit: blank circle, every palette option
+     * live, and the one button in Redo mode carrying the
+     * set-aside piece. Proceeding (Next) resumes the SAME
+     * active exercise through the controllers' existing
+     * required-exercise resume (startRequired): the problem
+     * is re-presented verbatim, its board progress restored
+     * by the resume path where it was persisted, and the
+     * round trip counts no win, lands nothing and advances
+     * no scheduler state — the only state it touches is the
+     * pattern-play stash itself. Declared exclusions, each
+     * the same shape as an existing visit gate: no return
+     * visit while a Power lesson/practice challenge owns
+     * the screen (its panel is not a board exercise), none
+     * inside an inverse pair (the visit gate likewise
+     * excludes the pair interior), and none while a win
+     * presentation or review is pending (the strip is not
+     * the live surface then). It also requires no landed
+     * redo to be held: the shared button builder would
+     * otherwise wear its Redo face, and the strip never
+     * offers a Redo — that state waits for the next
+     * pattern step, as it did before this amendment. */
+    var patternReturnVisit = false;
+    var returnVisitCount = 0;
+    function patternReturnVisitAvailable() {
+      var play = patternPlayState();
+      return !!(patternPlayEnabled() && play && play.stash &&
+        !play.redoIcon &&
+        session && session.journey && session.journey.active &&
+        !session.journey.active.inverse &&
+        !(root.InverseQuest && root.InverseQuest.preview) &&
+        !challenge && !session.journey.presentation &&
+        !reviewPending());
+    }
+    /* The strip Undo: the pattern step's own button face
+     * (patternUndoButton, Undo mode — a standing stash is
+     * what it acts on), re-pointed at the return visit. One
+     * builder, one face: the strip never grows a second
+     * implementation of the button. */
+    function patternStripUndoButton(play) {
+      var btn = patternUndoButton(play);
+      btn.dataset.surface = 'strip';
+      btn.style.marginLeft = '2px';
+      btn.setAttribute('aria-label',
+        'Undo the chosen pattern piece: go back and choose again');
+      btn.addEventListener('click', onPatternStripUndo);
+      return btn;
+    }
+    function onPatternStripUndo() {
+      if (patternVisitActive() || !patternReturnVisitAvailable()) return;
+      /* Set the stash aside first, while the strip is still
+       * the surface: the mutation is the pattern step's own
+       * stashUndo, so the visit opens already holding the
+       * redo. The visit key is fresh to THIS return visit —
+       * reusing the original visit's key would read the
+       * re-opened choice as already spent (lastPickVisit),
+       * and the palette would arrive dead. */
+      patternPlayMutate(function (play) { return PP.stashUndo(play); });
+      patternReturnVisit = true;
+      plannedChoices = {};
+      choiceButtons = {};
+      patternVisitKey = 'return:' + (++returnVisitCount) + ':' +
+        Math.floor(Math.random() * 1e9).toString(36);
+      var opened = !!(hooks.onPatternReturnVisit &&
+        hooks.onPatternReturnVisit());
+      if (!opened) {
+        /* The quest refused (a move is animating): put the
+         * stash straight back and close the visit that
+         * never opened — the exercise page is exactly as it
+         * was before the tap. */
+        patternPlayMutate(function (play) { return PP.stashRedo(play); });
+        closePatternReturnVisit();
+      }
+      renderPatternSurface();
+    }
+    /* Close a return visit without settling anything: the
+     * exercise it belongs to is still the journey's active
+     * exercise, so there is no win to settle and no prize
+     * to land — the visit simply stops being the surface.
+     * Called when the resumed exercise is drawn (clear())
+     * and on the refused-open rollback above. */
+    function closePatternReturnVisit() {
+      if (!patternReturnVisit) return;
+      patternReturnVisit = false;
+      patternVisitKey = null;
+      plannedChoices = null;
+      choiceButtons = {};
     }
     /* Placement (Matt, 2026-12-25): on the standalone pattern
      * screen the button sits in its own row BETWEEN the
@@ -5591,6 +5705,10 @@
       },
       /* Reset presentation before drawing an authorized exercise. */
       clear: function () {
+        /* Drawing the exercise closes a return visit: the
+         * resumed problem is the visit's own exercise, and
+         * nothing about the visit survives into it. */
+        closePatternReturnVisit();
         setReviewPhase('');
         token++;
         if (banner.parentNode !== bannerHome) bannerHome.prepend(banner);

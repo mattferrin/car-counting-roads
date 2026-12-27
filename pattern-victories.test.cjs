@@ -1348,17 +1348,21 @@ function clickNext(game) { game.d.querySelector('#new-mystery').click(); }
         quest + ': third problem started');
 
       // Mid-exercise: the strip carries the pending stash in
-      // its circle and NO controls at all (Matt, 2026-12-25
-      // 15:43, device report): no Undo button, no control
-      // row, never the palette. The stash is committed once
+      // its circle and no in-place controls (Matt, 2026-12-25
+      // 15:43, device report): no control row, never the
+      // palette, never a Redo. The stash is committed once
       // Next is pressed — it cannot be cancelled here — and
-      // it lands when this exercise completes.
+      // it lands when this exercise completes. Since
+      // 2026-12-27 the strip's one control is the
+      // navigate-back Undo beside the stash circle (pinned
+      // in pattern-undo-return.test.cjs).
       await waitFor(() => game.d.querySelector(
         '#quest-pattern-strip .pattern-play-pending'),
         quest + ': the pending stash rides the strip');
-      assert.equal(game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-undo'), null,
-        quest + ': no Undo button on the exercise page');
+      const stripUndoHere = game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-undo');
+      assert(stripUndoHere && stripUndoHere.dataset.mode === 'undo',
+        quest + ': the strip Undo is present, in Undo mode');
       assert.equal(game.d.querySelector(
         '#quest-pattern-strip .pattern-play-controls'), null,
         quest + ': no control row on the exercise page');
