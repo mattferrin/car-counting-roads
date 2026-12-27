@@ -3456,6 +3456,23 @@
           cheerEl.textContent = '';
           enterPatternView();
         },
+        /* The strip Undo's return visit (2026-12-27):
+         * PowerOfTen has already set the stash aside and
+         * planned the return visit; all the quest does is
+         * present the pattern screen exactly as on a first
+         * visit (showPatternEntry: the visit's own entry
+         * opportunity renders the surface, the board stays
+         * intact underneath, concealed by the pattern-entry
+         * phase). Refused while a move is animating — the
+         * caller restores the stash when this returns
+         * false. Proceeding (Next) resumes this same
+         * exercise through startRequired, because the
+         * journey's active exercise is the continuation. */
+        onPatternReturnVisit: function () {
+          if (animating) return false;
+          stopSpeech();
+          return showPatternEntry();
+        },
         /* Return liveness: the celebration stage counts as live
          * only while it is actually playing — a controller-local
          * fallback handle is itself a timer beat, never proof of

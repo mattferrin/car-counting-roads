@@ -4,8 +4,10 @@
  * palette row, every-time appearance across parent
  * configurations, regrouping through the stash, pattern
  * completion credited on the pattern screen, the Redo
- * button (pattern screen only — the exercise strip is
- * display-only, Matt 2026-12-25 15:43), choosing again
+ * button (pattern screen only — the exercise strip
+ * carries no in-place controls, Matt 2026-12-25 15:43;
+ * its single navigate-back Undo arrived 2026-12-27 and
+ * is pinned in pattern-undo-return.test.cjs), choosing again
  * after Undo, and the entry-visit regressions from the
  * device report.
  * The final-wireframe display scenarios live in
@@ -225,11 +227,17 @@ const { RANGES, startSession, boot, bootEntry, cycleRand,
       assert.equal(game.d.querySelector('.pattern-play-choice'), null,
         'the palette hides again behind the restored stash');
       /* Into the exercise: the stash rides inside the circle
-       * at the end of the strip's row (the pending state) —
-       * and the strip carries NO controls at all (Matt,
-       * 2026-12-25 15:43, device report): no Undo button,
-       * no control row; the box is the row alone and the
-       * stash cannot be cancelled mid-exercise. */
+       * at the end of the strip's row (the pending state).
+       * The strip carries no control row and no in-place
+       * editing (Matt, 2026-12-25 15:43) — but since
+       * 2026-12-27 it carries the ONE fat-finger control:
+       * the same Undo button as the pattern step, to the
+       * right of the stash circle, whose only action is to
+       * go back to the pattern step (see
+       * pattern-undo-return.test.cjs). The stash itself
+       * still cannot be cancelled mid-exercise: it stands,
+       * committed, until its exercise completes or the
+       * child takes the trip back. */
       clickNext(game);
       await waitFor(() => game.d.body.dataset.phase !== 'complete',
         'second problem started');
@@ -248,12 +256,22 @@ const { RANGES, startSession, boot, bootEntry, cycleRand,
       assert.deepEqual(
         solidIcons(game, '#quest-pattern-strip .pattern-play-sequence'),
         [], 'nothing has landed yet — the solids are empty');
-      assert.equal(game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-undo'), null,
-        'no Undo button on the exercise page');
+      const stripUndo = game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-undo');
+      assert(stripUndo && stripUndo.dataset.surface === 'strip' &&
+        stripUndo.dataset.mode === 'undo',
+        'the strip Undo rides the exercise page, in Undo mode');
+      assert.equal(stripUndo.parentElement,
+        game.d.querySelector('#quest-pattern-strip .pattern-play-sequence'),
+        'the strip Undo sits in the pattern row itself');
+      assert.equal(pending.compareDocumentPosition(stripUndo) &
+        game.d.defaultView.Node.DOCUMENT_POSITION_FOLLOWING,
+        game.d.defaultView.Node.DOCUMENT_POSITION_FOLLOWING,
+        'the strip Undo sits to the right of the stash circle');
       assert.equal(game.d.querySelector(
         '#quest-pattern-strip .pattern-play-controls'), null,
-        'no control row on the exercise page — the box is the row alone');
+        'no control row on the exercise page — the palette ' +
+        'and the Redo live only at the pattern step');
       assert.equal(sessionOf(game).patternPlay.stash, core[0],
         'the stash stands, committed, mid-exercise');
       assert.equal(sessionOf(game).patternPlay.stashHeld, null,
