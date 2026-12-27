@@ -1529,10 +1529,11 @@ function create(options){
    * claimed, so none of them can start over answer entry,
    * counting or narration later in the exercise. (For an
    * inverse stage this means a stage solved from the keypad
-   * before any counted move never sings its phrase: the cues
-   * belong to counted movement, and the commitment closed
-   * their windows like every other song's. The full inverse
-   * songs are not closed — they are
+   * before any counted move never sings its phrase or its
+   * stage-end label: the cues belong to counted movement,
+   * and the commitment closed their windows like every
+   * other song's. The full inverse songs are not closed —
+   * they are
    * the completed pair's replay, not a move/opening song.)
    * Look Again is not a move/opening song — its celebration
    * lifecycle is untouched. The claim lands
