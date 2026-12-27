@@ -188,13 +188,7 @@
     }
     if (window.InverseQuest && window.InverseQuest.preview &&
         window.InverseQuest.allowed(window.QuestProfiles.loadConfig(location.pathname).config)) return false;
-    /* A valid Quest Preview state link is the same kind of direct
-     * entry: quest-preview-early.js (loaded ahead of this module
-     * on the Solve pages, the only pages that load it) has already
-     * fully validated the fragment and exposed the spec, and
-     * quest-preview.js installs its isolated state from that spec
-     * when it loads. Its spec exists only on /test/ Solve pages,
-     * so this exemption can fire nowhere else. */
+    /* Quest Preview state links are direct entry too: quest-preview-early.js, loaded ahead of this module on the Solve pages (the only pages that load it), has fully validated the fragment, and its spec — possible only on /test/ Solve pages — never bounces. */
     if (window.QuestPreviewEarly && window.QuestPreviewEarly.spec) return false;
     /* If the marker cannot be written, Play could never set it and
      * bouncing would loop the gate: fail open instead. */
