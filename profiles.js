@@ -297,7 +297,10 @@
             profileName: name,
             profile: getProfile(name),
             config: adopted,
-            configKey: configStorageKeyFor(pathname, name)
+            configKey: configStorageKeyFor(pathname, name),
+            hadStoredConfig: false,
+            hadLegacyLevel: level !== null,
+            adoptedLegacyConfig: true
           };
         }
       }
@@ -306,7 +309,12 @@
       profileName: name,
       profile: getProfile(name),
       config: normalizeConfig(stored, name, { level: level }),
-      configKey: configStorageKeyFor(pathname, name)
+      configKey: configStorageKeyFor(pathname, name),
+      /* Provenance of this load, for the landing page's one-time
+       * first-visit direction: a first visit has none of these. */
+      hadStoredConfig: stored !== null,
+      hadLegacyLevel: level !== null,
+      adoptedLegacyConfig: false
     };
   }
   function saveConfig(pathname, name, config, storage) {

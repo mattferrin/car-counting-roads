@@ -215,6 +215,7 @@ const AREAS = {
       'adult-nav.test.cjs', 'brand-footer.test.cjs',
       'branding.test.cjs', 'install.test.cjs',
       'level-picker.test.cjs', 'parent-config.test.cjs',
+      'parent-settings-first-visit.test.cjs',
       'profiles.test.cjs', 'profiles-quest.test.cjs',
       'theme-switch.test.cjs', 'test-themes.cjs', 'no-zoom.test.cjs',
       'play-capacity.test.cjs',

@@ -88,7 +88,20 @@ challenges / free exploration), independent answers (visible only
 with guided challenges), and a 0–100
 dual-handle starting-number range.
 At least one operation and one mode are required, guided challenges
-require upper bound ≥ 1, and changes save automatically. Legacy
+require upper bound ≥ 1, and changes save automatically. The disclosure leads with
+"There's no wrong way to play. Every tap is meant to be fun.",
+then a "Start here" section (learning modes with independent
+answers nested under Solve, the starting-number range, the
+operations), then "Additional settings" (everything else, in
+its previous order); that layout is the same on every visit.
+On an environment's first-ever visit — no stored configuration,
+no legacy level choice, and nothing adopted from a retired kid
+environment, all reported by `loadConfig`'s provenance fields —
+the disclosure opens once on its own with a first-time line;
+closing it saves the configuration exactly as shown (that
+stored configuration is the marker; no extra key exists) and
+shows a confirmation outside the panel saying it will not open
+on its own again and where it lives from then on. Legacy
 Easy/Medium/Big levels migrate to 2–20 / 10–50 / 20–100; legacy
 per-mode operation restrictions migrate only when representable in
 the shared operations × modes shape, otherwise the landing page

@@ -69,7 +69,7 @@ function examplesInRange(d, lower, upper) {
     assert.equal(d.querySelector('#gate-start-wrap').hidden, false, 'general: Start shows');
     assert.equal(d.querySelector('#gate-splash').hidden, true, 'general: no splash');
     assert.equal(d.querySelector('[data-level]'), null, 'general: no level cards');
-    assert.equal(d.querySelector('.parent-settings').open, false, 'general: Parental settings collapsed');
+    assert.equal(d.querySelector('.parent-settings').open, true, 'general: a first visit opens Parental settings on its own');
     assert.ok(opBox(d, 'addition').checked && opBox(d, 'cancellation').checked);
     assert.ok(modeBox(d, 'guided').checked && modeBox(d, 'free').checked);
     assert.equal(d.querySelector('.parent-independent').hidden, false);

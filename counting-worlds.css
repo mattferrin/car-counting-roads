@@ -79,6 +79,14 @@ body[data-theme="mermaids"] .road{stroke:#3b9eb0;stroke-width:31;stroke-opacity:
 .parent-settings legend{font-size:17px;line-height:1.25;font-weight:800;letter-spacing:-.2px;color:#1e3f4d;padding:0;margin:0 0 10px}
 .parent-settings p{font-size:14px;line-height:1.5;font-weight:500;color:#3a565e;margin:8px 0}
 .parent-settings-note:empty,.parent-analytics [data-analytics-note]:empty{display:none}
+.parent-settings-intro{font-size:16px;line-height:1.45;font-weight:800;color:#1e3f4d;margin:14px 0 0}
+.parent-first-visit-note{font-weight:700;color:#9a4a00}
+.parent-section{margin:22px 0 0}
+.parent-section-heading{font-size:13px;line-height:1.3;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#5b737b;margin:0 0 4px}
+.parent-section-start{background:rgba(255,255,255,.55);border:1px solid #e3ddcf;border-radius:17px;padding:14px 16px 16px}
+.parent-section-start .parent-section-heading{color:#1e3f4d}
+.parent-section-start fieldset:first-of-type{margin-top:10px}
+.parent-first-visit-confirmation{max-width:520px;margin:14px auto 0;font-size:14.5px;line-height:1.5;font-weight:700;color:#1e3f4d;text-align:center}
 /* World choice: the existing segmented-toggle interaction (drag,
  * tap, arrow keys; highlight follows the finger) dressed as two
  * game-card world buttons — same tints, artwork and raised edge as
