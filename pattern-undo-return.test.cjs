@@ -17,8 +17,13 @@
  * required-exercise resume: same problem, same journey
  * identity, no win counted, nothing landed, no scheduler
  * advance from the round trip. These scenarios pin that
- * whole loop on both twin quests. */
+ * whole loop on both twin quests. A final block pins the
+ * button's hit-testing through the real CSS cascade: the
+ * jsdom clicks above bypass pointer-events, which is how
+ * the strip's inherited `pointer-events: none` shipped
+ * dead on device (af4d4a5) with every scenario green. */
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const PP = require('./pattern-play.js');
 const { RANGES, startSession, boot, sessionOf, shelf,
   solveByGuess, toPatternScreen, pickIcon, clickNext,
@@ -254,6 +259,55 @@ function activeOf(game) {
         'the redo stays held for the next pattern step');
       assert.deepEqual(sessionOf(game).patternPlay.icons, [STAR],
         'the landed row is untouched');
+    } finally { game.close(); }
+  }
+
+  /* ---- Hit-testing pin: the strip Undo must actually TAKE
+   * taps (Matt's device verdict, 2026-12-27 04:58, build
+   * af4d4a5: the button rendered, looked live, and did
+   * nothing). The scenarios above click the button in jsdom,
+   * which dispatches straight to the element and bypasses
+   * CSS hit-testing — so they all passed while the strip's
+   * old display-only rule,
+   *   .pattern-strip { pointer-events: none }
+   * (from when the strip carried no controls, 2026-12-25),
+   * inherited down through the shelf to the button and every
+   * real tap fell through it. This block applies each page's
+   * own linked sheets, in link order, to the booted DOM and
+   * reads the RESOLVED pointer-events of the real rendered
+   * elements: the strip stays none, its display-only
+   * sequence stays none, and the Undo button — alone —
+   * resolves auto. (Holiday pack sheets, appended at runtime
+   * when a season is live, declare no pointer-events for
+   * these elements.) Verified both directions: on the
+   * pre-fix tree the button resolves none here while every
+   * scenario above still passes. */
+  for (const quest of ['addition', 'cancellation']) {
+    const game = boot(quest, { range: RANGES.easy,
+      session: fatFingerSession(),
+      problem: quest === 'addition' ? { a: 5, b: 5 } : { a: 13, b: 5 } });
+    try {
+      await waitFor(() => game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'),
+        'the pending stash rides the strip');
+      for (const link of game.d.querySelectorAll('link[rel="stylesheet"]')) {
+        const style = game.d.createElement('style');
+        style.textContent = fs.readFileSync(
+          link.getAttribute('href').split('?')[0], 'utf8');
+        game.d.head.appendChild(style);
+      }
+      const computed = el => game.w.getComputedStyle(el).pointerEvents;
+      const strip = game.d.querySelector('#quest-pattern-strip');
+      assert.equal(computed(strip), 'none',
+        quest + ': the strip container stays display-only');
+      assert.equal(computed(game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-sequence')), 'none',
+        quest + ': the strip pattern sequence stays display-only' +
+        ' — only the button re-enables');
+      assert.equal(computed(stripUndo(game)), 'auto',
+        quest + ': the strip Undo button takes taps — resolved ' +
+        'pointer-events auto, not the none inherited from ' +
+        '.pattern-strip (the af4d4a5 device failure)');
     } finally { game.close(); }
   }
 
