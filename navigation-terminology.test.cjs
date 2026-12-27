@@ -16,7 +16,7 @@ ok(index.includes('<strong>Solve</strong><small>Every move helps solve the probl
    'index: Solve label + description');
 ok(index.includes('<strong>Explore</strong><small>Move, transfer, and cancel numbers freely.</small>'),
    'index: Explore label + description');
-ok(index.includes('Solve starts with both numbers in this range. In Explore, each side can hold 0 up to the upper number.'),
+ok(index.includes('Problems start between these two numbers. Answers stay at or below the higher one.'),
    'index: starting-numbers explanation');
 ok(index.includes('across Solve and Explore'), 'index: migration explanation');
 ok(index.includes('Parental settings') && !index.includes('For grown-ups'),
