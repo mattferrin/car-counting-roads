@@ -58,6 +58,32 @@
   function rangeText(range) { return range.lower + '-' + range.upper; }
   function sameRange(a, b) { return a && b && a.lower === b.lower && a.upper === b.upper; }
 
+  /* One fragment key -> spec field; false rejects the link. */
+  function applyParam(spec, key, value) {
+    if (key === 'v') return value === String(VERSION);
+    if (key === 'kind') {
+      if (value !== 'power' && value !== 'reset') return false;
+      spec.kind = value; return true;
+    }
+    if (key === 'op') {
+      if (!OPERATIONS[value]) return false;
+      spec.operation = OPERATIONS[value]; return true;
+    }
+    if (key === 'range') {
+      spec.range = parseRange(value);
+      return !!spec.range;
+    }
+    if (key === 'seed') {
+      if (!/^\d{1,9}$/.test(value)) return false;
+      spec.seed = Number(value); return true;
+    }
+    if (key === 'theme') {
+      if (value !== 'cars' && value !== 'mermaids') return false;
+      spec.theme = value; return true;
+    }
+    return false;
+  }
+
   /* Fragment -> spec, or null when the fragment is not a valid
    * preview link. Unknown keys and malformed values invalidate
    * the whole link: a preview must never half-apply. */
@@ -67,26 +93,9 @@
     var spec = { kind: null, operation: null, range: null, seed: DEFAULT_SEED, theme: null };
     var seen = {};
     for (var entry of params.entries()) {
-      var key = entry[0], value = entry[1];
-      if (seen[key]) return null;
-      seen[key] = true;
-      if (key === 'v') { if (value !== String(VERSION)) return null; }
-      else if (key === 'kind') {
-        if (value !== 'power' && value !== 'reset') return null;
-        spec.kind = value;
-      } else if (key === 'op') {
-        if (!OPERATIONS[value]) return null;
-        spec.operation = OPERATIONS[value];
-      } else if (key === 'range') {
-        spec.range = parseRange(value);
-        if (!spec.range) return null;
-      } else if (key === 'seed') {
-        if (!/^\d{1,9}$/.test(value)) return null;
-        spec.seed = Number(value);
-      } else if (key === 'theme') {
-        if (value !== 'cars' && value !== 'mermaids') return null;
-        spec.theme = value;
-      } else return null;
+      if (seen[entry[0]]) return null;
+      seen[entry[0]] = true;
+      if (!applyParam(spec, entry[0], entry[1])) return null;
     }
     if (!seen.v || !spec.kind) return null;
     if (spec.kind === 'power' && !spec.operation) return null;
@@ -184,23 +193,29 @@
    * its power link. Anything else is a mid-play state Phase 1
    * does not name: capture returns null rather than a link that
    * would only almost reproduce it. */
+  function committedPower(session) {
+    var journey = (session && session.journey) || {};
+    if (journey.active && journey.active.kind === 'power') return journey.active;
+    if (journey.obligation && journey.obligation.kind === 'power') {
+      return journey.obligation;
+    }
+    return null;
+  }
+  function isFreshSession(session) {
+    var journey = (session && session.journey) || {};
+    return !session.wins && !(session.collection && session.collection.length) &&
+      !journey.active && !journey.obligation && !journey.reservation &&
+      !journey.presentation;
+  }
   function captureFragment(input, Profiles) {
     var config = input.config, session = input.session;
     if (!config || !session) return null;
-    var journey = session.journey || {};
-    var power = null;
-    if (journey.active && journey.active.kind === 'power') power = journey.active;
-    else if (journey.obligation && journey.obligation.kind === 'power') {
-      power = journey.obligation;
-    }
+    var power = committedPower(session);
     var range = config.range || defaultRange(Profiles);
     var theme = config.theme && config.theme !== defaultTheme(Profiles)
       ? config.theme : null;
     if (!power) {
-      var fresh = !session.wins && !session.collection?.length &&
-        !journey.active && !journey.obligation && !journey.reservation &&
-        !journey.presentation;
-      if (!fresh) return null;
+      if (!isFreshSession(session)) return null;
       if (sameRange(range, defaultRange(Profiles)) && !theme) return '';
       return buildFragment({ kind: 'reset', range: range, theme: theme }, Profiles);
     }

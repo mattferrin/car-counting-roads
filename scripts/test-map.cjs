@@ -395,6 +395,10 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'release-check.js', reason: 'pin-blocked: pinned verifier checks it at the slice root; every page loads it at that path' },
   // (b) Truly shared: whole-tree registries and the shared harness.
   { file: 'quest-test-harness.cjs', reason: 'truly shared: the quest suites\u2019 shared harness — every quest silo uses it, no single silo owns it' },
+  { file: 'quest-preview.js', reason: 'pin-blocked: shared Quest module loaded by both Solve pages at the slice root path, beside every other quest-* module' },
+  { file: 'quest-preview.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject' },
+  { file: 'preview-scenario-drive.cjs', reason: 'truly shared: the preview catalog\u2019s shared driver — the preview suite and the regeneration script both drive the real app through it' },
+  { file: 'preview-catalog.json', reason: 'truly shared: the preview scenario catalog data, read by the driver, the suite and the index-page generation at the root' },
   { file: 'twin-parity-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
   { file: 'stylesheet-parity-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
   { file: 'storage-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
