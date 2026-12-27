@@ -1,18 +1,19 @@
 /* Only the mode-specific controls. The board uses existing Quest CSS. */
 body[hidden] { display:none; }
-/* Explore controller: the movement controls are the toy. One semantic
- * colour per kind of move, shared across themes and modes — green
- * adds (the addition operator / plus-badge family), burnt orange
- * removes (the subtraction operator), and transfer wears one shared
- * theme accent in BOTH directions (Cars blue, Mermaids teal, from
- * the slider identity tokens) — never the source/destination garage
- * colour, so direction is read from the arrow, not the paint.
+/* Explore controller: the movement controls are the toy. Since
+ * Matt's 2026-12-27 colour-semantics pass, adds and removes wear
+ * the SAME neutral slate family — hue is reserved for place
+ * value, so no move kind wears an operation colour — and transfer
+ * wears one shared theme accent in BOTH directions (Cars blue,
+ * Mermaids teal, from the slider identity tokens) — never the
+ * source/destination garage colour, so direction is read from
+ * the arrow, not the paint.
  * Depth is drawn geometry (solid bottom edge + inset highlight),
  * never a filter: raised = pressable, flat = not, per the button
  * grammar. Face stops keep white arrow+quantity text at >= 4.5:1. */
 body {
-  --move-add-hi:#27984a; --move-add:#1c7a38; --move-add-deep:#155e2b; --move-add-edge:#0f4a21;
-  --move-remove-hi:#c9660a; --move-remove:#b35400; --move-remove-deep:#96470a; --move-remove-edge:#743604;
+  --move-add-hi:#54687C; --move-add:#2F3E50; --move-add-deep:#22303E; --move-add-edge:#16222C;
+  --move-remove-hi:#54687C; --move-remove:#2F3E50; --move-remove-deep:#22303E; --move-remove-edge:#16222C;
   --move-transfer-hi:#2273d8; --move-transfer:#1668d6; --move-transfer-deep:#0f4c9c; --move-transfer-edge:#0b3a78;
 }
 body[data-theme="mermaids"] {
@@ -33,11 +34,11 @@ body[data-theme="mermaids"] {
  * protruding past the track's right edge. Percentages resolve
  * against the padding box, so (100% - 2*inset)/2 is exactly one
  * segment and translateX(100%) lands it centred on the other half. */
-#operation-switch::before { content:""; box-sizing:border-box; position:absolute; inset:var(--selector-inset) auto var(--selector-inset) var(--selector-inset); width:calc((100% - (var(--selector-inset) * 2)) / 2); border-radius:var(--selector-thumb-radius); background:#d9f4df; border:1.5px solid #1c7a38; transform:translateX(calc(var(--segment-preview,var(--segment-step,0))*100%)); transition:transform .18s cubic-bezier(.2,.8,.2,1); }
-#operation-switch[data-preview="subtraction"]::before { background:#ffecd5; border-color:#c25e00; }
+#operation-switch::before { content:""; box-sizing:border-box; position:absolute; inset:var(--selector-inset) auto var(--selector-inset) var(--selector-inset); width:calc((100% - (var(--selector-inset) * 2)) / 2); border-radius:var(--selector-thumb-radius); background:#EAE6DA; border:1.5px solid #2F3E50; transform:translateX(calc(var(--segment-preview,var(--segment-step,0))*100%)); transition:transform .18s cubic-bezier(.2,.8,.2,1); }
+#operation-switch[data-preview="subtraction"]::before { background:#EAE6DA; border-color:#2F3E50; }
 #operation-switch.is-dragging::before { transition:none; }
-#operation-switch button { position:relative; width:50%; display:grid; place-items:center; padding:0; background:transparent; border:0; border-radius:var(--selector-thumb-radius); color:#1c7a38; font-size:24px; font-weight:800; line-height:1; }
-#operation-switch button[data-value="subtraction"] { color:#c25e00; }
+#operation-switch button { position:relative; width:50%; display:grid; place-items:center; padding:0; background:transparent; border:0; border-radius:var(--selector-thumb-radius); color:#2F3E50; font-size:24px; font-weight:800; line-height:1; }
+#operation-switch button[data-value="subtraction"] { color:#2F3E50; }
 #operation-switch .segment-label { display:block; transform:scale(var(--selector-unselected-scale)); transition:transform .18s cubic-bezier(.2,.8,.2,1); }
 #operation-switch button[aria-checked="true"] .segment-label { transform:scale(var(--selector-selected-scale)); }
 .play-picker { height:106px; display:flex; justify-content:center; align-items:center; gap:3px; }
@@ -68,8 +69,8 @@ body[data-theme="mermaids"] {
   transition:transform .07s ease,box-shadow .07s ease,filter .07s ease;
 }
 .play-road .move-arrow { font-size:25px; font-weight:800; line-height:1; }
-.play-road button[data-action^="enter"] { --face-hi:var(--move-add-hi); --face:var(--move-add); --face-deep:var(--move-add-deep); --edge:var(--move-add-edge); --flat-bg:#e0f0e3; --flat-ink:#7fae8c; --flat-border:#c2ddc9; }
-.play-road button[data-action^="leave"] { --face-hi:var(--move-remove-hi); --face:var(--move-remove); --face-deep:var(--move-remove-deep); --edge:var(--move-remove-edge); --flat-bg:#f8ead9; --flat-ink:#c0956d; --flat-border:#ecd3b4; }
+.play-road button[data-action^="enter"] { --face-hi:var(--move-add-hi); --face:var(--move-add); --face-deep:var(--move-add-deep); --edge:var(--move-add-edge); --flat-bg:#E7E5DE; --flat-ink:#7C8791; --flat-border:#D4D1C8; }
+.play-road button[data-action^="leave"] { --face-hi:var(--move-remove-hi); --face:var(--move-remove); --face-deep:var(--move-remove-deep); --edge:var(--move-remove-edge); --flat-bg:#E7E5DE; --flat-ink:#7C8791; --flat-border:#D4D1C8; }
 body[data-theme="mermaids"] .play-road button[data-action="up"],
 body[data-theme="mermaids"] .play-road button[data-action="down"] { --flat-bg:#d9eeee; --flat-ink:#6fa3a8; --flat-border:#bcdede; }
 /* Unavailable: flat and desaturated — the hue stays faintly readable
@@ -102,7 +103,7 @@ body[data-theme="mermaids"] .play-road button[data-action="down"] { --flat-bg:#d
 .play-seam .play-road { position:absolute; inset:0; pointer-events:none; z-index:4; }
 .play-seam .play-road button { pointer-events:auto; }
 .quest-seam .plus-badge[hidden],.quest-seam .minus-badge[hidden] { display:none; }
-.quest-seam .plus-badge { width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#2fa84f,#1c7a38 70%);border:3px solid #14532d;box-shadow:0 3px 10px rgba(20,83,45,.45);display:grid;place-items:center;color:white;pointer-events:none; }
+.quest-seam .plus-badge { width:38px;height:38px;border-radius:50%;background:#ffffff;border:3px solid #2F3E50;box-shadow:0 3px 10px rgba(35,63,84,.35);display:grid;place-items:center;color:#2F3E50;pointer-events:none; }
 .quest-seam .plus-badge svg { width:18px;height:18px; }
 @media (prefers-reduced-motion:reduce) { #operation-switch::before, #operation-switch .segment-label { transition:none; } .play-road button, .side { transition:none; } }
 /* Explore sets grid height in the board adapter but, unlike Quest, never

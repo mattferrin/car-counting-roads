@@ -34,13 +34,12 @@ body:has(> :is(#gate,#games,#install), > .page .stacked-garages) {
   --mh-right-ink: #926400;
   --mh-digit-ten: #245CA8;
   --mh-digit-one: #A64C0A;
-  --mh-digit-hundred: #7040D4;
+  --mh-digit-hundred: #9C2B7A;
+  --mh-digit-thousand: #14532D; /* RESERVED for the thousands place: nothing renders thousands yet; defined with the palette so a future thousands surface cannot borrow another place's colour */
   --mh-ten-tint: #E3EDF5;
   --mh-one-tint: #F9E8D8;
-  --mh-add-ink: #14703C;
-  --mh-sub-ink: #A64C0A;
-  --mh-add-tint: #E7F4EC;
-  --mh-sub-tint: #FDF0E2;
+  --mh-op-ink: #2F3E50;
+  --mh-op-tint: #EAE6DA;
   background: radial-gradient(ellipse at 10% 0%, #FFF4D9 0%, transparent 44%),
     linear-gradient(180deg, #DCEBF4 0%, #E8EEE8 53%, #CBDCC0 100%);
   background-attachment: fixed;
@@ -101,11 +100,13 @@ body:has(> #install) {
 #gate .parent-choice {border-color:var(--mh-line);}
 #gate .parent-choice input[type="checkbox"] {accent-color:var(--mh-action);}
 #gate .parent-choice:has(input:checked) {background:var(--mh-tint);border-color:var(--mh-control-line);}
-/* Preserve mathematical operation identities independently of world. */
-#gate .parent-choice-addition:has(input:checked) {background:#E7F4EC;border-color:#9FD3AE;}
-#gate .parent-choice-subtraction:has(input:checked) {background:#FDF0E2;border-color:#F0C491;}
-#gate .parent-choice-addition input[type="checkbox"] {accent-color:#14703C;}
-#gate .parent-choice-subtraction input[type="checkbox"] {accent-color:#B35408;}
+/* Operations share one neutral identity (Matt, 2026-12-27): hue is
+ * reserved for place value, so addition and subtraction choices
+ * differ by label and glyph, never by colour. */
+#gate .parent-choice-addition:has(input:checked) {background:#EAE6DA;border-color:#2F3E50;}
+#gate .parent-choice-subtraction:has(input:checked) {background:#EAE6DA;border-color:#2F3E50;}
+#gate .parent-choice-addition input[type="checkbox"] {accent-color:#2F3E50;}
+#gate .parent-choice-subtraction input[type="checkbox"] {accent-color:#2F3E50;}
 #gate .parent-independent {border-left-color:var(--mh-control-line);}
 #gate .parent-resolution-confirm {background:var(--mh-tint);color:var(--mh-control-ink);border-color:var(--mh-control-line);}
 #gate .parent-privacy-link a, #gate .parent-install-link a {color:var(--mh-brand);}
@@ -172,21 +173,20 @@ body:has(> .page .stacked-garages) .page .landmark-strip .landmark:nth-child(eve
 body:has(> .page .stacked-garages) .play-wheel {color:var(--mh-digit-ten);}
 body:has(> .page .stacked-garages) .play-wheel[data-step="1"] {color:var(--mh-digit-one);}
 /* The one shared operator-sign derivation (quest-shared.css)
- * reads --op-add-ink / --op-sub-ink. On the one page whose body
- * carries the live operation — Explore, the only page that sets
- * body[data-operation], whose sign the per-operation rules this
- * replaces used to paint — the inks are this sheet's palette.
- * The derivation itself (glyph + colour keyed by the stamped
- * data-operation) is unchanged; the Solve pages never set
- * body[data-operation], so their signs keep the shared inks. */
+ * reads the ONE operator ink, --op-ink. On the one page whose
+ * body carries the live operation — Explore, the only page
+ * that sets body[data-operation] — the ink is aliased to this
+ * sheet's identical slate token, so the value is the same on
+ * every page by construction. The derivation itself (glyph
+ * keyed by the stamped data-operation) is unchanged; only
+ * the paint is uniform — hue is reserved for place value. */
 body[data-operation]:has(> .page .stacked-garages) {
-  --op-add-ink: var(--mh-add-ink);
-  --op-sub-ink: var(--mh-sub-ink);
+  --op-ink: var(--mh-op-ink);
 }
-body:has(> .page .stacked-garages) #operation-switch::before {background:var(--mh-add-tint);border-color:var(--mh-add-ink);}
-body:has(> .page .stacked-garages) #operation-switch[data-preview="subtraction"]::before {background:var(--mh-sub-tint);border-color:var(--mh-sub-ink);}
-body:has(> .page .stacked-garages) #operation-switch button {color:var(--mh-add-ink);}
-body:has(> .page .stacked-garages) #operation-switch button[data-value="subtraction"] {color:var(--mh-sub-ink);}
+body:has(> .page .stacked-garages) #operation-switch::before {background:var(--mh-op-tint);border-color:var(--mh-op-ink);}
+body:has(> .page .stacked-garages) #operation-switch[data-preview="subtraction"]::before {background:var(--mh-op-tint);border-color:var(--mh-op-ink);}
+body:has(> .page .stacked-garages) #operation-switch button {color:var(--mh-op-ink);}
+body:has(> .page .stacked-garages) #operation-switch button[data-value="subtraction"] {color:var(--mh-op-ink);}
 body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button,#operation-switch button,.top-home,.pill.sound):focus-visible {outline:3px solid var(--mh-focus);outline-offset:2px;}
 
 /* Keypad: same paper/tint language in both worlds; confirm stays
@@ -261,8 +261,8 @@ body:has(> .page .stacked-garages) .count-cell.count-continuity {opacity:1;}
  * Transfer is the user-approved world action family in both directions,
  * not the source/destination identity. */
 body:has(> .page #operation-switch) {
-  --move-add-hi:#23813E; --move-add:#1C7A38; --move-add-deep:#155E2B; --move-add-edge:#0F4A21;
-  --move-remove-hi:#BB5808; --move-remove:#B35400; --move-remove-deep:#96470A; --move-remove-edge:#743604;
+  --move-add-hi:#54687C; --move-add:#2F3E50; --move-add-deep:#22303E; --move-add-edge:#16222C;
+  --move-remove-hi:#54687C; --move-remove:#2F3E50; --move-remove-deep:#22303E; --move-remove-edge:#16222C;
   --move-transfer-hi:#46749B; --move-transfer:var(--mh-car-action); --move-transfer-deep:#264D71; --move-transfer-edge:#1E3E5B;
 }
 body[data-theme="mermaids"]:has(> .page #operation-switch) {
@@ -352,8 +352,8 @@ body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button) {
  * point more attractive to children. Preserve all checkbox semantics. */
 #gate .parent-choice {border:2px solid var(--pc-rim);}
 #gate .parent-choice:has(input:checked) {border-color:var(--mh-control-line);}
-#gate .parent-choice-addition:has(input:checked) {border-color:#9FD3AE;}
-#gate .parent-choice-subtraction:has(input:checked) {border-color:#F0C491;}
+#gate .parent-choice-addition:has(input:checked) {border-color:#2F3E50;}
+#gate .parent-choice-subtraction:has(input:checked) {border-color:#2F3E50;}
 #gate .parent-choice:has(input:disabled) {box-shadow:none;}
 #gate .range-handle {border:3px solid var(--mh-action);}
 /* The rail is information; only true draggable range thumbs rise. */
@@ -397,8 +397,8 @@ body:has(> .page .stacked-garages) .play-network .play-wheel[aria-disabled="true
 body:has(> .page .stacked-garages) .play-road button:not(:disabled) {
   color:var(--mh-action);border:2px solid currentColor;text-shadow:none;
 }
-body:has(> .page .stacked-garages) .play-road button[data-action^="enter"]:not(:disabled) {color:var(--mh-add-ink);}
-body:has(> .page .stacked-garages) .play-road button[data-action^="leave"]:not(:disabled) {color:var(--mh-sub-ink);}
+body:has(> .page .stacked-garages) .play-road button[data-action^="enter"]:not(:disabled) {color:var(--mh-op-ink);}
+body:has(> .page .stacked-garages) .play-road button[data-action^="leave"]:not(:disabled) {color:var(--mh-op-ink);}
 body:has(> .page .stacked-garages) .play-road .move-arrow {display:grid;place-items:center;width:30px;height:30px;}
 body:has(> .page .stacked-garages) .play-road .move-arrow svg {width:30px;height:30px;stroke:currentColor;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none;}
 body:has(> .page .stacked-garages) .play-road button:disabled:not(.is-executing) {box-shadow:none;}
@@ -406,8 +406,8 @@ body:has(> .page .stacked-garages) .play-road button.is-executing:disabled {
   color:var(--mh-action);border:2px solid currentColor;text-shadow:none;
   box-shadow:var(--pc-pressed);transform:translateY(3px);
 }
-body:has(> .page .stacked-garages) .play-road button[data-action^="enter"].is-executing:disabled {color:var(--mh-add-ink);}
-body:has(> .page .stacked-garages) .play-road button[data-action^="leave"].is-executing:disabled {color:var(--mh-sub-ink);}
+body:has(> .page .stacked-garages) .play-road button[data-action^="enter"].is-executing:disabled {color:var(--mh-op-ink);}
+body:has(> .page .stacked-garages) .play-road button[data-action^="leave"].is-executing:disabled {color:var(--mh-op-ink);}
 /* Solve, navigation and keypad. Keep native icon assets, grouping and labels. */
 body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.confirm)) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .stacked-garages) .top-home-badge {box-shadow:none;}

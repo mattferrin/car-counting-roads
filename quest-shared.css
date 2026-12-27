@@ -28,23 +28,23 @@
    inverse board's rows. CountingPresentation.paintOperationSign
    stamps the glyph and the live operation (data-operation) from
    the operation itself; these rules are the only place the
-   sign's colour is decided, from the two operation inks below.
-   Before this, each quest sheet painted its header sign its own
-   page colour, so an inverse pair's second stage — hosted on
-   the first stage's page — showed the first operation's colour
-   on the second operation's sign. Explore's harmony sheet
-   re-points the two inks at its own palette inside its scope;
-   the derivation (glyph + colour keyed by the stamped
-   operation) is the same there. The inks are the header's own
-   pair — the same colours as the operator medallions: the
-   inverse rows used to pick up the harmony pair instead,
-   through a variable that happened to be in scope on the quest
-   pages, while claiming in their comment to match the prompt
-   equation's operator; under the one derivation they finally
-   do. */
-:root { --op-add-ink: #1c7a38; --op-sub-ink: #c25e00; }
-.op-sign[data-operation="addition"] { color: var(--op-add-ink); font-weight: 900; }
-.op-sign[data-operation="subtraction"] { color: var(--op-sub-ink); font-weight: 900; }
+   sign's colour is decided, from the ONE operator ink below.
+   Since 2026-12-27 (Matt's colour-semantics pass) the ink is a
+   single neutral slate for every operation: hue is reserved
+   for place value, so no operation colour can diverge from
+   another — or collide with a place colour, as the old
+   subtraction ink did with the ones colour. The glyph (and
+   the stamped data-operation) still comes from the live
+   operation; only the paint is uniform. Before the 2026-12-26
+   unification, each quest sheet painted its header sign its
+   own page colour, so an inverse pair's second stage — hosted
+   on the first stage's page — showed the first operation's
+   colour on the second operation's sign. Explore's harmony
+   sheet aliases the same ink inside its scope; the derivation
+   is the same there. */
+:root { --op-ink: #2F3E50; }
+.op-sign[data-operation="addition"] { color: var(--op-ink); font-weight: 900; }
+.op-sign[data-operation="subtraction"] { color: var(--op-ink); font-weight: 900; }
 /* While the voices load, the choices are not on the page at all: nothing
  * to tap until audio is ready (see startPreloadGate in the quest JS). */
 body[data-audio="loading"] .choice-row { display: none; }

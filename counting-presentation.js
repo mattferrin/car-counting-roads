@@ -724,14 +724,16 @@
   /* The current operation's sign, derived in ONE place. Every
    * surface that shows the operation's sign — the Solve and
    * Explore header equations, the inverse board's rows — paints
-   * through paintOperationSign, so the glyph and the operation
-   * the colour is keyed to always come from the same live
-   * operation and can never disagree (a stage hosted on the
-   * other operation's page included). The colour itself is the
-   * one shared rule in quest-shared.css, keyed by the
-   * data-operation stamped here; 'cancellation', the Solve
-   * pages' name for the operation, stamps as 'subtraction',
-   * the shared vocabulary the colour rule is written in. */
+   * through paintOperationSign, so the glyph always comes from
+   * the same live operation (a stage hosted on the other
+   * operation's page included). The colour itself is the one
+   * shared rule in quest-shared.css: a single slate ink for
+   * every operation since 2026-12-27 — the data-operation
+   * stamped here keys the glyph's identity for tests and
+   * tooling, never a per-operation colour; 'cancellation',
+   * the Solve pages' name for the operation, stamps as
+   * 'subtraction', the shared vocabulary the rule is
+   * written in. */
   function operationGlyph(operation) {
     return operation === 'addition' ? '+' : '−';
   }

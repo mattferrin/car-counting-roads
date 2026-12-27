@@ -99,13 +99,13 @@
 .iv-mark {position:absolute; inset:50% 0 auto; color:#8f352a; text-shadow:0 0 3px white}
 .iv-half .iv-mark {display:none}
 .iv-return {opacity:.65; outline:2px dashed #bf800f}
-.iv-compare .iv-fixed {background:#e2dcfa; color:#563e99}
+.iv-compare .iv-fixed {background:#fff}
 /* The value offset exists ONLY in the completion shift below
  * (.iv-compare): during counting no term carries a transform, so
  * the fixed places above are the whole story while solving. */
 /* Operator colour: the ONE shared derivation in quest-shared.css
- * (.op-sign[data-operation=...] from the --op-add-ink /
- * --op-sub-ink inks), stamped per row by
+ * (.op-sign[data-operation=...] in the single --op-ink slate),
+ * stamped per row by
  * CountingPresentation.paintOperationSign from the row's own
  * operation — the same source the header equation's sign uses.
  * '=' (iv-op-eq) stays neutral. */
@@ -138,10 +138,10 @@
  * During counting no sign carries an applied transform. */
 .iv-compare .iv-row > :is(.op-sign,.iv-op-eq) {
   animation:iv-shift .5s ease-out calc(var(--step,9) * .34s) both}
-.iv-compare .iv-left {--match:#b3e1ff}
-.iv-compare .iv-right {--match:#ffdf8d}
-[data-theme=mermaids] .iv-compare .iv-left {--match:#afe9da}
-[data-theme=mermaids] .iv-compare .iv-right {--match:#f7cade}
+.iv-compare .iv-left {--match:#fff}
+.iv-compare .iv-right {--match:#fff}
+[data-theme=mermaids] .iv-compare .iv-left {--match:#fff}
+[data-theme=mermaids] .iv-compare .iv-right {--match:#fff}
 .iv-compare .iv-origin {background:#fff; border-radius:8px; color:#12324a; font-weight:950}
 @keyframes iv-shift {from {transform:translateX(0)} to {transform:translateX(var(--off))}}
 @keyframes iv-match {65% {scale:1.08} to {background:var(--match)}}

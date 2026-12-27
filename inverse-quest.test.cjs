@@ -131,11 +131,11 @@ async function verify(add, second, moves, ones = 3) {
         'operator ' + arith.textContent + ' stamped with its own operation');
     }
     const sharedCss = readFileSync('quest-shared.css', 'utf8');
-    assert.ok(sharedCss.includes('--op-add-ink: #1c7a38') && sharedCss.includes('--op-sub-ink: #c25e00'),
-      'the operation inks are defined once, in the shared sheet');
-    assert.ok(sharedCss.includes('.op-sign[data-operation="addition"] { color: var(--op-add-ink); font-weight: 900; }') &&
-      sharedCss.includes('.op-sign[data-operation="subtraction"] { color: var(--op-sub-ink); font-weight: 900; }'),
-      'both sign colours come from the one shared rule');
+    assert.ok(sharedCss.includes('--op-ink: #2F3E50') && !sharedCss.includes('--op-add-ink') && !sharedCss.includes('--op-sub-ink'),
+      'the ONE operator ink is defined once, in the shared sheet — no per-operation ink variables remain');
+    assert.ok(sharedCss.includes('.op-sign[data-operation="addition"] { color: var(--op-ink); font-weight: 900; }') &&
+      sharedCss.includes('.op-sign[data-operation="subtraction"] { color: var(--op-ink); font-weight: 900; }'),
+      'both sign colours come from the one shared ink, so add and sub can never diverge');
     assert.ok(!css.includes('.iv-op-add') && !css.includes('.iv-op-sub'),
       'the inverse sheet carries no operator colour rules of its own');
     // Completion-shift sign centring: every operator/equals sign

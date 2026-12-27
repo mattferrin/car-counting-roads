@@ -61,10 +61,11 @@ for (const b of arrows) {
   ok(!b.querySelector('button,a,input,[tabindex]'), b.dataset.action + ' has no nested control');
   ok(!/[↑↓]/.test(b.textContent), b.dataset.action + ' has no text-glyph arrow');
 }
-ok(porcelain.includes('button[data-action^="enter"]') && porcelain.includes('var(--mh-add-ink)'),
-   'enter arrows wear semantic green on white');
-ok(porcelain.includes('button[data-action^="leave"]') && porcelain.includes('var(--mh-sub-ink)'),
-   'leave arrows wear semantic burnt orange on white');
+ok(porcelain.includes('button[data-action^="enter"]') && porcelain.includes('var(--mh-op-ink)'),
+   'enter arrows wear the one slate operator ink on white');
+ok(porcelain.includes('button[data-action^="leave"]') && porcelain.includes('var(--mh-op-ink)') &&
+   !porcelain.includes('--mh-add-ink') && !porcelain.includes('--mh-sub-ink'),
+   'leave arrows wear the same slate ink — no per-operation ink survives');
 ok(/\.play-road button:not\(:disabled\) \{\s*color:var\(--mh-action\);/.test(porcelain),
    'movement faces are white porcelain, transfer keeps world colour');
 
@@ -120,7 +121,7 @@ const lum = hex => {
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 };
 const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
-for (const [name, hex] of [['enter green', '#14703C'], ['leave orange', '#A64C0A'],
+for (const [name, hex] of [['operator ink', '#2F3E50'],
     ['cars blue', '#315F88'], ['mermaids berry', '#A34F78'], ['neighbour ink', '#455D68'],
     ['keypad confirm', '#17643F'], ['install teal', '#00687F'], ['super purple', '#6633A1']])
   ok(ratio(hex, '#FFFFFF') >= 4.5, `${name} ${hex} >= 4.5:1 against white (${ratio(hex, '#FFFFFF').toFixed(2)})`);
