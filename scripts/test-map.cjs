@@ -327,6 +327,16 @@ const PER_FILE_EXCEPTIONS = [
     full: true,
     reason: 'shared harness for the quest suites; a prefix rule would scope it to quest only',
   },
+  {
+    file: 'preview-catalog.json',
+    suites: ['quest-preview.test.cjs'],
+    reason: 'the preview scenario catalog data; the preview suite verifies its goldens and the index page against it',
+  },
+  {
+    file: 'preview-scenario-drive.cjs',
+    suites: ['quest-preview.test.cjs'],
+    reason: 'the preview catalog driver shared by the preview suite and the regeneration script; no prefix claims the preview- root files',
+  },
 ];
 
 // ---------------------------------------------------------------------
@@ -395,7 +405,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'release-check.js', reason: 'pin-blocked: pinned verifier checks it at the slice root; every page loads it at that path' },
   // (b) Truly shared: whole-tree registries and the shared harness.
   { file: 'quest-test-harness.cjs', reason: 'truly shared: the quest suites\u2019 shared harness — every quest silo uses it, no single silo owns it' },
-  { file: 'quest-preview.js', reason: 'pin-blocked: shared Quest module loaded by both Solve pages at the slice root path, beside every other quest-* module' },
+  { file: 'quest-preview.js', reason: 'quest silo subject at the root: shared Quest module loaded by both Solve pages at the slice root path, beside every other quest-* module' },
   { file: 'quest-preview.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject' },
   { file: 'preview-scenario-drive.cjs', reason: 'truly shared: the preview catalog\u2019s shared driver — the preview suite and the regeneration script both drive the real app through it' },
   { file: 'preview-catalog.json', reason: 'truly shared: the preview scenario catalog data, read by the driver, the suite and the index-page generation at the root' },

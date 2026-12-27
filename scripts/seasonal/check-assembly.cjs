@@ -49,7 +49,8 @@ function checkWiring(read, staging) {
     }
     if (staging) assert(position('seasonal-clock.js') < calendar, name + ': wrong clock order');
     else assert(!raw.includes('seasonal-clock.js'), name + ': test clock in production');
-    if (name === 'index') assert.equal(!!doc.querySelector('a[href="dev-config.html"]'), staging);
+    if (name === 'index') assert(!doc.querySelector('a[href="dev-config.html"]'),
+      'index: the dev-config preview is never linked from a served page (no Seasonal clock in Parental settings)');
     assert(!html.includes('<!--seasonal-assets-->'), 'Unexpanded pack marker on ' + name);
     for (const kind of ['style', 'sprite', 'effects']) {
       const tags = doc.querySelectorAll('meta[data-pack="christmas"][data-kind="' + kind + '"]');
