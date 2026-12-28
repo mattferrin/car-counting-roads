@@ -316,9 +316,31 @@
 }
 .qc-stage.qc-seasonal { box-shadow: inset 0 0 0 2px rgba(255, 233, 168, .8), inset 0 0 26px rgba(255, 233, 168, .55); }
 @keyframes qc-accent-fall {
-  0% { opacity: 0; transform: translateY(0) rotate(0); }
+  0% { opacity: 0; transform: perspective(300px) translateY(0) rotateY(-28deg) rotate(0) scale(.72); }
   18% { opacity: 1; }
-  100% { opacity: .9; transform: translateY(72px) rotate(160deg); }
+  45% { transform: perspective(300px) translateY(34px) rotateY(24deg) rotate(82deg) scale(1.14); }
+  75% { transform: perspective(300px) translateY(56px) rotateY(-16deg) rotate(128deg) scale(.9); }
+  100% { opacity: .9; transform: perspective(300px) translateY(72px) rotateY(12deg) rotate(160deg) scale(1.04); }
+}
+/* While the celebration song sounds, the fallen holiday
+ * icons strewn along the stage bottom join the beat dance
+ * as a chorus line: a second animation on the independent
+ * translate/scale properties (which compose with the fall's
+ * transform, so it runs during the fall and keeps dancing
+ * after landing) bobs each icon in and out on the same
+ * 1170ms cycle — smaller/farther, then nearer/larger. Each
+ * icon's own fall delay carries into the chorus, so the
+ * bottom row ripples icon to icon instead of moving as a
+ * block; the dancers themselves stay in unison. */
+.qc-stage.qc-look-again .qc-accent-flake {
+  animation-name: qc-accent-fall, qc-accent-beat;
+  animation-duration: calc(var(--qc-dur, 1600ms) + 2400ms), 1170ms;
+  animation-timing-function: linear, ease-in-out;
+  animation-iteration-count: 1, infinite;
+}
+@keyframes qc-accent-beat {
+  0%, 100% { translate: 0 0; scale: .94; }
+  50% { translate: 0 -4px; scale: 1.1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

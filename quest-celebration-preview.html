@@ -22,7 +22,7 @@
 <p>Deterministic preview fixture (test tooling, not gameplay). Tap any tile to play its dance with its first compatible motif; tap a motif to hear it alone. Audio starts from your tap, as browsers require.</p>
 <div class="motifs" id="motifs"></div>
 <h2>Beat dance with depth — prototype (loops on the song's 1170ms beat cycle)</h2>
-<p>The celebration beat dance, looping: each switch turns the dancer at an angle and moves it in and out — smaller and turned away on one beat, larger and angled toward you on the next — instead of sliding flat side to side. In the game this plays only while the celebration song sounds; here it loops so it can be judged on its own.</p>
+<p>The celebration beat dance, looping: each switch turns the dancer at an angle and moves it in and out — smaller and turned away on one beat, larger and angled toward you on the next — instead of sliding flat side to side. In the game this plays only while the celebration song sounds; here it loops so it can be judged on its own. The holiday icons tumble down in depth as they fall, and once they're strewn along the bottom they join in as a chorus line, bobbing in and out on the same beat, rippling icon to icon.</p>
 <div id="beat-prototype"></div>
 <div id="catalog"></div>
 <!-- Approved character symbols the stage reuses (truck / mermaid). -->
@@ -62,18 +62,25 @@
    * .qc-look-again beat-dance class so the CSS beat cycle
    * loops exactly as it runs under the celebration song. */
   var protoHost = document.getElementById('beat-prototype');
+  var holidayIcons = ['holidays/christmas/snowflake', 'holidays/christmas/tree',
+    'holidays/christmas/santa', 'holidays/christmas/snowman',
+    'holidays/christmas/reindeer', 'holidays/christmas/sleigh',
+    'holidays/christmas/elf', 'holidays/christmas/present',
+    'holidays/christmas/bell', 'holidays/christmas/candy',
+    'holidays/christmas/cookie'];
   ['cars', 'mermaids'].forEach(function (theme) {
     var c = compositions.filter(function (x) { return x.theme === theme; })[0];
     if (!c) return;
     var comp = { actor: c.actor, theme: theme,
       secondary: c.secondary, role: c.role, dance: c.dance,
       motif: c.motifs[0], durationMs: Q.motifDurationMs(Q.motifById(c.motifs[0])) };
-    var stage = Q.buildStage(document, comp, {});
+    var stage = Q.buildStage(document, comp, { accentIcons: holidayIcons });
     stage.classList.add('qc-playing', 'qc-look-again');
     protoHost.appendChild(stage);
   });
   var patternStage = Q.buildPatternStage(document,
-    { stamp: 'star', completion: { core: ['star', 'regroup'], kind: 'completion' } }, {});
+    { stamp: 'star', completion: { core: ['star', 'regroup'], kind: 'completion' } },
+    { accentIcons: holidayIcons });
   patternStage.classList.add('qc-playing', 'qc-look-again');
   protoHost.appendChild(patternStage);
   ['cars', 'mermaids', 'both'].forEach(function (theme) {
