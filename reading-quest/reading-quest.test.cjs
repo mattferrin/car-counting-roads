@@ -234,8 +234,9 @@ function mulberry(seed) {
 
 /* ---- the page and its state links ---- */
 const html = fs.readFileSync(path.join(__dirname, 'reading-quest.html'), 'utf8');
-const scripts = ['reading-words.js', 'reading-rotation.js', 'reading-quest.js']
-  .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
+const scripts = [fs.readFileSync(path.join(__dirname, '..', 'product-flags.js'), 'utf8')]
+  .concat(['reading-words.js', 'reading-rotation.js', 'reading-quest.js']
+    .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')));
 
 function boot(url, rngValue) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously' });
@@ -249,9 +250,11 @@ function start(dom) {
 }
 
 {
-  ok(scripts[2].includes('wordQuest: false'),
-    'the wordQuest feature flag exists in code and defaults OFF');
-  ok(scripts[2].includes('flagOnForSession'),
+  ok(scripts[0].includes('wordQuest: false'),
+    'the wordQuest feature flag lives in product-flags.js and defaults OFF');
+  ok(scripts[3].includes('ProductFlags'),
+    'the page consults the shared product flag (single source of truth)');
+  ok(scripts[3].includes('flagOnForSession'),
     'the page boots only through the flag gate (link = session override)');
 }
 {
@@ -423,20 +426,22 @@ function start(dom) {
   dom.window.close();
 }
 {
-  // Placement: the mock selection screen exists only behind its
-  // link; the real games.html never gains the card.
+  // Placement: the view exists only behind its link and frames
+  // the REAL main page with the flag switched on for that
+  // session; the real games.html source carries no card and no
+  // link to the prototype (the card is built by word-quest-card.js
+  // only when the flag is on — its own suite pins the behaviour).
   const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=placement');
   const doc = dom.window.document;
-  eq(doc.getElementById('placement').hidden, false, 'placement: the mock shows');
+  eq(doc.getElementById('placement').hidden, false, 'placement: the view shows');
   eq(doc.getElementById('start-overlay').hidden, true,
     'placement: the game itself does not start');
-  const cards = [...doc.querySelectorAll('.rq-place-card')];
-  eq(cards.length, 4, 'placement: the three real cards plus Word Quest');
-  deep(cards.map((c) => c.dataset.card),
-    ['addition-quest', 'cancellation-quest', 'word-quest', 'free-play'],
-    'placement: Word Quest sits after the two Solve cards, before Explore');
-  ok(cards[2].textContent.includes('Word Quest'),
-    'placement: the third card is Word Quest');
+  const frame = doc.getElementById('placement-frame');
+  ok(frame, 'placement: the frame exists');
+  ok(frame.src.includes('/test/games.html'),
+    'placement: the frame loads the real main page');
+  ok(frame.src.includes('wordQuest=session'),
+    'placement: the frame carries the session override (flag on for the session only)');
   const games = fs.readFileSync(path.join(__dirname, '..', 'games.html'), 'utf8');
   ok(!games.includes('Word Quest'),
     'the real Pick-a-game screen has NO Word Quest card');

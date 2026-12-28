@@ -157,22 +157,11 @@ main { max-width: 430px; margin: 0 auto; padding: 14px 14px 30px; }
 @keyframes rq-pop { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .rq-party-line { font-size: 17px; color: var(--rq-muted); min-height: 26px; margin: 0 0 16px; }
 
-/* Placement mock: a small replica of the real Pick-a-game cards. */
+/* Placement view: the real Pick-a-game screen, framed live. */
 .rq-place-note { color: var(--rq-muted); font-size: 14px; text-align: center; }
-.rq-place-h { text-align: center; font-size: 26px; margin: 10px 0 16px; }
-.rq-place-cards { display: flex; flex-direction: column; gap: 12px; }
-.rq-place-card {
-  background: var(--rq-surface); border: 2px solid var(--rq-border);
-  border-radius: 18px; padding: 14px 16px;
-}
-.rq-place-card h2 { margin: 0 0 4px; font-size: 21px; }
-.rq-place-card p { margin: 0 0 10px; color: var(--rq-muted); font-size: 14px; }
-.rq-place-new { border-color: var(--rq-accent); box-shadow: 0 0 0 3px #bfe0dd; }
-.rq-place-play {
-  display: inline-block; margin-right: 8px; font-weight: 800; font-size: 14px;
-  color: var(--rq-accent); background: var(--rq-bg);
-  border: 2px solid var(--rq-border); border-radius: 999px; padding: 6px 14px;
-  text-decoration: none;
+.rq-place-frame {
+  width: 100%; height: 780px; border: 2px solid var(--rq-border);
+  border-radius: 18px; background: var(--rq-surface); box-sizing: border-box;
 }
 
 .rq-grownup { margin-top: 34px; border-top: 2px solid var(--rq-border); padding-top: 10px; color: var(--rq-muted); font-size: 13px; }

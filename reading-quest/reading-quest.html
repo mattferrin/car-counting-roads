@@ -149,43 +149,20 @@
     </div>
   </section>
 
-  <!-- Placement mock (scenario=placement only): a replica of the
-       real "Pick a game" screen (games.html) with a Word Quest
-       card in place, so Matt can see where the game would fit.
-       Demonstration only — the real selection screen is untouched
-       and nothing here is reachable from the product. The card
-       below marks the exact insertion point for the day the
-       wordQuest flag is enabled in the product: in games.html's
-       .choose-games, after the cancellation-quest Solve card and
-       before the free-play Explore card. -->
+  <!-- Placement view (scenario=placement only): the REAL
+       "Pick a game" screen (games.html), framed live below with
+       the wordQuest flag switched on for the frame's session
+       only (the #wordQuest=session override in word-quest-card.js,
+       honoured on /test/ paths only). Word Quest is part of
+       Solve, so its card sits inside the Solve group — after the
+       cancellation-quest Solve card, before the free-play
+       Explore card. The frame's src is set by reading-quest.js
+       when this scenario opens; the real screen runs with the
+       flag off and has no such card, and nothing here is
+       reachable from the product. -->
   <section id="placement" hidden>
-    <p class="rq-place-note">Placement mock — the real “Pick a game” screen, with Word Quest in place. The real screen does not have this card.</p>
-    <h1 class="rq-place-h">Pick a game</h1>
-    <div class="rq-place-cards">
-      <article class="rq-place-card" data-card="addition-quest">
-        <h2>Solve</h2>
-        <p>Every move helps solve the problem.</p>
-        <a class="rq-place-play" href="../addition-quest.html?theme=cars">Cars · Play</a>
-        <a class="rq-place-play" href="../addition-quest.html?theme=mermaids">Mermaids · Play</a>
-      </article>
-      <article class="rq-place-card" data-card="cancellation-quest">
-        <h2>Solve</h2>
-        <p>Every move helps solve the problem.</p>
-        <a class="rq-place-play" href="../cancellation-quest.html?theme=cars">Cars · Play</a>
-        <a class="rq-place-play" href="../cancellation-quest.html?theme=mermaids">Mermaids · Play</a>
-      </article>
-      <article class="rq-place-card rq-place-new" data-card="word-quest">
-        <h2>Word Quest</h2>
-        <p>Listen to the chant, then find the letter.</p>
-        <a class="rq-place-play" href="reading-quest.html#v=1&amp;kind=reading&amp;scenario=fresh">Play</a>
-      </article>
-      <article class="rq-place-card" data-card="free-play">
-        <h2>Explore</h2>
-        <p>Move, transfer, and cancel numbers freely.</p>
-        <a class="rq-place-play" href="../free-play.html">Cars · Play</a>
-        <a class="rq-place-play" href="../free-play.html">Mermaids · Play</a>
-      </article>
-    </div>
+    <p class="rq-place-note">Placement — the real “Pick a game” screen, live in the frame below, with Word Quest switched on for this session only, inside the Solve group. The real screen (flag off) does not have this card.</p>
+    <iframe id="placement-frame" class="rq-place-frame" title="Pick a game — Word Quest inside Solve"></iframe>
   </section>
 
   <details class="rq-grownup" id="grownup">
@@ -196,6 +173,7 @@
   </details>
 </main>
 
+<script src="../product-flags.js"></script>
 <script src="reading-words.js"></script>
 <script src="reading-rotation.js"></script>
 <script src="reading-quest.js"></script>
