@@ -4,10 +4,14 @@
  * mechanism should be unified so the feel is maintainable
  * and tuned in exactly one place.)
  *
- * depth-weave: one in/out arc for one-shot performances.
- * Starts smaller, turned away and pushed back; swells
- * nearer, larger and angled toward the viewer at mid-arc;
- * settles back to true size for the landing.
+ * depth-weave: the in/out arc for one-shot performances,
+ * shaped as a decaying sway (Matt, 2026-12-28: a single
+ * swell read as a lean, not a dance — not extreme enough,
+ * not smooth enough). It swings in and out two and a half
+ * times across the performance, each swing smaller than
+ * the last like a dancer settling: far/turned away, near/
+ * angled toward the viewer, back, forth, a last small
+ * sway, then true size for the landing.
  * depth-sway-loop: the same arc as a loop, for ambient
  * life (idle bobs, falling snow, breathing previews).
  *
@@ -28,8 +32,11 @@
  * legibility is the point (tap cues, attention pulses,
  * shines, fades, odometer digit rolls) do not take depth. */
 @keyframes depth-weave {
-  0% { translate: 0 0 -16px; scale: .9; rotate: y -19deg; }
-  45% { translate: 0 0 13px; scale: 1.1; rotate: y 15deg; }
+  0% { translate: 0 0 -22px; scale: .86; rotate: y -24deg; }
+  22% { translate: 0 0 18px; scale: 1.14; rotate: y 20deg; }
+  45% { translate: 0 0 -14px; scale: .92; rotate: y -16deg; }
+  68% { translate: 0 0 10px; scale: 1.08; rotate: y 12deg; }
+  85% { translate: 0 0 -5px; scale: .97; rotate: y -6deg; }
   100% { translate: 0 0 0; scale: 1; rotate: y 0deg; }
 }
 @keyframes depth-sway-loop {
