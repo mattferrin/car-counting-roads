@@ -12,7 +12,11 @@
  *   /test/     staging slice, from the --test checkout (this run's HEAD)
  *
  * Each slice uses its own snapshot. Seasonal markers expand only into
- * verified asset descriptors and, in test, the two dev files and link.
+ * verified asset descriptors and, in test, the dev files and link.
+ * Every nonproduction page additionally gets the /test/-only
+ * error-trap script tag injected beside the identity metas (part 2
+ * of the development-time error-capture strategy); production
+ * pages never reference it and the verifier rejects one that does.
  * Classic E is the only mermaid, in both slices. The test tree is
  * the checkout's `test/` subdirectory while the transitional
  * root+test/ layout is still in the repo, and the checkout's root
@@ -451,8 +455,12 @@ function assertNoSourceSeoTags(sourceText, htmlRel) {
 }
 
 // Test assets live under scripts so even an older, pinned assembler
-// excludes them. Only these two fixed paths can cross that boundary.
-const DEV_FILES = ['dev-config.html', 'seasonal-clock.js'];
+// excludes them. Only these fixed paths can cross that boundary.
+// error-trap.js (error-capture strategy part 2, 2026-12-27) joins
+// them: the transform below injects it into every nonproduction
+// page so runtime errors are visible during device playtests on
+// /test/; it can never reach a production slice.
+const DEV_FILES = ['dev-config.html', 'seasonal-clock.js', 'error-trap.js'];
 function sourcePath(root, rel, isProd) {
   if (!DEV_FILES.includes(rel)) return path.join(root, rel);
   if (isProd || lstatOrNull(path.join(root, rel))) throw new Error('Reserved test asset: ' + rel);
@@ -463,7 +471,7 @@ function sourcePath(root, rel, isProd) {
 }
 
 function seasonalMarkup(source, rel, root, isProd) {
-  if (isProd && /dev-config\.html|seasonal-clock\.js/.test(source))
+  if (isProd && /dev-config\.html|seasonal-clock\.js|error-trap\.js/.test(source))
     throw new Error('Test reference in production HTML: ' + rel);
   return source.replace('<!--seasonal-assets-->', () => {
     const resolve = makeResolver(root, '.', { isProd });
@@ -495,6 +503,26 @@ function seasonalMarkup(source, rel, root, isProd) {
     }
     return tags.join('\n');
   });
+}
+
+// Dev assets (the DEV_FILES above) ride into a nonproduction slice
+// only when the source tree is the full app tree — the same rule
+// expectedSourceFiles applies, keyed on the seasonal calendar's
+// presence. The error-trap injection follows that rule exactly, so
+// a partial fixture tree assembles without dev assets and the full
+// tree can never silently lose them (verifySlice re-derives the
+// tag from the same rule and fails in its absence).
+function devAssetsPresent(root) {
+  return !!lstatOrNull(path.join(root, 'seasonal-calendar.js'));
+}
+
+// The /test/-only error trap tag for one page: the trap asset lives
+// at the slice root, so a page in a subdirectory climbs back to it.
+// The ?h names the trap's actual bytes, like every other asset.
+function errorTrapTag(root, htmlRel) {
+  const hash = contentHash12(sourcePath(root, 'error-trap.js', false));
+  const depth = htmlRel.split('/').length - 1;
+  return `<script src="${'../'.repeat(depth)}error-trap.js?h=${hash}"></script>`;
 }
 
 // Deterministic transform of one HTML source file. Returns { text,
@@ -535,7 +563,11 @@ function transformHtml(sourceText, htmlRel, sliceDir, sliceSha, analyticsRelease
   // Page identity: one meta line immediately after the opening <head...>,
   // or after <html...> for a page with no <head>.
   // Exactly one new line: no blank line when a newline already follows.
-  const meta = `<meta name="release-sha" content="${sliceSha}">\n<meta name="analytics-release" content="${analyticsRelease}">` + seo;
+  // Nonproduction slices additionally carry the error-trap script tag
+  // on the next line: it must load before any page script so its
+  // error listeners are installed first. Production never gets it.
+  const meta = `<meta name="release-sha" content="${sliceSha}">\n<meta name="analytics-release" content="${analyticsRelease}">` + seo
+    + (!isProd && devAssetsPresent(sliceDir) ? '\n' + errorTrapTag(sliceDir, htmlRel) : '');
   const headMatch = /<head(\s[^>]*)?>/i.exec(rewrittenText);
   const anchor = headMatch || /<html(\s[^>]*)?>/i.exec(rewrittenText);
   if (!anchor) throw new Error(`${htmlRel}: no <head> or <html> tag to carry the release-sha meta`);
@@ -613,9 +645,32 @@ function assertHtmlScope(sourceText, artifactText, label, htmlRel, isProd, sourc
   const anchor = /<head(\s[^>]*)?>/i.exec(sourceText) || /<html(\s[^>]*)?>/i.exec(sourceText);
   if (!anchor) throw new Error(`${label}: source has no <head> or <html> tag`);
   const at = anchor.index + anchor[0].length;
+  // Nonproduction artifacts carry the error-trap tag as the last
+  // inserted line. Extract it from the artifact (path depth and ?h
+  // shape checked); when the source dir is given, require it to be
+  // exactly the tag this source's trap bytes produce.
+  let trapInserted = '';
+  if (!isProd) {
+    const depth = htmlRel.split('/').length - 1;
+    const trapRe = new RegExp('\\n(<script src="'
+      + '\\.\\./'.repeat(depth) + 'error-trap\\.js\\?h=[a-f0-9]{12}"></script>)');
+    const trapMatch = trapRe.exec(artifactText);
+    if (trapMatch) {
+      if (sourceDir && trapMatch[1] !== errorTrapTag(sourceDir, htmlRel)) {
+        throw new Error(`${label}: error-trap tag does not name this source's trap bytes`);
+      }
+      trapInserted = '\n' + trapMatch[1];
+    } else if (sourceDir && devAssetsPresent(sourceDir)) {
+      throw new Error(`${label}: deployed HTML is missing the test-slice error-trap tag`);
+    }
+  }
+  if (isProd && artifactText.includes('error-trap')) {
+    throw new Error(`${label}: production HTML must not reference the error trap`);
+  }
   const inserted = '\n<meta name="release-sha" content="' + metaMatch[1] + '">'
     + '\n<meta name="analytics-release" content="' + metaMatch[2] + '">'
     + seo
+    + trapInserted
     + (sourceText[at] === '\n' ? '' : '\n');
   let stripped = artifactText.replace(inserted, '');
   /* Privacy notice only: the deployment-injected operator address
@@ -988,6 +1043,7 @@ module.exports = {
   buildRobotsTxt,
   generatedFileBytes,
   transformHtml,
+  errorTrapTag,
   transformManifest,
   rewriteAssetUrl,
   contentHash12,

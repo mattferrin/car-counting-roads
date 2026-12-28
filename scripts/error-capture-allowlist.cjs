@@ -28,6 +28,11 @@
  * excused.
  */
 module.exports = [
+  // assemble-pages.test.cjs: the error-trap behaviour section
+  // deliberately dispatches two probe errors at the /test/ trap to
+  // prove it badges, expands and logs; the errors are the stimulus
+  // the section exists to exercise, asserted on directly there.
+  { suite: "assemble-pages.test.cjs", pattern: "error-trap deliberate probe", reason: "Deliberate probe errors dispatched by the suite itself to verify the /test/ error trap (badge, panel, local log); asserted on directly in that section, not an app error." },
   // jsdom not-implemented: window.scrollTo
   { suite: "addition-rendered.test.cjs", pattern: "Not implemented: Window's scrollTo() method", reason: "jsdom does not implement window.scrollTo; browsers do. The app calls it legitimately during play - environment limitation, not an app error." },
   { suite: "addition-strategic-quest.test.cjs", pattern: "Not implemented: Window's scrollTo() method", reason: "jsdom does not implement window.scrollTo; browsers do. The app calls it legitimately during play - environment limitation, not an app error." },

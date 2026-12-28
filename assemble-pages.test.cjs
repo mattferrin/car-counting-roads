@@ -100,6 +100,10 @@ function fixtureFiles(aJs = "console.log('a v1');\n", pic = 'PNG-BYTES-V1') {
     'install.html': '<!DOCTYPE html><html lang="en"><head><title>Install</title></head><body>i</body></html>\n',
     'a.js': aJs,
     'a.css': 'body { color: red; }\n',
+    'scripts/seasonal/error-trap.js': '/* fixture error trap */\n',
+    'scripts/seasonal/dev-config.html': '<!DOCTYPE html><html><head><title>Dev</title></head><body>d</body></html>\n',
+    'scripts/seasonal/seasonal-clock.js': '/* fixture seasonal clock */\n',
+    'seasonal-calendar.js': '/* fixture seasonal calendar */\n',
     'sub/b.css': 'p { margin: 0; }\n',
     'art/pic.png': pic,
     'favicon.ico': 'ICO',
@@ -141,6 +145,7 @@ function assembleTwo(srcDir, outDir, shas) {
     const hCss = sha12('body { color: red; }\n');
     const hSubCss = sha12('p { margin: 0; }\n');
     const hPic = sha12('PNG-BYTES-V1');
+    const hTrap = sha12('/* fixture error trap */\n');
     const hIco = sha12('ICO');
     const hApple = sha12('APPLE');
     const hManifest = A.deployHash12(path.join(srcDir, 'site.webmanifest'), srcDir);
@@ -169,6 +174,7 @@ function assembleTwo(srcDir, outDir, shas) {
     assert.equal((text.match(/rel="canonical"/g) || []).length, 1, 'exactly one canonical on production index');
     assert(!text.includes('name="robots"'), 'no robots meta on production index');
     assert.equal((text.match(/release-sha/g) || []).length, 1, 'exactly one release-sha meta');
+    assert(!text.includes('error-trap'), 'no error trap anywhere in the production transform');
     // Deterministic: same input, same bytes.
     assert.equal(A.transformHtml(html, 'index.html', srcDir, SHA_A, 'unattributed', true).text, text, 'transform is deterministic');
     // The transform touches nothing but queries and the meta line.
@@ -180,8 +186,8 @@ function assembleTwo(srcDir, outDir, shas) {
     const subOut = A.transformHtml(subHtml, 'sub/page.html', srcDir, SHA_A, 'unattributed', false).text;
     assert(subOut.includes(`<script src="../a.js?h=${hJs}"></script>`), 'subdir page resolves ../ asset');
     assert(subOut.includes(`<img src="../art/pic.png?h=${hPic}">`), 'subdir page resolves ../ image');
-    assert(subOut.includes(`<head>\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<meta name="robots" content="noindex">\n<title>Sub</title>`),
-      'meta lines incl. noindex inserted after mid-line <head>, own lines');
+    assert(subOut.includes(`<head>\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<meta name="robots" content="noindex">\n<script src="../error-trap.js?h=${hTrap}"></script>\n<title>Sub</title>`),
+      'meta lines incl. noindex + error-trap tag inserted after mid-line <head>, own lines');
     assert(!subOut.includes('rel="canonical"'), 'no canonical on a nonproduction page');
     A.assertHtmlScope(subHtml, subOut, 'fixture sub/page.html', 'sub/page.html', false);
     checks++;
@@ -189,8 +195,8 @@ function assembleTwo(srcDir, outDir, shas) {
     // Page with no <head>: meta goes after <html>.
     const noHead = fs.readFileSync(path.join(srcDir, 'nohead.html'), 'utf8');
     const noHeadOut = A.transformHtml(noHead, 'nohead.html', srcDir, SHA_A, 'unattributed', false).text;
-    assert(noHeadOut.includes(`<html lang="en">\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<meta name="robots" content="noindex">\n<meta charset="utf-8">`),
-      'no-<head> nonproduction page gets identity + noindex after <html>');
+    assert(noHeadOut.includes(`<html lang="en">\n<meta name="release-sha" content="${SHA_A}">\n<meta name="analytics-release" content="unattributed">\n<meta name="robots" content="noindex">\n<script src="error-trap.js?h=${hTrap}"></script>\n<meta charset="utf-8">`),
+      'no-<head> nonproduction page gets identity + noindex + error-trap tag after <html>');
     A.assertHtmlScope(noHead, noHeadOut, 'fixture nohead.html', 'nohead.html', false);
     checks++;
 
@@ -497,10 +503,12 @@ function assembleTwo(srcDir, outDir, shas) {
     assert.equal(rReal.production.transformed, 10, '10 transformed files per slice (9 HTML + manifest; the ninth HTML is the nested test-only reading-quest prototype page)');
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
     // Both slices verify, each naming its own SHA, and the artifact
-    // contains no other environment directory. Slice file counts now
-    // balance: the production slice's two assembler-generated files
-    // (sitemap.xml, robots.txt) offset the test slice's two dev files.
-    assert.equal(rReal.test.checked, rReal.production.checked);
+    // contains no other environment directory. Slice file counts:
+    // the production slice's two assembler-generated files
+    // (sitemap.xml, robots.txt) against the test slice's three dev
+    // files (dev-config.html, seasonal-clock.js, error-trap.js) —
+    // the test slice checks exactly one more file.
+    assert.equal(rReal.test.checked, rReal.production.checked + 1);
     // The real production slice carries the exact generated sitemap
     // and robots.txt, and every source HTML page is accounted for:
     // either sitemap-listed or explicitly excluded here (app screens
@@ -530,11 +538,13 @@ function assembleTwo(srcDir, outDir, shas) {
     for (const sub of ['', 'test']) {
       const dir = path.join(same, sub);
       const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
-      for (const name of ['dev-config.html', 'seasonal-clock.js']) {
+      for (const name of ['dev-config.html', 'seasonal-clock.js', 'error-trap.js']) {
         assert.equal(fs.existsSync(path.join(dir, name)), !!sub);
       }
       assert.equal(html.includes('seasonal-clock.js'), !!sub,
         'the seasonal clock script rides the test slice landing page only');
+      assert.equal((html.match(/error-trap\.js\?h=[a-f0-9]{12}/g) || []).length, sub ? 1 : 0,
+        'exactly one error-trap tag on a test-slice page, none in production');
       assert.equal(html.includes('dev-config.html'), false,
         'the landing page never links the dev-config preview (no Seasonal clock in Parental settings)');
       const assets = [...html.matchAll(/data-src="([^"?]+)\?h=([a-f0-9]{12})" data-integrity="sha256-([^"]+)"/g)];
@@ -555,6 +565,55 @@ function assembleTwo(srcDir, outDir, shas) {
     fs.symlinkSync(path.join(root, 'scripts'), path.join(linked, 'scripts'), 'dir');
     assert.throws(() => A.copyTree(linked, path.join(tmp, 'bad-dev'), false, SHA_A), /symlink/);
     checks++;
+
+    // Error trap behaviour (error-capture part 2): the real trap
+    // source, booted alone in jsdom. Invisible until an error
+    // fires; then a badge appears, expands to the latest message,
+    // and the error lands in the local log with its fields. The
+    // deliberate probe errors are excused in
+    // scripts/error-capture-allowlist.cjs for this suite only.
+    {
+      const trapSource = fs.readFileSync(path.join(root, 'scripts', 'seasonal', 'error-trap.js'), 'utf8');
+      assert(!/fetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket/.test(trapSource),
+        'the trap contains no network mechanism of any kind');
+      const dom = new JSDOM(
+        '<!DOCTYPE html><html><head><meta name="release-sha" content="' + SHA_A + '"></head><body></body></html>',
+        { url: 'https://mathachoo.com/test/index.html#probe', runScripts: 'dangerously' });
+      const w = dom.window;
+      const script = w.document.createElement('script');
+      script.textContent = trapSource;
+      w.document.head.appendChild(script);
+      assert.equal(w.document.querySelector('button'), null, 'no badge before any error');
+      w.dispatchEvent(new w.ErrorEvent('error', {
+        message: 'error-trap deliberate probe',
+        error: new Error('error-trap deliberate probe'),
+      }));
+      const badge = w.document.querySelector('button');
+      assert(badge, 'badge appears after the first error');
+      assert.match(badge.textContent, /1 error/, 'badge shows the count');
+      const rejection = new w.Event('unhandledrejection');
+      rejection.reason = new Error('error-trap deliberate probe');
+      w.dispatchEvent(rejection);
+      assert.match(badge.textContent, /2 errors/, 'badge counts the rejection too');
+      badge.click();
+      const panels = [...w.document.querySelectorAll('div')];
+      const panel = panels[panels.length - 1];
+      assert.equal(panel.style.display, 'block', 'panel expands on tap');
+      assert(panel.textContent.includes('error-trap deliberate probe'), 'panel shows the latest message');
+      assert(panel.textContent.includes('/test/index.html#probe'), 'panel shows page + state fragment');
+      const log = JSON.parse(w.localStorage.getItem('mathachoo:/test/:errorTrapLog'));
+      assert.equal(log.length, 2, 'both errors are in the local log');
+      for (const entry of log) {
+        assert(entry.t && entry.page === '/test/index.html' && entry.hash === '#probe'
+          && entry.msg === 'error-trap deliberate probe' && entry.sha === SHA_A
+          && typeof entry.stack === 'string' && entry.stack.includes('error-trap deliberate probe'),
+          'log entry carries timestamp, page, hash, message, stack and build SHA');
+      }
+      badge.click();
+      assert.equal(panel.style.display, 'none', 'panel collapses on second tap');
+      w.close();
+      checks++;
+    }
     assert(!fs.existsSync(path.join(outReal, 'ayan')) && !fs.existsSync(path.join(outReal, 'aliya')),
       'artifact carries no kid-environment slices');
     assert(!fs.existsSync(path.join(outReal, 'art', 'berry-star.png')),
