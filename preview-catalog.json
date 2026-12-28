@@ -50,6 +50,102 @@
           "beat": "question1"
         }
       }
+    },
+    {
+      "id": "power-add-q1",
+      "page": "addition-quest.html",
+      "golden": "#v=1&kind=power&op=add",
+      "expect": {
+        "kind": "power",
+        "operation": "addition",
+        "problem": {
+          "a": 9,
+          "b": 7
+        },
+        "transfer": {
+          "a": 9,
+          "b": 5
+        },
+        "powerPanel": {
+          "hidden": false,
+          "beat": "question2",
+          "stage": "1",
+          "earned": "1",
+          "speakHidden": true
+        }
+      }
+    },
+    {
+      "id": "power-add-q2",
+      "page": "addition-quest.html",
+      "golden": "#v=1&kind=power&op=add",
+      "expect": {
+        "kind": "power",
+        "operation": "addition",
+        "problem": {
+          "a": 9,
+          "b": 7
+        },
+        "transfer": {
+          "a": 9,
+          "b": 5
+        },
+        "powerPanel": {
+          "hidden": false,
+          "beat": "final",
+          "stage": "2",
+          "earned": "2",
+          "speakHidden": false
+        }
+      }
+    },
+    {
+      "id": "power-sub-q1",
+      "page": "cancellation-quest.html",
+      "golden": "#v=1&kind=power&op=sub",
+      "expect": {
+        "kind": "power",
+        "operation": "cancellation",
+        "problem": {
+          "a": 11,
+          "b": 7
+        },
+        "transfer": {
+          "a": 11,
+          "b": 5
+        },
+        "powerPanel": {
+          "hidden": false,
+          "beat": "question2",
+          "stage": "1",
+          "earned": "1",
+          "speakHidden": true
+        }
+      }
+    },
+    {
+      "id": "power-sub-q2",
+      "page": "cancellation-quest.html",
+      "golden": "#v=1&kind=power&op=sub",
+      "expect": {
+        "kind": "power",
+        "operation": "cancellation",
+        "problem": {
+          "a": 11,
+          "b": 7
+        },
+        "transfer": {
+          "a": 11,
+          "b": 5
+        },
+        "powerPanel": {
+          "hidden": false,
+          "beat": "final",
+          "stage": "2",
+          "earned": "2",
+          "speakHidden": false
+        }
+      }
     }
   ],
   "preexisting": [

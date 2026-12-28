@@ -222,81 +222,14 @@ function wiringAbsence() {
 }
 
 /* ================= transport (mocked) =================
- * A mocked QuestAudio realm: fresh in-memory session
- * storage, a stub context whose sources log their starts,
- * stops and gain ramps, and a fetch stub whose decode
- * reports the ONE recording's shape — 18.77s at a mocked
- * 1000Hz sample rate, its channel data the sample index
- * itself, so a slice cut from it identifies itself by its
- * first sample (see SLICES). createBuffer mirrors the
- * harness shape: copyToChannel records where the copied
- * samples began. */
-let storage;
+ * The mocked realm is the shared song-transport mock
+ * (test-helpers/song-transport-mock.cjs) — this family
+ * supplies only its recording's shape: 18.77s at the mocked
+ * 1000Hz rate (see SLICES). */
+const { freshSongAudio } = require('./test-helpers/song-transport-mock.cjs');
 function freshAudio(opts) {
-  opts = opts || {};
-  const map = new Map();
-  storage = { map,
-    getItem(k) { return map.has(k) ? map.get(k) : null; },
-    setItem(k, v) { map.set(k, String(v)); },
-    removeItem(k) { map.delete(k); } };
-  global.sessionStorage = storage;
-  global.location = { pathname: '/test/addition-quest.html' };
-  global.document = { hidden: !!opts.hidden };
-  global.CountingNumbers = require('./counting-numbers');
-  global.QuestSongs = require('./quest-songs');
-  const log = { starts: [], stops: [], ramps: [], fetches: [] };
-  let fetchImpl = opts.fetch || ((url) => Promise.resolve(
-    { ok: true, arrayBuffer: async () => ({ url }) }));
-  global.fetch = (url, init) => { log.fetches.push(url); return fetchImpl(url, init); };
-  const masterData = new Float32Array(18770);
-  for (let i = 0; i < masterData.length; i++) masterData[i] = i;
-  const master = { duration: 18.77, sampleRate: 1000, length: 18770,
-    numberOfChannels: 1, getChannelData: () => masterData };
-  function Ctx() {
-    this.state = opts.ctxState || 'running';
-    this.currentTime = 0;
-    this.destination = {};
-  }
-  Ctx.prototype.resume = function () {
-    this.state = 'running';
-    return Promise.resolve();
-  };
-  Ctx.prototype.decodeAudioData = () => Promise.resolve(master);
-  Ctx.prototype.createBuffer = (channels, length, rate) => {
-    const data = [];
-    for (let c = 0; c < channels; c++) data.push(new Float32Array(length));
-    return { duration: length / rate, sampleRate: rate, length,
-      numberOfChannels: channels, _startSample: undefined,
-      copyToChannel(samples, ch) {
-        this._startSample = Math.round(samples[0]);
-        data[ch].set(samples);
-      },
-      getChannelData(ch) { return data[ch]; } };
-  };
-  Ctx.prototype.createBufferSource = () => {
-    const src = { buffer: null, onended: null, connect() {}, disconnect() {} };
-    src.start = () => { log.starts.push(src); };
-    src.stop = (t) => { log.stops.push({ src, at: t }); };
-    return src;
-  };
-  Ctx.prototype.createGain = () => ({ connect() {},
-    gain: { value: 1, setValueAtTime() {}, cancelScheduledValues() {},
-      exponentialRampToValueAtTime(v, t) { log.ramps.push({ v, t }); } } });
-  global.AudioContext = Ctx;
-  delete global.webkitAudioContext;
-  delete global.QuestClipPreload;
-  delete require.cache[require.resolve('./quest-audio')];
-  const QuestAudio = require('./quest-audio');
-  let soundOn = opts.soundOn !== false;
-  let allowed = opts.allowed !== false;
-  const audio = QuestAudio.create({
-    isSoundOn: () => soundOn,
-    isSoundAllowed: () => allowed
-  });
-  return { audio, log, QuestAudio,
-    setFetch(fn) { fetchImpl = fn; },
-    setSound(v) { soundOn = v; },
-    setAllowed(v) { allowed = v; } };
+  return freshSongAudio(Object.assign(
+    { masterLength: 18770, masterDuration: 18.77 }, opts));
 }
 function startedNames(w) {
   return w.log.starts.map((s) => sliceName(s.buffer));
@@ -342,7 +275,7 @@ async function transportLabelSegmentClaims() {
     'label: the started buffer is the addition label slice');
   ok(w.audio.inverseCuePlayed('label', 'addition') === true,
     'label: claimed at the start, like every song');
-  ok([...storage.map.keys()].some((k) => k.includes('/test/') &&
+  ok([...w.storage.map.keys()].some((k) => k.includes('/test/') &&
       k.includes('addition-goes-up-played') && k.includes('ex1')),
     'label: claim stored, scoped to the serving directory and the exercise');
   ok(w.audio.playInverseCue('label', 'addition') === null,
@@ -352,7 +285,7 @@ async function transportLabelSegmentClaims() {
   ok(hs && await hs.promise === true, 'segment: starts independently of the label');
   ok(sliceName(w.log.starts[1].buffer) === 'segment/addition',
     'segment: ONE slice — the addition half of the song, label included at its end');
-  ok([...storage.map.keys()].some((k) => k.includes('inverse-segment-addition-played')),
+  ok([...w.storage.map.keys()].some((k) => k.includes('inverse-segment-addition-played')),
     'segment: claimed under its own key');
   ok(w.audio.playInverseCue('segment', 'addition') === null,
     'segment: once per exercise');

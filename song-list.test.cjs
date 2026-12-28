@@ -18,7 +18,10 @@
  * recording — because every cue, segment and arrangement the
  * family sings is an interval of it, sliced from the decoded
  * buffer in the transport: six entries, nothing restated
- * anywhere else.
+ * anywhere else. "Make a Ten" (2026-12-28) grew the set the
+ * same way — one entry for the whole recording, its lesson
+ * pieces sliced from the decoded buffer in the transport:
+ * seven entries, nothing restated anywhere else.
  *
  * Now quest-songs.js is the ONLY enumeration: preload and
  * transport both build from it, and the test suites derive their
@@ -39,7 +42,7 @@ function ok(cond, label) { assert(cond, label); checks++; }
 
 const SONGS = require('./quest-songs');
 const KEYS = ['ten-in-one', 'still-ten', 'here-to-stay',
-  'find-out-why', 'look-again', 'now-we-go-up-down'];
+  'find-out-why', 'look-again', 'now-we-go-up-down', 'make-a-ten'];
 
 /* A quoted song enumeration in a source: a quoted song URL or
  * claim prefix (the per-song data only the table may spell
@@ -66,10 +69,10 @@ function quotedSongLiterals(src) {
 
 (async () => {
   /* ---- the table itself ---- */
-  ok(Array.isArray(SONGS) && SONGS.length === 6,
-    'quest-songs: exactly six songs');
+  ok(Array.isArray(SONGS) && SONGS.length === 7,
+    'quest-songs: exactly seven songs');
   assert.deepEqual(SONGS.map((s) => s.key), KEYS,
-    'quest-songs: the six songs, in preload/transport order');
+    'quest-songs: the seven songs, in preload/transport order');
   checks++;
   for (const s of SONGS) {
     ok(s.url === 'audio/' + s.stem + '.mp3',

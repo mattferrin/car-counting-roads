@@ -1,4 +1,4 @@
-/* The six createJingle songs — the single enumeration.
+/* The seven createJingle songs — the single enumeration.
  *
  * Every place that needs the song set builds from this table:
  * quest-clip-preload.js (early fetch + decode, by stem) and
@@ -53,7 +53,19 @@
      * every interval of the one map still lands exactly; the
      * stem is bumped, per the discipline above, because the
      * recording under it changed. */
-    ['now-we-go-up-down', 'now-we-go-up-down-single-d']
+    ['now-we-go-up-down', 'now-we-go-up-down-single-d'],
+    /* "Make a Ten" (2026-12-28): the Power of Ten lesson's
+     * song, carried as ONE file — the whole first pass of the
+     * recording, addition half first. Everything the lesson
+     * sings is a slice of this one recording, derived from
+     * its decoded buffer in the transport (quest-audio.js):
+     * one piece per lesson question per operation (the tap
+     * that answers the question sings its piece), and the
+     * full song from the lesson's speak button. The pieces
+     * were never separate files — the one file is the single
+     * source, so a piece can never drift from the song it
+     * was cut from. */
+    ['make-a-ten', 'make-a-ten']
   ];
   return ENTRIES.map(function (pair) {
     var key = pair[0];

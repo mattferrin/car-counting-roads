@@ -34,6 +34,20 @@ const SCENARIOS = [
   { id: 'reset', page: 'addition-quest.html', kind: 'reset' },
   { id: 'power-add', page: 'addition-quest.html', kind: 'power', operation: 'addition' },
   { id: 'power-sub', page: 'cancellation-quest.html', kind: 'power', operation: 'cancellation' },
+  /* Acted scenarios (2026-12-28, for the "Make a Ten" lesson
+   * song): the link itself still names only the entry state —
+   * Phase 1 capture deliberately names no mid-play state — so
+   * the cassette reaches the states worth sanity-checking for
+   * the song (question 1 answered, question 2 answered: the
+   * two taps that sing) by REPLAYING the answers after entry,
+   * the action script being the durable truth and the golden
+   * link its regenerable recording. `act` is the number of
+   * correct answers the fast path taps in the loaded lesson;
+   * the recorded expectation is the panel state after them. */
+  { id: 'power-add-q1', page: 'addition-quest.html', kind: 'power', operation: 'addition', act: 1 },
+  { id: 'power-add-q2', page: 'addition-quest.html', kind: 'power', operation: 'addition', act: 2 },
+  { id: 'power-sub-q1', page: 'cancellation-quest.html', kind: 'power', operation: 'cancellation', act: 1 },
+  { id: 'power-sub-q2', page: 'cancellation-quest.html', kind: 'power', operation: 'cancellation', act: 2 },
 ];
 
 const PREEXISTING = [
@@ -152,6 +166,50 @@ async function runActions(scenario) {
   } finally { game.close(); }
 }
 
+async function settleUntil(game, pred, label) {
+  for (let i = 0; i < 2400; i++) {
+    if (pred()) return;
+    await game.vt.advance(25);
+  }
+  throw new Error('preview drive did not reach: ' + label);
+}
+
+/* Replay an acted scenario's correct answers in the loaded
+ * lesson: the lesson's own plan names each answer (distance
+ * for question 1, remainder for question 2), and each tap
+ * settles through the lesson's choreography before the next. */
+async function actAnswers(game, scenario) {
+  const d = game.d;
+  const panel = () => d.querySelector('.power-ten');
+  const choices = () => [...d.querySelectorAll('.power-ten-choices button')];
+  const session = JSON.parse(game.w.sessionStorage.getItem(SESSION_KEY));
+  const plan = game.w.PowerOfTen.plan(scenario.operation,
+    session.journey.active.a, session.journey.active.b);
+  const answers = [plan.distance, plan.remainder];
+  for (let q = 0; q < scenario.act; q++) {
+    await settleUntil(game,
+      () => panel() && !panel().hidden && choices().length > 0,
+      scenario.id + ': question ' + (q + 1) + ' presented');
+    const button = choices().find((c) => Number(c.dataset.value) === answers[q]);
+    if (!button) throw new Error(scenario.id + ': no choice for answer ' + answers[q]);
+    button.click();
+    if (q === 0 && scenario.act > 1) {
+      await settleUntil(game,
+        () => panel().dataset.stage === '1' && choices().length > 0,
+        scenario.id + ': question 2 presented');
+    }
+  }
+  if (scenario.act > 1) {
+    await settleUntil(game,
+      () => panel().classList.contains('power-ten-complete'),
+      scenario.id + ': lesson complete');
+  } else {
+    await settleUntil(game,
+      () => panel().dataset.stage === '1',
+      scenario.id + ': question 1 answered');
+  }
+}
+
 /* Fast path: open the golden link in a clean page. Real storage
  * holds sentinel records under the journey/config/durable keys;
  * the preview overlay must leave every one of them untouched. */
@@ -177,12 +235,38 @@ async function loadGolden(scenario, fragment) {
           session: JSON.parse(game.w.sessionStorage.getItem(SESSION_KEY)) }
       : recordsOf(game);
     const panel = game.d.querySelector('.power-ten');
+    let powerPanel = panel ? { hidden: panel.hidden, beat: panel.dataset.beat } : null;
+    if (scenario.act && panel) {
+      /* The records above are the entry state the link names;
+       * the panel snapshot below is the acted state the
+       * scenario exists to sanity-check. The capture in the
+       * return is read after the acts: in-panel progress is
+       * not a record state, so it still names the entry link —
+       * the acts are a replay, not a new link. */
+      await actAnswers(game, scenario);
+      const acted = game.d.querySelector('.power-ten');
+      const win = acted.querySelector('.power-ten-micro-win');
+      const speak = acted.querySelector('.power-ten-speak');
+      powerPanel = { hidden: acted.hidden, beat: acted.dataset.beat,
+        stage: acted.dataset.stage,
+        earned: win ? win.dataset.earned : null,
+        speakHidden: speak ? speak.hidden : null };
+      /* The isolation claim covers the replay too: re-read the
+       * sentinels after the acts, so a write-back during play
+       * inside the preview would fail the suite. */
+      sentinels.session = realSession.getItem(SESSION_KEY);
+      sentinels.config = realLocal.getItem(CONFIG_KEY);
+      sentinels.durable = realLocal.getItem(DURABLE_KEY);
+      sentinels.localKeys = []; sentinels.sessionKeys = [];
+      for (let i = 0; i < realLocal.length; i++) sentinels.localKeys.push(realLocal.key(i));
+      for (let i = 0; i < realSession.length; i++) sentinels.sessionKeys.push(realSession.key(i));
+    }
     return { game, records,
       previewActive: !!(game.w.QuestPreview && game.w.QuestPreview.active),
       previewFallback: !!(game.w.QuestPreview && game.w.QuestPreview.fallback),
       capture: game.w.QuestPreview && game.w.QuestPreview.capture
         ? game.w.QuestPreview.capture() : null,
-      powerPanel: panel ? { hidden: panel.hidden, beat: panel.dataset.beat } : null,
+      powerPanel,
       sentinels };
   } catch (e) { game.close(); throw e; }
 }

@@ -117,9 +117,29 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
           scenario.id + ': guided lesson panel is on screen');
         /* Round trip: capture from the loaded state, in-page. */
         const again = loaded.capture;
-        ok(typeof again === 'string', scenario.id + ': capture returns a link');
-        eq(again.slice(again.indexOf('#')), golden.golden,
-          scenario.id + ': round trip — reload captures the identical link');
+        if (scenario.act === 2) {
+          /* The second answer committed the lesson's completion
+           * to the journey before its presentation finished, so
+           * the current records no longer name an in-progress
+           * lesson: capture returns nothing, exactly as it does
+           * for any state Phase 1 does not name. */
+          eq(again, null,
+            scenario.id + ': capture after completion names no entry state');
+        } else {
+          ok(typeof again === 'string', scenario.id + ': capture returns a link');
+          eq(again.slice(again.indexOf('#')), golden.golden,
+            scenario.id + ': round trip — reload captures the identical link');
+        }
+        if (scenario.act) {
+          /* Acted scenario: the drive replayed the lesson's
+           * answers after entry, and the panel state it landed
+           * in — the state this link exists to sanity-check
+           * (for "Make a Ten": the tap that sang each piece,
+           * and the speak button the completed lesson offers) —
+           * matches the generated expectation exactly. */
+          deep(loaded.powerPanel, golden.expect.powerPanel,
+            scenario.id + ': acted panel state matches the generated expectation');
+        }
       }
       /* Isolation (preview-active scenarios): the real stores kept
        * their sentinels and gained no journey/config/durable

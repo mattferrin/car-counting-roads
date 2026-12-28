@@ -700,6 +700,27 @@ const ENTRIES = [
     anchors: ['power-ten-title'],
   },
   {
+    /* The completed lesson's speak pill (2026-12-28): a button
+     * in the same title row, wearing the same title-button
+     * face — its own class carries layout only (the pill shape
+     * and the icon/word row), never a competing face. */
+    id: 'power-speak-button', kind: 'pressable', pages: QUESTS,
+    element: { tag: 'button', classes: ['power-ten-speak'] },
+    ancestors: [{ classes: ['power-ten-title'] }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-power-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--mh-power-edge)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    // No claims of its own: the pill's face resolves entirely
+    // through the '.power-ten-title button' rules the
+    // power-title-button entry already claims; the
+    // '.power-ten-speak' rules declare layout only, no face.
+    claims: [],
+    anchors: ['power-ten-speak'],
+  },
+  {
     id: 'power-choices-button', kind: 'pressable', pages: QUESTS,
     element: { tag: 'button', classes: [] },
     ancestors: [{ classes: ['power-ten-choices'] }],

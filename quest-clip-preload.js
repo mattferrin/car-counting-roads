@@ -23,7 +23,7 @@
  * without a revalidation round-trip. A cached error is retried
  * once with reload by the game, never latched.
  *
- * The six songs (audio/<name>.mp3, the createJingle transport
+ * The seven songs (audio/<name>.mp3, the createJingle transport
  * in quest-audio.js) are acquired the same way, after the
  * sprites: fetched with force-cache and decoded here, then
  * handed to the transport through takeSong(name) — the same
@@ -47,7 +47,7 @@
   'use strict';
 
   var ORDER = [['boy', 'numbers-ef79dab0'], ['girl', 'numbers-e6bdbe46']];
-  /* The six createJingle songs, by file stem — derived from
+  /* The seven createJingle songs, by file stem — derived from
    * the single enumeration in quest-songs.js (loaded before
    * this script on every page), never restated here. */
   var SONGS = (root.QuestSongs || []).map(function (s) { return s.stem; });
@@ -171,7 +171,7 @@
       if (promise) delete jobs[key];
       return promise;
     },
-    /* The six songs this script acquired, by file stem. */
+    /* The seven songs this script acquired, by file stem. */
     songs: SONGS.slice(),
     /* One-shot handoff of a song's acquisition, exactly like
      * take(): the transport (createJingle.loadBuffer) adopts a
