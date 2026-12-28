@@ -21,6 +21,9 @@
 <h1>Musical Victory Surprises — every composition</h1>
 <p>Deterministic preview fixture (test tooling, not gameplay). Tap any tile to play its dance with its first compatible motif; tap a motif to hear it alone. Audio starts from your tap, as browsers require.</p>
 <div class="motifs" id="motifs"></div>
+<h2>Beat dance with depth — prototype (loops on the song's 1170ms beat cycle)</h2>
+<p>The celebration beat dance, looping: each switch turns the dancer at an angle and moves it in and out — smaller and turned away on one beat, larger and angled toward you on the next — instead of sliding flat side to side. In the game this plays only while the celebration song sounds; here it loops so it can be judged on its own.</p>
+<div id="beat-prototype"></div>
 <div id="catalog"></div>
 <!-- Approved character symbols the stage reuses (truck / mermaid). -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -53,6 +56,26 @@
 
   var catalog = document.getElementById('catalog');
   var compositions = Q.allCompositions();
+
+  /* Depth prototype: one actor stage per world plus the
+   * pattern stage, each carrying the controller's own
+   * .qc-look-again beat-dance class so the CSS beat cycle
+   * loops exactly as it runs under the celebration song. */
+  var protoHost = document.getElementById('beat-prototype');
+  ['cars', 'mermaids'].forEach(function (theme) {
+    var c = compositions.filter(function (x) { return x.theme === theme; })[0];
+    if (!c) return;
+    var comp = { actor: c.actor, theme: theme,
+      secondary: c.secondary, role: c.role, dance: c.dance,
+      motif: c.motifs[0], durationMs: Q.motifDurationMs(Q.motifById(c.motifs[0])) };
+    var stage = Q.buildStage(document, comp, {});
+    stage.classList.add('qc-playing', 'qc-look-again');
+    protoHost.appendChild(stage);
+  });
+  var patternStage = Q.buildPatternStage(document,
+    { stamp: 'star', completion: { core: ['star', 'regroup'], kind: 'completion' } }, {});
+  patternStage.classList.add('qc-playing', 'qc-look-again');
+  protoHost.appendChild(patternStage);
   ['cars', 'mermaids', 'both'].forEach(function (theme) {
     var list = compositions.filter(function (c) { return c.theme === theme; });
     var h = document.createElement('h2');

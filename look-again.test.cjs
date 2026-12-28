@@ -172,6 +172,16 @@ function wiring() {
   ok(css.includes('@keyframes qc-beat-sway'), 'beat sway keyframes exist');
   const sway = css.slice(css.indexOf('@keyframes qc-beat-sway'), css.indexOf('@keyframes qc-beat-sway') + 220);
   ok(sway.includes('50%'), 'the sway reverses at the cycle midpoint — a direction switch every 585ms beat');
+  ok(sway.includes('perspective(') && sway.includes('rotateY('),
+    'the beat sway is a 3D move, not a flat slide: perspective + angled turn on every beat');
+  const swayFull = css.slice(css.indexOf('@keyframes qc-beat-sway'),
+    css.indexOf('/* The pattern stage rides the same beat'));
+  ok(swayFull.includes('scale(.93)') && swayFull.includes('scale(1.09)'),
+    'the beat sway moves in and out: farther/smaller at one extreme, nearer/larger at the other');
+  const tokenPulse = css.slice(css.indexOf('@keyframes qc-pattern-beat-pulse'),
+    css.indexOf('@keyframes qc-pattern-beat-pulse') + 220);
+  ok(tokenPulse.includes('rotateY(') && tokenPulse.includes('perspective('),
+    'the pattern token beat pulse turns in depth on the same cycle, not a flat scale');
   const patternBeatRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-unit\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
   ok(!!patternBeatRule,
     'one CSS rule gives the pattern units the same 1170ms beat cycle with the stagger delays overridden — unison flips on the beat');
