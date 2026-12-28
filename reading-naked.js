@@ -1,0 +1,95 @@
+/* Word Solve — the NAKED WORD (capstone), shared by both
+ * operations: a retired word arrives with nothing — no
+ * picture, no chant, no blanks — and she reads it aloud (the
+ * mic where the browser allows, the grown-up's word where it
+ * doesn't). Success is recorded as a naked read; a miss fades
+ * the scaffolds back in, picture first, then the chant and a
+ * normal stage-4 encounter whose finish counts as scaffolded.
+ * The controller (word-quest.js) owns the shared machinery and
+ * hands this module its context (S) at every naked encounter,
+ * exactly as it does for decoding (reading-decode.js).
+ * Loaded before the controller. */
+(function () {
+  'use strict';
+  var S = null; // the controller's shared context, set by start()
+  var bound = false;
+  var nakedLevel = 0;
+
+  function start(shared, id) {
+    S = shared;
+    if (!bound) {
+      bound = true;
+      S.$('said-btn').addEventListener('click', nakedSuccess);
+      S.$('notyet-btn').addEventListener('click', onNotYet);
+      S.$('mic-btn').addEventListener('click', onMic);
+    }
+    S.setCur({ id: id, stage: 5, word: S.W.wordById(id), pos: 0,
+      clean: true, wrong: {} });
+    nakedLevel = 0;
+    S.show('naked');
+    S.hideCelebration();
+    S.$('said-btn').disabled = false; S.$('notyet-btn').disabled = false;
+    S.$('mic-btn').disabled = false;
+    S.$('captions').textContent = '';
+    S.$('scaffold-pic').hidden = true;
+    S.$('scaffold-use').setAttribute('href', '#' + S.cur().word.pic);
+    S.renderEquation(false);
+    S.renderGrownup();
+  }
+
+  function nakedSuccess() {
+    var events = S.rotation.record(S.cur().id, { firstTap: true, naked: true });
+    S.stats.encounters++;
+    S.stats.firstTaps++;
+    S.stats.nakedReads++;
+    S.renderEquation(true);
+    S.showParty(S.cur().word, true, events, true);
+  }
+
+  function onNotYet() {
+    nakedLevel++;
+    if (nakedLevel === 1) {
+      // Scaffold layer 1: the picture fades in.
+      S.$('scaffold-pic').hidden = false;
+      S.$('captions').textContent = 'Here is a picture hint.';
+    } else {
+      // Scaffold layer 2: the chant, then a normal stage-4
+      // encounter takes over; its finish is recorded as
+      // scaffolded (not naked) and the word returns to stage 4.
+      var id = S.cur().id;
+      S.show('encounter');
+      S.hideCelebration();
+      S.$('decode-zone').hidden = true;
+      S.$('pic-zone').hidden = false;
+      S.setCur({ id: id, stage: 4, word: S.W.wordById(id), pos: 0,
+        letterIdx: 0, clean: false, wrong: {} });
+      S.$('pic-use').setAttribute('href', '#' + S.cur().word.pic);
+      S.$('captions').textContent = '';
+      S.renderEquation(false);
+      S.playChant();
+    }
+  }
+
+  function onMic() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      S.$('captions').textContent =
+        'No speech recognition in this browser — use “She said it”.';
+      return;
+    }
+    var rec = new SR();
+    rec.lang = 'en-US';
+    rec.interimResults = false;
+    S.$('mic-btn').classList.add('listening');
+    rec.onresult = function (ev) {
+      var heard = ev.results[0][0].transcript.trim().toLowerCase();
+      S.$('captions').textContent = 'I heard: ' + heard;
+      if (heard.indexOf(S.cur().word.word) >= 0) nakedSuccess();
+    };
+    rec.onend = function () { S.$('mic-btn').classList.remove('listening'); };
+    rec.onerror = rec.onend;
+    try { rec.start(); } catch (e) { rec.onend(); }
+  }
+
+  window.ReadingNaked = { start: start };
+})();

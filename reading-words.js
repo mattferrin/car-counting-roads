@@ -1,4 +1,4 @@
-/* Word Quest (prototype) — word data and keyboard-window logic.
+/* Word Solve — word data and keyboard-window logic.
  *
  * Data model: each word is a list of spelling units (graphemes),
  * one per sound, each carrying the sound it makes AT THAT
@@ -19,8 +19,8 @@
  * e is a harder job than a plain CVC) is gated HERE, in the
  * data's ordering, never by a parent control.
  *
- * Pure logic, no DOM, no storage. Loaded by reading-quest.html;
- * required by reading-quest.test.cjs in Node.
+ * Pure logic, no DOM, no storage. Loaded by word-quest.html and the gate (settings examples);
+ * required by the reading suites in Node.
  */
 (function (root) {
   'use strict';
@@ -415,22 +415,6 @@
       '… ' + wordObj.word + '!';
   }
 
-  /* Two deterministic example words inside a sounds span, in
-   * bank order — the Parental Settings examples line for a Words
-   * operation (the same thirds the Numbers examples pick by).
-   * With `blank`, each word takes the encoding exercise's form,
-   * its first letter blanked (Stage 1's blank); without, the
-   * whole word — decoding's form, a word to read. */
-  function examplesLine(span, blank) {
-    var pool = WORDS.filter(function (w) {
-      return w.sounds >= span.minSounds && w.sounds <= span.maxSounds; });
-    if (!pool.length) return '';
-    var i = Math.floor(pool.length / 3), j = Math.floor(2 * pool.length / 3);
-    var picks = i === j ? [pool[i]] : [pool[i], pool[j]];
-    return 'Examples: ' + picks.map(function (w) {
-      return blank ? '_' + w.word.slice(1) : w.word; }).join(' \u00b7 ');
-  }
-
   var api = { ROWS: ROWS, WORDS: WORDS, TIER_NAMES: TIER_NAMES,
     bankListText: bankListText, wordById: wordById,
     windowsFor: windowsFor, pickWindow: pickWindow,
@@ -440,8 +424,7 @@
     chantDisplay: chantDisplay, chantSpoken: chantSpoken,
     LETTER_SOUNDS: LETTER_SOUNDS, letterSound: letterSound,
     soundLine: soundLine, decodeTrio: decodeTrio,
-    blendText: blendText, blendSpoken: blendSpoken,
-    examplesLine: examplesLine };
+    blendText: blendText, blendSpoken: blendSpoken };
   root.ReadingWords = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -115,7 +115,7 @@ function wordCard(doc) {
   const links = [...card.querySelectorAll('.choose-world')];
   eq(links.length, 2, 'session on: both world entries, like the Solve cards');
   ok(links.every((a) => a.getAttribute('href')
-      .includes('reading-quest/reading-quest.html')),
+      .includes('word-quest.html')),
     'session on: its entries lead to the game');
   const visible = links.filter((a) => !a.hidden);
   eq(visible.length, 1, 'session on: only the Grown-ups world is offered');

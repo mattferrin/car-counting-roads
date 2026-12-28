@@ -1,26 +1,34 @@
-/* Word Quest session settings + its Parental Settings categories.
- * The store (window.WordQuestSettings): the Words ranges — SOUNDS (phonemes)
- * per word, for encoding and decoding alike (sound count is the load
- * measure) — plus the category state (masters, Words switches, sync
- * preferences) and the Numbers per-operation ranges (Subtraction's span;
- * Addition's is the config's own). Every range runs on the shared two-ended
- * slider (dual-range.js); defaults carry the developmental lag (decoding
- * 3–4, encoding 3–3). The record lives in session storage under the
- * registered `word-quest:settings` key — session only, never persisted.
- * The categories (gate only): with the `wordQuest` flag on, Operations
- * groups into two sibling CARDS of identical grammar — Numbers and Words —
- * each crowned by a header band (medallion, subject badge, master switch;
- * off collapses the card to its header plus one line: hidden in play,
- * progress kept), one boxed section per operation (name, own switch, own
- * slider, own examples), and a sync bridge — a centred pill straddling the
- * seam between the sections. Numbers re-presents the existing operation
- * selections and range; Words holds decoding first, then encoding — real
- * preferences for the Word Solve prototype (decoding lives in
- * reading-quest/). Off categories are absent from the game list, never
- * greyed (word-quest-card.js). This script also owns the one canonical
- * Solve description and its state-aware subject badge. Flag off, it changes
- * nothing. On /test/, #wordQuest=session is the session override and opens
- * the panel. */
+/* Word Quest session settings — and its Parental Settings categories.
+ * Two halves, one file:
+ *
+ * 1. The session settings store (window.WordQuestSettings): the Words
+ *    ranges — how many SOUNDS (phonemes) a word has, for encoding and
+ *    decoding alike (sound count is the load measure) — plus the
+ *    category state (masters, Words switches, sync preferences) and
+ *    the Numbers per-operation ranges (Subtraction's span; Addition's
+ *    is the config's own). Every range runs on the shared two-ended
+ *    slider (dual-range.js); defaults carry the developmental lag
+ *    (decoding 3–4, encoding 3–3); everything else is automatic. The
+ *    record lives in session storage under the registered
+ *    `word-quest:settings` key — session only, never persisted;
+ *    read() validates with validSettings, falling back to defaults.
+ *
+ * 2. The Parental Settings categories (gate only). While the
+ *    `wordQuest` flag is on, Operations ("What they'll practise")
+ *    groups into two sibling CARDS of identical grammar — Numbers and
+ *    Words — each crowned by a header band with a master switch (off
+ *    collapses it to its header plus one line: hidden in play,
+ *    progress kept), one boxed section per operation (name, own
+ *    switch, own slider, own examples), and a sync bridge — a
+ *    centred pill straddling the seam between the sections. Numbers
+ *    re-presents the existing operation selections and numbers range;
+ *    Words holds decoding first, then encoding — real preferences
+ *    for Word Solve (both operations live on word-quest.html).
+ *    Off categories are absent from the game list, never greyed
+ *    (word-quest-card.js). Flag off, this script changes nothing.
+ *    On /test/, #wordQuest=session is the session override and
+ *    opens the panel.
+ */
 (function (root) {
   'use strict';
   /* ---------- the session settings store ---------- */
@@ -48,7 +56,8 @@
   function flagsOr(value, fallback) {
     if (value == null) value = {};
     if (typeof value !== 'object') return null;
-    var out = {}, keys = Object.keys(fallback);
+    var out = {};
+    var keys = Object.keys(fallback);
     for (var i = 0; i < keys.length; i++) {
       var v = value[keys[i]];
       if (v != null && typeof v !== 'boolean') return null;
@@ -90,10 +99,14 @@
   }
 
   function defaults() {
-    return { minSounds: ENCODING_DEFAULTS.minSounds, maxSounds: ENCODING_DEFAULTS.maxSounds,
+    return {
+      minSounds: ENCODING_DEFAULTS.minSounds, maxSounds: ENCODING_DEFAULTS.maxSounds,
       decoding: { minSounds: DECODING_DEFAULTS.minSounds, maxSounds: DECODING_DEFAULTS.maxSounds },
-      categories: { numbers: true, words: true }, operations: { decoding: true, encoding: true },
-      sync: { numbers: false, words: false }, numbersRanges: null };
+      categories: { numbers: true, words: true },
+      operations: { decoding: true, encoding: true },
+      sync: { numbers: false, words: false },
+      numbersRanges: null
+    };
   }
 
   function read() {
@@ -128,8 +141,9 @@
     if (!/^\/test\//.test(root.location.pathname || '')) return false;
     var hash = root.location.hash || '';
     if (hash.charAt(0) !== '#') return false;
-    try { return new URLSearchParams(hash.slice(1)).get('wordQuest') === 'session'; }
-    catch (e) { return false; }
+    try {
+      return new URLSearchParams(hash.slice(1)).get('wordQuest') === 'session';
+    } catch (e) { return false; }
   }
 
   var viaOverride = sessionOverride();
@@ -138,7 +152,8 @@
 
   function el(tag, cls, text) {
     var n = doc.createElement(tag);
-    if (cls) n.className = cls; if (text != null) n.textContent = text;
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
     return n;
   }
 
@@ -161,14 +176,6 @@
     return input;
   }
 
-  /* A subject badge (subject-badges.js) as a quiet inline cue. */
-  function badgeEl(kind, onBand) {
-    var s = el('span', 'wq-badge');
-    s.setAttribute('aria-hidden', 'true');
-    if (root.SubjectBadges) s.innerHTML = root.SubjectBadges.svg(kind, onBand);
-    return s;
-  }
-
   /* A sounds range in the numbers range's own grammar (caption, From/To row, DualRange line, ticks). */
   function buildSoundsRange(prefix, span) {
     var wrap = el('div');
@@ -179,30 +186,33 @@
       var out = el('output');
       out.setAttribute('data-' + prefix + '-output', pair[0]);
       out.textContent = String(pair[0] === 'lower' ? span.minSounds : span.maxSounds);
-      s.appendChild(out); values.appendChild(s);
+      s.appendChild(out);
+      values.appendChild(s);
     });
     wrap.appendChild(values);
     var line = el('div', 'range-line');
     line.setAttribute('data-' + prefix + '-range-line', '');
     ['range-track', 'range-fill'].forEach(function (cls) {
       var s = el('span', cls);
-      s.setAttribute('aria-hidden', 'true'); line.appendChild(s);
+      s.setAttribute('aria-hidden', 'true');
+      line.appendChild(s);
     });
     [['lower', 'Fewest sounds in a word'], ['upper', 'Most sounds in a word']].forEach(function (pair) {
       var h = el('button', 'range-handle');
-      h.type = 'button'; h.setAttribute('data-' + prefix + '-handle', pair[0]);
-      h.setAttribute('role', 'slider'); h.setAttribute('aria-label', pair[1]);
+      h.type = 'button';
+      h.setAttribute('data-' + prefix + '-handle', pair[0]);
+      h.setAttribute('role', 'slider');
+      h.setAttribute('aria-label', pair[1]);
       h.setAttribute('aria-valuemin', String(SOUND_MIN));
-      h.setAttribute('aria-valuemax', String(SOUND_MAX)); line.appendChild(h);
+      h.setAttribute('aria-valuemax', String(SOUND_MAX));
+      line.appendChild(h);
     });
     [[SOUND_MIN, 'range-tick-0'], [4, 'range-tick-50'], [SOUND_MAX, 'range-tick-100']].forEach(function (pair) {
       var tick = el('span', 'range-tick ' + pair[1], String(pair[0]));
-      tick.setAttribute('aria-hidden', 'true'); line.appendChild(tick);
+      tick.setAttribute('aria-hidden', 'true');
+      line.appendChild(tick);
     });
     wrap.appendChild(line);
-    var ex = el('p', 'parent-range-examples');
-    ex.setAttribute('data-' + prefix + '-examples', '');
-    ex.setAttribute('aria-live', 'polite'); wrap.appendChild(ex);
     return wrap;
   }
 
@@ -242,17 +252,21 @@
     var medallion = el('span', 'parent-choice-medallion parent-cat-medallion', glyphs);
     medallion.setAttribute('aria-hidden', 'true');
     head.appendChild(medallion);
-    head.appendChild(badgeEl(cat === 'numbers' ? 'numbers' : 'letters', true));
     head.appendChild(el('span', 'parent-cat-name', name));
     var state = el('span', 'parent-cat-state', 'On');
-    state.setAttribute('data-cat-state', cat); head.appendChild(state);
+    state.setAttribute('data-cat-state', cat);
+    head.appendChild(state);
     var toggle = switchInput('data-cat-toggle', cat, read().categories[cat]);
-    toggle.setAttribute('aria-label', name + ' on or off'); head.appendChild(toggle);
+    toggle.setAttribute('aria-label', name + ' on or off');
+    head.appendChild(toggle);
     card.appendChild(head);
     var off = el('p', 'parent-cat-off', name + ' off — hidden in play. Progress kept.');
-    off.setAttribute('data-cat-off', cat); off.hidden = true; card.appendChild(off);
+    off.setAttribute('data-cat-off', cat);
+    off.hidden = true;
+    card.appendChild(off);
     var body = el('div', 'parent-cat-body');
-    body.setAttribute('data-cat-body', cat); card.appendChild(body);
+    body.setAttribute('data-cat-body', cat);
+    card.appendChild(body);
     return { card: card, body: body };
   }
 
@@ -260,12 +274,14 @@
     var row = el('div', 'parent-op-row');
     var label = el('span', 'parent-op-name', name + ' ');
     if (sub) label.appendChild(el('span', 'parent-wq-sub', sub));
-    row.appendChild(label); return row;
+    row.appendChild(label);
+    return row;
   }
 
   function opSection(row, rangeEl) {
     var s = el('section', 'parent-op-section');
-    s.appendChild(row); if (rangeEl) s.appendChild(rangeEl);
+    s.appendChild(row);
+    if (rangeEl) s.appendChild(rangeEl);
     return s;
   }
 
@@ -279,7 +295,8 @@
     row.appendChild(el('span', 'parent-sync-label', 'Use the same range for both'));
     var input = switchInput('data-sync-for', cat, read().sync[cat]);
     input.classList.add('parent-switch-sm');
-    input.setAttribute('aria-label', 'Use the same range for both'); row.appendChild(input);
+    input.setAttribute('aria-label', 'Use the same range for both');
+    row.appendChild(input);
     return row;
   }
 
@@ -310,14 +327,19 @@
     if (!rangeFieldset) return el('div');
     var clone = rangeFieldset.cloneNode(true);
     clone.removeAttribute('data-range-fieldset');
-    var line = clone.querySelector('[data-range-line]');
-    line.setAttribute('data-sub-range-line', ''); line.removeAttribute('data-range-line');
+    clone.querySelector('[data-range-line]')
+      .setAttribute('data-sub-range-line', '');
+    clone.querySelector('[data-range-line]').removeAttribute('data-range-line');
     Array.prototype.slice.call(clone.querySelectorAll('[data-range-handle]'))
-      .forEach(function (h) { h.setAttribute('data-sub-handle', h.dataset.rangeHandle);
-        h.removeAttribute('data-range-handle'); });
+      .forEach(function (h) {
+        h.setAttribute('data-sub-handle', h.dataset.rangeHandle);
+        h.removeAttribute('data-range-handle');
+      });
     Array.prototype.slice.call(clone.querySelectorAll('[data-range-output]'))
-      .forEach(function (o) { o.setAttribute('data-sub-output', o.dataset.rangeOutput);
-        o.removeAttribute('data-range-output'); });
+      .forEach(function (o) {
+        o.setAttribute('data-sub-output', o.dataset.rangeOutput);
+        o.removeAttribute('data-range-output');
+      });
     var examples = clone.querySelector('.parent-range-examples');
     if (examples) examples.setAttribute('data-sub-examples', '');
     return clone;
@@ -330,7 +352,8 @@
 
   function writeSubtraction(span) {
     var r = read();
-    r.numbersRanges = { addition: liveConfigRange(), subtraction: span }; write(r);
+    r.numbersRanges = { addition: liveConfigRange(), subtraction: span };
+    write(r);
   }
 
   /* Sync bridge, Subtraction → Addition: a synced move drives Addition's slider by pointer. */
@@ -338,7 +361,8 @@
     var line = panel.querySelector('[data-range-line]');
     var handle = panel.querySelector('[data-range-handle="' + which + '"]');
     if (!line || !handle || !root.PointerEvent) return;
-    var rect = line.getBoundingClientRect(); if (!rect.width) return;
+    var rect = line.getBoundingClientRect();
+    if (!rect.width) return;
     var x = rect.left + (rect.width * value) / 100;
     function mk(type, cx) { return new root.PointerEvent(type, { pointerId: 91, clientX: cx, bubbles: true }); }
     handle.dispatchEvent(mk('pointerdown', x));
@@ -401,8 +425,10 @@
     if (!QR || !QR.legalProblems) return '';
     var pool = QR.legalProblems(op, span), picks;
     if (!pool.length || span.upper < 1) picks = [{ a: 0, b: 0 }];
-    else { var i = Math.floor(pool.length / 3), j = Math.floor(2 * pool.length / 3);
-      picks = i === j ? [pool[i]] : [pool[i], pool[j]]; }
+    else {
+      var i = Math.floor(pool.length / 3), j = Math.floor(2 * pool.length / 3);
+      picks = i === j ? [pool[i]] : [pool[i], pool[j]];
+    }
     var sign = op === 'addition' ? ' + ' : ' \u2212 ';
     return 'Examples: ' + picks.map(function (p) { return p.a + sign + p.b; }).join(' \u00b7 ');
   }
@@ -421,19 +447,6 @@
     }
   }
 
-  var decExamples = null;
-  var encExamples = null;
-  /* Words examples: the Numbers pattern, from the bank (reading-words.js
-   * owns the picks). Decoding reads whole words; encoding blanks letter 1. */
-  function renderWordExamples() {
-    var RW = root.ReadingWords;
-    if (!RW || !RW.examplesLine) return;
-    var r = read();
-    if (decExamples) decExamples.textContent = RW.examplesLine(r.decoding, false);
-    if (encExamples) encExamples.textContent = RW.examplesLine(
-      { minSounds: r.minSounds, maxSounds: r.maxSounds }, true);
-  }
-
   /* ----- Words: decoding first, then encoding ----- */
 
   var wordsSyncRanges = {};
@@ -443,8 +456,7 @@
       if (other === 'decoding') r.decoding = span;
       else { r.minSounds = span.minSounds; r.maxSounds = span.maxSounds; }
       write(r);
-      if (wordsSyncRanges[other]) wordsSyncRanges[other]
-        .sync({ lower: span.minSounds, upper: span.maxSounds });
+      if (wordsSyncRanges[other]) wordsSyncRanges[other].sync({ lower: span.minSounds, upper: span.maxSounds });
     }
     wordsSyncRanges.encoding = soundsRange(encEl, 'wq',
       function () { var r = read(); return { minSounds: r.minSounds, maxSounds: r.maxSounds }; },
@@ -454,7 +466,6 @@
         r.maxSounds = span.maxSounds;
         write(r);
         if (read().sync.words) copyTo('decoding', span);
-        renderWordExamples();
       });
     wordsSyncRanges.decoding = soundsRange(decEl, 'dec',
       function () { return read().decoding; },
@@ -463,7 +474,6 @@
         r.decoding = span;
         write(r);
         if (read().sync.words) copyTo('encoding', span);
-        renderWordExamples();
       });
   }
 
@@ -477,9 +487,9 @@
 
   /* ----- assembly ----- */
 
-  /* The one canonical Solve description: the modes fieldset's Solve line,
-   * read live from the category masters on every flip (applyCategories
-   * re-renders it); the row's subject badge rides the same render. */
+  /* The one canonical Solve description: the modes fieldset's Solve
+   * line, read live from the category masters on every flip
+   * (applyCategories re-renders it); both off, it hides. */
   var modes = panel.querySelector('.parent-modes');
   var guidedInput = modes && modes.querySelector('[data-mode="guided"]');
   var guidedLabel = guidedInput && guidedInput.closest('label');
@@ -492,23 +502,10 @@
     if (!solveDesc) return;
     var cats = read().categories;
     solveDesc.hidden = !cats.numbers && !cats.words;
-    if (solveBadge) {
-      solveBadge.hidden = solveDesc.hidden;
-      if (!solveBadge.hidden && root.SubjectBadges) solveBadge.innerHTML =
-        root.SubjectBadges.svg(cats.numbers
-          ? (cats.words ? 'mixed' : 'numbers') : 'letters', false);
-    }
     if (solveDesc.hidden) return;
     solveDesc.textContent = cats.numbers
       ? (cats.words ? SOLVE_TEXT.both : SOLVE_TEXT.numbers) : SOLVE_TEXT.words;
   }
-  /* Row badges trail the name (headers lead it): Solve's is state-aware. */
-  var solveBadge = null;
-  var gStrong = guidedLabel && guidedLabel.querySelector('strong');
-  if (gStrong) { solveBadge = badgeEl('mixed', false); gStrong.appendChild(solveBadge); }
-  var freeInput = modes && modes.querySelector('[data-mode="free"]');
-  var fStrong = freeInput && freeInput.closest('label').querySelector('strong');
-  if (fStrong) fStrong.appendChild(badgeEl('numbers', false));
 
   fieldset.classList.add('wq-on');
   var cards = el('div', 'parent-cat-cards');
@@ -525,8 +522,6 @@
   words.card.setAttribute('data-word-quest-settings', '');
   var encEl = buildSoundsRange('wq', { minSounds: read().minSounds, maxSounds: read().maxSounds });
   var decEl = buildSoundsRange('dec', read().decoding);
-  decExamples = decEl.querySelector('[data-dec-examples]');
-  encExamples = encEl.querySelector('[data-wq-examples]');
   words.body.appendChild(opSection(wordsOpRow('Letters → Sounds', '(decoding)', 'decoding'), decEl));
   words.body.appendChild(syncBridge('words'));
   words.body.appendChild(opSection(wordsOpRow('Sounds → Letters', '(encoding)', 'encoding'), encEl));
@@ -535,12 +530,14 @@
   cards.appendChild(words.card);
 
   var bothOff = el('p', 'parent-cat-both-off', 'Only Explore will show.');
-  bothOff.setAttribute('data-cat-both-off', ''); bothOff.hidden = true;
+  bothOff.setAttribute('data-cat-both-off', '');
+  bothOff.hidden = true;
   fieldset.appendChild(cards);
   fieldset.appendChild(bothOff);
   if (grid) grid.remove();
 
-  wireSubtraction(subClone); wireWords(encEl, decEl);
+  wireSubtraction(subClone);
+  wireWords(encEl, decEl);
   watchAddition();
 
   /* ----- category and operation state ----- */
@@ -552,7 +549,8 @@
       var body = fieldset.querySelector('[data-cat-body="' + cat + '"]');
       var off = fieldset.querySelector('[data-cat-off="' + cat + '"]');
       var state = fieldset.querySelector('[data-cat-state="' + cat + '"]');
-      if (body) body.hidden = !on; if (off) off.hidden = on;
+      if (body) body.hidden = !on;
+      if (off) off.hidden = on;
       if (state) state.textContent = on ? 'On' : 'Off';
     });
     bothOff.hidden = r.categories.numbers || r.categories.words;
@@ -567,7 +565,8 @@
   bindAll('[data-cat-toggle]', function (input) {
     var r = read();
     r.categories[input.dataset.catToggle] = input.checked;
-    write(r); applyCategories();
+    write(r);
+    applyCategories();
   });
   bindAll('[data-op-toggle]', function (input) {
     var r = read();
@@ -581,18 +580,19 @@
     write(r);
     if (input.checked && cat === 'numbers' && subRange) {
       var span = liveConfigRange();
-      writeSubtraction(span); subRange.sync(span); renderExamples();
+      writeSubtraction(span);
+      subRange.sync(span);
+      renderExamples();
     }
     if (input.checked && cat === 'words') {
       var enc = read();
       if (wordsSyncRanges.decoding) wordsSyncRanges.decoding.sync({ lower: enc.minSounds, upper: enc.maxSounds });
       enc.decoding = { minSounds: enc.minSounds, maxSounds: enc.maxSounds };
       write(enc);
-      renderWordExamples();
     }
   });
   applyCategories();
-  renderExamples(); renderWordExamples();
+  renderExamples();
 
   /* The state link drops straight into the state it shows. */
   if (viaOverride) panel.open = true;

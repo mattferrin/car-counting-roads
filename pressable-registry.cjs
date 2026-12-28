@@ -107,9 +107,10 @@ const PAGES = [
   { id: 'addition-quest', html: 'addition-quest.html', features: ['.page .stacked-garages'] },
   { id: 'cancellation-quest', html: 'cancellation-quest.html', features: ['.page .stacked-garages'] },
   { id: 'explore', html: 'free-play.html', features: ['.page .stacked-garages', '.page #operation-switch'] },
+  { id: 'word-quest', html: 'word-quest.html', features: ['.page .wq-board'] },
 ];
 const QUESTS = ['addition-quest', 'cancellation-quest'];
-const NAV_PAGES = ['gate', 'games', 'addition-quest', 'cancellation-quest', 'explore'];
+const NAV_PAGES = ['gate', 'games', 'addition-quest', 'cancellation-quest', 'explore', 'word-quest'];
 
 const ENTRIES = [
   /* ---------------- the gate (index.html) ---------------- */
@@ -557,7 +558,7 @@ const ENTRIES = [
     anchors: ['choice-btn'],
   },
   {
-    id: 'sound-pill', kind: 'pressable', pages: [...QUESTS, 'explore'],
+    id: 'sound-pill', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest'],
     element: { tag: 'button', id: 'sound-toggle', classes: ['pill', 'sound', 'sound-nav'] },
     ancestors: [],
     exception: null,
@@ -575,7 +576,7 @@ const ENTRIES = [
     anchors: ['id="sound-toggle"'],
   },
   {
-    id: 'top-home', kind: 'pressable', pages: [...QUESTS, 'explore'],
+    id: 'top-home', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest'],
     element: { tag: 'a', classes: ['top-home'] },
     ancestors: [],
     themes: true,
@@ -594,6 +595,9 @@ const ENTRIES = [
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button)',
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.confirm))',
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button):active:not(:disabled)',
+      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small)',
+      'body:has(> .page .wq-board) :is(.top-home,.pill.sound)',
+      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small):active:not(:disabled)',
     ],
     anchors: ['class="top-home"'],
   },
@@ -881,7 +885,7 @@ const ENTRIES = [
 
   /* ---------------- startup recovery (inline <style>) ---------------- */
   {
-    id: 'startup-retry', kind: 'pressable', pages: [...QUESTS, 'explore'],
+    id: 'startup-retry', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest'],
     element: { tag: 'button', id: 'startup-retry', classes: [] },
     ancestors: [{ classes: ['startup-recovery-actions'] }],
     exception: 'recovery-card — the startup guard\u2019s own documented face (PR #49): white face, cars-blue border, its own 3px ledge, inside the recovery card',
@@ -894,7 +898,7 @@ const ENTRIES = [
     anchors: ['id="startup-retry"'],
   },
   {
-    id: 'startup-wait', kind: 'pressable', pages: [...QUESTS, 'explore'],
+    id: 'startup-wait', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest'],
     element: { tag: 'button', id: 'startup-wait', classes: [] },
     ancestors: [{ classes: ['startup-recovery-actions'] }],
     exception: 'recovery-card — same declared face as startup-retry',
@@ -905,7 +909,7 @@ const ENTRIES = [
     anchors: ['id="startup-wait"'],
   },
   {
-    id: 'startup-back', kind: 'pressable', pages: [...QUESTS, 'explore'],
+    id: 'startup-back', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest'],
     element: { tag: 'a', id: 'startup-back', classes: [] },
     ancestors: [{ classes: ['startup-recovery-actions'] }],
     exception: 'recovery-card — same declared face as startup-retry',
@@ -916,7 +920,7 @@ const ENTRIES = [
     anchors: ['id="startup-back"'],
   },
   {
-    id: 'startup-recovery-card', kind: 'surface', pages: [...QUESTS, 'explore'],
+    id: 'startup-recovery-card', kind: 'surface', pages: [...QUESTS, 'explore', 'word-quest'],
     element: { tag: 'div', classes: ['startup-recovery-card'] },
     ancestors: [],
     exception: 'recovery surface — warm paper with the universal 1px ring colour as its border, no shadow',
@@ -925,6 +929,167 @@ const ENTRIES = [
     },
     claims: ['.startup-recovery-card'],
     anchors: ['startup-recovery-card'],
+  },
+
+  /* ---------------- Word Solve (word-quest.html) ---------------- */
+  {
+    id: 'wq-banner-next', kind: 'pressable', pages: ['word-quest'],
+    element: { tag: 'button', id: 'new-mystery', classes: ['new-mystery'] },
+    ancestors: [{ id: 'celebrate-banner' }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-action)', borderWidth: '3px', borderStyle: 'solid', borderColor: 'var(--mh-action)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    // The word page's banner has no pattern peers, so its Next
+    // treatment needs no :not(.pattern-choices) guard; it is a
+    // separate entry from banner-next for exactly that reason.
+    claims: [
+      'body:has(> .page .wq-board) #celebrate-banner .new-mystery',
+      'body:has(> .page .wq-board) #celebrate-banner .new-mystery:disabled',
+      'body:has(> .page .wq-board) #celebrate-banner .new-mystery:active:not(:disabled)',
+    ],
+    anchors: ['id="new-mystery"'],
+  },
+
+  {
+    id: 'chant-replay', kind: 'pressable', pages: ['word-quest'],
+    element: { tag: 'button', id: 'chant-replay', classes: ['pill'] },
+    ancestors: [{ classes: ['toggles'] }],
+    exception: 'chant-replay-pill — the bare .pill face from counting-base.css (pale blue-grey), NOT Button Whites: it is a quiet replay utility in the equation bar, and the shared .pill rules are claimed by sound-pill',
+    expect: {
+      rest: { background: '#f2f7fc', color: 'var(--ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: '#d7e3ef', shadow: 'var(--tap-shadow)' },
+      disabled: { shadow: 'var(--tap-edge-pressed)' },
+      active: { shadow: 'var(--tap-edge-pressed)' },
+    },
+    claims: [],
+    anchors: ['id="chant-replay"'],
+  },
+  {
+    id: 'wq-key-live', kind: 'pressable', pages: ['word-quest'],
+    element: { tag: 'button', classes: ['wq-key-live'] },
+    ancestors: [{ id: 'keyboard' }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '3px', borderStyle: 'solid', borderColor: 'var(--mh-ink)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    // Claims include the shared Word Solve disabled-flat list,
+    // claimed once, here.
+    claims: [
+      '.wq-key-live',
+      'body:has(> .page .wq-board) :is(.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small,.pill.sound):disabled',
+    ],
+    anchors: ['wq-key-live'],
+  },
+  {
+    id: 'wq-key-small', kind: 'pressable', pages: ['word-quest'],
+    element: { tag: 'button', classes: ['wq-key-small'] },
+    ancestors: [{ id: 'keyboard' }],
+    exception: 'quiet-exploration — the minor keyboard keys are exploration, never a pick: a deliberately quiet track face so the three live keys carry the question; in decoding the same keys are the prompt, and their highlight/lit states are the declared variants below',
+    expect: {
+      rest: { background: 'var(--mh-track)', color: 'var(--mh-muted)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'transparent', shadow: 'none' },
+    },
+    variants: [
+      { name: 'word', addClasses: ['wq-key-word'],
+        expect: { rest: { background: 'var(--mh-tint)', color: 'var(--mh-ink)', borderColor: 'var(--mh-control-line)' } } },
+      { name: 'lit', addClasses: ['wq-key-lit'],
+        expect: { rest: { background: 'var(--mh-action)', color: '#ffffff', borderColor: 'var(--mh-action)' } } },
+    ],
+    claims: ['.wq-key-small', '.wq-key-small.wq-key-word', '.wq-key-small.wq-key-lit'],
+    anchors: ['wq-key-small'],
+  },
+  {
+    id: 'wq-mod', kind: 'pressable', pages: ['word-quest'],
+    element: { tag: 'button', classes: ['wq-mod'] },
+    ancestors: [{ id: 'keyboard' }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    variants: [
+      { name: 'armed', attrs: { 'aria-pressed': 'true' },
+        expect: { rest: { borderColor: 'var(--mh-control-line)', color: 'var(--mh-control-ink)', shadow: PRESSED } } },
+    ],
+    claims: [
+      '.wq-mod',
+      'body:has(> .page .wq-board) .wq-mod[aria-pressed="true"]',
+    ],
+    anchors: ['class="wq-mod"'],
+  },
+  {
+    id: 'wq-chip', kind: 'pressable', pages: ['word-quest'],
+    element: { tag: 'button', classes: ['wq-chip'] },
+    ancestors: [{ id: 'decode-choices' }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    variants: [
+      { name: 'rival-party', addClasses: ['rival-party'],
+        expect: { rest: { background: 'var(--mh-reward-paper)', borderColor: 'var(--mh-reward-edge)' } } },
+    ],
+    claims: [
+      '.wq-chip',
+      'body:has(> .page .wq-board) .wq-chip.rival-party',
+    ],
+    anchors: ['wq-chip'],
+  },
+  {
+    id: 'wq-big-btn', kind: 'pressable', pages: ['word-quest'],
+    element: { tag: 'button', classes: ['wq-big-btn'] },
+    ancestors: [{ id: 'naked' }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-action)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    variants: [
+      { name: 'secondary', addClasses: ['wq-secondary'],
+        expect: { rest: { color: 'var(--mh-ink)' } } },
+    ],
+    claims: ['.wq-big-btn'],
+    anchors: ['wq-big-btn'],
+  },
+  {
+    id: 'wq-mic', kind: 'pressable', pages: ['word-quest'],
+    element: { tag: 'button', id: 'mic-btn', classes: ['wq-mic'] },
+    ancestors: [{ id: 'naked' }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-action)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    variants: [
+      { name: 'listening', addClasses: ['listening'],
+        expect: { rest: { background: 'var(--mh-action)', color: '#ffffff', borderColor: 'var(--mh-action)' } } },
+    ],
+    claims: [
+      '.wq-mic',
+      'body:has(> .page .wq-board) .wq-mic.listening',
+    ],
+    anchors: ['id="mic-btn"'],
+  },
+  {
+    id: 'wq-small', kind: 'pressable', pages: ['word-quest'],
+    element: { tag: 'button', id: 'chant-skip', classes: ['wq-small'] },
+    ancestors: [{ id: 'encounter' }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-muted)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    claims: ['.wq-small'],
+    anchors: ['id="chant-skip"'],
   },
 
   /* ---------------- Explore (free-play.html) ---------------- */

@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Word Solve — Mathachoo!</title>
+<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+<link rel="manifest" href="./site.webmanifest?v=2">
+<meta name="apple-mobile-web-app-title" content="Mathachoo!">
+<meta name="description" content="A reading game for kids: listen to the chant, then find the missing letter on the keyboard.">
+<!-- Asset cache-busting: the assembler (scripts/assemble-pages.cjs)
+     rewrites every local CSS/JS URL below to ?h=<hash of that file's
+     bytes> at deploy time. Audio files are intentionally
+     unversioned. -->
+<!-- Startup resilience: this inline guard and its inline styles load
+     before every stylesheet and gameplay script, so a missing,
+     stalled or throwing gameplay script can never strand a player
+     on a blank page. The guard only watches: a controller that
+     finishes initializing calls ready() in the same task that
+     reveals gameplay; a controller whose initialization throws
+     calls fail(); a script that fails to load or throws before
+     ready() is treated as a suspected failure and confirmed only
+     after a grace period (a ready() inside the grace always wins,
+     so optional audio, artwork, seasonal and telemetry failures
+     are never fatal); and a long silence is prolonged loading,
+     never declared a failure. The guard never reloads on its own
+     and never reads or writes storage, settings or progress:
+     Retry is a player tap, Back is a plain link. -->
+<style>
+#startup-recovery{margin:24px auto;padding:0 16px;max-width:460px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+#startup-recovery[hidden]{display:none!important}
+.startup-recovery-actions [hidden]{display:none!important}
+.startup-recovery-card{background:#fffdf5;border:1px solid rgba(35,63,84,.28);border-radius:20px;padding:24px 22px;text-align:center;color:#23405c}
+.startup-recovery-title{font-size:22px;font-weight:800;margin:0 0 8px}
+.startup-recovery-text{font-size:16px;line-height:1.45;margin:0 0 18px}
+.startup-recovery-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.startup-recovery-actions button,.startup-recovery-actions a{background:#ffffff;border:2px solid #315f88;border-radius:999px;color:#23405c;font:inherit;font-weight:800;padding:10px 22px;min-height:48px;min-width:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(35,63,84,.35)}
+body.startup-blocked .page{visibility:hidden}
+</style>
+<script>
+(function () {
+  'use strict';
+  if (window.__mathachooStartup) return;
+  var SLOW_MS = 5000, FAIL_GRACE_MS = 2000;
+  var state = 'loading', slowTimer = null, failTimer = null;
+  function byId(id) { return document.getElementById(id); }
+  function clearSlow() { if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; } }
+  function clearFail() { if (failTimer) { clearTimeout(failTimer); failTimer = null; } }
+  function armSlow() {
+    clearSlow();
+    slowTimer = setTimeout(function () { slowTimer = null; show('slow'); }, SLOW_MS);
+  }
+  function hide() {
+    var el = byId('startup-recovery');
+    if (el) el.hidden = true;
+    if (document.body) document.body.classList.remove('startup-blocked');
+    var page = document.querySelector('.page');
+    if (page && page.getAttribute('data-startup-inert') === '1') {
+      page.removeAttribute('inert');
+      page.removeAttribute('data-startup-inert');
+    }
+  }
+  function show(mode) {
+    if (state === 'ready') return;
+    /* An intentional redirect guards itself on the destination
+     * page; never compete with a forwarding page. */
+    if (window.__questForward || window.__gateForward) return;
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', function () { show(mode); });
+      return;
+    }
+    var el = byId('startup-recovery');
+    if (!el) return;
+    /* Explore keeps its whole body hidden until ready: reveal only
+     * the navigation and this surface, and hold gameplay hidden
+     * and inert behind them. Solve's gate already does that, so
+     * this branch changes nothing there. */
+    if (document.body.hidden) {
+      document.body.hidden = false;
+      document.body.classList.add('startup-blocked');
+      var page = document.querySelector('.page');
+      if (page && !page.hasAttribute('inert')) {
+        page.setAttribute('inert', '');
+        page.setAttribute('data-startup-inert', '1');
+      }
+    }
+    var failed = mode === 'failed';
+    byId('startup-recovery-title').textContent =
+      failed ? "This game couldn't start." : 'Still loading…';
+    byId('startup-recovery-text').textContent = failed
+      ? "Something the game needs didn't load. Try again, or go back and choose another game."
+      : 'This game is taking longer than usual to start. You can keep waiting, or go back and choose another game.';
+    byId('startup-retry').hidden = !failed;
+    byId('startup-wait').hidden = failed;
+    el.hidden = false;
+  }
+  function ready() {
+    if (state === 'ready') return;
+    state = 'ready';
+    clearSlow(); clearFail();
+    hide();
+  }
+  function fail() {
+    if (state === 'ready' || state === 'failed') return;
+    state = 'failed';
+    clearSlow(); clearFail();
+    show('failed');
+  }
+  function suspect() {
+    if (state !== 'loading' || failTimer) return;
+    failTimer = setTimeout(function () { failTimer = null; fail(); }, FAIL_GRACE_MS);
+  }
+  window.addEventListener('error', function (event) {
+    if (state !== 'loading') return;
+    var target = event && event.target;
+    if (target && target.tagName === 'SCRIPT') { suspect(); return; }
+    /* Errors from images, audio and stylesheets are not startup
+     * failures; only a script's own load error (above) or an
+     * uncaught script exception (target is the window) counts. */
+    if (target && target !== window) return;
+    if (event && event.message) suspect();
+  }, true);
+  window.addEventListener('pagehide', function () { clearSlow(); clearFail(); });
+  function wire() {
+    var retry = byId('startup-retry'), wait = byId('startup-wait');
+    if (retry) retry.addEventListener('click', function () { window.location.reload(); });
+    if (wait) wait.addEventListener('click', function () { hide(); armSlow(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
+  else wire();
+  window.__mathachooStartup = {
+    ready: ready,
+    fail: fail,
+    state: function () { return state; }
+  };
+  armSlow();
+})();
+</script>
+<link rel="stylesheet" href="counting-base.css"><link rel="stylesheet" href="word-quest.css"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="brand-footer.css">
+<link rel="stylesheet" href="quest-celebration.css">
+<!--seasonal-assets-->
+<link rel="stylesheet" href="solve-clarity.css">
+<link rel="stylesheet" href="mathachoo-harmony.css"><link rel="stylesheet" href="adult-nav.css">
+</head>
+<body data-theme="cars" class="quest-initializing">
+<nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html#wordQuest=session" aria-label="Back to games"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back</span></a><span class="adult-links"><a class="adult-link" data-adult-privacy href="privacy.html?return=games.html">Privacy</a><span class="adult-divider" aria-hidden="true"></span><button type="button" class="adult-link" data-adult-settings="guidance">Parental settings</button></span></span><button type="button" class="pill sound sound-nav" id="sound-toggle" aria-pressed="true" aria-label="Sound on"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-sound-on"></use></svg></button></nav>
+<!-- Startup recovery surface: static markup, outside the gameplay
+     region, shown only by the head's startup guard when startup is
+     confirmed failed or unusually slow. Navigation above it is
+     plain markup and works whether or not gameplay ever starts. -->
+<div id="startup-recovery" hidden role="alertdialog" aria-labelledby="startup-recovery-title" aria-describedby="startup-recovery-text">
+  <div class="startup-recovery-card">
+    <p class="startup-recovery-title" id="startup-recovery-title">Still loading…</p>
+    <p class="startup-recovery-text" id="startup-recovery-text">This game is taking longer than usual to start.</p>
+    <div class="startup-recovery-actions">
+      <button type="button" id="startup-retry" hidden>Retry</button>
+      <button type="button" id="startup-wait" hidden>Keep waiting</button>
+      <a href="games.html" id="startup-back">Back</a>
+    </div>
+  </div>
+</div>
+
+<!-- Inline SVG symbols: every car is one car, every mermaid is one mermaid.
+     No x10 badges anywhere: a group of ten is ten separate symbols in a row. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="car-blue" viewBox="0 0 44 26"><path d="M3 10Q3 6 8 6H32L38 11Q41 12 41 15V19H3Z" fill="#2f7fe0"/><path d="M7 9H18V13H7Z M21 9H29V13H21Z M32 10H35L37 13H32Z" fill="#cfeaff"/><rect x="10" y="14" width="23" height="2" rx="0.5" fill="#65b8ff"/><path d="M8 5V2H33V5" fill="none" stroke="#354957" stroke-width="1.5"/><rect x="18" y="2" width="7" height="1.5" rx="0.3" fill="#e6a756"/><path d="M4 17H40" stroke="#1556a0" stroke-width=".65" opacity=".6"/><circle cx="12" cy="20" r="3.8" fill="#22303c"/><circle cx="12" cy="20" r="1.55" fill="#d7e3ef"/><circle cx="33" cy="20" r="3.8" fill="#22303c"/><circle cx="33" cy="20" r="1.55" fill="#d7e3ef"/><rect x="39" y="15" width="2" height="2.2" rx=".7" fill="#fff4c1"/></symbol>
+    <symbol id="car-gold" viewBox="0 0 44 26"><path d="M3 10Q3 6 8 6H32L38 11Q41 12 41 15V19H3Z" fill="#f2b705"/><path d="M7 9H18V13H7Z M21 9H29V13H21Z M32 10H35L37 13H32Z" fill="#fff3c4"/><rect x="10" y="14" width="23" height="2" rx="0.5" fill="#ffdb50"/><path d="M8 5V2H33V5" fill="none" stroke="#354957" stroke-width="1.5"/><rect x="18" y="2" width="7" height="1.5" rx="0.3" fill="#e6a756"/><path d="M4 17H40" stroke="#c28200" stroke-width=".65" opacity=".6"/><circle cx="12" cy="20" r="3.8" fill="#22303c"/><circle cx="12" cy="20" r="1.55" fill="#d7e3ef"/><circle cx="33" cy="20" r="3.8" fill="#22303c"/><circle cx="33" cy="20" r="1.55" fill="#d7e3ef"/><rect x="39" y="15" width="2" height="2.2" rx=".7" fill="#fff4c1"/></symbol>
+    <symbol id="mermaid-teal" viewBox="0 0 460 266"><image href="art/classic-e-mermaid.png?v=1" width="460" height="266"/></symbol>
+    <symbol id="mermaid-pink" viewBox="0 0 460 266"><image href="art/classic-e-mermaid.png?v=1" width="460" height="266"/></symbol>
+  </defs>
+</svg>
+
+<!-- Placeholder picture art for the prototype: simple shapes, one
+     symbol per starter word. Real art comes later. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="pic-cat" viewBox="0 0 120 92">
+    <path d="M38 34 30 12l20 12M82 34l8-22-20 12" fill="none" stroke="#54687a" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="60" cy="52" r="30" fill="#fdf6ec" stroke="#54687a" stroke-width="3"/>
+    <circle cx="49" cy="48" r="2.6" fill="#54687a"/><circle cx="71" cy="48" r="2.6" fill="#54687a"/>
+    <path d="M56 60h8l-4 4z" fill="#e0654f"/>
+    <path d="M14 52h18M18 64l16-4M106 52H88M102 64l-16-4" stroke="#54687a" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-dog" viewBox="0 0 120 92">
+    <ellipse cx="38" cy="30" rx="10" ry="20" fill="#b08954"/>
+    <ellipse cx="82" cy="30" rx="10" ry="20" fill="#b08954"/>
+    <circle cx="60" cy="48" r="28" fill="#e8c890" stroke="#8a6a3c" stroke-width="3"/>
+    <circle cx="50" cy="44" r="2.6" fill="#54687a"/><circle cx="70" cy="44" r="2.6" fill="#54687a"/>
+    <ellipse cx="60" cy="58" rx="7" ry="5" fill="#54687a"/>
+    <path d="M60 63v6M60 69c-3 3-8 3-11 0M60 69c3 3 8 3 11 0" fill="none" stroke="#54687a" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-sun" viewBox="0 0 120 92">
+    <g stroke="#d9a62e" stroke-width="4" stroke-linecap="round">
+      <path d="M60 6v10M60 76v10M14 46h10M96 46h10M27 13l7 7M86 72l7 7M93 13l-7 7M34 72l-7 7"/>
+    </g>
+    <circle cx="60" cy="46" r="24" fill="#f7d774" stroke="#d9a62e" stroke-width="3"/>
+    <circle cx="51" cy="42" r="2.6" fill="#54687a"/><circle cx="69" cy="42" r="2.6" fill="#54687a"/>
+    <path d="M50 54c3 4 17 4 20 0" fill="none" stroke="#54687a" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-pig" viewBox="0 0 120 92">
+    <circle cx="38" cy="22" r="8" fill="#f2b8c6" stroke="#c97f92" stroke-width="2.5"/>
+    <circle cx="82" cy="22" r="8" fill="#f2b8c6" stroke="#c97f92" stroke-width="2.5"/>
+    <circle cx="60" cy="50" r="30" fill="#f7ccd6" stroke="#c97f92" stroke-width="3"/>
+    <ellipse cx="60" cy="54" rx="11" ry="8" fill="#f2a9bc" stroke="#c97f92" stroke-width="2"/>
+    <circle cx="56" cy="54" r="1.8" fill="#8a4a5c"/><circle cx="64" cy="54" r="1.8" fill="#8a4a5c"/>
+    <circle cx="47" cy="40" r="2.6" fill="#54687a"/><circle cx="73" cy="40" r="2.6" fill="#54687a"/>
+  </symbol>
+  <symbol id="pic-bus" viewBox="0 0 120 92">
+    <rect x="14" y="14" width="92" height="52" rx="10" fill="#f2b705" stroke="#a67c00" stroke-width="3"/>
+    <rect x="22" y="22" width="18" height="16" rx="3" fill="#cfe8f5"/>
+    <rect x="46" y="22" width="18" height="16" rx="3" fill="#cfe8f5"/>
+    <rect x="70" y="22" width="18" height="16" rx="3" fill="#cfe8f5"/>
+    <rect x="14" y="48" width="92" height="6" fill="#a67c00"/>
+    <circle cx="36" cy="70" r="9" fill="#22303c"/><circle cx="36" cy="70" r="4" fill="#d7e3ef"/>
+    <circle cx="84" cy="70" r="9" fill="#22303c"/><circle cx="84" cy="70" r="4" fill="#d7e3ef"/>
+  </symbol>
+  <symbol id="pic-hen" viewBox="0 0 120 92">
+    <ellipse cx="60" cy="56" rx="30" ry="24" fill="#ffffff" stroke="#54687a" stroke-width="3"/>
+    <circle cx="82" cy="32" r="13" fill="#ffffff" stroke="#54687a" stroke-width="3"/>
+    <path d="M72 16c2-6 10-6 11 0 2-5 9-4 9 2 0 4-4 6-10 6s-10-2-10-8z" fill="#e0654f"/>
+    <path d="M93 30l10 4-10 4z" fill="#f2b705"/>
+    <circle cx="85" cy="30" r="2.2" fill="#54687a"/>
+    <path d="M30 50c-8-2-12-8-12-14 6 0 12 3 15 8" fill="#f7d774" stroke="#d9a62e" stroke-width="2"/>
+  </symbol>
+  <symbol id="pic-cup" viewBox="0 0 120 92">
+    <rect x="34" y="30" width="44" height="42" rx="7" fill="#7fb6d9" stroke="#54687a" stroke-width="3"/>
+    <path d="M78 38c10 0 14 6 14 13s-4 13-14 13" fill="none" stroke="#54687a" stroke-width="3"/>
+    <path d="M41 42h30" stroke="#54687a" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M28 82h56" stroke="#54687a" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-bed" viewBox="0 0 120 92">
+    <rect x="14" y="24" width="12" height="48" rx="5" fill="#b08954" stroke="#8a6a3c" stroke-width="3"/>
+    <rect x="26" y="44" width="80" height="16" rx="6" fill="#fdf6ec" stroke="#54687a" stroke-width="3"/>
+    <rect x="30" y="35" width="20" height="12" rx="5" fill="#ffffff" stroke="#54687a" stroke-width="2.5"/>
+    <path d="M58 44h48v16H58z" fill="#7fb6d9" stroke="#54687a" stroke-width="2.5"/>
+    <path d="M32 60v10M100 60v10" stroke="#8a6a3c" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-fish" viewBox="0 0 120 92">
+    <path d="M84 46l18-14v28z" fill="#f2a541" stroke="#b97a1e" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="52" cy="46" rx="34" ry="20" fill="#f7b955" stroke="#b97a1e" stroke-width="3"/>
+    <circle cx="38" cy="42" r="2.8" fill="#54687a"/>
+    <path d="M56 33c4-6 12-6 14 0" fill="none" stroke="#b97a1e" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-duck" viewBox="0 0 120 92">
+    <ellipse cx="54" cy="58" rx="30" ry="20" fill="#f7d774" stroke="#d9a62e" stroke-width="3"/>
+    <circle cx="76" cy="34" r="15" fill="#f7d774" stroke="#d9a62e" stroke-width="3"/>
+    <path d="M89 32l13 4-13 5z" fill="#f28c28" stroke="#c96a12" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="80" cy="31" r="2.4" fill="#54687a"/>
+    <path d="M38 56c8-8 22-8 28 0-8 6-20 6-28 0z" fill="#f2c14e" stroke="#d9a62e" stroke-width="2.5"/>
+  </symbol>
+  <symbol id="pic-moon" viewBox="0 0 120 92">
+    <path d="M80 8a38 38 0 1 0 0 76 30 38 0 0 1 0-76z" fill="#f7d774" stroke="#d9a62e" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M92 16l2.2 5.4 5.8.4-4.4 3.8 1.4 5.7-5-3.2-5 3.2 1.4-5.7L84 21.8l5.8-.4z" fill="#f7d774" stroke="#d9a62e" stroke-width="1.8" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="pic-cake" viewBox="0 0 120 92">
+    <rect x="24" y="56" width="72" height="20" rx="4" fill="#f2a9bc" stroke="#c97f92" stroke-width="3"/>
+    <rect x="34" y="38" width="52" height="18" rx="4" fill="#fdf6ec" stroke="#c97f92" stroke-width="3"/>
+    <path d="M46 38V27M60 38V27M74 38V27" stroke="#54687a" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="46" cy="22" r="3.4" fill="#f2b705"/><circle cx="60" cy="22" r="3.4" fill="#f2b705"/><circle cx="74" cy="22" r="3.4" fill="#f2b705"/>
+  </symbol>
+  <symbol id="pic-kite" viewBox="0 0 120 92">
+    <path d="M60 8l24 26-24 26-24-26z" fill="#e0654f" stroke="#b34a38" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M36 34h48M60 8v52" stroke="#b34a38" stroke-width="2"/>
+    <path d="M60 60c-4 8 4 12 0 22" fill="none" stroke="#54687a" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M54 71l-7-3 1 8zM66 71l7-3-1 8z" fill="#7fb6d9" stroke="#54687a" stroke-width="1.8" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="pic-taco" viewBox="0 0 120 92">
+    <circle cx="38" cy="38" r="8" fill="#7fb069" stroke="#4e7a3a" stroke-width="2.5"/>
+    <circle cx="60" cy="31" r="9" fill="#7fb069" stroke="#4e7a3a" stroke-width="2.5"/>
+    <circle cx="82" cy="38" r="8" fill="#7fb069" stroke="#4e7a3a" stroke-width="2.5"/>
+    <circle cx="49" cy="34" r="4" fill="#d64541"/>
+    <circle cx="71" cy="34" r="4" fill="#d64541"/>
+    <path d="M16 70a44 38 0 0 1 88 0z" fill="#f2c14e" stroke="#8a6d1f" stroke-width="3"/>
+    <circle cx="40" cy="56" r="2.4" fill="#d9a441"/><circle cx="60" cy="62" r="2.4" fill="#d9a441"/><circle cx="80" cy="56" r="2.4" fill="#d9a441"/>
+  </symbol>
+  <symbol id="pic-hammer" viewBox="0 0 120 92">
+    <rect x="49" y="32" width="10" height="48" rx="5" fill="#b08954" stroke="#8a6a3c" stroke-width="3"/>
+    <rect x="24" y="12" width="58" height="24" rx="8" fill="#9fb3c8" stroke="#54687a" stroke-width="3"/>
+    <path d="M82 16c7 1 11 5 12 10" fill="none" stroke="#54687a" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-train" viewBox="0 0 120 92">
+    <rect x="66" y="18" width="30" height="46" rx="6" fill="#c9502f" stroke="#b34a38" stroke-width="3"/>
+    <rect x="73" y="25" width="16" height="14" rx="3" fill="#cfe8f5" stroke="#b34a38" stroke-width="2"/>
+    <rect x="14" y="34" width="62" height="30" rx="6" fill="#e0654f" stroke="#b34a38" stroke-width="3"/>
+    <rect x="20" y="20" width="12" height="16" rx="3" fill="#54687a"/>
+    <circle cx="48" cy="33" r="6" fill="#f2b705" stroke="#a67c00" stroke-width="2"/>
+    <circle cx="32" cy="70" r="9" fill="#22303c"/><circle cx="32" cy="70" r="3.6" fill="#d7e3ef"/>
+    <circle cx="60" cy="70" r="9" fill="#22303c"/><circle cx="60" cy="70" r="3.6" fill="#d7e3ef"/>
+    <circle cx="86" cy="70" r="9" fill="#22303c"/><circle cx="86" cy="70" r="3.6" fill="#d7e3ef"/>
+  </symbol>
+  <symbol id="pic-frog" viewBox="0 0 120 92">
+    <ellipse cx="60" cy="56" rx="34" ry="25" fill="#8fd18b" stroke="#4e8a4a" stroke-width="3"/>
+    <circle cx="42" cy="34" r="10" fill="#8fd18b" stroke="#4e8a4a" stroke-width="3"/>
+    <circle cx="78" cy="34" r="10" fill="#8fd18b" stroke="#4e8a4a" stroke-width="3"/>
+    <circle cx="42" cy="34" r="3.4" fill="#22303c"/><circle cx="78" cy="34" r="3.4" fill="#22303c"/>
+    <path d="M44 60c5 6 27 6 32 0" fill="none" stroke="#4e8a4a" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="33" cy="58" r="4" fill="#f2a9bc" opacity=".7"/><circle cx="87" cy="58" r="4" fill="#f2a9bc" opacity=".7"/>
+  </symbol>
+  <symbol id="pic-crab" viewBox="0 0 120 92">
+    <path d="M38 44 27 35M82 44l11-9" stroke="#b34a38" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="21" cy="29" r="11" fill="#e0654f" stroke="#b34a38" stroke-width="3"/>
+    <circle cx="99" cy="29" r="11" fill="#e0654f" stroke="#b34a38" stroke-width="3"/>
+    <path d="M21 29l7-7M99 29l-7-7" stroke="#b34a38" stroke-width="2.5" stroke-linecap="round"/>
+    <ellipse cx="60" cy="54" rx="28" ry="18" fill="#e0654f" stroke="#b34a38" stroke-width="3"/>
+    <path d="M52 38v-7M68 38v-7" stroke="#b34a38" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="52" cy="28" r="3.4" fill="#22303c"/><circle cx="68" cy="28" r="3.4" fill="#22303c"/>
+    <path d="M36 66l-10 8M46 70l-6 9M84 66l10 8M74 70l6 9" stroke="#b34a38" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-drum" viewBox="0 0 120 92">
+    <path d="M36 12l12 16M84 12L72 28" stroke="#b08954" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="34" cy="10" r="4.4" fill="#b08954"/><circle cx="86" cy="10" r="4.4" fill="#b08954"/>
+    <path d="M28 32v28a32 9 0 0 0 64 0V32" fill="#e0654f" stroke="#b34a38" stroke-width="3"/>
+    <path d="M28 45l16 10 16-10 16 10 16-10" fill="none" stroke="#fdf6ec" stroke-width="2.5"/>
+    <ellipse cx="60" cy="32" rx="32" ry="9" fill="#fdf6ec" stroke="#b34a38" stroke-width="3"/>
+  </symbol>
+  <symbol id="pic-milk" viewBox="0 0 120 92">
+    <path d="M38 36 60 16l22 20v44H38z" fill="#fdf6ec" stroke="#54687a" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M38 36h44" stroke="#54687a" stroke-width="2.5"/>
+    <path d="M60 46c5 7 8 11 8 16a8 8 0 1 1-16 0c0-5 3-9 8-16z" fill="#7fb6d9"/>
+  </symbol>
+  <symbol id="pic-nest" viewBox="0 0 120 92">
+    <ellipse cx="47" cy="37" rx="9" ry="11" fill="#cfe8f5" stroke="#54687a" stroke-width="2.5"/>
+    <ellipse cx="69" cy="37" rx="9" ry="11" fill="#cfe8f5" stroke="#54687a" stroke-width="2.5"/>
+    <path d="M22 42a38 24 0 0 0 76 0z" fill="#b08954" stroke="#8a6a3c" stroke-width="3"/>
+    <path d="M28 48l13 5M42 55l11-4M68 55l12-5M54 60l10 3" stroke="#8a6a3c" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-snake" viewBox="0 0 120 92">
+    <path d="M12 64c12-24 30 4 42-14 7-11 17-15 26-12" fill="none" stroke="#8fd18b" stroke-width="13" stroke-linecap="round"/>
+    <circle cx="86" cy="36" r="11" fill="#8fd18b" stroke="#4e8a4a" stroke-width="3"/>
+    <circle cx="89" cy="33" r="2.2" fill="#22303c"/>
+    <path d="M96 40l10 3M106 43l4-4M106 43l1 6" fill="none" stroke="#e0654f" stroke-width="2.2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-plane" viewBox="0 0 120 92">
+    <path d="M18 46 10 26l14 2 7 16z" fill="#e0654f" stroke="#b34a38" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="12" y="42" width="86" height="20" rx="10" fill="#7fb6d9" stroke="#54687a" stroke-width="3"/>
+    <path d="M48 60l9 17h17l-8-17z" fill="#e0654f" stroke="#b34a38" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="52" cy="51" r="3.4" fill="#ffffff"/><circle cx="66" cy="51" r="3.4" fill="#ffffff"/><circle cx="80" cy="51" r="3.4" fill="#ffffff"/>
+  </symbol>
+  <symbol id="pic-melon" viewBox="0 0 120 92">
+    <ellipse cx="60" cy="52" rx="36" ry="28" fill="#8fd18b" stroke="#4e8a4a" stroke-width="3"/>
+    <path d="M41 31c-6 13-6 29 0 42M60 24v56M79 31c6 13 6 29 0 42" fill="none" stroke="#4e8a4a" stroke-width="2.5"/>
+    <path d="M60 24c0-6 4-9 9-10" fill="none" stroke="#8a6a3c" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-lemon" viewBox="0 0 120 92">
+    <path d="M60 26c-3-9 3-16 12-17 2 9-4 16-12 17z" fill="#8fd18b" stroke="#4e8a4a" stroke-width="2.5"/>
+    <path d="M24 54c5-17 19-26 36-26s31 9 36 26c-5 17-19 26-36 26s-31-9-36-26z" fill="#f7d774" stroke="#d9a62e" stroke-width="3"/>
+    <circle cx="23" cy="54" r="4" fill="#f7d774" stroke="#d9a62e" stroke-width="2.5"/>
+    <circle cx="97" cy="54" r="4" fill="#f7d774" stroke="#d9a62e" stroke-width="2.5"/>
+  </symbol>
+  <symbol id="pic-robot" viewBox="0 0 120 92">
+    <path d="M60 12v6" stroke="#54687a" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="60" cy="9" r="4" fill="#e0654f" stroke="#b34a38" stroke-width="2"/>
+    <rect x="28" y="30" width="6" height="12" rx="3" fill="#e0654f"/>
+    <rect x="86" y="30" width="6" height="12" rx="3" fill="#e0654f"/>
+    <rect x="34" y="18" width="52" height="38" rx="8" fill="#9fb3c8" stroke="#54687a" stroke-width="3"/>
+    <circle cx="50" cy="35" r="4.4" fill="#22303c"/><circle cx="70" cy="35" r="4.4" fill="#22303c"/>
+    <path d="M48 47h24" stroke="#54687a" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="40" y="60" width="40" height="24" rx="6" fill="#7fb6d9" stroke="#54687a" stroke-width="3"/>
+    <circle cx="60" cy="72" r="4" fill="#f2b705"/>
+  </symbol>
+  <symbol id="pic-mango" viewBox="0 0 120 92">
+    <path d="M59 25c-3-9 2-16 11-18 3 9-3 16-11 18z" fill="#8fd18b" stroke="#4e8a4a" stroke-width="2.5"/>
+    <path d="M60 26c17-4 32 8 32 24 0 17-14 29-32 29s-32-12-32-29c0-16 15-28 32-24z" fill="#f2a541" stroke="#c96a12" stroke-width="3"/>
+    <ellipse cx="75" cy="40" rx="11" ry="8" fill="#e0654f" opacity=".55"/>
+  </symbol>
+  <symbol id="pic-rabbit" viewBox="0 0 120 92">
+    <ellipse cx="46" cy="20" rx="8" ry="17" fill="#e8e4de" stroke="#6b6560" stroke-width="3"/>
+    <ellipse cx="74" cy="20" rx="8" ry="17" fill="#e8e4de" stroke="#6b6560" stroke-width="3"/>
+    <ellipse cx="46" cy="22" rx="3.6" ry="10" fill="#f2a7bb"/>
+    <ellipse cx="74" cy="22" rx="3.6" ry="10" fill="#f2a7bb"/>
+    <circle cx="60" cy="60" r="26" fill="#f2efe9" stroke="#6b6560" stroke-width="3"/>
+    <circle cx="51" cy="56" r="3" fill="#3c3835"/>
+    <circle cx="69" cy="56" r="3" fill="#3c3835"/>
+    <path d="M56 66h8l-4 5z" fill="#e2607a"/>
+    <path d="M38 62l-12-3M38 70l-12 2M82 62l12-3M82 70l12 2" stroke="#6b6560" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-plant" viewBox="0 0 120 92">
+    <path d="M60 50V27" stroke="#4e8a4a" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M60 36c-10 2-16-4-17-13 9-1 16 4 17 13z" fill="#8fd18b" stroke="#4e8a4a" stroke-width="2.5"/>
+    <path d="M60 29c1-9 8-14 16-13 0 9-6 15-16 13z" fill="#8fd18b" stroke="#4e8a4a" stroke-width="2.5"/>
+    <rect x="34" y="48" width="52" height="10" rx="4" fill="#c9502f" stroke="#b34a38" stroke-width="3"/>
+    <path d="M38 58h44l-5 25H43z" fill="#e0654f" stroke="#b34a38" stroke-width="3" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="pic-crayon" viewBox="0 0 120 92">
+    <g transform="rotate(28 60 46)">
+      <path d="M40 22 60 4l20 18z" fill="#f2d5a0" stroke="#54687a" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M53 16l7-8 7 8z" fill="#e0654f"/>
+      <rect x="40" y="22" width="40" height="58" rx="4" fill="#e0654f" stroke="#b34a38" stroke-width="3"/>
+      <path d="M40 34h40M40 68h40" stroke="#b34a38" stroke-width="2.5"/>
+  <symbol id="pic-kite" viewBox="0 0 120 92">
+    <path d="M60 8 88 34 60 58 32 34Z" fill="#f7d774" stroke="#c97f2e" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M60 8v50M32 34h56" stroke="#c97f2e" stroke-width="2"/>
+    <path d="M60 58c-4 8 4 10 0 16-3 5 2 8 0 12" fill="none" stroke="#54687a" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M52 68l8 3M54 80l8 3" stroke="#e0654f" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-city" viewBox="0 0 120 92">
+    <rect x="16" y="34" width="24" height="48" fill="#b9cfdd" stroke="#54687a" stroke-width="3"/>
+    <rect x="48" y="18" width="28" height="64" fill="#d7e3ef" stroke="#54687a" stroke-width="3"/>
+    <rect x="84" y="42" width="20" height="40" fill="#b9cfdd" stroke="#54687a" stroke-width="3"/>
+    <g fill="#f2b705">
+      <rect x="23" y="42" width="6" height="7"/><rect x="23" y="56" width="6" height="7"/>
+      <rect x="55" y="27" width="6" height="7"/><rect x="64" y="27" width="6" height="7"/>
+      <rect x="55" y="41" width="6" height="7"/><rect x="64" y="41" width="6" height="7"/>
+      <rect x="55" y="55" width="6" height="7"/><rect x="90" y="50" width="6" height="7"/>
+    </g>
+  </symbol>
+  <symbol id="icon-shift" viewBox="0 0 24 24">
+    <path d="M12 3l7 8h-4v9h-6v-9H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="icon-mic" viewBox="0 0 24 24">
+    <rect x="9" y="2" width="6" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+    <path d="M5 10a7 7 0 0 0 14 0M12 19v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+  <!-- First-paint profile/theme/environment, plus state-link
+       entry: the tiny inline script (no dependencies) the quest
+       pages carry, resolving theme before the initial gate can
+       release. A validated /test/ state link is direct entry —
+       the picker is a post-Play page — so a state-link arrival
+       records entry for this session exactly as the gate's Play
+       forward does (the registered mathachoo:entered:<env>
+       marker, session storage only; word-quest-card.js does the
+       same for arrivals through the game list). The controller
+       re-validates the fragment in full; a fragment that fails
+       there lands on the test-only notice, marker or not. -->
+  <script>
+  try {
+    var _p = 'default';
+    window.__questProfile = _p;
+    var _t = new URLSearchParams(location.search).get('theme');
+    if (_t !== 'cars' && _t !== 'mermaids') { try { _t = localStorage.getItem('aq-theme'); } catch (e) { _t = null; } }
+    if (_t !== 'cars' && _t !== 'mermaids') _t = 'cars';
+    document.body.dataset.theme = _t;
+    if (/^\/test\//.test(location.pathname || '') &&
+        /#v=1&kind=reading&scenario=/.test(location.hash || '')) {
+      try {
+        sessionStorage.setItem('mathachoo:entered:' + environment(), '1');
+      } catch (e) {}
+    }
+    function environment() {
+      var p = location.pathname;
+      if (p.indexOf('/test/') !== -1) return '/test/';
+      return '/';
+    }
+  } catch (e) {}
+  </script>
+
+<div class="page" inert>
+  <!-- Upper journey region: the celebration banner at completion
+       lives above the equation — never between the equation and
+       the keyboard. -->
+  <div class="journey-region">
+    <div data-quest-banner-home>
+      <!-- The celebration banner: big cheer + big Next button, in
+           the upper journey region — impossible to miss when the
+           word is complete. The shared QuestCelebration stage is
+           presented into this banner by the controller. -->
+      <div class="celebrate-banner" id="celebrate-banner" hidden>
+        <p class="cheer" id="cheer" hidden></p>
+        <button type="button" class="new-mystery" id="new-mystery" hidden disabled>Next</button>
+      </div>
+    </div>
+  </div>
+  <header class="eqbar">
+    <!-- The question, presented the way Solve presents an
+         equation: the word's known letters stand as themselves
+         and the missing piece is the equation's own dashed ?
+         box (.q). One renderer (renderEquation in word-quest.js)
+         paints every encounter kind into this one element. -->
+    <div class="equation" id="word-equation" role="heading" aria-label="Word problem"></div>
+    <div class="toggles">
+      <button type="button" id="chant-replay" class="pill" hidden>Hear the chant again</button>
+    </div>
+  </header>
+  <!-- Solve clarity: one action line directly above the answer
+       surface: the chant, displayed as it is spoken (sound-off
+       carries the words). No "I know!" route exists in Word
+       Solve — there is no answer to enter early; every tap on
+       the keyboard is the route. -->
+  <div class="route-step" id="route-step" hidden><span class="route-text" id="chant-line" hidden></span></div>
+
+  <main>
+    <!-- No start gate: the page boots straight into the first
+         exercise. If the browser holds the chant until a first
+         tap, the pending chant plays on that tap — there is no
+         "tap to start" element anywhere. -->
+    <section id="encounter" hidden>
+      <div class="wq-pic" id="pic-zone">
+        <svg class="wq-pic-svg" aria-hidden="true"><use id="pic-use" href="#pic-cat"></use></svg>
+      </div>
+      <button type="button" id="chant-skip" class="wq-small" hidden>Skip chant</button>
+      <!-- The board: the answer surface of the encounter. In
+           encoding it is the keyboard; in decoding the keyboard
+           is the prompt and the picture chips below it are the
+           answer. Its class is also the page's harmony feature
+           marker (the Porcelain ownership scope keys on it, the
+           way the Solve pages key on .stacked-garages). -->
+      <div class="wq-board" id="board">
+        <div class="wq-trio-zone" id="trio-zone" hidden>
+          <!-- The keyboard IS the buttons: the full QWERTY surface
+               in its true layout. The three live choices blow up
+               in place; every other letter stays small and
+               tappable for exploration only. Shift and Caps are
+               real keys in their real positions (Caps at the left
+               of the home row, Shift at the left of the bottom
+               row); the script moves these two buttons into their
+               rows. -->
+          <div class="wq-keyboard" id="keyboard">
+            <button type="button" id="caps-btn" class="wq-mod" aria-pressed="false">
+              <svg class="wq-mod-icon" aria-hidden="true"><use href="#icon-shift"></use></svg>
+              <span>Caps</span>
+            </button>
+            <button type="button" id="shift-btn" class="wq-mod" aria-pressed="false">
+              <svg class="wq-mod-icon" aria-hidden="true"><use href="#icon-shift"></use></svg>
+              <span>Shift</span>
+            </button>
+          </div>
+        </div>
+        <!-- Decoding choices (Letters → Sounds encounters only):
+             three sounds carried by pictures. The keyboard above
+             is the prompt in decoding, never the choices; this
+             zone is where a decoding answer is tapped. Hidden in
+             encoding. -->
+        <div class="wq-decode-zone" id="decode-zone" hidden>
+          <div class="wq-chips" id="decode-choices"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="naked" hidden>
+      <p class="wq-naked-line">Say it.</p>
+      <button type="button" id="mic-btn" class="wq-mic" aria-label="Listen for the word">
+        <svg class="wq-mic-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
+      </button>
+      <div class="wq-naked-btns">
+        <button type="button" id="said-btn" class="wq-big-btn">She said it</button>
+        <button type="button" id="notyet-btn" class="wq-big-btn wq-secondary">Not yet</button>
+      </div>
+      <div class="wq-pic wq-scaffold" id="scaffold-pic" hidden>
+        <svg class="wq-pic-svg" aria-hidden="true"><use id="scaffold-use" href="#pic-cat"></use></svg>
+      </div>
+    </section>
+
+    <!-- Captions are visible by design (sound-off carries the
+         words): spoken feedback lands here as text. -->
+    <div class="caption-bar" id="captions" aria-live="polite"></div>
+
+    <!-- Placement view (scenario=placement only): the REAL
+         "Pick a game" screen (games.html), framed live below with
+         the wordQuest flag switched on for the frame's session
+         only. Word Solve is part of Solve, so its card sits
+         inside the Solve group. The frame's src is set by
+         word-quest.js when this scenario opens. -->
+    <section id="placement" hidden>
+      <p class="wq-place-note">Placement — the real “Pick a game” screen, live in the frame below, with Word Solve switched on for this session only, inside the Solve group. The real screen (flag off) does not have this card.</p>
+      <iframe id="placement-frame" class="wq-place-frame" title="Pick a game — Word Solve inside Solve"></iframe>
+    </section>
+
+    <details class="wq-grownup" id="grownup">
+      <summary>Grown-up corner — session stats</summary>
+      <p id="stat-line"></p>
+      <p>The word bank — grouped by sound count, in the order a child grows through it:</p>
+      <pre id="bank-list"></pre>
+      <pre id="rotation-state"></pre>
+      <pre id="event-log"></pre>
+    </details>
+  </main>
+</div>
+
+<div id="test-only" hidden>
+  <h1>Word Solve</h1>
+  <p>Word Solve runs on the test site, through its test links, while the wordQuest flag is off.</p>
+</div>
+
+<footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="brand-footer.js"></script><script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1" defer></script><script src="product-flags.js?v=1" defer></script><script src="word-quest-settings.js?v=1" defer></script><script src="reading-words.js" defer></script><script src="reading-rotation.js" defer></script><script src="reading-session.js" defer></script><script src="reading-decode.js" defer></script>
+<script src="reading-naked.js" defer></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="telemetry-ui.js" defer></script><script src="adult-nav.js" defer></script>
+<script src="celebration-fallback.js" defer></script>
+<script src="quest-celebration.js" defer></script>
+<script src="word-quest-celebration.js" defer></script>
+<script src="word-quest.js" defer></script>
+</body>
+</html>

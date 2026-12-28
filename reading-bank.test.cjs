@@ -1,11 +1,11 @@
 'use strict';
-/* Word Solve prototype (reading-quest/): the grown word bank —
+/* Word Solve (word-quest.html): the grown word bank —
  * integrity of the data itself (graphemes join to the word, one
  * unit per sound, tiers in order, a picture for every word),
  * the sound-range made real (single-count spans stand on their
  * own words; the wide span really draws 4- and 5-sound words),
  * and the bank's state links (sounds4, sounds5, digraph).
- * Run: NODE_PATH=<jsdom> node reading-quest/reading-bank.test.cjs */
+ * Run: NODE_PATH=<jsdom> node reading-bank.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,7 +26,7 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
   eq(byCount[4], 10, 'ten 4-sound words');
   eq(byCount[5], 7, 'seven 5-sound words');
 
-  const html = fs.readFileSync(path.join(__dirname, 'reading-quest.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
   const ids = new Set();
   let lastSounds = 0;
   const lastTier = { 3: 0, 4: 0, 5: 0 };
@@ -87,21 +87,24 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 }
 
 /* ---- the page, its range, and the new state links ---- */
-const html = fs.readFileSync(path.join(__dirname, 'reading-quest.html'), 'utf8');
-const scripts = [fs.readFileSync(path.join(__dirname, '..', 'product-flags.js'), 'utf8'),
-  fs.readFileSync(path.join(__dirname, '..', 'word-quest-settings.js'), 'utf8')]
-  .concat(['reading-words.js', 'reading-rotation.js', 'reading-session.js',
-    'reading-decode.js', 'reading-quest.js']
-    .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')));
+const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
+const scripts = ['product-flags.js', 'word-quest-settings.js',
+  'reading-words.js', 'reading-rotation.js', 'reading-session.js',
+  'reading-decode.js', 'reading-naked.js', 'celebration-fallback.js',
+  'quest-celebration.js',
+  'word-quest-celebration.js', 'word-quest.js']
+  .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url, rngValue) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously' });
+  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
+    pretendToBeVisual: true });
   if (rngValue !== undefined) dom.window.Math.random = () => rngValue;
   for (const src of scripts) dom.window.eval(src);
   return dom;
 }
 function bootWithSettings(url, record, rngValue) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously' });
+  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
+    pretendToBeVisual: true });
   const w = dom.window;
   if (typeof rngValue === 'function') w.Math.random = rngValue;
   else if (rngValue !== undefined) w.Math.random = () => rngValue;
@@ -120,13 +123,13 @@ function activeIds(doc) {
   // Single-count spans stand on their own words — the range is
   // real now, at both ends of the bank.
   const d4 = bootWithSettings(
-    'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh',
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
     { minSounds: 4, maxSounds: 4 });
   eq(activeIds(d4.window.document).join(','), 'taco,hammer,train',
     'range 4–4: the rotation is the first 4-sound words, in bank order');
   d4.window.close();
   const d5 = bootWithSettings(
-    'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh',
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
     { minSounds: 5, maxSounds: 5 });
   const ids5 = activeIds(d5.window.document);
   eq(ids5.join(','), 'melon,lemon,robot',
@@ -135,7 +138,7 @@ function activeIds(doc) {
     'range 5–5: every active word has 5 sounds');
   d5.window.close();
   const d3 = bootWithSettings(
-    'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh',
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
     { minSounds: 3, maxSounds: 3 });
   ok(activeIds(d3.window.document)
     .every((id) => W.wordById(id).sounds === 3),
@@ -145,12 +148,12 @@ function activeIds(doc) {
 {
   // The sounds4 link IS the range: TACO, four slots, 4-sound
   // rotation, straight onto the keyboard (chant skipped).
-  const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=sounds4');
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds4');
   const doc = dom.window.document;
   eq(doc.getElementById('pic-use').getAttribute('href'), '#pic-taco',
     'sounds4: the first encounter is TACO');
-  eq(doc.querySelectorAll('.rq-slot').length, 4, 'sounds4: four slots');
-  eq(doc.querySelectorAll('.rq-slot')[0].textContent, '?',
+  eq(doc.querySelectorAll('#word-equation > span').length, 4, 'sounds4: four slots');
+  eq(doc.querySelectorAll('#word-equation > span')[0].textContent, '?',
     'sounds4: stage 1 blanks the first sound');
   eq(doc.getElementById('trio-zone').hidden, false,
     'sounds4: the keyboard is already up');
@@ -159,11 +162,11 @@ function activeIds(doc) {
   dom.window.close();
 }
 {
-  const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=sounds5');
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds5');
   const doc = dom.window.document;
   eq(doc.getElementById('pic-use').getAttribute('href'), '#pic-melon',
     'sounds5: the first encounter is MELON');
-  eq(doc.querySelectorAll('.rq-slot').length, 5, 'sounds5: five slots');
+  eq(doc.querySelectorAll('#word-equation > span').length, 5, 'sounds5: five slots');
   ok(activeIds(doc).every((id) => W.wordById(id).sounds === 5),
     'sounds5: the whole rotation is 5-sound words');
   dom.window.close();
@@ -171,25 +174,25 @@ function activeIds(doc) {
 {
   // The digraph link: FISH at stage 2 — the sh is spelled letter
   // by letter on the same keyboard, and the word completes.
-  const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=digraph');
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=digraph');
   const doc = dom.window.document;
   eq(doc.getElementById('pic-use').getAttribute('href'), '#pic-fish',
     'digraph: the encounter is FISH');
   ok(doc.getElementById('chant-line').textContent.includes('shh shh'),
     'digraph: the chant names the sh sound');
-  const slots = () => [...doc.querySelectorAll('.rq-slot')];
+  const slots = () => [...doc.querySelectorAll('#word-equation > span')];
   eq(slots()[2].textContent, '??', 'digraph: the sh slot starts as two blanks');
-  const live = (letter) => [...doc.querySelectorAll('.rq-opt')]
+  const live = (letter) => [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === letter);
   ok(live('s'), 'digraph: s is a live choice for the first letter of sh');
   live('s').click();
   eq(slots()[2].textContent, 's?', 'digraph: the s fills in, the h still blank');
-  eq(doc.getElementById('celebrate').hidden, true,
+  eq(doc.getElementById('celebrate-banner').hidden, true,
     'digraph: half a grapheme is not a completion');
   ok(live('h'), 'digraph: h is a live choice for the second letter of sh');
   live('h').click();
   eq(slots()[2].textContent, 'sh', 'digraph: the grapheme is spelled');
-  eq(doc.getElementById('celebrate').hidden, false,
+  eq(doc.getElementById('celebrate-banner').hidden, false,
     'digraph: completing the grapheme completes the word, in place');
   dom.window.close();
 }
@@ -203,7 +206,7 @@ function activeIds(doc) {
   // draws after the switch.
   let rngVal = 0.5;
   const dom = bootWithSettings(
-    'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh',
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
     { minSounds: 3, maxSounds: 5 }, () => rngVal);
   const doc = dom.window.document;
   const seen = new Set();
@@ -212,27 +215,27 @@ function activeIds(doc) {
   }
   function playOne() {
     const word = W.wordById(currentWordId());
-    const slotEls = [...doc.querySelectorAll('.rq-slot')];
-    const idx = slotEls.findIndex((s) => s.classList.contains('current'));
+    const slotEls = [...doc.querySelectorAll('#word-equation > span')];
+    const idx = slotEls.findIndex((s) => s.classList.contains('q'));
     const unit = word.units[idx].g;
-    const wrong = [...doc.querySelectorAll('.rq-opt')].find((b) =>
+    const wrong = [...doc.querySelectorAll('.wq-key-live')].find((b) =>
       !b.disabled && b.dataset.letter !== unit.charAt(0) &&
       b.dataset.letter !== unit.charAt(1));
     if (wrong) wrong.click(); // unclean: no first-tap, ever
     for (let guard = 0; guard < 24; guard++) {
-      if (!doc.getElementById('celebrate').hidden) break;
-      const els = [...doc.querySelectorAll('.rq-slot')];
-      const at = els.findIndex((s) => s.classList.contains('current'));
+      if (!doc.getElementById('celebrate-banner').hidden) break;
+      const els = [...doc.querySelectorAll('#word-equation > span')];
+      const at = els.findIndex((s) => s.classList.contains('q'));
       const got = els[at].textContent.replace(/\?/g, '');
       const letter = W.wordById(currentWordId()).units[at].g.charAt(got.length);
-      const btn = [...doc.querySelectorAll('.rq-opt')]
+      const btn = [...doc.querySelectorAll('.wq-key-live')]
         .find((b) => b.dataset.letter === letter && !b.disabled);
       ok(btn, `wide span: the right key (${letter}) is live`);
       btn.click();
     }
-    eq(doc.getElementById('celebrate').hidden, false,
+    eq(doc.getElementById('celebrate-banner').hidden, false,
       'wide span: the encounter completes');
-    doc.getElementById('next-btn').click();
+    doc.getElementById('new-mystery').click();
   }
   for (let turn = 0; turn < 36; turn++) {
     seen.add(currentWordId());
@@ -253,7 +256,7 @@ function activeIds(doc) {
 }
 {
   // The grown-up corner lists the bank.
-  const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh');
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
   const list = dom.window.document.getElementById('bank-list').textContent;
   ok(list.includes('3 sounds') && list.includes('5 sounds'),
     'grown-up corner: the bank list is grouped by sound count');

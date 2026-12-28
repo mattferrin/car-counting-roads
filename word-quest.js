@@ -1,53 +1,36 @@
-/* Word Quest (prototype) — page controller.
+/* Word Solve — page controller.
  *
- * Test-only surface: the game starts only on /test/ paths, via a
- * direct link. All state lives in memory — the fragment seeds
- * it once, nothing is written to storage, a reload starts over.
- * Speech is device speechSynthesis; where the finished game
- * would sing a jingle, the prototype SPEAKS a placeholder.
- */
+ * A first-class Solve page: Word Solve is Solve with words as
+ * the subject, so this page wears the app's own chrome (top
+ * navigation, startup guard, brand footer), presents its
+ * question in the shared equation bar (renderEquation below),
+ * and celebrates through the shared QuestCelebration system in
+ * the shared banner. What is genuinely new stays here and in
+ * the reading engine (reading-words/-rotation/-session/
+ * -decode.js): the keyboard, the chant, the rotation.
+ *
+ * Flag model: the game runs only on /test/ paths while the
+ * `wordQuest` product flag is off; a state link turns the flag
+ * on for this page's isolated, in-memory session only — never
+ * stored, dies with the page, a reload starts over. Speech is
+ * device speechSynthesis (the words have no canonical
+ * recordings); where the finished game would sing a jingle,
+ * the page SPEAKS a placeholder, as the prototype always has. */
 (function () {
   'use strict';
 
   var W = window.ReadingWords;
   var R = window.ReadingRotation;
 
-  /* ---------- state-link parsing (fragment, /test/ only) ---------- */
-  var SCENARIOS = ['fresh', 'stage4', 'naked', 'shift', 'caps', 'rotation',
-    'rival', 'placement', 'sounds4', 'sounds5', 'digraph',
-    'decode', 'decode-rival', 'decode-stage4', 'decode-naked'];
-
-  function validPair(key, value) {
-    if (key === 'v') return value === '1';
-    if (key === 'kind') return value === 'reading';
-    if (key === 'scenario') return SCENARIOS.indexOf(value) >= 0;
-    return false;
-  }
-
-  function parseScenario(hash, pathname) {
-    if (!/^\/test\//.test(pathname || '')) return null;
-    if (!hash || hash === '#') return { scenario: 'fresh' };
-    var params = new URLSearchParams(hash.slice(1));
-    var seen = {};
-    var scenario = null;
-    for (var entry of params.entries()) {
-      if (seen[entry[0]] || !validPair(entry[0], entry[1])) return null;
-      seen[entry[0]] = true;
-      if (entry[0] === 'scenario') scenario = entry[1];
-    }
-    return (seen.v && seen.kind && scenario) ? { scenario: scenario } : null;
-  }
-
-  window.ReadingQuest = { parseScenario: parseScenario, SCENARIOS: SCENARIOS };
+  /* State-link parsing lives with the session setup it seeds
+   * (reading-session.js): one parser, re-exported for the suites. */
+  var parseScenario = window.ReadingSession.parseScenario;
+  window.ReadingQuest = { parseScenario: parseScenario,
+    SCENARIOS: window.ReadingSession.SCENARIOS };
 
   /* ---------- feature flag: `wordQuest` (default OFF) ----------
    * The product-wide flag lives in the shared product-flags.js —
-   * the single source of truth, consulted by this page and by
-   * games.html's card wiring alike. It is OFF, so the game is
-   * unreachable from any product UI. A direct state link on
-   * /test/ turns it on for THIS page's isolated, in-memory
-   * session only: a local variable, never stored, dies with the
-   * page. In the product the game is part of Solve. */
+   * the single source of truth, consulted by page and picker alike. */
   var WORD_QUEST_FLAG = 'wordQuest';
   var productFlags = (window.ProductFlags &&
     typeof window.ProductFlags.wordQuest === 'boolean')
@@ -57,33 +40,6 @@
     return productFlags[WORD_QUEST_FLAG] || !!spec;
   }
 
-  var isTest = /^\/test\//.test(window.location.pathname || '');
-  if (!isTest) {
-    document.getElementById('test-only').hidden = false;
-    return;
-  }
-  var spec = parseScenario(window.location.hash || '', window.location.pathname);
-  if (!flagOnForSession(spec)) {
-    document.getElementById('test-only').hidden = false;
-    return;
-  }
-  document.getElementById('app').hidden = false;
-
-  /* Back goes to game selection, mirroring the real quests'
-   * plain games.html chip. But a state-link session never went
-   * through Play, so it holds no entry marker and a plain
-   * games.html arrival would bounce to the gate — the bug Matt
-   * hit. Carry the session override across instead: the picker
-   * renders as the incorporated view. With the product flag on,
-   * the ordinary link stands. */
-  if (!productFlags[WORD_QUEST_FLAG]) {
-    var backChip = document.querySelector('.rq-back');
-    if (backChip) {
-      backChip.setAttribute('href', '../games.html#wordQuest=session');
-    }
-  }
-
-  /* ---------- helpers ---------- */
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -91,10 +47,55 @@
     if (text != null) n.textContent = text;
     return n;
   }
+
+  var isTest = /^\/test\//.test(window.location.pathname || '');
+  var spec = isTest
+    ? parseScenario(window.location.hash || '', window.location.pathname)
+    : null;
+  if (!isTest || !flagOnForSession(spec)) {
+    // Not playable here: the notice stands, the gate releases
+    // (the page itself loaded fine — it is simply not this
+    // environment's game), and nothing else on the page runs.
+    document.querySelector('.page').hidden = true;
+    $('test-only').hidden = false;
+    if (window.__mathachooStartup) window.__mathachooStartup.ready();
+    return;
+  }
+
+  /* Back is a plain JS-free anchor (exit inventory E4): its
+   * href in the page carries the session override fragment, so
+   * the picker keeps the Word Solve card for this session; the
+   * fragment is inert wherever the flag itself shows the card.
+   * No script ever rewrites it. */
+
+  /* ---------- sound ----------
+   * The page's voice is speech; the toggle follows the app's
+   * sound-button contract (aria-pressed, the lt sound icons).
+   * The state is this session's only — nothing is stored. */
+  var soundOn = true;
   var synth = ('speechSynthesis' in window) ? window.speechSynthesis : null;
+  function updateSoundToggle() {
+    var btn = $('sound-toggle');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', String(soundOn));
+    btn.setAttribute('aria-label', soundOn ? 'Sound on' : 'Sound off');
+    var use = btn.querySelector('use');
+    if (use) use.setAttribute('href',
+      soundOn ? '#lt-controls-sound-on' : '#lt-controls-sound-off');
+  }
+  $('sound-toggle').addEventListener('click', function () {
+    soundOn = !soundOn;
+    if (!soundOn && synth) synth.cancel();
+    updateSoundToggle();
+  });
+
   var chantToken = 0;
   function speak(text, onend, onstart) {
-    if (!synth) { if (onstart) onstart(); if (onend) onend(); return; }
+    if (!synth || !soundOn) {
+      if (onstart) onstart();
+      if (onend) onend();
+      return;
+    }
     var u = new SpeechSynthesisUtterance(text);
     u.rate = 0.95;
     if (onstart) u.onstart = onstart;
@@ -109,13 +110,57 @@
     // Spoken placeholder where a real jingle will go.
     return 'This would be a jingle: ' + text;
   }
+  function stopSpeech() {
+    // The page's one speech stopper: pending chant callbacks
+    // are invalidated by the token, sounding speech cancels.
+    chantToken++;
+    if (synth) synth.cancel();
+  }
+
+  /* ---------- exit stop-duties: the Solve choke point ----------
+   * One pagehide handler performs every stop duty, in the twin
+   * Solve controllers' shape (token++, stopSpeech, celebration
+   * cancelAudio); hiding the page stops speech and celebration
+   * audio the same way. The page has no programmatic exits to
+   * route through quest-planners.js — its destinations are the
+   * exit inventory's plain anchors (Back, startup recovery),
+   * which stay JS-free. */
+  window.addEventListener('pagehide', function () {
+    stopSpeech();
+    party.cancelAudio();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { stopSpeech(); party.cancelAudio(); }
+  });
+
+  /* ---------- the shared celebration ----------
+   * Completion presents through QuestCelebration, the app's one
+   * celebration system, in the shared banner above the equation
+   * — the binding (controller creation, this page's WebAudio
+   * context, the illustrated-fallback reserve) lives in
+   * word-quest-celebration.js. */
+  var party = window.WordQuestCelebration.create({
+    banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
+    soundOn: function () { return soundOn; },
+    theme: currentTheme, reducedMotion: reducedMotion
+  });
+  function currentTheme() {
+    return document.body.dataset.theme === 'mermaids' ? 'mermaids' : 'cars';
+  }
+  function reducedMotion() {
+    return !!(window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function hideCelebration() { party.cancel(); }
+  function presentCelebration() { party.present(); }
 
   /* ---------- placement view (its own scenario, no game) ---------- */
   if (spec.scenario === 'placement') {
     // The REAL games.html, framed with the flag on for the session.
     $('grownup').hidden = true;
     $('placement').hidden = false;
-    $('placement-frame').src = '../games.html#wordQuest=session';
+    $('placement-frame').src = 'games.html#wordQuest=session';
+    releaseGate();
     return;
   }
 
@@ -147,7 +192,9 @@
 
   function show(section) {
     ['encounter', 'naked'].forEach(function (id) { $(id).hidden = id !== section; });
-    $('chant-replay').hidden = section !== 'encounter';
+    document.body.classList.toggle('wq-naked', section === 'naked');
+    $('chant-replay').hidden =
+      !(section === 'encounter' && MODE === 'encoding' && !!cur);
   }
 
   function renderGrownup() {
@@ -169,52 +216,69 @@
     $('event-log').textContent = rotation.log.slice(-14).join('\n');
   }
 
+  /* ---------- the question, as an equation ----------
+   * One renderer for every encounter kind, painting into the
+   * shared .equation element: known letters stand as plain
+   * spans, the unit being asked for is the equation's own
+   * dashed ? box (.q — filled letters so far, then ?s), later
+   * units in a whole-word encounter wait as ? boxes, and a
+   * completed word reveals its answer in the box (.q.revealed,
+   * the answer-pop). Decoding paints its own spans into the
+   * same element (reading-decode.js). */
+  function renderEquation(revealed) {
+    var host = $('word-equation');
+    host.textContent = '';
+    if (!cur) return;
+    var target = cur.stage === 5 ? -1
+      : cur.stage === 4 ? cur.pos
+      : targetPos({ id: cur.id, stage: cur.stage });
+    cur.word.units.forEach(function (u, i) {
+      var filled = cur['filled' + i] || '';
+      var span;
+      if (i === target && !revealed) {
+        span = el('span', 'q', filled + '?'.repeat(u.g.length - filled.length));
+      } else if (i === target && revealed) {
+        span = el('span', 'q revealed', filled || u.g);
+      } else if (cur.stage === 4 && i > cur.pos) {
+        span = el('span', 'q', '?'.repeat(u.g.length));
+      } else {
+        span = el('span', null, filled || u.g);
+      }
+      host.appendChild(span);
+    });
+    host.setAttribute('aria-label', 'Word: ' + cur.word.word +
+      (target >= 0 && !revealed ? ' — find the missing letter' : ''));
+  }
+
   /* ---------- normal encounter ---------- */
   function startEncounter(id) {
     var entry = rotation.entry(id);
     if (!entry) { nextTurn(); return; }
-    if (entry.stage === 5) { startNaked(id); return; }
+    if (entry.stage === 5) { window.ReadingNaked.start(nakedShared(), id); return; }
     if (MODE === 'decoding') { window.ReadingDecode.start(decodeShared(), entry); return; }
     var word = W.wordById(id);
     cur = { id: id, stage: entry.stage, word: word,
       pos: entry.stage === 4 ? 0 : targetPos(entry), letterIdx: 0,
       clean: true, wrong: {} };
     show('encounter');
-    $('celebrate').hidden = true; resetCaseBudget();
+    hideCelebration();
     $('decode-zone').hidden = true;
     $('pic-zone').hidden = false;
     $('scaffold-pic').hidden = true;
-    $('pic-use').setAttribute('href', '#' + word.pic); $('feedback').textContent = '';
-    renderSlots();
+    $('pic-use').setAttribute('href', '#' + word.pic);
+    $('captions').textContent = '';
+    renderEquation(false);
     playChant();
     renderGrownup();
   }
 
   function currentTarget() { return cur.word.units[cur.pos].g.charAt(cur.letterIdx || 0); }
 
-  function renderSlots() {
-    var host = $('slots');
-    host.textContent = '';
-    var target = cur.stage === 4 ? cur.pos
-      : targetPos({ id: cur.id, stage: cur.stage });
-    cur.word.units.forEach(function (u, i) {
-      var got = cur['filled' + i] || '';
-      var isTarget = i === target;
-      var shown = isTarget ? got + '?'.repeat(u.g.length - got.length)
-        : (cur.stage === 4 && i > cur.pos) ? '?'.repeat(u.g.length)
-        : (got || u.g);
-      var slot = el('div', 'rq-slot' +
-        (isTarget && !got ? ' miss' : '') +
-        (got ? ' filled' : '') +
-        (isTarget ? ' current' : ''));
-      slot.textContent = shown;
-      host.appendChild(slot);
-    });
-  }
-
   function playChant() {
     var line = W.chantDisplay(cur.word, cur.pos);
     $('chant-line').textContent = line;
+    $('chant-line').hidden = false;
+    $('route-step').hidden = false;
     $('trio-zone').hidden = true;
     if (session.skipChant) {
       session.skipChant = false;
@@ -295,18 +359,22 @@
 
   function buildKeyboard(live) {
     var kb = $('keyboard');
-    // Rescue the two modifier keys before clearing the rows.
+    // Rescue the two modifier keys before clearing the rows —
+    // a finished board disabled them under its celebration, so
+    // every fresh keyboard hands them back live.
     kb.appendChild($('caps-btn'));
     kb.appendChild($('shift-btn'));
-    kb.querySelectorAll('.rq-krow').forEach(function (r) { r.remove(); });
+    $('caps-btn').disabled = false;
+    $('shift-btn').disabled = false;
+    kb.querySelectorAll('.wq-krow').forEach(function (r) { r.remove(); });
     W.ROWS.forEach(function (rowStr, r) {
-      var rowEl = el('div', 'rq-krow');
+      var rowEl = el('div', 'wq-krow');
       rowEl.dataset.row = rowStr;
       if (r === 1) rowEl.appendChild($('caps-btn'));
       if (r === 2) rowEl.appendChild($('shift-btn'));
       rowStr.split('').forEach(function (g, col) {
         var isLive = live.indexOf(g) >= 0;
-        var b = el('button', isLive ? 'rq-opt' : 'rq-key-small',
+        var b = el('button', isLive ? 'wq-key-live' : 'wq-key-small',
           displayCase(g));
         b.type = 'button';
         b.dataset.letter = g;
@@ -333,41 +401,18 @@
     });
   }
 
-  /* Shift/Caps anti-mash budget (Matt's spec): each case key
-   * may be pressed at most 3 times per encounter — every press
-   * counts, including disarming. The key dims progressively,
-   * then disables, but STAYS VISIBLE in its keyboard position:
-   * a missing key would break the spatial layout. The budget
-   * resets next encounter; running out with Caps on just
-   * leaves caps on — harmless, no UI. */
-  var CASE_PRESS_LIMIT = 3;
-  var casePresses = { shift: 0, caps: 0 };
-  function syncCaseBudget() {
-    [['shift', 'shift-btn'], ['caps', 'caps-btn']].forEach(function (pair) {
-      var btn = $(pair[1]), n = casePresses[pair[0]];
-      btn.classList.toggle('rq-mod-dim1', n === 1);
-      btn.classList.toggle('rq-mod-dim2', n === 2);
-      btn.classList.toggle('rq-mod-spent', n >= CASE_PRESS_LIMIT);
-      btn.disabled = n >= CASE_PRESS_LIMIT;
-    });
-  }
-  function resetCaseBudget() {
-    casePresses.shift = 0; casePresses.caps = 0;
-    $('shift-btn').disabled = false; $('caps-btn').disabled = false;
-    syncCaseBudget();
-  }
-
+  /* Case keys are free (Matt, 2026-12-28, reversing the
+   * prototype's press budget): playing with case is
+   * exploration, never rationed, and case never affects
+   * correctness. If mashing ever becomes a real problem in
+   * observed play, the fix is a parent off-switch. */
   $('shift-btn').addEventListener('click', function () {
-    if (casePresses.shift >= CASE_PRESS_LIMIT) return;
-    casePresses.shift++;
     shiftArmed = !shiftArmed;
-    syncMods(); syncCaseBudget();
+    syncMods();
   });
   $('caps-btn').addEventListener('click', function () {
-    if (casePresses.caps >= CASE_PRESS_LIMIT) return;
-    casePresses.caps++;
     capsOn = !capsOn;
-    syncMods(); syncCaseBudget();
+    syncMods();
   });
 
   function onPick(btn, letter) {
@@ -379,14 +424,14 @@
         (wasShift || capsOn ? letter.toUpperCase() : letter);
       if (cur['filled' + cur.pos].length < cur.word.units[cur.pos].g.length) {
         cur.letterIdx++;
-        renderSlots();
+        renderEquation(false);
         revealChoices();
       } else if (cur.stage === 4 && cur.pos < cur.word.units.length - 1) {
         cur.pos++; cur.letterIdx = 0;
-        renderSlots();
+        renderEquation(false);
         playChant();
       } else {
-        renderSlots(); // the finished word shows filled at its party
+        renderEquation(true); // the finished word, revealed in its box
         completeEncounter(false);
       }
     } else {
@@ -413,13 +458,14 @@
 
   /* The decoding module's window into this controller: the
    * shared machinery both operations run on (one source — the
-   * keyboard's case handling, the party, the rotation), handed
-   * over at the start of every decode encounter. */
+   * keyboard's case handling, the celebration, the rotation),
+   * handed over at the start of every decode encounter. */
   function decodeShared() {
     return { W: W, $: $, el: el, speak: speak, mode: MODE, targetPos: targetPos,
       show: show, renderGrownup: renderGrownup, syncMods: syncMods,
-      resetCaseBudget: resetCaseBudget, displayCase: displayCase,
-      showParty: showParty, rotation: rotation, stats: stats,
+      displayCase: displayCase, showParty: showParty,
+      hideCelebration: hideCelebration,
+      rotation: rotation, stats: stats,
       cur: function () { return cur; },
       setCur: function (v) { cur = v; },
       takeSkipTrace: function () {
@@ -427,19 +473,21 @@
       } };
   }
 
+  function nakedShared() {
+    return { W: W, $: $, show: show, renderGrownup: renderGrownup,
+      renderEquation: renderEquation, playChant: playChant,
+      showParty: showParty, hideCelebration: hideCelebration,
+      rotation: rotation, stats: stats,
+      cur: function () { return cur; },
+      setCur: function (v) { cur = v; } };
+  }
 
   /* ---------- the party (full, every time, IN CONTEXT) ----------
    * Completion never leaves the screen she is on: the board
-   * stays visible and the celebration plays over it. */
+   * stays visible, the shared celebration presents in the
+   * banner above the equation, and the spoken party line —
+   * jingle placeholders included — rides speech. */
   function showParty(word, firstTap, events, nakedRead) {
-    var onNaked = nakedRead === true;
-    var stars = $(onNaked ? 'naked-stars' : 'party-stars');
-    stars.textContent = '';
-    for (var i = 0; i < 7; i++) {
-      var s = el('span', 'rq-star', '★');
-      s.style.animationDelay = (i * 70) + 'ms';
-      stars.appendChild(s);
-    }
     var bits = [];
     var chant = W.chantDisplay(word, word.rival ? word.rival.pos : 0);
     bits.push(jinglePlaceholder(chant + '!'));
@@ -452,8 +500,8 @@
     if (events.indexOf('retired') >= 0) bits.push(jinglePlaceholder(
       word.word.toUpperCase() + ' is mastered!'));
     if (events.indexOf('parked') >= 0) bits.push(word.word.toUpperCase() + ' will rest and come back another day.');
-    $(onNaked ? 'naked-line' : 'party-line').textContent = bits.join(' ');
-    if (onNaked) {
+    $('cheer').textContent = bits.join(' ');
+    if (nakedRead) {
       $('said-btn').disabled = true; $('notyet-btn').disabled = true;
       $('mic-btn').disabled = true;
     } else {
@@ -466,13 +514,15 @@
       });
       $('chant-skip').hidden = true;
     }
-    $(onNaked ? 'naked-celebrate' : 'celebrate').hidden = false;
+    presentCelebration();
     speak(bits.join(' '), null);
     renderGrownup();
   }
 
-  $('next-btn').addEventListener('click', function () { nextTurn(); });
-  $('naked-next-btn').addEventListener('click', function () { nextTurn(); });
+  $('new-mystery').addEventListener('click', function () {
+    hideCelebration();
+    nextTurn();
+  });
 
   function nextTurn() {
     var pick = session.firstPick || rotation.next();
@@ -482,82 +532,24 @@
     startEncounter(pick.id);
   }
 
-  /* ---------- naked word (capstone) ---------- */
-  var nakedLevel = 0;
-  function startNaked(id) {
-    cur = { id: id, stage: 5, word: W.wordById(id), pos: 0,
-      clean: true, wrong: {} };
-    nakedLevel = 0;
-    show('naked');
-    $('naked-celebrate').hidden = true;
-    $('said-btn').disabled = false; $('notyet-btn').disabled = false;
-    $('mic-btn').disabled = false;
-    $('naked-word').textContent = cur.word.word;
-    $('naked-heard').textContent = '';
-    $('scaffold-pic').hidden = true;
-    $('scaffold-use').setAttribute('href', '#' + cur.word.pic);
-    renderGrownup();
+  /* ---------- the initial gate ----------
+   * The page starts behind the static initial-presentation gate
+   * (.quest-initializing + inert .page), like every quest page;
+   * the controller releases it as it renders the first activity. */
+  function releaseGate() {
+    document.body.classList.remove('quest-initializing');
+    var page = document.querySelector('.page');
+    if (page) page.removeAttribute('inert');
+    if (window.__mathachooStartup) window.__mathachooStartup.ready();
   }
-
-  function nakedSuccess() {
-    var events = rotation.record(cur.id, { firstTap: true, naked: true });
-    stats.encounters++;
-    stats.firstTaps++;
-    stats.nakedReads++;
-    showParty(cur.word, true, events, true);
-  }
-
-  $('said-btn').addEventListener('click', nakedSuccess);
-  $('notyet-btn').addEventListener('click', function () {
-    nakedLevel++;
-    if (nakedLevel === 1) {
-      // Scaffold layer 1: the picture fades in.
-      $('scaffold-pic').hidden = false;
-      $('naked-heard').textContent = 'Here is a picture hint.';
-    } else {
-      // Scaffold layer 2: the chant, then a normal stage-4
-      // encounter takes over; its finish is recorded as
-      // scaffolded (not naked) and the word returns to stage 4.
-      var id = cur.id;
-      show('encounter');
-      $('celebrate').hidden = true;
-      resetCaseBudget();
-      cur = { id: id, stage: 4, word: W.wordById(id), pos: 0, letterIdx: 0,
-        clean: false, wrong: {} };
-      $('pic-use').setAttribute('href', '#' + cur.word.pic);
-      $('feedback').textContent = '';
-      renderSlots();
-      playChant();
-    }
-  });
-
-  $('mic-btn').addEventListener('click', function () {
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      $('naked-heard').textContent =
-        'No speech recognition in this browser — use “She said it”.';
-      return;
-    }
-    var rec = new SR();
-    rec.lang = 'en-US';
-    rec.interimResults = false;
-    $('mic-btn').classList.add('listening');
-    rec.onresult = function (ev) {
-      var heard = ev.results[0][0].transcript.trim().toLowerCase();
-      $('naked-heard').textContent = 'I heard: ' + heard;
-      if (heard.indexOf(cur.word.word) >= 0) nakedSuccess();
-    };
-    rec.onend = function () { $('mic-btn').classList.remove('listening'); };
-    rec.onerror = rec.onend;
-    try { rec.start(); } catch (e) { rec.onend(); }
-  });
 
   /* ---------- boot: straight into the first exercise ----------
    * No start gate: entering lands directly on the first
    * exercise; the scenario's seeded case state applies as it
-   * opens. A browser-held chant is playChant's pending path —
-   * no visible prompt, nothing to press to begin. */
+   * opens. */
+  updateSoundToggle();
   if (session.startShift) shiftArmed = true;
   if (session.startCaps) capsOn = true;
   nextTurn();
+  releaseGate();
 })();

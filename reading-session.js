@@ -1,10 +1,10 @@
-/* Word Solve — session setup for the reading-quest page:
+/* Word Solve — session setup for the Word Solve page:
  * the Parental Settings spans, the word bank they shape, the
  * rotation, and the state-link scenario seeding for BOTH
  * operations (encoding and decoding share one session model —
  * the link is the flag's initializer, setting up a clean
  * default state before play). The controller consumes the
- * returned session; play itself lives in reading-quest.js
+ * returned session; play itself lives in word-quest.js
  * (encoding) and reading-decode.js (decoding). */
 (function () {
   'use strict';
@@ -122,5 +122,38 @@
     return out;
   }
 
-  window.ReadingSession = { create: create };
+
+/* ---------- state-link parsing (fragment, /test/ only) ----------
+ * The link is the flag's initializer: v + kind + one scenario,
+ * each exactly once, nothing else. Any defect — a missing key,
+ * a duplicate, an unknown scenario, a non-/test/ path — is not
+ * a state link at all, and the page treats the arrival as an
+ * ordinary (unplayable, flag-off) one. */
+var SCENARIOS = ['fresh', 'stage4', 'naked', 'shift', 'caps', 'rotation',
+  'rival', 'placement', 'sounds4', 'sounds5', 'digraph',
+  'decode', 'decode-rival', 'decode-stage4', 'decode-naked'];
+
+function validPair(key, value) {
+  if (key === 'v') return value === '1';
+  if (key === 'kind') return value === 'reading';
+  if (key === 'scenario') return SCENARIOS.indexOf(value) >= 0;
+  return false;
+}
+
+function parseScenario(hash, pathname) {
+  if (!/^\/test\//.test(pathname || '')) return null;
+  if (!hash || hash === '#') return { scenario: 'fresh' };
+  var params = new URLSearchParams(hash.slice(1));
+  var seen = {};
+  var scenario = null;
+  for (var entry of params.entries()) {
+    if (seen[entry[0]] || !validPair(entry[0], entry[1])) return null;
+    seen[entry[0]] = true;
+    if (entry[0] === 'scenario') scenario = entry[1];
+  }
+  return (seen.v && seen.kind && scenario) ? { scenario: scenario } : null;
+}
+
+  window.ReadingSession = { create: create, parseScenario: parseScenario,
+    SCENARIOS: SCENARIOS };
 })();
