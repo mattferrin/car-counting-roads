@@ -379,7 +379,7 @@ function mermaidRefs(d) {
       const dom = boot('index.html', envPath, '', undefined, undefined, seed);
       const w = dom.window;
       w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
-      for (const f of ['profiles.js', 'quest-range.js', 'parent-settings.js']) {
+      for (const f of ['profiles.js', 'quest-range.js', 'dual-range.js', 'parent-settings.js']) {
         w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
       }
       return dom;

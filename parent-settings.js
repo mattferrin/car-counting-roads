@@ -129,24 +129,7 @@
       independentNote.textContent = profile.mentalAnswer ? '' :
         'Aliya’s guided-only setup does not offer independent answers.';
     }
-    ['lower', 'upper'].forEach(function (which) {
-      var value = config.range[which];
-      if (outputs[which]) outputs[which].textContent = String(value);
-      var handle = handles[which];
-      if (handle) {
-        handle.style.left = value + '%';
-        handle.setAttribute('aria-valuenow', String(value));
-        handle.setAttribute('aria-valuetext', String(value));
-        handle.setAttribute('aria-valuemin', which === 'upper'
-          ? String(Math.max(config.range.lower, config.modes.guided ? 1 : 0)) : '0');
-        handle.setAttribute('aria-valuemax', which === 'lower'
-          ? String(config.range.upper) : '100');
-      }
-    });
-    if (rangeFill) {
-      rangeFill.style.left = config.range.lower + '%';
-      rangeFill.style.width = (config.range.upper - config.range.lower) + '%';
-    }
+    if (dualRange) dualRange.sync(config.range);
     if (examples) {
       if (!config.modes.guided) {
         examples.textContent = 'Explore numbers: 0 to ' + config.range.upper + ' on each side.';
@@ -266,63 +249,23 @@
     });
   }
 
-  function setRange(which, value) {
-    value = Math.max(0, Math.min(100, Math.round(value)));
-    update(function (next) {
-      if (which === 'lower') {
-        next.range.lower = Math.min(value, next.range.upper);
-      } else {
-        var minimum = Math.max(next.range.lower, next.modes.guided ? 1 : 0);
-        next.range.upper = Math.max(value, minimum);
+  /* The numbers range runs on the shared DualRange mechanism
+   * (dual-range.js) — the same component the Word Quest sounds
+   * range uses, so the two sliders share one arithmetic: integer
+   * values only (a drag latches point to point), the span never
+   * inverts, and the guided-mode floor of 1 for the upper end is
+   * this slider's upperFloor. */
+  var dualRange = null;
+  if (rangeLine && root.DualRange) {
+    dualRange = root.DualRange.create({
+      line: rangeLine, fill: rangeFill, handles: handles, outputs: outputs
+    }, {
+      min: 0, max: 100, pageStep: 10,
+      upperFloor: function () { return config.modes.guided ? 1 : 0; },
+      get: function () { return config.range; },
+      onChange: function (which, value) {
+        update(function (next) { next.range[which] = value; });
       }
-    });
-  }
-  function valueAt(clientX) {
-    var rect = rangeLine.getBoundingClientRect();
-    if (!rect.width) return config.range.lower;
-    return Math.max(0, Math.min(100, Math.round((clientX - rect.left) / rect.width * 100)));
-  }
-  Object.keys(handles).forEach(function (which) {
-    var handle = handles[which];
-    var drag = null;
-    handle.addEventListener('pointerdown', function (event) {
-      if (event.button !== undefined && event.button !== 0) return;
-      drag = event.pointerId;
-      try { handle.setPointerCapture(event.pointerId); } catch (e) {}
-      event.preventDefault();
-    });
-    handle.addEventListener('pointermove', function (event) {
-      if (drag === null || event.pointerId !== drag) return;
-      setRange(which, valueAt(event.clientX));
-    });
-    function endDrag(event) {
-      if (drag === null || event.pointerId !== drag) return;
-      drag = null;
-    }
-    handle.addEventListener('pointerup', endDrag);
-    handle.addEventListener('pointercancel', endDrag);
-    handle.addEventListener('keydown', function (event) {
-      var current = config.range[which];
-      var next = null;
-      if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = current + 1;
-      else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next = current - 1;
-      else if (event.key === 'PageUp') next = current + 10;
-      else if (event.key === 'PageDown') next = current - 10;
-      else if (event.key === 'Home') next = which === 'upper' && config.modes.guided ? 1 : 0;
-      else if (event.key === 'End') next = 100;
-      if (next === null) return;
-      event.preventDefault();
-      setRange(which, next);
-    });
-  });
-  if (rangeLine) {
-    rangeLine.addEventListener('pointerdown', function (event) {
-      if (event.target && event.target.dataset && event.target.dataset.rangeHandle) return;
-      var value = valueAt(event.clientX);
-      var which = Math.abs(value - config.range.lower) <= Math.abs(value - config.range.upper)
-        ? 'lower' : 'upper';
-      setRange(which, value);
-      if (handles[which]) handles[which].focus();
     });
   }
 

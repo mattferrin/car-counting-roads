@@ -28,7 +28,7 @@ function boot(envPath = '/test', query = '', seed) {
   });
   const w = dom.window;
   w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
-  for (const f of ['theme-switch.js', 'profiles.js', 'quest-range.js', 'parent-settings.js']) w.eval(read(f));
+  for (const f of ['theme-switch.js', 'profiles.js', 'quest-range.js', 'dual-range.js', 'parent-settings.js']) w.eval(read(f));
   return { w, d: w.document, close: () => w.close() };
 }
 const opBox = (d, op) => d.querySelector(`[data-operation="${op}"]`);
