@@ -6,6 +6,7 @@
 <title>Celebration Preview</title>
 <link rel="stylesheet" href="little-treasures.css">
 <link rel="stylesheet" href="quest-celebration.css">
+  <link rel="stylesheet" href="depth.css">
 <style>
   body { font-family: system-ui, sans-serif; margin: 16px; background: #f4f6fb; color: #223; }
   h1 { font-size: 20px; } h2 { font-size: 16px; margin-top: 28px; }
@@ -24,6 +25,9 @@
 <h2>Beat dance with depth — prototype (loops on the song's 1170ms beat cycle)</h2>
 <p>The celebration beat dance, looping: each switch turns the dancer at an angle and moves it in and out — smaller and turned away on one beat, larger and angled toward you on the next — instead of sliding flat side to side. In the game this plays only while the celebration song sounds; here it loops so it can be judged on its own. The holiday icons tumble down in depth as they fall, and once they're strewn along the bottom they join in as a chorus line, bobbing in and out on the same beat, rippling icon to icon.</p>
 <div id="beat-prototype"></div>
+<h2 id="depth-dance">One-shot dance with depth — looping (the wheelie, with its earned stamp)</h2>
+<p>The flat animation from a real 50 + 50 celebration, rebuilt here so it can be judged on its own: the truck's wheelie keeps its own choreography while the shared depth arc (depth.css — the app's one depth source) rides over the whole performance: smaller, turned away and pushed back at the start; swelling nearer, larger and angled toward you mid-dance; settling true for the landing. The earned stamp medallion bobs in depth beside it. It rebuilds and replays every few seconds.</p>
+<div id="dance-prototype"></div>
 <div id="catalog"></div>
 <!-- Approved character symbols the stage reuses (truck / mermaid). -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -83,6 +87,32 @@
     { accentIcons: holidayIcons });
   patternStage.classList.add('qc-playing', 'qc-look-again');
   protoHost.appendChild(patternStage);
+  /* The one-shot dance prototype: the wheelie from a real
+   * celebration (truck + speed-puff, earned hundred stamp),
+   * rebuilt fresh on a loop so the depth arc can be judged
+   * without playing an exercise. The #depth-dance anchor
+   * lands directly on this section. */
+  var danceHost = document.getElementById('dance-prototype');
+  var wheelie = compositions.filter(function (x) {
+    return x.theme === 'cars' && x.dance === 'wheelie';
+  })[0] || compositions[0];
+  function buildDanceStage() {
+    var comp = { actor: wheelie.actor, theme: 'cars',
+      secondary: wheelie.secondary, role: wheelie.role, dance: 'wheelie',
+      motif: wheelie.motifs[0],
+      durationMs: Q.motifDurationMs(Q.motifById(wheelie.motifs[0])) };
+    var stage = Q.buildStage(document, comp,
+      { accentIcons: holidayIcons, achievement: { stamp: 'hundred' } });
+    stage.classList.add('qc-playing');
+    return stage;
+  }
+  var danceStage = buildDanceStage();
+  danceHost.appendChild(danceStage);
+  setInterval(function () {
+    var fresh = buildDanceStage();
+    danceHost.replaceChild(fresh, danceStage);
+    danceStage = fresh;
+  }, 4400);
   ['cars', 'mermaids', 'both'].forEach(function (theme) {
     var list = compositions.filter(function (c) { return c.theme === theme; });
     var h = document.createElement('h2');

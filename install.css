@@ -82,7 +82,7 @@
   color: #fff; font-family: inherit; font-size: 21px; font-weight: 800;
   line-height: 1.15; letter-spacing: -.3px; cursor: pointer;
   box-shadow: 0 6px 0 rgba(41, 75, 88, .45), 0 14px 28px rgba(41, 75, 88, .22);
-  animation: install-arrive .35s ease-out;
+  animation: install-arrive .35s ease-out, depth-weave .35s ease-in-out;
 }
 @keyframes install-arrive {
   from { opacity: 0; transform: translateY(6px); }

@@ -200,7 +200,7 @@
  * still even if the class were present. */
 .iv-dancing .iv-dance-a {animation:iv-dance var(--iv-dance-period, 1.17s) ease-in-out var(--iv-dance-cycles, 6) both}
 .iv-dancing .iv-dance-b {animation:iv-dance var(--iv-dance-period, 1.17s) ease-in-out calc(var(--iv-dance-period, 1.17s) / -2) var(--iv-dance-cycles, 6) both}
-@keyframes iv-dance {0%,100% {translate:0 0; scale:.97; rotate:y -7deg} 50% {translate:0 -3px; scale:1.05; rotate:y 7deg}}
+@keyframes iv-dance {0%,100% {translate:0 0; scale:.95; rotate:y -10deg} 50% {translate:0 -3px; scale:1.08; rotate:y 10deg}}
 @media(prefers-reduced-motion:reduce) {
   .iv-dancing .iv-dance-a,.iv-dancing .iv-dance-b {animation:none}
 }

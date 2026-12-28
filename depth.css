@@ -1,0 +1,38 @@
+/* Depth motion — the app's ONE source of in/out movement.
+ * (Matt, 2026-12-28: animations should dance in depth —
+ * in and out, angled — not slide flat side to side; and the
+ * mechanism should be unified so the feel is maintainable
+ * and tuned in exactly one place.)
+ *
+ * depth-weave: one in/out arc for one-shot performances.
+ * Starts smaller, turned away and pushed back; swells
+ * nearer, larger and angled toward the viewer at mid-arc;
+ * settles back to true size for the landing.
+ * depth-sway-loop: the same arc as a loop, for ambient
+ * life (idle bobs, falling snow, breathing previews).
+ *
+ * Surfaces run these as a SECOND animation in their own
+ * animation list (or on a wrapper element), never as a
+ * replacement: the keyframes animate only the independent
+ * translate / scale / rotate properties, which compose
+ * with the surface's own transform choreography instead
+ * of rewriting it. Durations and iteration counts stay
+ * with each surface's rule; the SHAPE of the depth move
+ * lives only here — tuning the whole app's depth means
+ * editing these two blocks and nothing else.
+ *
+ * Pair with perspective on the stage or parent (roughly
+ * 500–700px, set by the surface) so the turn and the
+ * push/pull read as real depth rather than a flat skew.
+ * Declared exceptions, deliberately flat: UI signals whose
+ * legibility is the point (tap cues, attention pulses,
+ * shines, fades, odometer digit rolls) do not take depth. */
+@keyframes depth-weave {
+  0% { translate: 0 0 -16px; scale: .9; rotate: y -19deg; }
+  45% { translate: 0 0 13px; scale: 1.1; rotate: y 15deg; }
+  100% { translate: 0 0 0; scale: 1; rotate: y 0deg; }
+}
+@keyframes depth-sway-loop {
+  0%, 100% { translate: 0 0 -10px; scale: .94; rotate: y -13deg; }
+  50% { translate: 0 0 9px; scale: 1.07; rotate: y 11deg; }
+}

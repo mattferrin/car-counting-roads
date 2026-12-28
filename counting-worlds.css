@@ -25,7 +25,7 @@
  * decoration only, never the signal to proceed. */
 .gate-splash{text-align:center;padding:56px 0 40px}
 .gate-splash h1{font-size:clamp(27px,7vw,38px);line-height:1.12;margin:0;letter-spacing:-.8px;font-weight:800;color:#1e3f4d}
-.splash-art{margin-bottom:22px;animation:gate-splash-bob 1.6s ease-in-out infinite}
+.splash-art{margin-bottom:22px;animation:gate-splash-bob 1.6s ease-in-out infinite,depth-sway-loop 3.2s ease-in-out infinite}
 .splash-art svg,.splash-art img{display:inline-block;vertical-align:middle}
 @keyframes gate-splash-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 @media (prefers-reduced-motion: reduce){.splash-art{animation:none}}
