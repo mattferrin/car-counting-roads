@@ -2,9 +2,11 @@
  *
  * Data model: each word is a list of spelling units (graphemes),
  * one per letter position for the starter CVC set, each carrying
- * the sound it makes AT THAT POSITION. A rival note exists only
- * where it is true: another spelling that makes the same sound in
- * some other word (taught at the party, never used as a choice).
+ * the sound it makes AT THAT POSITION. A rival exists only where
+ * it is true: another spelling that makes the same sound in some
+ * other word. Where a rival exists it JOINS the choices (target +
+ * rival + one keyboard neighbour, in true keyboard positions);
+ * everywhere else the choices are a consecutive keyboard window.
  *
  * Pure logic, no DOM, no storage. Loaded by reading-quest.html;
  * required by reading-quest.test.cjs in Node.
@@ -17,13 +19,17 @@
   var WORDS = [
     { id: 'cat', word: 'cat', pic: 'pic-cat',
       units: [{ g: 'c', sound: 'kuh' }, { g: 'a', sound: 'ah' }, { g: 't', sound: 'tuh' }],
-      rival: { pos: 0, text: 'K says kuh too — KITE! CAT takes C.' } },
+      rival: { pos: 0, letter: 'k', example: 'KITE',
+        line: 'K says kuh too — KITE!',
+        text: 'K says kuh too — KITE! CAT takes C.' } },
     { id: 'dog', word: 'dog', pic: 'pic-dog',
       units: [{ g: 'd', sound: 'duh' }, { g: 'o', sound: 'aw' }, { g: 'g', sound: 'guh' }],
       rival: null },
     { id: 'sun', word: 'sun', pic: 'pic-sun',
       units: [{ g: 's', sound: 'sss' }, { g: 'u', sound: 'uh' }, { g: 'n', sound: 'nnn' }],
-      rival: { pos: 0, text: 'C says sss too — CITY! SUN takes S.' } },
+      rival: { pos: 0, letter: 'c', example: 'CITY',
+        line: 'C says sss too — CITY!',
+        text: 'C says sss too — CITY! SUN takes S.' } },
     { id: 'pig', word: 'pig', pic: 'pic-pig',
       units: [{ g: 'p', sound: 'puh' }, { g: 'i', sound: 'ih' }, { g: 'g', sound: 'guh' }],
       rival: null },
@@ -63,6 +69,55 @@
     return wins[Math.floor((rng || Math.random)() * wins.length)];
   }
 
+  /* A letter's place on the real keyboard: its row index and its
+   * column within that row. Rows carry their physical stagger as
+   * an x offset (home row half a key, bottom row a full key). */
+  var ROW_OFFSETS = [0, 0.5, 1];
+  function keyCoord(letter) {
+    for (var r = 0; r < ROWS.length; r++) {
+      var idx = ROWS[r].indexOf(letter);
+      if (idx >= 0) return { row: r, col: idx, x: ROW_OFFSETS[r] + idx };
+    }
+    return null;
+  }
+
+  /* The letters immediately beside `letter` in its own row —
+   * the candidates for the third key of a rival trio. */
+  function rowNeighbours(letter) {
+    var c = keyCoord(letter);
+    if (!c) return [];
+    var row = ROWS[c.row];
+    var out = [];
+    if (c.col > 0) out.push(row[c.col - 1]);
+    if (c.col < row.length - 1) out.push(row[c.col + 1]);
+    return out;
+  }
+
+  /* Rival trio for a word position with a TRUE rival spelling:
+   * {target, rival, one same-row neighbour of the target, the
+   * side chosen by rng}. Returns null when the position has no
+   * rival. Each item carries its keyboard coordinates so the
+   * page can lay the three keys out in their true relative
+   * positions (the rival sits where it really lives). */
+  function rivalTrio(wordObj, pos, rng) {
+    var rival = wordObj.rival;
+    if (!rival || rival.pos !== pos) return null;
+    var target = wordObj.units[pos].g;
+    var beside = rowNeighbours(target).filter(function (g) {
+      return g !== rival.letter;
+    });
+    if (!beside.length) return null;
+    var near = beside[Math.floor((rng || Math.random)() * beside.length)];
+    function item(g, role) {
+      var c = keyCoord(g);
+      return { g: g, role: role, row: c.row, col: c.col, x: c.x };
+    }
+    return { target: target, rivalLetter: rival.letter,
+      line: rival.line, neighbour: near,
+      items: [item(target, 'target'), item(rival.letter, 'rival'),
+        item(near, 'neighbour')] };
+  }
+
   /* The two keyboard rows shown under the trio: the target's own
    * row, plus the A-row (or the Z-row when the target is in the
    * A-row) — its place on the real keyboard. */
@@ -100,6 +155,8 @@
 
   var api = { ROWS: ROWS, WORDS: WORDS, wordById: wordById,
     windowsFor: windowsFor, pickWindow: pickWindow,
+    keyCoord: keyCoord, rowNeighbours: rowNeighbours,
+    rivalTrio: rivalTrio,
     displayRows: displayRows, chantParts: chantParts,
     chantDisplay: chantDisplay, chantSpoken: chantSpoken };
   root.ReadingWords = api;

@@ -18,7 +18,8 @@
   var R = window.ReadingRotation;
 
   /* ---------- state-link parsing (fragment, /test/ only) ---------- */
-  var SCENARIOS = ['fresh', 'stage4', 'naked', 'shift', 'caps', 'rotation'];
+  var SCENARIOS = ['fresh', 'stage4', 'naked', 'shift', 'caps', 'rotation',
+    'rival', 'placement'];
 
   function validPair(key, value) {
     if (key === 'v') return value === '1';
@@ -43,13 +44,33 @@
 
   window.ReadingQuest = { parseScenario: parseScenario, SCENARIOS: SCENARIOS };
 
+  /* ---------- feature flag: `wordQuest` (default OFF) ----------
+   * The product-wide flag for this game. It is OFF everywhere in
+   * the product and nothing in the product reads it yet, so Word
+   * Quest is unreachable from any product UI. A direct state
+   * link on /test/ turns the flag on for THIS page's isolated,
+   * in-memory session only: the override is a local variable,
+   * never written to storage, and dies with the page — the real
+   * app never sees the flag flip. When the flag is someday
+   * enabled in the product, the insertion point is games.html:
+   * a data-card="word-quest" card inside .choose-games, after
+   * the cancellation-quest Solve card and before the free-play
+   * Explore card (the placement scenario shows exactly that). */
+  var WORD_QUEST_FLAG = 'wordQuest';
+  var productFlags = { wordQuest: false };
+  function flagOnForSession(spec) {
+    // In the product this reads productFlags[WORD_QUEST_FLAG].
+    // Here, a valid /test/ state link is the session override.
+    return productFlags[WORD_QUEST_FLAG] || !!spec;
+  }
+
   var isTest = /^\/test\//.test(window.location.pathname || '');
   if (!isTest) {
     document.getElementById('test-only').hidden = false;
     return;
   }
   var spec = parseScenario(window.location.hash || '', window.location.pathname);
-  if (!spec) {
+  if (!flagOnForSession(spec)) {
     document.getElementById('test-only').hidden = false;
     return;
   }
@@ -79,6 +100,16 @@
   function jinglePlaceholder(text) {
     // Spoken placeholder where a real jingle will go.
     return 'This would be a jingle: ' + text;
+  }
+
+  /* ---------- placement mock (its own scenario, no game) ---------- */
+  if (spec.scenario === 'placement') {
+    // A replica of the real Pick-a-game screen with a Word Quest
+    // card in place — demonstration only, behind this link alone.
+    $('start-overlay').hidden = true;
+    $('grownup').hidden = true;
+    $('placement').hidden = false;
+    return;
   }
 
   /* ---------- rotation + scenario seeding ---------- */
@@ -121,6 +152,7 @@
     firstPick = { id: 'cat', via: 'forced' };
     if (spec.scenario === 'shift') { skipChant = true; startShift = true; }
     if (spec.scenario === 'caps') { skipChant = true; startCaps = true; }
+    if (spec.scenario === 'rival') { skipChant = true; }
   }
 
   /* ---------- encounter state ---------- */
@@ -136,7 +168,7 @@
   }
 
   function show(section) {
-    ['start-overlay', 'encounter', 'naked', 'party'].forEach(function (id) {
+    ['start-overlay', 'encounter', 'naked'].forEach(function (id) {
       $(id).hidden = id !== section;
     });
     $('chant-replay').hidden = section !== 'encounter';
@@ -170,6 +202,9 @@
       pos: entry.stage === 4 ? 0 : targetPos(entry),
       clean: true, wrong: {} };
     show('encounter');
+    $('celebrate').hidden = true;
+    $('caps-btn').disabled = false;
+    $('shift-btn').disabled = false;
     $('scaffold-pic').hidden = true;
     $('pic-use').setAttribute('href', '#' + word.pic);
     $('feedback').textContent = '';
@@ -226,42 +261,72 @@
     return (capsOn || shiftArmed) ? letter.toUpperCase() : letter;
   }
 
+  /* The keyboard IS the buttons. The full QWERTY surface renders
+   * in its true layout; the three live choices blow up in place
+   * where they live, and every other letter stays small —
+   * tapping a small key only says its name (exploration, never
+   * a pick). The choice set is a consecutive keyboard window,
+   * or — where the position has a true rival — target + rival +
+   * one same-row neighbour. Either way the live keys sit at
+   * their real keyboard positions on the one surface. */
   function revealChoices() {
     var letter = currentTarget();
-    var win = W.pickWindow(letter, Math.random);
-    cur.win = win;
-    var trio = $('trio');
-    trio.textContent = '';
-    win.letters.forEach(function (g) {
-      var b = el('button', 'rq-opt', displayCase(g));
-      b.type = 'button';
-      b.dataset.letter = g;
-      b.addEventListener('click', function () { onPick(b, g); });
-      trio.appendChild(b);
-    });
-    var kb = $('kb-rows');
-    kb.textContent = '';
-    W.displayRows(letter).forEach(function (row) {
-      var rowEl = el('div', 'rq-kb-row');
-      row.split('').forEach(function (g) {
-        var inWin = row === win.row && win.letters.indexOf(g) >= 0;
-        rowEl.appendChild(el('span', 'rq-key' + (inWin ? ' win' : ''), g));
+    var rt = W.rivalTrio(cur.word, cur.pos, Math.random);
+    var live;
+    if (rt) {
+      cur.rival = rt;
+      live = rt.items.map(function (it) { return it.g; });
+    } else {
+      cur.rival = null;
+      var win = W.pickWindow(letter, Math.random);
+      cur.win = win;
+      live = win.letters;
+    }
+    buildKeyboard(live);
+    syncMods();
+    $('trio-zone').hidden = false;
+  }
+
+  function buildKeyboard(live) {
+    var kb = $('keyboard');
+    // Rescue the two modifier keys before clearing the rows.
+    kb.appendChild($('caps-btn'));
+    kb.appendChild($('shift-btn'));
+    kb.querySelectorAll('.rq-krow').forEach(function (r) { r.remove(); });
+    W.ROWS.forEach(function (rowStr, r) {
+      var rowEl = el('div', 'rq-krow');
+      rowEl.dataset.row = rowStr;
+      if (r === 1) rowEl.appendChild($('caps-btn'));
+      if (r === 2) rowEl.appendChild($('shift-btn'));
+      rowStr.split('').forEach(function (g, col) {
+        var isLive = live.indexOf(g) >= 0;
+        var b = el('button', isLive ? 'rq-opt' : 'rq-key-small',
+          displayCase(g));
+        b.type = 'button';
+        b.dataset.letter = g;
+        b.dataset.row = rowStr;
+        b.dataset.col = String(col);
+        if (isLive) {
+          b.addEventListener('click', function () { onPick(b, g); });
+        } else {
+          // Exploration only: say the letter's name, softly.
+          // Never a pick, never locks, never touches the round.
+          b.addEventListener('click', function () { speak(g, null); });
+        }
+        rowEl.appendChild(b);
       });
       kb.appendChild(rowEl);
     });
-    syncMods();
-    $('trio-zone').hidden = false;
   }
 
   function syncMods() {
     $('shift-btn').setAttribute('aria-pressed', String(shiftArmed));
     $('caps-btn').setAttribute('aria-pressed', String(capsOn));
-    // Re-case the visible trio when a modifier changes.
-    var trio = $('trio');
-    for (var i = 0; i < trio.children.length; i++) {
-      var b = trio.children[i];
+    // Like the iOS keyboard, EVERY letter label flips case to
+    // show the armed state — live and small keys alike.
+    $('keyboard').querySelectorAll('[data-letter]').forEach(function (b) {
       b.textContent = displayCase(b.dataset.letter);
-    }
+    });
   }
 
   $('shift-btn').addEventListener('click', function () {
@@ -291,7 +356,13 @@
       cur.clean = false;
       btn.disabled = true;
       btn.classList.add('locked');
-      speak(letter, null); // minimal feedback: the letter's name, softly
+      if (cur.rival && letter === cur.rival.rivalLetter) {
+        // The rival is a wrong pick for THIS word, but what it
+        // says is true — it earns its one line, nothing more.
+        speak(cur.rival.line, null);
+      } else {
+        speak(letter, null); // minimal feedback: the letter's name, softly
+      }
     }
     syncMods();
   }
@@ -304,17 +375,20 @@
     showParty(cur.word, firstTap, events, nakedConverted);
   }
 
-  /* ---------- the party (full, every time) ---------- */
+  /* ---------- the party (full, every time, IN CONTEXT) ----------
+   * Completion never leaves the screen she is on: the word, the
+   * picture, the slots and the keyboard all stay visible, and
+   * the celebration — star burst + banner + Next — plays over
+   * them, the way the existing game celebrates in place. */
   function showParty(word, firstTap, events, nakedRead) {
-    show('party');
-    var stars = $('party-stars');
+    var onNaked = nakedRead === true;
+    var stars = $(onNaked ? 'naked-stars' : 'party-stars');
     stars.textContent = '';
     for (var i = 0; i < 7; i++) {
       var s = el('span', 'rq-star', '★');
       s.style.animationDelay = (i * 70) + 'ms';
       stars.appendChild(s);
     }
-    $('party-word').textContent = word.word;
     var bits = [];
     var chant = W.chantDisplay(word, word.rival ? word.rival.pos : 0);
     bits.push(jinglePlaceholder(chant + '!'));
@@ -327,12 +401,25 @@
       word.word.toUpperCase() + ' is mastered!'));
     if (events.indexOf('parked') >= 0) bits.push(
       word.word.toUpperCase() + ' will rest and come back another day.');
-    $('party-line').textContent = bits.join(' ');
+    $(onNaked ? 'naked-line' : 'party-line').textContent = bits.join(' ');
+    if (onNaked) {
+      $('said-btn').disabled = true;
+      $('notyet-btn').disabled = true;
+      $('mic-btn').disabled = true;
+    } else {
+      // The finished board goes inert under its celebration.
+      $('keyboard').querySelectorAll('button').forEach(function (b) {
+        b.disabled = true;
+      });
+      $('chant-skip').hidden = true;
+    }
+    $(onNaked ? 'naked-celebrate' : 'celebrate').hidden = false;
     speak(bits.join(' '), null);
     renderGrownup();
   }
 
   $('next-btn').addEventListener('click', function () { nextTurn(); });
+  $('naked-next-btn').addEventListener('click', function () { nextTurn(); });
 
   function nextTurn() {
     var pick = firstPick || rotation.next();
@@ -349,6 +436,10 @@
       clean: true, wrong: {} };
     nakedLevel = 0;
     show('naked');
+    $('naked-celebrate').hidden = true;
+    $('said-btn').disabled = false;
+    $('notyet-btn').disabled = false;
+    $('mic-btn').disabled = false;
     $('naked-word').textContent = cur.word.word;
     $('naked-heard').textContent = '';
     $('scaffold-pic').hidden = true;
@@ -376,6 +467,9 @@
       // encounter takes over and completes the normal way.
       var id = cur.id;
       show('encounter');
+      $('celebrate').hidden = true;
+      $('caps-btn').disabled = false;
+      $('shift-btn').disabled = false;
       var entry = rotation.entry(id);
       cur = { id: id, stage: 4, word: W.wordById(id), pos: 0,
         clean: false, wrong: {} };

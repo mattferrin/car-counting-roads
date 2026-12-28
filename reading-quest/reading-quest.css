@@ -14,9 +14,37 @@
 * { box-sizing: border-box; }
 body {
   font-family: system-ui, sans-serif;
-  margin: 0; background: var(--rq-bg); color: var(--rq-ink);
+  margin: 0; color: var(--rq-ink);
+  background: linear-gradient(180deg, #e6f4f3, #f7faf6 55%);
+  min-height: 100vh;
 }
 main { max-width: 430px; margin: 0 auto; padding: 14px 14px 30px; }
+
+/* App chrome, matching the quests: the shared frosted top bar
+ * (Back chip + Privacy, quiet commit tag at the right edge) and
+ * the white board card the game sits in — so a direct link opens
+ * what looks like a real, incorporated feature. */
+.rq-topnav {
+  display: flex; align-items: center; gap: 14px;
+  padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  background: rgba(255, 255, 255, .72);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(255, 255, 255, .9);
+  box-shadow: 0 4px 14px rgba(20, 40, 70, .10);
+}
+.rq-back {
+  font: inherit; font-size: 14px; font-weight: 800; text-decoration: none;
+  background: var(--rq-surface); color: var(--rq-ink);
+  border: 2px solid var(--rq-border); border-radius: 999px;
+  padding: 6px 14px; box-shadow: var(--rq-ledge);
+}
+.rq-privacy { font-size: 13px; color: var(--rq-muted); }
+.rq-commit { margin-left: auto; font-size: 11px; color: var(--rq-muted); letter-spacing: .4px; }
+#encounter, #naked {
+  background: var(--rq-surface); border-radius: 22px;
+  box-shadow: 0 1px 0 rgba(35, 63, 84, .08), 0 12px 30px rgba(20, 40, 70, .08);
+  padding: 16px 12px 22px; margin-top: 12px;
+}
 #test-only { max-width: 430px; margin: 10vh auto; padding: 1rem; text-align: center; }
 
 .rq-head { display: flex; justify-content: space-between; align-items: center; min-height: 40px; }
@@ -65,11 +93,16 @@ main { max-width: 430px; margin: 0 auto; padding: 14px 14px 30px; }
 .rq-slot.filled { background: var(--rq-surface); color: var(--rq-ink); border-color: var(--rq-accent); }
 .rq-slot.current { box-shadow: 0 0 0 3px #bfe0dd; }
 
+/* The keyboard surface: one QWERTY keyboard in its true layout.
+ * Rows keep their membership, order and stagger; the three live
+ * choices blow up in place to full size, and the small keys
+ * around them compress to fill the gaps (some warping, accepted).
+ * Caps and Shift are medium keys in their real positions. */
 .rq-trio-zone { margin-top: 12px; }
-.rq-trio-row { display: flex; gap: 10px; align-items: stretch; }
-.rq-mods { display: flex; flex-direction: column; gap: 8px; }
+.rq-keyboard { display: flex; flex-direction: column; gap: 6px; }
+.rq-krow { display: flex; gap: 4px; align-items: center; }
 .rq-mod {
-  font: inherit; cursor: pointer; width: 58px; flex: 1;
+  font: inherit; cursor: pointer; flex: none; width: 52px; height: 54px;
   background: var(--rq-surface); color: var(--rq-ink);
   border: 2px solid var(--rq-border); border-radius: 12px;
   box-shadow: var(--rq-ledge);
@@ -80,25 +113,27 @@ main { max-width: 430px; margin: 0 auto; padding: 14px 14px 30px; }
 .rq-mod-icon { width: 22px; height: 22px; }
 .rq-mod[aria-pressed="true"] { background: var(--rq-accent); color: #fff; border-color: var(--rq-accent); }
 
-.rq-trio { flex: 1; display: flex; gap: 10px; }
+/* Contrast step 1 (Matt, 2026-12-27): live keys bigger and
+ * heavier, minor keys smaller and lighter — one deliberate step,
+ * not the maximum; he steers the next steps from screenshots. */
 .rq-opt {
-  font: inherit; cursor: pointer; flex: 1; height: 84px;
+  font: inherit; cursor: pointer; flex: none; width: 86px; height: 96px;
   background: var(--rq-surface); color: var(--rq-ink);
-  border: 2px solid var(--rq-border); border-radius: 16px;
-  box-shadow: var(--rq-ledge);
-  font-size: 44px; font-weight: 800;
+  border: 3px solid var(--rq-ink); border-radius: 18px;
+  box-shadow: 0 6px 0 #c9d4de;
+  font-size: 54px; font-weight: 800; padding: 0;
 }
 .rq-opt:active { box-shadow: var(--rq-ledge-pressed); transform: translateY(3px); }
 .rq-opt.locked { opacity: 0.35; box-shadow: none; cursor: default; transform: none; }
 
-.rq-kb { margin-top: 14px; }
-.rq-kb-row { display: flex; gap: 3px; justify-content: center; margin: 3px 0; }
-.rq-key {
-  min-width: 24px; height: 27px; border-radius: 6px; padding: 0 2px;
+.rq-key-small {
+  font: inherit; cursor: pointer; flex: 1 1 0; min-width: 0; height: 28px;
+  background: #f0f3f5; color: #93a5b1;
+  border: 2px solid transparent; border-radius: 7px;
   display: flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 600; color: var(--rq-muted); background: #e7edf2;
+  font-size: 11px; font-weight: 500; padding: 0;
 }
-.rq-key.win { background: var(--rq-surface); color: var(--rq-ink); border: 2px solid var(--rq-accent); font-weight: 800; }
+.rq-key-small:active { background: var(--rq-surface); border-color: var(--rq-border); }
 
 .rq-feedback { text-align: center; min-height: 24px; font-size: 16px; margin: 10px 0 0; }
 
@@ -114,12 +149,31 @@ main { max-width: 430px; margin: 0 auto; padding: 14px 14px 30px; }
 .rq-mic-icon { width: 34px; height: 34px; }
 .rq-naked-btns { display: flex; gap: 12px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
 
-#party { text-align: center; padding-top: 6vh; }
+/* In-context celebration: a banner over the encounter that just
+ * completed — the screen itself never changes. */
+#celebrate, #naked-celebrate { text-align: center; margin-top: 14px; }
 .rq-stars { font-size: 30px; min-height: 44px; }
 .rq-stars .rq-star { display: inline-block; animation: rq-pop 500ms ease both; color: #d9a62e; }
 @keyframes rq-pop { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.rq-party-word { font-size: 54px; font-weight: 800; letter-spacing: 3px; margin: 8px 0 4px; }
-.rq-party-line { font-size: 17px; color: var(--rq-muted); min-height: 26px; margin: 0 0 22px; }
+.rq-party-line { font-size: 17px; color: var(--rq-muted); min-height: 26px; margin: 0 0 16px; }
+
+/* Placement mock: a small replica of the real Pick-a-game cards. */
+.rq-place-note { color: var(--rq-muted); font-size: 14px; text-align: center; }
+.rq-place-h { text-align: center; font-size: 26px; margin: 10px 0 16px; }
+.rq-place-cards { display: flex; flex-direction: column; gap: 12px; }
+.rq-place-card {
+  background: var(--rq-surface); border: 2px solid var(--rq-border);
+  border-radius: 18px; padding: 14px 16px;
+}
+.rq-place-card h2 { margin: 0 0 4px; font-size: 21px; }
+.rq-place-card p { margin: 0 0 10px; color: var(--rq-muted); font-size: 14px; }
+.rq-place-new { border-color: var(--rq-accent); box-shadow: 0 0 0 3px #bfe0dd; }
+.rq-place-play {
+  display: inline-block; margin-right: 8px; font-weight: 800; font-size: 14px;
+  color: var(--rq-accent); background: var(--rq-bg);
+  border: 2px solid var(--rq-border); border-radius: 999px; padding: 6px 14px;
+  text-decoration: none;
+}
 
 .rq-grownup { margin-top: 34px; border-top: 2px solid var(--rq-border); padding-top: 10px; color: var(--rq-muted); font-size: 13px; }
 .rq-grownup pre { white-space: pre-wrap; font-size: 12px; background: var(--rq-surface); border: 1px solid var(--rq-border); border-radius: 8px; padding: 8px; }

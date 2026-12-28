@@ -72,6 +72,14 @@
   <p>This prototype only runs on the test site, through its test links.</p>
 </div>
 
+<!-- The app's shared top bar (frosted, Back chip + Privacy), so
+     the prototype wears the same chrome as the real quests. -->
+<nav class="rq-topnav">
+  <a class="rq-back" href="../games.html">‹ Games</a>
+  <a class="rq-privacy" href="../privacy.html">Privacy</a>
+  <span class="rq-commit">Word Quest · prototype</span>
+</nav>
+
 <main id="app" hidden>
   <header class="rq-head">
     <span class="rq-title">Word Quest <span class="rq-proto">prototype</span></span>
@@ -91,22 +99,32 @@
     <button type="button" id="chant-skip" class="rq-small" hidden>Skip chant</button>
     <div class="rq-slots" id="slots"></div>
     <div class="rq-trio-zone" id="trio-zone" hidden>
-      <div class="rq-trio-row">
-        <div class="rq-mods">
-          <button type="button" id="shift-btn" class="rq-mod" aria-pressed="false">
-            <svg class="rq-mod-icon" aria-hidden="true"><use href="#icon-shift"></use></svg>
-            <span>Shift</span>
-          </button>
-          <button type="button" id="caps-btn" class="rq-mod" aria-pressed="false">
-            <svg class="rq-mod-icon" aria-hidden="true"><use href="#icon-shift"></use></svg>
-            <span>Caps</span>
-          </button>
-        </div>
-        <div class="rq-trio" id="trio"></div>
+      <!-- The keyboard IS the buttons: the full QWERTY surface in
+           its true layout. The three live choices blow up in
+           place; every other letter stays small and tappable for
+           exploration only. Shift and Caps are real keys in their
+           real positions (Caps at the left of the home row, Shift
+           at the left of the bottom row); the script moves these
+           two buttons into their rows. -->
+      <div class="rq-keyboard" id="keyboard">
+        <button type="button" id="caps-btn" class="rq-mod" aria-pressed="false">
+          <svg class="rq-mod-icon" aria-hidden="true"><use href="#icon-shift"></use></svg>
+          <span>Caps</span>
+        </button>
+        <button type="button" id="shift-btn" class="rq-mod" aria-pressed="false">
+          <svg class="rq-mod-icon" aria-hidden="true"><use href="#icon-shift"></use></svg>
+          <span>Shift</span>
+        </button>
       </div>
-      <div class="rq-kb" id="kb-rows"></div>
     </div>
     <p class="rq-feedback" id="feedback" role="status"></p>
+    <!-- Completion celebrates HERE, in context: the word, the
+         picture, the slots and the keyboard all stay on screen. -->
+    <div id="celebrate" hidden>
+      <div class="rq-stars" id="party-stars" aria-hidden="true"></div>
+      <p class="rq-party-line" id="party-line"></p>
+      <button type="button" id="next-btn" class="rq-big-btn">Next</button>
+    </div>
   </section>
 
   <section id="naked" hidden>
@@ -123,13 +141,51 @@
     <div class="rq-pic rq-scaffold" id="scaffold-pic" hidden>
       <svg class="rq-pic-svg" aria-hidden="true"><use id="scaffold-use" href="#pic-cat"></use></svg>
     </div>
+    <!-- A naked read also celebrates in place, on this screen. -->
+    <div id="naked-celebrate" hidden>
+      <div class="rq-stars" id="naked-stars" aria-hidden="true"></div>
+      <p class="rq-party-line" id="naked-line"></p>
+      <button type="button" id="naked-next-btn" class="rq-big-btn">Next</button>
+    </div>
   </section>
 
-  <section id="party" hidden>
-    <div class="rq-stars" id="party-stars" aria-hidden="true"></div>
-    <p class="rq-party-word" id="party-word">cat</p>
-    <p class="rq-party-line" id="party-line"></p>
-    <button type="button" id="next-btn" class="rq-big-btn">Next</button>
+  <!-- Placement mock (scenario=placement only): a replica of the
+       real "Pick a game" screen (games.html) with a Word Quest
+       card in place, so Matt can see where the game would fit.
+       Demonstration only — the real selection screen is untouched
+       and nothing here is reachable from the product. The card
+       below marks the exact insertion point for the day the
+       wordQuest flag is enabled in the product: in games.html's
+       .choose-games, after the cancellation-quest Solve card and
+       before the free-play Explore card. -->
+  <section id="placement" hidden>
+    <p class="rq-place-note">Placement mock — the real “Pick a game” screen, with Word Quest in place. The real screen does not have this card.</p>
+    <h1 class="rq-place-h">Pick a game</h1>
+    <div class="rq-place-cards">
+      <article class="rq-place-card" data-card="addition-quest">
+        <h2>Solve</h2>
+        <p>Every move helps solve the problem.</p>
+        <a class="rq-place-play" href="../addition-quest.html?theme=cars">Cars · Play</a>
+        <a class="rq-place-play" href="../addition-quest.html?theme=mermaids">Mermaids · Play</a>
+      </article>
+      <article class="rq-place-card" data-card="cancellation-quest">
+        <h2>Solve</h2>
+        <p>Every move helps solve the problem.</p>
+        <a class="rq-place-play" href="../cancellation-quest.html?theme=cars">Cars · Play</a>
+        <a class="rq-place-play" href="../cancellation-quest.html?theme=mermaids">Mermaids · Play</a>
+      </article>
+      <article class="rq-place-card rq-place-new" data-card="word-quest">
+        <h2>Word Quest</h2>
+        <p>Listen to the chant, then find the letter.</p>
+        <a class="rq-place-play" href="reading-quest.html#v=1&amp;kind=reading&amp;scenario=fresh">Play</a>
+      </article>
+      <article class="rq-place-card" data-card="free-play">
+        <h2>Explore</h2>
+        <p>Move, transfer, and cancel numbers freely.</p>
+        <a class="rq-place-play" href="../free-play.html">Cars · Play</a>
+        <a class="rq-place-play" href="../free-play.html">Mermaids · Play</a>
+      </article>
+    </div>
   </section>
 
   <details class="rq-grownup" id="grownup">
