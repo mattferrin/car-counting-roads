@@ -224,6 +224,7 @@ const AREAS = {
       'level-picker.test.cjs', 'parent-config.test.cjs',
       'parent-settings-first-visit.test.cjs',
       'profiles.test.cjs', 'profiles-quest.test.cjs',
+      'profiles-junk.test.cjs',
       'theme-switch.test.cjs', 'test-themes.cjs', 'no-zoom.test.cjs',
       'play-capacity.test.cjs',
       'navigation-terminology.test.cjs', 'visual-harmony.test.cjs',

@@ -1,0 +1,30 @@
+{
+  // Scoped type check for profiles.js ONLY — the second step of the
+  // JSDoc-types policy (core data modules, added piggyback as each is
+  // touched; no .ts files, no build step, nothing shipped: scripts/
+  // is excluded from the assembled site). Deliberately NOT wired
+  // into CI or the deploy pipeline. Companion to
+  // scripts/tsconfig.quest-range.json, which checks the consumer
+  // side of the same contract: profiles.js is the producer — its
+  // NormalizedConfig range is quest-range.js's RangeBounds, one
+  // shape named once in each module.
+  //
+  // Run from the repo root:
+  //   npx --yes -p typescript@5.7.3 tsc -p scripts/tsconfig.profiles.json
+  //
+  // Every strict flag is on, including strictNullChecks (unlike the
+  // quest-range config, this module needed no exception: its null
+  // handling is local — parse() yields the parsed value or null and
+  // the one isObject gate decides every branch). No @ts-ignore or
+  // @ts-nocheck comments in the checked file.
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "files": ["../profiles.js"]
+}
