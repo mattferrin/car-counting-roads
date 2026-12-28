@@ -3,15 +3,28 @@
  * Two halves, one file:
  *
  * 1. The session settings store (window.WordQuestSettings). The
- *    settings are the prototype's own: whether the chant plays
- *    automatically, which stage a new word starts at, and which
- *    words are in the bank. They live in session storage under
- *    the registered `word-quest:settings` key — this session
- *    only, never persisted: a new tab session starts from the
- *    clean defaults, exactly as a state link initializes a clean
- *    default state before setting the flag for the session. The
- *    one read path (read) validates the record with
- *    validSettings and falls back to the defaults on any defect.
+ *    block's ONE control is a length range: how many SOUNDS
+ *    (phonemes) a word has — the game's load is segmenting and
+ *    mapping sound-units, so sound-count is the honest measure
+ *    (letters lie: CAKE and SHIP are 4 letters but 3 sounds;
+ *    syllables are too coarse: CAT, CAKE and SHIP are all one
+ *    syllable but different jobs). The app counts the sounds;
+ *    parents never do. The range mirrors the maths operations'
+ *    min–max range pattern: difficulty is cumulative, so it is
+ *    a span (3 to 5 sounds), never a pick-list with holes.
+ *    Everything else about the game is automatic and NOT
+ *    configured here: the chant always plays (the app's global
+ *    sound on/off governs sound), and every new word starts at
+ *    its first sound — the streak-driven per-word progression
+ *    advances it from there. The settings live in session
+ *    storage under the registered `word-quest:settings` key —
+ *    this session only, never persisted: a new tab session
+ *    starts from the clean defaults, exactly as a state link
+ *    initializes a clean default state before setting the flag
+ *    for the session. The one read path (read) validates the
+ *    record with validSettings and falls back to the defaults
+ *    on any defect — a record in the retired bank/stage shape
+ *    is simply not this shape and is ignored the same way.
  *
  * 2. The Parental Settings block (gate only). Parental Settings'
  *    Operations area ("What they'll practise") gains categories
@@ -32,35 +45,23 @@
   'use strict';
 
   /* ---------- the session settings store ---------- */
-  var WORD_IDS = ['cat', 'dog', 'sun', 'pig', 'bus', 'hen'];
-  var MIN_BANK = 3; // the rotation runs on three active words
-  var DEFAULTS = { chant: true, startStage: 1, words: WORD_IDS.slice() };
+  var SOUND_MIN = 3; // the span's floor: the starter words' sound count
+  var SOUND_MAX = 5; // the span's ceiling
+  var DEFAULTS = { minSounds: 3, maxSounds: 3 };
 
   function settingsKey() { return 'word-quest:settings'; }
 
   function validSettings(value) {
     if (!value || typeof value !== 'object') return null;
-    if (typeof value.chant !== 'boolean') return null;
-    if ([1, 2, 3].indexOf(value.startStage) < 0) return null;
-    if (!Array.isArray(value.words) || value.words.length < MIN_BANK) {
-      return null;
-    }
-    var words = [];
-    for (var i = 0; i < value.words.length; i++) {
-      var id = value.words[i];
-      if (WORD_IDS.indexOf(id) < 0 || words.indexOf(id) >= 0) return null;
-      words.push(id);
-    }
-    // Canonical order: the bank reads as the word list reads.
-    words.sort(function (a, b) {
-      return WORD_IDS.indexOf(a) - WORD_IDS.indexOf(b);
-    });
-    return { chant: value.chant, startStage: value.startStage, words: words };
+    var min = value.minSounds, max = value.maxSounds;
+    if (typeof min !== 'number' || typeof max !== 'number') return null;
+    if (min % 1 !== 0 || max % 1 !== 0) return null;
+    if (min < SOUND_MIN || max > SOUND_MAX || min > max) return null;
+    return { minSounds: min, maxSounds: max };
   }
 
   function defaults() {
-    return { chant: DEFAULTS.chant, startStage: DEFAULTS.startStage,
-      words: DEFAULTS.words.slice() };
+    return { minSounds: DEFAULTS.minSounds, maxSounds: DEFAULTS.maxSounds };
   }
 
   function read() {
@@ -83,7 +84,7 @@
 
   root.WordQuestSettings = {
     read: read, write: write, validSettings: validSettings,
-    WORD_IDS: WORD_IDS, MIN_BANK: MIN_BANK
+    SOUND_MIN: SOUND_MIN, SOUND_MAX: SOUND_MAX
   };
 
   /* ---------- the Parental Settings block (gate only) ---------- */
@@ -129,26 +130,22 @@
     return label;
   }
 
-  function stageGrid(state) {
-    var grid = el('div', 'parent-choice-grid parent-wq-stage');
-    [['1', 'First sound'], ['2', 'Last sound'], ['3', 'Middle sound']]
-      .forEach(function (pair) {
-        var radio = input('radio',
-          { name: 'wq-start-stage', 'data-wq-stage': pair[0] });
-        radio.checked = state.startStage === Number(pair[0]);
-        grid.appendChild(choice(radio, pair[1]));
-      });
-    return grid;
-  }
-
-  function bankGrid(state) {
-    var grid = el('div', 'parent-choice-grid');
-    WORD_IDS.forEach(function (id) {
-      var box = input('checkbox', { 'data-wq-word': id });
-      box.checked = state.words.indexOf(id) >= 0;
-      grid.appendChild(choice(box, id.toUpperCase()));
-    });
-    return grid;
+  /* One row of the range: "From [3] [4] [5]" / "To [3] [4] [5]".
+   * Radios in the panel's choice grammar; the pair of rows is a
+   * min–max span — the maths range's shape at this scale. */
+  function rangeRow(state, which, label) {
+    var wrap = el('div', 'parent-wq-range-row');
+    wrap.appendChild(el('span', 'parent-wq-range-word', label));
+    var grid = el('div', 'parent-choice-grid parent-wq-range');
+    for (var n = SOUND_MIN; n <= SOUND_MAX; n++) {
+      var attrs = { name: 'wq-' + which + '-sounds' };
+      attrs['data-wq-' + which] = String(n);
+      var radio = input('radio', attrs);
+      radio.checked = state[which + 'Sounds'] === n;
+      grid.appendChild(choice(radio, String(n)));
+    }
+    wrap.appendChild(grid);
+    return wrap;
   }
 
   function buildBlock(state) {
@@ -161,48 +158,40 @@
     block.appendChild(el('p', 'parent-wq-note',
       'Turning sounds into letters — the Word Quest game. ' +
       'These choices last for this session only.'));
-    var chantBox = input('checkbox', { 'data-wq-chant': '' });
-    chantBox.checked = state.chant;
-    block.appendChild(choice(chantBox, 'Play the chant automatically',
-      'Off: the letters appear straight away; ' +
-      '“Hear the chant again” still plays it.'));
-    block.appendChild(el('p', 'parent-wq-label', 'New words start at'));
-    block.appendChild(stageGrid(state));
-    block.appendChild(el('p', 'parent-wq-label', 'Words in the game'));
-    block.appendChild(bankGrid(state));
-    var bankNote = el('p', 'parent-wq-note',
-      'At least three words stay in the game.');
-    bankNote.setAttribute('data-wq-bank-note', '');
-    bankNote.hidden = true;
-    block.appendChild(bankNote);
-    return { block: block, chantBox: chantBox, bankNote: bankNote };
+    block.appendChild(el('p', 'parent-wq-label', 'Sounds in a word'));
+    block.appendChild(rangeRow(state, 'min', 'From'));
+    block.appendChild(rangeRow(state, 'max', 'To'));
+    block.appendChild(el('p', 'parent-wq-note',
+      'Words with this many sounds take turns. ' +
+      'The game counts the sounds.'));
+    return block;
   }
 
-  /* Wiring: every control writes the whole session record, and
-   * the bank keeps its floor — unchecking the third-from-last
-   * word is refused and the box restored. */
-  function wireBlock(parts) {
-    function currentFromUi() {
-      var words = [];
-      parts.block.querySelectorAll('[data-wq-word]').forEach(function (box) {
-        if (box.checked) words.push(box.getAttribute('data-wq-word'));
-      });
-      var stage = parts.block.querySelector('[data-wq-stage]:checked');
-      return { chant: parts.chantBox.checked,
-        startStage: stage ? Number(stage.getAttribute('data-wq-stage')) : 1,
-        words: words };
+  /* Wiring: a change writes the whole session record. The span
+   * cannot invert: pushing one end past the other carries the
+   * other end with it, so the range never inverts and never
+   * opens a hole at its heart. */
+  function wireBlock(block) {
+    function checked(which) {
+      var n = block.querySelector('[data-wq-' + which + ']:checked');
+      return n ? Number(n.getAttribute('data-wq-' + which)) : null;
     }
-    parts.block.addEventListener('change', function (event) {
-      var next = currentFromUi();
-      if (next.words.length < MIN_BANK) {
-        if (event.target.hasAttribute('data-wq-word')) {
-          event.target.checked = true;
+    function setChecked(which, value) {
+      var n = block.querySelector(
+        '[data-wq-' + which + '="' + value + '"]');
+      if (n) n.checked = true;
+    }
+    block.addEventListener('change', function (event) {
+      var min = checked('min'), max = checked('max');
+      if (min === null || max === null) return;
+      if (min > max) {
+        if (event.target.hasAttribute('data-wq-min')) {
+          max = min; setChecked('max', max);
+        } else {
+          min = max; setChecked('min', min);
         }
-        parts.bankNote.hidden = false;
-        return;
       }
-      parts.bankNote.hidden = true;
-      write(next);
+      write({ minSounds: min, maxSounds: max });
     });
   }
 
@@ -211,9 +200,9 @@
    * choices themselves — markup, wiring, copy — are untouched. */
   var grid = fieldset.querySelector('.parent-choice-grid');
   fieldset.insertBefore(el('p', 'parent-wq-category', 'Numbers'), grid);
-  var parts = buildBlock(state);
-  fieldset.appendChild(parts.block);
-  wireBlock(parts);
+  var block = buildBlock(state);
+  fieldset.appendChild(block);
+  wireBlock(block);
 
   /* The state link drops straight into the state it shows. */
   if (viaOverride) panel.open = true;

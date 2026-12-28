@@ -3,13 +3,10 @@
  * Test-only surface: the game starts only on /test/ paths, and
  * only through a direct link (nothing in the product links here).
  * All state lives in memory — the fragment seeds it once, nothing
- * is written to any storage, and a reload starts over.
- *
- * Spoken words and chants use device speechSynthesis. Where the
- * finished game would sing a jingle, the prototype SPEAKS a
- * placeholder that says what the jingle would be and do:
- * "This would be a jingle: ..." — placeholders, clearly labelled,
- * never real music.
+ * is written to any storage, and a reload starts over. Spoken
+ * words and chants use device speechSynthesis; where the finished
+ * game would sing a jingle, the prototype SPEAKS a placeholder —
+ * "This would be a jingle: ..." — never real music.
  */
 (function () {
   'use strict';
@@ -45,21 +42,18 @@
   window.ReadingQuest = { parseScenario: parseScenario, SCENARIOS: SCENARIOS };
 
   /* ---------- feature flag: `wordQuest` (default OFF) ----------
-   * The product-wide flag for this game lives in the shared
-   * product-flags.js at the repo root — the single source of
-   * truth, consulted by this page and by games.html's card
-   * wiring (word-quest-card.js) alike. It is OFF, so Word Quest
-   * is unreachable from any product UI. A direct state link on
-   * /test/ turns the flag on for THIS page's isolated, in-memory
-   * session only: the override is a local variable, never
-   * written to storage, and dies with the page — the real app
-   * never sees the flag flip. In the product the game is part
-   * of Solve: with the flag on, word-quest-card.js adds its
-   * Solve card to games.html's .choose-games, inside the Solve
-   * group after the cancellation-quest card and before the
-   * free-play Explore card (the placement scenario frames the
-   * real page with exactly that, via the same session override
-   * on /test/). */
+   * The product-wide flag lives in the shared product-flags.js
+   * at the repo root — the single source of truth, consulted by
+   * this page and by games.html's card wiring (word-quest-
+   * card.js) alike. It is OFF, so Word Quest is unreachable
+   * from any product UI. A direct state link on /test/ turns it
+   * on for THIS page's isolated, in-memory session only: the
+   * override is a local variable, never written to storage, and
+   * dies with the page. In the product the game is part of
+   * Solve: flag on, word-quest-card.js adds its Solve card to
+   * games.html's .choose-games, after the cancellation card and
+   * before Explore (the placement scenario frames the real page
+   * with exactly that, via the same session override). */
   var WORD_QUEST_FLAG = 'wordQuest';
   var productFlags = (window.ProductFlags &&
     typeof window.ProductFlags.wordQuest === 'boolean')
@@ -88,10 +82,9 @@
    * through Play, so it holds no entry marker and a plain
    * games.html arrival would bounce to the gate (the landing
    * page) — the bug Matt hit. Carry the session override across
-   * instead: the picker then renders as the incorporated view
-   * (flag on for the session, Word Quest in Solve) and
-   * word-quest-card.js records the entry as it does so. With
-   * the product flag on, the ordinary link stands. */
+   * instead: the picker renders as the incorporated view and
+   * word-quest-card.js records the entry. With the product flag
+   * on, the ordinary link stands. */
   if (!productFlags[WORD_QUEST_FLAG]) {
     var backChip = document.querySelector('.rq-back');
     if (backChip) {
@@ -109,10 +102,11 @@
   }
   var synth = ('speechSynthesis' in window) ? window.speechSynthesis : null;
   var chantToken = 0;
-  function speak(text, onend) {
-    if (!synth) { if (onend) onend(); return; }
+  function speak(text, onend, onstart) {
+    if (!synth) { if (onstart) onstart(); if (onend) onend(); return; }
     var u = new SpeechSynthesisUtterance(text);
     u.rate = 0.95;
+    if (onstart) u.onstart = onstart;
     if (onend) {
       var done = false;
       u.onend = function () { if (!done) { done = true; onend(); } };
@@ -128,11 +122,8 @@
   /* ---------- placement view (its own scenario, no game) ---------- */
   if (spec.scenario === 'placement') {
     // The REAL Pick-a-game screen (games.html), framed live with
-    // the flag switched on for the frame's session only, via
-    // word-quest-card.js's /test/ session override — Word Quest
-    // sits inside the Solve group, as a Solve card. The real
-    // screen runs with the flag off and has no such card.
-    $('start-overlay').hidden = true;
+    // the flag on for the frame's session only, via word-quest-
+    // card.js's /test/ session override. Flag off, no such card.
     $('grownup').hidden = true;
     $('placement').hidden = false;
     $('placement-frame').src = '../games.html#wordQuest=session';
@@ -143,27 +134,34 @@
   var IDS = W.WORDS.map(function (w) { return w.id; });
   /* Parental Settings' Words block (word-quest-settings.js)
    * writes session settings; this page is their other reader.
-   * The bank and the starting stage shape only the ordinary
-   * rotation — the pinned scenarios (stage4 / naked / rotation)
-   * restore their exact states and ignore them. The chant
-   * preference applies to every encounter. No record (an
-   * ordinary state-link visit) means the clean defaults. */
+   * Its one control — the sound-count range — shapes only the
+   * ordinary rotation: words whose sound count falls inside the
+   * span take turns (pinned scenarios ignore it). Everything
+   * else is automatic: new words start at stage 1, the streak
+   * progression advances them, the chant always plays. No record
+   * means the defaults. If a span leaves fewer than three words
+   * standing, the full bank stands in — never an empty game. */
   var wqSettings = (window.WordQuestSettings && window.WordQuestSettings.read)
     ? window.WordQuestSettings.read() : null;
   var pinnedScenario = ['stage4', 'naked', 'rotation']
     .indexOf(spec.scenario) >= 0;
-  var bank = (!pinnedScenario && wqSettings) ? wqSettings.words : IDS;
-  var startStage = (!pinnedScenario && wqSettings) ? wqSettings.startStage : 1;
-  var chantAutoplay = !wqSettings || wqSettings.chant !== false;
-  var rotation = R.create({ wordIds: bank, startStage: startStage });
+  var bank = IDS;
+  if (!pinnedScenario && wqSettings) {
+    var inSpan = IDS.filter(function (id) {
+      var s = W.wordById(id).sounds;
+      return s >= wqSettings.minSounds && s <= wqSettings.maxSounds;
+    });
+    if (inSpan.length >= 3) bank = inSpan;
+  }
+  var rotation = R.create({ wordIds: bank, startStage: 1 });
   var stats = { encounters: 0, firstTaps: 0, nakedReads: 0 };
   var firstPick = null;       // {id, via} forced by the state link
   var skipChant = false;
   var startShift = false, startCaps = false;
 
   function entryState(id, stage, streak, encounters, firstTaps) {
-    return { id: id, stage: stage, streak: streak,
-      encounters: encounters, firstTaps: firstTaps, read: false };
+    return { id: id, stage: stage, streak: streak, encounters: encounters,
+      firstTaps: firstTaps, read: false };
   }
 
   if (spec.scenario === 'stage4') {
@@ -209,15 +207,12 @@
   }
 
   function show(section) {
-    ['start-overlay', 'encounter', 'naked'].forEach(function (id) {
-      $(id).hidden = id !== section;
-    });
+    ['encounter', 'naked'].forEach(function (id) { $(id).hidden = id !== section; });
     $('chant-replay').hidden = section !== 'encounter';
   }
 
   function renderGrownup() {
-    $('stat-line').textContent =
-      'Scenario: ' + spec.scenario +
+    $('stat-line').textContent = 'Scenario: ' + spec.scenario +
       ' · Encounters completed: ' + stats.encounters +
       ' · First-tap completions: ' + stats.firstTaps +
       ' · Naked reads: ' + stats.nakedReads;
@@ -243,20 +238,15 @@
       pos: entry.stage === 4 ? 0 : targetPos(entry),
       clean: true, wrong: {} };
     show('encounter');
-    $('celebrate').hidden = true;
-    $('caps-btn').disabled = false;
-    $('shift-btn').disabled = false;
+    $('celebrate').hidden = true; resetCaseBudget();
     $('scaffold-pic').hidden = true;
-    $('pic-use').setAttribute('href', '#' + word.pic);
-    $('feedback').textContent = '';
+    $('pic-use').setAttribute('href', '#' + word.pic); $('feedback').textContent = '';
     renderSlots();
     playChant();
     renderGrownup();
   }
 
-  function currentTarget() {
-    return cur.word.units[cur.pos].g;
-  }
+  function currentTarget() { return cur.word.units[cur.pos].g; }
 
   function renderSlots() {
     var host = $('slots');
@@ -278,19 +268,48 @@
     var line = W.chantDisplay(cur.word, cur.pos);
     $('chant-line').textContent = line;
     $('trio-zone').hidden = true;
-    if (skipChant || !chantAutoplay) {
+    if (skipChant) {
       skipChant = false;
       revealChoices();
       return;
     }
     $('chant-skip').hidden = false;
-    var token = ++chantToken;
+    runChant(++chantToken, true);
+  }
+
+  /* The chant, spoken. Mobile browsers hold speechSynthesis
+   * until the page has had a user gesture; there is no start
+   * gate to provide one, so if this attempt never even starts,
+   * the chant stays pending and the FIRST TAP ANYWHERE on the
+   * page plays it (the pointerdown listener below) — no visible
+   * "tap to start" element, ever. Choices stay hidden until
+   * the chant has played, as when it plays on its own. */
+  var pendingChant = null;
+  function runChant(token, armWatchdog) {
+    var started = false, done = false;
     speak(W.chantSpoken(cur.word, cur.pos), function () {
+      done = true;
       if (token !== chantToken) return;
+      pendingChant = null;
       $('chant-skip').hidden = true;
       revealChoices();
-    });
+    }, function () { started = true; });
+    if (!armWatchdog || !synth) return;
+    setTimeout(function () {
+      if (started || done || token !== chantToken) return;
+      // Held by the browser: cancel the stuck utterance and
+      // wait for the first tap to speak it again.
+      synth.cancel();
+      pendingChant = { token: token };
+    }, 1200);
   }
+  document.addEventListener('pointerdown', function () {
+    if (!pendingChant || !cur) return;
+    var token = pendingChant.token;
+    pendingChant = null;
+    if (token !== chantToken) return;
+    runChant(token, false);
+  });
 
   $('chant-skip').addEventListener('click', function () {
     chantToken++;
@@ -298,9 +317,7 @@
     $('chant-skip').hidden = true;
     revealChoices();
   });
-  $('chant-replay').addEventListener('click', function () {
-    if (cur) playChant();
-  });
+  $('chant-replay').addEventListener('click', function () { if (cur) playChant(); });
 
   function displayCase(letter) {
     return (capsOn || shiftArmed) ? letter.toUpperCase() : letter;
@@ -308,12 +325,10 @@
 
   /* The keyboard IS the buttons. The full QWERTY surface renders
    * in its true layout; the three live choices blow up in place
-   * where they live, and every other letter stays small —
-   * tapping a small key only says its name (exploration, never
-   * a pick). The choice set is a consecutive keyboard window,
-   * or — where the position has a true rival — target + rival +
-   * one same-row neighbour. Either way the live keys sit at
-   * their real keyboard positions on the one surface. */
+   * where they live, and every other letter stays small (tapping
+   * one only says its name — exploration, never a pick). The
+   * choice set is a consecutive keyboard window, or — where the
+   * position has a true rival — target + rival + one neighbour. */
   function revealChoices() {
     var letter = currentTarget();
     var rt = W.rivalTrio(cur.word, cur.pos, Math.random);
@@ -354,8 +369,7 @@
         if (isLive) {
           b.addEventListener('click', function () { onPick(b, g); });
         } else {
-          // Exploration only: say the letter's name, softly.
-          // Never a pick, never locks, never touches the round.
+          // Exploration only: say its name; never a pick or a lock.
           b.addEventListener('click', function () { speak(g, null); });
         }
         rowEl.appendChild(b);
@@ -374,13 +388,42 @@
     });
   }
 
+  /* Shift/Caps anti-mash budget (Matt's spec): each case key
+   * may be pressed at most 3 times per encounter — every press
+   * counts, including disarming Shift or toggling Caps off.
+   * The key dims progressively (a little, more, then disabled
+   * for the rest of the encounter) but STAYS VISIBLE in its
+   * keyboard position: a missing key would break the spatial
+   * layout. The budget resets next encounter; running out with
+   * Caps on just leaves caps on — harmless, no UI. */
+  var CASE_PRESS_LIMIT = 3;
+  var casePresses = { shift: 0, caps: 0 };
+  function syncCaseBudget() {
+    [['shift', 'shift-btn'], ['caps', 'caps-btn']].forEach(function (pair) {
+      var btn = $(pair[1]), n = casePresses[pair[0]];
+      btn.classList.toggle('rq-mod-dim1', n === 1);
+      btn.classList.toggle('rq-mod-dim2', n === 2);
+      btn.classList.toggle('rq-mod-spent', n >= CASE_PRESS_LIMIT);
+      btn.disabled = n >= CASE_PRESS_LIMIT;
+    });
+  }
+  function resetCaseBudget() {
+    casePresses.shift = 0; casePresses.caps = 0;
+    $('shift-btn').disabled = false; $('caps-btn').disabled = false;
+    syncCaseBudget();
+  }
+
   $('shift-btn').addEventListener('click', function () {
+    if (casePresses.shift >= CASE_PRESS_LIMIT) return;
+    casePresses.shift++;
     shiftArmed = !shiftArmed;
-    syncMods();
+    syncMods(); syncCaseBudget();
   });
   $('caps-btn').addEventListener('click', function () {
+    if (casePresses.caps >= CASE_PRESS_LIMIT) return;
+    casePresses.caps++;
     capsOn = !capsOn;
-    syncMods();
+    syncMods(); syncCaseBudget();
   });
 
   function onPick(btn, letter) {
@@ -388,8 +431,7 @@
     var wasShift = shiftArmed;
     if (shiftArmed) shiftArmed = false; // shift is consumed by the pick
     if (letter === currentTarget()) {
-      cur['filled' + cur.pos] = wasShift || capsOn
-        ? letter.toUpperCase() : letter;
+      cur['filled' + cur.pos] = wasShift || capsOn ? letter.toUpperCase() : letter;
       if (cur.stage === 4 && cur.pos < cur.word.units.length - 1) {
         cur.pos++;
         renderSlots();
@@ -423,8 +465,7 @@
   /* ---------- the party (full, every time, IN CONTEXT) ----------
    * Completion never leaves the screen she is on: the word, the
    * picture, the slots and the keyboard all stay visible, and
-   * the celebration — star burst + banner + Next — plays over
-   * them, the way the existing game celebrates in place. */
+   * the celebration plays over them, as the game celebrates. */
   function showParty(word, firstTap, events, nakedRead) {
     var onNaked = nakedRead === true;
     var stars = $(onNaked ? 'naked-stars' : 'party-stars');
@@ -438,18 +479,15 @@
     var chant = W.chantDisplay(word, word.rival ? word.rival.pos : 0);
     bits.push(jinglePlaceholder(chant + '!'));
     if (word.rival) bits.push(word.rival.text);
-    if (nakedRead) bits.push(jinglePlaceholder('You read ' +
-      word.word.toUpperCase() + ' all by yourself!'));
+    if (nakedRead) bits.push(jinglePlaceholder('You read ' + word.word.toUpperCase() + ' all by yourself!'));
     if (events.indexOf('promoted') >= 0) bits.push(jinglePlaceholder(
       word.word.toUpperCase() + ' moves up — a new sound to find!'));
     if (events.indexOf('retired') >= 0) bits.push(jinglePlaceholder(
       word.word.toUpperCase() + ' is mastered!'));
-    if (events.indexOf('parked') >= 0) bits.push(
-      word.word.toUpperCase() + ' will rest and come back another day.');
+    if (events.indexOf('parked') >= 0) bits.push(word.word.toUpperCase() + ' will rest and come back another day.');
     $(onNaked ? 'naked-line' : 'party-line').textContent = bits.join(' ');
     if (onNaked) {
-      $('said-btn').disabled = true;
-      $('notyet-btn').disabled = true;
+      $('said-btn').disabled = true; $('notyet-btn').disabled = true;
       $('mic-btn').disabled = true;
     } else {
       // The finished board goes inert under its celebration.
@@ -482,8 +520,7 @@
     nakedLevel = 0;
     show('naked');
     $('naked-celebrate').hidden = true;
-    $('said-btn').disabled = false;
-    $('notyet-btn').disabled = false;
+    $('said-btn').disabled = false; $('notyet-btn').disabled = false;
     $('mic-btn').disabled = false;
     $('naked-word').textContent = cur.word.word;
     $('naked-heard').textContent = '';
@@ -509,23 +546,19 @@
       $('naked-heard').textContent = 'Here is a picture hint.';
     } else {
       // Scaffold layer 2: the chant, then a normal stage-4
-      // encounter takes over and completes the normal way.
+      // encounter takes over; completeEncounter records it as
+      // a scaffolded (not naked) finish, and rotation.record
+      // sends the word back to stage-4 work.
       var id = cur.id;
       show('encounter');
       $('celebrate').hidden = true;
-      $('caps-btn').disabled = false;
-      $('shift-btn').disabled = false;
-      var entry = rotation.entry(id);
+      resetCaseBudget();
       cur = { id: id, stage: 4, word: W.wordById(id), pos: 0,
         clean: false, wrong: {} };
       $('pic-use').setAttribute('href', '#' + cur.word.pic);
       $('feedback').textContent = '';
       renderSlots();
       playChant();
-      // This completion is recorded by completeEncounter as a
-      // scaffolded (not naked) finish; rotation.record sends the
-      // word back to stage-4 work.
-      if (entry) { /* entry stays stage 5 until record() runs */ }
     }
   });
 
@@ -550,11 +583,13 @@
     try { rec.start(); } catch (e) { rec.onend(); }
   });
 
-  /* ---------- boot ---------- */
-  $('start-btn').addEventListener('click', function () {
-    if (startShift) shiftArmed = true;
-    if (startCaps) capsOn = true;
-    nextTurn();
-  });
-  renderGrownup();
+  /* ---------- boot: straight into the first exercise ----------
+   * No start gate: entering (the picker card in a flag-on
+   * session, or a state link) lands directly on the first
+   * exercise; the scenario's seeded case state applies as it
+   * opens. A browser-held chant is playChant's pending path —
+   * no visible prompt, nothing to press to begin. */
+  if (startShift) shiftArmed = true;
+  if (startCaps) capsOn = true;
+  nextTurn();
 })();

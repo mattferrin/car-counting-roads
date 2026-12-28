@@ -152,7 +152,11 @@ body[data-theme="mermaids"] .parent-choice:has(input:checked){background:#e2f4f1
 .parent-wq-sub{font-size:13px;font-weight:600;color:#7a6a4f}
 .parent-wq-note{font-size:13px;line-height:1.45;font-weight:500;color:#3a565e;margin:0 0 10px}
 .parent-wq-label{font-size:14px;font-weight:800;color:#1e3f4d;margin:14px 0 8px}
-.parent-wq-stage input[type="radio"]{position:absolute;top:8px;right:8px;width:20px;height:20px;margin:0;accent-color:#1668d6;cursor:pointer}
+.parent-wq-range{grid-template-columns:repeat(3,1fr)}
+.parent-wq-range input[type="radio"]{position:absolute;top:8px;right:8px;width:20px;height:20px;margin:0;accent-color:#1668d6;cursor:pointer}
+.parent-wq-range-row{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.parent-wq-range-word{flex:none;font-size:14px;font-weight:800;color:#1e3f4d;min-width:38px}
+.parent-wq-range-row .parent-wq-range{flex:1}
 .parent-choice-medallion{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:800;line-height:1}
 .parent-choice-addition .parent-choice-medallion{background:#EAE6DA;color:#2F3E50}
 .parent-choice-subtraction .parent-choice-medallion{background:#EAE6DA;color:#2F3E50}
