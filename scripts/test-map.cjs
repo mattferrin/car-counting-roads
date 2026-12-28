@@ -268,6 +268,7 @@ const AREAS = {
 // ---------------------------------------------------------------------
 const DIRECTORY_RULES = [
   { prefix: 'tooling/', suites: AREAS.tooling.suites, reason: 'tooling silo folder (first silo, 2026-12-25): suites whose subjects are the deployment/build tooling' },
+  { prefix: 'reading-quest/', suites: ['reading-quest.test.cjs'], reason: 'reading-quest silo folder (2026-12-27): the test-only Word Quest prototype — page, word data, rotation engine and their suite live together; the page is reached only by its state links on the test slice' },
   { prefix: '.github/', full: true, reason: 'workflow definitions gate everything' },
   { prefix: 'scripts/deployment/', full: true, reason: 'trusted deployment tooling' },
   { prefix: 'scripts/cloudflare/', full: true, reason: 'trusted deployment tooling' },

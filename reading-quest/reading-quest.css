@@ -1,0 +1,128 @@
+/* Word Quest (prototype) — self-contained styles for the test-only
+ * prototype page. Button grammar follows the app's Button Whites:
+ * flat pure-white faces with a raised ledge, flat when disabled. */
+:root {
+  --rq-ink: #22303c;
+  --rq-muted: #5c7080;
+  --rq-accent: #086464;
+  --rq-border: #c3ced8;
+  --rq-ledge: 0 4px 0 #d8dee6;
+  --rq-ledge-pressed: 0 1px 0 #d8dee6;
+  --rq-bg: #eef7f8;
+  --rq-surface: #ffffff;
+}
+* { box-sizing: border-box; }
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0; background: var(--rq-bg); color: var(--rq-ink);
+}
+main { max-width: 430px; margin: 0 auto; padding: 14px 14px 30px; }
+#test-only { max-width: 430px; margin: 10vh auto; padding: 1rem; text-align: center; }
+
+.rq-head { display: flex; justify-content: space-between; align-items: center; min-height: 40px; }
+.rq-title { font-weight: 800; font-size: 19px; }
+.rq-proto { color: var(--rq-muted); font-weight: 600; font-size: 13px; }
+
+.rq-big-btn {
+  font: inherit; font-size: 20px; font-weight: 800; cursor: pointer;
+  background: var(--rq-surface); color: var(--rq-accent);
+  border: 2px solid var(--rq-border); border-radius: 16px;
+  padding: 14px 30px; box-shadow: var(--rq-ledge);
+}
+.rq-big-btn:active { box-shadow: var(--rq-ledge-pressed); transform: translateY(3px); }
+.rq-secondary { color: var(--rq-ink); }
+.rq-small {
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  background: var(--rq-surface); color: var(--rq-muted);
+  border: 2px solid var(--rq-border); border-radius: 999px;
+  padding: 6px 12px; box-shadow: var(--rq-ledge);
+}
+.rq-small:active { box-shadow: var(--rq-ledge-pressed); transform: translateY(3px); }
+
+#start-overlay { text-align: center; padding: 8vh 0; }
+.rq-start-line { font-size: 17px; color: var(--rq-muted); margin-bottom: 22px; }
+
+.rq-pic { text-align: center; padding-top: 8px; }
+.rq-pic-svg { width: 150px; height: 115px; }
+.rq-scaffold { animation: rq-fade 600ms ease both; }
+@keyframes rq-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.rq-chant {
+  text-align: center; font-size: 21px; font-weight: 800;
+  letter-spacing: 1px; min-height: 30px; margin: 10px 0 2px;
+}
+#chant-skip { display: block; margin: 4px auto 0; }
+#chant-skip[hidden] { display: none; }
+
+.rq-slots { display: flex; gap: 8px; justify-content: center; margin: 16px 0 6px; }
+.rq-slot {
+  width: 58px; height: 68px; border-radius: 12px;
+  border: 2px solid var(--rq-border); background: #e7edf2;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px; font-weight: 800; color: var(--rq-muted);
+}
+.rq-slot.miss { background: var(--rq-surface); border: 2px dashed var(--rq-accent); color: var(--rq-accent); }
+.rq-slot.filled { background: var(--rq-surface); color: var(--rq-ink); border-color: var(--rq-accent); }
+.rq-slot.current { box-shadow: 0 0 0 3px #bfe0dd; }
+
+.rq-trio-zone { margin-top: 12px; }
+.rq-trio-row { display: flex; gap: 10px; align-items: stretch; }
+.rq-mods { display: flex; flex-direction: column; gap: 8px; }
+.rq-mod {
+  font: inherit; cursor: pointer; width: 58px; flex: 1;
+  background: var(--rq-surface); color: var(--rq-ink);
+  border: 2px solid var(--rq-border); border-radius: 12px;
+  box-shadow: var(--rq-ledge);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.5px;
+}
+.rq-mod:active { box-shadow: var(--rq-ledge-pressed); transform: translateY(3px); }
+.rq-mod-icon { width: 22px; height: 22px; }
+.rq-mod[aria-pressed="true"] { background: var(--rq-accent); color: #fff; border-color: var(--rq-accent); }
+
+.rq-trio { flex: 1; display: flex; gap: 10px; }
+.rq-opt {
+  font: inherit; cursor: pointer; flex: 1; height: 84px;
+  background: var(--rq-surface); color: var(--rq-ink);
+  border: 2px solid var(--rq-border); border-radius: 16px;
+  box-shadow: var(--rq-ledge);
+  font-size: 44px; font-weight: 800;
+}
+.rq-opt:active { box-shadow: var(--rq-ledge-pressed); transform: translateY(3px); }
+.rq-opt.locked { opacity: 0.35; box-shadow: none; cursor: default; transform: none; }
+
+.rq-kb { margin-top: 14px; }
+.rq-kb-row { display: flex; gap: 3px; justify-content: center; margin: 3px 0; }
+.rq-key {
+  min-width: 24px; height: 27px; border-radius: 6px; padding: 0 2px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; color: var(--rq-muted); background: #e7edf2;
+}
+.rq-key.win { background: var(--rq-surface); color: var(--rq-ink); border: 2px solid var(--rq-accent); font-weight: 800; }
+
+.rq-feedback { text-align: center; min-height: 24px; font-size: 16px; margin: 10px 0 0; }
+
+.rq-naked-word { text-align: center; font-size: 76px; font-weight: 800; letter-spacing: 3px; margin: 9vh 0 4px; }
+.rq-naked-line { text-align: center; font-size: 18px; color: var(--rq-muted); margin: 0 0 14px; }
+.rq-mic {
+  display: block; margin: 0 auto; width: 76px; height: 76px; border-radius: 50%;
+  background: var(--rq-surface); color: var(--rq-accent); cursor: pointer;
+  border: 2px solid var(--rq-border); box-shadow: var(--rq-ledge);
+}
+.rq-mic:active { box-shadow: var(--rq-ledge-pressed); transform: translateY(3px); }
+.rq-mic.listening { background: var(--rq-accent); color: #fff; }
+.rq-mic-icon { width: 34px; height: 34px; }
+.rq-naked-btns { display: flex; gap: 12px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+
+#party { text-align: center; padding-top: 6vh; }
+.rq-stars { font-size: 30px; min-height: 44px; }
+.rq-stars .rq-star { display: inline-block; animation: rq-pop 500ms ease both; color: #d9a62e; }
+@keyframes rq-pop { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.rq-party-word { font-size: 54px; font-weight: 800; letter-spacing: 3px; margin: 8px 0 4px; }
+.rq-party-line { font-size: 17px; color: var(--rq-muted); min-height: 26px; margin: 0 0 22px; }
+
+.rq-grownup { margin-top: 34px; border-top: 2px solid var(--rq-border); padding-top: 10px; color: var(--rq-muted); font-size: 13px; }
+.rq-grownup pre { white-space: pre-wrap; font-size: 12px; background: var(--rq-surface); border: 1px solid var(--rq-border); border-radius: 8px; padding: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .rq-stars .rq-star, .rq-scaffold { animation: none; }
+}

@@ -494,7 +494,7 @@ function assembleTwo(srcDir, outDir, shas) {
     const realShas = { prod: SHA_A, test: SHA_B };
     const rReal = assembleTwo(root, outReal, realShas);
     assert(rReal.production.checked > 100, 'real repo assembles over 100 files per slice');
-    assert.equal(rReal.production.transformed, 9, '9 transformed files per slice (8 HTML + manifest)');
+    assert.equal(rReal.production.transformed, 10, '10 transformed files per slice (9 HTML + manifest; the ninth HTML is the nested test-only reading-quest prototype page)');
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
     // Both slices verify, each naming its own SHA, and the artifact
     // contains no other environment directory. Slice file counts now

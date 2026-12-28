@@ -208,8 +208,14 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'dev-config.html list equals the catalog rendering (no drift)');
     deep(catalog.preexisting.map((p) => p.link), [
       'https://mathachoo.com/test/addition-quest.html?inverse=add',
-      'https://mathachoo.com/test/cancellation-quest.html?inverse=sub'],
-      'pre-existing inverse entries listed unchanged');
+      'https://mathachoo.com/test/cancellation-quest.html?inverse=sub',
+      'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh',
+      'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=stage4',
+      'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=naked',
+      'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=shift',
+      'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=caps',
+      'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rotation'],
+      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links)');
   }
 
   console.log(`quest-preview: ${checks} checks passed`);

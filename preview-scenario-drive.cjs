@@ -41,6 +41,18 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/addition-quest.html?inverse=add' },
   { id: 'inverse-sub', label: 'Inverse pair — subtraction first',
     link: 'https://mathachoo.com/test/cancellation-quest.html?inverse=sub' },
+  { id: 'reading-fresh', label: 'Word Quest prototype — fresh start, CAT stage 1',
+    link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh' },
+  { id: 'reading-stage4', label: 'Word Quest prototype — PIG stage 4, whole word',
+    link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=stage4' },
+  { id: 'reading-naked', label: 'Word Quest prototype — naked word, SUN mastered',
+    link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=naked' },
+  { id: 'reading-shift', label: 'Word Quest prototype — Shift armed',
+    link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=shift' },
+  { id: 'reading-caps', label: 'Word Quest prototype — Caps on',
+    link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=caps' },
+  { id: 'reading-rotation', label: 'Word Quest prototype — mid-rotation, rescue due',
+    link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rotation' },
 ];
 
 function bootWindow(page, url) {

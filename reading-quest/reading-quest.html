@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Quest — prototype</title>
+<link rel="stylesheet" href="reading-quest.css">
+</head>
+<body>
+<!-- Placeholder picture art for the prototype: simple shapes, one
+     symbol per starter word. Real art comes later. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="pic-cat" viewBox="0 0 120 92">
+    <path d="M38 34 30 12l20 12M82 34l8-22-20 12" fill="none" stroke="#54687a" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="60" cy="52" r="30" fill="#fdf6ec" stroke="#54687a" stroke-width="3"/>
+    <circle cx="49" cy="48" r="2.6" fill="#54687a"/><circle cx="71" cy="48" r="2.6" fill="#54687a"/>
+    <path d="M56 60h8l-4 4z" fill="#e0654f"/>
+    <path d="M14 52h18M18 64l16-4M106 52H88M102 64l-16-4" stroke="#54687a" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-dog" viewBox="0 0 120 92">
+    <ellipse cx="38" cy="30" rx="10" ry="20" fill="#b08954"/>
+    <ellipse cx="82" cy="30" rx="10" ry="20" fill="#b08954"/>
+    <circle cx="60" cy="48" r="28" fill="#e8c890" stroke="#8a6a3c" stroke-width="3"/>
+    <circle cx="50" cy="44" r="2.6" fill="#54687a"/><circle cx="70" cy="44" r="2.6" fill="#54687a"/>
+    <ellipse cx="60" cy="58" rx="7" ry="5" fill="#54687a"/>
+    <path d="M60 63v6M60 69c-3 3-8 3-11 0M60 69c3 3 8 3 11 0" fill="none" stroke="#54687a" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-sun" viewBox="0 0 120 92">
+    <g stroke="#d9a62e" stroke-width="4" stroke-linecap="round">
+      <path d="M60 6v10M60 76v10M14 46h10M96 46h10M27 13l7 7M86 72l7 7M93 13l-7 7M34 72l-7 7"/>
+    </g>
+    <circle cx="60" cy="46" r="24" fill="#f7d774" stroke="#d9a62e" stroke-width="3"/>
+    <circle cx="51" cy="42" r="2.6" fill="#54687a"/><circle cx="69" cy="42" r="2.6" fill="#54687a"/>
+    <path d="M50 54c3 4 17 4 20 0" fill="none" stroke="#54687a" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pic-pig" viewBox="0 0 120 92">
+    <circle cx="38" cy="22" r="8" fill="#f2b8c6" stroke="#c97f92" stroke-width="2.5"/>
+    <circle cx="82" cy="22" r="8" fill="#f2b8c6" stroke="#c97f92" stroke-width="2.5"/>
+    <circle cx="60" cy="50" r="30" fill="#f7ccd6" stroke="#c97f92" stroke-width="3"/>
+    <ellipse cx="60" cy="54" rx="11" ry="8" fill="#f2a9bc" stroke="#c97f92" stroke-width="2"/>
+    <circle cx="56" cy="54" r="1.8" fill="#8a4a5c"/><circle cx="64" cy="54" r="1.8" fill="#8a4a5c"/>
+    <circle cx="47" cy="40" r="2.6" fill="#54687a"/><circle cx="73" cy="40" r="2.6" fill="#54687a"/>
+  </symbol>
+  <symbol id="pic-bus" viewBox="0 0 120 92">
+    <rect x="14" y="14" width="92" height="52" rx="10" fill="#f2b705" stroke="#a67c00" stroke-width="3"/>
+    <rect x="22" y="22" width="18" height="16" rx="3" fill="#cfe8f5"/>
+    <rect x="46" y="22" width="18" height="16" rx="3" fill="#cfe8f5"/>
+    <rect x="70" y="22" width="18" height="16" rx="3" fill="#cfe8f5"/>
+    <rect x="14" y="48" width="92" height="6" fill="#a67c00"/>
+    <circle cx="36" cy="70" r="9" fill="#22303c"/><circle cx="36" cy="70" r="4" fill="#d7e3ef"/>
+    <circle cx="84" cy="70" r="9" fill="#22303c"/><circle cx="84" cy="70" r="4" fill="#d7e3ef"/>
+  </symbol>
+  <symbol id="pic-hen" viewBox="0 0 120 92">
+    <ellipse cx="60" cy="56" rx="30" ry="24" fill="#ffffff" stroke="#54687a" stroke-width="3"/>
+    <circle cx="82" cy="32" r="13" fill="#ffffff" stroke="#54687a" stroke-width="3"/>
+    <path d="M72 16c2-6 10-6 11 0 2-5 9-4 9 2 0 4-4 6-10 6s-10-2-10-8z" fill="#e0654f"/>
+    <path d="M93 30l10 4-10 4z" fill="#f2b705"/>
+    <circle cx="85" cy="30" r="2.2" fill="#54687a"/>
+    <path d="M30 50c-8-2-12-8-12-14 6 0 12 3 15 8" fill="#f7d774" stroke="#d9a62e" stroke-width="2"/>
+  </symbol>
+  <symbol id="icon-shift" viewBox="0 0 24 24">
+    <path d="M12 3l7 8h-4v9h-6v-9H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="icon-mic" viewBox="0 0 24 24">
+    <rect x="9" y="2" width="6" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+    <path d="M5 10a7 7 0 0 0 14 0M12 19v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<div id="test-only" hidden>
+  <h1>Word Quest — prototype</h1>
+  <p>This prototype only runs on the test site, through its test links.</p>
+</div>
+
+<main id="app" hidden>
+  <header class="rq-head">
+    <span class="rq-title">Word Quest <span class="rq-proto">prototype</span></span>
+    <button type="button" id="chant-replay" class="rq-small" hidden>Hear the chant again</button>
+  </header>
+
+  <section id="start-overlay">
+    <p class="rq-start-line">A word game. Tap Start, listen to the chant, then find the letter.</p>
+    <button type="button" id="start-btn" class="rq-big-btn">Start</button>
+  </section>
+
+  <section id="encounter" hidden>
+    <div class="rq-pic" id="pic-zone">
+      <svg class="rq-pic-svg" aria-hidden="true"><use id="pic-use" href="#pic-cat"></use></svg>
+    </div>
+    <p class="rq-chant" id="chant-line"></p>
+    <button type="button" id="chant-skip" class="rq-small" hidden>Skip chant</button>
+    <div class="rq-slots" id="slots"></div>
+    <div class="rq-trio-zone" id="trio-zone" hidden>
+      <div class="rq-trio-row">
+        <div class="rq-mods">
+          <button type="button" id="shift-btn" class="rq-mod" aria-pressed="false">
+            <svg class="rq-mod-icon" aria-hidden="true"><use href="#icon-shift"></use></svg>
+            <span>Shift</span>
+          </button>
+          <button type="button" id="caps-btn" class="rq-mod" aria-pressed="false">
+            <svg class="rq-mod-icon" aria-hidden="true"><use href="#icon-shift"></use></svg>
+            <span>Caps</span>
+          </button>
+        </div>
+        <div class="rq-trio" id="trio"></div>
+      </div>
+      <div class="rq-kb" id="kb-rows"></div>
+    </div>
+    <p class="rq-feedback" id="feedback" role="status"></p>
+  </section>
+
+  <section id="naked" hidden>
+    <p class="rq-naked-word" id="naked-word">cat</p>
+    <p class="rq-naked-line">Say it.</p>
+    <button type="button" id="mic-btn" class="rq-mic" aria-label="Listen for the word">
+      <svg class="rq-mic-icon" aria-hidden="true"><use href="#icon-mic"></use></svg>
+    </button>
+    <p class="rq-feedback" id="naked-heard" role="status"></p>
+    <div class="rq-naked-btns">
+      <button type="button" id="said-btn" class="rq-big-btn">She said it</button>
+      <button type="button" id="notyet-btn" class="rq-big-btn rq-secondary">Not yet</button>
+    </div>
+    <div class="rq-pic rq-scaffold" id="scaffold-pic" hidden>
+      <svg class="rq-pic-svg" aria-hidden="true"><use id="scaffold-use" href="#pic-cat"></use></svg>
+    </div>
+  </section>
+
+  <section id="party" hidden>
+    <div class="rq-stars" id="party-stars" aria-hidden="true"></div>
+    <p class="rq-party-word" id="party-word">cat</p>
+    <p class="rq-party-line" id="party-line"></p>
+    <button type="button" id="next-btn" class="rq-big-btn">Next</button>
+  </section>
+
+  <details class="rq-grownup" id="grownup">
+    <summary>Grown-up corner — prototype stats</summary>
+    <p id="stat-line"></p>
+    <pre id="rotation-state"></pre>
+    <pre id="event-log"></pre>
+  </details>
+</main>
+
+<script src="reading-words.js"></script>
+<script src="reading-rotation.js"></script>
+<script src="reading-quest.js"></script>
+</body>
+</html>
