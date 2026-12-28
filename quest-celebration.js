@@ -756,6 +756,83 @@
     echo.appendChild(tiles);
     return echo;
   }
+  /* ---------------- completion Speak ----------------
+   * The one completion Speak component: the labelled pill an
+   * exercise offers when its work completes — the
+   * controls/speak artwork beside the word "Speak" — and the
+   * celebration-banner seat that puts it beside the banner's
+   * Next. Two exercises consume it as declared variants,
+   * never as copies: the inverse pair (its own family class;
+   * a press replays its board dance to the full inverse
+   * song) and the Power of Ten lesson (its own family class;
+   * a press sings the full "Make a Ten"). The face, the
+   * invitation pulse and the banner's pair layout are
+   * quest-celebration.css's .qc-speak rules; what a press
+   * DOES stays each exercise's own, behind opts.onPress. */
+  function buildSpeak(doc, opts) {
+    opts = opts || {};
+    var btn = doc.createElement('button');
+    btn.type = 'button';
+    btn.className = (opts.className ? opts.className + ' ' : '') + 'qc-speak';
+    /* The speak button (Matt, 2026-12-26; widened 2026-12-27):
+     * the button wears the boy-speaking icon — the same
+     * controls/speak artwork the speak-the-number button
+     * uses — because it SINGS. It is a wide pill carrying the
+     * word "Speak" beside the icon (Matt, 2026-12-27): a
+     * round icon alone can sit in the same strip, in the same
+     * round shape, as a medallion icon, and a child may tap
+     * that icon as if it were this button — a labelled button
+     * reads unmistakably as a button, and "Speak" is the
+     * early-reader word for it even though it sings. The word
+     * is also the fallback: with no sprite the button is the
+     * word alone, never a glyph. */
+    var LT = root.LittleTreasures;
+    var icon = LT && LT.has && LT.has('controls/speak')
+      ? LT.html('controls/speak', 'qc-speak-icon') : '';
+    btn.innerHTML = icon + '<span class="qc-speak-label">Speak</span>';
+    if (opts.ariaLabel) btn.setAttribute('aria-label', opts.ariaLabel);
+    if (opts.onPress) btn.addEventListener('click', function () {
+      /* Pressed once, the invitation settles: the pulse
+       * stops and the button keeps its static gold ring
+       * (the .qc-speak-seen face in quest-celebration.css). */
+      btn.classList.add('qc-speak-seen');
+      opts.onPress();
+    });
+    return btn;
+  }
+  /* The seat (Matt, 2026-12-27): directly beside the
+   * celebration banner's Next button, on its right — the
+   * exact spot the completing hand already travels to, so
+   * the song is found by the reaching hand instead of hunted
+   * for. The banner carries two Nexts across a completion's
+   * life: its own #new-mystery, and the phase review's
+   * #review-next, which is the visible one in the settled
+   * review state (the banner's own sits display:none there)
+   * and already waits in the banner, after it. The button
+   * follows the review Next when it is present, so in every
+   * state it stands directly right of the Next the child
+   * actually sees; a hidden Next in between renders nothing,
+   * so the preference costs nothing. One button only: with
+   * no banner Next to sit beside, the caller's fallback
+   * parent takes it (the inverse pair's strip; the Power
+   * lesson's title row). Returns the parent the button
+   * landed in, or null when neither exists. The banner's row
+   * layout for the pair is quest-celebration.css's
+   * :has(> .qc-speak) rules. */
+  function seatSpeak(doc, button, fallbackParent) {
+    var banner = doc.getElementById('celebrate-banner');
+    var next = [doc.getElementById('review-next'),
+      doc.getElementById('new-mystery')]
+      .find(function (el) {
+        return el && banner && el.parentElement === banner;
+      });
+    if (next) { next.after(button); return banner; }
+    if (fallbackParent) {
+      fallbackParent.appendChild(button);
+      return fallbackParent;
+    }
+    return null;
+  }
   /* ---------------- stage rendering ---------------- */
   var TRUCK = '<svg viewBox="0 0 90 60" width="90" height="60" focusable="false" aria-hidden="true">' +
     '<use href="#car-gold" x="2" y="0" width="86" height="51"></use>' +
@@ -2535,6 +2612,8 @@
     planFraming: planFraming,
     mathEchoModel: mathEchoModel,
     buildMathEcho: buildMathEcho,
+    buildSpeak: buildSpeak,
+    seatSpeak: seatSpeak,
     createController: createController
   };
   root.QuestCelebration = api;

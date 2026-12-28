@@ -166,14 +166,18 @@ function wiringHooks() {
     'the answered question picks its piece in advance()');
   ok((pot.match(/\.playCue\(/g) || []).length === 1,
     'advance() is the lesson\'s only playCue call site — no other tap can sing a piece');
-  ok(pot.includes("speakBtn.className = 'power-ten-speak';"),
-    'the speak button carries the lesson\'s own class');
-  ok(pot.includes("iconHtml('controls/speak', 'power-ten-speak-icon')"),
-    'the speak button wears the controls/speak artwork');
-  ok(pot.includes('<span class="power-ten-speak-label">Speak</span>'),
-    'the speak button is labelled Speak');
-  ok(pot.includes("speakBtn.setAttribute('aria-label', 'Play the Make a Ten song');"),
+  ok(pot.includes('QC.buildSpeak(doc,'),
+    'the speak button is built by the shared completion Speak component');
+  ok(pot.includes("className: 'power-ten-speak',"),
+    'the speak button carries the lesson\'s own class as the component\'s declared variant');
+  ok(pot.includes("ariaLabel: 'Play the Make a Ten song',"),
     'the speak button names the song for assistive tech');
+  ok(pot.includes('QC.seatSpeak(doc, speakBtn,'),
+    'at completion the speak button seats through the shared completion seat, beside the banner\'s Next');
+  ok(pot.includes('function parkSpeak()'),
+    'the lesson parks its speak button out of the shared banner at its lifecycle points');
+  ok((pot.match(/parkSpeak\(\);/g) || []).length === 3,
+    'the park runs at lesson start, at clear, and at the review advance into the pattern view');
   ok(pot.indexOf("panel.classList.add('power-ten-complete')") <
      pot.indexOf('speakBtn.hidden = false;'),
     'the speak button appears when the lesson completes');
@@ -186,6 +190,71 @@ function wiringHooks() {
   }
 }
 
+/* ---- the completion Speak is ONE shared component: the
+ * builder and the banner seat live in quest-celebration.js,
+ * the face in quest-celebration.css, and both exercises
+ * consume them as declared variants (their own class, their
+ * own press behaviour) — neither family carries a private
+ * copy of the pill, its face or its seat logic. */
+function wiringSharedSpeak() {
+  const cel = read('quest-celebration.js');
+  const celCss = read('quest-celebration.css');
+  ok(cel.includes('function buildSpeak(doc, opts)'),
+    'the shared component builds the completion Speak button in quest-celebration.js');
+  ok(cel.includes('function seatSpeak(doc, button, fallbackParent)'),
+    'the shared component seats the completion Speak beside the banner\'s Next');
+  ok(cel.includes('buildSpeak: buildSpeak,') && cel.includes('seatSpeak: seatSpeak,'),
+    'the component is exported on the QuestCelebration surface both exercises consume');
+  ok(cel.includes("LT.html('controls/speak', 'qc-speak-icon')"),
+    'the component\'s button wears the controls/speak artwork');
+  ok(cel.includes('\'<span class="qc-speak-label">Speak</span>\''),
+    'the component\'s button is labelled Speak');
+  ok(cel.includes("btn.classList.add('qc-speak-seen');"),
+    'the component stamps its settled face on a press, before the press handler runs');
+  ok(celCss.includes('.qc-speak') && celCss.includes('@keyframes qc-speak-pulse'),
+    'the component\'s face and invitation pulse live in quest-celebration.css');
+  ok(celCss.includes('#celebrate-banner.show:has(> .qc-speak)'),
+    'the banner\'s pair layout for Next + Speak lives with the component');
+  /* The component's one face, pinned for both variants
+   * (raised Speak, device-found, Matt 2026-12-24): white +
+   * ledge = tap — a rim and the shared 5px ledge at rest,
+   * the ledge kept in every pulse frame and under reduced
+   * motion (gold ring/glow added around it, never instead
+   * of it), and the standard 2px pressed ledge on press. */
+  const speakBase = (celCss.match(/\.qc-speak \{[^}]*\}/) || [])[0] || '';
+  ok(/border:2px solid var\(--pc-rim/.test(speakBase),
+    'the shared Speak carries the small white button rim (speaker precedent)');
+  ok(speakBase.includes('box-shadow:var(--pc-raised'),
+    'the shared Speak rests on the shared 5px ledge');
+  const pulseBlock = (celCss.match(/@keyframes qc-speak-pulse \{([\s\S]*?)\n\}/) || [])[1] || '';
+  ok((pulseBlock.match(/var\(--pc-raised/g) || []).length === 2,
+    'every pulse keyframe keeps the ledge');
+  ok(celCss.includes('.qc-speak:active') && celCss.includes('box-shadow:var(--pc-pressed'),
+    'a Speak press compresses the ledge to the 2px pressed form');
+  ok(celCss.includes('animation:none; box-shadow:var(--pc-raised'),
+    'reduced-motion Speak keeps the ledge under its static gold ring');
+  /* Halo centring (expert pass, 2026-12-24): the pulse
+   * ring/glow and the reduced-motion ring are offset +2.5px
+   * so the halo is centred on the perceived object (face +
+   * ledge), not the flat box. */
+  ok(pulseBlock.includes('0 2.5px 0 7px #f2b2347a') &&
+    pulseBlock.includes('0 2.5px 20px 4px #f2b234a6'),
+    'the Speak pulse halo is centred on the face+ledge silhouette');
+  ok(!pulseBlock.includes('0 0 0 5px') && !pulseBlock.includes('0 0 14px'),
+    'no box-centred halo layer remains in the Speak pulse');
+  ok(celCss.includes('0 2.5px 0 2px #f2b23466'),
+    'reduced-motion Speak ring is silhouette-centred too');
+  const inv = read('inverse-quest.js');
+  ok(inv.includes('QC.buildSpeak(document,') && inv.includes("className: 'iv-replay'"),
+    'the inverse pair consumes the component as its declared variant');
+  ok(inv.includes('QC.seatSpeak(document, replay, progress)'),
+    'the inverse pair seats through the shared seat');
+  ok(!read('inverse-quest.css').includes('.iv-replay'),
+    'the inverse sheet carries no private copy of the Speak face');
+  ok(!read('power-of-ten.css').includes('.power-ten-speak'),
+    'the lesson sheet carries no private copy of the Speak face');
+}
+
 function wiring() {
   wiringTable();
   wiringTransport();
@@ -193,6 +262,7 @@ function wiring() {
   wiringFullSong();
   wiringLifecycle();
   wiringHooks();
+  wiringSharedSpeak();
 }
 
 /* ---- the mocked transport: the shared song-transport mock

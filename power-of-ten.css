@@ -305,14 +305,11 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
 .power-ten button { font: inherit; font-weight: 800; border-radius: 8px; cursor: pointer; }
 .power-ten-title button { min-height: 32px; border: 1px solid #c9bad8; background: white; color: #492078; box-shadow: var(--tap-shadow); }
 .power-ten-title button:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
-/* The completed lesson's speak pill: the inverse Speak's shape
- * (icon beside the word, fully rounded) wearing the title
- * button's face above. Layout only here — the face is the
- * registered power-title-button cascade. */
-.power-ten-speak { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 14px 0 10px; border-radius: 999px; }
-.power-ten-speak[hidden] { display: none; }
-.power-ten-speak svg { width: 22px; height: 22px; display: block; flex: none; margin: 0; }
-.power-ten-speak-label { font-size: 17px; line-height: 1; }
+/* The completed lesson's speak pill carries no rules of its
+ * own any more: it is the shared completion Speak component
+ * (QuestCelebration.buildSpeak), and its face, pulse and
+ * banner seat live in quest-celebration.css's .qc-speak
+ * rules — the same source the inverse pair's Speak uses. */
 
 .power-ten-lesson {
   display: grid;

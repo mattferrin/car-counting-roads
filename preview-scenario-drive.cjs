@@ -246,7 +246,9 @@ async function loadGolden(scenario, fragment) {
       await actAnswers(game, scenario);
       const acted = game.d.querySelector('.power-ten');
       const win = acted.querySelector('.power-ten-micro-win');
-      const speak = acted.querySelector('.power-ten-speak');
+      /* The speak button is measured wherever the shared
+       * completion seat put it — never assumed in the panel. */
+      const speak = game.d.querySelector('.power-ten-speak');
       powerPanel = { hidden: acted.hidden, beat: acted.dataset.beat,
         stage: acted.dataset.stage,
         earned: win ? win.dataset.earned : null,

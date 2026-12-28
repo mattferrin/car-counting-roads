@@ -12,6 +12,8 @@ function setup(path) {
   window.CountingPlan = require('./counting-plan.js');
   window.CountingPresentation = require('./counting-presentation.js');
   window.QuestProfiles = require('./profiles.js');
+  /* quest-celebration.js loads before the pair, as on the pages: its Speak is the shared component. */
+  window.eval(readFileSync('quest-celebration.js', 'utf8'));
   window.eval(source);
   return window;
 }
@@ -156,37 +158,14 @@ async function verify(add, second, moves, ones = 3) {
     assert.ok(css.includes('.iv-board {--line:26px}'), 'short-viewport override keeps the row floor');
     assert.ok(/\.iv-lane \{[^}]*padding-block:5px/.test(css), 'lane keeps a clear strip inside its edges');
     assert.ok(/\.iv-lane \{[^}]*z-index:70/.test(css), 'lane paints above the count lane background');
-    // Strip fly-off + replay attention cue.
-    assert.ok(css.includes('@keyframes iv-replay-pulse'), 'replay draws attention with its continuous invitation pulse');
-    // Raised Replay (device-found, Matt 2026-12-24): white + ledge
-    // = tap applies to Replay too — a rim and the shared 5px ledge
-    // at rest, the ledge kept in every pulse frame and under
-    // reduced motion (gold ring/glow added around it, never
-    // instead of it), and the standard 2px pressed ledge on press.
-    const replayBase = (css.match(/\.iv-replay \{[^}]*\}/) || [])[0] || '';
-    assert.ok(/border:2px solid var\(--pc-rim/.test(replayBase),
-      'replay carries the small white button rim (speaker precedent)');
-    assert.ok(replayBase.includes('box-shadow:var(--pc-raised'),
-      'replay rests on the shared 5px ledge');
-    const pulseBlock = (css.match(/@keyframes iv-replay-pulse \{([\s\S]*?)\n\}/) || [])[1] || '';
-    assert.equal((pulseBlock.match(/var\(--pc-raised/g) || []).length, 2,
-      'every pulse keyframe keeps the ledge');
-    assert.ok(/\.iv-replay:active \{box-shadow:var\(--pc-pressed/.test(css),
-      'replay press compresses the ledge to the 2px pressed form');
-    assert.ok(css.includes('.iv-replay {animation:none; box-shadow:var(--pc-raised'),
-      'reduced-motion replay keeps the ledge under its static gold ring');
-    // Halo centring (expert pass, 2026-12-24): the pulse ring/glow
-    // and the reduced-motion ring are offset +2.5px so the halo is
-    // centred on the perceived object (face + 5px ledge), not the
-    // flat circle; the strip's 7px padding gives the centred ring
-    // clear space on every side.
-    assert.ok(pulseBlock.includes('0 2.5px 0 7px #f2b2347a') &&
-      pulseBlock.includes('0 2.5px 20px 4px #f2b234a6'),
-      'replay pulse halo is centred on the face+ledge silhouette');
-    assert.ok(!pulseBlock.includes('0 0 0 5px') && !pulseBlock.includes('0 0 14px'),
-      'no box-centred halo layer remains in the replay pulse');
-    assert.ok(css.includes('0 2.5px 0 2px #f2b23466'),
-      'reduced-motion replay ring is silhouette-centred too');
+    // Strip fly-off + replay attention cue: the replay face
+    // itself is the shared completion Speak component's
+    // (.qc-speak in quest-celebration.css) since the Power
+    // lesson's Speak unified onto it — its face pins (rim,
+    // ledge, pulse, halo) live with the component's pins in
+    // power-song.test.cjs. What stays here: this sheet
+    // carries no copy of the face.
+    assert.ok(!css.includes('.iv-replay'), 'the inverse sheet carries no replay face rules of its own any more');
     assert.ok(/\.iv-progress \{[^}]*padding:7px/.test(css),
       'progress strip padding gives the centred ring breathing room');
     assert.ok(css.includes('.iv-medal-fly'), 'fly-off clone is styled');

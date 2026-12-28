@@ -131,11 +131,47 @@ async function speakAtCompletion(t, seen, op) {
     op + ': the speak button carries its label');
   ok(speak.getAttribute('aria-label') === 'Play the Make a Ten song',
     op + ': the speak button names the song');
+  /* The seat (the completion-controls unification): at
+   * completion the button sits in the celebration banner,
+   * directly after the banner's Next, wearing the shared
+   * component's class — the inverse pair's arrangement — and
+   * NOT in the lesson panel, where it used to sit apart from
+   * the continue control. */
+  const banner = t.d.getElementById('celebrate-banner');
+  ok(speak.classList.contains('qc-speak'),
+    op + ': the speak button wears the shared completion component\'s class');
+  ok(!!banner && banner.contains(speak),
+    op + ': the speak button is seated in the celebration banner');
+  ok(!panelOf(t).contains(speak),
+    op + ': the speak button no longer sits in the lesson panel');
+  const prev = speak.previousElementSibling;
+  ok(!!prev && (prev.id === 'review-next' || prev.id === 'new-mystery'),
+    op + ': the speak button stands directly beside the banner\'s Next');
   const mastersBefore = seen.filter(isMaster).length;
   speak.click();
   await settle(t, seen, () => seen.filter(isMaster).length > mastersBefore,
     op + ': the speak tap starts the full recording');
   ok(true, op + ': the speak button sang the whole song');
+  /* Leaving the completed lesson: the presented banner's
+   * Next starts the follow-up practice, the new-problem draw
+   * clears the lesson, and the speak button must be parked
+   * out of the shared banner by then — hidden, back in the
+   * lesson's title row, never riding the banner into the
+   * next view. (The review advance into the pattern view
+   * parks it the same way; that call site is source-pinned
+   * in power-song.test.cjs.) */
+  const next = t.d.getElementById('new-mystery');
+  await settle(t, seen, () => banner.classList.contains('show') &&
+      next && !next.hidden && !next.disabled,
+    op + ': the celebration presents the banner and its Next');
+  ok(banner.contains(speak) && !speak.hidden,
+    op + ': the speak button is still seated and offered in the presented banner');
+  next.click();
+  await settle(t, seen, () => speak.hidden,
+    op + ': the next problem parks the speak button');
+  ok(!banner.contains(speak) &&
+      panelOf(t).querySelector('.power-ten-title').contains(speak),
+    op + ': the parked speak button is out of the banner, back in the title row');
 }
 
 module.exports = { bindOk, PIECES, bootPowerQuest, settle, isPiece,

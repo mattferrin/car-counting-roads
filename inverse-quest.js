@@ -1404,10 +1404,9 @@
      * transport refuses a second play() while one is in
      * flight, so the song played on and nothing restarted.) */
     function pressReplay() {
-      /* Pressed once, the invitation settles: the pulse
-       * stops and the button keeps its static gold ring
-       * (the .iv-replay-seen face in inverse-quest.css). */
-      replay.classList.add('iv-replay-seen');
+      /* The invitation's settle is the shared component's:
+       * buildSpeak's press wrapper stamps .qc-speak-seen
+       * before this handler runs. */
       /* Colour forever (Matt, 2026-12-27): the replay dances
        * on the board exactly as the completion coloured it.
        * This handler used to remove and re-add .iv-compare
@@ -1473,55 +1472,28 @@
     }
     function showReplay() {
       if (replay) return;
-      replay = document.createElement('button');
-      replay.className = 'iv-replay';
-      replay.type = 'button';
-      /* The speak button (Matt, 2026-12-26; widened 2026-12-27):
-       * the button wears the boy-speaking icon — the same
-       * controls/speak artwork the speak-the-number button
-       * uses — because it now SINGS: a press replays the
-       * compare animation and the dance to the FULL inverse
-       * song, both segments in the exercise's order. It is a
-       * wide pill carrying the word "Speak" beside the icon
-       * (Matt, 2026-12-27): the round icon alone sat in the
-       * same strip, in the same round shape, as the medallion
-       * icon that lives there during play, and a child tried
-       * to tap that icon as if it were this button — a
-       * labelled button reads unmistakably as a button, and
-       * "Speak" is the early-reader word for it even though
-       * it sings. The word is also the fallback: with no
-       * sprite the button is the word alone, never a glyph. */
-      const LT = window.LittleTreasures;
-      const speakIcon = LT && LT.has && LT.has('controls/speak')
-        ? LT.html('controls/speak', 'iv-replay-icon') : '';
-      replay.innerHTML = speakIcon +
-        '<span class="iv-replay-label">Speak</span>';
-      replay.setAttribute('aria-label', 'Play the inverse song');
-      replay.onclick = pressReplay;
-      /* The seat (Matt, 2026-12-27, superseding the seam
-       * strip): directly beside the celebration banner's Next
-       * button, on its right — the exact spot the completing
-       * hand already travels to, so the song is found by the
-       * reaching hand instead of hunted for mid-board. The
-       * banner carries two Nexts across the completed board's
-       * life: its own #new-mystery, and the phase review's
-       * #review-next, which is the visible one in the settled
-       * review state (the banner's own sits display:none
-       * there) and already waits in the banner, after it.
-       * Speak follows the review Next when it is present, so
-       * in every state it stands directly right of the Next
-       * the child actually sees; a hidden Next in between
-       * renders nothing, so the fallback order costs nothing.
-       * One button only: the strip keeps the medallion during
-       * play and remains the fallback seat if a page ever
-       * lacks the banner. The banner's row layout for the
-       * pair is inverse-quest.css's :has(> .iv-replay) rules. */
-      const banner = document.getElementById('celebrate-banner');
-      const next = [document.getElementById('review-next'),
-        document.getElementById('new-mystery')]
-        .find(el => el && banner && el.parentElement === banner);
-      if (next) next.after(replay);
-      else progress.append(replay);
+      /* The button and its seat are the shared completion
+       * Speak component (QuestCelebration.buildSpeak /
+       * seatSpeak): the labelled pill, seated in the
+       * celebration banner directly beside its Next — the
+       * Power of Ten lesson's Speak consumes the same
+       * component as its declared variant, and the face, the
+       * invitation pulse and the banner's pair layout live
+       * with the component, in quest-celebration.css. What
+       * the press does stays the pair's own (pressReplay:
+       * the compare animation and the dance replayed to the
+       * FULL inverse song, both segments in the exercise's
+       * order). One button only: the strip keeps the
+       * medallion during play and remains the fallback seat
+       * if a page ever lacks the banner. */
+      const QC = window.QuestCelebration;
+      if (!QC || !QC.buildSpeak || !QC.seatSpeak) return;
+      replay = QC.buildSpeak(document, {
+        className: 'iv-replay',
+        ariaLabel: 'Play the inverse song',
+        onPress: pressReplay
+      });
+      QC.seatSpeak(document, replay, progress);
       /* Seated: arm the presence gate and run it once — the
        * button exists only while the completed board does. */
       watchReplayGate();

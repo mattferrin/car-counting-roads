@@ -704,25 +704,27 @@ const ENTRIES = [
     anchors: ['power-ten-title'],
   },
   {
-    /* The completed lesson's speak pill (2026-12-28): a button
-     * in the same title row, wearing the same title-button
-     * face — its own class carries layout only (the pill shape
-     * and the icon/word row), never a competing face. */
+    /* The completed lesson's speak pill (2026-12-28): the
+     * shared completion Speak component
+     * (QuestCelebration.buildSpeak) wearing the lesson's own
+     * class as its declared variant, seated in the
+     * celebration banner beside the banner's Next — the seat
+     * modelled here. Between lessons the same button is
+     * parked hidden in the lesson's title row, where it
+     * renders nothing. */
     id: 'power-speak-button', kind: 'pressable', pages: QUESTS,
-    element: { tag: 'button', classes: ['power-ten-speak'] },
-    ancestors: [{ classes: ['power-ten-title'] }],
+    element: { tag: 'button', classes: ['power-ten-speak', 'qc-speak'] },
+    ancestors: [{ id: 'celebrate-banner', classes: ['celebrate-banner'] }],
     exception: null,
     expect: {
-      rest: { background: '#ffffff', color: 'var(--mh-power-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--mh-power-edge)', shadow: RAISED },
-      disabled: { shadow: 'none' },
-      active: { shadow: PRESSED },
+      rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim,#a1adb1)', shadow: 'var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466' },
+      active: { shadow: 'var(--pc-pressed,0 2px 0 #66777d)' },
     },
-    // No claims of its own: the pill's face resolves entirely
-    // through the '.power-ten-title button' rules the
-    // power-title-button entry already claims; the
-    // '.power-ten-speak' rules declare layout only, no face.
+    // No claims of its own: the pill's face is the shared
+    // '.qc-speak' face the inverse-replay entry claims — one
+    // component, one face source, two declared variants.
     claims: [],
-    anchors: ['power-ten-speak'],
+    anchors: ['power-ten-speak', 'qc-speak'],
   },
   {
     id: 'power-choices-button', kind: 'pressable', pages: QUESTS,
@@ -871,16 +873,22 @@ const ENTRIES = [
     anchors: ['qc-down-cue'],
   },
   {
+    /* The inverse pair's Speak: the shared completion Speak
+     * component (QuestCelebration.buildSpeak) wearing the
+     * pair's own class as its declared variant — this entry
+     * claims the component's one face source, which the
+     * Power lesson's Speak (power-speak-button) resolves
+     * through unchanged. */
     id: 'inverse-replay', kind: 'pressable', pages: QUESTS,
-    element: { tag: 'button', classes: ['iv-replay'] },
+    element: { tag: 'button', classes: ['iv-replay', 'qc-speak'] },
     ancestors: [],
     exception: null,
     expect: {
       rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim,#a1adb1)', shadow: 'var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466' },
       active: { shadow: 'var(--pc-pressed,0 2px 0 #66777d)' },
     },
-    claims: ['.iv-replay', '.iv-replay:active', '.iv-replay.iv-replay-seen'],
-    anchors: ['iv-replay'],
+    claims: ['.qc-speak', '.qc-speak:active', '.qc-speak.qc-speak-seen'],
+    anchors: ['iv-replay', 'qc-speak'],
   },
 
   /* ---------------- startup recovery (inline <style>) ---------------- */
