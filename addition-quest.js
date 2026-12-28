@@ -3592,6 +3592,17 @@
         audioContext: function () { return ensureAudioCtx(); },
         cues: powerOfTenCues,
         soundOn: function () { return soundOn; },
+        /* The lesson's "Make a Ten" song, through the transport
+         * (see power-of-ten.js's speak button and question
+         * triggers): this quest's operation picks the pieces,
+         * the transport's surfaces are all the lesson needs. */
+        song: {
+          playCue: function (kind) { return questAudio.playPowerCue ? questAudio.playPowerCue(kind, 'addition') : null; },
+          warm: function () { if (questAudio.warmPowerCue) questAudio.warmPowerCue('question1', 'addition'); },
+          playSong: function () { return questAudio.playPowerSong ? questAudio.playPowerSong() : null; },
+          playingSong: function () { return questAudio.powerSongPlaying ? questAudio.powerSongPlaying() : false; },
+          fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong() : null; }
+        },
         anchors: function (spec) {
           var dest = solution.destSide === 'left' ? leftGrid : rightGrid;
           var source = solution.sourceSide === 'left' ? leftGrid : rightGrid;

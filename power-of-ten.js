@@ -294,7 +294,7 @@
     panel.hidden = true;
     var add = operation === 'addition';
     var sign = add ? '+' : '\u2212';
-    panel.innerHTML = '<div class="power-ten-title" aria-hidden="true"></div>' +
+    panel.innerHTML = '<div class="power-ten-title"></div>' +
       '<p class="power-ten-caption" aria-hidden="true"></p>' +
       '<div class="power-ten-lesson">' +
         '<div class="power-ten-split" role="group" aria-label="The operand split into two parts">' +
@@ -779,6 +779,10 @@
     var returnRecoveryTimer = null;
     var returnRecoveryKey = null;
     var returnRecoveryDeadline = 0;
+    /* The speak button's graceful restart window: a re-press
+     * fades the sounding song, then starts it again after the
+     * fade has had its moment (the inverse Speak's 550ms). */
+    var POWER_SPEAK_RESTART_MS = 550;
     var RETURN_RECOVERY_GRACE_MS = 5000;
     var RETURN_RECOVERY_RECHECK_MS = 3000;
     var RETURN_RECOVERY_BOUND_MS = 30000;
@@ -969,6 +973,43 @@
       operationCueTimer = root.setTimeout(dismissCue, 2400);
       return true;
     }
+    /* The lesson's speak button (Matt, 2026-12-28): the same
+     * labelled pill as the inverse pair's Speak — the
+     * controls/speak artwork beside the word "Speak" — seated
+     * in the lesson panel's own title row, beside the earned
+     * markers, so it lives and dies with the lesson and can
+     * never leak into another view's shared containers. It
+     * appears only when the lesson completes (the pieces have
+     * sung; the whole song is the replay) and a press sings
+     * the full "Make a Ten" through the transport hook the
+     * quest supplies. A re-press while it sounds fades it and
+     * starts it again, as the inverse Speak does; the song
+     * itself is preempting, so a press also fades whatever
+     * else is sounding and starts at once. With no song hook
+     * (a surface that never supplied one) the button is inert
+     * decoration and stays hidden with the lesson. */
+    var speakBtn = doc.createElement('button');
+    speakBtn.type = 'button';
+    speakBtn.className = 'power-ten-speak';
+    speakBtn.hidden = true;
+    speakBtn.innerHTML = iconHtml('controls/speak', 'power-ten-speak-icon') +
+      '<span class="power-ten-speak-label">Speak</span>';
+    speakBtn.setAttribute('aria-label', 'Play the Make a Ten song');
+    var speakRestartTimer = null;
+    speakBtn.addEventListener('click', function () {
+      if (!hooks.song || !hooks.song.playSong) return;
+      if (speakRestartTimer) return;
+      if (hooks.song.playingSong && hooks.song.playingSong()) {
+        if (hooks.song.fadeSong) hooks.song.fadeSong();
+        speakRestartTimer = root.setTimeout(function () {
+          speakRestartTimer = null;
+          if (speakBtn.isConnected && !speakBtn.hidden) hooks.song.playSong();
+        }, POWER_SPEAK_RESTART_MS);
+        return;
+      }
+      hooks.song.playSong();
+    });
+    panel.querySelector('.power-ten-title').appendChild(speakBtn);
     /* Persistent earned markers: one slot per Power question in
      * the title's right corner. A correct piece fills its slot
      * (gold, then purple) and it STAYS for the rest of the lesson
@@ -4836,6 +4877,17 @@
 
     async function advance(button, answer) {
       playing = true;
+      /* The answered question sings its piece of "Make a Ten"
+       * (Matt, 2026-12-28): the tap that correctly answers a
+       * question is the trigger — question1's tap sings the
+       * operation's first piece, question2's its second, cut
+       * from the one recording by the transport. advance only
+       * ever runs on a correct answer, so a wrong tap sings
+       * nothing, and neither the lesson's start nor its end is
+       * a trigger: the frame songs own those moments. */
+      if (hooks.song && hooks.song.playCue) {
+        hooks.song.playCue(stage === 0 ? 'question1' : 'question2');
+      }
       /* Micro-win: each correct Power question fills its marker
        * slot in the title (pop + bright tone) and the marker stays
        * earned for the remainder of the lesson. */
@@ -4980,6 +5032,9 @@
           clearCues();
           showFinalBox();
           panel.classList.add('power-ten-complete');
+          /* The lesson is complete: its speak button appears
+           * in the title row, offering the whole song again. */
+          speakBtn.hidden = false;
           MUSIC.final();
           await frameFocal([A.eqResult, result], t);
           if (!alive(t)) return;
@@ -5731,6 +5786,13 @@
         stage = 0;
         playing = false;
         resetMarkers();
+        /* A new lesson starts with no replay on offer, and
+         * warms the song's master through the first piece's
+         * cue, so the first answered question can sing at
+         * once. */
+        speakBtn.hidden = true;
+        if (speakRestartTimer) { root.clearTimeout(speakRestartTimer); speakRestartTimer = null; }
+        if (hooks.song && hooks.song.warm) hooks.song.warm();
         panel.hidden = false;
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
         panel.querySelector('.power-ten-base').textContent = spec.base;
@@ -5767,6 +5829,8 @@
         renderBannerOffer();
         observed = assisted = false;
         playing = false;
+        speakBtn.hidden = true;
+        if (speakRestartTimer) { root.clearTimeout(speakRestartTimer); speakRestartTimer = null; }
         clearCues();
         clearArt();
         panel.classList.remove('power-ten-complete', 'power-ten-hint');

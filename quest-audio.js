@@ -483,8 +483,36 @@ function create(options){
    *    family is PRIORITY (priority: true — while an inverse
    *    sequence sounds or is held, every other song's
    *    attempt waits for it: see the song floor below).
+   *  - "Make a Ten" (audio/make-a-ten.mp3) is the Power of
+   *    Ten lesson's song, and it belongs to the guided Power
+   *    lesson only — the one exercise type that has it. It
+   *    is ONE recording (the whole first pass, addition half
+   *    first), and everything the lesson sings is a slice of
+   *    its decoded buffer in memory, never a second file:
+   *    one piece per lesson question per operation ("Make a
+   *    ten, split the small one! Add the part, we made a
+   *    ten!" and its three siblings), sung by the tap that
+   *    correctly answers that question — the first question
+   *    ("how many to add / take to make the ten") sings the
+   *    operation's first piece, the second ("how many are
+   *    left") its second — and the full song, sung from the
+   *    completed lesson's speak button. The question-to-clip
+   *    mapping and every interval are the declared tables
+   *    below (POWER_CUE_KEYS, POWER_SLICES); the lesson names
+   *    only (kind, operation) and never a clip or a time.
+   *    Wrong taps, the lesson's start and its end sing
+   *    nothing: the exercise's opening and closing frame
+   *    songs are untouched, exactly as for the other songs.
+   *    The family shares the disciplines below with the same
+   *    declared variants as the inverse family's cues: the
+   *    pieces and the full song are CUES (replayable, no
+   *    once-per-exercise claim; a committed answer still
+   *    closes the pieces' windows for the exercise), the
+   *    whole family is PRIORITY, and the full song alone is
+   *    PREEMPTING — the speak tap fades a sounding
+   *    celebration song and starts at once.
    * Eligibility is decided by the quest controllers; this
-   * transport owns only playback discipline, shared by all six:
+   * transport owns only playback discipline, shared by all seven:
    *  - each song plays at most once per exercise, under its
    *    OWN claim (sessionStorage, scoped to the serving
    *    directory so /test/ and production never share a claim,
@@ -1245,79 +1273,92 @@ function create(options){
     ? INVERSE_SONG_URL.slice('audio/'.length, INVERSE_SONG_URL.length - '.mp3'.length)
     : null;
 
-  /* The one recording, fetched and decoded once for the
-   * whole family: adoption from the early preload first
+  /* One recording, fetched and decoded once for a whole
+   * song family: adoption from the early preload first
    * (exactly as createJingle.loadBuffer adopts a song), the
    * force-cache fetch as the fallback, and a failed load
-   * never latches — the next attempt retries. */
-  var inverseMaster = undefined; // undefined: not loaded; null: failed
-  var inverseMasterLoad = null;
-  var inverseFlipped = undefined; // undefined: not rendered; null: failed
-  function fetchInverseMaster(ctx) {
-    return fetch(INVERSE_SONG_URL, { cache: 'force-cache' }).then(function (r) {
-      if (!r.ok) throw new Error('now-we-go-up-down fetch ' + r.status);
-      return r.arrayBuffer();
-    }).then(function (buf) { return ctx.decodeAudioData(buf); });
-  }
-  /* Where the recording comes from: the early preload's
-   * adopted decode first, the force-cache fetch as the
-   * fallback (a preload miss or failure falls through to
-   * it). Null when neither route exists in this realm. */
-  function acquireInverseMaster(ctx) {
-    var takeSong = INVERSE_SONG_STEM && window.QuestClipPreload &&
-      window.QuestClipPreload.takeSong;
-    var early = null;
-    try { early = takeSong ? window.QuestClipPreload.takeSong(INVERSE_SONG_STEM) : null; }
-    catch (e) { early = null; }
-    if (early) {
-      return early.then(function (result) {
-        if (result && result.decoded) return result.decoded;
-        if (result && result.buffer) return ctx.decodeAudioData(result.buffer);
-        return fetchInverseMaster(ctx);
-      }, function () { return fetchInverseMaster(ctx); });
+   * never latches — the next attempt retries. Both sliced
+   * families (the inverse pair's song below and the Power
+   * lesson's, further down) hold their master through this
+   * one mechanism: a family is a url, a preload stem and its
+   * declared tables, never a second loader. */
+  function createSongMaster(url, stem) {
+    var master; // undefined: not loaded; null: failed
+    var masterLoad = null;
+    function fetchMaster(ctx) {
+      return fetch(url, { cache: 'force-cache' }).then(function (r) {
+        if (!r.ok) throw new Error(url + ' fetch ' + r.status);
+        return r.arrayBuffer();
+      }).then(function (buf) { return ctx.decodeAudioData(buf); });
     }
-    if (typeof fetch !== 'function') return null;
-    return fetchInverseMaster(ctx);
-  }
-  function loadInverseMaster(ctx) {
-    if (inverseMaster) return Promise.resolve(inverseMaster);
-    if (inverseMasterLoad) return inverseMasterLoad;
-    if (!ctx || typeof ctx.decodeAudioData !== 'function') {
-      return Promise.resolve(null);
+    /* Where the recording comes from: the early preload's
+     * adopted decode first, the force-cache fetch as the
+     * fallback (a preload miss or failure falls through to
+     * it). Null when neither route exists in this realm. */
+    function acquire(ctx) {
+      var takeSong = stem && window.QuestClipPreload &&
+        window.QuestClipPreload.takeSong;
+      var early = null;
+      try { early = takeSong ? window.QuestClipPreload.takeSong(stem) : null; }
+      catch (e) { early = null; }
+      if (early) {
+        return early.then(function (result) {
+          if (result && result.decoded) return result.decoded;
+          if (result && result.buffer) return ctx.decodeAudioData(result.buffer);
+          return fetchMaster(ctx);
+        }, function () { return fetchMaster(ctx); });
+      }
+      if (typeof fetch !== 'function') return null;
+      return fetchMaster(ctx);
     }
-    var acquired = acquireInverseMaster(ctx);
-    if (!acquired) return Promise.resolve(null);
-    var thisLoad = acquired.then(function (decoded) {
-      if (inverseMasterLoad === thisLoad) {
-        inverseMaster = decoded; inverseMasterLoad = null;
+    function load(ctx) {
+      if (master) return Promise.resolve(master);
+      if (masterLoad) return masterLoad;
+      if (!ctx || typeof ctx.decodeAudioData !== 'function') {
+        return Promise.resolve(null);
       }
-      return decoded;
-    }, function () {
-      if (inverseMasterLoad === thisLoad) {
-        inverseMaster = null; inverseMasterLoad = null;
-      }
-      return null;
-    });
-    inverseMasterLoad = thisLoad;
-    return thisLoad;
+      var acquired = acquire(ctx);
+      if (!acquired) return Promise.resolve(null);
+      var thisLoad = acquired.then(function (decoded) {
+        if (masterLoad === thisLoad) {
+          master = decoded; masterLoad = null;
+        }
+        return decoded;
+      }, function () {
+        if (masterLoad === thisLoad) {
+          master = null; masterLoad = null;
+        }
+        return null;
+      });
+      masterLoad = thisLoad;
+      return thisLoad;
+    }
+    /* One interval of the recording as its own buffer, cut
+     * the way sliceNumberClip cuts a number out of its
+     * sprite: identical samples, no re-encode, no second
+     * file. */
+    function slice(ctx, masterBuffer, startSec, endSec) {
+      try {
+        var rate = masterBuffer.sampleRate;
+        var start = Math.max(0, Math.floor(startSec * rate));
+        var end = Math.min(masterBuffer.length, Math.ceil(endSec * rate));
+        if (end <= start) return null;
+        var cut = ctx.createBuffer(masterBuffer.numberOfChannels, end - start, rate);
+        for (var ch = 0; ch < masterBuffer.numberOfChannels; ch++) {
+          cut.copyToChannel(
+            masterBuffer.getChannelData(ch).subarray(start, end), ch);
+        }
+        return cut;
+      } catch (e) { return null; }
+    }
+    return { load: load, slice: slice };
   }
-  /* One interval of the recording as its own buffer, cut the
-   * way sliceNumberClip cuts a number out of its sprite:
-   * identical samples, no re-encode, no second file. */
+  var inverseMasterStore = createSongMaster(INVERSE_SONG_URL, INVERSE_SONG_STEM);
+  function loadInverseMaster(ctx) { return inverseMasterStore.load(ctx); }
   function sliceInverseBuffer(ctx, master, startSec, endSec) {
-    try {
-      var rate = master.sampleRate;
-      var start = Math.max(0, Math.floor(startSec * rate));
-      var end = Math.min(master.length, Math.ceil(endSec * rate));
-      if (end <= start) return null;
-      var slice = ctx.createBuffer(master.numberOfChannels, end - start, rate);
-      for (var ch = 0; ch < master.numberOfChannels; ch++) {
-        slice.copyToChannel(
-          master.getChannelData(ch).subarray(start, end), ch);
-      }
-      return slice;
-    } catch (e) { return null; }
+    return inverseMasterStore.slice(ctx, master, startSec, endSec);
   }
+  var inverseFlipped = undefined; // undefined: not rendered; null: failed
   /* The reversed full song, rendered once from the decoded
    * recording per the playlist above: each interval placed
    * at its accumulated offset, the joins overlapped with
@@ -1480,6 +1521,132 @@ function create(options){
     eachInverseSong(function (jingle) { jingle.interrupt(); });
   }
 
+  /* The Power of Ten lesson's song family: the one declared
+   * mapping from a lesson question (its operation) to its
+   * clip names — the piece the lesson sings when that
+   * question is answered — exactly the inverse family's
+   * shape. The instances are ordinary createJingle jingles
+   * like the inverse family's; only this mapping, the
+   * interval table below and the one full-song jingle are
+   * power-specific, and they are data, not a second playback
+   * path. An unknown (kind, operation) pair resolves to no
+   * jingle, and every surface below then no-ops. The
+   * operation keys are the journey's own vocabulary, as for
+   * the inverse family — the subtraction lesson's exercise
+   * operation is 'cancellation' — and the question kinds are
+   * the lesson panel's own beat names (question1,
+   * question2). */
+  var POWER_CUE_KEYS = {
+    addition: { question1: 'make-a-ten', question2: 'add-the-rest' },
+    cancellation: { question1: 'find-a-ten', question2: 'take-the-rest' }
+  };
+  /* Every interval the family sings, in seconds into the one
+   * recording (audio/make-a-ten.mp3, 21.31s): the first pass
+   * only, addition half first — each operation's two pieces
+   * are its two question answers in order, cut on the
+   * verified word boundaries of the shipped file (Matt's
+   * ear, word by word, 2026-12-28). */
+  var POWER_SLICES = {
+    addition: { question1: [0.44, 5.26], question2: [5.26, 10.52] },
+    cancellation: { question1: [10.52, 15.78], question2: [15.78, 21.31] }
+  };
+  var POWER_SONG_URL = songEntry('make-a-ten').url;
+  var POWER_SONG_CLAIM = songEntry('make-a-ten').claim;
+  var POWER_SONG_STEM = POWER_SONG_URL.indexOf('audio/') === 0 &&
+      POWER_SONG_URL.slice(-4) === '.mp3'
+    ? POWER_SONG_URL.slice('audio/'.length, POWER_SONG_URL.length - '.mp3'.length)
+    : null;
+  var powerMasterStore = createSongMaster(POWER_SONG_URL, POWER_SONG_STEM);
+  function powerSliceLoader(operation, kind) {
+    return function (ctx) {
+      return powerMasterStore.load(ctx).then(function (master) {
+        if (!master) return null;
+        var range = POWER_SLICES[operation][kind];
+        return powerMasterStore.slice(ctx, master, range[0], range[1]);
+      });
+    };
+  }
+  function powerFullLoader() {
+    return function (ctx) { return powerMasterStore.load(ctx); };
+  }
+  /* The family's jingles: the pieces are cues (one per
+   * answered question, replayable — a question re-asked
+   * after a failed move is answered again, and that tap
+   * sings again), the full song is a cue (one per
+   * speak-button press, replayable) — and all of them are
+   * priority, holding the song floor while they sound. The
+   * full song alone is also preempting (Matt, 2026-12-28,
+   * as for the inverse family's speak): it is the family's
+   * one deliberate user tap, so a press fades a sounding
+   * celebration song and starts at once instead of queueing
+   * behind it; the automatic pieces keep the wait. Claim
+   * keys are built from the clip names, never spelled out a
+   * second time. */
+  var powerCueJingles = {};
+  Object.keys(POWER_CUE_KEYS).forEach(function (operation) {
+    ['question1', 'question2'].forEach(function (kind) {
+      var key = POWER_CUE_KEYS[operation][kind];
+      powerCueJingles[kind + ':' + operation] = createJingle(
+        POWER_SONG_URL, 'mathachoo:' + key + '-played:', key, {
+          priority: true, mode: 'cue',
+          bufferLoader: powerSliceLoader(operation, kind)
+        });
+    });
+  });
+  var powerSongJingle = createJingle(
+    POWER_SONG_URL, POWER_SONG_CLAIM, 'make-a-ten', {
+      priority: true, preempt: true, mode: 'cue',
+      bufferLoader: powerFullLoader()
+    });
+  function powerCue(kind, operation) {
+    return powerCueJingles[kind + ':' + operation] || null;
+  }
+  function eachPowerCue(fn) {
+    Object.keys(powerCueJingles).forEach(function (slot) {
+      fn(powerCueJingles[slot]);
+    });
+  }
+  function playPowerCue(kind, operation) {
+    var jingle = powerCue(kind, operation);
+    return jingle ? jingle.play() : null;
+  }
+  function warmPowerCue(kind, operation) {
+    var jingle = powerCue(kind, operation);
+    if (jingle) jingle.warm();
+  }
+  function powerCuePlayed(kind, operation) {
+    var jingle = powerCue(kind, operation);
+    return jingle ? jingle.played() : false;
+  }
+  function powerCuePlaying(kind, operation) {
+    var jingle = powerCue(kind, operation);
+    return jingle ? jingle.playing() : false;
+  }
+  function playPowerSong() { return powerSongJingle.play(); }
+  function powerSongPlaying() { return powerSongJingle.playing(); }
+  /* Fade the one full power song: the speak button's
+   * graceful restart surface (a re-press fades the sounding
+   * replay out on the jingle's own fade, then starts it
+   * again). Targeted, unlike fadePowerCues — a restart must
+   * never touch the question pieces. */
+  function fadePowerSong() { powerSongJingle.fade(); }
+  function fadePowerCues() {
+    eachPowerCue(function (jingle) { jingle.fade(); });
+    powerSongJingle.fade();
+  }
+  /* A committed answer closes the pieces' windows, like
+   * every move/opening song's. The full song is NOT closed:
+   * it is the completed lesson's replay, not a move song —
+   * the inverse family's full songs are the precedent — and
+   * its button only exists after the lesson completes. */
+  function closePowerCues() {
+    eachPowerCue(function (jingle) { jingle.close(); });
+  }
+  function interruptPowerCues() {
+    eachPowerCue(function (jingle) { jingle.interrupt(); });
+    powerSongJingle.interrupt();
+  }
+
   /* Point every jingle at the exercise now being played. The
    * controllers call this on every committed-move computation
    * with the journey's active exercise id (see the claim-key
@@ -1489,8 +1656,9 @@ function create(options){
    * each exercise may play Look Again once, an inverse stage's
    * end may play its label and segment once each (the phrase
    * and the full songs are cues — the scope keys their closed
-   * windows, not a claim), and a restored exercise keeps the
-   * claims it already made. */
+   * windows, not a claim), a Power lesson's pieces and its
+   * full song are cues in the same way, and a restored
+   * exercise keeps the claims it already made. */
   function setJingleExercise(id) {
     tenInOneJingle.scopeExercise(id);
     stillTenJingle.scopeExercise(id);
@@ -1499,6 +1667,8 @@ function create(options){
     lookAgainJingle.scopeExercise(id);
     eachInverseCue(function (jingle) { jingle.scopeExercise(id); });
     eachInverseSong(function (jingle) { jingle.scopeExercise(id); });
+    eachPowerCue(function (jingle) { jingle.scopeExercise(id); });
+    powerSongJingle.scopeExercise(id);
   }
 
   function playTenInOne() { return tenInOneJingle.play(); }
@@ -1532,8 +1702,8 @@ function create(options){
   function closeHereToStay() { hereToStayJingle.close(); }
   function closeFindOutWhy() { findOutWhyJingle.close(); }
   /* A committed answer closes every song window for the
-   * exercise: the opening song, all three move jingles and
-   * the inverse stage cues. A sounding song fades, a pending
+   * exercise: the opening song, all three move jingles, the
+   * inverse stage cues and the Power lesson's pieces. A sounding song fades, a pending
    * one is aborted, and each song's once-per-exercise slot is
    * claimed, so none of them can start over answer entry,
    * counting or narration later in the exercise. (For an
@@ -1554,7 +1724,7 @@ function create(options){
    * answer entry always was. */
   function closeSongWindows() {
     closeFindOutWhy(); closeTenInOne(); closeStillTen(); closeHereToStay();
-    closeInverseCues();
+    closeInverseCues(); closePowerCues();
   }
   /* Dialog interruption (Matt, 2026-12-24): a dialog visit —
    * the keypad opened and closed without a committed answer,
@@ -1569,7 +1739,7 @@ function create(options){
   function interruptSongWindows() {
     findOutWhyJingle.interrupt(); tenInOneJingle.interrupt();
     stillTenJingle.interrupt(); hereToStayJingle.interrupt();
-    interruptInverseCues();
+    interruptInverseCues(); interruptPowerCues();
   }
   function findOutWhyPlayed() { return findOutWhyJingle.played(); }
   function findOutWhyPlaying() { return findOutWhyJingle.playing(); }
@@ -1581,7 +1751,7 @@ function create(options){
   function lookAgainPlaying() { return lookAgainJingle.playing(); }
   /* Continuation, new narration, mute, navigation and page
    * hiding interrupt whichever jingle is sounding. */
-  function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); fadeLookAgain(); fadeFindOutWhy(); fadeInverseCues(); }
+  function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); fadeLookAgain(); fadeFindOutWhy(); fadeInverseCues(); fadePowerCues(); }
 
   /* One fragment. Resolves {started, failed} — failed means the
    * caller must silence the rest of its sequence, except when
@@ -1867,7 +2037,7 @@ function create(options){
     if(!spritesDecoded()||!ctx||ctx.state!=='running'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
     return 'mute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,fadePowerSong:fadePowerSong,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });

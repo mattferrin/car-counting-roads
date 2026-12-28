@@ -3528,6 +3528,17 @@
         audioContext: function () { return ensureAudioCtx(); },
         cues: powerOfTenCues,
         soundOn: function () { return soundOn; },
+        /* The lesson's "Make a Ten" song, through the transport
+         * (see power-of-ten.js's speak button and question
+         * triggers): this quest's operation picks the pieces,
+         * the transport's surfaces are all the lesson needs. */
+        song: {
+          playCue: function (kind) { return questAudio.playPowerCue ? questAudio.playPowerCue(kind, 'cancellation') : null; },
+          warm: function () { if (questAudio.warmPowerCue) questAudio.warmPowerCue('question1', 'cancellation'); },
+          playSong: function () { return questAudio.playPowerSong ? questAudio.playPowerSong() : null; },
+          playingSong: function () { return questAudio.powerSongPlaying ? questAudio.powerSongPlaying() : false; },
+          fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong() : null; }
+        },
         anchors: function (spec) {
           var leftCars = $all('.obj', leftGrid), rightCars = $all('.obj', rightGrid);
           var selected = rightCars.length === spec.operand ? rightCars.slice(-spec.distance) : rightCars.slice();
