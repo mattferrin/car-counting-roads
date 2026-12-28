@@ -132,6 +132,15 @@ function wordCard(doc) {
   deep(glyphsOf('[data-card="word-quest"] svg.card-art text'),
     ['a', 'c'],
     'session on: the word card shows its letters in its circles');
+  /* The letters sit on their rendered INK centres, not their
+   * text-box centres (getBBox overstates the lowercase box and
+   * left them ~10 units low). These coordinates are measured
+   * values — canvas-rasterised ink bounding boxes, ink centre
+   * on circle centre; re-measure the ink if they ever move. */
+  deep([...doc.querySelectorAll('[data-card="word-quest"] svg.card-art text')]
+    .map((t) => [t.getAttribute('x'), t.getAttribute('y')]),
+    [['97.8', '144'], ['259.5', '144']],
+    'session on: the letters are placed on their ink centres');
   dom.window.close();
 }
 

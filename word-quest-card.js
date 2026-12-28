@@ -73,14 +73,24 @@
   var card = doc.createElement('article');
   card.className = 'choose-game';
   card.setAttribute('data-card', 'word-quest');
+  /* The letters' x/y centre them on their rendered INK, not on
+   * the text box: getBBox() overstates a lowercase letter's box
+   * (for this font it reaches ~10 units above the visible ink),
+   * so the box-centred placement the digits use left the letters
+   * sitting ~10 units low in their circles — the digits' ink
+   * fills their box, the letters' does not. The values below
+   * come from canvas-rasterised ink bounding boxes of the actual
+   * glyphs (ink centre on circle centre, both axes, within
+   * ~0.1 units); if the font or the letters change, re-measure
+   * the ink, do not re-derive from getBBox. */
   card.innerHTML =
     '<svg class="card-art" viewBox="0 0 360 220" ' +
     'preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
     '<circle cx="100" cy="110" r="100" fill="#eff3f9" stroke="#ffffff" stroke-width="5"/>' +
     '<circle cx="260" cy="110" r="100" fill="#faf0e9" stroke="#ffffff" stroke-width="5"/>' +
-    '<text x="99.3" y="154" font-size="128" font-weight="800" ' +
+    '<text x="97.8" y="144" font-size="128" font-weight="800" ' +
     'text-anchor="middle" fill="#b9cfe2">a</text>' +
-    '<text x="260" y="154" font-size="128" font-weight="800" ' +
+    '<text x="259.5" y="144" font-size="128" font-weight="800" ' +
     'text-anchor="middle" fill="#e2c9b4">c</text></svg>' +
     '<h2>Solve</h2>' +
     '<p>Listen to the chant, then find the letter.</p>' +
@@ -112,13 +122,16 @@
    * ruling). This card shows letters in its circles, so the
    * maths Solve cards show NUMBERS in the equivalent circles —
    * same circles, same glyph colour per circle fill, optically
-   * centred: the lift below (baseline below circle centre, as
-   * a fraction of font size) is tuned from rendered
-   * bounding-box measurements, not eyeballed, and the browser
-   * verification re-measures it. This runs only when this
-   * script runs — flag on or the /test/ session override — so
-   * the flag-off game list keeps exactly the card art it ships
-   * today, and the maths cards' own markup is never edited. */
+   * centred. The digit lift below (baseline below circle
+   * centre, as a fraction of font size) is tuned from rendered
+   * measurements, not eyeballed, and the browser verification
+   * re-measures it; the letters use their own ink-centred
+   * placement (see the note at the card markup — a digit's ink
+   * fills its measured box, a lowercase letter's does not).
+   * This runs only when this script runs — flag on or the
+   * /test/ session override — so the flag-off game list keeps
+   * exactly the card art it ships today, and the maths cards'
+   * own markup is never edited. */
   var GLYPH_FILL = { '#eff3f9': '#b9cfe2', '#faf0e9': '#e2c9b4' };
   var DIGIT_LIFT = 0.344; // of font size, below the circle centre
   function addNumberGlyphs(cardEl, numbers) {
