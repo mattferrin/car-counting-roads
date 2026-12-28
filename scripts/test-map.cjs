@@ -218,6 +218,7 @@ const AREAS = {
     files: [
       'index.html', 'games.html', 'games.js', 'profiles.js',
       'product-flags.js', 'word-quest-card.js', 'word-quest-settings.js',
+      'subject-badges.js',
       'parent-settings.js', 'dual-range.js', 'adult-nav.css', 'adult-nav.js',
       'brand-footer.css', 'brand-footer.js', 'install.css',
       'install.html', 'install.js', 'privacy.html', 'no-zoom.js',
@@ -485,6 +486,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'word-quest-card.js', reason: 'site silo subject (the game list\u2019s flag-gated Word Quest Solve card, loaded by games.html at the slice root beside games.js): root until the dedicated site silo move' },
   { file: 'word-quest-card.test.cjs', reason: 'site silo suite (the flag-gated Solve card on the game list): root until the dedicated site silo move, with every other site suite' },
   { file: 'word-quest-settings.js', reason: 'site silo subject (the Word Quest session settings store + its Parental Settings Words block, loaded by the gate and the Word Solve page at the slice root): root until the dedicated site silo move' },
+  { file: 'subject-badges.js', reason: 'site silo subject (the Parental Settings subject badges — pure SVG glyph-circle builders consumed only by word-quest-settings.js, loaded by the gate at the slice root beside it): root until the dedicated site silo move' },
   { file: 'word-quest-settings.test.cjs', reason: 'site silo suite (the flag-gated Words category in Parental Settings + the session settings store): root until the dedicated site silo move, with every other site suite' },
   { file: 'dual-range.js', reason: 'site silo subject (the shared two-ended range slider every Parental Settings range runs on, loaded by the gate at the slice root beside parent-settings.js): root until the dedicated site silo move' },
   { file: 'dual-range.test.cjs', reason: 'site silo suite (the shared range slider mechanism — integer latching, clamping, keyboard): root until the dedicated site silo move, with every other site suite' },
