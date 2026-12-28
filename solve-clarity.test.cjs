@@ -78,6 +78,33 @@ function routes(d) {
   };
 }
 
+/* Stylesheet pins for the action line's geometry (Matt,
+ * 2026-12-27 polish): the invitation shares the pill's text
+ * baseline (baseline alignment, not centred line boxes, and
+ * not padding tuned by eye); standing alone it keeps its
+ * centred seat; and the move buttons get a real gap below
+ * the line, partly reclaimed from the line's old top margin.
+ * Rendered values are verified in a real browser at build
+ * time; these pins keep the declarations from drifting. */
+function pinRouteCss() {
+  const css = fs.readFileSync(path.join(__dirname, 'solve-clarity.css'), 'utf8');
+  const stepBlock = css.match(/\.route-step \{([^}]*)\}/)[1];
+  assert(stepBlock.includes('align-items: baseline;'),
+    'route-step: invitation and pill share one text baseline');
+  assert(!stepBlock.includes('align-items: center'),
+    'route-step: no centre alignment of the two texts');
+  assert(stepBlock.includes('margin-top: 0;'),
+    'route-step: top margin reclaimed for the gap below');
+  assert(css.includes('.route-step:not(:has(.i-know:not([hidden]))) .route-text'),
+    'route-step: lone invitation keeps its centred seat');
+  assert(css.includes('.page:has(.route-step:not([hidden])) .choice-row { margin-top: 15px; }'),
+    'choice-row: 15px breathing room below the action line');
+  assert(css.includes('.page:has(.route-step:not([hidden])) .eqbar:has(#eq-q) { margin-bottom: 2px; }'),
+    'eqbar: 6px reclaimed above the line, with the ID-bearing selector that actually wins');
+  console.log('solve-clarity geometry: 6 checks passed');
+}
+pinRouteCss();
+
 (async () => {
   let checks = 0;
   for (const [op, a, b, answer] of [['addition', 47, 26, 73], ['cancellation', 84, 27, 57]]) {
