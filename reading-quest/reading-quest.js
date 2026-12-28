@@ -45,19 +45,25 @@
   window.ReadingQuest = { parseScenario: parseScenario, SCENARIOS: SCENARIOS };
 
   /* ---------- feature flag: `wordQuest` (default OFF) ----------
-   * The product-wide flag for this game. It is OFF everywhere in
-   * the product and nothing in the product reads it yet, so Word
-   * Quest is unreachable from any product UI. A direct state
-   * link on /test/ turns the flag on for THIS page's isolated,
-   * in-memory session only: the override is a local variable,
-   * never written to storage, and dies with the page — the real
-   * app never sees the flag flip. When the flag is someday
-   * enabled in the product, the insertion point is games.html:
-   * a data-card="word-quest" card inside .choose-games, after
-   * the cancellation-quest Solve card and before the free-play
-   * Explore card (the placement scenario shows exactly that). */
+   * The product-wide flag for this game lives in the shared
+   * product-flags.js at the repo root — the single source of
+   * truth, consulted by this page and by games.html's card
+   * wiring (word-quest-card.js) alike. It is OFF, so Word Quest
+   * is unreachable from any product UI. A direct state link on
+   * /test/ turns the flag on for THIS page's isolated, in-memory
+   * session only: the override is a local variable, never
+   * written to storage, and dies with the page — the real app
+   * never sees the flag flip. In the product the game is part
+   * of Solve: with the flag on, word-quest-card.js adds its
+   * Solve card to games.html's .choose-games, inside the Solve
+   * group after the cancellation-quest card and before the
+   * free-play Explore card (the placement scenario frames the
+   * real page with exactly that, via the same session override
+   * on /test/). */
   var WORD_QUEST_FLAG = 'wordQuest';
-  var productFlags = { wordQuest: false };
+  var productFlags = (window.ProductFlags &&
+    typeof window.ProductFlags.wordQuest === 'boolean')
+    ? window.ProductFlags : { wordQuest: false };
   function flagOnForSession(spec) {
     // In the product this reads productFlags[WORD_QUEST_FLAG].
     // Here, a valid /test/ state link is the session override.
@@ -102,13 +108,17 @@
     return 'This would be a jingle: ' + text;
   }
 
-  /* ---------- placement mock (its own scenario, no game) ---------- */
+  /* ---------- placement view (its own scenario, no game) ---------- */
   if (spec.scenario === 'placement') {
-    // A replica of the real Pick-a-game screen with a Word Quest
-    // card in place — demonstration only, behind this link alone.
+    // The REAL Pick-a-game screen (games.html), framed live with
+    // the flag switched on for the frame's session only, via
+    // word-quest-card.js's /test/ session override — Word Quest
+    // sits inside the Solve group, as a Solve card. The real
+    // screen runs with the flag off and has no such card.
     $('start-overlay').hidden = true;
     $('grownup').hidden = true;
     $('placement').hidden = false;
+    $('placement-frame').src = '../games.html#wordQuest=session';
     return;
   }
 

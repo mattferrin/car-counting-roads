@@ -1,0 +1,144 @@
+'use strict';
+/* Word Quest's card on the game list (games.html + product-flags.js
+ * + word-quest-card.js): the game is part of Solve, so with the
+ * `wordQuest` product flag on, its card joins the Solve group.
+ * The flag defaults OFF — these boots pin that the flag-off page
+ * is exactly the page as it ships today (no card, no link to the
+ * prototype), that the /test/ session override (#wordQuest=session)
+ * is honoured on /test/ paths only, and that with the flag on the
+ * card appears as a Solve card inside the Solve group.
+ * Run: NODE_PATH=<jsdom> node word-quest-card.test.cjs */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+let checks = 0;
+const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
+const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const ok = (v, m) => { assert.ok(v, m); checks++; };
+
+const html = fs.readFileSync(path.join(__dirname, 'games.html'), 'utf8');
+const scripts = ['product-flags.js', 'profiles.js', 'games.js',
+  'word-quest-card.js']
+  .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
+
+function boot(url, opts) {
+  opts = opts || {};
+  const dom = new JSDOM(html, { url, runScripts: 'dangerously' });
+  const w = dom.window;
+  if (opts.storedConfig) {
+    w.localStorage.setItem('quest-config:/test/:default',
+      JSON.stringify(opts.storedConfig));
+  }
+  w.eval(scripts[0]); // product-flags.js
+  if (opts.flagOn) w.ProductFlags.wordQuest = true;
+  w.eval(scripts[1]); // profiles.js
+  w.eval(scripts[2]); // games.js
+  w.eval(scripts[3]); // word-quest-card.js
+  return dom;
+}
+
+function cards(doc) {
+  return [...doc.querySelectorAll('article.choose-game')]
+    .map((c) => c.dataset.card);
+}
+function wordCard(doc) {
+  return doc.querySelector('[data-card="word-quest"]');
+}
+
+/* ---- the flag itself ---- */
+{
+  const flags = fs.readFileSync(path.join(__dirname, 'product-flags.js'), 'utf8');
+  ok(flags.includes('wordQuest: false'),
+    'product-flags.js: wordQuest exists and defaults OFF');
+  ok(!html.includes('data-card="word-quest"'),
+    'games.html source carries no Word Quest card markup');
+  ok(!html.includes('reading-quest'),
+    'games.html source carries no link to the prototype');
+}
+
+/* ---- flag OFF: the rendered page is exactly today's page ---- */
+{
+  const dom = boot('https://mathachoo.com/test/games.html');
+  const doc = dom.window.document;
+  eq(wordCard(doc), null, 'flag off: no Word Quest card is rendered');
+  deep(cards(doc), ['addition-quest', 'cancellation-quest', 'free-play'],
+    'flag off: the card set is unchanged');
+  eq(doc.querySelectorAll('a[href*="reading-quest"]').length, 0,
+    'flag off: no link to the prototype anywhere on the page');
+  eq(doc.querySelector('[data-card="addition-quest"]').hidden, false,
+    'flag off: the mixed Solve card shows as today');
+  eq(doc.querySelector('[data-card="free-play"]').hidden, false,
+    'flag off: Explore shows as today');
+  eq(dom.window.sessionStorage.getItem('mathachoo:entered:/test/'), null,
+    'flag off: nothing is written to any storage');
+  dom.window.close();
+}
+
+/* ---- the session override is /test/-only ---- */
+{
+  const dom = boot('https://mathachoo.com/games.html#wordQuest=session');
+  eq(wordCard(dom.window.document), null,
+    'production path: #wordQuest=session is ignored — the flag is the only gate');
+  dom.window.close();
+}
+{
+  const dom = boot('https://mathachoo.com/test/games.html');
+  eq(wordCard(dom.window.document), null,
+    '/test/ without the override marker: still no card');
+  dom.window.close();
+}
+
+/* ---- session override on /test/: the card joins the Solve group ---- */
+{
+  const dom = boot('https://mathachoo.com/test/games.html#wordQuest=session');
+  const doc = dom.window.document;
+  const card = wordCard(doc);
+  ok(card, 'session on: the Word Quest card is rendered');
+  deep(cards(doc),
+    ['addition-quest', 'cancellation-quest', 'word-quest', 'free-play'],
+    'session on: the card sits inside the Solve group — after the ' +
+    'cancellation Solve card, before Explore');
+  eq(card.hidden, false, 'session on: the card is visible');
+  eq(card.querySelector('h2').textContent, 'Solve',
+    'session on: it is a Solve card (Solve is the mode, words a subject)');
+  ok(card.querySelector('p').textContent.includes('find the letter'),
+    'session on: its line names the word subject');
+  const links = [...card.querySelectorAll('.choose-world')];
+  eq(links.length, 2, 'session on: both world entries, like the Solve cards');
+  ok(links.every((a) => a.getAttribute('href')
+      .includes('reading-quest/reading-quest.html')),
+    'session on: its entries lead to the game');
+  const visible = links.filter((a) => !a.hidden);
+  eq(visible.length, 1, 'session on: only the Grown-ups world is offered');
+  ok(visible[0].classList.contains('cars'),
+    'session on: the default world (cars) is the offered one');
+  eq(dom.window.sessionStorage.getItem('mathachoo:entered:/test/'), '1',
+    'session on: direct entry is recorded for the session, as Play records it');
+  dom.window.close();
+}
+
+/* ---- the product flag itself turns the card on (no override) ---- */
+{
+  const dom = boot('https://mathachoo.com/games.html', { flagOn: true });
+  const doc = dom.window.document;
+  ok(wordCard(doc), 'flag on: the card renders on the production path too');
+  deep(cards(doc),
+    ['addition-quest', 'cancellation-quest', 'word-quest', 'free-play'],
+    'flag on: same place in the Solve group');
+  eq(dom.window.sessionStorage.getItem('mathachoo:entered:/test/'), null,
+    'flag on: no entry marker is written — entry stays Play\u2019s own business');
+  dom.window.close();
+}
+
+/* ---- a Solve card follows the Solve visibility rule ---- */
+{
+  const dom = boot('https://mathachoo.com/test/games.html#wordQuest=session',
+    { storedConfig: { version: 2, modes: { guided: false, free: true } } });
+  eq(wordCard(dom.window.document), null,
+    'guided challenges off: no Solve card for words either');
+  dom.window.close();
+}
+
+console.log(`word-quest-card: ${checks} checks passed`);

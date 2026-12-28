@@ -279,7 +279,7 @@ module.exports = [
     boundary: {
       mirror: 'None — and deliberately not needed: entry after an iOS discard is re-derived from a surviving journey (live or mirrored), never from this marker alone.',
       gate: 'The gate\u2019s wholesale session clear removes any previous marker on arrival; the gate\u2019s own Play forward() then re-sets it on the way out. The marker never locks the gate itself.',
-      restore: 'Absence on a fresh navigation to a post-Play page bounces to the gate; reload, history and BFCache never bounce; storage failure fails open.',
+      restore: 'Absence on a fresh navigation to a post-Play page bounces to the gate; reload, history and BFCache never bounce; storage failure fails open. One declared direct-entry writer besides Play: word-quest-card.js, only for a validated /test/ session override (#wordQuest=session, the Word Quest placement state link) — state links are direct entry, so the override arrival records the marker for its session exactly as Play does; the product flag path never writes it.',
       claim: 'n/a',
     },
   },

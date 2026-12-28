@@ -206,6 +206,7 @@ const AREAS = {
     prefixes: [],
     files: [
       'index.html', 'games.html', 'games.js', 'profiles.js',
+      'product-flags.js', 'word-quest-card.js',
       'parent-settings.js', 'adult-nav.css', 'adult-nav.js',
       'brand-footer.css', 'brand-footer.js', 'install.css',
       'install.html', 'install.js', 'privacy.html', 'no-zoom.js',
@@ -235,7 +236,7 @@ const AREAS = {
       'gate-clear.test.cjs', 'song-list.test.cjs',
       'quest-clip-preload.test.cjs', 'audio-preload.test.cjs',
       'durable-restore.test.cjs', 'stuck-next-recovery.test.cjs',
-      'little-treasures.test.cjs',
+      'little-treasures.test.cjs', 'word-quest-card.test.cjs',
     ],
     gates: ['telemetry'],
     // integration suites: navigation-terminology, visual-harmony,
@@ -451,6 +452,9 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'inverse-arrow-geometry.test.cjs', reason: 'quest silo suite (inverse replay arrow geometry — the drawn arrows stay in the layout\'s reserved gutter, inside the lane and clear of the digits at 320/360/390px board widths): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'quest-range.test.cjs', reason: 'quest silo suite (the range contract, exhaustively — every range x both operations: the legal enumeration, draws, Power specs and the inverse pool): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'parent-settings-first-visit.test.cjs', reason: 'site silo suite (Parental settings restructure + first-visit direction, 2026-12-27): root until the dedicated site silo move, with every other gate suite' },
+  { file: 'product-flags.js', reason: 'truly shared: the product feature-flag source — the game list and the reading page consult the same flags, so every silo reads it and no single silo owns it' },
+  { file: 'word-quest-card.js', reason: 'site silo subject (the game list\u2019s flag-gated Word Quest Solve card, loaded by games.html at the slice root beside games.js): root until the dedicated site silo move' },
+  { file: 'word-quest-card.test.cjs', reason: 'site silo suite (the flag-gated Solve card on the game list): root until the dedicated site silo move, with every other site suite' },
   // Repo pointer: the workflow reads it at the root by contract.
   { file: 'PRODUCTION_SHA', reason: 'repo contract: the promotion pointer the workflow reads at the root' },
 ];
