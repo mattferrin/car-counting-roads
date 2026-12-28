@@ -169,6 +169,15 @@ body[data-theme="mermaids"] .parent-choice:has(input:checked){background:#e2f4f1
 .parent-cat-card{background:#fff;border:2px solid #d9d2bf;border-radius:17px;padding:14px 16px 16px;box-shadow:0 1px 0 rgba(35,63,84,.08)}
 .parent-cat-head{display:flex;align-items:center;gap:10px;margin:-14px -16px 0;padding:11px 16px;background:#fdf0d5;border-radius:15px 15px 0 0}
 .parent-cat-head .parent-cat-medallion{font-size:12.5px;letter-spacing:1px;white-space:nowrap;background:#fff;color:#2F3E50}
+/* Subject badges (flag-on only: word-quest-settings.js injects
+ * them, drawn by subject-badges.js): the glyph circles as a
+ * small cue — in a card header the badge leads the name at the
+ * larger size; in a "Games that are on" row it trails the name,
+ * smaller. A cue, never a headline. */
+.wq-badge{display:inline-flex;flex:none;margin-left:7px;vertical-align:-5px}
+.wq-badge svg{display:block;height:18px;width:auto}
+.parent-cat-head .wq-badge{margin-left:0;vertical-align:middle}
+.parent-cat-head .wq-badge svg{height:24px}
 .parent-cat-name{font-size:17px;font-weight:800;color:#1e3f4d}
 .parent-cat-state{margin-left:auto;font-size:13px;font-weight:700;color:#5b737b}
 .parent-cat-body{margin-top:12px;display:grid;gap:12px}
