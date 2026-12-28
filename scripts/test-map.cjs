@@ -426,19 +426,6 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'quest-preview-early.js', reason: 'quest silo subject at the root: the preview fragment parser, split from quest-preview.js so both Solve pages can load it ahead of adult-nav.js, beside every other quest-* module' },
   { file: 'quest-preview.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject' },
   { file: 'power-song.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subjects (the Power lesson and the shared song transport)' },
-  { file: 'word-quest.html', reason: 'pin-blocked: page URL — the Word Solve page, reached on the test slice by its state links; the pinned assembler enumerates root pages and requires it at the slice root' },
-  { file: 'word-quest.css', reason: 'quest silo subject at the root: the Word Solve page sheet, loaded by word-quest.html at the slice root path, beside every other quest sheet' },
-  { file: 'word-quest.js', reason: 'quest silo subject at the root: the Word Solve page controller, loaded by word-quest.html at the slice root path, beside every other quest module' },
-  { file: 'word-quest-celebration.js', reason: 'quest silo subject at the root: the Word Solve page\u2019s binding to the shared QuestCelebration system, loaded by word-quest.html at the slice root path' },
-  { file: 'reading-words.js', reason: 'quest silo subject at the root: the Word Solve word bank and keyboard data, loaded by word-quest.html at the slice root path' },
-  { file: 'reading-rotation.js', reason: 'quest silo subject at the root: the Word Solve rotation engine, loaded by word-quest.html at the slice root path' },
-  { file: 'reading-session.js', reason: 'quest silo subject at the root: the Word Solve session setup and state-link parser, loaded by word-quest.html at the slice root path' },
-  { file: 'reading-decode.js', reason: 'quest silo subject at the root: the Word Solve decoding encounters, loaded by word-quest.html at the slice root path' },
-  { file: 'reading-naked.js', reason: 'quest silo subject at the root: the Word Solve naked-word capstone, loaded by word-quest.html at the slice root path' },
-  { file: 'word-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve page)' },
-  { file: 'reading-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve bank)' },
-  { file: 'reading-decode.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Word Solve decoding)' },
-  { file: 'reading-trace.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the decoding arrow trace)' },
   { file: 'preview-scenario-drive.cjs', reason: 'truly shared: the preview catalog\u2019s shared driver — the preview suite and the regeneration script both drive the real app through it' },
   { file: 'preview-catalog.json', reason: 'truly shared: the preview scenario catalog data, read by the driver, the suite and the index-page generation at the root' },
   { file: 'twin-parity-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
@@ -482,6 +469,19 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'quest-range.test.cjs', reason: 'quest silo suite (the range contract, exhaustively — every range x both operations: the legal enumeration, draws, Power specs and the inverse pool): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'parent-settings-first-visit.test.cjs', reason: 'site silo suite (Parental settings restructure + first-visit direction, 2026-12-27): root until the dedicated site silo move, with every other gate suite' },
   { file: 'profiles-junk.test.cjs', reason: 'site silo suite (the normalizeConfig junk-input contract attack — generated and legacy-fixture inputs, output contract, idempotence, save/load round-trip): root until the dedicated site silo move, with every other site suite' },
+  { file: 'word-quest.html', reason: 'pin-blocked: page URL — the Word Solve page, reached on the test slice by its state links; the pinned assembler enumerates root pages and requires it at the slice root' },
+  { file: 'word-quest.css', reason: 'quest silo subject at the root: the Word Solve page sheet, loaded by word-quest.html at the slice root path, beside every other quest sheet' },
+  { file: 'word-quest.js', reason: 'quest silo subject at the root: the Word Solve page controller, loaded by word-quest.html at the slice root path, beside every other quest module' },
+  { file: 'word-quest-celebration.js', reason: 'quest silo subject at the root: the Word Solve page\u2019s binding to the shared QuestCelebration system, loaded by word-quest.html at the slice root path' },
+  { file: 'reading-words.js', reason: 'quest silo subject at the root: the Word Solve word bank and keyboard data, loaded by word-quest.html at the slice root path' },
+  { file: 'reading-rotation.js', reason: 'quest silo subject at the root: the Word Solve rotation engine, loaded by word-quest.html at the slice root path' },
+  { file: 'reading-session.js', reason: 'quest silo subject at the root: the Word Solve session setup and state-link parser, loaded by word-quest.html at the slice root path' },
+  { file: 'reading-decode.js', reason: 'quest silo subject at the root: the Word Solve decoding encounters, loaded by word-quest.html at the slice root path' },
+  { file: 'reading-naked.js', reason: 'quest silo subject at the root: the Word Solve naked-word capstone, loaded by word-quest.html at the slice root path' },
+  { file: 'word-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve page)' },
+  { file: 'reading-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve bank)' },
+  { file: 'reading-decode.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Word Solve decoding)' },
+  { file: 'reading-trace.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the decoding arrow trace)' },
   { file: 'product-flags.js', reason: 'truly shared: the product feature-flag source — the game list and the Word Solve page consult the same flags, so every silo reads it and no single silo owns it' },
   { file: 'word-quest-card.js', reason: 'site silo subject (the game list\u2019s flag-gated Word Quest Solve card, loaded by games.html at the slice root beside games.js): root until the dedicated site silo move' },
   { file: 'word-quest-card.test.cjs', reason: 'site silo suite (the flag-gated Solve card on the game list): root until the dedicated site silo move, with every other site suite' },
@@ -613,11 +613,29 @@ const PAGE_LOADS = {
 // verify; 'telemetry' = telemetry adversarial tests + call-site
 // validator; 'hygiene' = Phase B duplication + dead-file ratchet
 // (scripts/check-hygiene.cjs, stdlib only, ~6–9 s local measured
-// 2026-12-25 — fast enough to stay pre-merge). All always run
-// post-merge (full inventory); pre-merge, seasonal/telemetry run
-// when their scope is touched or the mode is full, and hygiene
-// runs on any non-docs change set (its scope is the whole tree).
-const GATES = ['seasonal', 'telemetry', 'hygiene'];
+// 2026-12-25 — fast enough to stay pre-merge); 'types' = the two
+// scoped JSDoc type checks (scripts/check-types.cjs) over
+// quest-range.js and profiles.js, the typed core data modules.
+// All always run post-merge (full inventory); pre-merge,
+// seasonal/telemetry run when their scope is touched or the mode
+// is full, hygiene runs on any non-docs change set (its scope is
+// the whole tree), and types runs when its scope is touched (see
+// TYPE_GATE_FILES in resolveChangeSet) or the mode is full.
+const GATES = ['seasonal', 'telemetry', 'hygiene', 'types'];
+
+// The types gate's scope: the two typed modules, their scoped
+// checker configs, and the checker itself. (The three scripts/
+// files would select the full inventory via the scripts/ directory
+// rule anyway; they are named here so the gate's scope is declared
+// in one place, next to the gate.) A change to any of these files
+// selects the gate pre-merge; post-merge it always runs.
+const TYPE_GATE_FILES = [
+  'quest-range.js',
+  'profiles.js',
+  'scripts/tsconfig.quest-range.json',
+  'scripts/tsconfig.profiles.json',
+  'scripts/check-types.cjs',
+];
 
 // ---------------------------------------------------------------------
 // Workflow-step inventory (pipeline-principles enforcement, 2026-12-25).
@@ -662,6 +680,7 @@ const WORKFLOW_STEPS = {
     { step: 'Install pinned telemetry tooling', kind: 'exception', scope: 'both', reason: 'infrastructure: pinned dependencies for the telemetry gate; runs no check' },
     { step: 'Run telemetry adversarial tests and call-site validator', kind: 'inventory-gate', gate: 'telemetry', scope: 'subset-selected pre-merge; always post-merge' },
     { step: 'Run hygiene gate (duplication + dead files)', kind: 'inventory-gate', gate: 'hygiene', scope: 'any non-docs change pre-merge; always post-merge' },
+    { step: 'Run type-contract gate (JSDoc types for quest-range + profiles)', kind: 'inventory-gate', gate: 'types', scope: 'subset-selected pre-merge (typed modules, their configs, or the checker touched); always post-merge' },
   ],
   prepare: [
     { step: 'Check out trusted assembly tooling', kind: 'exception', scope: 'post-merge only', reason: 'infrastructure: sparse checkout of pinned tooling; runs no check' },
@@ -821,6 +840,10 @@ function resolveChangeSet(files) {
   // duplicate block can be created by any code/asset change), so
   // any non-docs change set selects it; docs-only sets skip it.
   if (anyNonDocs) gates.add('hygiene');
+  // The types gate's scope is the two typed modules and their
+  // checker machinery (TYPE_GATE_FILES above): a change to any of
+  // them selects it, whatever area the file otherwise belongs to.
+  if (files.some((rel) => TYPE_GATE_FILES.includes(rel))) gates.add('types');
   if (full) return { mode: 'full', suites: [], gates: [...GATES], reasons };
   return { mode: 'subset', suites: [...suites].sort(), gates: [...gates].sort(), reasons };
 }

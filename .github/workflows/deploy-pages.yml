@@ -238,6 +238,16 @@ jobs:
         working-directory: test-src
         run: node scripts/check-hygiene.cjs
 
+      # Type-contract gate: the two scoped JSDoc type checks
+      # (scripts/check-types.cjs, Node stdlib only; TypeScript is
+      # fetched pinned by npx inside the checker). Selected when a
+      # typed module, a scoped config, or the checker changes;
+      # always runs post-merge.
+      - name: Run type-contract gate (JSDoc types for quest-range + profiles)
+        if: steps.fresh.outputs.deploy == 'true' || (github.event_name == 'pull_request' && (steps.select.outputs.mode == 'full' || contains(steps.select.outputs.gates, 'types')))
+        working-directory: test-src
+        run: node scripts/check-types.cjs
+
   prepare:
     needs: verify
     if: github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true'
