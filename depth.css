@@ -31,15 +31,21 @@
  * Declared exceptions, deliberately flat: UI signals whose
  * legibility is the point (tap cues, attention pulses,
  * shines, fades, odometer digit rolls) do not take depth. */
+/* The rotation is a single axis-angle rotation about a
+ * tilted axis (mostly Y, part Z): a pure Y turn on flat
+ * artwork only foreshortens — it reads as a size change,
+ * not as rotating (Matt, 2026-12-28). Tilting the axis
+ * gives every swing a real in-plane tilt alongside the
+ * turn, the way the beat sway's plain tilt reads. */
 @keyframes depth-weave {
-  0% { translate: 0 0 -22px; scale: .86; rotate: y -24deg; }
-  22% { translate: 0 0 18px; scale: 1.14; rotate: y 20deg; }
-  45% { translate: 0 0 -14px; scale: .92; rotate: y -16deg; }
-  68% { translate: 0 0 10px; scale: 1.08; rotate: y 12deg; }
-  85% { translate: 0 0 -5px; scale: .97; rotate: y -6deg; }
-  100% { translate: 0 0 0; scale: 1; rotate: y 0deg; }
+  0% { translate: 0 0 -22px; scale: .86; rotate: 0 1 0.45 -26deg; }
+  22% { translate: 0 0 18px; scale: 1.14; rotate: 0 1 0.45 22deg; }
+  45% { translate: 0 0 -14px; scale: .92; rotate: 0 1 0.45 -18deg; }
+  68% { translate: 0 0 10px; scale: 1.08; rotate: 0 1 0.45 13deg; }
+  85% { translate: 0 0 -5px; scale: .97; rotate: 0 1 0.45 -7deg; }
+  100% { translate: 0 0 0; scale: 1; rotate: 0 1 0.45 0deg; }
 }
 @keyframes depth-sway-loop {
-  0%, 100% { translate: 0 0 -10px; scale: .94; rotate: y -13deg; }
-  50% { translate: 0 0 9px; scale: 1.07; rotate: y 11deg; }
+  0%, 100% { translate: 0 0 -10px; scale: .94; rotate: 0 1 0.35 -14deg; }
+  50% { translate: 0 0 9px; scale: 1.07; rotate: 0 1 0.35 12deg; }
 }
