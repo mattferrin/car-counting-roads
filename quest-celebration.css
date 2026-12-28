@@ -257,30 +257,24 @@
   100% { transform: translate(-16px, 0) rotate(0); }
 }
 
-/* Depth weave (Matt, 2026-12-28, app-wide rollout of the
- * beat-sway prototype he approved): every one-shot dance
- * above keeps its own choreography on the inner element,
- * while the wrapper carries one shared in/out arc for the
- * length of the performance — starting smaller and turned
- * away, swelling nearer and angled toward the viewer at
- * mid-dance, settling back to true size for the landing.
- * The weave animates only the independent scale/rotate
- * properties, so it composes with (never rewrites) each
- * dance's transform, squash-and-stretch included; the
- * stage's perspective (dance phase only — the song phase
- * keeps the beat sway's own perspective exactly as
- * approved) gives the turn real depth. One shared
- * keyframes for every dance, contained variants included,
- * and for the pattern stage's motif dances below. */
+/* Depth (Matt, 2026-12-28): every one-shot dance above
+ * keeps its own choreography on the inner element, while
+ * the wrapper rides the app's ONE shared depth arc —
+ * depth-weave, defined once in depth.css — for the length
+ * of the performance. The weave animates only the
+ * independent translate/scale/rotate properties, so it
+ * composes with (never rewrites) each dance's transform,
+ * squash-and-stretch included; the stage's perspective
+ * (dance phase only — the song phase keeps the beat
+ * sway's own perspective exactly as approved) gives the
+ * turn real depth. Every dance, contained variants
+ * included, plus the pattern stage's motif dances below,
+ * share the same arc; depth.css is the only place its
+ * shape is tuned. */
 .qc-stage.qc-playing:not(.qc-look-again) { perspective: 520px; }
 .qc-stage.qc-playing:not(.qc-look-again) .qc-actor,
 .qc-stage.qc-playing:not(.qc-look-again) .qc-prop {
-  animation: qc-depth-weave var(--qc-dur, 1600ms) ease-in-out 1 both;
-}
-@keyframes qc-depth-weave {
-  0% { scale: .93; rotate: y -13deg; }
-  45% { scale: 1.07; rotate: y 11deg; }
-  100% { scale: 1; rotate: y 0deg; }
+  animation: depth-weave var(--qc-dur, 1600ms) ease-in-out 1 both;
 }
 
 /* ---- prop behaviour by role ---- */
@@ -713,7 +707,8 @@ body.qc-round-ten #eq-q.math-emphasis {
   background: radial-gradient(circle, #fff8e1 0 62%, #ffe9a8 100%);
   border: 1.5px solid #b97e06;
   box-shadow: none;
-  animation: qc-achievement-bob var(--qc-dur, 2600ms) ease-in-out;
+  animation: qc-achievement-bob var(--qc-dur, 2600ms) ease-in-out,
+    depth-sway-loop var(--qc-dur, 2600ms) ease-in-out;
 }
 .qc-stage:has(.qc-achievement-stamp) .qc-actor,
 .qc-stage:has(.qc-achievement-stamp) .qc-prop {
@@ -798,11 +793,11 @@ body.qc-pattern-dance .holiday-snow { opacity: .22; }
   }
   .qc-pattern-stage.qc-playing .qc-pattern-unit {
     animation: qc-pattern-unit-dance 1.35s ease-in-out 2,
-      qc-depth-weave 2.7s ease-in-out 1 both;
+      depth-weave 2.7s ease-in-out 1 both;
   }
   .qc-pattern-stage.qc-playing .qc-pattern-token {
     animation: qc-pattern-token-pulse 1.35s ease-in-out 2,
-      qc-depth-weave 2.7s ease-in-out 1 both;
+      depth-weave 2.7s ease-in-out 1 both;
   }
   .qc-pattern-stage.qc-playing .qc-pattern-rosette {
     animation: qc-pattern-rosette-pop 1.1s ease-in-out both;
@@ -1011,10 +1006,10 @@ body.qc-pattern-dance .holiday-snow { opacity: .22; }
 }
 .qc-fallback-celebration .qc-fallback-stamp,
 .qc-fallback-celebration .qc-fallback-token {
-  animation: qc-fallback-bounce .9s ease-in-out both;
+  animation: qc-fallback-bounce .9s ease-in-out both, depth-weave .9s ease-in-out both;
 }
 .qc-fallback-celebration .qc-fallback-accent {
-  animation: qc-fallback-bounce 1.1s ease-in-out .15s both;
+  animation: qc-fallback-bounce 1.1s ease-in-out .15s both, depth-weave 1.1s ease-in-out .15s both;
 }
 .qc-fallback-celebration.qc-fallback-still .qc-fallback-stamp,
 .qc-fallback-celebration.qc-fallback-still .qc-fallback-token,

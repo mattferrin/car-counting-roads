@@ -153,7 +153,7 @@ body.power-identity-transfer.power-echo-faded .quantities::before { opacity: 0; 
   color: #fff;
   box-shadow: inset 0 0 0 2px #e6d4ff;
 }
-.victory-ten-bar.just-bundled { animation: victory-bundle-pop .7s ease; }
+.victory-ten-bar.just-bundled { animation: victory-bundle-pop .7s ease, depth-weave .7s ease-in-out; }
 @keyframes victory-bundle-pop {
   0% { transform: scale(.6); }
   55% { transform: scale(1.18); }
@@ -243,7 +243,7 @@ body.power-identity-transfer.power-echo-faded .quantities::before { opacity: 0; 
   opacity: 1;
   filter: none;
 }
-.power-ten-marker.pop { animation: power-ten-micro-pop 1.4s ease; }
+.power-ten-marker.pop { animation: power-ten-micro-pop 1.4s ease, depth-weave 1.4s ease-in-out; }
 @keyframes power-ten-micro-pop {
   0% { transform: scale(.4) rotate(-14deg); }
   30% { transform: scale(1.5) rotate(6deg); }
@@ -553,29 +553,29 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
 .power-ten-base, .power-ten-anchor, .power-ten-anchor-2, .power-ten-result { display: inline-block; }
 .power-ten-anchor { display: block; }
 @media (prefers-reduced-motion: no-preference) {
-  .power-ten-dip { animation: power-ten-dip .46s ease-in-out; }
-  .power-ten-rise { animation: power-ten-rise .46s ease-in-out; }
+  .power-ten-dip { animation: power-ten-dip .46s ease-in-out, depth-weave .46s ease-in-out; }
+  .power-ten-rise { animation: power-ten-rise .46s ease-in-out, depth-weave .46s ease-in-out; }
   @keyframes power-ten-dip {
     0%, 100% { transform: translateY(0) rotate(0deg); }
-    45% { transform: perspective(400px) translateY(9px) translateX(-3px) rotateY(-12deg) rotate(-4deg) scale(1.08); }
+    45% { transform: translateY(9px) translateX(-3px) rotate(-4deg) scale(1.08); }
   }
   @keyframes power-ten-rise {
     0%, 100% { transform: translateY(0) rotate(0deg); }
-    45% { transform: perspective(400px) translateY(-11px) translateX(3px) rotateY(12deg) rotate(4deg) scale(1.12); }
+    45% { transform: translateY(-11px) translateX(3px) rotate(4deg) scale(1.12); }
   }
-  .power-ten-result-bounce { animation: power-ten-result-bounce .8s cubic-bezier(.3,.7,.3,1); }
-  .power-ten-result-bounce-strong { animation: power-ten-result-bounce-strong .95s cubic-bezier(.3,.7,.3,1); }
+  .power-ten-result-bounce { animation: power-ten-result-bounce .8s cubic-bezier(.3,.7,.3,1), depth-weave .8s ease-in-out; }
+  .power-ten-result-bounce-strong { animation: power-ten-result-bounce-strong .95s cubic-bezier(.3,.7,.3,1), depth-weave .95s ease-in-out; }
   @keyframes power-ten-result-bounce {
     0%, 100% { transform: scale(1); }
-    35% { transform: perspective(400px) scale(1.38) translateY(-6px) rotateY(-9deg); }
+    35% { transform: scale(1.38) translateY(-6px); }
     60% { transform: scale(1.12); }
-    80% { transform: perspective(400px) scale(1.22) translateY(-3px) rotateY(7deg); }
+    80% { transform: scale(1.22) translateY(-3px); }
   }
   @keyframes power-ten-result-bounce-strong {
     0%, 100% { transform: scale(1); }
-    30% { transform: perspective(400px) scale(1.55) translateY(-9px) rotateY(-10deg) rotate(-3deg); }
+    30% { transform: scale(1.55) translateY(-9px) rotate(-3deg); }
     55% { transform: scale(1.18); }
-    75% { transform: perspective(400px) scale(1.38) translateY(-5px) rotateY(8deg) rotate(2deg); }
+    75% { transform: scale(1.38) translateY(-5px) rotate(2deg); }
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -612,11 +612,11 @@ body[data-theme="mermaids"].power-ten-playing .grid > .obj > * { transform: scal
   .power-ten-rise { animation-duration: .54s; }
   @keyframes power-ten-dip {
     0%, 100% { transform: translateY(0) rotate(0deg); }
-    45% { transform: perspective(400px) translateY(14px) translateX(-4px) rotateY(-12deg) rotate(-5deg) scale(1.14); }
+    45% { transform: translateY(14px) translateX(-4px) rotate(-5deg) scale(1.14); }
   }
   @keyframes power-ten-rise {
     0%, 100% { transform: translateY(0) rotate(0deg); }
-    45% { transform: perspective(400px) translateY(-16px) translateX(4px) rotateY(12deg) rotate(5deg) scale(1.18); }
+    45% { transform: translateY(-16px) translateX(4px) rotate(5deg) scale(1.18); }
   }
 }
 .power-ten-playing .flying .obj > *,
@@ -666,24 +666,24 @@ body.power-ten-playing:has(.power-ten[data-beat="question2"]) .side .bignum { vi
   padding: 10px 6px 12px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .power-ten-remainder .power-ten-dip { animation-name: power-ten-dip-in-card; }
-  .power-ten-remainder .power-ten-rise { animation-name: power-ten-rise-in-card; }
+  .power-ten-remainder .power-ten-dip { animation-name: power-ten-dip-in-card, depth-weave; }
+  .power-ten-remainder .power-ten-rise { animation-name: power-ten-rise-in-card, depth-weave; }
   @keyframes power-ten-dip-in-card {
     0%, 100% { transform: translateY(0) rotate(0deg); }
-    45% { transform: perspective(400px) translateY(6px) translateX(-2px) rotateY(-10deg) rotate(-3deg) scale(1.07); }
+    45% { transform: translateY(6px) translateX(-2px) rotate(-3deg) scale(1.07); }
   }
   @keyframes power-ten-rise-in-card {
     0%, 100% { transform: translateY(0) rotate(0deg); }
-    45% { transform: perspective(400px) translateY(-7px) translateX(2px) rotateY(10deg) rotate(3deg) scale(1.09); }
+    45% { transform: translateY(-7px) translateX(2px) rotate(3deg) scale(1.09); }
   }
   .power-ten-remainder .power-ten-result-bounce-strong {
-    animation-name: power-ten-result-bounce-strong-in-card;
+    animation-name: power-ten-result-bounce-strong-in-card, depth-weave;
   }
   @keyframes power-ten-result-bounce-strong-in-card {
     0%, 100% { transform: scale(1); }
-    30% { transform: perspective(400px) scale(1.45) translateY(-4px) rotateY(-9deg) rotate(-2deg); }
+    30% { transform: scale(1.45) translateY(-4px) rotate(-2deg); }
     55% { transform: scale(1.15); }
-    75% { transform: perspective(400px) scale(1.32) translateY(-2px) rotateY(7deg) rotate(2deg); }
+    75% { transform: scale(1.32) translateY(-2px) rotate(2deg); }
   }
 }
 
@@ -791,7 +791,7 @@ body.power-ten-playing:has(.power-ten[data-beat="question2"]) .side .bignum { vi
 }
 .fusion-constituent { position: relative; z-index: 1; }
 .fusion-result {
-  animation: fusion-result-pop .45s cubic-bezier(.3,1.4,.4,1);
+  animation: fusion-result-pop .45s cubic-bezier(.3,1.4,.4,1), depth-weave .45s ease-in-out;
   box-shadow: 0 0 0 3px rgba(255, 217, 77, .85),
     0 3px 9px rgba(146, 80, 6, .4);
   position: relative; z-index: 1;
@@ -898,7 +898,7 @@ body.fusion-focus .burst {
 .pattern-plus-wrap.revealed { opacity: 1; transform: scale(1); }
 .pattern-plus { font: 900 17px system-ui, sans-serif; color: #7b2fbe; }
 .pattern-plus-wrap.revealed .pattern-bonus-token {
-  animation: pattern-bonus-pop .7s ease;
+  animation: pattern-bonus-pop .7s ease, depth-weave .7s ease-in-out;
 }
 @keyframes pattern-bonus-pop {
   0% { transform: scale(.4) rotate(-24deg); }
@@ -1476,7 +1476,7 @@ body.pattern-entry #celebrate-banner { margin-top: 8px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .pattern-pending-preview {
-    animation: pattern-preview-breathe 1.7s ease-in-out infinite alternate;
+    animation: pattern-preview-breathe 1.7s ease-in-out infinite alternate, depth-sway-loop 3.4s ease-in-out infinite;
   }
   @keyframes pattern-preview-breathe {
     from { transform: scale(1); }
@@ -1722,7 +1722,7 @@ body[data-theme="mermaids"] .operation-cue-dot {
   outline: 2px solid rgba(185, 126, 6, .85); outline-offset: 1px;
   box-shadow: 0 0 0 3px rgba(255, 217, 77, .75),
     0 2px 6px rgba(146, 80, 6, .4);
-  animation: reward-arrived-pop .55s cubic-bezier(.3,1.4,.4,1);
+  animation: reward-arrived-pop .55s cubic-bezier(.3,1.4,.4,1), depth-weave .55s ease-in-out;
 }
 @keyframes reward-arrived-pop {
   0% { transform: scale(.55); }
@@ -1730,7 +1730,7 @@ body[data-theme="mermaids"] .operation-cue-dot {
   100% { transform: scale(1.12); }
 }
 .reward-row .victory-chip.reward-count-pop {
-  animation: reward-count-pop .55s cubic-bezier(.3,1.4,.4,1);
+  animation: reward-count-pop .55s cubic-bezier(.3,1.4,.4,1), depth-weave .55s ease-in-out;
 }
 @keyframes reward-count-pop {
   0% { transform: scale(1); }

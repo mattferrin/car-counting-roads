@@ -558,7 +558,7 @@ async function dancePatternPrecedenceTest(hook) {
   await completionTimingTest();
   await completeAfterRevealTest();
   const css = readFileSync('inverse-quest.css', 'utf8');
-  assert.ok(css.includes('@keyframes iv-dance {0%,100% {translate:0 0; scale:.97; rotate:y -7deg} 50% {translate:0 -3px; scale:1.05; rotate:y 7deg}}'),
+  assert.ok(css.includes('@keyframes iv-dance {0%,100% {translate:0 0; scale:.95; rotate:y -10deg} 50% {translate:0 -3px; scale:1.08; rotate:y 10deg}}'),
     'dance bobs gently on the independent translate property, in and out in depth on the independent scale/rotate properties');
   assert.ok(css.includes('.iv-dancing .iv-dance-a {animation:iv-dance var(--iv-dance-period, 1.17s) ease-in-out var(--iv-dance-cycles, 6) both}'),
     'the dance period and cycles ride the board variables the playing song sets');
