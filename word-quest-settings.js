@@ -139,9 +139,9 @@
     wrap.appendChild(values);
     var line = el('div', 'range-line');
     line.setAttribute('data-wq-range-line', '');
-    var track = el('span', 'range-track');
-    track.setAttribute('aria-hidden', 'true');
-    line.appendChild(track);
+    var trackEl = el('span', 'range-track');
+    trackEl.setAttribute('aria-hidden', 'true');
+    line.appendChild(trackEl);
     var fill = el('span', 'range-fill');
     fill.setAttribute('aria-hidden', 'true');
     line.appendChild(fill);
