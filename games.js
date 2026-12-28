@@ -21,11 +21,9 @@
     return;
   }
 
-  /* Solve (formerly Quest): one name and description for every
-   * operation mix; the independent-answer sentence appears only
-   * when independent answering is enabled. */
-  var SOLVE_COPY = 'Numbers and Words, mixed in one game. Every tap helps reach the answer.' +
-    (config.independentAnswers ? ' Or enter your own answer.' : '');
+  /* Solve (formerly Quest): the picker carries the name only —
+   * the one canonical Solve description lives in Parental
+   * Settings, where it reads from the category toggles. */
   function card(name) { return doc.querySelector('[data-card="' + name + '"]'); }
   function renderCards() {
     var operations = QP.enabledOperations(config);
@@ -37,16 +35,13 @@
     } else if (operations.length > 1) {
       additionQuest.hidden = false;
       additionQuest.querySelector('h2').textContent = 'Solve';
-      additionQuest.querySelector('p').textContent = SOLVE_COPY;
       cancellationQuest.hidden = true;
     } else {
       var only = operations[0];
       additionQuest.hidden = only !== 'addition';
       cancellationQuest.hidden = only !== 'cancellation';
       additionQuest.querySelector('h2').textContent = 'Solve';
-      additionQuest.querySelector('p').textContent = SOLVE_COPY;
       cancellationQuest.querySelector('h2').textContent = 'Solve';
-      cancellationQuest.querySelector('p').textContent = SOLVE_COPY;
     }
     card('free-play').hidden = !config.modes.free || operations.length === 0;
   }

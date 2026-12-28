@@ -79,6 +79,17 @@ function block(doc) {
 function card(doc, cat) {
   return doc.querySelector(`[data-cat-card="${cat}"]`);
 }
+/* The one canonical Solve description: the Solve line in the
+ * modes fieldset ("Games that are on"). */
+function solveDesc(doc) {
+  const input = doc.querySelector('.parent-modes [data-mode="guided"]');
+  const label = input && input.closest('label');
+  return label ? label.querySelector('small') : null;
+}
+const SOLVE_MIXED = 'Numbers and Words, mixed in one game. ' +
+  'Every tap helps reach the answer.';
+const SOLVE_NUMBERS = 'Every move helps solve the problem.';
+const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
 
 /* ---- the store: validation, defaults, round-trip ---- */
 {
@@ -140,7 +151,11 @@ function card(doc, cat) {
   eq(dom.window.sessionStorage.getItem('word-quest:settings'), null,
     'flag off: nothing is written to any storage');
   eq(doc.querySelector('.parent-modes-framing'), null,
-    'flag off: no Solve framing line is added to Games that are on');
+    'flag off: no second Solve description is added to Games that are on');
+  eq(solveDesc(doc).textContent, SOLVE_NUMBERS,
+    'flag off: the Solve description is the restored pre-Words line ' +
+    '(Numbers is the only subject that exists)');
+  eq(solveDesc(doc).hidden, false, 'flag off: the description shows');
   dom.window.close();
 }
 
@@ -165,15 +180,12 @@ function card(doc, cat) {
     'session on: Numbers first, then Words, under the one heading');
   eq(fieldset.querySelector('.parent-choice-grid'), null,
     'session on: the flat choice grid is replaced by the cards');
-  const framing = doc.querySelector('.parent-modes .parent-modes-framing');
-  ok(framing, 'session on: the Games that are on fieldset gains the Solve framing line');
-  eq(framing && framing.textContent,
-    'Solve is one game. Numbers and Words are the subjects in it. ' +
-    'Set them under What they\'ll practise.',
-    'session on: the framing names Solve as one game with two subjects');
-  eq(framing && framing.previousElementSibling &&
-     framing.previousElementSibling.tagName, 'LEGEND',
-    'session on: the framing sits directly under the Games that are on legend');
+  eq(doc.querySelector('.parent-modes-framing'), null,
+    'session on: no second Solve description is added — the modes ' +
+    'fieldset\u2019s Solve line is the one canonical text');
+  eq(solveDesc(doc).textContent, SOLVE_MIXED,
+    'session on: both subjects on — the description is the mixed line');
+  eq(solveDesc(doc).hidden, false, 'session on: the description shows');
   for (const [cat, glyphs, name] of
       [['numbers', '2 3', 'Numbers'], ['words', 'a c', 'Words']]) {
     const c = card(doc, cat);
@@ -303,14 +315,24 @@ function card(doc, cat) {
     'curtain: the line names the subject, the hiding, the kept progress');
   eq(words.querySelector('[data-cat-state]').textContent, 'Off',
     'curtain: the header state reads Off');
+  eq(solveDesc(doc).textContent, SOLVE_NUMBERS,
+    'description: Words off — the line reads as Numbers alone ' +
+    '(the restored pre-Words text), live on the flip');
   words.querySelector('[data-cat-toggle]').click();
   eq(words.querySelector('[data-cat-body]').hidden, false,
     'curtain: back on restores the body');
   eq(words.querySelector('[data-wq-output="upper"]').textContent, '4',
     'curtain: the setting inside survived the off period untouched');
+  eq(solveDesc(doc).textContent, SOLVE_MIXED,
+    'description: Words back on — the mixed line returns, live');
   const numbers = card(doc, 'numbers');
   numbers.querySelector('[data-cat-toggle]').click();
+  eq(solveDesc(doc).textContent, SOLVE_WORDS,
+    'description: Numbers off — the line reads as Words alone, live');
   words.querySelector('[data-cat-toggle]').click();
+  eq(solveDesc(doc).hidden, true,
+    'description: both off — the line hides (Solve is not offered; ' +
+    'Only Explore will show covers the state)');
   eq(doc.querySelector('[data-cat-both-off]').hidden, false,
     'both off: the settings line shows');
   eq(doc.querySelector('[data-cat-both-off]').textContent,

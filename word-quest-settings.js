@@ -2,18 +2,17 @@
  * Two halves, one file:
  *
  * 1. The session settings store (window.WordQuestSettings): the Words
- *    ranges — how many SOUNDS (phonemes) a word has, for Sounds →
- *    Letters (encoding) and Letters → Sounds (decoding) alike (sound
- *    count, not letters or syllables, is the load measure) — plus the
- *    category state (masters, Words switches, sync preferences) and
- *    the Numbers per-operation ranges (Subtraction's span; Addition's
- *    is the config's own). Every range runs on the shared two-ended
- *    slider (dual-range.js). Defaults carry the developmental lag
- *    (decoding 3–4, encoding 3–3); everything else is automatic. The
- *    record lives in session storage under the registered
- *    `word-quest:settings` key — session only, never persisted;
- *    read() validates with validSettings and falls back to the
- *    defaults on any defect.
+ *    ranges — how many SOUNDS (phonemes) a word has, for encoding and
+ *    decoding alike (sound count, not letters or syllables, is the
+ *    load measure) — plus the category state (masters, Words switches,
+ *    sync preferences) and the Numbers per-operation ranges
+ *    (Subtraction's span; Addition's is the config's own). Every range
+ *    runs on the shared two-ended slider (dual-range.js); defaults
+ *    carry the developmental lag (decoding 3–4, encoding 3–3);
+ *    everything else is automatic. The record lives in session
+ *    storage under the registered `word-quest:settings` key — session
+ *    only, never persisted; read() validates with validSettings and
+ *    falls back to the defaults on any defect.
  *
  * 2. The Parental Settings categories (gate only). While the
  *    `wordQuest` flag is on, Operations ("What they'll practise")
@@ -26,9 +25,10 @@
  *    Words holds decoding first, then encoding — real preferences for
  *    the Word Solve prototype; decoding lives in reading-quest/. Off
  *    categories are absent from the game list, never greyed
- *    (word-quest-card.js). Flag off,
- *    this script changes nothing. On /test/, #wordQuest=session is
- *    the session override and opens the panel.
+ *    (word-quest-card.js). This script also owns the one canonical
+ *    Solve description (below). Flag off, this script changes
+ *    nothing. On /test/, #wordQuest=session is the session
+ *    override and opens the panel.
  */
 (function (root) {
   'use strict';
@@ -167,9 +167,8 @@
 
   /* ----- shared pieces: one switch, one slider grammar ----- */
 
-  /* Every switch is the same control (.parent-switch-input) at
-   * three sizes: master enlarged by context, sync .parent-switch-sm,
-   * operations the base size; Numbers' are existing inputs reclassed. */
+  /* Every switch is the same control (.parent-switch-input) at three
+   * sizes: master enlarged, sync .parent-switch-sm, operations base. */
   function switchInput(attr, name, checked) {
     var input = el('input', 'parent-switch-input');
     input.type = 'checkbox';
@@ -314,15 +313,13 @@
     input.classList.add('parent-switch-input');
     var medallion = label.querySelector('.parent-choice-medallion');
     if (medallion) medallion.remove();
-    /* The pill face stays with the .parent-choice classes; the
-     * row grammar is its own class, so no face override exists. */
+    /* The pill face stays with the .parent-choice classes; the row grammar is its own class. */
     label.classList.remove('parent-choice', 'parent-choice-addition', 'parent-choice-subtraction');
     label.classList.add('parent-op-row');
     return label;
   }
 
-  /* The Subtraction slider is a clone of the Addition range fieldset,
-   * re-keyed to its own data attributes, examples line included. */
+  /* The Subtraction slider clones the Addition range fieldset, re-keyed, examples included. */
   function buildSubtractionRange() {
     if (!rangeFieldset) return el('div');
     var clone = rangeFieldset.cloneNode(true);
@@ -356,8 +353,7 @@
     write(r);
   }
 
-  /* Sync bridge, Subtraction → Addition: a synced move drives
-   * Addition's config-owned slider through its pointer contract. */
+  /* Sync bridge, Subtraction → Addition: a synced move drives Addition's slider by pointer. */
   function driveAddition(which, value) {
     var line = panel.querySelector('[data-range-line]');
     var handle = panel.querySelector('[data-range-handle="' + which + '"]');
@@ -399,8 +395,7 @@
     if (subRange) subRange.sync(subtractionSpan());
   }
 
-  /* Addition outputs observer: parent-settings.js re-renders them on
-   * every change; this syncs Subtraction's span, then re-scopes examples. */
+  /* Addition outputs observer: on parent-settings.js re-renders, sync Subtraction, re-scope examples. */
   function watchAddition() {
     if (!root.MutationObserver) return;
     var observer = new root.MutationObserver(function () {
@@ -421,8 +416,7 @@
   /* ----- per-operation examples ----- */
   var addExamples = null;
   var subExamples = null;
-  /* Two deterministic picks from the operation's legal pool in
-   * its own range, so an example can never break the contract. */
+  /* Two deterministic picks from the operation's legal pool in its own range. */
   function exampleLine(op, span) {
     var QR = root.QuestRange;
     if (!QR || !QR.legalProblems) return '';
@@ -435,9 +429,8 @@
     var sign = op === 'addition' ? ' + ' : ' \u2212 ';
     return 'Examples: ' + picks.map(function (p) { return p.a + sign + p.b; }).join(' \u00b7 ');
   }
-  /* Each line shows only its own operation, from its own range
-   * (Subtraction's span is the shared range while sync is on);
-   * guided off, Addition's Explore line stands, Subtraction's empties. */
+  /* Each line shows only its own operation, from its own range (Subtraction's
+   * span is the shared range while sync is on); guided off, Subtraction's empties. */
   function renderExamples() {
     var cfg;
     try { cfg = root.QuestProfiles.loadConfig(root.location.pathname).config; }
@@ -461,8 +454,7 @@
       if (other === 'decoding') r.decoding = span;
       else { r.minSounds = span.minSounds; r.maxSounds = span.maxSounds; }
       write(r);
-      var target = other === 'decoding' ? wordsSyncRanges.decoding : wordsSyncRanges.encoding;
-      if (target) target.sync({ lower: span.minSounds, upper: span.maxSounds });
+      if (wordsSyncRanges[other]) wordsSyncRanges[other].sync({ lower: span.minSounds, upper: span.maxSounds });
     }
     wordsSyncRanges.encoding = soundsRange(encEl, 'wq',
       function () { var r = read(); return { minSounds: r.minSounds, maxSounds: r.maxSounds }; },
@@ -493,16 +485,26 @@
 
   /* ----- assembly ----- */
 
-  /* Framing for the modes fieldset ("Games that are on"): the shared
-   * Solve flow's on/off layer, named as such only while this script
-   * runs (flag on); the flag-off panel stays exactly as it ships. */
+  /* The one canonical Solve description: the Solve line in the modes
+   * fieldset ("Games that are on"). No second description is added —
+   * this script reads the existing line from the category masters,
+   * live on every flip (applyCategories re-renders it). Both subjects
+   * off, the line hides; "Only Explore will show." covers that state. */
   var modes = panel.querySelector('.parent-modes');
-  if (modes && !modes.querySelector('.parent-modes-framing')) {
-    var modesLegend = modes.querySelector('legend');
-    modes.insertBefore(el('p', 'parent-modes-framing',
-      'Solve is one game. Numbers and Words are the subjects in it. ' +
-      'Set them under What they\'ll practise.'),
-      modesLegend ? modesLegend.nextSibling : modes.firstChild);
+  var guidedInput = modes && modes.querySelector('[data-mode="guided"]');
+  var guidedLabel = guidedInput && guidedInput.closest('label');
+  var solveDesc = guidedLabel ? guidedLabel.querySelector('small') : null;
+  var SOLVE_TEXT = {
+    both: 'Numbers and Words, mixed in one game. Every tap helps reach the answer.',
+    numbers: 'Every move helps solve the problem.',
+    words: 'Words in one game. Every tap helps reach the answer.' };
+  function renderSolveDescription() {
+    if (!solveDesc) return;
+    var cats = read().categories;
+    solveDesc.hidden = !cats.numbers && !cats.words;
+    if (solveDesc.hidden) return;
+    solveDesc.textContent = cats.numbers
+      ? (cats.words ? SOLVE_TEXT.both : SOLVE_TEXT.numbers) : SOLVE_TEXT.words;
   }
 
   fieldset.classList.add('wq-on');
@@ -520,10 +522,8 @@
   words.card.setAttribute('data-word-quest-settings', '');
   var encEl = buildSoundsRange('wq', { minSounds: read().minSounds, maxSounds: read().maxSounds });
   var decEl = buildSoundsRange('dec', read().decoding);
-  words.body.appendChild(opSection(
-    wordsOpRow('Letters → Sounds', '(decoding)', 'decoding'), decEl));
-  words.body.appendChild(opSection(
-    wordsOpRow('Sounds → Letters', '(encoding)', 'encoding'), encEl));
+  words.body.appendChild(opSection(wordsOpRow('Letters → Sounds', '(decoding)', 'decoding'), decEl));
+  words.body.appendChild(opSection(wordsOpRow('Sounds → Letters', '(encoding)', 'encoding'), encEl));
   words.body.appendChild(el('p', 'parent-wq-note',
     'Words with this many sounds take turns. The game counts the sounds.'));
   words.body.appendChild(syncRow('words'));
@@ -554,6 +554,7 @@
       if (state) state.textContent = on ? 'On' : 'Off';
     });
     bothOff.hidden = r.categories.numbers || r.categories.words;
+    renderSolveDescription();
   }
 
   function bindAll(sel, fn) {
@@ -585,8 +586,7 @@
     }
     if (input.checked && cat === 'words') {
       var enc = read();
-      var target = wordsSyncRanges.decoding;
-      if (target) target.sync({ lower: enc.minSounds, upper: enc.maxSounds });
+      if (wordsSyncRanges.decoding) wordsSyncRanges.decoding.sync({ lower: enc.minSounds, upper: enc.maxSounds });
       enc.decoding = { minSounds: enc.minSounds, maxSounds: enc.maxSounds };
       write(enc);
     }
