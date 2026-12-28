@@ -4292,8 +4292,18 @@
       var toggle = doc.querySelector('#sound-toggle');
       return !toggle || toggle.getAttribute('aria-pressed') !== 'false';
     }
+    /* The lesson's song is dominant (Matt, 2026-12-28): while
+     * a piece or the full song sounds, the lesson's own tones
+     * and glissandi — the little beeps under the separation,
+     * transfer and ten beats — do not start at all, so the
+     * choreography moves in silence under the song. The hook
+     * reports the transport's dominance; outside the song
+     * every tone behaves exactly as before. */
+    function songDominant() {
+      return !!(hooks.song && hooks.song.sounding && hooks.song.sounding());
+    }
     function tone(freq, delayMs, durMs, type, vol) {
-      if (!soundOn()) return;
+      if (!soundOn() || songDominant()) return;
       try {
         var Ctor = root.AudioContext || root.webkitAudioContext;
         if (!Ctor) return;
@@ -4311,7 +4321,7 @@
       } catch (e) {}
     }
     function gliss(from, to, durMs) {
-      if (!soundOn()) return;
+      if (!soundOn() || songDominant()) return;
       try {
         var Ctor = root.AudioContext || root.webkitAudioContext;
         if (!Ctor) return;

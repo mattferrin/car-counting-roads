@@ -127,7 +127,7 @@ const AREAS = {
       'song-list.test.cjs', 'song-window.test.cjs',
       'sound-spinner.test.cjs', 'opening-song-first-tap.test.cjs',
       'find-out-why.test.cjs', 'look-again.test.cjs',
-      'power-song.test.cjs',
+      'power-song.test.cjs', 'power-song-dominance.test.cjs',
       'grouping.test.cjs', 'grouping-transitions.test.cjs',
       'adaptive-patterns.test.cjs', 'pattern-victories.test.cjs',
       'pattern-play.test.cjs', 'pattern-stash.test.cjs',
@@ -190,7 +190,7 @@ const AREAS = {
       'power-final-box.test.cjs', 'power-flight-freeze.test.cjs',
       'power-next-iteration.test.cjs',
       'power-presentation-ledger.test.cjs', 'power-range.test.cjs',
-      'power-song.test.cjs',
+      'power-song.test.cjs', 'power-song-dominance.test.cjs',
       // The exhaustive range-contract property suite: quest-range.js
       // is declared in this area, and the suite pins its enumeration
       // together with the Power crossing pool drawn from it.
@@ -303,6 +303,7 @@ const DIRECTORY_RULES = [
       'find-out-why.test.cjs', 'opening-song-first-tap.test.cjs',
       'ten-in-one.test.cjs', 'still-ten.test.cjs',
       'here-to-stay.test.cjs', 'power-song.test.cjs',
+      'power-song-dominance.test.cjs',
     ],
     reason: 'audio assets are consumed by the voice/song suites',
   },
@@ -426,6 +427,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'quest-preview-early.js', reason: 'quest silo subject at the root: the preview fragment parser, split from quest-preview.js so both Solve pages can load it ahead of adult-nav.js, beside every other quest-* module' },
   { file: 'quest-preview.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject' },
   { file: 'power-song.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subjects (the Power lesson and the shared song transport)' },
+  { file: 'power-song-dominance.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Power lesson song\'s dominance over the move lifecycle, split from power-song.test.cjs at the size cap)' },
   { file: 'preview-scenario-drive.cjs', reason: 'truly shared: the preview catalog\u2019s shared driver — the preview suite and the regeneration script both drive the real app through it' },
   { file: 'preview-catalog.json', reason: 'truly shared: the preview scenario catalog data, read by the driver, the suite and the index-page generation at the root' },
   { file: 'twin-parity-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
