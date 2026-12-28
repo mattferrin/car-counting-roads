@@ -81,9 +81,9 @@
     if (spec.scenario === 'rival' || spec.scenario === 'sounds4' ||
       spec.scenario === 'sounds5') { out.skipChant = true; }
     if (spec.scenario === 'decode-rival') { out.skipTrace = true; }
-    /* The alpha experiment (alphabet line + alternating chant
-     * voices) rides the ordinary seed — CAT first, chant and
-     * all; the flag is the only difference it makes. */
+    /* The alpha experiment (the alphabet line) rides the
+     * ordinary seed — CAT first, chant and all; the flag is
+     * the only difference it makes. */
     if (spec.scenario === 'alpha') { out.alpha = true; }
   }
 
